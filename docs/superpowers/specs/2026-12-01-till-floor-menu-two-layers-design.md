@@ -111,7 +111,8 @@ already". Agreed answer: **one row**, not three.
 - The zone sheet's rows become 52 px with regular-weight labels, like the menu's, so the sheet stays
   about today's height with the extra row (mock-up `#zones2`).
 
-Wider floors keep the zone toolbar's ⋮ as today.
+Every floor uses the bottom bar and this zone sheet, at every width; the wider floors' zone
+toolbar and its ⋮ go ([floor plan spec](2026-12-01-till-floor-plan-fit-swipe-design.md), decision 1).
 
 ### 4. Look: grouped rows (owner)
 

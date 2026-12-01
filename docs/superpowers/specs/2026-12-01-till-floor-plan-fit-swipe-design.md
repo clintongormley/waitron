@@ -1,0 +1,160 @@
+# The till floor plan: one layout, a map that fills its space, swipe between zones, and calmer joins (design)
+
+Status: approved by the owner in conversation on 1 December 2026 ("all your suggestions are good",
+with the changes quoted under each decision), after seeing the mock-ups listed below. Decisions
+marked **owner** are the owner's; **my call** marks the writer's (Claude, the owner's design
+session) for the owner to check in the built pictures. Statements about today's code cite
+`file:line` on `main` at `f4cd3b732e` and come from reading the code, not from running it.
+
+Companion to [the floor menu in two layers](2026-12-01-till-floor-menu-two-layers-design.md): build
+both as one bundle. That spec moves the zone's layout options into the zone sheet and reshapes the
+☰ sheet; this one assumes it.
+
+## Why, and what the code does today
+
+The owner, on a phone, a phone-profile browser and a till, on the demo venue:
+
+- "on the floor plans today, you can zoom out. this really isn't needed. if anything we should
+  allow you to zoom in but otherwise always render the map at the biggest size (within limits, if
+  there is one small table in the whole floor we probably don't want it to take up the whole
+  screen)." The map fits its box, then allows half that size to four times it (`MIN_ZOOM`,
+  `MAX_ZOOM`, `packages/ui/src/components/wt-floor-map.ts:129-130`; `#fitView`, `:953`). On a till
+  the box itself is held small: its height leaves eight tap heights for other controls
+  (`apps/till/src/screens/floor-map-styles.ts:14-17`), so a 1280 × 800 till drew Comedor in about
+  half the height.
+- "if we do zoom in, then double tapping on the background should reset the zoom." Already so
+  (`#onDoubleTap`, `wt-floor-map.ts:605`): kept.
+- "we could swipe left and right on the background to move between plans (instead of having to use
+  the dropdown at the bottom)."
+- "on the till, the dropdown switches to zone chips when you have only two zones, plus the menu
+  moves from the bottom to the top. and zones on this device moves into the menu. this is all very
+  disconcerting. let's keep the layout standardised." The switch is width: below 800 px the bottom
+  bar, from 800 px the top header with zone chips (`apps/till/src/widgets/till-shell.ts:786`,
+  `isNarrowFloor` at `:526`, which also keeps the bar on a handheld with counter zones).
+- "One possibility i've thought of for the widescreen view (maybe for All Zones) is to show a small
+  version of each map on the same screen, so you can click one to open that plan."
+- "clicking to drag a table takes a few seconds to react, it's quite slow" ("it feels like at least
+  1 second"). A hold waits `LONG_PRESS_MS = 500` (`packages/ui/src/gestures.ts:6`); what makes the
+  rest of the wait is not known.
+- "tables can overlap a lot before they trigger the join dialog". The join target is the table
+  under the pointer (`#targetAt`, `wt-floor-map.ts:715`), not the overlap.
+- "the modal for specifying the number of seats is functional but a bit ugly and small"
+  (`apps/till/src/widgets/today-seats-dialog.ts`, heading "Seats for 5+7" from
+  `apps/till/src/screens/till-floor-screen.ts:1863`).
+
+## Decisions
+
+### 1. One layout at every width and on every device (owner)
+
+The floor always uses today's bottom bar: the zone button, List / Map, ☰. The top header's zone
+chips, its ☰ and its separate place for zones on this device go, on phones, tablets and tills
+alike. What the header carries today reaches the same places it does on a phone: the person, the
+clock and Help in ☰; other screens (counters, kitchen screens) and Choose zones for this phone in
+the zone sheet.
+
+On a wide screen the zone button is about 340 px wide at the start, with List and ☰ at the end; it
+does not stretch across the bar (my call).
+
+The till's other screens (an order, the counter) are out of scope.
+
+### 2. The map fills its space at its largest (owner)
+
+- The map's box takes all the height between the line above it and whatever sits above the bottom
+  bar (the other-zone strip, the zone dots). The fixed eight-tap reserve goes.
+- The map fits that box: the largest scale that shows every table.
+- **Zooming out below the fit is gone.** Pinch, the wheel and the keyboard stop at the fitted size.
+- **A cap on table size** so a sparse zone does not draw one table across the screen: a two-person
+  table's side stops at about 120 px, as a starting point the lane tunes by picture (my call on the
+  number; owner on the cap).
+- Zooming in stays up to four times the fit. Double-tap on the background returns to the fit, as
+  today.
+
+### 3. Swipe between zones (owner)
+
+- At the fitted size, a horizontal swipe on the map's background moves to the next or previous zone,
+  in the zone sheet's order, among the zones chosen for this device. It wraps at neither end.
+- While zoomed in, a drag on the background pans the map; a double-tap returns to the fit, and then
+  a swipe changes zone.
+- A swipe starting on a table never changes zone.
+- Swipe passes over All zones and counters; those are chosen from the zone sheet.
+- Small dots above the bottom bar show how many zones there are and which is open (my call), drawn
+  only with two or more zones.
+- The map slides with the finger and the next zone slides in; with reduced motion it changes at
+  once.
+- The List view is out of scope.
+
+### 4. Wide screens, All zones: every map small, beside the action list (owner)
+
+From the same width as today's switch (800 px):
+
+- All zones shows a grid of cards, one per zone chosen for this device: the zone's name, its status
+  badge as the zone sheet shows it ("Check the table 21 min"), and its map, small, live, in the
+  same table colours. Tapping a card opens that zone.
+- The action list (`floorJobs`, `apps/till/src/state/floor-jobs.ts:54`, as the List view draws it)
+  sits in a column at the end, about 340 px wide, grouped by zone (owner: "i would keep the action
+  list as well, but in a column on the right").
+- No count line on a card (owner: "not needed i think, you can see it").
+- Narrower than that, All zones stays as today.
+
+### 5. Picking a table up (owner)
+
+- The lane first measures, on the owner's phone and in Chromium, where the time goes between the
+  press and the table moving (today's hold is 500 ms; the owner feels at least a second), and fixes
+  what it finds.
+- With a mouse, a table moves as soon as it is dragged past the slop distance: no hold.
+- On touch, the hold drops to about 250 ms, and the table lifts visibly (its held look) the moment
+  the finger lands, so the hold feels immediate.
+- Who may move tables is unchanged.
+
+### 6. Joining by overlap (owner)
+
+- A table released so it covers more than about a quarter of another table's area asks to join
+  them; the other table shows the drop-target look from the moment that threshold is passed, not
+  when the finger reaches it. With several, the one it covers most wins.
+- Released with a smaller overlap, it settles at the nearest place beside the other without
+  overlapping. Tables never stay overlapped.
+- Tables placed edge to edge (today's 5 and 7) are untouched.
+
+### 7. The seats question (owner)
+
+- Heading "Join 5 and 7" for a join (Spanish "Unir 5 y 7"), with "How many seats?" under it; other
+  seat questions keep a heading naming their table.
+- The number large in the middle, with round − and + buttons of 64 px either side; tapping the
+  number still lets you type it.
+- Cancel and Join (or the action's own word) as two full-size buttons sharing the width.
+- A bottom sheet on a phone; a centred window about 400 px wide on a wide screen.
+- It starts at the number it suggests today.
+- **Every number stepper on the till** gets the large round − and + (owner said yes to the
+  recommendation: the till is used by touch, and a look is fixed in the shared piece). This is a
+  till-wide look of `wt-number-stepper`; the dashboard keeps its compact stepper. The lane posts a
+  picture of each till screen that has one.
+
+## Mock-ups
+
+Never committed. `~/waitron-campaign-shared/mockups/2026-12-01-floor-menu/`:
+
+- `floor-plan.html`: `#phone` (the map at its largest, with the zone dots), `#wide` (the same
+  layout on a wide screen), `#overview` (All zones: the cards and the action-list column). In
+  `#wide` table 5's label is drawn rotated, and in `#overview` the small maps are stretched to their
+  cards; both are slips in the drawing, not decisions.
+- `join-seats.html`: `#wide`, `#phone`.
+
+## Guides
+
+Update the English and Spanish guide passages on the floor's controls, zooming and joining tables,
+among them `apps/server/src/guide/en/table-service.md` near lines 1117-1121 (the bar and the wide
+handheld's header), and their Spanish twins.
+
+## Tests the build needs
+
+- Layout: the bottom bar at 390, 800 and 1280 px, on the handheld and till profiles; no zone chips.
+- Fit: the map box fills the space; the fitted scale is the largest that shows every table, capped;
+  pinch, wheel and keyboard cannot go below it.
+- Swipe: changes zone at the fit, pans when zoomed, never from a table, skips All zones and
+  counters, stops at each end; dots match.
+- Overview: one card per chosen zone, a tap opens it, the action list beside it.
+- Drag: a mouse drag moves at once; a touch hold lifts at once and moves after the shortened hold;
+  the measured delay is gone.
+- Join: the target from overlap above a quarter; below it the table settles beside, never
+  overlapping.
+- Seats: the new window in both layouts; the stepper's till look on every till screen with one.
