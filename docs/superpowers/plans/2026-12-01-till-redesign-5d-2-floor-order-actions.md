@@ -10,6 +10,8 @@ full-width outlined button. Use v1 for the sheet and i2 for Finish.
 - **Share the rows.** Extract the common controls from `apps/till/src/screens/table-party-menu.ts`
   for `widgets/table-details-sheet.ts`. Offer them for an open party with **Open the order** and
   `take-orders` (`canChangeToday`). Use the saved guest count, name and `billRequestOf` state.
+  Read allergy details when the sheet opens and share Order’s `allergySummary`. Show the Floor
+  warning flag while it reads or if it fails.
   Close through Floor’s existing dismissal and focus return so the hidden trigger never takes focus.
   Move `#detailsSheet`’s existing markup into `widgets/floor-table-menu.ts` to keep
   `screens/till-floor-screen.ts` within its cap. Keep seating, layout, Kitchen note, bill actions,
@@ -23,21 +25,22 @@ full-width outlined button. Use v1 for the sheet and i2 for Finish.
   name focus target and the existing editors, Move picker and Finish handler. Back and successful
   edits lead to Order, Move follows the party’s destination, and Finish goes back to Floor after
   closing. Keep Finish’s existing resolution when a direct close is refused.
-- **Bill requested.** Have `#onRequestBill` share an outcome-returning command with the Floor entry.
-  Send the selected on or off value and reuse the refresh and refusal handling. On acknowledgment,
-  return to Floor only if the same Order visit is current. Stay on Order for a refusal or a lost
-  answer. Order’s own switch keeps its navigation. Watcher decision, 30 November at 23:14.
+- **Bill requested.** Send directly from Floor with the displayed party id and revision. Share
+  Order’s `#partyRequest` and `#resend`, refresh Floor after the answer, and show refusals on Floor
+  as for Collected. The switch reflects the saved state. Watcher decision, 1 December at 02:05.
+- **File limits.** The 5d.1 base leaves 58 lines in `till-app.ts`. Put the Floor-specific bill action
+  state with Collected in `state/floor-job-actions.ts` and share the existing request from the app.
+  Move `#canPayFromFloor`’s existing eight-line check to the same module.
 
-**Differences for clearance.** Use Floor’s existing `hasAllergy` marker where v1 names an allergen.
-Named details stay on Order. Back from these editors leads to Order and its table name. Keep Floor’s
+Back from the editors leads to Order and its table name. Keep Floor’s
 existing Join and Split, which act on the live layout. A party at two unjoined tables can still
 reach party Split through **Open the order**. Finish uses its current direct close or resolution.
 
 **Verify.** Run each new case red and green. In `till-floor-screen.details.test.ts`, check row order,
 saved switch and read-only access. In `till-app-floor-job-list.test.ts`, start Allergies, Guests,
 Name and Move from Floor and check each reaches its existing editor or picker. Guests must work
-without payment permission. Check Back focus, a stale open, and Bill requested success, refusal and
-late answers. Cover a direct Finish and the unserved-dish resolution from Floor using the existing
+without payment permission. Check Back focus, a stale open, and that Bill requested stays on Floor with the saved state, reports a
+refusal there and reports an out-of-date party there. Cover a direct Finish and the unserved-dish resolution from Floor using the existing
 fixtures in `till-app-parties.test.ts` and `till-app-parties-closing.test.ts`. Rerun the existing
 Order menu and allergy-editor checks. Update both `{#floor-view}` guides, `docs/developers/design-system.md`
 and the 5d.2 backlog line. Run the changed suites, `guide-content.test.ts`, `scripts/guide-links.test.ts`
