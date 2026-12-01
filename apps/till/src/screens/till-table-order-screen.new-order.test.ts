@@ -5,7 +5,7 @@ import type { WtButton, WtDialog } from "@waitron/ui";
 import { DraftStore } from "../state/draft-sync.js";
 import { setLocale } from "../i18n/t.js";
 import type { TillBasket } from "../widgets/basket.js";
-import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { cleanupWidgets, tokenColour } from "../widgets/test-helpers.js";
 import {
   beer,
   flan,
@@ -596,7 +596,7 @@ describe("New order: compact rows", () => {
     expect(names).toEqual(["Select · Beer ×1", "Select · Beer ×2", "Select · Beer ×2 · No ice"]);
   });
 
-  it("turns the whole held row into its slot, not its selection box, and still moves it when dragged", async () => {
+  it("a held row is ticked and light blue, not its selection box outlined; the grip still moves it", async () => {
     const draft = new DraftStore();
     draft.loadFrom("draft", [
       { product: beer, quantity: "1", place: { kind: "fire" } },
@@ -607,16 +607,32 @@ describe("New order: compact rows", () => {
     const entry = row.closest<HTMLElement>(".entry")!;
     const select = root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!;
     expect(getComputedStyle(entry).outlineStyle).toBe("none");
-    await hold(row);
+    const at = await hold(row);
     await el.updateComplete;
     await basketOf(el, 1).updateComplete;
-    expect(getComputedStyle(entry).borderTopStyle).toBe("dashed");
+    expect(select.getAttribute("aria-checked")).toBe("true");
+    expect(getComputedStyle(entry).backgroundColor).toBe(
+      tokenColour(root(el), "--wt-color-surface-lifted"),
+    );
     expect(getComputedStyle(select).outlineStyle).toBe("none");
-    const at = point(group(el, "fire")!.querySelector<HTMLElement>("[data-draft-group-name]")!);
-    pointer(window, "pointermove", at);
-    await el.updateComplete;
     pointer(window, "pointerup", at);
     vi.useRealTimers();
+    row.click();
+    await el.updateComplete;
+    await basketOf(el, 1).updateComplete;
+    expect(select.getAttribute("aria-checked")).toBe("true");
+    expect(root(el).querySelector('[data-draft-grip="1"]')).toBeNull();
+    await userEvent.click(
+      root(el).querySelector("wt-selecting-header")!.shadowRoot!.querySelector("wt-button")!,
+    );
+    await el.updateComplete;
+    await basketOf(el, 1).updateComplete;
+    const grip = root(el).querySelector<HTMLElement>('[data-draft-grip="1"]')!;
+    const to = point(group(el, "fire")!.querySelector<HTMLElement>("[data-draft-group-name]")!);
+    pointer(grip, "pointerdown", point(grip));
+    pointer(window, "pointermove", to);
+    await el.updateComplete;
+    pointer(window, "pointerup", to);
     await el.updateComplete;
     expect(draft.lines[1]!.place).toEqual({ kind: "fire" });
   });
@@ -638,7 +654,7 @@ describe("New order: compact rows", () => {
     },
   );
 
-  it("moves a row pressed and dragged from the row itself, without opening its details", async () => {
+  it("a row pressed and moved from the row itself is ticked and does not move, opening nothing", async () => {
     const draft = new DraftStore();
     draft.loadFrom("draft", [
       { product: beer, quantity: "1", place: { kind: "fire" } },
@@ -655,11 +671,14 @@ describe("New order: compact rows", () => {
     row.click();
     vi.useRealTimers();
     await el.updateComplete;
-    expect(draft.lines[1]!.place).toEqual({ kind: "fire" });
+    expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 1 });
+    expect(root(el).querySelector('[data-draft-select="1"]')!.getAttribute("aria-checked")).toBe(
+      "true",
+    );
     expect(open).not.toHaveBeenCalled();
   });
 
-  it("opens the dish's details once on a long press of its row that does not move", async () => {
+  it("ticks the row once on a long press that does not move, opening nothing", async () => {
     const { el } = await wide();
     store(el).addProduct(beer, "1");
     const row = await rowOf(el, 0);
@@ -669,8 +688,11 @@ describe("New order: compact rows", () => {
     row.click();
     vi.useRealTimers();
     await basketOf(el, 0).updateComplete;
-    expect(open).toHaveBeenCalledTimes(1);
-    expect(pickerOf(el, 0)).not.toBeNull();
+    expect(open).not.toHaveBeenCalled();
+    expect(pickerOf(el, 0)).toBeNull();
+    expect(root(el).querySelector('[data-draft-select="0"]')!.getAttribute("aria-checked")).toBe(
+      "true",
+    );
   });
 
   const remove = (el: TillTableOrderScreen) =>

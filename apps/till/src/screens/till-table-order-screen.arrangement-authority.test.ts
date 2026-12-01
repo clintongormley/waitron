@@ -77,17 +77,11 @@ function pointer(target: EventTarget, type: string, at: { x: number; y: number }
 }
 async function prepare(el: TillTableOrderScreen, kind: "drag" | "move") {
   if (kind === "drag") {
-    const lead = q(el, '[data-draft-select="0"]');
-    const at = point(lead);
-    vi.useFakeTimers();
-    pointer(lead, "pointerdown", at);
-    await vi.advanceTimersByTimeAsync(500);
+    const grip = q(el, '[data-draft-grip="0"]');
+    pointer(grip, "pointerdown", point(grip));
     const target = point(q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
     pointer(window, "pointermove", target);
-    return () => {
-      pointer(window, "pointerup", target);
-      vi.useRealTimers();
-    };
+    return () => pointer(window, "pointerup", target);
   }
   await userEvent.click(q(el, '[data-draft-select="0"]'));
   await el.updateComplete;

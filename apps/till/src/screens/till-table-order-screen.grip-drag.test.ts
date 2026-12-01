@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtCourseHeading } from "@waitron/ui";
 import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
@@ -225,7 +225,7 @@ it("a screen taken out of the page mid-drag ends the drag, and put back, drags a
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 2 });
 });
 
-// The still-current check itself is tested once, by the held drag's matrix in the drag tests.
+// The still-current check itself is tested once, by the grip drag's matrix in the drag tests.
 it("a grip drag moves nothing when the screen turns busy before the drop", async () => {
   const { el, draft } = await open();
   const at = point(q(el, '[data-draft-select="2"]'));
@@ -307,7 +307,7 @@ it.each([
   [316, true],
   [314, false],
 ])(
-  "on a phone %i px wide, the lifted row shows its grip exactly when the row does",
+  "on a phone %i px wide, a row draws its grip, and lifts a copy showing it, only when wide enough",
   async (width, shown) => {
     await page.viewport(width, 800);
     const { el } = await open("");
@@ -320,10 +320,13 @@ it.each([
     const at = point(select);
     if (shown) await take(el, 1, at);
     else {
-      await hold(q(el, '[data-draft-select="1"]'));
+      await hold(row(el, 1).querySelector('[data-draft-row="1"]')!);
       pointer(window, "pointermove", at);
       vi.useRealTimers();
       await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("[data-draft-lift]")).toBeNull();
+      pointer(window, "pointercancel", at);
+      return;
     }
     const lift = q(el, "[data-draft-lift]");
     expect(lift.shadowRoot!.querySelector('wt-icon[name="column-grip"]')!.checkVisibility()).toBe(
@@ -333,7 +336,7 @@ it.each([
   },
 );
 
-it("on a phone under 315px wide, no grip is drawn and a held row still drags", async () => {
+it("on a phone under 315px wide, no grip is drawn, a held row is selected and does not move, and Move moves it", async () => {
   await page.viewport(314, 800);
   const { el, draft } = await open("");
   await showView(el, "order", { ifShown: true });
@@ -343,10 +346,21 @@ it("on a phone under 315px wide, no grip is drawn and a held row still drags", a
   q(el, '[data-draft-select="0"]').scrollIntoView({ block: "center" });
   const at = point(heading(el, "new:1"));
   expect(at.y).toBeLessThan(innerHeight);
-  await hold(q(el, '[data-draft-select="0"]'));
+  await hold(row(el, 0).querySelector('[data-draft-row="0"]')!);
   pointer(window, "pointermove", at);
   pointer(window, "pointerup", at);
   vi.useRealTimers();
+  await el.updateComplete;
+  expect(q(el, '[data-draft-select="0"]').getAttribute("aria-checked")).toBe("true");
+  expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
+  q(el, "wt-selecting-header").shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+  await el.updateComplete;
+  await baskets(el);
+  await userEvent.click(q(el, '[data-draft-select="0"]'));
+  await el.updateComplete;
+  await userEvent.click(q(el, "[data-draft-move]"));
+  await el.updateComplete;
+  await userEvent.click(q(el, '[data-draft-move-to="new:1"]'));
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
 });
 

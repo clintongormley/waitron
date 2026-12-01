@@ -393,23 +393,7 @@ function pointer(target: EventTarget, type: string, at: { x: number; y: number }
   );
 }
 
-it("holding a row opens its details without opening it in place", async () => {
-  const { el } = await open();
-  const at = point(row(el, 0));
-  vi.useFakeTimers();
-  pointer(row(el, 0), "pointerdown", at);
-  await vi.advanceTimersByTimeAsync(500);
-  pointer(window, "pointerup", at);
-  vi.useRealTimers();
-  await settled(el);
-  const details = picker(el, 0)!;
-  expect(details).not.toBeNull();
-  await details.updateComplete;
-  expect(details.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Beer");
-  expect(controls(el, 0)).toBeNull();
-});
-
-it("holding an open row opens its details and closes the row", async () => {
+it("holding an open row selects it and closes the row", async () => {
   const { el } = await open();
   await tapRow(el, 0);
   expect(row(el, 0).getAttribute("aria-expanded")).toBe("true");
@@ -420,17 +404,18 @@ it("holding an open row opens its details and closes the row", async () => {
   pointer(window, "pointerup", at);
   vi.useRealTimers();
   await settled(el);
-  expect(picker(el, 0)).not.toBeNull();
+  expect(
+    el.shadowRoot!.querySelector('[data-draft-select="0"]')!.getAttribute("aria-checked"),
+  ).toBe("true");
+  expect(picker(el, 0)).toBeNull();
   expect(row(el, 0).getAttribute("aria-expanded")).toBe("false");
   expect(controls(el, 0)).toBeNull();
 });
 
-it("dragging a row to another group opens nothing", async () => {
+it("dragging a row by its grip to another group opens nothing", async () => {
   const { el, draft } = await open();
-  const at = point(row(el, 0));
-  vi.useFakeTimers();
-  pointer(row(el, 0), "pointerdown", at);
-  await vi.advanceTimersByTimeAsync(500);
+  const grip = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-grip="0"]')!;
+  pointer(grip, "pointerdown", point(grip));
   const to = point(
     el.shadowRoot!.querySelector<HTMLElement>(
       '[data-draft-group="new:1"] [data-draft-group-name]',
@@ -439,7 +424,6 @@ it("dragging a row to another group opens nothing", async () => {
   pointer(window, "pointermove", to);
   await el.updateComplete;
   pointer(window, "pointerup", to);
-  vi.useRealTimers();
   await settled(el);
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
   expect(el.shadowRoot!.querySelector("[data-draft-open]")).toBeNull();

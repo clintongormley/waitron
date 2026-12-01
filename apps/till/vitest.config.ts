@@ -8,7 +8,6 @@ import { parkPointerCommands } from "@waitron/ui/src/vitest-park-pointer.js";
 import { pointerGestureCommands } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { probeOfflineNavigation } from "./test/offline-navigation.js";
 import { probeTillReload } from "./test/native-reload.js";
-import { holdDraftLine } from "./test/hold-draft-line.js";
 import { mousePressCommands } from "./test/mouse-press.js";
 import {
   startupEnginesFromEnv,
@@ -111,7 +110,6 @@ export default defineConfig({
       commands: {
         probeTillReload,
         probeOfflineNavigation,
-        holdDraftLine,
         ...mousePressCommands,
         emulateColorScheme,
         emulateForcedColors: async (context, forcedColors: "active" | "none" | null) => {

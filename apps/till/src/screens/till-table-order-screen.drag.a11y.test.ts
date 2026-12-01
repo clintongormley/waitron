@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -13,7 +13,8 @@ declare module "vitest/browser" {
   interface BrowserCommands {
     touchGesture: (gesture: TouchGesture) => Promise<void>;
     parkTouch: () => Promise<void>;
-    holdDraftLine: (selector: string, ready?: string) => Promise<void>;
+    mouseDownOn: (selector: string) => Promise<void>;
+    mouseUp: () => Promise<void>;
   }
 }
 
@@ -64,8 +65,7 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
         let activity = 0;
         host.addEventListener("pointerdown", () => activity++);
         await commands.touchGesture({
-          at: '[data-draft-select="0"]',
-          holdMs: 550,
+          at: '[data-draft-grip="0"]',
           moveTo: '[data-draft-group="new:1"] [data-draft-group-name]',
         });
         await el.updateComplete;
@@ -124,17 +124,26 @@ describe.each(["en", "es"] as const)("unsent gestures %s", (locale) => {
   });
 });
 
-it("a real held mouse press opens details without the release click selecting the row", async () => {
+it("a real held mouse press ticks the row once, and the release click does not untick it", async () => {
   const { el, draft } = await open("light");
   const lead = el.shadowRoot!.querySelector<HTMLElement>('[data-draft-select="0"]')!;
-  await commands.holdDraftLine('[data-draft-select="0"]', '.draft-row:has([data-draft-row="0"])');
+  await commands.mouseDownOn('[data-draft-row="0"]');
+  await vi.waitFor(() => expect(lead.getAttribute("aria-checked")).toBe("true"));
+  await commands.mouseUp();
+  await el.updateComplete;
   const basket = [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")].find((basket) =>
     basket.lineIndexes?.includes(0),
   )!;
   await basket.updateComplete;
   const picker = basket.shadowRoot!.querySelector<HTMLElement>("till-modifier-picker");
-  expect(picker).not.toBeNull();
-  expect(lead.getAttribute("aria-checked")).toBe("false");
+  expect(picker).toBeNull();
+  expect(lead.getAttribute("aria-checked")).toBe("true");
+  expect(
+    el
+      .shadowRoot!.querySelector("wt-selecting-header")!
+      .shadowRoot!.querySelector('[role="status"]')!
+      .textContent!.trim(),
+  ).toBe("2 selected");
   expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
 });
 
