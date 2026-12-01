@@ -330,9 +330,11 @@ export class SetupConnectScreen extends LitElement {
       handle === undefined && (answer.state === "waiting" || answer.state === "approved")
         ? { state: "elsewhere" }
         : answer;
-    if (shown.state === "waiting" || (shown.state === "ended" && shown.primaryUrl !== undefined)) {
-      this.primaryUrl = shown.primaryUrl;
-      this.#baseline = { primaryUrl: shown.primaryUrl };
+    const primaryUrl =
+      shown.state === "waiting" || shown.state === "ended" ? shown.primaryUrl : undefined;
+    if (primaryUrl !== undefined) {
+      this.primaryUrl = primaryUrl;
+      this.#baseline = { primaryUrl };
       this.#scope?.commit(this.#baseline);
     }
     this.#shownAt = performance.now();
