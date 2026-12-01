@@ -80,16 +80,41 @@ const lines = (el: TillTableDetailsSheet) =>
 
 describe("till-table-details-sheet", () => {
   it("uses the bill amount without a draft preview when Floor shows no draft", async () => {
-    const getDraftPreview = vi.fn();
+    const bill = { ...tabBill, total: "38.50", outstanding: "38.50" };
+    const getDraftPreview = vi.fn(async () => ({
+      billId: bill.workingOrderId,
+      billRevision: bill.revision,
+      total: "44.00",
+    }));
+    const savedParty = party({ outstanding: "36.50" });
     const el = await mount({
-      table: table({ ...seated, party: party({ outstanding: "36.50" }) }),
+      table: table({ ...seated, party: savedParty }),
       api: stubApi({
-        getPartyBills: async () => [{ ...tabBill, total: "38.50", outstanding: "38.50" }],
+        getPartyBills: async () => [bill],
         getDraftPreview,
       }),
     });
     await expect.poll(() => text(el, "[data-table-summary]")).toContain("€38.50");
     expect(getDraftPreview).not.toHaveBeenCalled();
+
+    el.table = table({
+      ...seated,
+      party: {
+        ...savedParty,
+        unsentDrafts: [
+          {
+            billId: bill.workingOrderId,
+            billNumber: 1,
+            ownerId: "clerk",
+            ownerName: "Cashier",
+            lineCount: 1,
+            savedAt: "2026-10-10T18:24:00.000Z",
+          },
+        ],
+      },
+    });
+    await expect.poll(() => text(el, "[data-table-summary]")).toContain("€44.00");
+    expect(getDraftPreview).toHaveBeenCalledOnce();
   });
 
   it("keeps the saved Floor amount when a draft price uses another bill revision", async () => {
@@ -119,6 +144,7 @@ describe("till-table-details-sheet", () => {
       api: stubApi({ getPartyBills: async () => [bill], getDraftPreview }),
     });
     await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledOnce());
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     await el.updateComplete;
     expect(text(el, "[data-table-summary]")).toContain("€38.50");
   });

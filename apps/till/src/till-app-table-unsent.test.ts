@@ -415,9 +415,11 @@ it.each([1, 2])(
       getTablesState: vi.fn().mockResolvedValue([seated]),
       listZones: vi.fn().mockResolvedValue([{ ...zone, hasPlan: true }]),
       getPartyBills: vi.fn(async () =>
-        count === 1 || bill.status === "settled"
+        count === 1
           ? [bill]
-          : [{ ...bill, unsentAmount: saved() ? "5.50" : undefined }, checkBill],
+          : bill.status === "settled"
+            ? [bill, { ...checkBill, status: "settled", outstanding: "0.00" }]
+            : [{ ...bill, unsentAmount: saved() ? "5.50" : undefined }, checkBill],
       ),
       getTabLines: vi.fn().mockResolvedValue({
         lines: [{ ...tabLine, unitPriceGross: bill.total }],
