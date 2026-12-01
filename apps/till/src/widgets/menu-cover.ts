@@ -54,7 +54,7 @@ export const menuCover = html`<div
 ></div>`;
 
 /** Takes a tap outside the menu cover, on the screen or around it, while the panel is open, so that
- * tap only closes the panel; a toast fixed above it still takes its own tap. */
+ * tap only closes the panel. */
 export const menuClearLayer = html`<div
     class="menu-clear-outside"
     data-menu-clear-outside

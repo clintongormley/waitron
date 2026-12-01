@@ -1592,8 +1592,7 @@ of what the window shows of the nearest box around the column that clips it
 (`data-menu-cover-to-foot`), whatever the column's own height: the Counter's column is only as tall
 as its tiles, inside a menu cell that scrolls, while a table's runs the screen's full height. Beside the order on a table, and on the Counter at till width, two clear
 layers sit under the cover, `[data-menu-clear]` over the
-screen and `[data-menu-clear-outside]` fixed over the window, so the first tap on Pay, on a table's top bar, on the shell's notices or on the Counter's shell header only closes the panel; a toast fixed
-over the page still takes its own tap. A wheel or a swipe over `[data-menu-clear]`, such as over a
+screen and `[data-menu-clear-outside]` fixed over the window, so the first tap on Pay, on a table's top bar, on the shell's notices or on the Counter's shell header only closes the panel. A wheel or a swipe over `[data-menu-clear]`, such as over a
 table's order or the Counter's basket, closes the panel and scrolls the nearest scrolling box under
 it, as the cover does the menu. Guards: `widgets/menu-switcher.test.ts`,
 `widgets/menu-switcher.a11y.test.ts`, `state/menu-period.test.ts`, and the "menu box's panel and
