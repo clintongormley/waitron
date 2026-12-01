@@ -107,6 +107,9 @@ export interface DraftRowView {
   opened: boolean;
   /** Held ready to drag: the row is outlined. */
   dragging: boolean;
+  /** While selecting, the box takes the grip's column and a ticked row is lifted. */
+  selecting?: boolean;
+  ticked?: boolean;
   disabled: boolean;
   below?: TemplateResult | typeof nothing;
   open: () => void;
@@ -189,6 +192,8 @@ export function draftRow(view: DraftRowView): TemplateResult {
       ?data-last-added=${view.lastAdded}
       ?data-open=${view.opened}
       ?data-draft-dragging=${view.dragging}
+      ?data-selecting=${view.selecting}
+      ?data-ticked=${view.ticked}
     >
       <slot class="draft-row-grip" name=${`grip-${index}`}></slot>
       <slot class="draft-row-lead" name=${`lead-${index}`}></slot>
@@ -262,6 +267,25 @@ export const draftRowStyles = css`
   }
   :host .order-lines > .entry.draft-row[data-last-added] {
     background: var(--wt-color-surface-lifted);
+  }
+  /* Selecting: the box in the grip's column, no lead column. */
+  :host .order-lines > .entry.draft-row[data-selecting] {
+    grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr) var(--wt-tap-min);
+  }
+  :host .order-lines > .entry.draft-row[data-ticked] {
+    background: var(--wt-color-surface-lifted);
+  }
+  :host .draft-row[data-selecting] > .draft-row-grip {
+    display: grid;
+  }
+  :host .draft-row[data-selecting] > .draft-row-lead {
+    display: none;
+  }
+  :host .draft-row[data-selecting] > .draft-row-open {
+    grid-column: 2;
+  }
+  :host .draft-row[data-selecting] > .draft-row-end {
+    grid-column: 3;
   }
   /* --wt-color-success text is under 4.5:1 on the lifted surface in light; the border keeps the green. */
   :host .draft-row[data-last-added] .diet-badge {
@@ -449,6 +473,16 @@ export const draftRowSlotStyles = css`
   }
   .draft-row-select {
     width: ${LEAD_WIDTH};
+  }
+  /* Selecting: the box 8 in from the row's start in the grip's column, as frame af 3 draws it. */
+  .draft-row-select[slot^="grip-"] {
+    width: ${GRIP_WIDTH};
+    justify-items: start;
+    padding-inline-start: var(--wt-space-2);
+  }
+  .draft-row-select[slot^="grip-"] .draft-select-box:not([data-ticked]),
+  .draft-family-header .draft-select-box:not([data-ticked]) {
+    border-color: var(--wt-color-border);
   }
   .draft-row-split {
     width: var(--wt-tap-min);

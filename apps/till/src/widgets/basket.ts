@@ -111,6 +111,8 @@ export class TillBasket extends LitElement {
   @property({ attribute: false }) counterBack?: () => void;
   @property({ attribute: false }) draggedLines?: readonly OrderLine[];
   @property({ attribute: false }) openedLine?: OrderLine;
+  /** The ticked lines while the screen is selecting; unset otherwise. */
+  @property({ attribute: false }) selectingLines?: readonly OrderLine[];
   @property({ type: Boolean }) readOnly = false;
   @property({ type: Boolean }) allowPickRemoval = false;
   @property({ attribute: false }) draftParent?: object;
@@ -645,9 +647,11 @@ export class TillBasket extends LitElement {
               coursePrice: this.coursePrices?.get(line),
               nutrition: this.#nutrition(line),
               extraNutrition: (extra) => this.#extraOwnNutrition(line, extra),
-              lastAdded: this.store.lastAdded === line,
+              lastAdded: this.selectingLines === undefined && this.store.lastAdded === line,
               opened: this.openedLine === line,
               dragging: this.draggedLines?.includes(line) ?? false,
+              selecting: this.selectingLines !== undefined,
+              ticked: this.selectingLines?.includes(line) ?? false,
               disabled: this.#rowBlocked(),
               below:
                 adjustable !== null && listed !== undefined

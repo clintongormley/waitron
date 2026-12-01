@@ -137,6 +137,9 @@ import {
 import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftDrag, placeInGap } from "./draft-drag.js";
+import { DraftSelecting, selectingHeaderStyles } from "./draft-selecting.js";
+import { OrderSelection } from "../state/order-selection.js";
+import "@waitron/ui/src/components/wt-selecting-header.js";
 import { draftNewCourse, draftNewCourseStyles } from "./draft-lift.js";
 import "../widgets/last-added.js";
 import "../widgets/drag-bin.js";
@@ -1214,6 +1217,7 @@ export class TillTableOrderScreen extends LitElement {
     `,
     segmentedOptionStyles,
     orderColumnStyles,
+    selectingHeaderStyles,
   ];
 
   /** The APP owns and reloads them. */
@@ -1829,7 +1833,7 @@ export class TillTableOrderScreen extends LitElement {
     this.#drag.end();
     this.#cancelAutomaticRouting();
     this.#routingChecked = undefined;
-    this.#selected = new WeakSet();
+    this.#selecting.end();
     this.#kept.clear();
     this.#routingRows = new WeakMap();
     this.draftMoveStore = null;
@@ -1852,7 +1856,7 @@ export class TillTableOrderScreen extends LitElement {
         if (store.editsLocked) {
           this.draftMoveStore = null;
           this.#draftMoveOpening = undefined;
-          this.#selected = new WeakSet();
+          this.#selecting.end();
         }
         this.#noteDraftStart(store);
         this.requestUpdate();
@@ -1991,7 +1995,7 @@ export class TillTableOrderScreen extends LitElement {
   }
   /** The draft lines the waiter checked, by the line's object identity, which a store keeps until the
    * line leaves it. */
-  #selected = new WeakSet<OrderLine>();
+  readonly #selected = new OrderSelection();
   readonly #openRow = new OpenDraftRow(
     this,
     () => this.groupCommandBusy,
@@ -2008,9 +2012,40 @@ export class TillTableOrderScreen extends LitElement {
     scope: () => this.#draftArrangementScope(),
     groups: () => this.#draftDragGroups(),
     heldGroup: (id) => this.groups.some((group) => group.id === id && group.state === "held"),
-    closeOpenRow: () => this.#openRow.close(),
     remove: (store, lines) => void this.#removeDraftLines(store, lines, false),
   });
+  readonly #selecting = new DraftSelecting(
+    this,
+    {
+      store: () => this.#draftStore,
+      canStart: (store) =>
+        this.isConnected &&
+        store === this.#draftStore &&
+        !store.editsLocked &&
+        !store.sending &&
+        !this.groupCommandBusy &&
+        !this.tablePayFirst &&
+        !this.#showingSetMenuBill,
+      closeOpenRow: () => this.#openRow.close(),
+    },
+    this.#selected,
+  );
+
+  /** Selecting ends when its rows can no longer be chosen from: a lock, the Menu view on a phone,
+   * the set-menu Bill view, or the ticked dishes gone. */
+  #endSelectingIfShut(): void {
+    if (!this.#selecting.active) return;
+    const store = this.#draftStore;
+    if (store !== null) this.#selected.prune(store.lines);
+    if (
+      store === null ||
+      store.editsLocked ||
+      this.#showingSetMenuBill ||
+      (!this.wide && this.view === "menu") ||
+      this.#selected.size === 0
+    )
+      this.#selecting.end();
+  }
 
   #draftArrangementScope(): string {
     const edit = this.billEdit;
@@ -2209,6 +2244,8 @@ export class TillTableOrderScreen extends LitElement {
       this.sentChangeRefused = null;
     if (this.sentChangeOvertaken !== this.sentLinePending) this.sentChangeOvertaken = null;
     this.#watchDraft();
+    if (changed.has("orderId") && this.#selecting.active) this.#selecting.end();
+    this.#endSelectingIfShut();
     this.#refreshKept();
     if (this.#drag.press !== undefined && !this.#drag.current()) this.#drag.end();
     const move = this.#draftMoveOpening;
@@ -2540,11 +2577,8 @@ export class TillTableOrderScreen extends LitElement {
     return new Set(lines.flatMap((line, index) => (this.#selected.has(line) ? [index] : [])));
   }
 
-  /** `requestUpdate` because {@link #selected} is a `WeakSet`, not a reactive property. */
   #toggleSelected(line: OrderLine): void {
-    if (this.#selected.has(line)) this.#selected.delete(line);
-    else this.#selected.add(line);
-    this.requestUpdate();
+    this.#selecting.toggle([line]);
   }
 
   refreshDraftRouting(store: WorkingOrderStore, sent: readonly OrderLine[]): void {
@@ -2870,7 +2904,8 @@ export class TillTableOrderScreen extends LitElement {
         aria-label=${t("table.title")}
       >
         ${this.embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
-        ${this.#orderTopBar(sheetUp, columns)}
+        ${this.#selectingHeader(draft)}
+        ${this.#selecting.active ? nothing : this.#orderTopBar(sheetUp, columns)}
         ${columns && this.#band.headScrolls ? nothing : this.#head(sheetUp, columns)}
         <div class="layout">
           ${
@@ -2899,17 +2934,21 @@ export class TillTableOrderScreen extends LitElement {
   #head(sheetUp: boolean, columns: boolean): HTMLElement {
     this.#headBox.inert = sheetUp;
     render(
-      html`<till-table-warning-band
-          .tables=${this.tables}
-          .party=${this.party}
-          .canSnoozeWarnings=${this.canSnoozeWarnings}
-        ></till-table-warning-band>
-        <div class="head-actions">
-          ${columns ? nothing : tableStatusNotice(this.tables, this.party)} ${this.#billControls()}
-          ${columns ? nothing : this.#headControls()}
-        </div>
-        ${sheetUp ? nothing : columns ? this.#printProblem() : this.#notices()}
-        ${this.#allergyHeading()}`,
+      html`${
+        this.#selecting.active
+          ? nothing
+          : html`<till-table-warning-band
+                .tables=${this.tables}
+                .party=${this.party}
+                .canSnoozeWarnings=${this.canSnoozeWarnings}
+              ></till-table-warning-band>
+              <div class="head-actions">
+                ${columns ? nothing : tableStatusNotice(this.tables, this.party)}
+                ${this.#billControls()} ${columns ? nothing : this.#headControls()}
+              </div>`
+      }
+      ${sheetUp ? nothing : columns ? this.#printProblem() : this.#notices()}
+      ${this.#allergyHeading()}`,
       this.#headBox,
       { host: this },
     );
@@ -2943,7 +2982,9 @@ export class TillTableOrderScreen extends LitElement {
    * at the order column's top (watcher, 2026-11-30); the rest of the head leads the rows and
    * scrolls with them. */
   #scrollingHead(): TemplateResult {
-    return html`<div class="order-lead">${this.#headControls()}</div>
+    return html`<div class="order-lead">
+        ${this.#selecting.active ? nothing : this.#headControls()}
+      </div>
       ${this.#notices(false)}`;
   }
 
@@ -3012,7 +3053,7 @@ export class TillTableOrderScreen extends LitElement {
     const barDue =
       draft !== null && !this.tablePayFirst && !this.#showingSetMenuBill && draft.lineCount > 0;
     const bar =
-      barDue && draft.lines.some((line) => this.#selected.has(line))
+      barDue && !this.#selecting.active && draft.lines.some((line) => this.#selected.has(line))
         ? this.#draftBar(draft)
         : nothing;
     return html`<div
@@ -4388,6 +4429,7 @@ export class TillTableOrderScreen extends LitElement {
                       .orderInFlight=${this.groupCommandBusy}
                       .openedLine=${this.#openRow.line(store)}
                       .draggedLines=${this.#drag.dragging ? this.#drag.press?.chosen : undefined}
+                      .selectingLines=${this.#selecting.active ? this.#selected.ticked(store.lines) : undefined}
                       stacked
                       .store=${store}
                       .revealAdded=${this.wide || this.view === "order"}
@@ -4429,10 +4471,24 @@ export class TillTableOrderScreen extends LitElement {
     const guest = this.#draftAllergyGuest(line);
     const marked = mark === nothing ? nothing : html`<span slot=${`mark-${index}`}>${mark}</span>`;
     if (store.editsLocked) return marked;
-    return html`${draftFamilyHeader(store, line, index, current, () => this.#foldDraftFamily(store, line))}
-      ${this.tablePayFirst ? nothing : draftGrip(index)}
+    const selecting = this.#selecting.active;
+    const family = store.splitFamily(line) ?? [];
+    return html`${draftFamilyHeader(
+        store,
+        line,
+        index,
+        current,
+        () => this.#foldDraftFamily(store, line),
+        selecting
+          ? {
+              ticked: family.every((member) => this.#selected.has(member)),
+              toggle: () => this.#selecting.toggle(family),
+            }
+          : undefined,
+      )}
+      ${this.tablePayFirst || selecting ? nothing : draftGrip(index)}
       <button
-        slot=${`lead-${index}`}
+        slot=${`${selecting ? "grip" : "lead"}-${index}`}
         type="button"
         class="draft-row-select"
         data-draft-select=${index}
@@ -4448,7 +4504,8 @@ export class TillTableOrderScreen extends LitElement {
       >
         ${draftSelectBox(selected)}
       </button>
-      ${marked} ${draftSplitArrow(line, index, current, () => this.#splitDraftLine(store, line))}
+      ${marked}
+      ${selecting ? nothing : draftSplitArrow(line, index, current, () => this.#splitDraftLine(store, line))}
       ${this.#openRow.controls(store, line, index, {
         allowed: this.#canEditDraftLine(store, line),
         run: () => void this.#removeDraftLines(store, [line]),
@@ -6643,6 +6700,23 @@ export class TillTableOrderScreen extends LitElement {
         draft.kitchenNote = event.detail.note;
       }}
     ></till-order-kitchen-note>`;
+  }
+
+  /** Mounted while the order shows, so its status region exists before the first count. */
+  #selectingHeader(store: WorkingOrderStore | null): TemplateResult {
+    const active = this.#selecting.active && store !== null;
+    const count = active
+      ? this.#selected.counts(
+          store.lines,
+          (line) => this.#canEditDraftLine(store, line),
+          (line) => this.#draftSendable(line),
+        ).selected
+      : 0;
+    return html`<wt-selecting-header
+      ?open=${active}
+      label=${active ? countText(count, "table.selected_count", "table.selected_count_one") : ""}
+      cancel-label=${t("action.cancel")}
+    ></wt-selecting-header>`;
   }
 
   #orderTopBar(inert: boolean, columns: boolean): TemplateResult {

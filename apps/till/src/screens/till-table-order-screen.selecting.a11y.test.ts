@@ -1,0 +1,59 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import type { WtSelectingHeader } from "@waitron/ui";
+import { DraftStore } from "../state/draft-sync.js";
+import type { TillBasket } from "../widgets/basket.js";
+import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import { setLocale } from "../i18n/t.js";
+import { baskets, hold, pointer } from "./till-table-order-screen.drag.test-helpers.js";
+import { beer, flan, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+
+afterEach(async () => {
+  vi.useRealTimers();
+  cleanupWidgets();
+  setLocale("en");
+  await page.viewport(1280, 900);
+});
+
+describe.each(["en", "es"] as const)("selecting new dishes %s", (locale) => {
+  describe.each(["light", "dark"] as const)("%s", (theme) => {
+    it.each([390, 1280])("is accessible while selecting at %i", async (width) => {
+      await page.viewport(width, 1000);
+      setLocale(locale);
+      const draft = new DraftStore();
+      draft.loadFrom("draft", [
+        { product: beer, quantity: "2", place: { kind: "fire" } },
+        { product: flan, quantity: "1", place: { kind: "new", slot: 1 } },
+      ]);
+      const { el, host } = await mountWidget<TillTableOrderScreen>(
+        "till-table-order-screen",
+        { draftStore: draft, products: [beer, flan], orderId: "wo-4" },
+        theme,
+      );
+      await resized(el);
+      await showView(el, "order", { ifShown: true });
+      await baskets(el);
+      const header = el.shadowRoot!.querySelector<WtSelectingHeader>("wt-selecting-header")!;
+      await header.updateComplete;
+      // Mounted, empty, before the first hold, so the first count is read out.
+      const region = header.shadowRoot!.querySelector('[role="status"]');
+      expect(region).not.toBeNull();
+      expect(region!.textContent!.trim()).toBe("");
+      const row = [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")]
+        .find((basket) => basket.lineIndexes?.includes(0))!
+        .shadowRoot!.querySelector<HTMLElement>('[data-draft-row="0"]')!;
+      const at = await hold(row);
+      pointer(window, "pointerup", at);
+      vi.useRealTimers();
+      row.click();
+      await el.updateComplete;
+      await baskets(el);
+      await header.updateComplete;
+      expect(header.open).toBe(true);
+      expect(header.shadowRoot!.querySelector('[role="status"]')).toBe(region);
+      expect(region!.textContent!.trim()).not.toBe("");
+      await expectNoA11yViolations(host);
+    });
+  });
+});

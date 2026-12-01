@@ -23,7 +23,6 @@ export interface DraftDragScreen {
   scope(): string;
   groups(): string;
   heldGroup(id: string): boolean;
-  closeOpenRow(): void;
   /** Removes the dishes dropped on the bin. */
   remove(store: WorkingOrderStore, lines: readonly OrderLine[]): void;
 }
@@ -38,7 +37,7 @@ export interface DraftPress {
   api: TillApi | undefined;
   scope: string;
   groups: string;
-  /** A press on the row's grip, which drags after SLOP_PX with no hold. */
+  /** A press on the row's grip, which drags after SLOP_PX with no hold; any other press only scrolls. */
   grip?: { pointerId: number; x: number; y: number };
 }
 
@@ -50,7 +49,7 @@ type DropTarget =
 
 const WINDOW_EVENTS = ["pointermove", "pointerup", "pointercancel"] as const;
 
-/** Taking a new dish by its grip, or holding its row or tick box, and dropping it elsewhere. */
+/** Taking a new dish by its grip and dropping it elsewhere. */
 export class DraftDrag implements ReactiveController {
   readonly #host: LitElement;
   readonly #screen: DraftDragScreen;
@@ -89,16 +88,6 @@ export class DraftDrag implements ReactiveController {
     this.#host.addEventListener("click", this.#draftClick, true);
     this.#host.addEventListener("keydown", this.#draftKey, true);
     this.#gestures = new Gestures(this.#host, {
-      holdStart: (at) => {
-        if (this.#press?.grip === undefined && this.current()) this.#begin(at);
-      },
-      holdDrag: (at) => {
-        if (this.#press?.grip === undefined && this.#dragging) this.#hover(at);
-      },
-      holdDrop: ({ x, y }) => {
-        if (this.#press?.grip === undefined) this.#dropDraft(x, y);
-      },
-      longPress: () => this.#openHeldDraftLine(),
       pan: ({ dy }) => this.#panDraft(dy),
       cancel: () => this.end(),
     });
@@ -331,18 +320,6 @@ export class DraftDrag implements ReactiveController {
       target.scrollTop -= dy;
       if (target.scrollTop !== before) break;
     }
-  }
-
-  #openHeldDraftLine(): void {
-    const press = this.#press;
-    if (press !== undefined && press.grip === undefined && this.current()) {
-      [...this.#host.renderRoot.querySelectorAll<TillBasket>("till-basket")]
-        .find((basket) => basket.lineIndexes?.includes(press.index))
-        ?.openLineDetails(press.store.lines[press.index]!);
-      this.#screen.closeOpenRow();
-      this.#suppressClick = true;
-    }
-    this.end();
   }
 
   #dropDraft(x: number, y: number): void {
