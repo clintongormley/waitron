@@ -1,14 +1,11 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { ifDefined } from "lit/directives/if-defined.js";
-import { live } from "lit/directives/live.js";
 import { cutoverForBusinessDay } from "@waitron/shared";
 import { codeOf, currentLocale } from "@waitron/dashboard-kit";
 import {
   baseStyles,
   bottomMessage,
   draftScopeFor,
-  FormFeedback,
   saveActionState,
   type DraftScope,
   type LeaveCoordinator,
@@ -16,14 +13,13 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-input.js";
 import { layerPaint, layerZonePaint, stepSpan } from "../day-paint.js";
 import { holidayDateName } from "../holiday-naming.js";
-import type { HolidayFact, LocalDate } from "../hours-types.js";
+import type { CalendarColour, HolidayFact, LocalDate } from "../hours-types.js";
 import { isLocalDate, rangeDates } from "../hours-rules.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { ServiceRange } from "../service-day.js";
-import type { SeasonDays } from "../opening-hours-calendar.js";
+import type { OpeningHoursMonth, SeasonDays } from "../opening-hours-calendar.js";
 import type { Paint } from "../paint-model.js";
 import {
   paintStretch,
@@ -63,15 +59,17 @@ import {
   formatDate,
   formatLongDate,
   formatMonthDay,
-  formatShortDate,
   formatWeekday,
 } from "./hours-view.js";
 import { t } from "./strings.js";
 import { clockChangeConflictText } from "./clock-change-conflict.js";
 import { refusalOf } from "./refusal.js";
-import { formatDateRuns, runsOf } from "./date-runs.js";
+import { formatDateRuns } from "./date-runs.js";
 import "./add-dates-calendar.js";
-import "./painter-frame.js";
+import { watchPainterPhone } from "./painter-frame.js";
+import { calendarTickStyles } from "./calendar-selection.js";
+import { seasonTints } from "./season-tint.js";
+import { specialDayDetails, specialDayDetailsStyles } from "./special-day-details.js";
 import "./paint-grid.js";
 
 type Model = OpeningHoursModel;
@@ -258,6 +256,8 @@ export class SpecialDayPainter extends LitElement {
     paintRowStyles,
     painterZonePickerStyles,
     segmentedStyles,
+    calendarTickStyles,
+    specialDayDetailsStyles,
     css`
       :host {
         display: contents;
@@ -318,77 +318,16 @@ export class SpecialDayPainter extends LitElement {
       p {
         margin: 0;
       }
-      p.label,
-      legend {
-        margin-block-end: var(--wt-space-1);
-        padding: 0;
-        font-weight: var(--wt-font-weight-medium);
-      }
-      fieldset {
-        margin: 0;
-        padding: 0;
-        border: 0;
-        min-width: 0;
-      }
-      ul {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-        margin: 0 0 var(--wt-space-2);
-        padding: 0;
-        list-style: none;
-      }
-      .chip {
-        display: inline-flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-        border: 1px solid var(--wt-color-palette-purple);
-        border-radius: var(--wt-radius-full);
-        padding-inline-start: var(--wt-space-3);
-      }
-      .chip button {
-        min-inline-size: var(--wt-tap-min);
-        min-block-size: var(--wt-tap-min);
-        border: 0;
-        border-radius: var(--wt-radius-full);
-        background: none;
-        color: var(--wt-color-text);
-        font: inherit;
-        cursor: pointer;
-      }
-      .chip button:focus-visible,
-      .tick input:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-      add-dates-calendar {
-        margin-block-start: var(--wt-space-2);
-      }
-      .segmented input:disabled + span {
-        color: var(--wt-color-text-muted);
-      }
-      .segmented input:checked:disabled + span {
-        background: var(--wt-color-border);
-        color: var(--wt-color-text);
-      }
-      .note,
       .notice {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
-      }
-      .note {
-        margin-block-start: var(--wt-space-2);
       }
       .empty {
         padding: var(--wt-space-4);
         color: var(--wt-color-text-muted);
       }
-      .error,
-      .required {
+      .error {
         color: var(--wt-color-danger);
-      }
-      .required {
-        margin-inline-start: var(--wt-space-1);
       }
       .closure-ticks {
         display: flex;
@@ -407,10 +346,6 @@ export class SpecialDayPainter extends LitElement {
         gap: var(--wt-space-1);
         min-block-size: var(--wt-tap-min);
         cursor: pointer;
-      }
-      .tick input {
-        margin: 0;
-        accent-color: var(--wt-color-primary);
       }
     `,
   ];
@@ -462,14 +397,15 @@ export class SpecialDayPainter extends LitElement {
   @state() private draft: Draft = blank([]);
   @state() private loading = false;
   @state() private loadFailed = false;
-  private readonly feedback = new FormFeedback(this);
   @state() private refused?: Refused;
   /** Edits a refresh dropped because what they belonged to is gone or inactive; shown beside Save. */
   @state() private notice = "";
   @state() private saving = false;
   @state() private adding = false;
   @state() private month = "";
-  @state() private taken: ReadonlyMap<LocalDate, string> = new Map();
+  @state() private monthRead?: OpeningHoursMonth;
+  @state() private detailsOpen?: boolean;
+  private readonly phone = watchPainterPhone(this);
   @state() private deleting?: { busy: boolean; message: string };
   /** The same-named special day offered before a new day on a public holiday, until answered. */
   @state() private offered?: { id: string; name: string };
@@ -548,7 +484,6 @@ export class SpecialDayPainter extends LitElement {
         restore: (value) => {
           this.draft = copyDraft(value);
           this.beforeClosed.clear();
-          this.feedback.reset();
           this.refused = undefined;
           this.notice = "";
         },
@@ -613,11 +548,11 @@ export class SpecialDayPainter extends LitElement {
     this.filling = undefined;
     this.seeded = key;
     this.saving = false;
-    this.feedback.reset();
     this.refused = undefined;
     this.notice = "";
     this.deleting = undefined;
     this.adding = false;
+    this.detailsOpen = undefined;
     this.offered = undefined;
     this.closeMonth();
     this.loadFailed = false;
@@ -946,7 +881,7 @@ export class SpecialDayPainter extends LitElement {
     return errors;
   }
   private blocked(): boolean {
-    return this.feedback.attempted && Object.keys(this.ownErrors()).length > 0;
+    return !this.draft.name.trim() || !this.draft.dates.length;
   }
 
   private async save() {
@@ -954,14 +889,10 @@ export class SpecialDayPainter extends LitElement {
       this.saving ||
       this.loading ||
       this.offered ||
+      this.blocked() ||
       saveActionState(this.scope, { savableAtOpen: this.savableAtOpen }).unchanged
     )
       return;
-    this.feedback.press();
-    if (this.blocked()) {
-      await this.feedback.focus(this.shadowRoot!);
-      return;
-    }
     const seed = this.seedToken;
     const model = this.model;
     this.offerToken = {};
@@ -1002,7 +933,6 @@ export class SpecialDayPainter extends LitElement {
     if (seed !== this.seedToken) return;
     this.specialDayId = detail.id;
     this.seeded = this.seedKey();
-    this.feedback.reset();
     this.adopt(detail, [], "", this.paintedSince(sent));
     const dropped = this.dropUnpaintable(model);
     this.dispatchEvent(
@@ -1165,17 +1095,11 @@ export class SpecialDayPainter extends LitElement {
   private showMonth(month: string) {
     this.closeMonth();
     this.month = month;
-    this.taken = new Map();
+    this.monthRead = undefined;
     this.stopMonth = this.api.watchMonth(
       month,
       (read) => {
-        this.taken = new Map(
-          read.days.flatMap(({ date, inMonth, specialDay }) =>
-            inMonth && specialDay && specialDay.id !== this.specialDayId
-              ? [[date, specialDay.name] as const]
-              : [],
-          ),
-        );
+        this.monthRead = read;
       },
       ignore,
       ignore,
@@ -1522,7 +1446,7 @@ export class SpecialDayPainter extends LitElement {
         html` <div slot=${`column-head-${date}`} class="closure-ticks">
           ${
             department && !zone
-              ? html`<label class="tick">
+              ? html`<label class="tick calendar-tick">
                   <input
                     type="checkbox"
                     name=${`closed.${date}`}
@@ -1534,7 +1458,7 @@ export class SpecialDayPainter extends LitElement {
                 >`
               : nothing
           }
-          <label class="tick venue-closed">
+          <label class="tick calendar-tick venue-closed">
             <input
               type="checkbox"
               name=${`venueClosed.${date}`}
@@ -1677,14 +1601,14 @@ export class SpecialDayPainter extends LitElement {
   }
   private message(): string {
     if (this.refused && this.refused.field !== "repeatsYearly") return this.refused.message;
-    if (this.blocked()) return t("prep.fix_fields");
+    if (this.scope?.isDirty() && this.blocked()) return t("prep.fix_fields");
     return this.loadFailed
       ? t("special.load_error")
       : bottomMessage(this.notice, this.vacated ? t("special.replacement_pending") : "");
   }
 
   private panel(locked: boolean) {
-    const errors = this.feedback.attempted ? this.ownErrors() : {};
+    const errors = this.scope?.isDirty() ? this.ownErrors() : {};
     const holidayDates = new Set(this.holidays.map(({ date }) => date));
     const onHoliday = this.draft.dates.some(({ date }) =>
       this.stored.has(date) ? this.stored.get(date) !== undefined : holidayDates.has(date),
@@ -1692,108 +1616,82 @@ export class SpecialDayPainter extends LitElement {
     const leap =
       this.draft.repeatsYearly && this.draft.dates.some(({ date }) => date.endsWith("-02-29"));
     const dates = this.draft.dates.map(({ date }) => date);
-    const years = new Set(dates.map((date) => date.slice(0, 4))).size > 1;
     const nameError =
       errors.name ?? (this.refused?.field === "name" ? (this.refused.mark ?? "") : "");
     const repeatRefusal =
       this.refused?.field === "repeatsYearly" ? this.refused.message : undefined;
-    const repeat = (value: boolean, label: "special.no" | "special.yes") =>
-      html`<label
-        ><input
-          type="radio"
-          name="repeatsYearly"
-          value=${value ? "yes" : "no"}
-          .checked=${live(this.draft.repeatsYearly === value)}
-          aria-describedby=${ifDefined(repeatRefusal ? "repeat-refusal" : undefined)}
-          ?disabled=${locked}
-          @change=${() => this.setRepeatsYearly(value)}
-        /><span>${t(label)}</span></label
-      >`;
+    const needsAttention = Boolean(
+      nameError || errors.dates || repeatRefusal || this.refused?.field === "dates",
+    );
+    const summary = [
+      this.draft.name.trim(),
+      formatDateRuns(dates),
+      this.draft.repeatsYearly ? t("special.every_year") : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
     return html`<section class="panel" data-test="panel">
       ${this.loading ? html`<p data-test="loading" role="status">${t("special.loading")}</p>` : nothing}
-      <wt-input
-        name="name"
-        label=${t("prep.name")}
-        required
-        .value=${this.draft.name}
-        .error=${nameError}
-        ?disabled=${locked}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          this.change({ ...this.draft, name: event.detail.value });
+      <wt-disclosure
+        .heading=${summary || t("special.edit")}
+        .open=${!this.phone.matches || needsAttention || (!this.loading && (this.detailsOpen ?? this.blocked()))}
+        ?has-error=${needsAttention}
+        @wt-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+          this.detailsOpen = event.detail.open;
         }}
-      ></wt-input>
-      <div>
-        <p class="label" id="dates-label">
-          ${t("special.dates")}<span class="required" data-required aria-hidden="true">*</span>
-        </p>
-        <ul aria-labelledby="dates-label">
-          ${runsOf(dates).map(([first, last]) => {
-            const span = (show: (date: LocalDate) => string) =>
-              first === last ? show(first) : `${show(first)} – ${show(last)}`;
-            return html`<li
-              class="chip"
-              data-test="date-chip"
-              data-date=${first}
-              data-dates=${dates.filter((date) => date >= first && date <= last).join(" ")}
-            >
-              <span data-test="date-label">${span((date) => formatShortDate(date, years))}</span>${
-                locked
-                  ? nothing
-                  : html`<button
-                      type="button"
-                      data-test="remove-date"
-                      aria-label=${format("special.remove_date", { date: span(formatLongDate) })}
-                      @click=${() => this.removeDates(first, last)}
-                    >
-                      ×
-                    </button>`
-              }
-            </li>`;
-          })}
-        </ul>
-        ${
-          errors.dates
-            ? html`<p class="error" role="alert" data-test="dates-error" data-error="dates">
-                ${errors.dates}
-              </p>`
-            : nothing
-        }
-        ${
-          locked
-            ? nothing
-            : html`<wt-button
-                data-test="add-dates"
-                variant="secondary"
-                aria-expanded=${this.adding ? "true" : "false"}
-                @click=${() => this.toggleAdding()}
-                >${t("special.add_dates")}</wt-button
-              >`
-        }
-        ${
-          this.adding && !locked
-            ? html`<add-dates-calendar
-                .month=${this.month}
-                .selected=${this.draft.dates.map(({ date }) => date)}
-                .taken=${this.taken}
-                @add-dates=${this.addDates}
-                @remove-dates=${this.removeChosen}
-                @month-change=${(event: CustomEvent<{ month: string }>) => {
-                  event.stopPropagation();
-                  this.showMonth(event.detail.month);
-                }}
-              ></add-dates-calendar>`
-            : nothing
-        }
-      </div>
-      <fieldset>
-        <legend>${t("special.every_year")}</legend>
-        <div class="segmented">${repeat(false, "special.no")}${repeat(true, "special.yes")}</div>
-        ${repeatRefusal ? html`<p id="repeat-refusal" class="error" role="alert" data-test="repeat-refusal">${repeatRefusal}</p>` : nothing}
-        ${onHoliday ? html`<p class="note" data-test="holiday-note">${t("special.holiday_note")}</p>` : nothing}
-        ${leap ? html`<p class="note" data-test="leap-note">${t("special.leap")}</p>` : nothing}
-      </fieldset>
+      >
+        ${specialDayDetails({
+          name: this.draft.name,
+          repeatsYearly: this.draft.repeatsYearly,
+          dates,
+          locked,
+          nameError,
+          datesError: errors.dates,
+          repeatRefusal,
+          onHoliday,
+          leap,
+          adding: this.adding,
+          calendar: this.adding && !locked ? this.dateCalendar(dates) : nothing,
+          setName: (name) => {
+            this.detailsOpen = true;
+            this.change({ ...this.draft, name });
+          },
+          removeDates: (first, last) => this.removeDates(first, last),
+          toggleAdding: () => this.toggleAdding(),
+          setRepeatsYearly: (value) => this.setRepeatsYearly(value),
+        })}
+      </wt-disclosure>
     </section>`;
+  }
+  private dateCalendar(dates: readonly LocalDate[]) {
+    const read = this.monthRead;
+    const seasons = seasonTints(read?.seasons ?? []);
+    const holidays = new Map<LocalDate, string>();
+    const tints = new Map<LocalDate, CalendarColour>();
+    const taken = new Map<LocalDate, string>();
+    for (const day of read?.days ?? []) {
+      if (!day.inMonth) continue;
+      const tint = day.seasonId && seasons.get(day.seasonId);
+      if (tint) tints.set(day.date, tint);
+      const holiday = holidayDateName(day.holidays, day.date, "", currentLocale());
+      if (holiday) holidays.set(day.date, holiday);
+      if (day.specialDay && day.specialDay.id !== this.specialDayId)
+        taken.set(day.date, day.specialDay.name);
+    }
+    return html`<add-dates-calendar
+      .month=${this.month}
+      .selected=${dates}
+      .taken=${taken}
+      .today=${read?.today ?? this.model.currentBusinessDay ?? undefined}
+      .holidays=${holidays}
+      .tints=${tints}
+      @add-dates=${this.addDates}
+      @remove-dates=${this.removeChosen}
+      @month-change=${(event: CustomEvent<{ month: string }>) => {
+        event.stopPropagation();
+        this.showMonth(event.detail.month);
+      }}
+    ></add-dates-calendar>`;
   }
   private offer(offered: { id: string; name: string }) {
     const name = offered.name;
@@ -1856,7 +1754,13 @@ export class SpecialDayPainter extends LitElement {
     const editable = !this.readOnly && !this.loading && !this.loadFailed;
     const locked = !editable || this.saving;
     const stored = this.specialDayId !== null && !this.loading && !this.loadFailed;
+    const dates = this.draft.dates.map(({ date }) => date);
+    const coverage = format(dates.length === 1 ? "special.covers_one" : "special.covers", {
+      count: String(dates.length),
+      dates: formatDateRuns(dates),
+    });
     return html`<painter-frame
+        phoneFooter
         .open=${this.open}
         .band=${"special"}
         .heading=${this.heading()}
@@ -1903,6 +1807,7 @@ export class SpecialDayPainter extends LitElement {
         }
         ${editable && !this.offered && this.draft.dates.length > 0 && this.department() ? paintKeyboardHint() : nothing}
         ${this.otherView ? painterViewSwitch(this.otherView, "hours", this.saving) : nothing}
+        ${editable && !this.offered && dates.length ? html`<p slot="coverage" data-test="covers" title=${coverage}>${coverage}</p>` : nothing}
         <div class="body">
           ${this.pickerFor()}
           <div class="edit-layout">

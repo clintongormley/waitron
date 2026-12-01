@@ -161,9 +161,9 @@ it("titles the painter '<season>: standard week' and says which weeks it edits, 
   expect(frame(painter).heading).toBe("Winter: standard week");
   expect(chip(painter, "season")!.textContent!.trim()).toBe("Winter · 1 Dec – 28 Feb");
   const covers = chip(painter, "covers")!;
-  expect(covers.getAttribute("slot")).toBe("row");
+  expect(covers.getAttribute("slot")).toBe("coverage");
   expect(covers.textContent!.trim()).toBe(
-    "Every week from 1 Dec to 28 Feb opens these hours, except on special days.",
+    "Changes every week from 1 Dec to 28 Feb for Restaurant.",
   );
   const probe = document.createElement("span");
   probe.style.color = "var(--wt-color-text-muted)";
@@ -171,9 +171,7 @@ it("titles the painter '<season>: standard week' and says which weeks it edits, 
   expect(getComputedStyle(covers).color, "muted").toBe(getComputedStyle(probe).color);
   probe.remove();
   const row = painter.shadowRoot!.querySelectorAll("[slot=row]");
-  expect([...row].indexOf(covers), "the line sits before the paint row").toBe(0);
   expect([...row].map((element) => element.getAttribute("data-test"))).toEqual([
-    "covers",
     "owner-picker",
     "paint-row",
   ]);
@@ -182,7 +180,7 @@ it("titles the painter '<season>: standard week' and says which weeks it edits, 
   const spanish = (await mount()).painter;
   expect(frame(spanish).heading).toBe("Winter: semana estándar");
   expect(chip(spanish, "covers")!.textContent!.trim()).toBe(
-    "Cada semana del 1 dic al 28 feb abre con este horario, salvo los días especiales.",
+    "Cambia todas las semanas del 1 dic al 28 feb para Restaurant.",
   );
 });
 
@@ -532,11 +530,12 @@ it("a live model refresh on an edited zone week takes another day's change and k
   expect(painter.edited()).toEqual({ departments: [], zones: ["z2"] });
 });
 
-it("+ New period saves the period on its own, keeps the painting and chooses the new period", async () => {
+it("Add period saves the period on its own, keeps the painting and chooses the new period", async () => {
   const { painter, writes } = await mount();
   chip(painter, "paint-p2")!.click();
   await settle(painter);
   await drag(painter, "3", 14 * 60, 17 * 60);
+  expect(chip(painter, "new-period")!.textContent!.trim()).toBe("Add period");
   chip(painter, "new-period")!.click();
   await settle(painter);
   const editor = painter.shadowRoot!.querySelector("period-dialog")!;
@@ -993,7 +992,11 @@ describe.each(["en", "es"] as const)("the bar (%s)", (locale) => {
         );
         const gridBox = grid(painter).getBoundingClientRect();
         expect(gridBox.top).toBeGreaterThan(ownerRows.getBoundingClientRect().bottom);
-        expect(gridBox.height + ownerRows.getBoundingClientRect().height).toBeGreaterThan(844 / 2);
+        const save = bar.querySelector('[data-test="save"]')!.getBoundingClientRect();
+        expect(save.top).toBeGreaterThanOrEqual(gridBox.bottom);
+        expect(gridBox.height + ownerRows.getBoundingClientRect().height).toBeGreaterThan(
+          body.clientHeight / 2,
+        );
       }
     } finally {
       await page.viewport(old[0]!, old[1]!);

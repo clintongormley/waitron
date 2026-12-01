@@ -107,6 +107,8 @@ const en = {
   "special.edit": "Edit special day",
   "special.loading": "Loading this special day…",
   "special.dates": "Dates",
+  "special.covers_one": "Changes 1 date: {dates}",
+  "special.covers": "Changes {count} dates: {dates}",
   "special.add_dates": "+ Add dates…",
   "special.remove_date": "Remove {date}",
   "special.no_dates": "Add dates to paint them.",
@@ -261,8 +263,8 @@ const en = {
   "painter.special_day": "{name}: special day, {dates}",
   "painter.special_day_undated": "{name}: special day",
   "painter.department_closed": "{department} closed all day",
-  "painter.week_covers":
-    "Every week from {from} to {to} opens these hours, except on special days.",
+  "painter.week_shows": "Every week from {from} to {to} opens these hours, except on special days.",
+  "painter.week_covers": "Changes every week from {from} to {to} for {owners}.",
   "painter.previous_season": "Previous season",
   "painter.next_season": "Next season",
   "painter.department": "Department",
@@ -275,7 +277,7 @@ const en = {
     "A zone opens with its department. Paint {closed} over the times this zone shuts early or opens late.",
   "painter.zone_shorter": "{zone}’s hours can only be shorter than {department}’s.",
   "painter.paint": "Paint:",
-  "painter.new_period": "+ New period",
+  "painter.new_period": "Add period",
   "painter.edit_period": "Edit {name}",
   "painter.hint": "Drag down a day to paint · drag over a block to replace it",
   "painter.keyboard_keys":
@@ -1232,6 +1234,8 @@ const es: Record<keyof typeof en, string> = {
   "special.edit": "Editar día especial",
   "special.loading": "Cargando este día especial…",
   "special.dates": "Fechas",
+  "special.covers_one": "Cambia 1 fecha: {dates}",
+  "special.covers": "Cambia {count} fechas: {dates}",
   "special.add_dates": "+ Añadir fechas…",
   "special.remove_date": "Quitar {date}",
   "special.no_dates": "Añade fechas para pintarlas.",
@@ -1389,8 +1393,9 @@ const es: Record<keyof typeof en, string> = {
   "painter.special_day": "{name}: día especial, {dates}",
   "painter.special_day_undated": "{name}: día especial",
   "painter.department_closed": "{department} cerrado todo el día",
-  "painter.week_covers":
+  "painter.week_shows":
     "Cada semana del {from} al {to} abre con este horario, salvo los días especiales.",
+  "painter.week_covers": "Cambia todas las semanas del {from} al {to} para {owners}.",
   "painter.previous_season": "Temporada anterior",
   "painter.next_season": "Temporada siguiente",
   "painter.department": "Departamento",
@@ -1403,7 +1408,7 @@ const es: Record<keyof typeof en, string> = {
     "Una zona abre con su departamento. Pinta {closed} en las horas en que cierra antes o abre más tarde.",
   "painter.zone_shorter": "El horario de {zone} solo puede ser más corto que el de {department}.",
   "painter.paint": "Pintar:",
-  "painter.new_period": "+ Nuevo periodo",
+  "painter.new_period": "Añadir periodo",
   "painter.edit_period": "Editar {name}",
   "painter.hint":
     "Arrastra hacia abajo en un día para pintar · arrastra sobre un bloque para sustituirlo",

@@ -30,6 +30,8 @@ En el editor del día especial, elige el departamento y marca **Cerrado** bajo l
 
 Para cerrar todos los departamentos, usa la casilla separada **Cerrar todo el establecimiento** bajo esa fecha. Desmárcala para cambiar el cierre de un departamento.
 
+En el móvil, pulsa el resumen encima de la cuadrícula para cambiar el nombre, las fechas o **Cada año**. Antes de guardar, revisa las fechas que aparecen encima de **Guardar**.
+
 Si un cierre de día completo impide cambiar la hora de inicio del día del establecimiento, desmarca los cierres indicados y guarda. Cambia la hora de inicio y vuelve a pintar los cierres.
 
 ## Pintar el cierre de una zona {#zone-closures}
@@ -78,6 +80,8 @@ Revisa los festivos después de cambiar la ciudad del local. Si eliges otra zona
 ## Edita las temporadas {#seasons}
 
 En **Calendario**, pulsa una temporada y elige **Poner horario** para editar su semana estándar. Elige **Editar nombre, color y fechas** para cambiar cuándo empieza. Antes de guardar, comprueba en la vista previa qué días seguirán otro horario.
+
+Usa **Añadir periodo** encima de la cuadrícula si necesitas un periodo nuevo. Revisa las semanas y los departamentos o zonas que aparecen encima de **Guardar**.
 
 Elige **+ Añadir temporada** para empezar una temporada con una copia del horario que ya se aplica en su fecha de inicio. Para quitar una temporada, elige **Eliminar** en su menú y comprueba qué horarios se perderán antes de confirmar.
 

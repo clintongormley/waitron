@@ -150,7 +150,13 @@ export function specialDayApi(writes: Write[] = [], answers: SpecialDayAnswers =
           return {
             days: (answers.taken ?? [])
               .filter(({ date }) => date.startsWith(month))
-              .map(({ date, id, name }) => ({ date, inMonth: true, specialDay: { id, name } })),
+              .map(({ date, id, name }) => ({
+                date,
+                inMonth: true,
+                seasonId: null,
+                holidays: [],
+                specialDay: { id, name },
+              })),
           };
         const model = answers.model?.() ?? painterModel();
         await answers.modelAfter?.();

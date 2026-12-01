@@ -1013,12 +1013,9 @@ describe("Save", () => {
   it("an empty name is marked beside the field and once beside Save, and nothing is sent", async () => {
     const { painter, writes } = await mount();
     await typeName(painter, "  ");
+    expect(saveButton(painter).disabled).toBe(true);
     saveButton(painter).click();
-    await settle(painter);
     expect(writes).toEqual([]);
-    await expect
-      .poll(() => painter.shadowRoot!.activeElement)
-      .toBe(painter.shadowRoot!.querySelector("wt-input[name=name]"));
     expect(
       painter.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-input[name=name]")!
         .error,
@@ -1046,16 +1043,17 @@ describe("Save", () => {
     expect(saveButton(painter).disabled).toBe(true);
   });
 
-  it("a successful save clears validation for the next edit", async () => {
+  it("a successful save clears the error and returns to a quiet Save", async () => {
     const { painter, writes } = await mount();
+    await typeName(painter, "");
+    expect(frame(painter).refusal).toBe("Correct the highlighted fields to continue.");
     await typeName(painter, "Renamed");
     await save(painter, writes);
-    await typeName(painter, "");
     expect(
       painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.error,
     ).toBe("");
     expect(frame(painter).refusal).toBe("");
-    expect(saveButton(painter).disabled).toBe(false);
+    expect(saveButton(painter).disabled).toBe(true);
   });
 
   it("no dates is marked under Dates", async () => {
@@ -1063,8 +1061,8 @@ describe("Save", () => {
     await typeName(painter, "Empty");
     part(painter, "remove-date")!.click();
     await settle(painter);
+    expect(saveButton(painter).disabled).toBe(true);
     saveButton(painter).click();
-    await settle(painter);
     expect(writes).toEqual([]);
     expect(part(painter, "dates-error")!.textContent!.trim()).toBe("Add at least one date.");
   });
@@ -1162,6 +1160,48 @@ it("at 390px the side panel sits above the dates and nothing scrolls sideways", 
     expect(scroller.scrollLeft).toBe(0);
   } finally {
     await page.viewport(old[0]!, old[1]!);
+  }
+});
+
+it("folds a stored day's details on a phone and opens them for a name refusal", async () => {
+  const previous = [window.innerWidth, window.innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const { painter, writes } = await mount({
+      days: { sd1: storedDay({ repeatsYearly: true }) },
+      answer: () => ({ code: "special_day.invalid", params: { field: "name" } }),
+    });
+    const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
+    expect(details?.open).toBe(false);
+    const button = details.shadowRoot!.querySelector("button")!;
+    const name = painter.shadowRoot!.querySelector("wt-input[name=name]")!;
+    expect(button.textContent).toContain("Christmas dinners · 14–⁠15 Dec, 25 Dec · Every year");
+    expect(lines(button.querySelector(".heading")!)).toHaveLength(1);
+    await expect.poll(() => name.checkVisibility()).toBe(false);
+    expect(part(painter, "covers")!.textContent!.trim()).toBe(
+      "Changes 3 dates: 14–⁠15 Dec, 25 Dec",
+    );
+    await userEvent.click(button);
+    await expect.poll(() => name.checkVisibility()).toBe(true);
+    await typeName(painter, "Dinner");
+    await userEvent.click(button);
+    await expect.poll(() => details.open).toBe(false);
+    await save(painter, writes);
+    expect(details.open).toBe(true);
+    expect(name.checkVisibility()).toBe(true);
+  } finally {
+    await page.viewport(...previous);
+  }
+});
+
+it("uses the Calendar tick box size for closing a department or the whole venue", async () => {
+  const { painter } = await mount();
+  for (const key of ["closed", "venueClosed"]) {
+    const input = painter.shadowRoot!.querySelector<HTMLInputElement>(
+      `input[name="${key}.2026-12-14"]`,
+    )!;
+    expect(input.getBoundingClientRect().width).toBe(18);
+    expect(input.closest("label")!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
 });
 

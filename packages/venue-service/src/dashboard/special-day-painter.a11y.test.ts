@@ -106,6 +106,9 @@ describe.each(["light", "dark"] as const)("special-day painter (%s)", (theme) =>
       await settle(painter);
     }
     if (state === "adding dates") {
+      const details = painter.shadowRoot!.querySelector("wt-disclosure")!;
+      if (!details.open) await userEvent.click(details.shadowRoot!.querySelector("button")!);
+      await expect.poll(() => part(painter, "add-dates")!.checkVisibility()).toBe(true);
       part(painter, "add-dates")!.click();
       await settle(painter);
       await painter.shadowRoot!.querySelector("add-dates-calendar")!.updateComplete;

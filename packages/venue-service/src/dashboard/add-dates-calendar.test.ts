@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { commands, userEvent } from "vitest/browser";
+import { applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { LocalDate } from "../hours-types.js";
 import type { AddDatesCalendar } from "./add-dates-calendar.js";
@@ -80,6 +81,32 @@ async function shiftClick(el: AddDatesCalendar, date: LocalDate) {
 }
 
 describe("Add-dates calendar", () => {
+  it("marks holidays and today inside the season without hiding a picked date", async () => {
+    const el = await mount({
+      today: "2026-12-25",
+      holidays: new Map([["2026-12-25", "Christmas Day"]]),
+      tints: new Map([
+        ["2026-12-24", "blue"],
+        ["2026-12-25", "blue"],
+      ]),
+      selected: ["2026-12-25"],
+    });
+    applyTokens(el);
+    const christmas = day(el, "2026-12-25");
+    expect(christmas.getAttribute("aria-current")).toBe("date");
+    expect(christmas.getAttribute("aria-label")).toContain("Christmas Day");
+    expect(christmas.getAttribute("aria-pressed")).toBe("true");
+    const selectedColour = getComputedStyle(christmas).color;
+    const eve = day(el, "2026-12-24");
+    expect(getComputedStyle(eve).backgroundColor).not.toBe(
+      getComputedStyle(day(el, "2026-12-23")).backgroundColor,
+    );
+    el.selected = [];
+    await el.updateComplete;
+    expect(getComputedStyle(christmas).color).not.toBe(getComputedStyle(eve).color);
+    expect(getComputedStyle(christmas).color).toBe(selectedColour);
+  });
+
   it("draws the month's dates under weekday headings from Monday, in English and Spanish", async () => {
     const el = await mount();
     expect(text(testId(el, "month"))).toBe("December 2026");

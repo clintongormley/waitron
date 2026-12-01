@@ -2,10 +2,11 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import { HOURS_RANGE_MAX_DAYS, type LocalDate } from "../hours-types.js";
+import { HOURS_RANGE_MAX_DAYS, type CalendarColour, type LocalDate } from "../hours-types.js";
 import { addDays, weekdayOf } from "../hours-rules.js";
 import { DayPicker } from "./day-picking.js";
 import { format, formatLongDate, formatMonthName, formatWeekday } from "./hours-view.js";
+import { seasonTintStyles } from "./season-tint.js";
 import { t } from "./strings.js";
 import { addMonths, FIRST_MONTH, LAST_MONTH } from "./calendar-grid.js";
 
@@ -35,6 +36,7 @@ function monthDates(month: string): LocalDate[] {
 export class AddDatesCalendar extends LitElement {
   static override styles = [
     baseStyles,
+    seasonTintStyles,
     css`
       :host {
         display: block;
@@ -83,6 +85,20 @@ export class AddDatesCalendar extends LitElement {
         font: inherit;
         cursor: pointer;
       }
+      td[data-tint] button {
+        background: var(--season-tint);
+        color: var(--season-on-tint);
+      }
+      td button[aria-current="date"] {
+        box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-primary);
+        background: var(--wt-color-surface);
+        color: var(--wt-color-primary-text);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      td[data-holiday] button {
+        color: var(--wt-color-holiday-text);
+        font-weight: var(--wt-font-weight-bold);
+      }
       td[data-taken] button,
       .mark {
         border-color: var(--wt-color-palette-purple);
@@ -103,6 +119,14 @@ export class AddDatesCalendar extends LitElement {
         border-color: var(--wt-color-primary);
         background: var(--wt-color-primary);
         color: var(--wt-color-on-primary);
+      }
+      td button[aria-current="date"][aria-pressed="true"] {
+        background: var(--wt-color-row-selected);
+        color: var(--wt-color-primary-text);
+      }
+      td[data-holiday] button[aria-pressed="true"] {
+        background: var(--wt-color-row-selected);
+        color: var(--wt-color-holiday-text);
       }
       td[data-picked] button {
         box-shadow: inset 0 0 0 var(--wt-field-line-width-active) var(--wt-color-primary);
@@ -149,6 +173,9 @@ export class AddDatesCalendar extends LitElement {
 
   /** The `YYYY-MM` shown; ‹ › step it and send `month-change`. */
   @property() month = "";
+  @property() today?: LocalDate;
+  @property({ attribute: false }) holidays: ReadonlyMap<LocalDate, string> = new Map();
+  @property({ attribute: false }) tints: ReadonlyMap<LocalDate, CalendarColour> = new Map();
   /** The dates the draft already holds, drawn chosen. */
   @property({ attribute: false }) selected: readonly LocalDate[] = [];
   /** Each date another special day holds, with that day's name. */
@@ -278,17 +305,25 @@ export class AddDatesCalendar extends LitElement {
 
   #cell(date: LocalDate, chosen: ReadonlySet<LocalDate>, stop: LocalDate, marking: boolean) {
     const holder = this.taken.get(date);
+    const holiday = this.holidays.get(date);
+    const today = date === this.today;
+    const name = [formatLongDate(date), holiday, holder, today ? t("hours.today") : ""]
+      .filter(Boolean)
+      .join(", ");
     return html`<td
       data-date=${date}
+      data-tint=${this.tints.get(date) ?? nothing}
+      ?data-holiday=${holiday !== undefined}
       ?data-taken=${holder !== undefined}
       ?data-picked=${marking && this.#picker.isPicked(date)}
     >
       <button
         type="button"
         tabindex=${date === stop ? 0 : -1}
-        aria-label=${holder ? `${formatLongDate(date)}, ${holder}` : formatLongDate(date)}
+        aria-label=${name}
+        aria-current=${today ? "date" : nothing}
         aria-pressed=${chosen.has(date) ? "true" : "false"}
-        title=${holder ?? nothing}
+        title=${holder ?? holiday ?? nothing}
         @focus=${() => {
           this.pointed = date;
         }}

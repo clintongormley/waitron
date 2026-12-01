@@ -1,4 +1,4 @@
-import { LitElement, css, html, nothing, unsafeCSS } from "lit";
+import { LitElement, css, html, nothing, unsafeCSS, type ReactiveControllerHost } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { CalendarColour } from "@waitron/shared";
 import {
@@ -13,6 +13,16 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import { SPECIAL_DAY_LINE, seasonTintStyles } from "./season-tint.js";
 import { t } from "./strings.js";
+
+export function watchPainterPhone(host: ReactiveControllerHost): MediaQueryList {
+  const query = matchMedia("(width < 720px)");
+  const update = () => host.requestUpdate();
+  host.addController({
+    hostConnected: () => query.addEventListener("change", update),
+    hostDisconnected: () => query.removeEventListener("change", update),
+  });
+  return query;
+}
 
 /** What the painter edits: a season's calendar colour, "special" for a special day, "" for none. */
 export type PainterBand = CalendarColour | "special" | "";
@@ -123,13 +133,41 @@ export class PainterFrame extends LitElement {
         display: flex;
         gap: var(--wt-space-2);
       }
-      .bar[data-actions] [data-test="save"] {
+      :is(.bar, .footer)[data-actions] [data-test="save"] {
         margin-inline-start: var(--wt-space-4);
+      }
+      .footer {
+        inline-size: 100%;
+        min-inline-size: 0;
+        display: flex;
+        flex-direction: column;
+        gap: var(--wt-space-2);
+      }
+      .footer .actions {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      .coverage::slotted(*) {
+        margin: 0;
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        text-align: end;
+        overflow-wrap: anywhere;
+      }
+      .footer .coverage::slotted(*) {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
       }
       .refusal {
         margin: var(--wt-space-2) 0 0;
         text-align: end;
         color: var(--wt-color-danger);
+        overflow-wrap: anywhere;
+      }
+      .footer .refusal {
+        margin: 0;
       }
       .row {
         flex: none;
@@ -161,6 +199,9 @@ export class PainterFrame extends LitElement {
   @property() band: PainterBand = "";
   /** Nothing can be changed, so only ✕ is offered. */
   @property({ type: Boolean }) readOnly = false;
+  @property({ type: Boolean }) phoneFooter = false;
+
+  private readonly phone = watchPainterPhone(this);
 
   /** The `actions` slot holds something, which takes the heading's room on a phone. */
   @state() private hasActions = false;
@@ -185,8 +226,43 @@ export class PainterFrame extends LitElement {
     this.dispatchEvent(new CustomEvent("painter-save", { bubbles: true, composed: true }));
   }
 
-  override render() {
+  private actions() {
+    if (this.readOnly) return nothing;
     const action = saveActionState({ isDirty: () => this.dirty });
+    return html`<div class="actions">
+      <wt-button
+        data-test="cancel"
+        variant="secondary"
+        ?disabled=${this.busy}
+        @click=${() => this.close("cancel")}
+        >${t("hours.cancel")}</wt-button
+      >
+      <slot
+        name="actions"
+        @slotchange=${(event: Event) => {
+          this.hasActions = (event.target as HTMLSlotElement).assignedElements().length > 0;
+        }}
+      ></slot>
+      <wt-button
+        data-test="save"
+        variant=${action.variant}
+        ?disabled=${action.unchanged}
+        ?loading=${this.busy}
+        @click=${() => this.save()}
+        >${t("hours.save")}</wt-button
+      >
+    </div>`;
+  }
+
+  private refusalMessage() {
+    return this.refusal
+      ? html`<p class="refusal" role="alert" data-error>${this.refusal}</p>`
+      : nothing;
+  }
+
+  override render() {
+    const footer = this.phoneFooter && this.phone.matches && !this.readOnly;
+    const coverage = html`<slot class="coverage" name="coverage"></slot>`;
     return html`<wt-modal
       size="full"
       .open=${this.open}
@@ -212,7 +288,8 @@ export class PainterFrame extends LitElement {
                 ></div>`
               : nothing
           }
-          <div class="bar" ?data-actions=${this.hasActions && !this.readOnly}>
+          ${footer ? nothing : coverage}
+          <div class="bar" ?data-actions=${!footer && this.hasActions && !this.readOnly}>
             <wt-button
               class="close"
               data-test="dismiss"
@@ -225,45 +302,21 @@ export class PainterFrame extends LitElement {
             <h2>${this.heading}</h2>
             <div class="picker"><slot name="picker"></slot></div>
             <div class="link"><slot name="link"></slot></div>
-            ${
-              this.readOnly
-                ? nothing
-                : html`<div class="actions">
-                    <wt-button
-                      data-test="cancel"
-                      variant="secondary"
-                      ?disabled=${this.busy}
-                      @click=${() => this.close("cancel")}
-                      >${t("hours.cancel")}</wt-button
-                    >
-                    <slot
-                      name="actions"
-                      @slotchange=${(event: Event) => {
-                        this.hasActions =
-                          (event.target as HTMLSlotElement).assignedElements().length > 0;
-                      }}
-                    ></slot>
-                    <wt-button
-                      data-test="save"
-                      variant=${action.variant}
-                      ?disabled=${action.unchanged}
-                      ?loading=${this.busy}
-                      @click=${() => this.save()}
-                      >${t("hours.save")}</wt-button
-                    >
-                  </div>`
-            }
+            ${footer ? nothing : this.actions()}
           </div>
           <slot name="hint"></slot>
-          ${
-            this.refusal
-              ? html`<p class="refusal" role="alert" data-error>${this.refusal}</p>`
-              : nothing
-          }
+          ${footer ? nothing : this.refusalMessage()}
         </header>
         <div class="row"><slot name="row"></slot></div>
         <div class="content"><slot></slot></div>
       </div>
+      ${
+        footer
+          ? html`<div class="footer" slot="footer" ?data-actions=${this.hasActions}>
+              ${coverage}${this.refusalMessage()}${this.actions()}
+            </div>`
+          : nothing
+      }
     </wt-modal>`;
   }
 }
