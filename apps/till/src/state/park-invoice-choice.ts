@@ -1,6 +1,7 @@
 import { compareDecimal, decimal, type Decimal } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.js";
+import type { storedInvoiceOf } from "./bill-state.js";
 import type { CounterError } from "./counter-error.js";
 import type { WorkingOrderStore } from "./working-order.js";
 import { definitelyRefused } from "./write-answer.js";
@@ -72,7 +73,7 @@ export class OverLimitChoice {
       choice: HeldInvoiceChoice | undefined;
       limit: string | null;
       /** What the box held when the basket's order was last read. */
-      stored: (BoxInvoice & { orderId: string }) | undefined;
+      stored: ReturnType<typeof storedInvoiceOf> | undefined;
     },
   ) {}
 
