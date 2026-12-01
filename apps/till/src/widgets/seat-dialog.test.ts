@@ -125,29 +125,38 @@ it.each(["Back", "Escape"])(
   },
 );
 
-it("refuses a name over 40 characters beside its field and seats after correction", async () => {
-  const el = await mountDialog();
-  const seen = details(el);
-  await userEvent.click(count(el, "3"));
-  const input = await name(el, "a".repeat(41));
-  expect(input.maxLength).toBe(40);
-  expect(seat(el).disabled).toBe(false);
-  await userEvent.click(seat(el));
-  await expect.poll(() => field(el).shadowRoot!.activeElement).toBe(input);
-  expect(field(el).error).toBe(t("table.name_too_long"));
-  expect(el.renderRoot.querySelector(".form-message")?.textContent?.trim()).toBe(
-    t("form.fix_fields"),
-  );
-  expect(seat(el).disabled).toBe(true);
-  expect(seen).toEqual([]);
+it.each([3, 12])(
+  "refuses a long name when seating %i guests and seats after correction",
+  async (guests) => {
+    const el = await mountDialog();
+    const seen = details(el);
+    if (guests === 12) {
+      await userEvent.click(count(el, "more"));
+      await userEvent.keyboard("12");
+    } else await userEvent.click(count(el, "3"));
+    const input = await name(el, "a".repeat(41));
+    expect(input.maxLength).toBe(40);
+    expect(seat(el).disabled).toBe(false);
+    await userEvent.click(seat(el));
+    await expect.poll(() => field(el).shadowRoot!.activeElement).toBe(input);
+    expect(field(el).error).toBe(t("table.name_too_long"));
+    expect(el.renderRoot.querySelector(".form-message")?.textContent?.trim()).toBe(
+      t("form.fix_fields"),
+    );
+    expect(seat(el).disabled).toBe(true);
+    expect(seen).toEqual([]);
+    expect(el.renderRoot.querySelector("till-numeric-pad")?.value).toBe(
+      guests === 12 ? "12" : undefined,
+    );
 
-  await name(el, " ");
-  expect(field(el).error).toBe("");
-  input.dispatchEvent(
-    new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
-  );
-  expect(seen).toEqual([{ guestCount: 3 }]);
-});
+    await name(el, " ");
+    expect(field(el).error).toBe("");
+    input.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
+    );
+    expect(seen).toEqual([{ guestCount: guests }]);
+  },
+);
 
 it("keeps the name field and Seat lined up with the choices at tablet width", async () => {
   const previous = { width: innerWidth, height: innerHeight };
