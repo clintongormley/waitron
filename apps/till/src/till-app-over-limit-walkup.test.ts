@@ -78,6 +78,8 @@ interface Stored {
   revision: number;
   lines: { menuItemId: string; quantity: string }[];
   recipient: { legalName: string; taxId: string; address: string; countryCode: string } | null;
+  /** The order's kitchen note and its own revision; none and 0 when absent. */
+  note?: { note: string | null; revision: number };
 }
 
 const priceOf = (menuItemId: string) =>
@@ -88,7 +90,9 @@ const over = { code: "sale.total_exceeds_simplified_limit", limit: LIMIT, status
 
 /** The box's side: a park, an update and a choice save each refused as the box refuses them (an
  * update of a simplified order over the limit only when it raises the total). A park of an order
- * it already holds answers that order as a replay and ignores the new body. */
+ * it already holds answers that order as a replay and ignores the new body. The kitchen note keeps
+ * its own revision, which a note save checks with the order's revision and leaves the order's
+ * alone (`setOrderKitchenNote`, `apps/server/src/order-kitchen-note.ts`). */
 function fakeBox(held?: Stored) {
   const orders = new Map<string, Stored>(held === undefined ? [] : [[held.id, held]]);
   let lostAnswers = 0;
@@ -113,6 +117,11 @@ function fakeBox(held?: Stored) {
       },
     };
   };
+  const noteOf = (id: string) => {
+    const order = orders.get(id)!;
+    const { note, revision } = order.note ?? { note: null, revision: 0 };
+    return { scope: { workingOrderId: id }, note, revision, ownerRevision: order.revision };
+  };
   const box = {
     orders,
     loseNextAnswer: () => lostAnswers++,
@@ -133,6 +142,7 @@ function fakeBox(held?: Stored) {
         async (request: {
           id: string;
           lines: { menuItemId: string; quantity: string }[];
+          kitchenNote?: string;
           invoiceChoice?: { recipient: NonNullable<Stored["recipient"]> };
         }) => {
           const replayed = orders.has(request.id);
@@ -144,6 +154,9 @@ function fakeBox(held?: Stored) {
               revision: 0,
               lines: request.lines.map(({ menuItemId, quantity }) => ({ menuItemId, quantity })),
               recipient: request.invoiceChoice?.recipient ?? null,
+              ...(request.kitchenNote === undefined
+                ? {}
+                : { note: { note: request.kitchenNote, revision: 1 } }),
             });
           }
           if (lostAnswers > 0) {
@@ -202,10 +215,32 @@ function fakeBox(held?: Stored) {
           revision: order.revision,
           label: null,
           expectedEdit: null,
-          kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
+          kitchenNote: noteOf(id),
           lines: order.lines.map(dishOf),
         };
       }),
+      getKitchenNote: vi.fn(async ({ workingOrderId }: { workingOrderId: string }) =>
+        noteOf(workingOrderId),
+      ),
+      setKitchenNote: vi.fn(
+        async (
+          { workingOrderId }: { workingOrderId: string },
+          request: {
+            expectedNoteRevision: number;
+            expectedOrderRevision: number;
+            note: string | null;
+          },
+        ) => {
+          const order = orders.get(workingOrderId)!;
+          if (request.expectedOrderRevision !== order.revision) throw outOfDate;
+          const current = noteOf(workingOrderId);
+          if (request.expectedNoteRevision !== current.revision)
+            throw { code: "kitchen_note.out_of_date", status: 409 };
+          if (request.note !== current.note)
+            order.note = { note: request.note, revision: current.revision + 1 };
+          return noteOf(workingOrderId);
+        },
+      ),
       getTabLines: vi.fn(async (id: string) => {
         const order = orders.get(id)!;
         return {
@@ -852,6 +887,126 @@ describe("a park pressed again after its answer was lost", () => {
     expect(counter(el).store.lineCount).toBe(0);
     expect(banner(el)).toBeNull();
   });
+
+  it.each(["Pay", "Hold", "Send"] as const)(
+    "%s, after another till changed the order since, saves nothing over that change, shows the box's order and says so",
+    async (action) => {
+      const { box, placeOrder, api } = sendingBox();
+      const el = await mount(action === "Send" ? { api } : box);
+      await tap(el, small);
+      box.loseNextAnswer();
+      await press(el, action);
+      const [order] = [...box.orders.values()];
+      order!.lines = [{ menuItemId: `offer-${small.id}`, quantity: "3.000" }];
+      order!.revision = 1;
+      await tap(el, small);
+      expect(counter(el).store.total).toBe("10.00");
+
+      await press(el, action);
+
+      expect(box.api.updateWorkingOrder).not.toHaveBeenCalled();
+      expect(order!.lines).toEqual([{ menuItemId: `offer-${small.id}`, quantity: "3.000" }]);
+      expect(banner(el)!.textContent).toContain(t("held.changed_elsewhere"));
+      expect(counter(el).store.id).toBe(order!.id);
+      expect(counter(el).store.total).toBe("15.00");
+      expect(payDialog(el)).toBeNull();
+      expect(placeOrder).not.toHaveBeenCalled();
+    },
+  );
+
+  it("Hold refuses edits to the basket while it reads the order the replay named", async () => {
+    const box = fakeBox();
+    const el = await mount(box);
+    await tap(el, small);
+    box.loseNextAnswer();
+    await press(el, "Hold");
+    await tap(el, small);
+    const read = box.api.retrieveWorkingOrder.getMockImplementation()!;
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    box.api.retrieveWorkingOrder.mockImplementationOnce(async (id: string) => {
+      await held;
+      return read(id);
+    });
+
+    emit(counter(el), "park-order", {});
+    await vi.waitFor(() => expect(box.api.retrieveWorkingOrder).toHaveBeenCalledTimes(1));
+    expect(counter(el).store.editsLocked).toBe(true);
+    release();
+    await flush(el, 6);
+
+    expect(totalOf([...box.orders.values()][0]!.lines)).toBe(10);
+    expect(counter(el).store.lineCount).toBe(0);
+    expect(counter(el).store.editsLocked).toBe(false);
+  });
+
+  /** Parks a Tea with the kitchen note `first`, the answer lost, then adds a Tea. */
+  async function lostParkWithNote(first: string | null) {
+    const box = fakeBox();
+    const el = await mount(box);
+    await tap(el, small);
+    counter(el).store.kitchenNote = first;
+    box.loseNextAnswer();
+    await press(el, "Hold");
+    await tap(el, small);
+    return { box, el, order: [...box.orders.values()][0]! };
+  }
+
+  it("Hold saves the basket's changed kitchen note at the box's note revision, then the item added since", async () => {
+    const { box, el, order } = await lostParkWithNote("Together");
+    expect(order.note).toEqual({ note: "Together", revision: 1 });
+    counter(el).store.kitchenNote = "Separately";
+
+    await press(el, "Hold");
+
+    expect(box.api.setKitchenNote).toHaveBeenCalledTimes(1);
+    expect(box.api.setKitchenNote.mock.calls[0]![1]).toMatchObject({
+      expectedNoteRevision: 1,
+      expectedOrderRevision: 0,
+      note: "Separately",
+    });
+    expect(box.api.updateWorkingOrder).toHaveBeenCalledTimes(1);
+    expect(box.api.setKitchenNote.mock.invocationCallOrder[0]!).toBeLessThan(
+      box.api.updateWorkingOrder.mock.invocationCallOrder[0]!,
+    );
+    expect(order.note).toEqual({ note: "Separately", revision: 2 });
+    expect(totalOf(order.lines)).toBe(10);
+    expect(counter(el).store.lineCount).toBe(0);
+    expect(banner(el)).toBeNull();
+  });
+
+  it("Hold with the kitchen note unchanged saves no note, only the item added since", async () => {
+    const { box, el, order } = await lostParkWithNote("Together");
+
+    await press(el, "Hold");
+
+    expect(box.api.setKitchenNote).not.toHaveBeenCalled();
+    expect(box.api.updateWorkingOrder).toHaveBeenCalledTimes(1);
+    expect(order.note).toEqual({ note: "Together", revision: 1 });
+    expect(totalOf(order.lines)).toBe(10);
+    expect(counter(el).store.lineCount).toBe(0);
+    expect(banner(el)).toBeNull();
+  });
+
+  it.each([
+    ["Together", { note: "No onions", revision: 2 }],
+    [null, { note: "No onions", revision: 1 }],
+  ] as const)(
+    "after another till changed only the kitchen note the park left as %j, Hold saves nothing over it and says so",
+    async (first, theirs) => {
+      const { box, el, order } = await lostParkWithNote(first);
+      order.note = { ...theirs };
+
+      await press(el, "Hold");
+
+      expect(box.api.setKitchenNote).not.toHaveBeenCalled();
+      expect(box.api.updateWorkingOrder).not.toHaveBeenCalled();
+      expect(order.note).toEqual(theirs);
+      expect(banner(el)!.textContent).toContain(t("held.changed_elsewhere"));
+      expect(counter(el).store.kitchenNote).toBe("No onions");
+      expect(counter(el).store.total).toBe("5.00");
+    },
+  );
 });
 
 describe("a recalled simplified order over the limit", () => {

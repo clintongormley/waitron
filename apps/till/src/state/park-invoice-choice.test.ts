@@ -130,6 +130,45 @@ describe("OverLimitChoice.park", () => {
     expect((await parks.park(api, request(store))).behind).toBe(true);
   });
 
+  it("takes the box's kitchen note as a park left it only when never written, or written once with the note of a park that may have opened the order", async () => {
+    const store = overLimitBasket();
+    const parks = new OverLimitChoice(store, () => ({
+      choice: undefined,
+      limit: null,
+      stored: undefined,
+    }));
+    const lost = new TypeError("Failed to fetch");
+    const api = { parkOrder: vi.fn().mockRejectedValue(lost) } as unknown as TillApi;
+    expect(parks.keptOpeningNote(store.id, { note: null, revision: 0 })).toBe(true);
+    expect(parks.keptOpeningNote(store.id, { note: "First", revision: 1 })).toBe(false);
+
+    await expect(parks.park(api, { ...request(store), kitchenNote: "First" })).rejects.toBe(lost);
+    await expect(parks.park(api, { ...request(store), kitchenNote: "Second" })).rejects.toBe(lost);
+
+    expect(parks.keptOpeningNote(store.id, { note: "First", revision: 1 })).toBe(true);
+    expect(parks.keptOpeningNote(store.id, { note: "Second", revision: 1 })).toBe(true);
+    expect(parks.keptOpeningNote(store.id, { note: "Another", revision: 1 })).toBe(false);
+    expect(parks.keptOpeningNote(store.id, { note: null, revision: 1 })).toBe(false);
+    expect(parks.keptOpeningNote(store.id, { note: "First", revision: 2 })).toBe(false);
+    expect(parks.keptOpeningNote("another-order", { note: "First", revision: 1 })).toBe(false);
+  });
+
+  it("takes no note from a park refused outright, which opened nothing", async () => {
+    const store = overLimitBasket();
+    const parks = new OverLimitChoice(store, () => ({
+      choice: undefined,
+      limit: null,
+      stored: undefined,
+    }));
+    const parkOrder = vi.fn().mockRejectedValue({ code: "kitchen_note.too_long", status: 400 });
+
+    await expect(
+      parks.park({ parkOrder } as unknown as TillApi, { ...request(store), kitchenNote: "First" }),
+    ).rejects.toMatchObject({ status: 400 });
+
+    expect(parks.keptOpeningNote(store.id, { note: "First", revision: 1 })).toBe(false);
+  });
+
   it("carries no choice, and marks none, at or below the limit", async () => {
     const store = new WorkingOrderStore();
     store.addProduct(lunch, "1");

@@ -6,6 +6,7 @@ import type { CounterError } from "./counter-error.js";
 import type { WorkingOrderStore } from "./working-order.js";
 import { definitelyRefused } from "./write-answer.js";
 import type { HeldOrder } from "../api/orders-api.js";
+import type { KitchenNoteSnapshot } from "../api/order-types.js";
 
 /** This till's full-invoice choice for a Counter order; `saved` once the box holds it. */
 export interface HeldInvoiceChoice {
@@ -87,8 +88,9 @@ export class OverLimitChoice {
       : undefined;
   }
 
-  /** The order and basket of the first park that may have opened the order, refused by no answer. */
-  #opened?: { id: string; basket: string };
+  /** The order and basket of the first park that may have opened the order, refused by no answer,
+   * and the kitchen notes of every such park. */
+  #opened?: { id: string; basket: string; notes: Set<string | null> };
 
   /** Parks `request`, carrying the choice when the basket is over the limit. A replay holds what
    * the earlier park carried, so the choice stays unsaved for the ordinary save to send; `behind`
@@ -111,7 +113,10 @@ export class OverLimitChoice {
         carried === undefined ? request : { ...request, invoiceChoice: carried.invoice },
       );
     } catch (error) {
-      if (!definitelyRefused(error)) this.#opened ??= { id: request.id, basket };
+      if (!definitelyRefused(error)) {
+        this.#opened ??= { id: request.id, basket, notes: new Set() };
+        this.#opened.notes.add(request.kitchenNote ?? null);
+      }
       throw error;
     }
     if (carried !== undefined && parked.replayed !== true) {
@@ -119,6 +124,16 @@ export class OverLimitChoice {
       this.#carried.add(carried);
     }
     return { ...parked, behind: parked?.replayed === true && this.#opened?.basket !== basket };
+  }
+
+  /** Whether `note`, the box's kitchen note for the order `id`, is as a park that may have opened
+   * the order left it: never written, or written once with that park's note, as the park writes it
+   * from revision 0 (`apps/server/src/working-order-open.ts`). */
+  keptOpeningNote(id: string, note: Pick<KitchenNoteSnapshot, "note" | "revision">): boolean {
+    return (
+      note.revision === 0 ||
+      (note.revision === 1 && this.#opened?.id === id && this.#opened.notes.has(note.note))
+    );
   }
 
   /** Before an update takes a saved order over the limit, saves the choice with `save`; false when
