@@ -133,10 +133,7 @@ export function errorText(
     return error.fullInvoice === true
       ? html`<span class="error-part">${words}</span
           ><span class="error-action"
-            ><wt-button
-              variant="secondary"
-              data-over-limit-full-invoice
-              @click=${chooseFullInvoice}
+            ><wt-button variant="secondary" data-over-limit-full-invoice @click=${chooseFullInvoice}
               >${t("invoice.full")}</wt-button
             ></span
           >`
