@@ -36,6 +36,7 @@ import { setOrderInvoiceChoice } from "./working-order-invoice.js";
 import { priceStoredOrderForIssuance } from "./stored-order-lines.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { takeBillPayment, takeReaderBillPayment } from "./testing/bill-payment-fixture.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import {
   cashContribution,
   billRow,
@@ -508,6 +509,7 @@ it.each(["comp", "discount_percent", "discount_amount"] as const)(
     const args = await adjustmentArgs(id, 1, action);
     await inTx(venue, (tx) => previewAdjustment(tx, venue.cfg, args, venue.cfg.locale));
     await applyArgs(args);
+    await crystallised(venue, id);
     expect(
       await venue.db
         .select({ id: adjustments.id })

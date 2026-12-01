@@ -25,6 +25,7 @@ import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-v
 import { createTable } from "./testing/live-table.js";
 import { GIVE_AWAY_REASON, COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { fireLines } from "./working-order-kitchen-fire.js";
 import { readTabLines } from "./stored-order-lines.js";
@@ -320,6 +321,7 @@ describe("raising, lowering and adjusting a stored custom line", () => {
       reasonId: await inTx(v.venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON)),
     });
     expect(discounted.status, JSON.stringify(discounted.json)).toBe(200);
+    await crystallised(v.venue, id);
     const raised = await editLine(v, id, stored!.lineNo, { quantity: "2" });
     expect(raised.status, JSON.stringify(raised.json)).toBe(200);
     const rows = await linesOf(v, id);
@@ -418,6 +420,7 @@ describe("raising, lowering and adjusting a stored custom line", () => {
       reasonId: await inTx(v.venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON)),
     });
     expect(discounted.status, JSON.stringify(discounted.json)).toBe(200);
+    await crystallised(v.venue, id);
     const rows = await linesOf(v, id);
     expect(rows.map((row) => [row.name, row.unitPriceGross, row.listUnitPriceGross])).toEqual([
       ["Bottle of Albarino", 0, 2450],
