@@ -2196,10 +2196,10 @@ async function bootServer(
   const heartbeatAt =
     adminHold || seams.previousStop?.restart ? null : seams.previousStop?.heartbeatAt;
   const unexpectedStop = !fencedOrMirror && !restoreFirstStart ? (heartbeatAt ?? null) : null;
-  // A restored box finishes first start here (rebuild-first-start.ts). The signed startup check
-  // lets a peer's chart fence the box before first start advances the term.
-  // A mirror or a fenced node defers first start: nothing is re-issued or signed, and the bucket copy is
-  // held. A failure does not keep the box shut: it sells, does not stream, and raises
+  // The signed startup check runs first so a peer can report a takeover before the restore
+  // advances its term here (rebuild-first-start.ts).
+  // A mirror or fenced box defers first start, holding the bucket copy without reissuing or
+  // signing anything. A failure does not keep the box shut: it sells, does not stream, and raises
   // restore.first_start_failed until a later start finishes. The exception is a restored
   // membership document that fails its signature check, or unreadable restore state: either
   // fails the start. Discard authority ends after this step returns, before sale routes are mounted.

@@ -254,9 +254,9 @@ Cloud's production store still needs its own run.
 ## A restored box whose cloud peer does not answer during its first start signs the next term and removes the marker
 
 - The earlier two-boot probe used the unsigned chart request removed in A1725. The signed startup
-  check can stop a box on a verified chart at the held term if that chart differs from the held
-  chart, fences the box and names another primary (`apps/server/src/start-peer-check.test.ts`).
-  The full restore-then-restart sequence on two running boxes remains unmeasured.
+  check can report that a peer took over when a different, verified chart at the held term fences
+  the starting box and names another primary (`apps/server/src/start-peer-check.test.ts`). The full
+  restore-then-restart sequence on two running boxes remains unmeasured.
 
 ## The restored membership row's check (`assertRestoredMembershipValid`, #678) trusts the keys the restored copy holds
 

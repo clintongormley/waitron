@@ -3933,8 +3933,8 @@ reason to stop selling.
 the marker-last order; `reset-request.test.ts` also starts the real entry after a reset cut short
 in `tls/`), `connection-bootstrap.entry.test.ts` (both entries finish a cut-short install before
 their connection check), `box-leaf-names.test.ts`, the start-up reissue cases in `boot.test.ts` and
-`boot.mirror.test.ts`, and the refused-restore and fenced cases in
-`boot.restore.test.ts` and `boot.reconcile.test.ts`. Weaker than the rule: nothing checks that a
+`boot.mirror.test.ts`, the refused-restore cases in `boot.restore.test.ts`, and the restricted start
+in `boot.reconcile.test.ts`. Weaker than the rule: nothing checks that a
 NEW entry point which reads `tls/` calls `finishTlsInstall` first.
 
 ## A solo box stays stopped when it verifies a replacement
