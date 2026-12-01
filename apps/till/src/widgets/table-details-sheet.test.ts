@@ -647,8 +647,10 @@ describe("till-table-details-sheet", () => {
 
     it("draws a single warning with its elapsed time and action beside the other chips", async () => {
       const el = await mount({ table: warned, canSnoozeWarnings: true, now });
-      const band = find(el, "[data-table-warning-band]")!;
-      expect(band.firstElementChild!.textContent!.trim()).toBe("Take the order · 5 min");
+      const bands = el.shadowRoot!.querySelectorAll("[data-table-warning-band]");
+      expect(bands).toHaveLength(1);
+      const [band] = bands;
+      expect(band!.firstElementChild!.textContent!.trim()).toBe("Take the order · 5 min");
       expect(text(el, "[data-warning-snooze]")).toBe(en["floor.snooze_warning"]);
       expect(find(el, '[data-chip="table-warning"]')).toBeNull();
       expect(find(el, '.chips [data-chip="long-wait"]')).not.toBeNull();
@@ -666,12 +668,15 @@ describe("till-table-details-sheet", () => {
       expect(menu.shadowRoot!.activeElement).toBe(surface);
     });
 
-    it("puts the first-order warning and its Snooze on their own strip beneath Forgotten", async () => {
+    it("puts the quiet-table warning and its Snooze on their own strip beneath Forgotten", async () => {
       const el = await mount({
         table: {
           ...warned,
           timingBand: "forgotten",
-          signals: [warned.signals[0]!, { kind: "long_wait", band: "forgotten" }],
+          signals: [
+            { kind: "quiet_table", dueAt: "2026-10-22T20:00:00.000Z" },
+            { kind: "long_wait", band: "forgotten" },
+          ],
         },
         canSnoozeWarnings: true,
         now,
@@ -684,7 +689,7 @@ describe("till-table-details-sheet", () => {
         ]),
       ).toEqual([
         ["Forgotten", null],
-        ["Take the order · 5 min", "Snooze 5 min"],
+        ["Check the table · 5 min", "Snooze 5 min"],
       ]);
       expect(find(el, '[data-chip="table-warning"]')).toBeNull();
       expect(find(el, '[data-chip="long-wait"]')).toBeNull();
