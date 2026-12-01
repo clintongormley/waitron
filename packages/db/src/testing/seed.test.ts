@@ -187,7 +187,7 @@ describe("seedDevice", () => {
     await seedBusinessDay(database, {});
   }
 
-  it("seedDevice pairs an active device on a new till profile at the venue", async () => {
+  it("seedDevice pairs an active device on a new POS profile at the venue", async () => {
     await seedTaxpayer(db);
     await seedVenueFixture(db);
     const { deviceId, profileId } = await seedDevice(db, { label: "Barra" });
@@ -204,7 +204,7 @@ describe("seedDevice", () => {
     expect(row).toEqual({
       label: "Barra",
       active: true,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     });
     expect(profileId).toMatch(/^[0-9a-f-]{36}$/);

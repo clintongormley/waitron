@@ -142,7 +142,7 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
     activeReaders: simulator ? [] : activeReaders,
     sumUpConnected,
     tipsEnabled: paymentSettings.tipsEnabled,
-    formFactor: device?.formFactor ?? "till",
+    formFactor: device?.formFactor ?? "pos",
     capabilities,
     inactivityTimeoutSeconds,
     ...(startingScreen === null ? {} : { startingScreen }),

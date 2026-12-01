@@ -439,7 +439,7 @@ async function seed(
         .insert(deviceProfiles)
         .values({
           name: `Bench till ${tillProfiles.length + 1}`,
-          formFactor: "till",
+          formFactor: "pos",
           capabilities: [...TILL_CAPABILITIES],
         })
         .returning({ id: deviceProfiles.id });

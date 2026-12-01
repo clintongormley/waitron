@@ -19,7 +19,6 @@ import {
   choicesClearedOnProfile,
   chosenPrinterOf,
   kindOfFormFactor,
-  listDeviceProfiles,
   listDevices,
   settleDevicePrinters,
   type DevicePrinterChoices,
@@ -209,8 +208,6 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
       // on this unauthenticated route creates no row. The window runs second, so a flood is refused as
       // a flood rather than reported as a shut door.
       enrolLimiter.check();
-      // devMode accepts the knock immediately with the venue's default `till` profile, through the
-      // real join and accept verbs, without a window, a number check or a claim.
       const auto = deps.devMode === true;
       const admittedIn = deps.pairingMode.opening();
       if (!auto && admittedIn === null) {
@@ -242,16 +239,15 @@ export function mountDeviceApi(root: Hono, deps: DeviceApiDeps, log: Logger): vo
         // check again.
         if (returning !== null) deps.pairingMode.dropClaim(request.joinId);
         if (auto) {
-          // Accept in the SAME transaction, so a later throw (no till profile, or a taken device
-          // name) rolls the just-minted request back rather than leaving a pending row nobody can
-          // approve. `listDeviceProfiles` is name-ordered, so the first `till` is the default.
-          const till = (await listDeviceProfiles(tx)).find(
-            (profile) => profile.formFactor === "till",
-          );
-          if (till === undefined) throw new AppError("device_profile.not_found", {});
+          // A failed acceptance must also roll back the join request.
+          const [counter] = await tx
+            .select({ id: deviceProfiles.id })
+            .from(deviceProfiles)
+            .where(and(eq(deviceProfiles.starter, "counter"), isNull(deviceProfiles.retiredAt)));
+          if (counter === undefined) throw new AppError("device_profile.not_found", {});
           await acceptDeviceJoinRequest(tx, deps.cfg, request.joinId, {
             label: name,
-            profileId: till.id,
+            profileId: counter.id,
           });
         }
         deps.pairingMode.rememberDeviceAskAt(request.createdAt);

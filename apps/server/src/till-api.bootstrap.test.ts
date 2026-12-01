@@ -89,7 +89,7 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
       activeReaders: [],
       sumUpConnected: false,
       tipsEnabled: false,
-      formFactor: "till",
+      formFactor: "pos",
       // A cookieless request has no device profile, so no capabilities.
       capabilities: [],
       // The auto-logout timeout also rides the profile: no profile → null (the app default).
@@ -408,7 +408,7 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
         capabilities: unknown;
         inactivityTimeoutSeconds: unknown;
       };
-      expect(body.formFactor).toBe("till");
+      expect(body.formFactor).toBe("pos");
       expect(body).not.toHaveProperty("canvas");
       // The profile's capabilities, as the explicit sibling.
       expect(body.capabilities).toEqual(["integrated-card-payment", "open-cash-drawer"]);
@@ -440,7 +440,7 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
         capabilities: unknown;
         inactivityTimeoutSeconds: unknown;
       };
-      expect(body.formFactor).toBe("till");
+      expect(body.formFactor).toBe("pos");
       expect(body).not.toHaveProperty("canvas");
       expect(body.capabilities).toEqual(["open-cash-drawer"]);
       // This profile was seeded with no timeout, so the boot payload carries null (the app default).
@@ -455,7 +455,7 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
     }
   });
 
-  it("returns the till form factor and empty capabilities for the default enrolled profile", async () => {
+  it("returns the POS form factor and empty capabilities for the default enrolled profile", async () => {
     const cookie = await enrolTillDeviceCookie(suite.db, null);
     const app = new Hono();
     mountTillApi(app, deps(suite.db), collect([]));
@@ -467,7 +467,7 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
         capabilities: unknown;
         inactivityTimeoutSeconds: unknown;
       };
-      expect(body.formFactor).toBe("till");
+      expect(body.formFactor).toBe("pos");
       expect(body).not.toHaveProperty("canvas");
       expect(body.capabilities).toEqual([]);
       // No profile → no timeout resolved, so the boot payload carries null (the app default).
@@ -482,13 +482,13 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
     }
   });
 
-  it("returns the till form factor and empty capabilities without a device cookie", async () => {
+  it("returns the POS form factor and empty capabilities without a device cookie", async () => {
     const app = new Hono();
     mountTillApi(app, deps(suite.db), collect([]));
     const res = await app.request("/api/till"); // no cookie header
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body).toHaveProperty("formFactor", "till");
+    expect(body).toHaveProperty("formFactor", "pos");
     expect(body).not.toHaveProperty("canvas");
     expect((body as { capabilities: unknown }).capabilities).toEqual([]);
     // Cookieless → no device, no profile, so the timeout resolves to null (the app default).
@@ -538,12 +538,12 @@ it.each([
   },
 );
 
-it("GET /api/till boots fixed till screens without a canvas for a cookieless request", async () => {
+it("GET /api/till sends the POS form factor and no canvas for a cookieless request", async () => {
   const app = new Hono();
   mountTillApi(app, deps(suite.db), collect([]));
   const response = await app.request("/api/till");
   expect(response.status).toBe(200);
   const body = await response.json();
-  expect(body).toHaveProperty("formFactor", "till");
+  expect(body).toHaveProperty("formFactor", "pos");
   expect(body).not.toHaveProperty("canvas");
 });

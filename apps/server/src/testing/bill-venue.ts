@@ -229,7 +229,7 @@ export async function provisionBillVenue(
     const [profile, cashOnly] = await seedDeviceProfiles(tx, [
       {
         name: "Counter till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [
           ...BASIC_ACTIONS,
           "integrated-card-payment",
@@ -239,7 +239,7 @@ export async function provisionBillVenue(
       },
       {
         name: "Cash till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [...BASIC_ACTIONS, "open-cash-drawer", "take-cash"],
       },
     ]);
