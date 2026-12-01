@@ -1,6 +1,7 @@
 import { mintSelfSignedServerCert } from "../src/self-signed-cert.js";
 import { advanceSeriesTo, seriesWithNextNumber } from "@waitron/db/testing/seed.js";
-import { receiveSetupArchive } from "../src/setup-archive-upload.js";
+import { receiveRestoreArchive } from "../src/drive-backup-files.js";
+import { placeOnDrive } from "../src/testing/drive-file.js";
 import { seedModuleSettings } from "./module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { hashPassword } from "@waitron/identity";
@@ -611,7 +612,7 @@ export function restoreApp(deps: Partial<SetupDeps> = {}) {
         assertOtherAllowed: async () => {},
       },
       receiveArchive: (request, options) =>
-        receiveSetupArchive(request, join(root, "received"), options),
+        receiveRestoreArchive(join(root, "received"), hostDrives())(request, options),
       requestRestart() {},
       requestFromBox: () => seams.requestFromBox(),
       ...deps,
@@ -621,23 +622,49 @@ export function restoreApp(deps: Partial<SetupDeps> = {}) {
   return app;
 }
 
-/** The Restore backup form, which sends the master key: `f` must be sealed under it. */
-export function archiveForm(f: Awaited<ReturnType<typeof archiveHost>>, context: unknown) {
+/** The drives folder {@link restoreApp} reads; a test booting a server passes it as `drivesRoot`. */
+export function hostDrives(): string {
+  return join(root, "drives");
+}
+
+/** The page's request to stage `bytes`, a backup file on a USB drive in {@link hostDrives}, for
+ * restore event `eventId`, opened with the master key. */
+export async function stageRequest(bytes: Uint8Array, eventId: string): Promise<RequestInit> {
+  return {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      file: await placeOnDrive(hostDrives(), bytes),
+      request: {
+        eventId,
+        source: { kind: "archive", masterKey: key.secret, environment: "preproduction" },
+      },
+    }),
+  };
+}
+
+/** Restore backup's request for `f`'s file on a USB drive {@link restoreApp} reads, which sends
+ * the master key: `f` must be sealed under it. */
+export async function archiveRequest(
+  f: Awaited<ReturnType<typeof archiveHost>>,
+  context: unknown,
+): Promise<RequestInit> {
   if (f.sealing !== "master-key")
     throw new Error(
-      'archiveForm sends the master key: build its archive with archiveHost(kind, "master-key")',
+      'archiveRequest sends the master key: build its archive with archiveHost(kind, "master-key")',
     );
-  const form = new FormData();
-  form.set("artifact", new Blob([Uint8Array.from(f.restore.artifact)]), "selected.wbk");
-  form.set("masterKey", key.secret);
-  form.set("environment", "preproduction");
-  form.set("oldBoxGone", "1");
-  form.set(
-    "recoveryOperation",
-    JSON.stringify({ binding: f.options.binding, input: f.outcome.input }),
-  );
-  form.set("recoveryContext", JSON.stringify(context));
-  return form;
+  return {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      file: await placeOnDrive(hostDrives(), f.restore.artifact),
+      masterKey: key.secret,
+      environment: "preproduction",
+      oldBoxGone: "1",
+      recoveryOperation: { binding: f.options.binding, input: f.outcome.input },
+      recoveryContext: context,
+    }),
+  };
 }
 
 /**

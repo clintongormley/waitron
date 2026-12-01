@@ -7,6 +7,8 @@ import {
   node,
   binding,
   root,
+  hostDrives,
+  stageRequest,
   key,
   archiveHost,
   stageHourFixture,
@@ -42,6 +44,7 @@ import { Hono } from "hono";
 import { mountSetup } from "./setup-api.js";
 import { createHash } from "node:crypto";
 import { createCloudRecoveryClient } from "./cloud-recovery.js";
+import { receiveRestoreArchive } from "./drive-backup-files.js";
 
 describe("selected-hour admission before archive placement", () => {
   it.each(["archive", "stream"] as const)(
@@ -747,9 +750,27 @@ describe("selected-hour admission before archive placement", () => {
           environment: "preproduction",
           firstSetup: { coordinator, assertOtherAllowed: async () => {} },
           prepareRecovery,
+          stageRecovery: prepareRecovery.stage,
+          discardStagedRecovery: prepareRecovery.discard,
+          receiveArchive: receiveRestoreArchive(join(root, "interactive-validation"), hostDrives()),
         },
         () => {},
       );
+      const stage = async () => {
+        const socket = new TLSSocket(new Socket());
+        try {
+          const response = await app.request(
+            "https://box.test/setup-api/recovery/stage",
+            await stageRequest(f.restore.artifact, "browser-http"),
+            { incoming: { socket } },
+          );
+          const body = await response.json();
+          expect(response.status, JSON.stringify(body)).toBe(200);
+          return body.stagedId as string;
+        } finally {
+          socket.destroy();
+        }
+      };
       const source = bucket
         ? {
             kind: "bucket",
@@ -759,7 +780,8 @@ describe("selected-hour admission before archive placement", () => {
           }
         : kind === "cloud"
           ? { kind: "cloud", pointId, masterKey: key.secret }
-          : { kind: "archive", masterKey: key.secret, environment: "preproduction" };
+          : // The page stages the file once, then prepares from the staged copy.
+            { kind: "staged", stagedId: await stage() };
       const prior = bucket
         ? JSON.parse(await readFile(bucket.command.operationPath, "utf8")).binding
         : f.options.binding;
@@ -775,21 +797,13 @@ describe("selected-hour admission before archive placement", () => {
       const send = async (proposal: unknown) => {
         const socket = new TLSSocket(new Socket());
         try {
-          let init: RequestInit;
-          if (kind === "archive") {
-            const form = new FormData();
-            form.set("request", JSON.stringify({ source, preparation: { ...request, proposal } }));
-            form.set("artifact", new Blob([Uint8Array.from(f.restore.artifact)]), "selected.wbk");
-            init = { method: "POST", body: form };
-          } else
-            init = {
+          const response = await app.request(
+            "https://box.test/setup-api/recovery/preparation",
+            {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ source, preparation: { ...request, proposal } }),
-            };
-          const response = await app.request(
-            "https://box.test/setup-api/recovery/preparation",
-            init,
+            },
             { incoming: { socket } },
           );
           const body = await response.json();
@@ -823,14 +837,32 @@ describe("selected-hour admission before archive placement", () => {
       expect(journal).not.toContain("archive password");
       expect(journal).not.toContain(f.restore.recoveryKey);
       expect(journal).not.toContain("synthetic-secret");
+      if (source.kind === "staged") {
+        // As the page does once it is done with the staged copy.
+        const socket = new TLSSocket(new Socket());
+        try {
+          const discarded = await app.request(
+            "https://box.test/setup-api/recovery/stage/discard",
+            {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ stagedId: source.stagedId }),
+            },
+            { incoming: { socket } },
+          );
+          expect(discarded.status).toBe(200);
+        } finally {
+          socket.destroy();
+        }
+      }
       expect(
-        await readdir(join(root, "interactive-validation")).catch(
+        await readdir(join(root, "interactive-validation"), { recursive: true }).catch(
           (error: NodeJS.ErrnoException) => {
             if (error.code === "ENOENT") return [];
             throw error;
           },
         ),
-      ).toEqual([]);
+      ).toEqual(source.kind === "staged" ? ["staged-recovery"] : []);
       expect(
         (
           await readdir(join(f.roots.stateDir, "scratch")).catch((error: unknown) => {

@@ -24,7 +24,7 @@ import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/pr
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   deviceProfiles,
   openVenueDatabase,
@@ -836,15 +836,9 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         return { available: true as const, beforeMs, afterMs: clock.wall() };
       },
     };
+    const drive = await driveHolding(sealedManifestOnly());
     const restore = (post: (path: string, init: RequestInit) => Promise<Response>) =>
-      post("/setup-api/restore", {
-        headers: {
-          "content-type": "application/octet-stream",
-          "x-waitron-master-key": WRONG_MASTER_KEY,
-          "x-waitron-restore-environment": "preproduction",
-        },
-        body: sealedManifestOnly(),
-      });
+      post("/setup-api/restore", driveRestore(drive.file, WRONG_MASTER_KEY));
     try {
       await withSetupBoot(
         venue.directory,
@@ -886,11 +880,12 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           expect(kills).toEqual([]);
         },
         {
-          seams: { boxHost, testClock: clock, requestFromBox: () => false },
+          seams: { boxHost, testClock: clock, requestFromBox: () => false, drivesRoot: drive.root },
           base: OPERATION_FILE_BASE,
         },
       );
     } finally {
+      await rm(drive.root, { recursive: true, force: true });
       await venue.store.close();
       await rm(venue.directory, { recursive: true, force: true });
     }
@@ -1551,20 +1546,14 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
   it("validates a restore artifact before staging it, refusing one the master key does not open", async () => {
     beforeServerStarts();
     const venue = await freshVenue();
+    const drive = await driveHolding(sealedManifestOnly());
     try {
       await withSetupBoot(
         venue.directory,
         {},
         async ({ post, kills, stateDir }) => {
           const send = (masterKey: string) =>
-            post("/setup-api/restore", {
-              headers: {
-                "content-type": "application/octet-stream",
-                "x-waitron-master-key": masterKey,
-                "x-waitron-restore-environment": "preproduction",
-              },
-              body: sealedManifestOnly(),
-            });
+            post("/setup-api/restore", driveRestore(drive.file, masterKey));
           const wrongKey = await send(WRONG_MASTER_KEY);
           expect(wrongKey.status).toBe(400);
           expect(((await wrongKey.json()) as { error?: { code: string } }).error?.code).toBe(
@@ -1582,9 +1571,10 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           );
           expect(kills).toEqual([]);
         },
-        { base: OPERATION_FILE_BASE },
+        { base: OPERATION_FILE_BASE, seams: { drivesRoot: drive.root } },
       );
     } finally {
+      await rm(drive.root, { recursive: true, force: true });
       await venue.store.close();
       await rm(venue.directory, { recursive: true, force: true });
     }
@@ -1593,15 +1583,9 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
   it("refuses a restore without recovery details unless the real environment names an operation file", async () => {
     beforeServerStarts();
     const venue = await freshVenue();
+    const drive = await driveHolding(sealedManifestOnly());
     const restore = (post: (path: string, init: RequestInit) => Promise<Response>) =>
-      post("/setup-api/restore", {
-        headers: {
-          "content-type": "application/octet-stream",
-          "x-waitron-master-key": WRONG_MASTER_KEY,
-          "x-waitron-restore-environment": "preproduction",
-        },
-        body: sealedManifestOnly(),
-      });
+      post("/setup-api/restore", driveRestore(drive.file, WRONG_MASTER_KEY));
     const operationFile = OPERATION_FILE_BASE.WAITRON_RECOVERY_OPERATION_FILE;
     try {
       await withSetupBoot(
@@ -1618,6 +1602,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           );
           expect(kills).toEqual([]);
         },
+        { seams: { drivesRoot: drive.root } },
       );
       await withSetupBoot(
         venue.directory,
@@ -1630,9 +1615,13 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           );
           expect(kills).toEqual([]);
         },
-        { base: { WAITRON_RECOVERY_OPERATION_FILE: operationFile } },
+        {
+          base: { WAITRON_RECOVERY_OPERATION_FILE: operationFile },
+          seams: { drivesRoot: drive.root },
+        },
       );
     } finally {
+      await rm(drive.root, { recursive: true, force: true });
       await venue.store.close();
       await rm(venue.directory, { recursive: true, force: true });
     }
@@ -1765,6 +1754,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       passwordHash: hashPassword("fixture-restore-password"),
     });
     const dumpDir = await mkdtemp(join(tmpdir(), "waitron-boot-validation-copy-"));
+    let drive: Awaited<ReturnType<typeof driveHolding>> | undefined;
     try {
       const dump = join(dumpDir, "venue.db");
       await source.store.venue.archiveTo(dump);
@@ -1795,6 +1785,8 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         ),
         SEALING_MASTER_KEY,
       );
+      drive = await driveHolding(artifact);
+      const file = drive.file;
       await withSetupBoot(
         venue.directory,
         {},
@@ -1807,15 +1799,10 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
               await writeFile(join(dir, "key"), "earlier key");
             },
           );
-          const response = await post("/setup-api/restore", {
-            headers: {
-              "content-type": "application/octet-stream",
-              "x-waitron-master-key": SEALING_MASTER_KEY_TEXT,
-              "x-waitron-restore-environment": "preproduction",
-              "x-waitron-old-box-gone": "1",
-            },
-            body: new Uint8Array(artifact),
-          });
+          const response = await post(
+            "/setup-api/restore",
+            driveRestore(file, SEALING_MASTER_KEY_TEXT, { oldBoxGone: "1" }),
+          );
           expect(response.status).toBe(202);
           expect(await response.json()).toEqual({ restoreStaged: true, restarting: true });
           expect(await readdir(join(stateDir, "scratch/restore"))).toEqual([]);
@@ -1826,9 +1813,13 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           await poll(() => (kills.length > 0 ? kills.length : undefined));
           expect(kills).toEqual([{ pid: process.pid, signal: "SIGTERM" }]);
         },
-        { base: OPERATION_FILE_BASE },
+        {
+          base: OPERATION_FILE_BASE,
+          seams: { drivesRoot: drive.root, boxHostRequests: noRelease },
+        },
       );
     } finally {
+      if (drive) await rm(drive.root, { recursive: true, force: true });
       await venue.store.close();
       await source.store.close();
       await rm(venue.directory, { recursive: true, force: true });
@@ -1851,6 +1842,23 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       at: join(root, "sda1", "backups", name),
     };
   }
+
+  /** The page's restore of drive file `file`, with `fields` beside its master key. */
+  function driveRestore(
+    file: object,
+    masterKey: string,
+    fields: Record<string, string> = {},
+  ): RequestInit {
+    return {
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ file, masterKey, environment: "preproduction", ...fields }),
+    };
+  }
+
+  /** A box host that releases no drives, for a restore that stages and so releases them. */
+  const noRelease = {
+    storageRelease: async () => ({ available: true, released: 0 }),
+  } as unknown as BoxHostRequests;
 
   it("a restore from the drive stages a copy, leaves the stick's file and releases the drives after staging, before the restart", async () => {
     beforeServerStarts();
@@ -2392,17 +2400,14 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           SEALING_MASTER_KEY,
         );
         await rm(dirname(dump), { recursive: true, force: true });
+        const drive = await driveHolding(artifact);
+        onTestFinished(() => rm(drive.root, { recursive: true, force: true }));
         await withSetupBoot(
           venue.directory,
           {},
           async ({ post, kills, stateDir }) => {
             const response = await post("/setup-api/restore", {
-              headers: {
-                "content-type": "application/octet-stream",
-                "x-waitron-master-key": SEALING_MASTER_KEY_TEXT,
-                "x-waitron-restore-environment": "preproduction",
-              },
-              body: new Uint8Array(artifact),
+              ...driveRestore(drive.file, SEALING_MASTER_KEY_TEXT),
               signal: AbortSignal.timeout(20_000),
             });
             expect(response.status).toBe(409);
@@ -2417,7 +2422,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
             expect(await readdir(join(stateDir, "scratch/restore"))).toEqual([]);
             expect(kills).toEqual([]);
           },
-          { base: OPERATION_FILE_BASE },
+          { base: OPERATION_FILE_BASE, seams: { drivesRoot: drive.root } },
         );
       });
     } finally {

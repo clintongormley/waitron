@@ -24,7 +24,7 @@ import {
 } from "./start-again-deleted.js";
 import {
   agreeInternet,
-  archiveForm,
+  archiveRequest,
   clock,
   restoreApp,
   stageHourFixture,
@@ -209,14 +209,14 @@ async function stageFreshRestore(f: Held, archive: Held["archive"] = f.archive) 
   const app = restoreApp({
     stageRestore: (request) => stageHourFixture(f.roots.stateDir, request),
   });
-  const response = await app.request("https://box.test/setup-api/restore", {
-    method: "POST",
-    body: archiveForm(archive, {
+  const response = await app.request(
+    "https://box.test/setup-api/restore",
+    await archiveRequest(archive, {
       selectedSourceId: archive.options.selected.sourceId,
       oldBoxGone: true,
       soleRecovery: true,
     }),
-  });
+  );
   expect(response.status).toBe(202);
   agreeInternet();
 }

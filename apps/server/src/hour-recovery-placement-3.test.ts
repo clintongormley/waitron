@@ -19,6 +19,8 @@ import {
   clock,
   stageBucketRoute,
   boot,
+  hostDrives,
+  stageRequest,
 } from "../test/hour-recovery-host.js";
 import { recoverySelectPastWaits, selectPastWaits } from "./testing/hour-test-clock.js";
 import { Agent } from "undici";
@@ -709,43 +711,51 @@ describe("selected-hour admission before archive placement", () => {
       nodeRecoverySecret: key.secret,
     };
     try {
-      server = await startServer({
-        WAITRON_ENV: "dev",
-        WAITRON_STATE_DIR: f.roots.stateDir,
-        WAITRON_VENUE_DIR: f.roots.venueDir,
-        WAITRON_MIGRATIONS_DIR: migrations,
-        WAITRON_HTTP_HOST: "127.0.0.1",
-        WAITRON_HTTP_PORT: String(port),
-        WAITRON_HTTP_LANDING_PORT: "0",
-        WAITRON_MANAGEMENT_RP_ID: "localhost",
-        WAITRON_MANAGEMENT_ORIGIN: "https://localhost",
-      });
+      server = await startServer(
+        {
+          WAITRON_ENV: "dev",
+          WAITRON_STATE_DIR: f.roots.stateDir,
+          WAITRON_VENUE_DIR: f.roots.venueDir,
+          WAITRON_MIGRATIONS_DIR: migrations,
+          WAITRON_HTTP_HOST: "127.0.0.1",
+          WAITRON_HTTP_PORT: String(port),
+          WAITRON_HTTP_LANDING_PORT: "0",
+          WAITRON_MANAGEMENT_RP_ID: "localhost",
+          WAITRON_MANAGEMENT_ORIGIN: "https://localhost",
+        },
+        {},
+        { drivesRoot: hostDrives() },
+      );
       agent = new Agent({ connect: { ca: await readFile(join(f.roots.stateDir, "tls/ca.crt")) } });
-      const post = async (proposal: unknown) => {
-        const form = new FormData();
-        form.set(
-          "request",
-          JSON.stringify({
-            source: {
-              kind: "archive",
-              masterKey: key.secret,
-              environment: "preproduction",
-            },
-            preparation: { ...preparation, proposal },
-          }),
-        );
-        form.set("artifact", new Blob([Uint8Array.from(f.restore.artifact)]), "selected.wbk");
-        const response = await fetch(`https://127.0.0.1:${port}/setup-api/recovery/preparation`, {
-          method: "POST",
-          body: form,
+      const send = async (route: string, init: RequestInit) => {
+        const response = await fetch(`https://127.0.0.1:${port}/setup-api/recovery/${route}`, {
+          ...init,
           dispatcher: agent,
-          headers: { Origin: `https://127.0.0.1:${port}`, "Sec-Fetch-Site": "same-origin" },
+          headers: {
+            ...init.headers,
+            Origin: `https://127.0.0.1:${port}`,
+            "Sec-Fetch-Site": "same-origin",
+          },
         } as RequestInit);
         const body = await response.json();
         expect(response.status, JSON.stringify(body)).toBe(200);
         expect(response.headers.get("cache-control")).toBe("no-store");
         return body;
       };
+      // The page stages the file once, then prepares from the staged copy.
+      const { stagedId } = await send(
+        "stage",
+        await stageRequest(f.restore.artifact, preparation.binding.eventId),
+      );
+      const post = async (proposal: unknown) =>
+        send("preparation", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            source: { kind: "staged", stagedId },
+            preparation: { ...preparation, proposal },
+          }),
+        });
       agreeInternet();
       expect(
         await selectPastWaits(clock, async () => {

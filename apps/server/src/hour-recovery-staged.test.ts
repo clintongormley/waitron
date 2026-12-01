@@ -1,4 +1,5 @@
-import { receiveSetupArchive } from "./setup-archive-upload.js";
+import { receiveRestoreArchive } from "./drive-backup-files.js";
+import { placeOnDrive } from "./testing/drive-file.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import {
   suite,
@@ -152,7 +153,7 @@ async function stagedHost(older = false) {
       environment: "preproduction",
       firstSetup: { coordinator, assertOtherAllowed: async () => {} },
       prepareRecovery: recovery,
-      receiveArchive: (request, options) => receiveSetupArchive(request, stagingDir, options),
+      receiveArchive: receiveRestoreArchive(stagingDir, join(root, "drives")),
       stageRecovery: recovery.stage,
       discardStagedRecovery: recovery.discard,
     },
@@ -179,16 +180,14 @@ async function stagedHost(older = false) {
     }
   };
   const stage = async (eventId = "browser-http", masterKey = key.secret, bytes = artifact) => {
-    const form = new FormData();
-    form.set(
-      "request",
-      JSON.stringify({
-        eventId,
-        source: { kind: "archive", masterKey, environment: "preproduction" },
+    return call("/setup-api/recovery/stage", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        file: await placeOnDrive(join(root, "drives"), bytes),
+        request: { eventId, source: { kind: "archive", masterKey, environment: "preproduction" } },
       }),
-    );
-    form.set("artifact", new Blob([Uint8Array.from(bytes)]), "selected.wbk");
-    return call("/setup-api/recovery/stage", { method: "POST", body: form });
+    });
   };
   const bodies: string[] = [];
   const send = async (stagedId: unknown, proposal: unknown, eventId = "browser-http") => {
@@ -314,7 +313,7 @@ describe("a staged backup for the restore's clock requests", () => {
     await h.ok(h.send(resumed.stagedId, { action: "clock-challenge" }));
   });
 
-  it("lets the newest restore event's checked upload replace the copy, and keeps it when an upload fails its check", async () => {
+  it("lets the newest restore event's checked file replace the copy, and keeps it when a file fails its check", async () => {
     const h = await stagedHost();
     const first = await h.ok(h.stage("event-a"));
     const damaged = Buffer.from(h.artifact);

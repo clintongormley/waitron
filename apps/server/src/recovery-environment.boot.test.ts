@@ -31,6 +31,7 @@ import { makeMasterKey } from "@waitron/credentials";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { masterKeyArchiveBytes, packSealedArchive } from "./testing/master-key-archive.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
+import { placeOnDrive } from "./testing/drive-file.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
 import { BOX_LEAF_HOSTNAMES } from "./box-name.js";
@@ -398,6 +399,8 @@ it("boots real HTTPS first setup after Move and previews another backup", async 
   );
   const migrations = join(f.stateDir, "test-migrations");
   await copyMigrationsRoot(migrations);
+  const drives = await mkdtemp(join(tmpdir(), "recovery-environment-drives-"));
+  const file = await placeOnDrive(drives, artifact);
   const held = await retainHttpListener();
   const adoption = adoptRetainedListeners([held]);
   let server: StartedServer | undefined;
@@ -425,7 +428,7 @@ it("boots real HTTPS first setup after Move and previews another backup", async 
       writeRecoveryState,
       withRecoveryLock,
       startServer: async (env, base) => {
-        server = await bootServer(env, base);
+        server = await bootServer(env, base, { drivesRoot: drives });
         return server;
       },
       serveStartClockWaiting: () => Promise.reject(new Error("no restore waits here")),
@@ -450,12 +453,8 @@ it("boots real HTTPS first setup after Move and previews another backup", async 
     const preview = (environment: string) =>
       request("/setup-api/restore/preview", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/octet-stream",
-          "x-waitron-master-key": encodeMasterKeyCode(masterKey),
-          "x-waitron-restore-environment": environment,
-        },
-        body: new Uint8Array(artifact),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ file, masterKey: encodeMasterKeyCode(masterKey), environment }),
       });
     const wrong = await preview("production");
     expect(wrong.status).toBe(409);
@@ -474,6 +473,7 @@ it("boots real HTTPS first setup after Move and previews another backup", async 
     await agent.close();
     await server?.close();
     if (held.server.listening) await held.close();
+    await rm(drives, { recursive: true, force: true });
   }
 });
 
