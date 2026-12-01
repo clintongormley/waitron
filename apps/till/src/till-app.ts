@@ -82,8 +82,10 @@ import { CustomItemRatesAsk } from "./widgets/custom-item-rates-dialog.js";
 import { ZoneMenuMemory, type ZoneMenuIdentity } from "./state/zone-menu-memory.js";
 import { menusMoved, ZoneOfferIndex } from "./state/zone-offer-index.js";
 import {
+  canPayFromFloor,
   floorFireDue,
   newestOpeningParty,
+  type FloorBillRequest,
   type FloorOrderAction,
   type FloorServeSettled,
   type OpenTableDetail,
@@ -12410,19 +12412,10 @@ export class TillApp extends LitElement {
     }
   }
 
-  #canPayFromFloor(): boolean {
-    return (
-      this.permissions.includes("payment.take") &&
-      (this.#takesCash() ||
-        this.capabilities.includes("integrated-card-payment") ||
-        this.capabilities.includes("hand-keyed-card-payment"))
-    );
-  }
-
   #allowsFloorAction(action: FloorOrderAction): boolean {
-    return action.kind === "fire"
-      ? this.capabilities.includes("take-orders")
-      : this.#canPayFromFloor();
+    return action.kind === "pay"
+      ? canPayFromFloor(this.permissions, this.capabilities, this.#takesCash())
+      : this.capabilities.includes("take-orders");
   }
 
   async #runFloorOrderAction(
@@ -12441,9 +12434,16 @@ export class TillApp extends LitElement {
       return;
     }
     await this.updateComplete;
+    if (!current()) return;
+    const order = this.renderRoot.querySelector<TillTableOrderScreen>("till-table-order-screen");
+    if (action.kind !== "pay") {
+      await order?.updateComplete;
+      if (current()) order?.openFloorPartyAction(action.kind);
+      return;
+    }
     const bill = this.partyBills.find((bill) => bill.workingOrderId === action.billId);
-    if (current() && this.activeTabId === action.billId && bill !== undefined && stillToPay(bill))
-      this.renderRoot.querySelector<TillTableOrderScreen>("till-table-order-screen")?.openPay();
+    if (this.activeTabId === action.billId && bill !== undefined && stillToPay(bill))
+      order?.openPay();
   }
 
   /** A bar button opens from the floor the bar is drawn from: a failed reload empties `tables` but
@@ -14871,6 +14871,27 @@ export class TillApp extends LitElement {
     );
   }
 
+  #sendBillRequest(party: TableParty, requested: boolean, current: () => boolean): Promise<number> {
+    const api = this.api;
+    const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
+    return this.#partyRequest(
+      party,
+      party.revision,
+      (command) =>
+        this.#resend(
+          (attempt) => api.requestBill(party.id, { ...command, requested }, { signal: attempt }),
+          signal,
+          current,
+        ),
+      current,
+    ).finally(done);
+  }
+
+  readonly #floorBillRequest: FloorBillRequest = (party, requested, current) =>
+    this.#sendBillRequest(party, requested, current).finally(async () => {
+      if (current()) await this.#refreshFloor();
+    });
+
   /** Records or takes back the party's bill request, then reads the floor, which carries it. A
    * request that got no answer is sent again under its submission id before the floor is read. Once
    * the waiter has left the party ({@link #hasLeftParty}), the answer is neither read nor said. */
@@ -14880,17 +14901,10 @@ export class TillApp extends LitElement {
     if (party === null || this.groupCommandBusy) return;
     const sent = this.#sentNow();
     const live = () => sent.session === this.#operatorSession;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
     this.groupCommandBusy = true;
     this.errorKey = undefined;
     try {
-      await this.#partyRequest(party, party.revision, (command) =>
-        this.#resend(
-          (signal) => this.api.requestBill(party.id, { ...command, requested }, { signal }),
-          limit.signal,
-          live,
-        ),
-      );
+      await this.#sendBillRequest(party, requested, live);
       if (this.#hasLeftParty(party.id, sent)) return;
       await this.#retakePartyFromFloor();
     } catch (error) {
@@ -14901,7 +14915,6 @@ export class TillApp extends LitElement {
       }
       await this.#onTableRefusal(error, live);
     } finally {
-      limit.done();
       this.groupCommandBusy = false;
     }
   }
@@ -23719,7 +23732,8 @@ export class TillApp extends LitElement {
         .canChangeToday=${!signingIn && this.capabilities.includes("take-orders")}
         .canSnoozeWarnings=${!signingIn && this.capabilities.includes("take-orders")}
         .canCollectFloorJobs=${!signingIn && this.capabilities.includes("hand-over-orders")}
-        .canPayFloorJobs=${!signingIn && this.#canPayFromFloor()}
+        .canPayFloorJobs=${!signingIn && canPayFromFloor(this.permissions, this.capabilities, this.#takesCash())}
+        .floorBillRequest=${this.#floorBillRequest}
         .hasSavedFloorDraft=${this.#hasSavedFloorDraft}
         .floorServeSettled=${this.#floorServeSettled}
         .handheld=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}

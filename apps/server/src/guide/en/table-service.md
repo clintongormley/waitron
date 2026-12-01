@@ -1062,6 +1062,9 @@ its department. The outlined button shows the department's choice.
 Read the map for your next job. Collect ready dishes first. Look below a table's name for the job
 and its time, where there is room. Hold a table and let go to open its menu on **Map** or **List**.
 From there, check the table's other jobs, then choose **Open the order** or **Seat a party**.
+For a seated party, use **Allergies**, **Guests** or **Name the party** to update its details.
+Switch **Bill requested** on when the guests ask for the bill, and off if they change their mind.
+Use **Move to another table** to take the party to a new table, or **Finish table** when they leave.
 A tap opens the order, asks you to seat the guests or asks you to mark the table cleared.
 
 On a narrow screen, open **List** to see the room's jobs. **To collect** groups the tables by prep

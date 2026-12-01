@@ -1,13 +1,18 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { live } from "lit/directives/live.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import "@waitron/ui/src/components/wt-switch.js";
 import type { TableParty } from "../api/floor-api.js";
-import { allergenLabel } from "../i18n/allergen-names.js";
-import { countText, currentLocale, t } from "../i18n/t.js";
+import { countText, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { orderSheetInsetStyles } from "./table-action-panel-placement.js";
+
+import {
+  allergySummary,
+  billRequestRow,
+  finishTableButton,
+  partyActionRow,
+  tablePartyActionStyles,
+} from "../widgets/table-party-actions.js";
 
 export type TablePartyAction =
   "allergy" | "kitchen-note" | "guests" | "name" | "move" | "join" | "split-table";
@@ -32,21 +37,6 @@ interface TablePartyMenuOptions {
 
 export function tablePartyMenu(options: TablePartyMenuOptions) {
   const { heading, party, allergy, requested, commandBusy } = options;
-  const snapshot = allergy?.snapshot;
-  const allergySummary =
-    snapshot?.answer === "allergies"
-      ? [
-          ...new Set(
-            snapshot.guests.flatMap((guest) =>
-              Object.entries(guest.allergens).map(([code, entry]) =>
-                allergenLabel(code, entry, currentLocale()),
-              ),
-            ),
-          ),
-        ].join(", ") || t("allergy.banner")
-      : snapshot?.answer === "none"
-        ? t("allergy.none")
-        : "";
   const subtitle = [
     party?.guestCount == null
       ? null
@@ -62,19 +52,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
     options.requestBill(checked);
   };
   const row = (action: TablePartyAction, key: StringKey, value: string | number | null = null) =>
-    html`<button
-      type="button"
-      data-row-choice
-      data-action=${action}
-      @click=${(event: Event) => options.choose(event, action)}
-    >
-      <wt-menu-row
-        label=${t(key)}
-        .value=${value ?? ""}
-        chevron
-        ?divider=${party !== null || action !== "join"}
-      ></wt-menu-row>
-    </button>`;
+    partyActionRow(action, key, value, options.choose, party !== null || action !== "join");
   const note =
     options.kitchenNote === undefined
       ? nothing
@@ -126,40 +104,15 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         ${
           party === null
             ? note
-            : html` ${row("allergy", "allergy.title", allergySummary)} ${note}
-                ${row("guests", "table.action_guests", party.guestCount)}
-                ${row("name", "table.action_name", party.name)}
-                <wt-menu-row
-                  class="bill-request-row"
-                  ?data-actionable=${!commandBusy}
-                  label=${t("signal.bill_requested")}
-                  divider
-                  @click=${(event: MouseEvent) => {
-                    if (event.target === event.currentTarget)
-                      requestBill(event.currentTarget as HTMLElement, !requested);
-                  }}
-                >
-                  <wt-switch
-                    data-bill-request
-                    hide-label
-                    label=${t("signal.bill_requested")}
-                    .checked=${live(requested)}
-                    .disabled=${commandBusy}
-                    @wt-change=${(event: CustomEvent<{ checked: boolean }>) =>
-                      requestBill(event.currentTarget as HTMLElement, event.detail.checked)}
-                  ></wt-switch>
-                </wt-menu-row>`
+            : html` ${row("allergy", "allergy.title", allergySummary(allergy))} ${note}
+              ${row("guests", "table.action_guests", party.guestCount)}
+              ${row("name", "table.action_name", party.name)}
+              ${billRequestRow(requested, commandBusy, requestBill)}`
         }
         ${row("move", "table.action_move_to_table")} ${row("join", "table.action_join")}
         ${hasSplit ? row("split-table", "table.action_split_table") : nothing}
       </div>
-      ${
-        party === null
-          ? nothing
-          : html`<wt-button icon="" variant="secondary" data-finish-table @click=${options.finish}
-              >${t("table.finish")}</wt-button
-            >`
-      }
+      ${party === null ? nothing : finishTableButton(options.finish)}
     </wt-row-actions>
     ${options.status}
   </wt-top-bar>`;
@@ -223,12 +176,7 @@ export const tablePartyMenuStyles = css`
   .kitchen-note-value wt-icon {
     flex: none;
   }
-  .bill-request-row[data-actionable] {
-    cursor: pointer;
-  }
-  .bill-request-row[data-actionable]:is(:hover, :active) {
-    background: var(--wt-color-field-fill);
-  }
+  ${tablePartyActionStyles}
   .party-menu [data-finish-table] {
     margin: var(--wt-space-2) var(--wt-space-4) 0;
     width: auto;

@@ -152,6 +152,45 @@ describe("till-floor-screen's details sheet", () => {
     expect(sheetOf(el)).toBeNull();
   });
 
+  it("shows the saved party actions before layout actions, and Finish last", async () => {
+    const el = await mount([
+      table("t4", {
+        ...seated,
+        party: party({ name: "Ana", guestCount: 3 }),
+        signals: [{ kind: "bill_requested", requestedAt: "2026-10-10T18:24:00.000Z" }],
+      }),
+    ]);
+    el.canChangeToday = true;
+    const sheet = await askDetails(el, "t4");
+    expect(
+      [
+        ...sheet.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
+          "wt-menu-row, [data-finish-table]",
+        ),
+      ].map((row) =>
+        row.localName === "wt-menu-row" ? [row.label, row.value] : row.textContent?.trim(),
+      ),
+    ).toEqual([
+      ["Allergies", ""],
+      ["Guests", 3],
+      ["Name the party", "Ana"],
+      ["Bill requested", ""],
+      ["Move to another table", ""],
+      ["Join tables", ""],
+      "Finish table",
+    ]);
+    await expect.element(page.getByRole("switch", { name: "Bill requested" })).toBeChecked();
+    const actions = [...sheet.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-row-choice]")];
+    const first = actions[0]!.getBoundingClientRect();
+    expect(first.width).toBeGreaterThan(300);
+    expect(actions[1]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(first.bottom);
+    el.canChangeToday = false;
+    await el.updateComplete;
+    await sheet.updateComplete;
+    expect(sheet.shadowRoot!.querySelector("[data-finish-table], wt-switch")).toBeNull();
+    expect(page.getByRole("button", { name: "Open the order" }).query()).not.toBeNull();
+  });
+
   it("seats from a free table menu and offers Back to saved place only on a moved table", async () => {
     const free = table("t4", { label: "4" });
     const el = await mount([free]);

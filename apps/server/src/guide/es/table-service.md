@@ -1132,8 +1132,11 @@ departamento. El botón con borde indica la opción del departamento.
 Consulta el mapa para ver tu siguiente tarea. Recoge primero los platos listos. Busca la tarea y
 su tiempo debajo del nombre de la mesa, cuando haya espacio. Mantén pulsada una mesa y suéltala
 para abrir su menú en el **Mapa** o la **Lista**. Consulta las demás tareas y elige
-**Abrir el pedido** o **Sentar a un grupo**. Con un toque, puedes abrir el pedido, sentar a los
-comensales o confirmar que la mesa está recogida.
+**Abrir el pedido** o **Sentar a un grupo**. Si la mesa está ocupada, usa **Alergias**,
+**Comensales** o **Poner nombre a los clientes** para actualizar sus datos. Activa **Cuenta pedida**
+cuando te pidan la cuenta y desactívala si cambian de opinión. Usa **Mover a otra mesa** si el grupo
+cambia de mesa o **Cerrar mesa** cuando se vaya.
+Con un toque, puedes abrir el pedido, sentar a los comensales o confirmar que la mesa está recogida.
 
 En una pantalla estrecha, abre **Lista** para ver las tareas de la zona. **Para recoger** agrupa las
 mesas por estación de preparación y muestra primero la que más lleva esperando. Cuando hayas servido

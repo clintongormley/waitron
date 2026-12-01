@@ -1,16 +1,21 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, renderFloorChips } from "@waitron/ui";
+import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
-import type { TableState } from "../api/floor-api.js";
+import type { PartyAllergyRead } from "@waitron/module";
+import type { TillApi } from "../api/client.js";
+import type { TableParty, TableState } from "../api/floor-api.js";
 import type { UnsentDraft } from "../api/drafts-api.js";
 import { countText, currentLocale, named, t } from "../i18n/t.js";
+import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
+import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { readyText } from "../state/floor-look.js";
 import { seatsFor } from "../state/floor-map.js";
 import { type SheetAction, sheetActions, shownUnder } from "../state/floor-today.js";
 import { fireWarningWords, reminderDueAt } from "../state/release-reminder.js";
 import { byPrecedence } from "../state/table-precedence.js";
-import { signalOf, tableWarning } from "../state/table-signals.js";
+import { billRequestOf, signalOf, tableWarning } from "../state/table-signals.js";
 import { chipState, signalChipStyles, signalChips } from "./signal-chips.js";
 import { snoozeWarningDetail, warningChip, stepChipStyles } from "./step-chip.js";
 import { trackDialog } from "./track-dialog.js";
@@ -21,6 +26,14 @@ import {
   floorTableMenuPrimary,
   floorTableMenuStyles,
 } from "./floor-table-menu.js";
+
+import {
+  allergySummary,
+  billRequestRow,
+  finishTableButton,
+  partyActionRow,
+  tablePartyActionStyles,
+} from "./table-party-actions.js";
 
 export function unsentText({ billNumber, ownerName, lineCount }: UnsentDraft): string {
   const bill =
@@ -96,6 +109,8 @@ export class TillTableDetailsSheet extends LitElement {
     signalChipStyles,
     stepChipStyles,
     floorTableMenuStyles,
+    tablePartyActionStyles,
+    actionChoiceStyles,
     css`
       .lines {
         display: flex;
@@ -158,6 +173,62 @@ export class TillTableDetailsSheet extends LitElement {
   @property({ attribute: false }) canSnoozeWarnings = false;
   @property({ type: Boolean }) floorMenu = false;
   @property({ attribute: false }) primary?: FloorMenuPrimary;
+
+  @property({ attribute: false }) api?: TillApi;
+  @property({ attribute: false }) billBusy = false;
+  @property({ attribute: false }) choosePartyAction?: (
+    action: FloorPartyAction,
+    partyId: string,
+  ) => void;
+  @property({ attribute: false }) requestPartyBill?: (
+    party: TableParty,
+    requested: boolean,
+  ) => void;
+
+  #allergyRead?: { api: TillApi; partyId: string; abort: AbortController };
+  #allergy: PartyAllergyRead | null = null;
+
+  #actionsParty(): TableParty | null {
+    const party = this.table?.party;
+    if (!this.floorMenu || !this.actions || this.primary?.label !== "floor.menu_open") return null;
+    return party?.state === "open" ? party : null;
+  }
+
+  override willUpdate(): void {
+    const party = this.#actionsParty();
+    const api = this.api;
+    if (this.#allergyRead?.partyId === party?.id && this.#allergyRead?.api === api) return;
+    this.#stopAllergyRead();
+    if (party !== null && api !== undefined) void this.#readAllergy(api, party.id);
+  }
+
+  override disconnectedCallback(): void {
+    super.disconnectedCallback();
+    this.#stopAllergyRead();
+  }
+
+  #stopAllergyRead(): void {
+    this.#allergyRead?.abort.abort();
+    this.#allergyRead = undefined;
+    this.#allergy = null;
+  }
+
+  async #readAllergy(api: TillApi, partyId: string): Promise<void> {
+    const abort = new AbortController();
+    this.#allergyRead = { api, partyId, abort };
+    const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS, abort.signal);
+    try {
+      const view = await api.readPartyAllergy(partyId, { signal });
+      if (!signal.aborted && view.partyId === partyId) {
+        this.#allergy = view;
+        this.requestUpdate();
+      }
+    } catch {
+      // Keep using the floor's allergy flag if this read fails.
+    } finally {
+      done();
+    }
+  }
 
   get open(): boolean {
     return this.table !== null;
@@ -349,11 +420,35 @@ export class TillTableDetailsSheet extends LitElement {
       }`;
   }
 
+  #partyActions(table: TableState, party: TableParty, choose: (action: FloorPartyAction) => void) {
+    const allergy =
+      this.#allergy === null && table.hasAllergy
+        ? t("floor.allergy")
+        : allergySummary(this.#allergy);
+    const pick = (_: Event, action: FloorPartyAction) => choose(action);
+    const requested = billRequestOf(this.tables, party.id) !== undefined;
+    return html`<div data-keep-open>
+      ${partyActionRow("allergy", "allergy.title", allergy, pick)}
+      ${partyActionRow("guests", "table.action_guests", party.guestCount, pick)}
+      ${partyActionRow("name", "table.action_name", party.name, pick)}
+      ${billRequestRow(requested, this.billBusy, (_, checked) =>
+        this.requestPartyBill?.(party, checked),
+      )}
+      ${partyActionRow("move", "table.action_move_to_table", null, pick)}
+    </div>`;
+  }
+
   override render() {
     const table = this.table;
     if (this.floorMenu && table !== null) {
       const heading = floorMenuHeading(table, this.heading);
       const details = this.#body(table);
+      const party = this.#actionsParty();
+      const choose = (action: FloorPartyAction) => {
+        if (party === null) return;
+        this.#emit("details-close");
+        this.choosePartyAction?.(action, party.id);
+      };
       return html`<wt-row-actions
         class="floor-table-menu"
         bottom-sheet
@@ -367,7 +462,9 @@ export class TillTableDetailsSheet extends LitElement {
       >
         ${floorTableHeader(table, heading, this.now ?? Date.now(), details)}
         ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
+        ${party === null ? nothing : this.#partyActions(table, party, choose)}
         ${this.#todayActions(table)}
+        ${party === null ? nothing : html`<div data-keep-open>${finishTableButton(() => choose("finish"))}</div>`}
       </wt-row-actions>`;
     }
     return html`<wt-dialog

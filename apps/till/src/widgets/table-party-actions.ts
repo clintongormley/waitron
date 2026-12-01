@@ -1,0 +1,84 @@
+import { css, html } from "lit";
+import { live } from "lit/directives/live.js";
+import type { PartyAllergyRead } from "@waitron/module";
+import "@waitron/ui/src/components/wt-menu-row.js";
+import "@waitron/ui/src/components/wt-switch.js";
+import { allergenLabel } from "../i18n/allergen-names.js";
+import type { StringKey } from "../i18n/strings.js";
+import { currentLocale, t } from "../i18n/t.js";
+
+export function allergySummary(allergy: PartyAllergyRead | null): string {
+  const snapshot = allergy?.snapshot;
+  return snapshot?.answer === "allergies"
+    ? [
+        ...new Set(
+          snapshot.guests.flatMap((guest) =>
+            Object.entries(guest.allergens).map(([code, entry]) =>
+              allergenLabel(code, entry, currentLocale()),
+            ),
+          ),
+        ),
+      ].join(", ") || t("allergy.banner")
+    : snapshot?.answer === "none"
+      ? t("allergy.none")
+      : "";
+}
+
+export function partyActionRow<Action extends string>(
+  action: Action,
+  key: StringKey,
+  value: string | number | null,
+  choose: (event: Event, action: Action) => void,
+  divider = true,
+) {
+  return html`<button
+    type="button"
+    data-row-choice
+    data-action=${action}
+    @click=${(event: Event) => choose(event, action)}
+  >
+    <wt-menu-row label=${t(key)} .value=${value ?? ""} chevron ?divider=${divider}></wt-menu-row>
+  </button>`;
+}
+
+export function billRequestRow(
+  requested: boolean,
+  commandBusy: boolean,
+  change: (element: HTMLElement, requested: boolean) => void,
+) {
+  return html`<wt-menu-row
+    class="bill-request-row"
+    ?data-actionable=${!commandBusy}
+    label=${t("signal.bill_requested")}
+    divider
+    @click=${(event: MouseEvent) => {
+      if (event.target === event.currentTarget)
+        change(event.currentTarget as HTMLElement, !requested);
+    }}
+  >
+    <wt-switch
+      data-bill-request
+      hide-label
+      label=${t("signal.bill_requested")}
+      .checked=${live(requested)}
+      .disabled=${commandBusy}
+      @wt-change=${(event: CustomEvent<{ checked: boolean }>) =>
+        change(event.currentTarget as HTMLElement, event.detail.checked)}
+    ></wt-switch>
+  </wt-menu-row>`;
+}
+
+export function finishTableButton(finish: () => void) {
+  return html`<wt-button icon="" variant="secondary" data-finish-table @click=${finish}
+    >${t("table.finish")}</wt-button
+  >`;
+}
+
+export const tablePartyActionStyles = css`
+  .bill-request-row[data-actionable] {
+    cursor: pointer;
+  }
+  .bill-request-row[data-actionable]:is(:hover, :active) {
+    background: var(--wt-color-field-fill);
+  }
+`;

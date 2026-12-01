@@ -4,7 +4,13 @@ import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.te
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtCombobox } from "@waitron/ui";
-import { panelBackButton, cancelReason, expectNoA11yViolations } from "./widgets/test-helpers.js";
+import {
+  panelBackButton,
+  cancelReason,
+  expectNoA11yViolations,
+  pageAt,
+  resetPage,
+} from "./widgets/test-helpers.js";
 import type { TillApp } from "./till-app.js";
 import { setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -33,6 +39,7 @@ import {
   lock,
   shell,
   floor,
+  toFloor,
   tableOrder,
   banner,
   openPartyTable,
@@ -1426,6 +1433,33 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await userEvent.click(dialog.shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!);
     await flush(el, 8);
   }
+
+  it("opens the unserved-dish resolution when Finish table is picked from Floor", async () => {
+    await pageAt(390, 844);
+    try {
+      const formFactor = "phone-portrait";
+      const { el } = await mountFinish({
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor, capabilities: ["take-orders"] }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "phone", formFactor }),
+        getTablesState: vi.fn().mockResolvedValue([
+          seated({
+            signals: [{ kind: "bill_requested", requestedAt: "2026-11-01T12:00:00Z" }],
+          }),
+        ]),
+      });
+      const screen = await toFloor(el);
+      const row = () => screen.shadowRoot!.querySelector(".floor-job-open");
+      await vi.waitFor(() => expect(row()).not.toBeNull());
+      row()!.dispatchEvent(
+        new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+      );
+      await page.getByRole("button", { name: "Finish table", exact: true }).click();
+      await vi.waitFor(() => expect(finishDialog(el)?.dishes).toEqual([dish()]));
+      expect(api.finishTable).toHaveBeenCalledOnce();
+    } finally {
+      await resetPage();
+    }
+  });
 
   it("opens the paid-food dialog with the authoritative filed remainder and no guessed reason", async () => {
     const { el } = await mountFinish();

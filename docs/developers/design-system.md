@@ -1309,7 +1309,11 @@ heading says "Table 9" / "Mesa 9", or the table's name for today with "Saved as 
 "Guardada como …" beneath it; a named group's heading is its name, with the tapped table's saved name beneath it; a list-view card shows today's name with the saved name small after
 it. On Floor, hold a table on Map or List and release to open its bottom sheet. The sheet shows
 the table summary and jobs. Its main button opens the order, seats a party, marks the table
-cleared or marks it moved. Escape or a tap outside closes the sheet and returns focus to the
+cleared or marks it moved. Below **Open the order**, profiles that take orders can edit allergies,
+guest count and party name, move the party, or finish the table. These choices open the Order
+panels. **Bill requested** uses a switch in the sheet and saves on Floor. The sheet shares Order’s
+menu rows and puts the outlined **Finish table** button after the layout choices.
+Escape or a tap outside closes the sheet and returns focus to the
 table while its button is still on the page. The Name row for a free table opens the Rename
 window (`apps/till/src/widgets/today-name-dialog.ts`), which names a table, or its group when it is
 in one, for today. Clear the field to inherit the normal name ("Bar+Window"). The inherited name is

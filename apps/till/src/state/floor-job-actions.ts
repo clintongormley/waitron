@@ -1,15 +1,19 @@
 import type { ReactiveController, ReactiveControllerHost } from "lit";
 import type { TillApi } from "../api/client.js";
 import type { TableState, TableParty } from "../api/floor-api.js";
+import type { CapabilityFlag } from "../layout.js";
 import type { OrderGroup } from "../api/kitchen-api.js";
 import type { FloorCollectionJob } from "./floor-jobs.js";
 import { reminderDueAt } from "./release-reminder.js";
 
+export type FloorPartyAction = "allergy" | "guests" | "name" | "move" | "finish";
+
 export type FloorOrderAction =
   | { kind: "fire"; partyId: string; groupId: string }
-  | { kind: "pay"; partyId: string; billId: string };
+  | { kind: "pay"; partyId: string; billId: string }
+  | { kind: FloorPartyAction; partyId: string };
 
-export type FloorOrderOpen = { draft: true } | { floorAction: FloorOrderAction };
+export type FloorOrderOpen = { draft: true } | { floorAction: FloorOrderAction; draft?: true };
 
 export interface OpenTableDetail {
   tableId: string;
@@ -29,6 +33,19 @@ export function floorOrderAction(table: TableState, kind: string): FloorOrderAct
     return { kind, partyId: party.id, groupId: party.reminder.groupId };
   if (kind === "bill" && party.openingBillId !== null)
     return { kind: "pay", partyId: party.id, billId: party.openingBillId };
+}
+
+export function canPayFromFloor(
+  permissions: readonly string[],
+  capabilities: readonly CapabilityFlag[],
+  takesCash: boolean,
+): boolean {
+  return (
+    permissions.includes("payment.take") &&
+    (takesCash ||
+      capabilities.includes("integrated-card-payment") ||
+      capabilities.includes("hand-keyed-card-payment"))
+  );
 }
 
 export function floorFireDue(
@@ -53,11 +70,19 @@ export type FloorServeSettled = (
   answer?: { items: Items | null; sent: number; revision: number },
 ) => Promise<void>;
 
+export type FloorBillRequest = (
+  party: TableParty,
+  requested: boolean,
+  current: () => boolean,
+) => Promise<unknown>;
+
 interface Host extends ReactiveControllerHost {
   api?: TillApi;
   operatorSession: number;
   isConnected: boolean;
   canCollectFloorJobs: boolean;
+  canChangeToday: boolean;
+  floorBillRequest?: FloorBillRequest;
   floorServeSettled?: FloorServeSettled;
 }
 
@@ -133,6 +158,29 @@ export class FloorJobActions implements ReactiveController {
 
   undo(): void {
     if (this.undoName !== undefined) void this.#send(this.#undo!.collection, true);
+  }
+
+  async requestBill(party: TableParty, requested: boolean, close: () => void): Promise<void> {
+    const { api, floorBillRequest, operatorSession: session } = this.host;
+    if (api === undefined || !this.host.canChangeToday || this.busy || !floorBillRequest) return;
+    const scope = { api, session, refreshing: false };
+    this.#running = scope;
+    const current = () => this.#running === scope && this.#current(scope);
+    this.refusal(null);
+    this.host.requestUpdate();
+    try {
+      await floorBillRequest(party, requested, current);
+    } catch (error) {
+      if (current()) {
+        close();
+        this.refusal(error);
+      }
+    } finally {
+      if (this.#running === scope) {
+        this.#running = undefined;
+        this.host.requestUpdate();
+      }
+    }
   }
 
   hostDisconnected(): void {
