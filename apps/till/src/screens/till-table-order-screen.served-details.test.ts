@@ -67,6 +67,42 @@ it("keeps a served dish's option answers and note in its ⋮ sheet, read as staf
   expect(said()).toContain("Dish note");
 });
 
+it("shows each extra's own note beside it and its recorded allergens among the ⋮ sheet's pills", async () => {
+  setLocale("en");
+  const { el } = await mount({
+    lines: [
+      { ...dish, servedAt: "2026-09-28T20:05:00Z" },
+      {
+        ...extra,
+        note: "Extra note",
+        nutrition: { allergens: { milk: {} }, dietaryDeclarations: [] },
+      },
+    ],
+    currentOrders: current({
+      groups: [],
+      reminder: null,
+      ungrouped: [
+        {
+          ...recorded,
+          sentAt: "2026-09-28T20:00:00Z",
+          nutrition: { allergens: { eggs: {} }, dietaryDeclarations: [] },
+          servedAt: "2026-09-28T20:05:00Z",
+          servedQuantity: "2.000",
+        },
+      ],
+    }),
+  });
+  await openSentDish(el, "dish", "served");
+  const panel = await sentPanelFor(el);
+  const facts = sentFacts(panel);
+  expect(facts.textContent!.replace(/\s+/g, " ")).toContain(
+    "Recorded olives ×2 (Note for the kitchen: Extra note)",
+  );
+  expect(
+    [...facts.querySelectorAll("[data-sent-allergen]")].map((pill) => pill.textContent),
+  ).toEqual(["Eggs", "Milk"]);
+});
+
 it("closes a grouped Sent detail when its dishes move to different types of set menu", async () => {
   const lines = [1, 2].map((lineNo) => ({
     ...dish,

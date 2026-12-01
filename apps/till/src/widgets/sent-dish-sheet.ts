@@ -10,6 +10,7 @@ import { type SentWindowCount, sentWindowShare } from "../state/sent-window.js";
 import { quantityText } from "./dish-format.js";
 import { dietLabel } from "./nutrition-icons.js";
 import { optionAnswers } from "./option-snapshot.js";
+import { mergeAllergenMaps } from "@waitron/menu/src/derivation.js";
 import { rowActionTail } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-dish-facts.js";
@@ -49,6 +50,8 @@ export interface SentDishSheetView {
   row: CurrentOrderRow;
   /** The bill line of the row's dish, for its options. */
   line: TabLine | undefined;
+  /** The bill line of one of the row's extras, for its note and allergens. */
+  extraLine: (extra: CurrentOrderRow["extras"][number]) => TabLine | undefined;
   group: CurrentOrderGroup | undefined;
   station: string | undefined;
   quantity: string;
@@ -77,19 +80,28 @@ const ORDER: readonly SentSheetAction[] = ["fire", "unserve", "change", "comp", 
 function facts(view: SentDishSheetView): TemplateResult {
   const { row, line } = view;
   const caption = [view.group && sentByText(view.group), view.station].filter(Boolean).join(" · ");
-  const picks = [
+  const picks: (string | TemplateResult)[] = [
     ...(line === undefined ? [] : optionAnswers(line.optionSnapshots, { reads: "staff" })),
-    ...row.extras.map((extra) =>
-      quantityText(extra.quantity) === "1"
-        ? extra.name
-        : `${extra.name} ×${quantityText(extra.quantity)}`,
-    ),
-  ].join(" · ");
+    ...row.extras.map((extra) => {
+      const name =
+        quantityText(extra.quantity) === "1"
+          ? extra.name
+          : `${extra.name} ×${quantityText(extra.quantity)}`;
+      const note = view.extraLine(extra)?.note ?? null;
+      return note === null
+        ? name
+        : html`${name} (<strong>${t("line.note.kitchen")}:</strong> ${note})`;
+    }),
+  ];
   const note =
     row.note === null
       ? nothing
-      : html`${picks ? " · " : ""}<strong>${t("line.note.kitchen")}:</strong> ${row.note}`;
+      : html`${picks.length > 0 ? " · " : ""}<strong>${t("line.note.kitchen")}:</strong> ${row.note}`;
   const nutrition = row.nutrition;
+  const allergens = row.extras.reduce(
+    (merged, extra) => mergeAllergenMaps(merged, view.extraLine(extra)?.nutrition?.allergens ?? {}),
+    nutrition?.allergens ?? {},
+  );
   const declared =
     nutrition == null
       ? row.sentAt === undefined
@@ -97,11 +109,11 @@ function facts(view: SentDishSheetView): TemplateResult {
         : html`<br />${t("allergens.sent_not_recorded")}`
       : nutrition.allergens === null
         ? html`<br />${t("product_info.not_reviewed")}`
-        : Object.keys(nutrition.allergens).length === 0
+        : Object.keys(allergens).length === 0
           ? html`<br />${t("allergens.as_served_none")}`
           : nothing;
   const pills = [
-    ...Object.entries(nutrition?.allergens ?? {}).map(([code, value]) =>
+    ...Object.entries(allergens).map(([code, value]) =>
       allergenLabel(code, value, currentLocale()),
     ),
     ...nutritionDietLabels(undefined, nutrition?.dietaryDeclarations).map(dietLabel),
@@ -111,7 +123,7 @@ function facts(view: SentDishSheetView): TemplateResult {
     caption=${caption}
     heading=${`${quantityText(view.quantity)} ${row.name}`}
     price=${view.price}
-    >${picks}${note}${picks || row.note !== null ? html`<br />` : nothing}${view.state}${
+    >${picks.map((pick, at) => html`${at > 0 ? " · " : ""}${pick}`)}${note}${picks.length > 0 || row.note !== null ? html`<br />` : nothing}${view.state}${
       view.state !== nothing && view.served !== undefined ? " · " : ""
     }${view.served ?? nothing}${declared}${pills.map(
       (pill) => html`<span slot="pills" data-sent-allergen>${pill}</span>`,

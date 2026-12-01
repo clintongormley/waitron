@@ -1444,7 +1444,6 @@ export class TillTableOrderScreen extends LitElement {
   /** A grouped row's `members` are its portions by line number; `count` counts portions. */
   @state() private servePending: {
     row: CurrentOrderRow;
-    undo: boolean;
     count: Decimal;
     members?: readonly CurrentOrderRow[];
     /** The portions its heading speaks for: the row's, as the dish window counts them. */
@@ -3376,7 +3375,8 @@ export class TillTableOrderScreen extends LitElement {
     return formsOneSentRow(members, this.#sentPortionKey()) ? members : undefined;
   }
 
-  #serveFromSentLine(pending: typeof this.sentLinePending, undo: boolean, asked = false): void {
+  /** Undo served for the open row. */
+  #unserveFromSentLine(pending: typeof this.sentLinePending, asked = false): void {
     if (
       pending === null ||
       pending !== this.sentLinePending ||
@@ -3386,28 +3386,21 @@ export class TillTableOrderScreen extends LitElement {
     )
       return;
     if (!asked && this.#sentChangeHeld(pending)) {
-      this.#askSentChangeLeave(() => this.#serveFromSentLine(pending, undo, true));
+      this.#askSentChangeLeave(() => this.#unserveFromSentLine(pending, true));
       return;
     }
     const own = this.#sentLineMembers();
-    const joined = this.#sentTakeBack(own);
-    const members = undo ? joined : own;
+    const members = this.#sentTakeBack(own);
     if (
       members === undefined ||
-      members.some(
-        (slice) =>
-          slice.kind !== (undo ? "served" : "fired") ||
-          (!undo && !slice.row.released) ||
-          (undo && !this.#sentBillOpen(slice.row)),
-      )
+      members.some((slice) => slice.kind !== "served" || !this.#sentBillOpen(slice.row))
     )
       return;
     this.sentLinePending = null;
     this.renderRoot.querySelector<WtDialog>("[data-sent-line-dialog]")!.closeAfter("saved");
-    this.#requestServe(
+    this.#requestUnserve(
       members[0]!.row,
-      undo,
-      sentWindowShare(own!, joined),
+      sentWindowShare(own!, members),
       members.length === 1 ? undefined : members.map((member) => member.row),
     );
   }
@@ -3703,6 +3696,7 @@ export class TillTableOrderScreen extends LitElement {
     return sentDishSheet({
       row: lead,
       line: this.#sentBillLine(lead),
+      extraLine: (extra) => this.#sentBillLine(lead, extra),
       group: this.#sentGroup(lead),
       station: this.stations.find((station) => station.id === lead.kitchen?.stationId)?.name,
       quantity: share.quantity,
@@ -3718,7 +3712,7 @@ export class TillTableOrderScreen extends LitElement {
         offers,
         (action) =>
           action === "unserve"
-            ? this.#serveFromSentLine(pending, true)
+            ? this.#unserveFromSentLine(pending)
             : action === "change"
               ? this.#openSentWindow(pending)
               : this.#actOnSentLine(pending, action),
@@ -5093,41 +5087,29 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  /** The most a press can mark served (what is left), or take back (what is served). */
-  #mostToServe(row: CurrentOrderRow, undo: boolean): Decimal {
-    const served = decimal(row.servedQuantity);
-    return decimal(
-      trimQuantity(
-        undo
-          ? served
-          : subtractDecimal(
-              subtractDecimal(decimal(row.quantity), decimal(row.cancelledQuantity ?? "0")),
-              served,
-            ),
-      ),
-    );
+  /** The most Undo served can take back: what is served. */
+  #mostToUnserve(row: CurrentOrderRow): Decimal {
+    return decimal(trimQuantity(decimal(row.servedQuantity)));
   }
 
-  /** The most a dialog can count: a grouped row's portions, or the row's own {@link #mostToServe}. */
+  /** The most a dialog can count: a grouped row's portions, or the row's own {@link #mostToUnserve}. */
   #serveMost(pending: NonNullable<typeof this.servePending>): Decimal {
     return pending.members === undefined
-      ? this.#mostToServe(pending.row, pending.undo)
+      ? this.#mostToUnserve(pending.row)
       : decimal(String(pending.members.length));
   }
 
-  /** More than one whole unit, a grouped row's portions included, asks how many; anything else, a
-   * weighed dish included, goes whole. */
-  #requestServe(
+  /** Undo served of more than one whole unit, a grouped row's portions included, asks how many;
+   * anything else, a weighed dish included, goes whole. */
+  #requestUnserve(
     row: CurrentOrderRow,
-    undo: boolean,
     shown: SentWindowCount,
     members?: readonly CurrentOrderRow[],
   ): void {
-    if (this.#serveRefused()) return;
-    if (undo && !this.#sentBillOpen(row)) return;
+    if (this.#serveRefused() || !this.#sentBillOpen(row)) return;
     this.#takeServeAuthority();
     const most =
-      members === undefined ? this.#mostToServe(row, undo) : decimal(String(members.length));
+      members === undefined ? this.#mostToUnserve(row) : decimal(String(members.length));
     if (
       row.unitPrecision === 0 &&
       row.countsWholePortions !== false &&
@@ -5135,14 +5117,13 @@ export class TillTableOrderScreen extends LitElement {
     ) {
       this.#openServeDialog({
         row,
-        undo,
         count: most,
         shown,
         ...(members === undefined ? {} : { members }),
       });
       return;
     }
-    this.#sendServe(row, undo, most);
+    this.#sendUnserve(row, most);
   }
 
   /** No serve is sent while another command is out or the dishes on the table are unread. */
@@ -5196,9 +5177,8 @@ export class TillTableOrderScreen extends LitElement {
     if (dialog) dialog.open = true;
   }
 
-  #sendServe(
+  #sendUnserve(
     row: CurrentOrderRow,
-    undo: boolean,
     quantity: Decimal,
     members?: readonly CurrentOrderRow[],
   ): void {
@@ -5216,7 +5196,7 @@ export class TillTableOrderScreen extends LitElement {
           candidate.lineId === wanted.lineId && candidate.workingOrderId === wanted.workingOrderId,
       );
     if (members !== undefined) {
-      // Every portion of the group must still be there to serve or take back; the first
+      // Every portion of the group must still be there to take back; the first
       // `quantity` of them go, each whole.
       const found = members.map(find);
       const picked = found.slice(0, Number.parseInt(trimQuantity(quantity), 10));
@@ -5225,9 +5205,8 @@ export class TillTableOrderScreen extends LitElement {
         found.some(
           (current) =>
             current === undefined ||
-            (undo && !this.#sentBillOpen(current)) ||
-            (!undo && !current.released) ||
-            compareDecimal(this.#mostToServe(current, undo), decimal("0")) <= 0,
+            !this.#sentBillOpen(current) ||
+            compareDecimal(this.#mostToUnserve(current), decimal("0")) <= 0,
         ) ||
         picked.length === 0 ||
         compareDecimal(quantity, decimal(String(members.length))) > 0
@@ -5235,21 +5214,20 @@ export class TillTableOrderScreen extends LitElement {
         return;
       const items = picked.map((current) => ({
         lineId: current!.lineId,
-        quantity: trimQuantity(this.#mostToServe(current!, undo)),
+        quantity: trimQuantity(this.#mostToUnserve(current!)),
       }));
-      this.#dispatch(undo ? "unserve-lines" : "serve-lines", { items } satisfies ServeLinesDetail);
+      this.#dispatch("unserve-lines", { items } satisfies ServeLinesDetail);
       return;
     }
     const current = find(row);
     if (
       current === undefined ||
-      (undo && !this.#sentBillOpen(current)) ||
-      (!undo && !current.released) ||
+      !this.#sentBillOpen(current) ||
       compareDecimal(quantity, decimal("0")) <= 0 ||
-      compareDecimal(quantity, this.#mostToServe(current, undo)) > 0
+      compareDecimal(quantity, this.#mostToUnserve(current)) > 0
     )
       return;
-    this.#dispatch(undo ? "unserve-lines" : "serve-lines", {
+    this.#dispatch("unserve-lines", {
       items: [{ lineId: row.lineId, quantity: trimQuantity(quantity) }],
     } satisfies ServeLinesDetail);
   }
@@ -5271,7 +5249,7 @@ export class TillTableOrderScreen extends LitElement {
     this.servePending = null;
     this.#watchServe();
     this.renderRoot.querySelector<WtDialog>("[data-serve-dialog]")!.closeAfter("saved");
-    this.#sendServe(pending.row, pending.undo, pending.count, pending.members);
+    this.#sendUnserve(pending.row, pending.count, pending.members);
   }
 
   /** Always present, driven by {@link servePending}, so an Escape close flows back through
@@ -5284,7 +5262,7 @@ export class TillTableOrderScreen extends LitElement {
       class="serve-dialog"
       data-serve-dialog
       .open=${pending !== null}
-      .heading=${t(pending?.undo === true ? "table.unserve" : "table.serve")}
+      .heading=${t("table.unserve")}
       .beforeClose=${this.#serveScope ? this.#beforeServeClose : undefined}
       @wt-close=${(event: Event) => this.#closeServe(event)}
     >
@@ -5327,11 +5305,7 @@ export class TillTableOrderScreen extends LitElement {
           ${t("action.back")}
         </wt-button>
         <wt-button variant="primary" data-serve-confirm @click=${() => this.#confirmServe()}>
-          ${
-            pending?.undo === true
-              ? t("table.unserve_n").replace("{n}", String(count))
-              : countText(count, "table.serve_n", "table.serve_n_one")
-          }
+          ${t("table.unserve_n").replace("{n}", String(count))}
         </wt-button>
       </div>
     </wt-dialog>`;
