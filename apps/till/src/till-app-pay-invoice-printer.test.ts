@@ -23,6 +23,7 @@ import {
 } from "../test/bill-pay-app.js";
 import { equipmentItem, roleOf } from "../test/pay-equipment-fixtures.js";
 import { payInvoiceLine } from "../test/invoice-choice-requests-app.js";
+import { FakeNdefReader, installNfc, PRINTER_ID } from "../test/equipment-nfc.js";
 
 const OFFICE = equipmentItem("pp-office", "Office", { kind: "a4" });
 const BACK = equipmentItem("pp-back", "Back office", { kind: "a4" });
@@ -186,5 +187,34 @@ describe("till-app: Pay's Invoice printer row", () => {
       vi.mocked(api.setOrderInvoiceChoice).mock.calls.map(([, body]) => body.delivery),
     ).toEqual([{ medium: "receipt", printerId: "p2" }]);
     expect(equipmentSent(api)).toEqual([{ kind: "printer", selection: { id: "p2" }, via: "scan" }]);
+  });
+
+  it("moves this invoice to a printer whose NFC sticker is tapped, then picks the sticker up", async () => {
+    installNfc();
+    const PORTABLE = equipmentItem(PRINTER_ID, "Portable printer", { kind: "receipt" });
+    const { el, api } = await openPay({
+      getDeviceEquipment: vi.fn().mockResolvedValue({
+        ...EQUIPMENT,
+        roles: [roleOf("receipt", BAR, [BAR, PORTABLE]), EQUIPMENT.roles[1]!],
+      }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
+        ...OPTIONS,
+        printers: [
+          ...OPTIONS.printers,
+          { id: PRINTER_ID, name: "Portable printer", kind: "receipt", own: null },
+        ],
+      }),
+    });
+    await vi.waitFor(() => expect(row(el, "invoicePrinterId")?.options.length).toBe(5));
+    await vi.waitFor(() => expect(FakeNdefReader.instances.at(-1)?.signal).toBeDefined());
+    FakeNdefReader.instances.at(-1)!.read(`waitron-equipment:printer:${PRINTER_ID}`);
+    await flush(el, 6);
+
+    expect(
+      vi.mocked(api.setOrderInvoiceChoice).mock.calls.map(([, body]) => body.delivery),
+    ).toEqual([{ medium: "receipt", printerId: PRINTER_ID }]);
+    expect(equipmentSent(api)).toEqual([
+      { kind: "printer", selection: { id: PRINTER_ID }, via: "scan" },
+    ]);
   });
 });

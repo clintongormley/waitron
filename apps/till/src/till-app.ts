@@ -2629,7 +2629,7 @@ export class TillApp extends LitElement {
       else {
         this.#onInteraction();
         if (this.operatorName === "" || this.#loginPending) this.#pendingNfc = code;
-        else void this.#pickUpSticker(code);
+        else void this.#payPrinter.sticker(code);
       }
     },
     () => {

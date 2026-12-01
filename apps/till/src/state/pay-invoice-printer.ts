@@ -94,8 +94,6 @@ export interface PayPrinterTill {
  */
 export class PayInvoicePrinter implements ReactiveController {
   #read: PayInvoiceOptions | null = null;
-  /** Pay's line as last drawn, for the Pay window it was drawn in. */
-  #drawn: { id: number; invoice: PayInvoice | null } | null = null;
   readonly #opened = (event: Event) => {
     const open = this.till.paying();
     if (open !== null) void this.read(open.billId);
@@ -130,7 +128,6 @@ export class PayInvoicePrinter implements ReactiveController {
     invoice: PayInvoice | null,
     handheld: boolean,
   ): SheetInvoicePrinter | null {
-    this.#drawn = { id: open.id, invoice };
     return sheetInvoicePrinter(invoice, this.#optionsOf(open.billId), handheld);
   }
 
@@ -138,14 +135,8 @@ export class PayInvoicePrinter implements ReactiveController {
     return this.#read?.billId === billId ? this.#read.options : null;
   }
 
-  #shown(open: BillPaying | null): open is BillPaying {
-    const invoice = this.#drawn?.id === open?.id ? this.#drawn!.invoice : null;
-    return open !== null && sheetInvoicePrinter(invoice, null, false) !== null;
-  }
-
   /** Reads the rows when the sheet opens over a printed full invoice, and after a refusal. */
   async read(billId: string): Promise<void> {
-    if (!this.#shown(this.till.paying())) return;
     const options = await this.till.readOptions(billId);
     if (this.till.paying()?.billId !== billId) return;
     this.#read = { billId, options };
@@ -161,10 +152,12 @@ export class PayInvoicePrinter implements ReactiveController {
 
   async sticker(code: EquipmentCode): Promise<void> {
     const open = this.till.paying();
+    const read = this.#read;
     const listed =
       code.kind === "printer" &&
-      this.#shown(open) &&
-      rowDelivery(this.#optionsOf(open.billId), code.id) !== undefined;
+      read !== null &&
+      read.billId === open?.billId &&
+      rowDelivery(read.options, code.id) !== undefined;
     if (listed) await this.#move(code.id);
     await this.till.pickUpSticker(code);
   }

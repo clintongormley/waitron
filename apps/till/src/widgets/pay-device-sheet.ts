@@ -31,7 +31,8 @@ function emit<T>(host: HTMLElement, type: string, detail: T): void {
 /**
  * Pay's device button, on a phone or a till. Its picks leave `host` as the folded row's events, so the app
  * sends them the same way: a list pick as `pay-equipment-pick`, a sticker as `pay-equipment-sticker`.
- * An Invoice printer pick leaves as `pay-invoice-printer`, and each opening as `pay-device-sheet-open`.
+ * An Invoice printer pick leaves as `pay-invoice-printer`, and each opening over that row as
+ * `pay-device-sheet-open`.
  */
 export function payDeviceSheet(
   host: PayDeviceSheetHost,
@@ -59,7 +60,8 @@ export function payDeviceSheet(
     .invoicePrinter=${host.invoicePrinter}
     @device-sheet-toggle=${(event: CustomEvent<{ open: boolean }>) => {
       toggled(event.detail.open);
-      if (event.detail.open) emit(host, "pay-device-sheet-open", {});
+      if (event.detail.open && host.invoicePrinter !== null)
+        emit(host, "pay-device-sheet-open", {});
     }}
     @device-sheet-invoice-pick=${(event: CustomEvent<{ value: string }>) => {
       event.stopPropagation();
