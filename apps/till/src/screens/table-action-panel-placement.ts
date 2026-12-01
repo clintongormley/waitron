@@ -9,15 +9,6 @@ import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
 export const DRAFT_SIDE_BY_SIDE_MIN_WIDTH = 720;
 
-export const orderSheetInsetStyles = css`
-  .table-action-sheet {
-    --wt-table-action-sheet-left: 0px;
-  }
-  .table-action-sheet::part(sheet) {
-    margin-left: var(--wt-table-action-sheet-left);
-  }
-`;
-
 export const dockedPayPanelStyles = css`
   wt-dialog[data-pay-docked][full-screen]::part(body) {
     border-inline-start: var(--wt-field-line-width) solid
@@ -26,14 +17,19 @@ export const dockedPayPanelStyles = css`
 `;
 
 export function placeOrderSheet(sheet: HTMLElement | null, inset: number): void {
-  sheet?.style.setProperty("--wt-table-action-sheet-left", `${inset}px`);
+  sheet?.style.setProperty("--wt-row-actions-sheet-inline-inset", `${inset}px 0px`);
 }
 
 export function placeOrderPanels(
   root: HTMLElement | DocumentFragment,
   readInset: () => number,
 ): void {
-  const sheet = root.querySelector<HTMLElement>(".table-action-sheet[data-open]");
+  const sheet =
+    root.querySelector<HTMLElement>(".table-action-sheet[data-open]") ??
+    root
+      .querySelector("till-sent-orders")
+      ?.shadowRoot?.querySelector<HTMLElement>("[data-sent-more][data-open]") ??
+    null;
   const panels = root.querySelectorAll<HTMLElement & { panelInset: number }>("[data-order-panel]");
   const actions = root.querySelectorAll<WtDialog>(
     "[data-table-action-dialog], [data-bill-print-panel]",

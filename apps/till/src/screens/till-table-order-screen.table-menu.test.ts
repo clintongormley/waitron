@@ -342,11 +342,25 @@ describe("Table and bill actions", () => {
       expect(edges(backdrop)).toEqual([0, 390]);
       for (const [width, height] of [
         [844, 390],
-        [1280, 900],
+        [1920, 1080],
       ] as const) {
         await page.viewport(width, height);
         await expect.poll(() => edges(order())[0]).toBeGreaterThan(0);
-        await expect.poll(() => edges(popup)).toEqual([edges(order())[0], width]);
+        await expect
+          .poll(() => {
+            const box = popup.getBoundingClientRect();
+            const areaStart = order().getBoundingClientRect().left;
+            return [
+              Math.round(box.width),
+              Math.round(box.left + box.width / 2),
+              Math.round(areaStart),
+            ];
+          })
+          .toEqual([
+            Math.min(576, width - edges(order())[0]),
+            Math.round((order().getBoundingClientRect().left + width) / 2),
+            edges(order())[0],
+          ]);
         expect(edges(backdrop)).toEqual([0, width]);
       }
       await page.viewport(390, 844);
@@ -537,7 +551,7 @@ describe("Table and bill actions", () => {
   });
 
   it("opens the current bill's sheet at the bottom of the order on a phone and a till", async () => {
-    await page.viewport(1280, 900);
+    await page.viewport(1920, 1080);
     try {
       const el = await mountScreen();
       const sheet = menu(el);
@@ -554,17 +568,21 @@ describe("Table and bill actions", () => {
         const { left, right, bottom } = panel.getBoundingClientRect();
         return [left, right, bottom].map(Math.round);
       };
-      expect(bounds()[0]).toBe(orderLeft());
-      await expect.poll(bounds).toEqual([orderLeft(), 1280, 900]);
+      const wideBounds = () => {
+        const width = Math.min(576, 1920 - orderLeft());
+        const left = Math.round((orderLeft() + 1920 - width) / 2);
+        return [left, left + width, 1080];
+      };
+      await expect.poll(bounds).toEqual(wideBounds());
       await expect
         .element(page.getByRole("dialog", { name: "Bill 2 · Clint · €54.00" }))
         .toBeVisible();
 
       await page.viewport(390, 844);
       await expect.poll(bounds).toEqual([0, 390, 844]);
-      await page.viewport(1280, 900);
+      await page.viewport(1920, 1080);
       await expect.poll(orderLeft).toBeGreaterThan(0);
-      await expect.poll(bounds).toEqual([orderLeft(), 1280, 900]);
+      await expect.poll(bounds).toEqual(wideBounds());
 
       await userEvent.keyboard("{Escape}");
       await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);

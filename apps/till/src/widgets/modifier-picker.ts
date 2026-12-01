@@ -237,6 +237,7 @@ export class TillModifierPicker extends LitElement {
   @property({ attribute: false }) courseChoices: readonly ComboboxOption[] = [];
   @property({ type: Boolean }) disabled = false;
   @property({ type: Boolean }) lineDetails = false;
+  @property({ attribute: false }) orderPaneInset = 0;
   /** With {@link lineDetails}, the line's quantity is neither drawn nor sent. */
   @property({ type: Boolean }) quantityReadOnly = false;
   /** With {@link lineDetails}, the lowest quantity Save accepts; below it the field shows
@@ -883,6 +884,7 @@ export class TillModifierPicker extends LitElement {
     const price = adding ? productTilePrice(this.product) : rowUnitPrice(this.#selectedProduct);
     return renderDishOptionsPanel({
       open: this.active,
+      orderPaneInset: this.orderPaneInset,
       heading: adding ? productName(this.product) : lineProductName(this.#selectedProduct),
       subtitle: this.setMenuDish
         ? setMenuDishSubtitle(this.product)

@@ -578,6 +578,33 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   expect(tile.getBoundingClientRect().bottom).toBeLessThanOrEqual(390);
 });
 
+it.each([
+  [1920, 1080, 576],
+  [390, 844, 390],
+])(
+  "centres dish actions and the bill menu over Counter at %i × %i",
+  async (width, height, sheetWidth) => {
+    const el = await mountCounter(width, height);
+    const basket = inShadow(el, "till-basket");
+    await userEvent.click(inShadow(basket, '[data-draft-row="0"]'));
+    await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-options]")!);
+    const picker = inShadow(basket, "till-modifier-picker");
+    const menu = inShadow(basket, "wt-row-actions");
+    const orderStart =
+      width === 390 ? 0 : inShadow(el, ".basket-cell").getBoundingClientRect().left;
+    const checkPlacement = (sheet: Element) => {
+      const box = sheet.getBoundingClientRect();
+      expect(box.width).toBe(sheetWidth);
+      expect(box.left + box.width / 2).toBeCloseTo((orderStart + width) / 2, 0);
+    };
+    checkPlacement(inShadow(picker, "wt-full-screen-panel"));
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
+    await userEvent.click(inShadow(menu, "button[part=trigger]"));
+    checkPlacement(inShadow(menu, '[part="sheet"]'));
+  },
+);
+
 it("keeps a short dish name in one line in the upright 800 px Counter ticket", async () => {
   const el = (await mountCounter(800, 1280, "5")) as TillCounterScreen;
   setLocale("es-ES");

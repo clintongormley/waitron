@@ -628,7 +628,8 @@ Use **Note for the kitchen** in the dish’s options for instructions such as �
 Look for the speech bubble below the dish’s options to read its note on the order.
 
 On **Counter**, adding the same dish with the same choices adds to its row. Tap the row to change
-the quantity or open **Options** or **Note**. To give two portions different notes, tap the
+the quantity or open **Options** or **Note**. On a wide till, look for these over the order
+column. To give two portions different notes, tap the
 chevron beside the row and open each portion separately. Use **Pay** as soon as the guest is ready
 to pay, or **Send** to start preparation first if your counter offers it. Open the sent order
 from **Waiting** when the guest comes to pay. On a narrow screen, **Menu** opens the dishes and

@@ -2,11 +2,9 @@ import "@waitron/ui/src/components/wt-menu-row.js";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { css, html } from "lit";
 import { t } from "../i18n/t.js";
-import { orderSheetInsetStyles } from "../screens/table-action-panel-placement.js";
 
 export const billNoteMenuStyles = css`
   ${actionChoiceStyles}
-  ${orderSheetInsetStyles}
   .bill-actions {
     display: block;
     width: max-content;

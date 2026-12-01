@@ -3209,6 +3209,7 @@ export class TillTableOrderScreen extends LitElement {
         .discounts=${this.#discounts()}
         .busy=${this.busy || this.groupCommandBusy || this.currentOrdersUnread}
         .now=${this.now}
+        @wt-row-actions-toggle=${this.#placeOrderPanels}
         @reorder-held=${(event: CustomEvent<SentReorderDetail>) => {
           event.stopPropagation();
           const { expected, heldGroupIds } = event.detail;

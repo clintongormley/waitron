@@ -133,8 +133,8 @@ export class WtRowActions extends LitElement {
         min-width: 0;
         max-height: none;
         --bottom-sheet-inset: max(var(--wt-keyboard-inset), var(--wt-row-actions-bottom-offset));
-        padding: var(--wt-keyboard-top) var(--wt-row-actions-sheet-inline-inset, 0px)
-          var(--bottom-sheet-inset);
+        padding-block: var(--wt-keyboard-top) var(--bottom-sheet-inset);
+        padding-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
         overflow: hidden;
         border: 0;
         border-radius: 0;
@@ -142,10 +142,13 @@ export class WtRowActions extends LitElement {
       }
       :host([bottom-sheet]) [popover]:is(:popover-open, .\\:popover-open) {
         display: grid;
-        align-items: end;
+        grid-template-columns: minmax(0, 1fr);
+        place-items: end center;
       }
       :host([bottom-sheet]) .actions {
         box-sizing: border-box;
+        inline-size: 100%;
+        max-inline-size: var(--wt-form-max-width);
         max-height: calc(
           100dvh - var(--wt-keyboard-top) - var(--bottom-sheet-inset) - var(--wt-tap-min) - var(
               --wt-row-actions-bottom

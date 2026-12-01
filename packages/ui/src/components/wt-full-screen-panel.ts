@@ -17,6 +17,8 @@ export class WtFullScreenPanel extends LitElement {
 
       :host([rising]) {
         grid-template-rows: auto auto minmax(0, 1fr) auto;
+        max-inline-size: var(--wt-form-max-width);
+        margin-inline: auto;
         border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
         box-shadow: var(--wt-menu-sheet-shadow);
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);

@@ -29,11 +29,6 @@ export abstract class BottomSheet extends LitElement {
         background: var(--wt-color-surface);
         box-shadow: var(--wt-shadow-2);
       }
-      @media (min-width: 800px) {
-        wt-full-screen-panel {
-          max-inline-size: var(--wt-dialog-max-width);
-        }
-      }
       section {
         display: grid;
         padding: 0 var(--wt-space-4) var(--wt-space-5);

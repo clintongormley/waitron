@@ -331,7 +331,7 @@ export class TillBasket extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    window.addEventListener("resize", this.#placeKitchenNote);
+    window.addEventListener("resize", this.#placeOrderPanels);
     this.addEventListener("pointerdown", this.#clearPress, true);
     this.#gestures = new Gestures(this, {
       longPress: () => {
@@ -344,7 +344,7 @@ export class TillBasket extends LitElement {
   }
 
   override disconnectedCallback(): void {
-    window.removeEventListener("resize", this.#placeKitchenNote);
+    window.removeEventListener("resize", this.#placeOrderPanels);
     this.removeEventListener("pointerdown", this.#clearPress, true);
     this.#gestures?.disconnect();
     this.#gestures = undefined;
@@ -511,12 +511,14 @@ export class TillBasket extends LitElement {
   @property({ type: Boolean }) hideKitchenNote = false;
   @property({ attribute: false }) readBillNoteMenuInset?: () => number;
 
-  readonly #placeKitchenNote = () => {
+  readonly #placeOrderPanels = () => {
     const inset = this.readBillNoteMenuInset?.();
     if (inset === undefined) return;
     placeOrderSheet(this.renderRoot.querySelector("wt-row-actions"), inset);
     const editor = this.renderRoot.querySelector("till-order-kitchen-note");
     if (editor?.editorOpen) editor.panelInset = inset;
+    const dish = this.renderRoot.querySelector("till-modifier-picker");
+    if (dish) dish.orderPaneInset = inset;
   };
 
   #kitchenNote(billLabel: string, busy: boolean) {
@@ -564,7 +566,7 @@ export class TillBasket extends LitElement {
     const kitchenNote = this.#kitchenNote(billLabel, busy);
     const noteMenu =
       billLabel && !this.hideKitchenNote
-        ? billNoteMenu(billLabel, store.kitchenNote, busy, this.#placeKitchenNote, () =>
+        ? billNoteMenu(billLabel, store.kitchenNote, busy, this.#placeOrderPanels, () =>
             this.renderRoot.querySelector("till-order-kitchen-note")?.openEditor("menu"),
           )
         : nothing;
@@ -862,6 +864,7 @@ export class TillBasket extends LitElement {
               .draftParent=${this.draftParent}
               .product=${this.#modifierProduct}
               .lineDetails=${true}
+              .orderPaneInset=${this.readBillNoteMenuInset?.() ?? 0}
               .withNote=${true}
               .focusNote=${this.#modifierNote}
               .readOnly=${this.#lineReadOnly(this.modifierLine)}
