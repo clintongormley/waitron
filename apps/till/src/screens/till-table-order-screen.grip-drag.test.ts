@@ -83,13 +83,33 @@ it("a grip carries its row over another course, lighting that heading, and drops
 it("a grip tap, and a grip swipe that ends on its own course, change nothing", async () => {
   const { el, draft } = await open();
   const before = places(draft);
+  const changed = vi.fn();
+  draft.subscribe(changed);
   const start = point(grip(el, 1));
   pointer(grip(el, 1), "pointerdown", start);
   await release(el, start);
   await take(el, 1, point(q(el, '[data-draft-select="1"]')));
   await release(el, point(q(el, '[data-draft-select="1"]')));
   expect(places(draft)).toEqual(before);
+  expect(changed).not.toHaveBeenCalled();
+  expect(draft.dirty).toBe(false);
   expect(q(el, '[data-draft-select="1"]').getAttribute("aria-checked")).toBe("false");
+});
+
+it("a grip starts dragging once the finger has moved 8 px, not before", async () => {
+  const { el } = await open();
+  const start = point(grip(el, 0));
+  pointer(grip(el, 0), "pointerdown", start);
+  pointer(window, "pointermove", { x: start.x + 7, y: start.y });
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-draft-lift]")).toBeNull();
+  expect(row(el, 0).hasAttribute("data-draft-dragging")).toBe(false);
+  pointer(window, "pointermove", { x: start.x + 8, y: start.y });
+  await el.updateComplete;
+  await baskets(el);
+  expect(el.shadowRoot!.querySelector("[data-draft-lift]")).not.toBeNull();
+  expect(row(el, 0).hasAttribute("data-draft-dragging")).toBe(true);
+  pointer(window, "pointercancel", start);
 });
 
 it("a grip drop on a sent held course lights its heading and joins it without sending", async () => {
@@ -108,6 +128,24 @@ it("a grip drop on a sent held course lights its heading and joins it without se
   expect(held.dropping).toBe(false);
   expect(draft.lines[0]!.place).toEqual({ kind: "join", groupId: "g4" });
   expect(sends).not.toHaveBeenCalled();
+});
+
+it("a dish joined to a sent held course, dropped on that course's heading, changes nothing", async () => {
+  const { el, draft } = await open();
+  const changed = vi.fn();
+  draft.subscribe(changed);
+  const panel = q(el, "till-sent-orders") as TillSentOrders;
+  await panel.updateComplete;
+  const held = panel.shadowRoot!.querySelector<WtCourseHeading>(
+    '[data-held-group="g3"] wt-course-heading',
+  )!;
+  const at = point(held);
+  await take(el, 3, at);
+  expect(row(el, 3).hasAttribute("data-draft-dragging")).toBe(true);
+  expect(held.dropping).toBe(false);
+  await release(el, at);
+  expect(draft.lines[3]!.place).toEqual({ kind: "join", groupId: "g3" });
+  expect(changed).not.toHaveBeenCalled();
 });
 
 it("an unfolded dish's portion has its own grip, its fold header none, and moves alone", async () => {

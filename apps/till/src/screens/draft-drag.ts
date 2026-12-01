@@ -245,31 +245,40 @@ export class DraftDrag {
     this.#light(this.#target(at));
   }
 
-  /** Lights the course the row would join; not its own, and not where it cannot go. */
+  /** Lights the course the row would join, not where it cannot go. */
   #light(target: DropTarget | undefined): void {
-    const press = this.#press;
-    let heading: Element | undefined | null;
-    if (target?.kind === "held") heading = target.heading;
-    else if (
-      press !== undefined &&
-      target?.kind === "group" &&
-      !target.group.invalidTarget &&
-      !press.chosen.every((line) =>
-        target.group.sections.some(({ indexes }) =>
-          indexes.includes(press.store.lines.indexOf(line)),
-        ),
-      )
-    )
-      heading = target.heading;
+    const heading =
+      target?.kind === "held" || (target?.kind === "group" && !target.group.invalidTarget)
+        ? target.heading
+        : undefined;
     if (heading === this.#dropping) return;
     this.#dropping?.removeAttribute("dropping");
     this.#dropping = heading ?? undefined;
     this.#dropping?.setAttribute("dropping", "");
   }
 
-  #target({ x, y }: { x: number; y: number }): DropTarget | undefined {
+  /** Where a drop at this point would move the rows; their own course is nowhere. */
+  #target(at: { x: number; y: number }): DropTarget | undefined {
     const press = this.#press;
     if (press === undefined) return undefined;
+    const target = this.#under(at, press);
+    if (target?.kind === "group") {
+      const own = press.chosen.every((line) =>
+        target.group.sections.some(({ indexes }) =>
+          indexes.includes(press.store.lines.indexOf(line)),
+        ),
+      );
+      if (own) return undefined;
+    } else if (target?.kind === "held") {
+      const own = press.chosen.every(
+        ({ place }) => place?.kind === "join" && place.groupId === target.id,
+      );
+      if (own) return undefined;
+    }
+    return target;
+  }
+
+  #under({ x, y }: { x: number; y: number }, press: DraftPress): DropTarget | undefined {
     const path = pointerElementsAt(x, y);
     if (!path.includes(this.#host)) return undefined;
     if (path.some((node) => node.hasAttribute("data-draft-new-course"))) return { kind: "end" };
