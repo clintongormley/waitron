@@ -1541,6 +1541,9 @@ there:
 GET routes need no exemption. M2's return routes run after activation, when M2 is no longer a
 mirror; M1's run on the restricted start, which mounts no read-only gate.
 
+**2026-12-01, A1728:** See [Task 3.3](#task-33-a-newer-chart-handed-to-a-box) for the membership
+reply when a box already holds the chart.
+
 - [ ] **Step 1: Write the failing tests.** "the exempt set is exactly this list" (so a new
   exemption is a deliberate edit); per row, on a real mirror start, "the route is reached and
   refuses an unauthenticated call with its own code, not `node.read_only`"; control: "an
@@ -1552,6 +1555,10 @@ mirror; M1's run on the restricted start, which mounts no read-only gate.
 - [ ] **Step 5: Commit** `git commit -s -m "server: one list of the write routes a read-only box lets through, each with how it authenticates"`.
 
 #### Task 3.3: A newer chart handed to a box
+
+**2026-12-01, A1728:** The membership route's boolean now acknowledges a newly saved chart or a
+verified repeat of the exact signed chart held. The post after switch-on runs once in the background
+and logs the outcome. See [the chart reply plan](2026-12-01-a1728-chart-post-result.md).
 
 **Files:** Create `apps/server/src/node-membership-api.ts` (`POST /api/node/membership`, body
 `{ document }`); mounted in all four starts. Test `apps/server/src/node-membership-api.test.ts`.
@@ -3113,6 +3120,7 @@ name. The receipts are in the slice's ledger and review files, and the PR.
   check before an offer or prepared resend. The spare still checks the later copy.
 - R53, the other returned points change no code: slow-to-explain waits in rare cases, before real
   boxes can reach them (backlog).
+  **2026-12-01 update:** [A1728](2026-12-01-a1728-chart-post-result.md) resolves the chart reply.
 - R54, one fixture line in `handover-compare.test.ts`: none beyond that line.
 - R55, `summary_unreadable` on a remembered file is treated like a throw: one more whole-file digest
   and integrity thread per retry.

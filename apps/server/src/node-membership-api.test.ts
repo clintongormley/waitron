@@ -10,8 +10,9 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
-import { loadKeyRing, type KeyRing } from "@waitron/credentials";
+import { loadKeyRing, nodeSigningPublicKey, type KeyRing } from "@waitron/credentials";
 import {
+  endorseKey,
   generateNodeKeyPair,
   signDocumentBody,
   type MembershipDocumentBody,
@@ -134,7 +135,7 @@ describe("POST /api/node/membership", () => {
     expect(await readNodeMembership(db)).toEqual(next);
   });
 
-  it("an older or equal chart changes nothing", async () => {
+  it("an older chart or a different chart at the same term changes nothing", async () => {
     const { app, self, peer, peerSigner, stepDown, db, held } = await boxes();
     for (const term of [3, 4]) {
       const stale = chart(term, peerSigner, [
@@ -163,6 +164,33 @@ describe("POST /api/node/membership", () => {
     });
     expect(stepDown).not.toHaveBeenCalled();
     expect(await readNodeMembership(db)).toEqual(held);
+  });
+
+  it("refuses the same chart body with a different signature or endorsement", async () => {
+    const { app, self, held } = await boxes();
+    const key = await readNodeIdentityKey(suite.node, RING, self);
+    const endorsement = endorseKey(self, nodeSigningPublicKey(key), self, key);
+    for (const document of [
+      { ...held, signerNodeId: self, signature: signDocumentBody(held.body, key) },
+      { ...held, endorsements: [endorsement] },
+    ])
+      expect(await hand(app, { document })).toEqual({ status: 200, body: { accepted: false } });
+  });
+
+  it("refuses a repeat whose signer was removed by the held chart", async () => {
+    const { app, self, peer, peerSigner } = await boxes();
+    const retirement = chart(5, peerSigner, [
+      [self, "serving-primary"],
+      [peer, "evicted"],
+    ]);
+    expect(await hand(app, { document: retirement })).toEqual({
+      status: 200,
+      body: { accepted: true },
+    });
+    expect(await hand(app, { document: retirement })).toEqual({
+      status: 200,
+      body: { accepted: false },
+    });
   });
 
   it("a chart from a signer that a transaction committing while the request waits evicts is not held", async () => {
@@ -326,9 +354,10 @@ describe("POST /api/node/membership", () => {
       [peer, "serving-primary"],
     ]);
     expect((await hand(app, { document: fencing })).status).toBe(500);
-    expect(await hand(app, { document: fencing })).toEqual({
+    const { signature, ...rest } = fencing;
+    expect(await hand(app, { document: { signature, ...rest } })).toEqual({
       status: 200,
-      body: { accepted: false },
+      body: { accepted: true },
     });
     expect(stepDown).toHaveBeenCalledTimes(2);
     expect(stepDown.mock.calls[1]![0]).toMatchObject({ successorNodeId: peer, membershipTerm: 5 });

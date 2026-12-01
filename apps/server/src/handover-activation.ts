@@ -11,6 +11,7 @@ import {
   readHandoverActivation,
   type SignedHandoverEnvelope,
 } from "@waitron/handover";
+import { servingPrimaryNodeId } from "@waitron/membership";
 import {
   readHandoverOperation,
   readMirrorLink,
@@ -247,7 +248,8 @@ async function sendChartToSource(deps: ChartPostDeps, stopping: AbortSignal): Pr
   if (operation?.role !== "destination" || !ACTIVATED_OR_LATER.includes(operation.state)) return;
   const { operationId, sourceNodeId } = operation;
   const chart = await readNodeMembership(deps.db);
-  const source = chart?.body.nodes.find((n) => n.nodeId === sourceNodeId);
+  if (chart === null) return;
+  const source = chart.body.nodes.find((n) => n.nodeId === sourceNodeId);
   if (source === undefined) return;
   const link = await readMirrorLink(deps.node, deps.nodeId);
   const base = usableBase(source.contactUrl);
@@ -286,11 +288,18 @@ async function sendChartToSource(deps: ChartPostDeps, stopping: AbortSignal): Pr
     return;
   }
   if (accepted) {
-    deps.log("info", "handover-activation.chart_posted", { operationId, sourceNodeId });
+    const primaryNodeId = servingPrimaryNodeId(chart);
+    if (primaryNodeId === deps.nodeId) {
+      deps.log("info", "handover-activation.chart_posted", { operationId, sourceNodeId });
+    } else {
+      deps.log("warn", "handover-activation.chart_primary_mismatch", {
+        operationId,
+        sourceNodeId,
+        primaryNodeId: primaryNodeId ?? null,
+      });
+    }
     return;
   }
-  // The route gives the same answer to a chart it refused and to one it already holds, which is what
-  // a start after one that landed finds.
   deps.log("warn", "handover-activation.chart_not_accepted", {
     operationId,
     sourceNodeId,

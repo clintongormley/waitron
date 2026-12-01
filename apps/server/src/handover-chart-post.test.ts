@@ -235,7 +235,7 @@ describe("the new main box tells the old box its chart, once per start", () => {
     expect(await readNodeMembership(oldBox.db)).toEqual(chart);
   });
 
-  it("a later start posts again, finding the chart already held, and that is only logged", async () => {
+  it("a later start posts once and logs success when the chart is already held", async () => {
     const { chart, requests, start, events } = await boxes();
     await start().settled;
     await start().settled;
@@ -243,7 +243,7 @@ describe("the new main box tells the old box its chart, once per start", () => {
     expect(await readNodeMembership(oldBox.db)).toEqual(chart);
     expect(events()).toEqual([
       "info handover-activation.chart_posted",
-      "warn handover-activation.chart_not_accepted",
+      "info handover-activation.chart_posted",
     ]);
   });
 
@@ -259,7 +259,7 @@ describe("the new main box tells the old box its chart, once per start", () => {
     await start().settled;
     expect(requests).toEqual([MEMBERSHIP_POST]);
     expect(await readNodeMembership(oldBox.db)).toEqual(held);
-    expect(events()).toEqual(["warn handover-activation.chart_not_accepted"]);
+    expect(events()).toEqual(["warn handover-activation.chart_primary_mismatch"]);
   });
 
   it.each<[string, Parameters<typeof boxes>[0]]>([
