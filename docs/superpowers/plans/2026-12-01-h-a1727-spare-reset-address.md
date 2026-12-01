@@ -49,7 +49,6 @@ box**, and use the address shown there to find the spare on the main box’s **S
    completed line from `docs/backlog/replication-cloud.md`. Run `guide-content.test.ts` and
    `scripts/guide-links.test.ts`, sign off the product commit, then finish and land the branch.
 
-Expect about 65 product lines and 105 test and fixture lines, plus the two guide edits. The existing
-reset flow begins when Finish joining records its first write. The period between approval on the
-main box and that first write is outside this reset flow. In another tab, follow the generic Servers
-instructions and use the same displayed spare address.
+Expect about 65 product lines and 105 test and fixture lines, plus the two guide edits. Once Finish
+joining records its first write, a stopped join can reopen the reset flow. A fresh tab shows the
+address beside directions to Servers.

@@ -2780,6 +2780,8 @@ describe("resetting a join that stopped partway", () => {
     const el = await offerReset(stubApi({ finishJoin: incomplete(), getStatus }));
     await expectAdoptIncompleteWithReset(el);
     expect(getStatus).toHaveBeenCalledTimes(2);
+    const reset = await openReset(el);
+    expect(reset.shadowRoot!.textContent).not.toContain("Look for this address in Servers");
   });
 
   it("opens the reset offer when the connection check finds the join stopped", async () => {

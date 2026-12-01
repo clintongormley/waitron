@@ -123,6 +123,7 @@ describe("a reset spare and the main box's start", () => {
 
         await pair.resetStoppedJoin(viaS);
         const fresh = await fetch(`${pair.urlS}/setup-api/status`, await pairs.viaNow(pair.dirsS));
+        expect(fresh.status).toBe(200);
         expect(await fresh.json()).not.toHaveProperty("interruptedAdopt");
         const chart = await readOutside(pair.dirsM.venue, (store) =>
           readNodeMembership(store.venue),
