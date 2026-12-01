@@ -67,6 +67,10 @@ export class TillDeviceChooser extends LitElement {
         flex-shrink: 0;
       }
 
+      li > span {
+        overflow-wrap: anywhere;
+      }
+
       .meta {
         color: var(--wt-color-text-muted);
       }
