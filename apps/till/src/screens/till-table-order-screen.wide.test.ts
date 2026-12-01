@@ -174,7 +174,6 @@ it("aligns the phone bill row and order headings with the warning strip's conten
     tables: [{ ...seated, readyToServe: 0, signals: [noOrderWarning()] }],
     canSnoozeWarnings: true,
     allergyView: allergic,
-    view: "order",
   });
   await showView(el, "order");
   const band = root(el).querySelector("till-table-warning-band")!;
