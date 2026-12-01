@@ -314,7 +314,7 @@ export async function refundBillPayment(
                 ? [held.netApplied, held.netTip]
                 : await billCardRefundRemaining(
                     tx,
-                    paymentId,
+                    payment,
                     provided,
                     held.netApplied,
                     held.netTip,

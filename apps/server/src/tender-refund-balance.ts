@@ -28,6 +28,14 @@ const maximum = (left: Decimal, right: Decimal) =>
 const minimum = (left: Decimal, right: Decimal) =>
   compareDecimal(left, right) <= 0 ? left : right;
 
+type BillAmount = Pick<typeof billPayments.$inferSelect, "applied" | "tip">;
+
+function providerReturnsAlreadyRetained(captured: Decimal, original?: BillAmount): Decimal {
+  if (original === undefined) return ZERO;
+  // Retention records the amount left after provider refunds.
+  return maximum(ZERO, subtractDecimal(captured, centsToDecimal(original.applied + original.tip)));
+}
+
 function subtractUnmatchedProviderReturns(
   applied: Decimal,
   tip: Decimal,
@@ -44,7 +52,7 @@ function subtractUnmatchedProviderReturns(
 
 export async function billCardRefundRemaining(
   tx: Transaction,
-  billPaymentId: string,
+  original: BillAmount & { id: string },
   capture: Pick<PaymentRow, "id" | "state" | "amount">,
   applied: Decimal,
   tip: Decimal,
@@ -58,7 +66,7 @@ export async function billCardRefundRemaining(
     .from(refunds)
     .where(
       and(
-        eq(refunds.billPaymentId, billPaymentId),
+        eq(refunds.billPaymentId, original.id),
         eq(refunds.state, "completed"),
         eq(refunds.method, "card"),
       ),
@@ -69,8 +77,11 @@ export async function billCardRefundRemaining(
     capture.state === "refunded"
       ? decimal(capture.amount)
       : sumDecimals(providerReturns.map((refund) => centsToDecimal(refund.amount))),
-    sumDecimals(
-      cardReturns.map((refund) => centsToDecimal(refund.appliedAmount + refund.tipAmount)),
+    addDecimal(
+      providerReturnsAlreadyRetained(decimal(capture.amount), original),
+      sumDecimals(
+        cardReturns.map((refund) => centsToDecimal(refund.appliedAmount + refund.tipAmount)),
+      ),
     ),
   );
 }
@@ -203,17 +214,10 @@ export async function readRefundableTenders(
           .map((refund) => addDecimal(refund.appliedAmount, refund.tipAmount)),
       );
       const original = originalBills.find((bill) => bill.id === row.billPaymentId);
-      // Retention receives the net capture; its earlier provider returns are already outside that receipt.
-      const retainedReturns =
-        original === undefined
-          ? ZERO
-          : maximum(
-              ZERO,
-              subtractDecimal(
-                centsToDecimal(payment.amount),
-                addDecimal(centsToDecimal(original.applied), centsToDecimal(original.tip)),
-              ),
-            );
+      const retainedReturns = providerReturnsAlreadyRetained(
+        centsToDecimal(payment.amount),
+        original,
+      );
       const accounted = addDecimal(
         addDecimal(preInvoice, retainedReturns),
         sumDecimals(
