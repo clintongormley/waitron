@@ -3,15 +3,13 @@ import { sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   captureError,
-  CHECK_VIOLATION,
   CORE_MIGRATIONS,
-  engineErrorMessage,
   FOREIGN_KEY_VIOLATION,
   isRefusal,
   products,
 } from "../../index.js";
 import type { Database } from "../../index.js";
-import { triggerRaised } from "../../constraint-target.js";
+import { checkFailed, triggerRaised } from "../../constraint-target.js";
 import { seedPerson } from "../../testing/seed.js";
 import { useVenueDb } from "../../testing/venue-db.js";
 
@@ -36,6 +34,7 @@ interface Row {
   recordedBy: string;
   startsOn?: string;
   recordedOn?: string;
+  recordedAt?: string;
   rate?: number;
 }
 
@@ -45,7 +44,8 @@ function insert(row: Row) {
     sql`insert into takeaway_vat_corrections
           (id, recording_id, product_id, starts_on, rate, recorded_on, recorded_at, recorded_by)
         values (${id}, ${randomUUID()}, ${row.productId}, ${row.startsOn ?? "2026-11-01"},
-          ${row.rate ?? 2100}, ${row.recordedOn ?? "2026-12-01"}, '2026-12-01T10:00:00.000Z',
+          ${row.rate ?? 2100}, ${row.recordedOn ?? "2026-12-01"},
+          ${row.recordedAt ?? "2026-12-01T10:00:00.123Z"},
           ${row.recordedBy})
         returning id`,
   );
@@ -65,8 +65,7 @@ describe("takeaway_vat_corrections", () => {
       const error = await captureError(async () =>
         insert({ productId, recordedBy, startsOn, recordedOn: "2026-12-01" }),
       );
-      expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
-      expect(engineErrorMessage(error)).toContain("takeaway_vat_corrections_starts_on_ck");
+      expect(checkFailed(error, "takeaway_vat_corrections_starts_on_ck")).toBe(true);
     }
   });
 
@@ -75,11 +74,37 @@ describe("takeaway_vat_corrections", () => {
     const recordedBy = await seedPerson(db);
     for (const rate of [10001, -1]) {
       const error = await captureError(async () => insert({ productId, recordedBy, rate }));
-      expect(isRefusal(error, CHECK_VIOLATION)).toBe(true);
-      expect(engineErrorMessage(error)).toContain("takeaway_vat_corrections_rate_ck");
+      expect(checkFailed(error, "takeaway_vat_corrections_rate_ck")).toBe(true);
     }
     expect(insert({ productId, recordedBy, rate: 0 })).toHaveLength(1);
     expect(insert({ productId, recordedBy, rate: 10000 })).toHaveLength(1);
+  });
+
+  it("refuses a day that is not spelled yyyy-mm-dd", async () => {
+    const productId = await product();
+    const recordedBy = await seedPerson(db);
+    for (const [row, constraint] of [
+      [{ startsOn: "2026-1-01" }, "takeaway_vat_corrections_starts_on_day_ck"],
+      [{ startsOn: "2026-11-01 " }, "takeaway_vat_corrections_starts_on_day_ck"],
+      [{ recordedOn: "2026-12-1" }, "takeaway_vat_corrections_recorded_on_day_ck"],
+      [{ recordedOn: "2026/12/01" }, "takeaway_vat_corrections_recorded_on_day_ck"],
+    ] as const) {
+      const error = await captureError(async () => insert({ productId, recordedBy, ...row }));
+      expect(checkFailed(error, constraint)).toBe(true);
+    }
+  });
+
+  it("refuses a recorded instant not in toISOString() form", async () => {
+    const productId = await product();
+    const recordedBy = await seedPerson(db);
+    for (const recordedAt of [
+      "2026-12-01T10:00:00Z",
+      "2026-12-01T10:00:00.123+00:00",
+      "2026-12-01 10:00:00.123Z",
+    ]) {
+      const error = await captureError(async () => insert({ productId, recordedBy, recordedAt }));
+      expect(checkFailed(error, "takeaway_vat_corrections_recorded_at_ck")).toBe(true);
+    }
   });
 
   it("refuses an unknown product and an unknown person", async () => {

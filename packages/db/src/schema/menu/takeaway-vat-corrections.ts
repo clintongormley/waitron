@@ -4,11 +4,7 @@ import { persons } from "../identity/persons.js";
 import { products } from "../menus.js";
 import { day, id, newId, rate, table, tsString } from "../columns.js";
 
-/**
- * A manager's record that a product's takeaway VAT rate was wrong from `starts_on`, for the
- * accountant; nothing filed is changed. `recorded_at` is spelled as `toISOString()` so it compares
- * as text with `sales.issued_at`.
- */
+/** `recorded_at` is spelled as `toISOString()`, so it compares as text with `sales.issued_at`. */
 export const takeawayVatCorrections = table(
   "takeaway_vat_corrections",
   {
@@ -34,6 +30,18 @@ export const takeawayVatCorrections = table(
     }).onDelete("restrict"),
     check("takeaway_vat_corrections_rate_ck", sql`${t.rate} between 0 and 10000`),
     check("takeaway_vat_corrections_starts_on_ck", sql`${t.startsOn} < ${t.recordedOn}`),
+    check(
+      "takeaway_vat_corrections_starts_on_day_ck",
+      sql`length(${t.startsOn}) = 10 and ${t.startsOn} glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`,
+    ),
+    check(
+      "takeaway_vat_corrections_recorded_on_day_ck",
+      sql`length(${t.recordedOn}) = 10 and ${t.recordedOn} glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'`,
+    ),
+    check(
+      "takeaway_vat_corrections_recorded_at_ck",
+      sql`length(${t.recordedAt}) = 24 and ${t.recordedAt} glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z'`,
+    ),
     index("takeaway_vat_corrections_recorded_on_idx").on(t.recordedOn),
     index("takeaway_vat_corrections_product_recorded_at_idx").on(t.productId, t.recordedAt),
   ],

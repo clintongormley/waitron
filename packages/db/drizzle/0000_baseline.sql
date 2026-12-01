@@ -2434,7 +2434,10 @@ CREATE TABLE `takeaway_vat_corrections` (
 	FOREIGN KEY (`product_id`) REFERENCES `products`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`recorded_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "takeaway_vat_corrections_rate_ck" CHECK("takeaway_vat_corrections"."rate" between 0 and 10000),
-	CONSTRAINT "takeaway_vat_corrections_starts_on_ck" CHECK("takeaway_vat_corrections"."starts_on" < "takeaway_vat_corrections"."recorded_on")
+	CONSTRAINT "takeaway_vat_corrections_starts_on_ck" CHECK("takeaway_vat_corrections"."starts_on" < "takeaway_vat_corrections"."recorded_on"),
+	CONSTRAINT "takeaway_vat_corrections_starts_on_day_ck" CHECK(length("takeaway_vat_corrections"."starts_on") = 10 and "takeaway_vat_corrections"."starts_on" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+	CONSTRAINT "takeaway_vat_corrections_recorded_on_day_ck" CHECK(length("takeaway_vat_corrections"."recorded_on") = 10 and "takeaway_vat_corrections"."recorded_on" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+	CONSTRAINT "takeaway_vat_corrections_recorded_at_ck" CHECK(length("takeaway_vat_corrections"."recorded_at") = 24 and "takeaway_vat_corrections"."recorded_at" glob '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9].[0-9][0-9][0-9]Z')
 );
 --> statement-breakpoint
 CREATE INDEX `takeaway_vat_corrections_recorded_on_idx` ON `takeaway_vat_corrections` (`recorded_on`);--> statement-breakpoint

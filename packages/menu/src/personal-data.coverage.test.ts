@@ -8,6 +8,12 @@ const ACTOR_COLUMN =
   /(^|_)(person_id|person|by|operator_id|actor_id)$|^(credited_to|owner_id|editor_id)$/;
 const READ = ["menu_versions.created_by", "menu_releases.cancelled_by"];
 
+const NOT_YET_REASON =
+  'not in the download yet: backlog, The rest of "who did what" in the download';
+const NOT_YET: Record<string, string> = {
+  "takeaway_vat_corrections.recorded_by": NOT_YET_REASON,
+};
+
 it("classifies every actor column of the menu schema exports", () => {
   const tables = Object.values(schema).flatMap((value) =>
     is(value, SQLiteTable) ? [getTableConfig(value)] : [],
@@ -17,7 +23,7 @@ it("classifies every actor column of the menu schema exports", () => {
       .filter((column) => ACTOR_COLUMN.test(column.name))
       .map((column) => `${name}.${column.name}`),
   );
-  expect(actors.sort()).toEqual([...READ].sort());
+  expect(actors.sort()).toEqual([...READ, ...Object.keys(NOT_YET)].sort());
 });
 
 it.each([
