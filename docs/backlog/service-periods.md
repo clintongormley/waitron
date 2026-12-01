@@ -313,7 +313,8 @@ the season painter continues saving through the season-week route._
 - **Venue settings' Venue card says why a field is locked in one sentence per reason at its foot
   (owner, 2026-10-17: accepted as built, A755)**, such as "Locked: the venue has recorded sales.",
   and the "· locked" marker beside the field names which field it is, where the mock-up's foot
-  named the field in the sentence.
+  named the field in the sentence. **2026-11-30:** A1666 slice 3 (#4791) moved each reason under its
+  own field and removed the "· locked" marker.
 
 - **A venue's province never changes (owner, 2026-10-17).** The Venue card shows Province as a
   locked row, and `apps/server/src/venue-details.ts` refuses every province change.
@@ -324,7 +325,8 @@ the season painter continues saving through the season-week route._
 
 - **Venue settings' Venue card has no "?" buttons (owner, 2026-10-16, A755)**, though its fields start
   filled in: what a change does shows in its review box once the field changes
-  ([design-system.md](../developers/design-system.md) → Forms).
+  ([design-system.md](../developers/design-system.md) → Forms). **2026-11-30:** the owner had the
+  field hints removed and Province given a "?" bubble in help mode (A1666, #4791).
 
 - **The Calendar's day box does not add a date to an existing special day (A720, 2026-10-15).** The
   ordinary-date dialog it replaced offered that; a date is added from the special day's own editor,

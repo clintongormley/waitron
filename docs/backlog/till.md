@@ -496,11 +496,6 @@ element with a cursor rule of its own keeps it unless that rule reads `--reorder
 [Decision](till.md#decisions-and-deliberate-limits)
 
 
-## A1101. Use short table names on printed kitchen tickets
-
-Use the same table names as the kitchen boards on printed tickets and move slips. See the separate
-[A1101 follow-up](../superpowers/plans/2026-11-28-till-map-jobs.md).
-
 ## Uploaded font files for themes (owner, 2026-10-20, A841 Q7 B) — after A841.
 
 A theme's Typeface may also be a font file the venue uploads, so every screen draws the bar's own
@@ -650,8 +645,6 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
   [Detail](till.md#a561-a-2--2-tables-name-is-cut-short-on-the-till-map)
 - **A562. A 2 × 2 table shows no name in the floor plan editor.** It goes with A561.
   [Detail](till.md#a562-a-2--2-table-shows-no-name-in-the-floor-plan-editor)
-- **A1101. Use short table names on printed kitchen tickets.**
-  [Detail](till.md#a1101-use-short-table-names-on-printed-kitchen-tickets)
 - **On a 390 px phone the floor map cuts table names short at every text size.**
   [Detail](till.md#on-a-390-px-phone-the-floor-map-cuts-table-names-short-at-every-text-size)
 - **A550. Till booking warnings when changing the layout or seating guests.**

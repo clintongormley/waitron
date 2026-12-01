@@ -1040,7 +1040,8 @@ and Decline) and the booking clash of §9.7. They are proposals for the same rev
   colour is left (today's limits, `NAME_MIN_PX` and `CUE_MIN_PX`). Tables already have a **short
   name** ("T12" for "Terrace 12"; A797 slice 1, #2076, in the table data, the dashboard's editor and
   the till's floor read). **The map uses it where the full name does not fit, and kitchen tickets
-  always print it** (owner: "yes", A1101); today neither does.
+  always print it** (owner: "yes", A1101); today neither does. **2026-12-01, owner:** kitchen
+  tickets and move slips keep the table's full name; A1101 is dropped. The map half is built (#4563).
 - The handheld's "Ready" strip at the foot of today's floor goes. The owner: "that ready strip is
   pretty much unintelligible, too much info compressed into too little space without a hint as to
   what it means".

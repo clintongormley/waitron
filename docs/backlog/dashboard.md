@@ -98,6 +98,9 @@ box at `https://waitron.local`. What is left needs an iPhone, a security key or 
 
 - **An iPhone or iPad:** install and trust the certificate, the installed till, a passkey, and field
   focus zoom. [Detail](../developers/design-system.md#structure)
+- **The Image library's Take photo on an iPhone (owner, 2026-12-01).** Only Android was tried
+  (#4675: it sent a JPEG). Say what the iPhone sends; if the library refuses it, convert it on the
+  server rather than refusing the photo ([image library spec](../superpowers/specs/2026-11-28-image-library-design.md) §5.3).
 - **A physical security key, and a passkey on an account with no password.**
   [Detail](dashboard.md#still-open-from-298305317-device-checks-before-deployment)
 - **What the Oppo session did not reach with stickers and the reader.**
