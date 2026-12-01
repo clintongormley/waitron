@@ -1,5 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { floorMapFillStyles } from "@waitron/ui";
+import { floorMapFillStyles, menuSheetGroupDividers } from "@waitron/ui";
 import { decimal, formatMoney } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
@@ -165,19 +165,16 @@ export function floorTableMenuPrimary(primary: FloorMenuPrimary | undefined, clo
 export const floorTableMenuStyles = css`
   ${floorMapFillStyles}
   ${tableWarningBandStyles}
+  ${menuSheetGroupDividers}
 
   .floor-table-menu::part(trigger) {
     display: none;
-  }
-  :is(.floor-table-menu, .party-menu)::part(sheet) {
-    background: var(--wt-color-bg);
-    background: light-dark(var(--wt-color-station-grey-pale), var(--wt-color-surface));
   }
   .table-menu-header {
     display: flex;
     align-items: start;
     gap: var(--wt-space-3);
-    padding: var(--wt-space-1) var(--wt-space-4) var(--wt-space-2);
+    padding-block: var(--wt-space-1) var(--wt-space-2);
   }
   .table-menu-header h2,
   .table-menu-header p {
@@ -203,7 +200,7 @@ export const floorTableMenuStyles = css`
   .table-menu-primary {
     display: block;
     inline-size: auto;
-    margin: 0 var(--wt-space-4) var(--wt-space-2);
+    margin-block-end: var(--wt-space-2);
   }
   .table-menu-primary::part(button) {
     inline-size: 100%;
@@ -211,21 +208,13 @@ export const floorTableMenuStyles = css`
     font-size: var(--wt-menu-row-label-size);
     font-weight: var(--wt-font-weight-bold);
   }
-  .table-warning-bands,
-  .table-menu-actions {
-    margin-inline: var(--wt-space-4);
-  }
   .table-warning-bands {
     margin-block-end: var(--wt-space-2);
-  }
-  .table-menu-actions {
-    background: var(--wt-color-surface-raised);
-    border-radius: var(--wt-radius-md);
   }
   :is(.floor-table-menu, .party-menu) [data-finish-table] {
     display: block;
     inline-size: auto;
-    margin: var(--wt-space-2) var(--wt-space-4) 0;
+    margin-block-start: var(--wt-space-2);
   }
   :is(.floor-table-menu, .party-menu) [data-finish-table]::part(button) {
     inline-size: 100%;

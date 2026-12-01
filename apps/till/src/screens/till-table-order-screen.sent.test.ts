@@ -123,7 +123,8 @@ it("opens a sent dish’s More sheet over the order on a wide till and a phone",
     expect(expectedStart).toBeGreaterThan(0);
     const wide = (await openSheet()).getBoundingClientRect();
     expect(wide.left).toBeCloseTo(expectedStart, 0);
-    expect(wide.right).toBe(1920);
+    expect(wide.right).toBe(1912);
+    expect(wide.width).toBeLessThanOrEqual(420);
     await userEvent.keyboard("{Escape}");
     await page.viewport(390, 844);
     await resized(el);

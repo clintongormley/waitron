@@ -136,7 +136,7 @@ function counterPayApi() {
 
 describe("Pay placement", () => {
   it.each(["table", "Counter"] as const)(
-    "centres Equipment within wide %s Pay",
+    "opens Equipment under its button within wide %s Pay",
     async (surface) => {
       await pageAt(1920, 1080);
       try {
@@ -153,13 +153,15 @@ describe("Pay placement", () => {
         expect(area.left).toBeGreaterThan(0);
         const equipmentSheet = payment.shadowRoot!.querySelector("till-device-sheet")!;
         await equipmentSheet.updateComplete;
-        equipmentSheet.show();
-        await equipmentSheet.updateComplete;
         const menu = equipmentSheet.shadowRoot!.querySelector("wt-row-actions")!;
+        const trigger = menu.shadowRoot!.querySelector('[part="trigger"]')!;
+        await userEvent.click(trigger);
         const panel = menu.shadowRoot!.querySelector('[part="sheet"]')!;
-        const box = () => panel.getBoundingClientRect();
-        await expect.poll(() => box().width).toBeCloseTo(Math.min(576, area.width), 0);
-        expect(box().left + box().right).toBeCloseTo(area.left + area.right, 0);
+        const box = panel.getBoundingClientRect();
+        expect(box.width).toBeCloseTo(Math.min(420, area.width - 8), 0);
+        expect(box.left).toBeGreaterThanOrEqual(area.left - 0.5);
+        expect(box.right).toBeLessThanOrEqual(area.right + 0.5);
+        expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 8, 0);
       } finally {
         await resetPage();
       }

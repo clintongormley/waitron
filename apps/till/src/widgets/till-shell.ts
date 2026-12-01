@@ -1408,10 +1408,12 @@ export class TillShell extends LitElement {
           html`
             ${floorDeviceRows(this.#chooser("segmented"), this.#helpSwitch(), html`${items.equipment}${items.profile}${this.#themeChoices()}`)}
             ${this.#reportOption(true)}${this.#aboutOption(true)}
-            ${floorMoreRow(t("shell.logout"), () => this.#emit("logout"), { className: "logout" })}
-            ${this.#poweredBy()}
           `,
         )}
+        <div data-sheet-group>
+          ${floorMoreRow(t("shell.logout"), () => this.#emit("logout"), { className: "logout" })}
+        </div>
+        ${this.#poweredBy()}
       `,
     );
   }

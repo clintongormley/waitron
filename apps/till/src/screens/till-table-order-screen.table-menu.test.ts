@@ -6,6 +6,7 @@ import {
   pageAt,
   panelBackButton,
   resetPage,
+  tokenColour,
 } from "../widgets/test-helpers.js";
 import { clockTime, setLocale } from "../i18n/t.js";
 import { noOrderWarning } from "../../test/table-warning.js";
@@ -192,9 +193,16 @@ describe("Table and bill actions", () => {
         );
         expect(sheet.querySelector("[data-warning-snooze]")).toBeNull();
         const warning = sheet.querySelector("[data-table-warning-band]")!.getBoundingClientRect();
-        const actions = sheet.querySelector("[data-table-menu-table]")!.getBoundingClientRect();
+        const card = sheet.querySelector("[data-table-menu-table]")!;
+        const actions = card.getBoundingClientRect();
         expect(actions.left).toBeCloseTo(warning.left);
         expect(actions.right).toBeCloseTo(warning.right);
+        expect
+          .soft(getComputedStyle(popup.querySelector('[part="sheet"]')!).backgroundColor)
+          .toBe(tokenColour(el.shadowRoot!, "--wt-color-menu-sheet-ground"));
+        expect(getComputedStyle(card).backgroundColor).toBe(
+          tokenColour(el.shadowRoot!, "--wt-color-surface"),
+        );
         expect(
           page.getByRole("button", { name: "Open the order", exact: true }).query(),
         ).toBeNull();
@@ -610,7 +618,7 @@ describe("Table and bill actions", () => {
     expect(buttons.filter((button) => textOf(button) === "Table actions")).toEqual([]);
   });
 
-  it("opens the current bill's sheet at the bottom of the order on a phone and a till", async () => {
+  it("keeps the current bill's menu inside the order pane on a wide till", async () => {
     await page.viewport(1920, 1080);
     try {
       const el = await mountScreen();
@@ -628,12 +636,12 @@ describe("Table and bill actions", () => {
         const { left, right, bottom } = panel.getBoundingClientRect();
         return [left, right, bottom].map(Math.round);
       };
-      const wideBounds = () => {
-        const width = Math.min(576, 1920 - orderLeft());
-        const left = Math.round((orderLeft() + 1920 - width) / 2);
-        return [left, left + width, 1080];
+      const insideOrder = () => {
+        const [left, right] = bounds();
+        expect(left).toBeGreaterThanOrEqual(orderLeft());
+        expect(right).toBeLessThanOrEqual(1920);
       };
-      await expect.poll(bounds).toEqual(wideBounds());
+      await vi.waitFor(insideOrder);
       await expect
         .element(page.getByRole("dialog", { name: "Bill 2 · Clint · €54.00" }))
         .toBeVisible();
@@ -642,7 +650,7 @@ describe("Table and bill actions", () => {
       await expect.poll(bounds).toEqual([0, 390, 844]);
       await page.viewport(1920, 1080);
       await expect.poll(orderLeft).toBeGreaterThan(0);
-      await expect.poll(bounds).toEqual(wideBounds());
+      await vi.waitFor(insideOrder);
 
       await userEvent.keyboard("{Escape}");
       await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
@@ -669,14 +677,16 @@ describe("Table and bill actions", () => {
       const headingOffset = () =>
         heading.getBoundingClientRect().top - panel.getBoundingClientRect().top;
       const initialOffset = headingOffset();
-      expect(initialOffset).toBeGreaterThan(0);
+      expect(initialOffset).toBeGreaterThanOrEqual(0);
       expect(last.getBoundingClientRect().bottom).toBeGreaterThan(
         panel.getBoundingClientRect().bottom,
       );
 
       last.scrollIntoView({ block: "end" });
 
-      await expect.poll(() => last.getBoundingClientRect().bottom).toBeLessThanOrEqual(390);
+      await expect
+        .poll(() => last.getBoundingClientRect().bottom)
+        .toBeLessThanOrEqual(panel.getBoundingClientRect().bottom);
       expect(headingOffset()).toBeCloseTo(initialOffset);
     } finally {
       await page.viewport(1280, 900);

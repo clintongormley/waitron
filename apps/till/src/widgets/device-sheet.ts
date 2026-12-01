@@ -104,17 +104,15 @@ export class TillDeviceSheet extends LitElement {
         background: var(--wt-color-surface-lifted);
       }
 
-      /* Done carries the sheet's foot space, and the camera its gap under the handle. The height
-         cap keeps the sheet clear of the top bar when the phone lies on its side. */
-      wt-row-actions::part(sheet) {
+      /* The camera carries its gap under the handle. */
+      wt-row-actions:not([data-sheet-panel])::part(sheet) {
         --device-sheet-height: calc(100dvh - var(--wt-tap-min) - 2 * var(--wt-space-3));
         min-height: var(--device-sheet-height);
         max-height: var(--device-sheet-height);
         gap: 0;
-        background: var(--wt-color-surface);
       }
       wt-row-actions::part(rows) {
-        padding-bottom: env(safe-area-inset-bottom);
+        padding-bottom: calc(var(--wt-space-3) + env(safe-area-inset-bottom));
       }
 
       .badge {
@@ -226,7 +224,7 @@ export class TillDeviceSheet extends LitElement {
       .done {
         --done-height: calc(var(--wt-tap-min) + var(--wt-space-2));
         margin-block-start: auto;
-        padding: var(--wt-space-2) var(--wt-space-4) var(--wt-space-5);
+        padding: var(--wt-space-2) var(--wt-space-4) calc(var(--wt-space-5) - var(--wt-space-3));
       }
 
       .done wt-button {
@@ -541,7 +539,7 @@ export class TillDeviceSheet extends LitElement {
       @wt-row-actions-toggle=${this.#toggled}
     >
       ${this.badge ? html`<span slot="badge" class="badge" data-device-sheet-badge></span>` : nothing}
-      <div class="content" data-keep-open>
+      <div class="content" data-sheet-group data-keep-open>
         <div class="scroll">
           ${
             filming

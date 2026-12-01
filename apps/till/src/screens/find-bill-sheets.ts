@@ -6,6 +6,10 @@ import type { OpenInvoiceCorrection } from "../api/invoice-correction-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { venueDay } from "./find-bill-row.js";
+import {
+  menuSheetGroupStyles,
+  menuSheetGroupHeadingStyles,
+} from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -65,16 +69,13 @@ export const findBillSheetStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   [data-section-heading] {
+    ${menuSheetGroupHeadingStyles}
     position: sticky;
     top: 0;
-    background: var(--wt-color-surface);
-    padding: var(--wt-menu-sheet-heading-padding-top) var(--wt-menu-row-padding-start)
-      var(--wt-space-1);
-    color: var(--wt-color-text-muted);
-    font-size: var(--wt-font-size-sm);
-    font-weight: var(--wt-font-weight-bold);
-    letter-spacing: var(--wt-letter-spacing-caps);
-    text-transform: uppercase;
+    background: var(--wt-color-menu-sheet-ground);
+  }
+  .strip [role="group"] [data-sheet-group] {
+    ${menuSheetGroupStyles}
   }
   [data-page-row] {
     justify-content: center;
@@ -113,7 +114,7 @@ export function findBillChip<Key extends string>(options: {
     <span slot="trigger"
       >${options.chipText ?? shown?.label}<wt-icon name="chevron-down" aria-hidden="true"></wt-icon
     ></span>
-    <div role="menu" aria-label=${options.heading}>
+    <div role="menu" data-sheet-group aria-label=${options.heading}>
       ${options.choices.map(
         (choice, index) =>
           html`<button

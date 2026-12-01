@@ -39,7 +39,9 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
     expect(row.label).toBe("Note for the kitchen");
     expect(note.getBoundingClientRect().height).toBe(52);
     const label = row.shadowRoot!.querySelector(".label")!;
-    expect(label.getBoundingClientRect().left - sheet.getBoundingClientRect().left).toBe(20);
+    const rowStart = note.getBoundingClientRect().left;
+    expect(rowStart - sheet.getBoundingClientRect().left).toBe(12);
+    expect(label.getBoundingClientRect().left - rowStart).toBe(20);
     store.sending = true;
     await basket.updateComplete;
     expect(note.disabled).toBe(true);

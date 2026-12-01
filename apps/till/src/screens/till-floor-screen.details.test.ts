@@ -184,13 +184,21 @@ describe("till-floor-screen's details sheet", () => {
     const actions = [...sheet.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-row-choice]")];
     const first = actions[0]!.getBoundingClientRect();
     expect(first.width).toBeGreaterThan(300);
+    expect.soft(getComputedStyle(actions[0]!.parentElement!).borderBlockStartWidth).toBe("0px");
     const layout = sheet
       .shadowRoot!.querySelector('[data-today-action="join-with"]')!
       .getBoundingClientRect();
     const open = sheet.shadowRoot!.querySelector(".table-menu-primary")!.getBoundingClientRect();
     expect(layout.left).toBeCloseTo(open.left);
     expect(layout.right).toBeCloseTo(open.right);
+    expect(layout.top).toBeCloseTo(actions.at(-1)!.getBoundingClientRect().bottom);
     expect(actions[1]!.getBoundingClientRect().top).toBeGreaterThanOrEqual(first.bottom);
+    const join = sheet.shadowRoot!.querySelector('[data-today-action="join-with"]')!;
+    const chevron = join
+      .querySelector("wt-menu-row")!
+      .shadowRoot!.querySelector('[part="chevron"]')!;
+    expect(join.getBoundingClientRect().width).toBe(first.width);
+    expect(join.getBoundingClientRect().right - chevron.getBoundingClientRect().right).toBe(16);
     el.canChangeToday = false;
     await el.updateComplete;
     await sheet.updateComplete;

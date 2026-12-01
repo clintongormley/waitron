@@ -290,7 +290,6 @@ export class TillFindBillScreen extends LitElement {
     const counter = this.owed.filter((row) => row.partyId === null);
     const failed = this.owedError === "more";
     const pageRow = failed || this.owedMore;
-    const last = pageRow ? undefined : [...owed, ...counter].at(-1);
     const group = (rows: BillRow[], counterOrders: boolean, heading: string) =>
       rows.length === 0
         ? nothing
@@ -301,15 +300,17 @@ export class TillFindBillScreen extends LitElement {
             ?data-counter-orders=${counterOrders}
           >
             <div data-section-heading aria-hidden="true">${heading}</div>
-            ${rows.map((row) =>
-              findBillSheetRow(
-                billLines(row, timeZone),
-                row !== last,
-                this.busy,
-                () => this.#emit("find-bill-open", { row }),
-                { bill: row.workingOrderId },
-              ),
-            )}
+            <div data-sheet-group>
+              ${rows.map((row, index) =>
+                findBillSheetRow(
+                  billLines(row, timeZone),
+                  index < rows.length - 1,
+                  this.busy,
+                  () => this.#emit("find-bill-open", { row }),
+                  { bill: row.workingOrderId },
+                ),
+              )}
+            </div>
           </div>`;
     return findBillStrip({
       name: "owed-strip",
@@ -387,7 +388,7 @@ export class TillFindBillScreen extends LitElement {
               ),
               detail: this.#correctionDetail(corrections[0]!),
               heading: label("corrections"),
-              rows: html`<div role="menu" aria-label=${label("corrections")}>
+              rows: html`<div role="menu" data-sheet-group aria-label=${label("corrections")}>
                 ${corrections.map((correction, index) =>
                   findBillSheetRow(
                     refundLines(correction, timeZone),

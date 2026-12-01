@@ -345,8 +345,9 @@ export class TillTableDetailsSheet extends LitElement {
         )
       : [];
     if (offered.length === 0) return nothing;
-    return html`${MENU_ACTIONS.filter((action) => offered.includes(action)).map(
-      (action) =>
+    const actions = MENU_ACTIONS.filter((action) => offered.includes(action));
+    return html`${actions.map(
+      (action, index) =>
         html`<button
           type="button"
           data-today-action=${action}
@@ -357,26 +358,35 @@ export class TillTableDetailsSheet extends LitElement {
             label=${t(MENU_ACTION_LABELS[action])}
             .value=${(action === "seats" ? seatsFor(table) : action === "rename" ? shownUnder(table) : null) ?? ""}
             chevron
-            divider
+            ?divider=${index < actions.length - 1}
           ></wt-menu-row>
         </button>`,
     )}`;
   }
 
-  #partyActions(table: TableState, party: TableParty, choose: (action: FloorPartyAction) => void) {
+  #partyActions(
+    table: TableState,
+    party: TableParty,
+    choose: (action: FloorPartyAction) => void,
+    hasTodayActions: boolean,
+  ) {
     const allergy =
       this.#allergy === null && table.hasAllergy
         ? t("floor.allergy")
         : allergySummary(this.#allergy);
-    const row = (action: FloorPartyAction, key: StringKey, value: string | number | null = null) =>
-      partyActionRow(action, key, value, () => choose(action), true, this.billBusy);
+    const row = (
+      action: FloorPartyAction,
+      key: StringKey,
+      value: string | number | null = null,
+      divider = true,
+    ) => partyActionRow(action, key, value, () => choose(action), divider, this.billBusy);
     const requested = billRequestOf(this.tables, party.id) !== undefined;
-    return html`<div class="table-menu-party-actions" data-keep-open>
+    return html`<div data-keep-open>
       ${row("allergy", "allergy.title", allergy)}
       ${row("guests", "table.action_guests", party.guestCount)}
       ${row("name", "table.action_name", party.name)}
       ${billRequestRow(requested, this.billBusy, (_, checked) => this.requestPartyBill?.(party, checked), true)}
-      ${row("move", "table.action_move_to_table")}
+      ${row("move", "table.action_move_to_table", null, hasTodayActions)}
     </div>`;
   }
 
@@ -414,8 +424,9 @@ export class TillTableDetailsSheet extends LitElement {
       ${
         party === null && todayActions === nothing
           ? nothing
-          : html`<div class="table-menu-actions">
-              ${party === null ? nothing : this.#partyActions(table, party, choose)} ${todayActions}
+          : html`<div data-sheet-group>
+              ${party === null ? nothing : this.#partyActions(table, party, choose, todayActions !== nothing)}
+              ${todayActions}
             </div>`
       }
       ${party === null ? nothing : html`<div data-keep-open>${finishTableButton(() => choose("finish"), this.billBusy)}</div>`}

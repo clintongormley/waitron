@@ -153,7 +153,7 @@ export function tablePartyMenu(options: TablePartyMenuOptions) {
         <wt-icon name="chevron-down"></wt-icon>
       </span>
       ${header}
-      <div class="table-menu-actions" data-table-menu-table>
+      <div data-table-menu-table data-sheet-group>
         ${
           party === null
             ? note

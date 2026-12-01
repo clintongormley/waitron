@@ -588,7 +588,7 @@ it("aligns Counter choices with table zones and opens Shop once from the keyboar
     for (const row of counterRows) {
       const label = row.shadowRoot!.querySelector(".label")!;
       expect(label.getBoundingClientRect().left).toBe(roomLabel.getBoundingClientRect().left);
-      expect(row.getBoundingClientRect().height).toBe(60);
+      expect(row.getBoundingClientRect().height).toBe(52);
     }
     expect(room.getAttribute("aria-checked")).toBe("true");
     room.focus();
@@ -649,11 +649,14 @@ it("walks from the last floor zone to the kitchen action with the arrow key", as
       range.selectNodeContents(text);
       return range.getBoundingClientRect().left - row.getBoundingClientRect().left;
     };
-    expect(nameInset(zone, "Dining room")).toBe(56);
-    expect(nameInset(kitchen, "Pass")).toBe(56);
+    expect(nameInset(zone, "Dining room")).toBe(44);
+    expect(nameInset(kitchen, "Pass")).toBe(44);
     expect(getComputedStyle(zone.querySelector("wt-menu-row")!).borderBlockEndWidth).toBe("0px");
     const kitchenHeading = chooser.querySelector("[data-menu-heading]")!;
-    expect(getComputedStyle(kitchenHeading).borderBlockEndWidth).toBe("1px");
+    expect(getComputedStyle(kitchenHeading).borderBlockEndWidth).toBe("0px");
+    expect(getComputedStyle(kitchen.querySelector("wt-menu-row")!).borderBlockEndColor).toBe(
+      "rgba(0, 0, 0, 0)",
+    );
     zone.focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(
@@ -715,7 +718,7 @@ it("shows the active language in the joined floor menu choice and gives Log out 
 it.each([
   ["light", 390, 844],
   ["dark", 700, 390],
-] as const)("docks both floor sheets at the bar in %s at %i × %i", async (theme, width, height) => {
+] as const)("leaves the floor bar visible in %s at %i × %i", async (theme, width, height) => {
   setLocale("en-GB");
   await page.viewport(width, height);
   try {
@@ -749,14 +752,15 @@ it.each([
           0,
         );
       docked(popup);
-      await vi.waitFor(() => docked(sheet));
+      expect(getComputedStyle(popup).boxShadow).toBe("none");
       if (width === 390) {
+        await vi.waitFor(() => docked(sheet));
         const lastRow = menu.querySelector<HTMLElement>(
           selector === ".floor-menu" ? ".logout" : "[data-open-device-zones]",
         )!;
         if (selector === ".floor-menu")
           expect(menu.querySelector('section[aria-label="Your time"]')).toBeNull();
-        expect(lastRow.getBoundingClientRect().width).toBe(width);
+        expect(lastRow.getBoundingClientRect().width).toBe(width - 24);
         expect([
           selector,
           getComputedStyle(sheet).borderBlockEndWidth,
@@ -766,6 +770,31 @@ it.each([
         const gutter = getComputedStyle(footer, "::after");
         expect(footer.getBoundingClientRect().bottom + parseFloat(gutter.height)).toBe(height);
         expect(gutter.backgroundColor).toBe(getComputedStyle(footer).backgroundColor);
+      } else {
+        expect(getComputedStyle(popup).overflow).toBe("hidden");
+        expect(getComputedStyle(popup, "::after").content).toBe("none");
+        const paint = getComputedStyle(sheet);
+        expect(paint.boxShadow).not.toBe("none");
+        expect(parseFloat(paint.borderTopLeftRadius)).toBeGreaterThan(0);
+        expect(paint.borderTopRightRadius).toBe(paint.borderTopLeftRadius);
+        expect([paint.borderBottomLeftRadius, paint.borderBottomRightRadius]).toEqual([
+          "0px",
+          "0px",
+        ]);
+        expect(getComputedStyle(popup.querySelector('[part="rows"]')!).paddingBottom).not.toBe(
+          "0px",
+        );
+        if (selector === ".floor-menu") {
+          expect(sheet.getBoundingClientRect().right).toBeCloseTo(
+            trigger.getBoundingClientRect().right,
+            0,
+          );
+        }
+      }
+      if (selector === ".floor-menu") {
+        expect(
+          getComputedStyle(menu.querySelector(".floor-operator")!.parentElement!).backgroundColor,
+        ).toBe("rgba(0, 0, 0, 0)");
       }
       expect(trigger.getAttribute("aria-haspopup")).toBe("dialog");
       if (selector === "[data-floor-zone-chooser]") {

@@ -182,14 +182,13 @@ export class TillFloorZoneMenu extends LitElement {
             @click=${() => this.openPlanAction(item)}
             >${label}</wt-button
           >`;
-    return html`${
+    const heading =
       this.phone || embedded
-        ? html`<p class="heading" data-menu-heading>
+        ? html`<p class="heading" data-menu-heading ?data-sheet-heading=${embedded}>
             ${t(embedded ? "floor.zone_service" : "floor.zone_menu_heading").replace("{zone}", () => zone.name)}
           </p>`
-        : nothing
-    }
-    ${row("spares", t("floor.add_spare"), "menu-add", embedded ? sparesOf(this.tables).length : undefined)}
+        : nothing;
+    const rows = html`${row("spares", t("floor.add_spare"), "menu-add", embedded ? sparesOf(this.tables).length : undefined)}
     ${row("taken-off", t(embedded ? "floor.taken_off_service" : "floor.taken_off"), "menu-open", embedded ? takenOffOf(this.tables).length : undefined)}
     ${
       setName === null
@@ -203,6 +202,7 @@ export class TillFloorZoneMenu extends LitElement {
             "menu-reset-plan",
           )
     }`;
+    return html`${heading}${embedded ? html`<div data-sheet-group>${rows}</div>` : rows}`;
   }
 
   override render() {

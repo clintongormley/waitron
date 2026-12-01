@@ -51,19 +51,21 @@ export function billNoteMenu(
     label=${t("table.bill_actions")}
     @wt-row-actions-toggle=${place}
   >
-    <button
-      type="button"
-      data-row-choice
-      data-action="kitchen-note"
-      ?disabled=${busy}
-      @click=${edit}
-    >
-      <wt-menu-row label=${t("kitchen_note.table_title")} divider>
-        <span class="bill-note-end">
-          <span class="bill-note-preview">${note}</span>
-          <wt-icon name="chevron-right" size="lg"></wt-icon>
-        </span>
-      </wt-menu-row>
-    </button>
+    <div data-sheet-group>
+      <button
+        type="button"
+        data-row-choice
+        data-action="kitchen-note"
+        ?disabled=${busy}
+        @click=${edit}
+      >
+        <wt-menu-row label=${t("kitchen_note.table_title")}>
+          <span class="bill-note-end">
+            <span class="bill-note-preview">${note}</span>
+            <wt-icon name="chevron-right" size="lg"></wt-icon>
+          </span>
+        </wt-menu-row>
+      </button>
+    </div>
   </wt-row-actions>`;
 }

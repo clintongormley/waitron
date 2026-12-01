@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import { paidWords, partyPaid, type TillTableDetailsSheet } from "./table-details-sheet.js";
@@ -629,11 +629,15 @@ describe("till-table-details-sheet", () => {
     await vi.waitFor(() => expect(find(el, ".table-menu-primary")!.checkVisibility()).toBe(true));
     const box = (selector: string) => find(el, selector)!.getBoundingClientRect();
     expect(box(".table-menu-swatch").top).toBeCloseTo(box("h2").top);
-    expect(box(".table-menu-actions").left).toBeCloseTo(box(".table-menu-primary").left);
-    expect(box(".table-menu-actions").right).toBeCloseTo(box(".table-menu-primary").right);
+    const card = find(el, "[data-sheet-group]")!;
+    expect(card.getBoundingClientRect().left).toBeCloseTo(box(".table-menu-primary").left);
+    expect(card.getBoundingClientRect().right).toBeCloseTo(box(".table-menu-primary").right);
     const surface = find(el, "wt-row-actions")!.shadowRoot!.querySelector('[part="sheet"]')!;
-    expect(getComputedStyle(surface).backgroundColor).not.toBe(
-      getComputedStyle(find(el, ".table-menu-actions")!).backgroundColor,
+    expect
+      .soft(getComputedStyle(surface).backgroundColor)
+      .toBe(tokenColour(el.shadowRoot!, "--wt-color-menu-sheet-ground"));
+    expect(getComputedStyle(card).backgroundColor).toBe(
+      tokenColour(el.shadowRoot!, "--wt-color-surface"),
     );
   });
 

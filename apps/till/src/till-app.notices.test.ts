@@ -205,9 +205,9 @@ describe("a poll beside an open order", () => {
   });
 
   it.each([
-    ["till", 1280, "[data-bill-switcher]", "anchored"],
-    ["till", 1280, "[data-table-menu]", "bottom sheet"],
-    ["tablet-landscape", 1024, "[data-bill-switcher]", "anchored"],
+    ["till", 1280, "[data-bill-switcher]", "wide panel"],
+    ["till", 1280, "[data-table-menu]", "wide panel"],
+    ["tablet-landscape", 1024, "[data-bill-switcher]", "wide panel"],
     ["phone-portrait", 390, "[data-bill-switcher]", "bottom sheet"],
   ] as const)(
     "keeps %s %i px %s open in %s mode when a paper-out notice arrives",
@@ -240,12 +240,13 @@ describe("a poll beside an open order", () => {
       expect(strip(el).words).toContain("Back office");
       const notice = strip(el).drawn!;
       expect(popup.matches(":popover-open")).toBe(true);
-      expect(menu.hasAttribute("bottom-sheet")).toBe(placement === "bottom sheet");
-      if (placement === "anchored") {
-        expect(popup.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-          trigger.getBoundingClientRect().bottom,
-        );
-      }
+      const sheet = popup.querySelector('[part="sheet"]')!;
+      const panel = sheet.getBoundingClientRect();
+      if (placement === "wide panel") {
+        expect(panel.width).toBeGreaterThan(0);
+        expect(panel.width).toBeLessThanOrEqual(420);
+        expect(panel.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 8, 0);
+      } else expect(panel).toMatchObject({ left: 0, right: width });
       expect(trigger.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         notice.getBoundingClientRect().bottom,
       );
