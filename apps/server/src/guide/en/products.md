@@ -592,7 +592,7 @@ or option at the next change to the order.
 
 When you set up a Madrid demo in English, its staff and prep station names are in English.
 At a table at lunch, open **Lunch menus** for the **Menu of the day** (€14) or the **Special
-menu** (€20). Try the **Sirloin** for a €5 supplement on the Menu of the day.
+menu** (€23). Try the **Sirloin** for an €8 supplement on the Menu of the day.
 **Salad** uses the prep station name
 **SALAD · LUNCH** and a custom **Portion** unit, abbreviated **ptn**. **House coffee** has two
 variants and the prep station name **COFFEE · DOWNSTAIRS BAR**. Customer names keep the venue's

@@ -642,7 +642,7 @@ cambio del pedido.
 
 Cuando preparas una demostración de Madrid en español, los nombres del personal y de estación
 están en español. En una mesa a la hora de comer, abre **Menús de mediodía** para elegir el **Menú del día**
-(14 €) o el **Menú especial** (20 €). Prueba el **Solomillo** con 5 € de suplemento en el Menú del día.
+(14 €) o el **Menú especial** (23 €). Prueba el **Solomillo** con 8 € de suplemento en el Menú del día.
 **Ensalada** usa el nombre de estación de preparación **ENSALADA · MENÚ** y una unidad propia,
 **Ración**, abreviada **rac**. **Café de la casa** tiene dos variantes y el nombre de estación de preparación
 **CAFÉ · BAR DE ABAJO**. Los nombres para el cliente conservan los idiomas del

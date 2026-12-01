@@ -69,7 +69,7 @@ it.each(["en", "es"] as const)("publishes the two lunch set menus in %s", async 
     const special = lunch.setMenus.find(({ name }) => name === specialName)!;
     for (const [copy, price, secondLine] of [
       [daily, "14.00", ["Mains"]],
-      [special, "20.00", ["Sharing plates", "Starters", "Mains"]],
+      [special, "23.00", ["Sharing plates", "Starters", "Mains"]],
     ] as const) {
       expect(copy).toMatchObject({
         orderable: true,
@@ -107,7 +107,7 @@ it.each(["en", "es"] as const)("publishes the two lunch set menus in %s", async 
     for (const menu of [daily, special]) {
       expect(menu.offers.some(({ name }) => name === bread)).toBe(false);
     }
-    expect(dish(daily, "solomillo").unitPrice).toBe("5.00");
+    expect(dish(daily, "solomillo").unitPrice).toBe("8.00");
     expect(dish(special, "solomillo").unitPrice).toBe("0.00");
     expect(dish(daily, "cafe-solo").variants).toHaveLength(1);
     expect(dish(special, "cafe-solo").variants).toHaveLength(2);
@@ -152,11 +152,11 @@ it.each(["en", "es"] as const)("publishes the two lunch set menus in %s", async 
     ).toEqual([
       ["special-1", 0],
       ["special-2", 0],
-      ["daily-1", 500],
+      ["daily-1", 800],
       ["daily-2", 0],
     ]);
     const menuPrice = 2 * (day!.priceCents + extra!.priceCents);
     const supplements = placed.placed.reduce((sum, { priceCents }) => sum + priceCents, 0);
-    expect(menuPrice + supplements).toBe(7300);
+    expect(menuPrice + supplements).toBe(8200);
   });
 });

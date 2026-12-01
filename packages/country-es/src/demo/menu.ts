@@ -1728,7 +1728,7 @@ export const DEMO_SET_MENUS = [
     lines: [starter, { count: 1, courses: ["mains"] }, ...laterLines],
     dishes: [
       ...sharedDishes,
-      { productImage: "solomillo.png", surcharge: "5.00" },
+      { productImage: "solomillo.png", surcharge: "8.00" },
       { productImage: "cafe-solo.png", surcharge: null, excludedVariants: ["Double coffee"] },
     ],
   },
@@ -1747,7 +1747,7 @@ export const DEMO_SET_MENUS = [
       "ca-ES-valencia": "Menú especial",
       gl: "Menú especial",
     },
-    price: "20.00",
+    price: "23.00",
     lines: [starter, { count: 1, courses: ["mains", "starters", "sharing"] }, ...laterLines],
     dishes: [
       ...sharedDishes,
