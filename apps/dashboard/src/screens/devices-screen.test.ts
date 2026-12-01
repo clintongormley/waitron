@@ -1720,11 +1720,12 @@ describe("the Edit dialog", () => {
     const el = await openEdit(api);
     const station = field(el, "edit-made-here");
     expect(station?.value).toBe("s2");
-    const explanation = () => station.closest("section")!.querySelector("p");
+    const explanation = () => q(el, "[data-test=made-here-hint]");
     expect(explanation()?.textContent?.trim()).toBe(t("devices.made_here_hint"));
     expect(explanation()).toBeVisible();
     await chooseOption(station, "");
-    expect(explanation()).toBeNull();
+    expect(explanation()?.textContent?.trim()).toBe(t("devices.made_here_hint"));
+    expect(explanation()).toBeVisible();
     expect(station.shadowRoot!.querySelector("[data-hint]")?.textContent).toBe(
       t("devices.made_here_hint"),
     );

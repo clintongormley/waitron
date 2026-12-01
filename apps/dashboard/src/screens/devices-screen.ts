@@ -2182,7 +2182,7 @@ export class DevicesScreen extends LitElement {
     const epoch = this.#editEpoch;
     const value = this.#madeHereToSend(stations)[0] ?? "";
     const hint = t("devices.made_here_hint");
-    return html` ${value === "" ? nothing : html`<p class="hint" aria-hidden="true">${hint}</p>`}
+    return html`<p class="hint" data-test="made-here-hint" aria-hidden="true">${hint}</p>
       <wt-combobox
         data-test="edit-made-here"
         show-empty-option
