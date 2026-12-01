@@ -367,6 +367,7 @@ import type {
 import type { PayInvoice } from "./widgets/pay-invoice-line.js";
 import * as payInvoice from "./state/pay-invoice-choice.js";
 import * as nothingToPay from "./state/counter-nothing-to-pay.js";
+import { localStorageOrNull } from "./state/local-storage.js";
 import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-invoice.js";
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
@@ -5850,13 +5851,7 @@ export class TillApp extends LitElement {
 
   #menuMemory(): ZoneMenuMemory {
     if (this.#zoneMenuMemory === undefined) {
-      let storage: Storage | null = null;
-      try {
-        storage = localStorage;
-      } catch {
-        // A refused storage getter still permits this app instance's choices.
-      }
-      this.#zoneMenuMemory = new ZoneMenuMemory(storage);
+      this.#zoneMenuMemory = new ZoneMenuMemory(localStorageOrNull());
     }
     return this.#zoneMenuMemory;
   }
@@ -5873,13 +5868,7 @@ export class TillApp extends LitElement {
     const origin = this.#serverOrigin();
     const kept = this.#floorViewMemory;
     if (kept?.origin === origin && kept.deviceId === deviceId) return kept.choices;
-    let storage: Storage | null = null;
-    try {
-      storage = localStorage;
-    } catch {
-      // A refused storage getter still permits this app instance's choices.
-    }
-    const choices = floorViewChoices(storage, { origin, deviceId });
+    const choices = floorViewChoices(localStorageOrNull(), { origin, deviceId });
     this.#floorViewMemory = { origin, deviceId, choices };
     return choices;
   }
