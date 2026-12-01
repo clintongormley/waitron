@@ -733,6 +733,56 @@ describe("heldViews", () => {
 });
 
 describe("recovering a missing draft destination", () => {
+  it("keeps a manually held mixed course together when its anchor fires", () => {
+    const product: TillProduct = {
+      id: "dish",
+      name: "Dish",
+      unitPrice: "2.00",
+      pricingUnit: "each",
+      category: null,
+      allergens: null,
+    };
+    const place = {
+      kind: "new",
+      slot: 2,
+      afterGroupId: "previous",
+      releaseOverride: "hold",
+    } as const;
+    const lines: OrderLine[] = [
+      { product, courseId: "mains", quantity: "1", place },
+      { product, courseId: "desserts", quantity: "1", place },
+    ];
+    const orders: CurrentOrders = {
+      revision: 3,
+      hasGroups: true,
+      nextDisplayNumber: 3,
+      retainedCourses: [],
+      reminder: null,
+      groups: [],
+      ungrouped: [],
+    };
+    const group = (id: string, position: number, state: "held" | "fired") => ({
+      id,
+      position,
+      state,
+      displayNumber: position,
+      numberPartyId: "party",
+      firedAt: null,
+      remindAt: null,
+      lineIds: [],
+      courseIds: [],
+      summary: "Earlier dish",
+    });
+    const { replacements } = replaceInvalidDraftPlaces(lines, courses, "dining", orders, [
+      group("previous", 1, "fired"),
+      group("next", 3, "held"),
+    ]);
+    expect([...replacements.values()].map((line) => line.place)).toEqual([
+      { kind: "new", slot: 2, beforeGroupId: "next", releaseOverride: "hold" },
+      { kind: "new", slot: 2, beforeGroupId: "next", releaseOverride: "hold" },
+    ]);
+  });
+
   it("keeps recovered Mains separate from a draft Desserts slot that must follow it", () => {
     const product: TillProduct = {
       id: "dish",

@@ -68,8 +68,10 @@ export function replaceInvalidDraftPlaces(
 ) {
   const context = draftPlacementContext(lines, liveCourses, zoneId, orders, groups);
   const heldIds = new Set(context.held.map((group) => group.id));
+  const positions = new Map(groups.map((group) => [group.id, group.position]));
   const invalid = new Map<number, string>();
   const placed = new Map<number, { courseId: string | null; place: Place }>();
+  const replacements = new Map<number, OrderLine>();
   for (const [index, line] of lines.entries()) {
     const place = line.place ?? { kind: "fire" };
     const target =
@@ -78,11 +80,25 @@ export function replaceInvalidDraftPlaces(
         : place.kind === "new"
           ? (place.beforeGroupId ?? place.afterGroupId)
           : undefined;
-    if (target !== undefined && !heldIds.has(target)) invalid.set(index, target);
-    else placed.set(index, { courseId: lineCourseId(line), place });
+    if (target === undefined || heldIds.has(target)) {
+      placed.set(index, { courseId: lineCourseId(line), place });
+      continue;
+    }
+    invalid.set(index, target);
+    if (place.kind !== "new" || place.releaseOverride === undefined) continue;
+    const position = positions.get(target) ?? Infinity;
+    const next = context.held.find((group) => group.position > position);
+    const kept: Place = {
+      kind: "new",
+      slot: place.slot,
+      releaseOverride: place.releaseOverride,
+      ...(next === undefined ? {} : { beforeGroupId: next.id }),
+    };
+    replacements.set(index, { ...line, place: kept });
+    placed.set(index, { courseId: lineCourseId(line), place: kept });
   }
-  const replacements = new Map<number, OrderLine>();
   for (const index of invalid.keys()) {
+    if (placed.has(index)) continue;
     const line = lines[index]!;
     const courseId = lineCourseId(line);
     const { place, shift } = placeFor(courseId, { ...context, placed: [...placed.values()] });

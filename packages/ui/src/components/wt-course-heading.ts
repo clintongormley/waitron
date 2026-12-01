@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
+import { baseStyles, disabledStyles, visuallyHiddenStyles } from "../base-styles.js";
 import "./wt-icon.js";
 
 export type WtCourseHeadingMark = "" | "sent" | "now" | "held";
@@ -95,8 +95,32 @@ export class WtCourseHeading extends LitElement {
         color: var(--wt-color-success);
       }
 
+      button.mark {
+        border: 0;
+        cursor: pointer;
+        position: relative;
+      }
+
+      button.mark::before {
+        content: "";
+        position: absolute;
+        inset-inline: 0;
+        inset-block-start: 50%;
+        transform: translateY(-50%);
+        block-size: var(--wt-tap-min);
+      }
+
+      button.mark:disabled {
+        ${disabledStyles}
+      }
+
+      button.mark wt-icon {
+        color: inherit;
+      }
+
       @media (forced-colors: active) {
-        .mark {
+        .mark,
+        button.mark {
           border: var(--wt-field-line-width) solid CanvasText;
           padding: calc(var(--wt-space-1) - var(--wt-field-line-width))
             calc(var(--wt-space-2) - var(--wt-field-line-width));
@@ -109,6 +133,10 @@ export class WtCourseHeading extends LitElement {
 
   @property({ attribute: "mark-label" }) markLabel = "";
 
+  @property({ type: Boolean, attribute: "mark-action" }) markAction = false;
+
+  @property({ type: Boolean, attribute: "mark-disabled" }) markDisabled = false;
+
   @property({ type: Number }) level = 3;
 
   /** Something dragged is over this heading and would join its group if dropped. */
@@ -117,30 +145,60 @@ export class WtCourseHeading extends LitElement {
   /** An empty end group would still take its gap, so it is hidden until it holds something. */
   @state() private hasEnd = false;
 
+  focusMark(): void {
+    this.renderRoot.querySelector<HTMLButtonElement>("button.mark")?.focus();
+  }
+
+  #activateMark(event: Event): void {
+    event.stopPropagation();
+    this.dispatchEvent(
+      new CustomEvent("wt-mark-action", {
+        bubbles: true,
+        composed: true,
+        detail: { mark: this.mark },
+      }),
+    );
+  }
+
   override render() {
     const level =
       Number.isInteger(this.level) && this.level >= 1 && this.level <= 6 ? this.level : 3;
     const marked = this.mark === "sent" || this.mark === "now" || this.mark === "held";
+    const actionable = this.markAction && (this.mark === "now" || this.mark === "held");
     // The mark is drawn in the end group, beside the action, but its word belongs to the heading
     // for assistive technology, so the heading carries it unseen and the drawn pill is hidden.
     return html`
       <div class="line">
-        <div role="heading" aria-level=${level}>
+        <div id="course" role="heading" aria-level=${level}>
           <slot></slot>${
-            marked ? html`<span class="visually-hidden">${this.markLabel}</span>` : nothing
+            marked && !actionable
+              ? html`<span class="visually-hidden">${this.markLabel}</span>`
+              : nothing
           }
         </div>
         <div class="end" ?hidden=${!marked && !this.hasEnd}>
           ${
-            marked
-              ? html`<span part="mark" class="mark ${this.mark}" aria-hidden="true"
-                  >${
-                    this.mark === "sent"
-                      ? html`<wt-icon name="check" size="sm" aria-hidden="true"></wt-icon>`
-                      : nothing
-                  }<span>${this.markLabel}</span></span
-                >`
-              : nothing
+            actionable
+              ? html`<button
+                  type="button"
+                  part="mark"
+                  class="mark ${this.mark}"
+                  aria-labelledby="mark-label course"
+                  ?disabled=${this.markDisabled}
+                  @click=${this.#activateMark}
+                >
+                  <span id="mark-label">${this.markLabel}</span
+                  ><wt-icon name="menu-retry" size="sm" aria-hidden="true"></wt-icon>
+                </button>`
+              : marked
+                ? html`<span part="mark" class="mark ${this.mark}" aria-hidden="true"
+                    >${
+                      this.mark === "sent"
+                        ? html`<wt-icon name="check" size="sm" aria-hidden="true"></wt-icon>`
+                        : nothing
+                    }<span>${this.markLabel}</span></span
+                  >`
+                : nothing
           }
           <slot
             name="end"

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, host } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import "./wt-course-heading.js";
@@ -53,6 +54,27 @@ describe.each(["light", "dark"] as const)("wt-course-heading a11y (%s theme)", (
     );
     await expectNoA11yViolations(host);
   });
+
+  test.each([
+    ["now", "sends now"],
+    ["held", "held · fire later"],
+  ])(
+    "names the actionable %s mark with its course and activates it by keyboard",
+    async (mark, label) => {
+      const el = await mountThemed(
+        `<wt-course-heading mark-action mark="${mark}" mark-label="${label}">Mains</wt-course-heading>`,
+        theme,
+      );
+      const button = page.getByRole("button", { name: `${label} Mains` });
+      await expect.element(button).toBeVisible();
+      const actions: Event[] = [];
+      host.addEventListener("wt-mark-action", (event) => actions.push(event));
+      el.shadowRoot!.querySelector("button")!.focus();
+      await userEvent.keyboard("{Enter}");
+      expect(actions).toHaveLength(1);
+      await expectNoA11yViolations(host);
+    },
+  );
 
   test("with the sent mark and a button moved under a title too long to sit beside them", async () => {
     const el = await mountThemed(

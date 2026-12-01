@@ -237,6 +237,28 @@ describe("New order submissions (A773)", () => {
       { release: "hold", indexes: [2], joinGroupId: "g" },
     ]);
   });
+  it("combines the sends-now courses and leaves the held courses in order", () => {
+    const data = [
+      line("Drinks", { kind: "fire" }),
+      line("Soup", { kind: "new", slot: 1 }),
+      line("Baked cod", { kind: "new", slot: 2, afterGroupId: "g", releaseOverride: "fire" }),
+      line("Mains", { kind: "new", slot: 3, releaseOverride: "hold" }),
+      line("Bread", { kind: "new", slot: 4, releaseOverride: "fire" }),
+      line("Sold out", { kind: "new", slot: 4, releaseOverride: "fire" }),
+    ];
+    expect(draftLayout(context(data, groups)).map((group) => group.key)).toEqual([
+      "fire",
+      "new:1",
+      "new:2",
+      "new:3",
+      "new:4",
+    ]);
+    expect(sendAllGroups(data, groups, (index) => index !== 5)).toEqual([
+      { release: "fire", indexes: [0, 2, 4] },
+      { release: "hold", indexes: [1] },
+      { release: "hold", indexes: [3] },
+    ]);
+  });
   it("fires only selected permitted lines as one batch, leaving every other place untouched", () => {
     const before = structuredClone(lines);
     expect(fireGroups(lines, new Set([0, 2, 4, 99]), sendable)).toEqual([

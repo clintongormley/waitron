@@ -103,6 +103,7 @@ export interface FreshDraftLine {
   joinGroupId: string | null;
   afterGroupId: string | null;
   beforeGroupId?: string;
+  releaseOverride?: GroupRelease;
   unavailable: boolean;
 }
 export type DraftLine = FreshDraftLine & {
@@ -400,6 +401,7 @@ function shapeDraftRound(
     slot: 0,
     joinGroupId: null,
     afterGroupId: null,
+    releaseOverride: undefined,
   }));
 }
 
@@ -1129,18 +1131,20 @@ async function validateDraftPlaces(
   partyId: string,
   lines: readonly DraftLineInput[],
 ): Promise<void> {
-  const anchors = new Map<number, readonly [string | null, string | undefined]>();
+  const slots = new Map<number, DraftLineInput>();
   const ids = new Set<string>();
   for (const [index, line] of lines.entries()) {
     if (line.slot > 0) {
-      const anchor = anchors.get(line.slot);
+      const previous = slots.get(line.slot);
       if (
-        anchor !== undefined &&
-        (anchor[0] !== line.afterGroupId || anchor[1] !== line.beforeGroupId)
+        previous !== undefined &&
+        (previous.afterGroupId !== line.afterGroupId ||
+          previous.beforeGroupId !== line.beforeGroupId ||
+          previous.releaseOverride !== line.releaseOverride)
       ) {
         throw invalid(`lines.${index}.slot`);
       }
-      anchors.set(line.slot, [line.afterGroupId, line.beforeGroupId]);
+      slots.set(line.slot, line);
     }
     if (line.joinGroupId !== null) ids.add(line.joinGroupId);
     if (line.afterGroupId !== null) ids.add(line.afterGroupId);
@@ -1237,6 +1241,12 @@ function parseDraftLines(value: unknown): DraftLineInput[] {
     if (afterGroupId !== null && slot === 0) throw invalid(field("afterGroupId"));
     if (beforeGroupId !== null && (slot === 0 || afterGroupId !== null))
       throw invalid(field("beforeGroupId"));
+    const releaseOverride = entry.releaseOverride;
+    if (
+      releaseOverride !== undefined &&
+      (slot === 0 || (releaseOverride !== "fire" && releaseOverride !== "hold"))
+    )
+      throw invalid(field("releaseOverride"));
     if (entry.sourceLineId !== undefined && entry.sourceLineId !== null)
       throw invalid(field("sourceLineId"));
     const setMenuId = optionalId(entry.setMenuId, field("setMenuId"));
@@ -1258,6 +1268,7 @@ function parseDraftLines(value: unknown): DraftLineInput[] {
       joinGroupId,
       afterGroupId,
       ...(beforeGroupId === null ? {} : { beforeGroupId }),
+      ...(releaseOverride === undefined ? {} : { releaseOverride }),
     };
   });
 }
@@ -1470,6 +1481,7 @@ async function storedLines(
           joinGroupId: row.joinGroupId,
           afterGroupId: row.afterGroupId,
           ...(row.beforeGroupId === null ? {} : { beforeGroupId: row.beforeGroupId }),
+          ...(row.releaseOverride === null ? {} : { releaseOverride: row.releaseOverride }),
           ...(row.setMenuId === null ? {} : { setMenuId: row.setMenuId }),
           unavailable: false,
         },
@@ -1519,6 +1531,7 @@ async function replaceLines(
     joinGroupId: line.joinGroupId,
     afterGroupId: line.afterGroupId,
     beforeGroupId: line.beforeGroupId,
+    releaseOverride: line.releaseOverride,
     setMenuId: line.setMenuId,
   }));
   for (const chunk of statementChunks(orderDraftLines, rows)) {
@@ -1545,6 +1558,7 @@ async function replaceLines(
           joinGroupId: sql`excluded.join_group_id`,
           afterGroupId: sql`excluded.after_group_id`,
           beforeGroupId: sql`excluded.before_group_id`,
+          releaseOverride: sql`excluded.release_override`,
           setMenuId: sql`excluded.set_menu_id`,
         },
       });

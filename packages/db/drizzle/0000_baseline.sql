@@ -621,6 +621,7 @@ CREATE TABLE `order_draft_lines` (
 	`join_group_id` text,
 	`after_group_id` text,
 	`before_group_id` text,
+	`release_override` text,
 	`no_merge` integer DEFAULT false NOT NULL,
 	`set_menu_id` text,
 	FOREIGN KEY (`draft_id`) REFERENCES `order_drafts`(`id`) ON UPDATE no action ON DELETE no action,
@@ -635,7 +636,9 @@ CREATE TABLE `order_draft_lines` (
 	CONSTRAINT "order_draft_lines_slot_ck" CHECK("order_draft_lines"."slot" >= 0),
 	CONSTRAINT "order_draft_lines_place_ck" CHECK("order_draft_lines"."join_group_id" is null or "order_draft_lines"."slot" = 0),
 	CONSTRAINT "order_draft_lines_after_ck" CHECK("order_draft_lines"."after_group_id" is null or "order_draft_lines"."slot" >= 1),
-	CONSTRAINT "order_draft_lines_before_ck" CHECK("order_draft_lines"."before_group_id" is null or ("order_draft_lines"."slot" >= 1 and "order_draft_lines"."after_group_id" is null))
+	CONSTRAINT "order_draft_lines_before_ck" CHECK("order_draft_lines"."before_group_id" is null or ("order_draft_lines"."slot" >= 1 and "order_draft_lines"."after_group_id" is null)),
+	CONSTRAINT "order_draft_lines_release_ck" CHECK("order_draft_lines"."release_override" in ('fire', 'hold')),
+	CONSTRAINT "order_draft_lines_release_slot_ck" CHECK("order_draft_lines"."release_override" is null or "order_draft_lines"."slot" >= 1)
 );
 --> statement-breakpoint
 CREATE INDEX `order_draft_lines_draft_idx` ON `order_draft_lines` (`draft_id`);--> statement-breakpoint

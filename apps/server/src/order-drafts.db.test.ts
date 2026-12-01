@@ -1522,6 +1522,36 @@ describe("draft placement membership", () => {
 });
 
 describe("draft placement input", () => {
+  it("reads back a new course's saved timing after it changes", async () => {
+    const v = await setupVenue();
+    const { partyId } = await seated(v);
+    const initial = await save(v, partyId, ALEX, null, 0, [
+      { ...item(v, "fish", { slot: 1 }), releaseOverride: "fire" },
+    ]);
+    expect((await draftsOf(partyId))[0]!.lines[0]).toMatchObject({ releaseOverride: "fire" });
+    await save(v, partyId, ALEX, initial.id, initial.revision, [
+      { ...initial.lines[0]!, releaseOverride: "hold" },
+    ]);
+    expect((await draftsOf(partyId))[0]!.lines[0]).toMatchObject({ releaseOverride: "hold" });
+  });
+
+  it.each([
+    [0, "hold", "lines.0.releaseOverride"],
+    [1, ["hold"], "lines.0.releaseOverride"],
+    [1, "hold", "lines.1.slot"],
+  ])("refuses an invalid timing choice (%s, %j)", async (slot, releaseOverride, field) => {
+    const v = await setupVenue();
+    const { partyId } = await seated(v);
+    await refusedWritingNothing(
+      () =>
+        save(v, partyId, ALEX, null, 0, [
+          { ...item(v, "beer"), slot, releaseOverride },
+          { ...item(v, "fish", { slot: 1 }), releaseOverride: "fire" },
+        ]),
+      { code: "management.request_invalid", params: { field } },
+    );
+  });
+
   it.each([null, -1, 0.5, "1", true, [], {}, Number.NaN, Number.POSITIVE_INFINITY])(
     "refuses slot %j before replacing a draft",
     async (slot) => {

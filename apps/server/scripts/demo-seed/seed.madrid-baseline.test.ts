@@ -2094,8 +2094,12 @@ for (const locale of ["en", "es"] as const) {
         draftLines.columns.findIndex((column) => column.name === "after_group_id") + 1,
         0,
         { name: "before_group_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "release_override", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
       );
-      for (const row of Object.values(draftLines.rows)) row.before_group_id = null;
+      for (const row of Object.values(draftLines.rows)) {
+        row.before_group_id = null;
+        row.release_override = null;
+      }
       draftLines.columns.push({
         name: "set_menu_id",
         type: "TEXT",

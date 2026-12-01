@@ -394,7 +394,16 @@ export function placeInGap(
     previous?.kind !== "join" && nextPlace?.kind === "new" ? nextPlace.beforeGroupId : undefined;
   const place =
     sourcePlace?.kind === "new"
-      ? { ...sourcePlace, slot }
+      ? {
+          kind: "new" as const,
+          slot,
+          ...(sourcePlace.afterGroupId === undefined
+            ? {}
+            : { afterGroupId: sourcePlace.afterGroupId }),
+          ...(sourcePlace.beforeGroupId === undefined
+            ? {}
+            : { beforeGroupId: sourcePlace.beforeGroupId }),
+        }
       : {
           kind: "new" as const,
           slot,
