@@ -191,6 +191,11 @@ the status is the compact pin: the icon alone, with no fill and no words
   name, with its Snooze where the table sheet offers one.
 - A calm table (seated, nothing needed; held) shows no band.
 - The phone's order screen gets the same band.
+- **The ⏱ status button and the window it opens go** from the order screen (owner, on the window
+  showing "Table 3, 4 seats, Guests: 2, Owes €111.00" and the warning with only Close: "this modal
+  is useless - we already have this info elsewhere"). The pin (`till-table-status`'s
+  `[data-status-pin]`) opens a read-only `till-table-details-sheet`; the band replaces both. The
+  once-per-party notice (`wt-toast` `[data-flash-notice]` in the same element) stays.
 
 ## Mock-ups
 
