@@ -1068,12 +1068,16 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
         .slice(announcementsAtStop)
         .find(({ name, ttl }) => name === BOX_HOSTNAME && ttl > 0),
     );
-    const movedBox = new TestBox(
-      dirsM,
-      newListener.port,
-      boxEnv(dirsM, newListener.port),
-      mainSeams,
-    );
+    let answeredSpare = false;
+    const movedBox = new TestBox(dirsM, newListener.port, boxEnv(dirsM, newListener.port), {
+      ...mainSeams,
+      observeApp: (app) => {
+        app.use("/api/node/peer-status", async (c, next) => {
+          await next();
+          if (c.res.status === 200) answeredSpare = true;
+        });
+      },
+    });
     boxes.push(movedBox);
     adoption = adoptRetainedListeners([newListener]);
     await boundedStart(movedBox.start(), "M's start on its new address");
@@ -1095,10 +1099,13 @@ async function runCaptured(fixture: SpareJoinFixture, log: readonly string[]): P
       acceptingSales: true,
       term: chartM!.term + 1,
     });
-    await wait("S to withdraw the shared name after M answers", ADDRESS_UPDATE_MS, async () =>
+    await wait("M to answer S and S to withdraw the shared name", ADDRESS_UPDATE_MS, async () =>
+      answeredSpare &&
       spareAnnouncements
         .slice(announcementsAtStop)
-        .find(({ name, ttl }) => name === BOX_HOSTNAME && ttl === 0),
+        .some(({ name, ttl }) => name === BOX_HOSTNAME && ttl === 0)
+        ? true
+        : undefined,
     );
     expect(await mainAddress()).toEqual({ mainUrl: expectedUrl, silentForMs: null });
 

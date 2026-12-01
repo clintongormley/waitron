@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { loadKeyRing, sealNodeSigningKeyTx, writePairLinkTx } from "@waitron/credentials";
+import {
+  loadKeyRing,
+  sealNodeSigningKeyTx,
+  setPairLinkStateTx,
+  writePairLinkTx,
+} from "@waitron/credentials";
 import {
   CORE_MIGRATIONS,
   readNodeMembership,
@@ -8,7 +13,11 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { endorseKey, generateNodeKeyPair, signDocumentBody } from "@waitron/membership";
-import { beginHandoverOperationTx, NODE_MIGRATIONS } from "@waitron/node-db";
+import {
+  beginHandoverOperationTx,
+  NODE_MIGRATIONS,
+  recordHandoverRestrictionTx,
+} from "@waitron/node-db";
 import { refreshPrimaryChartAddress } from "./chart-address.js";
 
 const ring = loadKeyRing({
@@ -99,6 +108,41 @@ describe("refreshing the primary's address", () => {
     await writeNodeMembership(suite.db, untrusted);
     await expect(refresh()).rejects.toMatchObject({ code: "membership.held_untrusted" });
     expect(await readNodeMembership(suite.db)).toEqual(untrusted);
+  });
+
+  it("leaves the chart alone while the spare's store is still joining", async () => {
+    await withNodeTransaction(suite.node, (tx) => setPairLinkStateTx(tx, main.nodeId, "pending"));
+    await refresh();
+    expect(await readNodeMembership(suite.db)).toEqual(held);
+  });
+
+  it("leaves the chart alone once the main is restricted", async () => {
+    await withNodeTransaction(suite.node, (tx) =>
+      recordHandoverRestrictionTx(tx, {
+        nodeId: main.nodeId,
+        operationId: null,
+        kind: "superseded",
+        successorNodeId: spare.nodeId,
+        membershipTerm: 5,
+      }),
+    );
+    await refresh();
+    expect(await readNodeMembership(suite.db)).toEqual(held);
+  });
+
+  it("leaves the chart alone when the link's spare is no longer serving", async () => {
+    const retiredBody = {
+      ...body,
+      nodes: [body.nodes[0]!, { ...body.nodes[1]!, standing: "evicted" as const }],
+    };
+    const retired = {
+      ...held,
+      body: retiredBody,
+      signature: signDocumentBody(retiredBody, main.privateKey),
+    };
+    await writeNodeMembership(suite.db, retired);
+    await refresh();
+    expect(await readNodeMembership(suite.db)).toEqual(retired);
   });
 
   it("keeps the chart a handover is using", async () => {
