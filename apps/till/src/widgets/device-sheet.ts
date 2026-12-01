@@ -110,8 +110,8 @@ export class TillDeviceSheet extends LitElement {
       }
       wt-row-actions[data-docked]::part(sheet) {
         inline-size: calc(100% - var(--device-sheet-inline-start));
-        max-inline-size: none;
-        justify-self: start;
+        max-inline-size: var(--wt-form-max-width);
+        justify-self: center;
         margin-inline-start: var(--device-sheet-inline-start);
       }
       wt-row-actions::part(rows) {
