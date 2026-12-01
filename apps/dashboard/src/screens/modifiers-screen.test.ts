@@ -1137,6 +1137,7 @@ it("adds a newly saved measured product to the existing draft after retrying its
   const breads = products.map((bread) => ({ ...bread, unit: null, unitId: null }));
   const client = extraProductApi({
     listUnits: vi.fn().mockResolvedValue([unit]),
+    listCourses: vi.fn().mockResolvedValue([{ id: "drinks", name: "Drinks" }]),
     listProducts: vi
       .fn()
       .mockResolvedValueOnce(breads)
@@ -1149,6 +1150,9 @@ it("adds a newly saved measured product to the existing draft after retrying its
   const form = extraForm(screen);
   await fillExtraDraftField(form, "name", "Bread and milk");
   const productForm = await openExtraProductEditor(screen);
+  expect(
+    productForm.shadowRoot!.querySelector<WtCombobox>('[name="product-course"]')!.options,
+  ).toContainEqual({ value: "drinks", label: "Drinks" });
   await fillExtraDraftField(productForm, "name", newProduct.name);
   productForm
     .shadowRoot!.querySelector('[name="unit-price"]')!
@@ -1250,6 +1254,7 @@ it("returns to the picker to choose a variant of the saved product", async () =>
   await clickInTable(screen, "extra-lists", "edit-extra-e1");
   const form = extraForm(screen);
   const productForm = await openExtraProductEditor(screen);
+  expect(productForm.shadowRoot!.querySelector('[name="product-course"]')).toBeNull();
   await fillExtraDraftField(productForm, "name", family.name);
   productForm.shadowRoot!.querySelector<HTMLElement>("[data-test=add-variant]")!.click();
   await productForm.updateComplete;
@@ -1260,7 +1265,8 @@ it("returns to the picker to choose a variant of the saved product", async () =>
   await productForm.updateComplete;
   saveExtraDraft(productForm);
   const picker = form.shadowRoot!.querySelector<WtCombobox>('[name="add-product"]')!;
-  await vi.waitFor(() => expect(picker.error).toMatch(/choose a variant/i));
+  await vi.waitFor(() => expect(picker.hint).toMatch(/choose a variant/i));
+  expect(picker.error).toBe("");
   expect(form.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(2);
   expect(picker.shadowRoot!.activeElement).toBe(picker.shadowRoot!.querySelector("button"));
   await userEvent.keyboard("{Enter}");
@@ -1268,6 +1274,39 @@ it("returns to the picker to choose a variant of the saved product", async () =>
   await vi.waitFor(() =>
     expect(form.shadowRoot!.querySelector("tbody")!.textContent).toContain("Juice (Small)"),
   );
+});
+
+it("keeps the original extras draft open when saving a list from the new product", async () => {
+  setLocale("en-GB");
+  const saved = { ...extraList, id: "sauces", name: "Sauces" };
+  const client = extraProductApi({
+    createExtraList: vi.fn().mockResolvedValue(saved),
+    listProducts: vi.fn().mockResolvedValue([{ ...products[0]!, unit: null, unitId: null }]),
+  });
+  const screen = await mount(client);
+  await clickInTable(screen, "extra-lists", "edit-extra-e1");
+  const outer = extraForm(screen);
+  await fillExtraDraftField(outer, "name", "Bread draft");
+  const productForm = await openExtraProductEditor(screen);
+  const modifiers = productForm.shadowRoot!.querySelector<WtCombobox>("[data-test=add-modifier]")!;
+  await modifiers.updateComplete;
+  await userEvent.click(page.elementLocator(modifiers.shadowRoot!.querySelector("button")!));
+  await userEvent.click(page.getByRole("option", { name: t("editor.create_extra_list") }));
+  const child = [...screen.shadowRoot!.querySelectorAll("dashboard-extra-list-form")].find(
+    (form) => form !== outer,
+  )!;
+  await vi.waitFor(() => expect(child.open).toBe(true));
+  await fillExtraDraftField(child, "name", saved.name);
+  await chooseOption(child.shadowRoot!.querySelector('[name="add-product"]')!, BREAD);
+  const closed = dialogClosed(child.shadowRoot!.querySelector("wt-modal")!);
+  saveExtraDraft(child);
+  await closed;
+  expect(productForm.currentValue.modifiers).toEqual([{ kind: "extras", id: saved.id }]);
+  expect(outer.open).toBe(true);
+  expect(
+    outer.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="name"]')!.value,
+  ).toBe("Bread draft");
+  expect(client.updateExtraList).not.toHaveBeenCalled();
 });
 
 it("creates an extras list, closes the editor and reloads", async () => {

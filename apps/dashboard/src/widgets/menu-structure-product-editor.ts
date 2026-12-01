@@ -17,6 +17,7 @@ type Lookups = Pick<ProductEditorChoices, "units" | "courses" | "extraLists" | "
 interface Effects {
   api(): DashboardApi;
   canExport?(): boolean;
+  canReadCourses?(): boolean;
   products(): Product[];
   categories?(): CategorySummary[];
   settings?(): MenuSettingsAnswer | null;
@@ -47,6 +48,7 @@ export class MenuStructureProductEditor {
     this.#dialog = new ProductEditorDialog(host, {
       api: effects.api,
       canExport: effects.canExport,
+      canReadCourses: effects.canReadCourses,
       choices: () => this.#choices(),
       clearError: () => effects.showError(null),
       readError: (error) => effects.showError(codeMessage(codeOf(error))),
@@ -76,7 +78,7 @@ export class MenuStructureProductEditor {
         } else if (kind === "options") {
           const lists = await api.listOptionLists();
           if (current()) this.#lookup.optionLists = lists;
-        } else {
+        } else if (effects.canReadCourses?.() !== false) {
           const courses = await api.listCourses();
           if (current()) this.#lookup.courses = courses;
         }
@@ -100,21 +102,21 @@ export class MenuStructureProductEditor {
     };
   }
 
-  async #readLookups(canReadCourses = true): Promise<Lookups> {
+  async #readLookups(): Promise<Lookups> {
     const api = this.#background();
     const [units, courses, extraLists, optionLists] = await Promise.all([
       api.listUnits(),
-      canReadCourses ? api.listCourses() : [],
+      this.effects.canReadCourses?.() === false ? [] : api.listCourses(),
       api.listExtraLists(),
       api.listOptionLists(),
     ]);
     return { units, courses, extraLists, optionLists };
   }
 
-  async openNew(current: () => boolean, canReadCourses: boolean): Promise<void> {
+  async openNew(current: () => boolean): Promise<void> {
     const api = this.#background();
     const [lookups, categories, menuSettings] = await Promise.all([
-      this.#readLookups(canReadCourses),
+      this.#readLookups(),
       api.listCategories(),
       api.getMenuSettings(),
     ]);

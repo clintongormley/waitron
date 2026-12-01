@@ -309,6 +309,7 @@ export class ExtraListForm extends LitElement {
   @property({ type: Boolean }) canCreateProduct = false;
   @property({ type: Boolean }) creatingProduct = false;
   @property({ attribute: false }) productPickerError = "";
+  @property({ attribute: false }) productPickerHint = "";
   @property({ type: Boolean }) retryProducts = false;
   /** The server's refusal, keyed by the field path `parseExtraListInput` reports. */
   @property({ attribute: false }) fieldErrors: Record<string, string> = {};
@@ -1066,6 +1067,7 @@ export class ExtraListForm extends LitElement {
           }
           .disabled=${this.busy}
           .error=${this.productPickerError}
+          .hint=${this.productPickerHint}
           .options=${[
             ...offered.map((product) => ({
               value: product.id,

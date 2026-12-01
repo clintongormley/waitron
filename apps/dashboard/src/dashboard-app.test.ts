@@ -7241,6 +7241,45 @@ it("opens independent Extras and Options pages through the sidebar and page link
     expect(screen()?.shadowRoot?.querySelector("h1")?.textContent).toBe("Extras"),
   );
 });
+
+it.each([false, true])(
+  "loads courses in New product from Extras with venue.view=%s",
+  async (allowed) => {
+    history.replaceState(null, "", "/extras");
+    const listCourses = vi.fn(async () => {
+      if (!allowed) throw { code: "authorization.not_permitted" };
+      return [{ id: "drinks", name: "Drinks" }];
+    });
+    await mountWidget<DashboardApp>("dashboard-app", {
+      api: stubApi({
+        getMe: vi.fn().mockResolvedValue({
+          ...meResponse,
+          locale: "en-GB",
+          permissions: ["menu.manage", ...(allowed ? ["venue.view"] : [])],
+        }),
+        listUnits: vi.fn().mockResolvedValue([]),
+        listExtraLists: vi.fn().mockResolvedValue([]),
+        listOptionLists: vi.fn().mockResolvedValue([]),
+        listCourses,
+      }),
+    });
+    await userEvent.click(page.getByRole("button", { name: "Add extras list" }).first());
+    await userEvent.click(page.getByRole("combobox", { name: "Product Add a product" }));
+    await userEvent.click(page.getByRole("option", { name: "New product…" }));
+    await expect
+      .element(page.getByRole("dialog", { name: "Add product", exact: true }))
+      .toBeVisible();
+    const course = page.getByRole("combobox", { name: "Course None specified" });
+    if (allowed) {
+      await userEvent.click(course);
+      await expect.element(page.getByRole("option", { name: "Drinks" })).toBeVisible();
+    } else {
+      await expect.element(course).not.toBeInTheDocument();
+    }
+    expect(listCourses).toHaveBeenCalledTimes(allowed ? 1 : 0);
+  },
+);
+
 it.each(["/extras/list/e1", "/options/list/o1"])(
   "requires menu.manage to open %s directly",
   async (address) => {

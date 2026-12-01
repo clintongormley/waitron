@@ -401,6 +401,7 @@ export class ProductEditor extends LitElement {
   ];
   @property({ type: Boolean }) open = false;
   @property({ attribute: false }) draftParent?: object;
+  @property({ type: Boolean }) canReadCourses = true;
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) childOpen = false;
   @property({ attribute: false }) locales: string[] = [];
@@ -1107,7 +1108,7 @@ export class ProductEditor extends LitElement {
         false,
         this.draft.name,
       )}
-      ${this.renderCourse()}
+      ${this.canReadCourses ? this.renderCourse() : nothing}
     </fieldset>`;
   }
 
