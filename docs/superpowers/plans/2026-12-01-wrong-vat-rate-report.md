@@ -198,8 +198,8 @@ full review path with two Codex angles; **the owner lands both.**
   when they agree on the price per menu and the rate, the price splitting evenly per menu; anything else is
   **check by hand** with the sale listed. A give-back of such a set-menu row is listed as check by hand.
   No issue-time link is added (it would touch every sale and the kitchen and portion readers). "Agree"
-  rather than "exactly one row": two identical menus on one bill file as two rows (asked of the watcher,
-  2026-12-01 07:4x). Check by hand where a weight cannot be read is not built: issue refuses a weighed dish
+  rather than "exactly one row": two identical menus on one bill file as two rows (the watcher's ruling,
+  2026-12-01 07:43: "keep the widening"). Check by hand where a weight cannot be read is not built: issue refuses a weighed dish
   with no price (`apps/server/src/line-vat-rates.ts:66-67`).
 - **D11. A correction is asked for explicitly (watcher, 2026-12-01 04:55).** The request carries
   `correction: true`; without it a day before today is refused as before. With it, a day on or after today
