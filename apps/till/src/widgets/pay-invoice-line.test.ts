@@ -192,6 +192,22 @@ describe("the receipt language", () => {
     expect(named(change(el))).toBe("Change · Receipt in Catalan");
   });
 
+  it("takes focus on its Change in either place, or on the line's first choice with none drawn", async () => {
+    const { el } = await mount(null, { receiptLanguage: "ca" });
+    el.focusReceiptLanguage();
+    expect(el.shadowRoot!.activeElement).toBe(change(el));
+    el.invoice = office;
+    await el.updateComplete;
+    el.focusReceiptLanguage();
+    expect(el.shadowRoot!.activeElement).toBe(change(el));
+    el.receiptLanguage = null;
+    await el.updateComplete;
+    el.focusReceiptLanguage();
+    expect(el.shadowRoot!.activeElement).toBe(
+      el.shadowRoot!.querySelector("[data-change-invoice]"),
+    );
+  });
+
   it("shows alone where Full invoice is not offered", async () => {
     const { el, link } = await mount(null, { receiptLanguage: "ca", invoiceOffered: false });
     expect(link).toBeNull();

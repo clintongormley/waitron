@@ -148,6 +148,11 @@ export class TillPayInvoiceLine extends LitElement {
   /** The language the receipt or invoice prints in; null hides its choice. */
   @property({ attribute: false }) receiptLanguage: string | null = null;
 
+  /** Focus the language's Change; with none drawn, the line's first choice as `focus()` would. */
+  focusReceiptLanguage(): void {
+    (this.renderRoot.querySelector<HTMLElement>("[data-change-receipt-language]") ?? this).focus();
+  }
+
   #raise(
     name: "pay-choose-invoice" | "pay-receipt-instead" | "pay-choose-receipt-language",
     event: Event,

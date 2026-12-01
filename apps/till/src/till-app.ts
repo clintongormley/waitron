@@ -9276,7 +9276,7 @@ export class TillApp extends LitElement {
       const now = holdsPay ? this.#billPayingNow(pay.id) : null;
       if (now !== null) {
         this.billPaying = { ...now, busy: false };
-        this.#focusPay();
+        this.#focusPay("language");
       }
     }
   }
@@ -11186,9 +11186,9 @@ export class TillApp extends LitElement {
     return this.#payInvoiceFrom !== undefined && this.#payInvoiceFrom === this.billPaying?.id;
   }
 
-  #focusPay(): void {
+  #focusPay(target?: "language"): void {
     const session = this.#operatorSession;
-    void payInvoice.focusPayInvoice(this, () => session === this.#operatorSession);
+    void payInvoice.focusPayInvoice(this, () => session === this.#operatorSession, target);
   }
 
   async #saveCounterPayInvoice(detail: InvoiceRecipientDetail, form: TillInvoiceDetailsScreen) {

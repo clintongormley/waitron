@@ -37,6 +37,12 @@ const offered = (languages: string[]) => ({
 const languageLink = (el: TillApp) =>
   payInvoiceLine(el)?.shadowRoot!.querySelector<HTMLElement>("[data-pay-receipt-language]") ?? null;
 
+function focusedOn(host: Element): boolean {
+  for (let at = document.activeElement; at !== null; at = at.shadowRoot?.activeElement ?? null)
+    if (at === host) return true;
+  return false;
+}
+
 const chooser = (el: TillApp) => el.shadowRoot!.querySelector("till-reprint-language-dialog");
 
 async function chooseLanguage(el: TillApp, language: string): Promise<void> {
@@ -108,6 +114,18 @@ describe("Pay's receipt language", () => {
       expect.objectContaining({ revision: 8, language: "ca-ES" }),
     );
     await vi.waitFor(() => expect(text(languageLink(el))).toBe("Receipt in Catalan · Change"));
+  });
+
+  it("gives focus back to the language's Change once the choice is saved", async () => {
+    const { el } = await openTablePay({
+      ...offered(["es-ES", "ca-ES"]),
+      getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 8 })]),
+      setOrderReceiptLanguage: vi.fn().mockResolvedValue({ revision: 9 }),
+    });
+    await chooseLanguage(el, "ca-ES");
+
+    const change = () => languageLink(el)!.querySelector("[data-change-receipt-language]")!;
+    await vi.waitFor(() => expect(focusedOn(change())).toBe(true));
   });
 
   it("sits in a saved full invoice's box", async () => {
