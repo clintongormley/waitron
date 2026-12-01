@@ -76,6 +76,7 @@ describe("Opening hours month", () => {
     for (const locale of ["en", "es"] as const) {
       setLocale(locale);
       const el = await mount();
+      applyTokens(el);
       const key = testId(el, "calendar-key")!;
       expect([...key.querySelectorAll("li")].map(text)).toEqual(
         locale === "en"
@@ -85,6 +86,10 @@ describe("Opening hours month", () => {
       const help = key.querySelector("wt-help-tooltip");
       expect(help?.getAttribute("mode")).toBe("help-mode");
       expect(help?.getAttribute("guide-href")).toBe(`/help/${locale}/opening-hours#calendar-marks`);
+      expect(text(help)).toBe(VENUE_SERVICE_STRINGS[locale]["calendar.key_help"]);
+      const special = getComputedStyle(key.querySelector(".sample.special")!);
+      expect(parseFloat(special.borderTopWidth)).toBeGreaterThan(0);
+      expect(special.borderBottomWidth).toBe("0px");
     }
   });
   it("offers the selected days as one action and clears their marks", async () => {

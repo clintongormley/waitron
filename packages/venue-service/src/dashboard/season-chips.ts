@@ -82,6 +82,7 @@ export class SeasonChips extends LitElement {
         min-block-size: var(--wt-tap-min);
         padding: var(--wt-space-1) var(--wt-space-3);
         border: 0;
+        border-radius: var(--wt-radius-full);
         background: transparent;
         color: inherit;
         font: inherit;

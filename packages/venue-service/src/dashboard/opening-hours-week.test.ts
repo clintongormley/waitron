@@ -98,12 +98,14 @@ describe("Opening hours week", () => {
   it("keeps a purple Week mark when one date is both a holiday and a special day", async () => {
     const date = "2026-12-25";
     const el = await mount({ date });
-    const colour = () =>
-      getComputedStyle(testId(el, "calendar-key")!.querySelector(".sample.special")!)
-        .borderBottomColor;
     const check = (day: HTMLElement) => {
-      expect(getComputedStyle(day).borderBottomColor).toBe(colour());
-      expect(getComputedStyle(day).borderBottomStyle).toBe("solid");
+      const sample = getComputedStyle(
+        testId(el, "calendar-key")!.querySelector(".sample.special")!,
+      );
+      const mark = getComputedStyle(day);
+      expect(mark.borderBottomColor).toBe(sample.borderBottomColor);
+      expect(mark.borderBottomStyle).toBe("solid");
+      expect(sample.borderBottomWidth).toBe(mark.borderBottomWidth);
     };
     expect(text(section(el, date).querySelector(".name.holiday"))).toBe("Christmas Day");
     check(section(el, date));
