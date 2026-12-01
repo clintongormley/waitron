@@ -1,4 +1,5 @@
 import { billPayDialogStyles } from "./bill-pay-dialog-styles.js";
+import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
 import {
@@ -229,8 +230,11 @@ export class TillBillPayDialog extends LitElement {
     helpAnchorStyles,
     payNoticeStyles,
     billPayDialogStyles,
+    dockedPayPanelStyles,
     sharePaidStyles,
   ];
+
+  @property({ attribute: false }) panelInset = 0;
 
   /** The bill's total, received, reserved and outstanding; null while it is being read. */
   @property({ attribute: false }) balance: BillBalance | null = null;
@@ -1102,6 +1106,8 @@ export class TillBillPayDialog extends LitElement {
           : (this.#cardWaiting() ?? this.#body());
     return html`<wt-dialog
       ${trackDialog()}
+      .panelInset=${this.panelInset}
+      ?data-pay-docked=${this.panelInset > 0}
       .open=${this.#active}
       .fullScreen=${opening}
       .heading=${opening ? "" : this.#heading()}
@@ -1142,6 +1148,11 @@ export class TillBillPayDialog extends LitElement {
         : null;
     const includingTip = (value: string) =>
       this.#money(tip === null ? value : moneyPlus(value, tip));
+    const emptyDockedItems =
+      this.panelInset > 0 &&
+      this.chosenWay === "items" &&
+      this.picks.size === 0 &&
+      this.balance !== null;
     const amount =
       checked?.charged != null
         ? this.#money(checked.charged)
@@ -1165,7 +1176,8 @@ export class TillBillPayDialog extends LitElement {
       equipment: payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
         this.rowOpen = open;
       }),
-      amount,
+      amount: emptyDockedItems ? this.#money("0.00") : amount,
+      amountMuted: emptyDockedItems,
       breakdown:
         this.quietEntry || !this.tipsEnabled || !card || base === null
           ? undefined

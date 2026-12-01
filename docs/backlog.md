@@ -597,8 +597,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   The wide floor bar, order, menu,
   table-move and bill action panels, and Send and move allergy prompts remain.
   The presented whole payment follows Table Pay.
-  Dock Pay in the wide order column (PR 15b): PR 12a supplies the column, its fixed width and its
-  left edge as `orderPaneInset`, and PR 14a the shared inset. Table and Counter Pay already show the
+  Table and Counter Pay show the
   checked amount and receipt questions, start the reader from **Charge**, record a separate-machine
   payment from **Card** when that is the only card option, and open cash entry from **Cash**, which
   is filled when cash is the only permitted tender.

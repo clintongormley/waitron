@@ -139,6 +139,8 @@ export class TillPresentedPayDialog extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) panelInset = 0;
+
   @property({ type: Boolean }) open = false;
   @property({ type: Boolean }) sumUpConnected = false;
 
@@ -389,6 +391,7 @@ export class TillPresentedPayDialog extends LitElement {
     const view = this.#view();
     return html`<wt-dialog
       ${trackDialog()}
+      .panelInset=${this.panelInset}
       .open=${this.open}
       .heading=${
         this.tableName === ""

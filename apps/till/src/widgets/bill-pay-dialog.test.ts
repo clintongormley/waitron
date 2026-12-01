@@ -131,6 +131,20 @@ it("starts full-screen Pay and charges the amount checked before the press", asy
   expect(payments).toEqual([{ quote: el.checkedQuote }]);
 });
 
+it("keeps the order inset from opening Pay through the payment result", async () => {
+  const el = await mount({ quiet: true, way: "whole", panelInset: 120 });
+  const panel = root(el).querySelector("wt-dialog")!;
+  expect(panel.fullScreen).toBe(true);
+  expect(panel.panelInset).toBe(120);
+
+  await click(el, "[data-quiet-pay-cash]");
+  el.taken = { change: "0.00" };
+  await el.updateComplete;
+  expect(panel.fullScreen).toBe(false);
+  expect(root(el).querySelector("[data-pay-taken]")).not.toBeNull();
+  expect(panel.panelInset).toBe(120);
+});
+
 it("keeps Edit tip plain under the pointer and outlined on keyboard focus", async () => {
   await page.viewport(390, 844);
   onTestFinished(() => page.viewport(414, 896));
@@ -3879,6 +3893,21 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     expect(scope(el)).toBe(
       fill(t("bill_pay.scope_items"), { items: "Paella, Beer", amount: money("18.00") }),
     );
+  });
+
+  it("shows a muted zero before any Items are picked in the wide order column", async () => {
+    const el = await mount({ quiet: true });
+    const amount = () => root(el).querySelector("[data-quiet-pay-amount]")!;
+    expect(text(amount())).toBe("");
+
+    el.panelInset = 120;
+    await el.updateComplete;
+    expect(text(amount())).toBe(money("0.00"));
+    const muted = getComputedStyle(amount()).color;
+
+    await pick(el, "line", "1");
+    expect(text(amount())).toBe("");
+    expect(getComputedStyle(amount()).color).not.toBe(muted);
   });
 
   it("shows no Pay amount of its own for the chosen items until the box's check answers", async () => {

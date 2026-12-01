@@ -492,7 +492,26 @@ export class TillCounterScreen extends LitElement {
     }
   }
 
+  get orderPaneInset(): number {
+    return this.clientWidth < DRAFT_SIDE_BY_SIDE_MIN_WIDTH
+      ? 0
+      : Math.max(
+          0,
+          this.renderRoot.querySelector(".basket-cell")?.getBoundingClientRect().left ?? 0,
+        );
+  }
+
+  readonly #paneResize = new ResizeObserver(() => {
+    this.dispatchEvent(new CustomEvent("order-pane-resized", { bubbles: true, composed: true }));
+  });
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    this.#paneResize.observe(this);
+  }
+
   override disconnectedCallback(): void {
+    this.#paneResize.disconnect();
     this.#closeCustomItem();
     this.#closeCustomItemPin();
     super.disconnectedCallback();
@@ -784,11 +803,7 @@ export class TillCounterScreen extends LitElement {
             counterTicket
             .counterBack=${this.counterFloor ? this.#backToCounter : undefined}
             .store=${this.store}
-            .readBillNoteMenuInset=${() =>
-              this.clientWidth < DRAFT_SIDE_BY_SIDE_MIN_WIDTH
-                ? 0
-                : (this.renderRoot.querySelector(".basket-cell")?.getBoundingClientRect().left ??
-                  0)}
+            .readBillNoteMenuInset=${() => this.orderPaneInset}
             .placedPrice=${placedPrice}
             .ungroupedSetMenuPrice=${ungroupedPrice}
             .lineDetails=${true}

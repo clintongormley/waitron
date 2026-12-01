@@ -10,6 +10,7 @@ import { type FixedReader, payPrinterOf } from "../state/pay-equipment.js";
 
 /** The pay dialog's inputs the sheet shows, as the app passes them. */
 export interface PayDeviceSheetHost extends HTMLElement {
+  readonly panelInset: number;
   readonly equipment: DeviceEquipment | null;
   readonly capabilities: readonly CapabilityFlag[];
   readonly equipmentSaving: { role: EquipmentRole; id: string } | null;
@@ -40,6 +41,7 @@ export function payDeviceSheet(
     printerWarning(payPrinterOf(host.equipment)) !== null;
   return html`<till-device-sheet
     slot="action"
+    .panelInset=${host.panelInset}
     .equipment=${host.equipment}
     .capabilities=${host.capabilities}
     .disabled=${disabled}

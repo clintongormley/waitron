@@ -8020,6 +8020,23 @@ describe("a parked counter bill from Find a bill", () => {
     expect(inDialog(el, "till-pay-equipment")).not.toBeNull();
   });
 
+  it("docks the part-paid Counter order loaded from Find a bill on a wide till", async () => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    try {
+      await page.viewport(1180, 820);
+      const el = await openRow(partPaid, {
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["z1"], ["room"])),
+      });
+      await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+      const basket = counterScreen(el)!.shadowRoot!.querySelector(".basket-cell")!;
+      const edge = basket.getBoundingClientRect().left;
+      expect(edge).toBeGreaterThan(0);
+      expect(dialog(el)!.shadowRoot!.querySelector("wt-dialog")!.panelInset).toBeCloseTo(edge, 0);
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
+  });
+
   it.each(devices)("on %s, a part-paid bill still opens on a contribution", async (_, device) => {
     const el = await openRow(partPaid, device);
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());

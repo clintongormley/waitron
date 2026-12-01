@@ -19,6 +19,7 @@ import {
   type TillInvoiceDetailsFields,
 } from "./invoice-details-fields.js";
 import { trackDialog } from "./track-dialog.js";
+import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import { savedElsewhere } from "../state/invoice-printer-here.js";
 import { t } from "../i18n/t.js";
 import type {
@@ -50,6 +51,7 @@ const OWN_A4 = "a4";
 export class TillInvoiceDetailsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    dockedPayPanelStyles,
     formMessageStyles,
     invoiceDetailsFieldsStyles,
     css`
@@ -77,6 +79,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
   @property({ attribute: false }) billName = "";
   /** How far from the left the screen starts: the order's column on the wide till. */
   @property({ attribute: false }) panelInset = 0;
+  @property({ attribute: false }) overPay = false;
 
   @property({ attribute: false }) refusal = "";
   @property({ attribute: false }) refusalField = "";
@@ -441,10 +444,13 @@ export class TillInvoiceDetailsScreen extends LitElement {
     const failed = this.#fields()?.failed === true;
     const saveAction = this.#saveAction(failed);
     const heading = t("invoice.full");
+    const dockedPay = this.overPay && this.panelInset > 0;
     return html`<wt-dialog
       ${trackDialog()}
       full-screen
-      style=${styleMap({ "--wt-dialog-inset-inline-start": `${this.panelInset}px` })}
+      ?data-pay-docked=${dockedPay}
+      .panelInset=${this.panelInset}
+      style=${styleMap({ "--wt-dialog-scrim": dockedPay ? "transparent" : undefined })}
       .open=${this.active}
       .ariaLabel=${heading}
       .beforeClose=${this.#fields()?.beforeLeave}

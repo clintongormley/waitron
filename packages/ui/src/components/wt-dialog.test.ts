@@ -130,6 +130,28 @@ test("a full-screen dialog can start at the order edge while the backdrop still 
   expect(scrim.backgroundColor).toBe("rgba(0, 0, 0, 0.4)");
 });
 
+test("a compact dialog centres and fits inside its inset while open", async () => {
+  const el = (await mount(
+    '<wt-dialog><div style="width: 800px">Pay</div></wt-dialog>',
+  )) as WtDialog;
+  el.open = true;
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector("dialog")!;
+  const centered = dialog.getBoundingClientRect();
+  const inset = innerWidth - 260;
+
+  el.panelInset = inset;
+  await el.updateComplete;
+  const docked = dialog.getBoundingClientRect();
+  expect(docked.left).toBe(inset + 20);
+  expect(docked.right).toBe(innerWidth - 20);
+  expect(docked.left + docked.right).toBeCloseTo(inset + innerWidth, 0);
+
+  el.panelInset = 0;
+  await el.updateComplete;
+  expect(dialog.getBoundingClientRect().toJSON()).toEqual(centered.toJSON());
+});
+
 test("an opted-in backdrop click asks the close guard and can dismiss the dialog", async () => {
   const el = (await mount(
     '<wt-dialog dismiss-on-backdrop heading="Settings"><button>Inside</button></wt-dialog>',

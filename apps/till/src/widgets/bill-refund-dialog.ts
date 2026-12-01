@@ -88,6 +88,8 @@ export class TillBillRefundDialog extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) panelInset = 0;
+
   /** The payment given back from; the dialog is opened only with one. */
   @property({ attribute: false }) payment!: BillPaymentView;
   /** A card keyed on a separate terminal: staff give it back on that terminal, then confirm. */
@@ -370,6 +372,7 @@ export class TillBillRefundDialog extends LitElement {
   override render() {
     return html`<wt-dialog
       ${trackDialog()}
+      .panelInset=${this.panelInset}
       .open=${this.active}
       .heading=${t("bill_refund.title")}
       .dismissible=${!this.busy}
