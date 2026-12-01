@@ -9,6 +9,7 @@ import {
   cleanupWidgets,
   mountWidget,
   pageAt,
+  pickerCancel,
   resetPage,
   servedMenus,
   shownLines,
@@ -599,7 +600,7 @@ it.each([
       expect(box.left + box.width / 2).toBeCloseTo((area.left + area.right) / 2, 0);
     };
     checkPlacement(inShadow(picker, "wt-full-screen-panel"));
-    await userEvent.keyboard("{Escape}");
+    await userEvent.click(pickerCancel(picker));
     await expect.poll(() => basket.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
     await userEvent.click(inShadow(menu, "button[part=trigger]"));
     checkPlacement(inShadow(menu, '[part="sheet"]'));

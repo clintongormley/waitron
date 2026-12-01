@@ -22,6 +22,7 @@ export const tableMenuSheetStyles = [
 
     .menu-sheet {
       display: grid;
+      max-inline-size: none;
       gap: 0;
       block-size: auto;
       --menu-grid-end-room: 0px;
