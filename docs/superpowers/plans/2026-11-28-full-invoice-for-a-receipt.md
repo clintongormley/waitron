@@ -131,7 +131,7 @@ never anything this plan adds. *FechaOperacion* is the record's "day the sale ha
 | N12 | Fiscal regime with no records (`fiscal-none`) | Not offered: `creditAdmissionFor` answers `unsupported`, as its `correctionAdmissionFor` does (`fiscal-none/src/backend.ts:80-82`) |
 | N13 | F3 removal scope | Remove everything that issues an F3 or treats a sale as one. Keep the code that reads or repeats AEAT's record shape, F3 included, as the library does: `verifactu_records.facturas_sustituidas` and its round trip (`registro-row.ts:200`, `:446`) and check `verifactu_records_facturas_sustituidas_f3_ck` (`schema/verifactu-records.ts:148-153`); the remedy's copy of it (`record-remedy-http.ts:113`, `:184`, `:206`); returned invoices' typing (`returned-invoices.ts:75`); the put-right reading of a record's type (`put-right.ts:60`); the remedy's list of types (`record-remedy-facts.ts:113`); the Fiscal filing screen's kinds (`dashboard/fiscal-filing-screen.ts:123`, `fiscal_filing.kind.F3` at `dashboard/strings.ts:361`, `:765`); and the doc sentence at `correction-record-type.ts:6`, which stays true. Archive branch `archive/f3-canje` |
 | N14 | Customer details on the full invoice | Typed fresh on §7.4's screen; nothing on the receipt names a customer |
-| N15 | Receipt facts on the full invoice | Copied from the receipt: guest count, department, trading name and whether it prints (`record-sale.ts:57-62`), and its operation description (`readSaleOperationDescription`) |
+| N15 | Receipt facts on the full invoice | Copied from the receipt: guest count, department, trading name and whether it prints (`record-sale.ts:57-62`), and its operation description (`readSaleOperationDescription`) (Since PR 7a, 2026-12-01: the description the receipt, or its replacement, was filed with, from the fiscal seat's `filedOperationDescription`; `readSaleOperationDescription` only where the seat has none.) |
 
 ---
 
@@ -933,7 +933,7 @@ Both: `requireSession(…, { action: "take-orders" })`, `gateZones` over the rec
 (`saleScopeInZones`), `refuseUntilRecordable`. The write, in one `withTransaction`:
 `requireEconomicWrite`, `prepareIssueClock`, `checkedInvoiceRecipient` (`invoice-selection.ts:48`),
 the live `standard` and `full` series (`readLiveSeriesIdTx`), `readSaleOperationDescription` of the
-receipt, `recordReissue`; then the delivery inside `optionalDocument` (`optional-document.ts:29-66`):
+receipt (Since PR 7a, 2026-12-01: the description the receipt, or its replacement, was filed with, from the fiscal seat's `filedOperationDescription`; `readSaleOperationDescription` only where the seat has none.), `recordReissue`; then the delivery inside `optionalDocument` (`optional-document.ts:29-66`):
 `delivery` is what `checkedInvoiceChoiceDelivery` accepts (`invoice-choice-delivery.ts:26-65`), with
 `invoiceType: "F1"`; receipt paper enqueues FF/12 then FS/140 at the device's receipt printer; A4 or
 email reserves FF/12 through `reserveInvoiceDelivery` with `requestKey` `reissue:<invoiceSaleId>`,
@@ -1378,18 +1378,18 @@ refused:** a receipt that took an advance off (PR 8) and one still unpaid (PR 9)
   records describing the operation as the advance's ticket did, and the table's ticket then taking
   off the full invoice by its number and date. Nothing waits for it; if the adviser says no, PR 7's
   admission goes back to refusing every advance.
-- **P7-7. The credit and FF/13 copy the receipt's filed description.** Today the swap route reads
+- **P7-7. The credit and FF/13 copy the receipt's filed description.** (Built by PR 7a, 2026-12-01.) Until then the swap route read
   the department's description afresh (`full-invoice-reissue-api.ts:141`,
   `sale-operation-description.ts:25-41`), while an advance is filed with its own words
   (`advanceOperationDescription`, `bill-advances.ts:71-81`, `:173-177`, built from the bill's tables
   at payment, which are not kept). N15 promises a copy. So the fiscal seat gains an optional read of
   the description a sale was filed with, and the route passes it for every swap, falling back to
-  today's read where the seat has none (`fiscal-none`). A filed record cannot be edited, so this is
+  `readSaleOperationDescription` where the seat has none (`fiscal-none`). A filed record cannot be edited, so this is
   fixed before advances are admitted.
 
 #### PR 7a (FISCAL; Task 7.1 alone; about +60 product lines, +200 test lines)
 
-Every swap made today (PR 6, any receipt) re-reads the department's CURRENT description
+(Built by PR 7a, 2026-12-01.) Until PR 7a, every swap (PR 6, any receipt) re-read the department's CURRENT description
 (`full-invoice-reissue-api.ts:141`), not the one the receipt was filed with, so 7a also fixes
 ordinary receipts' swaps after a department's wording changes. It lands before 7b.
 
@@ -1403,11 +1403,11 @@ ordinary receipts' swaps after a department's wording changes. It lands before 7
   original alta only, so it is not reused. `fiscal-none` leaves the method out. The fake backend
   (`packages/fiscal/src/testing/`) gains it only if a test needs it.
 - `apps/server/src/full-invoice-reissue-api.ts:141`: the seat's answer for the receipt (its
-  replacement's, where `correctionTargetFor` stands it as one), else today's read. Once the seat
+  replacement's, where `correctionTargetFor` stands it as one), else `readSaleOperationDescription`. Once the seat
   answers, `readSaleOperationDescription` does not run, so its refusals (`sale.department_missing`,
   `department.operation_description_required`) cannot stop a swap whose receipt was already filed.
 - Tests, failing first: the verifactu read answers the filed description, and the latest one after
-  a 1100 description fix; in `full-invoice-reissue-api.test.ts`, a receipt filed under one
+  a description fix; in `full-invoice-reissue-api.test.ts`, a receipt filed under one
   department description, then the description changed, is made a full invoice: the credit's and
   FF/13's records carry the receipt's.
 - Run: those suites, `scripts/module-seams.test.ts`, golden huella and `inmutabilidad` unedited.

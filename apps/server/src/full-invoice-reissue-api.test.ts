@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { previewCorrectionAmounts, recordCorrection, recordSale } from "@waitron/core";
+import {
+  previewCorrectionAmounts,
+  recordCorrection,
+  recordReplacement,
+  recordSale,
+} from "@waitron/core";
 import {
   devices,
   floorZones,
@@ -17,6 +22,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { filedInvoicesOf, filedRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
 import type { ProfileAction } from "@waitron/layouts";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -189,6 +195,26 @@ function jobsFor(...saleIds: string[]) {
           )}) order by rowid`,
     )
     .map((job) => ({ saleId: job.saleId, printerId: job.printerId }));
+}
+
+/** The description of each invoice record filed for `saleId`. */
+const filedDescriptions = (saleId: string) =>
+  filedInvoicesOf(venue.db, saleId, venue.clock.now().instant).map((record) => record.description);
+
+/** Sets the operation description of `saleId`'s receipt department until the test ends. */
+function describeDepartmentOf(saleId: string, text: string): void {
+  const department = sql`(select receipt_department_id from sales where id = ${saleId})`;
+  const [{ was }] = venue.db.all<{ was: string | null }>(
+    sql`select operation_description as was from departments where id = ${department}`,
+  ) as [{ was: string | null }];
+  venue.db.run(
+    sql`update departments set operation_description = ${text} where id = ${department}`,
+  );
+  onTestFinished(() => {
+    venue.db.run(
+      sql`update departments set operation_description = ${was} where id = ${department}`,
+    );
+  });
 }
 
 const receiptPrinterId = () =>
@@ -564,6 +590,83 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
       { saleId: invoiceSaleId, printerId: printer },
       { saleId: creditSaleId, printerId: printer },
     ]);
+  });
+
+  it("files the credit and the full invoice with the description the receipt was filed with, not the department's current one", async () => {
+    const { saleId } = await receipt();
+    const [filed] = filedDescriptions(saleId);
+    expect(filed).toBeTruthy();
+    describeDepartmentOf(saleId, "Changed wording");
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(filedDescriptions(creditSaleId!)).toEqual([filed]);
+    expect(filedDescriptions(invoiceSaleId!)).toEqual([filed]);
+  });
+
+  it("files a receipt whose department has since lost its description, without reading the department", async () => {
+    const { saleId } = await receipt();
+    const [filed] = filedDescriptions(saleId);
+    expect(filed).toBeTruthy();
+    expect(venue.cfg.operationDescriptionDefault).toBeUndefined();
+    describeDepartmentOf(saleId, "");
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(filedDescriptions(creditSaleId!)).toEqual([filed]);
+    expect(filedDescriptions(invoiceSaleId!)).toEqual([filed]);
+  });
+
+  it("reads the department's current description where the seat answers none", async () => {
+    const { saleId } = await receipt();
+    const none = vi.spyOn(venue.backend, "filedOperationDescription").mockResolvedValue(undefined);
+    onTestFinished(() => none.mockRestore());
+    describeDepartmentOf(saleId, "Changed wording");
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(filedDescriptions(creditSaleId!)).toEqual(["Changed wording"]);
+    expect(filedDescriptions(invoiceSaleId!)).toEqual(["Changed wording"]);
+  });
+
+  it("files the credit and the full invoice with the description the receipt's replacement was filed with", async () => {
+    const { saleId } = await receipt();
+    const replacement = await inTx(venue, async (tx) => {
+      await refusedByAeat(tx, saleId);
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      const replaced = await recordReplacement(tx, venue.backend, {
+        operationDescription: "Replacement wording",
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
+        correctsSaleId: saleId,
+        authz: { sessionId: session.id },
+        clock: venue.clock,
+      });
+      return replaced.saleId;
+    });
+    expect(
+      filedInvoicesOf(venue.db, replacement, venue.clock.now().instant).map((record) => [
+        record.kind,
+        record.description,
+      ]),
+    ).toEqual([["R5", "Replacement wording"]]);
+    expect(filedDescriptions(saleId)).not.toContain("Replacement wording");
+    expect(filedDescriptions(saleId)).not.toContain("Changed wording");
+    describeDepartmentOf(saleId, "Changed wording");
+
+    const answer = await write(saleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(filedDescriptions(creditSaleId!)).toEqual(["Replacement wording"]);
+    expect(filedDescriptions(invoiceSaleId!)).toEqual(["Replacement wording"]);
   });
 
   it("refuses an A4 printer the till's profile does not list, writing nothing", async () => {

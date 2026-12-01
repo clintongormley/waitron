@@ -141,13 +141,15 @@ export async function acceptedByAeat(db: Database | Transaction, saleId: string)
 }
 
 /** A correction record of the sale's latest alta, as the record-correction remedy files one,
- * left in the delivery state given, or with no submission for `null`. */
+ * left in the delivery state given, or with no submission for `null`; it keeps the alta's
+ * description unless given another. */
 export async function fixedVersionOf(
   db: Database,
   nodeId: NodeId,
   saleId: string,
   estado: string | null,
   codigoError: string | null,
+  description?: string,
 ) {
   await withTransaction(db, async (tx) => {
     const { rows } = await tx.execute<Record<string, unknown>>(sql`
@@ -171,7 +173,7 @@ export async function fixedVersionOf(
         ),
         NombreRazonEmisor: previous.NombreRazonEmisor,
         TipoFactura: "F2",
-        DescripcionOperacion: previous.DescripcionOperacion,
+        DescripcionOperacion: description ?? previous.DescripcionOperacion,
         Desglose: previous.Desglose,
         CuotaTotal: previous.CuotaTotal,
         ImporteTotal: previous.ImporteTotal,

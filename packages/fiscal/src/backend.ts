@@ -508,6 +508,13 @@ export interface FiscalBackend {
   creditAdmissionFor?(tx: Transaction, saleId: SaleId): Promise<CreditAdmission>;
 
   /**
+   * The operation description the sale is filed with now, after any correction of its record;
+   * `undefined` when the sale has no filed record.
+   * Optional: a backend that keeps no filed description omits it.
+   */
+  filedOperationDescription?(tx: Transaction, saleId: SaleId): Promise<string | undefined>;
+
+  /**
    * Records a credit: `sale` is the credit's own negative receipt, naming no customer, and
    * `credit.creditedSaleId` the sale `creditAdmissionFor` judges. `operationDate` (`YYYY-MM-DD`)
    * is filed only when earlier than the credit's issue day, as `recordSale` files it; a regime may
