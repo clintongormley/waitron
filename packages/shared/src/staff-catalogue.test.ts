@@ -11,3 +11,8 @@ it("keeps a present Valencian value even when Catalan is available", () => {
   const read = (tag: string) => (tag === "ca-ES-valencia" ? "Valencian text" : "Catalan text");
   expect(staffCatalogueText("ca-ES-valencia", read)).toBe("Valencian text");
 });
+
+it("does not borrow a Valencian override for Catalan", () => {
+  const read = (tag: string) => (tag === "ca-ES-valencia" ? "Valencian text" : undefined);
+  expect(staffCatalogueText("ca-ES", read)).toBeUndefined();
+});

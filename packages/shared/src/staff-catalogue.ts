@@ -1,6 +1,4 @@
-export const REGIONAL_STAFF_LOCALES = ["ca-ES", "ca-ES-valencia"] as const;
-export type RegionalStaffLocale = (typeof REGIONAL_STAFF_LOCALES)[number];
-export type RegionalStaffText = Partial<Record<RegionalStaffLocale, string>>;
+export type RegionalStaffText = Partial<Record<"ca-ES" | "ca-ES-valencia", string>>;
 
 export function staffCatalogueText(
   locale: string,

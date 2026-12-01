@@ -1,10 +1,4 @@
-import {
-  FALLBACK_LOCALE,
-  REGIONAL_STAFF_LOCALES,
-  staffCatalogueText,
-  type RegionalStaffLocale,
-  type RegionalStaffText,
-} from "@waitron/shared";
+import { FALLBACK_LOCALE, staffCatalogueText, type RegionalStaffText } from "@waitron/shared";
 import { TABLE_CUSTOMISATION_STRINGS } from "./strings.js";
 
 // The dashboard's shared i18n resolver: module-level locale state, a pub/sub for live switches, and a
@@ -12,7 +6,7 @@ import { TABLE_CUSTOMISATION_STRINGS } from "./strings.js";
 // without the kit importing the app's string table.
 
 type Strings = Record<string, string>;
-type Catalogue = Record<"en" | "es", Strings> & Partial<Record<RegionalStaffLocale, Strings>>;
+type Catalogue = Record<"en" | "es", Strings> & Partial<Record<keyof RegionalStaffText, Strings>>;
 
 const catalogues: Record<string, Strings> = {
   en: { ...TABLE_CUSTOMISATION_STRINGS.en },
@@ -44,7 +38,7 @@ export function currentLocale(): string {
 export function registerCatalogue(cat: Catalogue): void {
   Object.assign(catalogues.en, cat.en);
   Object.assign(catalogues.es, cat.es);
-  for (const tag of REGIONAL_STAFF_LOCALES) {
+  for (const tag of ["ca-ES", "ca-ES-valencia"] as const) {
     const strings = cat[tag];
     if (strings) Object.assign((catalogues[tag] ??= {}), strings);
   }

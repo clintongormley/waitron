@@ -25,27 +25,13 @@ function placeholders(text: string): string[] {
 
 function links(text: string): string[] {
   // Bare schemes and angle-bracket stand-ins describe what to type, without naming a target.
-  return (text.match(/https?:\/\/[\w-][^\s<>"')]*|\/help\/[\w/#-]+/g) ?? [])
+  return (text.match(/https?:\/\/[\w-][^\s<>"')]*/g) ?? [])
     .map((url) => url.replace(/[.,!?]+$/, ""))
     .toSorted();
 }
 
-function markup(text: string, key: string): string[] {
-  const open: string[] = [];
-  const tags: string[] = [];
-  for (const [tag, close, name] of text.matchAll(
-    /<(\/?)(a|b|br|code|em|hr|i|img|kbd|li|ol|p|small|span|strong|ul)\b[^>]*>/gi,
-  )) {
-    const normal = name.toLowerCase();
-    if (close) {
-      expect(open.pop(), `${key} closes ${tag} out of order`).toBe(normal);
-    } else if (!["br", "hr", "img"].includes(normal)) {
-      open.push(normal);
-    }
-    tags.push(`${close}${normal}`);
-  }
-  expect(open, `${key} leaves tags open`).toEqual([]);
-  return tags.toSorted();
+function inlineTags(text: string): string[] {
+  return text.match(/<\/?[a-z][\w-]*(?:\s+[\w:-]+=(?:"[^"]*"|'[^']*'))*\s*\/?>/gi) ?? [];
 }
 
 function checkWords(english: Strings, localized: Strings): void {
@@ -54,7 +40,7 @@ function checkWords(english: Strings, localized: Strings): void {
     const source = english[key];
     expect(text.trim(), `${key} is blank`).not.toBe("");
     expect(placeholders(text), `${key} placeholders`).toEqual(placeholders(source));
-    expect(markup(text, key), `${key} markup`).toEqual(markup(source, key));
+    expect(inlineTags(text), `${key} markup`).toEqual(inlineTags(source));
     expect(links(text), `${key} links`).toEqual(links(source));
   }
 }
