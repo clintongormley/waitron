@@ -387,7 +387,8 @@ it("refuses to replace an invoice cancelled in Waitron while AEAT had not answer
   await refuses(body, "fiscal.remedy_invalid");
 });
 
-it("refuses a full invoice while full-invoice replacement is switched off, as it is by default", async () => {
+it("refuses a full invoice while full-invoice replacement is switched off", async () => {
+  enabledRemedies = new Set(["record-correction", "replacement-invoice"]);
   const original = await refusedOriginal(undefined, { customer: CUSTOMER });
   await refuses(
     { ...body, caseRegistroId: original.caseRegistroId, registroId: original.registroId },
@@ -395,8 +396,7 @@ it("refuses a full invoice while full-invoice replacement is switched off, as it
   );
 });
 
-it("replaces a full invoice with an R4 'S' naming the same customer, and resolves the case", async () => {
-  enabledRemedies = FULL_INVOICES_ON;
+it("replaces a full invoice with an R4 'S' naming the same customer by default, and resolves the case", async () => {
   const original = await refusedOriginal(undefined, { customer: CUSTOMER });
   const before = await snapshot();
   const res = await send({

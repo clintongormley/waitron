@@ -30,9 +30,8 @@ const REISSUED: PutRight = { kind: "none", why: "reissued" };
 /**
  * Whether a full invoice (F1) AEAT refused for a future date can be replaced with an R4 "S". The
  * server's remedy policy (`record-remedy-routes.ts`) and the Fiscal filing page follow this too.
- * Off until AEAT's test service has accepted such an R4 (docs/backlog.md).
  */
-export const FULL_INVOICE_REPLACEMENT_ON: boolean = false;
+export const FULL_INVOICE_REPLACEMENT_ON: boolean = true;
 
 /**
  * Which fix the Fiscal filing page offers for a case. The first check repeats the case and delivery

@@ -238,6 +238,27 @@ describe("Find Transactions SQL paging", () => {
     expect((await list({ type: "replacement" })).rows.map((r) => r.saleId)).toEqual([replacement]);
   });
 
+  it("types a full invoice's replacement `full-replacement`, and asks for it with corrective", async () => {
+    const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Cliente SL" };
+    const full = await invoice(customer);
+    const replacement = await invoice({
+      ...customer,
+      correctsSaleId: full,
+      replacesOriginal: true,
+    });
+    const rows = (await list()).rows;
+    expect(rows.find((r) => r.saleId === replacement)).toMatchObject({
+      type: "full-replacement",
+      customerName: "Cliente SL",
+      amount: "12.10",
+    });
+    expect((await list({ type: "full-replacement" })).rows.map((r) => r.saleId)).toEqual([
+      replacement,
+    ]);
+    expect((await list({ type: "replacement" })).rows).toEqual([]);
+    expect((await list({ type: "corrective" })).rows.map((r) => r.saleId)).toEqual([replacement]);
+  });
+
   it("pages 101 invoices with stable ties and exact counts despite repeated tenders and attempts", async () => {
     const order = await parked(venue, "Small beer");
     const ids: string[] = [];

@@ -38,8 +38,9 @@ The codes and fingerprints your tax adviser may ask for are under **Technical de
 
 When AEAT refused a record for its operation description, the case shows AEAT's message beside the
 description: correct it there and choose **Send the correction**. When AEAT refused a simplified
-invoice because its date was in the future, give the day the sale really happened and choose
-**Send the replacement**: Waitron issues a replacement corrective receipt, dated today. The
+or full invoice because its date was in the future, give the day the sale really happened and
+choose **Send the replacement**: Waitron issues a replacement corrective receipt, or for a full
+invoice a replacement corrective invoice naming the same customer, dated today. The
 replacement does not print by itself: on a till, open it in **Find a bill** and choose
 **Reprint**. That first print is the original; later prints are copies. Only an administrator can
 send either; anyone else can sign in as one from the case. When the refused simplified invoice

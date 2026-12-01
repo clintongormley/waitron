@@ -421,7 +421,7 @@ describe("a refund after the swap", () => {
     const { fs123, beerBack, invoiceSaleId: ff12 } = await swappedFs123();
     const ff12Record = await refused(ff12);
 
-    expect(putRightFor(await filingCase(ff12Record))).toEqual({
+    expect(putRightFor(await filingCase(ff12Record), { fullInvoiceReplacement: false })).toEqual({
       kind: "none",
       why: "reissued",
     });
@@ -443,7 +443,7 @@ describe("a refund after the swap", () => {
   it("switch on: FF/12 refused 1112 is put right by its R4 through the Fiscal filing page, and a refund opened from FS/123 files an R1 naming the R4", async () => {
     const { fs123, beerBack, invoiceSaleId: ff12 } = await swappedFs123();
     const ff12Record = await refused(ff12);
-    expect(putRightFor(await filingCase(ff12Record), { fullInvoiceReplacement: true })).toEqual({
+    expect(putRightFor(await filingCase(ff12Record))).toEqual({
       kind: "replacement-invoice",
     });
 

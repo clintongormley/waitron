@@ -943,6 +943,25 @@ it.each([
   },
 );
 it.each([
+  ["en-GB", "Replacement corrective invoice", "Replacement corrective receipt"],
+  ["es-ES", "Factura rectificativa por sustitución", "Ticket rectificativo por sustitución"],
+] as const)(
+  "in %s, labels a full invoice's replacement %s and a receipt's replacement %s",
+  async (language, invoice, receipt) => {
+    const { el } = await mount(
+      answering([
+        transactionRow({ transactionId: "i", type: "full-replacement" }),
+        transactionRow({ transactionId: "r", type: "replacement" }),
+      ]),
+    );
+    setLocale(language);
+    await ready(el);
+    await el.updateComplete;
+    const tag = (id: string) => words(row(el, id).querySelector("[data-tag]"));
+    expect([tag("i"), tag("r")]).toEqual([invoice, receipt]);
+  },
+);
+it.each([
   ["en-GB", "Credit of a receipt"],
   ["es-ES", t("find_page.receipt-credit", "es-ES")],
 ] as const)("in %s, labels a receipt's credit %s", async (language, credit) => {

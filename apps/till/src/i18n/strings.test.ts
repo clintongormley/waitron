@@ -678,6 +678,11 @@ describe("a corrective receipt corrects a receipt, a corrective invoice a full i
       "Replacement corrective receipt",
       "Ticket rectificativo por sustitución",
     ],
+    [
+      "find_page.full-replacement",
+      "Replacement corrective invoice",
+      "Factura rectificativa por sustitución",
+    ],
   ])("%s", (key, english, spanish) => {
     expect(en[key]).toBe(english);
     expect(es[key]).toBe(spanish);

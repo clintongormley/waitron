@@ -245,7 +245,7 @@ const en = {
   "fiscal_filing.cases.bounded": "The newest {shown} of {total}",
   "fiscal_filing.cases.open_to_put_right": "Open a case to see whether Waitron can put it right.",
   "fiscal_filing.cases.future_date":
-    "Waitron can put right a simplified invoice AEAT refused for a future date: you give the day the sale really happened.",
+    "Waitron can put right a simplified or full invoice AEAT refused for a future date: you give the day the sale really happened.",
   "fiscal_filing.cases.range": "{from}–{to} of {total}",
   "fiscal_filing.cases.previous": "Previous page",
   "fiscal_filing.cases.next": "Next page",
@@ -291,6 +291,7 @@ const en = {
   "fiscal_filing.put_right.replace.day_differs":
     "The box's date, {server}, and the venue's date by this device's clock, {device}, differ. Choose Stop, then Refresh, and open this case again. If the dates still differ, check the time on the Box status page.",
   "fiscal_filing.put_right.replace.send": "Send the replacement",
+  "fiscal_filing.put_right.replace.send_full": "Send the replacement",
   "fiscal_filing.put_right.replace.issued":
     "Replacement issued. To print its original, open it on a till in Find a bill and choose Reprint. Later prints are copies.",
   "fiscal_filing.put_right.none.not-yet":
@@ -655,7 +656,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.cases.bounded": "Los {shown} más recientes de {total}",
   "fiscal_filing.cases.open_to_put_right": "Abre un caso para ver si Waitron puede corregirlo.",
   "fiscal_filing.cases.future_date":
-    "Waitron puede corregir una factura simplificada que la AEAT rechazó por tener una fecha futura: tú indicas el día en que se hizo de verdad la venta.",
+    "Waitron puede corregir una factura simplificada o completa que la AEAT rechazó por tener una fecha futura: tú indicas el día en que se hizo de verdad la venta.",
   "fiscal_filing.cases.range": "{from}–{to} de {total}",
   "fiscal_filing.cases.previous": "Página anterior",
   "fiscal_filing.cases.next": "Página siguiente",
@@ -702,6 +703,7 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.day_differs":
     "La fecha del servidor, {server}, y la del local según el reloj de este dispositivo, {device}, no coinciden. Elige Parar, después Actualizar, y vuelve a abrir este caso. Si las fechas siguen sin coincidir, revisa la hora en Estado del servidor.",
   "fiscal_filing.put_right.replace.send": "Enviar el rectificativo",
+  "fiscal_filing.put_right.replace.send_full": "Enviar la factura rectificativa",
   "fiscal_filing.put_right.replace.issued":
     "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
   "fiscal_filing.put_right.none.not-yet":

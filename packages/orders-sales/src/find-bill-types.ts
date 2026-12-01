@@ -11,6 +11,7 @@ export type TransactionType =
   | "correction"
   | "full-correction"
   | "replacement"
+  | "full-replacement"
   | "receipt-credit"
   | "refund";
 export type TenderMethod = "cash" | "card" | "voucher" | "deferred" | "other";
@@ -20,7 +21,10 @@ export type BillsQuery = FindBillQuery & {
   owed?: true;
   counter?: true;
 };
-/** `corrective` asks for every `correction`, `full-correction`, `replacement` and `receipt-credit`. */
+/**
+ * `corrective` asks for every `correction`, `full-correction`, `replacement`, `full-replacement`
+ * and `receipt-credit`.
+ */
 export type TransactionKind = TransactionType | "corrective";
 export type TransactionsQuery = FindBillQuery & {
   dates: FindBillDates;

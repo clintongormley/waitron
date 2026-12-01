@@ -984,8 +984,9 @@ describe("putting a case right", () => {
     },
   );
 
-  it("says a full invoice needs a corrective Waitron cannot issue yet", async () => {
+  it("says a full invoice needs a corrective Waitron cannot issue yet while full-invoice replacement is off", async () => {
     const { screen } = await mount(server(refusedCase(1112, "Fecha superior a la actual", "F1")));
+    screen.fullInvoiceReplacement = false;
     const details = await openDetails(screen);
     expect(flat(details.querySelector("[data-test=put-right-none]"))).toBe(
       "Waitron cannot put this one right yet: a full invoice needs a corrective invoice Waitron cannot issue yet.",
@@ -1029,7 +1030,7 @@ describe("putting a case right", () => {
   });
 
   it("names the receipt a refused full invoice was made from, where Waitron cannot put it right, in English and Spanish", async () => {
-    const refused = refusedCase(1112, "Fecha superior a la actual");
+    const refused = refusedCase(1105, "La factura ya existe");
     const request = server({
       ...refused,
       record: { ...refused.record, tipoFactura: "F1", numSerieFactura: "FF/12" },
@@ -1054,11 +1055,11 @@ describe("putting a case right", () => {
   });
 
   it("keeps the usual words for a refused full invoice made from no receipt", async () => {
-    const refused = refusedCase(1112, "Fecha superior a la actual");
+    const refused = refusedCase(1105, "La factura ya existe");
     const request = server({ ...refused, record: { ...refused.record, tipoFactura: "F1" } });
     const details = await openDetails((await mount(request)).screen);
     expect(flat(details.querySelector("[data-test=put-right-none]"))).toBe(
-      t("fiscal_filing.put_right.none.full-invoice"),
+      t("fiscal_filing.put_right.none.not-yet"),
     );
   });
 
@@ -1420,7 +1421,7 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
   it("says on the page, while there are cases, that such an invoice can be put right", async () => {
     const { screen } = await mount(vi.fn(async () => overview()));
     expect(text(screen, "[data-test=cases] [data-test=future-date-fix]")).toBe(
-      "Waitron can put right a simplified invoice AEAT refused for a future date: you give the day the sale really happened.",
+      "Waitron can put right a simplified or full invoice AEAT refused for a future date: you give the day the sale really happened.",
     );
     const { screen: empty } = await mount(
       vi.fn(async () => overview({ cases: [], totalCases: 0 })),
@@ -1729,7 +1730,7 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
   });
 });
 
-describe("replacing a full invoice AEAT refused for a future date, with full-invoice replacement on", () => {
+describe("replacing a full invoice AEAT refused for a future date", () => {
   beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date(PINNED) }));
   afterEach(() => vi.useRealTimers());
 
@@ -1738,11 +1739,8 @@ describe("replacing a full invoice AEAT refused for a future date, with full-inv
     return { ...found, record: { ...found.record, tipoFactura: "F1" } };
   }
 
-  async function mountFull(request: ReturnType<typeof vi.fn>) {
-    const mounted = await mount(request, continuation(["fiscal.remedy"]).value);
-    mounted.screen.fullInvoiceReplacement = true;
-    return mounted;
-  }
+  const mountFull = (request: ReturnType<typeof vi.fn>) =>
+    mount(request, continuation(["fiscal.remedy"]).value);
 
   it("offers Put this right with the full-invoice intro, and sends the record and the day, no customer and no amount", async () => {
     const request = replacementServer(fullInvoiceCase());
@@ -1770,6 +1768,25 @@ describe("replacing a full invoice AEAT refused for a future date, with full-inv
       reason: expect.stringContaining("1112"),
       operationDate: "2026-11-02",
     });
+  });
+
+  it("names an invoice on the send button for a full invoice and a ticket for a simplified one, in English and Spanish", async () => {
+    const full = await openDetails((await mountFull(replacementServer(fullInvoiceCase()))).screen);
+    expect(flat(action(full))).toBe("Send the replacement");
+    const simplified = await openDetails(
+      (await mountFull(replacementServer(futureCase("2026-11-03")))).screen,
+    );
+    expect(flat(action(simplified))).toBe("Send the replacement");
+
+    setLocale("es");
+    const fullEs = await openDetails(
+      (await mountFull(replacementServer(fullInvoiceCase()))).screen,
+    );
+    expect(flat(action(fullEs))).toBe("Enviar la factura rectificativa");
+    const simplifiedEs = await openDetails(
+      (await mountFull(replacementServer(futureCase("2026-11-03")))).screen,
+    );
+    expect(flat(action(simplifiedEs))).toBe("Enviar el rectificativo");
   });
 
   it("keeps the simplified invoice's intro for a simplified invoice", async () => {

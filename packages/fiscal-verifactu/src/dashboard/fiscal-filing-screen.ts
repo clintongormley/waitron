@@ -1067,7 +1067,9 @@ export class FiscalFilingScreen extends LitElement {
                 this.sending
                   ? "fiscal_filing.put_right.sending"
                   : replaces
-                    ? "fiscal_filing.put_right.replace.send"
+                    ? found.record.tipoFactura === "F1"
+                      ? "fiscal_filing.put_right.replace.send_full"
+                      : "fiscal_filing.put_right.replace.send"
                     : "fiscal_filing.put_right.send",
               )}</wt-button
             >`
