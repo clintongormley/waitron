@@ -284,7 +284,9 @@ export class ProductBrowser extends LitElement {
     if (
       this.selecting &&
       !changed.has("view") &&
-      this.shadowRoot?.activeElement?.matches('wt-button[data-test^="mark-"]') &&
+      this.shadowRoot?.activeElement?.matches(
+        'wt-button:is([data-test^="mark-"], [data-test="change-takeaway-vat"])',
+      ) &&
       !this.#availability.ids().length
     )
       this.#doneButton?.focus();

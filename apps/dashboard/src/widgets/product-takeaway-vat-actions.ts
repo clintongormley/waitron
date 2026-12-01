@@ -52,9 +52,7 @@ export class ProductTakeawayVatActions {
     const chosen = new Set(ids);
     const keeping = this.host.products
       .filter(({ id }) => chosen.has(id))
-      .flatMap(({ variants }) =>
-        variants.filter(({ active, ownTakeawayVatRate }) => active && ownTakeawayVatRate),
-      )
+      .flatMap(({ variants }) => variants.filter(({ ownTakeawayVatRate }) => ownTakeawayVatRate))
       .map(({ name }) => name);
     const replaced = t("takeaway_vat_change.replaces_same_day");
     if (!keeping.length) return replaced;
@@ -73,9 +71,9 @@ export class ProductTakeawayVatActions {
     });
   }
 
-  #refusedWords(error: unknown): string {
+  #refusedWords(error: unknown, names: ReadonlyMap<string, string>): string {
     const productId = (error as { params?: { productId?: string } } | null)?.params?.productId;
-    const name = this.host.products.find(({ id }) => id === productId)?.name;
+    const name = productId === undefined ? undefined : names.get(productId);
     return codeOf(error) === "product.deleted" && name !== undefined
       ? fill("takeaway_vat_change.deleted", { name })
       : fill("takeaway_vat_change.refused", {
@@ -89,6 +87,11 @@ export class ProductTakeawayVatActions {
     if (!chosen || this.#busy) return;
     const sent = event.detail;
     const dialog = event.currentTarget as TakeawayVatChangeDialog;
+    const ids = new Set(chosen.ids);
+    // Taken now: a refresh while the request runs can drop a deleted product before its refusal.
+    const names = new Map(
+      this.host.products.filter(({ id }) => ids.has(id)).map(({ id, name }) => [id, name]),
+    );
     // Set at once, not at the host's next render, so a second press in the dialog sends nothing.
     dialog.busy = this.#busy = true;
     this.#refusal = null;
@@ -98,7 +101,7 @@ export class ProductTakeawayVatActions {
       if (!this.host.isConnected) return;
       dialog.closeSaved(sent);
       this.availability.notify(
-        { message: this.#savedWords(chosen.ids.length, sent), refused: false },
+        { words: () => this.#savedWords(chosen.ids.length, sent), refused: false },
         chosen.version,
       );
       chosen.clear();
@@ -113,7 +116,7 @@ export class ProductTakeawayVatActions {
       this.host.api.liveData?.invalidate([{ type: "products" }]);
       this.#chosen = null;
       this.availability.notify(
-        { message: this.#refusedWords(error), refused: true },
+        { words: () => this.#refusedWords(error, names), refused: true },
         chosen.version,
       );
     } finally {

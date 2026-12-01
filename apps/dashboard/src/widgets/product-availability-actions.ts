@@ -48,7 +48,8 @@ export interface ProductAvailabilityRefusal {
 export type ProductBatchAvailabilityNotice =
   | ProductAvailabilityRefusal
   | { count: number; available: boolean }
-  | { message: string; refused: boolean };
+  /** `words` is called each time the notice is drawn, so it follows a change of language. */
+  | { words: () => string; refused: boolean };
 
 export class ProductAvailabilityActions {
   pending: ReadonlyMap<string, boolean> = new Map();

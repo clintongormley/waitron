@@ -82,12 +82,12 @@ export function productBatchAvailabilityNotice(
   notice: ProductBatchAvailabilityNotice | null,
   dismiss: (event: Event) => void,
 ) {
-  const result = notice !== null && ("message" in notice ? !notice.refused : !("error" in notice));
+  const result = notice !== null && ("words" in notice ? !notice.refused : !("error" in notice));
   const message =
     notice === null
       ? ""
-      : "message" in notice
-        ? notice.message
+      : "words" in notice
+        ? notice.words()
         : "error" in notice
           ? availabilityRefusalText(notice)
           : countOf(
