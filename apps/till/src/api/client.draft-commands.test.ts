@@ -143,4 +143,39 @@ describe("TillApi draft source commands", () => {
     ).rejects.toEqual({ code: "draft.taken_over", status: 409, ownerId: "sam", ownerName: "Sam" });
     expect(fetcher).toHaveBeenCalledOnce();
   });
+
+  it("asks the box to price lines it sends, without saving them", async () => {
+    const answer = { billId: "bill-2", billRevision: 4, draftId: "draft-1", draftRevision: 5 };
+    const fetcher = vi.fn().mockResolvedValue(json(answer));
+    const api = new TillApi("https://venue.test", fetcher);
+    const signal = new AbortController().signal;
+    const lines = [
+      {
+        id: "fresh-1",
+        menuItemId: "item-1",
+        variantId: null,
+        menuVersionId: null,
+        options: [],
+        extras: [],
+        note: null,
+        quantity: "2",
+        courseId: null,
+        noMerge: false,
+        slot: 0,
+        joinGroupId: null,
+        afterGroupId: null,
+      },
+    ];
+    expect(await api.previewDraftLines("party-1", "bill-2", lines, { signal })).toEqual(answer);
+    expect(fetcher).toHaveBeenCalledExactlyOnceWith(
+      "https://venue.test/api/parties/party-1/bills/bill-2/draft-preview",
+      {
+        method: "POST",
+        credentials: "include",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ lines }),
+        signal,
+      },
+    );
+  });
 });
