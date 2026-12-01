@@ -150,8 +150,10 @@ export async function openedCorrection(
   return (json.correction as InvoiceCorrectionView).id;
 }
 
+type CorrectingVenue = CorrectionVenue & Pick<PartyVenue, "operator">;
+
 /** The venue's operator correcting a sale, holding `sale.rectify`. */
-const correctionActor = (venue: PartyVenue) => ({
+const correctionActor = (venue: CorrectingVenue) => ({
   personId: venue.operator.personId,
   authz: { sessionId: venue.operator.sessionId },
   authorization: {
@@ -164,7 +166,7 @@ const correctionActor = (venue: PartyVenue) => ({
 /** Gives `gross` back in cash off the sale's lines `lineIds`, or off the whole sale without them,
  * as the venue's operator; answers what giving the cash answered. */
 export async function giveBackCash(
-  venue: PartyVenue,
+  venue: CorrectingVenue,
   saleId: SaleId,
   gross: string,
   lineIds?: string[],

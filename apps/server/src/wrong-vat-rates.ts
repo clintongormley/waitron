@@ -1,6 +1,8 @@
-import { and, asc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
+  correctivesOf,
+  invoiceSeries,
   persons,
   products,
   saleLines,
@@ -145,6 +147,7 @@ interface SoldRow {
   vatRate: number;
   lineTotal: number;
   lineGross: number | null;
+  voidedAt: string | null;
 }
 
 /**
@@ -163,11 +166,13 @@ function soldRows(
       coalesce(s.supply_day, ${stampDate(sql`s.issued_at`, sql`s.issued_offset_minutes`)}) as ownDay,
       ser.code as seriesCode, s.invoice_number as number,
       sl.id as lineId, sl.line_no as lineNo, sl.product_id as productId, sl.quantity as quantity,
-      sl.vat_rate as vatRate, sl.line_total as lineTotal, sl.line_gross as lineGross
+      sl.vat_rate as vatRate, sl.line_total as lineTotal, sl.line_gross as lineGross,
+      v.voided_at as voidedAt
     from sales s indexed by sales_issued_idx
     join invoice_series ser on ser.id = s.series_id
     join working_orders wo on wo.id = s.working_order_id
     join sale_lines sl on sl.sale_id = s.id
+    left join sale_voids v on v.sale_id = s.id
     where s.issued_at >= ${dayBefore(from)} and s.issued_at <= ${until}
       and s.corrects_sale_id is null and s.credits_sale_id is null
       and not exists (select 1 from sale_reissues ri where ri.invoice_sale_id = s.id)
@@ -176,6 +181,92 @@ function soldRows(
       and (sl.line_gross is null or sl.line_gross <> 0)
       and sl.product_id in (select value from json_each(${JSON.stringify([...new Set(productIds)])}))`);
 }
+
+interface CorrectiveRow {
+  rootId: string;
+  saleId: string;
+  issuedAt: string;
+  seriesCode: string;
+  number: number;
+  correctsId: string;
+  lineId: string;
+  lineNo: number;
+  productId: string;
+  quantity: number;
+  vatRate: number;
+  lineTotal: number;
+  lineGross: number | null;
+}
+
+/** The rows of `productIds` on the correctives (`correctivesOf`) of `rootIds` issued by `until`. */
+function correctiveRows(
+  tx: Transaction,
+  rootIds: readonly string[],
+  productIds: readonly string[],
+  until: string,
+): CorrectiveRow[] {
+  if (rootIds.length === 0) return [];
+  return tx.all<CorrectiveRow>(sql`
+    select s.id as rootId, c.id as saleId, c.issued_at as issuedAt,
+      ser.code as seriesCode, c.invoice_number as number, c.corrects_sale_id as correctsId,
+      sl.id as lineId, sl.line_no as lineNo, sl.product_id as productId, sl.quantity as quantity,
+      sl.vat_rate as vatRate, sl.line_total as lineTotal, sl.line_gross as lineGross
+    from sales s
+    join sales c on ${correctivesOf(sql`c`, sql`s.id`)}
+    join invoice_series ser on ser.id = c.series_id
+    join sale_lines sl on sl.sale_id = c.id
+    where s.id in (select value from json_each(${JSON.stringify([...new Set(rootIds)])}))
+      and c.issued_at <= ${until}
+      and sl.advance_role is null
+      and (sl.line_gross is null or sl.line_gross <> 0)
+      and sl.product_id in (select value from json_each(${JSON.stringify([...new Set(productIds)])}))`);
+}
+
+/** Each of `saleIds`' series code and invoice number. */
+async function invoiceNumbers(
+  tx: Transaction,
+  saleIds: readonly string[],
+): Promise<Map<string, { seriesCode: string; number: number }>> {
+  if (saleIds.length === 0) return new Map();
+  const rows = await tx
+    .select({ id: sales.id, seriesCode: invoiceSeries.code, number: sales.invoiceNumber })
+    .from(sales)
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .where(inIds(sales.id, saleIds));
+  return new Map(rows.map(({ id, ...invoice }) => [id, invoice]));
+}
+
+type Owner = Pick<
+  typeof takeawayVatCorrections.$inferSelect,
+  "id" | "productId" | "startsOn" | "recordedOn" | "recordedAt" | "rate"
+>;
+
+/** Every correction of `productIds` recorded by `until`: who may own a line (D3). */
+function owners(tx: Transaction, productIds: readonly string[], until: string): Promise<Owner[]> {
+  return tx
+    .select({
+      id: takeawayVatCorrections.id,
+      productId: takeawayVatCorrections.productId,
+      startsOn: takeawayVatCorrections.startsOn,
+      recordedOn: takeawayVatCorrections.recordedOn,
+      recordedAt: takeawayVatCorrections.recordedAt,
+      rate: takeawayVatCorrections.rate,
+    })
+    .from(takeawayVatCorrections)
+    .where(
+      and(
+        inIds(takeawayVatCorrections.productId, productIds),
+        lte(takeawayVatCorrections.recordedAt, until),
+      ),
+    );
+}
+
+/** Whether `owner` matches `row` on all of its own conditions but its recording instant. */
+const matches = (owner: Owner, row: SoldRow): boolean =>
+  row.vatRate !== owner.rate && row.ownDay >= owner.startsOn && row.ownDay <= owner.recordedOn;
+
+const recordedBefore = (a: Owner, b: Owner): boolean =>
+  a.recordedAt < b.recordedAt || (a.recordedAt === b.recordedAt && a.id < b.id);
 
 /** The gross of each row whose `line_gross` is null, read as the receipt reads it. */
 async function missingGrosses(
@@ -223,7 +314,9 @@ function sumFigures(lines: readonly WrongVatRateFigures[]): WrongVatRateFigures 
 /**
  * The wrong takeaway VAT rate blocks of one recording, or of every correction recorded in a period,
  * each listing the takeaway lines of its product on ordinary invoices issued by its `recorded_at`,
- * of a meal day from its `starts_on` to its `recorded_on`, charged another rate. Reads only.
+ * of a meal day from its `starts_on` to its `recorded_on`, charged another rate, not voided by then
+ * and not owned by an earlier-recorded correction (D3), each sale followed by its correctives' rows
+ * of the product issued by then. Reads only.
  */
 export async function readWrongVatRates(
   tx: Transaction,
@@ -241,12 +334,37 @@ export async function readWrongVatRates(
     from,
     until,
   );
+  const productIds = corrections.map((row) => row.productId);
+  const correctives = correctiveRows(
+    tx,
+    sold.map((row) => row.saleId),
+    productIds,
+    until,
+  );
   const grosses = await missingGrosses(tx, [
-    ...new Set(sold.filter((row) => row.lineGross === null).map((row) => row.saleId)),
+    ...new Set(
+      [...sold, ...correctives].filter((row) => row.lineGross === null).map((row) => row.saleId),
+    ),
   ]);
+  const corrected = await invoiceNumbers(tx, [
+    ...new Set(correctives.map((row) => row.correctsId)),
+  ]);
+  const ownersOf = new Map<string, Owner[]>();
+  for (const owner of await owners(tx, productIds, until)) {
+    const productOwners = ownersOf.get(owner.productId);
+    if (productOwners === undefined) ownersOf.set(owner.productId, [owner]);
+    else productOwners.push(owner);
+  }
   sold.sort(
     (a, b) =>
       a.ownDay.localeCompare(b.ownDay) ||
+      a.seriesCode.localeCompare(b.seriesCode) ||
+      a.number - b.number ||
+      a.lineNo - b.lineNo,
+  );
+  correctives.sort(
+    (a, b) =>
+      a.issuedAt.localeCompare(b.issuedAt) ||
       a.seriesCode.localeCompare(b.seriesCode) ||
       a.number - b.number ||
       a.lineNo - b.lineNo,
@@ -258,18 +376,24 @@ export async function readWrongVatRates(
     if (productRows === undefined) soldOf.set(row.productId, [row]);
     else productRows.push(row);
   }
+  const correctivesOfSale = new Map<string, CorrectiveRow[]>();
+  for (const row of correctives) {
+    const key = `${row.rootId} ${row.productId}`;
+    const saleRows = correctivesOfSale.get(key);
+    if (saleRows === undefined) correctivesOfSale.set(key, [row]);
+    else saleRows.push(row);
+  }
 
   return corrections.map((correction) => {
     const rightRate = basisPointsToDecimal(correction.rate);
-    const listed = (soldOf.get(correction.productId) ?? []).flatMap((row) => {
-      if (
-        row.vatRate === correction.rate ||
-        row.ownDay < correction.startsOn ||
-        row.ownDay > correction.recordedOn ||
-        row.issuedAt > correction.recordedAt
-      ) {
-        return [];
-      }
+    const earlier = (ownersOf.get(correction.productId) ?? []).filter((owner) =>
+      recordedBefore(owner, correction),
+    );
+    const lineOf = (
+      root: SoldRow,
+      row: SoldRow | CorrectiveRow,
+      corrects: WrongVatRateLine["corrects"],
+    ): WrongVatRateLine[] => {
       const priceCharged =
         row.lineGross === null ? grosses.get(row.lineId)! : centsToDecimal(row.lineGross);
       if (isZeroDecimal(priceCharged)) return [];
@@ -277,10 +401,10 @@ export async function readWrongVatRates(
       const vatAtRightRate = subtractDecimal(priceCharged, baseFromGross(priceCharged, rightRate));
       return [
         {
-          period: periodLabel(row.ownDay, kind),
-          mealDay: row.ownDay,
+          period: periodLabel(root.ownDay, kind),
+          mealDay: root.ownDay,
           invoice: { seriesCode: row.seriesCode, number: row.number },
-          corrects: null,
+          corrects,
           quantity: thousandthsToDecimal(row.quantity),
           priceCharged,
           rateCharged: basisPointsToDecimal(row.vatRate),
@@ -289,7 +413,35 @@ export async function readWrongVatRates(
           difference: subtractDecimal(vatAtRightRate, vatCharged),
         },
       ];
-    });
+    };
+    const correctiveLines = (root: SoldRow): WrongVatRateLine[] =>
+      (correctivesOfSale.get(`${root.saleId} ${correction.productId}`) ?? []).flatMap((row) =>
+        row.vatRate === correction.rate || row.issuedAt > correction.recordedAt
+          ? []
+          : lineOf(root, row, corrected.get(row.correctsId)!),
+      );
+    const listed: WrongVatRateLine[] = [];
+    let previous: SoldRow | undefined;
+    for (const row of soldOf.get(correction.productId) ?? []) {
+      if (
+        row.vatRate === correction.rate ||
+        row.ownDay < correction.startsOn ||
+        row.ownDay > correction.recordedOn ||
+        row.issuedAt > correction.recordedAt ||
+        (row.voidedAt !== null && row.voidedAt <= correction.recordedAt) ||
+        earlier.some((owner) => matches(owner, row))
+      ) {
+        continue;
+      }
+      const line = lineOf(row, row, null);
+      if (line.length === 0) continue;
+      if (previous !== undefined && previous.saleId !== row.saleId) {
+        listed.push(...correctiveLines(previous));
+      }
+      listed.push(...line);
+      previous = row;
+    }
+    if (previous !== undefined) listed.push(...correctiveLines(previous));
     const overpaid = compareDecimal(sumFigures(listed).difference, ZERO) < 0;
     const lines = overpaid
       ? listed.map((line) => ({ ...line, difference: negateDecimal(line.difference) }))
