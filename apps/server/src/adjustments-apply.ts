@@ -8,9 +8,7 @@ import {
   exactOnWholeBill,
   findAdjustmentReason,
   handOutRows,
-  isPercentBp,
   lineGross,
-  percentReduction,
   policySnapshotOf,
   portionExactness,
   readAdjustmentSettings,
@@ -47,11 +45,9 @@ import {
   compareDecimal,
   decimal,
   decimalToCents,
-  MONEY_SCALE,
   subtractDecimal,
   sumDecimals,
   thousandthsToDecimal,
-  toScale,
   type Decimal,
 } from "@waitron/shared";
 import {
@@ -66,6 +62,7 @@ import {
   type WireApproval,
 } from "./adjustment-rows.js";
 import { invalid, money } from "./bill-allocation.js";
+import { refuseInvalidTerms, requestedDiscount } from "./adjustments-terms.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { readPaymentRows } from "./bill-payment-rows.js";
 import { runServiceCommand } from "./parties.js";
@@ -292,37 +289,6 @@ function coveredQuantity(orderId: string, line: Row, quantity: string | undefine
   const covered = quantityOfLine(quantity, line, refused);
   if (line.parentLineId !== null && covered < line.quantity) throw refused();
   return covered;
-}
-
-/** Refuses a percentage or an amount that does not fit the action. */
-function refuseInvalidTerms(ask: AdjustmentAsk): void {
-  if (ask.action === "discount_percent") {
-    if (ask.amount !== undefined) throw invalid("amount");
-    const bp = ask.percentBp;
-    if (!isPercentBp(bp) || bp === 0) throw invalid("percentBp");
-    return;
-  }
-  if (ask.percentBp !== undefined) throw invalid("percentBp");
-  if (ask.action === "discount_amount") {
-    const amount = ask.amount;
-    if (
-      amount === undefined ||
-      compareDecimal(amount, ZERO) <= 0 ||
-      compareDecimal(toScale(amount, MONEY_SCALE), amount) !== 0
-    ) {
-      throw invalid("amount");
-    }
-    return;
-  }
-  if (ask.amount !== undefined) throw invalid("amount");
-}
-
-/** The discount a percentage or an amount asks for off `base`, checked against the action. */
-function requestedDiscount(ask: AdjustmentAsk, base: Decimal): Decimal {
-  refuseInvalidTerms(ask);
-  if (ask.action === "discount_percent") return percentReduction(base, ask.percentBp!);
-  if (ask.action === "discount_amount") return ask.amount!;
-  return base;
 }
 
 /** A row an adjustment prices, `quantity` of it, split off with the part of its dish covered when
