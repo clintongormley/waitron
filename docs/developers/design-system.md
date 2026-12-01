@@ -7109,9 +7109,10 @@ naming the other view (Map or List), and ☰. The zone chooser marks the selecte
 **Kitchen screens**, below the zones, lists the device profile’s available Pass, Pass display or
 prep stations when the profile and device allow them. Each opens its board full screen. **Back**
 returns to the same floor zone and focuses the zone chooser.
-Both menus meet the top of the bar and reach the screen edges in portrait. The bar stays
-tappable, and its surface fills the gutters at the screen edges in either orientation. An urgent cue from another
-zone appears above the bar. The outlined map shares its side edges with the cue and controls.
+Both menus meet the top of the bar and centre above it at up to form width. On a narrow portrait
+phone they reach the screen edges. The bar stays tappable, and its surface fills the gutters at
+the screen edges in either orientation. An urgent cue from another zone appears above the bar.
+The outlined map shares its side edges with the cue and controls.
 In landscape, the drag hint sits beside the map area when part of the plan is off-screen.
 The wide floor keeps the top toolbar and shows pills only when there's more than one zone.
 When a zone has nothing to draw, a sentence stands in for the tables: "This zone has no tables", "No table in this zone is in today's plan", or,
