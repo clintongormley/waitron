@@ -20,10 +20,17 @@ A Bizum payment costs a FLAT per-payment fee, not a percentage, so a provider th
 acquiring cost through and marks it up thinly (Mollie, Sipay) beats one charging a percentage on top
 (Stripe at 1,5 % + 0,25 €, MONEI); SumUp offers Bizum on none of its plans. **Bizum is only for a
 payment the guest makes on their own phone** — online, or at the table from a QR code (owner,
-2026-12-01): there, at about €0.27 a payment, it beats every online card rate above about €14, while
-a card on the waiter's reader at 0,75 % stays cheaper below about €36–42. So no in-person Bizum tap on
-a terminal. **To close:** a written quote from Mollie and one from the deli's bank (the pass-through
-figures that would decide it are unpublished).
+2026-12-01): there, at about €0.27 a payment, it beats SumUp's 1,95 % online card rate above about
+€14, but Sipay's own online card rate (0,60 % + €0.10 on Spanish cards) only above about €28, while a
+card on the waiter's reader at 0,75 % stays cheaper below about €36–42. So no in-person Bizum tap on a
+terminal. **Sipay is the candidate for the whole online seat** (owner, 2026-12-01): one provider for
+online cards, Bizum and, if wanted later, in-person cards. At bills of €10–15 its online card rate
+works out at about 1,55 % against SumUp's 1,95 %; tourists' cards cost it more (2,80 % + €0.15). In
+person, on a real deli's year of card takings, Sipay and SumUp's plans came out within a few hundred
+euros a year of each other, so SumUp stays on the reader. Its terminal API, prices and what is still
+unknown are in the research note. **To close:** a written quote from Sipay (does the €15 a month and
+its €2,500 allowance apply per terminal, per account, and to online payments too?), one from Mollie
+and one from the deli's bank (the Bizum pass-through figures are unpublished).
 
 ## A1507. Google sign-in, built in, through one Waitron-owned Google setup
 
