@@ -68,6 +68,7 @@ import {
   decimal,
   negateDecimal,
   saleId as brandSaleId,
+  type Decimal,
   seriesId as brandSeriesId,
 } from "@waitron/shared";
 import "./errors.js";
@@ -225,7 +226,8 @@ async function giveBack(
  * Files a corrective of `gross` off `lineIds` of `saleId` on a clock reading `iso` through core's
  * `recordCorrection`, with no money moved: a full invoice made from a receipt is never settled
  * itself, so the Give back press refuses it. `withoutGross` files the lines with no gross and no
- * VAT split, as the corrective-invoice remedy's request may (`record-remedy-corrective-http.ts`).
+ * VAT split, as the corrective-invoice remedy's request may (`record-remedy-corrective-http.ts`);
+ * `rated` then files them at its own rate and total.
  */
 async function fileCorrective(
   s: Shop,
@@ -233,7 +235,10 @@ async function fileCorrective(
   saleId: string,
   gross: string,
   lineIds: string[],
-  withoutGross = false,
+  {
+    withoutGross = false,
+    rated,
+  }: { withoutGross?: boolean; rated?: { vatRate: Decimal; lineTotal: Decimal } } = {},
 ): Promise<string> {
   const sessionId = await adminSession(s);
   return inTx(s.venue, async (tx) => {
@@ -260,7 +265,7 @@ async function fileCorrective(
       correctsSaleId: brandSaleId(saleId),
       total: negateDecimal(preview.gross),
       ...(withoutGross
-        ? { lines: preview.lines.map((line) => ({ ...line, lineGross: null })) }
+        ? { lines: preview.lines.map((line) => ({ ...line, ...rated, lineGross: null })) }
         : {
             lines: preview.lines,
             partialVatBreakdown: preview.vatBreakdown.map(({ rate, base, tax }) => ({
@@ -854,7 +859,9 @@ describe("readWrongVatRates, correctives and voids", () => {
     const iso = "2026-11-07T12:00:00.000Z";
     await sell(s, iso, "takeaway", [{ productId: s.wine, quantity: "2" }]);
     const sold = await soldAt(s, iso, s.wine);
-    await fileCorrective(s, "2026-11-10T12:00:00.000Z", sold.saleId, "8.00", sold.lineIds, true);
+    await fileCorrective(s, "2026-11-10T12:00:00.000Z", sold.saleId, "8.00", sold.lineIds, {
+      withoutGross: true,
+    });
     const [filed] = await s.venue.db
       .select({ lineGross: saleLines.lineGross })
       .from(saleLines)
@@ -872,6 +879,37 @@ describe("readWrongVatRates, correctives and voids", () => {
       ["16.00", "1.45", "2.78", "1.33"],
       ["-8.00", "-0.73", "-1.39", "-0.66"],
     ]);
+  });
+
+  it("leaves out a corrective row filed at the right rate, keeping the refund of the same line at the rate charged", async () => {
+    const s = await shop();
+    const iso = "2026-11-07T12:00:00.000Z";
+    await sell(s, iso, "takeaway", [{ productId: s.wine, quantity: "2" }]);
+    const sold = await soldAt(s, iso, s.wine);
+    await giveBack(s, "2026-11-09T12:00:00.000Z", sold.saleId, "4.00", sold.lineIds);
+    await fileCorrective(s, "2026-11-10T12:00:00.000Z", sold.saleId, "8.00", sold.lineIds, {
+      withoutGross: true,
+      rated: { vatRate: decimal("21.00"), lineTotal: decimal("-6.61") },
+    });
+    const recordingId = await correct(s, s.wine, 2100, RECORDED);
+
+    const [block] = await read(s.venue, recordingId);
+
+    expect(
+      block!.periods
+        .flatMap((period) => period.lines)
+        .map((line) => [line.priceCharged, line.rateCharged, line.corrects !== null]),
+    ).toEqual([
+      ["16.00", "10.00", false],
+      ["-4.00", "10.00", true],
+    ]);
+    expect(block!.ratesCharged).toEqual(["10.00"]);
+    expect(block!.totals).toEqual({
+      priceCharged: "12.00",
+      vatCharged: "1.09",
+      vatAtRightRate: "2.09",
+      difference: "1.00",
+    });
   });
 
   it("leaves a refund issued after the recording out of the frozen lines, keeping its sale, and lists it as found", async () => {
@@ -1329,6 +1367,36 @@ describe("readWrongVatRates, takeaway set menus", () => {
     });
   });
 
+  for (const [what, incomplete] of [
+    ["with no gross", { lineGross: null }],
+    ["for two menus", { quantity: 2000 }],
+  ] as const) {
+    it(`lists to check by hand the Lemonade of a Lunch menu beside a same-name row filed ${what}`, async () => {
+      const { spec, lunch, rows } = await lunchSold("10.00");
+      const menu = rows.find((row) => row.setMenuRole === "set_menu")!;
+      // Written straight to storage, beside the sale's own Lunch menu row.
+      await partyInTx(spec.venue, (tx) =>
+        tx.insert(saleLines).values({
+          ...menu,
+          id: randomUUID(),
+          lineNo: Math.max(...rows.map((row) => row.lineNo)) + 1,
+          ...incomplete,
+        }),
+      );
+
+      const block = await correctedToTwentyOne(spec, lunch.lemonadeId);
+
+      expect(lemonadeLines(block)).toMatchObject([
+        {
+          rateCharged: "10.00",
+          priceCharged: null,
+          checkByHand: true,
+          setMenu: { name: "Lunch menu", price: null },
+        },
+      ]);
+    });
+  }
+
   it("lists to check by hand the Lemonade of a Lunch menu grouped by hand whose dishes cost nothing a la carte", async () => {
     const { spec, lunch } = await lunchSold("10.00", {
       prices: [0, 0, 0],
@@ -1588,6 +1656,63 @@ describe("readWrongVatRates, found since it was recorded", () => {
     expect(block!.found.flatMap((period) => period.lines)).toMatchObject([
       { mealDay: "2026-03-10", priceCharged: "-8.00", voided: true },
     ]);
+  });
+
+  it("lists a void made at 00:40 on 1 Oct in Madrid under the fourth quarter, leaving the third quarter's sheet as it was, though its winter sale's offset dates it 30 Sep", async () => {
+    const s = await shop();
+    await sell(s, "2026-03-10T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "1" }]);
+    const sold = await soldAt(s, "2026-03-10T12:00:00.000Z", s.wine);
+    const recordingId = await correct(s, s.wine, 2100, {
+      ...recordedInThirdQuarter,
+      startsOn: "2026-03-01",
+    });
+    const thirdBefore = await quarter(s.venue, 2026, 3);
+    expect(thirdBefore[0]!.periods.flatMap((period) => period.lines)).toMatchObject([
+      { mealDay: "2026-03-10", priceCharged: "8.00" },
+    ]);
+    expect(await quarter(s.venue, 2026, 4)).toEqual([]);
+
+    vi.setSystemTime(new Date("2026-09-30T22:40:00.000Z"));
+    try {
+      await voidSale(s, sold.saleId);
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(await quarter(s.venue, 2026, 3)).toEqual(thirdBefore);
+    const fourth = await quarter(s.venue, 2026, 4);
+    expect(fourth.map((block) => block.recordingId)).toEqual([recordingId]);
+    expect(fourth[0]!.found.flatMap((period) => period.lines)).toMatchObject([
+      { period: "2026-1T", mealDay: "2026-03-10", priceCharged: "-8.00", voided: true },
+    ]);
+  });
+
+  it("reads a sheet of 251 corrections with different first days, as it reads 250", async () => {
+    const s = await shop();
+    await sell(s, "2026-10-10T12:00:00.000Z", "takeaway", [{ productId: s.wine, quantity: "1" }]);
+    const insert = (from: number, to: number) =>
+      inTx(s.venue, (tx) =>
+        tx.insert(takeawayVatCorrections).values(
+          Array.from({ length: to - from }, (_, at) => ({
+            recordingId: randomUUID(),
+            productId: s.wine,
+            rate: 2100,
+            recordedBy: s.venue.adminId,
+            ...RECORDED,
+            startsOn: new Date(Date.UTC(2025, 0, 1 + from + at)).toISOString().slice(0, 10),
+          })),
+        ),
+      );
+    await insert(0, 250);
+    const listed = (blocks: Awaited<ReturnType<typeof quarter>>) =>
+      blocks.flatMap((block) => block.periods.flatMap((period) => period.lines)).length;
+    const fourth = await quarter(s.venue, 2026, 4);
+    expect([fourth.length, listed(fourth)]).toEqual([250, 1]);
+
+    await insert(250, 251);
+
+    const more = await quarter(s.venue, 2026, 4);
+    expect([more.length, listed(more)]).toEqual([251, 1]);
   });
 
   it("keeps the instant download's direction when a refund issued after the recording would turn it", async () => {

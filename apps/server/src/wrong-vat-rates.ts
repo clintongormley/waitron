@@ -5,6 +5,7 @@ import {
   invoiceSeries,
   persons,
   products,
+  readVenue,
   saleLines,
   sales,
   takeawayVatCorrections,
@@ -20,15 +21,19 @@ import {
 } from "@waitron/reporting";
 import {
   addDecimal,
+  AppError,
   basisPointsToDecimal,
   centsToDecimal,
+  classifySavedTimeZone,
   compareDecimal,
   isZeroDecimal,
+  localCalendarDate,
   MONEY_SCALE,
   negateDecimal,
   shareByWeight,
   subtractDecimal,
   thousandthsToDecimal,
+  timeZoneOffsetMinutes,
   toScale,
   type Decimal,
 } from "@waitron/shared";
@@ -185,7 +190,6 @@ interface SoldRow {
   setMenuRole: string | null;
   setMenuPart: number | null;
   voidedAt: string | null;
-  voidDay: string | null;
 }
 
 type Window = { startsOn: string; recordedOn: string };
@@ -202,29 +206,34 @@ function soldRows(
   windows: readonly Window[],
   until: string,
 ): SoldRow[] {
-  const seeds = sql.join(
-    [...new Map(windows.map((w) => [`${w.startsOn} ${w.recordedOn}`, w])).values()].map(
-      ({ startsOn, recordedOn }) => sql`
-        select id from sales indexed by sales_issued_idx
-        where issued_at >= ${dayAfter(startsOn, -1)} and issued_at < ${dayAfter(recordedOn, 2)}
-          and issued_at <= ${until}
-        union
-        select id from sales indexed by sales_supply_day_idx
-        where supply_day >= ${startsOn} and supply_day <= ${recordedOn} and issued_at <= ${until}`,
-    ),
-    sql` union `,
-  );
+  const bounds = JSON.stringify([
+    ...new Map(
+      windows.map(({ startsOn, recordedOn }) => [
+        `${startsOn} ${recordedOn}`,
+        [dayAfter(startsOn, -1), dayAfter(recordedOn, 2), startsOn, recordedOn],
+      ]),
+    ).values(),
+  ]);
   const issueDay = (stamp: SQL) => stampDate(stamp, sql`s.issued_offset_minutes`);
   // The box gathers no planner statistics.
   return tx.all<SoldRow>(sql`
-    with seeds(id) as (${seeds})
+    with windows(issued_from, issued_before, first_day, last_day) as (
+      select value ->> 0, value ->> 1, value ->> 2, value ->> 3 from json_each(${bounds})
+    ),
+    seeds(id) as (
+      select s.id from windows w cross join sales s indexed by sales_issued_idx
+      where s.issued_at >= w.issued_from and s.issued_at < w.issued_before
+        and s.issued_at <= ${until}
+      union
+      select s.id from windows w cross join sales s indexed by sales_supply_day_idx
+      where s.supply_day >= w.first_day and s.supply_day <= w.last_day and s.issued_at <= ${until}
+    )
     select s.id as saleId, s.issued_at as issuedAt, ${issueDay(sql`s.issued_at`)} as issueDay,
       coalesce(s.supply_day, ${issueDay(sql`s.issued_at`)}) as ownDay,
       ser.code as seriesCode, s.invoice_number as number,
       sl.id as lineId, sl.line_no as lineNo, sl.product_id as productId, sl.quantity as quantity,
       sl.vat_rate as vatRate, sl.line_total as lineTotal, sl.line_gross as lineGross,
-      sl.set_menu_role as setMenuRole, sl.set_menu_part as setMenuPart, v.voided_at as voidedAt,
-      ${issueDay(sql`v.voided_at`)} as voidDay
+      sl.set_menu_role as setMenuRole, sl.set_menu_part as setMenuPart, v.voided_at as voidedAt
     from seeds x
     join sales s on s.id = x.id
     join invoice_series ser on ser.id = s.series_id
@@ -240,14 +249,28 @@ function soldRows(
       and sl.product_id in (select value from json_each(${JSON.stringify([...new Set(productIds)])}))`);
 }
 
-/**
- * A dish row's part of a set menu filed whole at one rate. `share` is null, and the row is checked by
- * hand, where the sale's same-name whole set menu rows differ in price or rate, or none of the set
- * menu's dishes has a price a la carte.
- */
+/** The venue's calendar day at each of `instants`, worked out as `venueDateAt` (`@waitron/menu`) works
+ * out one. */
+async function venueDaysAt(
+  tx: Transaction,
+  instants: readonly string[],
+): Promise<Map<string, string>> {
+  if (instants.length === 0) return new Map();
+  const zone = classifySavedTimeZone((await readVenue(tx)).timeZone);
+  if (zone.kind !== "valid") throw new AppError("venue.time_zone_invalid", { reason: zone.kind });
+  return new Map(
+    instants.map((instant) => {
+      const at = new Date(instant);
+      return [instant, localCalendarDate(at, timeZoneOffsetMinutes(zone.timeZone, at))];
+    }),
+  );
+}
+
+/** A dish row's part of a set menu filed whole at one rate; `share` is null, and the row is checked by
+ * hand, where it cannot be worked out. */
 interface SetMenuShare {
   name: string;
-  /** One set menu's filed price, when the same-name rows agree on it. */
+  /** One set menu's filed price, when every same-name row files one set menu at it, at one rate. */
   price: Decimal | null;
   /** Null when the same-name rows were charged different rates. */
   vatRate: number | null;
@@ -270,14 +293,14 @@ interface MenuRow {
   id: string;
   saleId: string;
   name: string;
-  gross: number;
+  quantity: number;
+  gross: number | null;
   vatRate: number;
 }
 
 /**
  * Each undivided dish row of `saleIds` by the working line it stands for in a set menu, in the
- * order `shareSetMenus` weighs them, and each set menu row of theirs filed whole, for one set menu,
- * at one rate.
+ * order `shareSetMenus` weighs them, and each set menu row of theirs filed whole at one rate.
  */
 function setMenuRows(tx: Transaction, saleIds: readonly string[]) {
   if (saleIds.length === 0) return { links: [], menus: [] };
@@ -293,11 +316,10 @@ function setMenuRows(tx: Transaction, saleIds: readonly string[]) {
       and dish.set_menu_role = 'dish' and dish.product_id is not null
     order by dl.sale_id, dish.line_no`);
   const menus = tx.all<MenuRow>(sql`
-    select id, sale_id as saleId, name, line_gross as gross, vat_rate as vatRate
+    select id, sale_id as saleId, name, quantity, line_gross as gross, vat_rate as vatRate
     from sale_lines
     where sale_id in (select value from json_each(${sold}))
-      and set_menu_role = 'set_menu' and set_menu_part is null
-      and quantity = 1000 and line_gross is not null`);
+      and set_menu_role = 'set_menu' and set_menu_part is null`);
   return { links, menus };
 }
 
@@ -315,12 +337,21 @@ function setMenuShares({ links, menus }: ReturnType<typeof setMenuRows>) {
     if (dishes === undefined) instances.set(link.instanceId, [link]);
     else dishes.push(link);
   }
+  const named = new Map<string, MenuRow[]>();
+  for (const row of menus) {
+    const key = `${row.saleId} ${row.name}`;
+    const rows = named.get(key);
+    if (rows === undefined) named.set(key, [row]);
+    else rows.push(row);
+  }
   const shares = new Map<string, SetMenuShare[]>();
   for (const dishes of instances.values()) {
     const { saleId, name } = dishes[0]!;
-    const rows = menus.filter((row) => row.saleId === saleId && row.name === name);
-    const agreed = new Set(rows.map((row) => `${row.gross} ${row.vatRate}`)).size === 1;
-    const price = agreed ? centsToDecimal(rows[0]!.gross) : null;
+    const rows = named.get(`${saleId} ${name}`) ?? [];
+    const agreed =
+      rows.every((row) => row.quantity === 1000 && row.gross !== null) &&
+      new Set(rows.map((row) => `${row.gross} ${row.vatRate}`)).size === 1;
+    const price = agreed ? centsToDecimal(rows[0]!.gross!) : null;
     const rates = new Set(rows.map((row) => row.vatRate));
     const parts =
       price === null || !dishes.some((dish) => dish.weight > 0)
@@ -545,6 +576,10 @@ export async function readWrongVatRates(
     ]),
   ]);
   const shares = setMenuShares(menuRows);
+  const voidDays = await venueDaysAt(
+    tx,
+    sold.flatMap((row) => (row.voidedAt === null ? [] : [row.voidedAt])),
+  );
   const corrected = await invoiceNumbers(tx, [
     ...new Set(correctives.map((row) => row.correctsId)),
   ]);
@@ -629,10 +664,11 @@ export async function readWrongVatRates(
         });
         roots.set(row.saleId, row);
         if (row.voidedAt !== null) {
+          const voidDay = voidDays.get(row.voidedAt)!;
           entries.push({
-            day: row.voidDay!,
+            day: voidDay,
             issuedAt: row.voidedAt,
-            issueDay: row.voidDay!,
+            issueDay: voidDay,
             row,
             line: voidOf(line),
           });
@@ -674,7 +710,7 @@ export async function readWrongVatRates(
     for (const root of roots.values()) {
       for (const row of correctivesOfSale.get(`${root.saleId} ${correction.productId}`) ?? []) {
         const price = filed(row);
-        if (isZeroDecimal(price)) continue;
+        if (row.vatRate === correction.rate || isZeroDecimal(price)) continue;
         entries.push({
           day: row.issueDay,
           issuedAt: row.issuedAt,
