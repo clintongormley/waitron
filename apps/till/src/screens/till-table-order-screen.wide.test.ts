@@ -1307,7 +1307,7 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
     expect(pane(el).scrollTop).toBe(0);
   });
 
-  it("at 1280 × 800, a newly added dish stays whole above the dock when the bill gains set menus after scrolling settles", async () => {
+  it("at 1280 × 800, on an order starting with only sent dishes, a newly added dish stays whole above the dock when the bill gains set menus after scrolling settles", async () => {
     const plain = partyBill("wo-4", 1, "47.00");
     const priced = partyBill("wo-4", 1, "47.00", { setMenus: setMenuState });
     const fresh = dishesOf(2);

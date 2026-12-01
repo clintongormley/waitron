@@ -877,13 +877,9 @@ it(
 
     await vi.waitFor(() => expect(getDraftPreview).toHaveBeenCalledTimes(3), { timeout: 6000 });
     const billView = order.getByRole("region", { name: "Bill", exact: true });
-    const notice = billView.getByRole("status");
     await expect
-      .element(notice, { timeout: 1000 })
+      .element(billView.getByRole("status"), { timeout: 1000 })
       .toHaveTextContent("Could not update prices. Open Courses to see the order.");
-    const warning = notice.element().querySelector('wt-icon[name="staff-notice-warning"]');
-    expect(warning?.shadowRoot?.querySelector("path")).toBeInstanceOf(SVGPathElement);
-    expect(warning?.getAttribute("aria-hidden")).toBe("true");
     await expect.element(billButton).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(order.getByRole("button", { name: "Courses", exact: true }));
     const courses = order.getByRole("region", { name: "New order", exact: true });

@@ -56,6 +56,20 @@ async function mountBill(count: number, theme?: "light" | "dark") {
   );
 }
 
+it("draws the warning icon when prices are unavailable", async () => {
+  const { el } = await mountWidget<TillSetMenuBillView>("till-set-menu-bill-view", {
+    priceStatus: "pending",
+  });
+  const notice = el.shadowRoot!.querySelector('[role="status"]')!;
+  expect(notice.querySelector("wt-icon")).toBeNull();
+  el.priceStatus = "unavailable";
+  await el.updateComplete;
+  const warning = notice.querySelector("wt-icon");
+  await warning?.updateComplete;
+  expect(warning?.shadowRoot?.querySelector("path")).toBeInstanceOf(SVGPathElement);
+  expect(warning?.getAttribute("aria-hidden")).toBe("true");
+});
+
 it("opens six individual menus, showing recorded options, free places and a charged cancellation", async () => {
   const { el } = await mountBill(6);
   const menus = Array.from(
