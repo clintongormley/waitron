@@ -11180,7 +11180,6 @@ export class TillApp extends LitElement {
     };
   }
 
-  /** What a payment or print of bill `billId` names as the invoice this till holds for it. */
   #shownInvoiceOf(billId: string): ShownInvoice {
     const facts = this.#payInvoiceFacts();
     const chosen = facts.chosen?.orderId === billId ? facts.chosen.invoice : undefined;
@@ -11383,8 +11382,7 @@ export class TillApp extends LitElement {
     ></till-deferred-close-dialog>`;
   }
 
-  /** Cancel goes back to Pay on the bill. After a send that got no answer, or while the bill is
-   * blocked or could not be read again, it reads the bills again instead. */
+  /** After a close with an unclear outcome, Cancel rereads the bill before Pay can reopen. */
   #onDeferredCancel(): void {
     const open = this.deferredClosing;
     if (open === null || open.busy) return;
@@ -11929,8 +11927,7 @@ export class TillApp extends LitElement {
     return this.cardProvider === "simulator" ? { name: t("card.instant_simulator") } : null;
   }
 
-  /** The refund dialog and, over it, its approver's PIN prompt, whose events stop here so the
-   * drawer's override handlers on the wrapper never see them. */
+  /** Stop refund approval events before they reach the drawer's override handlers. */
   #renderBillRefunding(): TemplateResult | typeof nothing {
     const open = this.billRefunding;
     if (open === null) return nothing;
@@ -11967,7 +11964,6 @@ export class TillApp extends LitElement {
       }`;
   }
 
-  /** Also the cancel handler. */
   #closeOverrideDialog(): void {
     this.overrideAuthorizers = undefined;
     this.overrideError = null;
