@@ -8019,9 +8019,9 @@ last key, and shows its amount and change; until then the change reads a muted "
 quiet and disabled, and an answer for cash chosen before is dropped. Before cash is chosen, To pay
 is the card figure without its tip. When To pay moves so that no tile offers the cash chosen, that
 cash shows in the typed-amount display, so the change always has its cash on screen; a key then
-starts a new amount. Cash the box finds short reads the amount again without it, and
-`bill_pay.tendered_short` shows under the typed amount and as the bottom message, with Continue
-disabled; when Continue's own ask finds a chosen tile short, it shows under the tiles. Any other
+starts a new amount. When the box finds the cash short, on the screen's read or on Continue's own
+ask, the screen reads To pay without the cash, and `bill_pay.tendered_short` shows under the cash
+chosen and as the bottom message, with Continue disabled. Any other
 refusal of the read, or a read that failed without an answer, shows as the bottom message and
 leaves Continue enabled, as the Forms rule says of a request's refusal: Continue then asks the box
 itself, as it did before the screen read anything, and choosing the same cash again reads it again.

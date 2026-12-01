@@ -452,16 +452,20 @@ it("ties what it says about the cash to the amount typed, or to the tiles", asyn
   ]);
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-invalid")).toBe(false);
 
-  // Continue's own ask finds a tile short when the bill grew after the screen read it.
+  // Continue's own ask finds a tile short when the bill grew after the screen read it; the tile
+  // stays chosen while the screen reads that cash again.
   tile(el, "€85")!.click();
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "85.00" });
   await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "4.48") });
+  const asked = seen.length;
   foot(el).click();
   el.busy = true;
   await el.updateComplete;
   el.busy = false;
-  el.refusal = { code: "management.request_invalid", field: "tendered" };
+  el.refusal = short.refusal;
   await el.updateComplete;
+  await expect.poll(() => seen.length).toBe(asked + 1);
+  expect(seen.at(-1)!.asked.pay).toEqual({ method: "cash", tendered: "85.00" });
   const tiles = find(el, ".cash-tiles")!;
   expect(chosen(el)).toEqual(["€85"]);
   expect(find(el, "[data-cash-typed]")).toBeNull();
@@ -470,10 +474,20 @@ it("ties what it says about the cash to the amount typed, or to the tiles", asyn
     "cash-error",
   ]);
 
-  tile(el, "€90")!.click();
-  await el.updateComplete;
+  await answer(el, seen.at(-1)!, { cash: cardFigure("90.00"), refusal: short.refusal });
+  const moved = find(el, "[data-cash-typed]")!;
+  expect([moved.getAttribute("aria-invalid"), moved.getAttribute("aria-describedby")]).toEqual([
+    "true",
+    "cash-error",
+  ]);
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-invalid")).toBe(false);
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-describedby")).toBe(false);
+
+  tile(el, t("bill_pay.cash_exact"))!.click();
+  await el.updateComplete;
+  expect(chosen(el)).toEqual([t("bill_pay.cash_exact")]);
+  expect(find(el, "[data-cash-error]")).toBeNull();
+  expect(find(el, ".cash-tiles")!.hasAttribute("aria-invalid")).toBe(false);
 });
 
 class CashPayAlone extends LitElement {

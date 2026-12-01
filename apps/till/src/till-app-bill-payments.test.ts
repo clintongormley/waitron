@@ -10189,6 +10189,32 @@ describe("till-app: the Cash screen's read of the cash chosen", () => {
     expect(text(inDialog(el, "[data-pay-change] dd"))).toBe(money("10.00"));
   });
 
+  it("reads the cash again when Continue finds it short after the bill grew, and holds Continue", async () => {
+    let grown = false;
+    const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) => {
+      if (ask.method !== "cash") return grown ? { ...cardFigure, applied: "140.00" } : cardFigure;
+      if (grown) throw { code: "management.request_invalid", field: "tendered" };
+      return cash("120.00", "10.00");
+    });
+    const { el } = await mountApp({ previewBillPayment });
+    await openCash(el);
+    await tap(el, "€130");
+    await expect.poll(() => shownChange(el)).toBe(money("10.00"));
+    expect(paymentStart(el)!.disabled).toBe(false);
+
+    grown = true;
+    await press(el, "[data-pay-continue]");
+    await flush(el);
+
+    expect(cashAsks(previewBillPayment)).toEqual(["130.00", "130.00", "130.00"]);
+    await expect.poll(() => text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("140.00"));
+    expect(shownChange(el)).toBe("–");
+    expect(paymentStart(el)!.disabled).toBe(true);
+    expect(cashError(el)).toBe(t("bill_pay.tendered_short"));
+    expect(bottom(el)).toBe(t("bill_pay.tendered_short"));
+    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+  });
+
   async function keys(el: TillApp, pressed: string[]) {
     const pad = inDialog(el, "till-numeric-pad")!.shadowRoot!;
     for (const key of pressed) {

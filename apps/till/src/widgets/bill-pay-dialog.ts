@@ -611,6 +611,10 @@ export class TillBillPayDialog extends LitElement {
     if (cashFigure != null) this.#cashDue = cashFigure.applied;
     if (changed.has("refusal")) {
       this.#feedback.newRefusal();
+      // Continue's own ask found short the cash the screen's read had answered: `updated` reads it
+      // again.
+      if (this.#cashScreen && cashShort(this.refusal) && cashQuote?.preview != null)
+        this.#quoteKey = "";
       const shownPending = (changed.get("taken") as PayTaken | null | undefined)?.pending;
       if (
         (this.#run.cardInProgress || shownPending !== undefined) &&
@@ -1456,7 +1460,8 @@ export class TillBillPayDialog extends LitElement {
     this.#changedDraft();
   }
 
-  /** Back to Pay drops the cash chosen and the read of it still out. */
+  /** Back to Pay drops the cash chosen and the read of it still out, and puts back the method Pay
+   * had, so Pay does not count as changed. */
   #leaveCash(): void {
     this.tendered = "";
     this.cashTyped = false;
@@ -1508,8 +1513,7 @@ export class TillBillPayDialog extends LitElement {
       this.tendered = value;
       this.cashTyped = typed;
       this.#keyRead = typed;
-      // A changed request drops the read out and `updated` sends the new one; the same request,
-      // from a tile or the keys, keeps its read.
+      // A changed request drops the read still out; the same request keeps it.
       if (this.#quoteKey !== quoteKeyOf(this.#quoteRequest())) this.#emit("bill-pay-quote-stale");
       this.#feedback.dismiss("refusal");
       this.#changedDraft();
