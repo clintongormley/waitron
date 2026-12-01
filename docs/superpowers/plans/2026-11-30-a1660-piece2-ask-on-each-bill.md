@@ -266,7 +266,7 @@ Branch `feat/b-a1660-2b-ask-on-each-bill`, after 2a lands.
   :139, which only caught another node's bills; retire that reason from `errors.ts` and
   `apps/till/src/i18n/codes.ts:1123` if nothing else throws it), `apps/server/src/split-after-print.ts`
   (Reopen bill, ~108); `apps/server/src/errors.ts`, `till-api-errors.ts` (409)
-- Test: `apps/server/src/copied-bill-answer.refusals.test.ts`
+- Test: `apps/server/src/copied-bill-mark.refusals.test.ts`
 
 Refunds (`requireRefundableBill`) and retries of an already-answered payment
 (`bill-payments.ts:553-558`) are untouched.
