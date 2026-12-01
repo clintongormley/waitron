@@ -141,9 +141,6 @@ export const orderDraftLines = table(
       sql`${t.beforeGroupId} is null or (${t.slot} >= 1 and ${t.afterGroupId} is null)`,
     ),
     check("order_draft_lines_release_ck", enumCheck(t.releaseOverride)),
-    check(
-      "order_draft_lines_release_slot_ck",
-      sql`${t.releaseOverride} is null or ${t.slot} >= 1`,
-    ),
+    check("order_draft_lines_release_slot_ck", sql`${t.releaseOverride} is null or ${t.slot} >= 1`),
   ],
 );
