@@ -423,6 +423,7 @@ export {
   productTakeawayVatRates,
   sectionMembers,
   sections,
+  takeawayVatCorrections,
   units,
 } from "./schema/index.js";
 export {

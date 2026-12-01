@@ -137,10 +137,13 @@ export function mountMenuProductAvailabilityRoutes(
       const rate = stringField(body.rate, "rate");
       const from = stringField(body.from, "from");
       const seen = seenField(body, ids);
-      const answer = await gated(c, session, async (tx) => {
-        const today = await takeawayVatDay(tx, deps, deps.clock.now().instant);
+      const answer = await gated(c, session, async (tx, personId) => {
+        const at = deps.clock.now().instant;
+        const today = await takeawayVatDay(tx, deps, at);
         await scheduleTakeawayVatRates(tx, ids, from, rate, {
           today,
+          personId,
+          at,
           ...(seen === undefined ? {} : { seen }),
         });
         return ids.length === 1 ? readTakeawayVatRatesOf(tx, ids[0]!, today) : null;

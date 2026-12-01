@@ -571,7 +571,8 @@ describe("scheduleTakeawayVatRates", () => {
     seen?: string | null,
     tx?: Transaction,
   ) => {
-    const options = seen === undefined ? { today } : { today, seen };
+    const recorder = { today, personId: "no-correction-recorded", at: new Date() };
+    const options = seen === undefined ? recorder : { ...recorder, seen };
     return tx === undefined
       ? app((t) => scheduleTakeawayVatRates(t, ids, from, rate, options))
       : scheduleTakeawayVatRates(tx, ids, from, rate, options);
@@ -612,7 +613,11 @@ describe("scheduleTakeawayVatRates", () => {
       const remove = vi.spyOn(tx, "delete");
       const rateReads = countingReadsOf(tx, productTakeawayVatRates);
       const productReads = countingReadsOf(rateReads.tx, products);
-      await scheduleTakeawayVatRates(productReads.tx, ids, FAR_OFF, "21.00", { today });
+      await scheduleTakeawayVatRates(productReads.tx, ids, FAR_OFF, "21.00", {
+        today,
+        personId: "no-correction-recorded",
+        at: new Date(),
+      });
       return {
         productReads: productReads.reads(),
         rateReads: rateReads.reads(),
@@ -681,11 +686,11 @@ describe("scheduleTakeawayVatRates", () => {
     ]);
   });
 
-  it("refuses a day before today, or off the calendar, and a rate outside the pick list", async () => {
+  it("refuses a day off the calendar, and a rate outside the pick list", async () => {
     await spanishVenue();
     const id = await product();
     await seedTakeawayVatRate(suite.db, id, { rate: 400 });
-    for (const from of [MONDAY, ...IMPOSSIBLE_DAYS])
+    for (const from of IMPOSSIBLE_DAYS)
       await expect(schedule([id], from, "21.00")).rejects.toMatchObject({
         code: "product.invalid",
         params: { field: "takeawayVatFrom" },

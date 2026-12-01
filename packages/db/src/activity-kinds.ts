@@ -31,6 +31,11 @@ export interface ActivityKindData {
   readonly "menu_edition.rescheduled": { readonly from: string; readonly to: string };
   readonly "menu.deleted": { readonly name: string };
   readonly "product.deleted": { readonly name: string; readonly variantIds: readonly string[] };
+  readonly "product.takeaway_vat_corrected": {
+    readonly from: string;
+    readonly rate: string;
+    readonly recordingId: string;
+  };
   readonly "credentials.saved": { readonly keyVersion: number };
   readonly "credentials.removed": { readonly keyVersion: number };
   /** The taxpayer-name exception in slice 2 registry rule 1. */
@@ -221,6 +226,7 @@ export const ACTIVITY_KINDS = {
   "menu_edition.rescheduled": { subject: "menu_version" },
   "menu.deleted": { subject: "menu" },
   "product.deleted": { subject: "product" },
+  "product.takeaway_vat_corrected": { subject: "product" },
   "credentials.saved": { subject: "credential" },
   "credentials.removed": { subject: "credential" },
   "taxpayer.legal_name_changed": { subject: "taxpayer" },
