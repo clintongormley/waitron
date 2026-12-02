@@ -1073,7 +1073,7 @@ async function mountShortCounterMore() {
   const { el } = await mountWidget<TillShell>("till-shell", {
     activeScreen: "counter",
     operatorName: "Ana Martin",
-    formFactor: "tablet-landscape",
+    formFactor: "phone-portrait",
     counterZones: [
       { id: "bar", name: "Bar" },
       { id: "shop", name: "Shop" },
