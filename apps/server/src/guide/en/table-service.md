@@ -965,6 +965,9 @@ If the guests paid only part of the bill on the old box, choose **Not paid**. Th
 record what they paid there by hand, cash as **Cash** and a card as a payment on
 [another card machine](table-service.md#outside-card), and take the rest as usual.
 
+A bill that already holds a payment cannot be closed as paid on the old box. If the guests paid
+the rest there, choose **Not paid** and record that payment the same way; do not take it again.
+
 ## A card-payment check failed {#card-check-failed}
 
 For a payment listed under **Bill payments and refunds awaiting a card provider**,

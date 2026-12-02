@@ -1030,6 +1030,10 @@ Después, en **Cobrar**, registra a mano lo que pagaron allí, el efectivo como 
 tarjeta como un pago en [otro datáfono](table-service.md#outside-card), y cobra el resto como
 siempre.
 
+Una cuenta que ya tiene un pago no se puede cerrar como pagada en el servidor anterior. Si los
+clientes pagaron el resto allí, elige **No ha pagado** y registra ese pago del mismo modo; no lo
+cobres otra vez.
+
 ## Falló la comprobación de un cobro con tarjeta {#card-check-failed}
 
 Para un pago que aparezca en **Pagos de cuentas y devoluciones pendientes del proveedor
