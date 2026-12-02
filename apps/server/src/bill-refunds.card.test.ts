@@ -453,6 +453,23 @@ it("reduces the balance of a paid receipt for a provider refund after cash went 
   ]);
 });
 
+it("prints the original card charge and the cash payout on a receipt copy", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const card = await pay(billId, "card", "15.00");
+  expect(card.answer.status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+  expect(
+    (await refund(billId, card.id, { applied: "5.00", cashInstead: true })).answer.status,
+  ).toBe(200);
+
+  await printSaleReceipt({ db: venue.db, backend: venue.backend }, venue.cfg, billId, "duplicate");
+  const lines = printedLines((await documentJobs()).at(-1)!.payload).map((line) =>
+    line.trim().replace(/\s+/g, " "),
+  );
+  expect(lines).toContain("Tarjeta 15,00 €");
+  expect(lines).toContain("Devuelto en efectivo -5,00 €");
+});
+
 it("rolls back the cash payout if the till has no assigned drawer", async () => {
   const billId = await bill("Octopus");
   const card = await pay(billId, "card", "10.00");

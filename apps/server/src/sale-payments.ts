@@ -40,6 +40,7 @@ async function refundsBeforeReissue(tx: Transaction, receiptId: SaleId): Promise
   return tx
     .select({
       tenderId: refunds.tenderId,
+      method: refunds.method,
       appliedAmount: refunds.appliedAmount,
       tipAmount: refunds.tipAmount,
     })

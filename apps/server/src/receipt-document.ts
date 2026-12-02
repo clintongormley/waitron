@@ -7,7 +7,6 @@ import {
   formatIban,
   MONEY_SCALE,
   negateDecimal,
-  subtractDecimal,
   type Decimal,
   type ReceiptElement,
   type ReceiptIndent,
@@ -28,7 +27,7 @@ import {
   receiptDayNumeric,
 } from "./receipt-dates.js";
 import { cardEntryLabel, cardName } from "./card-details.js";
-import { formatAmount, formatMoney, formatVatRate } from "./receipt-money.js";
+import { formatAmount, formatMoney, formatVatRate, receiptRefundLabel } from "./receipt-money.js";
 import type { ReceiptTable, ReceiptTableRow } from "./receipt-table.js";
 import type { TenderBlock } from "./till-sale.js";
 
@@ -347,7 +346,10 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
       if (payment.tip !== "0.00") row(label.tip, formatMoney(payment.tip, locale));
       for (const refund of payment.refunds) {
         const given = addDecimal(decimal(refund.amount), decimal(refund.tip));
-        row(label.refund, formatMoney(subtractDecimal(decimal("0.00"), given), locale));
+        row(
+          receiptRefundLabel(label, payment.method, refund.method),
+          formatMoney(negateDecimal(given), locale),
+        );
       }
     }
   } else if (t.method === "cash") {

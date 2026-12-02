@@ -2388,8 +2388,8 @@ describe("a bill payment partly given back before its invoice", () => {
               tendered: "50.00",
               change: "0.00",
               refunds: [
-                { amount: "6.00", tip: "0.00" },
-                { amount: "4.00", tip: "0.00" },
+                { method: "cash", amount: "6.00", tip: "0.00" },
+                { method: "cash", amount: "4.00", tip: "0.00" },
               ],
             },
           ],
@@ -2429,7 +2429,7 @@ describe("a bill payment partly given back before its invoice", () => {
               amount: "15.00",
               tip: "0.00",
               reference: "OP-3",
-              refunds: [{ amount: "5.00", tip: "0.00" }],
+              refunds: [{ method: "card", amount: "5.00", tip: "0.00" }],
             },
           ],
         },
@@ -2841,7 +2841,7 @@ describe("the receipt's fixed words follow its language", () => {
         amount: "10.90",
         tip: "1.00",
         reference: "OP-9",
-        refunds: [{ amount: "2.00", tip: "0.00" }],
+        refunds: [{ method: "card", amount: "2.00", tip: "0.00" }],
       },
     ],
   };

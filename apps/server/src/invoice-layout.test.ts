@@ -800,7 +800,7 @@ describe("layoutA4Invoice", () => {
         tip: "1.00",
         reference: "R1",
         card: { scheme: "visa", last4: "4034", entryMode: "contactless", authCode: "123456" },
-        refunds: [{ amount: "2.00", tip: "0.00" }],
+        refunds: [{ method: "card", amount: "2.00", tip: "0.00" }],
       },
       { method: "card", amount: "5.00", tip: "0.00", reference: null, refunds: [] },
     ];
@@ -814,6 +814,26 @@ describe("layoutA4Invoice", () => {
     named(elements, first);
     named(elements, `${labels.card} ${money("5.00")}`);
     named(elements, `${labels.refund} ${money("-2.00")}`);
+  });
+
+  it("shows cash returned against a card charge without relabeling a card refund", () => {
+    const input = fixture();
+    input.result.payments = [
+      {
+        method: "card",
+        amount: "9.00",
+        tip: "0.00",
+        reference: null,
+        refunds: [
+          { method: "cash", amount: "5.00", tip: "0.00" },
+          { method: "card", amount: "1.00", tip: "0.00" },
+        ],
+      },
+    ];
+    const elements = lastPage(layoutA4Invoice(input));
+    named(elements, `${labels.paid} · ${labels.card} ${money("15.00")}`);
+    named(elements, `Devuelto en efectivo ${money("-5.00")}`);
+    named(elements, `${labels.refund} ${money("-1.00")}`);
   });
 
   it("describes a card tender, with what was charged when it carried a tip", () => {

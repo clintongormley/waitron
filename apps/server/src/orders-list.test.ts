@@ -778,6 +778,7 @@ describe("rows written within one millisecond, read in the order they were writt
           id: refundId(),
           billPaymentId: payments[0]!,
           ...billRefundFields(tx, venue.cfg.nodeId, payments[0]!),
+          ...(appliedAmount === 20 ? { method: "cash", manual: false } : {}),
           submissionId: randomUUID(),
           fingerprint: "f",
           appliedAmount,
@@ -800,6 +801,11 @@ describe("rows written within one millisecond, read in the order they were writt
       "0.10",
       "0.20",
       "0.30",
+    ]);
+    expect(detail.payments[0]!.refunds.map((refund) => refund.method)).toEqual([
+      "card",
+      "cash",
+      "card",
     ]);
   });
 

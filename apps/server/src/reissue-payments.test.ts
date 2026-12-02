@@ -2,12 +2,14 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import { readReceiptEmailDocument, readInvoiceDocument } from "./invoice-document.js";
+import { layoutA4Invoice } from "./invoice-layout.js";
 import {
   inTx,
   provisionBillVenue,
@@ -23,6 +25,7 @@ import { openPartyTab } from "./testing/serve-line.js";
 import { reissue, seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { readOrderDetail } from "./orders-detail.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -187,7 +190,7 @@ it("a full invoice made from a receipt with a refunded payment prints the refund
   const receiptId = await giveBack.saleOf(venue, billId);
   const receipt = paymentsOf(await paper(receiptId));
   expect(receipt.payments).toMatchObject([
-    { method: "cash", amount: "20.00", refunds: [{ amount: "5.00", tip: "0.00" }] },
+    { method: "cash", amount: "20.00", refunds: [{ method: "cash", amount: "5.00", tip: "0.00" }] },
     { method: "card", amount: "15.00", refunds: [] },
   ]);
   expect(receipt.owed).toBeUndefined();
@@ -205,13 +208,11 @@ async function givenBack(saleId: string, request: GiveBackRequest): Promise<void
     adminCookie,
     "POST",
     `/api/transactions/${saleId}/give-back`,
-    body,
+    request.cashInstead ? { ...body, override: { personId: venue.adminId, pin: "1234" } } : body,
   );
   expect(given.status, JSON.stringify(given.json)).toBe(200);
 }
 
-/** A bill of three Small beers (9.00) paid by `parts`, then settled; its receipt, the beer
- * the give-back view lists first, and the card tender's id when a card paid. */
 async function beersPaid(...parts: giveBack.Part[]) {
   const billId = await tabWith(venue, "Small beer");
   await inTx(venue, (tx) =>
@@ -228,8 +229,31 @@ async function beersPaid(...parts: giveBack.Part[]) {
     `/api/transactions/${receiptId}/give-back`,
   );
   const [beer] = (view.json as unknown as { lines: { id: string }[] }).lines;
-  return { receiptId, beerId: beer!.id };
+  return { billId, receiptId, beerId: beer!.id };
 }
+
+it("prints a completed sale's cash payout on the full invoice made later", async () => {
+  const { billId, receiptId } = await beersPaid({ reader: "9.00" });
+  const way = giveBack.tenderOf(venue, receiptId, "card");
+  await givenBack(receiptId, giveBack.ask("goodwill", "3.00", { way, cashInstead: true }));
+  const detail = await inTx(venue, (tx) => readOrderDetail(tx, billId, "all", false));
+  expect(detail.tenders).toMatchObject([
+    { method: "card", amount: "9.00", refunds: [{ method: "cash", applied: "3.00" }] },
+  ]);
+  const { invoiceSaleId } = await reissue(venue, brandSaleId(receiptId));
+  const invoice = await a4(invoiceSaleId);
+  expect(invoice.result.total).toBe("6.00");
+  const printed = layoutA4Invoice(invoice).flatMap(({ elements }) =>
+    elements.flatMap((element) =>
+      element.kind === "text" ? [element.text.replace(/\s+/g, " ")] : [],
+    ),
+  );
+  const labels = receiptLabelsFor(venue.cfg.locale);
+  const cashPayout = "Devuelto en efectivo";
+  expect(printed).toContain(`${labels.paid} · ${labels.card} 9,00 €`);
+  expect(printed).toContain(`${cashPayout} -3,00 €`);
+  expect(await printedText(invoiceSaleId)).toContain(cashPayout);
+});
 
 /** A card receipt for three beers, one given back to the card before the swap: the receipt, its
  * full invoice, the card tender and what the full invoice lists. */
@@ -248,7 +272,7 @@ async function beerGivenBackThenSwapped() {
       {
         ...(receipt.payments as object[])[0],
         amount: "6.00",
-        refunds: [{ amount: "3.00", tip: "0.00" }],
+        refunds: [{ method: "card", amount: "3.00", tip: "0.00" }],
       },
     ],
   };

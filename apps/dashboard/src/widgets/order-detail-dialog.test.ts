@@ -73,6 +73,7 @@ const detail: OrderDetailDto = {
       createdAt: "2026-09-30T12:15:00Z",
       refunds: [
         {
+          method: "card",
           applied: "2.00",
           tip: "0.00",
           state: "received",
@@ -492,6 +493,7 @@ it.each([
         tip: "0.50",
         refunds: [
           {
+            method: "card",
             applied: "5.00",
             tip: "0.50",
             state: "completed",
@@ -519,6 +521,54 @@ it.each([
   )!;
   expect(line.textContent!.replace(/\s+/g, " ")).toMatch(refund);
 });
+
+it.each([
+  ["en-GB", "bill", "card", /Card\s€15\.00/, /Given back in cash\s€5\.00/],
+  ["es-ES", "bill", "card", /Tarjeta\s15,00\s€/, /Devuelto en efectivo\s5,00\s€/],
+  ["en-GB", "sale", "card", /Card\s€15\.00/, /Given back in cash\s€5\.00/],
+  ["en-GB", "bill", "cash", /Cash\s€15\.00/, /Refund\s€5\.00/],
+])(
+  "shows a cash payout in %s for a %s paid by %s",
+  async (locale, source, method, charge, payout) => {
+    setLocale(locale);
+    const payment: OrderDetailDto["payments"][number] = {
+      ...detail.payments[0]!,
+      method,
+      applied: "15.00",
+      refunds: [
+        {
+          ...detail.payments[0]!.refunds[0]!,
+          method: "cash",
+          applied: "5.00",
+          state: "completed",
+          reason: "Dish removed",
+        },
+      ],
+    };
+    const order: OrderDetailDto = {
+      ...detail,
+      tenders:
+        source === "sale"
+          ? [{ method, amount: payment.applied, tip: payment.tip, refunds: payment.refunds }]
+          : [],
+      payments: source === "bill" ? [payment] : [],
+    };
+    const api = {
+      getOrder: vi.fn().mockResolvedValue(order),
+      liveData: new LiveData(),
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api,
+      orderId: "bill-1",
+    });
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
+    const line = [...el.shadowRoot!.querySelectorAll("li")].find((item) =>
+      item.textContent!.includes("Dish removed"),
+    )!;
+    expect(line?.textContent).toMatch(charge);
+    expect(line.querySelector("div")!.textContent).toMatch(payout);
+  },
+);
 
 it("explains when a bill outside the session's scope cannot be opened", async () => {
   setLocale("en-GB");

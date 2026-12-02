@@ -44,6 +44,7 @@ export async function completedRefundsOf(tx: Transaction, rows: readonly Pick<Pa
   return tx
     .select({
       billPaymentId: refundRows.billPaymentId,
+      method: refundRows.method,
       appliedAmount: refundRows.appliedAmount,
       tipAmount: refundRows.tipAmount,
       state: refundRows.state,

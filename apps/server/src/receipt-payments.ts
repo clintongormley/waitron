@@ -54,7 +54,7 @@ interface BillTenderRow extends StoredCard {
 
 type GivenRefund = Pick<
   Awaited<ReturnType<typeof completedRefundsOf>>[number],
-  "appliedAmount" | "tipAmount"
+  "method" | "appliedAmount" | "tipAmount"
 >;
 
 /** A completed refund given back from a sale's tender after the sale settled, in cents. */
@@ -66,6 +66,7 @@ function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): 
   const amount = centsToDecimal(row.amount);
   const tip = centsToDecimal(row.tip);
   const given = refunds.map((refund) => ({
+    method: refund.method,
     amount: centsToDecimal(refund.appliedAmount),
     tip: centsToDecimal(refund.tipAmount),
   }));

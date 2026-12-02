@@ -77,6 +77,15 @@ export interface OrdersPageDto {
   to: string | null;
 }
 
+export interface OrderRefundDto {
+  method: "cash" | "card";
+  applied: string;
+  tip: string;
+  state: string;
+  reason: string;
+  createdAt: string;
+}
+
 export interface OrderDetailDto {
   row: OrderRowDto;
   lines: {
@@ -114,14 +123,14 @@ export interface OrderDetailDto {
     invoice: { number: string; customer: string };
     credit: { number: string; replacement: string | null };
   } | null;
-  tenders: { method: string; amount: string; tip: string }[];
+  tenders: { method: string; amount: string; tip: string; refunds?: OrderRefundDto[] }[];
   payments: {
     method: string;
     state: string;
     applied: string;
     tip: string;
     createdAt: string;
-    refunds: { applied: string; tip: string; state: string; reason: string; createdAt: string }[];
+    refunds: OrderRefundDto[];
   }[];
   party: {
     name: string | null;
