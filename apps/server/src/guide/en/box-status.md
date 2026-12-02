@@ -284,8 +284,8 @@ your device's time.
 Setting the clock can sign you out of the dashboard. When the clock moves by more than half an
 hour, either way, every dashboard session that was in use just before ends, so the dialog adds
 **Sign in again to go on.** A smaller step forward shortens the time any dashboard session can sit
-unused before it ends by the size of the step; a smaller step back ends no session. Tills and
-handhelds stay signed in.
+unused before it ends by the size of the step. A smaller step back keeps dashboard sessions open.
+POS devices stay signed in.
 
 If the box refuses to set its clock, the dialog says why above its buttons. For example, when the
 part of the box that sets its clock is not answering, it says **This box cannot set its own clock:
@@ -315,8 +315,9 @@ administrator. A restart of the box counts as a start, whether after a power cut
 **Restart the box** or by hand.
 
 The time from the start until the clock no longer stops payments is called start-up here. Within about
-half a minute of the start, once the box has found it cannot confirm its time by itself, every till
-and handheld where someone is signed in, outside the clock-in and attendance pages, ends its red clock line with **Check the time** instead of
+half a minute of the start, once the box has found it cannot confirm its time by itself, every POS
+device where someone is signed in, outside the clock-in and attendance pages, ends its red clock
+line with **Check the time** instead of
 **See Box status in the dashboard**. On a box whose clock reads before 28 October 2024, or one that does not send
 records to the tax agency, it does so at the till's next check, within about 15 seconds. Any staff member signed in on the
 till can press it; it needs no permission. The [till notices guide](till-notices.md#notices) says

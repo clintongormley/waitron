@@ -1848,8 +1848,10 @@ describe("till-app session activity", () => {
 
   it("treats a device with an unknown form factor as POS on the login screen", async () => {
     const sa = fakeSessionActivity();
+    const readLiveEvents = vi.fn(async () => {});
     const { el } = await mountApp(
       {
+        readLiveEvents,
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "d9",
           name: "Future device",
@@ -1863,6 +1865,7 @@ describe("till-app session activity", () => {
     expect(sa.configure.mock.calls.at(-1)![0]).toMatchObject({ loggedIn: false, kind: "pos" });
     expect(lock(el)).not.toBeNull();
     expect(lock(el)!.deviceName).toBe("Future device");
+    expect(readLiveEvents).not.toHaveBeenCalled();
   });
 });
 

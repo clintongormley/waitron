@@ -7193,21 +7193,23 @@ their own; Schedule also drops its card's border there. Cases:
 
 ### Fixed device screens
 
-You configure what a device may do through its profile. Its form factor determines its primary
-screens; there is no saved screen layout or screen editor.
+You configure what a device may do through its profile. Waitron has two device types. A POS
+device uses its screen size to choose a presentation, and its profile and zone selection to
+decide which zones to show.
 
-| Device | Primary screens | Home |
+| Device and presentation | Primary screens | Home |
 | --- | --- | --- |
-| Till | Selected Counter and Floor zones | Saved starting zone |
-| Phone or tablet handheld | Floor, Order and selected Counter zones | Floor or saved starting zone |
+| POS device, wide | Selected Counter and Floor zones | Named starting zone, otherwise Floor or the first selected Counter |
+| POS device, narrow | Floor, Order and selected Counter zones | Named starting zone, otherwise Floor or the first selected Counter |
 | Prep station display | Stations | Stations |
 
-`builtInScreensFor` in `apps/till/src/built-in-screens.ts` owns these choices. `till-shell` renders
-the header; `TillApp` mounts Counter, Floor, Order and Stations directly. Opening a table on a till
-opens Order over Floor. On a handheld it shows the Order screen, which has no tab there: the open
-table's button on the bar stands for it. A prep station display needs
-`act-as-kds` before any station, pass, pass-monitor or selection notice is mounted. Profile screen
-preferences and restored URLs retain their capability checks.
+`isSmallScreen` in `apps/till/src/layout.ts` checks whether the screen's shorter side is under
+600 px. `presentationOf` uses that result to choose the POS layout. `builtInScreensFor` in
+`apps/till/src/built-in-screens.ts` provides the destinations. A wide POS device opens a table's
+Order over Floor. A narrow POS device opens the Order screen, which the open table's button on
+the bar represents. A prep
+station display needs `act-as-kds` before any station, pass, pass-monitor or selection notice is
+mounted. Profile screen preferences and restored URLs retain their capability checks.
 
 A menu's Device Home Page, receipt configuration, custom themes and the floor-plan editor remain
 independent. Profile writes and `/api/till` carry no authored canvas; the boot response carries the
