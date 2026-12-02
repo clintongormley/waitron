@@ -9,9 +9,11 @@ export function menuPanelWide(layer: Element): boolean {
 
 /** Places a wide menu panel inside its full-window `layer` beside `trigger`: lined up with the
  * trigger's `align` edge, kept inside the layer's padding and a `--wt-space-2` gap, and above the
- * trigger when `openingHeight()`, read once the panel's width is set, fits there or that side has
- * at least as much room; below it otherwise, its height capped to that side's room. A trigger that
- * is not drawn leaves the panel to its stylesheet. */
+ * trigger when `openingHeight()`, read once the panel's width is set, fits there, below it when it
+ * fits there. Fitting neither side but the window, it is moved over the trigger against the margin
+ * on the side with more room, so it shows whole. Taller than the window, it takes the side with
+ * more room, its height capped to that side's. A trigger that is not drawn leaves the panel to its
+ * stylesheet. */
 export function placeMenuPanel(
   layer: HTMLElement,
   panel: HTMLElement,
@@ -38,10 +40,30 @@ export function placeMenuPanel(
 
   const top = box.top - frame.top - gap;
   const bottom = box.bottom - frame.top + gap;
-  const above = Math.max(0, top - parseFloat(padding.paddingTop) - gap);
-  const below = Math.max(0, frame.height - parseFloat(padding.paddingBottom) - gap - bottom);
-  const opensAbove = openingHeight() <= above || above >= below;
-  style.top = opensAbove ? "auto" : `${bottom}px`;
-  style.bottom = opensAbove ? `${frame.height - top}px` : "auto";
-  style.maxHeight = `${opensAbove ? above : below}px`;
+  const first = parseFloat(padding.paddingTop) + gap;
+  const last = frame.height - parseFloat(padding.paddingBottom) - gap;
+  const above = Math.max(0, top - first);
+  const below = Math.max(0, last - bottom);
+  const height = openingHeight();
+  const fits = height <= last - first;
+  const side =
+    height <= above
+      ? "above"
+      : height <= below
+        ? "below"
+        : above >= below
+          ? fits
+            ? "top"
+            : "above"
+          : fits
+            ? "bottom"
+            : "below";
+  style.top = side === "below" ? `${bottom}px` : side === "top" ? `${first}px` : "auto";
+  style.bottom =
+    side === "above"
+      ? `${frame.height - top}px`
+      : side === "bottom"
+        ? `${frame.height - last}px`
+        : "auto";
+  style.maxHeight = `${side === "above" ? above : side === "below" ? below : last - first}px`;
 }

@@ -184,6 +184,65 @@ test("rows arriving stay on the opening side until the menu reopens or changes m
   }
 });
 
+describe("a panel taller than the room on either side of its trigger", () => {
+  const group = (count: number) =>
+    `<div data-sheet-group>${Array.from(
+      { length: count },
+      (_, index) => `<wt-menu-row action label="Action ${index + 1}"></wt-menu-row>`,
+    ).join("")}</div>`;
+
+  afterEach(() => page.viewport(1280, 900));
+
+  test("is drawn whole, moved over its trigger to the screen's bottom margin", async () => {
+    await page.viewport(1280, 800);
+    const { popup, trigger } = await menuSheet(
+      group(9),
+      'style="position: fixed; top: 308px; right: 30px" align="end"',
+    );
+    const panel = popup.querySelector('[part="sheet"]')!;
+    const rows = popup.querySelector('[part="rows"]')!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    const box = panel.getBoundingClientRect();
+    const button = trigger.getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(button.top - 16);
+    expect(box.height).toBeGreaterThan(800 - button.bottom - 16);
+    expect(rows.scrollHeight).toBe(rows.clientHeight);
+    expect(box.bottom).toBeCloseTo(792, 0);
+    expect(box.top).toBeLessThan(button.top);
+    expect(box.right).toBeCloseTo(button.right, 0);
+  });
+
+  test("is drawn whole from the screen's top margin when there is more room above", async () => {
+    await page.viewport(1280, 800);
+    const { popup, trigger } = await menuSheet(
+      group(9),
+      'style="position: fixed; top: 448px; left: 30px"',
+    );
+    const panel = popup.querySelector('[part="sheet"]')!;
+    const rows = popup.querySelector('[part="rows"]')!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    const box = panel.getBoundingClientRect();
+    expect(rows.scrollHeight).toBe(rows.clientHeight);
+    expect(box.top).toBeCloseTo(8, 0);
+    expect(box.bottom).toBeGreaterThan(trigger.getBoundingClientRect().bottom);
+  });
+
+  test("taller than the window, opens on the side with more room and scrolls", async () => {
+    await page.viewport(1280, 800);
+    const { popup, trigger } = await menuSheet(
+      group(20),
+      'style="position: fixed; top: 308px; left: 30px"',
+    );
+    const panel = popup.querySelector('[part="sheet"]')!;
+    const rows = popup.querySelector('[part="rows"]')!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    const box = panel.getBoundingClientRect();
+    expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 8, 0);
+    expect(box.bottom).toBeCloseTo(792, 0);
+    expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+  });
+});
+
 test.each(["display", "visibility"])(
   "a hidden opener (%s) centres the panel in its pane",
   async (hiddenBy) => {

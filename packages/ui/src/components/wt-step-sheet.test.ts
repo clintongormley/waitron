@@ -294,6 +294,30 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(box.top).toBeCloseTo(opener.bottom + 8, 0);
   });
 
+  it("is drawn whole over its anchor when it fits neither above nor below it", async () => {
+    await page.viewport(1280, 800);
+    const answers = Array.from(
+      { length: 8 },
+      (_, index) => `<wt-answer-row label="Station ${index + 1}"></wt-answer-row>`,
+    ).join("");
+    const el = (await mount(
+      `<wt-step-sheet heading="Move to station" back-label="Sirloin">${answers}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const opener = document.createElement("button");
+    opener.style.cssText = "position: fixed; width: 44px; height: 44px; right: 30px; top: 308px";
+    host.append(opener);
+    el.anchor = opener;
+    el.align = "end";
+    el.open = true;
+    await el.updateComplete;
+    const box = sheet(el).getBoundingClientRect();
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(box.height).toBeGreaterThan(800 - 352 - 16);
+    expect(rows.scrollHeight).toBe(rows.clientHeight);
+    expect(box.bottom).toBeCloseTo(792, 0);
+    expect(box.top).toBeLessThan(308);
+  });
+
   it("keeps inside the order column's inset and 8 px from the window's edge", async () => {
     await page.viewport(1280, 900);
     const { el } = await anchoredSheet(
