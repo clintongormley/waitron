@@ -447,6 +447,7 @@ which groups each line's `lineTotal`, rounded to the cent, by its `vatRate`; a c
 takes that path unless it supplies its own breakdown (`partialVatBreakdown`) or credits the
 whole invoice (`wholeInvoice`,
 `packages/core/src/record-correction.ts`), which files the invoice's own stored breakdown negated
+(for an invoice that already holds corrections, `standingCredit`'s breakdown of what it stands at)
 after checking that the lines, summed per rate at the cent, are its bases and, where they state
 one, that their gross amounts are its base plus tax. When the caller
 supplies its own — which the till's filing routes do — it is filed with each base and tax rounded to

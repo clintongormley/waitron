@@ -170,8 +170,9 @@ export interface RecordCorrectionInput {
  * what is on the invoice, and before the number, a line value the converters refuse (overflow,
  * or not a decimal) included. A line naming, as the line it reverses, one that is not on the
  * invoice being corrected is refused with `sale.correction_line_not_on_invoice` after all of those
- * and before the number; then a whole-invoice credit whose lines do not reverse the invoice line
- * for line is refused with `sale.correction_line_not_reversed`, also before the number. A
+ * and before the number; then a whole-invoice credit of an invoice nothing corrects yet whose
+ * lines do not reverse it line for line is refused with `sale.correction_line_not_reversed`, also
+ * before the number. A
  * `partialVatBreakdown` is refused with `sale.correction_breakdown_invalid` first when it disagrees
  * with the correction's own total or lines, and after `sale.correction_line_not_on_invoice`, before
  * the number, with the same code when it disagrees with the invoice or the corrections already

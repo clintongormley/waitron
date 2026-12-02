@@ -717,7 +717,7 @@ describe("recordCorrection — a whole-invoice credit copies the invoice's own V
     });
   });
 
-  it("refuses an invoice something has already corrected, even upwards", async () => {
+  it("refuses minus the original total for an invoice corrected upwards", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sellMosto(backend);
     // 0.08 at 21% is 0.10; a raise, so the whole credit would not take the invoice below zero.

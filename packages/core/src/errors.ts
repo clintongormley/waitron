@@ -112,8 +112,8 @@ declare module "@waitron/shared" {
       lineNo: number;
       correctsLineId: string;
     };
-    /** Thrown by `recordCorrection` for a whole-invoice credit (`wholeInvoice`) whose lines do not
-     * reverse the invoice `saleId` line for line. `reason` says which: credit line `lineNo` names
+    /** Thrown by `recordCorrection` for a whole-invoice credit (`wholeInvoice`) of an invoice
+     * nothing corrects yet whose lines do not reverse the invoice `saleId` line for line. `reason` says which: credit line `lineNo` names
      * no invoice line (`names_no_line`), names invoice line `correctsLineId` that an earlier credit
      * line already named (`names_line_twice`), or is not that line exactly reversed — same product,
      * minus its quantity, minus its line total (`not_exact_reversal`); or no credit line names

@@ -372,7 +372,7 @@ R1 or R4.
   back leaves that rate out; a target at zero refuses; an uncorrected invoice gives exactly today's
   credit (the existing whole-credit cases pass unedited).
 - [ ] **Step 2:** `pnpm --filter @waitron/core exec vitest run src/standing-credit.test.ts src/record-correction.test.ts`; FAIL.
-- [ ] **Step 3: implement.** The till's words for `sale.correction_not_whole`, now reached only when
+- [ ] **Step 3: implement.** (Moved to Task 8 by PR 1b.) The till's words for `sale.correction_not_whole`, now reached only when
   the invoice changed between reading and pressing: "This invoice was corrected while you were working.
   Open the bill again to see what is left, then try again." / «Esta factura se ha rectificado mientras
   trabajabas. Vuelve a abrir la cuenta para ver lo que queda e inténtalo de nuevo.»
@@ -480,6 +480,11 @@ removes F3.
 - Test: `apps/till/src/till-app-parties-closing.test.ts` (it pins the cancel's refusals; the menu cases go beside them), `apps/till/src/widgets/cancel-credit-dialog.test.ts`, `apps/server/src/guide-content.test.ts`
 
 If `till-app.ts` needs a line, move one block out first.
+
+Also here, moved from Task 4 by PR 1b (it would have been untrue before this PR sends the credit):
+`apps/till/src/i18n/codes.ts`'s `sale.correction_not_whole` takes Task 4 Step 3's words, and
+`sale.correction_history_unusable`, which today talks only of refunds, gets words that also fit a
+whole credit.
 
 | Key | English | Spanish |
 | --- | --- | --- |

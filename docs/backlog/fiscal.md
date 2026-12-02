@@ -860,7 +860,7 @@ it, it is refused (`fiscal.original_refused`)._
     "Task 2, as written" for the dropped mark; its Task 1 voided-bill case still lists
     `invoiceNotCredited: false` with no pointer to the drop; and #1034 did not write its planned
     test that a cancelled bill with an invoice shows its credit note.
-  - **An invoice that already has a correction cannot be cancelled.** One that lowered it leaves
+  - **An invoice whose corrections changed its total cannot be cancelled.** One that lowered it leaves
     less than the whole credit takes back, so the cancel is refused
     `sale.correction_exceeds_total`; one that raised it is refused `sale.correction_not_whole`,
     because the cancel asks to take off the invoice's original total, and core takes a whole credit
