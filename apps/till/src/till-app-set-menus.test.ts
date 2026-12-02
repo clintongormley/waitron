@@ -419,22 +419,32 @@ async function takeawaySetMenuOnCounter(
     await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
     expect(inDialog(el, "[data-quiet-pay-amount]")?.textContent).toContain(money(outstanding));
   }
-  async function toTakePart() {
+  /** Pays €4 of the order in cash, and says what own-receipt question it was asked: on Pay,
+   * before answering it No and taking the cash on the Cash screen's one press, or in the window
+   * the older form opens. */
+  async function toTakePart(): Promise<string | null> {
     await choosePayWay(el, "contribution");
     await type(el, "amount", "4");
-    if (dialog(el)!.quiet) {
-      await expect
-        .poll(() => dialog(el)!.checkedQuote?.request.asked.choice)
-        .toEqual({
-          kind: "contribution",
-          amount: "4",
-        });
-      await answerOwnReceipt(el, "no", { ifUnanswered: true });
-      await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    const question = () => inDialog(el, "[data-pay-own-receipt]")?.textContent ?? null;
+    if (!dialog(el)!.quiet) {
+      await type(el, "tendered", "4");
+      await press(el, "[data-pay-continue]");
+      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      return question();
     }
-    await type(el, "tendered", "4");
-    await press(el, "[data-pay-continue]");
-    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    await expect
+      .poll(() => dialog(el)!.checkedQuote?.request.asked.choice)
+      .toEqual({
+        kind: "contribution",
+        amount: "4",
+      });
+    const asked = question();
+    await answerOwnReceipt(el, "no", { ifUnanswered: true });
+    await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+    const takes = vi.mocked(api.takeBillPayment).mock.calls.length;
+    await takeCash(el, { tendered: "4" });
+    expect(vi.mocked(api.takeBillPayment).mock.calls.length).toBe(takes + 1);
+    return asked;
   }
   return { api, el, counter, pay, toTakePart };
 }
@@ -448,16 +458,14 @@ it("pays a Counter takeaway set menu at the server's balance", async () => {
 it.each([undefined, "F1/7"])(
   "pays a placed Counter takeaway set menu at the server's balance (invoice %s)",
   async (invoiceNumber) => {
-    const { el, counter, pay, toTakePart } = await takeawaySetMenuOnCounter(
+    const { counter, pay, toTakePart } = await takeawaySetMenuOnCounter(
       "placed-takeaway",
       invoiceNumber,
     );
     emit(counter(), "pay-waiting-order", { id: "placed-takeaway" });
     await pay();
-    await toTakePart();
-    const question = inDialog(el, "[data-pay-own-receipt]");
-    if (invoiceNumber === undefined)
-      expect(question?.textContent).toContain(t("bill_pay.own_receipt"));
+    const question = await toTakePart();
+    if (invoiceNumber === undefined) expect(question).toContain(t("bill_pay.own_receipt"));
     else expect(question).toBeNull();
   },
 );
@@ -469,15 +477,12 @@ it.each([
 ])(
   "asks for no own receipt on an invoiced Counter order when the waiting list %s",
   async (_, list) => {
-    const { el, counter, pay, toTakePart } = await takeawaySetMenuOnCounter(
-      "placed-takeaway",
-      "F1/7",
-      { listCounterWaiting: vi.fn().mockResolvedValueOnce([]).mockImplementation(list) },
-    );
+    const { counter, pay, toTakePart } = await takeawaySetMenuOnCounter("placed-takeaway", "F1/7", {
+      listCounterWaiting: vi.fn().mockResolvedValueOnce([]).mockImplementation(list),
+    });
     emit(counter(), "pay-waiting-order", { id: "placed-takeaway" });
     await pay();
-    await toTakePart();
-    expect(inDialog(el, "[data-pay-own-receipt]")).toBeNull();
+    expect(await toTakePart()).toBeNull();
   },
 );
 
@@ -585,8 +590,7 @@ it.each([undefined, "F1/7"])(
     emit(el.shadowRoot!.querySelector("till-deferred-close-dialog")!, "deferred-close-cancel");
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     await flushCounter(el);
-    await toTakePart();
-    expect(inDialog(el, "[data-pay-own-receipt]") !== null).toBe(invoiceNumber === undefined);
+    expect((await toTakePart()) !== null).toBe(invoiceNumber === undefined);
   },
 );
 
@@ -612,8 +616,7 @@ it.each([undefined, "F1/7"])(
     await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
     await flushCounter(el);
     expect(dialog(el)!.quiet).toBe(false);
-    await toTakePart();
-    expect(inDialog(el, "[data-pay-own-receipt]") !== null).toBe(invoiceNumber === undefined);
+    expect((await toTakePart()) !== null).toBe(invoiceNumber === undefined);
   },
 );
 

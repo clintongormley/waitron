@@ -59,6 +59,37 @@ export function withCashTip<T extends { pay: PayMethod }>(
   return { ...asked, pay: addedTip === undefined ? pay : { ...pay, addedTip } };
 }
 
+/** The confirmation's cash handed over and change. */
+export function cashRows(cash: Cash): TemplateResult {
+  return html`<div data-pay-tendered>
+      <dt>${t("bill_pay.tendered")}</dt>
+      <dd>${money(cash.pay.tendered)}</dd>
+    </div>
+    <div class="headline" data-pay-change>
+      <dt>${t("bill_pay.change")}</dt>
+      <dd>${money(cash.preview.change)}</dd>
+    </div>`;
+}
+
+/** With tips on, change left over offers a tip from it, which the window asks before taking. */
+export function offersTipFromChange(preview: AllocationPreview, tipsEnabled: boolean): boolean {
+  return (
+    tipsEnabled &&
+    compareDecimal(changeAndTip({ ...preview, change: preview.change ?? "0" }), decimal("0")) > 0
+  );
+}
+
+/** Ready with no change means the read was refused or went unanswered: a press then asks the box
+ * and opens the confirmation. */
+function footLabel({ ready, tendered, change }: CashScreen): string {
+  if (!ready) return t("bill_pay.take");
+  if (change === null) return t("bill_pay.continue");
+  const none = compareDecimal(decimal(change), decimal("0")) === 0;
+  return t(none ? "bill_pay.cash_took_exact" : "bill_pay.cash_took")
+    .replace("{tendered}", () => money(typedAmount(tendered) ?? tendered))
+    .replace("{change}", () => money(change));
+}
+
 export function cashTipChoice({
   mode,
   disabled,
@@ -159,6 +190,15 @@ export const cashPayStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  /* In the cash column, as the short-cash message is; an empty set takes no room. */
+  .cash-notices > * {
+    margin: 0 var(--wt-space-3) var(--wt-space-2);
+  }
+
+  .cash-notices > :is(.own-bill, .credited, .muted) {
+    font-size: var(--wt-font-size-sm);
+  }
+
   .cash-pay-footer {
     background: var(--wt-color-surface);
   }
@@ -196,6 +236,12 @@ export const cashPayStyles = css`
 
     .cash-tiles {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding-block: var(--wt-space-1);
+    }
+
+    /* With a typed amount and a message above the foot, the change still ends above the foot. */
+    .cash-change {
+      padding-block: var(--wt-space-2);
     }
 
     .cash-pay-figures wt-amount-block {
@@ -325,7 +371,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
               : html`<strong>${money(screen.change)}</strong>`
           }
         </div>
-        ${screen.notices}
+        <div class="cash-notices">${screen.notices}</div>
       </div>
       <till-numeric-pad
         ascending
@@ -348,7 +394,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
           .loading=${screen.busy}
           .disabled=${!screen.ready || screen.busy}
           @click=${screen.proceed}
-          >${t("bill_pay.continue")}</wt-button
+          >${footLabel(screen)}</wt-button
         >
       </wt-foot-button-bar>
     </div>

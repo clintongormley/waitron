@@ -1171,14 +1171,12 @@ describe.each(["en", "es"] as const)(
       await vi.waitFor(() => expect(payInvoiceLine(el)!.invoice).not.toBeNull());
       await type(el, "tendered", "120");
       await press(el, "[data-pay-continue]");
-      emit(dialog(el)!, "bill-pay-confirm", {});
       await expect.poll(() => payMessage(el)).toBe(words);
       expect(takeBillPayment).toHaveBeenCalledTimes(2);
       await vi.waitFor(() => expect(dialog(el)!.invoice).toBeNull());
       await vi.waitFor(() => expect(dialog(el)!.busy).toBe(false));
       await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
       await press(el, "[data-pay-continue]");
-      emit(dialog(el)!, "bill-pay-confirm", {});
       await vi.waitFor(() => expect(takeBillPayment).toHaveBeenCalledTimes(3));
       const [first, resent, fresh] = takeBillPayment.mock.calls.map(
         (call) => call[1] as { submissionId: string; shownInvoice: unknown },

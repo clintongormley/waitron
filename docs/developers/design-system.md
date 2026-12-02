@@ -8088,23 +8088,33 @@ once a keypad key is pressed, with a 2 px primary border, 10 px corners and 40 p
 figures; Exact and three round amounts as `check-position="hidden"` `wt-choice-tile`s two across
 (`state/cash-amounts.ts`: the next multiple above the amount of each euro note, then of €50); a
 lifted "Change to give" panel, 26 px bold change at the trailing edge; `till-numeric-pad`
-`ascending compact`; and Continue in `wt-foot-button-bar`. The screen opens with nothing chosen,
+`ascending compact`; and one button in `wt-foot-button-bar` reading "Took €90.00 · give €9.48" or
+"Took €80.52 · no change" once the box's change is in. The screen opens with nothing chosen,
 every time. A key clears the chosen tile and a tile clears the typed amount. Every figure is the
 box's: the screen reads the payment with the cash chosen, at once after a tile and 150 ms after the
-last key, and shows its amount and change; until then the change reads a muted "–" and Continue is
+last key, and shows its amount and change; until then the change reads a muted "–" and the button is
 quiet and disabled, and an answer for cash chosen before is dropped. Before cash is chosen, To pay
 is the card figure without its tip. When To pay moves so that no tile offers the cash chosen, that
 cash shows in the typed-amount display, so the change always has its cash on screen; a key then
-starts a new amount. When the box finds the cash short, on the screen's read or on Continue's own
-ask, the screen reads To pay without the cash, and `bill_pay.tendered_short` shows under the cash
-chosen and as the bottom message, with Continue disabled. Any other
+starts a new amount. When the box finds the cash short, on the screen's read or on the press's own
+check, the screen reads To pay without the cash, and `bill_pay.tendered_short` shows under the cash
+chosen and as the bottom message, with the button disabled. Any other
 refusal of the read, or a read that failed without an answer, shows as the bottom message and
-leaves Continue enabled, as the Forms rule says of a request's refusal: Continue then asks the box
-itself, as it did before the screen read anything, and choosing the same cash again reads it again.
-Pay's notices show here too, with a handheld's card still in progress and the amount reserved for
-cards in progress. On a phone held sideways the figures sit left of the keypad. Continue, or Enter
-on a till's keyboard while Continue is enabled, opens the confirmation, which takes payment when the
-change is confirmed.
+leaves the button enabled, reading Continue, as the Forms rule says of a request's refusal: a press
+then asks the box itself and opens the confirmation, and choosing the same cash again reads it again.
+Pay's notices show here too, in the cash column under the change, with a handheld's card still in
+progress, the amount reserved for cards in progress, and, for items of a bill whose receipt is
+printed, that paying for them cancels that receipt and reopens the bill. On a phone held sideways
+the figures sit left of the keypad, with the tiles and the change panel's padding tightened so the
+change ends above the foot with a typed amount and a bottom message. One
+press, or Enter on a till's keyboard while the button is enabled (a held Enter takes once), checks
+the payment with the box and takes it only if the box's figures equal those shown, with the Cash screen kept up
+meanwhile. Other figures, from the check or a take refused `bill.allocation_changed`, take nothing
+and show on the screen with its own bottom message, `bill_pay.cash_bill_changed` ("The bill changed.
+Check the new amounts"), since the next step is the foot, not a confirmation; the confirmation keeps
+the code's wording. The confirmation opens only for a tip from the
+change (tips on and change left), an own-receipt question newly needed, a press after a refused or
+unanswered read, or a lost answer, which offers Check again under the same submission.
 Card and Other card machine open a form with the card tip (where tips are on) and the payment's details before confirmation. A presented bill uses its whole
 payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
 Counter, retained whole-payment confirmations and zero-total completion use their existing windows.

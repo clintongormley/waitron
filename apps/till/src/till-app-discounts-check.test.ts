@@ -299,7 +299,6 @@ describe("answering the sheet", () => {
     expect(said(bar(el))).toBe("50% off the Set lunch removed");
 
     await payCash(el);
-    await press(el, "[data-pay-confirm]");
     expect(api.takeBillPayment).toHaveBeenCalledOnce();
   });
 

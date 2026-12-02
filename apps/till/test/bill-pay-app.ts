@@ -683,7 +683,11 @@ export async function takeBillPaymentFromDialog(el: TillApp): Promise<void> {
     return;
   }
   await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
+  // Cash with no tip to leave and no question to answer is taken on that one press; a lost
+  // answer's Check again is the test's to press.
+  const pay = dialog(el);
+  if (pay !== null && !pay.confirmationLocked && inDialog(el, "[data-pay-confirm]") !== null)
+    await press(el, "[data-pay-confirm]");
 }
 
 /** Presses `selector` in the Pay window. Take payment first answers an unanswered own-receipt

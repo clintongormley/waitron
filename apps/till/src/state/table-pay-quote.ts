@@ -174,7 +174,7 @@ export function unreadQuote(
 
 /** The Cash screen's read of the cash chosen. Cash found short is read again without it, so the
  * screen can show the new amount to pay; any other refusal, that read's included, comes back as
- * `error` for the app to handle as a refused Continue, with nothing in the quote. */
+ * `error`, with nothing in the quote. */
 export async function readCashQuote(
   ...args: QuoteArgs
 ): Promise<{ quote: TablePayQuote; error?: unknown }> {
@@ -200,13 +200,15 @@ export async function readCashQuote(
     : unread(again.error);
 }
 
-export function sameCardAllocation(a: AllocationPreview | null, b: AllocationPreview): boolean {
-  return a?.applied === b.applied && a.tip === b.tip && a.charged === b.charged;
+/** The check answered the figures `quote` shows for its way to pay, the cash figure for cash:
+ * amount, tip, charge and change. */
+export function sameAllocation(quote: TablePayQuote, b: AllocationPreview): boolean {
+  const a = quote.request.asked.pay.method === "cash" ? quote.cash : quote.preview;
+  return (
+    a?.applied === b.applied && a.tip === b.tip && a.charged === b.charged && a.change === b.change
+  );
 }
 
-export function replaceCardAllocation(
-  quote: TablePayQuote,
-  preview: AllocationPreview,
-): TablePayQuote {
+export function replaceAllocation(quote: TablePayQuote, preview: AllocationPreview): TablePayQuote {
   return { ...quote, preview, cash: quote.cash === null ? null : preview };
 }

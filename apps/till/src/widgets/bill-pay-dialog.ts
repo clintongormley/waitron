@@ -109,7 +109,9 @@ import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import {
   cashPay,
   cashPayStyles,
+  cashRows,
   cashTipChoice,
+  offersTipFromChange,
   changeAndTip,
   tipAmountError,
   withCashTip,
@@ -329,6 +331,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private tendered = "";
   @state() private cashTyped = false;
   #cashDue: string | null = null;
+  #cashPressed = false;
   #methodBeforeCash: Method = "cash";
   #keyRead = false;
   @state() private cardTip = "";
@@ -587,7 +590,7 @@ export class TillBillPayDialog extends LitElement {
     if (cashFigure != null) this.#cashDue = cashFigure.applied;
     if (changed.has("refusal")) {
       this.#feedback.newRefusal();
-      // Continue's own ask found short the cash the screen's read had answered: `updated` reads it
+      // The press's own check found short the cash the screen's read had answered: `updated` reads it
       // again.
       if (this.#cashScreen && cashShort(this.refusal) && cashQuote?.preview != null)
         this.#quoteKey = "";
@@ -615,7 +618,7 @@ export class TillBillPayDialog extends LitElement {
     const wanted = this.#rowWantsOpen();
     if (wanted && !this.#rowWanted) this.openEquipmentRow();
     this.#rowWanted = wanted;
-    if (changed.has("busy") && !this.busy) this.#sent = null;
+    if (changed.has("busy") && !this.busy) [this.#sent, this.#cashPressed] = [null, false];
     if (changed.has("readerPaymentInFlight") && this.readerPaymentInFlight && this.#sent !== null)
       this.#sent.at = Date.now();
     if (changed.has("busy") && this.busy) {
@@ -926,17 +929,19 @@ export class TillBillPayDialog extends LitElement {
   }
 
   /** The one message above the action: the generic one while a field is marked, then a refusal
-   * that names no field, in its own words. */
-  #bottomMessage(fieldErrors: ReadonlyMap<Field, string>): string {
+   * that names no field, in its own words, or on the Cash screen (`onCash`) in that screen's. */
+  #bottomMessage(fieldErrors: ReadonlyMap<Field, string>, onCash = false): string {
     const refusal = this.#shownRefusal;
     return bottomMessage(
       this.#feedback.message({}, new Set(fieldErrors.keys()), t("form.fix_fields")),
       this.#feedback.message(
         {
           refusal:
-            refusal !== null && this.#refusalField() === null
-              ? refusalText(refusal, { checkTime: this.checkTimeOffered, billPayment: true })
-              : undefined,
+            refusal === null || this.#refusalField() !== null
+              ? undefined
+              : onCash && refusal.code === "bill.allocation_changed"
+                ? t("bill_pay.cash_bill_changed")
+                : refusalText(refusal, { checkTime: this.checkTimeOffered, billPayment: true }),
         },
         new Set(),
         t("form.fix_fields"),
@@ -991,7 +996,8 @@ export class TillBillPayDialog extends LitElement {
   #send(): void {
     this.askingSecondCard = false;
     this.#noTip();
-    if (this.#opening && !this.quietEntry) {
+    this.#cashPressed = this.#opening && this.#cashTakes();
+    if (this.#opening && (!this.quietEntry || this.#cashPressed)) {
       const quote = this.#openingQuote();
       if (quote?.preview != null) void this.#take(quote.request.asked, quote.preview, null, quote);
       return;
@@ -1046,6 +1052,14 @@ export class TillBillPayDialog extends LitElement {
     return this.quietEntry && this.method === "cash";
   }
 
+  /** One press checks and takes the cash shown, unless a tip from the change or a newly needed
+   * own-receipt question needs the window first. */
+  #cashTakes(): boolean {
+    const shown = this.#cashScreen ? this.#openingQuote()?.preview : null;
+    if (shown == null || offersTipFromChange(shown, this.tipsEnabled)) return false;
+    return !(this.#ownReceiptAsked(shown) && this.ownReceipt === null);
+  }
+
   #quoteRequest(): TablePayQuoteRequest | null {
     const method = this.#cashScreen ? "cash" : "card";
     const errors = this.#ownErrors(method);
@@ -1056,7 +1070,7 @@ export class TillBillPayDialog extends LitElement {
       (this.handheld ? this.takesReaderCard : this.cardReader !== "none");
     if (
       !this.quoteContext ||
-      // Continue waits on the Cash screen's read, so a balance not yet read does not hold it back.
+      // The Cash screen's press waits on its read, so a balance not yet read does not hold it back.
       (method === "cash" ? this.balance !== null && !this.#owing() : !this.#owing()) ||
       errors.size > 0 ||
       (!card && !this.takesCash) ||
@@ -1125,7 +1139,7 @@ export class TillBillPayDialog extends LitElement {
 
   override render() {
     const panel = this.#splitScreen() ?? this.#paidScreen() ?? this.#cardWaiting();
-    const opening = this.#opening || panel !== null;
+    const opening = this.#opening || panel !== null || (this.#cashPressed && this.busy);
     const view = opening
       ? undefined
       : this.showsRefundAcknowledgment
@@ -1507,9 +1521,12 @@ export class TillBillPayDialog extends LitElement {
       typed: this.cashTyped,
       change: quote?.preview?.change ?? null,
       error,
-      bottom: this.#bottomMessage(short ? new Map([...errors, ["tendered", error]]) : errors),
+      bottom: this.#bottomMessage(short ? new Map([...errors, ["tendered", error]]) : errors, true),
       recovery: recoveryLink(this.#shownRefusal),
-      notices: this.#notices(this.#heldNotices()),
+      notices: this.#notices(
+        html`${this.#heldNotices()}
+        ${quote?.preview ? this.#itemsReceiptWarning(quote.preview) : nothing}`,
+      ),
       busy: this.busy,
       ready,
       back: () => this.#leaveCash(),
@@ -2389,18 +2406,7 @@ export class TillBillPayDialog extends LitElement {
           <dt>${t("bill_pay.applied")}</dt>
           ${amount(preview.applied)}
         </div>
-        ${
-          cash === null
-            ? nothing
-            : html`<div data-pay-tendered>
-                  <dt>${t("bill_pay.tendered")}</dt>
-                  ${amount(cash.pay.tendered)}
-                </div>
-                <div class="headline" data-pay-change>
-                  <dt>${t("bill_pay.change")}</dt>
-                  ${amount(cash.preview.change)}
-                </div>`
-        }
+        ${cash === null ? nothing : cashRows(cash)}
         ${
           this.tipsEnabled
             ? html`<div data-pay-tip>
@@ -2420,9 +2426,7 @@ export class TillBillPayDialog extends LitElement {
       </dl>
       ${this.#equipmentRow(onReader)}
       ${
-        this.tipsEnabled &&
-        cash !== null &&
-        compareDecimal(changeAndTip(cash.preview), decimal("0")) > 0
+        cash !== null && offersTipFromChange(preview, this.tipsEnabled)
           ? this.#tipChoice(asked, cash, errors.get("tipAmount"))
           : nothing
       }

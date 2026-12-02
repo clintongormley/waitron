@@ -219,7 +219,7 @@ it("keeps Edit tip plain under the pointer and outlined on keyboard focus", asyn
   expect(getComputedStyle(edit).outlineStyle).toBe("solid");
 });
 
-it("chooses an amount, then opens the existing cash entry before asking for a preview", async () => {
+it("chooses an amount, then opens the existing cash entry before taking the cash", async () => {
   const el = await mount({
     quiet: true,
     way: "whole",
@@ -229,6 +229,7 @@ it("chooses an amount, then opens the existing cash entry before asking for a pr
     cardReader: "simulator",
   });
   const previews = capture<PayRequest>(el, "bill-pay-preview");
+  const taken = capture<{ quote?: { request: TablePayQuoteRequest } }>(el, "bill-pay-confirm");
   await click(el, '[data-quiet-pay-way="contribution"]');
   await type(el, "amount", "40");
   await click(el, "[data-quiet-pay-tip]");
@@ -240,7 +241,8 @@ it("chooses an amount, then opens the existing cash entry before asking for a pr
   expect(previews).toEqual([]);
   await type(el, "tendered", "50");
   await click(el, "[data-pay-continue]");
-  expect(previews).toEqual([
+  expect(previews).toEqual([]);
+  expect(taken.map(({ quote }) => quote?.request.asked)).toEqual([
     { choice: { kind: "contribution", amount: "40" }, pay: { method: "cash", tendered: "50" } },
   ]);
 });
@@ -4250,6 +4252,54 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
       const notice = root(el).querySelector("[data-pay-own-bill]");
       if (warning) expect(text(notice)).toBe(warning);
       else expect(notice).toBeNull();
+    },
+  );
+
+  it.each([
+    ["placed", "This cancels the existing receipt and reopens the bill."],
+    ["open", ""],
+  ] as const)(
+    "on the Cash screen, for items of a %s bill, shows the receipt warning only once its receipt is printed",
+    async (status, warning) => {
+      const el = await mount({
+        quiet: true,
+        cardReader: "simulator",
+        balance: balanceOf({ status }),
+      });
+      await pick(el, "line", "1");
+      await showCardQuote(el, "34.00");
+      await click(el, "[data-quiet-pay-cash]");
+      const reads = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+      [...root(el).querySelectorAll<HTMLElement & { label: string }>("[data-cash-tile]")]
+        .find((each) => each.label === t("bill_pay.cash_exact"))!
+        .click();
+      await expect.poll(() => reads.length).toBe(1);
+      const figure: AllocationPreview = {
+        kind: "allocated",
+        applied: "34.00",
+        tip: "0.00",
+        charged: null,
+        change: "0.00",
+        total: "34.00",
+      };
+      el.checkedQuote = {
+        request: reads[0]!,
+        preview: figure,
+        cash: figure,
+        refusal: null,
+        revisions: {},
+      };
+      await el.updateComplete;
+
+      const foot = button(el, "[data-cash-pay] [data-pay-continue]");
+      expect(foot.disabled).toBe(false);
+      const notice = root(el).querySelector("[data-cash-pay] [data-pay-own-bill]");
+      if (!warning) return expect(notice).toBeNull();
+      expect(text(notice)).toBe(warning);
+      // Inside the cash column, from the change panel's leading edge to its trailing one.
+      const box = notice!.getBoundingClientRect();
+      const change = root(el).querySelector("[data-cash-change]")!.getBoundingClientRect();
+      expect([box.left, box.right]).toEqual([change.left, change.right]);
     },
   );
 

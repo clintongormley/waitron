@@ -3401,17 +3401,14 @@ describe("till-app table ordering: what Pay sends", () => {
     await toTableOrder(el);
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
     await flush(el);
-    if (pay(el).localName === "till-bill-pay-dialog") {
-      await typePay(el, "tendered", "5");
-      await pressPay(el, "[data-pay-continue]");
-    }
+    if (pay(el).localName === "till-bill-pay-dialog") await typePay(el, "tendered", "5");
     return el;
   }
 
   async function payCash(el: TillApp): Promise<void> {
     const panel = pay(el);
     if (panel.localName === "till-bill-pay-dialog")
-      panel.shadowRoot!.querySelector<HTMLElement>("[data-pay-confirm]")!.click();
+      panel.shadowRoot!.querySelector<HTMLElement>("[data-pay-continue]")!.click();
     else {
       const field =
         panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
@@ -4094,7 +4091,6 @@ describe("A803 action results: the bill on screen after a table action", () => {
       continued = true;
       await pressPay(el, "[data-pay-continue]");
       if (state === "unconfirmed") {
-        await pressPay(el, "[data-pay-confirm]");
         await vi.waitFor(() => expect(payingDialog(el)!.confirmationLocked).toBe(true), {
           timeout: 10_000,
         });
