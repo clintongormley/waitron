@@ -3692,7 +3692,12 @@ export class TillTableOrderScreen extends LitElement {
       void: this.#canVoidSent(slice!),
       voidServed: apart !== undefined && this.#canVoidSent(apart[0]!),
     };
-    const part = this.sentPart?.pending === pending ? this.sentPart.action : undefined;
+    const asked = this.sentPart?.pending === pending ? this.sentPart.action : undefined;
+    // Asked only while both parts may still take it, as `sentChoices` decides when to ask.
+    const part =
+      asked !== undefined && offers[asked] && offers[asked === "void" ? "voidServed" : "compServed"]
+        ? asked
+        : undefined;
     return sentDishSheet({
       row: lead,
       line: this.#sentBillLine(lead),

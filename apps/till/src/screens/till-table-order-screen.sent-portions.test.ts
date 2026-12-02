@@ -696,6 +696,29 @@ it("a part-served row whose served part may not be cancelled cancels the rest wi
   expect(events).toEqual([{ lineId: "s-2", lineIds: ["s-2", "s-3"] }]);
 });
 
+it.each(["void", "comp"] as const)(
+  "the which-part step under %s… goes back to the dish's actions when the bill settles while it is open",
+  async (action) => {
+    const el = await openPartServed();
+    const events = capture(el, action === "void" ? "cancel-item" : "adjust");
+    await userEvent.click(inSheet(el, `[data-sent-line-${action}]`)!);
+    await expect.poll(() => parts(el)).toHaveLength(2);
+    el.bills = [{ ...bill, status: "settled" }];
+    await el.updateComplete;
+    await expect.poll(() => parts(el)).toEqual([]);
+    expect(sheetOpen(el)).toBe(true);
+    expect(events).toEqual([]);
+    if (action === "comp") {
+      expect(inSheet(el, "[data-sent-line-comp]")).toBeNull();
+      return;
+    }
+    await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
+    await el.updateComplete;
+    expect(parts(el)).toEqual([]);
+    expect(events).toEqual([{ lineId: "s-2", lineIds: ["s-2", "s-3"] }]);
+  },
+);
+
 it("a retained which-part answer sends nothing once the sheet has closed", async () => {
   const el = await openPartServed();
   const events = capture(el, "cancel-item");
