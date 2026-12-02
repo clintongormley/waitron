@@ -607,7 +607,7 @@ is discounted. Among the sent dishes a served burger stays in its row, which the
 served**. Tap a sent row to open it: **Serve 1** serves one dish and, when more are left, a second button
 such as **Serve 3** serves them all. A row of two or more dishes, marked by an arrow after its price, also shows one row per dish when you open it: tap one you can serve now and **Serve 1** serves that dish alone. Tap the row again to close it. **More** (⋮), at the end of the row, opens the dish's details and its other actions.
 On a row where some burgers are served, **Cancel…** and **Discount…** there first ask whether to take
-the burgers not served yet or those served.
+the burgers not served yet or those served, if they can take either.
 [**Move dishes**](table-service.md#move-dishes) lets you choose how many of a row go to another bill, each with
 its own extras. **Discount** and **Cancel** work on the row and let you choose how many of its dishes.
 **Change…**, under **More** (⋮), changes every dish of the row and lets you increase its

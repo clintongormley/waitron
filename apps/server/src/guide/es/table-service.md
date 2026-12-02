@@ -648,7 +648,7 @@ hamburguesa servida sigue en su fila, que entonces dice **1 de 2 servidos**. Toc
 para abrirla: **Servir 1** sirve un plato y, cuando quedan más, un segundo botón como **Servir 3**
 los sirve todos. Una fila de dos o más platos, marcada con una flecha después de su precio, también muestra una fila por plato al abrirla: toca una que ya puedas servir y **Servir 1** sirve solo ese plato. Vuelve a tocar la fila para cerrarla. **Más** (⋮), al final de la fila, abre los detalles del plato y sus demás acciones.
 En una fila con algunas hamburguesas servidas, **Cancelar…** y **Descuento…** preguntan antes si toman
-las hamburguesas aún sin servir o las servidas. [**Mover platos**](table-service.md#move-dishes) te deja
+las hamburguesas aún sin servir o las servidas, si pueden tomar unas y otras. [**Mover platos**](table-service.md#move-dishes) te deja
 elegir cuántos platos de una fila pasan a otra cuenta, cada uno con sus extras. **Descuento** y
 **Cancelar** actúan sobre la fila y te dejan elegir cuántos de sus platos. **Cambiar…**, en
 **Más** (⋮), cambia todos los platos de la fila y permite aumentar la cantidad.
