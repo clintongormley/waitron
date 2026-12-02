@@ -10,6 +10,7 @@ import {
   initialOwnerWords,
 } from "../apps/setup/src/screens/initial-owner-strings.js";
 import { en as tillEnglish, es as tillSpanish } from "../apps/till/src/i18n/strings.js";
+import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
 
 type Strings = Readonly<Record<string, string>>;
 
@@ -28,11 +29,32 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     overrides: initialOwnerValencia,
   },
   {
+    name: "Catalan recovery pack",
+    english: packText("en"),
+    base: packText("ca-ES"),
+  },
+  {
+    name: "Valencian recovery pack",
+    english: packText("en"),
+    base: packText("ca-ES-valencia"),
+  },
+  {
     name: "Spanish till order counts",
     english: orderCounts(tillEnglish),
     base: orderCounts(tillSpanish),
   },
 ];
+
+function packText(locale: keyof typeof PACK_WORDS): Strings {
+  const { title, heading, masterKeyLabel, masterKeyQr, cloudQr } = PACK_WORDS[locale];
+  return {
+    title,
+    heading: heading("{venue}"),
+    masterKeyLabel: masterKeyLabel("{keyName}"),
+    masterKeyQr,
+    cloudQr: cloudQr("{host}"),
+  };
+}
 
 function orderCounts(strings: Strings): Strings {
   return Object.fromEntries(

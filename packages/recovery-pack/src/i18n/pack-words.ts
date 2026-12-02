@@ -13,7 +13,7 @@ type Words = {
   failedTitle: (part: string) => string;
 };
 
-export const PACK_WORDS: Record<PackLocale, Words> = {
+const shippedPackWords: Record<PackLocale, Words> = {
   en: {
     title: "Waitron recovery pack",
     heading: (venue) => `Waitron recovery pack · ${venue}`,
@@ -39,6 +39,24 @@ export const PACK_WORDS: Record<PackLocale, Words> = {
       bucket: "Copia en el bucket",
     },
     failedTitle: (part) => `${part}: no se pudo generar`,
+  },
+};
+
+const packCa: Words = {
+  ...shippedPackWords.en,
+  title: "Paquet de recuperació de Waitron",
+  heading: (venue) => `Paquet de recuperació de Waitron · ${venue}`,
+  masterKeyLabel: (keyName) => `Clau mestra · ${keyName}`,
+  masterKeyQr: "Clau mestra",
+  cloudQr: (host) => `Inicia el local a Waitron Cloud · ${host}`,
+};
+
+export const PACK_WORDS = {
+  ...shippedPackWords,
+  "ca-ES": packCa,
+  "ca-ES-valencia": {
+    ...packCa,
+    cloudQr: (host: string) => `Inicia el local en Waitron Cloud · ${host}`,
   },
 };
 

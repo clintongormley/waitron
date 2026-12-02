@@ -138,6 +138,26 @@ describe("the master key's page", () => {
     );
   });
 
+  it.each([
+    ["ca-ES", "Inicia el local a Waitron Cloud"],
+    ["ca-ES-valencia", "Inicia el local en Waitron Cloud"],
+  ] as const)("prints and reopens a recovery pack in %s", async (locale, cloud) => {
+    const bytes = await renderRecoveryPack(
+      input({
+        locale,
+        cloudAddress: "https://rescue.venue.example/",
+        parts: [],
+      }),
+    );
+    const pages = await rendered(bytes);
+    expect(pages).toHaveLength(1);
+    expect(pages[0]!.text).toBe(
+      `Paquet de recuperació de Waitron · Bar Nora Clau mestra · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 Clau mestra ${cloud} · rescue.venue.example`,
+    );
+    expect((await PDFDocument.load(bytes)).getTitle()).toBe("Paquet de recuperació de Waitron");
+    expect(await readRecoveryPackPdf(bytes)).toEqual(file);
+  });
+
   it("the attached file carries masterKey and masterKeyName", async () => {
     const read = await readRecoveryPackPdf(await renderRecoveryPack(input()));
     expect(read.version).toBe(2);

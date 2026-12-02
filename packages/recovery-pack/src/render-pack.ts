@@ -14,7 +14,7 @@ import { qrModules } from "./qr.js";
 export type { PackPart, RecoveryPackPage } from "./page.js";
 
 export type RenderPackInput = {
-  locale: PackLocale;
+  locale: keyof typeof PACK_WORDS;
   timeZone: string;
   loadFonts: () => Promise<{ regular: Uint8Array; mono: Uint8Array }>;
   pack: { venueName: string; madeAt: string; number: number };
@@ -102,11 +102,11 @@ async function digestOf(bytes: Uint8Array): Promise<string> {
  */
 export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8Array<ArrayBuffer>> {
   const { locale, pack, parts } = input;
-  if (locale !== "en" && locale !== "es") refuse("locale");
+  if (!Object.hasOwn(PACK_WORDS, locale)) refuse("locale");
   const { masterKey, masterKeyName } = input.file;
   if (masterKey === null || masterKeyName === null) refuse("masterKey");
   const words = PACK_WORDS[locale];
-  const when = packDates(locale, input.timeZone);
+  const when = packDates(locale === "es" ? "es" : "en", input.timeZone);
   for (const part of parts) {
     if (!Object.hasOwn(words.part, part.kind)) refuse("parts");
     if (part.state === "included" && !part.page) refuse("parts");
