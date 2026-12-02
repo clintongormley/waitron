@@ -7308,172 +7308,26 @@ describe("line-edit unsaved station choice", () => {
 
 // The split response carries a party revision; the new draft references arrive on the following read.
 describe("fresh draft commands", () => {
-  it("Discard of only fresh dishes saves first and sends no cancellation or reason request", async () => {
-    const discardDraft = vi.fn(async () => {
-      const saved = server.drafts[0]!;
-      server.drafts.splice(0);
-      return {
-        draftId: saved.id,
-        billId: "wo-4",
-        revision: 2,
-        adjustmentIds: [],
-        party: { id: "v1", revision: 4 },
-      };
-    });
-    const { el } = await mountApp({
-      discardDraft,
-      listAdjustmentReasons: vi.fn(),
-      applyAdjustment: vi.fn(),
-    });
+  it("saves an empty draft when staff select and remove its last unsent dish", async () => {
+    const { el } = await mountApp({ listAdjustmentReasons: vi.fn(), applyAdjustment: vi.fn() });
     const order = await openTable(el);
     await tap(el, "Beer");
     await showView(order, "order", { ifShown: true });
-    const button = order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]");
-    expect(button).not.toBeNull();
-    await userEvent.click(button!);
-    await flush(el);
-    expect(server.saveDraft).toHaveBeenCalledOnce();
-    expect(discardDraft).toHaveBeenCalledWith(
-      "v1",
-      expect.any(String),
-      {
-        submissionId: expect.any(String),
-        revision: 1,
-        expectedRevision: 0,
-        expectedEdit: {
-          billId: "wo-4",
-          editorVersion: 1,
-          draftId: expect.any(String),
-          draftRevision: 1,
-        },
-      },
-      { signal: expect.any(AbortSignal) },
-    );
+    await vi.waitFor(() => expect(server.drafts[0]?.lines).toHaveLength(1));
+
+    const root = order.shadowRoot!;
+    await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    await userEvent.click(root.querySelector<HTMLElement>("[data-draft-remove]")!);
+
+    expect(rows(el)).toEqual([]);
+    expect(root.querySelector("[data-undo]")).not.toBeNull();
+    await vi.waitFor(() => expect(server.drafts.flatMap(({ lines }) => lines)).toEqual([]), {
+      timeout: 8_000,
+    });
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
-    expect(rows(el)).toEqual([]);
   });
-  it("retires fresh Discard while its save waits across an API replacement", async () => {
-    const discardDraft = vi.fn();
-    const { el } = await mountApp({ discardDraft });
-    const order = await openTable(el);
-    const old = draft(el);
-    const saved = server.saveDraft.getMockImplementation()!;
-    let release!: () => void;
-    api.saveDraft.mockImplementationOnce(async (partyId, ask) => {
-      await new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      return saved(partyId, ask);
-    });
-    await tap(el, "Beer");
-    await showView(order, "order", { ifShown: true });
-    await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!);
-    await expect.poll(() => api.saveDraft.mock.calls.length).toBe(1);
-    expect(old.sending).toBe(true);
-    const replacement = {
-      ...api,
-      discardDraft: vi.fn().mockResolvedValue({
-        draftId: "draft-1",
-        billId: "wo-4",
-        revision: 2,
-        adjustmentIds: [],
-        party: { id: "v1", revision: 4 },
-      }),
-      listDrafts: vi.fn(server.listDrafts.getMockImplementation()!),
-    };
-    try {
-      el.api = replacement as unknown as TillApi;
-      await flush(el, 6);
-    } finally {
-      release();
-    }
-    await flush(el, 8);
-    expect(discardDraft).not.toHaveBeenCalled();
-    expect(replacement.discardDraft).not.toHaveBeenCalled();
-    expect(replacement.listDrafts).toHaveBeenCalled();
-    expect(draft(el)).not.toBe(old);
-    expect(rows(el)).toEqual([]);
-    expect(retainedCandidate(el)?.lines.map((line) => [line.product.name, line.quantity])).toEqual([
-      ["Beer", "1"],
-    ]);
-    expect(draft(el).editsLocked).toBe(true);
-    expect(old.sending).toBe(false);
-    expect(tableOrder(el)!.groupCommandBusy).toBe(false);
-  });
-  it.each(["offline", "refused"] as const)(
-    "fresh Discard retains its saved dishes after an %s command and can retry",
-    async (failure) => {
-      const discardDraft = vi
-        .fn()
-        .mockRejectedValueOnce(
-          failure === "offline"
-            ? new TypeError("Failed to fetch")
-            : { code: "order.payment_in_flight" },
-        )
-        .mockImplementationOnce(async () => {
-          const saved = server.drafts[0]!;
-          server.drafts.splice(0);
-          return {
-            draftId: saved.id,
-            billId: "wo-4",
-            revision: 2,
-            adjustmentIds: [],
-            party: { id: "v1", revision: 4 },
-          };
-        });
-      const { el } = await mountApp({ discardDraft });
-      const order = await openTable(el);
-      await tap(el, "Beer");
-      await showView(order, "order", { ifShown: true });
-      const press = async () => {
-        await userEvent.click(
-          order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!,
-        );
-        await flush(el, 6);
-      };
-      await press();
-      expect(rows(el)).toEqual(["Beer ×1"]);
-      expect(server.drafts[0]!.lines).toHaveLength(1);
-      expect(draft(el).sending).toBe(false);
-      expect(draft(el).editsLocked).toBe(false);
-      expect(order.groupCommandBusy).toBe(false);
-      expect(banner(el)?.textContent).toContain(
-        failure === "offline" ? t("table.error") : codeMessage("order.payment_in_flight"),
-      );
-      await press();
-      expect(rows(el)).toEqual([]);
-      expect(server.drafts).toEqual([]);
-      expect(discardDraft).toHaveBeenCalledTimes(2);
-      expect(order.party?.revision).toBe(4);
-    },
-  );
-  it("Discard of fresh dishes retains unsaved edits when its save is refused", async () => {
-    const discardDraft = vi.fn();
-    let refuse!: (error: Error) => void;
-    const saveDraft = vi.fn(
-      () =>
-        new Promise((_resolve, reject) => {
-          refuse = reject;
-        }),
-    );
-    const { el } = await mountApp({ discardDraft, saveDraft });
-    const order = await openTable(el);
-    await tap(el, "Beer");
-    await showView(order, "order", { ifShown: true });
-    await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!);
-    await expect.poll(() => saveDraft.mock.calls.length).toBe(1);
-    refuse(new Error("Offline"));
-    await flush(el);
-    expect(discardDraft).not.toHaveBeenCalled();
-    expect(rows(el)).toEqual([]);
-    expect(
-      tableOrder(el)!.retainedDraft?.lines.map((line) => [line.product.name, line.quantity]),
-    ).toEqual([["Beer", "1"]]);
-    expect(draft(el).editsLocked).toBe(true);
-    expect(banner(el)?.textContent).toContain(t("table.draft_save_failed"));
-    expect(draft(el).sending).toBe(false);
-  });
+
   it("keeps fresh-line splitting local without calling the recorded-family command", async () => {
     const split = vi.fn();
     const { el } = await mountApp({ splitHeldLineIntoUnits: split });
@@ -9645,61 +9499,6 @@ it("an unsent dish's save refused for a bill other than the one shown says the c
     expect(banner(el)?.textContent).toContain(codeMessage("adjustment.no_longer_applies")),
   );
   expect(checkSheet(el)).toBeNull();
-});
-
-it("Discard pressed before the automatic save, refused at its save because a discount on the bill no longer applies, asks Check the discount alone", async () => {
-  const saveDraft = vi.fn(async () => {
-    throw setLunchGone("wo-4");
-  });
-  const discardDraft = vi.fn();
-  const { el } = await mountApp({ saveDraft, discardDraft });
-  const order = await openTable(el);
-
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  try {
-    await tap(el, "Beer");
-    await showView(order, "order", { ifShown: true, scripted: true });
-    expect(saveDraft, "the automatic save has not fired").not.toHaveBeenCalled();
-    order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!.click();
-    await flush(el);
-  } finally {
-    vi.useRealTimers();
-  }
-
-  await vi.waitFor(() => expect(checkSheet(el)).not.toBeNull());
-  await vi.waitFor(() => expect(tableOrder(el)!.groupCommandBusy).toBe(false));
-  expect(saveDraft).toHaveBeenCalledOnce();
-  expect(discardDraft).not.toHaveBeenCalled();
-  await flush(el, 6);
-  expect(banner(el), "the sheet alone says what went wrong").toBeNull();
-});
-
-it("Discard refused at its save while Check the discount, opened by the automatic save's refusal, shows keeps the red line empty", async () => {
-  let answer!: () => void;
-  const answered = new Promise<void>((resolve) => (answer = resolve));
-  const saveDraft = vi.fn(async () => {
-    await answered;
-    throw setLunchGone("wo-4");
-  });
-  const discardDraft = vi.fn();
-  const { el } = await mountApp({ saveDraft, discardDraft });
-  const order = await openTable(el);
-
-  await tap(el, "Beer");
-  await showView(order, "order", { ifShown: true });
-  // Whether the automatic save starts before Discard depends on timing; waiting for it makes
-  // Discard's own save always the second.
-  await vi.waitFor(() => expect(saveDraft).toHaveBeenCalledOnce());
-  await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!);
-  await vi.waitFor(() => expect(tableOrder(el)!.groupCommandBusy).toBe(true));
-  answer();
-
-  await vi.waitFor(() => expect(checkSheet(el)).not.toBeNull());
-  await vi.waitFor(() => expect(tableOrder(el)!.groupCommandBusy).toBe(false));
-  expect(saveDraft).toHaveBeenCalledTimes(2);
-  expect(discardDraft).not.toHaveBeenCalled();
-  await flush(el, 6);
-  expect(banner(el), "the sheet alone says what went wrong").toBeNull();
 });
 
 const checkSheet = (el: TillApp) => el.shadowRoot!.querySelector("till-discounts-check-dialog");

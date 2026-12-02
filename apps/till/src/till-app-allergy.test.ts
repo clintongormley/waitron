@@ -826,11 +826,20 @@ describe("A669 live table editor", () => {
   it.each([false, true])(
     "binds the authoritative heading on a POS device (small screen %s)",
     async (smallScreen) => {
-      const { el } = await mountApp({}, undefined, undefined, smallScreen);
+      const view = allergyView("allergies");
+      view.snapshot.guests = [
+        { id: "guest-1", position: 0, who: "Guest one", allergens: { milk: {} }, note: null },
+      ];
+      const { el } = await mountApp(
+        { readPartyAllergy: vi.fn().mockResolvedValue(view) },
+        undefined,
+        undefined,
+        smallScreen,
+      );
       const screen = await openTable(el);
       await vi.waitFor(() =>
         expect(screen.shadowRoot!.querySelector("[data-allergy-heading]")?.textContent).toContain(
-          "No allergies",
+          "Guest one",
         ),
       );
       expect(screen.hasAttribute("embedded")).toBe(smallScreen);
@@ -1084,10 +1093,12 @@ describe("A669 live table editor", () => {
   it("keeps the allergy summary editor over the order and, closed at phone width, hands focus to the menu sheet over Change on wide POS", async () => {
     await page.viewport(1280, 900);
     try {
-      const { el } = await mountApp();
+      const { el } = await mountApp({
+        readPartyAllergy: vi.fn().mockResolvedValue(allergyView("allergies")),
+      });
       const screen = await openTable(el);
       const root = screen.shadowRoot!;
-      await vi.waitFor(() => expect(screen.allergyView?.snapshot.answer).toBe("none"));
+      await vi.waitFor(() => expect(screen.allergyView?.snapshot.answer).toBe("allergies"));
       const change = root.querySelector<HTMLElement>("[data-allergy-change]")!;
       await userEvent.click(change);
       await vi.waitFor(() => expect(dialog(el)?.mode).toBe("edit"));
@@ -1121,11 +1132,14 @@ describe("A669 live table editor", () => {
     }
   });
 
-  it("opens Change as an editor and saves an explicit answer with the reviewed revision", async () => {
+  it("opens Allergies from the table menu and saves an explicit answer with the reviewed revision", async () => {
     const { el } = await mountApp();
     const screen = await openTable(el);
     await vi.waitFor(() => expect(screen.allergyView?.snapshot.answer).toBe("none"));
-    await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-allergy-change]")!);
+    await leaveMenuSheet(screen);
+    const menu = screen.shadowRoot!.querySelector("[data-party-menu]")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-action="allergy"]')!);
     await vi.waitFor(() => expect(dialog(el)?.mode).toBe("edit"));
     const form = dialog(el)!;
     expect(
@@ -1154,9 +1168,7 @@ describe("A669 live table editor", () => {
     ]);
     await vi.waitFor(() => expect(dialog(el)).toBeNull());
     expect(screen.party?.revision).toBe(4);
-    expect(screen.shadowRoot!.activeElement).toBe(
-      screen.shadowRoot!.querySelector("[data-allergy-change]"),
-    );
+    expect(screen.shadowRoot!.activeElement).toBe(menu);
   });
 });
 

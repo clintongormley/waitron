@@ -593,25 +593,6 @@ describe("the till through its real client", () => {
     expect(server.sentTo("POST /api/session")).toHaveLength(2);
   });
 
-  it("locks once, ends no session, and gives Ana her lines back, when her discard is refused for her person", async () => {
-    const server = tillServer();
-    const { el } = await mountTill(server);
-    await signInAsAna(el);
-    const order = await openAnasTable(el, server);
-    server.refuse("POST /api/parties/v1/drafts/draft-ana/discard", 409, SESSION_PERSON_REFUSAL);
-
-    order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!.click();
-    await vi.waitFor(() => expect(lockScreen(el)).not.toBeNull());
-
-    expect(server.sentTo("POST /api/parties/v1/drafts/draft-ana/discard")).toHaveLength(1);
-    expect(server.sentTo("DELETE /api/session")).toEqual([]);
-    await signInAsAna(el);
-    await openAnasTable(el, server);
-    const sent = afterSignIn(server, 0);
-    expect(sent.map(named)).toEqual(Array(sent.length).fill(ANA.personId));
-    expect(server.sentTo("DELETE /api/session")).toEqual([]);
-  });
-
   it.each([409, 400])(
     "locks, and ends no session, when a request outside drafts is refused at %i for naming Ana",
     async (status) => {

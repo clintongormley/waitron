@@ -91,6 +91,19 @@ async function submitted(el: TillTableOrderScreen, button: HTMLElement) {
 }
 
 describe("the order foot's Send", () => {
+  it("offers removal for selected dishes without a standalone Discard button", async () => {
+    const { el } = await inWindow(390, 844, [
+      { product: beer, quantity: "1" },
+      { product: flan, quantity: "1" },
+    ]);
+    const root = el.shadowRoot!;
+    expect.soft(root.querySelector("[data-discard-draft]")).toBeNull();
+    expect(root.querySelector("[data-draft-remove]:not([disabled])")).toBeNull();
+    await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    await userEvent.click(root.querySelector<HTMLElement>("[data-draft-remove]")!);
+    expect(el.draftStore!.lines.map(({ product }) => product.id)).toEqual([flan.id]);
+  });
+
   it("offers one Pay and send action for the whole draft in a pay-first table zone", async () => {
     const { el } = await inWindow(
       390,

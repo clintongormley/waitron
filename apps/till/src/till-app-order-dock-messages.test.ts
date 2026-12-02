@@ -18,6 +18,7 @@ import {
 } from "./screens/till-table-order-screen.test-helpers.js";
 import { loadPhoneFont, PHONE_FONT, textRects } from "./widgets/test-helpers.js";
 import {
+  api,
   emit,
   flush,
   floor,
@@ -330,7 +331,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
   /** An 844 × 390 handheld showing a draft beside the menu in `locale`, drawn in a phone's font;
    * `withDish` false leaves the New order empty, the table holding only sent dishes. At a `width`
    * under 720 the screen is narrow and shows Order. */
-  async function sideways(locale: "en" | "es", withDish = true, width = 844) {
+  async function sideways(locale: "en" | "es", withDish = true, width = 844, recorded = false) {
     await page.viewport(width, 390);
     font = await loadPhoneFont();
     const { el, host } = await mountApp({
@@ -341,6 +342,20 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
       readCurrentOrders: vi.fn(async () => sentRows(16)),
       smallScreen: true,
     });
+    if (recorded) {
+      const read = api.readPartyAllergy.bind(api);
+      api.readPartyAllergy = vi.fn(async (...args) => {
+        const view = await read(...args);
+        return {
+          ...view,
+          snapshot: {
+            ...view.snapshot,
+            answer: "allergies",
+            guests: [{ id: "guest", position: 0, who: "Ana", allergens: { milk: {} }, note: null }],
+          },
+        };
+      });
+    }
     el.style.setProperty("--wt-font-family", PHONE_FONT);
     const order = await openPartyTable(el);
     if (withDish)
@@ -389,12 +404,12 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await page.viewport(oldWidth, oldHeight);
   });
 
-  it("keeps Change for No allergies clear of the foot on Bill 1 of 2", async () => {
-    const { el, host, root } = await sideways("en");
+  it("A1767: keeps Change for a recorded allergy clear of the foot on Bill 1 of 2", async () => {
+    const { el, host, root } = await sideways("en", true, 844, true);
     asPage(host, el);
     const order = tableOrder(el)!;
     await resized(order);
-    await expect.poll(() => order.allergyView?.snapshot.answer).toBe("none");
+    await expect.poll(() => order.allergyView?.snapshot.answer).toBe("allergies");
     const scroller = order.assignedSlot!.parentElement!;
     await scrollSettled(scroller);
     scroller.scrollTop = 0;
@@ -417,7 +432,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
       .toBe("edit");
   });
 
-  it("opens sideways with the bill picker, its menu and allergy Change in reach", async () => {
+  it("opens sideways with the bill controls and the table's Allergies action in reach", async () => {
     const { el, host, root } = await sideways("en", false);
     asPage(host, el);
     const order = tableOrder(el)!;
@@ -425,16 +440,23 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await expect.poll(() => order.allergyView?.snapshot.answer).toBe("none");
     const scroller = order.assignedSlot!.parentElement!;
     await scrollSettled(scroller);
-    const change = root.querySelector<HTMLElement>("[data-allergy-change]")!;
+    expect(root.querySelector("[data-allergy-heading]")).toBeNull();
+    const menu = root.querySelector("[data-party-menu]")!;
+    const trigger = menu.shadowRoot!.querySelector("button")!;
     const bill = root.querySelector(".head-bill-controls")!;
     expect(bill.textContent).toContain("1 of 2");
     expect(bill.textContent).toContain("€14.00");
-    for (const control of [...bill.children, change]) {
+    for (const control of bill.children) {
       const box = control.getBoundingClientRect();
       expect(within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), control)).toBe(
         true,
       );
     }
+    await userEvent.click(trigger);
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-action="allergy"]')!);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-party-allergy-dialog")?.mode)
+      .toBe("edit");
   });
 
   /** The height of the order's area between the top bar and the dock, narrow. */

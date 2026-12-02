@@ -505,7 +505,7 @@ describe("Table and bill actions", () => {
     expect(control.checked).toBe(true);
   });
 
-  it("keeps the bill controls still and allergy Change uncovered by the phone's bill-request notice", async () => {
+  it("keeps the bill controls still and the recorded allergy uncovered by the phone's bill-request notice", async () => {
     const before = [innerWidth, innerHeight] as const;
     await page.viewport(390, 844);
     try {
@@ -513,11 +513,11 @@ describe("Table and bill actions", () => {
       el.allergyView = {
         partyId: twoTables.id,
         snapshot: {
-          answer: "none",
+          answer: "allergies",
           revision: 1,
           changedAt: null,
           changedBy: null,
-          guests: [],
+          guests: [{ id: "guest", position: 0, who: "Ana", allergens: { milk: {} }, note: null }],
           ticks: [],
         },
         dishes: [],

@@ -842,7 +842,8 @@ Para dar a la cocina una indicación para toda la mesa, toca el nombre de la mes
 **Nota para la cocina**. Escribe la nota y pulsa **Guardar**. Aparece en las comandas y en las
 pantallas de cocina. Cuando sientas al grupo, la nota se aplica a todas las cuentas de la mesa.
 Toca la nota guardada encima de los platos para editarla. Para quitarla, pulsa **Borrar** y después
-**Guardar**. Registra las alergias en **Alergias**.
+**Guardar**. Para registrar o cambiar las alergias de la mesa, toca su nombre y elige **Alergias**.
+Las alergias registradas aparecen encima de los platos.
 
 Pulsa **⋮** junto al selector para abrir el panel de acciones de la cuenta que tienes en pantalla.
 Comprueba el nombre y el saldo de la cuenta en la parte superior. Si necesitas introducir los datos
@@ -883,7 +884,8 @@ Waitron no cobra una cuenta con platos sin enviar. Mientras la cuenta en pantall
 **Nuevo pedido**, o se muestran platos sin enviar de otra persona para ella con su botón
 **Tomar el pedido**, un toque en **Cobrar** o en cualquier otro botón que empieza un cobro no
 empieza ningún cobro y explica por qué, por ejemplo **Cuenta 1. Envía o quita los platos sin
-enviar antes de cobrar.** Envía o quita tus propios platos. Para los de otra persona, toca primero
+enviar antes de cobrar.** Envía o quita tus propios platos. Para quitarlos, márcalos en **Nuevo
+pedido** y toca **Quitar** o la papelera. Para los de otra persona, toca primero
 **Tomar el pedido** y después envíalos o quítalos. Los platos sin enviar de otra cuenta de la mesa
 no frenan esta. Si se envió un cobro de esta cuenta y su resultado no se ha confirmado, **Cobrar**
 sigue abriéndolo, para que puedas saber si se

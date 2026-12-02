@@ -650,32 +650,22 @@ export class TillTableOrderScreen extends LitElement {
     return this.allergyView?.partyId === this.party?.id ? this.allergyView : null;
   }
 
-  #allergyRecorded(): boolean {
-    return this.#allergy()?.snapshot.answer === "allergies";
-  }
-
   #allergyHeading(): TemplateResult | typeof nothing {
     const view = this.#allergy();
-    if (!view || view.snapshot.answer === null) return nothing;
-    const allergic = view.snapshot.answer === "allergies";
+    if (view?.snapshot.answer !== "allergies") return nothing;
     return html`<section
       class="allergy-heading"
       data-allergy-heading
-      ?data-has-allergies=${allergic}
       aria-label=${t("allergy.title")}
     >
       <span class="allergy-summary"
-        >${t(allergic ? "allergy.banner" : "allergy.none")}${
-          allergic
-            ? view.snapshot.guests.map(
-                (guest) =>
-                  html` · ${guest.who}:
-                  ${Object.entries(guest.allergens)
-                    .map(([code, entry]) => allergenLabel(code, entry, currentLocale()))
-                    .join(", ")}${guest.note ? html` — ${guest.note}` : nothing}`,
-              )
-            : nothing
-        }</span
+        >${t("allergy.banner")}${view.snapshot.guests.map(
+          (guest) =>
+            html` · ${guest.who}:
+            ${Object.entries(guest.allergens)
+              .map(([code, entry]) => allergenLabel(code, entry, currentLocale()))
+              .join(", ")}${guest.note ? html` — ${guest.note}` : nothing}`,
+        )}</span
       >
       <wt-button
         data-allergy-change
@@ -766,9 +756,6 @@ export class TillTableOrderScreen extends LitElement {
       .allergy-summary {
         flex: 1;
         overflow-wrap: anywhere;
-        color: var(--wt-color-text-muted);
-      }
-      [data-has-allergies] .allergy-summary {
         color: var(--wt-color-danger);
       }
       .modifier-answer,
@@ -2946,7 +2933,7 @@ export class TillTableOrderScreen extends LitElement {
           ${columns ? nothing : this.#headControls()}
         </div>
         ${sheetUp ? nothing : columns ? this.#printProblem() : this.#notices()}
-        ${columns && !this.#allergyRecorded() ? nothing : this.#allergyLine()}`,
+        ${this.#allergyLine()}`,
       this.#headBox,
       { host: this },
     );
@@ -2981,7 +2968,7 @@ export class TillTableOrderScreen extends LitElement {
    * scrolls with them. */
   #scrollingHead(): TemplateResult {
     return html`<div class="order-lead">${this.#headControls()}</div>
-      ${this.#notices(false)} ${this.#allergyRecorded() ? nothing : this.#allergyLine()}`;
+      ${this.#notices(false)}`;
   }
 
   /** One element wherever it is drawn, so a Change that opened the allergy editor is still there to
@@ -4293,13 +4280,7 @@ export class TillTableOrderScreen extends LitElement {
     return html`${
         draft.sending
           ? html`<p class="round-sending" role="status" data-round-sending>
-              ${
-                this.takeOverSent !== null
-                  ? t("table.taking_over")
-                  : draft.busyAction === "cancel"
-                    ? t("adjust.cancel_title")
-                    : t("table.round_sending")
-              }
+              ${this.takeOverSent !== null ? t("table.taking_over") : t("table.round_sending")}
             </p>`
           : nothing
       }
@@ -4317,13 +4298,6 @@ export class TillTableOrderScreen extends LitElement {
               : this.#draftSections(draft),
           )}
           ${this.#draftMoveDialog(draft)}
-          <wt-button
-            data-discard-draft
-            variant="secondary"
-            ?disabled=${draft.lineCount === 0 || draft.sending || draft.editsLocked || this.groupCommandBusy}
-            @click=${() => this.dispatchEvent(new CustomEvent("discard-draft", { bubbles: true, composed: true }))}
-            >${t("held.discard")}</wt-button
-          >
         </div>
       </div>`;
   }

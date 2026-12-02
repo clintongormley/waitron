@@ -791,7 +791,8 @@ changes.
 To give the kitchen one instruction for the table, tap the table name and choose
 **Note for the kitchen**. Write the note and tap **Save**. It appears on station tickets and kitchen
 screens and applies to every bill once you seat the table. Tap the saved note above the dishes
-to edit it. To remove it, tap **Clear**, then **Save**. Record allergies under **Allergies**.
+to edit it. To remove it, tap **Clear**, then **Save**. To record or change the table's allergies,
+tap the table name and choose **Allergies**. Recorded allergies appear above the dishes.
 
 Tap **⋮** beside the bill switcher to open the action sheet for the bill you are viewing. Check
 the bill name and balance at the top. Choose **Full invoice** before **Print the bill** if you need
@@ -831,7 +832,8 @@ Waitron takes no payment for a bill with dishes not yet sent. While the bill on 
 your **New order**, or another person's unsent dishes for it are shown with their **Take over
 draft** button, a tap on **Pay** or any other button that starts a payment starts no payment and
 says why, such as **Bill 1. Send or remove the unsent dishes before paying.** Send or
-remove your own dishes. For someone else's, tap **Take over draft** first, then send or remove them.
+remove your own dishes. To remove them, select the dishes in **New order** and tap **Remove** or
+the bin. For someone else's, tap **Take over draft** first, then send or remove them.
 Unsent dishes on another bill at the table do not hold this one back. If a payment of this bill was
 sent and its result is unconfirmed, **Pay** still reopens
 it, so you can find out whether it went through; that window takes no new payment while the dishes

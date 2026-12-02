@@ -1533,9 +1533,11 @@ A kitchen printing problem (`[data-print-problem]`) and a recorded allergy sit u
 above a 1 px `--wt-color-border` divider. The allergy's words scroll in their own box past twice
 `--wt-tap-min`. Change stays beside them, so longer notes leave room for the rows and dock.
 `AllergyTabStop` makes the box a tab stop while it scrolls. A printing problem stays in view on a tall
-window because the kitchen may be missing the ticket. The dining choice, bill notice
-(`[data-bill-gone]`) and "No allergies" line scroll with the dishes. The allergy line keeps the same
-element as it moves so Change can take focus back after the width crosses 768 px.
+window because the kitchen may be missing the ticket. The dining choice and bill notice
+(`[data-bill-gone]`) scroll with the dishes. The order shows the allergy line only when someone
+has recorded an allergy. Open **Allergies** from the table name to record an answer or edit it.
+The warning line keeps the same element as it moves so Change can take focus back after the width
+crosses 768 px.
 The menu and order pane scroll independently. The bar and dock stay in place from the first row to
 the last. The wide status notice sits above the dock, at the trailing edge so the dish checkboxes
 stay in reach. On a narrow phone the status notice opens below allergy Change. The order column
@@ -1545,7 +1547,8 @@ The foot's buttons are 56 px tall (`--wt-field-height`) with `--wt-space-3` unde
 service the draft bar (Move to…, Remove, Fire) is drawn in the dock only while at least one new row
 is ticked, as frames
 m and s draw no bar and spec §4 brings those actions in with a selection (watcher, 2026-11-30
-12:57); with none ticked the pane reaches down to the foot. A ticked row any part of which showed
+12:57); with none ticked the pane reaches down to the foot. Tick unsent dishes to remove them
+using the selection bar. A ticked row any part of which showed
 in the pane, and which the arriving bar would cover, is brought back `--wt-space-2` above it
 (`TickedRowKept`). With help on, a dish in the New order and nothing ticked, the badge Fire carries when the bar is drawn
 hangs on the top trailing corner of the foot's Send instead, inside the column's end; a tick moves

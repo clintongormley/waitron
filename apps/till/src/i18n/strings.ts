@@ -1814,8 +1814,6 @@ export const en = {
   "discount_check.back_split": "Back to Split the table",
   "discount_check.not_split": "Not split: check the discount",
   "discount_check.not_split_many": "Not split: check {n} discounts",
-  "discount_check.not_discarded": "Not discarded: check the discount",
-  "discount_check.not_discarded_many": "Not discarded: check {n} discounts",
   "discount_check.tip_not_kept": "Tip not kept: check the discount",
   "discount_check.tip_not_kept_many": "Tip not kept: check {n} discounts",
   "discount_check.placed_remove_only":
@@ -4821,8 +4819,6 @@ export const es: Record<StringKey, string> = {
   "discount_check.back_split": "Volver a Separar la mesa",
   "discount_check.not_split": "No se ha separado: revisa el descuento",
   "discount_check.not_split_many": "No se ha separado: revisa {n} descuentos",
-  "discount_check.not_discarded": "No se ha descartado: revisa el descuento",
-  "discount_check.not_discarded_many": "No se ha descartado: revisa {n} descuentos",
   "discount_check.tip_not_kept": "No se ha dejado la propina: revisa el descuento",
   "discount_check.tip_not_kept_many": "No se ha dejado la propina: revisa {n} descuentos",
   "discount_check.placed_remove_only":

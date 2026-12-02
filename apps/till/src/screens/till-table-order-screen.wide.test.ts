@@ -813,7 +813,7 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
     },
   );
 
-  it("at 1280 × 800 keeps Back, the name and the bill controls in place while the no-allergy line scrolls with the rows", async () => {
+  it("at 1280 × 800 keeps Back, the name and the bill controls in place while the dishes scroll", async () => {
     const long = dishesOf(24);
     const { el } = await inWideShell(1280, 800, {
       handheld,
@@ -832,19 +832,20 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
       root(el).querySelector("[data-party-menu]")!,
       root(el).querySelector("[data-bill-switcher]")!,
     ];
-    const moving = root(el).querySelector("[data-allergy-heading]")!;
+    expect(root(el).querySelector("[data-allergy-heading]")).toBeNull();
+    const moving = draftRow(el, 0)!;
     const scroller = pane(el);
     // The order does not open at its top; this case starts there.
     scroller.scrollTop = 0;
     await scrollSettled(scroller);
     const before = staying.map((node) => box(node).top);
-    const allergyTop = box(moving).top;
+    const rowTop = box(moving).top;
     expect(scroller.scrollHeight - scroller.clientHeight).toBeGreaterThan(200);
     scroller.scrollTop = 100;
     await scrollSettled(scroller);
     const after = staying.map((node) => box(node).top);
     staying.forEach((_, n) => expect(after[n], `staying ${n}`).toBeCloseTo(before[n]!, 0));
-    expect(allergyTop - box(moving).top).toBeCloseTo(100, 0);
+    expect(rowTop - box(moving).top).toBeCloseTo(100, 0);
   });
 
   /** The top of the order pane, scrolled to its top, and the top of the first thing drawn in it,
