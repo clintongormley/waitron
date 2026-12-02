@@ -17,7 +17,7 @@ import {
 } from "@waitron/payments";
 import { freshNif, seedWorkingOrder, type Seeded } from "@waitron/payments/test/seed.js";
 import { decimal, deviceOrigin, type NodeId } from "@waitron/shared";
-import { sweepOwners } from "./boot.js";
+import { sweepOwners } from "./pending-card-sweep.js";
 import { testCardFollowUp } from "./testing/card-follow-up.js";
 import { readTakenOverFrom } from "./handover-collection.js";
 

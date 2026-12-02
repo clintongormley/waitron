@@ -5,7 +5,7 @@ import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loadKeyRing, putCredential } from "@waitron/credentials";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
-import { connectedCardProviderSweep, sweepOwners } from "./boot.js";
+import { connectedCardProviderSweep, sweepOwners } from "./pending-card-sweep.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
 import type { JobPassResult } from "./job-runner.js";
 import type { Logger } from "./logger.js";
