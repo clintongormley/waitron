@@ -44,10 +44,11 @@ export interface ReceiptStanding {
   /** At each rate, what the same sales' stored splits sum to; a rate netting to nothing drops
    * unless a line still stands at it. */
   vatBreakdown: VatBreakdownLine[];
-  /** The lines with what is left of each, at their own line numbers, a line taking an advance off
-   * as filed; they sum to `vatBreakdown` at each rate. A line refunds took to nothing drops; a
-   * line filed at 0.00 stays, unless it is a divided set menu's row with none of its price left on
-   * its dishes. A line whose parent dropped stands on its own. */
+  /** The lines with what is left of each, at their own line numbers. With `keepDeductions` a line
+   * taking an advance off is kept as filed and the lines sum to `vatBreakdown` at each rate;
+   * without it that line is left out and the lines need not sum to it. A line refunds took to
+   * nothing drops; a line filed at 0.00 stays, unless it is a divided set menu's row with none of
+   * its price left on its dishes. A line whose parent dropped stands on its own. */
   lines: RecordSaleLine[];
 }
 
@@ -168,7 +169,7 @@ export async function receiptStandingAndLines(
             }) satisfies Required<RecordSaleLine>,
         )
     : [];
-  const lines = [...meal, ...deductions].sort((left, right) => left.lineNo - right.lineNo);
+  const lines = [...meal, ...deductions];
 
   const split = new Map<number, { rate: string; base: number; tax: number }>();
   for (const group of figures.flatMap((entry) => entry.vatBreakdown)) {
