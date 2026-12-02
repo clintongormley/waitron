@@ -50,7 +50,9 @@ async function mountDone(
 }
 
 const RESTART_EN =
-  "The box is restarting. Keep this page open. It will tell you when the box is back.";
+  "The box is restarting. This page is checking for it and will show Dashboard and Point of Sale here when it is back. Keep it open.";
+const RESTART_ES =
+  "El servidor se está reiniciando. Esta página lo está comprobando y mostrará aquí Panel y Punto de venta cuando vuelva. Mantenla abierta.";
 const READY_EN = "The box is ready. Open it here:";
 const readySetupRoute = () => Promise.reject({ code: "server.internal", status: 404 });
 const readyHealthResponse = () => Response.json({ ok: true, startedAt: "2026-12-02T12:00:00Z" });
@@ -189,7 +191,10 @@ describe("setup-done-screen", () => {
   it("offers Box while it needs attention and opens the apps after it is ready", async () => {
     const getStatus = vi.fn().mockRejectedValue(WAITING_CONFIRMED);
     const getBoxHealth = vi.fn().mockResolvedValue("needs-attention");
-    const el = await mountDone(getStatus, { api: apiWith(getStatus, { getBoxHealth }) });
+    const el = await mountDone(getStatus, {
+      api: apiWith(getStatus, { getBoxHealth }),
+      restored: "bucket",
+    });
     await vi.waitFor(() =>
       expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(CONFIRMED_EN),
     );
@@ -201,8 +206,9 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=link-dashboard]")).toBeNull();
     expect(q(el, "[data-test=link-till]")).toBeNull();
     expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
-      "The box is back. It cannot take sales yet. Open Box to see its status.",
+      "The box is back but cannot take sales yet. Open its page below to see why and what to do. This page keeps checking and will show Dashboard and Point of Sale once it can.",
     );
+    expect(q(el, 'a[href="/setup/trust"]')).not.toBeNull();
     getBoxHealth.mockResolvedValue("ready");
     await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
     expect(q(el, "[data-test=link-dashboard]")).not.toBeNull();
@@ -249,26 +255,51 @@ describe("setup-done-screen", () => {
   it("keeps checking after it says a restart is taking longer", async () => {
     const getStatus = vi.fn().mockResolvedValue({ provisioned: false });
     const el = await mountDone(getStatus, { lostAfterMs: 0 });
-    await vi.waitFor(() =>
-      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
-        "This is taking longer than usual. Keep this page open. It will keep checking.",
-      ),
-    );
+    const status = q(el, "[data-test=status]")!;
+    await vi.waitFor(() => expect(status.textContent).toContain("taking longer than usual"));
+    expect(status.textContent).toContain("Restoring a large backup can take several minutes.");
+    expect(status.querySelector("wt-spinner[decorative]")).not.toBeNull();
     expect(q(el, "[data-test=link-dashboard]")).toBeNull();
     getStatus.mockRejectedValue({ code: "server.internal", status: 404 });
     await vi.waitFor(() => expect(q(el, "[data-test=link-dashboard]")).not.toBeNull());
   });
 
-  it("links to the connection instructions on a restored box", async () => {
-    const el = await mountDone(() => new Promise(() => {}), { restored: "bucket" });
+  it("offers a way to check the box after ten minutes and keeps checking", async () => {
+    const getStatus = vi.fn().mockResolvedValue({ provisioned: false });
+    const el = await mountDone(getStatus, { lostAfterMs: 0 });
+    const status = q(el, "[data-test=status]")!;
+    const clock = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 600_000);
+    try {
+      await vi.waitFor(() =>
+        expect(status.textContent).toContain("Check that the box is switched on"),
+      );
+      expect(status.textContent).toContain(location.origin);
+      expect(q(el, "[data-test=link-server]")).toBeNull();
+      getStatus.mockImplementation(readySetupRoute);
+      await vi.waitFor(() => expect(status.textContent?.trim()).toBe(READY_EN));
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("keeps the connection instructions readable and links them only once the box answers", async () => {
+    const getStatus = vi.fn().mockResolvedValue({ provisioned: false });
+    const el = await mountDone(getStatus, { restored: "bucket" });
     const steps = q(el, "[data-test=device-steps]")!;
     expect(steps.textContent).toContain("How to reconnect your devices:");
-    expect(steps.querySelector('a[href="/setup/trust"]')?.getAttribute("target")).toBe("_blank");
+    expect(steps.textContent).toContain("/setup/trust");
+    expect(steps.querySelector('a[href="/setup/trust"]')).toBeNull();
+    getStatus.mockImplementation(readySetupRoute);
+    await vi.waitFor(() =>
+      expect(steps.querySelector('a[href="/setup/trust"]')?.getAttribute("target")).toBe("_blank"),
+    );
   });
 
   it("announces the restart on the provision/restore path", async () => {
     const el = await mountDone(() => new Promise(() => {}));
-    expect(el.shadowRoot!.textContent).toContain(RESTART_EN);
+    const status = q(el, "[role=status]")!;
+    expect(status.querySelector('wt-spinner[size="sm"][decorative]')).not.toBeNull();
+    expect(status.textContent).toContain(RESTART_EN);
   });
 
   it.each([
@@ -343,10 +374,7 @@ describe("setup-done-screen", () => {
       await vi.waitFor(() => expect(fail).toBeTypeOf("function"));
       const status = q(el, "[data-test=status]")!;
       expect(status.getAttribute("role")).toBe("status");
-      const waiting =
-        locale === "es-ES"
-          ? "El servidor se está reiniciando. Mantén esta página abierta. Te avisará cuando el servidor vuelva a estar disponible."
-          : RESTART_EN;
+      const waiting = locale === "es-ES" ? RESTART_ES : RESTART_EN;
       expect(status.textContent!.trim()).toBe(waiting);
       fail({ code: "server.internal" });
       const ready = locale === "es-ES" ? "El servidor está listo. Ábrelo desde aquí:" : READY_EN;
@@ -1345,9 +1373,7 @@ describe("setup-done-screen", () => {
     expect(q(el, "h1")!.textContent!.trim()).toBe("Configuración completada");
     expect(q(el, "[data-test=mode-indicator]")!.textContent!.trim()).toBe("Preparación");
     const text = el.shadowRoot!.textContent!.replace(/\s+/g, " ");
-    expect(text).toContain(
-      "El servidor se está reiniciando. Mantén esta página abierta. Te avisará cuando el servidor vuelva a estar disponible.",
-    );
+    expect(text).toContain(RESTART_ES);
     expect(q(el, "[data-test=link-dashboard]")).toBeNull();
     ready = true;
     await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());

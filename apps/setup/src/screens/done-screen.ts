@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-row.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-box.js";
+import "@waitron/ui/src/components/wt-spinner.js";
 import { helpLinkStyles, introStyles, statusStyles } from "../form-styles.js";
 import { modePill, modePillStyles } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
@@ -19,6 +20,8 @@ const HEADINGS = {
   archive: "done.heading_restored",
   cloud: "done.heading_restored",
 } as const;
+
+const EXTENDED_RESTART_MS = 10 * 60_000;
 
 /** The waiting app's answer; its `confirmed` says whether it holds a confirmation the start has not refused. */
 function waitingForClock(error: unknown): { confirmed: boolean } | undefined {
@@ -77,6 +80,9 @@ export class SetupDoneScreen extends LitElement {
       }
       .intro {
         margin: 0 0 var(--wt-space-4);
+      }
+      .restart-status {
+        overflow-wrap: anywhere;
       }
       .choices,
       wt-card {
@@ -224,7 +230,7 @@ export class SetupDoneScreen extends LitElement {
 
   @state() private needsAttention = false;
 
-  @state() private slowRestart = false;
+  @state() private restartWait?: "slow" | "extended";
 
   @state() private labelPrinted = false;
 
@@ -382,7 +388,9 @@ export class SetupDoneScreen extends LitElement {
     if (!this.isConnected) return;
     this.needsAttention = answer === "needs-attention";
     if (this.ready) return;
-    this.slowRestart = performance.now() - this.#openedAt >= this.lostAfterMs;
+    const elapsed = performance.now() - this.#openedAt;
+    if (elapsed >= EXTENDED_RESTART_MS) this.restartWait = "extended";
+    else if (elapsed >= this.lostAfterMs) this.restartWait = "slow";
     this.#timer = setTimeout(() => void this.#tick(), this.pollIntervalMs);
   }
 
@@ -655,6 +663,11 @@ export class SetupDoneScreen extends LitElement {
       : this.startFailed || this.needsAttention
         ? this.#serverLink()
         : nothing;
+    const status = this.#statusKey();
+    const checking =
+      status === "done.restarting" ||
+      status === "done.slow_restart" ||
+      status === "done.extended_restart";
     return html`
       <h1>${t(HEADINGS[this.restored ?? "none"])}</h1>
       ${
@@ -662,7 +675,10 @@ export class SetupDoneScreen extends LitElement {
           ? nothing
           : html`<div class="mode">${modePill(this.onboardingIntent, "mode-indicator")}</div>`
       }
-      <p class="intro" data-test="status" role="status">${t(this.#statusKey())}</p>
+      <p class="intro restart-status" data-test="status" role="status">
+        ${checking ? html`<wt-spinner decorative size="sm"></wt-spinner>` : nothing}
+        ${format(status, { address: location.origin })}
+      </p>
       ${
         this.cloudStaffEmailUnavailable
           ? html`<p class="status" data-test="cloud-staff-email-unavailable" role="status">
@@ -709,6 +725,7 @@ export class SetupDoneScreen extends LitElement {
     | "done.waiting_for_clock"
     | "done.clock_confirmed"
     | "done.needs_attention"
+    | "done.extended_restart"
     | "done.slow_restart"
     | "done.restarting" {
     if (this.ready) return "done.ready";
@@ -716,18 +733,21 @@ export class SetupDoneScreen extends LitElement {
     if (this.waitingForClock)
       return this.confirmed ? "done.clock_confirmed" : "done.waiting_for_clock";
     if (this.needsAttention) return "done.needs_attention";
-    return this.slowRestart ? "done.slow_restart" : "done.restarting";
+    if (this.restartWait === "extended") return "done.extended_restart";
+    return this.restartWait === "slow" ? "done.slow_restart" : "done.restarting";
   }
 
   #deviceSteps(): TemplateResult {
     const [before, after] = t("done.devices.ip").split("{trust}");
+    const trust =
+      this.ready || this.needsAttention
+        ? html`<a href="/setup/trust" target="_blank" rel="noopener">/setup/trust</a>`
+        : "/setup/trust";
     return html`<wt-card data-test="device-steps">
       <h2 class="card-heading">${t("done.devices.intro")}</h2>
       <ul>
         <li>${t("done.devices.local")}</li>
-        <li>
-          ${before}<a href="/setup/trust" target="_blank" rel="noopener">/setup/trust</a>${after}
-        </li>
+        <li>${before}${trust}${after}</li>
         <li>${t("done.devices.print_agent")}</li>
       </ul>
     </wt-card>`;

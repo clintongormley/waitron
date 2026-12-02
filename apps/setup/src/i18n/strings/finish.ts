@@ -41,10 +41,13 @@ export const finishEn = {
   "done.heading_rebuilt": "Rebuilt from your backup",
   "done.heading_restored": "Restored from your backup",
   "done.restarting":
-    "The box is restarting. Keep this page open. It will tell you when the box is back.",
+    "The box is restarting. This page is checking for it and will show Dashboard and Point of Sale here when it is back. Keep it open.",
   "done.slow_restart":
-    "This is taking longer than usual. Keep this page open. It will keep checking.",
-  "done.needs_attention": "The box is back. It cannot take sales yet. Open Box to see its status.",
+    "This is taking longer than usual. Restoring a large backup can take several minutes. Keep this page open so it can keep checking.",
+  "done.extended_restart":
+    "Check that the box is switched on and connected to the network. Then open {address} in a new tab. This page will keep checking.",
+  "done.needs_attention":
+    "The box is back but cannot take sales yet. Open its page below to see why and what to do. This page keeps checking and will show Dashboard and Point of Sale once it can.",
   "done.ready": "The box is ready. Open it here:",
   "done.start_failed": "The box did not start. Open it to see what went wrong and what you can do:",
   "done.waiting_for_clock":
@@ -163,11 +166,13 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.heading_rebuilt": "Reconstruido desde tu copia de seguridad",
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
   "done.restarting":
-    "El servidor se está reiniciando. Mantén esta página abierta. Te avisará cuando el servidor vuelva a estar disponible.",
+    "El servidor se está reiniciando. Esta página lo está comprobando y mostrará aquí Panel y Punto de venta cuando vuelva. Mantenla abierta.",
   "done.slow_restart":
-    "Está tardando más de lo habitual. Mantén esta página abierta. Seguirá comprobándolo.",
+    "Está tardando más de lo habitual. Restaurar una copia de seguridad grande puede llevar varios minutos. Mantén esta página abierta para que siga comprobándolo.",
+  "done.extended_restart":
+    "Comprueba que el servidor esté encendido y conectado a la red. Luego abre {address} en otra pestaña. Esta página seguirá comprobándolo.",
   "done.needs_attention":
-    "El servidor vuelve a estar disponible. Todavía no puede cobrar. Abre Servidor para ver su estado.",
+    "El servidor vuelve a estar disponible, pero todavía no puede cobrar. Abre su página aquí abajo para ver por qué y qué hacer. Esta página sigue comprobándolo y mostrará Panel y Punto de venta cuando pueda.",
   "done.ready": "El servidor está listo. Ábrelo desde aquí:",
   "done.start_failed":
     "El servidor no ha arrancado. Ábrelo para ver qué ha fallado y qué puedes hacer:",
@@ -290,11 +295,13 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.heading_rebuilt": "Reconstruït des de la còpia de seguretat",
   "done.heading_restored": "Restaurat des de la còpia de seguretat",
   "done.restarting":
-    "El servidor es reinicia. Mantén aquesta pàgina oberta. T’avisarà quan el servidor torni a estar disponible.",
+    "El servidor es reinicia. Aquesta pàgina ho està comprovant i mostrarà aquí Tauler i Punt de venda quan torni a estar disponible. Mantén-la oberta.",
   "done.slow_restart":
-    "Està trigant més del que és habitual. Mantén aquesta pàgina oberta. Ho continuarà comprovant.",
+    "Està trigant més del que és habitual. Restaurar una còpia de seguretat gran pot trigar uns quants minuts. Mantén aquesta pàgina oberta perquè ho continuï comprovant.",
+  "done.extended_restart":
+    "Comprova que el servidor estigui encès i connectat a la xarxa. Després obre {address} en una altra pestanya. Aquesta pàgina ho continuarà comprovant.",
   "done.needs_attention":
-    "El servidor torna a estar disponible. Encara no pot cobrar. Obre Servidor per veure’n l’estat.",
+    "El servidor torna a estar disponible, però encara no pot cobrar. Obre’n la pàgina de sota per veure per què i què pots fer. Aquesta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es pugui cobrar.",
   "done.ready": "El servidor està a punt. Obre’l aquí:",
   "done.start_failed":
     "El servidor no s’ha iniciat. Obre’l per veure què ha passat i què pots fer:",
@@ -402,11 +409,13 @@ export const finishValencia = {
     "No s’ha pogut confirmar el correu del personal de Waitron Cloud. Quan el servidor estiga a punt, tria Configura el servidor de correu. Per a tornar a provar Cloud, tria Activa el correu del personal de Cloud i després Comprova el correu del personal de Cloud.",
   "done.cloud_staff_email_link": "Obri Sistema → Correu",
   "done.restarting":
-    "El servidor es reinicia. Mantín esta pàgina oberta. T’avisarà quan el servidor torne a estar disponible.",
+    "El servidor es reinicia. Esta pàgina ho està comprovant i mostrarà ací Tauler i Punt de venda quan torne a estar disponible. Mantín-la oberta.",
   "done.slow_restart":
-    "Està tardant més del que és habitual. Mantín esta pàgina oberta. Ho continuarà comprovant.",
+    "Està tardant més del que és habitual. Restaurar una còpia de seguretat gran pot tardar uns quants minuts. Mantín esta pàgina oberta perquè ho continue comprovant.",
+  "done.extended_restart":
+    "Comprova que el servidor estiga encés i connectat a la xarxa. Després obri {address} en una altra pestanya. Esta pàgina ho continuarà comprovant.",
   "done.needs_attention":
-    "El servidor torna a estar disponible. Encara no pot cobrar. Obri Servidor per a vore’n l’estat.",
+    "El servidor torna a estar disponible, però encara no pot cobrar. Obri’n la pàgina de baix per a vore per què i què pots fer. Esta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es puga cobrar.",
   "done.ready": "El servidor està a punt. Obri’l ací:",
   "done.start_failed":
     "El servidor no s’ha iniciat. Obri’l per a vore què ha passat i què pots fer:",
