@@ -40,7 +40,6 @@
   "apps/till/src/widgets/basket.ts": 1250,
   "apps/till/src/widgets/bill-pay-dialog.ts": 2500,
   "apps/till/src/widgets/modifier-picker.ts": 1250,
-  "apps/till/src/widgets/station-queue.ts": 1500,
   "apps/till/src/widgets/tender-pay.ts": 1750,
   "apps/till/src/widgets/till-shell.ts": 1750,
   "packages/adjustments/src/dashboard/adjustment-report-screen.ts": 1250,

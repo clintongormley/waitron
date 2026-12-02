@@ -784,7 +784,7 @@ ring's pulse, which dims it to `--wt-color-danger-pulse-dim` or `--wt-color-warn
 half-way, at full opacity — in dark, toward grey, not to the card;
 `packages/ui/src/floor-ring.ts` holds the floor rings' keyframes. A forgotten card on the station
 screen keeps its own keyframe, reads the fast duration and dims its band and outline to
-`--wt-color-danger-pulse-dim` half-way (`station-queue.ts`); the pass's forgotten flash keeps its own
+`--wt-color-danger-pulse-dim` half-way (`station-queue-styles.ts`); the pass's forgotten flash keeps its own
 keyframe and reads the fast duration. The Ready bar's warning edge (`till-floor-screen.ts`)
 reads the slow duration and dims to `--wt-color-warning-pulse-dim`.
 
@@ -7212,7 +7212,7 @@ the status line's words, and the narrowing applies once the person leaves the ta
 
 A dish sent after its period ended, once the station agreed, carries "After {period} — agreed"
 (`station.after_period`) in a warning chip: `--wt-color-warning` with `--wt-color-on-warning` text,
-bold, the printing-problem chip's style (`.after-period`, `apps/till/src/widgets/station-queue.ts`).
+bold, the printing-problem chip's style (`.after-period`, `apps/till/src/widgets/station-queue-styles.ts`).
 A dish sent after its period without asking anyone (a saved counter bill paid, a bill moved to a
 table, a party finished or collected, a table split) carries "After {period}"
 (`station.after_period_unasked`) in the same chip, and the ticket prints `** AFTER {PERIOD} **`. A
@@ -7562,9 +7562,11 @@ sub-heads only when the card has more than one course), and each bill's "Also on
 Collect and Reprint where they apply, each naming its bill's number when the card merges bills (`#card`, `apps/till/src/widgets/station-queue.ts`). Its age band
 is a top border one `--wt-space-1` thick: `--wt-color-success` fresh, `--wt-color-warning` warm,
 and for overdue and forgotten the whole border in `--wt-color-danger`; a forgotten card pulses
-unless reduced motion is asked for (the `flash` class and the `@media` rule), and a card with no
-fired dish is dashed in `--wt-color-field-line`, with no band and no minutes (`station-queue.ts`). A dish tap in "One item at a
-time" moves that dish; in "Whole ticket at once" it moves the card's fired dishes at the tapped
+unless reduced motion is asked for (the `flash` class and the `@media` rule in
+`station-queue-styles.ts`), and a card with no fired dish is dashed in `--wt-color-field-line`
+(`station-queue-styles.ts`), with no band and no minutes (`station-queue.ts`).
+A dish tap in "One item at a time" moves that dish; in "Whole ticket at once" it moves the card's
+fired dishes at the tapped
 dish's stage; the heading is a `<button>` only while the card has a fired dish not Ready, and its
 tap moves the card's fired dishes at the least advanced such stage, never a dish further on
 (`headingStage`, `dishesAt`, `kitchen-cards.ts`); the screen sends each dish's own advance in turn, in the order the card draws them
