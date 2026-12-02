@@ -2177,6 +2177,8 @@ export const en = {
   "table.bill_gone": "{gone} is no longer at this table. Now showing {shown}.",
   "table.bill_gone_unnumbered": "That bill is no longer at this table. Now showing {shown}.",
   "table.bill_credited": "Receipt cancelled and the bill reopened. The dishes are on {shown}.",
+  "table.bill_credited_full":
+    "Invoice to {customer} cancelled with a corrective invoice and the bill reopened. The dishes are on {shown}.",
   "table.bill_position": "{position} of {count}",
   "table.unsent_bill": "{bill} unsent",
   "table.unsent_bills": "{n} bills unsent",
@@ -5282,6 +5284,8 @@ export const es: Record<StringKey, string> = {
   "table.bill_gone": "{gone} ya no está en esta mesa. Ahora se muestra {shown}.",
   "table.bill_gone_unnumbered": "Esa cuenta ya no está en esta mesa. Ahora se muestra {shown}.",
   "table.bill_credited": "Ticket anulado y cuenta reabierta. Los platos están en {shown}.",
+  "table.bill_credited_full":
+    "Factura a {customer} anulada con una factura rectificativa y cuenta reabierta. Los platos están en {shown}.",
   "table.bill_position": "{position} de {count}",
   "table.unsent_bill": "{bill} sin enviar",
   "table.unsent_bills": "{n} cuentas sin enviar",

@@ -10,6 +10,7 @@ import {
   type PayItemsInvoice,
 } from "../state/pay-for-items.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
+import { billLabel } from "../state/bill-state.js";
 import { t } from "../i18n/t.js";
 import { renderInvoiceDetails } from "./invoice-details-view.js";
 
@@ -26,13 +27,16 @@ export interface PayItemsInvoiceDeps {
   handheld(): boolean;
   deviceId(): string | undefined;
   panelInset(open: BillPaying): number;
-  billName(open: BillPaying): string;
   focusPay(): void;
 }
 
-interface Open {
+/** The Pay window and the bill it was on when Change was pressed. */
+interface Asked {
   payId: number;
   billId: string;
+}
+
+interface Open extends Asked {
   billName: string;
   options: InvoiceDeliveryOptions | null;
 }
@@ -45,7 +49,8 @@ interface Open {
 export class PayItemsInvoiceFlow {
   readonly #deps: PayItemsInvoiceDeps;
   #open: Open | null = null;
-  #asking: number | null = null;
+  /** The latest Change's options read, while its answer may still open the screen. */
+  #asking: Asked | null = null;
 
   constructor(deps: PayItemsInvoiceDeps) {
     this.#deps = deps;
@@ -72,9 +77,15 @@ export class PayItemsInvoiceFlow {
     );
   }
 
-  #choose(payId: number, chosen: ItemsInvoice): void {
+  /** The Pay window now, while it is still the one `asked` names and on the same bill. */
+  #still(asked: Asked): BillPaying | null {
     const now = this.#deps.paying();
-    if (now?.id !== payId) return;
+    return now?.id === asked.payId && now.billId === asked.billId ? now : null;
+  }
+
+  #choose(asked: Asked, chosen: ItemsInvoice): void {
+    const now = this.#still(asked);
+    if (now === null) return;
     const next = { ...now };
     const kept = itemsInvoiceChosen(this.#bill(now), chosen);
     if (kept === undefined) delete next.itemsInvoice;
@@ -84,26 +95,27 @@ export class PayItemsInvoiceFlow {
 
   receiptInstead(open: BillPaying): void {
     if (open.busy || this.lineFor(open) === null) return;
-    this.#choose(open.id, { invoiceType: "F2" });
+    this.#asking = null;
+    this.#choose({ payId: open.id, billId: open.billId }, { invoiceType: "F2" });
     this.#deps.focusPay();
   }
 
   async change(open: BillPaying): Promise<void> {
     if (open.busy || this.lineFor(open) === null) return;
-    this.#asking = open.id;
+    const asked = { payId: open.id, billId: open.billId };
+    this.#asking = asked;
     const options = await this.#deps.readOptions(open.billId);
-    if (this.#asking !== open.id || this.#deps.paying()?.id !== open.id) return;
+    const now = this.#still(asked);
+    const bill = now === null ? undefined : this.#bill(now);
+    if (this.#asking !== asked || now?.busy !== false || bill === undefined) return;
     this.#asking = null;
-    this.#open = {
-      payId: open.id,
-      billId: open.billId,
-      billName: this.#deps.billName(open),
-      options,
-    };
+    this.#open = { ...asked, billName: billLabel(bill), options };
     this.#deps.host.requestUpdate();
   }
 
-  /** Drops the screen and an options read still out, as closing Pay or a sign-out must. */
+  /** Drops the screen and an options read still out, as a sign-out or the start of a payment must;
+   * a closed or replaced Pay window, or one moved to another bill, hides the screen because
+   * `render` matches its id and bill. */
   close(): void {
     this.#open = null;
     this.#asking = null;
@@ -117,8 +129,8 @@ export class PayItemsInvoiceFlow {
 
   render() {
     const open = this.#open;
-    const paying = this.#deps.paying();
-    if (open === null || paying?.id !== open.payId) return nothing;
+    const paying = open === null ? null : this.#still(open);
+    if (open === null || paying === null) return nothing;
     const shown = this.#bill(paying);
     const chosen = paying.itemsInvoice;
     const full =
@@ -147,13 +159,13 @@ export class PayItemsInvoiceFlow {
       deviceId: this.#deps.deviceId(),
       saveLabel: t("bill_pay.items_invoice_save"),
       simplified: () => {
-        this.#choose(open.payId, { invoiceType: "F2" });
+        this.#choose(open, { invoiceType: "F2" });
         this.#leave();
       },
       edited: () => undefined,
       confirmed: (detail, screen) => {
         const complete = screen.writeCompletion();
-        this.#choose(open.payId, {
+        this.#choose(open, {
           invoiceType: "F1",
           recipient: detail.recipient,
           ...(detail.delivery === undefined ? {} : { delivery: detail.delivery }),

@@ -817,3 +817,86 @@ describe("till-invoice-details-screen going back to a receipt", () => {
     expect([asked[0]!.bubbles, asked[0]!.composed]).toEqual([true, true]);
   });
 });
+
+describe("till-invoice-details-screen's saved email and a different customer", () => {
+  const opened = {
+    taxId: "12345678Z",
+    legalName: "Ana Garcia",
+    address: "1 Main Street, 28013 Madrid, Madrid",
+    countryCode: "ES",
+  };
+  const savedEmail = { medium: "email", recipient: "ana@example.com" } as const;
+  const emailValue = (el: TillInvoiceDetailsScreen) =>
+    named<HTMLElementTagNameMap["wt-input"]>(el, "email")!.value;
+
+  it("empties the opened customer's email once the tax number names someone else, and gives it back for the opened customer", async () => {
+    const el = await mount({
+      deliveryOptions: officeAndEmail,
+      staged: true,
+      savedRecipient: opened,
+      savedDelivery: savedEmail,
+    });
+    const sent = confirmations(el);
+    expect(emailValue(el)).toBe("ana@example.com");
+
+    await type(el, "taxId", "87654321X");
+    expect(emailValue(el)).toBe("");
+    saveButton(el).click();
+    await el.updateComplete;
+    expect(sent).toEqual([]);
+
+    await type(el, "taxId", "12345678Z");
+    expect(emailValue(el)).toBe("ana@example.com");
+
+    await choose(el, "identifierType", "passport");
+    await choose(el, "identifierCountryCode", "FR");
+    expect(emailValue(el)).toBe("");
+    await type(el, "email", "billing@example.org");
+    saveButton(el).click();
+    await el.updateComplete;
+    expect(sent.map((detail) => detail.delivery)).toEqual([
+      { medium: "email", recipient: "billing@example.org" },
+    ]);
+  });
+
+  it("keeps an email typed on this visit when the customer changes", async () => {
+    const el = await mount({
+      deliveryOptions: officeAndEmail,
+      staged: true,
+      savedRecipient: opened,
+      savedDelivery: savedEmail,
+    });
+    const sent = confirmations(el);
+    await type(el, "email", "accounts@example.org");
+    await type(el, "taxId", "87654321X");
+    expect(emailValue(el)).toBe("accounts@example.org");
+    saveButton(el).click();
+    await el.updateComplete;
+    expect(sent.map((detail) => detail.delivery)).toEqual([
+      { medium: "email", recipient: "accounts@example.org" },
+    ]);
+  });
+
+  it("sends a saved email it cannot offer only to the opened customer: another one starts where an unsaved invoice would", async () => {
+    const el = await mount({
+      deliveryOptions: office,
+      staged: true,
+      savedRecipient: opened,
+      savedDelivery: savedEmail,
+    });
+    const sent = confirmations(el);
+    const printer = () => named<HTMLElementTagNameMap["wt-combobox"]>(el, "printer")!;
+    expect(printer().value).toBe("saved");
+
+    await type(el, "taxId", "87654321X");
+    expect(printer().value).toBe("a4");
+    saveButton(el).click();
+    await el.updateComplete;
+    expect(sent.map((detail) => detail.delivery)).toEqual([
+      { medium: "a4", pagePrinterId: "pp-1" },
+    ]);
+
+    await type(el, "taxId", "12345678Z");
+    expect(printer().value).toBe("saved");
+  });
+});

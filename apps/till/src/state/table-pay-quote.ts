@@ -44,6 +44,11 @@ export interface BillPaying extends PayingOrder {
   busy: boolean;
 }
 
+/** Pay drawn as its full-screen view, with the device sheet: a table's, or the Counter's Pay panel. */
+export function quietPayOf(open: BillPaying): boolean {
+  return open.surface === "table" || open.counterPayPanel === true;
+}
+
 export interface TablePayQuoteRequest {
   context: string;
   asked: PayDialog.PayRequest;

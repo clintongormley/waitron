@@ -24,7 +24,7 @@ import type { PayInvoice } from "../widgets/pay-invoice-line.js";
 import { counterBillEdit } from "./bill-edit.js";
 import { moneyPlus, paymentAsk, type Confirmation, type PayChoice } from "./bill-payment.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
-import { payInvoiceOf } from "./pay-invoice-choice.js";
+import { payInvoiceDeliveryOf } from "./pay-invoice-choice.js";
 
 /** What Pay for items sends beyond a bill payment's confirmation, fixed when the waiter confirms:
  * the server's retry fingerprint reads all of it, so a resend after no answer sends the same. */
@@ -98,13 +98,8 @@ export function payItemsInvoiceOf(
     shown.invoiceType === "F2"
       ? null
       : {
-          ...payInvoiceOf(
-            { legalName: shown.recipient.legalName, delivery: shown.delivery },
-            equipment,
-            null,
-            null,
-            printsReceipts,
-          )!,
+          name: shown.recipient.legalName,
+          delivery: payInvoiceDeliveryOf(shown.delivery, equipment, printsReceipts),
           receiptAllowed: true,
         };
   return chosen === undefined ? { line } : { line, invoice: chosen };

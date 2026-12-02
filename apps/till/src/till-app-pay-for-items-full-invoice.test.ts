@@ -67,6 +67,89 @@ const paid: ItemPaymentResult = {
   sourceBalance: balanceOf({ total: "108.00", outstanding: "108.00" }),
 };
 
+/** wo-4 once Pay for items credited it, and wo-5, the bill it was reopened as. */
+const credited = billOf({
+  ...printedFullInvoice,
+  billNumber: null,
+  status: "abandoned",
+  correctives: ["R-1/4"],
+  outstanding: "0.00",
+});
+const reopenedBill = billOf({
+  workingOrderId: "wo-5",
+  billNumber: 2,
+  invoiceType: "F1",
+  recipient: customer,
+  reopenedFrom: "wo-4",
+  itemsStartAsFullInvoice: true,
+});
+
+/** A reader card's answer on the items' bill wo-9, the table's bill left as `source`. */
+function readerAnswer(outcome: "timeout" | "declined", source: string): ItemPaymentResult {
+  return {
+    billId: "wo-9",
+    payment: {
+      ...takenOf(
+        {
+          method: "card",
+          entry: "reader",
+          applied: "12.00",
+          tendered: null,
+          change: null,
+          state: outcome === "timeout" ? "pending" : "failed",
+        },
+        outcome === "timeout"
+          ? { workingOrderId: "wo-9", total: "12.00", reserved: "12.00", outstanding: "0.00" }
+          : { workingOrderId: "wo-9", status: "abandoned", outstanding: "0.00" },
+      ),
+      outcome,
+    },
+    sourceBalance: balanceOf({ workingOrderId: source }),
+  };
+}
+
+/** A till with one reader, whose Pay for items answers `answer()`. */
+function readerCard(answer: () => ItemPaymentResult) {
+  const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra" };
+  return {
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      fullInvoices: true,
+      cardProvider: "stripe_terminal",
+      capabilities: ["print-receipt", "integrated-card-payment"] as CapabilityFlag[],
+      activeReaders: [{ ...reader, provider: "stripe_terminal" }],
+      defaultReaderId: reader.id,
+    }),
+    getDeviceEquipment: vi
+      .fn()
+      .mockResolvedValue(
+        equipmentWith(equipmentItem(reader.id, reader.name, { provider: "stripe" })),
+      ),
+    previewItemPayment: vi
+      .fn()
+      .mockResolvedValue({ total: "12.00", applied: "12.00", tip: "0.00", change: null }),
+    payForItems: vi.fn(async () => answer()),
+  };
+}
+
+async function receiptInsteadByCard(el: TillApp) {
+  await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeTruthy());
+  payInvoiceLine(el)!.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!.click();
+  await flush(el);
+  await choosePayMethod(el, "card");
+  await takeBillPaymentFromDialog(el);
+  await flush(el, 6);
+}
+
+/** Options for Change, read only once `release` is called. */
+function heldOptions(options: Record<string, unknown> = { printers: [] }) {
+  let release!: () => void;
+  const read = new Promise<Record<string, unknown>>((resolve) => {
+    release = () => resolve(options);
+  });
+  return { getInvoiceDeliveryOptions: vi.fn(() => read), release: () => release() };
+}
+
 async function payForTarta(
   bills: PartyBill[] | (() => PartyBill[]) = [printedFullInvoice],
   overrides: Record<string, unknown> = {},
@@ -262,76 +345,18 @@ describe("till-app: Pay for items on a printed full invoice", () => {
   /** Receipt instead, then a reader card on the printed full invoice wo-4 answered `outcome`, which
    * moves the window to wo-5, the bill wo-4 was reopened as. */
   async function readerCardOnPrinted(outcome: "timeout" | "declined") {
-    const reader = { id: "5b1c3a52-0000-4000-8000-000000000001", name: "Barra" };
     let paid = false;
-    const answer: ItemPaymentResult = {
-      billId: "wo-9",
-      payment: {
-        ...takenOf(
-          {
-            method: "card",
-            entry: "reader",
-            applied: "12.00",
-            tendered: null,
-            change: null,
-            state: outcome === "timeout" ? "pending" : "failed",
-          },
-          outcome === "timeout"
-            ? { workingOrderId: "wo-9", total: "12.00", reserved: "12.00", outstanding: "0.00" }
-            : { workingOrderId: "wo-9", status: "abandoned", outstanding: "0.00" },
-        ),
-        outcome,
-      },
-      // The draft fixture serves wo-5, so it stands for the reopened bill.
-      sourceBalance: balanceOf({ workingOrderId: "wo-5" }),
-    };
-    const credited = billOf({
-      ...printedFullInvoice,
-      billNumber: null,
-      status: "abandoned",
-      correctives: ["R-1/4"],
-      outstanding: "0.00",
-    });
-    const reopenedBill = billOf({
-      workingOrderId: "wo-5",
-      billNumber: 2,
-      invoiceType: "F1",
-      recipient: customer,
-      reopenedFrom: "wo-4",
-      itemsStartAsFullInvoice: true,
-    });
+    // The draft fixture serves wo-5, so it stands for the reopened bill.
+    const answer = readerAnswer(outcome, "wo-5");
     const opened = await payForTarta(
       () => (paid ? [credited, reopenedBill] : [printedFullInvoice]),
-      {
-        getTill: vi.fn().mockResolvedValue({
-          ...till,
-          fullInvoices: true,
-          cardProvider: "stripe_terminal",
-          capabilities: ["print-receipt", "integrated-card-payment"] as CapabilityFlag[],
-          activeReaders: [{ ...reader, provider: "stripe_terminal" }],
-          defaultReaderId: reader.id,
-        }),
-        getDeviceEquipment: vi
-          .fn()
-          .mockResolvedValue(
-            equipmentWith(equipmentItem(reader.id, reader.name, { provider: "stripe" })),
-          ),
-        previewItemPayment: vi
-          .fn()
-          .mockResolvedValue({ total: "12.00", applied: "12.00", tip: "0.00", change: null }),
-        payForItems: vi.fn(async () => {
-          paid = true;
-          return answer;
-        }),
-      },
+      readerCard(() => {
+        paid = true;
+        return answer;
+      }),
     );
     const { el, api } = opened;
-    await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeTruthy());
-    payInvoiceLine(el)!.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!.click();
-    await flush(el);
-    await choosePayMethod(el, "card");
-    await takeBillPaymentFromDialog(el);
-    await flush(el, 6);
+    await receiptInsteadByCard(el);
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
       invoice: { invoiceType: "F2" },
     });
@@ -351,6 +376,153 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       expect(vi.mocked(api.payForItems).mock.calls[1]![1]).not.toHaveProperty("invoice");
     },
   );
+
+  it.each([
+    [
+      "en",
+      (): string =>
+        "Invoice to Example Trading SL cancelled with a corrective invoice and the bill reopened. The dishes are on Bill 2.",
+    ],
+    [
+      "es",
+      (): string =>
+        fillIn(t("table.bill_credited_full"), {
+          customer: "Example Trading SL",
+          shown: "Cuenta 2",
+        }),
+    ],
+  ] as const)(
+    "says in %s that the printed full invoice was cancelled with a corrective invoice",
+    async (locale, expected) => {
+      const { el } = await readerCardOnPrinted("declined");
+      setLocale(locale);
+      await flush(el);
+      const words = expected();
+      const order = tableOrder(el);
+      await order.updateComplete;
+      expect(text(order.shadowRoot!.querySelector("[data-bill-gone]"))).toBe(words);
+      expect(text(inDialog(el, "[data-pay-credited]"))).toBe(words);
+    },
+  );
+
+  it("a declined reader card on a bill already reopened leaves no choice for the next guest", async () => {
+    const reopenedHere = billOf({
+      workingOrderId: "wo-4",
+      invoiceType: "F1",
+      recipient: customer,
+      reopenedFrom: "wo-1",
+      itemsStartAsFullInvoice: true,
+    });
+    const { el, api } = await payForTarta([reopenedHere], {
+      getBillBalance: vi.fn().mockResolvedValue(balanceOf({ status: "open" })),
+      ...readerCard(() => readerAnswer("declined", "wo-4")),
+    });
+    await receiptInsteadByCard(el);
+    expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
+      invoice: { invoiceType: "F2" },
+    });
+    expect(tableOrder(el).orderId).toBe("wo-4");
+    await pressPayDish(el, 3);
+    await takeBillPaymentFromDialog(el);
+    await flush(el, 6);
+    expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![0]).toBe("wo-4");
+    expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![1]).not.toHaveProperty("invoice");
+    expect(vi.mocked(api.payForItems).mock.calls[1]![1]).not.toHaveProperty("invoice");
+  });
+
+  const pressChange = async (el: TillApp) => {
+    await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeTruthy());
+    payInvoiceLine(el)!.shadowRoot!.querySelector<HTMLElement>("[data-change-invoice]")!.click();
+    await flush(el);
+  };
+
+  it("Change's options, read after a payment moved Pay to the reopened bill, open nothing", async () => {
+    let paidNow = false;
+    const held = heldOptions();
+    const { el, api } = await payForTarta(
+      () => (paidNow ? [credited, reopenedBill] : [printedFullInvoice]),
+      {
+        getInvoiceDeliveryOptions: held.getInvoiceDeliveryOptions,
+        payForItems: vi.fn(async () => {
+          paidNow = true;
+          return { ...paid, sourceBalance: balanceOf({ workingOrderId: "wo-5" }) };
+        }),
+      },
+    );
+    await pressChange(el);
+    expect(vi.mocked(api.getInvoiceDeliveryOptions).mock.calls.at(-1)![0]).toBe("wo-4");
+    await payCash(el);
+    await flush(el, 6);
+    expect(tableOrder(el).orderId).toBe("wo-5");
+    held.release();
+    await flush(el, 6);
+    expect(invoiceScreen(el)).toBeNull();
+  });
+
+  it("Change's options, read after a payment on the same bill, open nothing", async () => {
+    const held = heldOptions();
+    const { el, api } = await payForTarta([printedFullInvoice], {
+      getInvoiceDeliveryOptions: held.getInvoiceDeliveryOptions,
+    });
+    await pressChange(el);
+    await payCash(el);
+    await flush(el, 6);
+    expect(api.payForItems).toHaveBeenCalledOnce();
+    expect(tableOrder(el).orderId).toBe("wo-4");
+    held.release();
+    await flush(el, 6);
+    expect(invoiceScreen(el)).toBeNull();
+  });
+
+  it("Change's options, read after Receipt instead, open nothing and leave the receipt", async () => {
+    const held = heldOptions();
+    const { el, api } = await payForTarta([printedFullInvoice], {
+      getInvoiceDeliveryOptions: held.getInvoiceDeliveryOptions,
+    });
+    await pressChange(el);
+    payInvoiceLine(el)!.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeNull());
+    held.release();
+    await flush(el, 6);
+    expect(invoiceScreen(el)).toBeNull();
+    await payCash(el);
+    expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
+      invoice: { invoiceType: "F2" },
+    });
+  });
+
+  it("Change to another customer does not send their invoice to the printed invoice's email", async () => {
+    const emailed = billOf({
+      ...printedFullInvoice,
+      invoiceDelivery: { medium: "email", recipient: "accounts@example.com" },
+    });
+    const { el, api } = await payForTarta([emailed], {
+      getInvoiceDeliveryOptions: vi
+        .fn()
+        .mockResolvedValue({ printers: [], emailAvailable: true, emailNeedsReceiptContact: false }),
+    });
+    const form = await openChange(el);
+    const email = () =>
+      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=email]")!;
+    expect(email().value).toBe("accounts@example.com");
+    await fill(form, SPANISH_CUSTOMER);
+    await form.updateComplete;
+    expect(email().value).toBe("");
+    await useFullInvoice(el, form);
+    expect(invoiceScreen(el)).not.toBeNull();
+    await fill(form, { email: "guest@example.org" });
+    await useFullInvoice(el, form);
+    await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
+    await payCash(el);
+    expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
+      invoice: {
+        invoiceType: "F1",
+        recipient: expect.objectContaining({ taxId: "12345678Z" }),
+        delivery: { medium: "email", recipient: "guest@example.org" },
+      },
+    });
+  });
 
   it.each(["en", "es"] as const)(
     "the confirm step says in %s that a corrective invoice cancels the printed full invoice",
