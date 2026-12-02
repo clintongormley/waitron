@@ -5,6 +5,10 @@ import type { SplitEquallyStartDetail } from "./split-equally.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { PaidShare, ShareRun } from "../state/share-run.js";
+import type { TillNavigation } from "../till-navigation.js";
+
+export const PEOPLE = /^[1-9]\d{0,2}$/;
+export type TablePayHistory = Pick<TillNavigation, "enterSplit" | "leaveSplit" | "startShare">;
 
 /** What Split equally shows is read from these afresh at every render: the run is the one record
  * of who has paid. */
@@ -42,11 +46,10 @@ export class SplitOpening {
   #kept: number | null;
   readonly #from: string;
 
-  /** `stillToPay` is the share's count already chosen, null when none is to be kept. */
-  constructor(source: () => SplitSource, stillToPay: number | null) {
+  constructor(source: () => SplitSource, keptPeople: string) {
     this.#source = source;
     const now = source();
-    this.#kept = stillToPay === null ? null : stillToPay + now.run.paidCount;
+    this.#kept = PEOPLE.test(keptPeople) ? Number(keptPeople) + now.run.paidCount : null;
     this.#from = startsFrom(shown(now));
   }
 
@@ -74,6 +77,7 @@ async function focusIn(host: ReactiveElement, ...selectors: string[]): Promise<v
 }
 
 const SHARE_WAY = '[data-quiet-pay-way="share"], input[name="way"][value="share"]';
+export const focusPayWay = (host: ReactiveElement): void => void focusIn(host, SHARE_WAY);
 
 export function splitEquallyScreen(
   host: ReactiveElement,
@@ -81,6 +85,7 @@ export function splitEquallyScreen(
   billName: string,
   back: () => void,
   start: (detail: SplitEquallyStartDetail) => void,
+  history?: TablePayHistory,
 ): TemplateResult {
   const now = opening.now();
   return html`<till-split-equally
@@ -92,11 +97,11 @@ export function splitEquallyScreen(
     .paid=${now.paid}
     @split-equally-back=${(event: Event) => {
       event.stopPropagation();
-      back();
-      void focusIn(host, SHARE_WAY);
+      if (!history?.leaveSplit()) back();
     }}
     @split-equally-start=${(event: CustomEvent<SplitEquallyStartDetail>) => {
       event.stopPropagation();
+      history?.startShare();
       start(event.detail);
       void focusIn(host, "[data-quiet-pay] wt-top-bar", SHARE_WAY);
     }}

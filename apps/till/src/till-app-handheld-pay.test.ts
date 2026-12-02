@@ -207,6 +207,12 @@ const FOURTH_READER = equipmentItem("c45f83b1-3333-4333-8333-333333333333", "Lec
 const MARC = { deviceId: "d2", deviceName: "Móvil 2", personName: "Marc" };
 const presented = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillPresentedPayDialog>("till-presented-pay-dialog");
+async function closePresentedPay(el: TillApp): Promise<void> {
+  emit(presented(el)!, "presented-pay-close");
+  await expect.poll(() => presented(el)).toBeNull();
+  await flush(el);
+}
+
 const inPresented = (el: TillApp, selector: string) =>
   presented(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
 /** The open pay sheet's devices: Pay's device sheet on a bill, the folded row on a presented bill.
@@ -306,6 +312,79 @@ describe("till-app: paying a table from a handheld", () => {
     } finally {
       go.mockRestore();
     }
+  });
+
+  it("browser Forward past a closed Pay step returns to the bill", async () => {
+    const { el } = await mountApp(onPhone());
+    const order = await openPhoneTable(el);
+    const billPath = location.pathname;
+    await pressPaySheet(el, order);
+    history.back();
+    await expect.poll(() => dialog(el)).toBeNull();
+
+    const replace = vi.spyOn(history, "replaceState");
+    try {
+      history.forward();
+      await expect.poll(() => replace.mock.calls.length).toBe(1);
+      expect(location.pathname).toBe(billPath);
+      expect(dialog(el)).toBeNull();
+    } finally {
+      replace.mockRestore();
+    }
+  });
+
+  it("browser Back returns from a guest's share to Split, then to Pay", async () => {
+    const { el } = await mountApp(onPhone());
+    const order = await openPhoneTable(el);
+    const billPath = location.pathname;
+    await pressPaySheet(el, order);
+    await choosePayWay(el, "share");
+    expect(location.pathname).toBe(`${billPath}/payment/split`);
+
+    await splitAmong(el, 3);
+    expect(location.pathname).toBe(`${billPath}/payment/share`);
+
+    history.back();
+    await expect.poll(() => inDialog(el, "till-split-equally")).not.toBeNull();
+    expect(location.pathname).toBe(`${billPath}/payment/split`);
+
+    history.back();
+    await expect.poll(() => inDialog(el, "[data-quiet-pay]")).not.toBeNull();
+    expect(location.pathname).toBe(`${billPath}/payment/pay`);
+    expect(inDialog(el, "till-split-equally")).toBeNull();
+  });
+
+  it("Split's Back returns focus to the Split choice in Pay", async () => {
+    const { el } = await mountApp(onPhone());
+    const order = await openPhoneTable(el);
+    await pressPaySheet(el, order);
+    await choosePayWay(el, "share");
+    const split = inDialog(el, "till-split-equally")!;
+    const topBar = split.shadowRoot!.querySelector("wt-top-bar")!;
+    await userEvent.click(topBar.shadowRoot!.querySelector("wt-button")!);
+
+    await expect.poll(() => inDialog(el, "till-split-equally")).toBeNull();
+    await expect
+      .poll(() => dialog(el)?.shadowRoot?.activeElement?.getAttribute("data-quiet-pay-way"))
+      .toBe("share");
+  });
+
+  it("Keep editing after browser Back preserves the Pay address and amount", async () => {
+    const { el } = await mountApp(onPhone());
+    const order = await openPhoneTable(el);
+    await pressPaySheet(el, order);
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "27.50");
+    const payPath = location.pathname;
+
+    history.back();
+
+    const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    await expect.poll(() => question.open).toBe(true);
+    question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+    await expect.poll(() => question.open).toBe(false);
+    expect(location.pathname).toBe(payPath);
+    expect(inDialog(el, '[name="amount"]')).toHaveProperty("value", "27.50");
   });
 
   it("Pay opens the sheet on the whole bill, naming the phone's reader, and reads the equipment again", async () => {
@@ -717,6 +796,40 @@ describe("a presented bill on a handheld", () => {
     emit(presented(el)!, "presented-pay", detail);
     await flush(el);
   }
+
+  it("browser Back closes presented Pay and returns to the bill", async () => {
+    const { el } = await openPresented();
+    expect(location.pathname).toMatch(/\/bill\/wo-4\/payment\/pay$/);
+
+    history.back();
+
+    await expect.poll(() => presented(el)).toBeNull();
+    expect(location.pathname).toMatch(/\/bill\/wo-4$/);
+  });
+
+  it("browser Back keeps presented Pay open while the reader answers", async () => {
+    let answer!: (result: PayOutcome) => void;
+    const tender = new Promise<PayOutcome>((resolve) => (answer = resolve));
+    const pay = vi.fn(() => tender);
+    const { el } = await openPresented({ pay });
+    const payPath = location.pathname;
+    await takeOnReader(el);
+    await expect.poll(() => pay.mock.calls.length).toBe(1);
+
+    const go = vi.spyOn(history, "go");
+    try {
+      history.back();
+      await expect.poll(() => go.mock.calls).toEqual([[1]]);
+      await expect.poll(() => location.pathname).toBe(payPath);
+      expect(presented(el)?.busy).toBe(true);
+    } finally {
+      go.mockRestore();
+      answer({ outcome: "declined" });
+      await flush(el);
+    }
+    await expect.poll(() => presented(el)?.busy).toBe(false);
+    expect(location.pathname).toBe(payPath);
+  });
 
   it("a sheet opened before another person's dish was read collects nothing", async () => {
     const { el } = await openPresented();
@@ -1143,6 +1256,23 @@ describe("a presented bill on a handheld", () => {
     expect(documentChoice(el)).not.toBeNull();
   });
 
+  it("Done replaces the receipt address with the table bill", async () => {
+    const { el } = await openPresented();
+    await payFromSheet(el, { method: "cash", tendered: "120.00" });
+    expect(location.pathname).toMatch(/\/bill\/wo-4\/payment\/receipt$/);
+    const replace = vi.spyOn(history, "replaceState");
+    try {
+      const done =
+        documentChoice(el)!.shadowRoot!.querySelector<HTMLElement>("[data-settlement-done]")!;
+      done.click();
+      await expect.poll(() => documentChoice(el)).toBeNull();
+      expect(location.pathname).toMatch(/\/bill\/wo-4$/);
+      expect(replace).toHaveBeenCalledTimes(1);
+    } finally {
+      replace.mockRestore();
+    }
+  });
+
   it("cash handed over beyond the bill shows the change to give back on the document choice", async () => {
     const { el } = await openPresented({
       collectOrder: vi
@@ -1204,8 +1334,7 @@ describe("a presented bill on a handheld", () => {
       const { el, order } = await openPresented({
         setKitchenNote: vi.fn(() => new Promise((resolve) => (saved = resolve))),
       });
-      emit(presented(el)!, "presented-pay-close");
-      await flush(el);
+      await closePresentedPay(el);
       const note = order.shadowRoot!.querySelector<HTMLElement>("till-order-kitchen-note")!;
       emit(note, "save-kitchen-note", {
         ...(note as unknown as { opening: object }).opening,
@@ -1558,8 +1687,7 @@ describe("a presented bill on a handheld", () => {
 
   it("Close shuts the sheet without a payment", async () => {
     const { el } = await openPresented();
-    emit(presented(el)!, "presented-pay-close");
-    await flush(el);
+    await closePresentedPay(el);
 
     expect(presented(el)).toBeNull();
     expect(vi.mocked(api.pay)).not.toHaveBeenCalled();
@@ -1903,8 +2031,7 @@ describe("an unanswered presented payment on a handheld", () => {
       .mockRejectedValueOnce({ code: "draft.out_of_date" });
     const { el, order } = await sentWithNoAnswer("cash", send);
     await resend(el);
-    emit(presented(el)!, "presented-pay-close");
-    await flush(el);
+    await closePresentedPay(el);
     await pressPaySheet(el, order);
     await presented(el)!.updateComplete;
 
@@ -2006,8 +2133,7 @@ describe("an unanswered presented payment on a handheld", () => {
   it("a part payment of the bill is refused as unconfirmed", async () => {
     const send = vi.fn().mockRejectedValue(noAnswer());
     const { el, order } = await sentWithNoAnswer("cash", send);
-    emit(presented(el)!, "presented-pay-close");
-    await flush(el);
+    await closePresentedPay(el);
     emit(order, "bill-pay", { way: "contribution", lines: [], amount: "30.00" });
     await flush(el);
 
@@ -2026,8 +2152,7 @@ describe("an unanswered presented payment on a handheld", () => {
         .mockRejectedValueOnce(noAnswer())
         .mockResolvedValueOnce(invoiceOf("120.00", "F2"));
       const { el } = await sentWithNoAnswer(method, send);
-      emit(presented(el)!, "presented-pay-close");
-      await flush(el);
+      await closePresentedPay(el);
 
       await signInAgainAndReopen(el);
 
@@ -2051,8 +2176,7 @@ describe("an unanswered presented payment on a handheld", () => {
       draftId: null,
       draftRevision: null,
     });
-    emit(presented(el)!, "presented-pay-close");
-    await flush(el);
+    await closePresentedPay(el);
     drafts.drafts.push({
       id: "draft-luis",
       partyId: "v1",
@@ -2767,11 +2891,6 @@ describe("till-app: a pick from the presented bill's sheet", () => {
     return { el, order };
   }
 
-  async function closeSheet(el: TillApp): Promise<void> {
-    emit(presented(el)!, "presented-pay-close");
-    await flush(el);
-  }
-
   it("a reader pick is saved once, holds Take until answered, and Take then names it", async () => {
     let answer!: () => void;
     const setDeviceEquipment = vi.fn(
@@ -2799,7 +2918,7 @@ describe("till-app: a pick from the presented bill's sheet", () => {
     ).toBe(READER_ID);
     expect(text(take(el))).toContain("Lector 3");
 
-    await closeSheet(el);
+    await closePresentedPay(el);
     await pressPaySheet(el, order);
     expect(await note(el)).toBeNull();
     expect(text(take(el))).toContain("Lector 3");
@@ -2819,7 +2938,7 @@ describe("till-app: a pick from the presented bill's sheet", () => {
       )!;
     expect(field().error).toBe(codeMessage("reader.payment_in_progress"));
 
-    await closeSheet(el);
+    await closePresentedPay(el);
     await pressPaySheet(el, order);
     await openRow(el);
     expect(field().error).toBe("");
@@ -2829,7 +2948,7 @@ describe("till-app: a pick from the presented bill's sheet", () => {
     const setDeviceEquipment = vi.fn().mockResolvedValue(readers(THIRD_READER));
     const { el, order } = await presentedSheet(setDeviceEquipment);
     await pickReader(el, "Lector 3");
-    await closeSheet(el);
+    await closePresentedPay(el);
 
     emit(order, "bill-pay", { way: "whole", lines: [] });
     await flush(el);
@@ -4777,6 +4896,7 @@ describe("the document choice on a handheld", () => {
     await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
     expect(ticketView(el)).toBeNull();
     expect(dialog(el)).toBeNull();
+    expect(location.pathname).toMatch(/\/bill\/wo-4\/payment\/receipt$/);
     expect(vi.mocked(api.takeBillPayment)).toHaveBeenCalledTimes(3);
     expect(documentChoice(el)!.result.total).toBe("120.00");
     expect(documentChoice(el)!.originalReceiptPrint).toEqual(printed);
@@ -4970,28 +5090,36 @@ describe("the document choice on a handheld", () => {
     expect(vi.mocked(api.finishTable).mock.calls[0]![0]).toBe("v1");
   });
 
-  it("Back returns to the table's order without a new history entry", async () => {
-    const { el } = await threeShares(simplified());
-    await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
-    const reads = vi.mocked(api.getPartyBills).mock.calls.length;
-    const push = vi.spyOn(history, "pushState");
-    const replace = vi.spyOn(history, "replaceState");
-    try {
-      documentsBack(el).click();
-      await flush(el);
+  it.each(["button", "browser"] as const)(
+    "%s Back returns to the table's order without a new history entry",
+    async (back) => {
+      const { el } = await threeShares(simplified());
+      await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
+      const reads = vi.mocked(api.getPartyBills).mock.calls.length;
+      const push = vi.spyOn(history, "pushState");
+      const replace = vi.spyOn(history, "replaceState");
+      const go = vi.spyOn(history, "go");
+      try {
+        if (back === "button") documentsBack(el).click();
+        else history.back();
+        await flush(el);
 
-      expect(documentChoice(el)).toBeNull();
-      expect(tableOrder(el)).not.toBeNull();
-      expect(tableOrder(el).checkVisibility()).toBe(true);
-      expect(vi.mocked(api.getPartyBills).mock.calls.length).toBe(reads + 1);
-      expect(push).not.toHaveBeenCalled();
-      expect(replace).not.toHaveBeenCalled();
-      expect(vi.mocked(api.finishTable)).not.toHaveBeenCalled();
-    } finally {
-      push.mockRestore();
-      replace.mockRestore();
-    }
-  });
+        await expect.poll(() => documentChoice(el)).toBeNull();
+        await expect.poll(() => location.pathname).toMatch(/\/bill\/wo-4$/);
+        expect(tableOrder(el)).not.toBeNull();
+        expect(tableOrder(el).checkVisibility()).toBe(true);
+        expect(vi.mocked(api.getPartyBills).mock.calls.length).toBe(reads + 1);
+        expect(push).not.toHaveBeenCalled();
+        expect(replace).not.toHaveBeenCalled();
+        expect(go).toHaveBeenCalledExactlyOnceWith(back === "button" ? -3 : -2);
+        expect(vi.mocked(api.finishTable)).not.toHaveBeenCalled();
+      } finally {
+        push.mockRestore();
+        replace.mockRestore();
+        go.mockRestore();
+      }
+    },
+  );
 
   it("after Back, Finish table refused because another bill still owes shows the table's refusal", async () => {
     const { el } = await threeShares(simplified(), {
@@ -6232,7 +6360,7 @@ describe("till-app: a phone's first payment picks up the one free reader (defaul
   }
   async function closeSheet(el: TillApp): Promise<void> {
     if (dialog(el) !== null) await closeBillPay(el);
-    else emit(presented(el)!, "presented-pay-close");
+    else await closePresentedPay(el);
     await flush(el);
   }
 
@@ -6709,7 +6837,7 @@ describe("till-app: why the sheet's reader has gone (default 19)", () => {
   }
   async function closeSheet(el: TillApp): Promise<void> {
     if (dialog(el) !== null) await closeBillPay(el);
-    else emit(presented(el)!, "presented-pay-close");
+    else await closePresentedPay(el);
     await flush(el);
   }
   const placed = { getPartyBills: vi.fn().mockResolvedValue([billOf({ status: "placed" })]) };

@@ -638,6 +638,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the device's available width, update the till's wording and retire the handheld payment refresh timers.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
+- **A1766. Back through Counter payments and till dialogs.** Tables have bill, Order, menu and
+  payment addresses. Give Counter collect and Pay their own Back steps, then make Back close the
+  top dialog or full-screen page.
+  [Design](superpowers/specs/2026-12-01-till-browser-back-design.md)
+
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
   The till offers the cash choice for a card in both refund windows, including an open correction.
   Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be

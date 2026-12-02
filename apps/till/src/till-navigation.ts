@@ -3,7 +3,7 @@ import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
-import type { Drill } from "./state/till-app-types.js";
+import type { Drill, SettlementDocument } from "./state/till-app-types.js";
 
 const noPayment = { "till-payment": null };
 const noTable = { "till-table": null, "till-bill": null, "till-pane": null, ...noPayment };
@@ -16,6 +16,8 @@ export interface TableAddress {
 }
 
 type Position = { epoch: string; index: number };
+type PayPhase = "pay" | "split" | "share" | "receipt";
+type PayStep = Position & { parent: number; phase: PayPhase };
 interface Step {
   epoch: string;
   route: string;
@@ -51,11 +53,14 @@ interface TillNavigationScreen {
   replaceInvalidTable(): void;
   tableOpening(): boolean;
   closeTablePay(): void;
+  closePayReceipt(next: string | null): void;
 }
 
 export class TillNavigation {
   #writingUrl = false;
   #writingWithinTable = false;
+  #livePay?: PayStep;
+  #dismissingPay = false;
   readonly #steps = new Map<number, Step>();
   readonly #url: UrlStateController;
 
@@ -66,7 +71,20 @@ export class TillNavigation {
   ) {
     this.#url = new UrlStateController(host, () => this.onHistory(), {
       ...tillPath,
-      leave: { ...leave, isDirty: () => !this.#writingWithinTable && leave.isDirty() },
+      leave: {
+        ...leave,
+        isDirty: () =>
+          !this.#writingWithinTable &&
+          (this.#payLocked() || (!this.#withinPay() && leave.isDirty())),
+        request: async (proceed, signal, destination) => {
+          if (this.#payLocked()) return "kept";
+          try {
+            return await leave.request(proceed, signal, destination);
+          } finally {
+            this.#dismissingPay = false;
+          }
+        },
+      },
     });
   }
 
@@ -237,15 +255,100 @@ export class TillNavigation {
 
   openTablePay(billId: string): void {
     if (this.tableAddress()?.billId !== billId) return;
-    this.#writeStep({ "till-payment": "pay" }, false, this.#step()?.opening, true);
+    const position = this.#position();
+    if (!position) return;
+    const current = this.#currentPay();
+    this.#writePay("pay", current?.parent ?? position.index, current !== undefined);
+  }
+
+  #writePay(phase: PayPhase, parent: number, replace = false): void {
+    this.#writeStep({ "till-payment": phase }, replace, this.#step()?.opening, true);
+    const position = this.#position();
+    if (position && this.read("till-payment") === phase)
+      this.#livePay = { ...position, parent, phase };
+  }
+
+  #currentPay(): PayStep | undefined {
+    const pay = this.#livePay;
+    const position = this.#position();
+    return pay?.epoch === position?.epoch &&
+      pay?.index === position?.index &&
+      pay?.phase === this.read("till-payment")
+      ? pay
+      : undefined;
+  }
+
+  enterSplit(): boolean {
+    const pay = this.#currentPay();
+    if (pay?.phase === "share") return this.back();
+    if (pay?.phase === "pay") this.#writePay("split", pay.parent);
+    return false;
+  }
+
+  leaveSplit(): boolean {
+    return this.read("till-payment") === "split" && this.back();
+  }
+
+  startShare(): void {
+    const pay = this.#currentPay();
+    if (pay?.phase === "split") this.#writePay("share", pay.parent);
+  }
+
+  #withinPay(): boolean {
+    const guard = navigationGuardFor(window);
+    if (!guard || !this.#livePay) return false;
+    const from = new URL(guard.href).pathname;
+    const parent = from.slice(0, from.lastIndexOf("/") + 1);
+    const phase = this.read("till-payment");
+    return (
+      (phase === "share" && location.pathname === parent + "split") ||
+      (phase === "split" && location.pathname === parent + "pay")
+    );
+  }
+
+  #payLocked(): boolean {
+    if (this.#dismissingPay || !this.#currentPay()) return false;
+    const bill = this.host.renderRoot.querySelector("till-bill-pay-dialog");
+    const presented = this.host.renderRoot.querySelector("till-presented-pay-dialog");
+    return !!(bill?.busy || bill?.confirmationLocked || presented?.busy || presented?.confirmation);
   }
 
   dismissTablePay(): void {
-    if (this.read("till-payment") !== null) {
-      if (this.back()) return;
+    this.#dismissingPay = this.#currentPay() !== undefined;
+    if (this.#backFromPay()) return;
+    this.screen.closeTablePay();
+  }
+
+  #backFromPay(): boolean {
+    const pay = this.#currentPay();
+    if (!pay) return false;
+    history.go(pay.parent - pay.index);
+    return true;
+  }
+
+  settleTablePay(
+    payOpen: boolean,
+    receipt: SettlementDocument | null,
+    ticketBill: string | undefined,
+  ): void {
+    const pay = this.#currentPay();
+    if (!pay || pay.phase === "receipt") return;
+    const receiptFor = receipt?.surface === "table" ? (receipt.returnTo ?? ticketBill) : undefined;
+    if (receiptFor !== undefined && this.tableAddress()?.billId === receiptFor) {
+      this.#writePay("receipt", pay.parent, true);
+    } else if (!payOpen) {
+      this.#livePay = undefined;
       this.#writeStep(noPayment, true, undefined, true);
     }
-    this.screen.closeTablePay();
+  }
+
+  closePayReceipt(next: string | null, done = false): void {
+    if (this.#currentPay()?.phase === "receipt") {
+      if (next === null && !done && this.#backFromPay()) return;
+      this.#livePay = undefined;
+      this.#writeStep(noPayment, true, undefined, true);
+    }
+    this.screen.closePayReceipt(next);
   }
 
   back(toOpening = false): boolean {
@@ -305,8 +408,33 @@ export class TillNavigation {
 
   onHistory(): void {
     if (this.#writingUrl || !this.screen.inShell()) return;
+    this.#dismissingPay = false;
+    const phase = this.read("till-payment");
+    const position = this.#position();
+    const pay = this.#livePay;
+    const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
+    if (
+      pay &&
+      position?.epoch === pay.epoch &&
+      position.index > pay.parent &&
+      position.index < pay.index &&
+      this.#step() &&
+      (phase === "pay" || phase === "split")
+    ) {
+      if (pay.phase === "receipt") {
+        history.go(pay.parent - position.index);
+        return;
+      }
+      if (dialog) {
+        this.#livePay = { ...pay, index: position.index, phase };
+        dialog.showSplit(phase === "split");
+        return;
+      }
+    }
+    this.#livePay = undefined;
+    if (pay?.phase === "receipt") this.screen.closePayReceipt(null);
     this.screen.closeTablePay();
-    if (this.read("till-payment") !== null) this.#writeStep(noPayment, true, undefined, true);
+    if (phase !== null) this.#writeStep(noPayment, true, undefined, true);
     if (this.hasTableAddress()) {
       const address = this.tableAddress();
       if (address) this.screen.restoreTable(address);

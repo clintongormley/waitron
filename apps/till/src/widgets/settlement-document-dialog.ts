@@ -193,9 +193,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     this.readInvoicePrinters();
   }
 
-  #close(next?: string): void {
+  #close(next?: string, done = false): void {
     this.dispatchEvent(
-      new CustomEvent("settlement-close", {
+      new CustomEvent(done ? "settlement-done" : "settlement-close", {
         detail: next,
         bubbles: true,
         composed: true,
@@ -508,7 +508,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           data-settlement-done
           slot="cancel"
           variant="secondary"
-          @click=${() => this.#close()}
+          @click=${() => this.#close(undefined, true)}
           >${t("settlement.done")}</wt-button
         >
       </wt-form-actions>
