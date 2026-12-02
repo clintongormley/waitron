@@ -2227,6 +2227,43 @@ describe("a handheld's zones", () => {
     await vi.waitFor(() => expect(shell(el).floorProfileName).toBe("Terrace"));
   });
 
+  it("a till profile switch puts the new counter in the address", async () => {
+    history.replaceState(null, "", "/pos/tabs/counter/zone/bar");
+    const { el, api } = await mount(selection(["bar"], "bar"), {
+      getDeviceIdentity: vi.fn().mockResolvedValue({
+        deviceId: "device",
+        name: "Till",
+        formFactor: "pos",
+        profileId: "profile",
+        approvedProfiles: [
+          { id: "profile", name: "Bar" },
+          { id: "other", name: "Shop" },
+        ],
+      }),
+      switchDeviceProfile: vi.fn().mockResolvedValue({ activeProfileId: "other" }),
+    });
+    await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("bar"));
+    api.getDeviceZones.mockResolvedValue({
+      ...selection(["shop"], "shop"),
+      profileId: "other",
+      snapshot: "other",
+    });
+    api.listDefaultZoneOffers.mockResolvedValue(zoneOffers("shop"));
+    shell(el).dispatchEvent(new CustomEvent("open-profile", { bubbles: true, composed: true }));
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-profile-dialog")).not.toBeNull(),
+    );
+    el.shadowRoot!.querySelector("till-profile-dialog")!.dispatchEvent(
+      new CustomEvent("profile-switch", {
+        detail: { profileId: "other" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
+    expect(location.pathname).toBe("/pos/tabs/counter/zone/shop");
+  });
+
   it("opens a phone on the Counter named by its profile and loads that zone's offers", async () => {
     const { el, api } = await mountHandheld(
       selection(["bar", "room"], "bar", false, "profile"),

@@ -98,7 +98,8 @@ export class TillNavigation {
     if (from === "floor" && activeTab !== "floor" && !(handheld && activeTab === "counter"))
       screen.stopFirstFloorRead();
     let zone: string | null | undefined;
-    if (activeTab === "counter" && (handheld || (!replace && !retainDestination))) {
+    const changeCounterZone = !retainDestination && (!replace || this.read("till-zone") !== null);
+    if (activeTab === "counter" && (handheld || changeCounterZone)) {
       zone = screen.counterZone();
     } else if (activeTab === "floor") {
       if (this.read("till-tab") === "counter") {

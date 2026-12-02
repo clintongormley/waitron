@@ -452,13 +452,17 @@ describe("till clocking integration", () => {
       }
       expect(action("clock-out")).toBeTruthy();
       await userEvent.click(page.elementLocator(action("clock-out")!));
-      await clockOutButton(f.el, "[data-confirm-clock-out]");
+      const confirm = await clockOutButton(f.el, "[data-confirm-clock-out]");
       expect(f.el.shadowRoot!.querySelector("till-drawer-close")).toBeNull();
       expect(f.api.clockOut).not.toHaveBeenCalled();
+      await userEvent.click(confirm);
+      expect(f.api.clockOut).toHaveBeenCalledExactlyOnceWith("shift", {
+        signal: expect.any(AbortSignal),
+      });
     },
   );
 
-  it("Clock out on a break records the finish and locks even when server logout fails", async () => {
+  it("ends a break before Clock out from More and locks even when server logout fails", async () => {
     const f = await clockApp({ state: clockState("on_break", "break") });
     f.api.logout.mockRejectedValue(new TypeError("offline"));
     await signIn(f.el);
@@ -468,12 +472,25 @@ describe("till clocking integration", () => {
     await pageButton(f.el, "[data-cancel]");
     await working(f.el);
     expect(f.api.endBreak).not.toHaveBeenCalled();
-    await shellAction(f.el, '[data-clock-action="out"]');
+    const shell = f.el.shadowRoot!.querySelector("till-shell")!;
+    const menu = await openTillMore(shell);
+    expect(menu.querySelector('[data-clock-action="out"]')).toBeNull();
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-clock-action="break-end"]')!);
+    expect(f.api.endBreak).toHaveBeenCalledExactlyOnceWith("break", {
+      signal: expect.any(AbortSignal),
+    });
+    const workingMenu = await openTillMore(shell);
+    const clockOut = await vi.waitFor(() => {
+      const button = workingMenu.querySelector<HTMLElement>('[data-clock-action="out"]');
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    await userEvent.click(clockOut);
     await userEvent.click(await clockOutButton(f.el, "[data-confirm-clock-out]"));
     await vi.waitFor(() =>
       expect(f.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull(),
     );
-    expect(f.api.clockOut).toHaveBeenCalledWith("break", { signal: expect.any(AbortSignal) });
+    expect(f.api.clockOut).toHaveBeenCalledWith("entry-1", { signal: expect.any(AbortSignal) });
     expect(f.el.shadowRoot!.querySelector("[data-clocked-out]")!.textContent).toContain(
       t("clock.recorded_out"),
     );

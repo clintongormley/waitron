@@ -1260,7 +1260,7 @@ export class TillShell extends LitElement {
                 : state.state === "out"
                   ? action("in", t("clock.in"))
                   : inFloorMenu
-                    ? floorShiftActions(state.state, disabled, this.formFactor === "till", (kind) =>
+                    ? floorShiftActions(state.state, disabled, (kind) =>
                         this.#emit("clock-action", { action: kind }),
                       )
                     : html` ${state.state === "working" ? action("break-start", t("clock.break_start")) : action("break-end", t("clock.break_end"))}
