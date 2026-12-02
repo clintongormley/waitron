@@ -108,7 +108,7 @@ export class WtThemeChooser extends LitElement {
         </wt-button>
         ${
           this.open
-            ? html`<div role="menu">
+            ? html`<div role="menu" data-menu-options>
                 ${THEME_CHOICES.map(
                   (choice) => html`
                     <button

@@ -86,6 +86,12 @@ export const actionChoiceStyles = css`
   [data-row-choice]:has(> wt-menu-row[label]) {
     padding: 0;
   }
+  [data-menu-options] > [data-row-choice] {
+    border-radius: 0;
+  }
+  [data-menu-options] > [data-row-choice] + [data-row-choice] {
+    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+  }
   [data-row-choice][aria-checked="true"] {
     background: var(--wt-color-surface-lifted);
   }

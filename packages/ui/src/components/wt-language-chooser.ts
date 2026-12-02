@@ -351,7 +351,7 @@ export class WtLanguageChooser extends LitElement {
         </wt-button>
         ${
           this.open && this.locales
-            ? html`<div role="menu">
+            ? html`<div role="menu" data-menu-options>
                 ${this.locales.map(
                   (l) => html`
                     <button

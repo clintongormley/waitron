@@ -295,6 +295,8 @@ describe("wt-theme-chooser", () => {
     expect(menu.backgroundColor).toBe("rgb(1, 2, 3)");
     expect(getComputedStyle(optionOf(el, "light")!).color).toBe("rgb(4, 5, 6)");
     expect(menu.borderTopColor).toBe("rgb(7, 8, 9)");
+    expect(getComputedStyle(optionOf(el, "dark")!).borderTopColor).toBe("rgb(7, 8, 9)");
+    expect(getComputedStyle(optionOf(el, "dark")!).borderTopWidth).toBe("1px");
   });
 
   it("lays each option's icon beside its label", async () => {
