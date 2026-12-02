@@ -38,7 +38,7 @@ import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
-import { KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
+import { KeyboardBand, lastAddedRow, newRows, WideProbe } from "./order-columns.js";
 import "../widgets/last-added.js";
 import "../widgets/total.js";
 import { opensCounterPay } from "../widgets/tender-pay.js";
@@ -76,11 +76,7 @@ import { heldRefusal } from "../state/held-refusal.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
-import {
-  DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
-  orderSheetInsets,
-  placeOrderPanels,
-} from "./table-action-panel-placement.js";
+import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 
 @customElement("till-counter-screen")
 export class TillCounterScreen extends LitElement {
@@ -358,29 +354,15 @@ export class TillCounterScreen extends LitElement {
     this.dispatchEvent(new CustomEvent("order-pane-resized", { bubbles: true, composed: true }));
   });
 
+  readonly #wideProbe = new WideProbe(this, (wide) => this.#measure(wide));
+
   override connectedCallback(): void {
     super.connectedCallback();
     this.#paneResize.observe(this);
-    this.#measure(this.getBoundingClientRect().width);
-    if (this.hasUpdated) this.#observeWidth();
+    this.#wideProbe.measure();
   }
 
-  override firstUpdated(): void {
-    this.#observeWidth();
-  }
-
-  #resizing?: ResizeObserver;
-  /** Watches a line of no height, not the screen, whose height changes with the width it draws. */
-  #observeWidth(): void {
-    this.#resizing?.disconnect();
-    this.#resizing = new ResizeObserver((entries) =>
-      this.#measure(entries.at(-1)!.contentRect.width),
-    );
-    this.#resizing.observe(this.renderRoot.querySelector(".width-probe")!);
-  }
-
-  #measure(width: number): void {
-    const wide = width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH;
+  #measure(wide: boolean): void {
     if (wide && !this.wide) this.menuOpen = false;
     const narrowed = this.wide && !wide;
     this.wide = wide;
@@ -404,8 +386,6 @@ export class TillCounterScreen extends LitElement {
 
   override disconnectedCallback(): void {
     this.#paneResize.disconnect();
-    this.#resizing?.disconnect();
-    this.#resizing = undefined;
     this.#closeCustomItem();
     this.#closeCustomItemPin();
     super.disconnectedCallback();
@@ -807,7 +787,7 @@ export class TillCounterScreen extends LitElement {
   readonly #backToCounter = () =>
     this.#emit("new-sale", { returnToCounter: () => this.returnToOverview() });
 
-  /** One probe across the queue and the sale, because {@link #observeWidth} watches the first. */
+  /** One probe across the queue and the sale, because {@link WideProbe} watches the first. */
   override render() {
     return html`<div class="width-probe"></div>
       ${this.#screen()}`;

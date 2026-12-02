@@ -221,6 +221,7 @@ import {
   screenHeadHeight,
   ShortWindow,
   TickedRowKept,
+  WideProbe,
 } from "./order-columns.js";
 import { DraftUndo, undoBar, undoBarStyles } from "./draft-undo.js";
 import "../widgets/party-name-dialog.js";
@@ -1408,7 +1409,7 @@ export class TillTableOrderScreen extends LitElement {
   readonly #readOrderSheetInsets = () => this.orderSheetInsets;
   /** Below that width, which of browsing and the order is shown. */
   @state() private view: "menu" | "order" = "menu";
-  #resizing?: ResizeObserver;
+  readonly #wideProbe = new WideProbe(this, (wide) => this.#measure(wide));
   #dockSizing?: ResizeObserver;
   #sizedDock?: HTMLElement;
   #sizedDockHolder?: HTMLElement;
@@ -1899,25 +1900,8 @@ export class TillTableOrderScreen extends LitElement {
     this.#dockHeard = this.parentNode ?? undefined;
     this.requestUpdate();
     this.#watchDraft();
-    this.#measure(this.getBoundingClientRect().width);
-    if (this.hasUpdated) {
-      this.#observeWidth();
-      this.#watchOrderRead();
-    }
-  }
-
-  override firstUpdated(): void {
-    this.#observeWidth();
-  }
-
-  /** Watches a line of no height across the screen, not the screen itself: re-rendering for a new
-   * width changes the screen's height, which a watch on the screen would report again in the same
-   * frame. */
-  #observeWidth(): void {
-    this.#resizing = new ResizeObserver((entries) => {
-      this.#measure(entries.at(-1)!.contentRect.width);
-    });
-    this.#resizing.observe(this.renderRoot.querySelector(".width-probe")!);
+    this.#wideProbe.measure();
+    if (this.hasUpdated) this.#watchOrderRead();
   }
 
   override disconnectedCallback(): void {
@@ -1939,8 +1923,6 @@ export class TillTableOrderScreen extends LitElement {
     this.#routingChecked = undefined;
     this.#watchedDraft?.stop();
     this.#watchedDraft = undefined;
-    this.#resizing?.disconnect();
-    this.#resizing = undefined;
     this.#dockSizing?.disconnect();
     this.#dockSizing = undefined;
     this.#sizedDock = undefined;
@@ -1949,8 +1931,7 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  #measure(width: number): void {
-    const wide = width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH;
+  #measure(wide: boolean): void {
     const crossed = wide !== this.wide;
     const above = crossed ? menuPlace(this.renderRoot, scrollAreaOf(this), this.wide) : undefined;
     const carried =
@@ -2896,7 +2877,7 @@ export class TillTableOrderScreen extends LitElement {
     this.dispatchEvent(new CustomEvent("pay-tab", { detail, bubbles: true, composed: true }));
   }
 
-  /** One probe across both views, because {@link #observeWidth} watches the element it first finds. */
+  /** One probe across both views, because {@link WideProbe} watches the element it first finds. */
   override render() {
     return html`<div class="width-probe"></div>
       ${this.loading ? this.#loadingScreen() : this.#orderScreen()}`;

@@ -11,6 +11,7 @@ import { MediaQueryController } from "../state/media-query-controller.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { KEYBOARD_EVENT, type KeyboardInsets } from "../state/keyboard-inset.js";
 import { SHORT_WINDOW } from "../widgets/chooser-styles.js";
+import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH } from "./table-action-panel-placement.js";
 
 /** Whether the window is under 500 px tall, where the side-by-side order draws its head inside the
  * order's pane so the head scrolls away with the rows. Moving the head, for this or for
@@ -57,6 +58,53 @@ const menuOpen = (menu: Element): boolean =>
   menu.shadowRoot?.querySelector("[popover]")?.matches(":popover-open") ?? false;
 
 type ColumnsHost = ReactiveControllerHost & HTMLElement & { renderRoot: ParentNode; wide: boolean };
+
+/** Whether the screen is wide enough to draw the order beside the menu, by the width inside its
+ * `--wt-screen-edge` padding. `measured` hears each reading: once when the screen calls
+ * {@link measure} on connecting, then whenever a line of no height the screen draws
+ * (`.width-probe`) changes width. The line is watched, not the screen, because the screen's height
+ * changes with each width it draws, which a watch on the screen would report again in the same
+ * frame. */
+export class WideProbe implements ReactiveController {
+  #watch?: ResizeObserver;
+
+  constructor(
+    private readonly host: LitElement,
+    private readonly measured: (wide: boolean) => void,
+  ) {
+    host.addController(this);
+  }
+
+  /** Read from the screen's box, for a screen not yet drawn, less its inline padding. */
+  measure(): void {
+    const style = getComputedStyle(this.host);
+    const padding = parseFloat(style.paddingInlineStart) + parseFloat(style.paddingInlineEnd);
+    this.#heard(this.host.getBoundingClientRect().width - padding);
+  }
+
+  hostConnected(): void {
+    if (this.host.hasUpdated) this.#observe();
+  }
+
+  hostUpdated(): void {
+    if (this.#watch === undefined && this.host.isConnected) this.#observe();
+  }
+
+  hostDisconnected(): void {
+    this.#watch?.disconnect();
+    this.#watch = undefined;
+  }
+
+  #observe(): void {
+    this.#watch?.disconnect();
+    this.#watch = new ResizeObserver((entries) => this.#heard(entries.at(-1)!.contentRect.width));
+    this.#watch.observe(this.host.renderRoot.querySelector(".width-probe")!);
+  }
+
+  #heard(width: number): void {
+    this.measured(width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH);
+  }
+}
 
 /** Side by side the draft bar is drawn only while a new row is ticked, so a button of it can leave
  * while it has focus; focus then goes to the New order's heading rather than the page. */
