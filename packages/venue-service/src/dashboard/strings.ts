@@ -601,8 +601,9 @@ const en = {
   "venue.table_states": "Table states",
   "venue.floor_warnings": "Warnings on the floor plan",
   "venue.floor_warnings_hint":
-    "A table is flagged only when nothing has happened. Courses held for later warn on their own; set that in",
+    "A table is flagged only when nothing has happened. Held courses warn as set in",
   "venue.courses_link": "Courses",
+  "venue.late_dishes_hint": "late dishes as set in",
   "venue.no_order_warn": "No order yet",
   "venue.no_order_warn_hint":
     "Flag a table when nothing has been sent this long after the party sits down.",
@@ -1742,8 +1743,9 @@ const es: Record<keyof typeof en, string> = {
   "venue.table_states": "Estados de la mesa",
   "venue.floor_warnings": "Avisos en el plano de sala",
   "venue.floor_warnings_hint":
-    "Solo se avisa cuando no pasa nada en la mesa. Los platos retenidos tienen su propio aviso; configúralo en",
+    "Solo se avisa cuando no pasa nada en la mesa. Los platos retenidos avisan según lo configurado en",
   "venue.courses_link": "Orden de platos",
+  "venue.late_dishes_hint": "los platos retrasados, según lo configurado en",
   "venue.no_order_warn": "Sin pedido",
   "venue.no_order_warn_hint":
     "Avisa si no se ha enviado ningún pedido en este tiempo desde que se sentó el grupo.",

@@ -1156,7 +1156,14 @@ de mesas en **Sala** cuando atiendas a clientes sentados y la zona de recogida e
 Arrastra una zona por su asa en **Departamentos y zonas** para cambiar el orden en la caja.
 
 Al editar una zona, elige **Heredar** en cada ajuste de servicio que quieras seguir del
-departamento. El botón con borde indica la opción del departamento.
+departamento. El botón con borde indica la opción del departamento. Para la recogida, elige
+**Servicio en mostrador** o herédalo para indicar cuándo se cobra y si se imprime un comprobante
+de recogida numerado.
+
+Para cambiar cuándo se avisa de una mesa sin pedido o sin actividad, abre la pestaña **Mesas**
+del departamento. Configura los avisos de [platos retenidos](kitchen-service.md#request-cooking)
+en **Orden de platos** y los de [platos retrasados](kitchen-service.md#service-lifetime) en
+**Estaciones de preparación**.
 
 ## Ver una zona como mapa o lista {#floor-view}
 

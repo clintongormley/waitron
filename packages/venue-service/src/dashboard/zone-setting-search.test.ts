@@ -3,8 +3,8 @@ import type { DashboardModuleContext, DashboardRequest } from "@waitron/dashboar
 import { zonesModel } from "../testing/department-zones-fixture.js";
 import { VENUE_SERVICE_DASHBOARD } from "./index.js";
 
-const setting = () =>
-  VENUE_SERVICE_DASHBOARD.searchDestinations!.find((x) => x.id === "venue-service:zone:name");
+const setting = (field = "name") =>
+  VENUE_SERVICE_DASHBOARD.searchDestinations!.find((x) => x.id === `venue-service:zone:${field}`);
 it("resolves encoded addresses passively through the contribution", async () => {
   const model = structuredClone(zonesModel);
   model.departments[0]!.id = "room / west";
@@ -33,6 +33,21 @@ it("resolves encoded addresses passively through the contribution", async () => 
     ["/management-api/zones", "GET", undefined, { passive: true }],
   ]);
 });
+it.each(["paidWhen", "collectionNumber"])(
+  "offers the %s search result only in counter zones",
+  async (field) => {
+    const model = structuredClone(zonesModel);
+    model.zones[3]!.serviceMode = "ticket_then_pay";
+    const request = (async (path: string) =>
+      path.endsWith("/zones") ? [] : model) as DashboardRequest;
+    const destination = setting(field);
+    expect(
+      destination?.kind === "setting"
+        ? (await destination.resolve({ request })).map((row) => row.id)
+        : null,
+    ).toEqual(["z1", "z4"]);
+  },
+);
 it.each([
   ["active", "d1", true, true, true],
   ["inactive department", "d3", true, true, false],

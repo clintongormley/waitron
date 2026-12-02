@@ -4,6 +4,7 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import type { Dining, DiningPolicy } from "@waitron/shared";
+import { effectiveOrderStart } from "../zone-order-start.js";
 import { t } from "./strings.js";
 
 export interface ServiceSettingsValue {
@@ -94,12 +95,13 @@ export class ServiceSettingsFields extends LitElement {
     }`;
   }
 
-  override render() {
+  #counterChoices() {
+    if (
+      this.follows !== undefined &&
+      effectiveOrderStart(this.value.orderStart, this.follows.orderStart) === "table"
+    )
+      return nothing;
     return html`
-      ${this.#choice("orderStart", t("venue.order_start"), [
-        { value: "table", label: t("venue.table_service") },
-        { value: "counter", label: t("venue.counter_service") },
-      ])}
       ${this.#choice(
         "paidWhen",
         t("venue.counter_paid_when"),
@@ -140,7 +142,16 @@ export class ServiceSettingsFields extends LitElement {
               { value: "none", label: t("venue.dont_print") },
             ])
       }
-      ${this.#selling()}
+    `;
+  }
+
+  override render() {
+    return html`
+      ${this.#choice("orderStart", t("venue.order_start"), [
+        { value: "table", label: t("venue.table_service") },
+        { value: "counter", label: t("venue.counter_service") },
+      ])}
+      ${this.#counterChoices()} ${this.#selling()}
     `;
   }
 }

@@ -298,7 +298,10 @@ it("shows warnings above Needs clearing", async () => {
       ?.parentElement?.textContent?.replace(/\s+/g, " ")
       .trim(),
   ).toBe(
-    "A table is flagged only when nothing has happened. Courses held for later warn on their own; set that in Courses.",
+    "A table is flagged only when nothing has happened. Held courses warn as set in Courses; late dishes as set in Prep stations.",
+  );
+  expect(panel.querySelector('a[href="/prep-stations"]')?.textContent?.trim()).toBe(
+    "Prep stations",
   );
   expect([...panel.querySelectorAll("section h3")].map((heading) => heading.textContent)).toEqual([
     "Warnings on the floor plan",

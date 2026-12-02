@@ -63,7 +63,13 @@ export class ZoneEditDialog extends LitElement {
         display: grid;
         gap: var(--wt-space-4);
         min-width: 0;
+      }
+      .form,
+      wt-form-actions {
         max-inline-size: var(--wt-field-max-width);
+      }
+      wt-form-actions {
+        margin-inline-end: auto;
       }
       .hint {
         margin: var(--wt-space-1) 0 0;
@@ -378,31 +384,32 @@ export class ZoneEditDialog extends LitElement {
                 </div>`
               : nothing
           }
-          <wt-form-actions
-            .error=${bottomMessage(this.failure, Object.keys(errors).length ? t("venue.fix_fields") : "")}
-          >
-            <wt-button
-              slot="cancel"
-              variant="secondary"
-              ?disabled=${this.busy || this.refreshing}
-              @click=${() => {
-                if (current())
-                  void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
-              }}
-              >${t("venue.cancel")}</wt-button
-            >
-            <wt-button
-              data-test="save-editor"
-              .loading=${this.busy}
-              variant=${this.refreshing ? "secondary" : action.variant}
-              ?disabled=${this.busy || this.refreshing || action.unchanged || (this.feedback.attempted && Object.keys(this.errors).length > 0)}
-              @click=${() => {
-                if (current()) void this.save();
-              }}
-              >${t("venue.save")}</wt-button
-            >
-          </wt-form-actions>
         </div>
+        <wt-form-actions
+          slot="footer"
+          .error=${bottomMessage(this.failure, Object.keys(errors).length ? t("venue.fix_fields") : "")}
+        >
+          <wt-button
+            slot="cancel"
+            variant="secondary"
+            ?disabled=${this.busy || this.refreshing}
+            @click=${() => {
+              if (current())
+                void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+            }}
+            >${t("venue.cancel")}</wt-button
+          >
+          <wt-button
+            data-test="save-editor"
+            .loading=${this.busy}
+            variant=${this.refreshing ? "secondary" : action.variant}
+            ?disabled=${this.busy || this.refreshing || action.unchanged || (this.feedback.attempted && Object.keys(this.errors).length > 0)}
+            @click=${() => {
+              if (current()) void this.save();
+            }}
+            >${t("venue.save")}</wt-button
+          >
+        </wt-form-actions>
       </wt-modal>`,
     );
   }

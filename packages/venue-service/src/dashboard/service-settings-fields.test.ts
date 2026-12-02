@@ -13,6 +13,7 @@ const department: ServiceSettingsValue = {
   paidWhen: "prepay",
   collectionNumber: "numbered",
 };
+const counterDepartment: ServiceSettingsValue = { ...department, orderStart: "counter" };
 const inherited: ServiceSettingsValue = {
   orderStart: null,
   paidWhen: null,
@@ -129,11 +130,11 @@ it.each(["numbered", "none"] as const)(
   },
 );
 describe.each([
-  ["en", ["Table service", "Paid before preparation", "Print"], "Inherit"],
+  ["en", ["Counter service", "Paid before preparation", "Print"], "Inherit"],
   [
     "es",
     [
-      VENUE_SERVICE_STRINGS.es["venue.table_service"],
+      VENUE_SERVICE_STRINGS.es["venue.counter_service"],
       VENUE_SERVICE_STRINGS.es["venue.paid_before_preparation"],
       VENUE_SERVICE_STRINGS.es["venue.print"],
     ],
@@ -142,7 +143,7 @@ describe.each([
 ] as const)("zone inheritance in %s", (locale, values, inheritLabel) => {
   it("offers the localized department value in an inheritance row and as a fixed choice", async () => {
     setLocale(locale);
-    const el = await mount(inherited, department);
+    const el = await mount(inherited, counterDepartment);
     const suffix = locale === "en" ? "inherited" : VENUE_SERVICE_STRINGS.es["routing.inherited"];
     const group = box(el, "orderStart").shadowRoot!.querySelector('[role="radiogroup"]')!;
     await expect
@@ -158,7 +159,10 @@ describe.each([
         label: inheritLabel,
         inherited: true,
       });
-      expect(control.options).toContainEqual({ value: department[field], label: values[index] });
+      expect(control.options).toContainEqual({
+        value: counterDepartment[field],
+        label: values[index],
+      });
     }
   });
   it("names the other department values in the inheritance row", async () => {
@@ -184,8 +188,8 @@ describe.each([
   });
 });
 it.each(fields)("clearing zone %s sends null and returns to inheritance", async (field) => {
-  const el = await mount(department, department);
-  await emitted(el, () => choose(el, field, ""), { ...department, [field]: null });
+  const el = await mount(counterDepartment, counterDepartment);
+  await emitted(el, () => choose(el, field, ""), { ...counterDepartment, [field]: null });
   expect(box(el, field).value).toBe("");
   expect(box(el, field).options[0]).toMatchObject({ value: "", inherited: true });
 });
@@ -204,7 +208,7 @@ it.each([
   ["numbered", "Print"],
   ["none", "Don't print"],
 ] as const)("zone collection choice %s sends its value", async (value, label) => {
-  const el = await mount(inherited, department);
+  const el = await mount(inherited, counterDepartment);
   expect(box(el, "collectionNumber").options.find((option) => option.value === value)!.label).toBe(
     label,
   );
@@ -239,7 +243,8 @@ it.each(["en", "es"] as const)(
 it.each([false, true])(
   "disables all native controls and blocks synthetic changes (zone=%s)",
   async (zone) => {
-    const el = await mount(department, zone ? department : undefined, true);
+    const value = zone ? counterDepartment : department;
+    const el = await mount(value, zone ? counterDepartment : undefined, true);
     const heard: unknown[] = [];
     el.addEventListener("service-settings-change", (event) =>
       heard.push((event as CustomEvent).detail),
@@ -260,13 +265,16 @@ it.each([false, true])(
       );
     }
     expect(heard).toEqual([]);
-    expect(el.value).toEqual(department);
+    expect(el.value).toEqual(value);
   },
 );
 it.each([false, true])(
   "shows every supplied field error beside its field (zone=%s)",
   async (zone) => {
-    const el = await mount(department, zone ? department : undefined);
+    const el = await mount(
+      zone ? counterDepartment : department,
+      zone ? counterDepartment : undefined,
+    );
     el.errors = {
       orderStart: "Choose how orders start.",
       paidWhen: "Choose when payment happens.",
