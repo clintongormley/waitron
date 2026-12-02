@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
@@ -418,6 +418,7 @@ function startFlood(plan: FloodPlan, resultFile: string) {
       const exited = once(child, "exit");
       child.kill("SIGTERM");
       await exited;
+      rmSync(planFile);
       process.off("exit", killOnExit);
       return JSON.parse(readFileSync(resultFile, "utf8")) as FloodResult;
     },
@@ -434,13 +435,19 @@ async function flood(planFile: string, resultFile: string) {
     while (!stopping) {
       const { kind, path } = plan.requests[next++ % plan.requests.length]!;
       try {
-        const { status } = await client.get(path);
+        const { status, headers } = await client.get(path);
         if (stopping) return;
         const counts = (result.counts[kind] ??= {});
         counts[status] = (counts[status] ?? 0) + 1;
         if (status === 200) {
           result.ok[kind] = (result.ok[kind] ?? 0) + 1;
           if (kind === "photo") result.firstOk[path] ??= Date.now();
+        }
+        // A refused client waits as asked, so the flood loads the box's limits rather than
+        // measuring a storm of refusals.
+        if (status === 429 || status === 503) {
+          const retryAfter = Number(headers["retry-after"]);
+          await sleep(1000 * (Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 1));
         }
       } catch (error) {
         if (stopping) return;
