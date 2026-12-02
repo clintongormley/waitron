@@ -1,4 +1,4 @@
-import { bill as setMenuBill, daily, special } from "../../test/set-menu-widgets.js";
+import { bill as setMenuBill, daily, special, splitSquid } from "../../test/set-menu-widgets.js";
 import { mediaTestReference } from "@waitron/ui/src/test-helpers.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -604,6 +604,34 @@ describe("set-menu folders", () => {
       el.filters = { diets: [], exclude: {} };
       await el.updateComplete;
       expect(greyed(entry(el, "structure", special.name))).toEqual([false, false, undefined]);
+    });
+
+    const mountSplit = (copy: ReturnType<typeof splitSquid>) =>
+      mount({
+        menu: lunch({
+          structure: { members: [{ kind: "set_menu", menuId: copy.menuId, name: copy.name }] },
+        }),
+        products: [coffee],
+        filters: { diets: [], exclude: { milk: "all" } },
+        setMenuCopies: [{ copy, versionId: "lunch" }],
+      });
+
+    it("greys a set menu whose course keeps only a dish's size that counts to another course", async () => {
+      const copy = splitSquid({ small: { milk: {} }, large: {} });
+      const { el } = await mountSplit(copy);
+      const tile = entry(el, "structure", copy.name);
+      expect(greyed(tile)).toEqual([true, true, "Nothing matches the filter"]);
+      await tap(el, tile);
+      expect(root(el).querySelector("till-set-menu-folder")).toBeNull();
+    });
+
+    it("keeps a set menu whose course keeps a dish's size counting to it", async () => {
+      const copy = splitSquid({ small: {}, large: { milk: {} } });
+      const { el } = await mountSplit(copy);
+      const tile = entry(el, "structure", copy.name);
+      expect(greyed(tile)).toEqual([false, false, undefined]);
+      await tap(el, tile);
+      expect(root(el).querySelector("till-set-menu-folder")).not.toBeNull();
     });
 
     it("leaves a course with nothing to pick even unfiltered out of the filter's judgement", async () => {

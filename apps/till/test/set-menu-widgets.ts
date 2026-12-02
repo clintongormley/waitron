@@ -1,6 +1,7 @@
 import {
   setMenuCopyOf,
   type BillSetMenuState,
+  type MenuOfferVariant,
   type ServedSetMenuCopy,
   type ServedSetMenuOffer,
 } from "@waitron/shared";
@@ -87,6 +88,56 @@ export const special: ServedSetMenuCopy = {
   },
   offers: [{ ...sirloin, unitPrice: "0.00" }, dish("sea-bass", "Sea bass", "main", "0.00")],
 };
+
+/** A set menu with one Starter line and one Main line, where Squid's small size counts as a
+ * starter and its large size as a main, holding `allergens.small` and `allergens.large`. Squid's
+ * small size is the Starter line's only choice; Sirloin, a main, declares no allergens. */
+export function splitSquid(allergens: {
+  small: ServedSetMenuOffer["allergens"];
+  large: ServedSetMenuOffer["allergens"];
+}): ServedSetMenuCopy {
+  const squid = dish("squid", "Squid", "starter", "0.00");
+  const size = (id: string, held: ServedSetMenuOffer["allergens"]): MenuOfferVariant => ({
+    id,
+    name: id,
+    customerName: null,
+    kitchenName: null,
+    image: null,
+    unitPrice: "0.00",
+    menuPrice: null,
+    available: true,
+    unit: squid.unit,
+    pricingUnit: "each",
+    category: null,
+    allergens: held,
+    diet: null,
+    dietOverride: null,
+    dietaryDeclarations: [],
+    courseId: null,
+  });
+  return {
+    ...special,
+    key: "tasting-copy",
+    menuId: "tasting",
+    name: "Tasting menu",
+    terms: {
+      ...special.terms,
+      lines: [
+        { id: "tasting-starter", count: 1, courseIds: ["starter"] },
+        { id: "tasting-main", count: 1, courseIds: ["main"] },
+      ],
+    },
+    offers: [
+      {
+        ...squid,
+        countsAsCourseId: null,
+        variants: [size("squid-small", allergens.small), size("squid-large", allergens.large)],
+        variantCountsAs: { "squid-small": "starter", "squid-large": "main" },
+      },
+      { ...sirloin, allergens: {} },
+    ],
+  };
+}
 
 export const bill: BillSetMenuState = {
   recorded: { daily: "lunch", special: "lunch" },

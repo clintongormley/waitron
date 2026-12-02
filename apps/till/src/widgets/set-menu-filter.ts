@@ -62,16 +62,35 @@ export function setMenuChoiceState(choice: TillProduct | undefined): SetMenuChoi
   return hasSomethingToSell(choice) ? "pickable" : "sold_out";
 }
 
+/** The courses `choice` can still be picked for: each sellable size's own, or the dish's when it
+ * has no sizes. A size can count toward a different course from the line the folder shows it under. */
+function coursesLeft(
+  offer: ServedSetMenuOffer,
+  choice: TillProduct | undefined,
+): (string | null)[] {
+  if (choice === undefined || !hasSomethingToSell(choice)) return [];
+  const sizes = choice.variants ?? [];
+  if (sizes.length === 0) return [offer.countsAsCourseId];
+  return sizes
+    .filter((size) => size.available)
+    .map((size) => offer.variantCountsAs[size.id] ?? null);
+}
+
 /** False when the filter leaves a line that had a choice to pick with none. */
 export function setMenuAllowed({ copy, versionId }: OrderingCopy, filters: MenuFilters): boolean {
   if (activeFilterCount(filters) === 0) return true;
-  const pickable = (offer: ServedSetMenuOffer, under: MenuFilters) =>
-    setMenuChoiceState(setMenuChoice({ setMenuId: copy.menuId, versionId, offer }, under)) ===
-    "pickable";
-  return setMenuCourseOffers(copy).every(
-    (offers) =>
-      !offers.some((offer) => pickable(offer, EMPTY_MENU_FILTERS)) ||
-      offers.some((offer) => pickable(offer, filters)),
+  const portions = copy.offers.filter((offer) => !offer.unit.measure);
+  const courses = (under: MenuFilters) =>
+    new Set(
+      portions.flatMap((offer) =>
+        coursesLeft(offer, setMenuChoice({ setMenuId: copy.menuId, versionId, offer }, under)),
+      ),
+    );
+  const before = courses(EMPTY_MENU_FILTERS);
+  const after = courses(filters);
+  return copy.terms.lines.every(
+    ({ courseIds }) =>
+      !courseIds.some((id) => before.has(id)) || courseIds.some((id) => after.has(id)),
   );
 }
 
