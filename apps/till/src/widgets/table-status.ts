@@ -206,6 +206,10 @@ export function tableStatusNotice(tables: TableState[], party: TableParty | null
   ></till-table-status>`;
 }
 
+/** How long a closed notice's spot keeps taking taps, so one aimed at its close as the notice
+ * closes itself lands on nothing rather than the control beneath (A1792). */
+export const CLOSED_NOTICE_GUARD_MS = 800;
+
 /** The order's notice is shown once per party. */
 @customElement("till-table-status")
 export class TillTableStatus extends LitElement {
@@ -238,6 +242,7 @@ export class TillTableStatus extends LitElement {
   #judgedPartyId: string | null = null;
   #partyRows: TableState[] = [];
   #message = "";
+  #guard?: ReturnType<typeof setTimeout>;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -246,8 +251,22 @@ export class TillTableStatus extends LitElement {
 
   override disconnectedCallback(): void {
     this.#judgedPartyId = null;
+    clearTimeout(this.#guard);
     super.disconnectedCallback();
   }
+
+  /** Runs before the toast redraws, so it still measures the open notice. */
+  readonly #keepSpot = (event: Event): void => {
+    const notice = event.currentTarget as WtToast;
+    const { width, height } = notice.getBoundingClientRect();
+    notice.style.minInlineSize = `${width}px`;
+    notice.style.minBlockSize = `${height}px`;
+    clearTimeout(this.#guard);
+    this.#guard = setTimeout(() => {
+      notice.style.removeProperty("min-inline-size");
+      notice.style.removeProperty("min-block-size");
+    }, CLOSED_NOTICE_GUARD_MS);
+  };
 
   override willUpdate(): void {
     const party = this.party;
@@ -276,6 +295,7 @@ export class TillTableStatus extends LitElement {
       .duration=${4000}
       .message=${this.#message}
       close-label=${t("table.flash_close")}
+      @wt-close=${this.#keepSpot}
     ></wt-toast>`;
   }
 }
