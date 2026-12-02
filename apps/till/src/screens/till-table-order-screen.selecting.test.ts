@@ -17,6 +17,11 @@ import {
 } from "./till-table-order-screen.drag.test-helpers.js";
 import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
+import {
+  footerBalance,
+  footerBill,
+  footerParty,
+} from "./till-table-order-screen.panel-footer.test-helpers.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
 beforeEach(async () => {
@@ -321,13 +326,12 @@ it("at 390×844 an unfolded dish's own row is a plain row while selecting: its b
   ]);
 });
 
-it("at 390×844 with nothing for the head to show, the order starts under the header with no empty band, and neither New course nor Discard is drawn while selecting", async () => {
+it("at 390×844 with nothing for the head to show, the order starts under the header with no empty band, and New course is not drawn while selecting", async () => {
   await page.viewport(390, 844);
   const { el } = await open("390px");
   await showView(el, "order", { ifShown: true });
   await baskets(el);
   expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-discard-draft]")).not.toBeNull();
   await holdRow(el, 0);
   scrollAreaOf(el).scrollTop = 0;
   const gap = parseFloat(getComputedStyle(q(el, ".screen")).rowGap);
@@ -335,13 +339,12 @@ it("at 390×844 with nothing for the head to show, the order starts under the he
     q(el, ".layout").getBoundingClientRect().top - header(el).getBoundingClientRect().bottom,
   ).toBe(gap);
   expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-discard-draft]")).toBeNull();
   await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-discard-draft]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).not.toBeNull();
 });
 
-it("while selecting, the bill's Charge section is not drawn, on a phone, a sideways phone and a till; it is back once selecting ends", async () => {
+it("while selecting, the bill's pay section is not drawn, on a phone, a sideways phone and a till; it is back once selecting ends", async () => {
   const charge = (el: TillTableOrderScreen) =>
     el.shadowRoot!.querySelector("[data-bill-actions] section.pay");
   for (const [width, height] of [
@@ -351,9 +354,12 @@ it("while selecting, the bill's Charge section is not drawn, on a phone, a sidew
   ] as const) {
     await page.viewport(width, height);
     const { el } = await open(`${width}px`);
+    el.party = footerParty;
+    el.bills = [{ ...footerBill, outstanding: "8.00", hasPayments: true }];
+    el.billBalance = footerBalance;
     await showView(el, "order", { ifShown: true });
     await baskets(el);
-    expect(charge(el)?.querySelector("h2")?.textContent?.trim()).toBe("Charge");
+    expect(charge(el)?.querySelector(".amount")?.textContent).toContain("8.00");
     await holdRow(el, 0);
     expect(header(el).open).toBe(true);
     expect(charge(el)).toBeNull();
