@@ -147,6 +147,14 @@ fired" dropdown (A773) is not adopted.
 retires Recall and moves every sent-dish removal to Cancel item. The station setting still governs
 Change dish.
 
+**2026-12-02 (A1762, owner's answer to Change…, Q1/Q3).** "if it hasn't been started then we can
+recall it and edit it or even cancel it. if it has been started then we can ask the kitchen if it
+is possible to change or cancel it, and make a decision about returning money if they want to
+cancel a started dish." The box's recall route (`POST /api/parties/:id/bills/:billId/recall`, PR
+3a) takes a sent dish back into New order with a RECALLED slip; a started dish only when the
+request says the kitchen agreed, and the station setting still applies. Discounted, set-menu,
+custom, partly cancelled and served dishes, and bills holding money, are refused.
+
 **2026-11-25 (A1080, owner's answer B of 2026-10-25).** If the save encounters "already fired",
 it keeps checking the other affected dishes for "already started". Paid, served and already-sent
 refusals still stop the save when encountered first. Checks such as paid work, served work and

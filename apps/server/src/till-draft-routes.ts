@@ -17,6 +17,7 @@ import {
   type DeadEndLine,
 } from "./dead-ends.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
+import { recallLine, type RecallAsk } from "./line-recall.js";
 import { sendingCfg } from "./made-here.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { moveWouldSend } from "./move-bill.js";
@@ -54,6 +55,7 @@ import {
   runBodyCourse,
   runBodyGroup,
   runDeadEndsOrder,
+  runBodyLines,
 } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
@@ -155,6 +157,39 @@ export function mountTillDraftRoutes(
         await checkZones(deps.db, session, [{ partyId }]);
         const { lines } = asObject(raw);
         return readDraftPreview(deps.db, cfg, partyId, billId, { lines });
+      });
+      return c.json(answer);
+    }),
+  );
+
+  app.post("/api/parties/:id/bills/:billId/recall", (c) =>
+    runBodyLines(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const partyId = requireDraftPartyParam(c.req.param("id"));
+      const billId = requireUuidParam(c.req.param("billId"), "WorkingOrderId").toLowerCase();
+      const cfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      if (typeof body.line !== "object" || body.line === null || Array.isArray(body.line))
+        throw invalid("line");
+      const ask = {
+        ...(body as unknown as RecallAsk),
+        expectedBillRevision: requireRevision(body.expectedBillRevision, "expectedBillRevision"),
+        expectedPartyRevision: requireRevision(body.expectedPartyRevision, "expectedPartyRevision"),
+      };
+      const answer = await withTransaction(deps.db, async (tx) => {
+        await requireEconomicWrite(tx, deps.cfg, deps.admission);
+        await checkZones(tx, session, [{ partyId }]);
+        return recallLine(
+          tx,
+          cfg,
+          partyId,
+          billId,
+          ask,
+          session.personId,
+          deps.attendance === undefined
+            ? undefined
+            : { recorder: deps.attendance, clock: deps.clock },
+        );
       });
       return c.json(answer);
     }),
