@@ -75,9 +75,9 @@ export type HeldTarget =
   | (Extract<AskedTarget, { kind: "set_menu" }> & { setMenuId: string; name: string })
   | (Extract<AskedTarget, { kind: "line" }> & { name: string });
 
-/** What `ask` holds its comp or discount on; null for a cancel, and for Free on a dish, anything
- * on an extra or one giving an ended discount again, which are written onto their lines. A till
- * row of portions is named by its first dish. */
+/** What `ask` holds its comp or discount on; null for a cancel, and for anything on an extra or
+ * one giving an ended discount again, which are written onto their lines. A till row of portions
+ * is named by its first dish. */
 export async function heldTargetOf(
   tx: Transaction,
   ask: Pick<AdjustmentAsk, "orderId" | "lineId" | "lineIds" | "action" | "reapplies">,
@@ -99,7 +99,7 @@ export async function heldTargetOf(
   if (line?.setMenuRole === "set_menu" && line.setMenuId !== null) {
     return { kind: "set_menu", lineId: ask.lineId, setMenuId: line.setMenuId, name: line.name };
   }
-  if (ask.action === "comp" || ask.reapplies !== undefined) return null;
+  if (ask.reapplies !== undefined) return null;
   if (line === undefined || line.parentLineId !== null || line.setMenuRole === "set_menu") {
     return null;
   }

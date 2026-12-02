@@ -499,6 +499,7 @@ describe("receiptLines", () => {
       action: "comp",
       quantity: "1",
     });
+    await crystallised(venue, billId);
 
     const receipt = await receiptOf(billId);
 
@@ -615,6 +616,7 @@ describe("receiptLines", () => {
   it("falls back when a record names a row that is not on this receipt, even if the sums agree", async () => {
     const billId = await bill([{ name: "Burger" }]);
     await adjust(billId, { ...(await todayLine(venue, billId, 1)), action: "comp" });
+    await crystallised(venue, billId);
 
     const receipt = await inTx(venue, async (tx) => {
       const stored = await readStoredOrder(tx, billId);

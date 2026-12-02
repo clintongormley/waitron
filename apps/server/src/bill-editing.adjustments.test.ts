@@ -28,6 +28,7 @@ import {
   type AdjustmentVenue,
   approverPin,
 } from "./testing/adjustment-venue.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { send } from "./testing/bill-venue.js";
 
 let venue: AdjustmentVenue;
@@ -322,6 +323,7 @@ for (const op of ["preview", "apply"] as const)
           venue.venueLocale,
         ),
       );
+      await crystallised(venue, id);
       const [after] = await venue.db
         .select()
         .from(workingOrderLines)

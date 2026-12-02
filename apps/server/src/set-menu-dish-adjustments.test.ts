@@ -259,6 +259,7 @@ it("charges a comped dish of a Daily a la carte less its comp, and works out the
   const [first, second] = await linesOf(tabId, "Hake");
 
   await adjust(tabId, second!.id, FREE);
+  await crystallised(venue, tabId);
 
   expect((await rows(tabId)).find(({ id }) => id === second!.id)).toMatchObject({
     setMenuRole: null,
@@ -386,6 +387,7 @@ it("records a comped Soup's a la carte price though the bill stays as it was", a
   const [soup] = await idsOf(tabId, "Soup");
 
   await adjust(tabId, soup!, FREE);
+  await crystallised(venue, tabId);
 
   expect(await shape(tabId)).toEqual([
     { what: "Soup", price: 0, list: 600, in: null },
@@ -402,6 +404,7 @@ it("takes a comped Soup's paid Bread with it, and the Hake alone is a Daily", as
   const [soup] = await idsOf(tabId, "Soup");
 
   await adjust(tabId, soup!, FREE);
+  await crystallised(venue, tabId);
 
   expect(await shape(tabId)).toEqual([
     { what: "Soup", price: 0, list: 600, in: null },
@@ -436,6 +439,7 @@ it("takes only the last of a row of two Hakes, the one left carrying no list pri
   const hakes = await idsOf(tabId, "Hake");
 
   await adjust(tabId, hakes[0]!, FREE, { lineIds: hakes, quantity: "1" });
+  await crystallised(venue, tabId);
 
   expect(await shape(tabId)).toEqual([
     { what: "Soup", price: 0, list: null, in: 0 },
@@ -585,6 +589,7 @@ it("measures a set-menu dish against its reason's limit at its a la carte price"
     .from(persons)
     .where(eq(persons.email, "owner@example.test"));
   await adjust(tabId, hake!, FREE, { ...limited, approver: approverPin(admin!.id, "1234") });
+  await crystallised(venue, tabId);
   expect(await total(tabId)).toBe(600);
 });
 
@@ -631,6 +636,7 @@ it("previews and applies a comp that takes the bill down to what it has received
 
   expect((await preview(tabId, hake!, FREE)).billTotal).toEqual({ before: "14.00", after: "6.00" });
   await adjust(tabId, hake!, FREE);
+  await crystallised(venue, tabId);
   expect(await total(tabId)).toBe(600);
 });
 
@@ -700,6 +706,7 @@ it("takes a dish out of its Daily at its a la carte price though it carries an o
   );
 
   await adjust(tabId, hake!, FREE);
+  await crystallised(venue, tabId);
 
   expect(await shape(tabId)).toEqual([
     { what: "Soup", price: 600, list: null, in: null },
@@ -1185,6 +1192,7 @@ describe("a takeaway Lunch whose Lemonade is given something off", () => {
   it("files a comped Lemonade's share of the Lunch at 21% and the rest at 10%", async () => {
     const bill = await lunchBill(spec, lunch);
     await adjust(bill.tabId, await lemonadeOf(bill.tabId), FREE);
+    await crystallised(venue, bill.tabId);
 
     // The free Lemonade takes its share of the 14.00 paid, by its 3.50 against the Lunch's 14.00.
     expect(await storedAndFiled(bill.tabId, bill.partyId)).toEqual({

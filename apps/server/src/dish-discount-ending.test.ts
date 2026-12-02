@@ -446,7 +446,7 @@ it("asks about a Soup's held 3.00 off when it is given Bread, ending nothing", a
 it("takes a comped Soup's Free off when its comped Bread is removed", async () => {
   const { tabId } = await billOf([dish("Soup", [spec.bread])]);
   const soup = await rowOf(tabId, "Soup");
-  const given = await give(tabId, soup.id, FREE);
+  const given = await giveWritten(tabId, soup.id, FREE);
   expect(await total(tabId)).toBe(0);
 
   await editLine(tabId, soup.lineNo, { extras: [] });
@@ -478,7 +478,7 @@ it("keeps a Free given on the Bread alone when the Soup is given Croutons", asyn
 it("leaves a comped Soup out of the report once its comped Bread is removed", async () => {
   const { tabId } = await billOf([dish("Soup", [spec.bread])]);
   const before = await reported();
-  await give(tabId, (await rowOf(tabId, "Soup")).id, FREE);
+  await giveWritten(tabId, (await rowOf(tabId, "Soup")).id, FREE);
   expect(await reportedSince(before)).toEqual({ count: 1, reduction: "7.50" });
 
   await editLine(tabId, (await rowOf(tabId, "Soup")).lineNo, { extras: [] });

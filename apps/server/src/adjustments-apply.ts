@@ -862,10 +862,10 @@ export async function approvedBy(
 /**
  * Apply a cancellation, comp or discount to an open bill, a table's or a counter order, at most once
  * per submission id on the bill (plan D8): a cancel removes the part ({@link removeFromLine}),
- * telling the kitchen about a dish it had, or about the dish a cancelled extra came off; a comp or a
- * discount on a dish or an extra lowers the prices by plan D4 and D15, one on the whole bill or a
- * set menu is held on the bill ({@link giveHeldDiscount}), and neither tells the kitchen. It moves the bill's revision on, and its party's when it has one, and records one
- * adjustment. The PIN never enters the recorded command. `venueLocale` is the venue's display
+ * telling the kitchen about a dish it had, or about the dish a cancelled extra came off; a comp or
+ * discount {@link heldTargetOf} holds is held on the bill ({@link giveHeldDiscount}), any other
+ * lowers the prices by plan D4 and D15, and neither tells the kitchen. It moves the bill's revision
+ * on, and its party's when it has one; one not held records one adjustment. The PIN never enters the recorded command. `venueLocale` is the venue's display
  * language, which names the reason for an operator with no language of their own.
  */
 export async function applyAdjustment(
