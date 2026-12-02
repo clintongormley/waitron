@@ -3436,6 +3436,18 @@ it.each([
     expect(zoneNote(same)).toBeUndefined();
   },
 );
+it("omits the device time-zone note when different zone identifiers have the same displayed name", async () => {
+  const { prepare, release } = emergencyPrepare(() => deviceOnly);
+  release();
+  const el = await mountPromotion(prepare, "emergency", {
+    locale: "ca-ES",
+    timeZone: "America/Toronto",
+  });
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-test=confirm-time]")).not.toBeNull(),
+  );
+  expect(zoneNote(el)).toBeUndefined();
+});
 it("explains a planned handover’s refused series without restore instructions", async () => {
   const prepare = vi.fn(async (proposal: unknown) => {
     const action = (proposal as { action: string }).action;

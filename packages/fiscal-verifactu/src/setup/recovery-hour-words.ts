@@ -9,13 +9,13 @@ import type { FiscalSetupLocale } from "./strings.js";
 
 const emergencyWaitCa = {
   secondClockDo:
-    "Obre aquesta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna-ho a provar. També pots deixar que el servidor ajusti el rellotge per internet.",
+    "Obre aquesta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna\u2011ho\u00a0a\u00a0provar. També pots deixar que el servidor ajusti el rellotge per internet.",
   secondClockEnds:
     "Si deixes aquesta pàgina oberta, continuarà quan el servidor ajusti el rellotge per internet.",
 };
 export const emergencyWaitValencia = {
   secondClockDo:
-    "Obri esta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna-ho a provar. També pots deixar que el servidor ajuste el rellotge per internet.",
+    "Obri esta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna\u2011ho\u00a0a\u00a0provar. També pots deixar que el servidor ajuste el rellotge per internet.",
   secondClockEnds:
     "Si deixes esta pàgina oberta, continuarà quan el servidor ajuste el rellotge per internet.",
 } satisfies Partial<typeof emergencyWaitCa>;
@@ -223,9 +223,10 @@ const recoveryHourCa = {
   restoreInUse: `${clockWaitCa.inUse} Torna a carregar aquesta pàgina i comença la restauració de nou. Cada restauració crea sèries de factures noves.`,
   heading: "Recupera aquest servidor",
   promotionHeading: "Obre el local en aquest servidor",
-  promotionFailed: "Comprova la contrasenya i torna-ho a provar amb un codi nou de l’autenticador.",
+  promotionFailed:
+    "Comprova la contrasenya i torna\u2011ho a provar amb un codi nou de l’autenticador.",
   promotionConnection:
-    "Aquesta operació necessita una connexió xifrada des de la pàgina del mateix servidor. Obre l’adreça HTTPS del servidor i torna-ho a provar.",
+    "Aquesta operació necessita una connexió xifrada des de la pàgina del mateix servidor. Obre l’adreça HTTPS del servidor i torna\u2011ho a provar.",
   promotionThrottled: "Espera abans de tornar a provar la contrasenya.",
   promotionPermission: "Fes servir un compte d’administració amb permís per traspassar el local.",
   promotionClock:
@@ -253,7 +254,7 @@ export const recoveryHourValencia = {
   promotionHeading: "Obri el local en este servidor",
   promotionPermission: "Fes servir un compte d’administració amb permís per a traspassar el local.",
   promotionConnection:
-    "Esta operació necessita una connexió xifrada des de la pàgina del mateix servidor. Obri l’adreça HTTPS del servidor i torna-ho a provar.",
+    "Esta operació necessita una connexió xifrada des de la pàgina del mateix servidor. Obri l’adreça HTTPS del servidor i torna\u2011ho a provar.",
   deviceInvoices: "Factures vistes en este dispositiu",
   deviceInvoicesHint:
     "Són les últimes factures que este navegador ha guardat per a este contribuent i entorn. La llista pot ser incompleta.",

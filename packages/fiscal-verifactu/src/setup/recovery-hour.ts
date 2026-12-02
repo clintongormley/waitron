@@ -562,6 +562,13 @@ export class RecoveryHourEntry extends LitElement {
         ? emergencyWords?.clockHeading
         : undefined;
     const ownZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    let zoneNote: string | undefined;
+    if (emergencyWords && ownZone !== displayZone) {
+      const now = Date.now();
+      const ownLabel = timeZoneLabel(locale, ownZone, now);
+      if (ownLabel !== timeZoneLabel(locale, displayZone, now))
+        zoneNote = emergencyWords.zoneNote(ownLabel);
+    }
     // On an emergency switch the page's own progress says the time is being checked and then
     // that it was confirmed, so the step draws something only while it asks the person.
     if (emergency && (selectedHour || (this.busy && !sending && !problem && !this.#wait.counting)))
@@ -693,10 +700,7 @@ export class RecoveryHourEntry extends LitElement {
                   const name = timeZoneLabel(locale, displayZone, instant);
                   return name === abbreviation ? name : `${name} (${abbreviation})`;
                 },
-                note:
-                  ownZone === displayZone
-                    ? undefined
-                    : emergencyWords.zoneNote(timeZoneLabel(locale, ownZone, Date.now())),
+                note: zoneNote,
               }
             : undefined,
         )}

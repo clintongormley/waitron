@@ -504,7 +504,7 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.trust":
     "No s’ha pogut comprovar la identitat o l’adreça del servidor principal antic. Comprova’n la connexió i l’adreça a la pàgina Servidors abans de tornar-ho a provar.",
   "handover.emergency.failed":
-    "El pas no s’ha pogut acabar. Mantén la pàgina oberta i torna-ho a provar.",
+    "El pas no s’ha pogut acabar. Mantén la pàgina oberta i torna\u2011ho a provar.",
   "handover.emergency.checking_heading": "S’està comprovant el servidor principal",
   "handover.emergency.spare_intro":
     "Aquest és el servidor de reserva del local. En conserva una còpia i pot prendre el relleu si falla el principal.",
@@ -641,7 +641,7 @@ export const handoverValencia = {
   "handover.emergency.trust":
     "No s’ha pogut comprovar la identitat o l’adreça del servidor principal antic. Comprova’n la connexió i l’adreça en la pàgina Servidors abans de tornar-ho a provar.",
   "handover.emergency.failed":
-    "El pas no s’ha pogut acabar. Mantín la pàgina oberta i torna-ho a provar.",
+    "El pas no s’ha pogut acabar. Mantín la pàgina oberta i torna\u2011ho a provar.",
   "handover.emergency.spare_intro":
     "Este és el servidor de reserva del local. En conserva una còpia i pot prendre el relleu si falla el principal.",
   "handover.emergency.main_answering_body":
