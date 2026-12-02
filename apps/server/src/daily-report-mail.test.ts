@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import {
   appendDrawerEntry,
+  devices,
   finishDrawerClose,
   outgoingMail,
   saveDrawerCount,
@@ -9,11 +10,16 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { persons } from "@waitron/identity";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { payments } from "@waitron/payments";
+import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { createPrinter } from "@waitron/printing";
-import { decimal } from "@waitron/shared";
+import { seedSale, seedTender } from "@waitron/reporting/test/fixtures.js";
+import { decimal, deviceId, nodeId } from "@waitron/shared";
+import { createDepartment } from "@waitron/venue-service";
 import { dailyReportMail, queueDailyReportMail } from "./daily-report-mail.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { runMailPass } from "./mail-sender.js";
@@ -136,6 +142,96 @@ it("queues a report once per day and recipient and rechecks each recipient at se
       expect.objectContaining({ personId: revoked!.id, status: "cancelled" }),
     ]),
   );
+});
+
+it("reports a department's takings and the amount refunded on an outside payment", async () => {
+  const venue = await provisionBillVenue(suite.db);
+  const department = await withTransaction(suite.db, (tx) =>
+    createDepartment(tx, { name: "Terrace" }),
+  );
+  const at = "2026-10-12T10:00:00.000Z";
+  const saleId = await seedSale(
+    suite.db,
+    {
+      nodeId: nodeId(venue.cfg.nodeId),
+      deviceId: deviceId(venue.deviceId),
+      seriesId: venue.seriesId,
+    },
+    {
+      invoiceNumber: 1,
+      issuedAt: at,
+      total: "24.00",
+      lines: [{ vatRate: "0.00", lineTotal: "24.00" }],
+      receipt: {
+        receiptDepartmentId: department.id,
+        receiptTradingName: department.tradingName,
+        receiptPrintsTradingName: true,
+      },
+    },
+  );
+  await seedTender(suite.db, { saleId }, { method: "cash", amount: "24.00", settledAt: at });
+
+  await withTransaction(suite.db, async (tx) => {
+    await tx.update(devices).set({ label: "Terrace till" }).where(eq(devices.id, venue.deviceId));
+    const order = await seedWorkingOrder(tx, {
+      source: "device",
+      deviceId: venue.deviceId,
+      orderNumber: 77,
+    });
+    const [payment] = await tx
+      .insert(payments)
+      .values({
+        workingOrderId: order.id,
+        source: "device",
+        deviceId: venue.deviceId,
+        nodeId: venue.cfg.nodeId,
+        provider: "manual",
+        paymentRef: order.id,
+        amount: 1234,
+        state: "partially_refunded",
+        settledAt: at,
+        externalProvider: "other",
+      })
+      .returning();
+    await tx.insert(paymentRefunds).values([
+      { paymentId: payment!.id, amount: 303, state: "succeeded" },
+      { paymentId: payment!.id, amount: 400, state: "failed" },
+    ]);
+    const [manager] = await seedPersons(tx, [
+      { displayName: "Manager", email: "manager@example.test", role: "manager" },
+    ]);
+    await tx.update(persons).set({ locale: "en-GB" }).where(eq(persons.id, manager!.id));
+    await saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
+      doc: { enabled: true, recipientIds: [manager!.id] },
+      expectedRevision: 0,
+      personId: null,
+    });
+    await queueDailyReportMail(tx, businessDay, now);
+  });
+
+  const { deps, sent } = mailPass(venue.cfg.nodeId);
+  const [owner] = deps.owners;
+  const [report] = await suite.db
+    .select()
+    .from(outgoingMail)
+    .where(eq(outgoingMail.kind, "daily_report"));
+  const claim = await owner!.claim(suite.db, report!, now);
+  if (!claim || !("prepared" in claim)) throw new Error("The report was not claimed");
+  const notice = (await owner!.compose(claim.prepared, report!)).staffNotice;
+  if (notice?.class !== "daily_report") throw new Error("Missing Cloud report template");
+  const cash = { method: "cash", amount: "24.00", tip: "0.00" };
+  expect(notice.facts.byOrigin).toEqual([{ deviceName: "Terrace till", byMethod: [cash] }]);
+  expect(notice.facts.departments).toEqual([
+    { departmentName: "Terrace", byMethod: [cash], billsClosed: { count: 0, total: "0.00" } },
+  ]);
+  expect(notice.facts.outsidePayments).toEqual([
+    { orderNumber: 77, amount: "12.34", refunded: "3.03" },
+  ]);
+  await runMailPass(deps);
+  expect(sent.map(({ to }) => to)).toEqual(["manager@example.test"]);
+  expect(sent[0]?.text).toContain("\nTerrace till\nCash  €24.00  (Tips €0.00)");
+  expect(sent[0]?.text).toContain("\nTerrace\nBills closed  0 · €0.00\nCash  €24.00");
+  expect(sent[0]?.text).toContain("\nOutside payments\n#77  €12.34  (Refunded €3.03)");
 });
 
 it("emails drawer counts and differences even on a day without sales", async () => {

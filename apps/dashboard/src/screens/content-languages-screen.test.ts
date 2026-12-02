@@ -1,7 +1,7 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { capitaliseFirst, type ContentLanguages } from "@waitron/shared";
 import { page } from "vitest/browser";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type {
   TranslationCell,
   TranslationItemPage,
@@ -367,9 +367,23 @@ it("links back to the Languages card only when the session may view Venue settin
   expect(q(el, "[data-test=venue-languages-link]")).toBeNull();
   Object.assign(el, { canViewVenue: true });
   await flush(el);
-  expect(q(el, "[data-test=venue-languages-link]")?.getAttribute("href")).toBe(
-    "/venue-settings/view/languages",
-  );
+  const link = q(el, "[data-test=venue-languages-link]")!;
+  expect(link.getAttribute("href")).toBe("/venue-settings/view/languages");
+  const push = vi.spyOn(history, "pushState").mockImplementation(() => {});
+  onTestFinished(() => push.mockRestore());
+  const handledByApp: boolean[] = [];
+  link.addEventListener("click", (event) => {
+    handledByApp.push(event.defaultPrevented);
+    event.preventDefault();
+  });
+  link.dispatchEvent(new MouseEvent("click", { cancelable: true, ctrlKey: true }));
+  expect(handledByApp).toEqual([false]);
+  expect(push).not.toHaveBeenCalled();
+
+  link.click();
+  expect(handledByApp).toEqual([false, true]);
+  expect(push).toHaveBeenCalledTimes(1);
+  expect(new URL(String(push.mock.calls[0]![2])).pathname).toBe("/venue-settings/view/languages");
 });
 
 it("shows completeness only from a successful report and refreshes the language rows live", async () => {

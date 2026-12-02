@@ -1352,6 +1352,44 @@ describe("A841 the till follows the theme in use", () => {
     expect(themeFetch).toHaveBeenCalledTimes(2);
   });
 
+  it("a kitchen display retries an unanswered setup read and stops when the box refuses the device", async () => {
+    const el = await openKitchen();
+    const reads = api.getTill.mock.calls.length;
+    api.getTill
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockRejectedValueOnce({ code: "device.unauthorized", status: 401 });
+    await poll(el);
+    expect(api.getTill).toHaveBeenCalledTimes(reads + 1);
+    await poll(el);
+    expect(api.getTill).toHaveBeenCalledTimes(reads + 2);
+    await poll(el);
+    expect(api.getTill).toHaveBeenCalledTimes(reads + 2);
+  });
+
+  it("a phone on Floor retries a failed setup read and takes the newer venue settings", async () => {
+    const before = { ...till("pos"), courses: [], setupRevision: "s1" };
+    const { el } = await mountApp({
+      smallScreen: true,
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
+      getTill: vi.fn().mockResolvedValue(before),
+    });
+    await signIn(el);
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await flush(el);
+    expect(floor(el)).not.toBeNull();
+    const reads = api.getTill.mock.calls.length;
+    api.getTill
+      .mockRejectedValueOnce({ code: "session.required", status: 401 })
+      .mockResolvedValue({ ...before, courses, setupRevision: "s2" });
+    await poll(el);
+    expect(api.getTill).toHaveBeenCalledTimes(reads + 1);
+    expect(venue(el).courses).toEqual([]);
+    await poll(el);
+    expect(api.getTill).toHaveBeenCalledTimes(reads + 2);
+    expect(courseIds(venue(el).courses)).toEqual(["drinks", "mains", "desserts"]);
+    expect(floor(el)).not.toBeNull();
+  });
+
   it("a kitchen screen in device mode tries a failed theme fetch again on its next tick", async () => {
     const el = await openKitchen();
     const before = bg();

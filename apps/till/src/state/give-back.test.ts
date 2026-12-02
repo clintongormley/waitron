@@ -140,6 +140,56 @@ it("pressing again with the same request after a lost answer reuses its ids", as
   );
 });
 
+it("reuses the lost return's ids when counted dishes and allocations only change order", async () => {
+  const api = fakeApi();
+  api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+  const session = new GiveBackSession(scope, api);
+  const burger = { count: 1, cents: 1200 };
+  const snack = { count: 2, cents: 800 };
+  const original = {
+    ...ask,
+    request: {
+      ...request,
+      portionCounts: { "line-2": 1, "line-1": 2 },
+      allocation: { "line-2": burger, "line-1": snack },
+    },
+    expected: [
+      {
+        kind: "correction" as const,
+        amount: "20.00",
+        way: "card-1",
+        lineIds: ["line-2", "line-1"],
+        allocation: { "line-2": burger, "line-1": snack },
+      },
+    ],
+  };
+  await expect(session.submit("sale-1", original)).rejects.toThrow("lost answer");
+  await expect(
+    session.submit("sale-1", {
+      ...original,
+      request: { ...original.request, portionCounts: { "line-2": 2, "line-1": 2 } },
+    }),
+  ).rejects.toMatchObject({ kind: "locked" });
+  expect(api.giveBack).toHaveBeenCalledOnce();
+  await session.submit("sale-1", {
+    ...original,
+    request: {
+      ...request,
+      lineIds: ["line-1", "line-2"],
+      portionCounts: { "line-1": 2, "line-2": 1 },
+      allocation: { "line-1": snack, "line-2": burger },
+    },
+    expected: [
+      {
+        ...original.expected[0]!,
+        lineIds: ["line-1", "line-2"],
+        allocation: { "line-1": snack, "line-2": burger },
+      },
+    ],
+  });
+  expect(sent(api, 1).submissionIds).toEqual(sent(api, 0).submissionIds);
+});
+
 it("refuses a different request while an earlier one's answer is unknown", async () => {
   const api = fakeApi();
   api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));

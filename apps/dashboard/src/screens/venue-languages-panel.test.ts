@@ -1,7 +1,7 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { resolveInstalledContentLanguageNote } from "@waitron/country-packs";
 import { setHelpMode, type WtButton, type WtCombobox } from "@waitron/ui";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import type { DashboardApi } from "../api/client.js";
 import type { VenueLanguages, VenueLanguagesChange } from "../api/venue-api.js";
 import { en, es } from "../i18n/strings.js";
@@ -338,6 +338,62 @@ it.each(["light", "dark"] as const)(
     await expectNoA11yViolations(host);
   },
 );
+
+it("updates the Translations link when the last gap is filled", async () => {
+  const { el, api } = await mount();
+  const link = find<HTMLAnchorElement>(el, "[data-test=translations]");
+  expect(link.textContent).toContain("Translations: 3 missing");
+  api.getContentTranslationGaps.mockResolvedValue([]);
+  api.liveData.invalidate([{ type: "products" }]);
+  await expect
+    .poll(() => link.querySelector(".translations-label")?.textContent?.trim())
+    .toBe("Translations");
+});
+
+it("opens Translations in the app and leaves modified clicks to the browser", async () => {
+  const { el } = await mount();
+  const link = find<HTMLAnchorElement>(el, "[data-test=translations]");
+  expect(link.getAttribute("href")).toBe("/translations");
+  const push = vi.spyOn(history, "pushState").mockImplementation(() => {});
+  onTestFinished(() => push.mockRestore());
+  const handledByApp: boolean[] = [];
+  link.addEventListener("click", (event) => {
+    handledByApp.push(event.defaultPrevented);
+    event.preventDefault();
+  });
+  link.dispatchEvent(new MouseEvent("click", { cancelable: true, metaKey: true }));
+  expect(handledByApp).toEqual([false]);
+  expect(push).not.toHaveBeenCalled();
+
+  link.click();
+  expect(handledByApp).toEqual([false, true]);
+  expect(push).toHaveBeenCalledTimes(1);
+  expect(new URL(String(push.mock.calls[0]![2])).pathname).toBe("/translations");
+});
+
+it.each([
+  { requiredNote: null, label: "Required" },
+  {
+    requiredNote: resolveInstalledContentLanguageNote({ country: "ES", area: "Barcelona" }),
+    label: "Required in Catalonia",
+  },
+])("explains the fixed receipt language with $label", async ({ requiredNote, label }) => {
+  const { el } = await mount(false, false, undefined, {
+    ...saved,
+    requiredNote,
+    receiptLanguage: {
+      ...saved.receiptLanguage,
+      language: "ca-ES",
+      fixed: { locale: "ca-ES", reason: { en: "Receipts must be available in Catalan." } },
+      copies: [],
+    },
+  });
+  const row = find(el, "[data-test=receipt-language]");
+  expect(row.textContent).toContain("Catalan");
+  const help = row.querySelector("wt-help-tooltip");
+  expect(help?.getAttribute("aria-label")).toBe(label);
+  expect(help?.textContent?.trim()).toBe("Receipts must be available in Catalan.");
+});
 
 it("updates the till copy line and saves a receipt and content change in one request", async () => {
   const { el, api } = await mount();

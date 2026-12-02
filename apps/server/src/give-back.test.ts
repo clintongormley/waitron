@@ -1348,15 +1348,24 @@ describe("planGiveBack: counted dishes", () => {
     await cancel(bill, "Paella", "1", true);
     const view = await read(saleId);
     const cake = lineOf(view, "Cheesecake").id;
+    const paella = lineOf(view, "Paella").id;
+    const before = effects();
     expect(
       await preview(
         saleId,
         ask("dishes", "18.50", {
-          lineIds: [lineOf(view, "Paella").id, cake],
+          lineIds: [paella, cake],
           portionCounts: { [cake]: 1 },
         }),
       ),
     ).toEqual(invalidField("amount"));
+    expect(
+      await preview(
+        saleId,
+        ask("dishes", "1.00", { lineIds: [paella, cake], portionCounts: { [paella]: 1 } }),
+      ),
+    ).toEqual(invalidField("portionCounts"));
+    expect(effects()).toEqual(before);
   });
 
   it("refuses a reader press when another refund uses one of its portions before opening", async () => {
@@ -1415,6 +1424,8 @@ describe("planGiveBack: counted dishes", () => {
       );
     }
     expect(await preview(saleId, ask("dishes", "18.51", picks))).toEqual(invalidField("amount"));
+    // One cent cannot give both counted dishes a positive share.
+    expect(await preview(saleId, ask("dishes", "0.01", picks))).toEqual(invalidField("amount"));
   });
 });
 
