@@ -1,6 +1,7 @@
 import { afterEach, expect, onTestFinished, test, vi } from "vitest";
-import { commands, userEvent } from "vitest/browser";
+import { userEvent } from "vitest/browser";
 import { cleanup, mount, mountInShadowRoot } from "../test-helpers.js";
+import { renderedParent } from "../tabbable.js";
 import type { DataTableColumn, WtDataTable } from "./wt-data-table.js";
 import "./wt-data-table.js";
 
@@ -267,6 +268,81 @@ test("dragging a column without focusing its handle leaves keyboard focus where 
   expect(el.shadowRoot!.activeElement).toBe(box);
 });
 
+test("the column chooser shows its drag copy and landing gap inside the open modal", async () => {
+  const el = await table({ viewKey: "arrange.drag-look" });
+  el.style.setProperty("--wt-duration-move", "0s");
+  const seen = shownChanges(el);
+  await openChooser(el);
+  const chooser = panel(el);
+  const focused = chooser.querySelector<HTMLInputElement>('input[data-column="m4"]')!;
+  focused.focus();
+  const rest = rests(el);
+  const start = grab(el, "m1", 39);
+  const y = centre(rest.m3!).y + rest.m3!.height / 4;
+  send("pointermove", 39, start.x, y);
+  const copy = chooser.querySelector<HTMLElement>(".drag-copy");
+  expect(copy?.textContent).toBe("M1");
+  const modal = chooser.shadowRoot!.querySelector("dialog:modal")!;
+  const parents: Node[] = [];
+  for (let at: Node | null = copy; at; at = renderedParent(at)) parents.push(at);
+  expect(parents.includes(modal)).toBe(true);
+  const drawn = copy!.getBoundingClientRect();
+  expect(centre(drawn).y).toBeCloseTo(y, 0);
+  const name = columnRow(el, "m1").querySelector(".column-text")!.getBoundingClientRect();
+  expect(copy!.offsetWidth).toBe(Math.round(name.right - rest.m1!.left));
+  expect(copy!.offsetHeight).toBe(Math.round(rest.m1!.height));
+  expect(Number.parseFloat(getComputedStyle(copy!).left)).toBeCloseTo(rest.m1!.left, 0);
+  expect(getComputedStyle(copy!).pointerEvents).toBe("none");
+  expect(getComputedStyle(columnRow(el, "m1"), "::after").borderTopStyle).toBe("dashed");
+  expect([...columnRow(el, "m1").children].map((child) => getComputedStyle(child).opacity)).toEqual(
+    ["0", "0", "0"],
+  );
+  expect(columnRow(el, "m1").getBoundingClientRect().top).toBeCloseTo(
+    columnRow(el, "m3").getBoundingClientRect().bottom,
+    0,
+  );
+  expect(el.shadowRoot!.activeElement).toBe(focused);
+  expect(seen).toEqual([]);
+  expect(localStorage.getItem("arrange.drag-look:column-order")).toBeNull();
+
+  send("pointerup", 39, start.x, y);
+  await el.updateComplete;
+  expect(copy!.isConnected).toBe(false);
+  expect(seen).toEqual([["name", "m2", "m3", "m1", "m4", "actions"]]);
+  expect(localStorage.getItem("arrange.drag-look:column-order")).toBe('["m2","m3","m1","m4"]');
+  expect(el.shadowRoot!.activeElement).toBe(focused);
+});
+
+test("dragging a column past the taller last-shown choice opens the gap immediately below it", async () => {
+  const el = await table({
+    columns: [
+      nameColumn,
+      { ...movable("m1"), choosable: "hidden" },
+      movable("m2"),
+      { ...movable("m3"), choosable: "hidden" },
+      actions,
+    ],
+  });
+  el.style.setProperty("--wt-duration-move", "0s");
+  await openChooser(el);
+  const source = columnRow(el, "m1");
+  const target = columnRow(el, "m2");
+  target.querySelector<HTMLElement>(".column-note")!.style.maxWidth = "70px";
+  const box = target.getBoundingClientRect();
+  expect(box.height).toBeGreaterThan(source.getBoundingClientRect().height);
+  const start = grab(el, "m1", 40);
+  const y = box.top + box.height * 0.75;
+  try {
+    send("pointermove", 40, start.x, y);
+    expect(source.getBoundingClientRect().top).toBeCloseTo(
+      target.getBoundingClientRect().bottom,
+      0,
+    );
+  } finally {
+    send("pointercancel", 40, start.x, y);
+  }
+});
+
 test("a drag with the secondary button moves no column", async () => {
   keepCursor();
   const el = await table();
@@ -380,60 +456,31 @@ test("rows a column is dragged up past slide down, and land when it drops", asyn
   expect(headers(el)).toEqual(["Name", "M3", "M1", "M2", "M4", "Actions"]);
 });
 
-test.each([
-  ["slot", false],
-  ["outside", false],
-  ["slot", true],
-] as const)(
-  "a released column lands from its drawn position (%s, reduced motion %s)",
-  async (drop, reduced) => {
-    await commands.emulateReducedMotion(reduced ? "reduce" : "no-preference");
-    try {
-      const el = await table();
-      el.style.setProperty("--wt-duration-move", "7s");
-      await openChooser(el);
-      const rest = rests(el);
-      const start = grab(el, "m1", 37);
-      const y = centre(rest.m3!).y + rest.m3!.height / 4;
-      const x = drop === "slot" ? start.x : rest.m3!.right + 10;
-      send("pointermove", 37, x, y);
-      const dragged = columnRow(el, "m1");
-      const drawn = dragged.getBoundingClientRect().top;
-      expect(document.body.style.cursor).toBe("grabbing");
-      expect(drawn).toBeGreaterThan(rest.m3!.top);
-      send("pointerup", 37, x, y);
-      await el.updateComplete;
-      expect(document.body.style.cursor).not.toBe("grabbing");
-      const target = drop === "slot" ? rest.m3!.top : rest.m1!.top;
-      const slides = dragged
-        .getAnimations()
-        .filter(
-          (animation) =>
-            animation instanceof CSSTransition && animation.transitionProperty === "transform",
-        );
-      if (reduced) {
-        expect(slides).toHaveLength(0);
-      } else {
-        expect(slides).toHaveLength(1);
-        const slide = slides[0]!;
-        slide.pause();
-        slide.currentTime = 0;
-        expect(dragged.getBoundingClientRect().top).toBeCloseTo(drawn, 0);
-        slide.currentTime = 3500;
-        expect(dragged.getBoundingClientRect().top).toBeGreaterThan(target);
-        expect(dragged.getBoundingClientRect().top).toBeLessThan(drawn);
-        slide.finish();
-        await slide.finished;
-      }
-      expect(dragged.getBoundingClientRect().top).toBeCloseTo(target, 0);
-      expect(headers(el)).toEqual(
-        drop === "slot"
-          ? ["Name", "M2", "M3", "M1", "M4", "Actions"]
-          : ["Name", "M1", "M2", "M3", "M4", "Actions"],
-      );
-    } finally {
-      await commands.emulateReducedMotion(null);
-    }
+test.each(["slot", "outside"] as const)(
+  "a released column immediately settles in the right slot (release %s)",
+  async (drop) => {
+    const el = await table();
+    el.style.setProperty("--wt-duration-move", "7s");
+    await openChooser(el);
+    const rest = rests(el);
+    const start = grab(el, "m1", 37);
+    const y = centre(rest.m3!).y + rest.m3!.height / 4;
+    const x = drop === "slot" ? start.x : rest.m3!.right + 10;
+    send("pointermove", 37, x, y);
+    const dragged = columnRow(el, "m1");
+    const target = drop === "slot" ? rest.m3!.top : rest.m1!.top;
+    expect(document.body.style.cursor).toBe("grabbing");
+    expect(dragged.getBoundingClientRect().top).toBeCloseTo(target, 0);
+    send("pointerup", 37, x, y);
+    await el.updateComplete;
+    expect(document.body.style.cursor).not.toBe("grabbing");
+    expect(dragged.getAnimations()).toHaveLength(0);
+    expect(dragged.getBoundingClientRect().top).toBeCloseTo(target, 0);
+    expect(headers(el)).toEqual(
+      drop === "slot"
+        ? ["Name", "M2", "M3", "M1", "M4", "Actions"]
+        : ["Name", "M1", "M2", "M3", "M4", "Actions"],
+    );
   },
 );
 

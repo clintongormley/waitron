@@ -4810,7 +4810,7 @@ function sendColumnPointer(type: string, pointerId: number, x: number, y: number
   document.dispatchEvent(new PointerEvent(type, { pointerId, clientX: x, clientY: y }));
 }
 
-test("a dragged column's row is lifted and follows the pointer, and the rows it passes slide out of its way", async () => {
+test("rows passed by a dragged column slide out of the landing gap and return on cancel", async () => {
   const el = await table({ columns: dragColumns });
   await userEvent.click(trigger(el));
   const rest = columnRests(el);
@@ -4819,19 +4819,8 @@ test("a dragged column's row is lifted and follows the pointer, and the rows it 
   const y = rest.m3!.top + rest.m3!.height / 2;
   sendColumnPointer("pointermove", 11, start.x, y);
   await el.updateComplete;
-  const dragged = columnRow(el, "m1");
-  expect(dragged.hasAttribute("data-dragging")).toBe(true);
-  const style = getComputedStyle(dragged);
-  expect(style.boxShadow).not.toBe("none");
-  expect(style.zIndex).toBe("1");
-  const before = dragged.getBoundingClientRect();
-  expect(before.top - rest.m1!.top).toBeCloseTo(y - start.y, 0);
-  expect(before.left).toBeCloseTo(rest.m1!.left, 0);
-  expect(
-    el
-      .shadowRoot!.elementFromPoint(before.left + before.width / 2, before.top + before.height / 2)
-      ?.closest("[data-column-row]"),
-  ).toBe(dragged);
+  const copy = panel(el).querySelector<HTMLElement>(".drag-copy")!;
+  const before = copy.getBoundingClientRect();
   for (const key of ["m2", "m3"]) {
     expect(getComputedStyle(columnRow(el, key)).transitionDuration).not.toBe("0s");
   }
@@ -4844,11 +4833,12 @@ test("a dragged column's row is lifted and follows the pointer, and the rows it 
     expect(columnRow(el, key).hasAttribute("data-dragging")).toBe(false);
   }
   sendColumnPointer("pointermove", 11, start.x + 12, y + 8);
-  const after = dragged.getBoundingClientRect();
+  const after = copy.getBoundingClientRect();
   expect(after.top - before.top).toBeCloseTo(8, 0);
   expect(after.left).toBeCloseTo(before.left, 0);
   document.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 11 }));
   await el.updateComplete;
+  expect(copy.isConnected).toBe(false);
   for (const key of Object.keys(rest)) {
     const row = columnRow(el, key);
     expect(row.hasAttribute("data-dragging")).toBe(false);
@@ -4892,7 +4882,7 @@ test("releasing a lifted column row moves the column once and lands every row in
   });
 });
 
-test("a dragged column's row stays within the movable rows and never covers the fixed ones", async () => {
+test("a dragged column's copy stays within the movable rows and its gap returns outside the list", async () => {
   const el = await table({ columns: dragColumns });
   await userEvent.click(trigger(el));
   const rest = columnRests(el);
@@ -4901,19 +4891,20 @@ test("a dragged column's row stays within the movable rows and never covers the 
   sendColumnPointer("pointermove", 14, start.x, 1);
   await el.updateComplete;
   expect(dragged.hasAttribute("data-dragging")).toBe(true);
-  expect(dragged.getBoundingClientRect().top).toBeCloseTo(rest.m1!.top, 0);
-  expect(dragged.getBoundingClientRect().top).toBeGreaterThanOrEqual(rest.name!.bottom - 0.5);
+  const copy = panel(el).querySelector<HTMLElement>(".drag-copy")!;
+  expect(Number.parseFloat(copy.style.top)).toBeCloseTo(rest.m1!.top, 0);
+  expect(dragged.getBoundingClientRect().top).toBeCloseTo(rest.m2!.top, 0);
   expect(columnRow(el, "m1").style.transform).toBe("");
   sendColumnPointer("pointermove", 14, start.x, innerHeight - 1);
-  expect(dragged.getBoundingClientRect().bottom).toBeCloseTo(rest.m4!.bottom, 0);
-  expect(dragged.getBoundingClientRect().bottom).toBeLessThanOrEqual(rest.actions!.top + 0.5);
+  expect(Number.parseFloat(copy.style.top) + copy.offsetHeight).toBeCloseTo(rest.m4!.bottom, 0);
+  expect(dragged.getBoundingClientRect().top).toBeCloseTo(rest.m2!.top, 0);
   expect(columnRow(el, "m4").style.transform).toBe("");
   sendColumnPointer("pointerup", 14, start.x, innerHeight - 1);
   await el.updateComplete;
   expect(headers(el)).toEqual(["Name", "M1", "M2", "M3", "M4", "Actions"]);
 });
 
-test("under reduced motion the passed column rows move at once, while the dragged row still follows the pointer", async () => {
+test("under reduced motion the passed column rows move at once while the copy still follows the pointer", async () => {
   await commands.emulateReducedMotion("reduce");
   try {
     const el = await table({ columns: dragColumns });
@@ -4928,10 +4919,8 @@ test("under reduced motion the passed column rows move at once, while the dragge
       expect(getComputedStyle(row).transitionDuration).toBe("0s");
       expect(row.getBoundingClientRect().top).toBeCloseTo(rest[key]!.top - height, 0);
     }
-    expect(columnRow(el, "m1").getBoundingClientRect().top - rest.m1!.top).toBeCloseTo(
-      y - start.y,
-      0,
-    );
+    const copy = panel(el).querySelector(".drag-copy")!.getBoundingClientRect();
+    expect(copy.top + copy.height / 2).toBeCloseTo(y, 0);
     document.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 15 }));
   } finally {
     await commands.emulateReducedMotion(null);
@@ -9116,7 +9105,7 @@ test.each(["up", "leave", "cancel", "Escape", "disconnect", "fits"])(
   },
 );
 
-test("scrolling the Customise dialog mid-drag keeps the lifted row under the pointer and moves the gap", async () => {
+test("scrolling Customise mid-drag keeps the copy under the pointer and moves the gap", async () => {
   const el = await table({
     columns: [
       choosable[0]!,
@@ -9146,10 +9135,14 @@ test("scrolling the Customise dialog mid-drag keeps the lifted row under the poi
     expect(panel(el).querySelector("[data-dragging], [data-sliding]")).toBeNull();
     await scrollBy(-height);
     sendColumnPointer("pointermove", 19, start.x, y);
-    const lifted = columnRow(el, "scroll-3");
-    const before = lifted.getBoundingClientRect().top;
+    const copy = panel(el).querySelector<HTMLElement>(".drag-copy")!;
+    const centreY = () => {
+      const { top, height } = copy.getBoundingClientRect();
+      return top + height / 2;
+    };
+    expect(centreY()).toBeCloseTo(y, 0);
     await scrollBy(3 * height);
-    expect(lifted.getBoundingClientRect().top).toBeCloseTo(before, 0);
+    expect(centreY()).toBeCloseTo(y, 0);
     for (const key of ["scroll-4", "scroll-5", "scroll-6"])
       expect(new DOMMatrixReadOnly(columnRow(el, key).style.transform).m42).toBeCloseTo(-height, 0);
     expect(columnRow(el, "scroll-7").style.transform).toBe("");
@@ -9164,7 +9157,7 @@ test("scrolling the Customise dialog mid-drag keeps the lifted row under the poi
     ]);
     await scrollBy(-height);
     expect(errors).toEqual([]);
-    await Promise.allSettled(lifted.getAnimations().map((slide) => slide.finished));
+    expect(copy.isConnected).toBe(false);
     expectNoDisplacedColumnRow(el);
   } finally {
     sendColumnPointer("pointercancel", 19, start.x, y);

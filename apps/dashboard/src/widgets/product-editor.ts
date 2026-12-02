@@ -361,9 +361,7 @@ export class ProductEditor extends LitElement {
         max-width: var(--wt-cell-name-max-width);
         overflow-wrap: anywhere;
       }
-      /* The row's button lies over the whole row; the handle and the row menu are lifted above it
-         so they keep their own clicks, and a dragged row above them, because the reorder
-         controller's own lift of 1 would tie with them. */
+      /* Keep the controls clickable above the button that spans the row. */
       tbody tr {
         position: relative;
       }
@@ -393,9 +391,6 @@ export class ProductEditor extends LitElement {
       td :is(.handle, wt-row-actions) {
         position: relative;
         z-index: 1;
-      }
-      tbody tr[data-dragging] {
-        z-index: 2;
       }
     `,
   ];
@@ -1717,7 +1712,7 @@ export class ProductEditor extends LitElement {
     const name = this.modifierListName(ref);
     const kind = t(KIND_TITLE[ref.kind]);
     return html`<tr data-test="attached-modifier" data-modifier=${key}>
-      <td>${this.#reorder.handle(key)}</td>
+      <td>${this.#reorder.handle(key, name)}</td>
       <td data-test="modifier-name">
         <button
           type="button"

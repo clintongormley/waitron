@@ -184,8 +184,8 @@ deliberately wide set of status colours that only ever mean something.
 
 - **Page** (`page`): the ground every screen sits on.
 - **Surface** (`surface`): cards, banners, secondary buttons, table tokens.
-- **Surface lifted** (`surface-lifted`): a pale teal wash for something picked or being moved:
-  a dragged row, a chosen portion, the order preview.
+- **Surface lifted** (`surface-lifted`): a pale teal wash for things like an active row, a chosen
+  portion or the order preview. Dashboard list drag copies use the regular surface.
 - **Surface sunken** (`surface-sunken`): wells and tracks set into a surface.
 - **Ink** (`ink`) and **Ink muted** (`ink-muted`): body text, and labels, hints and resting
   navigation items.
@@ -381,7 +381,7 @@ marks for a forgotten table, an unsent order or a course due to fire. Urgent sta
 
 ### Motion
 
-Motion is functional only: a notice fades out over 400ms, a dragged row slides to its new place in
+Motion is functional only. A notice fades over 400ms, rows passed during a list drag slide aside in
 150ms, a disclosure opens over 900ms, and urgency pulses at the two speeds above.
 
 ## Do's and Don'ts

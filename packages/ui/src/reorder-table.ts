@@ -8,6 +8,12 @@ import {
 } from "lit";
 import { DragEdgeScroll } from "./drag-edge-scroll.js";
 import { disabledStyles, visuallyHiddenStyles } from "./base-styles.js";
+import {
+  createDragCopy,
+  dragCopyStyles,
+  dragGapStyles,
+  placeDragCopy,
+} from "./components/wt-drag-copy.js";
 import "./components/wt-icon.js";
 
 type ReorderHost = ReactiveControllerHost & { readonly shadowRoot: ShadowRoot | null };
@@ -126,9 +132,13 @@ export class ReorderController implements ReactiveController {
   readonly #model: ReorderModel;
   readonly #announceText: () => string;
   readonly #bodySelector: string;
-  /** `grab` is how far below the row's top the pointer pressed; `y` is where the pointer is now. */
-  #drag: { id: string; pointerId: number; grab: number; y: number; putBack: () => void } | null =
-    null;
+  #drag: {
+    id: string;
+    pointerId: number;
+    copy: HTMLElement;
+    y: number;
+    putBack: () => void;
+  } | null = null;
   /** Each row's id and vertical bounds, measured from the top of the table body so scrolling the
    * host does not move them. The id is a SCREEN SNAPSHOT taken at measurement time: the i-th `<tr>`
    * is `order()[i]` only while the rendered DOM matches the data, so binding the id here — rather
@@ -177,13 +187,17 @@ export class ReorderController implements ReactiveController {
         transition: none;
       }
     }
-    /* A lifted row, marked by the controller while a pointer drag is in progress. */
     tr[data-dragging] {
       position: relative;
       z-index: 1;
-      background: var(--wt-color-surface-lifted);
-      box-shadow: var(--wt-shadow-2);
     }
+    tr[data-dragging] > td {
+      opacity: 0;
+    }
+    tr[data-dragging]::after {
+      ${dragGapStyles}
+    }
+    ${dragCopyStyles}
     /* Off screen but still announced: the live region below, and a header cell whose column holds
        only controls and so has no visible label of its own. */
     .reorder-status,
@@ -270,7 +284,7 @@ export class ReorderController implements ReactiveController {
   }
 
   /** Its `data-test` also anchors the post-move refocus. */
-  handle(id: string): TemplateResult {
+  handle(id: string, copyName?: string): TemplateResult {
     const label = this.#model.label(id);
     return html`<button
       type="button"
@@ -279,7 +293,7 @@ export class ReorderController implements ReactiveController {
       aria-label=${`${this.#model.reorderLabel}: ${label}`}
       ?disabled=${this.#model.busy()}
       @keydown=${(event: KeyboardEvent) => this.#onKey(event, id)}
-      @pointerdown=${(event: PointerEvent) => this.#startDrag(event, id)}
+      @pointerdown=${(event: PointerEvent) => this.#startDrag(event, id, copyName ?? label)}
     >
       <wt-icon name="grip"></wt-icon>
     </button>`;
@@ -325,23 +339,26 @@ export class ReorderController implements ReactiveController {
     );
   }
 
-  #startDrag(event: PointerEvent, id: string): void {
+  #startDrag(event: PointerEvent, id: string, copyName: string): void {
     if (event.button !== 0 || (event.pointerType === "mouse" && event.ctrlKey)) return;
     if (this.#model.busy() || this.#drag !== null) return;
     // Keep the press from selecting the row's text or starting the browser's own drag.
     event.preventDefault();
     const row = (event.currentTarget as HTMLElement).closest("tr")!;
     this.#draggedRow = row;
-    const grab = event.clientY - row.getBoundingClientRect().top;
     const from = this.#model.order().indexOf(id);
     const putBack =
       this.#model.keepPlace?.(id) ??
       (() => {
         if (this.#model.order().indexOf(id) !== from) this.#model.move(id, from, "pointer");
       });
-    this.#drag = { id, pointerId: event.pointerId, grab, y: event.clientY, putBack };
     this.#stopSlide(row);
     row.setAttribute("data-dragging", "");
+    // A copy beside the editor's modal would paint beneath its native dialog.
+    const layer = row.closest<HTMLElement>("wt-modal, wt-dialog, dialog") ?? this.#host.shadowRoot!;
+    const copy = createDragCopy(layer, copyName);
+    this.#drag = { id, pointerId: event.pointerId, copy, y: event.clientY, putBack };
+    this.#follow(this.#drag);
     holdPageCursor();
     this.#edgeScroll.start(row, { x: event.clientX, y: event.clientY }, () => {
       if (this.#drag) this.#track(this.#drag);
@@ -368,7 +385,7 @@ export class ReorderController implements ReactiveController {
     this.#track(this.#drag!);
   };
 
-  #track(drag: { id: string; grab: number; y: number }): void {
+  #track(drag: { id: string; copy: HTMLElement; y: number }): void {
     this.#follow(drag);
     const over = this.#rowAt(drag.y, drag.id);
     if (over === null || over === drag.id) return;
@@ -397,13 +414,15 @@ export class ReorderController implements ReactiveController {
 
   #endDrag(): void {
     this.#edgeScroll.stop();
-    if (this.#drag !== null) releasePageCursor();
+    if (this.#drag !== null) {
+      releasePageCursor();
+      this.#drag.copy.remove();
+    }
     const row = this.#draggedRow;
     if (row !== null) {
       row.removeAttribute("data-dragging");
-      // A slide still waiting for its frame would restart this one from before the last render.
+      row.style.removeProperty("--drag-gap-end");
       this.#before?.delete(row);
-      this.#slideHome(row);
     }
     this.#draggedRow = null;
     this.#drag = null;
@@ -453,17 +472,20 @@ export class ReorderController implements ReactiveController {
     (event.currentTarget as HTMLElement).removeAttribute("data-sliding");
   };
 
-  #follow(drag: { grab: number; y: number }): void {
+  #follow(drag: { copy: HTMLElement; y: number }): void {
     const row = this.#draggedRow!;
-    if (!row.isConnected) return;
-    const box = row.getBoundingClientRect();
-    const rest = box.top - offsetY(row);
+    if (!row.isConnected) {
+      drag.copy.remove();
+      return;
+    }
     const body = row.parentElement!.getBoundingClientRect();
-    const dy = Math.min(
-      Math.max(drag.y - drag.grab - rest, body.top - rest),
-      body.bottom - box.height - rest,
-    );
-    row.style.transform = `translateY(${dy}px)`;
+    const box = row.getBoundingClientRect();
+    const cells = Array.from(row.cells, (cell) => cell.getBoundingClientRect());
+    const nameEnd = cells[1]?.right ?? box.right;
+    // Cells can end before the row's own box, as in the Extras editor.
+    const cellEnd = Math.max(box.left, ...cells.map((cell) => cell.right));
+    row.style.setProperty("--drag-gap-end", `${Math.max(0, box.right - cellEnd)}px`);
+    placeDragCopy(drag.copy, drag.y, body, nameEnd - body.left, box.height);
   }
 
   /** The row the dragged one should take the place of, or null. Moving onto a row below, the pointer
@@ -474,7 +496,7 @@ export class ReorderController implements ReactiveController {
     if (!body) return null;
     const origin = body.getBoundingClientRect().top;
     const snapshot = this.#model.order();
-    // Where each row RESTS, not where it is drawn: the dragged row is drawn under the pointer.
+    // The passed rows' slides must not move the next crossing point.
     this.#rowBounds ??= [...body.querySelectorAll("tr")].map((row, index) => {
       const box = row.getBoundingClientRect();
       const top = box.top - origin - offsetY(row);

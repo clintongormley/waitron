@@ -41,9 +41,6 @@ export const reasonTableStyles = css`
     inset-inline-start: 0;
     border-inline-start: 1px solid var(--wt-color-border);
   }
-  tr[data-dragging] td.actions-cell {
-    background: var(--wt-color-surface-lifted);
-  }
   .reason-list + .reason-list {
     margin-top: var(--wt-space-6);
   }

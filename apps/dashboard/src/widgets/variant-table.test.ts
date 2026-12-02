@@ -977,29 +977,6 @@ it("keeps every part of the Available switch above the row's button", async () =
   });
 });
 
-it("draws a dragged row over the controls of the rows it passes", async () => {
-  await atDesktopWidth(async () => {
-    const el = await mountTable();
-    const [dragged, passed] = rows(el) as HTMLElement[];
-    const start = dragged!.getBoundingClientRect();
-    const centre = start.top + start.height / 2;
-    pointer(handles(el)[0]!, "pointerdown", centre);
-    try {
-      // Not far enough to swap the rows: the dragged one now overlaps the top of the next.
-      pointer(document, "pointermove", centre + 0.4 * start.height);
-      await el.updateComplete;
-      expect(cells(el, 1)).toEqual(["Half", "Whole", "Double"]);
-      const toggle = passed!.querySelector('[data-test="available-1"]')!.getBoundingClientRect();
-      const y = toggle.top + 2;
-      expect(y).toBeLessThan(dragged!.getBoundingClientRect().bottom);
-      const under = el.shadowRoot!.elementFromPoint(toggle.left + toggle.width / 2, y);
-      expect(dragged!.contains(under)).toBe(true);
-    } finally {
-      pointer(document, "pointerup", centre);
-    }
-  });
-});
-
 /** The colour `token` resolves to where the table is mounted, read off a probe painted with it. */
 function resolved(el: VariantTable, token: string): string {
   const probe = document.createElement("div");
@@ -1011,7 +988,7 @@ function resolved(el: VariantTable, token: string): string {
 }
 
 it.each(["light", "dark"] as const)(
-  "tints a hovered or focused row in a colour the dialog's panel is not, and leaves a dragged row lifted (%s)",
+  "tints hovered and focused rows but leaves the drag gap clear (%s)",
   async (theme) => {
     const { el } = await mountWidget<VariantTable>(
       "dashboard-variant-table",
@@ -1042,7 +1019,9 @@ it.each(["light", "dark"] as const)(
       expect(row.hasAttribute("data-dragging")).toBe(true);
       expect(row.matches(":hover")).toBe(true);
       expect(getComputedStyle(name(0)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-      expect(getComputedStyle(row).backgroundColor).toBe(resolved(el, "--wt-color-surface-lifted"));
+      activator(el, 0)!.focus();
+      expect(row.matches(":focus-within")).toBe(true);
+      expect(getComputedStyle(name(0)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     } finally {
       document.dispatchEvent(
         new PointerEvent("pointerup", { bubbles: true, pointerId: 1, clientY: y }),
