@@ -22939,7 +22939,7 @@ export class TillApp extends LitElement {
       ((payment.hasTicket === true && open.printed !== true) ||
         (payment.takenOffBy !== undefined && open.printed === true))
     ) {
-      const saleId = payment.saleId;
+      const saleId = payment.fullInvoiceSaleId ?? payment.saleId;
       this.#requestLeave(() => this.#openAdvanceTicket(open, saleId));
       return;
     }

@@ -6,6 +6,7 @@ import {
   deviceOrigin,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
+  workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
@@ -23,6 +24,7 @@ import {
   sales,
   tenders,
   withTransaction,
+  workingOrders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -808,11 +810,142 @@ it("does not count a completed refund as pending", async () => {
   await expect(swap(receipt)).resolves.toMatchObject({ creditSaleId: expect.any(String) });
 });
 
-it("refuses a receipt that is an advance", async () => {
-  const lines = beerAndChips();
-  lines[0] = { ...lines[0]!, advanceRole: "payment_on_account" };
-  const receipt = await sell({ lines });
-  await expectRefused(receipt, "advance");
+/** A payment on account of 30.00 at 10%: 27.27 + 2.73, on its receipt's line 3. */
+function sellAdvance(): Promise<SaleId> {
+  return sell({
+    total: "30.00",
+    lines: [
+      {
+        lineNo: 3,
+        name: "Payment on account",
+        descriptions: { "es-ES": "Payment on account" },
+        quantity: "1",
+        unitPrice: "27.27",
+        vatRate: "10.00",
+        lineTotal: "27.27",
+        lineGross: "30.00",
+        advanceRole: "payment_on_account",
+      },
+    ],
+  });
+}
+
+/** The table's invoice for 120.00 of food on `workingOrderId`, taking `advance` off: 90.00. */
+function sellBillTakingOff(advance: SaleId, billId: string): Promise<SaleId> {
+  return sell({
+    total: "90.00",
+    workingOrderId: brandWorkingOrderId(billId),
+    lines: [
+      {
+        lineNo: 1,
+        name: "Paella",
+        descriptions: { "es-ES": "Paella" },
+        quantity: "1",
+        unitPrice: "109.09",
+        vatRate: "10.00",
+        lineTotal: "109.09",
+        lineGross: "120.00",
+      },
+      {
+        lineNo: 2,
+        name: "Payment on account",
+        descriptions: { "es-ES": "Payment on account" },
+        quantity: "1",
+        unitPrice: "-27.27",
+        vatRate: "10.00",
+        lineTotal: "-27.27",
+        lineGross: "-30.00",
+        advanceRole: "deduction",
+        deductsSaleId: advance,
+      },
+    ],
+  });
+}
+
+it("makes an advance no invoice has taken off a full invoice, keeping its role on both lines", async () => {
+  const advance = await sellAdvance();
+
+  const { creditSaleId, invoiceSaleId } = await swap(advance);
+
+  expect(await saleRow(creditSaleId)).toMatchObject({
+    total: -3000,
+    vatBreakdown: [{ rate: "10.00", base: "-27.27", tax: "-2.73" }],
+    creditsSaleId: advance,
+  });
+  expect(await saleRow(invoiceSaleId)).toMatchObject({
+    seriesId: fullSeriesId,
+    total: 3000,
+    vatBreakdown: [{ rate: "10.00", base: "27.27", tax: "2.73" }],
+    counterpartyTaxId: "12345678Z",
+  });
+  const lines = (saleId: SaleId) =>
+    suite.db
+      .select({
+        lineNo: saleLines.lineNo,
+        lineTotal: saleLines.lineTotal,
+        lineGross: saleLines.lineGross,
+        advanceRole: saleLines.advanceRole,
+        deductsSaleId: saleLines.deductsSaleId,
+      })
+      .from(saleLines)
+      .where(eq(saleLines.saleId, saleId));
+  expect(await lines(creditSaleId)).toEqual([
+    {
+      lineNo: 3,
+      lineTotal: -2727,
+      lineGross: -3000,
+      advanceRole: "payment_on_account",
+      deductsSaleId: null,
+    },
+  ]);
+  expect(await lines(invoiceSaleId)).toEqual([
+    {
+      lineNo: 3,
+      lineTotal: 2727,
+      lineGross: 3000,
+      advanceRole: "payment_on_account",
+      deductsSaleId: null,
+    },
+  ]);
+});
+
+it("refuses an advance a printed bill took off as advance_taken_off", async () => {
+  const advance = await sellAdvance();
+  const bill = await seedWorkingOrder(suite.db, { status: "placed" });
+  await sellBillTakingOff(advance, bill.id);
+  await expectRefused(advance, "advance_taken_off");
+});
+
+it("refuses a replaced advance whose bill took off the original receipt as advance_taken_off", async () => {
+  const advance = await sellAdvance();
+  const { saleId: replacement } = await withTransaction(suite.db, (tx) =>
+    recordReplacement(tx, backend, {
+      origin: deviceOrigin(deviceId),
+      operationDescription: "Sale on premises",
+      nodeId,
+      seriesId: rectSeriesId,
+      correctsSaleId: advance,
+      authz: { sessionId },
+      clock: refundClock,
+    }),
+  );
+  const bill = await seedWorkingOrder(suite.db, { status: "placed" });
+  await sellBillTakingOff(advance, bill.id);
+  await expectRefused(advance, "advance_taken_off");
+  await expectRefused(replacement, "advance_taken_off");
+});
+
+it("refuses an advance whose bill took it off and was reopened, not yet reprinted, as advance_taken_off", async () => {
+  const advance = await sellAdvance();
+  const bill = await seedWorkingOrder(suite.db, { status: "placed" });
+  const abandoned = await sellBillTakingOff(advance, bill.id);
+  await giveBack(seat, abandoned, "90.00");
+  const reopened = await seedWorkingOrder(suite.db, { status: "open" });
+  await suite.db
+    .update(workingOrders)
+    .set({ reopenedFrom: bill.id })
+    .where(eq(workingOrders.id, reopened.id));
+  await expectRefused(advance, "advance_taken_off");
 });
 
 it("refuses a receipt that takes an advance off", async () => {

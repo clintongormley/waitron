@@ -64,6 +64,9 @@ export interface BillPaymentView extends OutsideCardDetails {
    * invoice on that ticket has not given back. */
   hasTicket?: true;
   saleId?: string;
+  /** Once the advance's receipt was made a full invoice: that invoice's sale, which `ticket`
+   * shows; the money stays on `saleId`. */
+  fullInvoiceSaleId?: string;
   ticket?: AdvanceTicket;
   /** The bill's invoice that took the advance off, once issued; never a corrective of it. */
   takenOffBy?: TakenOffBy;
@@ -132,7 +135,7 @@ function toView(
   manualCards: ReadonlyMap<string, OutsideCardDetails & { externalRef: string | null }>,
   advance:
     | (PaymentMoney &
-        Pick<AdvancePaymentMoney, "saleId" | "ticket" | "givenBack"> & {
+        Pick<AdvancePaymentMoney, "saleId" | "fullInvoiceSaleId" | "ticket" | "givenBack"> & {
           takenOffBy: TakenOffBy | undefined;
         })
     | undefined,
@@ -146,6 +149,9 @@ function toView(
       : {
           hasTicket: true as const,
           saleId: advance.saleId,
+          ...(advance.fullInvoiceSaleId === undefined
+            ? {}
+            : { fullInvoiceSaleId: advance.fullInvoiceSaleId }),
           ticket: advance.ticket,
           ...(advance.takenOffBy === undefined ? {} : { takenOffBy: advance.takenOffBy }),
           left: money(advance.netApplied),
@@ -255,6 +261,7 @@ export async function readBillBalance(
       : {
           ...payment,
           saleId: advance.saleId,
+          fullInvoiceSaleId: advance.fullInvoiceSaleId,
           ticket: advance.ticket,
           givenBack: advance.givenBack,
           takenOffBy: takenOff.get(advance.saleId),

@@ -353,6 +353,9 @@ export interface BillPaymentView extends OutsideCardDetails {
    * that ticket's corrections have not given back. */
   hasTicket?: true;
   saleId?: string;
+  /** Once that ticket was made a full invoice: the invoice's sale, which `ticket` shows and
+   * Refund opens; the money stays on `saleId`. */
+  fullInvoiceSaleId?: string;
   ticket?: AdvanceTicket;
   /** The bill's invoice that took the advance off, once issued; never a corrective of it. */
   takenOffBy?: TakenOffBy;

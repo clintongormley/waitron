@@ -163,7 +163,7 @@ async function correct(
   return rows.at(-1)!.id;
 }
 
-/** The one filed record of `saleId`, refused by none of AEAT's checks, as rate/base/tax rows. */
+/** The one filed record of `saleId`, with no errors from the local Veri*Factu validator, as rate/base/tax rows. */
 function recordOf(saleId: string): string[][] {
   const records = filedInvoicesOf(venue().db, saleId, new Date());
   expect(records).toHaveLength(1);

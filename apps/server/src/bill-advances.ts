@@ -1,5 +1,6 @@
 import "./errors.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import {
   billAdvances,
   billPayments,
@@ -9,6 +10,7 @@ import {
   invoiceSeries,
   orderTableLabels,
   readLiveSeriesIdTx,
+  saleReissues,
   sales,
   refunds,
   tenders,
@@ -238,6 +240,9 @@ export interface AdvanceTicket {
 export interface AdvancePaymentMoney {
   /** The advance's own sale. */
   saleId: string;
+  /** Once the advance's receipt was made a full invoice: that invoice's sale, which `ticket`
+   * shows and Refund opens; the money stays on `saleId`. */
+  fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
   /** What is left of its advance: the advance's total plus its correctives. */
   left: Decimal;
@@ -255,6 +260,9 @@ export interface BillAdvances {
   credits: Map<string, AdvanceCredit[]>;
   payments: Map<string, AdvancePaymentMoney>;
 }
+
+const fullInvoiceSales = alias(sales, "full_invoice_sales");
+const fullInvoiceSeries = alias(invoiceSeries, "full_invoice_series");
 
 /** {@link BillAdvances} of these bills. */
 export async function readBillAdvances(
@@ -275,11 +283,23 @@ export async function readBillAdvances(
       issuedOffsetMinutes: sales.issuedOffsetMinutes,
       total: sales.total,
       vatBreakdown: sales.vatBreakdown,
+      fullInvoice: {
+        saleId: fullInvoiceSales.id,
+        number: fullInvoiceSales.invoiceNumber,
+        issuedAt: fullInvoiceSales.issuedAt,
+        issuedOffsetMinutes: fullInvoiceSales.issuedOffsetMinutes,
+        total: fullInvoiceSales.total,
+        vatBreakdown: fullInvoiceSales.vatBreakdown,
+      },
+      fullInvoiceCode: fullInvoiceSeries.code,
     })
     .from(billPayments)
     .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
     .innerJoin(sales, eq(sales.id, billAdvances.advanceSaleId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .leftJoin(saleReissues, eq(saleReissues.originalSaleId, sales.id))
+    .leftJoin(fullInvoiceSales, eq(fullInvoiceSales.id, saleReissues.invoiceSaleId))
+    .leftJoin(fullInvoiceSeries, eq(fullInvoiceSeries.id, fullInvoiceSales.seriesId))
     .where(inArray(billPayments.workingOrderId, [...workingOrderIds]))
     .orderBy(sales.issuedAt, sales.invoiceNumber);
   if (advances.length === 0) return { credits, payments };
@@ -340,12 +360,18 @@ export async function readBillAdvances(
       (sum, row) => addDecimal(sum, rawCentsToDecimal(row.total)),
       centsToDecimal(advance.total),
     );
-    const invoiceNumber = formatInvoiceNumber(advance.code, advance.number);
+    // Once the advance's receipt is made a full invoice, the payer holds that invoice: it names
+    // the ticket, while the money stays keyed on the receipt.
+    const paper =
+      advance.fullInvoice === null
+        ? advance
+        : { ...advance.fullInvoice, code: advance.fullInvoiceCode! };
+    const invoiceNumber = formatInvoiceNumber(paper.code, paper.number);
     const list = credits.get(advance.workingOrderId) ?? [];
     list.push({
       saleId: advance.saleId,
       invoiceNumber,
-      issuedAt: advance.issuedAt,
+      issuedAt: paper.issuedAt,
       groups: [...groups.values()],
       gross,
     });
@@ -353,11 +379,12 @@ export async function readBillAdvances(
     const givenBack = refundsBack.find((row) => row.billPaymentId === advance.billPaymentId);
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
+      ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {
         invoiceNumber,
-        issuedOn: localCalendarDate(new Date(advance.issuedAt), advance.issuedOffsetMinutes),
-        total: centsToDecimal(advance.total),
-        vatBreakdown: advance.vatBreakdown,
+        issuedOn: localCalendarDate(new Date(paper.issuedAt), paper.issuedOffsetMinutes),
+        total: centsToDecimal(paper.total),
+        vatBreakdown: paper.vatBreakdown,
       },
       left: gross,
       tipGivenBack: givenBack?.tips ?? 0,

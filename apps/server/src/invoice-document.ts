@@ -29,6 +29,7 @@ import { receiptLines } from "./receipt-adjustments.js";
 import { markGivenBackInPart } from "./corrective-lines-in-part.js";
 import { withPrintedParts } from "./printed-set-menu-parts.js";
 import { readReceiptOrder } from "./receipt-order.js";
+import { readAdvanceOrderLabel } from "./advance-order-label.js";
 import { readReceiptGuests } from "./receipt-guests.js";
 import { resolvePrintedLogo } from "./receipt-venue-logo.js";
 import { readSalePayments } from "./sale-payments.js";
@@ -170,6 +171,7 @@ async function readDocument(
       ...(sale.workingOrderId === null
         ? { orderLabel: null, orderNumber: 0 }
         : await readReceiptOrder(tx, sale.workingOrderId)),
+      ...(await readAdvanceOrderLabel(tx, sale)),
       ...(await readInvoiceTyping(tx, sale)),
       issuer,
       locale: sale.locale,

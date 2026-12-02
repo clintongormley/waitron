@@ -222,7 +222,7 @@ function tendersOf(saleId: string) {
   );
 }
 
-/** The sale's record as filed, after AEAT's own checks found nothing wrong with it. */
+/** The sale's record as filed, with no errors from the local Veri*Factu validator. */
 function filedRecord(saleId: string): FiledInvoice {
   const records = filedInvoicesOf(venue.db, saleId, new Date());
   expect(records).toHaveLength(1);

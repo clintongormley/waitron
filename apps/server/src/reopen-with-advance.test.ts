@@ -47,6 +47,7 @@ import {
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import { inTx, paymentRows, send, statusOf } from "./testing/bill-venue.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
+import { adminTillCookie, makeFullInvoice } from "./testing/full-invoice-give-back.js";
 import { openCorrection } from "./testing/invoice-correction.js";
 import { BASIC_ACTIONS } from "./testing/session-device.js";
 import { SESSION_COOKIE } from "./till-session.js";
@@ -123,6 +124,14 @@ async function print(billId: string): Promise<string> {
   return (await fixture.invoiceOf(venue(), billId)).id;
 }
 
+/** Makes the advance's receipt a full invoice on the administrator's till. */
+async function madeFullInvoice(
+  advanceId: string,
+): Promise<{ creditSaleId: string; invoiceSaleId: string }> {
+  const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
+  return makeFullInvoice(venue().app, cookie, advanceId);
+}
+
 /** Reopens the printed bill; answers the reopened bill and the printed receipt's corrective. */
 async function reopen(billId: string): Promise<{ billId: string; correctiveId: string }> {
   const receiptId = (await fixture.invoiceOf(venue(), billId)).id;
@@ -138,7 +147,7 @@ async function balanceOf(billId: string) {
   return balance.json;
 }
 
-/** The sale's one filed record, checked by AEAT's own rules: its total and VAT rows, by rate. */
+/** The sale's one filed record, with no errors from the local Veri*Factu validator: its total and VAT rows, by rate. */
 function recordOf(saleId: string): { total: string; breakdown: string[][] } {
   const records = filedInvoicesOf(venue().db, saleId, new Date());
   expect(records).toHaveLength(1);
@@ -732,6 +741,37 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
       ["10.00", "109.09", "10.91"],
     ]);
   });
+
+  it.each(["receipt", "full invoice"] as const)(
+    "an advance made a full invoice, 10.00 of it given back from its %s on the reopened bill: an R1 of the full invoice, the reopened bill takes off 20.00 and the records add up to the meal",
+    async (from) => {
+      const x = await seated("Tasting menu");
+      const advanceId = await advance(x, "30.00");
+      const { creditSaleId, invoiceSaleId } = await madeFullInvoice(advanceId);
+      const xReceipt = await print(x);
+      const y = await reopen(x);
+
+      const given = await giveBack(from === "receipt" ? advanceId : invoiceSaleId, "10.00");
+
+      expect(given.status, JSON.stringify(given.json)).toBe(200);
+      const r1s = await correctivesOf(invoiceSaleId);
+      expect(r1s).toHaveLength(1);
+      const r1 = r1s[0]!;
+      expect(await correctivesOf(advanceId)).toEqual([]);
+      expect(filedInvoicesOf(venue().db, r1, new Date())).toMatchObject([{ kind: "R1" }]);
+      expect(recordOf(r1)).toEqual({ total: "-10.00", breakdown: [["10.00", "-9.09", "-0.91"]] });
+      expect(await balanceOf(y.billId)).toMatchObject({ received: "20.00", outstanding: "100.00" });
+      const final = await payRestOf(y.billId, "100.00");
+      expect((await readTicket(final)).lines.at(-1)).toMatchObject({
+        gross: "-20.00",
+        advance: { invoiceNumber: (await advanceFacts(invoiceSaleId)).invoiceNumber },
+      });
+      expect(recordOf(final)).toEqual({ total: "100.00", breakdown: [["10.00", "90.91", "9.09"]] });
+      expect(
+        sumOfRecords([advanceId, creditSaleId, invoiceSaleId, r1, xReceipt, y.correctiveId, final]),
+      ).toEqual([["10.00", "109.09", "10.91"]]);
+    },
+  );
 
   it("on the reopened bill, the whole 30.00 given back: it counts nothing and its receipt files 120.00", async () => {
     const x = await seated("Tasting menu");

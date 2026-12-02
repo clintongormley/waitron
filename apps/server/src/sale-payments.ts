@@ -19,8 +19,8 @@ type PaidSale = Pick<
   "id" | "workingOrderId" | "counterpartyTaxId" | "correctsSaleId"
 >;
 
-/** The sale a correction opened from `saleId` is kept on: for a receipt's full invoice
- * (`sale_reissues`), the receipt, which holds the payments; otherwise `saleId` itself. */
+/** For a receipt's full invoice (`sale_reissues`), the receipt it was made from, which holds the
+ * payments; otherwise `saleId` itself. A correction opened from `saleId` is kept on this sale. */
 export async function correctionSaleOf(tx: Transaction, saleId: SaleId): Promise<SaleId> {
   const [reissue] = await tx
     .select({ receiptId: saleReissues.originalSaleId })

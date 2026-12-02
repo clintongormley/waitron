@@ -80,9 +80,10 @@ never anything this plan adds. *FechaOperacion* is the record's "day the sale ha
    simplificada (mediante el envío de un registro negativo con clave "F2"), la factura emitida en
    sustitución de esta tendrá que informarse con la clave "F1".» (AEAT procedures FAQ, design §6).
    **Once PR 6 lands** staff can turn one past receipt, including one already partly refunded, into a
-   company invoice, by print or email, and later refunds go on that invoice. **Still unavailable**
-   until PRs 7–9: receipts that are an advance, that took an advance off, or are still unpaid; and
-   for good (D7): one full invoice for several receipts.
+   company invoice, by print or email, and later refunds go on that invoice. A receipt that is an
+   advance is built by PR 7 (one the table's invoice has taken off stays refused). **Still
+   unavailable** until PRs 8–9: receipts that took an advance off (PR 8) or are still unpaid
+   (PR 9); and for good (D7): one full invoice for several receipts.
    **Simplest alternative:** the accountant issues the invoice by hand, outside Waitron's numbering
    and record chain; it does not meet the ask. Keeping the unused F3 code on `main` costs every
    reader below a second exclusion to maintain, so removing it is the smaller thing.
@@ -113,7 +114,7 @@ never anything this plan adds. *FechaOperacion* is the record's "day the sale ha
 | A-D4 (owner) | A receipt with a refund | **Inverted.** Admitted at its standing value. Refused only when nothing is left (every euro given back), while a refund is open or a card refund is still pending |
 | A-D5 (adviser) | The sale's date | Both new records carry the receipt's day in FechaOperacion when it is earlier than today (spec D10). Same day: no FechaOperacion on either, as `record-sale.ts:276-281` and `backend.ts:313-316` already decide. Kept because it matches Waitron's existing rule that a sale counts in its real day's VAT period (owner, 2026-11-14, as the plan review cites it; I did not read that record). Against it, AEAT's own worked example of a substitution done as a credit then a new invoice (option 2) leaves the date blank on the credit: «Tipo Factura: F1 / Fecha Operación: dejar en blanco / Fecha expedición: 18/10/2024 / Desglose IVA: se indicará el importe que se rectifica con signo contrario» (AEAT procedures FAQ, option 2, example 1; design §6). The adviser is asked (question 15); PR 0 cannot settle it |
 | A-D6 | A refund after the swap | An R1 on the full invoice (R1 "S" once plan 1 lands), the money paid back from the receipt's payments. The F3's "money back with no corrective" path goes |
-| A-D7 | Advances | Refused by PRs 3–6; built by PRs 7 and 8 (rules there) |
+| A-D7 | Advances | Refused by PRs 3–6. An advance's receipt is built by PR 7 (rules there; refused once the table's invoice has taken it off). Still refused: a receipt that took an advance off (PR 8) and one still unpaid (PR 9) |
 | A-D8 (adviser) | Series | Full invoice: the full-invoice series. Credit: the receipt series (`standard`), which `recordSale` already requires for a sale naming nobody (`record-sale.ts:250`). Question 15 asks |
 | **New** | | |
 | N1 | Storage | Option (b), §4: column `sales.credits_sale_id` plus table `sale_reissues`, whose columns name an original, a credit and a full invoice so plan 2 can reuse it (Seams section) |
@@ -868,7 +869,8 @@ swap (rows copied, a held different row a conflict).
 As built (2026-11-30, PR 4b): Task 4.3b's bank-details lookup (`receipt-deferred-payment.ts`) and
 deferred-close's `reissued` state are not built, because `recordReissue` refuses an unpaid receipt
 (`unpaid`), so neither can be reached; both move to Task 9.1. `advance-taken-off.ts` gets no test:
-`recordReissue` refuses a receipt that is an advance or takes one off. The order detail's `reissue`
+`recordReissue` refuses a receipt that is an advance or takes one off (2026-12-02: since PR 7b an
+advance not yet taken off is admitted; see PR 7b's as-built note). The order detail's `reissue`
 block carries the two numbers and the customer, not totals or who. The tax-office screen and its CSV
 show `reissueOf`; the accountant workbook carries no link column (PR 4c: the credit's row now names its receipt in the existing Original invoice columns). Find a bill gives the swap's full
 invoice the receipt's ways of paying. A handover return copies the `sale_reissues` row, and
@@ -1501,6 +1503,21 @@ refusal: it admits the reopened-bill case at the cost of an issue-time compariso
 deduction reader. For P7-7, rebuild the advance's words from what `bill_advances` keeps: the bill's
 tables at payment are not kept, so the rebuild could differ from what was filed. Or keep refusing
 every advance (A-D7 as built): the payer is told to keep the receipt.
+
+As built (2026-12-02, PR 7b), where it differs from the tasks above and PR 7's rules:
+- An advance already taken off is refused `advance_taken_off`, and the till says "This payment on
+  account was already taken off the table's receipt, so it cannot become a full invoice." with the
+  usual "as it is" sentence (`apps/till/src/i18n/codes.ts`).
+- Task 7.3a's helper in `sale-payments.ts` was removed: `bill-advances.ts`, `receipt-adjustments.ts`
+  and `accountant-export.ts` each read the full invoice in the same query as the advance.
+- The Pay window also sends the full invoice's sale (`fullInvoiceSaleId`), and the till opens Refund
+  on it, so a row showing the full invoice gives money back from the full invoice.
+- The frozen heading is read by `apps/server/src/advance-order-label.ts`, which follows corrections,
+  credits and full invoices back to the advance however deep; the A4 and email copy of an advance's
+  own receipt also takes the bill's heading, order number and takeaway mark from it.
+- Task 7.4's tests are in `advance-full-invoice.test.ts`, beside the swap helpers; money given back
+  after the table's bill is reopened is in `reopen-with-advance.test.ts`.
+- The backlog's A447 now says an advance's ticket can be made a full invoice.
 
 ## PR 8 (FISCAL; about +100 product lines, +250 test lines, to be re-estimated): a receipt that took an advance off
 

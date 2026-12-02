@@ -1938,9 +1938,9 @@ it.each([
     "Una devolución con tarjeta de este ticket aún espera a la compañía de la tarjeta. Inténtalo de nuevo cuando termine.",
   ],
   [
-    "advance",
-    `This receipt is for a payment on account. ${NOT_YET.en} Give the customer the receipt as it is.`,
-    `Este ticket es de un pago a cuenta. ${NOT_YET.es} Entrega al cliente el ticket tal como está.`,
+    "advance_taken_off",
+    "This payment on account was already taken off the table's receipt, so it cannot become a full invoice. Give the customer the receipt as it is.",
+    "Este pago a cuenta ya se descontó en el ticket de la mesa, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
   ],
   [
     "takes_off_advance",
@@ -1997,7 +1997,7 @@ it("does not send staff to somebody else from a full invoice refusal", () => {
     "nothing_left",
     "correction_open",
     "refund_pending",
-    "advance",
+    "advance_taken_off",
     "takes_off_advance",
     "unpaid",
   ];

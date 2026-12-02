@@ -36,7 +36,7 @@ export type ReissueRefusal =
   | "nothing_left"
   | "correction_open"
   | "refund_pending"
-  | "advance"
+  | "advance_taken_off"
   | "takes_off_advance"
   | "unpaid";
 
@@ -274,12 +274,19 @@ async function admitReissue(
     );
   if (pending !== undefined) throw refuse("refund_pending");
 
-  const roles = await tx
-    .selectDistinct({ role: saleLines.advanceRole })
+  const [deduction] = await tx
+    .select({ id: saleLines.id })
     .from(saleLines)
-    .where(and(eq(saleLines.saleId, receiptId), isNotNull(saleLines.advanceRole)));
-  if (roles.some((row) => row.role === "payment_on_account")) throw refuse("advance");
-  if (roles.length > 0) throw refuse("takes_off_advance");
+    .where(and(eq(saleLines.saleId, receiptId), eq(saleLines.advanceRole, "deduction")));
+  if (deduction !== undefined) throw refuse("takes_off_advance");
+
+  // Any line naming it, a reopened bill's abandoned invoice included (decision P7-1,
+  // docs/superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md).
+  const [takenOff] = await tx
+    .select({ id: saleLines.id })
+    .from(saleLines)
+    .where(inArray(saleLines.deductsSaleId, either));
+  if (takenOff !== undefined) throw refuse("advance_taken_off");
 
   const [settled] = await tx
     .select({ id: saleSettlements.id })
