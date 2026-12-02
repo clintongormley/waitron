@@ -14,20 +14,24 @@ import "@waitron/ui/src/components/wt-master-key-box.js";
 import {
   ClockWait,
   clockProblem,
+  clockWaitCa,
   clockWaitStrings,
+  clockWaitValencia,
   readClocks,
   record,
   validWait,
   type ClockComparison,
 } from "./clock-wait.js";
 import {
+  checkVenueCa,
   checkVenueStrings,
   checkVenueStyles,
+  checkVenueValencia,
   detailRow,
   focusNewScreen,
   regionName,
 } from "./check-venue.js";
-import { fiscalSetupStrings, seriesPurposes } from "./strings.js";
+import { seriesPurposeLabel, seriesPurposes, type FiscalSetupLocale } from "./strings.js";
 
 interface Draft {
   reviewed: boolean;
@@ -57,7 +61,7 @@ interface Selected {
   };
 }
 const empty = (): Draft => ({ reviewed: false, recoveryRevision: 0 });
-export const firstHourStrings = {
+const shippedFirstHourStrings = {
   en: {
     ...clockWaitStrings.en,
     ...checkVenueStrings.en,
@@ -117,6 +121,58 @@ export const firstHourStrings = {
     replace: "Crear una clave maestra nueva",
   },
 };
+
+export const firstHourCa: Record<keyof typeof shippedFirstHourStrings.en, string> = {
+  ...clockWaitCa,
+  ...checkVenueCa,
+  place: "Local",
+  confirmWhyProceed:
+    "El servidor no ha pogut comprovar l’hora per internet. Comprova que les dues hores que es mostren són correctes abans de prémer Continua.",
+  confirmWhyProceedServer:
+    "El servidor no ha pogut comprovar l’hora per internet. Comprova que l’hora del servidor que es mostra és correcta abans de prémer Continua.",
+  secondClockDo:
+    "Deixa que el servidor ajusti el rellotge per internet, o obre aquesta pàgina en un mòbil o una caixa de la xarxa del local i introdueix la contrasenya de configuració.",
+  secondClockEnds:
+    "La configuració continuarà automàticament quan el servidor ajusti el rellotge per internet, o al mòbil si continues des d’allà.",
+  next: "Paquet de recuperació",
+  packLead:
+    "Descarrega, imprimeix o copia la clau mestra i guarda\u2011la en un lloc segur, lluny d’aquest servidor.",
+  packWarning: "La clau mestra només es mostra aquesta vegada.",
+  showKey: "Mostra la clau mestra",
+  masterKey: "Clau mestra",
+  download: "Descarrega",
+  print: "Imprimeix",
+  copy: "Copia",
+  copied: "S’ha copiat.",
+  copyFailed: "No s’ha pogut copiar la clau. Tria Descarrega o Imprimeix.",
+  printFailed: "El navegador ha bloquejat la impressió. Tria Descarrega.",
+  confirmKept: "Continua",
+  complete: "Paquet de recuperació confirmat.",
+  keyLost: "El servidor ja no té la clau mestra que va crear. Crea’n una de nova per continuar.",
+  replace: "Crea una clau mestra nova",
+};
+
+export const firstHourValencia = {
+  ...clockWaitValencia,
+  ...checkVenueValencia,
+  secondClockDo:
+    "Deixa que el servidor ajuste el rellotge per internet, o obri esta pàgina en un mòbil o una caixa de la xarxa del local i introduïx la contrasenya de configuració.",
+  secondClockEnds:
+    "La configuració continuarà automàticament quan el servidor ajuste el rellotge per internet, o al mòbil si continues des d’allí.",
+  packLead:
+    "Descarrega, imprimix o copia la clau mestra i guarda\u2011la en un lloc segur, lluny d’este servidor.",
+  packWarning: "La clau mestra només es mostra esta vegada.",
+  print: "Imprimix",
+  copyFailed: "No s’ha pogut copiar la clau. Tria Descarrega o Imprimix.",
+  keyLost: "El servidor ja no té la clau mestra que va crear. Crea’n una de nova per a continuar.",
+} satisfies Partial<typeof firstHourCa>;
+
+export const firstHourStrings = {
+  ...shippedFirstHourStrings,
+  "ca-ES": firstHourCa,
+  "ca-ES-valencia": { ...firstHourCa, ...firstHourValencia },
+};
+
 @customElement("vf-first-setup-hour")
 export class FirstSetupHour extends LitElement {
   static override styles = [
@@ -166,7 +222,7 @@ export class FirstSetupHour extends LitElement {
   ];
   @property({ attribute: false }) context!: Context;
   @property({ attribute: false }) api!: InitialSetupActions;
-  @property() locale: "en" | "es" = "en";
+  @property() locale: FiscalSetupLocale = "en";
   @state() private draft = empty();
   @state() private comparison?: ClockComparison;
   @state() private busy = false;
@@ -546,8 +602,7 @@ export class FirstSetupHour extends LitElement {
       ${this.kept ? html`<p role="status">${t.complete}</p>` : nothing}`;
   }
   override render() {
-    const en = this.locale === "en";
-    const t = en ? firstHourStrings.en : firstHourStrings.es;
+    const t = firstHourStrings[this.locale];
     const venue = this.context.venue,
       clock = this.comparison?.clock;
     const result = this.#wait.result;
@@ -610,7 +665,7 @@ export class FirstSetupHour extends LitElement {
           <h2 tabindex="-1">${t.chosen}</h2>
           <ul>
             ${result.input.allocation.series.map(
-              (s) => html`<li>${s.code} — ${fiscalSetupStrings[this.locale][s.purpose]}</li>`,
+              (s) => html`<li>${s.code} — ${seriesPurposeLabel(s.purpose, this.locale)}</li>`,
             )}
           </ul>
         </section>

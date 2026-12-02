@@ -1,4 +1,5 @@
 import { css, html } from "lit";
+import type { FiscalSetupLocale } from "./strings.js";
 
 /** The Check this venue words the setup, restore and handover pages share. */
 export const checkVenueStrings = {
@@ -68,6 +69,37 @@ export const checkVenueStyles = css`
   }
 `;
 
+export const checkVenueCa: Record<keyof typeof checkVenueStrings.en, string> = {
+  checkHeading: "Comprova aquest local",
+  environment: "Entorn",
+  production: "Producció",
+  preproduction: "Preproducció",
+  country: "País",
+  taxId: "NIF del contribuent",
+  zone: "Zona horària",
+  detailsCorrect: "Aquestes dades són correctes.",
+  proceed: "Continua",
+  editDetails: "Edita aquestes dades",
+  compareAgain: "Torna a comparar els rellotges",
+  tryAgain: "Torna-ho a provar",
+  failed: "No s’ha pogut completar aquest pas.",
+  chosen: "Hem creat aquestes sèries de factures:",
+  blocked: "L’hora del servidor és anterior a la data d’aquesta versió de Waitron.",
+  rangeBlocked:
+    "Waitron no pot crear sèries de factures per a aquesta data: queda fora de l’interval que cobreixen els codis de sèrie.",
+};
+
+export const checkVenueValencia = {
+  checkHeading: "Comprova este local",
+  detailsCorrect: "Estes dades són correctes.",
+  editDetails: "Edita estes dades",
+  failed: "No s’ha pogut completar este pas.",
+  chosen: "Hem creat estes sèries de factures:",
+  blocked: "L’hora del servidor és anterior a la data d’esta versió de Waitron.",
+  rangeBlocked:
+    "Waitron no pot crear sèries de factures per a esta data: queda fora de l’interval que cobrixen els codis de sèrie.",
+} satisfies Partial<typeof checkVenueCa>;
+
 /** One row of Check this venue: the label, then its value. */
 export const detailRow = (label: string, value: unknown) =>
   html`<div>
@@ -77,7 +109,7 @@ export const detailRow = (label: string, value: unknown) =>
 
 const regionNames = new Map<string, Intl.DisplayNames>();
 /** A chosen backup can carry any country value, so one the browser cannot name is shown as stored. */
-export function regionName(language: "en" | "es", region: string): string {
+export function regionName(language: FiscalSetupLocale, region: string): string {
   try {
     let names = regionNames.get(language);
     if (!names) {

@@ -1,11 +1,11 @@
-import { renderRecoveryPack } from "@waitron/recovery-pack";
+import { renderRecoveryPack, type RenderPackInput } from "@waitron/recovery-pack";
 import { parseRecoveryDocument, type RecoveryDocument } from "./recovery-document.js";
 
 /** Pack 1, drawn during setup: the new master key, before any bucket copy or archive exists. */
 export async function renderSetupRecoveryPack(
   input: RecoveryDocument,
   made: { masterKey: string; masterKeyName: string },
-  locale: "en" | "es",
+  locale: RenderPackInput["locale"],
   timeZone: string,
   loadFonts: () => Promise<{ regular: Uint8Array; mono: Uint8Array }>,
 ): Promise<Uint8Array<ArrayBuffer>> {

@@ -3,6 +3,7 @@ import type { HourClockDecision } from "../hour-clock.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { createWaitCountdown, formatRemaining, type WaitCountdown } from "./wait-countdown.js";
 import { detailRow } from "./check-venue.js";
+import type { FiscalSetupLocale } from "./strings.js";
 
 /** What a page explains instead of a name: design §6.5, "Every wait explains itself". */
 export type ClockProblem =
@@ -142,18 +143,85 @@ export const clockWaitStrings = {
   },
 } satisfies Record<"en" | "es", SharedClockWords>;
 
+export const clockWaitCa: Record<keyof typeof clockWaitStrings.en, string> = {
+  whyWait: "S’està esperant que es confirmi l’hora perquè no es repeteixi cap sèrie de factures.",
+  nothingToDo: "Deixa aquesta pàgina oberta.",
+  continuesIn: "Continua d’aquí a",
+  whySecondClock:
+    "Per no repetir cap sèrie de factures, el servidor comprova l’hora per internet o tu la confirmes amb l’hora d’aquest dispositiu.",
+  onBox: "Aquesta pantalla és del mateix servidor i no serveix per confirmar l’hora.",
+  whichCorrect:
+    "És molt important que l’hora del servidor sigui correcta. Quina hora és la correcta?",
+  theServer: "El servidor",
+  bothWrong: "Cap de les dues hores és correcta",
+  correctDevice: "Corregeix l’hora d’aquest dispositiu i torna’t a connectar al servidor.",
+  serverTime: "Hora del servidor",
+  thisDevice: "Aquest dispositiu",
+  unavailable: "No disponible",
+  later:
+    "Encara no es poden crear les sèries de factures. El rellotge del servidor marca una hora anterior a una que ja s’ha fet servir per crear sèries.",
+  inUse: "No es poden crear les sèries de factures per un error de Waitron.",
+  minuteTaken:
+    "Aquest codi de sèrie ja s’ha fet servir. Waitron en crearà un de nou quan s’acabi el compte enrere.",
+  newCodeIn: "Sèrie de factures nova d’aquí a",
+  deviceSet: "El rellotge del servidor s’ha ajustat a l’hora d’aquest dispositiu.",
+  deviceSynchronised:
+    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregeix l’hora d’aquest dispositiu i torna’t a connectar al servidor.",
+  deviceSameMachine:
+    "Aquesta pantalla és del mateix servidor i no pot ajustar-ne el rellotge. Obre aquesta pàgina en un mòbil o un ordinador.",
+  deviceLater:
+    "L’hora del servidor no ha canviat. L’hora d’aquest dispositiu és anterior a una que ja s’ha fet servir per crear sèries de factures del local i probablement és incorrecta. Corregeix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
+  deviceFailed:
+    "El servidor no ha pogut ajustar el rellotge a l’hora d’aquest dispositiu. Comprova la data i l’hora del dispositiu i torna a prémer Aquest dispositiu.",
+  laterAfterSet:
+    "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per crear sèries del local. Probablement l’hora d’aquest dispositiu és incorrecta. Corregeix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
+  confirmWhy:
+    "El servidor no ha pogut comprovar l’hora per internet. Comprova que les dues hores que es mostren són correctes i prem Confirma l’hora.",
+  confirm: "Confirma l’hora",
+};
+
+export const clockWaitValencia = {
+  whyWait: "S’està esperant que es confirme l’hora perquè no es repetisca cap sèrie de factures.",
+  nothingToDo: "Deixa esta pàgina oberta.",
+  continuesIn: "Continua d’ací a",
+  whySecondClock:
+    "Per a no repetir cap sèrie de factures, el servidor comprova l’hora per internet o tu la confirmes amb l’hora d’este dispositiu.",
+  onBox: "Esta pantalla és del mateix servidor i no servix per a confirmar l’hora.",
+  whichCorrect:
+    "És molt important que l’hora del servidor siga correcta. Quina hora és la correcta?",
+  correctDevice: "Corregix l’hora d’este dispositiu i torna’t a connectar al servidor.",
+  thisDevice: "Este dispositiu",
+  later:
+    "Encara no es poden crear les sèries de factures. El rellotge del servidor marca una hora anterior a una que ja s’ha fet servir per a crear sèries.",
+  minuteTaken:
+    "Este codi de sèrie ja s’ha fet servir. Waitron en crearà un de nou quan s’acabe el compte arrere.",
+  newCodeIn: "Sèrie de factures nova d’ací a",
+  deviceSet: "El rellotge del servidor s’ha ajustat a l’hora d’este dispositiu.",
+  deviceSynchronised:
+    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregix l’hora d’este dispositiu i torna’t a connectar al servidor.",
+  deviceSameMachine:
+    "Esta pantalla és del mateix servidor i no pot ajustar-ne el rellotge. Obri esta pàgina en un mòbil o un ordinador.",
+  deviceLater:
+    "L’hora del servidor no ha canviat. L’hora d’este dispositiu és anterior a una que ja s’ha fet servir per a crear sèries de factures del local i probablement és incorrecta. Corregix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
+  deviceFailed:
+    "El servidor no ha pogut ajustar el rellotge a l’hora d’este dispositiu. Comprova la data i l’hora del dispositiu i torna a prémer Este dispositiu.",
+  laterAfterSet:
+    "No es poden crear les sèries de factures. El servidor ara marca una hora anterior a una que ja s’ha fet servir per a crear sèries del local. Probablement l’hora d’este dispositiu és incorrecta. Corregix-la, torna’t a connectar al servidor i torna a triar quina hora és la correcta.",
+} satisfies Partial<typeof clockWaitCa>;
+
 const formats = new Map<string, Intl.DateTimeFormat>();
 
 /** One formatter per language, zone and style, rather than one per redraw of a counting page. */
 export function dateTimeFormat(
-  locale: "en" | "es",
+  locale: FiscalSetupLocale,
   timeZone: string,
   options: Intl.DateTimeFormatOptions,
 ): Intl.DateTimeFormat {
   const key = JSON.stringify([locale, timeZone, options]);
   let format = formats.get(key);
   if (!format) {
-    format = new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "es-ES", { ...options, timeZone });
+    const language = locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : locale;
+    format = new Intl.DateTimeFormat(language, { ...options, timeZone });
     formats.set(key, format);
   }
   return format;
@@ -436,7 +504,7 @@ export class ClockWait<Selected extends { status: "selected" }> {
   renderProblem(
     words: ClockWords,
     clock: HourClockDecision | undefined,
-    locale: "en" | "es",
+    locale: FiscalSetupLocale,
     timeZone: string,
     setClock?: () => void,
     confirm?: { press: () => void; busy: boolean },
@@ -484,7 +552,7 @@ export function renderClockProblem(
     /** Confirm the time: drawn when the page offers it (the setup page's Proceed confirms instead). */
     confirm?: { press: () => void; busy: boolean };
   },
-  place?: { locale: "en" | "es"; timeZone: string; named?: ZoneNaming; note?: string },
+  place?: { locale: FiscalSetupLocale; timeZone: string; named?: ZoneNaming; note?: string },
 ) {
   const rows =
     clock && place
@@ -588,7 +656,7 @@ const middle = (reading: { lowerMs: number; upperMs: number }) =>
 export function renderClockRows(
   clock: HourClockDecision,
   words: ClockRowWords,
-  locale: "en" | "es",
+  locale: FiscalSetupLocale,
   timeZone: string,
   named: ZoneNaming = false,
 ) {

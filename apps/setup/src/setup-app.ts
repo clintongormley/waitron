@@ -3229,7 +3229,7 @@ export class SetupApp extends LitElement {
           .session=${this.#firstSession}
           .offerings=${this.firstOfferings}
           .contributions=${SETUP_MODULES}
-          .locale=${setupLocale()}
+          .locale=${currentLocale()}
           @initial-reconnect=${() => void this.#reconnectFirstSetup()}
           @initial-edit-details=${(event: Event) => {
             event.stopPropagation();
