@@ -185,7 +185,7 @@ export type TenderBlock =
       externalProvider?: "connected_account" | "other";
       externalMachine?: string;
     };
-/** The table's ticket that took a part payment off. */
+/** The table's bill that took a part payment off, by its receipt's or full invoice's number. */
 export interface TakenOffBy {
   saleId: string;
   invoiceNumber: string;
