@@ -1,5 +1,6 @@
+import type { ServedSetMenuCopy, ServedSetMenuOffer } from "@waitron/shared";
 import { expect, it } from "vitest";
-import { splitSquid } from "../../test/set-menu-widgets.js";
+import { daily, splitSquid } from "../../test/set-menu-widgets.js";
 import type { MenuFilters } from "../menu-filter.js";
 import { memoAllowedSetMenus, setMenuAllowed } from "./set-menu-filter.js";
 
@@ -15,6 +16,51 @@ it("rules out a set menu when the filter leaves a split dish's sizes counting on
 it("keeps a set menu when the filter leaves a size counting to every course", () => {
   const mainHasMilk = splitSquid({ small: {}, large: { milk: {} } });
   expect(setMenuAllowed({ copy: mainHasMilk, versionId: "lunch" }, noMilk)).toBe(true);
+});
+
+function withOffer(
+  copy: ServedSetMenuCopy,
+  id: string,
+  change: (offer: ServedSetMenuOffer) => ServedSetMenuOffer,
+): ServedSetMenuCopy {
+  return { ...copy, offers: copy.offers.map((offer) => (offer.id === id ? change(offer) : offer)) };
+}
+
+it("rules out a set menu when the only size left counting to a course is sold out", () => {
+  const largeOnSale = withOffer(splitSquid({ small: {}, large: {} }), "sirloin", (sirloin) => ({
+    ...sirloin,
+    allergens: { milk: {} },
+  }));
+  const largeSoldOut = withOffer(largeOnSale, "squid", (squid) => ({
+    ...squid,
+    variants: squid.variants.map((size) =>
+      size.id === "squid-large" ? { ...size, available: false } : size,
+    ),
+  }));
+  expect(setMenuAllowed({ copy: largeSoldOut, versionId: "lunch" }, noMilk)).toBe(false);
+  expect(setMenuAllowed({ copy: largeOnSale, versionId: "lunch" }, noMilk)).toBe(true);
+});
+
+it("ignores a split dish's own course when its sizes left count only to another course", () => {
+  const squidCountsAsStarter = withOffer(
+    splitSquid({ small: { milk: {} }, large: {} }),
+    "squid",
+    (squid) => ({ ...squid, countsAsCourseId: "starter" }),
+  );
+  expect(setMenuAllowed({ copy: squidCountsAsStarter, versionId: "lunch" }, noMilk)).toBe(false);
+});
+
+it("keeps a set menu when a dish left counts to any of a line's courses", () => {
+  const sirloinHasMilk = withOffer(
+    withOffer(daily, "soup", (soup) => ({ ...soup, allergens: {} })),
+    "sirloin",
+    (sirloin) => ({ ...sirloin, allergens: { milk: {} } }),
+  );
+  expect(daily.terms.lines.find(({ id }) => id === "mains")?.courseIds).toEqual([
+    "main",
+    "starter",
+  ]);
+  expect(setMenuAllowed({ copy: sirloinHasMilk, versionId: "lunch" }, noMilk)).toBe(true);
 });
 
 const copies = [
