@@ -19,6 +19,7 @@ import {
 } from "@waitron/db";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { recordCorrection } from "@waitron/core";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import type { TrustedClock } from "@waitron/fiscal";
 import {
   computeCategorySales,
@@ -511,7 +512,7 @@ describe("an advance corrected before the meal ends", () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advance(billId, "30.00");
     const [advanceWords] = filedDescriptions(venue(), advanceId);
-    expect(advanceWords).toMatch(/^Pago a cuenta/);
+    expect(advanceWords?.startsWith(receiptLabelsFor("es-ES").paymentOnAccount)).toBe(true);
 
     const correctiveId = await correct(advanceId, "10.00", [
       { rate: "10.00", base: "9.09", tax: "0.91" },
