@@ -38,7 +38,7 @@ describe("devices FKs (receipt_printer / payment_slip_printer / device_profile)"
         pollId: "poll-a",
       })
       .onConflictDoNothing({ target: printers.id });
-    await seedDeviceProfiles(admin, { id: PROFILE_A, name: "Profile A", formFactor: "till" });
+    await seedDeviceProfiles(admin, { id: PROFILE_A, name: "Profile A", formFactor: "pos" });
   });
 
   afterEach(async () => {
@@ -112,7 +112,7 @@ describe("devices FKs (receipt_printer / payment_slip_printer / device_profile)"
 
   it("refuses to delete a device_profile a device references (ON DELETE RESTRICT)", async () => {
     const profileC = "11111111-0000-4000-8000-0000000000c4";
-    await seedDeviceProfiles(admin, { id: profileC, name: "Profile C", formFactor: "till" });
+    await seedDeviceProfiles(admin, { id: profileC, name: "Profile C", formFactor: "pos" });
     await admin.insert(devices).values({
       deviceProfileId: profileC,
       label: "Restrict device",
@@ -131,7 +131,7 @@ describe("devices FKs (receipt_printer / payment_slip_printer / device_profile)"
     // Control: the refusal names no key, so show an identical profile no device references deletes
     // cleanly.
     const profileD = "11111111-0000-4000-8000-0000000000d4";
-    await seedDeviceProfiles(admin, { id: profileD, name: "Profile D", formFactor: "till" });
+    await seedDeviceProfiles(admin, { id: profileD, name: "Profile D", formFactor: "pos" });
     await admin.execute(sql`delete from device_profiles where id = ${profileD}`);
     const { rows } = await admin.execute<{ n: number }>(
       sql`select count(*) as n from device_profiles where id = ${profileD}`,

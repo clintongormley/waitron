@@ -36,14 +36,14 @@ describe("device_profiles.inactivity_timeout_seconds", () => {
 
   it("defaults to NULL when omitted on insert, and round-trips a value", async () => {
     const [omitted] = (
-      await seedDeviceProfiles(admin, { name: "No timeout", formFactor: "till" })
+      await seedDeviceProfiles(admin, { name: "No timeout", formFactor: "pos" })
     ).map((row) => ({ seconds: row.inactivityTimeoutSeconds }));
     expect(omitted!.seconds).toBeNull();
 
     const [withValue] = (
       await seedDeviceProfiles(admin, {
         name: "Five minutes",
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         inactivityTimeoutSeconds: 300,
       })
     ).map((row) => ({ seconds: row.inactivityTimeoutSeconds }));

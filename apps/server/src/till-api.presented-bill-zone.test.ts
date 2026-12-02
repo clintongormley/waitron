@@ -90,7 +90,7 @@ async function zoneTill(zoneId: string): Promise<string> {
   const profileId = await inTx(venue, async (tx) => {
     const [profile] = await seedDeviceProfiles(tx, {
       name: `Solo ${randomUUID()}`,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [...BASIC_ACTIONS, "take-cash"],
     });
     await setProfileServiceAccess(tx, profile!.id, {

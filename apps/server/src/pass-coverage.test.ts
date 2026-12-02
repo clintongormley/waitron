@@ -273,7 +273,7 @@ describe("A773 station policy: pass coverage", () => {
       ["grill", venue.counter.zoneId],
     ]);
     const every: DeviceKitchenScreen = { kind: "pass", stationIds: null, zoneIds: null };
-    await kitchenDisplay(venue, "Handheld pass", every, ALL_PASS, "phone-portrait");
+    await kitchenDisplay(venue, "Handheld pass", every, ALL_PASS, "pos");
     await burgerAtTable(venue, "fire");
     const pass = await tablesTillPass(venue, ALL_PASS);
     expect(await coverage()).toEqual(both);
@@ -282,7 +282,7 @@ describe("A773 station policy: pass coverage", () => {
     expect(await release(venue, pass.by, card!)).toEqual({
       releasedTicketItemIds: card!.releaseTicketItemIds,
     });
-    await kitchenDisplay(venue, "Handheld pass on", every, TILL_PASS, "phone-portrait");
+    await kitchenDisplay(venue, "Handheld pass on", every, TILL_PASS, "pos");
     expect(await coverage()).toEqual([]);
   });
 
@@ -622,7 +622,7 @@ async function tablesTillPass(venue: Venue, capabilities: CapabilityFlag[] = TIL
     "Till pass",
     { kind: "pass", stationIds: null, zoneIds: null },
     capabilities,
-    "till",
+    "pos",
   );
   await withTransaction(db, (tx) =>
     setProfileServiceAccess(tx, made.profileId, {

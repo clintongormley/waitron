@@ -70,7 +70,7 @@ async function seedFixtureVenue(): Promise<void> {
   });
 }
 
-async function seedProfile(formFactor: "till" | "phone-portrait" | "kds"): Promise<string> {
+async function seedProfile(formFactor: "pos" | "kds"): Promise<string> {
   const [row] = await seedDeviceProfiles(db, { name: `Profile ${randomUUID()}`, formFactor });
   return row!.id;
 }
@@ -122,7 +122,7 @@ async function seedVenueWithStations() {
     pastry,
     ...zones,
     kds: await seedProfile("kds"),
-    till: await seedProfile("till"),
+    till: await seedProfile("pos"),
   };
 }
 
@@ -135,7 +135,7 @@ async function screensOf(profileId: string) {
 }
 
 describe("a profile's kitchen screens", () => {
-  it.each(["kds", "till", "phone-portrait"] as const)(
+  it.each(["kds", "pos"] as const)(
     "refuses multiple screen kinds on a %s profile without replacing its saved screen",
     async (formFactor) => {
       const venue = await seedVenueWithStations();
@@ -223,7 +223,7 @@ describe("a profile's kitchen screens", () => {
 
   it("lets a till profile and a handheld profile each store a pass monitor", async () => {
     const venue = await seedVenueWithStations();
-    const handheld = await seedProfile("phone-portrait");
+    const handheld = await seedProfile("pos");
     for (const profileId of [venue.till, handheld]) {
       await expect(
         set(profileId, {
@@ -356,7 +356,7 @@ describe("a profile whose form factor changes", () => {
     await set(venue.kds, screens);
     await db
       .update(deviceProfiles)
-      .set({ formFactor: "till" })
+      .set({ formFactor: "pos" })
       .where(eq(deviceProfiles.id, venue.kds));
     const read = {
       ...screens,
@@ -446,7 +446,7 @@ const shown = (deviceId: string) => scoped((tx) => readDeviceKitchenScreens(tx, 
 const every = { stationIds: null, zoneIds: null };
 
 describe("devices inherit their profile's one screen", () => {
-  it.each(["kds", "till", "phone-portrait"] as const)(
+  it.each(["kds", "pos"] as const)(
     "%s devices inherit the screen and later profile changes without choosing again",
     async (formFactor) => {
       const venue = await seedVenueWithStations();

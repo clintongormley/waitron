@@ -80,13 +80,13 @@ beforeEach(async () => {
       id: profile,
       admitted: [],
       name: "Till",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     });
     await seedDeviceProfiles(suite.db, {
       id: "other-profile",
       name: "Other till",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
       admitted: [],
     });

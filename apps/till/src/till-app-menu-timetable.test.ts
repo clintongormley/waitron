@@ -13,7 +13,7 @@ import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import { resized } from "./screens/till-table-order-screen.test-helpers.js";
 import { menuBoxName } from "./widgets/menu-switcher.test-helpers.js";
-import type { FormFactor, CapabilityFlag } from "./layout.js";
+import type { CapabilityFlag } from "./layout.js";
 import { menuOfferToTillProduct } from "./api/menu-api.js";
 import type { MenuState, TillApi } from "./api/client.js";
 import type { TillSaleResult } from "./api/payments-api.js";
@@ -160,7 +160,7 @@ const saleResult: TillSaleResult = {
   qr: "https://example.test/vf",
 };
 
-const tableFormFactor: FormFactor = "till";
+const tableFormFactor = "pos" as const;
 
 const till = {
   locale: "en-GB",
@@ -171,7 +171,7 @@ const till = {
   courses: [],
   cardProvider: "none" as const,
   tipsEnabled: false,
-  formFactor: "till",
+  formFactor: "pos",
   capabilities: ["print-receipt", "take-cash"] as CapabilityFlag[],
   inactivityTimeoutSeconds: null,
   nodeId: "n1",
@@ -206,7 +206,7 @@ function stubApi(overrides: Record<string, unknown> = {}) {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     listStaff: vi.fn().mockResolvedValue([]),
     listDefaultZoneOffers: vi.fn(async () => BAR_OFFERS),
@@ -379,7 +379,7 @@ describe("device and zone period memory", () => {
       getDeviceIdentity: vi.fn(async () => ({
         deviceId: "other",
         name: "Other",
-        formFactor: "till",
+        formFactor: "pos",
       })),
     });
     await signIn(other);
@@ -1174,7 +1174,7 @@ describe("the remembered default and the session", () => {
     const identity = {
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
       receiptPrinterId: null,
       paymentSlipPrinterId: null,
       printerChoices: { receipt: [], paymentSlip: [] },

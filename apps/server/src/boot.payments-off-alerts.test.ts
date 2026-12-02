@@ -67,7 +67,7 @@ describe.each([false, true])("the running server with Payments Off (installed=%s
     const venue = await setupVenue(suite.db);
     const { deviceId } = await seedDevice(suite.db, {
       label: "Terrace handheld",
-      formFactor: "phone-portrait",
+      formFactor: "pos",
     });
     await suite.db
       .update(devices)

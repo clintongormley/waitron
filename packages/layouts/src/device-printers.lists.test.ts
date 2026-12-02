@@ -13,7 +13,7 @@ const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 let profileId: string;
 
 beforeEach(async () => {
-  const [profile] = await seedDeviceProfiles(suite.db, { name: "Counter", formFactor: "till" });
+  const [profile] = await seedDeviceProfiles(suite.db, { name: "Counter", formFactor: "pos" });
   profileId = profile!.id;
 });
 

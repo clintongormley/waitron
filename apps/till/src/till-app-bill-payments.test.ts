@@ -92,7 +92,7 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillBillRefundDialog } from "./widgets/bill-refund-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
-import type { FormFactor, CapabilityFlag } from "./layout.js";
+import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { HeldOrderSummary } from "./api/orders-api.js";
 import type { PartyBill, TableState } from "./api/floor-api.js";
@@ -125,8 +125,9 @@ const fullInvoicesOn = () => ({
 });
 
 async function mountApp(overrides: Record<string, unknown> = {}, theme?: "light" | "dark") {
-  api = stubApi(overrides);
-  return mountWidget<TillApp>("till-app", { api }, theme);
+  const { smallScreen = false, ...apiOverrides } = overrides;
+  api = stubApi(apiOverrides);
+  return mountWidget<TillApp>("till-app", { api, smallScreen: smallScreen === true }, theme);
 }
 
 const sent = (): BillPaymentRequest[] =>
@@ -2457,11 +2458,12 @@ describe("till-app: a bill payment's refusals and retries", () => {
         .mockRejectedValueOnce(new TypeError("Failed to fetch"))
         .mockResolvedValueOnce(invoiceOf("120.00"));
       const { el } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
         getDeviceIdentity: vi
           .fn()
-          .mockResolvedValue({ deviceId: "h1", name: "Handheld", formFactor: "phone-portrait" }),
+          .mockResolvedValue({ deviceId: "h1", name: "Handheld", formFactor: "pos" }),
         recordSale: send,
+        smallScreen: true,
       });
       const order = await openTable(el);
       expect(order.embedded).toBe(true);
@@ -4864,7 +4866,7 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(updateWorkingOrder).toHaveBeenCalledTimes(2);
     expect(dialog(el)).not.toBeNull();
   });
-  const counterFormFactor: FormFactor = "till";
+  const counterFormFactor = "pos" as const;
   const held = (over: Partial<HeldOrderSummary> = {}): HeldOrderSummary => ({
     zoneId: null,
     items: [],
@@ -7065,7 +7067,7 @@ describe("till-app: a bill payment on the card reader", () => {
   });
 
   it("offers no reader to a handheld whose profile lacks integrated card payment: its card is keyed on a separate terminal", async () => {
-    const phoneFormFactor: FormFactor = "phone-portrait";
+    const phoneFormFactor = "pos" as const;
     const takeBillPayment = vi
       .fn()
       .mockResolvedValue(
@@ -7083,10 +7085,11 @@ describe("till-app: a bill payment on the card reader", () => {
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "d1",
         name: "Móvil",
-        formFactor: "phone-portrait",
+        formFactor: "pos",
       }),
       previewBillPayment: vi.fn().mockResolvedValue(cardPreview),
       takeBillPayment,
+      smallScreen: true,
     });
     await flush(el);
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -7185,7 +7188,7 @@ describe("till-app: a bill payment on the card reader", () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: ["print-receipt", "integrated-card-payment"] as CapabilityFlag[],
         cardProvider: "stripe_terminal",
         activeReaders: readers,
@@ -7194,7 +7197,7 @@ describe("till-app: a bill payment on the card reader", () => {
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "d1",
         name: "Móvil",
-        formFactor: "phone-portrait",
+        formFactor: "pos",
       }),
       getDeviceEquipment: vi
         .fn()
@@ -7203,6 +7206,7 @@ describe("till-app: a bill payment on the card reader", () => {
         ),
       previewBillPayment: vi.fn().mockResolvedValue(cardPreview),
       takeBillPayment,
+      smallScreen: true,
     });
     await flush(el);
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -7292,7 +7296,7 @@ describe("till-app: a bill payment on the card reader", () => {
       const { el } = await mountApp({
         getTill: vi.fn().mockResolvedValue({
           ...till,
-          formFactor: "phone-portrait",
+          formFactor: "pos",
           capabilities: [
             "print-receipt",
             "integrated-card-payment",
@@ -7305,7 +7309,7 @@ describe("till-app: a bill payment on the card reader", () => {
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "d1",
           name: "Móvil",
-          formFactor: "phone-portrait",
+          formFactor: "pos",
         }),
         getDeviceEquipment: vi
           .fn()
@@ -7316,6 +7320,7 @@ describe("till-app: a bill payment on the card reader", () => {
           ? { previewBillPayment: vi.fn().mockResolvedValue(cardPreview) }
           : {}),
         takeBillPayment,
+        smallScreen: true,
       });
       await flush(el);
       emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -7821,12 +7826,10 @@ describe("till-app: giving back a bill payment", () => {
       });
       const client = new RealTillApi("", wire);
       const { el } = await mountApp({
-        getDeviceIdentity: vi
-          .fn()
-          .mockResolvedValue({ deviceId: "d1", formFactor: "phone-portrait" }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
         getTill: vi.fn().mockResolvedValue({
           ...till,
-          formFactor: "phone-portrait",
+          formFactor: "pos",
           capabilities: [
             "take-orders",
             "integrated-card-payment",
@@ -7843,6 +7846,7 @@ describe("till-app: giving back a bill payment", () => {
         }),
         recordSale: client.recordSale.bind(client),
         closeZeroBillOnReader: client.closeZeroBillOnReader.bind(client),
+        smallScreen: true,
       });
       const order = await openTable(el);
       expect(order.handheld).toBe(true);
@@ -9759,7 +9763,7 @@ it("a handheld opens the remaining bill payment after a short presented-bill cap
   const { el } = await mountApp({
     getTill: vi.fn().mockResolvedValue({
       ...till,
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       capabilities: ["integrated-card-payment", "take-cash", "hand-keyed-card-payment"],
       cardProvider: "sumup_cloud",
       activeReaders: [{ id: "r2", name: "Reader 2", provider: "sumup_cloud" }],
@@ -9767,13 +9771,14 @@ it("a handheld opens the remaining bill payment after a short presented-bill cap
     }),
     getDeviceIdentity: vi
       .fn()
-      .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+      .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
     getPartyBills: vi
       .fn()
       .mockResolvedValue([billOf({ status: "placed", receiptAvailable: true })]),
     getDeviceEquipment,
     getBillBalance: vi.fn().mockResolvedValue(balance),
     pay: vi.fn(() => promise),
+    smallScreen: true,
   });
   const order = await openTable(el);
   await showBillFooter(order);

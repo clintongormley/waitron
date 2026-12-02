@@ -288,7 +288,7 @@ function deviceCookieFrom(res: Response): string {
  *  alongside it. */
 let profileCounter = 0;
 async function seedProfile(
-  formFactor: "till" | "kds" | "phone-portrait" | "tablet-landscape",
+  formFactor: "pos" | "kds",
   capabilities: string[] = [],
 ): Promise<string> {
   profileCounter += 1;
@@ -357,7 +357,7 @@ async function enrolStationScreen(
   app: Hono,
   venue: Venue,
   stationIds: string[] | null,
-  formFactor: "kds" | "till" = "kds",
+  formFactor: "kds" | "pos" = "kds",
   name = "Kitchen screen",
 ): Promise<{ deviceId: string; jar: string; profileId: string }> {
   const profileId = await seedProfile(formFactor);
@@ -379,7 +379,7 @@ async function enrolTill(
   venue: Venue,
   name = "New till",
 ): Promise<{ deviceId: string; jar: string; profileId: string; formFactor: string }> {
-  const profileId = await seedProfile("till");
+  const profileId = await seedProfile("pos");
   const { deviceId, jar, formFactor } = await knockAndAccept(app, venue, { name, profileId });
   return { deviceId, jar, profileId, formFactor };
 }
@@ -389,7 +389,7 @@ async function enrolHandheld(
   app: Hono,
   venue: Venue,
 ): Promise<{ deviceId: string; jar: string; profileId: string }> {
-  const profileId = await seedProfile("phone-portrait");
+  const profileId = await seedProfile("pos");
   const { deviceId, jar } = await knockAndAccept(app, venue, {
     name: "Waiter phone",
     profileId,
@@ -801,7 +801,7 @@ describe("devMode auto-accept", () => {
       .update(deviceProfiles)
       .set({ retiredAt: "2026-12-01T10:00:00.000Z" })
       .where(eq(deviceProfiles.starter, "counter"));
-    await seedDeviceProfiles(suite.db, { name: "Legacy till", formFactor: "till" });
+    await seedDeviceProfiles(suite.db, { name: "Another POS profile", formFactor: "pos" });
     const app = mountDevApp(venue.cfg, true);
     const res = await send(app, "POST", "/api/device/join", { body: { name: "Dev till" } });
     expect(res.status).toBe(404);
@@ -843,7 +843,7 @@ describe("GET /api/device/join/status", () => {
     expect(pending.status).toBe(200);
     expect(await pending.json()).toEqual({ status: "pending" });
 
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     await withTransaction(suite.db, async (tx) => {
       return acceptDeviceJoinRequest(tx, venue.cfg, joinId, {
         label: "New till",
@@ -1026,7 +1026,7 @@ describe("Device API — the device-guarded routes", () => {
     expect(me.status).toBe(200);
     expect(await me.json()).toMatchObject({
       deviceId,
-      formFactor: "till",
+      formFactor: "pos",
       name: "Bar till",
       kitchenScreens: [],
     });
@@ -1603,7 +1603,7 @@ describe("Device API — the device-guarded routes", () => {
       app,
       venue,
       [venue.defaultStationId],
-      "till",
+      "pos",
       "Till",
     );
     await withTransaction(suite.db, (tx) =>
@@ -1733,7 +1733,7 @@ describe("Device API — the device-guarded routes", () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
     const { items } = await fireOrder(venue);
-    const till = await enrolStationScreen(app, venue, [venue.defaultStationId], "till", "Till");
+    const till = await enrolStationScreen(app, venue, [venue.defaultStationId], "pos", "Till");
     const anonymous = await send(app, "GET", "/api/device/station-screen", { cookie: till.jar });
     expect(anonymous.status).toBe(401);
     expect(await anonymous.json()).toMatchObject({ error: { code: "session.required" } });
@@ -2061,7 +2061,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
   /** A till on a profile listing receipt [Bar, Counter] and slip [Bar, Counter], choosing Bar for both. */
   async function tillOnListedProfile(venue: Venue, app: Hono, name = "Till") {
     const [bar, counter] = await seedNamedPrinters(["Bar", "Counter"]);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     await withTransaction(suite.db, (tx) =>
       setProfilePrinterLists(tx, profileId, {
         ...emptyPrinterLists(),
@@ -2209,8 +2209,8 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
     const [p1, p2, p3] = await seedNamedPrinters(["Bar", "Counter", "Portable"]);
-    const from = await seedProfile("till");
-    const to = await seedProfile("till");
+    const from = await seedProfile("pos");
+    const to = await seedProfile("pos");
     await withTransaction(suite.db, async (tx) => {
       await setProfilePrinterLists(tx, from, {
         ...emptyPrinterLists(),
@@ -2333,7 +2333,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
     const t = await tillOnListedProfile(venue, app);
-    const other = await seedProfile("till");
+    const other = await seedProfile("pos");
     await withTransaction(suite.db, async (tx) =>
       setProfilePrinterLists(tx, other, await readProfilePrinterLists(tx, t.profileId)),
     );
@@ -2373,7 +2373,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
       .update(devices)
       .set({ cashDrawerPrinterId: t.counter, invoicePrinterId: t.counter })
       .where(eq(devices.id, t.deviceId));
-    const other = await seedProfile("till");
+    const other = await seedProfile("pos");
 
     const writes = await deviceRowUpdatesDuring(t.deviceId, async () => {
       const res = await edit(app, venue.managerCookie, t.deviceId, {
@@ -2421,7 +2421,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
       .update(devices)
       .set({ cashDrawerPrinterId: t.counter, invoicePrinterId: t.counter })
       .where(eq(devices.id, t.deviceId));
-    const other = await seedProfile("till");
+    const other = await seedProfile("pos");
 
     // No cashDrawerPrinterId or invoicePrinterId in the body: absent leaves them to the switch.
     const writes = await deviceRowUpdatesDuring(t.deviceId, async () => {
@@ -2455,7 +2455,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
       .update(devices)
       .set({ cardReaderId: reader!.id })
       .where(eq(devices.id, t.deviceId));
-    const other = await seedProfile("till");
+    const other = await seedProfile("pos");
     await withTransaction(suite.db, async (tx) =>
       setProfilePrinterLists(tx, other, await readProfilePrinterLists(tx, t.profileId)),
     );
@@ -2488,7 +2488,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
       .update(devices)
       .set({ cardReaderId: reader!.id })
       .where(eq(devices.id, t.deviceId));
-    const other = await seedProfile("till");
+    const other = await seedProfile("pos");
     await withTransaction(suite.db, async (tx) => {
       await setProfilePrinterLists(tx, other, await readProfilePrinterLists(tx, t.profileId));
       expect(
@@ -2538,7 +2538,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     const app = mountApp(venue.cfg);
     const t = await tillOnListedProfile(venue, app);
     const [elsewhere] = await seedNamedPrinters(["Terrace"]);
-    const other = await seedProfile("till");
+    const other = await seedProfile("pos");
     await withTransaction(suite.db, (tx) =>
       setProfilePrinterLists(tx, other, {
         ...emptyPrinterLists(),
@@ -2728,7 +2728,7 @@ describe("PATCH /management-api/devices/:id (hardware.manage)", () => {
     const res = await edit(app, venue.managerCookie, deviceId, { madeHereStationIds: [bar.id] });
     expect(res.status).toBe(204);
     expect(await listedStations()).toEqual([bar.id]);
-    const profileId = await seedProfile("phone-portrait");
+    const profileId = await seedProfile("pos");
     const { madeHereStationIds, ...settings } = await storedBody(deviceId);
     expect(madeHereStationIds).toEqual([bar.id]);
     const switched = await send(app, "PATCH", `/management-api/devices/${deviceId}`, {
@@ -2847,7 +2847,7 @@ describe("GET /api/device/me + station", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({
       deviceId,
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       name: "Waiter phone",
       kitchenScreens: [],
     });
@@ -2872,7 +2872,7 @@ describe("GET /api/device/me + station", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
       deviceId,
-      formFactor: "till",
+      formFactor: "pos",
       name: "HW till",
       profileId,
       approvedProfiles: [{ id: profileId, name: profileName }],
@@ -2910,7 +2910,7 @@ describe("a device's current printers", () => {
   /** A till on a profile listing receipt [Counter, Bar] and slip [Portable, Bar], choosing the first of each. */
   async function listedTill(venue: Venue, app: Hono) {
     const [bar, counter, portable] = await seedNamedPrinters(["Bar", "Counter", "Portable"]);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     await withTransaction(suite.db, (tx) =>
       setProfilePrinterLists(tx, profileId, {
         ...emptyPrinterLists(),
@@ -3680,7 +3680,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const [a, b] = [await seedProfile("till"), await seedProfile("till")];
+      const [a, b] = [await seedProfile("pos"), await seedProfile("pos")];
       await approve(app, venue, t.deviceId, [a, b]);
       expect(new Set(await approved(t.deviceId))).toEqual(new Set([t.profileId, a, b]));
       expect((await approved(t.deviceId))[0]).toBe(t.profileId);
@@ -3691,7 +3691,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const [a, b] = [await seedProfile("till"), await seedProfile("till")];
+      const [a, b] = [await seedProfile("pos"), await seedProfile("pos")];
       await approve(app, venue, t.deviceId, [a, b]);
       const listed = await send(app, "GET", "/management-api/devices", {
         cookie: venue.managerCookie,
@@ -3707,7 +3707,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const a = await seedProfile("till");
+      const a = await seedProfile("pos");
       await approve(app, venue, t.deviceId, [a]);
       expect((await manage(app, venue, t.deviceId, { name: "Renamed" })).status).toBe(204);
       expect(await approved(t.deviceId)).toEqual([t.profileId, a]);
@@ -3717,7 +3717,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const a = await seedProfile("till");
+      const a = await seedProfile("pos");
       await approve(app, venue, t.deviceId, [a]);
       await approve(app, venue, t.deviceId, []);
       expect(await approved(t.deviceId)).toEqual([t.profileId]);
@@ -3727,7 +3727,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const a = await seedProfile("till");
+      const a = await seedProfile("pos");
       const res = await manage(app, venue, t.deviceId, {
         name: "Renamed",
         approvedProfileIds: [a, randomUUID()],
@@ -3759,14 +3759,12 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      for (const formFactor of ["kds", "phone-portrait"] as const) {
-        const other = await seedProfile(formFactor);
-        const res = await manage(app, venue, t.deviceId, { approvedProfileIds: [other] });
-        expect(res.status).toBe(400);
-        expect(await res.json()).toMatchObject({
-          error: { code: "device_profile.incompatible", params: { field: "approvedProfileIds" } },
-        });
-      }
+      const other = await seedProfile("kds");
+      const res = await manage(app, venue, t.deviceId, { approvedProfileIds: [other] });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        error: { code: "device_profile.incompatible", params: { field: "approvedProfileIds" } },
+      });
       expect(await approved(t.deviceId)).toEqual([t.profileId]);
     });
 
@@ -3787,7 +3785,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const next = await seedProfile("till");
+      const next = await seedProfile("pos");
       expect((await manage(app, venue, t.deviceId, { profileId: next })).status).toBe(204);
       expect((await deviceBindings(t.deviceId)).deviceProfileId).toBe(next);
       expect(await approved(t.deviceId)).toEqual([next, t.profileId]);
@@ -3797,7 +3795,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const [next, a] = [await seedProfile("till"), await seedProfile("till")];
+      const [next, a] = [await seedProfile("pos"), await seedProfile("pos")];
       const res = await manage(app, venue, t.deviceId, {
         profileId: next,
         approvedProfileIds: [a],
@@ -3810,7 +3808,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const next = await seedProfile("till");
+      const next = await seedProfile("pos");
       await paymentInProgress(venue, t.deviceId);
       const res = await manage(app, venue, t.deviceId, {
         name: "Renamed",
@@ -3827,7 +3825,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const a = await seedProfile("till");
+      const a = await seedProfile("pos");
       await paymentInProgress(venue, t.deviceId);
       const res = await manage(app, venue, t.deviceId, {
         name: "Renamed",
@@ -3841,7 +3839,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const next = await seedProfile("till");
+      const next = await seedProfile("pos");
       await signIn(t, "staff");
       const manager = await signIn(t, "manager");
       await admitOnly(next, "manager");
@@ -3888,9 +3886,9 @@ describe("a device's approved profiles and switching its active one", () => {
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
       const [kept, retired, changed] = [
-        await seedProfile("till"),
-        await seedProfile("till"),
-        await seedProfile("till"),
+        await seedProfile("pos"),
+        await seedProfile("pos"),
+        await seedProfile("pos"),
       ];
       await approve(app, venue, t.deviceId, [kept, retired, changed]);
       await suite.db
@@ -3899,7 +3897,7 @@ describe("a device's approved profiles and switching its active one", () => {
         .where(eq(deviceProfiles.id, retired));
       await suite.db
         .update(deviceProfiles)
-        .set({ formFactor: "phone-portrait" })
+        .set({ formFactor: "kds" })
         .where(eq(deviceProfiles.id, changed));
       expect(await approved(t.deviceId)).toEqual([t.profileId, kept]);
     });
@@ -3908,7 +3906,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const a = await seedProfile("till");
+      const a = await seedProfile("pos");
       await approve(app, venue, t.deviceId, [a]);
       await suite.db.delete(deviceProfiles).where(eq(deviceProfiles.id, a));
       expect(await approved(t.deviceId)).toEqual([t.profileId]);
@@ -3920,7 +3918,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const a = await seedProfile("till");
+      const a = await seedProfile("pos");
       await approve(app, venue, t.deviceId, [a]);
       const names = await suite.db
         .select({ id: deviceProfiles.id, name: deviceProfiles.name })
@@ -3941,8 +3939,8 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const managersOnly = await seedProfile("till");
-      const everyone = await seedProfile("till");
+      const managersOnly = await seedProfile("pos");
+      const everyone = await seedProfile("pos");
       await approve(app, venue, t.deviceId, [managersOnly, everyone]);
       await admitOnly(managersOnly, "manager");
       const offered = async (cookie: string) =>
@@ -3966,7 +3964,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const managersOnly = await seedProfile("till");
+      const managersOnly = await seedProfile("pos");
       await approve(app, venue, t.deviceId, [managersOnly]);
       await admitOnly(managersOnly, "manager");
       const anna = await signIn(t, "staff");
@@ -3993,7 +3991,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
-      const managersOnly = await seedProfile("till");
+      const managersOnly = await seedProfile("pos");
       await approve(app, venue, t.deviceId, [managersOnly]);
       await admitOnly(managersOnly, "manager");
       const ben = await signIn(t, "staff");
@@ -4014,7 +4012,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const app = mountApp(venue.cfg);
       const t = await till(app, venue);
       const other = await till(app, venue, "Bar till");
-      const managersOnly = await seedProfile("till");
+      const managersOnly = await seedProfile("pos");
       await approve(app, venue, t.deviceId, [managersOnly]);
       await admitOnly(managersOnly, "manager");
       const elsewhere = await signIn(other, "staff");
@@ -4036,8 +4034,8 @@ describe("a device's approved profiles and switching its active one", () => {
      * [Bar] for slips, and the device holds Counter and Bar. */
     async function switchable(app: Hono, venue: Venue) {
       const [bar, counter, kitchen] = await seedNamedPrinters(["Bar", "Counter", "Kitchen"]);
-      const from = await seedProfile("till");
-      const to = await seedProfile("till");
+      const from = await seedProfile("pos");
+      const to = await seedProfile("pos");
       await withTransaction(suite.db, async (tx) => {
         await setProfilePrinterLists(tx, from, {
           ...emptyPrinterLists(),
@@ -4127,7 +4125,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const s = await switchable(app, venue);
       const me = await signIn(s);
       const before = await deviceBindings(s.deviceId);
-      for (const target of [await seedProfile("till"), randomUUID()]) {
+      for (const target of [await seedProfile("pos"), randomUUID()]) {
         const res = await switchTo(app, me.cookie, target);
         expect(res.status).toBe(403);
         expect(await res.json()).toMatchObject({ error: { code: "device_profile.not_approved" } });
@@ -4265,7 +4263,7 @@ describe("a device's approved profiles and switching its active one", () => {
       const venue = await setupVenue(suite.db);
       const app = mountApp(venue.cfg);
       const deli = await withTransaction(suite.db, (tx) => createStation(tx, { name: "Deli" }));
-      const [wide, narrow] = [await seedProfile("till"), await seedProfile("till")];
+      const [wide, narrow] = [await seedProfile("pos"), await seedProfile("pos")];
       await withTransaction(suite.db, (tx) =>
         VENUE_SERVICE.setProfileKitchenScreens(tx, narrow, {
           station: { stationIds: [venue.defaultStationId], zoneIds: null },
@@ -4379,7 +4377,7 @@ it.each([false, true])(
     const venue = await setupVenue(suite.db);
     const app = mountApp(venue.cfg);
     const device = await enrolTill(app, venue, "Zone till");
-    const secondProfileId = await seedProfile("till");
+    const secondProfileId = await seedProfile("pos");
     const save = () =>
       withTransaction(suite.db, async (tx) => {
         const current = await VENUE_SERVICE.readDeviceZoneSelection(tx, device.deviceId);

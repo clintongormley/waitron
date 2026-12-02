@@ -93,7 +93,7 @@ async function seedDeleted() {
   const venue = await setupVenue(suite.db);
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: "Tills",
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [],
   });
   const barTill = (

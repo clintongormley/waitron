@@ -1340,39 +1340,47 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     el.shadowRoot!.querySelector<FinishDialog>("till-finish-table-dialog");
   const approval = (el: TillApp) =>
     el.shadowRoot!.querySelector<TillSupervisorOverrideDialog>("[data-finish-approval]");
-  async function mountFinish(overrides: Record<string, unknown> = {}) {
-    return mountApp({
-      getTill: vi
-        .fn()
-        .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-cash"] }),
-      finishTable: vi.fn().mockRejectedValueOnce(refusal()).mockResolvedValue({ state: "closed" }),
-      getPartyBills: vi.fn(async (partyId: string) =>
-        partyId === "v7"
-          ? [{ ...tabBill, partyId, workingOrderId: "wo-7" }]
-          : [tabBill, checkBill].map((row) => ({
-              ...row,
-              status: "settled",
-              outstanding: "0.00",
-              hasPayments: true,
-            })),
-      ),
-      getCancellation: vi.fn(async (_party: string, lineId: string) =>
-        consent(dish(lineId, lineId === "line-1" ? "wo-4" : "wo-check")),
-      ),
-      getRefundableTenders: vi.fn().mockResolvedValue([cash]),
-      getTransactionReceipt: vi.fn().mockResolvedValue(saleResult),
-      listRefundAuthorizers: vi.fn().mockResolvedValue([{ personId: "m1", displayName: "Marta" }]),
-      refundTransaction: vi.fn(),
-      readGiveBack: vi.fn(async (saleId: string) =>
-        finishView([[`dish-${saleId}`, "5.50", [saleId === "sale-wo-4" ? "adj-1" : "adj-2"]]]),
-      ),
-      previewGiveBack: vi.fn(async (_saleId: string, request: GiveBackRequest) =>
-        previewFor(request),
-      ),
-      giveBack: vi.fn(async (_saleId: string, body: GiveBackWrite) => completedFor(body)),
-      listApprovers: vi.fn().mockResolvedValue([{ personId: "m1", displayName: "Marta" }]),
-      ...overrides,
-    });
+  async function mountFinish(overrides: Record<string, unknown> = {}, smallScreen = false) {
+    return mountApp(
+      {
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-cash"] }),
+        finishTable: vi
+          .fn()
+          .mockRejectedValueOnce(refusal())
+          .mockResolvedValue({ state: "closed" }),
+        getPartyBills: vi.fn(async (partyId: string) =>
+          partyId === "v7"
+            ? [{ ...tabBill, partyId, workingOrderId: "wo-7" }]
+            : [tabBill, checkBill].map((row) => ({
+                ...row,
+                status: "settled",
+                outstanding: "0.00",
+                hasPayments: true,
+              })),
+        ),
+        getCancellation: vi.fn(async (_party: string, lineId: string) =>
+          consent(dish(lineId, lineId === "line-1" ? "wo-4" : "wo-check")),
+        ),
+        getRefundableTenders: vi.fn().mockResolvedValue([cash]),
+        getTransactionReceipt: vi.fn().mockResolvedValue(saleResult),
+        listRefundAuthorizers: vi
+          .fn()
+          .mockResolvedValue([{ personId: "m1", displayName: "Marta" }]),
+        refundTransaction: vi.fn(),
+        readGiveBack: vi.fn(async (saleId: string) =>
+          finishView([[`dish-${saleId}`, "5.50", [saleId === "sale-wo-4" ? "adj-1" : "adj-2"]]]),
+        ),
+        previewGiveBack: vi.fn(async (_saleId: string, request: GiveBackRequest) =>
+          previewFor(request),
+        ),
+        giveBack: vi.fn(async (_saleId: string, body: GiveBackWrite) => completedFor(body)),
+        listApprovers: vi.fn().mockResolvedValue([{ personId: "m1", displayName: "Marta" }]),
+        ...overrides,
+      },
+      { smallScreen },
+    );
   }
   /** A receipt as Give money back reads it: each `[line, owed]` a dish cancelled at Finish table. */
   function finishView(owed: [string, string, string[]][]): GiveBackView {
@@ -1437,16 +1445,21 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   it("opens the unserved-dish resolution when Finish table is picked from Floor", async () => {
     await pageAt(390, 844);
     try {
-      const formFactor = "phone-portrait";
-      const { el } = await mountFinish({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor, capabilities: ["take-orders"] }),
-        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "phone", formFactor }),
-        getTablesState: vi.fn().mockResolvedValue([
-          seated({
-            signals: [{ kind: "bill_requested", requestedAt: "2026-11-01T12:00:00Z" }],
-          }),
-        ]),
-      });
+      const formFactor = "pos";
+      const { el } = await mountFinish(
+        {
+          getTill: vi
+            .fn()
+            .mockResolvedValue({ ...till, formFactor, capabilities: ["take-orders"] }),
+          getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "phone", formFactor }),
+          getTablesState: vi.fn().mockResolvedValue([
+            seated({
+              signals: [{ kind: "bill_requested", requestedAt: "2026-11-01T12:00:00Z" }],
+            }),
+          ]),
+        },
+        true,
+      );
       const screen = await toFloor(el);
       const row = () => screen.shadowRoot!.querySelector(".floor-job-open");
       await vi.waitFor(() => expect(row()).not.toBeNull());

@@ -17,7 +17,7 @@ import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillStationScreen } from "./screens/till-station-screen.js";
-import type { FormFactor, CapabilityFlag } from "./layout.js";
+import type { WireFormFactor, CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { TableState, TableParty } from "./api/floor-api.js";
 import type { TillInfo } from "./api/device-session-api.js";
@@ -202,9 +202,9 @@ const table9 = {
   zoneId: "z2",
 };
 
-const drillFormFactor: FormFactor = "till";
+const drillFormFactor = "pos" as const;
 
-function till(formFactor: FormFactor) {
+function till(formFactor: WireFormFactor) {
   return {
     locale: "en",
     invoiceLocale: "es-ES",
@@ -246,7 +246,7 @@ function stubApi(overrides: Record<string, unknown> = {}) {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),
@@ -293,11 +293,13 @@ async function mountApp(
   sessionActivity?: TillApp["sessionActivity"],
   theme?: "light" | "dark",
 ) {
-  api = stubApi(overrides);
+  const { smallScreen = false, ...apiOverrides } = overrides;
+  api = stubApi(apiOverrides);
   return mountWidget<TillApp>(
     "till-app",
     {
       api: api as unknown as TillApi,
+      smallScreen: smallScreen === true,
       ...(sessionActivity ? { sessionActivity } : {}),
     },
     theme,
@@ -412,20 +414,26 @@ describe("A768 the till follows the venue's setup revision", () => {
     return { ...offers, context: { ...offers.context, serviceMode } };
   };
 
-  async function counterBasket(overrides: Record<string, unknown> = {}) {
+  async function counterBasket(
+    overrides: Record<string, unknown> = {},
+    activity?: SessionActivity,
+  ) {
     const collection = counterMenu("ticket_then_pay");
-    const { el } = await mountApp({
-      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFor(collection)),
-      listDefaultZoneOffers: vi.fn().mockResolvedValue(collection),
-      listZoneOffers: vi.fn().mockResolvedValue(collection),
-      getKitchenNote: vi.fn(async (scope) => ({
-        scope,
-        note: null,
-        revision: 0,
-        ownerRevision: 0,
-      })),
-      ...overrides,
-    });
+    const { el } = await mountApp(
+      {
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFor(collection)),
+        listDefaultZoneOffers: vi.fn().mockResolvedValue(collection),
+        listZoneOffers: vi.fn().mockResolvedValue(collection),
+        getKitchenNote: vi.fn(async (scope) => ({
+          scope,
+          note: null,
+          revision: 0,
+          ownerRevision: 0,
+        })),
+        ...overrides,
+      },
+      activity,
+    );
     await flush(el);
     await signIn(el);
     await startCounterBasket(el);
@@ -463,7 +471,7 @@ describe("A768 the till follows the venue's setup revision", () => {
     const { el, counter, send } = await counterBasket({
       parkOrder,
       placeOrder,
-      getTill: vi.fn().mockResolvedValue({ ...till("till"), receiptLanguages: ["es-ES", "en-GB"] }),
+      getTill: vi.fn().mockResolvedValue({ ...till("pos"), receiptLanguages: ["es-ES", "en-GB"] }),
       setOrderReceiptLanguage: vi.fn().mockResolvedValue({ revision: 1 }),
       askSaleDeadEnds: vi.fn().mockResolvedValue({ sends: true, deadEnds: [], stations: [] }),
     });
@@ -557,7 +565,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       pay,
       retrieveWorkingOrder,
       getTill: vi.fn().mockResolvedValue({
-        ...till("till"),
+        ...till("pos"),
         cardProvider: "simulator",
         capabilities: ["integrated-card-payment"],
       }),
@@ -648,7 +656,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       }),
     });
     const clockIn = () => shell(el).shadowRoot!.querySelector('[data-clock-action="in"]');
-    const base = till("till");
+    const base = till("pos");
     const enabled = {
       ...base,
       setupRevision: "s2",
@@ -672,24 +680,32 @@ describe("A768 the till follows the venue's setup revision", () => {
     expect(clockIn()).toBeNull();
   });
 
-  it("selects the new layout's home once an order clears after reassignment", async () => {
-    const { el, counter } = await counterBasket();
+  it("applies the new POS profile timeout once the counter basket clears", async () => {
+    const activity = new SessionActivity();
+    const configure = vi.spyOn(activity, "configure");
+    const { el, counter } = await counterBasket({}, activity);
     const currentShell = () => el.shadowRoot!.querySelector("till-shell")!;
     expect(currentShell().activeScreen).toBe("counter");
 
-    api.getDeviceZones.mockResolvedValue({
-      ...deviceZonesFixture(["z1"], ["room"], null),
-      profileId: "handheld",
-      snapshot: "tablet-profile",
+    api.getTill.mockResolvedValue({
+      ...noCourses,
+      setupRevision: "s2",
+      inactivityTimeoutSeconds: 45,
     });
-    api.getTill.mockResolvedValue({ ...till("tablet-landscape"), setupRevision: "s2" });
+    api.menuState.mockResolvedValue(state("v1", "lf-1", "s2"));
     await poll(el);
-    expect(currentShell().activeScreen).toBe("counter");
+    expect(api.getTill).toHaveBeenCalledTimes(2);
+    expect(configure).toHaveBeenLastCalledWith(
+      expect.objectContaining({ loggedIn: true, timeoutSeconds: null }),
+    );
 
     counter.store.clear();
     await flush(el);
-    expect(currentShell().formFactor).toBe("tablet-landscape");
-    expect(currentShell().activeScreen).toBe("floor");
+    expect(currentShell().formFactor).toBe("till");
+    expect(currentShell().activeScreen).toBe("counter");
+    expect(configure).toHaveBeenLastCalledWith(
+      expect.objectContaining({ loggedIn: true, timeoutSeconds: 45 }),
+    );
   });
 
   it("refreshes screen navigation when the profile's screen changes", async () => {
@@ -697,7 +713,7 @@ describe("A768 the till follows the venue's setup revision", () => {
     const identity = (kind: "station" | "pass") => ({
       deviceId: "till-dev",
       name: "Till",
-      formFactor: "till",
+      formFactor: "pos",
       kitchenScreens: [{ kind, available: true, stations: [], zones: null }],
     });
     const { el } = await mountApp({
@@ -718,7 +734,7 @@ describe("A768 the till follows the venue's setup revision", () => {
     const identity = (kind: "station" | "pass") => ({
       deviceId: "till-dev",
       name: "Till",
-      formFactor: "till",
+      formFactor: "pos",
       kitchenScreens: [{ kind, available: true, stations: [], zones: null }],
     });
     const { el } = await mountApp({
@@ -861,7 +877,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "till-dev",
         name: "Till 1",
-        formFactor: "till",
+        formFactor: "pos",
         profileId: "pr-counter",
         approvedProfiles: [
           { id: "pr-counter", name: "Counter till" },
@@ -896,7 +912,7 @@ describe("A768 the till follows the venue's setup revision", () => {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
       profileId: "pr-counter",
       approvedProfiles: [
         { id: "pr-counter", name: "Counter till" },
@@ -1211,7 +1227,7 @@ describe("A841 the till follows the theme in use", () => {
     expect(themeFetch).toHaveBeenCalledTimes(2);
   });
 
-  const kds = { ...first, formFactor: "kds" as FormFactor, capabilities: ["act-as-kds"] };
+  const kds = { ...first, formFactor: "kds" as WireFormFactor, capabilities: ["act-as-kds"] };
 
   async function openKitchen(
     inactivityTimeoutSeconds: number | null = null,
@@ -1400,7 +1416,7 @@ describe("A841 the till follows the theme in use", () => {
   });
 
   it("a moved theme hash brings a new logo into a handheld's bar without a reload", async () => {
-    const handheld = till("tablet-landscape");
+    const handheld = till("pos");
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(1280, 844);
     try {
@@ -1410,6 +1426,7 @@ describe("A841 the till follows the theme in use", () => {
           .fn()
           .mockResolvedValueOnce({ ...handheld, themeHash: "h1", setupRevision: "s1" })
           .mockResolvedValue({ ...handheld, themeHash: "h2", setupRevision: "s2" }),
+        smallScreen: true,
       });
       await flush(el);
       await signIn(el);
@@ -1432,7 +1449,7 @@ describe("A841 the till follows the theme in use", () => {
   });
 
   it("a moved theme hash brings a new logo into a cash register's bar without a reload", async () => {
-    const counter = till("till");
+    const counter = till("pos");
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(1280, 800);
     try {

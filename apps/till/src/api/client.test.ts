@@ -820,7 +820,7 @@ describe("TillApi", () => {
       orderFlow: "prepay",
       cardProvider: "none",
       tipsEnabled: false,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     };
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(info));
@@ -837,7 +837,7 @@ describe("TillApi", () => {
     expect(init.body).toBeUndefined();
     expect(init.headers).toBeUndefined();
     expect(r).toEqual(info);
-    expect(r.formFactor).toBe("till");
+    expect(r.formFactor).toBe("pos");
     expect(r).not.toHaveProperty("canvas");
     expect(r).not.toHaveProperty("receipt");
     expect(r).not.toHaveProperty("venueAddress");
@@ -4207,7 +4207,7 @@ describe("TillApi", () => {
 
   it("getDeviceIdentity hands a caller's abort signal to fetch", async () => {
     const fetchStub = vi.fn<typeof fetch>(async () =>
-      jsonResponse({ deviceId: "dev-1", formFactor: "till", name: "Till", kitchenScreens: [] }),
+      jsonResponse({ deviceId: "dev-1", formFactor: "pos", name: "Till", kitchenScreens: [] }),
     );
     const signal = new AbortController().signal;
 

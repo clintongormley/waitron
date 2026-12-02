@@ -90,7 +90,7 @@ async function knock(
 }
 
 let profileCounter = 0;
-async function seedProfile(formFactor: "till" | "kds" | "phone-portrait"): Promise<string> {
+async function seedProfile(formFactor: "pos" | "kds"): Promise<string> {
   profileCounter += 1;
   const [row] = await seedDeviceProfiles(suite.db, {
     name: `Profile ${profileCounter}`,
@@ -777,7 +777,7 @@ describe("POST /management-api/device-join-requests/:id/accept", () => {
   it("a name an active device here already has is 409 device.name_taken, and the request survives", async () => {
     const venue = await setupVenue(suite.db);
     const { app, holdId } = openApp(venue.cfg);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     await enrolDeviceForTest(suite.db, venue.cfg, { name: "New till", profileId });
     const made = await knock(venue, { kind: "device", label: "New till" });
     await claimFor(app, venue, made, holdId);
@@ -968,7 +968,7 @@ describe("POST /management-api/print-agent-join-requests/:id/accept", () => {
 
     // The device accept route cannot consume a print_agent request (the mirror predicate).
     const agent = await knock(venue, { kind: "print_agent", label: "Kitchen agent" });
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const asDevice = await send(
       app,
       "POST",
@@ -1154,7 +1154,7 @@ describe("device pairing: check, claim, approve", () => {
 
   it("refuses a request another login has claimed", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const { mode, app, holdId } = await pairingApp(venue);
     const made = await knock(venue, { kind: "device", label: "Bar till", numbers: () => 42 });
     expect(
@@ -1198,7 +1198,7 @@ describe("device pairing: check, claim, approve", () => {
   // turns the device away.
   it("an accept after its own login denied the checked request is refused and makes no device", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const { app, holdId } = await pairingApp(venue);
     const made = await knock(venue, { kind: "device", label: "Bar till", numbers: () => 42 });
     expect(
@@ -1214,7 +1214,7 @@ describe("device pairing: check, claim, approve", () => {
 
   it("an accept after the claim's own hold was released is refused and makes no device", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const { app, holdId } = await pairingApp(venue);
     // A second hold keeps the window open, so only the claim's own hold can turn the accept away.
     await takeHold(app, venue.managerCookie);
@@ -1236,7 +1236,7 @@ describe("device pairing: check, claim, approve", () => {
 
   it("approval without a claim is refused", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const { app } = await pairingApp(venue);
     const made = await knock(venue, { kind: "device", label: "Bar till" });
     const res = await accept(app, venue.managerCookie, made.joinId, {
@@ -1250,7 +1250,7 @@ describe("device pairing: check, claim, approve", () => {
 
   it("approves a claimed request under the name the manager typed", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const { mode, app, holdId } = await pairingApp(venue);
     const made = await knock(venue, { kind: "device", label: "Bar till", numbers: () => 42 });
     await check(app, venue.managerCookie, made.joinId, { choice: "42", holdId });
@@ -1262,7 +1262,7 @@ describe("device pairing: check, claim, approve", () => {
     expect(await res.json()).toEqual({
       deviceId: made.joinId,
       name: "Bar 2",
-      formFactor: "till",
+      formFactor: "pos",
     });
     const [row] = await suite.db
       .select({ label: devices.label })
@@ -1275,7 +1275,7 @@ describe("device pairing: check, claim, approve", () => {
 
   it("refuses a blank name", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const { app, holdId } = await pairingApp(venue);
     const made = await knock(venue, { kind: "device", label: "Bar till", numbers: () => 42 });
     await check(app, venue.managerCookie, made.joinId, { choice: "42", holdId });
@@ -1290,7 +1290,7 @@ describe("device pairing: check, claim, approve", () => {
 
   it("a taken name is refused and the request survives for a corrected retry", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     await enrolDeviceForTest(suite.db, venue.cfg, { name: "Bar", profileId });
     const { app, holdId } = await pairingApp(venue);
     const made = await knock(venue, { kind: "device", label: "Bar till", numbers: () => 42 });
@@ -1307,7 +1307,7 @@ describe("device pairing: check, claim, approve", () => {
     expect(await renamed.json()).toEqual({
       deviceId: made.joinId,
       name: "Bar 2",
-      formFactor: "till",
+      formFactor: "pos",
     });
   });
 
@@ -1417,7 +1417,7 @@ describe("device pairing: check, claim, approve", () => {
 
   it("approval after the claim's hold lapsed is refused", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     let offset = 0;
     const { app, holdId: a } = await pairingApp(
       venue,
@@ -1492,7 +1492,7 @@ describe("device pairing: check, claim, approve", () => {
 
   it("staff are refused check and accept with 403 before the id is judged", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const { mode, app, holdId } = await pairingApp(venue);
     const live = await knock(venue, { kind: "device", label: "Bar till", numbers: () => 42 });
     const ids = [live.joinId, randomUUID(), "nope"];

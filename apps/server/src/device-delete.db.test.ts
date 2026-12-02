@@ -162,7 +162,7 @@ async function signIn(deviceId: string): Promise<void> {
   await inTx((tx) => loginWithPin(tx, { deviceId, personId: person!.id, pin: "4321" }));
 }
 
-async function profile(name: string, formFactor: "till" | "kds" = "till"): Promise<string> {
+async function profile(name: string, formFactor: "pos" | "kds" = "pos"): Promise<string> {
   const [row] = await seedDeviceProfiles(suite.db, { name, formFactor, capabilities: [] });
   return row!.id;
 }

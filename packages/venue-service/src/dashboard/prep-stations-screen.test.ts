@@ -2964,11 +2964,11 @@ it.each(["en", "es"])(
       {
         id: "till-grill",
         label: "Till 2",
-        kind: "till",
+        kind: "pos",
         active: true,
         kitchenScreens: [stationScreen([slot("bar", "Bar")])],
       },
-      { id: "till-none", label: "Till 1", kind: "till", active: true, kitchenScreens: [] },
+      { id: "till-none", label: "Till 1", kind: "pos", active: true, kitchenScreens: [] },
       {
         id: "expo",
         label: "Expo",

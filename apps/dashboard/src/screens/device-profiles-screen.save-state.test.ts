@@ -135,7 +135,7 @@ const till: DeviceProfile = {
 
   // Not in the form's order.
   capabilities: ["take-orders", "show-station", "integrated-card-payment"],
-  formFactor: "till",
+  formFactor: "pos",
   // A minute and a half: the form shows a fraction.
   inactivityTimeoutSeconds: 90,
   receiptPrinterIds: ["pr2", "pr1"],
@@ -330,7 +330,7 @@ const tillSent = (name: string) => [
   "p1",
   name,
   ["integrated-card-payment", "show-station", "take-orders"],
-  "till",
+  "pos",
   90,
   { receiptPrinterIds: ["pr2", "pr1"], paymentSlipPrinterIds: ["pr-old", "pr1"] },
 ];
@@ -339,7 +339,7 @@ describe("the device profile editor's Save", () => {
   it("opens a till profile with every field filled and Save quiet, and a press sends nothing", async () => {
     const { el, api } = await openEdit();
     expect(value(el, "profile-name")).toBe("Front counter");
-    expect(value(el, "profile-form-factor")).toBe("till");
+    expect(value(el, "profile-form-factor")).toBe("pos");
     expect(value(el, "profile-inactivity")).toBe("1.5");
     expect(value(el, "profile-department")).toBe("d1");
     expect(checked(el, "profile-every-zone")).toBe(false);
@@ -524,8 +524,8 @@ describe("the device profile editor's Save", () => {
   ][] = [
     [
       "the form factor",
-      (el) => change(el, "profile-form-factor", "phone-portrait"),
-      (el) => change(el, "profile-form-factor", "till"),
+      (el) => change(el, "profile-form-factor", "kds"),
+      (el) => change(el, "profile-form-factor", "pos"),
     ],
     [
       "the inactivity minutes",

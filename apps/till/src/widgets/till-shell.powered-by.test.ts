@@ -39,7 +39,7 @@ function startFrom(answer: unknown): void {
 }
 
 const handheld: Partial<TillShell> = {
-  formFactor: "tablet-landscape",
+  formFactor: "phone-portrait",
   activeScreen: "floor",
   operatorName: "Ana",
   affordances: ["station", "expo"],

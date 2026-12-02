@@ -61,7 +61,7 @@ beforeAll(async () => {
   );
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: "Order profile",
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...CAPABILITY_FLAGS],
   });
   const device = await enrolDeviceForTest(suite.db, venue.cfg, {

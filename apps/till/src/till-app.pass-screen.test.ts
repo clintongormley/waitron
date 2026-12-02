@@ -31,7 +31,7 @@ const till = {
   courses: [],
   cardProvider: "none" as const,
   tipsEnabled: false,
-  formFactor: "till",
+  formFactor: "pos",
   capabilities: ["show-expo"] as CapabilityFlag[],
   inactivityTimeoutSeconds: null,
   nodeId: "n1",
@@ -87,7 +87,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
       kitchenScreens: [],
     }),
     reportBattery: vi.fn().mockResolvedValue(undefined),
@@ -217,12 +217,12 @@ describe("A773 pass screen: app", () => {
         }),
         getTill: vi.fn().mockResolvedValue({
           ...till,
-          formFactor: "phone-portrait",
+          formFactor: "pos",
           capabilities: [...capabilities],
         }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "handheld",
-          formFactor: "phone-portrait",
+          formFactor: "pos",
           name: "Handheld",
           kitchenScreens:
             kind === null
@@ -243,7 +243,7 @@ describe("A773 pass screen: app", () => {
           .mockResolvedValue([room, { ...room, id: "terrace", name: "Terrace", displayOrder: 1 }]),
         listStations: vi.fn().mockResolvedValue(stations),
       });
-      const { el } = await mountWidget<TillApp>("till-app", { api });
+      const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
       await flush(el);
       emit(el.shadowRoot!.querySelector("till-lock-screen")!, "logged-in", {
         personId: "p1",
@@ -340,7 +340,7 @@ describe("A773 pass screen: app", () => {
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "till-dev",
         name: "Till 1",
-        formFactor: "till",
+        formFactor: "pos",
         kitchenScreens: [{ kind: "pass", available: true, stations: [], zones: null }],
       }),
     }) as TillApi & Record<string, ReturnType<typeof vi.fn>>;

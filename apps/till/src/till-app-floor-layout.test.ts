@@ -77,7 +77,7 @@ async function mount(over: Record<string, unknown>) {
       courses: [],
       cardProvider: "none",
       tipsEnabled: false,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: ["take-orders"],
       inactivityTimeoutSeconds: null,
       nodeId: "node",
@@ -86,7 +86,7 @@ async function mount(over: Record<string, unknown>) {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "device",
       name: "Till",
-      formFactor: "till",
+      formFactor: "pos",
       profileId: "profile",
     }),
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),

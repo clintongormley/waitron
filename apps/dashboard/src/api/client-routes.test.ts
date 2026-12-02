@@ -2534,9 +2534,9 @@ it("A182 profile requests omit canvas selection and preserve the surviving argum
   const api = new DashboardApi("", fetchImpl);
   const lists = { receiptPrinterIds: ["receipt"], paymentSlipPrinterIds: ["slip"] };
   const extras = { startingScreen: "show-station" as const };
-  await api.createDeviceProfile("Counter", ["show-station"], "till", 120, lists, extras);
-  await api.copyDeviceProfile("p1", "Copy", ["show-station"], "till", 240, lists, extras);
-  await api.updateDeviceProfile("p1", "Renamed", ["show-station"], "till", 360, lists, extras);
+  await api.createDeviceProfile("Counter", ["show-station"], "pos", 120, lists, extras);
+  await api.copyDeviceProfile("p1", "Copy", ["show-station"], "pos", 240, lists, extras);
+  await api.updateDeviceProfile("p1", "Renamed", ["show-station"], "pos", 360, lists, extras);
   expect(callsOf(fetchImpl)).toEqual([
     [
       "/management-api/device-profiles",
@@ -2544,7 +2544,7 @@ it("A182 profile requests omit canvas selection and preserve the surviving argum
       {
         name: "Counter",
         capabilities: ["show-station"],
-        formFactor: "till",
+        formFactor: "pos",
         inactivityTimeoutSeconds: 120,
         ...lists,
         ...extras,
@@ -2556,7 +2556,7 @@ it("A182 profile requests omit canvas selection and preserve the surviving argum
       {
         name: "Copy",
         capabilities: ["show-station"],
-        formFactor: "till",
+        formFactor: "pos",
         inactivityTimeoutSeconds: 240,
         ...lists,
         ...extras,
@@ -2568,7 +2568,7 @@ it("A182 profile requests omit canvas selection and preserve the surviving argum
       {
         name: "Renamed",
         capabilities: ["show-station"],
-        formFactor: "till",
+        formFactor: "pos",
         inactivityTimeoutSeconds: 360,
         ...lists,
         ...extras,

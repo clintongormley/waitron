@@ -140,7 +140,7 @@ const deviceProfiles: DeviceProfile[] = [
     name: "Counter till",
 
     capabilities: [],
-    formFactor: "till",
+    formFactor: "pos",
     inactivityTimeoutSeconds: null,
     receiptPrinterIds: [],
     paymentSlipPrinterIds: [],
@@ -161,7 +161,7 @@ const deviceProfiles: DeviceProfile[] = [
     name: "Waiter handheld",
 
     capabilities: [],
-    formFactor: "phone-portrait",
+    formFactor: "pos",
     inactivityTimeoutSeconds: null,
     receiptPrinterIds: [],
     paymentSlipPrinterIds: [],
@@ -658,7 +658,7 @@ describe("the device table", () => {
   const till: DeviceRow = {
     ...devices[0]!,
     id: "t1",
-    kind: "till",
+    kind: "pos",
     kitchenScreens: [],
     label: "Cash till 1",
     deviceProfileId: "dp1",
@@ -1035,7 +1035,7 @@ describe("the device table", () => {
   it("shows each device's resolved receipt, slip, drawer and reader names", async () => {
     const equipped: DeviceRow = {
       ...devices[0]!,
-      kind: "till",
+      kind: "pos",
       equipment: [
         {
           role: "receipt",
@@ -1158,7 +1158,7 @@ describe("the Edit dialog", () => {
   const till: DeviceRow = {
     ...devices[0]!,
     id: "t1",
-    kind: "till",
+    kind: "pos",
     kitchenScreens: [],
     label: "Cash till 1",
     deviceProfileId: "pa",
@@ -2431,6 +2431,7 @@ describe("the Edit dialog", () => {
     it("offers the other profiles of the device's form factor, ticking those approved", async () => {
       const el = await openEdit(approvalApi());
       expect(boxes(el).map((box) => [box.value, box.checked, box.name])).toEqual([
+        ["pb", false, "approvedProfileIds"],
         ["pc", true, "approvedProfileIds"],
         ["pd", false, "approvedProfileIds"],
       ]);
@@ -2490,6 +2491,7 @@ describe("the Edit dialog", () => {
       await flush(el);
       expect(boxes(el).map((box) => [box.value, box.checked])).toEqual([
         ["pa", true],
+        ["pb", false],
         ["pc", true],
       ]);
       await save(el);
@@ -3781,7 +3783,7 @@ describe("add a device", () => {
       listDevices: vi.fn(() => Promise.resolve(rows)),
       acceptDeviceJoinRequest: vi.fn(() => {
         rows = [{ ...devices[0]!, id: "d9", label: "Bar 2" }];
-        return Promise.resolve({ deviceId: "d9", name: "Bar 2", formFactor: "till" as const });
+        return Promise.resolve({ deviceId: "d9", name: "Bar 2", formFactor: "pos" as const });
       }),
     });
     const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
@@ -4717,7 +4719,7 @@ describe("add a device", () => {
     expect(api.releasePairingHold).not.toHaveBeenCalled();
     expect(api.denyJoinRequest).not.toHaveBeenCalled();
 
-    answer({ deviceId: "d9", name: "Bar 1", formFactor: "till" });
+    answer({ deviceId: "d9", name: "Bar 1", formFactor: "pos" });
     await vi.waitFor(() => expect(q(el, "[data-test=pair-modal]")).toBeNull());
     expect(q(el, "[data-test=joined-modal]")?.getAttribute("heading")).toBe(
       t("devices.added").replace("{name}", "Bar 1"),
@@ -4749,7 +4751,7 @@ describe("add a device", () => {
     await flush(el);
     expect(api.releasePairingHold).not.toHaveBeenCalled();
 
-    answer({ deviceId: "d9", name: "Bar 1", formFactor: "till" });
+    answer({ deviceId: "d9", name: "Bar 1", formFactor: "pos" });
     await vi.waitFor(() => expect(api.releasePairingHold).toHaveBeenCalledExactlyOnceWith("h1"));
     expect(api.denyJoinRequest).not.toHaveBeenCalled();
   });
@@ -4788,7 +4790,7 @@ describe("add a device", () => {
     await flush(el);
     expect(api.releasePairingHold).not.toHaveBeenCalled();
 
-    answer({ deviceId: "d9", name: "Bar 1", formFactor: "till" });
+    answer({ deviceId: "d9", name: "Bar 1", formFactor: "pos" });
     await vi.waitFor(() => expect(api.releasePairingHold).toHaveBeenCalledExactlyOnceWith("h1"));
     await flush(el);
     expect(api.releasePairingHold).toHaveBeenCalledTimes(1);

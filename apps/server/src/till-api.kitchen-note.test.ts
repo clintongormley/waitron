@@ -567,7 +567,7 @@ describe("whole-order kitchen note routes", () => {
 
   it("accepts exactly 2000 characters from an admitted handheld", async () => {
     const handheld = await seedDevice(suite.db, {
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       capabilities: ["take-orders"],
     });
     await suite.db

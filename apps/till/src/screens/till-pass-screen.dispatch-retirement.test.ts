@@ -114,7 +114,7 @@ async function mount(mode: Mode, board: PassBoard) {
   const api = {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "dev-1",
-      formFactor: "till",
+      formFactor: "pos",
       name: "Till 1",
       kitchenScreens:
         mode === "pass" ? [{ kind: "pass", available: true, stations: [], zones: null }] : [],

@@ -56,7 +56,7 @@ export const probeTillReload: BrowserCommand<[scenario: Scenario, leave?: Leave]
         getDeviceIdentity: async () => ({
           deviceId: "native-reload-till",
           name: "Till 1",
-          formFactor: "till",
+          formFactor: "pos",
           stationId: null,
         }),
         getContentLanguages: async () => ({ defaultLanguage: "en", languages: ["en", "es"] }),
@@ -74,7 +74,7 @@ export const probeTillReload: BrowserCommand<[scenario: Scenario, leave?: Leave]
           courses: [],
           cardProvider: "none",
           tipsEnabled: false,
-          formFactor: "till",
+          formFactor: "pos",
           capabilities: ["show-schedule"],
           inactivityTimeoutSeconds: null,
           nodeId: "native-reload-node",

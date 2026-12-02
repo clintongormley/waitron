@@ -21,7 +21,7 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBasket } from "./widgets/basket.js";
 import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
-import type { FormFactor, CapabilityFlag } from "./layout.js";
+import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { HeldOrder } from "./api/orders-api.js";
 import type { AdjustmentPreview, AdjustmentReason } from "./api/payments-api.js";
@@ -31,7 +31,7 @@ import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
 // Discount…, Discount the bill and Cancel on a stored counter order, through the app: the dialog is the
 // table's, and after an answer the basket is loaded again from the server (B11c).
 
-const formFactor: FormFactor = "till";
+const formFactor = "pos" as const;
 
 const till = {
   locale: "en",
@@ -229,7 +229,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),
@@ -491,7 +491,7 @@ describe("till-app: counter station choice", () => {
 
   it("does not show a delayed Make at dialog after switching to the Floor tab", async () => {
     const read = deferred<typeof stations>();
-    const floorFormFactor: FormFactor = "till";
+    const floorFormFactor = "pos" as const;
     const el = await retrieved({
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: floorFormFactor }),
       listStations: vi.fn().mockResolvedValue(stations),
@@ -507,7 +507,7 @@ describe("till-app: counter station choice", () => {
 
   it("does not show a delayed counter Move dialog after switching to the Floor tab", async () => {
     const read = deferred<typeof stations>();
-    const floorFormFactor: FormFactor = "till";
+    const floorFormFactor = "pos" as const;
     const lines = listing(4);
     lines.lines[0] = { ...lines.lines[0]!, movable: true, stationId: "bar" };
     const el = await retrieved({

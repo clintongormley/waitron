@@ -125,7 +125,7 @@ async function seedVenueWithMenuAndTill(db: Database): Promise<Venue> {
   });
   const [profile] = await seedDeviceProfiles(db, {
     name: "Card till",
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...BASIC_ACTIONS, "integrated-card-payment", "take-cash"],
   });
   const device = await enrolDeviceForTest(db, cfg, { name: "Card till", profileId: profile!.id });

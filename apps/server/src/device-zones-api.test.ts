@@ -39,7 +39,7 @@ function gate() {
   return { promise, resolve };
 }
 
-async function fixture(formFactor: "till" | "phone-portrait" | "tablet-landscape" = "till") {
+async function fixture(formFactor: "pos" = "pos") {
   const venue = await setupVenue(suite.db);
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: "Display preferences only",
@@ -157,7 +157,7 @@ describe("the device's zone preferences", () => {
   });
 
   it("two handhelds on one profile keep their own zones", async () => {
-    const f = await fixture("phone-portrait");
+    const f = await fixture("pos");
     const { id: chosen } = await run((tx) => createZone(tx, { name: "Patio" }));
     const current = await f.request("GET");
     expect(current.json.zones.length).toBeGreaterThan(1);
@@ -266,7 +266,7 @@ describe("the device's zone preferences", () => {
         if (change === "profile" || change === "profile-admission") {
           const [profile] = await seedDeviceProfiles(suite.db, {
             name: "Replacement",
-            formFactor: "till",
+            formFactor: "pos",
           });
           await suite.db
             .update(devices)

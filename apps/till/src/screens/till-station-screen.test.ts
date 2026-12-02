@@ -134,7 +134,7 @@ function stubApi(
     })),
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "dev-1",
-      formFactor: "till",
+      formFactor: "pos",
       name: "Till",
       kitchenScreens: [
         {
@@ -235,7 +235,7 @@ describe("till-station-screen", () => {
     const api = stubApi({
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "dev-1",
-        formFactor: "till",
+        formFactor: "pos",
         name: "Till",
         kitchenScreens: [],
       }),
@@ -2132,7 +2132,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
   ];
   const identity = (kitchenScreens: ResolvedKitchenScreen[]): DeviceIdentity => ({
     deviceId: "dev-till",
-    formFactor: "till",
+    formFactor: "pos",
     name: "Till 1",
     kitchenScreens,
   });
@@ -4051,7 +4051,7 @@ describe("till-station-screen out-of-date banner", () => {
         .fn()
         .mockResolvedValueOnce({
           deviceId: "dev-1",
-          formFactor: "till",
+          formFactor: "pos",
           name: "Till",
           kitchenScreens: [
             {
@@ -4563,7 +4563,7 @@ describe("operator station-today controls", () => {
       if (path === "/api/device/me")
         return json({
           deviceId: "dev-1",
-          formFactor: "till",
+          formFactor: "pos",
           name: "Till",
           kitchenScreens: [
             {

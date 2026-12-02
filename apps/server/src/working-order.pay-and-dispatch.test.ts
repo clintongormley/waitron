@@ -2426,7 +2426,7 @@ describe("advanceTicketItem / listStationQueue (ticket prep surface)", () => {
     const deviceId = await asVenue(async (tx) => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Bar till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       });
       const { deviceId } = await seedDevice(tx, { profileId: profile!.id, label: "Bar till" });

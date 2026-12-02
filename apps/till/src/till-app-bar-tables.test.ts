@@ -207,7 +207,7 @@ const table9WithAnas = table(
 
 const phone: FormFactor = "phone-portrait";
 
-function till(formFactor: FormFactor) {
+function till() {
   return {
     locale: "en",
     invoiceLocale: "es-ES",
@@ -217,7 +217,7 @@ function till(formFactor: FormFactor) {
     courses,
     cardProvider: "none" as const,
     tipsEnabled: false,
-    formFactor,
+    formFactor: "pos",
     capabilities: ["print-receipt"] as CapabilityFlag[],
     inactivityTimeoutSeconds: null,
     nodeId: "n1",
@@ -228,7 +228,7 @@ function till(formFactor: FormFactor) {
 let server: DraftServer;
 let api: Record<string, ReturnType<typeof vi.fn>>;
 
-function stubApi(formFactor: FormFactor, overrides: Record<string, unknown> = {}) {
+function stubApi(overrides: Record<string, unknown> = {}) {
   server.bills.add("wo-9");
   return {
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"])),
@@ -243,12 +243,12 @@ function stubApi(formFactor: FormFactor, overrides: Record<string, unknown> = {}
       venueDefault: "en",
       loginDefault: "en",
     }),
-    getTill: vi.fn().mockResolvedValue(till(formFactor)),
+    getTill: vi.fn().mockResolvedValue(till()),
     getDevDevices: vi.fn().mockRejectedValue({ code: "server.internal", status: 404 }),
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "device-1",
       name: "Device 1",
-      formFactor,
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),
@@ -301,8 +301,11 @@ function stubApi(formFactor: FormFactor, overrides: Record<string, unknown> = {}
 }
 
 async function mountApp(overrides: Record<string, unknown> = {}, formFactor: FormFactor = phone) {
-  api = stubApi(formFactor, overrides);
-  return mountWidget<TillApp>("till-app", { api: api as unknown as TillApi });
+  api = stubApi(overrides);
+  return mountWidget<TillApp>("till-app", {
+    api: api as unknown as TillApi,
+    smallScreen: formFactor === phone,
+  });
 }
 
 async function flush(el: TillApp, rounds = 3): Promise<void> {
@@ -533,14 +536,9 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     }
   });
 
-  it("a tablet stays on its table, side by side", async () => {
+  it("a narrow POS presentation stays on its table when shown side by side", async () => {
     try {
-      const el = await sendAllFromT9(
-        "tablet-landscape",
-        1024,
-        768,
-        '[data-draft-action="send-all"]',
-      );
+      const el = await sendAllFromT9(phone, 1024, 768, '[data-draft-action="send-all"]');
       expect(api.submitDraft).toHaveBeenCalledTimes(1);
       expect(activeScreen(el)).toBe("order");
       expect(tableOrder(el)?.checkVisibility()).toBe(true);
@@ -940,7 +938,7 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
         ...twoBills,
         getDeviceIdentity: vi
           .fn()
-          .mockResolvedValue({ deviceId: `floor-${view}`, formFactor: phone }),
+          .mockResolvedValue({ deviceId: `floor-${view}`, formFactor: "pos" }),
         getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1", "z2"])),
         getTablesState: vi.fn().mockResolvedValue([
           {
@@ -1310,9 +1308,10 @@ describe("till-app: a table left for another keeps its button", () => {
       }) as unknown as typeof fetch,
       storage: { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) },
     });
-    api = stubApi(phone, { getTablesState: vi.fn().mockResolvedValue([table4, table9WithAnas]) });
+    api = stubApi({ getTablesState: vi.fn().mockResolvedValue([table4, table9WithAnas]) });
     const { el } = await mountWidget<TillApp>("till-app", {
       api: api as unknown as TillApi,
+      smallScreen: true,
       router,
     });
     await openTable(el);

@@ -349,7 +349,7 @@ describe("dashboard Print invoice", () => {
     const [profile] = await inTx(venue, (tx) =>
       seedDeviceProfiles(tx, {
         name: `No receipt ${randomUUID()}`,
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: [],
       }),
     );

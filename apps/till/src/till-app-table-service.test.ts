@@ -157,7 +157,7 @@ const till = {
   courses: [] as { id: string; name: string; displayOrder: number }[],
   cardProvider: "none" as const,
   tipsEnabled: false,
-  formFactor: tillFormFactor,
+  formFactor: "pos",
   capabilities: ["print-receipt"] as CapabilityFlag[],
   inactivityTimeoutSeconds: null as number | null,
   nodeId: "n1",
@@ -257,7 +257,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),
@@ -336,8 +336,12 @@ async function ringCoffee(el: TillApp, screen: TillTableOrderScreen) {
 }
 
 async function mountApp(overrides: Record<string, unknown> = {}) {
-  api = stubApi(overrides);
-  const mounted = await mountWidget<TillApp>("till-app", { api });
+  const { smallScreen = false, ...apiOverrides } = overrides;
+  api = stubApi(apiOverrides);
+  const mounted = await mountWidget<TillApp>("till-app", {
+    api,
+    smallScreen: smallScreen === true,
+  });
   Object.assign(api, answeredPartyAllergy(mounted.el));
   return mounted;
 }
@@ -1106,10 +1110,9 @@ describe("till-app table ordering: a handheld's order screen with no table opene
   // emit its actions while the app holds no tab (and no table) to apply them to.
   async function toEmptyOrderScreen(): Promise<{ el: TillApp; screen: TillTableOrderScreen }> {
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "h1", formFactor: "phone-portrait" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor: "pos" }),
+      smallScreen: true,
     });
     await logIn(el);
     openOrderAddress();
@@ -1788,16 +1791,15 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       },
     ];
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "h1", formFactor: "phone-portrait" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor: "pos" }),
       listZoneOffers: vi.fn().mockResolvedValue(burgerOffers),
       listStations: vi.fn().mockResolvedValue(stations),
       getTabLines: vi.fn().mockResolvedValue({
         lines: [{ ...burgerLine, changesAfterSending: "never" }],
         revision: 7,
       }),
+      smallScreen: true,
     });
     await logIn(el);
     emit(shell(el), "screen-select", { screen: "floor" });
@@ -2388,10 +2390,8 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       let releaseOffers!: () => void;
       const { el } = await mountApp({
         getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phoneFormFactor }),
-        getDeviceIdentity: vi
-          .fn()
-          .mockResolvedValue({ deviceId: "h1", formFactor: "phone-portrait" }),
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor: "pos" }),
         getTablesState: vi.fn().mockResolvedValue([openTable, otherTable]),
         getTabLines: vi.fn((orderId: string) =>
           Promise.resolve({
@@ -2406,6 +2406,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
           .mockImplementation(
             () => new Promise((resolve) => (releaseOffers = () => resolve(burgerOffers))),
           ),
+        smallScreen: true,
       });
       await logIn(el);
       emit(shell(el), "screen-select", { screen: "floor" });
@@ -2445,8 +2446,8 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
           .mockResolvedValue(
             deviceZonesFixture(undefined, ["z1"], formFactor === "till" ? "profile" : null),
           ),
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: formFactor }),
-        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor: formFactor }),
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor: "pos" }),
         getTablesState: vi.fn().mockResolvedValue([openTable, otherTable]),
         getTabLines: vi.fn((orderId: string) =>
           Promise.resolve({
@@ -2464,6 +2465,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
             () => new Promise((resolve) => (releaseOffers = () => resolve(burgerOffers))),
           ),
         ...overrides,
+        smallScreen: formFactor !== "till",
       });
       await logIn(el);
       emit(shell(el), "screen-select", { screen: "floor" });
@@ -2570,9 +2572,8 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       expect(banner(el)).toBeNull();
     });
 
-    it("names the refusal that lands while a tablet opens another table from the same tab", async () => {
-      const tabletFormFactor: FormFactor = "tablet-landscape";
-      const { el, settle, release } = await changeOnFormFactor(tabletFormFactor);
+    it("names the refusal that lands while narrow POS opens another table from the same tab", async () => {
+      const { el, settle, release } = await changeOnFormFactor(phoneFormFactor);
       expect(tableOrder(el)).not.toBeNull();
       emit(tableOrder(el)!, "open-table", {
         tableId: otherTable.id,
@@ -2755,8 +2756,8 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
           .mockResolvedValue(
             deviceZonesFixture(undefined, ["z1"], formFactor === "till" ? "profile" : null),
           ),
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: formFactor }),
-        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor: formFactor }),
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor: "pos" }),
         getTablesState: vi.fn().mockResolvedValue([openTable, otherTable]),
         getTabLines: vi.fn((orderId: string) =>
           Promise.resolve(
@@ -2777,6 +2778,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
             () => new Promise((resolve) => (releaseOffers = () => resolve(burgerOffers))),
           ),
         ...overrides,
+        smallScreen: formFactor !== "till",
       });
       await logIn(el);
       emit(shell(el), "screen-select", { screen: "floor" });
@@ -2855,9 +2857,8 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       expect(banner(el)).toBeNull();
     });
 
-    it("takes the saved revision when a tablet's open of another table fails and leaves the order on screen", async () => {
-      const tablet: FormFactor = "tablet-landscape";
-      const { el, settle, saved, reads } = await changeHeld(tablet, {
+    it("takes the saved revision when narrow POS fails to open another table and leaves the order on screen", async () => {
+      const { el, settle, saved, reads } = await changeHeld(phoneFormFactor, {
         listZoneOffers: vi
           .fn()
           .mockResolvedValueOnce(burgerOffers)
@@ -3359,10 +3360,10 @@ describe("till-app table ordering: what Pay sends", () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
-        formFactor,
+        formFactor: "pos",
         capabilities: ["print-receipt", "take-cash"] as CapabilityFlag[],
       }),
-      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "h1", formFactor: "pos" }),
       getTablesState: vi.fn().mockResolvedValue([table]),
       getPartyBills: vi.fn().mockResolvedValue(bills),
       collectOrder: vi.fn().mockResolvedValue(saleResult),
@@ -3385,6 +3386,7 @@ describe("till-app table ordering: what Pay sends", () => {
           saleResult,
         ),
       ),
+      smallScreen: formFactor !== "till",
     });
     await toTableOrder(el);
     tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
@@ -4287,8 +4289,10 @@ describe("A803 action results: the bill on screen after a table action", () => {
         return { zoneId: "z1", revision: room.revision };
       });
       const { el } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor, capabilities: ["take-orders"] }),
-        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor }),
+        getTill: vi
+          .fn()
+          .mockResolvedValue({ ...till, formFactor: "pos", capabilities: ["take-orders"] }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
         listZones: vi.fn().mockResolvedValue([layoutOffer]),
         getTablesState: vi.fn(async () => {
           if (!split) return atOne;
@@ -4309,6 +4313,7 @@ describe("A803 action results: the bill on screen after a table action", () => {
           return { partyId: "v-new", billIds: ["wo-8"], zoneRevisions: { z1: 9 } };
         }),
         updateLayoutToday,
+        smallScreen: formFactor !== "till",
       });
       const screen = await toTableOrder(el);
       const readsBefore = vi.mocked(api.getTablesState).mock.calls.length;
@@ -4393,12 +4398,10 @@ describe("A803 action results: the bill on screen after a table action", () => {
       const { el } = await mountApp({
         getTill: vi.fn().mockResolvedValue({
           ...till,
-          formFactor: tillFormFactor,
+          formFactor: "pos",
           capabilities: ["take-orders"],
         }),
-        getDeviceIdentity: vi
-          .fn()
-          .mockResolvedValue({ deviceId: "d1", formFactor: tillFormFactor }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
         listZones: vi.fn().mockResolvedValue([layoutOffer]),
         getTablesState,
         moveGuests: vi.fn(async () => {

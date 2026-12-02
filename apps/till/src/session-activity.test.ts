@@ -21,16 +21,16 @@ describe("SessionActivity", () => {
       setTimer: () => 0,
       clearTimer: () => {},
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: null, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
     await sa.start();
     expect(wl.request).toHaveBeenCalledTimes(1);
-    sa.configure({ loggedIn: false, kind: "handheld", timeoutSeconds: null, onIdle: () => {} });
+    sa.configure({ loggedIn: false, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
     await Promise.resolve();
     expect(wl.sentinel.release).toHaveBeenCalled();
   });
 
   it.each([
-    ["handheld", 300],
+    ["pos", 300],
     ["kds_station", 1_800],
   ] as const)("signs out an idle %s after %s seconds", (kind, timeoutSeconds) => {
     let fn: (() => void) | undefined;
@@ -76,7 +76,7 @@ describe("SessionActivity", () => {
       wakeLock: { request: async () => ({ released: false, release: async () => {} }) } as never,
       ...timers,
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: 300, onIdle });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 300, onIdle });
     sa.start();
     // Interaction at 200s pushes the deadline out to 500s.
     now = 200_000;
@@ -112,7 +112,7 @@ describe("SessionActivity", () => {
       setTimer: () => 7,
       clearTimer: (h) => cleared.push(h),
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: 300, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 300, onIdle: () => {} });
     await sa.start();
     await sa.stop();
     expect(wl.sentinel.release).toHaveBeenCalled();
@@ -126,7 +126,7 @@ describe("SessionActivity", () => {
       setTimer: () => 0,
       clearTimer: () => {},
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: null, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
     await expect(sa.start()).resolves.toBeUndefined();
     await expect(sa.stop()).resolves.toBeUndefined();
   });
@@ -142,7 +142,7 @@ describe("SessionActivity", () => {
       setTimer: () => 0,
       clearTimer: () => {},
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: null, onIdle });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle });
     await expect(sa.start()).resolves.toBeUndefined();
     expect(request).toHaveBeenCalledTimes(1);
     await expect(sa.stop()).resolves.toBeUndefined();
@@ -161,7 +161,7 @@ describe("SessionActivity", () => {
       setTimer: () => 0,
       clearTimer: () => {},
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: null, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
     await sa.start();
     await expect(sa.stop()).resolves.toBeUndefined();
     expect(sentinel.release).toHaveBeenCalled();
@@ -175,7 +175,7 @@ describe("SessionActivity", () => {
       setTimer: () => 0,
       clearTimer: () => {},
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: null, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
     await sa.start();
     expect(wl.request).toHaveBeenCalledTimes(1);
     // The browser released the sentinel when the tab hid.
@@ -198,7 +198,7 @@ describe("SessionActivity", () => {
       setTimer: () => 0,
       clearTimer: () => {},
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: null, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
     const started = sa.start();
     await sa.stop();
     resolveRequest(sentinel);
@@ -223,7 +223,7 @@ describe("SessionActivity", () => {
       setTimer: () => 0,
       clearTimer: () => {},
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: null, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
     const started = sa.start(); // request #1 in flight
     sa.reacquire(); // request #2 in flight
     await Promise.resolve();
@@ -249,7 +249,7 @@ describe("SessionActivity", () => {
       setTimer: () => 0,
       clearTimer: () => {},
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: null, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
     await sa.start();
     sa.reacquire(); // the tab became visible again, but the browser never dropped the lock
     await Promise.resolve();
@@ -260,7 +260,7 @@ describe("SessionActivity", () => {
     const wl = fakeWakeLock();
     const setTimer = vi.fn(() => 1);
     const sa = new SessionActivity({ wakeLock: wl as never, now: () => 0, setTimer });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: 300, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 300, onIdle: () => {} });
     sa.noteInteraction();
     sa.reacquire();
     await Promise.resolve();
@@ -283,7 +283,7 @@ describe("SessionActivity", () => {
       setTimer: () => 0,
       clearTimer: () => {},
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: null, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
     const started = sa.start(); // request #1 in flight
     sa.reacquire(); // request #2 in flight
     await Promise.resolve();
@@ -311,7 +311,7 @@ describe("SessionActivity", () => {
       setTimer: () => 0,
       clearTimer: () => {},
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: null, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
     const started = sa.start();
     await sa.stop();
     resolveRequest(sentinel);
@@ -329,7 +329,7 @@ describe("SessionActivity with its default platform dependencies", () => {
     const sa = new SessionActivity({
       wakeLock: { request: async () => ({ released: false, release: async () => {} }) },
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: 60, onIdle });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 60, onIdle });
     void sa.start();
     vi.advanceTimersByTime(59_000);
     expect(onIdle).not.toHaveBeenCalled();
@@ -343,7 +343,7 @@ describe("SessionActivity with its default platform dependencies", () => {
     const sa = new SessionActivity({
       wakeLock: { request: async () => ({ released: false, release: async () => {} }) },
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: 60, onIdle });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 60, onIdle });
     void sa.start();
     void sa.stop();
     expect(vi.getTimerCount()).toBe(0);
@@ -357,11 +357,11 @@ describe("SessionActivity with its default platform dependencies", () => {
     const sa = new SessionActivity({
       wakeLock: { request: async () => ({ released: false, release: async () => {} }) },
     });
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: 60, onIdle });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 60, onIdle });
     void sa.start();
     vi.advanceTimersByTime(30_000);
     void sa.stop();
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: 30, onIdle });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 30, onIdle });
     sa.noteInteraction();
     sa.reacquire();
     vi.advanceTimersByTime(600_000);
@@ -379,7 +379,7 @@ describe("SessionActivity with its default platform dependencies", () => {
       else delete (globalThis as { navigator?: unknown }).navigator;
     }
     expect(globalThis.navigator).toBeDefined();
-    sa.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: null, onIdle: () => {} });
+    sa.configure({ loggedIn: true, kind: "pos", timeoutSeconds: null, onIdle: () => {} });
     await expect(sa.start()).resolves.toBeUndefined();
     await expect(sa.stop()).resolves.toBeUndefined();
   });
@@ -394,7 +394,7 @@ describe("bounded reader-payment idle protection", () => {
     const activity = new SessionActivity({
       wakeLock: { request: async () => ({ released: false, release: async () => {} }) },
     });
-    const config = { loggedIn: true, kind: "till" as const, timeoutSeconds, onIdle };
+    const config = { loggedIn: true, kind: "pos" as const, timeoutSeconds, onIdle };
     activity.configure(config);
     void activity.start();
     return { activity, onIdle, config };

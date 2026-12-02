@@ -5,7 +5,7 @@ import type { DeviceKitchenScreen } from "@waitron/module";
 import { VENUE_SERVICE } from "../modules.js";
 
 /** A device profile with a unique name and no capabilities. */
-export async function profile(db: Database, formFactor: "kds" | "till"): Promise<string> {
+export async function profile(db: Database, formFactor: "kds" | "pos"): Promise<string> {
   const [row] = await seedDeviceProfiles(db, { name: randomUUID(), formFactor, capabilities: [] });
   return row!.id;
 }

@@ -253,7 +253,7 @@ it("two same-venue profiles have independent printer lists", async () => {
         deviceId: other.deviceId,
         deviceProfileId: other.profileId,
         label: "Back till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: ["print-receipt"],
       },
     },

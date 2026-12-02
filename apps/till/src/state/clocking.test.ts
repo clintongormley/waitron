@@ -358,7 +358,7 @@ describe("ClockingController", () => {
     const activity = new SessionActivity({
       wakeLock: { request: async () => ({ released: false, release: async () => {} }) },
     });
-    activity.configure({ loggedIn: true, kind: "till", timeoutSeconds: 60, onIdle: idle });
+    activity.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 60, onIdle: idle });
     await activity.start();
     await f.controller.start("ana");
     await vi.advanceTimersByTimeAsync(59_999);

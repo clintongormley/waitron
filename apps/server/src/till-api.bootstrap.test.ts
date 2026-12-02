@@ -498,9 +498,9 @@ describe("GET /api/staff (pre-login roster) + GET /api/till (public boot info)",
 });
 
 it.each([
-  { formFactor: "till", inactivityTimeoutSeconds: 42 },
-  { formFactor: "phone-portrait", inactivityTimeoutSeconds: 42 },
-  { formFactor: "tablet-landscape", inactivityTimeoutSeconds: 42 },
+  { formFactor: "pos", inactivityTimeoutSeconds: 42 },
+  { formFactor: "pos", inactivityTimeoutSeconds: 42 },
+  { formFactor: "pos", inactivityTimeoutSeconds: 42 },
   { formFactor: "kds", inactivityTimeoutSeconds: null },
   { formFactor: "kds", inactivityTimeoutSeconds: 1_800 },
 ] as const)(

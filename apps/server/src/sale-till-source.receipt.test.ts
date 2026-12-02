@@ -179,17 +179,15 @@ async function setupVenue(): Promise<{
   return { cfg, product, operatorId };
 }
 
-/** Seed a `phone-portrait` (handheld) `device_profiles` row. A per-call counter keeps the
- *  venue-unique name apart. */
 let profileCounter = 0;
-async function seedHandheldProfile(): Promise<string> {
+async function seedPosProfile(): Promise<string> {
   profileCounter += 1;
   // Through the table definition: `device_profiles.id` and `.created_at` are `$defaultFn`
   // generators (`deviceProfiles` in `packages/db/src/schema/device-profiles.ts`), unreachable from
   // raw SQL.
   const [profile] = await seedDeviceProfiles(suite.db, {
-    name: `Handheld ${profileCounter}`,
-    formFactor: "phone-portrait",
+    name: `POS ${profileCounter}`,
+    formFactor: "pos",
     capabilities: [...BASIC_ACTIONS, "take-cash"],
   });
   return profile!.id;
@@ -200,7 +198,7 @@ async function seedHandheldProfile(): Promise<string> {
  * return its `waitron_device=<id>.<token>` cookie.
  */
 async function enrolTillCookie(cfg: TradingContext, name: string): Promise<string> {
-  const profileId = await seedHandheldProfile();
+  const profileId = await seedPosProfile();
   const dev = await enrolDeviceForTest(suite.db, cfg, { name, profileId });
   return `${DEVICE_COOKIE}=${dev.deviceId}.${dev.token}`;
 }
@@ -210,7 +208,7 @@ async function enrolTillCookie(cfg: TradingContext, name: string): Promise<strin
  * (`x-waitron-dev-device`) carries in place of the cookie.
  */
 async function enrolTillDeviceId(cfg: TradingContext, name: string): Promise<string> {
-  const profileId = await seedHandheldProfile();
+  const profileId = await seedPosProfile();
   const dev = await enrolDeviceForTest(suite.db, cfg, { name, profileId });
   return dev.deviceId;
 }

@@ -82,7 +82,7 @@ async function person(role: BuiltInRoleKey): Promise<string> {
   return row!.id;
 }
 
-async function profile(capabilities: readonly string[], formFactor: FormFactor = "till") {
+async function profile(capabilities: readonly string[], formFactor: FormFactor = "pos") {
   const [row] = await seedDeviceProfiles(suite.db, {
     name: `Profile ${randomUUID()}`,
     formFactor,
@@ -1467,7 +1467,7 @@ describe("the till's boot read", () => {
   it("names the active profile's starting screen, and none without a device", async () => {
     const [row] = await seedDeviceProfiles(suite.db, {
       name: `Pass ${randomUUID()}`,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: ["show-expo", "take-orders"],
       startingScreen: "show-expo",
     });

@@ -19,7 +19,7 @@ import type { TillBillPayDialog } from "../src/widgets/bill-pay-dialog.js";
 import type { TillDeviceSheet } from "../src/widgets/device-sheet.js";
 import type { TillPaidScreen } from "../src/widgets/paid-screen.js";
 import type { TillSplitEqually } from "../src/widgets/split-equally.js";
-import type { FormFactor, CapabilityFlag } from "../src/layout.js";
+import type { CapabilityFlag } from "../src/layout.js";
 import type { TillApi } from "../src/api/client.js";
 import type { FloorZone, PartyBill, TableParty, TableState } from "../src/api/floor-api.js";
 import type {
@@ -258,7 +258,7 @@ export const invoiceOf = (total: string): TillSaleResult => ({
   qr: "https://example.test/vf?nif=B1&num=F-0007&fecha=30-09-2026&total=30.00",
 });
 
-export const formFactor: FormFactor = "till";
+export const formFactor = "pos" as const;
 
 export const till = {
   locale: "en",
@@ -318,7 +318,7 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),

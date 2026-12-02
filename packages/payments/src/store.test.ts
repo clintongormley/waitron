@@ -733,7 +733,7 @@ describe("insertAttempting under the device profile the request was checked agai
     const checkedUnder = await profileOf(seeded.deviceId);
     const [other] = await seedDeviceProfiles(suite.db, {
       name: "Moved to",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     });
     await suite.db
@@ -752,7 +752,7 @@ describe("insertAttempting under the device profile the request was checked agai
     const seeded = await seedTaxpayer();
     const [other] = await seedDeviceProfiles(suite.db, {
       name: "Moved to",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     });
     await suite.db

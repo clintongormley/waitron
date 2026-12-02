@@ -3210,7 +3210,7 @@ describe("the invoice at full payment", () => {
         createPrinter(tx, { name, transport: "cloud_poll", pollId: `poll-${randomUUID()}` });
       const ids = { bar: (await receipt("Bar")).id, terrace: (await receipt("Terrace")).id };
       const { deviceId, profileId } = await seedDevice(tx, {
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: ["print-receipt"],
       });
       await tx

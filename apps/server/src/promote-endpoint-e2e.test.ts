@@ -218,7 +218,7 @@ async function seedSaleVenue(admin: Database): Promise<string> {
     await seedDeviceProfiles(admin, {
       id: DEVICE_PROFILE_ID,
       name: "Counter",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [...BASIC_ACTIONS, "take-cash"],
     });
   }

@@ -628,7 +628,7 @@ describe("settled-tender refund authorization before reservation", () => {
           if (change === "profile") {
             const [replacement] = await seedDeviceProfiles(tx, {
               name: "Cash refused",
-              formFactor: "till",
+              formFactor: "pos",
               capabilities: [],
             });
             await tx

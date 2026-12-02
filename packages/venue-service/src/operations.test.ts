@@ -150,7 +150,7 @@ describe("order flow from sale policies", () => {
       const source = await createDepartment(tx, { name: "Source" });
       const target = await createDepartment(tx, { name: "Target" });
       const zone = await createServiceZone(tx, { name: "Terrace", departmentId: source.id });
-      const [profile] = await seedDeviceProfiles(tx, { name: "Terrace till", formFactor: "till" });
+      const [profile] = await seedDeviceProfiles(tx, { name: "Terrace till", formFactor: "pos" });
       await setProfileServiceScope(tx, profile!.id, {
         departmentId: source.id,
         startingZoneId: zone.id,

@@ -24,7 +24,7 @@ const profile: DeviceProfile = {
   name: "Counter",
 
   capabilities: ["show-station", "show-expo"],
-  formFactor: "till",
+  formFactor: "pos",
   inactivityTimeoutSeconds: 300,
   receiptPrinterIds: ["r1", "r2"],
   paymentSlipPrinterIds: [],
@@ -193,7 +193,7 @@ it("profile navigation preserves the draft and focus; Cancel discards without as
 for (const [id, initial, edited] of [
   ["profile-name", "Counter", "New counter"],
   ["profile-inactivity", "5", "6"],
-  ["profile-form-factor", "till", "phone-portrait"],
+  ["profile-form-factor", "pos", "kds"],
   ["profile-starting-zone", "z1", "z2"],
   ["profile-starting-screen", "show-station", "show-expo"],
   ["profile-role-job-waiter", true, false],
@@ -374,7 +374,7 @@ it("W69 an accepted profile save closes before a refused refresh", async () => {
       "p1",
       "New counter",
       ["show-station", "show-expo"],
-      "till",
+      "pos",
       300,
       { receiptPrinterIds: ["r1", "r2"], paymentSlipPrinterIds: [] },
     ],

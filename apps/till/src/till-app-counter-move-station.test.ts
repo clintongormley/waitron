@@ -13,7 +13,6 @@ import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillCounterWaiting } from "./widgets/counter-waiting.js";
 import type { TillStationChoiceDialog } from "./widgets/station-choice-dialog.js";
-import type { FormFactor } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { CounterWaitingOrder, HeldOrder } from "./api/orders-api.js";
 import type { TabLine, TabLines, Station } from "./api/kitchen-api.js";
@@ -23,7 +22,7 @@ import type { ZoneOffers } from "./api/menu-api.js";
 // at a time, the order's movable dishes not already at the chosen station, through the table's move
 // route and dialog.
 
-const formFactor: FormFactor = "till";
+const formFactor = "pos" as const;
 
 const till = {
   locale: "en",
@@ -136,7 +135,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
       stationId: null,
     }),
     getDeviceStation: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),

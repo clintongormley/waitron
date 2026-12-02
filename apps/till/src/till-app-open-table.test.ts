@@ -15,7 +15,7 @@ import { TillApp } from "./till-app.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
-import type { FormFactor, CapabilityFlag } from "./layout.js";
+import type { WireFormFactor, CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { PartyBill, TableState, TableParty } from "./api/floor-api.js";
 import type { TabLine } from "./api/kitchen-api.js";
@@ -205,9 +205,9 @@ const table9 = {
 /** The till's limit on a floor read, `FLOOR_POLL_LIMIT_MS`. */
 const FLOOR_READ_LIMIT_MS = 25_000;
 
-const drillFormFactor: FormFactor = "till";
+const drillFormFactor = "pos" as const;
 
-function till(formFactor: FormFactor) {
+function till(formFactor: WireFormFactor) {
   return {
     locale: "en",
     invoiceLocale: "es-ES",
@@ -248,7 +248,7 @@ function stubApi(overrides: Record<string, unknown> = {}) {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),
@@ -295,11 +295,13 @@ async function mountApp(
   sessionActivity?: TillApp["sessionActivity"],
   theme?: "light" | "dark",
 ) {
-  api = stubApi(overrides);
+  const { smallScreen = false, ...apiOverrides } = overrides;
+  api = stubApi(apiOverrides);
   const mounted = await mountWidget<TillApp>(
     "till-app",
     {
       api: api as unknown as TillApi,
+      smallScreen: smallScreen === true,
       ...(sessionActivity ? { sessionActivity } : {}),
     },
     theme,
@@ -1606,7 +1608,7 @@ describe("A768 the order screen shows at once", () => {
   const loadingLine = (el: TillApp) =>
     tableOrder(el)?.shadowRoot?.querySelector<HTMLElement>("[data-loading]") ?? null;
   const opening = (el: TillApp) => (el as unknown as { tableOpening: boolean }).tableOpening;
-  const orderTabFormFactor: FormFactor = "tablet-landscape";
+  const orderTabFormFactor = "pos" as const;
 
   function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
     let resolve!: (value: T) => void;
@@ -1851,6 +1853,7 @@ describe("A768 the order screen shows at once", () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
       getTabLines: vi.fn(() => lines.promise),
+      smallScreen: true,
     });
     await onFloor(el);
     vi.spyOn(history, "pushState");
@@ -1992,6 +1995,7 @@ describe("A768 the order screen shows at once", () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
       getTabLines: vi.fn(() => lines.promise),
+      smallScreen: true,
     });
     await onFloor(el);
     vi.spyOn(history, "pushState");
@@ -2012,6 +2016,7 @@ describe("A768 the order screen shows at once", () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
       listZoneOffers: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      smallScreen: true,
     });
     await onFloor(el);
     vi.spyOn(history, "pushState");
@@ -2049,6 +2054,7 @@ describe("A768 the order screen shows at once", () => {
       getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
       getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
       listZoneOffers: vi.fn(() => offers.promise),
+      smallScreen: true,
     });
     await onFloor(el);
     emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
@@ -2430,14 +2436,15 @@ describe("A797 the view a handheld opens a table on", () => {
 
   it("a handheld opens a table with only served dishes on Order, and a newly seated one on Menu", async () => {
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(till("phone-portrait")),
+      getTill: vi.fn().mockResolvedValue(till("pos")),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
       getTabLines: vi.fn(async (billId: string) => ({
         lines: billId === "wo-4" ? [served] : [],
         revision: 0,
       })),
+      smallScreen: true,
     });
 
     const four = await openTable(el, "t4");

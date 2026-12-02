@@ -17,7 +17,7 @@ describe("device printer kinds", () => {
   let officeId: string;
 
   beforeEach(async () => {
-    const [profile] = await seedDeviceProfiles(suite.db, { name: "Till", formFactor: "till" });
+    const [profile] = await seedDeviceProfiles(suite.db, { name: "Till", formFactor: "pos" });
     profileId = profile!.id;
     officeId = await insertA4Printer(suite.db);
   });

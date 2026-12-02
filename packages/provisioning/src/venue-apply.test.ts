@@ -1103,7 +1103,7 @@ describe("applyVenue", () => {
             profiles: [
               {
                 name: "Counter",
-                formFactor: "till",
+                formFactor: "pos",
                 starter: null,
                 capabilities: [],
                 inactivityTimeoutSeconds: null,

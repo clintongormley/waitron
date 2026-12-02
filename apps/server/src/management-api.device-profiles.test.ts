@@ -199,7 +199,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name,
-        formFactor: "till",
+        formFactor: "pos",
         ...ordering,
 
         capabilities: ["integrated-card-payment", "open-cash-drawer"],
@@ -211,7 +211,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     expect(row).toEqual({
       id: row.id,
       name,
-      formFactor: "till",
+      formFactor: "pos",
 
       capabilities: ["integrated-card-payment", "open-cash-drawer"],
       inactivityTimeoutSeconds: null,
@@ -239,7 +239,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     expect(await got.json()).toEqual({
       id,
       name,
-      formFactor: "till",
+      formFactor: "pos",
 
       capabilities: ["integrated-card-payment", "open-cash-drawer"],
       inactivityTimeoutSeconds: null,
@@ -324,7 +324,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name: uniqueName("Screens"),
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         ...ordering,
 
         capabilities: ["show-station", "show-expo", "show-schedule"],
@@ -350,7 +350,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name: uniqueName("Handheld"),
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         ...ordering,
 
         capabilities: [],
@@ -374,7 +374,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name: uniqueName("Handheld2"),
-        formFactor: "phone-portrait",
+        formFactor: "pos",
 
         capabilities: [],
         inactivityTimeoutSeconds: 120,
@@ -389,7 +389,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name: uniqueName("Handheld3"),
-        formFactor: "phone-portrait",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -407,7 +407,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         headers: { ...JSON_HEADERS, cookie: managerCookie },
         body: JSON.stringify({
           name: uniqueName("BadTimeout"),
-          formFactor: "phone-portrait",
+          formFactor: "pos",
 
           capabilities: [],
           inactivityTimeoutSeconds: bad,
@@ -431,7 +431,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         headers: { ...JSON_HEADERS, cookie: managerCookie },
         body: JSON.stringify({
           name: uniqueName("BadTimeoutType"),
-          formFactor: "phone-portrait",
+          formFactor: "pos",
 
           capabilities: [],
           inactivityTimeoutSeconds: bad,
@@ -495,7 +495,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name: uniqueName("Ghost"),
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -525,7 +525,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name: uniqueName("BadCap"),
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: ["fly"],
       }),
@@ -545,7 +545,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name: uniqueName("Referenced"),
-        formFactor: "till",
+        formFactor: "pos",
         ...ordering,
 
         capabilities: [],
@@ -578,7 +578,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name,
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
         ...ordering,
@@ -590,7 +590,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name,
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
         ...ordering,
@@ -669,7 +669,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name: uniqueName("Editable"),
-        formFactor: "till",
+        formFactor: "pos",
         ...ordering,
 
         capabilities: [],
@@ -720,7 +720,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name: uniqueName("Target"),
-        formFactor: "till",
+        formFactor: "pos",
         ...ordering,
 
         capabilities: [],
@@ -736,7 +736,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         headers: { ...JSON_HEADERS, cookie: staffCookie },
         body: JSON.stringify({
           name: uniqueName("Nope"),
-          formFactor: "till",
+          formFactor: "pos",
 
           capabilities: [],
         }),
@@ -746,7 +746,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         headers: { ...JSON_HEADERS, cookie: staffCookie },
         body: JSON.stringify({
           name: uniqueName("Nope"),
-          formFactor: "till",
+          formFactor: "pos",
 
           capabilities: [],
         }),
@@ -784,7 +784,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name: uniqueName("Listed"),
-        formFactor: "till",
+        formFactor: "pos",
         ...ordering,
 
         capabilities: [],
@@ -817,7 +817,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name,
-        formFactor: "till",
+        formFactor: "pos",
         ...ordering,
 
         capabilities: [],
@@ -838,7 +838,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     const kept = await app.request(`/management-api/device-profiles/${id}`, {
       method: "PUT",
       headers: { ...JSON_HEADERS, cookie: managerCookie },
-      body: JSON.stringify({ name, formFactor: "till", capabilities: [] }),
+      body: JSON.stringify({ name, formFactor: "pos", capabilities: [] }),
     });
     expect(kept.status).toBe(200);
     const keptRow = (await kept.json()) as ProfileRow;
@@ -850,7 +850,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: managerCookie },
       body: JSON.stringify({
         name,
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
         receiptPrinterIds: [],
@@ -883,7 +883,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       })
       .returning({ id: printers.id });
     const name = uniqueName("Defaults");
-    const base = { name, formFactor: "till", ...ordering, capabilities: [] };
+    const base = { name, formFactor: "pos", ...ordering, capabilities: [] };
     const created = await app.request("/management-api/device-profiles", {
       method: "POST",
       headers: { ...JSON_HEADERS, cookie: managerCookie },
@@ -954,7 +954,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
 
   it("refuses a printer list that is not an array of ids, and a printer that does not exist", async () => {
     const app = mountApp();
-    const base = { formFactor: "till", capabilities: [], ...ordering };
+    const base = { formFactor: "pos", capabilities: [], ...ordering };
     const DUPLICATE = randomUUID();
     for (const [field, value] of [
       ["receiptPrinterIds", "x"],
@@ -1014,7 +1014,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       host: `office-${randomUUID()}.local`,
       resolutionDpi: 600,
     });
-    const base = { formFactor: "till", capabilities: [], ...ordering };
+    const base = { formFactor: "pos", capabilities: [], ...ordering };
     const existing = await app.request("/management-api/device-profiles", {
       method: "POST",
       headers: { ...JSON_HEADERS, cookie: managerCookie },
@@ -1066,7 +1066,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     const app = mountApp();
     const office = await seedOfficePrinter(uniqueName("Office"));
     const receipt = await seedPrinter(uniqueName("Bar"));
-    const base = { formFactor: "till", capabilities: [], ...ordering };
+    const base = { formFactor: "pos", capabilities: [], ...ordering };
     const name = uniqueName("Invoices");
     const created = await app.request("/management-api/device-profiles", {
       method: "POST",
@@ -1115,7 +1115,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
 
   it("refuses a malformed invoice list and default, and an invoice id that names no printer of either kind", async () => {
     const app = mountApp();
-    const base = { formFactor: "till", capabilities: [], ...ordering };
+    const base = { formFactor: "pos", capabilities: [], ...ordering };
     for (const [field, value] of [
       ["invoicePrinterIds", "x"],
       ["invoicePrinterIds", ["not-a-uuid"]],
@@ -1162,7 +1162,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       headers: { ...JSON_HEADERS, cookie: staffCookie },
       body: JSON.stringify({
         name: uniqueName("Staff"),
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
         receiptPrinterIds: [randomUUID()],
@@ -1243,7 +1243,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
           headers: { ...JSON_HEADERS, cookie: managerCookie },
           body: JSON.stringify({
             name,
-            formFactor: "till",
+            formFactor: "pos",
             ...ordering,
 
             capabilities: [],
@@ -1277,7 +1277,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
           headers: { ...JSON_HEADERS, cookie: managerCookie },
           body: JSON.stringify({
             name,
-            formFactor: "till",
+            formFactor: "pos",
             ...ordering,
 
             capabilities: [],
@@ -1319,7 +1319,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
           headers: { ...JSON_HEADERS, cookie: managerCookie },
           body: JSON.stringify({
             name: uniqueName("Renamed"),
-            formFactor: "till",
+            formFactor: "pos",
             ...ordering,
 
             capabilities: [],
@@ -1349,7 +1349,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         headers: { ...JSON_HEADERS, cookie: managerCookie },
         body: JSON.stringify({
           name,
-          formFactor: "till",
+          formFactor: "pos",
           ...ordering,
 
           capabilities: [],
@@ -1366,7 +1366,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         headers: { ...JSON_HEADERS, cookie: managerCookie },
         body: JSON.stringify({
           name,
-          formFactor: "till",
+          formFactor: "pos",
           ...ordering,
 
           capabilities: [],
@@ -1394,7 +1394,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         headers: { ...JSON_HEADERS, cookie: managerCookie },
         body: JSON.stringify({
           name: uniqueName("Clean"),
-          formFactor: "till",
+          formFactor: "pos",
           ...ordering,
 
           capabilities: [],
@@ -1543,7 +1543,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         headers: { ...JSON_HEADERS, cookie: managerCookie },
         body: JSON.stringify({
           name: uniqueName("Till"),
-          formFactor: "till",
+          formFactor: "pos",
           ...ordering,
 
           capabilities: [],
@@ -1556,7 +1556,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         headers: { ...JSON_HEADERS, cookie: managerCookie },
         body: JSON.stringify({
           name,
-          formFactor: "till",
+          formFactor: "pos",
 
           capabilities: [],
           kitchenScreens: { pass_monitor: { stationIds: null, zoneIds: null } },
@@ -1581,7 +1581,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       const { id } = (await created.json()) as ProfileRow;
       const asTill = (extra: Record<string, unknown> = {}) => ({
         name,
-        formFactor: "till",
+        formFactor: "pos",
         ...ordering,
 
         capabilities: [],
@@ -1597,7 +1597,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
       const stored = await app.request(`/management-api/device-profiles/${id}`, {
         headers: { cookie: managerCookie },
       });
-      expect(((await stored.json()) as { formFactor: string }).formFactor).toBe("till");
+      expect(((await stored.json()) as { formFactor: string }).formFactor).toBe("pos");
       expect(await screensOf(app, id)).toEqual({
         pass_monitor: { ...monitor.pass_monitor, showNonPassStations: true },
       });
@@ -1610,7 +1610,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
         ),
       });
       expect(accepted.status).toBe(200);
-      expect(((await accepted.json()) as { formFactor: string }).formFactor).toBe("till");
+      expect(((await accepted.json()) as { formFactor: string }).formFactor).toBe("pos");
       expect(await screensOf(app, id)).toEqual({
         pass: { stationIds: null, zoneIds: null, showNonPassStations: true },
       });
@@ -1654,7 +1654,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
           headers: { ...JSON_HEADERS, cookie: managerCookie },
           body: JSON.stringify({
             name,
-            formFactor: "till",
+            formFactor: "pos",
             ...ordering,
 
             capabilities: ["show-station", "show-expo"],
@@ -1777,7 +1777,7 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
 
     it("profile copy refuses a printer only its body names with 400, and a missing source with 404", async () => {
       const app = mountApp();
-      const base = { formFactor: "till", capabilities: [], ...ordering };
+      const base = { formFactor: "pos", capabilities: [], ...ordering };
       const created = await app.request("/management-api/device-profiles", {
         method: "POST",
         headers: { ...JSON_HEADERS, cookie: managerCookie },
@@ -2018,7 +2018,7 @@ describe("Management API — a device profile's home layouts", () => {
       headers: { ...JSON_HEADERS, cookie },
       body: JSON.stringify({
         name: uniqueName("Handheld"),
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         ...ordering,
 
         capabilities: [],
@@ -2170,7 +2170,7 @@ describe("Management API — who and where a device profile serves (W97)", () =>
 
   const handheld = (name: string, extra: Record<string, unknown> = {}) => ({
     name,
-    formFactor: "phone-portrait",
+    formFactor: "pos",
 
     capabilities: ["take-orders", "take-cash", "show-schedule"],
     ...extra,
@@ -2193,7 +2193,7 @@ describe("Management API — who and where a device profile serves (W97)", () =>
     const expected: Detail = {
       id,
       name,
-      formFactor: "phone-portrait",
+      formFactor: "pos",
 
       capabilities: ["take-orders", "take-cash", "show-schedule"],
       inactivityTimeoutSeconds: null,

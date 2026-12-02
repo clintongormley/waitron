@@ -18,7 +18,7 @@ describe("printer row constraints", () => {
 
   beforeEach(async () => {
     await seedVenue(suite.db, { name: "Venue", invoiceLocales: ["es"] });
-    const [profile] = await seedDeviceProfiles(suite.db, { name: "Till", formFactor: "till" });
+    const [profile] = await seedDeviceProfiles(suite.db, { name: "Till", formFactor: "pos" });
     ({ deviceId } = await seedDevice(suite.db, { profileId: profile!.id, label: "Till A" }));
   });
 

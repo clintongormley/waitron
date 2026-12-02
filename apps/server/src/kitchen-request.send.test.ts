@@ -277,7 +277,7 @@ describe("A773 waiter request: send", () => {
       await setStationsWaitForPass(tx, true, [venue.stations.grill]);
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Grill till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       });
       const { deviceId } = await seedDevice(tx, { profileId: profile!.id, label: "Grill till" });

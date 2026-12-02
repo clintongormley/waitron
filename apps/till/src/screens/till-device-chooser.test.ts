@@ -51,7 +51,7 @@ describe("till-device-chooser", () => {
   it("lists devices from getDevDevices, labelling each device's kind in human words", async () => {
     const list: DevDeviceList = {
       devices: [
-        { id: "d1", kind: "handheld", label: "Phone", active: true },
+        { id: "d1", kind: "pos", label: "Phone", active: true },
         {
           id: "d2",
           kind: "kds_station",
@@ -68,24 +68,27 @@ describe("till-device-chooser", () => {
     expect(text).toContain("Phone");
     expect(text).toContain("Pass screen");
     // Human kind labels — never the raw machine token.
-    expect(text).toContain("Handheld");
+    expect(text).toContain("POS device");
     expect(text).toContain("Prep station display");
     expect(text).not.toContain("kds_station");
   });
 
-  it("A837 shows the Spanish counter till as Caja registradora in the device list", async () => {
+  it.each([
+    ["pos", "Dispositivo TPV"],
+    ["till", "Caja registradora"],
+  ] as const)("labels the %s device in Spanish in the device list", async (kind, label) => {
     setLocale("es-ES");
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
-      list: { devices: [{ id: "front", kind: "till", label: "Front", active: true }] },
+      list: { devices: [{ id: "front", kind, label: "Front", active: true }] },
     });
     const row = el.shadowRoot!.querySelector('[data-device="front"]')!;
-    expect(row.querySelector(".meta")?.textContent?.trim()).toBe("· Caja registradora");
+    expect(row.querySelector(".meta")?.textContent?.trim()).toBe(`· ${label}`);
   });
 
   it("uses a pre-fetched `list` without re-reading getDevDevices", async () => {
     const getDevDevices = vi.fn();
     const list: DevDeviceList = {
-      devices: [{ id: "d1", kind: "till", label: "Front", active: true }],
+      devices: [{ id: "d1", kind: "pos", label: "Front", active: true }],
     };
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
       api: stubApi({ getDevDevices }),
@@ -106,7 +109,7 @@ describe("till-device-chooser", () => {
   it("Use this device stores the id in this tab's sessionStorage and navigates to /pos/", async () => {
     const navigate = vi.fn();
     const list: DevDeviceList = {
-      devices: [{ id: "d1", kind: "handheld", label: "Phone", active: true }],
+      devices: [{ id: "d1", kind: "pos", label: "Phone", active: true }],
     };
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
       api: stubApi({ getDevDevices: vi.fn().mockResolvedValue(list) }),
@@ -122,7 +125,7 @@ describe("till-device-chooser", () => {
     const navigate = vi.fn();
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
       api: stubApi(),
-      list: { devices: [{ id: "d1", kind: "till", label: "Front", active: true }] },
+      list: { devices: [{ id: "d1", kind: "pos", label: "Front", active: true }] },
       navigate,
     });
     vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {

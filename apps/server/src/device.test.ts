@@ -112,7 +112,7 @@ async function deviceRow(deviceId: string): Promise<{ device_profile_id: string;
 describe("device join-and-accept binds the device by its profile's form factor", () => {
   it("accepting a till profile writes the device row and nothing else", async () => {
     const { cfg } = await setupVenue();
-    const profileId = await seedProfile("till", "Till profile");
+    const profileId = await seedProfile("pos", "Till profile");
     const before = await rowCounts();
 
     const dev = await enrolDeviceForTest(suite.db, cfg, { name: "New till", profileId });
@@ -126,7 +126,7 @@ describe("device join-and-accept binds the device by its profile's form factor",
 
   it("accepting a handheld needs no till and stores no binding beyond its profile", async () => {
     const { cfg } = await setupVenue();
-    const profileId = await seedProfile("phone-portrait", "Phone profile");
+    const profileId = await seedProfile("pos", "Phone profile");
     const before = await rowCounts();
 
     const dev = await enrolDeviceForTest(suite.db, cfg, { name: "Waiter 1", profileId });
@@ -166,7 +166,7 @@ describe("device join-and-accept binds the device by its profile's form factor",
 });
 
 describe("accepting a device inherits its profile's screen", () => {
-  it.each(["kds", "till", "phone-portrait"] as const)(
+  it.each(["kds", "pos"] as const)(
     "%s devices inherit the same saved scope",
     async (formFactor) => {
       const { cfg, stationId } = await setupVenue();
@@ -204,7 +204,7 @@ describe("accepting a device inherits its profile's screen", () => {
 describe("device names among a venue's active devices", () => {
   it("refuses a second active device of the same name there as device.name_taken, and the request survives", async () => {
     const { cfg } = await setupVenue();
-    const profileId = await seedProfile("till", "Till profile");
+    const profileId = await seedProfile("pos", "Till profile");
     await enrolDeviceForTest(suite.db, cfg, { name: "Bar", profileId });
     // Opened before the request, or the status read discards it as made while the window was shut.
     const window = createPairingMode();
@@ -225,7 +225,7 @@ describe("device names among a venue's active devices", () => {
 
   it("accepts the name of a revoked device there", async () => {
     const { cfg } = await setupVenue();
-    const profileId = await seedProfile("till", "Till profile");
+    const profileId = await seedProfile("pos", "Till profile");
     const first = await enrolDeviceForTest(suite.db, cfg, { name: "Bar", profileId });
     await suite.db.execute(sql`update devices set active = 0 where id = ${first.deviceId}`);
 
@@ -259,7 +259,7 @@ describe("requireDeviceProfile and insertDevice, called directly", () => {
 
   it("rethrows a duplicate on a unique index other than the device name, untranslated", async () => {
     const { cfg } = await setupVenue();
-    const profileId = await seedProfile("till", "Till profile");
+    const profileId = await seedProfile("pos", "Till profile");
     await enrolDeviceForTest(suite.db, cfg, { name: "Till 1", profileId });
     await suite.db.execute(
       sql`create unique index devices_one_per_profile on devices (device_profile_id)`,
@@ -281,7 +281,7 @@ describe("requireDeviceProfile and insertDevice, called directly", () => {
 
   it("rethrows a duplicate on a unique index that names no key, untranslated", async () => {
     const { cfg } = await setupVenue();
-    const profileId = await seedProfile("till", "Till profile");
+    const profileId = await seedProfile("pos", "Till profile");
     await enrolDeviceForTest(suite.db, cfg, { name: "Till 1", profileId });
     // An index over an expression: its refusal names the index, not a table and columns.
     await suite.db.execute(
@@ -308,8 +308,8 @@ describe("requireDeviceProfile and insertDevice, called directly", () => {
 describe("a device's saved zones under approved profiles", () => {
   async function fixture() {
     await setupVenue();
-    const active = await seedProfile("till", "Active till");
-    const alternative = await seedProfile("till", "Alternative till");
+    const active = await seedProfile("pos", "Active till");
+    const alternative = await seedProfile("pos", "Alternative till");
     const { id: zoneId } = await seedZone(suite.db, { name: "Terrace" });
     const device = deviceValues(active, "Bar till");
     await withTransaction(suite.db, (tx) => insertDevice(tx, device));

@@ -114,7 +114,7 @@ async function mount(
       courses: [],
       cardProvider: "none",
       tipsEnabled: false,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: options.capabilities ?? ["take-orders"],
       inactivityTimeoutSeconds: null,
       nodeId: "node",
@@ -123,7 +123,7 @@ async function mount(
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "device",
       name: "Till",
-      formFactor: "till",
+      formFactor: "pos",
       profileId: "profile",
     }),
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
@@ -248,7 +248,7 @@ it("snoozes from the order and removes its warning after the Floor refresh", asy
   const warning = { ...noOrderWarning(), kind: "quiet_table" as const };
   const snooze = vi.fn().mockResolvedValue(undefined);
   const { el } = await mountApp({
-    getTill: vi.fn().mockResolvedValue({ ...till("till"), capabilities: ["take-orders"] }),
+    getTill: vi.fn().mockResolvedValue({ ...till("pos"), capabilities: ["take-orders"] }),
     snoozeTableWarning: snooze,
     getTablesState: vi.fn(async () => [
       { ...table4, signals: snooze.mock.calls.length === 0 ? [warning] : [] },

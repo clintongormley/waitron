@@ -37,7 +37,7 @@ function startFrom(answer: unknown): void {
 }
 
 const bar: Partial<TillShell> = {
-  formFactor: "tablet-landscape",
+  formFactor: "phone-portrait",
   activeScreen: "floor",
   operatorName: "Ana Fernández",
   affordances: ["station", "expo"],

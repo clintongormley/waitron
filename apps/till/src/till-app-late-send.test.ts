@@ -10,7 +10,7 @@ import { codeMessage } from "./i18n/codes.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
-import type { FormFactor, CapabilityFlag } from "./layout.js";
+import type { CapabilityFlag } from "./layout.js";
 import { menuOfferToTillProduct } from "./api/menu-api.js";
 import type { MenuState, TillApi } from "./api/client.js";
 import type { DraftSubmission } from "./api/drafts-api.js";
@@ -168,7 +168,7 @@ function polled(current: ZoneOffers): MenuState & { defaultMenuId?: string } {
 /** The counter's zone, which stays on Breakfast's menus throughout. */
 const BAR = menu("breakfast", "zone-bar", "prepay");
 
-const tableFormFactor: FormFactor = "till";
+const tableFormFactor = "pos" as const;
 
 const till = {
   locale: "en-GB",
@@ -241,7 +241,7 @@ function stubApi(overrides: Record<string, unknown> = {}) {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     listStaff: vi.fn().mockResolvedValue([]),
     listDefaultZoneOffers: vi.fn(async () => BAR),
@@ -286,9 +286,9 @@ function stubApi(overrides: Record<string, unknown> = {}) {
   } as Record<string, ReturnType<typeof vi.fn>>;
 }
 
-async function mountApp(overrides: Record<string, unknown> = {}) {
+async function mountApp(overrides: Record<string, unknown> = {}, smallScreen = false) {
   api = stubApi(overrides);
-  return mountWidget<TillApp>("till-app", { api: api as unknown as TillApi });
+  return mountWidget<TillApp>("till-app", { api: api as unknown as TillApi, smallScreen });
 }
 
 /** Settles awaited API promises (the real `setTimeout` is not faked) and Lit's render. */
@@ -324,9 +324,12 @@ const submissions = () => api.submitDraft!.mock.calls.map((call) => call[2] as D
 
 /** Seats table 2 under Breakfast and orders an Omelette and a Coffee from the Breakfast menu; no poll has
  * yet told the till that Breakfast ended, so nothing is marked. */
-async function breakfastTable(overrides: Record<string, unknown> = {}): Promise<TillApp> {
+async function breakfastTable(
+  overrides: Record<string, unknown> = {},
+  smallScreen = false,
+): Promise<TillApp> {
   current = menu("breakfast");
-  const { el } = await mountApp(overrides);
+  const { el } = await mountApp(overrides, smallScreen);
   await flush(el);
   emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
   await flush(el);
@@ -348,8 +351,11 @@ async function breakfastTable(overrides: Record<string, unknown> = {}): Promise<
 
 /** As `breakfastTable`, then lets Lunch start: the Omelette is marked "Breakfast ended", the Coffee
  * is not, because Lunch sells it too. */
-async function lateTable(overrides: Record<string, unknown> = {}): Promise<TillApp> {
-  const el = await breakfastTable(overrides);
+async function lateTable(
+  overrides: Record<string, unknown> = {},
+  smallScreen = false,
+): Promise<TillApp> {
+  const el = await breakfastTable(overrides, smallScreen);
   current = menu("lunch");
   await poll(el);
   expect(store.lines.map((line) => line.endedPeriod)).toEqual([
@@ -731,14 +737,17 @@ describe("a table's send from the refusal", () => {
   });
 
   it("opens the same window on a handheld's Send", async () => {
-    const handheld = { ...till, formFactor: "phone-portrait" as FormFactor };
-    const el = await breakfastTable({
-      getTill: vi.fn().mockResolvedValue(handheld),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "till-dev", name: "Móvil", formFactor: "phone-portrait" }),
-      submitDraft: vi.fn(drafts.submitDraft).mockRejectedValueOnce(BREAKFAST_ENDED),
-    });
+    const handheld = { ...till, formFactor: "pos" as const };
+    const el = await breakfastTable(
+      {
+        getTill: vi.fn().mockResolvedValue(handheld),
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValue({ deviceId: "till-dev", name: "Móvil", formFactor: "pos" }),
+        submitDraft: vi.fn(drafts.submitDraft).mockRejectedValueOnce(BREAKFAST_ENDED),
+      },
+      true,
+    );
     expect(
       el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!.handheld,
     ).toBe(true);
@@ -2808,16 +2817,19 @@ describe("late-send prompts belong to the table visit", () => {
 it.each(["late-send window", "manager PIN"])(
   "closes the %s when a handheld switches away from its table",
   async (kind) => {
-    const el = await lateTable({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
-      getDeviceIdentity: vi.fn().mockResolvedValue({
-        deviceId: "till-dev",
-        name: "Handheld",
-        formFactor: "phone-portrait",
-      }),
-      submitDraft: vi.fn(drafts.submitDraft).mockRejectedValueOnce(MANAGER_NEEDED),
-      serviceDayAuthorizers: vi.fn().mockResolvedValue([MARTA]),
-    });
+    const el = await lateTable(
+      {
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({
+          deviceId: "till-dev",
+          name: "Handheld",
+          formFactor: "pos",
+        }),
+        submitDraft: vi.fn(drafts.submitDraft).mockRejectedValueOnce(MANAGER_NEEDED),
+        serviceDayAuthorizers: vi.fn().mockResolvedValue([MARTA]),
+      },
+      true,
+    );
     expect(
       el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!.handheld,
     ).toBe(true);

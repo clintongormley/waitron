@@ -148,11 +148,11 @@ describe("NFC throughout the till", () => {
       const identity = {
         deviceId: "nfc-till",
         name: "Terrace handheld",
-        formFactor: "handheld",
+        formFactor: "pos",
         profileId: "counter",
         approvedProfiles: [
-          { id: "counter", name: "Counter", formFactor: "handheld" },
-          { id: "terrace", name: "Terrace", formFactor: "handheld" },
+          { id: "counter", name: "Counter", formFactor: "pos" },
+          { id: "terrace", name: "Terrace", formFactor: "pos" },
         ],
       };
       const { el, api, requests } = await mountEquipmentApp({
@@ -916,7 +916,7 @@ describe("the pay sheet's NFC button", () => {
     const api = stubApi({
       getTill: vi.fn().mockResolvedValue({
         ...till,
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: ["print-receipt", "integrated-card-payment", "take-cash"],
         cardProvider: "sumup_cloud",
         activeReaders: [{ id: "r2", name: "Lector 2", provider: "sumup_cloud" }],
@@ -924,12 +924,12 @@ describe("the pay sheet's NFC button", () => {
       }),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
       getDeviceEquipment: vi.fn().mockResolvedValue(equipment),
       setDeviceEquipment: vi.fn().mockResolvedValue(equipment),
       ...overrides,
     });
-    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
     const order = await openTable(el);
     await showBillFooter(order);
     order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();

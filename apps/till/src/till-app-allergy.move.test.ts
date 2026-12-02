@@ -765,7 +765,7 @@ for (const language of ["en", "es"] as const)
         const write = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
         const { el, host, move } = await counter(
           {
-            getTill: vi.fn().mockResolvedValue({ ...till("till"), locale: language }),
+            getTill: vi.fn().mockResolvedValue({ ...till("pos"), locale: language }),
             moveBill: write,
           },
           "allergies",

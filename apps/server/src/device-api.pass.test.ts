@@ -75,7 +75,7 @@ const EVERY_PASS: DeviceKitchenScreen = { kind: "pass", stationIds: null, zoneId
 
 async function fixture() {
   const v = await setupPartyVenue(suite.db);
-  const profile = async (formFactor: "kds" | "till") => {
+  const profile = async (formFactor: "kds" | "pos") => {
     const [row] = await inTx(v, (tx) =>
       seedDeviceProfiles(tx, { name: `${formFactor} profile`, formFactor, capabilities: [] }),
     );
@@ -83,7 +83,7 @@ async function fixture() {
   };
   const grill = (await inTx(v, (tx) => createStation(tx, { name: "Grill" }))).id;
   const kds = await profile("kds");
-  const till = await profile("till");
+  const till = await profile("pos");
   const device = async (
     name: string,
     profileId: string,
@@ -117,7 +117,7 @@ async function fixture() {
         .where(eq(deviceProfiles.id, profileId));
       const [copy] = await seedDeviceProfiles(suite.db, {
         name: `${name} profile`,
-        formFactor: source!.formFactor as "kds" | "till",
+        formFactor: source!.formFactor as "kds" | "pos",
         capabilities: source!.capabilities as string[],
       });
       profileId = copy!.id;
@@ -1006,7 +1006,7 @@ describe("A773 pass release: route", () => {
   it("releases from a till pass only for the person signed in on it, recording their kitchen work, and refuses another person's or an out-of-zone retry", async () => {
     const f = await releaseFixture({ attendance: true });
     const [profile] = await inTx(f.v, (tx) =>
-      seedDeviceProfiles(tx, { name: "Till pass profile", formFactor: "till", capabilities: FULL }),
+      seedDeviceProfiles(tx, { name: "Till pass profile", formFactor: "pos", capabilities: FULL }),
     );
     const till = await f.device("Till pass", profile!.id, { kitchenScreen: EVERY_PASS });
     const other = await f.device("Other till", profile!.id, { kitchenScreen: EVERY_PASS });
@@ -1274,7 +1274,7 @@ describe("A773 pass release: route", () => {
   it("refuses a till pass signed out after its session was checked, writing nothing", async () => {
     const f = await releaseFixture();
     const [profile] = await inTx(f.v, (tx) =>
-      seedDeviceProfiles(tx, { name: "Till pass profile", formFactor: "till", capabilities: FULL }),
+      seedDeviceProfiles(tx, { name: "Till pass profile", formFactor: "pos", capabilities: FULL }),
     );
     const till = await f.device("Till pass", profile!.id, { kitchenScreen: EVERY_PASS });
     const [person] = await inTx(f.v, (tx) => listAdminHolders(tx));

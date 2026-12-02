@@ -72,7 +72,7 @@ useVenueDb({
     const profileId = await withTransaction(db, async (tx) => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Zoned till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [...BASIC_ACTIONS, "open-cash-drawer", "take-cash"],
       });
       const [zone] = await tx

@@ -260,7 +260,7 @@ async function seedVenueWithPrinters() {
   const D = await printer({ name: "Old printer", active: false });
 
   const profile = async (name: string) =>
-    (await seedDeviceProfiles(suite.db, { name, formFactor: "till" }))[0]!.id;
+    (await seedDeviceProfiles(suite.db, { name, formFactor: "pos" }))[0]!.id;
   const waiters = await profile("Waiters");
   const bar = await profile("Bar");
   await setPrinterListsForTest(suite.db, waiters, {
@@ -635,7 +635,7 @@ describe("the printer delete impact", () => {
       locale: "es-ES",
       simplifiedInvoiceLimit: null,
     };
-    const [deli] = await seedDeviceProfiles(suite.db, { name: "Deli", formFactor: "till" });
+    const [deli] = await seedDeviceProfiles(suite.db, { name: "Deli", formFactor: "pos" });
     await setPrinterListsForTest(suite.db, deli!.id, {
       receipt: { ids: [v.Z], defaultId: v.Z },
     });

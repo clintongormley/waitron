@@ -276,7 +276,7 @@ async function setupLunch(): Promise<Lunch> {
   });
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Till ${randomUUID()}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...BASIC_ACTIONS, "take-cash"],
   });
   const device = await enrolDeviceForTest(suite.db, cfg, {

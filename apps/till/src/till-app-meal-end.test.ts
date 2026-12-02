@@ -73,7 +73,7 @@ async function openBill(
   capabilities: CapabilityFlag[] = ["print-receipt", "take-cash", "hand-over-orders"],
   permissions: string[] = ["payment.take"],
 ) {
-  const { ungrouped = [], ...apiOverrides } = overrides;
+  const { ungrouped = [], smallScreen = false, ...apiOverrides } = overrides;
   let printed = false;
   const endMeal = vi.fn(
     (overrides.endMeal as ((...args: unknown[]) => Promise<unknown>) | undefined) ??
@@ -99,7 +99,7 @@ async function openBill(
       return answer;
     }),
   });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: smallScreen === true });
   await openTable(el, permissions);
   return { el, endMeal };
 }
@@ -1559,7 +1559,7 @@ describe("till-app: one bill's print waiting for its answer", () => {
   const control = (el: TillApp, selector: string) =>
     shadow(el).querySelector<HTMLElement & { disabled: boolean }>(selector)!;
 
-  const tablet = "tablet-landscape" as const;
+  const tablet = "pos" as const;
   it.each([
     ["till", {}],
     [
@@ -1910,8 +1910,9 @@ describe("till-app: a print's answer arriving after staff moved on", () => {
 
   it("shows an answer that arrived on the floor once staff come back to the bill, and not on the floor", async () => {
     const answer = heldAnswer<EndedMeal>();
-    const tablet = "tablet-landscape" as const;
+    const tablet = "pos" as const;
     const { el } = await openBill({
+      smallScreen: true,
       endMeal: () => answer.promise,
       getTill: vi.fn().mockResolvedValue({
         ...till,
@@ -2238,12 +2239,13 @@ describe("till-app: unsent orders after a refused print", () => {
 });
 
 const handheldPrint = {
+  smallScreen: true,
   getTill: async () => ({
     ...till,
-    formFactor: "phone-portrait",
+    formFactor: "pos",
     capabilities: ["print-receipt", "hand-over-orders"],
   }),
-  getDeviceIdentity: async () => ({ deviceId: "floor-meal-end", formFactor: "phone-portrait" }),
+  getDeviceIdentity: async () => ({ deviceId: "floor-meal-end", formFactor: "pos" }),
 };
 describe("till-app: Print the bill with dishes not served", () => {
   it("opens the full phone panel from one Print tap and Back returns to the bill menu", async () => {
@@ -2512,9 +2514,10 @@ describe("till-app: Print the bill with dishes not served", () => {
 
   it("Print anyway sends the revision the list describes when the screen has not learnt it", async () => {
     let answerServe: (answer: { revision: number }) => void = () => {};
-    const tablet = "tablet-landscape" as const;
+    const tablet = "pos" as const;
     const endMeal = vi.fn().mockRejectedValueOnce(unservedRefusal).mockResolvedValue(ended);
     const { el } = await openBill({
+      smallScreen: true,
       endMeal,
       getTill: vi.fn().mockResolvedValue({
         ...till,
@@ -2736,7 +2739,7 @@ describe("till-app: Print the bill with dishes not served", () => {
 
 describe("till-app: Print the bill on a device that may not print receipts", () => {
   const noReceipts: CapabilityFlag[] = ["take-cash", "hand-over-orders"];
-  const tablet = "tablet-landscape" as const;
+  const tablet = "pos" as const;
   const devices = [
     ["till", {}],
     [

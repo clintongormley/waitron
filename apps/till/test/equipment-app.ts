@@ -25,12 +25,13 @@ export const till = {
   nodeId: "n1",
   servers: [],
   capabilities: ["show-schedule", "show-station", "show-expo", "take-orders"],
-  formFactor: "till",
+  formFactor: "pos",
 };
 
 export async function mountEquipmentApp(
   overrides: Record<string, unknown> = {},
   theme?: "light" | "dark",
+  smallScreen = false,
 ) {
   const requests: { url: string; init: RequestInit }[] = [];
   const client = new TillApi("", async (url, init) => {
@@ -54,7 +55,7 @@ export async function mountEquipmentApp(
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "nfc-till",
       name: "Terrace handheld",
-      formFactor: "handheld",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),
@@ -97,7 +98,7 @@ export async function mountEquipmentApp(
     logout: vi.fn().mockResolvedValue(undefined),
     ...overrides,
   } as unknown as TillApi;
-  const mounted = await mountWidget<TillApp>("till-app", { api }, theme);
+  const mounted = await mountWidget<TillApp>("till-app", { api, smallScreen }, theme);
   await vi.waitFor(() =>
     expect(mounted.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull(),
   );

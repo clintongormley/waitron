@@ -158,7 +158,7 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
     const { el, host } = await mountWidget<TillShell>(
       "till-shell",
       {
-        formFactor: "tablet-landscape",
+        formFactor: "phone-portrait",
         activeScreen: "floor",
         operatorName: "Ana",
         affordances,
@@ -183,7 +183,7 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
     await atViewport(390, 844, async () => {
       const { el, host } = await mountWidget<TillShell>(
         "till-shell",
-        { ...full, formFactor: "tablet-landscape", activeScreen: "floor" },
+        { ...full, formFactor: "phone-portrait", activeScreen: "floor" },
         theme,
       );
       const menu = el.shadowRoot!.querySelector('wt-row-actions[data-test="more-menu"]')!;
@@ -292,7 +292,7 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
         const loads = nextLogoLoad();
         const { el, host } = await mountWidget<TillShell>(
           "till-shell",
-          { formFactor: "tablet-landscape", operatorName: "Ana", legalName: "Bar Pepe SL" },
+          { formFactor: "phone-portrait", operatorName: "Ana", legalName: "Bar Pepe SL" },
           theme,
         );
         const { logo } = await loads;

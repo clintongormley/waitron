@@ -67,7 +67,7 @@ describe("ticket_item_moves schema", () => {
       })
       .returning({ id: workingOrderLines.id });
     lineId = line!.id;
-    await seedDeviceProfiles(db, { id: "till", name: "Till", formFactor: "till" });
+    await seedDeviceProfiles(db, { id: "till", name: "Till", formFactor: "pos" });
     await db.insert(devices).values({
       id: "device-a",
       deviceProfileId: "till",

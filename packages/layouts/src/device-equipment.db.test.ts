@@ -176,7 +176,7 @@ describe("which printer each of a device's roles resolves to", () => {
     await holdPrinterForTest(suite.db, second, a);
     const [ordering] = await seedDeviceProfiles(suite.db, {
       name: "Replacement till",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     });
     const next = await seedDevice(suite.db, { label: "Replacement till", profileId: ordering!.id });

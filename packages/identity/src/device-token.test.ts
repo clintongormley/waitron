@@ -311,7 +311,7 @@ describe("signInWithToken", () => {
     const deviceId = await seed();
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: `Moved ${deviceId}`,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     });
 

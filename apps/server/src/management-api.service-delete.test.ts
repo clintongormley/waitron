@@ -346,7 +346,7 @@ it.each([
   const f = await target();
   await run(async (tx) => {
     if (code.endsWith("profile_in_use")) {
-      const [profile] = await seedDeviceProfiles(tx, { name: "Only garden", formFactor: "till" });
+      const [profile] = await seedDeviceProfiles(tx, { name: "Only garden", formFactor: "pos" });
       await setProfileServiceScope(tx, profile!.id, {
         departmentId: f.departmentId,
         allowedZoneIds: [f.zoneId],

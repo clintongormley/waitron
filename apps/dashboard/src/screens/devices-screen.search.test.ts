@@ -19,16 +19,16 @@ it.each(["en-GB", "es-ES"])("declarations equal mounted names and labels in %s",
   expect(editor).toHaveProperty("deviceSettingFields");
   const union = new Set<string>();
   const variants = [
-    { factor: "till", kind: "pass", caps: ["show-expo", "show-station"] },
-    { factor: "phone-portrait", kind: "pass_monitor", caps: ["show-expo"] },
+    { factor: "pos", kind: "pass", caps: ["show-expo", "show-station"] },
+    { factor: "pos", kind: "pass_monitor", caps: ["show-expo"] },
     { factor: "kds", kind: "station", caps: [] },
     { factor: "kds", kind: "pass", caps: [] },
     { factor: "kds", kind: "pass_monitor", caps: [] },
     { factor: "kds", kind: null, caps: [] },
-    { factor: "till", kind: null, caps: [] },
-    { factor: "till", kind: null, caps: [], different: true },
+    { factor: "pos", kind: null, caps: [] },
+    { factor: "pos", kind: null, caps: [], different: true },
     { factor: null, kind: null, caps: [] },
-    { factor: "till", kind: "pass", caps: ["show-expo"], empty: true },
+    { factor: "pos", kind: "pass", caps: ["show-expo"], empty: true },
     { factor: "kds", kind: "pass", caps: [], empty: true },
   ] as const;
   for (const variant of variants) {

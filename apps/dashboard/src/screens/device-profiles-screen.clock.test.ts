@@ -14,7 +14,7 @@ afterEach(() => {
   setLocale(originalLocale);
 });
 
-function fixture(formFactor: DeviceProfile["formFactor"] = "till") {
+function fixture(formFactor: DeviceProfile["formFactor"] = "pos") {
   let profile: DeviceProfile = {
     id: "clock-profile",
     name: "Counter",

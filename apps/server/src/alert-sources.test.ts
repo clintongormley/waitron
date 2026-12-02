@@ -2170,7 +2170,7 @@ describe("deviceBatteryAlertSource", () => {
     await seedFixtureVenue();
     const { deviceId } = await seedDevice(suite.db, {
       label: "Terrace handheld",
-      formFactor: "phone-portrait",
+      formFactor: "pos",
     });
     await suite.db
       .update(devices)

@@ -60,8 +60,9 @@ import type { CapabilityFlag } from "./layout.js";
 let api: TillApi;
 
 async function mountApp(overrides: Record<string, unknown> = {}) {
-  api = stubApi(overrides);
-  return mountWidget<TillApp>("till-app", { api });
+  const { smallScreen = false, ...apiOverrides } = overrides;
+  api = stubApi(apiOverrides);
+  return mountWidget<TillApp>("till-app", { api, smallScreen: smallScreen === true });
 }
 
 const wo4Edit = { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null };
@@ -276,16 +277,17 @@ describe("till-app: Pay for items on a bill of their own", () => {
         : []),
     ]);
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "h1", name: "Handheld", formFactor: "phone-portrait" }),
+        .mockResolvedValue({ deviceId: "h1", name: "Handheld", formFactor: "pos" }),
       getPartyBills,
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
       payForItems: vi.fn(async () => {
         paid = true;
         return paidOnWo9();
       }),
+      smallScreen: true,
     });
     const order = await openTable(el);
     if (order.orderId !== "wo-4") {
@@ -482,10 +484,10 @@ describe("till-app: Pay for items on a bill of their own", () => {
         : [printedWo4],
     );
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
       getPartyBills,
       getBillBalance: vi.fn().mockResolvedValue(balanceOf({ status: "placed" })),
       previewItemPayment: vi
@@ -499,6 +501,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
         );
       }),
       getReceiptPrintStatus: vi.fn().mockRejectedValue({ code: "network" }),
+      smallScreen: true,
     });
     await choosePrintedItems(el, [4]);
     await takeCash(el, { tendered: "50" });
@@ -1004,7 +1007,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: ["print-receipt", "integrated-card-payment", "take-cash"],
         cardProvider: "sumup_cloud",
         activeReaders: [{ id: "r2", name: "Lector 2", provider: "sumup_cloud" }],
@@ -1012,7 +1015,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       }),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
       getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(SECOND_READER)),
       getPartyBills: vi.fn(async () =>
         !paid
@@ -1044,6 +1047,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           sourceBalance: balanceOf({ workingOrderId: "wo-5" }),
         };
       }),
+      smallScreen: true,
     });
     await choosePrintedItems(el, [4, 5]);
     await choosePayMethod(el, "card");
@@ -1239,7 +1243,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: ["print-receipt", "integrated-card-payment", "take-cash"],
         cardProvider: "sumup_cloud",
         activeReaders: [{ id: "r2", name: "Lector 2", provider: "sumup_cloud" }],
@@ -1247,7 +1251,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       }),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
       getDeviceEquipment: vi.fn().mockResolvedValue({
         roles: [...equipment.roles, roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
       }),
@@ -1257,6 +1261,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         .fn()
         .mockResolvedValue(onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" })),
       printPaymentSlip,
+      smallScreen: true,
     });
     const order = await openTable(el);
     emit(order, "bill-pay", {
@@ -1311,7 +1316,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
         ...till,
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: ["print-receipt", "integrated-card-payment", "take-cash"],
         cardProvider: "sumup_cloud",
         activeReaders: [{ id: "r2", name: "Lector 2", provider: "sumup_cloud" }],
@@ -1319,13 +1324,14 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       }),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
       getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(SECOND_READER)),
       getBillBalance,
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
       payForItems: vi
         .fn()
         .mockResolvedValue(onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" })),
+      smallScreen: true,
     });
     const order = await openTable(el);
     emit(order, "bill-pay", {

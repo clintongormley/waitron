@@ -18,7 +18,7 @@ import { leaveMenuSheet, orderBackButton } from "./screens/till-table-order-scre
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillBasket } from "./widgets/basket.js";
 import type { TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
-import type { CapabilityFlag, FormFactor } from "./layout.js";
+import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { HeldOrder } from "./api/orders-api.js";
 import type { TableState, TableParty } from "./api/floor-api.js";
@@ -34,7 +34,7 @@ const till = {
   courses: [] as { id: string; name: string; displayOrder: number }[],
   cardProvider: "none" as const,
   tipsEnabled: false,
-  formFactor: "till",
+  formFactor: "pos",
   capabilities: ["print-receipt"] as CapabilityFlag[],
   inactivityTimeoutSeconds: null as number | null,
   nodeId: "n1",
@@ -186,7 +186,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),
@@ -246,9 +246,10 @@ async function mounted(
   overrides: Record<string, unknown> = {},
   retrieve = true,
   openBasket = true,
+  smallScreen = false,
 ) {
   api = stubApi(overrides);
-  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
   Object.assign(api, answeredPartyAllergy(el));
   await flush(el);
   emit(el.shadowRoot!.querySelector("till-lock-screen")!, "logged-in", {
@@ -954,7 +955,7 @@ const tableHeading = (el: TillApp) =>
 async function mountedTable(
   overrides: Record<string, unknown> = {},
   initialParty: TableParty | null = tableParty(),
-  formFactor: FormFactor = "till",
+  smallScreen = false,
 ) {
   const server = draftServer();
   server.bills.add("bill-table");
@@ -962,10 +963,10 @@ async function mountedTable(
     server.bills.add(initialParty.openingBillId);
   const el = await mounted(
     {
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "till-dev", name: "Till 1", formFactor }),
+        .mockResolvedValue({ deviceId: "till-dev", name: "Till 1", formFactor: "pos" }),
       getTablesState: vi.fn().mockResolvedValue([tableRow(initialParty)]),
       getTabLines: vi.fn().mockResolvedValue({ revision: 0, lines: [] }),
       getPartyBills: floorPartyBills(),
@@ -982,14 +983,15 @@ async function mountedTable(
       ...overrides,
     },
     false,
+    true,
+    smallScreen,
   );
-  if (formFactor === "till") {
+  if (!smallScreen) {
     emit(counter(el), "floor-refresh", {});
     await flush(el);
   }
   expect(api.getTablesState).toHaveBeenCalled();
-  const source =
-    formFactor === "till" ? counter(el) : el.shadowRoot!.querySelector("till-floor-screen")!;
+  const source = !smallScreen ? counter(el) : el.shadowRoot!.querySelector("till-floor-screen")!;
   emit(source, "open-table", { tableId: "table-four", seated: true });
   await flush(el);
   expect(tableScreen(el)).not.toBeNull();
@@ -1452,7 +1454,7 @@ it("opens the Waiting note from its real row action and returns focus after Canc
       getTill: vi.fn().mockResolvedValue({
         ...till,
         capabilities: ["take-orders"],
-        formFactor: "till",
+        formFactor: "pos",
       }),
       listCounterWaiting: vi.fn().mockResolvedValue([{ ...waitingOrder, zoneId: "zone-counter" }]),
       getKitchenNote: vi.fn().mockResolvedValue(waitingSnapshot),
@@ -1931,67 +1933,64 @@ it("does not pay a basket replaced just after its dirty note was saved", async (
   expect(api.recordSale).not.toHaveBeenCalled();
 });
 
-it.each(["phone-portrait", "tablet-landscape"] as const)(
-  "keeps a note-only round across %s Floor, Order and Back/Forward while an old read waits",
-  async (formFactor) => {
-    const { el, server } = await mountedTable(
-      {
-        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["zone-counter"])),
-        getTill: vi.fn().mockResolvedValue({
-          ...till,
-          formFactor,
-          capabilities: ["print-receipt", "take-orders"],
-        }),
-      },
-      tableParty(),
-      formFactor,
-    );
-    const store = tableScreen(el).draftStore;
-    expect(store).toBeDefined();
-    await editTable(el, "Together");
-    expect(api.setKitchenNote).toHaveBeenCalledExactlyOnceWith(
-      { partyId: "party-table" },
-      {
-        submissionId: expect.any(String),
-        expectedPartyRevision: 3,
-        expectedNoteRevision: 2,
-        note: "Together",
-      },
-    );
-    const late = deferred<TableState[]>();
-    vi.mocked(api.getTablesState).mockReturnValueOnce(late.promise);
-    await userEvent.click(orderBackButton(tableScreen(el)));
-    await flush(el);
-    expect(location.pathname).toBe("/pos/tabs/floor/zone/zone-counter");
-    const toOrder = new Promise<void>((done) =>
-      window.addEventListener("popstate", () => done(), { once: true }),
-    );
-    history.back();
-    await toOrder;
-    await flush(el);
-    expect(location.pathname).toBe("/pos/tabs/order");
-    const forward = new Promise<void>((done) =>
-      window.addEventListener("popstate", () => done(), { once: true }),
-    );
-    history.forward();
-    await forward;
-    await flush(el);
-    expect(location.pathname).toBe("/pos/tabs/floor/zone/zone-counter");
-    const back = new Promise<void>((done) =>
-      window.addEventListener("popstate", () => done(), { once: true }),
-    );
-    history.back();
-    await back;
-    await flush(el);
-    late.resolve([tableRow(tableParty())]);
-    await flush(el);
-    expect(tableScreen(el).embedded).toBe(true);
-    expect(tableScreen(el).party?.id).toBe("party-table");
-    expect(tableScreen(el).party?.revision).toBe(4);
-    expect(tableScreen(el).kitchenNote).toBe("Together");
-    expect(tableScreen(el).kitchenNoteRevision).toBe(3);
-    expect(tableScreen(el).draftStore).toBe(store);
-    expect(server.saveDraft).not.toHaveBeenCalled();
-    expect(api.setKitchenNote).toHaveBeenCalledTimes(1);
-  },
-);
+it("keeps a note-only round across narrow POS Floor, Order and Back/Forward while an old read waits", async () => {
+  const { el, server } = await mountedTable(
+    {
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["zone-counter"])),
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        formFactor: "pos",
+        capabilities: ["print-receipt", "take-orders"],
+      }),
+    },
+    tableParty(),
+    true,
+  );
+  const store = tableScreen(el).draftStore;
+  expect(store).toBeDefined();
+  await editTable(el, "Together");
+  expect(api.setKitchenNote).toHaveBeenCalledExactlyOnceWith(
+    { partyId: "party-table" },
+    {
+      submissionId: expect.any(String),
+      expectedPartyRevision: 3,
+      expectedNoteRevision: 2,
+      note: "Together",
+    },
+  );
+  const late = deferred<TableState[]>();
+  vi.mocked(api.getTablesState).mockReturnValueOnce(late.promise);
+  await userEvent.click(orderBackButton(tableScreen(el)));
+  await flush(el);
+  expect(location.pathname).toBe("/pos/tabs/floor/zone/zone-counter");
+  const toOrder = new Promise<void>((done) =>
+    window.addEventListener("popstate", () => done(), { once: true }),
+  );
+  history.back();
+  await toOrder;
+  await flush(el);
+  expect(location.pathname).toBe("/pos/tabs/order");
+  const forward = new Promise<void>((done) =>
+    window.addEventListener("popstate", () => done(), { once: true }),
+  );
+  history.forward();
+  await forward;
+  await flush(el);
+  expect(location.pathname).toBe("/pos/tabs/floor/zone/zone-counter");
+  const back = new Promise<void>((done) =>
+    window.addEventListener("popstate", () => done(), { once: true }),
+  );
+  history.back();
+  await back;
+  await flush(el);
+  late.resolve([tableRow(tableParty())]);
+  await flush(el);
+  expect(tableScreen(el).embedded).toBe(true);
+  expect(tableScreen(el).party?.id).toBe("party-table");
+  expect(tableScreen(el).party?.revision).toBe(4);
+  expect(tableScreen(el).kitchenNote).toBe("Together");
+  expect(tableScreen(el).kitchenNoteRevision).toBe(3);
+  expect(tableScreen(el).draftStore).toBe(store);
+  expect(server.saveDraft).not.toHaveBeenCalled();
+  expect(api.setKitchenNote).toHaveBeenCalledTimes(1);
+});

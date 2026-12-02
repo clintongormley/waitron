@@ -74,7 +74,7 @@ for (const width of [390, 1280])
         const { el } = await mountApp(
           {
             readPartyAllergy: vi.fn().mockResolvedValue(view),
-            getTill: vi.fn().mockResolvedValue({ ...till("till"), locale: language }),
+            getTill: vi.fn().mockResolvedValue({ ...till("pos"), locale: language }),
           },
           undefined,
           theme,

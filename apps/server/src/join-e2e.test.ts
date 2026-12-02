@@ -168,7 +168,7 @@ async function shownAsk(app: Hono, venue: Venue, id: string): Promise<string> {
 }
 
 let profileCounter = 0;
-async function seedProfile(formFactor: "till" | "kds" | "phone-portrait"): Promise<string> {
+async function seedProfile(formFactor: "pos" | "kds"): Promise<string> {
   profileCounter += 1;
   const [row] = await seedDeviceProfiles(suite.db, {
     name: `Profile ${profileCounter}`,
@@ -190,7 +190,7 @@ describe("device join and accept, end to end (both surfaces, one window)", () =>
   it("open the window, knock, match the number, and the device is in", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountBoth(venue.cfg);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
 
     // 1. The admin opens the venue's pairing window (join-api route).
     const holdId = await openWindow(app, venue);
@@ -254,7 +254,7 @@ describe("device join and accept, end to end (both surfaces, one window)", () =>
     expect(await acceptRes.json()).toEqual({
       deviceId: joinId,
       name: "Bar till",
-      formFactor: "till",
+      formFactor: "pos",
     });
     expect(await pendingCount()).toBe(0);
 
@@ -269,7 +269,7 @@ describe("device join and accept, end to end (both surfaces, one window)", () =>
     expect(meRes.status).toBe(200);
     expect(await meRes.json()).toMatchObject({
       deviceId: joinId,
-      formFactor: "till",
+      formFactor: "pos",
       name: "Bar till",
       kitchenScreens: [],
     });
@@ -278,7 +278,7 @@ describe("device join and accept, end to end (both surfaces, one window)", () =>
   it("a wrong number denies, and the device is told to ask again", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountBoth(venue.cfg);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
 
     const { joinId, verificationNumber, jar } = await knock(app, "Bar till");
@@ -514,7 +514,7 @@ describe("a deleted device comes back as the same device", () => {
     const venue = await setupVenue(suite.db);
     const mode = createPairingMode({ now: () => Date.now() });
     const app = mountBoth(venue.cfg, mode);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
     const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     await disable(app, venue, deviceId);
@@ -635,7 +635,7 @@ describe("a deleted device comes back as the same device", () => {
   it("knocks as itself, is listed as returning, and Pair enables the same row with its settings", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountBoth(venue.cfg);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
     const { deviceId, jar: oldJar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     await setMadeHere(suite.db, deviceId, [venue.defaultStationId]);
@@ -683,7 +683,7 @@ describe("a deleted device comes back as the same device", () => {
 
     const accepted = await pair(app, venue, holdId, back, { name: "Bar till", profileId });
     expect(accepted.status).toBe(200);
-    expect(await accepted.json()).toEqual({ deviceId, name: "Bar till", formFactor: "till" });
+    expect(await accepted.json()).toEqual({ deviceId, name: "Bar till", formFactor: "pos" });
     expect(await deviceCount()).toBe(before);
     expect(await pendingCount()).toBe(0);
     expect((await deviceRow(deviceId)).active).toBe(true);
@@ -713,7 +713,7 @@ describe("a deleted device comes back as the same device", () => {
   it("ends the shift sessions the device had open when it was disabled", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountBoth(venue.cfg);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
     const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const [person] = await seedPersons(suite.db, {
@@ -748,7 +748,7 @@ describe("a deleted device comes back as the same device", () => {
   it("Delete ends every shift session open on the device at once, and no other device's", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountBoth(venue.cfg);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
     const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const other = await addDevice(app, venue, holdId, "Terrace till", profileId);
@@ -785,7 +785,7 @@ describe("a deleted device comes back as the same device", () => {
   it("Enable ends a session left open on a device turned off outside the Disable route", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountBoth(venue.cfg);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
     const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const [cookie] = await signedInOn([{ deviceId, jar }]);
@@ -805,7 +805,7 @@ describe("a deleted device comes back as the same device", () => {
   it("a sign-in that Delete overtook is refused, and opens no session", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
     const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const [person] = await seedPersons(suite.db, {
@@ -828,7 +828,7 @@ describe("a deleted device comes back as the same device", () => {
   it("a sign-in that Delete and then Add both overtook is refused, and opens no session", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
     const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const [person] = await seedPersons(suite.db, {
@@ -865,7 +865,7 @@ describe("a deleted device comes back as the same device", () => {
   ] as const)("refuses a PIN sign-in overtaken by reassignment from %s to %s", async (from, to) => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);
-    const profiles = { till: await seedProfile("till"), kds: await seedProfile("kds") };
+    const profiles = { till: await seedProfile("pos"), kds: await seedProfile("kds") };
     await withTransaction(suite.db, (tx) =>
       offerOnProfile(tx, profiles.kds, stationScreen(venue.defaultStationId)),
     );
@@ -942,7 +942,7 @@ describe("a deleted device comes back as the same device", () => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);
     const kitchenId = await seedProfile("kds");
-    const tillId = await seedProfile("till");
+    const tillId = await seedProfile("pos");
     await withTransaction(suite.db, (tx) =>
       offerOnProfile(tx, kitchenId, stationScreen(venue.defaultStationId)),
     );
@@ -971,8 +971,8 @@ describe("a deleted device comes back as the same device", () => {
   it("a sign-in overtaken by a move onto another till profile still signs in", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);
-    const profileId = await seedProfile("till");
-    const otherTillId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
+    const otherTillId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
     const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const [person] = await seedPersons(suite.db, {
@@ -996,8 +996,8 @@ describe("a deleted device comes back as the same device", () => {
   it("a sign-in overtaken by a move onto a till profile that does not admit the person is refused, and opens no session", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);
-    const profileId = await seedProfile("till");
-    const managersOnly = await seedProfile("till");
+    const profileId = await seedProfile("pos");
+    const managersOnly = await seedProfile("pos");
     await suite.db
       .delete(deviceProfileAdmissionRoles)
       .where(eq(deviceProfileAdmissionRoles.deviceProfileId, managersOnly));
@@ -1026,8 +1026,8 @@ describe("a deleted device comes back as the same device", () => {
   it("a sign-in overtaken by the till's own switch to a profile that does not admit the person is refused, and opens no session", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);
-    const profileId = await seedProfile("till");
-    const managersOnly = await seedProfile("till");
+    const profileId = await seedProfile("pos");
+    const managersOnly = await seedProfile("pos");
     await suite.db
       .delete(deviceProfileAdmissionRoles)
       .where(eq(deviceProfileAdmissionRoles.deviceProfileId, managersOnly));
@@ -1086,7 +1086,7 @@ describe("a deleted device comes back as the same device", () => {
   it("a deleted device returns with the same identity and a new proof, while the old cookie stays refused", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountWithSignIn(venue);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
     const { deviceId, jar: oldJar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const [person] = await seedPersons(suite.db, {
@@ -1137,7 +1137,7 @@ describe("a deleted device comes back as the same device", () => {
   it("a cookie naming an active device joins as a new device and leaves that device working", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountBoth(venue.cfg);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
     const { deviceId, jar } = await addDevice(app, venue, holdId, "Bar till", profileId);
     const stored = await deviceRow(deviceId);
@@ -1511,7 +1511,7 @@ describe("a deleted device comes back as the same device", () => {
   it("a profile an active device holds is still refused 409 device_profile.in_use", async () => {
     const venue = await setupVenue(suite.db);
     const app = mountBoth(venue.cfg);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const holdId = await openWindow(app, venue);
     await addDevice(app, venue, holdId, "Bar till", profileId);
 
@@ -1533,7 +1533,7 @@ describe("a deleted device comes back as the same device", () => {
     expect(await pendingCount()).toBe(1);
     expect(await deviceRow(deviceId)).toMatchObject({ active: false, deviceProfileId: profileId });
 
-    const live = await seedProfile("till");
+    const live = await seedProfile("pos");
     const retried = await send(
       app,
       "POST",
@@ -1572,8 +1572,8 @@ describe("a deleted device comes back as the same device", () => {
         },
       ])
       .returning({ id: printers.id });
-    const oldProfile = await seedProfile("till");
-    const newProfile = await seedProfile("till");
+    const oldProfile = await seedProfile("pos");
+    const newProfile = await seedProfile("pos");
     await setPrinterListsForTest(suite.db, oldProfile, {
       receipt: { ids: [oldPrinter!.id], defaultId: null },
     });

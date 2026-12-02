@@ -44,7 +44,7 @@ useVenueDb({
       const zone = await createServiceZone(tx, { name: "Interior", departmentId: department.id });
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Zoned till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [...BASIC_ACTIONS, "open-cash-drawer", "take-cash"],
       });
       const [policy] = await tx

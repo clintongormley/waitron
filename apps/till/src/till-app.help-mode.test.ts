@@ -28,7 +28,7 @@ const counterTill = {
   courses: [],
   cardProvider: "none" as const,
   tipsEnabled: false,
-  formFactor: "till" as const,
+  formFactor: "pos" as const,
   capabilities: [],
   inactivityTimeoutSeconds: null,
   nodeId: "n1",
@@ -68,7 +68,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDevDevices: vi.fn().mockRejectedValue({ code: "server.internal", status: 404 }),
     getDeviceIdentity: vi
       .fn()
-      .mockResolvedValue({ deviceId: "till-dev", name: "Till 1", formFactor: "till" }),
+      .mockResolvedValue({ deviceId: "till-dev", name: "Till 1", formFactor: "pos" }),
     reportBattery: vi.fn().mockResolvedValue(undefined),
     listStaff: vi.fn().mockResolvedValue([]),
     getLocales: vi.fn().mockResolvedValue({
@@ -230,7 +230,7 @@ it("a profile switch keeps help on", async () => {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
       profileId: "counter",
       approvedProfiles: [
         { id: "counter", name: "Counter" },

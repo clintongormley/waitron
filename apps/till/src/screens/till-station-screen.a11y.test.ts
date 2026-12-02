@@ -155,7 +155,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     listStations: vi.fn().mockResolvedValue(stations),
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "dev-1",
-      formFactor: "till",
+      formFactor: "pos",
       name: "Till",
       kitchenScreens: [
         {
@@ -343,7 +343,7 @@ describe.each(["light", "dark"] as const)("till-station-screen a11y (%s theme)",
         api: stubApi({
           getDeviceIdentity: vi.fn().mockResolvedValue({
             deviceId: "dev-1",
-            formFactor: "till",
+            formFactor: "pos",
             name: "Till 1",
             kitchenScreens: [{ kind: "station", zones: null, ...screen }],
           }),

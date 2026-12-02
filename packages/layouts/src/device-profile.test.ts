@@ -82,7 +82,7 @@ describe("validateCapabilities on a shared display", () => {
   });
 
   it("accepts the same ordering and payment actions on a named-login form factor", () => {
-    expect(validateCapabilities(["take-orders", "take-cash", "open-cash-drawer"], "till")).toEqual([
+    expect(validateCapabilities(["take-orders", "take-cash", "open-cash-drawer"], "pos")).toEqual([
       "take-orders",
       "take-cash",
       "open-cash-drawer",
@@ -92,14 +92,14 @@ describe("validateCapabilities on a shared display", () => {
 
 describe("profileAllows", () => {
   it("allows a named-login profile exactly the actions it lists", () => {
-    const profile = { formFactor: "till", capabilities: ["take-orders", "show-station"] } as const;
+    const profile = { formFactor: "pos", capabilities: ["take-orders", "show-station"] } as const;
     expect(profileAllows(profile, "take-orders")).toBe(true);
     expect(profileAllows(profile, "prepare-orders")).toBe(false);
   });
 
   it("does not read a screen as permission for the action on it", () => {
     const viewOnly = {
-      formFactor: "tablet-landscape",
+      formFactor: "pos",
       capabilities: ["show-station", "show-expo"],
     } as const;
     expect(profileAllows(viewOnly, "prepare-orders")).toBe(false);
@@ -125,8 +125,8 @@ describe("profileAllows", () => {
 
   it("derives the shared display from the kds form factor alone", () => {
     expect(isSharedDisplay("kds")).toBe(true);
-    for (const ff of ["till", "phone-portrait", "tablet-landscape"] as const)
-      expect(isSharedDisplay(ff)).toBe(false);
+    for (const formFactor of ["pos", "till", "phone-portrait", "tablet-landscape"] as const)
+      expect(isSharedDisplay(formFactor)).toBe(false);
   });
 });
 
@@ -194,7 +194,9 @@ describe("validateInactivityTimeout", () => {
 
 describe("DEFAULT_PROFILE_CAPABILITIES", () => {
   it("uses the current Counter permissions for POS defaults", () => {
-    expect(DEFAULT_PROFILE_CAPABILITIES.pos).toEqual(DEFAULT_PROFILE_CAPABILITIES.till);
+    expect(
+      DEFAULT_DEVICE_PROFILES.find(({ starter }) => starter === "counter")?.capabilities,
+    ).toEqual(DEFAULT_PROFILE_CAPABILITIES.pos);
   });
 
   it("covers every form factor with only known flags", () => {
@@ -204,8 +206,9 @@ describe("DEFAULT_PROFILE_CAPABILITIES", () => {
       for (const c of caps) expect(CAPABILITY_FLAGS).toContain(c);
     }
   });
-  it("gives the till the reader + drawer + receipt + screen + cash defaults and the kds act-as-kds", () => {
-    expect(DEFAULT_PROFILE_CAPABILITIES.till).toEqual([
+  it("gives POS the reader + drawer + receipt + screen + cash defaults and the kds act-as-kds", () => {
+    expect(DEFAULT_PROFILE_CAPABILITIES.till).toEqual(DEFAULT_PROFILE_CAPABILITIES.pos);
+    expect(DEFAULT_PROFILE_CAPABILITIES.pos).toEqual([
       "integrated-card-payment",
       "open-cash-drawer",
       "print-receipt",
@@ -226,7 +229,7 @@ describe("DEFAULT_PROFILE_CAPABILITIES", () => {
       "take-orders",
       "hand-over-orders",
     ]);
-    expect(DEFAULT_PROFILE_CAPABILITIES["phone-portrait"]).toEqual([
+    const waiterCapabilities = [
       "take-orders",
       "take-cash",
       "integrated-card-payment",
@@ -235,14 +238,18 @@ describe("DEFAULT_PROFILE_CAPABILITIES", () => {
       "prepare-orders",
       "hand-over-orders",
       "clock-in",
-    ]);
+    ];
+    expect(DEFAULT_PROFILE_CAPABILITIES["phone-portrait"]).toEqual(waiterCapabilities);
+    expect(
+      DEFAULT_DEVICE_PROFILES.find(({ starter }) => starter === "waiter")?.capabilities,
+    ).toEqual(waiterCapabilities);
     expect(DEFAULT_PROFILE_CAPABILITIES["tablet-landscape"]).toEqual([]);
     expect(validateCapabilities(["take-cash"])).toEqual(["take-cash"]);
   });
 });
 
 describe("clock-in profile action", () => {
-  it.each(["till", "phone-portrait", "tablet-landscape"] as const)(
+  it.each(["pos"] as const)(
     "accepts clock-in on %s without making it a starting screen",
     (formFactor) => {
       expect(validateCapabilities(["clock-in"], formFactor)).toEqual(["clock-in"]);
@@ -271,7 +278,7 @@ describe("clock-in profile action", () => {
 
 describe("DEFAULT_PROFILE_CAPABILITIES and running the pass", () => {
   it("lets the default till run the pass, and gives the default kitchen display the levers but not the pass", () => {
-    expect(DEFAULT_PROFILE_CAPABILITIES.till).toContain("run-the-pass");
+    expect(DEFAULT_PROFILE_CAPABILITIES.pos).toContain("run-the-pass");
     expect(DEFAULT_PROFILE_CAPABILITIES.kds).toEqual([
       "act-as-kds",
       "prepare-orders",
@@ -324,7 +331,7 @@ describe("close-deferred profile action", () => {
   });
 
   it("is accepted on a till and refused on a shared display", () => {
-    expect(validateCapabilities(["close-deferred"], "till")).toEqual(["close-deferred"]);
+    expect(validateCapabilities(["close-deferred"], "pos")).toEqual(["close-deferred"]);
     expect(() => validateCapabilities(["close-deferred"], "kds")).toThrow(
       expect.objectContaining({
         code: "device_profile.invalid",
@@ -332,7 +339,7 @@ describe("close-deferred profile action", () => {
       }),
     );
     expect(
-      profileAllows({ formFactor: "till", capabilities: ["close-deferred"] }, "close-deferred"),
+      profileAllows({ formFactor: "pos", capabilities: ["close-deferred"] }, "close-deferred"),
     ).toBe(true);
     expect(
       profileAllows({ formFactor: "kds", capabilities: ["close-deferred"] }, "close-deferred"),

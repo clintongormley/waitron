@@ -267,7 +267,7 @@ async function till(
   tillCounter += 1;
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Till profile ${tillCounter}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities,
   });
   const device = await enrolDeviceForTest(suite.db, v.cfg, {

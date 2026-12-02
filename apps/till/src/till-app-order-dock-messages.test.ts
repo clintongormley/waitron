@@ -122,9 +122,10 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
     await page.viewport(width, height);
     try {
       const { el, host } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+        getTill: vi.fn().mockResolvedValue(till),
         readCurrentOrders: vi.fn(async () => structuredClone(orders)),
         markServed: vi.fn().mockResolvedValue({ revision: 4 }),
+        smallScreen: formFactor === "phone-portrait",
       });
       asPage(host, el);
       const order = await openPartyTable(el);
@@ -210,8 +211,9 @@ describe("the table order top bar", () => {
       await page.viewport(width, width === 390 ? 844 : 800);
       try {
         const { el, host } = await mountApp({
-          getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+          getTill: vi.fn().mockResolvedValue(till),
           getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["bar"], ["z1"])),
+          smallScreen: formFactor === "phone-portrait",
         });
         asPage(host, el);
         const floorScreen = await toFloor(el);
@@ -257,9 +259,10 @@ it("A1211 at 390x844 with the draft bar, the Undo bar and the Served message up,
   await page.viewport(390, 844);
   try {
     const { el, host } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
       readCurrentOrders: vi.fn(async () => structuredClone(orders)),
       markServed: vi.fn().mockResolvedValue({ revision: 4 }),
+      smallScreen: true,
     });
     asPage(host, el);
     const order = await openPartyTable(el);
@@ -331,11 +334,12 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await page.viewport(width, 390);
     font = await loadPhoneFont();
     const { el, host } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
       readCurrentOrders: vi.fn(async () => sentRows(16)),
+      smallScreen: true,
     });
     el.style.setProperty("--wt-font-family", PHONE_FONT);
     const order = await openPartyTable(el);
@@ -572,11 +576,12 @@ describe("on a phone held upright, the foot keeps Menu, Pay and Send on one row"
     await page.viewport(390, 844);
     font = await loadPhoneFont();
     const { el, host } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "phone-portrait" }),
+        .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
       readCurrentOrders: vi.fn(async () => structuredClone(orders)),
+      smallScreen: true,
     });
     asPage(host, el);
     el.style.setProperty("--wt-font-family", PHONE_FONT);
@@ -692,8 +697,9 @@ describe("the order's dock reaches the window's edges", () => {
   it("shows Back when a handheld opens an order with twelve sent dishes", async () => {
     await page.viewport(390, 844);
     const { el, host } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
       readCurrentOrders: vi.fn(async () => sentRows(12)),
+      smallScreen: true,
     });
     asPage(host, el);
     const order = await openPartyTable(el);
@@ -705,7 +711,7 @@ describe("the order's dock reaches the window's edges", () => {
   it("keeps the menu search available while staff read the end of a long till order", async () => {
     await page.viewport(1280, 800);
     const { el, host } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "till" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
       readCurrentOrders: vi.fn(async () => sentRows(30)),
     });
     asPage(host, el);
@@ -732,8 +738,9 @@ describe("the order's dock reaches the window's edges", () => {
     const current = sentRows(12);
     current.groups[0]!.rows[0]!.note = "Please keep the dressing on the side. ".repeat(28);
     const { el, host } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
       readCurrentOrders: vi.fn(async () => current),
+      smallScreen: true,
     });
     asPage(host, el);
     const order = await openPartyTable(el);
@@ -763,8 +770,9 @@ describe("the order's dock reaches the window's edges", () => {
     async (width, height, formFactor) => {
       await page.viewport(width, height);
       const { el, host } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+        getTill: vi.fn().mockResolvedValue(till),
         readCurrentOrders: vi.fn(async () => sentRows(30)),
+        smallScreen: formFactor === "phone-portrait",
       });
       asPage(host, el);
       const order = await openPartyTable(el);
@@ -880,11 +888,12 @@ describe("the order's last dish scrolls clear of its dock", () => {
       await page.viewport(width, height);
       font = await loadPhoneFont();
       const { el, host } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+        getTill: vi.fn().mockResolvedValue(till),
         readCurrentOrders: vi.fn(async () => ({
           ...structuredClone(orders),
           groups: kind === "sent" ? structuredClone(orders.groups) : [],
         })),
+        smallScreen: formFactor === "phone-portrait",
       });
       asPage(host, el);
       el.style.setProperty("--wt-font-family", PHONE_FONT);
@@ -972,10 +981,11 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
       await page.viewport(width, height);
       font = await loadPhoneFont();
       const { el, host } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
         readCurrentOrders: vi.fn(async () =>
           start === "reading" ? sentRows(16) : { ...structuredClone(orders), groups: [] },
         ),
+        smallScreen: true,
       });
       asPage(host, el);
       el.style.setProperty("--wt-font-family", PHONE_FONT);

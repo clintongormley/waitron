@@ -57,7 +57,7 @@ async function fixture() {
     return { grill, bar, terraceWine: { zoneId: terrace.id, offers } };
   });
   const [profile] = await inTx(v, (tx) =>
-    seedDeviceProfiles(tx, { name: "Plain till", formFactor: "till", capabilities: [] }),
+    seedDeviceProfiles(tx, { name: "Plain till", formFactor: "pos", capabilities: [] }),
   );
   const joined = await enrolDeviceForTest(suite.db, v.cfg, {
     name: "Till",

@@ -585,7 +585,7 @@ describe("a profile's printer lists and each device's current printers", () => {
   it("deletes a profile together with its printer lists", async () => {
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: "Deletable",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     });
     const lonely = await seedPrinter("Listed only");

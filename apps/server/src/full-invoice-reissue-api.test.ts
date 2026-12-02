@@ -90,7 +90,7 @@ async function tillOn(
   const profileId = await withTransaction(db, async (tx) => {
     const [profile] = await seedDeviceProfiles(tx, {
       name,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [...actions],
     });
     if (zoned) {

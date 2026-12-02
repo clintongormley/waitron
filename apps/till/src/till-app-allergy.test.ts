@@ -823,17 +823,17 @@ describe("A669 live table editor", () => {
     }
   });
 
-  it.each(["till", "tablet-landscape"] as const)(
-    "binds the authoritative heading in the %s layout",
-    async (formFactor) => {
-      const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(till(formFactor)) });
+  it.each([false, true])(
+    "binds the authoritative heading on a POS device (small screen %s)",
+    async (smallScreen) => {
+      const { el } = await mountApp({}, undefined, undefined, smallScreen);
       const screen = await openTable(el);
       await vi.waitFor(() =>
         expect(screen.shadowRoot!.querySelector("[data-allergy-heading]")?.textContent).toContain(
           "No allergies",
         ),
       );
-      expect(screen.hasAttribute("embedded")).toBe(formFactor === "tablet-landscape");
+      expect(screen.hasAttribute("embedded")).toBe(smallScreen);
     },
   );
 
@@ -1081,54 +1081,45 @@ describe("A669 live table editor", () => {
     expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
   });
 
-  it.each(["till", "tablet-landscape"] as const)(
-    "keeps the allergy summary editor over the order and, closed at phone width, hands focus to the menu sheet over Change on a %s",
-    async (formFactor) => {
-      await page.viewport(1280, 900);
-      try {
-        const { el } = await mountApp({
-          getTill: vi.fn().mockResolvedValue(till(formFactor)),
-          getDeviceIdentity: vi
-            .fn()
-            .mockResolvedValue({ deviceId: "device-1", name: "Device 1", formFactor }),
-        });
-        const screen = await openTable(el);
-        const root = screen.shadowRoot!;
-        await vi.waitFor(() => expect(screen.allergyView?.snapshot.answer).toBe("none"));
-        const change = root.querySelector<HTMLElement>("[data-allergy-change]")!;
-        await userEvent.click(change);
-        await vi.waitFor(() => expect(dialog(el)?.mode).toBe("edit"));
-        const editor = dialog(el)!.shadowRoot!.querySelector("wt-dialog")!;
-        const bounds = () => editor.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
-        const paneLeft = () =>
-          root.querySelector("[data-draft-pane]")!.getBoundingClientRect().left;
-        await expect.poll(paneLeft).toBeGreaterThan(0);
-        await expect.poll(() => Math.round(bounds().left)).toBe(Math.round(paneLeft()));
-        expect(bounds().right).toBe(innerWidth);
-        expect(bounds().top).toBe(0);
-        const store = screen.draftStore;
-        await page.viewport(820, 1180);
-        await expect.poll(() => Math.round(bounds().left - paneLeft())).toBe(0);
-        await page.viewport(390, 844);
-        await expect.poll(() => [bounds().left, bounds().right]).toEqual([0, 390]);
-        expect(tableOrder(el)).toBe(screen);
-        expect(screen.draftStore).toBe(store);
+  it("keeps the allergy summary editor over the order and, closed at phone width, hands focus to the menu sheet over Change on wide POS", async () => {
+    await page.viewport(1280, 900);
+    try {
+      const { el } = await mountApp();
+      const screen = await openTable(el);
+      const root = screen.shadowRoot!;
+      await vi.waitFor(() => expect(screen.allergyView?.snapshot.answer).toBe("none"));
+      const change = root.querySelector<HTMLElement>("[data-allergy-change]")!;
+      await userEvent.click(change);
+      await vi.waitFor(() => expect(dialog(el)?.mode).toBe("edit"));
+      const editor = dialog(el)!.shadowRoot!.querySelector("wt-dialog")!;
+      const bounds = () => editor.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+      const paneLeft = () => root.querySelector("[data-draft-pane]")!.getBoundingClientRect().left;
+      await expect.poll(paneLeft).toBeGreaterThan(0);
+      await expect.poll(() => Math.round(bounds().left)).toBe(Math.round(paneLeft()));
+      expect(bounds().right).toBe(innerWidth);
+      expect(bounds().top).toBe(0);
+      const store = screen.draftStore;
+      await page.viewport(820, 1180);
+      await expect.poll(() => Math.round(bounds().left - paneLeft())).toBe(0);
+      await page.viewport(390, 844);
+      await expect.poll(() => [bounds().left, bounds().right]).toEqual([0, 390]);
+      expect(tableOrder(el)).toBe(screen);
+      expect(screen.draftStore).toBe(store);
 
-        const closed = new Promise<void>((resolve) =>
-          editor.addEventListener("wt-close", () => resolve(), { once: true }),
-        );
-        const bar = dialog(el)!.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!;
-        expect(bar.querySelector(".back-label")?.textContent).toBe("Table 4");
-        await userEvent.click(bar.querySelector("wt-button")!.shadowRoot!.querySelector("button")!);
-        await closed;
-        await el.updateComplete;
-        expect(dialog(el)).toBeNull();
-        expect(root.activeElement).toBe(root.querySelector("[data-menu-sheet]"));
-      } finally {
-        await page.viewport(1280, 900);
-      }
-    },
-  );
+      const closed = new Promise<void>((resolve) =>
+        editor.addEventListener("wt-close", () => resolve(), { once: true }),
+      );
+      const bar = dialog(el)!.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!;
+      expect(bar.querySelector(".back-label")?.textContent).toBe("Table 4");
+      await userEvent.click(bar.querySelector("wt-button")!.shadowRoot!.querySelector("button")!);
+      await closed;
+      await el.updateComplete;
+      expect(dialog(el)).toBeNull();
+      expect(root.activeElement).toBe(root.querySelector("[data-menu-sheet]"));
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
 
   it("opens Change as an editor and saves an explicit answer with the reviewed revision", async () => {
     const { el } = await mountApp();
@@ -1504,17 +1495,22 @@ describe("a floor read started before the metadata re-read and answering after i
     const viewport = { width: innerWidth, height: innerHeight };
     onTestFinished(() => page.viewport(viewport.width, viewport.height));
     await page.viewport(1280, 900);
-    const formFactor = "phone-portrait" as const;
+    const formFactor = "pos" as const;
     const getTablesState = vi.fn().mockResolvedValue([table4, table7]);
-    const { el } = await mountApp({
-      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
-      getTill: vi.fn().mockResolvedValue(till(formFactor)),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "device-1", name: "Device 1", formFactor }),
-      getTablesState,
-      ...newerParty,
-    });
+    const { el } = await mountApp(
+      {
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
+        getTill: vi.fn().mockResolvedValue(till(formFactor)),
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValue({ deviceId: "device-1", name: "Device 1", formFactor }),
+        getTablesState,
+        ...newerParty,
+      },
+      undefined,
+      undefined,
+      true,
+    );
     const sevenOnBar = () =>
       el
         .shadowRoot!.querySelector("till-shell")!

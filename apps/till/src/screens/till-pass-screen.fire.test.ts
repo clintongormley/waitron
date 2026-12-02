@@ -56,7 +56,7 @@ const deviceBoard = (board: PassBoard = toFireBoard()): DevicePassBoard => ({
 function identity(kind: "pass" | "pass_monitor" | null): DeviceIdentity {
   return {
     deviceId: "dev-1",
-    formFactor: "till",
+    formFactor: "pos",
     name: "Till 1",
     kitchenScreens:
       kind === null
@@ -714,7 +714,7 @@ describe("A773 pass screen: a refusal line after a press low in a long column", 
     props: Partial<TillPassScreen>,
   ): Promise<{ el: TillPassScreen; within: HTMLElement }> {
     const { el: shell } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       loadLocales: async () => [{ code: "en-GB", label: "English" }],
     });
     const el = document.createElement("till-pass-screen") as TillPassScreen;

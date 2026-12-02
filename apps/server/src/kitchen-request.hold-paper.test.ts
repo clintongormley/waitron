@@ -1364,7 +1364,7 @@ describe("A773 hold paper: cancels of a whole dish, and released work", () => {
   it("keeping the charge on a burger made here tells a waiting Fryer of its Requested chips in a held group whose HOLD printed elsewhere", async () => {
     const venue = await fresh();
     const [profile] = await withTransaction(db, (tx) =>
-      seedDeviceProfiles(tx, { name: "Grill till", formFactor: "till", capabilities: [] }),
+      seedDeviceProfiles(tx, { name: "Grill till", formFactor: "pos", capabilities: [] }),
     );
     const here = await enrolDeviceForTest(db, venue.cfg, {
       name: "Grill till",

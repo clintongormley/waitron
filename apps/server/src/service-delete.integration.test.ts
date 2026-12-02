@@ -318,7 +318,7 @@ describe("real module floor deletion", () => {
     const f = await target();
     const profileId = await run(
       async (tx) =>
-        (await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "till" }))[0]!.id,
+        (await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "pos" }))[0]!.id,
     );
     const layout = await run((tx) => defaultLayout(tx, f.zoneId));
     const service = core().floorDeletion;
@@ -540,7 +540,7 @@ describe("mounted authenticated service deletion races", () => {
         kind === "profile"
           ? await run(
               async (tx) =>
-                (await seedDeviceProfiles(tx, { name: "Queued profile", formFactor: "till" }))[0]!
+                (await seedDeviceProfiles(tx, { name: "Queued profile", formFactor: "pos" }))[0]!
                   .id,
             )
           : "";
@@ -600,7 +600,7 @@ describe("mounted authenticated service deletion races", () => {
                 if (kind === "transfer") {
                   const [receiving] = await seedDeviceProfiles(tx, {
                     name: "Receiving desk",
-                    formFactor: "till",
+                    formFactor: "pos",
                   });
                   await setProfileServiceScope(tx, receiving!.id, {
                     departmentId: f.departmentId,
@@ -719,7 +719,7 @@ describe("mounted authenticated service deletion races", () => {
     const { request } = await mounted();
     const profileId = await run(
       async (tx) =>
-        (await seedDeviceProfiles(tx, { name: "Stale profile", formFactor: "till" }))[0]!.id,
+        (await seedDeviceProfiles(tx, { name: "Stale profile", formFactor: "pos" }))[0]!.id,
     );
     const tabId = randomUUID();
     await parkOrder({ db: venue.db }, venue.cfg, {

@@ -321,7 +321,7 @@ async function createNetworkPrinter(
 
 it("adds receipt and office printers to the selected profile lists without replacing defaults", async () => {
   const [till, kitchen] = await seedDeviceProfiles(suite.db, [
-    { name: "Counter", formFactor: "till" },
+    { name: "Counter", formFactor: "pos" },
     { name: "Kitchen", formFactor: "kds" },
   ]);
   const app = mountApp();

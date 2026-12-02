@@ -297,7 +297,7 @@ describe("permanent station deletion", () => {
       expect(await snapshot(v)).toEqual(before);
     },
   );
-  it.each(["phone-portrait", "kds"] as const)(
+  it.each(["pos", "kds"] as const)(
     "lists a saved station on a %s profile when the device uses the station",
     async (formFactor) => {
       const { v, id } = await fixture();

@@ -152,7 +152,7 @@ async function seedVenueWithStaff(): Promise<Venue> {
 async function seedDevice(): Promise<string> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: nextName("Perfil caja"),
-    formFactor: "till",
+    formFactor: "pos",
   });
   const { deviceId } = await seedDeviceRow(suite.db, {
     label: nextName("Registro"),
@@ -681,7 +681,7 @@ describe("device and profile readers", () => {
     const [counter, terrace] = await seedReaders("Barra", "Terraza");
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: nextName("Perfil lectores"),
-      formFactor: "till",
+      formFactor: "pos",
     });
     const path = `/management-api/payments/device-profiles/${profile!.id}/readers`;
     const opts = { cookie: venue.managerCookie };
@@ -718,7 +718,7 @@ describe("device and profile readers", () => {
     const app = mountApp(venue);
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: nextName("Perfil lectores"),
-      formFactor: "till",
+      formFactor: "pos",
     });
     const opts = { cookie: venue.managerCookie };
     const unknownReader = randomUUID();
@@ -842,7 +842,7 @@ describe("readers — lifecycle and screens", () => {
     ]);
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: "Shared tills",
-      formFactor: "till",
+      formFactor: "pos",
     });
     await suite.db
       .update(deviceProfiles)

@@ -1405,7 +1405,7 @@ describe("dashboard-app", () => {
     id: "dp1",
     name: "Front counter",
     capabilities: [],
-    formFactor: "till",
+    formFactor: "pos",
     inactivityTimeoutSeconds: null,
     receiptPrinterIds: [],
     paymentSlipPrinterIds: [],

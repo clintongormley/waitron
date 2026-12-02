@@ -62,7 +62,7 @@ function mountApp(pinThrottle?: PinThrottle): Hono {
 async function tillCookie(): Promise<string> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Profile ${randomUUID()}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [],
   });
   const device = await enrolDeviceForTest(suite.db, v.cfg, {

@@ -508,7 +508,7 @@ describe("attendance state ownership", () => {
         .mockResolvedValue({ released: false, release: vi.fn().mockResolvedValue(undefined) }),
     };
     const activity = new SessionActivity({ wakeLock });
-    activity.configure({ loggedIn: true, kind: "handheld", timeoutSeconds: 30, onIdle: idle });
+    activity.configure({ loggedIn: true, kind: "pos", timeoutSeconds: 30, onIdle: idle });
     await activity.start();
     try {
       const f = await fixture();

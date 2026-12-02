@@ -18,9 +18,9 @@ it.each(["en-GB", "es-ES"])(
     expect(editor).toHaveProperty("profileSettingFields");
     const union = new Set<string>();
     for (const [formFactor, equipment] of [
-      ["till", "full"],
-      ["phone-portrait", "empty"],
-      ["tablet-landscape", "a4"],
+      ["pos", "full"],
+      ["pos", "empty"],
+      ["pos", "a4"],
       ["kds", "full"],
     ] as const) {
       const profile = {

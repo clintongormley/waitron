@@ -662,7 +662,7 @@ describe("station output status", () => {
       await kitchenScreenDevice(
         suite.db,
         {
-          deviceProfileId: await profile(suite.db, "till"),
+          deviceProfileId: await profile(suite.db, "pos"),
           label: "Till",
           tokenHash: "hash",
           lastSeenAt: "2026-10-02T17:05:00.000Z",
@@ -690,7 +690,7 @@ describe("passScreensDark", () => {
     kind: "pass" | "pass_monitor",
     options: {
       lastSeenAt?: string | null;
-      formFactor?: "kds" | "till";
+      formFactor?: "kds" | "pos";
       zoneIds?: string[] | null;
       label?: string;
     } = {},
@@ -843,7 +843,7 @@ describe("passScreensDark", () => {
   it("never lists a till with a pass screen", async () => {
     const f = await passFixture();
     await waitingItem(f.venue, f.grill, "2026-10-02T17:50:00.000Z");
-    await passDevice(f, "pass", { formFactor: "till" });
+    await passDevice(f, "pass", { formFactor: "pos" });
     expect(await read()).toEqual([]);
   });
 

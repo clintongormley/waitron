@@ -67,7 +67,7 @@ async function fixture() {
     await setProductCourse(tx, v.productId("Burger"), course.id);
     return course.id;
   });
-  const profile = async (formFactor: "kds" | "till", capabilities: readonly string[]) => {
+  const profile = async (formFactor: "kds" | "pos", capabilities: readonly string[]) => {
     const [row] = await seedDeviceProfiles(suite.db, {
       name: `Profile ${randomUUID()}`,
       formFactor,
@@ -313,7 +313,7 @@ describe("waiter cooking authority", () => {
           .update(workingOrderLines)
           .set({ groupId: null })
           .where(eq(workingOrderLines.id, line!.id));
-      const profile = await f.profile("till", ["take-orders"]);
+      const profile = await f.profile("pos", ["take-orders"]);
       const till = await f.device("Queued allergy till", profile, {});
       const cookie = await f.signIn(till.cookie);
       const revision = await revisionOf(f.v, held.partyId);
@@ -377,7 +377,7 @@ describe("waiter cooking authority", () => {
           .update(workingOrderLines)
           .set({ groupId: null })
           .where(eq(workingOrderLines.id, line!.id));
-      const profile = await f.profile("till", ["take-orders"]);
+      const profile = await f.profile("pos", ["take-orders"]);
       const till = await f.device("Allergy till", profile, {});
       const cookie = await f.signIn(till.cookie);
       const body = {
@@ -541,7 +541,7 @@ describe("a kitchen display's retained Ready actions", () => {
   it("refuses a till cookie on both device Ready routes, with or without a session", async () => {
     const f = await fixture();
     const held = await f.heldBurger();
-    const till = await f.device("Till", await f.profile("till", RUNS_THE_PASS), {
+    const till = await f.device("Till", await f.profile("pos", RUNS_THE_PASS), {
       kitchenScreen: EVERY_PASS,
     });
     for (const cookie of [till.cookie, await f.signIn(till.cookie)]) {
@@ -681,6 +681,6 @@ describe("a till's session Fire", () => {
 
 /** A till's device cookie; signing it in gives a session. */
 async function tillCookie(f: Awaited<ReturnType<typeof fixture>>): Promise<string> {
-  const till = await f.device(`Till ${randomUUID()}`, await f.profile("till", RUNS_THE_PASS), {});
+  const till = await f.device(`Till ${randomUUID()}`, await f.profile("pos", RUNS_THE_PASS), {});
   return f.signIn(till.cookie);
 }

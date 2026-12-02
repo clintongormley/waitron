@@ -599,8 +599,8 @@ describe("Receipt-printer and drawer config routes (hardware.manage)", () => {
     const counter = await createPrinter(app, agent.agentId, "Counter");
     const portable = await createPrinter(app, agent.agentId, "Portable");
     const profileRows = await seedDeviceProfiles(suite.db, [
-      { name: `Waiters ${randomUUID()}`, formFactor: "phone-portrait" },
-      { name: `Bar ${randomUUID()}`, formFactor: "till" },
+      { name: `Waiters ${randomUUID()}`, formFactor: "pos" },
+      { name: `Bar ${randomUUID()}`, formFactor: "pos" },
       { name: `Kitchen ${randomUUID()}`, formFactor: "kds" },
     ]);
     const [waiters, bar] = profileRows;
@@ -652,7 +652,7 @@ describe("Receipt-printer and drawer config routes (hardware.manage)", () => {
     });
     const [invoices] = await seedDeviceProfiles(suite.db, {
       name: `Invoices ${randomUUID()}`,
-      formFactor: "till",
+      formFactor: "pos",
     });
     await setPrinterListsForTest(suite.db, invoices!.id, {
       invoice: { ids: [officeId, counter], defaultId: null },
@@ -696,7 +696,7 @@ describe("Receipt-printer and drawer config routes (hardware.manage)", () => {
       .returning({ id: departments.id });
     const zone = await seedZone(suite.db, { name: `Terrace zone ${randomUUID()}` });
     const [till, display] = await seedDeviceProfiles(suite.db, [
-      { name: `Terrace till ${randomUUID()}`, formFactor: "till" },
+      { name: `Terrace till ${randomUUID()}`, formFactor: "pos" },
       { name: `Pass display ${randomUUID()}`, formFactor: "kds" },
     ]);
     await suite.db
@@ -750,8 +750,8 @@ describe("Receipt-printer and drawer config routes (hardware.manage)", () => {
     const agent = await joinAndAccept(app, "Retired agent");
     const printer = await createPrinter(app, agent.agentId, "Old counter");
     const [live, retired] = await seedDeviceProfiles(suite.db, [
-      { name: `Live ${randomUUID()}`, formFactor: "till" },
-      { name: `Retired ${randomUUID()}`, formFactor: "till", retiredAt: nowIso() },
+      { name: `Live ${randomUUID()}`, formFactor: "pos" },
+      { name: `Retired ${randomUUID()}`, formFactor: "pos", retiredAt: nowIso() },
     ]);
     await setPrinterListsForTest(suite.db, live!.id, {
       receipt: { ids: [printer], defaultId: null },
@@ -1028,7 +1028,7 @@ describe("printer delete routes (hardware.manage)", () => {
     const profileName = `Waiters ${randomUUID()}`;
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: profileName,
-      formFactor: "phone-portrait",
+      formFactor: "pos",
     });
     await setPrinterListsForTest(suite.db, profile!.id, {
       receipt: { ids: [printerId], defaultId: printerId },

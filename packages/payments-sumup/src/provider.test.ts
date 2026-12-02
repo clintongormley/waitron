@@ -598,7 +598,7 @@ describe("SumUpCloudProvider.collect under the device profile the request was ch
       .where(eq(devices.id, t.deviceId));
     const [other] = await seedDeviceProfiles(suite.db, {
       name: "Moved to",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     });
     await suite.db

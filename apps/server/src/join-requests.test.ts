@@ -73,9 +73,7 @@ const shownOn = (deviceId: string) =>
   withTransaction(suite.db, (tx) => VENUE_SERVICE.readDeviceKitchenScreens(tx, deviceId));
 
 let profileCounter = 0;
-async function seedProfile(
-  formFactor: "till" | "kds" | "phone-portrait" | "tablet-landscape",
-): Promise<string> {
+async function seedProfile(formFactor: "pos" | "kds"): Promise<string> {
   profileCounter += 1;
   const [row] = await seedDeviceProfiles(suite.db, {
     name: `Profile ${profileCounter}`,
@@ -166,7 +164,7 @@ describe("pending joins belong to the node that received them", () => {
   it("does not let another node accept a pending request, of either kind", async () => {
     const venue = await setupVenue(suite.db);
     const otherNode: TradingContext = { ...venue.cfg, nodeId: brandNodeId(randomUUID()) };
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const device = await asApp((tx) =>
       createJoinRequest(tx, venue.cfg, { kind: "device", label: "Bar till" }),
     );
@@ -620,7 +618,7 @@ describe("challengeFor", () => {
 describe("acceptDeviceJoinRequest", () => {
   it("creates the device with the request's OWN id, so the joiner's cookie survives", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const { made, accepted } = await withTransaction(suite.db, async (tx) => {
       const made = await createJoinRequest(tx, venue.cfg, { kind: "device", label: "Bar till" });
       const accepted = await acceptDeviceJoinRequest(tx, venue.cfg, made.joinId, {
@@ -630,13 +628,13 @@ describe("acceptDeviceJoinRequest", () => {
       return { made, accepted };
     });
     const status = await readJoinStatus(suite.db, venue.cfg, made.joinId, made.token, openWindow());
-    expect(accepted).toEqual({ deviceId: made.joinId, name: "Bar 1", formFactor: "till" });
+    expect(accepted).toEqual({ deviceId: made.joinId, name: "Bar 1", formFactor: "pos" });
     expect(status).toBe("approved");
   });
 
   it("starts the device on Use default for each printer role", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const [p1, p2, p3] = await suite.db
       .insert(printers)
       .values(
@@ -668,7 +666,7 @@ describe("acceptDeviceJoinRequest", () => {
 
   it("rolls the consumption back when the device insert fails", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const window = openWindow();
     const made = await withTransaction(suite.db, async (tx) => {
       return createJoinRequest(tx, venue.cfg, { kind: "device", label: "Blocked till" });
@@ -701,7 +699,7 @@ describe("acceptDeviceJoinRequest", () => {
 
   it("refuses a print_agent request — a device accept cannot turn an agent's ask into a device", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     await withTransaction(suite.db, async (tx) => {
       const made = await createJoinRequest(tx, venue.cfg, {
         kind: "print_agent",
@@ -756,7 +754,7 @@ describe("acceptDeviceJoinRequest", () => {
     const venue = await setupVenue(suite.db);
     // A loser that reached the device INSERT would fail on the primary key or the device name, the
     // wrong code; delete-first must stop the loser before it writes anything at all.
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const made = await withTransaction(suite.db, async (tx) => {
       return createJoinRequest(tx, venue.cfg, { kind: "device", label: "Till racer" });
     });
@@ -847,8 +845,8 @@ describe("a returning disabled device", () => {
         })),
       )
       .returning({ id: printers.id });
-    const same = await seedProfile("till");
-    const other = await seedProfile("till");
+    const same = await seedProfile("pos");
+    const other = await seedProfile("pos");
     await withTransaction(suite.db, (tx) =>
       setProfilePrinterLists(tx, same, {
         ...emptyPrinterLists(),
@@ -897,8 +895,8 @@ describe("a returning disabled device", () => {
     "a returning device keeps profile approval and zones only while that profile is chosen (same=%s)",
     async (same) => {
       const venue = await setupVenue(suite.db);
-      const original = await seedProfile("till");
-      const other = await seedProfile("till");
+      const original = await seedProfile("pos");
+      const other = await seedProfile("pos");
       const terrace = await seedZone(suite.db, { name: "Terrace" });
       const bar = await seedZone(suite.db, { name: "Bar", departmentId: terrace.departmentId });
       await suite.db
@@ -944,7 +942,7 @@ describe("a returning disabled device", () => {
 
   it("gives a returning kitchen display its profile screen", async () => {
     const venue = await setupVenue(suite.db);
-    const till = await seedProfile("till");
+    const till = await seedProfile("pos");
     const kds = await seedProfile("kds");
     await withTransaction(suite.db, (tx) =>
       offerOnProfile(tx, kds, stationScreen(venue.defaultStationId)),
@@ -1007,7 +1005,7 @@ describe("a returning disabled device", () => {
 
   it("refuses device.join_stale when the hash it was proven against has changed since", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const deviceId = await disabledDevice(venue, profileId);
     const before = await storedHash(deviceId);
     const code = await codeOf(() =>
@@ -1030,7 +1028,7 @@ describe("a returning disabled device", () => {
 
   it("refuses device.join_stale when the device has been enabled since", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const deviceId = await disabledDevice(venue, profileId);
     const tokenHash = await storedHash(deviceId);
     await suite.db.update(devices).set({ active: true }).where(eq(devices.id, deviceId));
@@ -1058,8 +1056,8 @@ describe("a returning disabled device", () => {
         host: "10.0.0.5",
       })
       .returning({ id: printers.id });
-    const first = await seedProfile("till");
-    const other = await seedProfile("till");
+    const first = await seedProfile("pos");
+    const other = await seedProfile("pos");
     await withTransaction(suite.db, (tx) =>
       setProfilePrinterLists(tx, other, {
         ...emptyPrinterLists(),
@@ -1093,7 +1091,7 @@ describe("a returning disabled device", () => {
 
   it("does not mark a request returning when an ACTIVE device has its id", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const made = await withTransaction(suite.db, (tx) =>
       createJoinRequest(tx, venue.cfg, { kind: "device", label: "Bar till" }),
     );
@@ -1216,7 +1214,7 @@ describe("a returning disabled device", () => {
 
   it("says whether the returning device's profile was retired", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const deviceId = await disabledDevice(venue, profileId);
     await withTransaction(suite.db, async (tx) =>
       createJoinRequest(tx, venue.cfg, {
@@ -1241,7 +1239,7 @@ describe("a returning disabled device", () => {
 
   it("keeps the current proof until a verified status check and retains the new proof after a deny", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const deviceId = await disabledDevice(venue, profileId);
     const tokenHash = await storedHash(deviceId);
     const made = await withTransaction(suite.db, (tx) =>
@@ -1265,7 +1263,7 @@ describe("a returning disabled device", () => {
 
   it("enables the device with the request's token, whatever hash the row holds by then", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const deviceId = await disabledDevice(venue, profileId);
     const made = await withTransaction(suite.db, async (tx) =>
       createJoinRequest(tx, venue.cfg, {
@@ -1285,7 +1283,7 @@ describe("a returning disabled device", () => {
 
   /** A disabled till's knock, so a pending request carries the device's own id. */
   async function returningKnock(venue: { cfg: TradingContext }): Promise<string> {
-    const deviceId = await disabledDevice(venue, await seedProfile("till"));
+    const deviceId = await disabledDevice(venue, await seedProfile("pos"));
     const tokenHash = await storedHash(deviceId);
     await withTransaction(suite.db, (tx) =>
       createJoinRequest(tx, venue.cfg, {
@@ -1388,7 +1386,7 @@ describe("a returning disabled device", () => {
   it("neither counts nor ends a print agent's request that carries the device's id", async () => {
     const venue = await setupVenue(suite.db);
     const cfg = venue.cfg;
-    const deviceId = await disabledDevice(venue, await seedProfile("till"));
+    const deviceId = await disabledDevice(venue, await seedProfile("pos"));
     await suite.db.insert(joinRequests).values({
       id: deviceId,
       nodeId: cfg.nodeId,
@@ -1408,7 +1406,7 @@ describe("a returning disabled device", () => {
 
   it("proves a cookie only for a disabled device whose token it holds", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const made = await withTransaction(suite.db, async (tx) => {
       const made = await createJoinRequest(tx, venue.cfg, { kind: "device", label: "Bar till" });
       await acceptDeviceJoinRequest(tx, venue.cfg, made.joinId, { label: "Bar till", profileId });
@@ -1432,7 +1430,7 @@ describe("a returning disabled device", () => {
 
   it("does not prove a cookie for a disabled device whose row still holds the token's old scrypt hash", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const made = await withTransaction(suite.db, async (tx) => {
       const made = await createJoinRequest(tx, venue.cfg, { kind: "device", label: "Bar till" });
       await acceptDeviceJoinRequest(tx, venue.cfg, made.joinId, { label: "Bar till", profileId });
@@ -1461,7 +1459,7 @@ describe("a returning disabled device", () => {
 
   it("backstop: createJoinRequest with a proof matching a deleted row's real hash answers device.join_stale and leaves the row", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const { deviceId, tokenHash } = await deletedWithRealHash(venue, profileId);
     const before = await suite.db.select().from(devices).where(eq(devices.id, deviceId));
     expect(before[0]!.deletedAt).not.toBeNull();
@@ -1483,7 +1481,7 @@ describe("a returning disabled device", () => {
 
   it("backstop: returningDevicesOf does not report a deleted device, even with a real hash on its row", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const { deviceId: deletedId } = await deletedWithRealHash(venue, profileId);
     const disabledId = await disabledDevice(venue, profileId);
 
@@ -1498,7 +1496,7 @@ describe("a returning disabled device", () => {
 describe("checkDeviceJoinNumber", () => {
   it("DENIES on a wrong choice, and the deny SURVIVES THE TRANSACTION", async () => {
     const venue = await setupVenue(suite.db);
-    const profileId = await seedProfile("till");
+    const profileId = await seedProfile("pos");
     const window = openWindow();
     // Two SEPARATE withTransaction blocks on purpose. A single block that catches the rejection inside
     // itself never commits or rolls anything back, so it would pass against code that throws from

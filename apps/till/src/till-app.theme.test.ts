@@ -42,7 +42,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
       venueName: "Bar Pepe",
       nif: "B12345678",
       orderFlow: "prepay",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     }),
     getContentLanguages: vi
@@ -51,7 +51,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDevDevices: vi.fn().mockRejectedValue({ code: "server.internal", status: 404 }),
     getDeviceIdentity: vi
       .fn()
-      .mockResolvedValue({ deviceId: "till-dev", name: "Till 1", formFactor: "till" }),
+      .mockResolvedValue({ deviceId: "till-dev", name: "Till 1", formFactor: "pos" }),
     reportBattery: vi.fn().mockResolvedValue(undefined),
     listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
     getLocales: vi.fn().mockResolvedValue({
@@ -137,7 +137,7 @@ const counterTill = {
   courses: [],
   cardProvider: "none" as const,
   tipsEnabled: false,
-  formFactor: "till" as const,
+  formFactor: "pos" as const,
   capabilities: [],
   inactivityTimeoutSeconds: null,
   nodeId: "n1",
@@ -252,7 +252,7 @@ it("picking a theme in the person's menu with an unsent order open asks nothing 
 
   shell.shadowRoot!.querySelector("wt-language-chooser")!.dispatchEvent(
     new CustomEvent("wt-locale-selected", {
-      detail: { code: "es-ES" },
+      detail: { code: currentLocale() === "es-ES" ? "en-GB" : "es-ES" },
       bubbles: true,
       composed: true,
     }),

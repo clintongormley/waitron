@@ -214,7 +214,7 @@ describe("seedDevice", () => {
     await seedTaxpayer(db);
     await seedVenueFixture(db);
     const first = await seedDevice(db, {
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       capabilities: ["take-cash"],
     });
     const second = await seedDevice(db, { profileId: first.profileId });
@@ -226,7 +226,7 @@ describe("seedDevice", () => {
         capabilities: deviceProfiles.capabilities,
       })
       .from(deviceProfiles);
-    expect(profiles).toEqual([{ formFactor: "phone-portrait", capabilities: ["take-cash"] }]);
+    expect(profiles).toEqual([{ formFactor: "pos", capabilities: ["take-cash"] }]);
   });
 
   it("seedDevice with no venue refuses before writing a profile", async () => {
@@ -281,7 +281,7 @@ describe("the helpers inside a transaction", () => {
 });
 
 it("seeds one device profile with defaults and returns every stored field", async () => {
-  const rows = await seedDeviceProfiles(suite.db, { name: "Front till", formFactor: "till" });
+  const rows = await seedDeviceProfiles(suite.db, { name: "Front till", formFactor: "pos" });
   expect(rows).toHaveLength(1);
   const [profile] = rows;
   expect(profile!.capabilities).toEqual([]);
@@ -295,12 +295,12 @@ it("seeds one device profile with defaults and returns every stored field", asyn
 it("seeds multiple device profiles inside the caller's transaction", async () => {
   const profiles = await withTransaction(suite.db, (tx) =>
     seedDeviceProfiles(tx, [
-      { name: "Handheld", formFactor: "phone-portrait", capabilities: ["take-orders"] },
+      { name: "Handheld", formFactor: "pos", capabilities: ["take-orders"] },
       { name: "Kitchen", formFactor: "kds", capabilities: ["prepare-orders"] },
     ]),
   );
   expect(profiles.map((row) => [row.name, row.formFactor, row.capabilities])).toEqual([
-    ["Handheld", "phone-portrait", ["take-orders"]],
+    ["Handheld", "pos", ["take-orders"]],
     ["Kitchen", "kds", ["prepare-orders"]],
   ]);
   expect(await suite.db.select().from(deviceProfiles)).toHaveLength(2);

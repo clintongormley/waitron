@@ -49,7 +49,7 @@ beforeEach(() => {
       sql`insert into sales (id,source,series_id,node_id,invoice_number,issued_at,issued_offset_minutes,total,vat_breakdown,locale,invoice_locales,fiscal_backend,fiscal_state) values ('sale','operator_script','series','source',1,'2026-10-20T08:00:00.000Z',0,1000,'[]','en','["en"]','none','not_applicable')`,
     );
     db.run(
-      sql`insert into device_profiles (id,name,form_factor,capabilities,created_at,updated_at) values ('profile','Counter','till','[]','2026-10-20T08:00:00.000Z','2026-10-20T08:00:00.000Z')`,
+      sql`insert into device_profiles (id,name,form_factor,capabilities,created_at,updated_at) values ('profile','Counter','pos','[]','2026-10-20T08:00:00.000Z','2026-10-20T08:00:00.000Z')`,
     );
     db.run(
       sql`insert into devices (id,device_profile_id,label,token_hash,enrolled_at) values ('device','profile','Till','synthetic','2026-10-20T08:00:00.000Z')`,

@@ -115,7 +115,7 @@ function tillServer() {
         loginDefault: "en-GB",
       }),
     ],
-    ["GET /api/device/me", () => ({ deviceId: "till-dev", name: "Till 1", formFactor: "till" })],
+    ["GET /api/device/me", () => ({ deviceId: "till-dev", name: "Till 1", formFactor: "pos" })],
     // A production box has no dev route.
     [
       "GET /api/dev/devices",
@@ -320,7 +320,7 @@ function emit(source: Element, type: string, detail?: unknown): void {
 /** The app on a real `TillApi` over `server`, left at the lock screen. */
 async function mountTill(server: TillServer) {
   const api = new TillApi("", server.fetch);
-  const mounted = await mountWidget<TillApp>("till-app", { api });
+  const mounted = await mountWidget<TillApp>("till-app", { api, smallScreen: false });
   await vi.waitFor(() =>
     expect(mounted.el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull(),
   );
@@ -342,6 +342,7 @@ async function mountRoutedTill(server: TillServer) {
   });
   const { el } = await mountWidget<TillApp>("till-app", {
     api: new TillApi("", server.fetch),
+    smallScreen: false,
     router,
   });
   return { el, router };
@@ -432,7 +433,9 @@ async function expectNoErrorOnLock(el: TillApp, settled: string[]): Promise<void
 }
 
 /** A locale change from the shell: a request outside drafts that the app sends at once. */
-function chooseLocale(el: TillApp, code = "es"): void {
+function chooseLocale(el: TillApp): void {
+  const locale = currentLocale();
+  const code = locale === "es" || locale.startsWith("es-") ? "en" : "es";
   emit(shellOf(el)!, "wt-locale-selected", { code });
 }
 
@@ -510,6 +513,7 @@ describe("the till through its real client", () => {
     luisSignIn.answer();
     await vi.waitFor(() => expect(shellOf(el)).not.toBeNull());
     await vi.waitFor(() => expect(server.requests.length).toBeGreaterThan(luisAnswered));
+    setLocale("es");
     chooseLocale(el);
     await vi.waitFor(() => expect(server.sentTo("PUT /api/session/locale")).toHaveLength(1));
 
@@ -756,7 +760,7 @@ describe("the till through its real client", () => {
     server.serve("GET /api/device/me", () => ({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
       profileId: "pr-counter",
       approvedProfiles: [
         { id: "pr-counter", name: "Counter till" },
@@ -873,7 +877,7 @@ describe("the till through its real client", () => {
       setLocale(locale);
       server.refuse("PUT /api/session/locale", 409, SESSION_PERSON_REFUSAL);
 
-      chooseLocale(el, currentLocale() === "es" ? "en" : "es");
+      chooseLocale(el);
       await vi.waitFor(() => expect(server.sentTo("PUT /api/session/locale")).toHaveLength(1));
       await vi.waitFor(() => expect(loggedOutLine(el)).not.toBeNull());
 

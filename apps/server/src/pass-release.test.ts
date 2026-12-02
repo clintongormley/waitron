@@ -569,7 +569,7 @@ async function profiledPass(
 
 /** A till pass signed in as a new person. */
 async function signedInTillPass(venue: Venue, name: string) {
-  const made = await profiledPass(venue, name, "till", ALL_PASS);
+  const made = await profiledPass(venue, name, "pos", ALL_PASS);
   const [person] = await withTransaction(db, (tx) =>
     seedPersons(tx, {
       displayName: `${name} cook`,
@@ -609,7 +609,7 @@ describe("A773 pass release: authority", () => {
       "run-the-pass",
     ]);
     const noFlag = await profiledPass(f.venue, "No flag", "kds", ["act-as-kds", "prepare-orders"]);
-    const nobody = await profiledPass(f.venue, "Nobody", "till", ALL_PASS);
+    const nobody = await profiledPass(f.venue, "Nobody", "pos", ALL_PASS);
     const elsewhere = await signedInTillPass(f.venue, "Elsewhere");
     await serveElsewhere(elsewhere.profileId);
 

@@ -61,7 +61,7 @@ it("keeps hardware readers, slip settings and profile assignments outside config
   expect((await suite.db.execute(sql`select * from card_readers`)).rows).toEqual([]);
 
   await suite.db.run(
-    sql`insert into device_profiles (id,name,form_factor,created_at,updated_at,card_readers) values ('profile','Counter','till','2026-11-01','2026-11-01','{"ids":["local-reader"],"defaultId":"local-reader"}')`,
+    sql`insert into device_profiles (id,name,form_factor,created_at,updated_at,card_readers) values ('profile','Counter','pos','2026-11-01','2026-11-01','{"ids":["local-reader"],"defaultId":"local-reader"}')`,
   );
   const core = {
     ...modules.find((module) => module.name === "core")!,

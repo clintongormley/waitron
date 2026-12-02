@@ -791,7 +791,7 @@ describe("a bill sent to the counter waits there until handed over", () => {
       });
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Pickup pass till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: ["prepare-orders", "run-the-pass", "show-expo"],
       });
       await setProfileServiceAccess(tx, profile!.id, {

@@ -166,7 +166,7 @@ async function venue(db: Database): Promise<Venue> {
     });
     const [profile] = await seedDeviceProfiles(tx, {
       name: "Barra",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [
         ...BASIC_ACTIONS,
         "print-receipt",

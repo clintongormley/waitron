@@ -152,7 +152,7 @@ async function kitchenTill(
 ): Promise<string> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Profile ${randomUUID()}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...CAPABILITY_FLAGS],
   });
   const kitchenScreens: DeviceKitchenScreen[] = [

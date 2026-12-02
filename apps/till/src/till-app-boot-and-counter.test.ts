@@ -1,3 +1,4 @@
+import { liveReadFixture } from "../test/live-connection.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { openOrderAddress } from "../test/order-address.js";
 import { idleLiveReadFor } from "./widgets/test-helpers.js";
@@ -102,7 +103,7 @@ const till = {
   courses: [] as { id: string; name: string; displayOrder: number }[],
   cardProvider: "none" as const,
   tipsEnabled: false,
-  formFactor: "till",
+  formFactor: "pos",
   capabilities: ["print-receipt", "show-station", "show-expo", "show-schedule"] as CapabilityFlag[],
   inactivityTimeoutSeconds: null as number | null,
   nodeId: "n1",
@@ -201,7 +202,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),
@@ -1228,38 +1229,38 @@ describe("till-app session activity", () => {
     note: null,
   };
 
-  it("the handheld's ordinary refresh removes a cancelled Make now card", async () => {
-    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    try {
-      const cancelled = { ...oldDrink, lineId: crypto.randomUUID(), name: "Hake" };
-      localStorage.setItem("waitron.makeNow.till-dev", JSON.stringify([cancelled]));
-      sessionStorage.setItem(DEV_DEVICE_STORAGE_KEY, "till-dev");
-      const read = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([cancelled.lineId]);
-      const getDeviceZones = vi
-        .fn()
-        .mockResolvedValue(deviceZonesFixture(undefined, ["look-zone"], null));
-      const { el } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
+  it("a live ticket change removes a cancelled Make now card on narrow POS", async () => {
+    const cancelled = { ...oldDrink, lineId: crypto.randomUUID(), name: "Hake" };
+    localStorage.setItem("waitron.makeNow.till-dev", JSON.stringify([cancelled]));
+    sessionStorage.setItem(DEV_DEVICE_STORAGE_KEY, "till-dev");
+    const read = vi.fn().mockResolvedValueOnce([]).mockResolvedValue([cancelled.lineId]);
+    const stream = liveReadFixture();
+    const { el } = await mountApp(
+      {
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "till-dev",
           name: "Phone",
-          formFactor: "phone-portrait",
+          formFactor: "pos",
         }),
         getDevDevices: vi.fn().mockResolvedValue({ devices: [] }),
-        getDeviceZones,
+        getDeviceZones: vi
+          .fn()
+          .mockResolvedValue(deviceZonesFixture(undefined, ["look-zone"], null)),
         getMakeNowCancellations: read,
-      });
-      const cards = () => el.shadowRoot!.querySelector("till-make-now")!.shadowRoot!.textContent;
-      await toCounter(el);
-      expect(read).toHaveBeenCalledTimes(1);
-      expect(cards()).toContain("Hake");
-      vi.advanceTimersByTime(15_000);
-      await flush(el);
-      expect(getDeviceZones).toHaveBeenCalledTimes(2);
-      expect(cards()).not.toContain("Hake");
-    } finally {
-      vi.useRealTimers();
-    }
+        readLiveEvents: stream.read,
+      },
+      { smallScreen: true },
+    );
+    const cards = () => el.shadowRoot!.querySelector("till-make-now")!.shadowRoot!.textContent;
+    await toCounter(el);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(cards()).toContain("Hake");
+    expect(stream.reads.at(-1)?.types).toContain("ticket_items");
+
+    stream.event("change", '[{"type":"ticket_items"}]');
+    await vi.waitFor(() => expect(cards()).not.toContain("Hake"));
+    expect(read).toHaveBeenCalledTimes(2);
   });
 
   it("clears only the fully voided Make now card", async () => {
@@ -1283,7 +1284,7 @@ describe("till-app session activity", () => {
       getDeviceIdentity: vi.fn(async () => ({
         deviceId: sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY),
         name: "Device",
-        formFactor: "till",
+        formFactor: "pos",
       })),
       getDevDevices: vi.fn().mockResolvedValue({ devices: [] }),
       getMakeNowCancellations: (items: MadeHereItem[]) => client.getMakeNowCancellations(items),
@@ -1335,7 +1336,7 @@ describe("till-app session activity", () => {
   });
 
   it("keeps new instructions and honours Done while the same device is checked again", async () => {
-    const identity = { deviceId: "till-dev", name: "Till 1", formFactor: "till" as const };
+    const identity = { deviceId: "till-dev", name: "Till 1", formFactor: "pos" as const };
     let confirm!: (device: typeof identity) => void;
     const check = new Promise<typeof identity>((resolve) => (confirm = resolve));
     let reply = oldDrink;
@@ -1394,7 +1395,7 @@ describe("till-app session activity", () => {
     const identity = vi.fn(async () => ({
       deviceId: sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY),
       name: "Device",
-      formFactor: "till",
+      formFactor: "pos",
     }));
     let receive!: Parameters<TillApi["onMadeHere"]>[0];
     const { el } = await mountApp({
@@ -1447,7 +1448,7 @@ describe("till-app session activity", () => {
         getDeviceIdentity: vi.fn(async () => ({
           deviceId: sessionStorage.getItem(DEV_DEVICE_STORAGE_KEY),
           name: "Device",
-          formFactor: "till",
+          formFactor: "pos",
         })),
         onMadeHere: vi.fn((listener) => {
           receive = (items) => listener(items, "till-dev");
@@ -2069,7 +2070,7 @@ describe("till-app receipt issuance", () => {
     };
     const client = new TillClient("", async () => Response.json({ madeHere: [item] }));
     const getDeviceIdentity = vi.fn().mockRejectedValue({ code: "server.internal", status: 500 });
-    const identity = { deviceId: "till-dev", name: "Till", formFactor: "till" as const };
+    const identity = { deviceId: "till-dev", name: "Till", formFactor: "pos" as const };
     let confirm!: (device: typeof identity) => void;
     if (check === "waiting")
       getDeviceIdentity.mockReturnValueOnce(
@@ -2397,7 +2398,7 @@ describe("till-app simplified-invoice limit", () => {
   const limitedTill = {
     ...till,
     simplifiedInvoiceLimit: "3.00",
-    formFactor: "till",
+    formFactor: "pos",
   };
   /** The banner's words, with the no-break space a formatted amount carries read as a space. */
   const said = (el: TillApp) => banner(el)!.textContent!.replace(/\s/g, " ");
@@ -2485,7 +2486,7 @@ describe("till-app simplified-invoice limit", () => {
       const paying = {
         ...limitedTill,
         fullInvoices,
-        formFactor: "till",
+        formFactor: "pos",
       };
       const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(paying) });
       const c = await toCounter(el);
@@ -3400,7 +3401,7 @@ describe("till-app shell navigation", () => {
 
   it("renders fixed Counter without any authored tabs", async () => {
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "till" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
     });
     await toCounter(el);
 
@@ -3414,10 +3415,10 @@ describe("till-app shell navigation", () => {
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "till-dev",
         name: "Till 1",
-        formFactor: "till",
+        formFactor: "pos",
         kitchenScreens: [kitchenScreen("pass")],
       }),
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "till" }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
     });
     await toCounter(el);
 
@@ -3727,7 +3728,7 @@ describe("till-app battery report", () => {
     await flush(el);
 
     host.removeChild(el);
-    resolveIdentity({ deviceId: "till-dev", name: "Till 1", formFactor: "till" });
+    resolveIdentity({ deviceId: "till-dev", name: "Till 1", formFactor: "pos" });
     await flush(el);
     battery.dispatchEvent(new Event("levelchange"));
     expect(reportBattery).not.toHaveBeenCalled();
@@ -3740,7 +3741,7 @@ describe("till-app battery report", () => {
       .mockResolvedValueOnce({
         deviceId: "till-dev",
         name: "Till 1",
-        formFactor: "till",
+        formFactor: "pos",
       })
       .mockRejectedValue({ code: "device.unauthorized" });
     const { el } = await mountApp({ reportBattery, getDeviceIdentity });
@@ -3770,7 +3771,7 @@ describe("till-app battery report", () => {
     resolveFirstIdentity({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     });
     await flush(el);
     battery.dispatchEvent(new Event("levelchange"));
@@ -3780,7 +3781,7 @@ describe("till-app battery report", () => {
 
   it("keeps the later boot's report running when an earlier boot's identity arrives late", async () => {
     const reportBattery = vi.fn().mockResolvedValue(undefined);
-    const identity = { deviceId: "till-dev", name: "Till 1", formFactor: "till" };
+    const identity = { deviceId: "till-dev", name: "Till 1", formFactor: "pos" };
     let resolveFirstIdentity!: (identity: unknown) => void;
     const getDeviceIdentity = vi
       .fn()
@@ -5170,7 +5171,7 @@ describe("department transfers across operator lifetimes", () => {
       const identity = {
         deviceId: "till-dev",
         name: "Till 1",
-        formFactor: "till",
+        formFactor: "pos",
         profileId: "counter",
         approvedProfiles: [
           { id: "counter", name: "Counter" },
@@ -5240,7 +5241,7 @@ describe("department transfers across operator lifetimes", () => {
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "till-dev",
         name: "Till 1",
-        formFactor: "till",
+        formFactor: "pos",
         profileId: "counter",
         approvedProfiles: [
           { id: "counter", name: "Counter" },
@@ -6476,10 +6477,7 @@ describe("till-app when a box update meets a box reset or a refused device", () 
       if (path === "/api/device/me")
         return box.deviceRefused
           ? Response.json({ error: { code: "device.unauthorized" } }, { status: 401, headers })
-          : Response.json(
-              { deviceId: "till-dev", name: "Till 1", formFactor: "till" },
-              { headers },
-            );
+          : Response.json({ deviceId: "till-dev", name: "Till 1", formFactor: "pos" }, { headers });
       return Response.json({ acceptingSales: true, term: 1 }, { headers });
     };
     const watched = watchBuild(answer as typeof fetch, {
@@ -6888,30 +6886,35 @@ describe("own card payment and idle sign-out (A532)", () => {
 it.each([
   ["till", "till-counter-screen"],
   ["phone-portrait", "till-floor-screen"],
-  ["tablet-landscape", "till-floor-screen"],
-] as const)("boots fixed %s screens without canvas configuration", async (formFactor, screen) => {
-  const { el } = await mountApp({
-    getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
-    getDeviceIdentity: vi
-      .fn()
-      .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor }),
-  });
-  await flush(el);
-  expect(lock(el)).not.toBeNull();
-  emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
-  await flush(el);
-  expect(el.shadowRoot!.querySelector(screen)).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("till-shell")).not.toBeNull();
-});
+] as const)(
+  "boots the %s POS presentation without canvas configuration",
+  async (formFactor, screen) => {
+    const { el } = await mountApp(
+      {
+        getTill: vi.fn().mockResolvedValue(till),
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor: "pos" }),
+      },
+      { smallScreen: formFactor === "phone-portrait" },
+    );
+    await flush(el);
+    expect(lock(el)).not.toBeNull();
+    emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    expect(el.shadowRoot!.querySelector(screen)).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("till-shell")).not.toBeNull();
+  },
+);
 
 it.each([["till", "floor", "till-floor-screen"]] as const)(
   "navigates the fixed %s primary screen to %s",
-  async (formFactor, destination, tag) => {
+  async (_formFactor, destination, tag) => {
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
       getDeviceIdentity: vi
         .fn()
-        .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor }),
+        .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor: "pos" }),
     });
     await toCounter(el);
     const fixedShell = el.shadowRoot!.querySelector("till-shell")!;
@@ -6925,18 +6928,21 @@ it.each([["till", "floor", "till-floor-screen"]] as const)(
   },
 );
 
-it.each(["phone-portrait", "tablet-landscape"] as const)(
+it.each(["phone-portrait"] as const)(
   "puts the narrow Floor controls at the bottom on a %s",
   async (formFactor) => {
     const priorViewport = [innerWidth, innerHeight] as const;
     await page.viewport(390, 844);
     try {
-      const { el } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
-        getDeviceIdentity: vi
-          .fn()
-          .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor }),
-      });
+      const { el } = await mountApp(
+        {
+          getTill: vi.fn().mockResolvedValue(till),
+          getDeviceIdentity: vi
+            .fn()
+            .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor: "pos" }),
+        },
+        { smallScreen: formFactor === "phone-portrait" },
+      );
       await toCounter(el);
       const fixedShell = el.shadowRoot!.querySelector("till-shell")!;
       await vi.waitFor(() =>
@@ -6959,19 +6965,22 @@ it.each(["phone-portrait", "tablet-landscape"] as const)(
   },
 );
 
-it.each(["phone-portrait", "tablet-landscape"] as const)(
+it.each(["phone-portrait"] as const)(
   "signs in on the Floor, not a table-less order page, after a reload on a %s's order",
   async (formFactor) => {
     history.replaceState(null, "", "/pos/tabs/order");
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     try {
-      const { el } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
-        getDeviceIdentity: vi
-          .fn()
-          .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor }),
-      });
+      const { el } = await mountApp(
+        {
+          getTill: vi.fn().mockResolvedValue(till),
+          getDeviceIdentity: vi
+            .fn()
+            .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor: "pos" }),
+        },
+        { smallScreen: formFactor === "phone-portrait" },
+      );
       await toCounter(el);
       expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull();
       expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
@@ -7030,7 +7039,7 @@ it.each([
   ["till", "order", "counter", "till-counter-screen"],
   ["till", "retired-custom", "counter", "till-counter-screen"],
   ["phone-portrait", "counter", "floor", "till-floor-screen"],
-  ["tablet-landscape", "kitchen", "floor", "till-floor-screen"],
+  ["phone-portrait", "kitchen", "floor", "till-floor-screen"],
 ] as const)(
   "replaces an unavailable %s URL screen %s with %s",
   async (formFactor, stale, home, tag) => {
@@ -7038,12 +7047,15 @@ it.each([
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     try {
-      const { el } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
-        getDeviceIdentity: vi
-          .fn()
-          .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor }),
-      });
+      const { el } = await mountApp(
+        {
+          getTill: vi.fn().mockResolvedValue(till),
+          getDeviceIdentity: vi
+            .fn()
+            .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor: "pos" }),
+        },
+        { smallScreen: formFactor === "phone-portrait" },
+      );
       await toCounter(el);
       expect(el.shadowRoot!.querySelector(tag)).not.toBeNull();
       expect(location.pathname).toBe(`/pos/tabs/${home}`);
@@ -7252,7 +7264,7 @@ it("opens the profile starting screen in the sign-in history entry", async () =>
     const { el } = await mountApp({
       getTill: vi
         .fn()
-        .mockResolvedValue({ ...till, formFactor: "till", startingScreen: "show-schedule" }),
+        .mockResolvedValue({ ...till, formFactor: "pos", startingScreen: "show-schedule" }),
       listMyShifts: vi.fn().mockResolvedValue([]),
       listMySwaps: vi.fn().mockResolvedValue([]),
     });
@@ -7272,12 +7284,15 @@ it.each([
 ] as const)(
   "fixed Floor lets today's plan change only with take-orders (%j)",
   async (capabilities, can) => {
-    const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait", capabilities }),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "floor-device", formFactor: "phone-portrait" }),
-    });
+    const { el } = await mountApp(
+      {
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos", capabilities }),
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValue({ deviceId: "floor-device", formFactor: "pos" }),
+      },
+      { smallScreen: true },
+    );
     await toCounter(el);
     const floor = el.shadowRoot!.querySelector<HTMLElement & { canChangeToday: boolean }>(
       "till-floor-screen",
@@ -7287,7 +7302,7 @@ it.each([
   },
 );
 
-it.each(["phone-portrait", "tablet-landscape"] as const)(
+it.each(["phone-portrait"] as const)(
   "fixed embedded Order on %s keeps its note, groups, stations, diet and receipt languages",
   async (formFactor) => {
     const receiptLanguages = ["es-ES", "ca-ES"];
@@ -7327,11 +7342,18 @@ it.each(["phone-portrait", "tablet-landscape"] as const)(
         why: "open",
       },
     ];
-    const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor, receiptLanguages }),
-      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "order-device", formFactor }),
-      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["look-zone"], null)),
-    });
+    const { el } = await mountApp(
+      {
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos", receiptLanguages }),
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValue({ deviceId: "order-device", formFactor: "pos" }),
+        getDeviceZones: vi
+          .fn()
+          .mockResolvedValue(deviceZonesFixture(undefined, ["look-zone"], null)),
+      },
+      { smallScreen: formFactor === "phone-portrait" },
+    );
     await toCounter(el);
     const party = {
       id: "v-1",
@@ -7384,27 +7406,22 @@ it.each(["phone-portrait", "tablet-landscape"] as const)(
 );
 
 const retirementLookScreens = [
-  { name: "till-order", formFactor: "till", screen: "floor", tag: "till-table-order-screen" },
-  { name: "counter", formFactor: "till", screen: "counter", tag: "till-counter-screen" },
-  { name: "counter-long", formFactor: "till", screen: "counter", tag: "till-counter-screen" },
-  { name: "counter-waiting", formFactor: "till", screen: "counter", tag: "till-counter-screen" },
-  { name: "till-floor", formFactor: "till", screen: "floor", tag: "till-floor-screen" },
-  { name: "phone-floor", formFactor: "phone-portrait", screen: "floor", tag: "till-floor-screen" },
+  { name: "till-order", formFactor: "pos", screen: "floor", tag: "till-table-order-screen" },
+  { name: "counter", formFactor: "pos", screen: "counter", tag: "till-counter-screen" },
+  { name: "counter-long", formFactor: "pos", screen: "counter", tag: "till-counter-screen" },
+  { name: "counter-waiting", formFactor: "pos", screen: "counter", tag: "till-counter-screen" },
+  { name: "till-floor", formFactor: "pos", screen: "floor", tag: "till-floor-screen" },
   {
-    name: "phone-order",
-    formFactor: "phone-portrait",
-    screen: "order",
-    tag: "till-table-order-screen",
-  },
-  {
-    name: "tablet-floor",
-    formFactor: "tablet-landscape",
+    name: "phone-floor",
+    formFactor: "pos",
+    smallScreen: true,
     screen: "floor",
     tag: "till-floor-screen",
   },
   {
-    name: "tablet-order",
-    formFactor: "tablet-landscape",
+    name: "phone-order",
+    formFactor: "pos",
+    smallScreen: true,
     screen: "order",
     tag: "till-table-order-screen",
   },
@@ -7545,7 +7562,11 @@ for (const locale of ["en-GB", "es-ES"] as const)
                   }),
               ),
             });
-            const { el, host } = await mountWidget<TillApp>("till-app", { api }, theme);
+            const { el, host } = await mountWidget<TillApp>(
+              "till-app",
+              { api, smallScreen: "smallScreen" in view },
+              theme,
+            );
             await flush(el);
             if (view.formFactor !== "kds") {
               expect(lock(el)).not.toBeNull();
@@ -7656,10 +7677,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
               expect(screen!.shadowRoot!.querySelector("[data-order-top-bar]")).not.toBeNull();
             } else if (view.formFactor === "kds") {
               expect(shellRoot.querySelector("header")).toBeNull();
-            } else if (
-              (width < 800 || view.formFactor !== "till") &&
-              view.name.endsWith("-floor")
-            ) {
+            } else if ((width < 800 || "smallScreen" in view) && view.name.endsWith("-floor")) {
               const chooser = await vi.waitFor(() => {
                 const control = shellRoot.querySelector(
                   "[data-floor-bar] [data-floor-zone-chooser]",
@@ -7671,7 +7689,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
               expect(chooser.querySelectorAll("[data-floor-counter-zone]")).toHaveLength(1);
             } else {
               expect(shellRoot.querySelectorAll(".tab")).toHaveLength(
-                view.formFactor === "till" ? 2 : 1,
+                "smallScreen" in view ? 1 : 2,
               );
             }
             if (view.name === "kitchen-monitor")
@@ -7807,7 +7825,7 @@ describe("A738 counter order views", () => {
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "till-dev",
           name: "Till 1",
-          formFactor: "till",
+          formFactor: "pos",
           kitchenScreens: [kitchenScreen("station")],
         }),
         getTill: vi.fn().mockResolvedValue({ ...till, onboardingIntent }),

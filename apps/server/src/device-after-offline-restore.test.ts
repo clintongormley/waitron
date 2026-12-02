@@ -73,7 +73,7 @@ it.each([
       };
       const [profile] = await seedDeviceProfiles(store.venue, {
         name: "Recovered till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: ["take-orders"],
       });
       const [person] = await seedPersons(store.venue, {

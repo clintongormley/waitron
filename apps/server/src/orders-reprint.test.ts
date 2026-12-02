@@ -253,7 +253,7 @@ describe("dashboard receipt reprint", () => {
     const [profile] = await inTx(venue, (tx) =>
       seedDeviceProfiles(tx, {
         name: `No receipt ${randomUUID()}`,
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: [],
       }),
     );
@@ -273,7 +273,7 @@ describe("dashboard receipt reprint", () => {
     const [profile] = await inTx(venue, (tx) =>
       seedDeviceProfiles(tx, {
         name: `No copy ${randomUUID()}`,
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: [],
       }),
     );

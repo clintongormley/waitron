@@ -35,6 +35,7 @@ describe("fixed device destinations", () => {
   it("rejects a primary destination belonging to another kind of device", () => {
     expect(resolveBuiltInScreen("till", "order")).toBe("counter");
     expect(resolveBuiltInScreen("phone-portrait", "counter")).toBe("counter");
+    expect(resolveBuiltInScreen("phone-portrait", "kitchen")).toBe("floor");
     expect(resolveBuiltInScreen("tablet-landscape", "kitchen")).toBe("floor");
     expect(resolveBuiltInScreen("kds", "floor")).toBe("kitchen");
   });

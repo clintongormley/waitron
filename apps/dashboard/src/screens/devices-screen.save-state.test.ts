@@ -65,7 +65,7 @@ const profile = (id: string, name: string, extra: Partial<DeviceProfile> = {}): 
   name,
 
   capabilities: [],
-  formFactor: "till",
+  formFactor: "pos",
   inactivityTimeoutSeconds: null,
   receiptPrinterIds: [],
   paymentSlipPrinterIds: [],
@@ -135,7 +135,7 @@ const readers: ReaderRow[] = [
 
 const base: DeviceRow = {
   id: "t1",
-  kind: "till",
+  kind: "pos",
   kitchenScreens: [],
   label: "Till 1",
   active: true,
@@ -252,7 +252,7 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     denyJoinRequest: vi.fn().mockResolvedValue(undefined),
     acceptDeviceJoinRequest: vi
       .fn()
-      .mockResolvedValue({ deviceId: "d9", name: "Counter 1", formFactor: "till" }),
+      .mockResolvedValue({ deviceId: "d9", name: "Counter 1", formFactor: "pos" }),
     updateDevice: vi.fn().mockResolvedValue(undefined),
     listReaders: vi.fn().mockResolvedValue(readers),
     listReaderHolders: vi.fn().mockResolvedValue([]),

@@ -67,7 +67,7 @@ useVenueDb({
 async function display(
   screen: DeviceKitchenScreen,
   capabilities: readonly string[] = ["take-orders", "prepare-orders"],
-  formFactor: "kds" | "till" = "kds",
+  formFactor: "kds" | "pos" = "kds",
 ): Promise<{ id: string; cookie: string }> {
   const [profile] = await seedDeviceProfiles(venue.db, {
     name: `Display ${randomUUID()}`,
@@ -84,7 +84,7 @@ async function display(
 
 /** A till running a station screen at Bar, with the operator signed in on it. */
 async function tillAtBar(): Promise<string> {
-  const till = await display(stationScreen(bar), ["take-orders", "prepare-orders"], "till");
+  const till = await display(stationScreen(bar), ["take-orders", "prepare-orders"], "pos");
   const session = await inTx(venue, (tx) =>
     loginWithPin(tx, { deviceId: till.id, personId: venue.operatorId, pin: "5555" }),
   );

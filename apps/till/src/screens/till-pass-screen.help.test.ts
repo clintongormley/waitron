@@ -107,7 +107,7 @@ const wideBoard = (): PassBoard =>
 
 const identity = (kind: "pass" | "pass_monitor"): DeviceIdentity => ({
   deviceId: "dev-1",
-  formFactor: "till",
+  formFactor: "pos",
   name: "Till 1",
   kitchenScreens: [
     {
