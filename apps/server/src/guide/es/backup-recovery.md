@@ -283,6 +283,8 @@ mantengas abierta. El servidor guarda la solicitud y se reinicia. Si se detiene 
 solicitud, el siguiente arranque la ejecuta; si se detiene mientras escribe la copia en su sitio,
 cada arranque siguiente la vuelve a ejecutar.
 
+Deja abierta la página de configuración hasta que te diga que el servidor está listo o te indique qué hacer.
+
 ## Después de una recuperación {#after-recovery}
 
 Mantén el servidor antiguo apagado y desconectado de la red. Si vuelve a arrancar antes de

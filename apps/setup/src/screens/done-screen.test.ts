@@ -18,8 +18,22 @@ const q = (el: SetupDoneScreen, sel: string) => el.shadowRoot!.querySelector<HTM
 /** What a trading server answers at `/recovery-api/status`: no such route. */
 const trading = () => Promise.reject({ code: "server.internal", status: 404 });
 
-function apiWith(getStatus: () => Promise<unknown>): SetupApi {
-  return { getStatus, getRecoveryStatus: trading } as unknown as SetupApi;
+const getReadyHealth = async () => "ready" as const;
+
+function apiWith(
+  getStatus: () => Promise<unknown>,
+  overrides: {
+    getBoxHealth?: SetupApi["getBoxHealth"];
+    getRecoveryStatus?: () => Promise<unknown>;
+    restoreClock?: unknown;
+  } = {},
+): SetupApi {
+  return {
+    getStatus,
+    getRecoveryStatus: trading,
+    getBoxHealth: getReadyHealth,
+    ...overrides,
+  } as unknown as SetupApi;
 }
 
 async function mountDone(
@@ -35,8 +49,11 @@ async function mountDone(
   return el;
 }
 
-const RESTART_EN = "The box is restarting to finish setup. Once it is back, open it here:";
+const RESTART_EN =
+  "The box is restarting. Keep this page open. It will tell you when the box is back.";
 const READY_EN = "The box is ready. Open it here:";
+const readySetupRoute = () => Promise.reject({ code: "server.internal", status: 404 });
+const readyHealthResponse = () => Response.json({ ok: true, startedAt: "2026-12-02T12:00:00Z" });
 const JOINING_BODY_EN =
   "The sign-in to the restaurant's primary worked. This box now takes its first copy of the restaurant's data from the primary, over the restaurant's network; no internet is needed. This can take a few minutes. It restarts by itself when it has the copy, and then waits as the standby. The primary keeps selling throughout.";
 const JOINING_STATUS_EN = "Joining. This can take a few minutes.";
@@ -87,11 +104,7 @@ function clockApiWith(
   clock: ReturnType<typeof clockApi>,
   getStatus: () => Promise<unknown>,
 ): SetupApi {
-  return {
-    getStatus,
-    restoreClock: clock.restoreClock,
-    getRecoveryStatus: trading,
-  } as unknown as SetupApi;
+  return apiWith(getStatus, { restoreClock: clock.restoreClock });
 }
 
 function mountWaiting(
@@ -157,6 +170,76 @@ describe("setup-done-screen", () => {
     },
   );
 
+  it("keeps app links hidden until the box is ready", async () => {
+    const getStatus = vi.fn().mockResolvedValue({ provisioned: false });
+    const getBoxHealth = vi.fn().mockResolvedValue("waiting");
+    const el = await mountDone(getStatus, { api: apiWith(getStatus, { getBoxHealth }) });
+    await vi.waitFor(() => expect(getStatus.mock.calls.length).toBeGreaterThan(1));
+    expect(q(el, "[data-test=link-dashboard]")).toBeNull();
+    expect(q(el, "[data-test=link-till]")).toBeNull();
+    getStatus.mockRejectedValue({ code: "server.internal", status: 404 });
+    await vi.waitFor(() => expect(getBoxHealth).toHaveBeenCalled());
+    expect(q(el, "[data-test=link-dashboard]")).toBeNull();
+    expect(q(el, "[data-test=link-till]")).toBeNull();
+    getBoxHealth.mockResolvedValue("ready");
+    await vi.waitFor(() => expect(q(el, "[data-test=link-dashboard]")).not.toBeNull());
+    expect(q(el, "[data-test=link-till]")).not.toBeNull();
+  });
+
+  it("offers Box while it needs attention and opens the apps after it is ready", async () => {
+    const getStatus = vi.fn().mockRejectedValue({ code: "server.internal", status: 404 });
+    const getBoxHealth = vi.fn().mockResolvedValue("needs-attention");
+    const el = await mountDone(getStatus, { api: apiWith(getStatus, { getBoxHealth }) });
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=link-server]")?.getAttribute("href")).toBe("/"),
+    );
+    expect(q(el, "[data-test=link-server]")?.textContent?.trim()).toBe("");
+    expect(q(el, "[data-test=link-dashboard]")).toBeNull();
+    expect(q(el, "[data-test=link-till]")).toBeNull();
+    expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
+      "The box is back. Open Box to see what it needs before you can take sales.",
+    );
+    getBoxHealth.mockResolvedValue("ready");
+    await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
+    expect(q(el, "[data-test=link-dashboard]")).not.toBeNull();
+    expect(q(el, "[data-test=link-server]")).toBeNull();
+  });
+
+  it("checks again when the Setup request never answers", async () => {
+    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (fetchImpl.mock.calls.length > 1) return Response.json({ provisioned: false });
+      return new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+      });
+    });
+    const el = await mountDone(() => new Promise(() => {}), {
+      api: new SetupApi("", fetchImpl),
+      requestTimeoutMs: 30,
+    });
+    await vi.waitFor(() => expect(fetchImpl.mock.calls.length).toBeGreaterThan(1));
+    expect(q(el, "[data-test=link-dashboard]")).toBeNull();
+  });
+
+  it("keeps checking after it says a restart is taking longer", async () => {
+    const getStatus = vi.fn().mockResolvedValue({ provisioned: false });
+    const el = await mountDone(getStatus, { lostAfterMs: 0 });
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
+        "This is taking longer than usual. Keep this page open. It will keep checking.",
+      ),
+    );
+    expect(q(el, "[data-test=link-dashboard]")).toBeNull();
+    getStatus.mockRejectedValue({ code: "server.internal", status: 404 });
+    await vi.waitFor(() => expect(q(el, "[data-test=link-dashboard]")).not.toBeNull());
+  });
+
+  it("links to the connection instructions on a restored box", async () => {
+    const el = await mountDone(() => new Promise(() => {}), { restored: "bucket" });
+    const steps = q(el, "[data-test=device-steps]")!;
+    expect(steps.textContent).toContain("How to reconnect your devices:");
+    expect(steps.querySelector('a[href="/setup/trust"]')?.getAttribute("target")).toBe("_blank");
+  });
+
   it("announces the restart on the provision/restore path", async () => {
     const el = await mountDone(() => new Promise(() => {}));
     expect(el.shadowRoot!.textContent).toContain(RESTART_EN);
@@ -167,7 +250,7 @@ describe("setup-done-screen", () => {
       "en-GB",
       [
         ["Dashboard", "/", "Set up your menu, staff, devices and settings, and see your sales."],
-        ["Till", "/pos/", "Take orders and payments."],
+        ["Point of Sale", "/pos/", "Take orders and payments."],
         [
           "Email inbox",
           "/email",
@@ -183,7 +266,7 @@ describe("setup-done-screen", () => {
           "/",
           "Configura la carta, el personal, los dispositivos y los ajustes, y consulta tus ventas.",
         ],
-        ["Caja", "/pos/", "Toma pedidos y cobra."],
+        ["Punto de venta", "/pos/", "Toma pedidos y cobra."],
         [
           "Bandeja de correo",
           "/email",
@@ -195,7 +278,8 @@ describe("setup-done-screen", () => {
     "describes each destination under its heading in %s, dashboard first",
     async (locale, expected) => {
       setLocale(locale);
-      const el = await mountDone(() => new Promise(() => {}), { onboardingIntent: "demo" });
+      const el = await mountDone(readySetupRoute, { onboardingIntent: "demo" });
+      await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
       const rows = [...q(el, "[data-test=links]")!.querySelectorAll("wt-choice-row")];
       await Promise.all(rows.map((row) => row.updateComplete));
       expect(
@@ -235,7 +319,7 @@ describe("setup-done-screen", () => {
       expect(status.getAttribute("role")).toBe("status");
       const waiting =
         locale === "es-ES"
-          ? "El servidor se está reiniciando para terminar la configuración. Cuando vuelva, ábrelo desde aquí:"
+          ? "El servidor se está reiniciando. Mantén esta página abierta. Te avisará cuando el servidor vuelva a estar disponible."
           : RESTART_EN;
       expect(status.textContent!.trim()).toBe(waiting);
       fail({ code: "server.internal" });
@@ -258,7 +342,7 @@ describe("setup-done-screen", () => {
 
   it("after a rebuild, names which devices need a person and hides the no-backups nudge", async () => {
     const el = await mountDone(() => new Promise(() => {}), { restored: "bucket" });
-    expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Rebuilt from your bucket");
+    expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Rebuilt from your backup");
     const steps = q(el, "[data-test=device-steps]")!.textContent!.replace(/\s+/g, " ");
     expect(steps).toContain(
       "POS devices and station screens that were opened at https://waitron.local reconnect by themselves",
@@ -288,14 +372,14 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(RESTART_EN);
   });
 
-  it("reports ready once getStatus rejects with a non-2xx code", async () => {
+  it("shows the apps after the Setup route goes away and the box is ready", async () => {
     const getStatus = vi.fn().mockRejectedValue({ code: "server.internal", status: 404 });
     const el = await mountDone(getStatus);
     await vi.waitFor(() => expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(READY_EN));
     expect(q(el, "[data-test=reload]")).toBeNull();
   });
 
-  it("waits through network failures, then reports ready on the first non-2xx", async () => {
+  it("waits through network failures, then shows the apps after Setup stops answering and the box is ready", async () => {
     const getStatus = vi
       .fn()
       .mockRejectedValueOnce(new TypeError("Failed to fetch"))
@@ -620,7 +704,7 @@ describe("setup-done-screen", () => {
       });
       const getStatus = vi.fn().mockRejectedValue(WAITING);
       const el = await mountDone(getStatus, {
-        api: { getStatus, restoreClock, getRecoveryStatus: trading } as unknown as SetupApi,
+        api: apiWith(getStatus, { restoreClock }),
         nodeRecoveryKey: "node-key-secret",
       });
       await vi.waitFor(() =>
@@ -653,7 +737,7 @@ describe("setup-done-screen", () => {
     });
     const getStatus = vi.fn().mockRejectedValue(WAITING);
     const el = await mountDone(getStatus, {
-      api: { getStatus, restoreClock, getRecoveryStatus: trading } as unknown as SetupApi,
+      api: apiWith(getStatus, { restoreClock }),
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() =>
@@ -680,7 +764,7 @@ describe("setup-done-screen", () => {
     });
     const getStatus = vi.fn().mockRejectedValue(WAITING);
     const el = await mountDone(getStatus, {
-      api: { getStatus, restoreClock, getRecoveryStatus: trading } as unknown as SetupApi,
+      api: apiWith(getStatus, { restoreClock }),
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() =>
@@ -718,7 +802,7 @@ describe("setup-done-screen", () => {
     });
     const getStatus = vi.fn().mockRejectedValue(WAITING);
     const el = await mountDone(getStatus, {
-      api: { getStatus, restoreClock, getRecoveryStatus: trading } as unknown as SetupApi,
+      api: apiWith(getStatus, { restoreClock }),
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() => expect(sent).toEqual(["challenge"]));
@@ -752,7 +836,7 @@ describe("setup-done-screen", () => {
       )
       .mockRejectedValue(WAITING);
     const el = await mountDone(getStatus, {
-      api: { getStatus, restoreClock, getRecoveryStatus: trading } as unknown as SetupApi,
+      api: apiWith(getStatus, { restoreClock }),
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() =>
@@ -819,7 +903,7 @@ describe("setup-done-screen", () => {
     });
     const getStatus = vi.fn(() => Promise.reject(status));
     const el = await mountDone(getStatus, {
-      api: { getStatus, restoreClock, getRecoveryStatus: trading } as unknown as SetupApi,
+      api: apiWith(getStatus, { restoreClock }),
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() =>
@@ -931,14 +1015,14 @@ describe("setup-done-screen", () => {
     "through the real client, waits on a 5xx with %s, then reports ready on a bare 404",
     async (_label, status, body, contentType) => {
       let routeGone = false;
-      const fetchImpl = vi.fn(async () =>
-        routeGone
-          ? new Response(null, { status: 404 })
-          : new Response(body, {
-              status,
-              headers: contentType === undefined ? {} : { "content-type": contentType },
-            }),
-      );
+      const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
+        if (input === "/health") return readyHealthResponse();
+        if (routeGone) return new Response(null, { status: 404 });
+        return new Response(body, {
+          status,
+          headers: contentType === undefined ? {} : { "content-type": contentType },
+        });
+      });
       const { el } = await mountWidget<SetupDoneScreen>("setup-done-screen", {
         api: new SetupApi("", fetchImpl),
         startDelayMs: 0,
@@ -1090,8 +1174,9 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=backup-nudge]")).toBeNull();
   });
 
-  it("lists the box's reachability links on the provision/restore path", async () => {
-    const el = await mountDone(() => new Promise(() => {}));
+  it("lists the box's reachability links after it is ready", async () => {
+    const el = await mountDone(readySetupRoute);
+    await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
     const links = el.shadowRoot!.querySelector("[data-test=links]")!;
     const hrefs = [...links.querySelectorAll("wt-choice-row")].map((row) => row.href);
     expect(hrefs).toEqual(["/", "/pos/"]);
@@ -1224,19 +1309,28 @@ describe("setup-done-screen", () => {
 
   it("shows the finished setup in Spanish", async () => {
     setLocale("es-ES");
-    const el = await mountDone(() => new Promise(() => {}), { onboardingIntent: "prepare" });
+    let ready = false;
+    const el = await mountDone(
+      () => (ready ? readySetupRoute() : Promise.resolve({ provisioned: false })),
+      {
+        onboardingIntent: "prepare",
+      },
+    );
     expect(q(el, "h1")!.textContent!.trim()).toBe("Configuración completada");
     expect(q(el, "[data-test=mode-indicator]")!.textContent!.trim()).toBe("Preparación");
     const text = el.shadowRoot!.textContent!.replace(/\s+/g, " ");
     expect(text).toContain(
-      "El servidor se está reiniciando para terminar la configuración. Cuando vuelva, ábrelo desde aquí:",
+      "El servidor se está reiniciando. Mantén esta página abierta. Te avisará cuando el servidor vuelva a estar disponible.",
     );
+    expect(q(el, "[data-test=link-dashboard]")).toBeNull();
+    ready = true;
+    await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
     const links = [...q(el, "[data-test=links]")!.querySelectorAll("wt-choice-row")].map(
       (row) => row.heading,
     );
-    expect(links).toEqual(["Panel", "Caja"]);
+    expect(links).toEqual(["Panel", "Punto de venta"]);
     expect(q(el, "[data-test=status]")!.textContent!.trim()).toBe(
-      "El servidor se está reiniciando para terminar la configuración. Cuando vuelva, ábrelo desde aquí:",
+      "El servidor está listo. Ábrelo desde aquí:",
     );
   });
 
@@ -1276,9 +1370,9 @@ describe("setup-done-screen", () => {
   it("names the devices to reconnect after a rebuild in Spanish", async () => {
     setLocale("es-ES");
     const el = await mountDone(() => new Promise(() => {}), { restored: "bucket" });
-    expect(q(el, "h1")!.textContent!.trim()).toBe("Reconstruido desde tu bucket");
+    expect(q(el, "h1")!.textContent!.trim()).toBe("Reconstruido desde tu copia de seguridad");
     const steps = q(el, "[data-test=device-steps]")!.textContent!.replace(/\s+/g, " ");
-    expect(steps).toContain("Los dispositivos dependen de cómo se configuró cada uno:");
+    expect(steps).toContain("Cómo volver a conectar tus dispositivos:");
     expect(steps).toContain(
       "Los dispositivos TPV y las pantallas de estación que se abrieron en https://waitron.local se vuelven a conectar solos.",
     );
@@ -1337,19 +1431,20 @@ describe("setup-done-screen layout", () => {
   it.each(["demo", "prepare", "live", undefined] as const)(
     "offers the captured inbox only for Demo after %s setup",
     async (intent) => {
-      const el = await mountDone(() => new Promise(() => {}), { onboardingIntent: intent });
-      expect(q(el, "[data-test=link-dashboard]")).not.toBeNull();
+      const el = await mountDone(readySetupRoute, { onboardingIntent: intent });
+      await vi.waitFor(() => expect(q(el, "[data-test=link-dashboard]")).not.toBeNull());
       expect(q(el, "[data-test=link-till]")).not.toBeNull();
       expect(q(el, "[data-test=link-email]") !== null).toBe(intent === "demo");
     },
   );
   it("offers dashboard, till and email inbox as choice rows with descriptions", async () => {
-    const el = await mountDone(() => new Promise(() => {}), { onboardingIntent: "demo" });
+    const el = await mountDone(readySetupRoute, { onboardingIntent: "demo" });
+    await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
     const rows = [...q(el, "[data-test=links]")!.querySelectorAll("wt-choice-row")];
     expect(q(el, "[data-test=links]")!.classList.contains("choices")).toBe(true);
     expect(rows.map((row) => [row.heading, row.href])).toEqual([
       ["Dashboard", "/"],
-      ["Till", "/pos/"],
+      ["Point of Sale", "/pos/"],
       ["Email inbox", "/email"],
     ]);
     expect(rows.every((row) => row.textContent!.trim().length > 0)).toBe(true);
@@ -1357,7 +1452,8 @@ describe("setup-done-screen layout", () => {
   });
 
   it("names each choice row for tests, as the mode screen does", async () => {
-    const el = await mountDone(() => new Promise(() => {}), { onboardingIntent: "demo" });
+    const el = await mountDone(readySetupRoute, { onboardingIntent: "demo" });
+    await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
     const hrefOf = (test: string) =>
       el.shadowRoot!.querySelector<HTMLElement & { href: string }>(`[data-test=${test}]`)?.href;
     expect(["link-till", "link-dashboard", "link-email"].map(hrefOf)).toEqual([
@@ -1453,12 +1549,13 @@ describe("setup-done-screen layout", () => {
     ["a Waitron Cloud restore", { restored: "cloud" }, ["links", "device-steps"]],
   ] as const)("spaces its blocks by the same token after %s", async (_, extra, order) => {
     const { el, host } = await mountWidget<SetupDoneScreen>("setup-done-screen", {
-      api: apiWith(() => new Promise(() => {})),
+      api: apiWith(readySetupRoute),
       startDelayMs: 0,
       drawQr: async () => PIXEL,
       ...extra,
     });
     host.style.setProperty("--wt-space-4", "21px");
+    await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
     const blocks = order.map((id) => q(el, `[data-test=${id}]`)!.getBoundingClientRect());
     const gaps = blocks.slice(1).map((block, i) => Math.round(block.top - blocks[i]!.bottom));
     expect(gaps).toEqual(order.slice(1).map(() => 21));
@@ -1491,7 +1588,7 @@ describe("setup-done-screen after a start that failed", () => {
     getRecoveryStatus: () => Promise<unknown>,
   ): Promise<SetupDoneScreen> {
     return mountDone(getStatus, {
-      api: { getStatus, getRecoveryStatus } as unknown as SetupApi,
+      api: apiWith(getStatus, { getRecoveryStatus }),
       restored: "bucket",
     });
   }
@@ -1568,7 +1665,7 @@ describe("setup-done-screen after a start that failed", () => {
     );
     const { box, getStatus, getRecoveryStatus } = failingBox();
     const el = await mountDone(getStatus, {
-      api: { getStatus, getRecoveryStatus, restoreClock } as unknown as SetupApi,
+      api: apiWith(getStatus, { getRecoveryStatus, restoreClock }),
       nodeRecoveryKey: "node-key-secret",
     });
     await vi.waitFor(() =>
@@ -1596,7 +1693,7 @@ describe("setup-done-screen after a start that failed", () => {
       const { box, getStatus, getRecoveryStatus } = failingBox();
       box.answer = GONE;
       const el = await mountDone(getStatus, {
-        api: { getStatus, getRecoveryStatus } as unknown as SetupApi,
+        api: apiWith(getStatus, { getRecoveryStatus }),
         ...extra,
       });
       await vi.waitFor(() =>
@@ -1611,7 +1708,7 @@ describe("setup-done-screen after a start that failed", () => {
     const { box, getStatus, getRecoveryStatus } = failingBox();
     box.answer = GONE;
     const el = await mountDone(getStatus, {
-      api: { getStatus, getRecoveryStatus } as unknown as SetupApi,
+      api: apiWith(getStatus, { getRecoveryStatus }),
       restored: "archive",
     });
     await vi.waitFor(() =>
@@ -1627,7 +1724,7 @@ describe("setup-done-screen after a start that failed", () => {
     const { box, getStatus, getRecoveryStatus } = failingBox();
     box.answer = GONE;
     const el = await mountDone(getStatus, {
-      api: { getStatus, getRecoveryStatus } as unknown as SetupApi,
+      api: apiWith(getStatus, { getRecoveryStatus }),
       contactUrl: "https://box-7c21.waitron.local",
       drawQr: async () => PIXEL,
     });
@@ -1695,6 +1792,7 @@ describe("setup-done-screen after a start that failed", () => {
       const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
         const path = new URL(String(input), location.href).pathname;
         paths.push(path);
+        if (path === "/health") return readyHealthResponse();
         return path === "/recovery-api/status" ? answer() : new Response(null, { status: 404 });
       });
       const { el } = await mountWidget<SetupDoneScreen>("setup-done-screen", {
@@ -1705,7 +1803,7 @@ describe("setup-done-screen after a start that failed", () => {
       await vi.waitFor(() =>
         expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(READY_EN),
       );
-      expect(paths).toEqual(["/setup-api/status", "/recovery-api/status"]);
+      expect(paths).toEqual(["/setup-api/status", "/recovery-api/status", "/health"]);
     },
   );
 

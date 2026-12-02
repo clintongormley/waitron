@@ -67,6 +67,28 @@ const provisionBody: ProvisionBody = {
 };
 
 describe("SetupApi", () => {
+  it.each([
+    [200, { ok: true, startedAt: "2026-12-02T12:00:00Z" }, "ready"],
+    [503, { ok: false, startedAt: "2026-12-02T12:00:00Z" }, "ready"],
+    [200, { ok: true, tradingAvailable: false }, "needs-attention"],
+    [404, { ok: true, startedAt: "2026-12-02T12:00:00Z" }, "waiting"],
+    [200, { ok: true, ready: true }, "waiting"],
+  ] as const)("reads box health at HTTP %i with %j as %s", async (status, body, want) => {
+    const fetchImpl = vi.fn().mockResolvedValue(Response.json(body, { status }));
+    const api = new SetupApi("", fetchImpl);
+    const signal = new AbortController().signal;
+    expect(await api.getBoxHealth(signal)).toBe(want);
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "/health",
+      expect.objectContaining({ method: "GET", cache: "no-store", signal }),
+    );
+  });
+
+  it("keeps waiting when the health address answers with a page", async () => {
+    const api = new SetupApi("", async () => new Response("<!doctype html><title>Setup</title>"));
+    expect(await api.getBoxHealth()).toBe("waiting");
+  });
+
   it("runs the explicit fiscal readiness test with the intended live body", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ status: "accepted", testedAt: "2026-09-09T00:00:00Z" }), {

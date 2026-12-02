@@ -260,6 +260,8 @@ Once you choose the restore button, the page says "Provisioning this box" and as
 open. The box saves the request and restarts. If it stops after saving the request, the next start
 runs it; if it stops while writing the backup into place, every later start runs it again.
 
+Keep Setup open until it tells you the box is ready or gives you a step to take.
+
 ## After a recovery {#after-recovery}
 
 Keep the old box switched off and disconnected from the network. If it starts again before it can
