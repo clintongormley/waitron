@@ -30,7 +30,7 @@ const errorCode = (error: unknown) => (error instanceof AppError ? error.code : 
  */
 export async function applyReplacementInvoiceRequest(
   tx: Transaction,
-  ctx: Pick<ModuleRouteContext, "db" | "sendReplacement" | "replacementSent">,
+  ctx: Pick<ModuleRouteContext, "db" | "replacementDelivery">,
   generation: NonNullable<ModuleRouteContext["recordGeneration"]>,
   token: string,
   enabledRemedies: RemedyPolicy,
@@ -53,7 +53,7 @@ export async function applyReplacementInvoiceRequest(
     clock: generation.clock,
     environment: generation.environment,
   });
-  const sendReplacement = ctx.sendReplacement?.bind(ctx);
+  const delivery = ctx.replacementDelivery;
   const result = await applyCorrectiveInvoice(tx, {
     managementSessionId: token,
     generation,
@@ -67,12 +67,12 @@ export async function applyReplacementInvoiceRequest(
         filingCase.codigoError === "1112" &&
         (target.tipoFactura === "F2" ||
           (target.tipoFactura === "F1" && enabledRemedies.has(FULL_INVOICE_REPLACEMENT))),
-      ...(sendReplacement !== undefined && {
+      ...(delivery !== undefined && {
         async afterIssue(tx, { saleId, personId, target }) {
           if (target.tipoFactura !== "F1") return;
           await withRecoverableWrite(
             tx,
-            () => sendReplacement(tx, { saleId, personId }),
+            () => delivery.sendReplacement(tx, { saleId, personId }),
             (error) =>
               log("warn", "fiscal.replacement_send_failed", {
                 saleId,
@@ -115,8 +115,7 @@ export async function applyReplacementInvoiceRequest(
       },
     },
   });
-  const replacementSent = ctx.replacementSent?.bind(ctx);
-  if (replacementSent === undefined) return { ...result, sent: null };
+  if (delivery === undefined) return { ...result, sent: null };
   const [original] = await tx
     .select({ tipoFactura: verifactuRecords.tipoFactura })
     .from(verifactuRecords)
@@ -125,7 +124,7 @@ export async function applyReplacementInvoiceRequest(
     original?.tipoFactura === "F1"
       ? await withRecoverableWrite(
           tx,
-          () => replacementSent(tx, result.saleId),
+          () => delivery.replacementSent(tx, result.saleId),
           (error) => {
             log("warn", "fiscal.replacement_sent_unread", {
               saleId: result.saleId,

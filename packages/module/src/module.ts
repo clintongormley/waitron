@@ -106,7 +106,7 @@ export interface FloorPlanSets {
   zonesShowing(tx: Transaction, setId: string): Promise<string[]>;
 }
 
-export interface ModuleRouteContext extends ReplacementDelivery {
+export interface ModuleRouteContext {
   recordGeneration?: {
     nodeId: NodeId;
     environment: "production" | "preproduction";
@@ -131,6 +131,7 @@ export interface ModuleRouteContext extends ReplacementDelivery {
    * with work was skipped for a missing tax-agency certificate, and a wake that ends the loop's
    * sleep. Absent on a host that runs no submission loop. */
   fiscalDrain?: { filing(): boolean; awaitingCertificate(): boolean; wake(): void };
+  replacementDelivery?: ReplacementDelivery;
 }
 
 /** Boot mounts every ENABLED module's routes in one generic loop; a disabled module mounts nothing. */

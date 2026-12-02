@@ -3422,7 +3422,9 @@ async function bootServer(
       awaitingCertificate: () => awaitingFiscalCert.current,
       wake: wakeFiscalDrain,
     },
-    ...replacementDelivery({ invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn }),
+    replacementDelivery: replacementDelivery({
+      invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
+    }),
   };
   mountReturnRecordsApi(
     app,

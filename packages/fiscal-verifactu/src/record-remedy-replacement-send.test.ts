@@ -6,7 +6,7 @@ import { recordSale } from "@waitron/core";
 import { invoiceSeries, taxpayer, withTransaction, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
-import type { ModuleRouteContext } from "@waitron/module";
+import type { ModuleRouteContext, ReplacementDelivery } from "@waitron/module";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { AppError, deviceOrigin, seriesId } from "@waitron/shared";
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
@@ -33,7 +33,7 @@ let seenInTransaction: unknown[];
 /** Sales the fake send finished handing over, which the fake read answers from. */
 let delivered: string[];
 let logs: { level: string; event: string; fields: unknown }[];
-let seats: Pick<ModuleRouteContext, "sendReplacement" | "replacementSent">;
+let seats: ReplacementDelivery | undefined;
 
 const backend = () =>
   new VerifactuBackend({
@@ -160,7 +160,7 @@ function send(registroId: string, actionKey = "replace-1") {
   const app = new Hono();
   mountRecordRemedies(
     app,
-    { db: suite.db, recordGeneration: generation, ...seats },
+    { db: suite.db, recordGeneration: generation, replacementDelivery: seats },
     (level, event, fields) => logs.push({ level, event, fields }),
   );
   return app.request("/management-api/fiscal-records/remedy", {
@@ -196,7 +196,7 @@ it("hands a full invoice's replacement to the host once, with the person, and an
 });
 
 it("answers a first request with what the host says, even when that is nothing", async () => {
-  seats.replacementSent = async (_tx, saleId) => {
+  seats!.replacementSent = async (_tx, saleId) => {
     sentCalls.push(saleId);
     return null;
   };
@@ -213,7 +213,7 @@ it("answers a repeat from the host's record without handing the replacement over
   const registroId = await refusedOriginal(CUSTOMER);
   const first = (await (await send(registroId)).json()) as { saleId: string };
   let answer: "email" | null = null;
-  seats.replacementSent = async (_tx, saleId) => {
+  seats!.replacementSent = async (_tx, saleId) => {
     sentCalls.push(saleId);
     return answer;
   };
@@ -238,7 +238,7 @@ it("hands a receipt's replacement to nobody and answers that nothing was sent, f
 });
 
 it("answers that nothing was sent when the host has no seats", async () => {
-  seats = {};
+  seats = undefined;
   const registroId = await refusedOriginal(CUSTOMER);
   const res = await send(registroId);
   expect(res.status).toBe(200);
@@ -247,7 +247,7 @@ it("answers that nothing was sent when the host has no seats", async () => {
 
 it("keeps the replacement and the case's resolution when the host's send throws, undoing only what the send wrote", async () => {
   const registroId = await refusedOriginal(CUSTOMER);
-  seats.sendReplacement = async (tx, input) => {
+  seats!.sendReplacement = async (tx, input) => {
     sendCalls.push(input);
     await recordCaseEvent(tx, {
       caseRegistroId: registroId,
@@ -287,7 +287,7 @@ it("keeps the replacement and the case's resolution when the host's send throws,
 
 it("answers that nothing was sent when reading how the replacement went throws, first time and on a repeat", async () => {
   const registroId = await refusedOriginal(CUSTOMER);
-  seats.replacementSent = async (tx, saleId) => {
+  seats!.replacementSent = async (tx, saleId) => {
     sentCalls.push(saleId);
     await recordCaseEvent(tx, {
       caseRegistroId: registroId,

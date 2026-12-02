@@ -136,7 +136,7 @@ async function putRight(
         requireClockConfirmed: () => {},
         requireWritable: () => {},
       },
-      ...replacementDelivery({ invoiceEmailAvailable: mail }),
+      replacementDelivery: replacementDelivery({ invoiceEmailAvailable: mail }),
     },
     () => {},
     new Set(["replacement-invoice", FULL_INVOICE_REPLACEMENT]),

@@ -80,7 +80,7 @@ export async function readSentReplacement(
 /** The module route context's seats for a full invoice's replacement. */
 export function replacementDelivery(
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
-): Required<ReplacementDelivery> {
+): ReplacementDelivery {
   return {
     sendReplacement: (tx, input) => sendFiledReplacement(tx, deps, input),
     replacementSent: readSentReplacement,
