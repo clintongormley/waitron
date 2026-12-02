@@ -2,6 +2,7 @@ import sharp from "sharp";
 import { describe, expect, it } from "vitest";
 import { DEFAULT_FRAMING } from "./framing.js";
 import { prepareImage } from "./prepare.js";
+import { parseRendition } from "./presentation.js";
 import { renderRendition } from "./renditions.js";
 
 async function markedImage(width: number, height: number): Promise<Uint8Array> {
@@ -104,6 +105,37 @@ describe("framed image renditions", () => {
       expect(await sharp(bytes).stats()).toMatchObject({ isOpaque: true });
     },
   );
+
+  it.each([
+    { width: 256, height: 256, want: [600, 600] },
+    { width: 400, height: 300, want: [600, 450] },
+    { width: 1200, height: 800, want: [1200, 800] },
+    { width: 2400, height: 1200, want: [1600, 800] },
+    { width: 300, height: 1000, want: [480, 1600] },
+    { width: 4, height: 1600, want: [4, 1600] },
+  ] as const)(
+    "gives a $width × $height source a link preview at least 600 wide where it fits the stored long edge",
+    async ({ width, height, want }) => {
+      const bytes = await renderRendition(
+        await markedImage(width, height),
+        "preview",
+        DEFAULT_FRAMING,
+      );
+      const metadata = await sharp(bytes).metadata();
+      expect([metadata.width, metadata.height]).toEqual(want);
+    },
+  );
+
+  it("reads a preview address only at version 1", () => {
+    const frame = "5000-5000-100.webp";
+    const source = "a".repeat(64) + ".webp";
+    expect(parseRendition("v1", source, "preview", frame)).toEqual({
+      source,
+      shape: "preview",
+      framing: { x: 5000, y: 5000, zoom: 100 },
+    });
+    expect(parseRendition("v2", source, "preview", frame)).toBeNull();
+  });
 
   it("uses the upright coordinates of a prepared phone photo", async () => {
     const sideways = await sharp(await markedImage(800, 600))

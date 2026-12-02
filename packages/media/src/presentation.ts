@@ -24,7 +24,8 @@ export function parseRendition(
   shape: string,
   frame: string,
 ): { source: string; shape: RenditionShape; framing: ImageFraming } | null {
-  if (shape !== "square" && shape !== "till" && shape !== "display") return null;
+  if (shape !== "square" && shape !== "till" && shape !== "display" && shape !== "preview")
+    return null;
   if (version !== renditionVersion(shape) || !MEDIA_FILENAME.test(source)) return null;
   const match = /^(0|[1-9]\d*)-(0|[1-9]\d*)-(0|[1-9]\d*)\.webp$/.exec(frame);
   if (!match) return null;
@@ -51,21 +52,36 @@ export function parsePresentationQuery(query: Record<string, string[]>): string[
     throw new AppError("image.invalid_query", {});
   return references;
 }
-export async function readPresentations(tx: Transaction, references: string[]) {
+async function presentationRows(tx: Transaction, references: string[]) {
   const rows = await tx
     .select(IMAGE_LIST_COLUMNS)
     .from(mediaImages)
     .where(inArray(mediaImages.filename, references));
+  return rows.map((row) => ({
+    row,
+    presentation: {
+      id: row.id,
+      revision: row.revision,
+      source: `/media/${row.sourceFilename}`,
+      square: renditionUrl(row.sourceFilename, "square", row.framing),
+      till: renditionUrl(row.sourceFilename, "till", row.framing),
+      display: renditionUrl(row.sourceFilename, "display", row.framing),
+    },
+  }));
+}
+export async function readPresentations(tx: Transaction, references: string[]) {
+  const found = await presentationRows(tx, references);
+  return Object.fromEntries(found.map(({ row, presentation }) => [row.filename, presentation]));
+}
+export async function readPresentationsWithPreview(tx: Transaction, references: string[]) {
+  const found = await presentationRows(tx, references);
   return Object.fromEntries(
-    rows.map((row) => [
+    found.map(({ row, presentation }) => [
       row.filename,
       {
-        id: row.id,
-        revision: row.revision,
-        source: `/media/${row.sourceFilename}`,
-        square: renditionUrl(row.sourceFilename, "square", row.framing),
-        till: renditionUrl(row.sourceFilename, "till", row.framing),
-        display: renditionUrl(row.sourceFilename, "display", row.framing),
+        ...presentation,
+        preview: renditionUrl(row.sourceFilename, "preview", row.framing),
+        width: row.width,
       },
     ]),
   );

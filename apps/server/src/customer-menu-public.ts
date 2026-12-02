@@ -29,6 +29,7 @@ const MAX_REPLY_BYTES = 2 * 1024 * 1024;
 const MAX_ACTIVE = 8;
 const MAX_PER_SECOND = 120;
 const REQUEST_MS = 4000;
+const PREVIEW_MIN_WIDTH = 300;
 type PublicView = Pick<ReturnType<typeof createPublicMenuView>, "read" | "readPhoto" | "readFont">;
 
 function previewTags(
@@ -149,7 +150,7 @@ export function createCustomerMenuApp(
         const bytes = await view.readPhoto(pathname);
         return bytes === null ? c.notFound() : reply(bytes, "image/webp", LONG_CACHE);
       }
-      const { menus, venueName } = await view.read();
+      const { menus, previews, venueName } = await view.read();
       if (!serving()) return c.body(null, 503);
       if (pathname === "/") {
         const entries = [...menus.values()].map((snapshots) => snapshots.values().next().value!);
@@ -179,27 +180,34 @@ export function createCustomerMenuApp(
       const snapshot = snapshots?.get(language);
       if (!snapshot) return c.notFound();
       if (query) return redirect(pathname);
-      const { menu, photoUrls, logoUrl } = snapshot;
+      const { menu, photoUrls, logoUrl, appearance } = snapshot;
       const dish = dishPath
         ? findGuestDish(menu.members, (item) => item.dishId === dishId)
         : undefined;
       const origin = await publicOrigin?.().catch(() => undefined);
-      const photoOf = (item: { image: string | null }) =>
-        item.image ? photoUrls[item.image]?.detail : undefined;
-      const firstWithPhoto =
-        !dish && !logoUrl
-          ? findGuestDish(menu.members, (item) => photoOf(item) !== undefined)
-          : undefined;
+      const logo =
+        logoUrl && appearance?.logoImage ? previews.get(appearance.logoImage) : undefined;
+      const previewOf = (item: { image: string | null }) =>
+        item.image && photoUrls[item.image] ? previews.get(item.image) : undefined;
+      const firstDish = (minWidth: number) => {
+        const found = findGuestDish(menu.members, (item) => {
+          const preview = previewOf(item);
+          return preview !== undefined && preview.width >= minWidth;
+        });
+        return found && previewOf(found);
+      };
       const previewPhoto = dish
-        ? (photoOf(dish) ?? logoUrl)
-        : (logoUrl ?? (firstWithPhoto && photoOf(firstWithPhoto)));
+        ? (previewOf(dish) ?? logo)
+        : logo && logo.width >= PREVIEW_MIN_WIDTH
+          ? logo
+          : (firstDish(PREVIEW_MIN_WIDTH) ?? logo ?? firstDish(0));
       const title = dish?.name ?? menu.name;
       const tags = previewTags(
         title,
         dish ? menu.name : venueName,
         venueName,
         origin && origin + (dish ? pathname : `/${address}/${language}`),
-        origin && previewPhoto ? origin + previewPhoto : undefined,
+        origin && previewPhoto ? origin + previewPhoto.path : undefined,
       );
       const html = index
         .replace('<html lang="en">', () => `<html lang="${language}">`)

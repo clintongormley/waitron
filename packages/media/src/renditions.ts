@@ -4,7 +4,9 @@ import { DECODE_OPTIONS, loadSharp } from "./load-sharp.js";
 import { STORED_LONG_EDGE, STORED_WEBP_QUALITY } from "./prepare.js";
 import "./errors.js";
 
-export type RenditionShape = "square" | "till" | "display";
+const PREVIEW_MIN_WIDTH = 600;
+
+export type RenditionShape = "square" | "till" | "display" | "preview";
 
 export async function renderRendition(
   bytes: Uint8Array,
@@ -18,8 +20,13 @@ export async function renderRendition(
     const { width, height } = metadata.autoOrient;
     const ratio = shape === "square" ? 1 : shape === "till" ? 4 / 3 : width / height;
     const crop = rasterCrop(width, height, ratio, frame);
-    const target =
-      shape === "square"
+    const enlarge = shape === "preview" && crop.width < PREVIEW_MIN_WIDTH;
+    const target = enlarge
+      ? {
+          width: Math.max(1, Math.min(PREVIEW_MIN_WIDTH, Math.round(STORED_LONG_EDGE * ratio))),
+          height: Math.min(STORED_LONG_EDGE, Math.round(PREVIEW_MIN_WIDTH / ratio)),
+        }
+      : shape === "square"
         ? { width: 480, height: 480 }
         : shape === "till"
           ? { width: 1200, height: 900 }
@@ -32,7 +39,7 @@ export async function renderRendition(
       .resize(target.width, target.height, {
         fit: "cover",
         position: "centre",
-        withoutEnlargement: true,
+        withoutEnlargement: !enlarge,
       })
       .webp({ quality: STORED_WEBP_QUALITY })
       .toBuffer();
