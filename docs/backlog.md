@@ -1541,6 +1541,12 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   allergens and diets, the till's diet filter); hand-made copies move onto the shared bar,
   choice tiles and top bar. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-10--tabs-switches-and-top-bars-a1811).
+- **A1812. One of each, round 11: delete questions, date filters, a field per language, printers**
+  (owner, 2026-12-02). A saved thing always asks before it is deleted, in the one delete dialog;
+  unsaved things go at once with Undo. Every date filter is the till's Find a bill chip of
+  ready-made ranges. Language fields name the language; every printer line shows name, paper size
+  and state. Lane item;
+  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.

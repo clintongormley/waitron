@@ -1167,3 +1167,153 @@ apart; a pill's own kinds (Wheat, Rye…) wrap on the row under it, indented, as
   shared pieces (shape: builder's call; it says what it misses).
 - Each pull request shows each changed place light and dark, and at phone width where it changes,
   beside `option-pickone-A.png` or `option-several-A.png`.
+
+## Round 11 — delete questions, date filters, a field per language, printer choosers (A1812)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-deletes-dates-languages-printers/`: `a…` are the
+dashboard's delete questions and printer choosers (`notes-deletes-printers.md`), `b…` its date
+filters and per-language fields (`notes-dates-languages.md`), `t…` the till's
+(`notes-till.md`), as drawn that day; `option-delete-A.png` and `option-dates-A.png` are the
+approved looks, `option-delete-B.png` and `option-dates-B.png` were shown and rejected; the
+HTML is in `html/`.
+
+### What the pictures showed
+
+- **Deleting.** The shared `wt-delete-dialog` (Cancel at the left, a red Delete at the right,
+  what changes, "This can't be undone.") serves units, staff roles, prep stations, courses,
+  reasons, extras and options lists, departments and zones, images, printers, devices, themes and
+  card readers. Menus, menu sections, products, product folders, floor-plan tables, device
+  profiles, passkeys and boxes draw their own question; most look alike, but the device profile's
+  is narrower with both buttons at the right, the passkey's Remove is teal, and the image
+  library's refusal has only Close. Some things go with no question: menu items taken out in the
+  menu editor (its unsaved draft), an empty product folder (read in the code), and on the till a
+  dish removed by the phone's bin with nothing on screen to bring it back. The till's "Delete this
+  guest?" is its own small box built from `wt-dialog`; a guest with no dishes ticked goes
+  without asking. Removing ticked dishes shows "Water removed · Undo", as the till redesign's
+  frames do.
+- **Dates.** Every date box is the shared `wt-input type="date"`. Around it: From/To side by
+  side (Sales and takings, Orders with an "Any date" switch, Invoices' Issued and Operation pairs,
+  the adjustment report), one day (Bookings, the card-payment comparison, To approve, Planned vs
+  actual's "Week"), and two hand-made steppers, the Rota's "‹ range › Today" and Hours'
+  "Previous / Next" in words, with the till's My hours "‹ period ›" a third. Only the till's Find a
+  bill offers ready-made ranges: a "Today ⌄" chip listing Today, Yesterday, This business day,
+  Last 7 days, This month, From / To and Any date.
+- **A field per language.** Nearly every form shares `optionalTextFields`
+  (`apps/dashboard/src/widgets/form-fields.ts`): one field per content language, stacked, the
+  label ending in a code, "Customer-facing name (es)". The product editor draws its description
+  itself in the same style. The Translations page and its editor were decided on 2026-11-28
+  ([languages design](2026-11-28-languages-and-translations-design.md)) and are not this round's.
+  The till shows no text in several languages.
+- **Printers.** The dashboard has four shapes for four jobs (a device profile's switch per printer
+  with ordering and a default, a prep station's pick-several dropdown, a device's single dropdown
+  with "Inherit: …", the reprint dialog's single dropdown); each shows only the printer's name. The
+  till always uses `wt-combobox`, but Pay's list says when a printer is busy or switched off and
+  the paid bill's list shows paper size and an inherited row without the state.
+
+### The owner's decisions
+
+- **A saved thing always asks before it is deleted, in the one delete dialog — even when nothing
+  else depends on it (an empty folder, a guest with no dishes ticked). Only unsaved things — a
+  dish on an unsent order, an item in the menu editor's unsaved draft — go at once, with an Undo
+  bar** (`option-delete-A.png`). Rejected: a saved thing nothing depends on going at once with
+  Undo for a few seconds, its delete saved only after (`option-delete-B.png`).
+- **One date filter everywhere: the till's Find a bill chip.** A chip naming the range ("This
+  month ⌄") opens a list of ready-made ranges; "From / To" shows the two date boxes under it
+  (`option-dates-A.png`). Rejected: the dashboard keeping two bare date boxes while the till
+  keeps its chip (`option-dates-B.png`).
+
+### Where the owner's answers are recorded
+
+The owner answered in the Claude Code session `8fdcff20-44af-4dfb-b7ba-cbc6def8f8f4` (VS Code) on
+2026-12-02, through the question picker. The pictures named in each question were opened in the same
+turn as it.
+
+- Question: "1 of 2 — Deleting something already saved (A and B are the two pictures above):
+  should it always ask first, or go at once with Undo when nothing else depends on it (an empty
+  folder, a guest with no dishes ticked)?" Answer: **"A: saved things always ask (Recommended)"**
+- Question: "2 of 2 — Date filters above a report or list (Sales and takings, Orders, Invoices, the
+  adjustment report…): which, everywhere? (A and B are the two pictures above.)" Answer: **"A: the
+  till's chip (Recommended)"**
+- The calls below were listed in the message before the first question as my calls the owner could
+  change; the owner answered without changing them. The ranges each screen offers and the VAT
+  return keeping its Year and Period were said in the message before question 2.
+
+### Calls stated to the owner and left unchanged (mine)
+
+- One delete dialog wherever a question is asked: "Delete Beer?", what changes, "This can't be
+  undone.", Cancel at the left, a red Delete at the right. The own copies move onto it: products,
+  product folders, floor-plan tables, menu sections, boxes, device profiles, passkeys and the till's
+  guest. The passkey's Remove turns red.
+- A refused delete keeps the shared look: the reason, with Delete greyed out; the image library's
+  Close-only refusal moves onto it.
+- Choices inside a delete stay, in the same dialog: keep a folder's products or delete them too,
+  choose a new main menu, Disable instead.
+- The till's phone bin gets the Undo bar the till redesign's frames already show.
+- One way to step through weeks and months: the Rota's "‹ range › Today". Hours' "Previous / Next"
+  and the till's My hours "‹ period ›" move onto it. A single day stays one date box.
+- Which ranges a date chip offers suits each screen (builder's call); the VAT return keeps its Year
+  and Period, which follow the tax periods.
+- A field per language stays one field per language, as nearly every form has it; its label names
+  the language in words, "Customer-facing name · English", not "(en)"; the product description
+  moves onto the shared fields.
+- Printers: one printer is chosen with the shared dropdown, several with round 7's pick-several
+  field; device profiles keep their switch-and-order list. Every printer line shows its name, then
+  in `--wt-color-text-muted` its paper size and, when it is not ready, "busy" or "switched off"; an
+  inherited printer takes the shared inherited cue (design-system.md → Inherited values).
+
+### How it looks
+
+The delete dialog (`option-delete-A.png`) is `wt-delete-dialog` as it is: a centred
+`wt-modal` card, the title "Delete <name>?" in bold, then "What changes" with its list where the
+impact has one, then "This can't be undone." in bold; a line, then Cancel (outlined) at the left
+and Delete (`--wt-color-danger` fill) at the right. On a phone it stays a centred card on both
+apps. The Undo bar is the till's `wt-toast` as it is: dark, the words at the left and Undo at the
+right.
+
+The date chip (`option-dates-A.png`) is Find a bill's: `--wt-radius-full`, a 1px
+`--wt-color-border` line on `--wt-color-surface`, bold words naming the range ("Today", "This
+month", or the dates chosen, "1 Nov – 15 Nov"), then `chevron-down`. It opens the shared menu
+(`wt-row-actions`) with a "Dates" heading and one row per range, the chosen row tinted with a
+`check`. Choosing "From / To" shows the two date boxes (`wt-input type="date"`) under the chip
+row, side by side, From then To; the chip then names the dates. Other filters of the same screen
+sit beside it as chips where they are choices of one ("Any department ⌄").
+
+### Building it (builder's call, within the above)
+
+- Deleting. Onto `packages/ui/src/components/wt-delete-dialog.ts`: `apps/dashboard/src/widgets/product-category-delete.ts`
+  (folders, including an empty one, which today goes without asking), `menu-delete-dialog.ts`,
+  `product-browser.ts` (one product and several),
+  `screens/floor-plan-editor.ts`, `screens/menus-screen.ts` (sections), `screens/servers-screen.ts`,
+  `screens/device-profiles-screen.ts`, `screens/profile-screen.ts` (passkeys),
+  `widgets/menu-customer-style-dialog.ts`, `packages/media/src/dashboard/image-library.ts`'s
+  refusal, and the till's `apps/till/src/widgets/party-allergy-dialog.ts` (which then always
+  asks). The menu editor's removals from its unsaved draft get the Undo bar; the till's phone bin
+  (`apps/till/src/widgets/last-added.ts`) gets the Undo bar removing ticked dishes already has.
+  Cancelling a booking (`packages/bookings/src/dashboard/bookings-screen.ts`) is not a delete and
+  is not changed here.
+- Date filters. One shared date-range chip in `@waitron/ui` (name: builder's call), from
+  `apps/till/src/screens/find-bill-sheets.ts`'s chip and `till-find-bill-screen.ts`'s From / To,
+  landing with Find a bill and the dashboard's filters: `dashboard-sales-screen.ts`,
+  `orders-screen.ts` (its "Any date" switch becomes the chip's "Any date"), `tax-office-screen.ts`
+  (both pairs; Issued always holds a range), `packages/adjustments/src/dashboard/adjustment-report-screen.ts`.
+  Not filters, and unchanged: the time-off form's From/To (`my-schedule-screen.ts`), the hours
+  export's dates (`attendance-export-dialog.ts`), and one-day boxes (Bookings, the card-payment
+  comparison, To approve, Planned vs actual).
+- The stepper. The Rota's "‹ range › Today" (`packages/staffing/src/dashboard/rota-view.ts` or
+  `rota-screen.ts`) becomes a shared piece; `apps/dashboard/src/widgets/my-hours-panel.ts`'s
+  Previous / Next and `apps/till/src/screens/till-hours-screen.ts`'s period line move onto it.
+- Fields per language. `optionalTextFields`' label takes the language's name; the product
+  editor's description (`product-editor.ts`) moves onto it; `nameFields`, which no screen uses,
+  is adopted or deleted (A1795's allowlist).
+- Printers. One printer option line (name, muted paper size and state, inherited cue) used by
+  `apps/dashboard/src/widgets/device-profile-equipment.ts`, `packages/venue-service/src/dashboard/station-editor.ts`
+  (onto the pick-several field), the device's printers (`screens/devices-screen.ts`),
+  `widgets/order-reprint-dialog.ts`, and the till's `widgets/pay-equipment.ts`,
+  `pay-device-sheet.ts`, `pay-invoice-line.ts` and the paid bill's print choice.
+- `docs/developers/design-system.md` gains the date chip, the stepper and the printer line, and
+  says when a delete asks and when it offers Undo; A1795's measure-3 guard for this round refuses a
+  `wt-dialog` or `wt-modal` whose action is a delete outside `wt-delete-dialog` (shape:
+  builder's call; it says what it misses).
+- Each pull request shows each changed place light and dark, and at phone width, beside
+  `option-delete-A.png` or `option-dates-A.png`.
