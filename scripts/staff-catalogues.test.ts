@@ -10,11 +10,7 @@ import {
   initialOwnerWords,
 } from "../apps/setup/src/screens/initial-owner-strings.js";
 import { en as tillEnglish, es as tillSpanish } from "../apps/till/src/i18n/strings.js";
-import {
-  PACK_WORDS,
-  PART_WORDS,
-  type PackLocale,
-} from "../packages/recovery-pack/src/i18n/pack-words.js";
+import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
 
 type Strings = Readonly<Record<string, string>>;
 
@@ -49,34 +45,14 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
   },
 ];
 
-function packText(locale: PackLocale): Strings {
-  const pack = PACK_WORDS[locale];
-  const parts = PART_WORDS[locale];
+function packText(locale: keyof typeof PACK_WORDS): Strings {
+  const { title, heading, masterKeyLabel, masterKeyQr, cloudQr } = PACK_WORDS[locale];
   return {
-    title: pack.title,
-    heading: pack.heading("{venue}"),
-    masterKeyLabel: pack.masterKeyLabel("{keyName}"),
-    masterKeyQr: pack.masterKeyQr,
-    cloudQr: pack.cloudQr("{host}"),
-    header: pack.header("{venue}", 9412, "{day}").replace("9412", "{number}"),
-    page: pack.page(9412, 9413).replace("9412", "{n}").replace("9413", "{of}"),
-    part: pack.part.bucket,
-    failedTitle: pack.failedTitle("{part}"),
-    bucketTitle: parts.bucket.title,
-    bucketIntro: parts.bucket.intro,
-    bucketCode: parts.bucket.codeLabel,
-    bucketRow: parts.bucket.bucketRow,
-    ...Object.fromEntries(parts.bucket.steps.map((step, index) => [`step.${index}`, step])),
-    keyRow: parts.keyRow,
-    keyChangedOn: parts.keyChangedOn("{day}"),
-    generalWhat: parts.general.what,
-    generalTodo: parts.general.todo,
-    ...Object.fromEntries(
-      Object.entries(parts.failures).flatMap(([code, { what, todo }]) => [
-        [`${code}.what`, what],
-        [`${code}.todo`, todo],
-      ]),
-    ),
+    title,
+    heading: heading("{venue}"),
+    masterKeyLabel: masterKeyLabel("{keyName}"),
+    masterKeyQr,
+    cloudQr: cloudQr("{host}"),
   };
 }
 

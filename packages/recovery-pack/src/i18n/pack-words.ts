@@ -1,4 +1,4 @@
-export type PackLocale = "en" | "es" | "ca-ES" | "ca-ES-valencia";
+export type PackLocale = "en" | "es";
 export type PartKind = "bucket";
 
 type Words = {
@@ -13,19 +13,7 @@ type Words = {
   failedTitle: (part: string) => string;
 };
 
-const packCa: Words = {
-  title: "Paquet de recuperació de Waitron",
-  heading: (venue) => `Paquet de recuperació de Waitron · ${venue}`,
-  masterKeyLabel: (keyName) => `Clau mestra · ${keyName}`,
-  masterKeyQr: "Clau mestra",
-  cloudQr: (host) => `Inicia el local a Waitron Cloud · ${host}`,
-  header: (venue, number, day) => `${venue} · Paquet de recuperació ${number} · ${day}`,
-  page: (n, of) => `Pàgina ${n} de ${of}`,
-  part: { bucket: "Còpia al contenidor" },
-  failedTitle: (part) => `${part}: no s’ha pogut generar`,
-};
-
-export const PACK_WORDS: Record<PackLocale, Words> = {
+const shippedPackWords: Record<PackLocale, Words> = {
   en: {
     title: "Waitron recovery pack",
     heading: (venue) => `Waitron recovery pack · ${venue}`,
@@ -52,11 +40,23 @@ export const PACK_WORDS: Record<PackLocale, Words> = {
     },
     failedTitle: (part) => `${part}: no se pudo generar`,
   },
+};
+
+const packCa: Words = {
+  ...shippedPackWords.en,
+  title: "Paquet de recuperació de Waitron",
+  heading: (venue) => `Paquet de recuperació de Waitron · ${venue}`,
+  masterKeyLabel: (keyName) => `Clau mestra · ${keyName}`,
+  masterKeyQr: "Clau mestra",
+  cloudQr: (host) => `Inicia el local a Waitron Cloud · ${host}`,
+};
+
+export const PACK_WORDS = {
+  ...shippedPackWords,
   "ca-ES": packCa,
   "ca-ES-valencia": {
     ...packCa,
-    cloudQr: (host) => `Inicia el local en Waitron Cloud · ${host}`,
-    part: { bucket: "Còpia en el contenidor" },
+    cloudQr: (host: string) => `Inicia el local en Waitron Cloud · ${host}`,
   },
 };
 
@@ -76,37 +76,6 @@ type PartWords = {
   /** Keyed by the refusal's real code. */
   failures: Record<string, PartFailure>;
   general: PartFailure;
-};
-
-const partCa: PartWords = {
-  bucket: {
-    title: "Còpia al contenidor",
-    intro:
-      "El servidor envia una còpia contínua de les dades del restaurant al teu contenidor. Si recuperes el restaurant en un servidor nou a partir d’aquesta còpia, el servidor et demanarà aquest codi de restauració.",
-    codeLabel: "Codi de restauració de la còpia del contenidor",
-    bucketRow: "Contenidor",
-    steps: [
-      "1. Instal·la Waitron al servidor nou i obre’n la pàgina de configuració.",
-      "2. Tria «Restaura des del meu contenidor».",
-      "3. Tria aquest PDF com a fitxer del paquet de recuperació. També pots llegir el codi amb la càmera del mòbil i enganxar-lo.",
-    ],
-  },
-  keyRow: "Clau de xifratge de les còpies de seguretat",
-  keyChangedOn: (day) => `canviada el ${day}`,
-  failures: {
-    "backup.recovery_key_missing": {
-      what: "El servidor no té cap clau de les còpies.",
-      todo: "Obre Còpies de seguretat. A Paquet de recuperació, tria Canvia la clau de les còpies i imprimeix el paquet de recuperació.",
-    },
-    "backup.recovery_key_too_short": {
-      what: "La clau de les còpies és massa curta per fer-la servir.",
-      todo: "Obre Còpies de seguretat. A Paquet de recuperació, tria Canvia la clau de les còpies. La clau nova substitueix la curta. Després imprimeix el paquet de recuperació.",
-    },
-  },
-  general: {
-    what: "No s’ha pogut llegir aquesta part en preparar el paquet.",
-    todo: "Revisa Còpies de seguretat i imprimeix el paquet de recuperació.",
-  },
 };
 
 export const PART_WORDS: Record<PackLocale, PartWords> = {
@@ -168,36 +137,6 @@ export const PART_WORDS: Record<PackLocale, PartWords> = {
     general: {
       what: "Esta parte no se pudo leer cuando se hizo este paquete.",
       todo: "Revisa Copias de seguridad e imprime el paquete de recuperación.",
-    },
-  },
-  "ca-ES": partCa,
-  "ca-ES-valencia": {
-    ...partCa,
-    bucket: {
-      ...partCa.bucket,
-      title: "Còpia en el contenidor",
-      intro:
-        "El servidor envia una còpia contínua de les dades del restaurant al teu contenidor. Si recuperes el restaurant en un servidor nou a partir d’esta còpia, el servidor et demanarà este codi de restauració.",
-      steps: [
-        "1. Instal·la Waitron en el servidor nou i obri’n la pàgina de configuració.",
-        partCa.bucket.steps[1]!,
-        "3. Tria este PDF com a fitxer del paquet de recuperació. També pots llegir el codi amb la càmera del mòbil i apegar-lo.",
-      ],
-    },
-    failures: {
-      ...partCa.failures,
-      "backup.recovery_key_missing": {
-        ...partCa.failures["backup.recovery_key_missing"]!,
-        todo: "Obri Còpies de seguretat. En Paquet de recuperació, tria Canvia la clau de les còpies i imprimix el paquet de recuperació.",
-      },
-      "backup.recovery_key_too_short": {
-        what: "La clau de les còpies és massa curta per a fer-la servir.",
-        todo: "Obri Còpies de seguretat. En Paquet de recuperació, tria Canvia la clau de les còpies. La clau nova substituïx la curta. Després imprimix el paquet de recuperació.",
-      },
-    },
-    general: {
-      what: "No s’ha pogut llegir esta part en preparar el paquet.",
-      todo: "Revisa Còpies de seguretat i imprimix el paquet de recuperació.",
     },
   },
 };

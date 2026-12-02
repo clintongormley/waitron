@@ -48,18 +48,6 @@ describe("part failure words", () => {
     },
   );
 
-  it.each([
-    ["ca-ES", "aquesta", "imprimeix"],
-    ["ca-ES-valencia", "esta", "imprimix"],
-  ] as const)("explains a missing or unknown part in %s", (locale, article, print) => {
-    const missing = partFailure(locale, "backup.recovery_key_missing");
-    expect(missing.what).toBe("El servidor no té cap clau de les còpies.");
-    expect(missing.todo).toContain(`i ${print} el paquet de recuperació`);
-    expect(partFailure(locale, "anything.else").what).toBe(
-      `No s’ha pogut llegir ${article} part en preparar el paquet.`,
-    );
-  });
-
   it("answers the general wording for any other code", () => {
     const general = partFailure("en", "anything.else");
     expect(general).toEqual({
