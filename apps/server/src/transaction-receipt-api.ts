@@ -293,11 +293,8 @@ export function mountTransactionReceiptApi(
           scope.workingOrderIds.map((orderId) => ({ orderId })),
         );
         const ticket = await readTransactionReceipt(deps.backend, tx, deps.cfg, id);
-        // Shown beside the ticket, never printed on it. An advance's full invoice answers for its
-        // receipt, which the table's invoice names; only a full invoice made from a receipt
-        // names what it `replaces`.
-        const advanceId =
-          ticket.replaces === undefined ? id : await correctionSaleOf(tx, brandSaleId(id));
+        // Shown beside the ticket, never printed on it. A full invoice answers for its receipt.
+        const advanceId = await correctionSaleOf(tx, brandSaleId(id));
         const takenOffBy = (await advancesTakenOff(tx, [advanceId])).get(advanceId);
         return {
           ...(await tillReceiptPreview(tx, id, ticket, deps.cfg.practiceMode === true)),

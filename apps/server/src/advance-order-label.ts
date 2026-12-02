@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { billAdvances, billPayments, sales, workingOrders, type Transaction } from "@waitron/db";
 import type { Dining } from "@waitron/shared";
+import { originalsOf } from "./sale-originals.js";
 
 /**
  * The heading the advance behind `sale` was issued under (`bill_advances.order_label`), with the
@@ -21,14 +22,7 @@ export async function readAdvanceOrderLabel(
     order_number: number;
     dining: Dining;
   }>(sql`
-    with recursive originals(id) as (
-      select ${sale.id}
-      union
-      select coalesce(s.corrects_sale_id, s.credits_sale_id, ri.original_sale_id) from ${sales} s
-        join originals o on s.id = o.id
-        left join sale_reissues ri indexed by sale_reissues_invoice_key on ri.invoice_sale_id = s.id
-        where coalesce(s.corrects_sale_id, s.credits_sale_id, ri.original_sale_id) is not null
-    )
+    ${originalsOf(sale.id)}
     select ba.order_label, wo.order_number, wo.dining from originals o
       join ${billAdvances} ba on ba.advance_sale_id = o.id
       join ${billPayments} bp on bp.id = ba.bill_payment_id

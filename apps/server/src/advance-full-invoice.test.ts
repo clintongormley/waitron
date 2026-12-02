@@ -34,7 +34,13 @@ import {
 } from "./testing/full-invoice-give-back.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
-import { listAccountantExport, readAccountantInvoices } from "./accountant-export.js";
+import {
+  linkPaymentsOnAccount,
+  listAccountantExport,
+  partPaymentsAmong,
+  readAccountantInvoices,
+} from "./accountant-export.js";
+import { advancesTakenOff } from "./advance-taken-off.js";
 import { readInvoiceDocument, readReceiptEmailDocument } from "./invoice-document.js";
 import { layoutA4Invoice } from "./invoice-layout.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
@@ -65,6 +71,7 @@ const {
   payRest,
   restId,
   advanceFacts,
+  caption,
   readTicket,
   recordBreakdown: filedBreakdown,
 } = advanceBills(() => advanceVenue);
@@ -167,12 +174,14 @@ describe("an advance made a full invoice before the table's bill is printed", ()
   it("the €120.00 bill takes off the full invoice by its number and issue day, −30.00, total 90.00, filed as without the swap", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advanceOn19November(billId);
-    const { invoiceNumber: fullInvoice } = await swappedOn25November(advanceId);
+    const { invoiceSaleId, invoiceNumber: fullInvoice } = await swappedOn25November(advanceId);
 
     const invoice = await payRest(billId, "90.00");
 
     const lines = printed(invoice);
-    expect(lines).toContain(`1 Pago a cuenta n.º ${fullInvoice}, 25/11/2026 -30,00`);
+    const words = await caption(invoiceSaleId);
+    expect(words).toContain(`${fullInvoice}, 25/11/2026`);
+    expect(lines).toContain(`1 ${words} -30,00`);
     expect(lines.some((line) => line.includes("19/11/2026"))).toBe(false);
     expect(invoice.lines.at(-1)).toMatchObject({
       gross: "-30.00",
@@ -195,7 +204,9 @@ describe("an advance made a full invoice before the table's bill is printed", ()
 
     const invoice = await payRest(billId, "90.00");
 
-    expect(printed(invoice)).toContain(`1 Pago a cuenta n.º ${receipt}, 19/11/2026 -30,00`);
+    const words = await caption(advanceId);
+    expect(words).toContain(`${receipt}, 19/11/2026`);
+    expect(printed(invoice)).toContain(`1 ${words} -30,00`);
     const rest = await restId(billId);
     expect(await storedBreakdown(rest)).toEqual({
       total: 9000,
@@ -423,6 +434,24 @@ describe("an advance made a full invoice: the receipt note, the heading and the 
       expect(byId.get(saleId), saleId).toMatchObject({
         advance: { paidBy: "cash", takenOffBy: final },
       });
+  });
+
+  it("read in three batches, the receipt's, the full invoice's and the table invoice's, the table invoice takes off the full invoice once", async () => {
+    const billId = await seated("Tasting menu");
+    const advanceId = await advanceOn19November(billId);
+    const { invoiceSaleId, invoiceNumber } = await swappedOn25November(advanceId);
+    await payRest(billId, "90.00");
+    const finalSaleId = await restId(billId);
+
+    const linked = await inTx(venue(), async (tx) => {
+      const rows = [];
+      for (const saleId of [advanceId, invoiceSaleId, finalSaleId])
+        rows.push(...(await partPaymentsAmong(tx, [saleId])));
+      expect(rows.map((row) => row.saleId)).toEqual([advanceId, advanceId, advanceId]);
+      return linkPaymentsOnAccount(rows, await advancesTakenOff(tx, [advanceId]));
+    });
+
+    expect(linked.takesOff.get(finalSaleId)).toEqual([invoiceNumber]);
   });
 
   it("a workbook read of the full invoice without the advance's receipt still gives the full invoice's row its payment-on-account cell", async () => {
