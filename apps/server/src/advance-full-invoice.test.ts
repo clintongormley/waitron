@@ -429,7 +429,7 @@ async function giveBackFrom(saleId: string, amount: string) {
 }
 
 /** The sales correcting `saleId`, oldest first. */
-async function correctivesOf(saleId: string): Promise<string[]> {
+async function salesCorrecting(saleId: string): Promise<string[]> {
   const rows = await inTx(venue(), (tx) =>
     tx
       .select({ id: sales.id })
@@ -449,9 +449,31 @@ describe("money back on an advance made a full invoice", () => {
     const given = await giveBackFrom(invoiceSaleId, "10.00");
 
     expect(given.status, JSON.stringify(given.json)).toBe(200);
-    const [r1, ...more] = await correctivesOf(invoiceSaleId);
+    const [r1, ...more] = await salesCorrecting(invoiceSaleId);
     expect(more).toEqual([]);
-    expect(await correctivesOf(advanceId)).toEqual([]);
+    expect(await salesCorrecting(advanceId)).toEqual([]);
+    const [filed] = filedInvoicesOf(venue().db, r1!, new Date());
+    expect(filed).toMatchObject({ kind: "R1", errors: [] });
+    expect(filedBreakdown(r1!)).toEqual([["10.00", "-9.09", "-0.91"]]);
+
+    const invoice = await payRest(billId, "100.00");
+
+    expect(invoice.lines.at(-1)).toMatchObject({ gross: "-20.00" });
+    expect(invoice.total).toBe("100.00");
+    expect(filedBreakdown(await restId(billId))).toEqual([["10.00", "90.91", "9.09"]]);
+  });
+
+  it("€10.00 given back from the advance's receipt after the swap files an R1 of the full invoice, and the bill takes off €20.00", async () => {
+    const billId = await seated("Tasting menu");
+    const advanceId = await advanceOn19November(billId);
+    const { invoiceSaleId } = await swappedOn25November(advanceId);
+
+    const given = await giveBackFrom(advanceId, "10.00");
+
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    const [r1, ...more] = await salesCorrecting(invoiceSaleId);
+    expect(more).toEqual([]);
+    expect(await salesCorrecting(advanceId)).toEqual([]);
     const [filed] = filedInvoicesOf(venue().db, r1!, new Date());
     expect(filed).toMatchObject({ kind: "R1", errors: [] });
     expect(filedBreakdown(r1!)).toEqual([["10.00", "-9.09", "-0.91"]]);
@@ -567,7 +589,7 @@ describe("money back on an advance made a full invoice", () => {
     expect(
       await inTx(venue(), (tx) => tx.select().from(refunds).where(eq(refunds.saleId, advanceId))),
     ).toEqual([]);
-    expect(await correctivesOf(invoiceSaleId)).toEqual([]);
-    expect(await correctivesOf(advanceId)).toEqual([]);
+    expect(await salesCorrecting(invoiceSaleId)).toEqual([]);
+    expect(await salesCorrecting(advanceId)).toEqual([]);
   });
 });
