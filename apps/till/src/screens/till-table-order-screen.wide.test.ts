@@ -1218,7 +1218,7 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
     [844, 390, 1, "en"],
     [844, 390, 1, "es"],
   ] as const)(
-    "at %i × %i, with dishes sent and %i new that all fit, brings New order to the top of the pane, every new row whole above the dock (%s)",
+    "at %i × %i, with dishes sent and %i new that all fit, opens New order as high as the pane can scroll, every new row whole above the dock (%s)",
     async (width, height, count, locale) => {
       setLocale(locale);
       const { el } = await inWideShell(width, height, {
@@ -1231,7 +1231,11 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
       const area = pane(el);
       expect(area.scrollTop).toBeGreaterThan(0);
       const heading = root(el).querySelector(".draft-head")!.getBoundingClientRect();
-      expect(Math.abs(heading.top - area.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
+      const headingOffset = heading.top - area.getBoundingClientRect().top;
+      expect(headingOffset).toBeGreaterThanOrEqual(-1);
+      if (headingOffset > 1) {
+        expect(area.scrollHeight - area.clientHeight - area.scrollTop).toBeLessThanOrEqual(1);
+      }
       expect(newest(el).bottom).toBeLessThanOrEqual(dock(el).getBoundingClientRect().top);
     },
   );

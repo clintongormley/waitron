@@ -10,6 +10,7 @@ import type { TillApi } from "../api/client.js";
 import type { LayoutGroup } from "../state/draft-layout.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
+import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftLift } from "./draft-lift.js";
 
 /** What the drag reads from the order screen. */
@@ -227,8 +228,26 @@ export class DraftDrag implements ReactiveController {
     holdPageCursor();
     this.#cursorHeld = true;
     this.#at = at;
-    this.#edge.start(press.control, at, () => this.#light(this.#target(this.#at)));
+    const scroller = scrollAreaOf(press.control);
+    this.#edge.start(
+      press.control,
+      at,
+      () => this.#light(this.#target(this.#at)),
+      "y",
+      (element) => {
+        if (element !== scroller) return undefined;
+        const root = this.#host.renderRoot;
+        return {
+          start: root.querySelector("[data-order-top-bar]")?.getBoundingClientRect().bottom,
+          end: root.querySelector("[data-order-dock]")?.getBoundingClientRect().top,
+        };
+      },
+    );
     this.#setDragging(true);
+    // The drop targets added by the drag cannot be hit until the screen renders them.
+    void this.#host.updateComplete.then(() => {
+      if (this.#press === press) this.#light(this.#target(this.#at));
+    });
   }
 
   #hover(at: { x: number; y: number }): void {

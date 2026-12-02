@@ -5,6 +5,7 @@ import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
+import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
 import { beer, flan, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "../till-app.js";
@@ -160,12 +161,22 @@ it.each(["light", "dark"] as const)(
       .closest(".entry")!;
     expect(grip.getBoundingClientRect().left).toBeCloseTo(row.getBoundingClientRect().left, 0);
     expect(grip.getBoundingClientRect().width).toBeCloseTo(36, 0);
-    for (const target of [grip, root.querySelector<HTMLElement>("[data-draft-new-course]")!]) {
+    const start = point(grip);
+    pointer(grip, "pointerdown", start);
+    pointer(window, "pointermove", { x: start.x, y: start.y + 10 });
+    await el.updateComplete;
+    const newCourse = root.querySelector<HTMLElement>("[data-draft-new-course]")!;
+    pointer(window, "pointermove", point(newCourse));
+    expect(newCourse.hasAttribute("dropping")).toBe(true);
+    for (const target of [grip, newCourse]) {
       expect(target.checkVisibility()).toBe(true);
       expect(target.getAttribute("aria-hidden")).toBe("true");
       expect(target.tabIndex).toBe(-1);
       expect(target.querySelector("button, [tabindex]")).toBeNull();
     }
+    await expectNoA11yViolations(host);
+    pointer(window, "pointercancel", start);
+    await el.updateComplete;
     await commands.touchGesture({
       at: '[data-draft-grip="0"]',
       moveTo: '[data-draft-group="new:1"] [data-draft-group-name]',

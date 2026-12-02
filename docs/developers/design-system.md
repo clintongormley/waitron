@@ -1555,8 +1555,9 @@ in the pane, and which the arriving bar would cover, is brought back `--wt-space
 hangs on the top trailing corner of the foot's Send instead, inside the column's end; a tick moves
 it to Fire. When the bar goes while one of its
 buttons has focus, focus goes to the New order's heading (`DraftBarFocus`). A table opened side by
-side starts with the New order's heading at the top of the pane when every new row fits under it;
-otherwise it shows the row of the dish added last `--wt-space-2` above the dock
+side starts with the New order's heading at the top of the pane when every new row fits under it.
+If the pane reaches the end first, it stops there with every new row visible. When the rows do not
+all fit under the heading, it shows the row of the dish added last `--wt-space-2` above the dock
 (`OrderOpeningPlace`; once, within two seconds of the order first being drawn side by side, and
 not after the order was scrolled or touched): the line the store
 last added or grew, or, when the store holds no such line, the order's last line. The New order draws its
@@ -7358,7 +7359,11 @@ with no selection box: the quantity follows the grip);
 the row it left is a slot, a `--wt-field-line-width-active` dashed `--wt-color-border` edge with
 `--wt-radius-md` and its content hidden; the course it would join sets its heading's `dropping`,
 never its own course, where a drop changes nothing; the
-list scrolls near its edges (`DragEdgeScroll`). After the last course, **+ New course**
+list scrolls near its edges (`DragEdgeScroll`). On a narrow order, these edges sit just below the
+sticky order bar and just above the dock. Holding the dish over the dock also scrolls the order.
+While a dish is being dragged, **+ New course** appears after the last course.
+It disappears on drop or cancellation. **Move** in the draft bar also offers **+ New course**.
+The dashed box
 (`[data-draft-new-course]`, hidden from assistive technology) is a drop target only: `menu-add` (`lg`) and
 the words in bold `--wt-color-primary-text`, inside a `--wt-field-line-width-active` dashed
 `--wt-color-border` edge,

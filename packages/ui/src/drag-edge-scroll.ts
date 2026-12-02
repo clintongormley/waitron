@@ -1,5 +1,6 @@
 type Point = { x: number; y: number };
 type Axis = "x" | "y";
+type VisibleEdges = (scroller: Element) => { start?: number; end?: number } | undefined;
 
 function parentOf(element: Element): Element | null {
   // A drag in a modal or open popover must not scroll the page beneath it.
@@ -17,13 +18,21 @@ export class DragEdgeScroll {
   #origin: Element | null = null;
   #point: Point = { x: 0, y: 0 };
   #axis: Axis = "y";
+  #visibleEdges?: VisibleEdges;
   #afterScroll!: () => void;
   #frame = 0;
 
-  start(origin: Element, point: Point, afterScroll: () => void, axis: Axis = "y"): void {
+  start(
+    origin: Element,
+    point: Point,
+    afterScroll: () => void,
+    axis: Axis = "y",
+    visibleEdges?: VisibleEdges,
+  ): void {
     this.stop();
     this.#origin = origin;
     this.#axis = axis;
+    this.#visibleEdges = visibleEdges;
     this.#afterScroll = afterScroll;
     this.update(point);
   }
@@ -38,6 +47,7 @@ export class DragEdgeScroll {
     cancelAnimationFrame(this.#frame);
     this.#frame = 0;
     this.#origin = null;
+    this.#visibleEdges = undefined;
   }
 
   #target(): { element: Element; delta: number } | null {
@@ -94,12 +104,18 @@ export class DragEdgeScroll {
       end = Math.min(vertical ? window.innerHeight : window.innerWidth, end);
       if (end <= start || point < start || point > end || cross < crossStart || cross > crossEnd)
         continue;
+      const visible = this.#visibleEdges?.(element);
+      start = Math.max(start, visible?.start ?? start);
+      end = Math.min(end, visible?.end ?? end);
+      if (end <= start) continue;
       const edgeBand = Math.min(band, (end - start) / 2);
+      // Cap the speed when the pointer is over an overlay beyond the visible edge.
+      const at = Math.max(start, Math.min(point, end));
       const delta =
-        point < start + edgeBand
-          ? -16 * (1 - (point - start) / edgeBand)
-          : point > end - edgeBand
-            ? 16 * (1 - (end - point) / edgeBand)
+        at < start + edgeBand
+          ? -16 * (1 - (at - start) / edgeBand)
+          : at > end - edgeBand
+            ? 16 * (1 - (end - at) / edgeBand)
             : 0;
       if ((delta < 0 && position > 0) || (delta > 0 && position < limit))
         return { element, delta: Math.sign(delta) * Math.max(1, Math.abs(delta)) };

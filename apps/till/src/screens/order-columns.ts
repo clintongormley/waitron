@@ -400,7 +400,7 @@ function rowOf(tick: Element): Element {
 export const OPENING_LIMIT_MS = 2000;
 
 /** Where a table opened side by side starts (spec §8; watcher, 2026-11-30): with the New order's
- * heading at the top of the order's rows when every new row fits under it; otherwise on
+ * heading as high as the pane can scroll when every new row fits under it; otherwise on
  * {@link lastDish}'s row, a small space above the dock. With no new rows, under 500 px tall, on the last sent
  * row, so a dish shows. Once, at opening, and not after the person has scrolled the order. A later
  * opening, another order, the screen leaving or the time limit ends an opening, even one still

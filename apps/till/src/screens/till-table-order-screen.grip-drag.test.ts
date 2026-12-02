@@ -16,7 +16,14 @@ import {
   pointer,
   q,
 } from "./till-table-order-screen.drag.test-helpers.js";
-import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  flan,
+  inWideShell,
+  mount,
+  resized,
+  showView,
+} from "./till-table-order-screen.test-helpers.js";
 import { footerBill, footerParty } from "./till-table-order-screen.panel-footer.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -135,10 +142,13 @@ it("the only dish of the last new course, dropped on + New course, changes nothi
   const before = places(draft);
   const changed = vi.fn();
   draft.subscribe(changed);
+  const start = point(grip(el, 1));
+  await take(el, 1, { x: start.x, y: start.y + 10 });
   const end = q(el, "[data-draft-new-course]");
   end.scrollIntoView({ block: "center" });
   const at = point(end);
-  await take(el, 1, at);
+  pointer(window, "pointermove", at);
+  expect(end.contains(el.shadowRoot!.elementFromPoint(at.x, at.y))).toBe(true);
   expect(end.hasAttribute("dropping")).toBe(false);
   await release(el, at);
   expect(places(draft)).toEqual(before);
@@ -194,10 +204,12 @@ it("an unfolded dish's portion has its own grip, its fold header none, and moves
   expect(el.shadowRoot!.querySelectorAll("[data-draft-grip]")).toHaveLength(3);
   expect(q(el, "[data-fold-draft-family]").querySelector("[data-draft-grip]")).toBeNull();
   const place = draft.lines[0]!.place;
+  const start = point(grip(el, 1));
+  await take(el, 1, { x: start.x, y: start.y + 10 });
   const end = q(el, "[data-draft-new-course]");
   end.scrollIntoView({ block: "center" });
   const at = point(end);
-  await take(el, 1, at);
+  pointer(window, "pointermove", at);
   await release(el, at);
   expect(draft.lines.map((line) => [line.quantity, line.place])).toEqual([
     ["1", place],
@@ -262,6 +274,64 @@ it("at phone size, a row held near the foot scrolls the list", async () => {
   await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(top));
   pointer(window, "pointercancel", at);
 });
+
+it.each([
+  [390, 844, true, false],
+  [844, 390, true, true],
+  [1280, 800, false, true],
+] as const)(
+  "at %i × %i, dragging at the visible edges scrolls both ways and reaches + New course",
+  async (width, height, handheld, wide) => {
+    const draft = new DraftStore();
+    draft.loadFrom(
+      "draft",
+      Array.from({ length: 16 }, (_, index) => ({
+        product: { ...flan, id: `dish-${index}`, name: `Dish ${index}` },
+        quantity: "1",
+        place: { kind: "fire" as const },
+      })),
+    );
+    const { el } = await inWideShell(width, height, { handheld, draftStore: draft });
+    await showView(el, "order", { ifShown: true, scripted: true });
+    await baskets(el);
+    expect(el.wide).toBe(wide);
+    const scroller = scrollAreaOf(grip(el, 0));
+    scroller.scrollTop = 0;
+    expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
+    const start = point(grip(el, 0));
+    await take(el, 0, { x: start.x, y: start.y + 10 });
+    const bin = q(el, "[data-draft-bin]");
+    const dock = q(el, "[data-order-dock]");
+    const end = q(el, "[data-draft-new-course]");
+    const bottom = () =>
+      wide ? scroller.getBoundingClientRect().bottom : dock.getBoundingClientRect().top;
+    expect(end.getBoundingClientRect().top).toBeGreaterThan(bottom());
+    const down = { x: start.x, y: bottom() - 8 };
+    pointer(window, "pointermove", down);
+    await expect.poll(() => scroller.scrollTop).toBeGreaterThan(40);
+
+    const from = scroller.scrollTop;
+    const top = wide
+      ? scroller.getBoundingClientRect().top
+      : q(el, "[data-order-top-bar]").getBoundingClientRect().bottom;
+    pointer(window, "pointermove", { x: start.x, y: top + 8 });
+    await expect.poll(() => scroller.scrollTop).toBeLessThan(from - 15);
+
+    const overBin = point(bin);
+    pointer(window, "pointermove", overBin);
+    expect(bin.hasAttribute("hot")).toBe(true);
+    pointer(window, "pointermove", down);
+    await expect
+      .poll(() => end.getBoundingClientRect().top + 16, { timeout: 4500 })
+      .toBeLessThan(bottom());
+    const drop = { x: point(end).x, y: end.getBoundingClientRect().top + 8 };
+    pointer(window, "pointermove", drop);
+    expect(end.hasAttribute("dropping")).toBe(true);
+    await release(el, drop);
+    expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
+    expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
+  },
+);
 
 it("on a 320 px phone, a new row draws its grip and tick box, keeps a one-word name on one line, and a grip drag moves it", async () => {
   await page.viewport(320, 640);
@@ -378,6 +448,7 @@ it("draws the grip, + New course and the lifted copy as frame af does, from toke
   expect(getComputedStyle(icon).width).toBe(lg);
   expect(getComputedStyle(icon).color).toBe(muted);
 
+  await take(el, 0, point(q(el, '[data-draft-select="2"]')));
   const end = q(el, "[data-draft-new-course]");
   expect(getComputedStyle(end).fontWeight).toBe(
     resolved(el, "font-weight", "var(--wt-font-weight-bold)"),
@@ -395,7 +466,6 @@ it("draws the grip, + New course and the lifted copy as frame af does, from toke
   const sections = q(el, "[data-draft-sections]");
   expect(getComputedStyle(sections).rowGap).toBe(resolved(el, "width", "var(--wt-space-3)"));
 
-  await take(el, 0, point(q(el, '[data-draft-select="2"]')));
   const lift = q(el, "[data-draft-lift]");
   const copy = lift.shadowRoot!.querySelector<HTMLElement>(".entry.draft-row")!;
   expect(getComputedStyle(copy).boxShadow).toBe(resolved(el, "box-shadow", "var(--wt-shadow-2)"));
@@ -426,8 +496,10 @@ it("at phone size, the lifted copy hangs just below the finger, so the heading i
   pointer(window, "pointercancel", at);
 });
 
-it("+ New course lights while a drop there would make a new course, and not after it leaves or drops", async () => {
+it("+ New course lights only under the dragged dish and disappears on cancellation or drop", async () => {
   const { el, draft } = await open();
+  const start = point(grip(el, 0));
+  await take(el, 0, { x: start.x, y: start.y + 10 });
   const end = q(el, "[data-draft-new-course]");
   end.scrollIntoView({ block: "center" });
   const at = point(end);
@@ -436,7 +508,7 @@ it("+ New course lights while a drop there would make a new course, and not afte
   const idle = getComputedStyle(end).backgroundColor;
   expect(idle).not.toBe(lifted);
   expect(getComputedStyle(end).borderTopColor).not.toBe(primary);
-  await take(el, 0, at);
+  pointer(window, "pointermove", at);
   expect(end.hasAttribute("dropping")).toBe(true);
   expect(getComputedStyle(end).backgroundColor).toBe(lifted);
   for (const side of ["Top", "Right", "Bottom", "Left"] as const) {
@@ -454,12 +526,16 @@ it("+ New course lights while a drop there would make a new course, and not afte
   expect(end.hasAttribute("dropping")).toBe(true);
   pointer(window, "pointercancel", at);
   expect(end.hasAttribute("dropping")).toBe(false);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
   await take(el, 0, at);
-  expect(end.hasAttribute("dropping")).toBe(true);
+  const next = q(el, "[data-draft-new-course]");
+  expect(next.contains(el.shadowRoot!.elementFromPoint(at.x, at.y))).toBe(true);
+  expect(next.hasAttribute("dropping")).toBe(true);
   await release(el, at);
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3, afterGroupId: "g3" });
   await baskets(el);
-  expect(q(el, "[data-draft-new-course]").hasAttribute("dropping")).toBe(false);
+  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
 });
 
 it("lifts the newest dish on the plain row surface, its quantity straight after the grip", async () => {
@@ -496,7 +572,7 @@ it.each([
   { tablePayFirst: true, drawn: false },
   { tablePayFirst: false, drawn: true },
 ])(
-  "a phone draws grips and + New course only where dishes can be dragged (pay first: $tablePayFirst)",
+  "a phone draws grips only where dishes can be dragged (pay first: $tablePayFirst)",
   async ({ tablePayFirst, drawn }) => {
     await page.viewport(390, 844);
     const draft = new DraftStore();
@@ -517,7 +593,7 @@ it.each([
     const root = el.shadowRoot!;
     expect(root.querySelector('[data-draft-select="0"]')).not.toBeNull();
     expect.soft(root.querySelectorAll("[data-draft-grip]")).toHaveLength(drawn ? 2 : 0);
-    expect.soft(root.querySelector("[data-draft-new-course]") !== null).toBe(drawn);
+    expect.soft(root.querySelector("[data-draft-new-course]")).toBeNull();
   },
 );
 
