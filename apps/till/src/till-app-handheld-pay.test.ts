@@ -928,6 +928,32 @@ describe("a presented bill on a handheld", () => {
     expect(vi.mocked(api.pay).mock.calls[0]![0].dining).toBe("takeaway");
   });
 
+  it("Paid shows the presented reader payment after an earlier cash payment", async () => {
+    const { el } = await openPresented({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([{ ...placedBill, outstanding: "45.00", hasPayments: true }]),
+      pay: vi.fn().mockResolvedValue({
+        outcome: "captured",
+        ticket: {
+          ...ticket(),
+          payment: paymentOf({
+            applied: "45.00",
+            tip: "3.00",
+            method: "card",
+            entry: "reader",
+            tendered: null,
+            change: null,
+          }),
+        },
+      }),
+    });
+    await takeOnReader(el);
+    await expect
+      .element(page.getByText(`${money("48.00")} by card`), { timeout: 2000 })
+      .toBeVisible();
+  });
+
   it("a full invoice's presented bill paid on the reader names the invoice's customer", async () => {
     const recipient = {
       taxId: "P1234567",
@@ -4266,7 +4292,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(getFiledTicket).toHaveBeenCalledTimes(1);
   });
 
-  it("a received card that settles a simplified invoice's bill shows the document choice, with the read's payments", async () => {
+  it("a received card that settles a simplified invoice's bill shows Paid with the read's payment", async () => {
     const getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("120.00", "F2"));
     const el = await settlingCard(getFiledTicket);
 
@@ -4276,6 +4302,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(ticketView(el)).toBeNull();
     expect(dialog(el)).toBeNull();
     expect(documentChoice(el)!.result.total).toBe("120.00");
+    await expect
+      .element(page.getByText(`${money("120.00")} by card`), { timeout: 2000 })
+      .toBeVisible();
     expect(getFiledTicket).toHaveBeenCalledOnce();
   });
 

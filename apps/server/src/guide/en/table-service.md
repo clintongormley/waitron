@@ -155,9 +155,11 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 
 ## Choose documents after paying {#settlement-document}
 
-After the final payment, choose **Receipt** or **Full invoice**. An edit that finishes
-paying the bill offers the same choice. To print, wait for **Print on {printer}** to name your
-destination, then press it. A full invoice keeps its recorded customer.
+After the last payment on a bill, **Paid** shows what you just took and where the document went.
+Tap the delivery line to check it, try again, choose another printer or email it when available.
+If another bill still needs payment, press **Pay** with that bill’s name, or go back to the table.
+Choose **Full invoice instead** before paying. For a full invoice after payment, open the receipt in
+**Find a bill**. If an edit settles a bill, its **Customer document** window opens.
 
 If an A4 invoice may not have printed, check the printer named in the window. If you still need
 it, press **Print it again**. To send it somewhere else, choose **Invoice printer**.
@@ -169,13 +171,11 @@ email address and press **Send**. Printing and email are separate actions. If th
 look at the printer first. If sending fails, or the customer does not have it, use **Send the email
 again** to retry the same address, or choose another address.
 
-Press **Done** or close the window to carry on. Unless you emailed it, the receipt prints when you
-close. If the printer is switched off or not working, it prints by itself when it is back; if it has
+Go back, pay the next bill or start a new sale from **Paid**. If the **Customer document**
+window opens, press **Done**. The box requests any receipt still owed when you leave. If the printer is switched off or not working, it prints by itself when it is back; if it has
 not printed by the next day, print it from the sale. If the device has no receipt printer, choose one
 or send the email before closing; otherwise it prints if the device gets one within a day. You close the table separately.
-After a bill is printed with **Print the bill**, the window after the last payment offers a copy
-instead of the original, which printed with the bill; print the copy only if the guest asks for
-another receipt.
+If the guest already has a receipt, print a copy only if they ask for another one.
 For a document later, open the sale and choose **Print/Reprint**.
 
 ## Check a card before cancelling {#cancel-pending-card}
@@ -341,7 +341,7 @@ Use **Refresh printers** when none are listed, or **Cancel** to leave without pr
 If the payer wants a slip, choose **Print payment slip** after you take their payment by cash,
 separate card machine or card reader. For a part payment, use the button on Pay when it shows the
 payment was received; after a guest's equal share, it is at the foot of **Paid**. After the
-final payment, use **Customer document**. The button appears
+final payment, use the link at the foot of **Paid**. The link appears
 when your device has a payment slip printer. A reader set to print its own slip handles that payment.
 A slip shows the payment and how it was made. For a separate card machine, it includes the machine
 and operation number you entered.

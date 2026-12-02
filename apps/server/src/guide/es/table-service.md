@@ -165,9 +165,12 @@ devolución. Ese caso aún no se ha probado con SumUp.
 
 ## Elegir documentos después de cobrar {#settlement-document}
 
-Después del último pago, elige **Ticket** o **Factura completa**. Un cambio que deja
-la cuenta pagada ofrece la misma elección. Para imprimir, espera a que **Imprimir en {printer}**
-nombre el destino y púlsalo. Una factura completa conserva el cliente registrado.
+Tras el último pago de una cuenta, **Pagado** muestra lo que acabas de cobrar y adónde se envió el
+documento. Pulsa la línea de entrega para comprobarla, reintentar el envío, elegir otra impresora
+o enviarlo por correo si está disponible. Si queda otra cuenta pendiente, pulsa **Pagar** con su
+nombre o vuelve a la mesa. Elige **Factura completa** antes de cobrar. Si te la piden después,
+abre el ticket en **Buscar cuenta**. Si un cambio deja la cuenta pagada, se abre **Documento
+para el cliente**.
 
 Si no está claro si se imprimió una factura en A4, comprueba la impresora que aparece en la
 ventana. Si aún la necesitas, pulsa **Volver a imprimir**. Para enviarla a otra impresora, elige
@@ -180,14 +183,13 @@ ya se haya entregado: pregunta al cliente o mira la impresora antes. Si falla el
 no lo tiene, pulsa **Volver a enviar el correo** para repetirlo a la misma dirección o elige otra
 dirección.
 
-Pulsa **Listo** o cierra la ventana para continuar. Salvo que lo hayas enviado por correo
-electrónico, el ticket se imprime al cerrar. Si la impresora está desactivada o no funciona, se
+Desde **Pagado**, vuelve a la mesa, cobra la siguiente cuenta o empieza una venta nueva. En
+**Documento para el cliente**, pulsa **Listo**. Al salir, la caja solicita el ticket si aún está
+pendiente. Si la impresora está desactivada o no funciona, se
 imprime por sí solo cuando vuelva a funcionar; si al día siguiente no se ha impreso, imprímelo desde la
 venta. Si el dispositivo no tiene impresora de tickets, elige una o envía el
 correo antes de cerrar; si no, se imprime si el dispositivo pasa a tener una en el plazo de un día. Cierras la mesa por separado.
-Después de imprimir una cuenta con **Imprimir la cuenta**, la ventana que aparece tras el último
-pago ofrece una copia en lugar del original, que se imprimió con la cuenta; imprímela solo si el
-cliente pide otro ticket.
+Si el cliente ya tiene el ticket, imprime una copia solo si te la pide.
 Si necesitas un documento más tarde, abre la venta y elige **Imprimir/Reimprimir**.
 
 ## Comprobar un pago con tarjeta antes de cancelar {#cancel-pending-card}
@@ -365,8 +367,8 @@ o **Cancelar** para salir sin imprimir.
 Si quien paga quiere justificante, elige **Imprimir justificante de pago** después de cobrar en
 efectivo, con otro datáfono o con el lector de tarjetas. Si es un pago parcial, usa el botón en
 **Cobrar** cuando aparezca el pago recibido; tras la parte igual de un comensal, está al pie
-de **Pagado**. Tras el último pago, usa **Documento para el cliente**.
-El botón aparece cuando tu dispositivo tiene impresora de justificantes. Si el lector imprime su
+de **Pagado**. Tras el último pago, usa el enlace al pie de **Pagado**.
+El enlace aparece cuando tu dispositivo tiene impresora de justificantes. Si el lector imprime su
 propio justificante, el lector se encarga de ese pago. El justificante muestra el
 pago y cómo se hizo. Si usaste otro datáfono, incluye el datáfono y el número de operación que indicaste.
 

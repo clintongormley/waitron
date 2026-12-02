@@ -27,6 +27,7 @@ import type { SeatedRead } from "../widgets/table-targets.js";
 import type { Confirmation, DialogRefusal, RefundAsk, Submission } from "./bill-payment.js";
 import type { BillComposition, Sent } from "./bill-windows.js";
 import type { CounterError } from "./counter-error.js";
+import type { PaidPayment } from "./paid-payment.js";
 import type { DraftSync } from "./draft-sync.js";
 import type { PayingOrder } from "./table-pay-quote.js";
 import type { AllergyPatch, PartyAllergyRead } from "@waitron/module";
@@ -37,11 +38,17 @@ export type Screen = "lock" | "counter" | "floor" | "station";
 export type SettlementDocument = {
   surface: "counter" | "table";
   cashChange: string | null;
+  paid?: PaidPayment | null;
   slipPaymentId?: string;
   /** Set when the document is a bill of items paid from a table bill: the bill shown at close. */
   returnTo?: string;
   /** Set when the document is not the basket's order, so closing it leaves the basket. */
   keepsBasket?: true;
+};
+
+export type PaidTicketContext = Pick<SettlementDocument, "slipPaymentId" | "returnTo"> & {
+  paidOn?: string;
+  reader?: string;
 };
 
 export type Drill = {
@@ -179,6 +186,8 @@ export interface PendingBillPayment extends Submission<
   Confirmation & { shownInvoice: ShownInvoice }
 > {
   pendingRefusal?: PayRefusal;
+  readerName?: string;
+  readerMakesSlip: boolean;
   shown: {
     asked: PayRequest;
     preview: AllocationPreview;

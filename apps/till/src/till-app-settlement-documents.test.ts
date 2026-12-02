@@ -2,9 +2,11 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OWED_RECEIPT_WAIT_MS, SIGN_OUT_ANSWER_WAIT_MS, TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { page } from "vitest/browser";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import {
   balanceOf,
+  paymentOf,
   emit,
   flush,
   invoiceOf,
@@ -90,6 +92,38 @@ it("emails an F2 receipt only after Send and offers paper as a copy afterwards",
   expect(chooser.shadowRoot!.querySelector("[data-test=print-receipt]")).toBeNull();
   expect(chooser.shadowRoot!.querySelector("[data-test=reprint]")).not.toBeNull();
 });
+
+it.each([
+  ["done", "Receipt printed on Bar"],
+  ["failed", "Receipt could not print"],
+] as const)(
+  "shows a %s original on Paid and offers its delivery controls",
+  async (status, wording) => {
+    const api = stubApi({
+      recordSale: vi.fn().mockResolvedValue({
+        ...invoiceOf("120.00"),
+        invoiceType: "F2",
+        payment: paymentOf({ applied: "120.00", tendered: "120.00" }),
+      }),
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({
+        status,
+        jobId: "print-1",
+        printerName: "Bar",
+        canRetry: status === "failed",
+      }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await payAtTable(el);
+    const chooser = documents(el)!;
+    expect(chooser.shadowRoot!.querySelector("till-paid-screen")).not.toBeNull();
+    expect(chooser.shadowRoot!.querySelector("[data-settlement-choice]")).toBeNull();
+    await page.getByRole("button", { name: wording }).click({ timeout: 2000 });
+    await flush(el);
+    const delivery = chooser.shadowRoot!.querySelector("[data-test=original-delivery]");
+    expect(delivery).not.toBeNull();
+    expect(api.printReceipt).not.toHaveBeenCalled();
+  },
+);
 
 it("offers documents to the active editor when changing a line settles its bill", async () => {
   const api = stubApi({

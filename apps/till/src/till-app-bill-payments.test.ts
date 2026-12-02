@@ -4134,6 +4134,82 @@ describe("till-app: a bill that already holds money", () => {
     expect(ticket.result.invoiceNumber).toBe("F-0007");
   });
 
+  it.each(["still owing", "already paid", "read failed"] as const)(
+    "shows the last payment on Paid when the next bill is %s",
+    async (state) => {
+      const next = billOf({
+        workingOrderId: "wo-9",
+        billNumber: 2,
+        billName: "Ana",
+        total: "21.90",
+        outstanding: "21.90",
+      });
+      const takeBillPayment = vi
+        .fn()
+        .mockResolvedValue(
+          takenOf(
+            { applied: "70.00", tendered: "80.00", change: "10.00" },
+            { received: "120.00", outstanding: "0.00", status: "settled" },
+            invoiceOf("120.00"),
+          ),
+        );
+      const printReceipt = vi.fn().mockResolvedValue(undefined);
+      let afterPaid = false;
+      const getPartyBills = vi.fn(async () => {
+        if (state === "read failed" && takeBillPayment.mock.calls.length > 0 && !afterPaid)
+          throw new Error("offline");
+        return [
+          takeBillPayment.mock.calls.length === 0
+            ? partly
+            : { ...partly, status: "placed", outstanding: "0.00" },
+          state === "already paid" && afterPaid ? { ...next, outstanding: "0.00" } : next,
+        ];
+      });
+      const { el } = await mountApp({
+        getPartyBills,
+        getBillBalance: vi.fn(async (id: string) =>
+          id === "wo-9"
+            ? balanceOf({ workingOrderId: id, total: "21.90", outstanding: "21.90" })
+            : heldMoney,
+        ),
+        previewBillPayment: vi.fn(async (id: string) =>
+          id === "wo-9" ? cash("21.90", "0.00") : cash("70.00", "10.00"),
+        ),
+        takeBillPayment,
+        printReceipt,
+      });
+      await openTable(el);
+      await openDialog(el, "rest");
+      await takeCash(el, { tendered: "80" });
+
+      const settlement = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+      expect(settlement.shadowRoot!.querySelector("wt-dialog")?.hasAttribute("full-screen")).toBe(
+        true,
+      );
+      await expect
+        .element(page.getByText(`${money("70.00")} in cash`), { timeout: 2000 })
+        .toBeVisible();
+      expect(printReceipt).not.toHaveBeenCalled();
+      if (state === "read failed") {
+        expect(page.getByRole("button", { name: "Pay Bill 2 · Ana" }).query()).toBeNull();
+        afterPaid = true;
+        await page.getByRole("button", { name: "Retry bills" }).click({ timeout: 2000 });
+      }
+      afterPaid = true;
+      await page.getByRole("button", { name: "Pay Bill 2 · Ana" }).click({ timeout: 2000 });
+      await flush(el);
+
+      expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
+      if (state === "already paid") {
+        expect(tableOrder(el).orderId).toBe("wo-4");
+        expect(dialog(el)).toBeNull();
+      } else {
+        expect(tableOrder(el).orderId).toBe("wo-9");
+        expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("21.90"));
+      }
+    },
+  );
+
   it.each([
     ["printed before it", true],
     ["not printed before it", false],
@@ -6548,7 +6624,10 @@ describe("till-app: a bill payment on the card reader", () => {
     expect(sent()).toHaveLength(1);
   });
 
-  async function knownChargeCompleted(getFiledTicket: unknown) {
+  async function knownChargeCompleted(
+    getFiledTicket: unknown,
+    overrides: Record<string, unknown> = {},
+  ) {
     let received = false;
     const older = paymentOf({
       id: "older-payment",
@@ -6585,7 +6664,7 @@ describe("till-app: a bill payment on the card reader", () => {
       vi
         .fn()
         .mockRejectedValue({ code: "sale.charged_not_recorded", reason: "disk_full", status: 507 }),
-      { getBillBalance, getFiledTicket },
+      { getBillBalance, getFiledTicket, ...overrides },
     );
     expect(dialog(el)!.confirmationLocked).toBe(true);
     return {
@@ -6601,7 +6680,22 @@ describe("till-app: a bill payment on the card reader", () => {
 
   it("A1399: a fully settled known charge reads its ticket without a card resend", async () => {
     const getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("120.00"));
-    const { el, finish } = await knownChargeCompleted(getFiledTicket);
+    const equipmentAt = (reader: (typeof readers)[number]) => {
+      const equipment = equipmentWith(
+        equipmentItem(reader.id, reader.name, { provider: "stripe" }),
+      );
+      return {
+        ...equipment,
+        roles: [...equipment.roles, roleOf("payment_slip", equipmentItem("slips", "Slips"), [])],
+      };
+    };
+    const getDeviceEquipment = vi.fn().mockResolvedValue(equipmentAt(readers[1]!));
+    const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+    const { el, finish } = await knownChargeCompleted(getFiledTicket, {
+      getDeviceEquipment,
+      printPaymentSlip,
+    });
+    getDeviceEquipment.mockResolvedValue(equipmentAt(readers[0]!));
     await finish();
     expect(dialog(el)).toBeNull();
     expect(
@@ -6609,6 +6703,13 @@ describe("till-app: a bill payment on the card reader", () => {
         "till-settlement-document-dialog",
       ),
     ).not.toBeNull();
+    await expect
+      .element(page.getByText(`${money("40.00")} by card`), { timeout: 2000 })
+      .toBeVisible();
+    await expect.element(page.getByText("Card · Terraza"), { timeout: 2000 }).toBeVisible();
+    await page.getByRole("button", { name: "Print payment slip" }).click({ timeout: 2000 });
+    await expect.element(page.getByText("Slip printed"), { timeout: 2000 }).toBeVisible();
+    expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "original-payment");
     expect(getFiledTicket).toHaveBeenCalledWith("wo-4");
     expect(sent()).toHaveLength(1);
   });

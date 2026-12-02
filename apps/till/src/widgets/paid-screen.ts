@@ -188,30 +188,33 @@ export class TillPaidScreen extends LitElement {
         }}
       ></wt-top-bar>
       <div class="paid">
-        <div class="result" role="status">
-          <slot
-            name="result"
-            class=${this.resultGiven ? "given" : ""}
-            @slotchange=${(event: Event) => {
-              this.resultGiven = (event.target as HTMLSlotElement).assignedElements().length > 0;
-            }}
-          >
-            <div class="tick" data-paid-tick aria-hidden="true">
-              <wt-icon name="check"></wt-icon>
-            </div>
-          </slot>
-          <wt-amount-block>
-            <span slot="label">${this.label}</span>
-            ${this.resultGiven ? nothing : this.sentence}
-            <div slot="breakdown">
-              ${
-                this.extraLine === null
-                  ? nothing
-                  : html`<div class="extra" data-paid-extra>${this.extraLine}</div>`
-              }
-              ${this.receiptLine === "" ? nothing : html`<div>${this.receiptLine}</div>`}
-            </div>
-          </wt-amount-block>
+        <div class="result">
+          <div role="status">
+            <slot
+              name="result"
+              class=${this.resultGiven ? "given" : ""}
+              @slotchange=${(event: Event) => {
+                this.resultGiven = (event.target as HTMLSlotElement).assignedElements().length > 0;
+              }}
+            >
+              <div class="tick" data-paid-tick aria-hidden="true">
+                <wt-icon name="check"></wt-icon>
+              </div>
+            </slot>
+            <wt-amount-block>
+              <span slot="label">${this.label}</span>
+              ${this.resultGiven ? nothing : this.sentence}
+              <div slot="breakdown">
+                ${
+                  this.extraLine === null
+                    ? nothing
+                    : html`<div class="extra" data-paid-extra>${this.extraLine}</div>`
+                }
+                ${this.receiptLine === "" ? nothing : html`<div>${this.receiptLine}</div>`}
+              </div>
+            </wt-amount-block>
+          </div>
+          <slot name="receipt"></slot>
         </div>
         <slot></slot>
       </div>

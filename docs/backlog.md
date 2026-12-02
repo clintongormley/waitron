@@ -586,7 +586,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [shared panels and payment controls](developers/design-system.md#full-screen-panels-and-payment-controls).
   After Charge, Table and Counter Pay and Pay for a presented bill show the sent amount, reader
   and elapsed time. Use **Cancel payment** from that screen on SumUp and Stripe Terminal readers.
-  The waiting screen gives way to the payment result.
+  After a confirmed payment settles the bill, **Paid** shows that payment and the document’s
+  delivery. From there you can open delivery controls, pay the named next bill or return to the
+  table. The remaining Paid work covers part payments and selecting dishes to pay for.
   The Floor zone chooser opens selected Counter zones on tills and handhelds, and opens the
   device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
   **New order**. On a till that starts on the Floor, **Done** after Counter Pay returns to that
