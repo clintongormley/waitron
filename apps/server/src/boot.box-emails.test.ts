@@ -532,6 +532,13 @@ describe("the running server's notice and email checks", () => {
 
         expect(await withTransaction(suite.db, holder.managementMode!)).toBe(mode);
         expect(await withTransaction(suite.db, holder.profileMode!)).toBe(mode);
+        if (intent === "prepare" && mode === "smtp") {
+          const inbox = await fetch(`http://127.0.0.1:${httpPort()}/management-api/email`, {
+            headers: { cookie: venue.managerCookie },
+          });
+          expect(inbox.status).toBe(200);
+          expect(await inbox.json()).toEqual({ mode: "smtp", count: 0, messages: [] });
+        }
 
         const mail = holder.mail!;
         await mailSendJob({ ...mail, maxSleepMs: 60_000 }).pass({

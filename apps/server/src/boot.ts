@@ -2469,7 +2469,10 @@ async function bootServer(
   const resolveAccountEmail = () =>
     resolveEmailDelivery(db, ring, captureAccountEmail, captureOnly);
   const accountRelayAllowed = async (tx: Transaction) => captureOnly || !(await hasSavedSmtp(tx));
-  const accountMailMode = async (tx: Transaction) => {
+  const accountMailMode = async (
+    tx: Transaction,
+    unreadableCloudState: "cloud" | "unconfigured" = "cloud",
+  ) => {
     if (!(await accountRelayAllowed(tx))) {
       try {
         return (await resolveMailDeliveryIn(tx, ring, config, "notice")).mode;
@@ -2481,7 +2484,8 @@ async function bootServer(
     try {
       if (await cloudConnection?.emailRelayEnabled()) return "cloud" as const;
     } catch {
-      return "cloud" as const;
+      // Account actions can queue while Cloud state is unreadable.
+      return unreadableCloudState;
     }
     return (await resolveMailDeliveryIn(tx, ring, config, "notice")).mode;
   };
@@ -2509,7 +2513,7 @@ async function bootServer(
             (await cloudConnection.emailRelayEnabled().catch(() => false))),
       }),
   };
-  const cloudRelayWithoutSmtp = async (tx: Transaction) =>
+  const boxNoticeRelayAllowed = async (tx: Transaction) =>
     (await cloudConnection?.emailRelayEnabled()) === true && !(await hasSavedSmtp(tx));
   const assertAccountMailPrimary = async () => {
     if (holders.singletonRole.current !== "primary") throw new AppError("node.read_only", {});
@@ -3327,12 +3331,11 @@ async function bootServer(
     app,
     {
       db,
-      resolveMode: async () => {
-        // Demo and development still need access to previously captured messages.
-        if (!captureAccountEmail && (await cloudRelayWithoutSmtp(db).catch(() => false)))
-          return "cloud";
-        return (await resolveAccountEmail()).mode;
-      },
+      // Keep the captured inbox available in Demo and development.
+      resolveMode: async () =>
+        captureAccountEmail
+          ? (await resolveAccountEmail()).mode
+          : accountMailMode(db, "unconfigured"),
       mailpit: createMailpitClient("http://127.0.0.1:8025"),
     },
     log,
@@ -3850,7 +3853,7 @@ async function bootServer(
         captureOnly,
         venueLanguage: venueLocale === "es-ES" ? "es" : "en",
       }),
-    cloudRelayEnabled: async () => !captureAccountEmail && cloudRelayWithoutSmtp(db),
+    cloudRelayEnabled: async () => !captureAccountEmail && boxNoticeRelayAllowed(db),
     paidCloudRelayEnabled: () => paidMail.paidRelayAllowed(db),
     send: createTextEmailSender(),
     isPrimary: () => holders.singletonRole.current === "primary",
