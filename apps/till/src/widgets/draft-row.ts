@@ -245,12 +245,17 @@ export const draftRowStyles = css`
   [data-course-prices] .row-price {
     font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
   }
-  /* Inside the options line, so a pick's allergens follow it rather than start an indented line. */
-  .row-more .extra-nutrition {
-    display: inline-flex;
-    margin-inline-start: var(--wt-space-1);
+  /* Inline, so a pick's allergens follow it and a line its chips wrap onto starts where the first
+     does: a chip's space is kept after it, never before. */
+  .row-more :is(.extra-nutrition, .extra-allergens, .extra-diet) {
+    display: inline;
     padding: 0;
-    vertical-align: baseline;
+  }
+  .row-more :is(.allergen-chip, .diet-badge) {
+    margin-block: calc(var(--wt-space-1) / 2);
+  }
+  .row-more :is(.allergen-chip, .diet-badge):not(:last-child) {
+    margin-inline-end: var(--wt-space-1);
   }
   .row-price .list-total {
     display: block;

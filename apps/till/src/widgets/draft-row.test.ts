@@ -13,6 +13,7 @@ import {
   draftSplitChevron,
 } from "./draft-row.js";
 import { cleanupWidgets, mountWidget, tokenColour } from "./test-helpers.js";
+import { burgerLine } from "../../test/sent-row-fixtures.js";
 import { render } from "lit";
 
 const product = (id: string, name: string, over: Partial<TillProduct> = {}): TillProduct => ({
@@ -71,6 +72,42 @@ const burger = product("burger", "Burger", {
 });
 const cheese = { listId: "toppings", productId: "cheese", name: "Cheese", price: "1.00" };
 const steak = product("steak", "Steak");
+/** Two sauces, each with more allergens than one options line holds. */
+const sauces = [
+  {
+    productId: "butter-sauce",
+    name: "Butter sauce",
+    codes: ["milk", "eggs", "mustard", "celery", "sulphites"],
+  },
+  { productId: "aioli", name: "Aioli", codes: ["eggs", "mustard", "sesame", "soybeans", "lupin"] },
+].map(({ productId, name, codes }) => ({
+  listId: "sauces",
+  productId,
+  name,
+  price: "1.00",
+  addAllergens: Object.fromEntries(codes.map((code) => [code, {}])),
+}));
+const toppings = burger.offeredModifiers![0] as Extract<
+  NonNullable<TillProduct["offeredModifiers"]>[number],
+  { kind: "extras" }
+>;
+const sauced = product("sauced", "Hake", {
+  offeredModifiers: [
+    {
+      ...toppings,
+      id: "sauces",
+      name: "Sauces",
+      items: sauces.map((sauce) => ({
+        ...toppings.items[0]!,
+        presentation: { ...toppings.items[0]!.presentation, name: sauce.name },
+        productId: sauce.productId,
+        name: sauce.name,
+        addAllergens: sauce.addAllergens,
+      })),
+    },
+  ],
+});
+
 const wine = product("wine", "House wine", {
   unitPrice: "0.02",
   unit: {
@@ -105,6 +142,34 @@ const rowsOf = (el: TillBasket) =>
   );
 
 afterEach(cleanupWidgets);
+
+/** Each line of a row's options, by where its first box starts and where its foot is: a word's
+ * own box, or a chip's or badge's box for the words inside it. */
+function optionLines(more: HTMLElement): { start: number; foot: number }[] {
+  const boxes: DOMRect[] = [];
+  const walker = document.createTreeWalker(more, NodeFilter.SHOW_TEXT);
+  for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+    if (text.textContent!.trim() === "") continue;
+    const chip = text.parentElement!.closest(".allergen-chip, .not-offered, .diet-badge");
+    if (chip !== null) boxes.push(...chip.getClientRects());
+    else {
+      const words = document.createRange();
+      words.selectNodeContents(text);
+      boxes.push(...words.getClientRects());
+    }
+  }
+  // A box whose middle is under the line before's foot starts a new line.
+  const lines: { start: number; foot: number }[] = [];
+  for (const box of boxes
+    .filter((each) => each.width > 0)
+    .sort((a, b) => a.top + a.bottom - b.top - b.bottom)) {
+    const last = lines.at(-1);
+    if (last !== undefined && (box.top + box.bottom) / 2 < last.foot)
+      last.start = Math.min(last.start, box.left);
+    else lines.push({ start: box.left, foot: box.bottom });
+  }
+  return lines;
+}
 
 describe("a new dish's compact row", () => {
   it("reads quantity, name, a quiet second line and price for each kind of dish", async () => {
@@ -213,44 +278,89 @@ describe("a new dish's compact row", () => {
     );
   });
 
-  it("starts every line of a row's options at the same place, an extra's allergens included", async () => {
-    const { el } = await rows([
+  it.each<[string, number, OrderLine]>([
+    [
+      "a pick with one allergen",
+      300,
       {
         product: burger,
         quantity: "1",
         extras: [{ ...cheese, quantity: 1 }],
         notOfferedExtras: [{ ...cheese, productId: "bacon", name: "Bacon", quantity: 1 }],
       },
-    ]);
+    ],
+    ...[300, 420].map(
+      (width) =>
+        [
+          "picks with more allergens than a line holds",
+          width,
+          {
+            product: sauced,
+            quantity: "1",
+            extras: sauces.map((sauce) => ({ ...sauce, quantity: 1 })),
+          },
+        ] as [string, number, OrderLine],
+    ),
+  ])(
+    "starts every line of a row's options at the same place, an extra's allergens included: %s, %i px",
+    async (_case, width, line) => {
+      const { el } = await rows([line]);
+      el.style.width = `${width}px`;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const more = el.shadowRoot!.querySelector<HTMLElement>(".row-more")!;
+      const lines = optionLines(more);
+      const left = more.getBoundingClientRect().left;
+      expect(lines.length, "lines").toBeGreaterThan(1);
+      expect(lines.map((each) => Math.round(each.start - left))).toEqual(lines.map(() => 0));
+    },
+  );
+
+  it("draws a sent dish's pick's allergens on the pick's line on the read-only Counter", async () => {
+    const store = new WorkingOrderStore();
+    store.loadFrom(
+      "wo-9",
+      [
+        {
+          workingOrderLineId: "burger-1",
+          product: burger,
+          quantity: "1",
+          extras: [{ ...cheese, quantity: 1 }],
+        },
+      ],
+      undefined,
+      4,
+    );
+    const { el } = await mountWidget<TillBasket>("till-basket", {
+      store,
+      counterTicket: true,
+      readOnly: true,
+      storedLines: {
+        orderId: "wo-9",
+        revision: 4,
+        lines: [
+          burgerLine("burger-1", 1),
+          {
+            ...burgerLine("cheese-1", 2),
+            name: "Cheese",
+            productId: "cheese",
+            listId: "toppings",
+            parentLineNo: 1,
+            menuItemId: null,
+            portion: undefined,
+            unitPriceGross: "1.00",
+            nutrition: { allergens: { milk: {} }, dietaryDeclarations: [] },
+          },
+        ],
+      },
+    });
     el.style.width = "300px";
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    const more = el.shadowRoot!.querySelector<HTMLElement>(".row-more")!;
-    // Each word's box, a chip's or badge's own box for the words inside it.
-    const boxes: DOMRect[] = [];
-    const walker = document.createTreeWalker(more, NodeFilter.SHOW_TEXT);
-    for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
-      if (text.textContent!.trim() === "") continue;
-      const chip = text.parentElement!.closest(".allergen-chip, .not-offered, .diet-badge");
-      if (chip !== null) boxes.push(...chip.getClientRects());
-      else {
-        const words = document.createRange();
-        words.selectNodeContents(text);
-        boxes.push(...words.getClientRects());
-      }
-    }
-    // A box whose middle is under the line before's foot starts a new line.
-    const lines: { start: number; foot: number }[] = [];
-    for (const box of boxes
-      .filter((each) => each.width > 0)
-      .sort((a, b) => a.top + a.bottom - b.top - b.bottom)) {
-      const line = lines.at(-1);
-      if (line !== undefined && (box.top + box.bottom) / 2 < line.foot)
-        line.start = Math.min(line.start, box.left);
-      else lines.push({ start: box.left, foot: box.bottom });
-    }
-    const left = more.getBoundingClientRect().left;
-    expect(lines.length, "lines").toBeGreaterThan(1);
-    expect(lines.map((line) => Math.round(line.start - left))).toEqual(lines.map(() => 0));
+    const row = el.shadowRoot!.querySelector<HTMLElement>(".sent-row [data-draft-row]")!;
+    const more = row.querySelector<HTMLElement>(".row-more")!;
+    expect(more.querySelector(".allergen-chip")!.textContent).toBe("Milk");
+    const lines = optionLines(more);
+    expect(lines.length, "lines").toBe(1);
+    expect(Math.round(lines[0]!.start - more.getBoundingClientRect().left)).toBe(0);
   });
 
   it("prints the figure the order total adds for a set-menu dish", async () => {
