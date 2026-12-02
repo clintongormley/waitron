@@ -1407,7 +1407,6 @@ export class TillBillPayDialog extends LitElement {
       this.#splitsOnScreen &&
       this.chosenWay === "contribution" &&
       this.showsTaken &&
-      !this.#takenForItems &&
       taken?.paymentId !== undefined &&
       taken.pending === undefined &&
       taken.slipBillId === undefined &&
