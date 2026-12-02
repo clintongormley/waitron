@@ -304,3 +304,54 @@ button here.
 - `docs/developers/design-system.md`'s "Loading placeholders" is rewritten for every app.
 - Each pull request shows each changed screen loading, failed and empty, light and dark, beside the
   matching `option-*.png`.
+
+## Round 3 — how dates and times read (A1801)
+
+Decided with the owner on 2026-12-02, in words rather than pictures.
+
+### The owner's decisions
+
+1. **A date with a time reads "Today 13:09", "Yesterday 23:59", "3 Nov 13:09", and "3 Nov 2025
+   13:09" in another year** (Spanish "Hoy 13:09", "Ayer 23:59", "3 nov 13:09"), on every app: the
+   dashboard's `formatRecentMinute` (`apps/dashboard/src/date-utils.ts`) today. Chosen over always
+   "2 Dec 2026, 13:09" and over always "02/12/2026 13:09".
+2. **How long ago always says "ago"**: "12 min ago", "Ready 12 min ago", "Fired 12 min ago", "Last
+   contact 12 min ago"; Spanish "hace 12 min", "Listo hace 12 min", "Marchado hace 12 min". Past an
+   hour, "1 h 15 min ago" ("hace 1 h 15 min"), never "75 min". Chosen over the short "Fired 12 min".
+
+### Calls stated to the owner and left unchanged (mine)
+
+- Always the 24-hour clock, whatever the browser's language or region.
+- Seconds only where a person watches a live wait (a card payment's countdown, "1:05") or reads the
+  diagnostics log.
+- A percentage follows the language through one shared helper: "10%" in English, "10 %" in Spanish
+  (`apps/till/src/widgets/adjustment-dialog.ts` joins "%" by hand today).
+- A date without a time takes the same shape: "3 Nov", "3 Nov 2025"; calendar and business-day
+  helpers in `packages/dashboard-kit/src/date-format.ts` that already add a weekday keep it (builder's
+  call to fold them into one module).
+
+### Building it (builder's call, within the above)
+
+- One date-and-time module, reachable by the till, the dashboard, setup and every module (so in a
+  shared package, not `apps/dashboard`), and one "how long ago" helper. It replaces the till's
+  `clockDateTime` (`apps/till/src/i18n/t.ts`), setup's `localTime` (`apps/setup/src/i18n/t.ts`),
+  `formatIsoMinute` (`packages/dashboard-kit/src/date-format.ts`) where it shows a moment to a
+  person, and about 35 inline calls; starting list from the 2026-12-02 sweep, not complete:
+  `backup-screen.ts`, `stream-settings-panel.ts`, `cloud-services-screen.ts`, `diagnostics-screen.ts`
+  (seconds kept), `widgets/backup-settings-evidence.ts`, `demo-printer-screen.ts` (passes no locale),
+  `widgets/alert-format.ts`, `widgets/order-detail-dialog.ts`, `menu-publications.ts`,
+  `drawer-close-history.ts`, `backup-audit.ts`, `apps/till/src/widgets/bill-payments-list.ts`,
+  `department-transfers.ts`, `attendance-history.ts`, `till-refund-acknowledgment.ts`,
+  `packages/media/src/dashboard/image-library.ts`.
+- "How long ago": the till's copies of `Math.floor((now - since) / 60_000)` (`widgets/fired-ago.ts`,
+  `station-queue.ts`, `counter-waiting.ts`, `pass-board.ts`, `sent-row.ts`, `state/floor-look.ts`,
+  `state/floor-jobs.ts`, `state/table-signals.ts`, `state/release-reminder.ts`,
+  `till-clock-in-screen.ts`), `main-server-strip.ts`'s seconds-then-minutes, `wt-relative-time` and
+  `packages/shared/src/duration-format.ts` come onto it; the strings `clock.elapsed_minutes`,
+  `counter.floor_minutes`, `station.stale_ago`, `floor.ready_bar_waited`, `table.row_ready_ago`,
+  `table.group_fired_ago`, `server.last_contact_minutes` are reworded in English and Spanish. A
+  label the till shows where space is tight (a floor table's chip) is checked at 390px with the
+  longer wording.
+- A1795's measure-3 guard for this round refuses `toLocaleString`, `toLocaleDateString`,
+  `toLocaleTimeString` and `Intl.DateTimeFormat` outside the date module, for moments shown to a
+  person (the guard names what it misses).
