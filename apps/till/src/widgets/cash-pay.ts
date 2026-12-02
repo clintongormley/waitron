@@ -79,8 +79,8 @@ export function offersTipFromChange(preview: AllocationPreview, tipsEnabled: boo
   );
 }
 
-/** What one press does. Ready with no change means the read was refused or went unanswered, so a
- * press asks the box and opens the confirmation. */
+/** Ready with no change means the read was refused or went unanswered: a press then asks the box
+ * and opens the confirmation. */
 function footLabel({ ready, tendered, change }: CashScreen): string {
   if (!ready) return t("bill_pay.take");
   if (change === null) return t("bill_pay.continue");

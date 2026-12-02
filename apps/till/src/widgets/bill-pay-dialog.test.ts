@@ -4259,7 +4259,7 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     ["placed", "This cancels the existing receipt and reopens the bill."],
     ["open", ""],
   ] as const)(
-    "on the Cash screen, before the one press takes items of a %s bill, shows the receipt warning",
+    "on the Cash screen, for items of a %s bill, shows the receipt warning only once its receipt is printed",
     async (status, warning) => {
       const el = await mount({
         quiet: true,
@@ -4268,8 +4268,7 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
       });
       await pick(el, "line", "1");
       await showCardQuote(el, "34.00");
-      root(el).querySelector<HTMLElement>("[data-quiet-pay-cash]")!.click();
-      await el.updateComplete;
+      await click(el, "[data-quiet-pay-cash]");
       const reads = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
       [...root(el).querySelectorAll<HTMLElement & { label: string }>("[data-cash-tile]")]
         .find((each) => each.label === t("bill_pay.cash_exact"))!
@@ -4292,9 +4291,7 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
       };
       await el.updateComplete;
 
-      const foot = root(el).querySelector<HTMLElement & { disabled: boolean }>(
-        "[data-cash-pay] [data-pay-continue]",
-      )!;
+      const foot = button(el, "[data-cash-pay] [data-pay-continue]");
       expect(foot.disabled).toBe(false);
       const notice = root(el).querySelector("[data-cash-pay] [data-pay-own-bill]");
       if (warning) expect(text(notice)).toBe(warning);

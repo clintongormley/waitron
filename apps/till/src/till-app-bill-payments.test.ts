@@ -1255,7 +1255,6 @@ describe("till-app: the three ways to pay part of a bill", () => {
     const checks = previewBillPayment.mock.calls.length;
     await press(el, "[data-pay-continue]");
 
-    // The take goes out from the Cash screen: no confirmation window opened to wait for a press.
     await expect.poll(() => sent().length).toBe(1);
     expect(inDialog(el, "[data-cash-pay]")).not.toBeNull();
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
@@ -5930,7 +5929,6 @@ describe("till-app: a partly paid order at the counter", () => {
       const checks = vi.mocked(api.previewBillPayment).mock.calls.length;
       await press(el, "[data-pay-continue]");
 
-      // The take goes out from the Cash screen: no confirmation window opened to wait for a press.
       await expect.poll(() => sent().length).toBe(1);
       expect(inDialog(el, "[data-cash-pay]")).not.toBeNull();
       expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
