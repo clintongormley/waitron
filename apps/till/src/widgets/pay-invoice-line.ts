@@ -116,7 +116,6 @@ export class TillPayInvoiceLine extends LitElement {
       .language-change {
         --wt-action-font-size: var(--wt-font-size-sm);
         --wt-button-padding-inline: 0;
-        --wt-button-justify: start;
         --wt-action-border: 0 solid transparent;
       }
 
@@ -173,6 +172,7 @@ export class TillPayInvoiceLine extends LitElement {
         class="language-change"
         data-change-receipt-language
         variant="ghost"
+        align="start"
         aria-label=${`${t("invoice.pay_change")} · ${words}`}
         @click=${(event: Event) => this.#raise("pay-choose-receipt-language", event)}
         >${t("invoice.pay_change")}</wt-button
