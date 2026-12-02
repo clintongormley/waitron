@@ -1,5 +1,5 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addDecimal,
   decimal,
@@ -701,4 +701,78 @@ it("stores a corrected receipt's credit as standingCredit's lines when the calle
   ]);
   expect(stored[1]!.parentLineId).toBe(stored[0]!.id);
   expectNetsToZero(await netOf(sold.saleId));
+});
+
+describe("a whole credit of a corrected receipt checks the regime's newest filed figures", () => {
+  const steak: RecordSaleLine = {
+    lineNo: 1,
+    name: "Steak",
+    descriptions: { "es-ES": "Steak" },
+    quantity: "1",
+    unitPrice: "10.00",
+    vatRate: "21.00",
+    lineTotal: "10.00",
+    lineGross: "12.10",
+  };
+  const filedAt = (total: string, rate: string, base: string, tax: string) => ({
+    readable: true as const,
+    newest: {
+      total: decimal(total),
+      vatBreakdown: [{ rate: decimal(rate), base: decimal(base), tax: decimal(tax) }],
+    },
+    newestAnswered: null,
+  });
+
+  it.each<[whose: "invoice" | "corrective", reason: string]>([
+    ["invoice", "filed_figures_changed"],
+    ["corrective", "filed_figures_changed"],
+    ["corrective", "filed_figures_unreadable"],
+  ])(
+    "refuses when the %s's are %s, as a partial credit is, writing nothing",
+    async (whose, reason) => {
+      const { saleId } = await sell([steak], "12.10");
+      const { correctionId } = await giveBack(seat, saleId, "6.05");
+      const found = await credit(saleId);
+      backend.setFiledFigures(
+        whose === "invoice" ? saleId : correctionId,
+        reason === "filed_figures_unreadable"
+          ? { readable: false }
+          : whose === "invoice"
+            ? filedAt("12.10", "10.00", "11.00", "1.10")
+            : filedAt("-6.05", "10.00", "-5.50", "-0.55"),
+      );
+      const before = await netOf(saleId);
+      const numbers = await suite.db
+        .select({ id: sales.id })
+        .from(sales)
+        .where(eq(sales.seriesId, rectSeriesId));
+
+      expect(await captureError(() => creditWhole(saleId, found))).toMatchObject({
+        code: "sale.correction_not_admitted",
+        params: { reason },
+      });
+      expect(
+        await captureError(() =>
+          withTransaction(suite.db, (tx) =>
+            previewCorrectionAmounts(tx, backend, saleId, nodeId, { gross: decimal("1.00") }),
+          ),
+        ),
+      ).toMatchObject({ code: "sale.correction_not_admitted", params: { reason } });
+      expect(await netOf(saleId)).toEqual(before);
+      expect(
+        await suite.db.select({ id: sales.id }).from(sales).where(eq(sales.seriesId, rectSeriesId)),
+      ).toEqual(numbers);
+    },
+  );
+
+  it("does not ask for them for an invoice nothing corrects yet", async () => {
+    const { saleId } = await sell([steak], "12.10");
+    const found = await credit(saleId);
+    const asked = vi.spyOn(backend, "filedFiguresFor");
+
+    await creditWhole(saleId, found);
+
+    expect(asked).not.toHaveBeenCalled();
+    expectNetsToZero(await netOf(saleId));
+  });
 });

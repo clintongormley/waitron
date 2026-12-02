@@ -21,7 +21,7 @@ import {
   type CorrectionAmountHistory,
   type CorrectionAmountLine,
 } from "./correction-allocation.js";
-import { readCorrectionHistorySources } from "./correction-history.js";
+import { readCorrectionHistorySources, type StoredHistory } from "./correction-history.js";
 import { replacementOrSelf } from "./correction-target.js";
 import { formatInvoiceNumber, type RecordSaleLine } from "./record-sale.js";
 import { storedLineFacts } from "./sale-line-rows.js";
@@ -71,9 +71,20 @@ export async function receiptStandingOf(
   tx: Transaction,
   standsAs: SaleId,
 ): Promise<ReceiptStanding> {
+  return (await receiptStandingAndLines(tx, standsAs)).standing;
+}
+
+/** {@link receiptStandingOf}'s answer with the receipt's stored lines it was read from. `stored`,
+ * when given, is what `readStored` read of `standsAs` in this transaction. */
+export async function receiptStandingAndLines(
+  tx: Transaction,
+  standsAs: SaleId,
+  stored?: StoredHistory,
+): Promise<{ standing: ReceiptStanding; invoiceLines: InvoiceLine[] }> {
   const { history, invoiceLines, figures, partsTaken } = await readCorrectionHistorySources(
     tx,
     standsAs,
+    stored,
   );
   const remaining = remainingLines(history);
 
@@ -142,7 +153,7 @@ export async function receiptStandingOf(
     split.set(rate, sum);
   }
 
-  return {
+  const standing: ReceiptStanding = {
     standsAs,
     number: formatInvoiceNumber(sale!.code, sale!.invoiceNumber),
     issuedAt: sale!.issuedAt,
@@ -163,6 +174,7 @@ export async function receiptStandingOf(
       })),
     lines,
   };
+  return { standing, invoiceLines };
 }
 
 /**

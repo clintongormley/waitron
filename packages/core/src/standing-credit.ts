@@ -1,17 +1,11 @@
-import { eq } from "drizzle-orm";
-import { saleLines, type Transaction } from "@waitron/db";
 import type { VatBreakdownLine } from "@waitron/fiscal";
-import { AppError, decimal, negateDecimal, type Decimal, type SaleId } from "@waitron/shared";
-import { earlierCorrectionsOf, latestVersionOf } from "./correction-target.js";
+import { decimal, negateDecimal, type Decimal, type SaleId } from "@waitron/shared";
+import type { Transaction } from "@waitron/db";
+import { readStored, type StoredHistory } from "./correction-history.js";
+import { latestVersionOf } from "./correction-target.js";
 import type { RecordSaleLine } from "./record-sale.js";
-import { receiptStandingOf } from "./receipt-standing.js";
-import {
-  figuresOfVersion,
-  restate,
-  sameFigures,
-  storedFigures,
-  type Figures,
-} from "./restatement-figures.js";
+import { receiptStandingAndLines } from "./receipt-standing.js";
+import { latestVersionFigures } from "./restatement-figures.js";
 import "./errors.js";
 
 export interface StandingCredit {
@@ -26,31 +20,24 @@ export interface StandingCredit {
  * The credit that takes the correction target `targetId` (`correctionTargetFor`) to zero: minus its
  * stored figures and every corrective's change (`correctivesOf`), per rate in whole cents, and its
  * lines, read as `receiptStandingOf` reads what is left of each. Refused as that read refuses, and
- * with `sale.correction_history_unusable` unless those figures are the latest version's
- * (`latestVersionOf`, `figuresOfVersion`) plus every correction by differences.
+ * as `latestVersionFigures` refuses the history. `known`, when given, is what `readStored` and
+ * `latestVersionOf` read of `targetId` in this transaction.
  */
-export async function standingCredit(tx: Transaction, targetId: SaleId): Promise<StandingCredit> {
-  const standing = await receiptStandingOf(tx, targetId);
-  const { corrections } = await earlierCorrectionsOf(tx, targetId);
-  const none: Figures = { total: decimal("0.00"), vatBreakdown: [] };
-  const expected = corrections
-    .filter((row) => row.restatesSaleId === null)
-    .reduce(
-      (sum, row) => restate(sum, storedFigures(row)),
-      await figuresOfVersion(tx, await latestVersionOf(tx, targetId)),
-    );
-  if (!sameFigures(restate(standing, none), restate(expected, none))) {
-    throw new AppError("sale.correction_history_unusable", {});
-  }
-
-  const idOf = new Map(
-    (
-      await tx
-        .select({ id: saleLines.id, lineNo: saleLines.lineNo })
-        .from(saleLines)
-        .where(eq(saleLines.saleId, targetId))
-    ).map((row) => [row.lineNo, row.id]),
+export async function standingCredit(
+  tx: Transaction,
+  targetId: SaleId,
+  known?: { stored: StoredHistory; latest: SaleId },
+): Promise<StandingCredit> {
+  const stored = known?.stored ?? (await readStored(tx, targetId));
+  const { standing, invoiceLines } = await receiptStandingAndLines(tx, targetId, stored);
+  await latestVersionFigures(
+    tx,
+    known?.latest ?? (await latestVersionOf(tx, targetId)),
+    stored.sale,
+    stored.corrections,
   );
+
+  const idOf = new Map(invoiceLines.map((row) => [row.lineNo, row.id]));
   const numberOf = new Map(standing.lines.map((line, index) => [line.lineNo, index + 1]));
   const negate = (value: string) => negateDecimal(decimal(value));
   return {
