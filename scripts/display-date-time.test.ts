@@ -81,7 +81,6 @@ const remaining: Record<string, number> = {
   "apps/till/src/screens/find-bill-sheets.ts": 2,
   "apps/till/src/screens/till-find-bill-screen.ts": 1,
   "apps/till/src/screens/till-hours-approval-screen.ts": 2,
-  "apps/till/src/screens/till-hours-screen.ts": 1,
   "apps/till/src/screens/till-refund-acknowledgment.ts": 1,
   "apps/till/src/widgets/attendance-correction-dialog.ts": 2,
   "apps/till/src/widgets/attendance-history.ts": 1,
@@ -111,6 +110,7 @@ const remaining: Record<string, number> = {
   "packages/venue-service/src/dashboard/calendar-now.ts": 1,
   "packages/venue-service/src/dashboard/hours-view.ts": 1,
   "packages/venue-service/src/hours-occurrences.ts": 1,
+  "packages/workforce/src/hours-ui/hours-view.ts": 1,
 };
 
 // Weaker than its name: a syntax scan of non-test TypeScript. It sees bare Intl.DateTimeFormat,
