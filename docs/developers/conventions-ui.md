@@ -391,8 +391,8 @@ else. The "sends no-cache and a policy that allows only the page's own script" c
 `BOX_FORM_STYLE` (in `guide-pages.ts`) draws the server-drawn box forms in the dashboard's field
 look, with each label above its field. The waiting, restricted and removed-spare pages use it for
 Carry on, Download and Start again. The carry-on flow's answer pages in `carry-on.ts` use the card
-without the form styles. The restricted download carries a Content-Security-Policy. The waiting page
-and the carry-on answers use their own response headers.
+without the form styles. The restricted and removed-spare answers carry a Content-Security-Policy.
+The waiting page and the carry-on answers omit that header.
 
 The page's own words (the "Waitron guide" trail, each guide's short name, the missing-twin line, the
 404 and 500 pages) are in `GUIDE_FRAME_WORDS` in `apps/server/src/i18n/guide-pages.ts`.
