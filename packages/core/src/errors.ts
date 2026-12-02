@@ -75,6 +75,12 @@ declare module "@waitron/shared" {
     /** Thrown by `recordReplacement` when the invoice already has a replacement. Refused before a
      * number is allocated. */
     "sale.replacement_not_first": { saleId: string };
+    /** Thrown by `recordCustomerCorrection` when the customer it names is not `sameCustomer` with
+     * the one the invoice's latest version names. Refused before a number is allocated. */
+    "sale.customer_different": { saleId: string };
+    /** Thrown by `recordCustomerCorrection` when the invoice already holds a correction by
+     * differences, which no restatement may follow. Refused before a number is allocated. */
+    "sale.customer_fix_after_difference": { saleId: string };
     /** Thrown by `recordCorrection` when a negative correction would take the invoice below zero:
      * `remaining` is the invoice's total net of the corrections already recorded against it, and
      * `correction` is the amount the row would store, rounded to the cent. A correction down to
