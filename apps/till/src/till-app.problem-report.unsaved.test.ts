@@ -1,9 +1,9 @@
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { leaveCoordinatorFor, type WtButton } from "@waitron/ui";
-import { clockApp, signIn, working, shellAction } from "../test/clock-app.js";
+import { clockApp, signIn, working } from "../test/clock-app.js";
 import { reportOf, openStrip, editReport, closed, preview, data } from "../test/problem-report.js";
-import { cleanupWidgets } from "./widgets/test-helpers.js";
+import { cleanupWidgets, openTillMore } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 
 import { SessionActivity } from "./session-activity.js";
@@ -91,7 +91,8 @@ it.each(["idle", "server-change", "device-revoked"] as const)(
     });
     await signIn(el);
     await working(el);
-    await shellAction(el, "[data-report-problem]");
+    const menu = await openTillMore(el.shadowRoot!.querySelector("till-shell")!, "phone");
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-report-problem]")!);
     const report = reportOf(el);
     const dialog = report.shadowRoot!.querySelector("wt-report-dialog")!;
     await expect.poll(() => dialog.open).toBe(true);

@@ -1,5 +1,6 @@
 import { afterEach, expect, it, describe } from "vitest";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
 import { page, userEvent } from "vitest/browser";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentContentLanguages, setContentLanguages } from "@waitron/ui";
@@ -975,7 +976,7 @@ it("keeps the cash-at-till explanation across the payment card", async () => {
   expect(note.width).toBe(inShadow(el, ".idle-actions").getBoundingClientRect().width);
 });
 
-it.each([390, 1280])("shows the Spanish Counter zone in the header at %i px", async (width) => {
+it.each([390, 1280])("shows the Spanish Counter zone in the bottom bar at %i px", async (width) => {
   setLocale("es-ES");
   await page.viewport(width, 844);
   const { el } = await mountWidget<TillShell>("till-shell", {
@@ -986,10 +987,13 @@ it.each([390, 1280])("shows the Spanish Counter zone in the header at %i px", as
     selectedCounterZoneId: "bar",
     activeScreen: "counter",
   });
-  const menu = el.shadowRoot!.querySelector<HTMLElement>("[data-counter-zones]")!;
+  const menu = el.shadowRoot!.querySelector<HTMLElement>(
+    "[data-floor-bar] [data-floor-zone-chooser]",
+  )!;
   await (menu as TillShell).updateComplete;
   const label = menu.querySelector<HTMLElement>('[slot="trigger"]')!;
-  expect(label.textContent!.replace(/\s+/g, " ").trim()).toBe("Mostrador: Barra ▾");
+  expect(label.querySelector("span")!.textContent).toBe("Barra");
+  expect(menu.getAttribute("sheet-label")).toBe(es["floor.zones"]);
   expect(menu.getBoundingClientRect().right).toBeLessThanOrEqual(width);
   expect(menu.shadowRoot!.querySelector("button")!.scrollWidth).toBeLessThanOrEqual(
     menu.shadowRoot!.querySelector("button")!.clientWidth,

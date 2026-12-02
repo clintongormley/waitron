@@ -15,6 +15,7 @@ import { currentLocale, setLocale } from "./i18n/t.js";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
+  openTillMore,
   pageAt,
   resetPage,
 } from "./widgets/test-helpers.js";
@@ -155,21 +156,24 @@ async function manager(
   };
 }
 
+const shell = (el: TillApp) => el.shadowRoot!.querySelector("till-shell")!;
 const menuEntry = (el: TillApp) =>
-  el
-    .shadowRoot!.querySelector("till-shell")!
-    .shadowRoot!.querySelector<HTMLElement>(".hours-approval");
+  shell(el).shadowRoot!.querySelector<HTMLElement>("[data-floor-approval], .hours-approval");
 const screen = (el: TillApp) => el.shadowRoot!.querySelector("till-hours-approval-screen");
-async function openMore(el: TillApp) {
-  await vi.waitFor(() => expect(menuEntry(el)).not.toBeNull());
-  const menu = menuEntry(el)!.closest("wt-row-actions")!;
-  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+const openMore = (el: TillApp) => openTillMore(shell(el));
+const approvalName = (el: TillApp) => menuEntry(el)?.getAttribute("aria-label");
+
+async function enterApproval(el: TillApp, count?: number) {
+  await openMore(el);
+  await vi.waitFor(() => {
+    expect(menuEntry(el)).not.toBeNull();
+    if (count !== undefined) expect(approvalName(el)).toBe(`Hours to approve ${count}`);
+  });
+  await userEvent.click(menuEntry(el)!);
 }
 
-async function open(el: TillApp, label?: string) {
-  await openMore(el);
-  if (label) await vi.waitFor(() => expect(menuEntry(el)?.textContent?.trim()).toBe(label));
-  await userEvent.click(menuEntry(el)!);
+async function open(el: TillApp, count?: number) {
+  await enterApproval(el, count);
   await vi.waitFor(() =>
     expect(screen(el)?.shadowRoot?.querySelector("[data-finished-days]")).not.toBeNull(),
   );
@@ -197,7 +201,7 @@ it("counts actionable days and approves only the displayed eligible day", async 
       { ...own, times: [...times] },
     ],
   });
-  await open(f.el, "To approve · 1");
+  await open(f.el, 1);
   const root = screen(f.el)!.shadowRoot!;
   expect(root.textContent).toContain("Javier Torres");
   expect(root.textContent).toContain("Marta Ruiz");
@@ -224,7 +228,7 @@ it.each([
   { item: disputed, label: "Take Javier’s time", action: "approve" },
 ])("uses the work date and latest revision for $label", async ({ item, label, action }) => {
   const f = await manager({ items: [item], finishedDays: [] });
-  await open(f.el, "To approve · 1");
+  await open(f.el, 1);
   const root = screen(f.el)!.shadowRoot!;
   if (item.status === "disputed") expect(root.textContent).toContain("I closed the bar.");
   await userEvent.click(
@@ -848,18 +852,18 @@ it("counts a dispute the manager can edit even without a worker time to take", a
   const back = root.querySelector("wt-top-bar")!;
   await userEvent.click(back.shadowRoot!.querySelector("wt-button")!);
   await openMore(f.el);
-  expect(menuEntry(f.el)!.textContent?.trim()).toBe("To approve · 1");
+  expect(approvalName(f.el)).toBe("Hours to approve 1");
 });
 
 it("reads the count when the manager opens More and refreshes it on reopening", async () => {
   const f = await manager({ items: [], finishedDays: [{ ...other, times: [...times] }] });
   expect(f.getAttendanceManagerQueue).not.toHaveBeenCalled();
   await openMore(f.el);
-  await vi.waitFor(() => expect(menuEntry(f.el)?.textContent).toContain("To approve · 1"));
+  await vi.waitFor(() => expect(approvalName(f.el)).toBe("Hours to approve 1"));
   await userEvent.keyboard("{Escape}");
   f.getAttendanceManagerQueue.mockResolvedValue({ items: [], finishedDays: [] });
   await openMore(f.el);
-  await vi.waitFor(() => expect(menuEntry(f.el)!.textContent?.trim()).toBe("To approve"));
+  await vi.waitFor(() => expect(menuEntry(f.el)).toBeNull());
 });
 
 it("an administrator may approve their own request but has no button to decline it", async () => {
@@ -878,7 +882,7 @@ it("an administrator may approve their own request but has no button to decline 
 
 it("clears the previous count when a new sign-in opens More while its count is still loading", async () => {
   const f = await manager({ items: [], finishedDays: [{ ...other, times: [...times] }] });
-  await open(f.el, "To approve · 1");
+  await open(f.el, 1);
   const back = screen(f.el)!.shadowRoot!.querySelector("wt-top-bar")!;
   await userEvent.click(back.shadowRoot!.querySelector("wt-button")!);
   await vi.waitFor(() => expect(screen(f.el)?.active).toBe(false));
@@ -888,10 +892,9 @@ it("clears the previous count when a new sign-in opens More while its count is s
   f.getAttendanceManagerQueue.mockClear().mockReturnValue(held.promise);
   await signIn(f.el);
   await working(f.el);
-  const menu = menuEntry(f.el)!.closest("wt-row-actions")!;
-  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  await openMore(f.el);
   await vi.waitFor(() => expect(f.getAttendanceManagerQueue).toHaveBeenCalledTimes(1));
-  expect(menuEntry(f.el)!.textContent?.trim()).toBe("To approve");
+  expect(approvalName(f.el)).toBe("Hours to approve");
   held.resolve({ items: [], finishedDays: [] });
 });
 
@@ -934,8 +937,7 @@ it.each([
     try {
       const f = await manager({ items: [], finishedDays: [{ ...other, times: [...times] }] });
       f.getAttendanceManagerQueue.mockRejectedValue(refusal);
-      await vi.waitFor(() => expect(menuEntry(f.el)).not.toBeNull());
-      await shellAction(f.el, ".hours-approval");
+      await enterApproval(f.el);
       await vi.waitFor(() => expect(alertText(f.el)).toContain(message));
       expect(screen(f.el)!.shadowRoot!.querySelector("[data-finished-days]")).toBeNull();
       expect(menuEntry(f.el)!.textContent?.trim()).toBe("To approve");
@@ -961,8 +963,7 @@ it("refuses a queue whose lookups belong to another operator", async () => {
     viewer: { personId: "someone-else", canSelfApprove: false },
     people: [{ personId: "worker", displayName: "Javier Torres" }],
   });
-  await vi.waitFor(() => expect(menuEntry(f.el)).not.toBeNull());
-  await shellAction(f.el, ".hours-approval");
+  await enterApproval(f.el);
   await vi.waitFor(() =>
     expect(alertText(f.el)).toBe("Could not read the hours to approve. Try again."),
   );
@@ -970,16 +971,16 @@ it("refuses a queue whose lookups belong to another operator", async () => {
 });
 
 it("does not count a correction that waits for the worker", async () => {
-  const f = await manager({
-    items: [{ ...requested, status: "waiting-worker", readyToApply: true }],
-    finishedDays: [],
-  });
+  const waiting = { ...requested, status: "waiting-worker" as const, readyToApply: true };
+  const f = await manager({ items: [requested], finishedDays: [] });
+  f.getAttendanceManagerQueue.mockResolvedValueOnce({ items: [requested], finishedDays: [] });
+  f.getAttendanceManagerQueue.mockResolvedValue({ items: [waiting], finishedDays: [] });
   await open(f.el);
   const root = screen(f.el)!.shadowRoot!;
   expect(root.querySelector("[data-approve-request]")).toBeNull();
   await userEvent.click(root.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!);
   await openMore(f.el);
-  expect(menuEntry(f.el)!.textContent?.trim()).toBe("To approve");
+  await vi.waitFor(() => expect(menuEntry(f.el)).toBeNull());
 });
 
 it("reads the queue once when More reopens while the first read is still running", async () => {
@@ -993,7 +994,7 @@ it("reads the queue once when More reopens while the first read is still running
   await f.el.updateComplete;
   expect(f.getAttendanceManagerQueue).toHaveBeenCalledTimes(1);
   held.resolve({ items: [], finishedDays: [{ ...other, times: [...times] }] });
-  await vi.waitFor(() => expect(menuEntry(f.el)?.textContent).toContain("To approve · 1"));
+  await vi.waitFor(() => expect(approvalName(f.el)).toBe("Hours to approve 1"));
 });
 
 it("sends nothing and re-reads the queue when the day no longer holds the request", async () => {
