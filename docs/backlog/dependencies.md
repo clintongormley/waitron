@@ -69,10 +69,11 @@ keep all four lists. Dashboard, till and UI remain unmeasured.
 
 **Left behind by the till QR library upgrade (qrcode-generator 1 -> 2, 2026-09-20).**
 
-`qrSvg`'s one product call site is the on-screen ticket (`apps/till/src/screens/till-receipt-preview.ts`).
-The PRINTED QR's test reads the error-correction level back out of the format-information bits (`formatInfoLevel`
-in `apps/server/src/qr-matrix.test.ts`) with negative controls, which asserts what art. 21.1
-mandates. Giving the till the same reader needs a matrix accessor as well (`qrSvg` returns a
+The till's receipt preview draws its QR through `qrSvg`
+(`apps/till/src/screens/till-receipt-preview.ts`). The printed QR's test reads the error-correction
+level back out of the format-information bits (`formatInfoLevel` in
+`apps/server/src/qr-matrix.test.ts`) with negative controls, which asserts what art. 21.1 mandates.
+Giving the till the same reader needs a matrix accessor as well (`qrSvg` returns a
 string, never the library's `qr` object) and a module-boundary decision about where the helper
 lives.
 
