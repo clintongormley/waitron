@@ -11,7 +11,7 @@ import {
   type DraftServer,
 } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
-import type { TillApi } from "./api/client.js";
+import { TillApi } from "./api/client.js";
 import type { FloorZone, PartyBill, TableState } from "./api/floor-api.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -216,8 +216,9 @@ it("says the read failed when the first tables read fails, and draws the tables 
     if (failing) throw new TypeError("Failed to fetch");
     return [freeTable];
   });
-  const el = await onFloor(stubApi({ getTablesState }));
+  const el = await onFloor(stubApi({ getTablesState }), true);
   expect(readFailed(el)?.textContent).toContain("Can't reach the box");
+  expect(readFailed(el)?.textContent).toContain("Check this phone is on the venue's WiFi.");
   expect(noTables(el)).toBeNull();
 
   failing = false;
@@ -226,6 +227,20 @@ it("says the read failed when the first tables read fails, and draws the tables 
 
   expect(drawn(el, "t1")).toBeTruthy();
   expect(readFailed(el)).toBeNull();
+  expect(noTables(el)).toBeNull();
+});
+
+it("names the failed Floor read when the box replies with HTTP 500", async () => {
+  const client = new TillApi("", async (input) => {
+    expect(input).toBe("/api/tables/state");
+    return Response.json({ error: { code: "server.internal" } }, { status: 500 });
+  });
+  const el = await onFloor(stubApi({ getTablesState: client.getTablesState.bind(client) }), true);
+
+  expect(readFailed(el)?.textContent?.trim()).toBe("The tables could not be loaded.");
+  expect(floorOf(el)!.shadowRoot!.querySelector("[data-floor-retry]")?.textContent?.trim()).toBe(
+    "Try again",
+  );
   expect(noTables(el)).toBeNull();
 });
 

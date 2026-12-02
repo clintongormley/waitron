@@ -1,5 +1,11 @@
+import type { StringKey } from "../i18n/strings.js";
+
 export type FirstReadStage = "placeholder" | "waiting" | "unreachable";
-export type FirstReadView = "quiet" | FirstReadStage;
+export type FirstReadView = "quiet" | FirstReadStage | { failed: StringKey };
+
+export function firstReadFailed(view: FirstReadView | undefined): boolean {
+  return view === "unreachable" || typeof view === "object";
+}
 
 export function watchFirstRead(show: (stage: FirstReadStage) => void): () => void {
   const shapes = setTimeout(() => show("placeholder"), 300);

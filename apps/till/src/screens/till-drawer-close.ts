@@ -20,10 +20,10 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import type { TillApi } from "../api/client.js";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { DrawerCloseRead, FinishedDrawerClose, SavedDrawerCount } from "../api/drawer-api.js";
 import { currentLocale, named, t } from "../i18n/t.js";
-import { startFirstRead, type FirstReadView } from "../state/first-read.js";
+import { firstReadFailed, startFirstRead, type FirstReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
 import "../widgets/numeric-pad.js";
 import { trackDialog } from "../widgets/track-dialog.js";
@@ -193,10 +193,10 @@ export class TillDrawerClose extends LitElement {
       .first-content-read {
         min-inline-size: min(calc(var(--wt-tap-min) * 6), calc(100dvw - var(--wt-space-6) * 2));
       }
-      .first-content-read:has([data-stage="unreachable"]) {
+      .first-content-read:has([data-first-read-failed]) {
         min-block-size: 0;
       }
-      .first-content-read [data-stage="unreachable"] {
+      .first-content-read [data-first-read-failed] {
         position: static;
       }
     `,
@@ -296,7 +296,9 @@ export class TillDrawerClose extends LitElement {
       if (this.#permissionRefused(error)) {
         this.firstRead = undefined;
       } else if (attempt !== undefined) {
-        this.firstRead = "unreachable";
+        this.firstRead = isNetworkFailure(error)
+          ? "unreachable"
+          : { failed: "first_read.drawer_failed" };
       } else {
         this.snapshot = null;
         this.error = t("drawer_close.read_failed");
@@ -569,7 +571,7 @@ export class TillDrawerClose extends LitElement {
       : html`<div class="first-content-read">
           ${stage === "placeholder" || stage === "waiting" ? html`<wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder>` : nothing}
           ${firstReadNotice(stage, false, () => {
-            if (this.firstRead === "unreachable") void this.#load();
+            if (firstReadFailed(this.firstRead)) void this.#load();
           })}
         </div>`;
   }
@@ -583,7 +585,7 @@ export class TillDrawerClose extends LitElement {
 
   override render() {
     const { snapshot, finished, recounting, busy } = this;
-    const canLeave = !busy || this.firstRead === "unreachable";
+    const canLeave = !busy || firstReadFailed(this.firstRead);
     const saved = snapshot?.state === "counted" ? snapshot : null;
     const counting = snapshot?.state === "new" || recounting;
     const amount = cashAmount(this.input);

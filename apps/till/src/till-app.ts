@@ -99,7 +99,7 @@ import {
   rememberFloorPlan,
   rememberFloorZone,
 } from "./state/floor-plan-memory.js";
-import { startFirstRead, type FirstReadView } from "./state/first-read.js";
+import { firstReadFailed, startFirstRead, type FirstReadView } from "./state/first-read.js";
 import { firstFloorRead, firstReadNoticeStyles } from "./widgets/first-read-notice.js";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import "./widgets/device-zones-dialog.js";
@@ -11837,11 +11837,11 @@ export class TillApp extends LitElement {
     };
     if (!this.#floorLoaded) {
       this.#firstFloorRead?.cancel();
-      if (retry || this.firstFloorView !== "unreachable") this.firstFloorView = "quiet";
+      if (retry || !firstReadFailed(this.firstFloorView)) this.firstFloorView = "quiet";
       const attempt = startFirstRead(
         (signal) => Promise.all([api.getTablesState({ signal }), api.listZones({ signal })]),
         (stage) => {
-          if (!left() && current === this.#firstFloorRead && this.firstFloorView !== "unreachable")
+          if (!left() && current === this.#firstFloorRead && !firstReadFailed(this.firstFloorView))
             this.firstFloorView = stage;
         },
         FLOOR_POLL_LIMIT_MS,
@@ -11856,8 +11856,11 @@ export class TillApp extends LitElement {
             }
             return true;
           })
-          .catch(() => {
-            if (!left() && current === this.#firstFloorRead) this.firstFloorView = "unreachable";
+          .catch((error: unknown) => {
+            if (!left() && current === this.#firstFloorRead)
+              this.firstFloorView = isNetworkFailure(error)
+                ? "unreachable"
+                : { failed: "first_read.floor_failed" };
             return false;
           })
           .finally(() => {

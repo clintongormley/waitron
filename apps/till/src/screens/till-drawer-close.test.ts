@@ -413,21 +413,25 @@ it("asks to reopen when the read answers for another drawer", async () => {
   expect(el.shadowRoot?.querySelector("[name=amountLeft]")).toBeNull();
 });
 
-it("offers Retry when the read fails for another reason", async () => {
+it("names the failed drawer read and retries it when the box replies with HTTP 500", async () => {
   setLocale("en-GB");
   const requests = api();
-  requests.readDrawerClose.mockRejectedValue({ code: "server.unavailable" });
+  requests.readDrawerClose.mockRejectedValueOnce({ code: "server.internal", status: 500 });
   const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
     api: requests,
     printerId: "bar",
   });
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-first-read-retry]")?.textContent).toContain(
-      "Try again",
+    expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent?.trim()).toBe(
+      "The drawer could not be loaded.",
     ),
   );
   expect(action(el, "sign-in")).toBeNull();
   expect(action(el, "count")).toBeNull();
+  await userEvent.click(
+    page.elementLocator(el.shadowRoot!.querySelector("[data-first-read-retry]")!),
+  );
+  await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
 });
 
 it("refuses an amount with more than two decimal places without saving", async () => {
