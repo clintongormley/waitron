@@ -29,8 +29,8 @@ import { inTx, send } from "./testing/bill-venue.js";
 import {
   adminTillCookie,
   ask,
-  CUSTOMER_TAX_ID,
   giveBackBody,
+  makeFullInvoice,
 } from "./testing/full-invoice-give-back.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
@@ -91,25 +91,11 @@ function advanceOn19November(billId: string): Promise<string> {
 async function swappedOn25November(
   saleId: string,
 ): Promise<{ creditSaleId: string; invoiceSaleId: string; invoiceNumber: string }> {
-  const swapped = await send(
+  const { creditSaleId, invoiceSaleId } = await makeFullInvoice(
     venue().appAt(clockAtIso(SWAP_DAY)),
     adminCookie,
-    "POST",
-    `/api/transactions/${saleId}/full-invoice`,
-    {
-      recipient: {
-        taxId: CUSTOMER_TAX_ID,
-        legalName: "Acme SL",
-        address: "Calle Mayor 2, 28013 Madrid, Madrid",
-        countryCode: "ES",
-      },
-    },
+    saleId,
   );
-  expect(swapped.status, JSON.stringify(swapped.json)).toBe(200);
-  const { creditSaleId, invoiceSaleId } = swapped.json as {
-    creditSaleId: string;
-    invoiceSaleId: string;
-  };
   return {
     creditSaleId,
     invoiceSaleId,
@@ -144,13 +130,13 @@ async function giveBackFive(saleId: string, day = GIVE_BACK_DAY): Promise<void> 
   expect(given.status, JSON.stringify(given.json)).toBe(200);
 }
 
-/** The advance's payment as the Pay window lists it on the bill's payments. */
 type PayWindowPayment = {
   saleId?: unknown;
   fullInvoiceSaleId?: unknown;
   ticket?: unknown;
   left?: unknown;
 };
+/** The advance's payment as the Pay window lists it on the bill's payments. */
 async function payWindowAdvance(billId: string): Promise<PayWindowPayment> {
   const read = await send(
     venue().app,

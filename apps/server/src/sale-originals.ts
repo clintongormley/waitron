@@ -2,7 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import { sales } from "@waitron/db";
 
 /** `with recursive originals(id)`: `saleId` and every sale it was made from, back through
- * corrections, credits and full invoices (`sale_reissues`) to the original receipt. */
+ * corrections, credits and full invoices (`sale_reissues`). */
 export function originalsOf(saleId: string): SQL {
   return sql`with recursive originals(id) as (
       select ${saleId}

@@ -109,7 +109,7 @@ describe("softwareVersion", () => {
     expect(fresh.BUILD_COMMIT).toBeNull();
   });
 
-  it("a published version passes AEAT's checks", () => {
+  it("a published version passes the local Veri*Factu validator", () => {
     const at = new Date("2026-10-15T12:00:00.000Z");
     const recordWith = (version: string) =>
       buildAltaRecord({

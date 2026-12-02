@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
+import type { Hono } from "hono";
 import { expect } from "vitest";
 import { adjustments, parties, sales, workingOrders, type Transaction } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
@@ -31,6 +32,25 @@ export async function adminTillCookie(
     .split("; ")
     .find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
   return `${SESSION_COOKIE}=${session.token}; ${proof}`;
+}
+
+/** Makes the receipt `saleId` a full invoice naming Acme SL, through `app` under `cookie`; the
+ * credit's and the full invoice's ids. */
+export async function makeFullInvoice(
+  app: Hono,
+  cookie: string,
+  saleId: string,
+): Promise<{ creditSaleId: string; invoiceSaleId: string }> {
+  const swapped = await send(app, cookie, "POST", `/api/transactions/${saleId}/full-invoice`, {
+    recipient: {
+      taxId: CUSTOMER_TAX_ID,
+      legalName: "Acme SL",
+      address: "Calle Mayor 2, 28013 Madrid, Madrid",
+      countryCode: "ES",
+    },
+  });
+  expect(swapped.status, JSON.stringify(swapped.json)).toBe(200);
+  return swapped.json as { creditSaleId: string; invoiceSaleId: string };
 }
 
 /** Sets the unpaid bill's invoice to a full invoice naming Harbour Foods. */

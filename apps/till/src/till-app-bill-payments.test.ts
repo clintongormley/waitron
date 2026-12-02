@@ -10096,7 +10096,7 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     expect(api.refundBillPayment).not.toHaveBeenCalled();
   });
 
-  it("opens Give money back on the full invoice the ticket was made, not on the receipt it credited", async () => {
+  it("opens Give money back on the full invoice the ticket was made into, not on the receipt it replaced", async () => {
     const swapped = withAdvance();
     swapped.getBillBalance = vi.fn().mockResolvedValue(
       balanceOf({
