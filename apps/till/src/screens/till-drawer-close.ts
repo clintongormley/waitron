@@ -20,7 +20,7 @@ import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { DrawerCloseRead, FinishedDrawerClose, SavedDrawerCount } from "../api/drawer-api.js";
 import { currentLocale, named, t } from "../i18n/t.js";
 import { firstReadFailed, startFirstRead, type FirstReadView } from "../state/first-read.js";
@@ -296,7 +296,7 @@ export class TillDrawerClose extends LitElement {
       if (this.#permissionRefused(error)) {
         this.firstRead = undefined;
       } else if (attempt !== undefined) {
-        this.firstRead = isNetworkFailure(error)
+        this.firstRead = isBoxUnreachable(error)
           ? "unreachable"
           : { failed: "first_read.drawer_failed" };
       } else {
@@ -585,7 +585,7 @@ export class TillDrawerClose extends LitElement {
 
   override render() {
     const { snapshot, finished, recounting, busy } = this;
-    const canLeave = !busy || firstReadFailed(this.firstRead);
+    const canLeave = !busy || this.firstRead === "unreachable";
     const saved = snapshot?.state === "counted" ? snapshot : null;
     const counting = snapshot?.state === "new" || recounting;
     const amount = cashAmount(this.input);

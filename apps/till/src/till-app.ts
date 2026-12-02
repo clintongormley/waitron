@@ -230,7 +230,7 @@ import {
   unknownAfterRefusalBeforeRoute,
   wholeTabErrorOf,
 } from "./state/sale-refusals.js";
-import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
+import { TillApi, isBoxUnreachable, isNetworkFailure, type SessionPerson } from "./api/client.js";
 import type { ChangedDishFields } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
@@ -11858,7 +11858,7 @@ export class TillApp extends LitElement {
           })
           .catch((error: unknown) => {
             if (!left() && current === this.#firstFloorRead)
-              this.firstFloorView = isNetworkFailure(error)
+              this.firstFloorView = isBoxUnreachable(error)
                 ? "unreachable"
                 : { failed: "first_read.floor_failed" };
             return false;

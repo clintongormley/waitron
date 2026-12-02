@@ -4,6 +4,7 @@ import type { RecipientIdentifierType } from "@waitron/country-packs";
 import type { MadeHereItem } from "./made-here-types.js";
 import type { Dining } from "@waitron/shared";
 import { readEventStream } from "./transfer-events.js";
+import { NO_BOX_ANSWERING } from "./server-router.js";
 import { PERSON_HEADER, compareDecimal, decimal } from "@waitron/shared";
 import type { TillRequest, ReadOptions } from "./till-request.js";
 import type {
@@ -110,6 +111,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  */
 export function isNetworkFailure(err: unknown): boolean {
   return err instanceof TypeError || (err instanceof DOMException && err.name === "AbortError");
+}
+
+/** The router can report that the box is unreachable before it sends the request. */
+export function isBoxUnreachable(error: unknown): boolean {
+  return isNetworkFailure(error) || (isRecord(error) && error.code === NO_BOX_ANSWERING);
 }
 
 export type { ContainsTag, DietLabel, DietOverride, DietProfile } from "@waitron/shared";

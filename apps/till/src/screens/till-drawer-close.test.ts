@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { SavedDrawerCount } from "../api/drawer-api.js";
+import { NO_BOX_ANSWERING } from "../api/server-router.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import {
   cleanupWidgets,
@@ -432,6 +433,21 @@ it("names the failed drawer read and retries it when the box replies with HTTP 5
     page.elementLocator(el.shadowRoot!.querySelector("[data-first-read-retry]")!),
   );
   await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
+});
+
+it("keeps the drawer's connection advice when the till's router finds no box answering", async () => {
+  setLocale("en-GB");
+  const requests = api();
+  requests.readDrawerClose.mockRejectedValue({ code: NO_BOX_ANSWERING, status: 503 });
+  const { el } = await mountWidget<TillDrawerClose>("till-drawer-close", {
+    api: requests,
+    printerId: "bar",
+  });
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-first-read-status]")?.textContent).toContain(
+      "Check this till is connected to the venue's network.",
+    ),
+  );
 });
 
 it("refuses an amount with more than two decimal places without saving", async () => {
