@@ -3022,7 +3022,7 @@ export class TillApp extends LitElement {
       restoreTab: (tab, counterFloor) => this.#onTabSelect(tab, true, true, counterFloor),
       restoreTable: (address) => void this.#restoreAddressedTable(address),
       replaceInvalidTable: () => this.#replaceInvalidTable(),
-      tableScreen: () => (this.tableOpening ? null : this.#orderScreen()),
+      tableOpening: () => this.tableOpening,
     },
     {
       isDirty: () =>
@@ -5180,8 +5180,7 @@ export class TillApp extends LitElement {
     return this.drill?.kind === "table-order" || this.#activeTab() === this.#tableOrderTabKey();
   }
 
-  /** The URL is written only once the open completes, so a failed open leaves no history entry.
-   * `openingTableId` is the table the bar marks while it loads; a resume after sign-in marks none. */
+  /** Write the address only once the open completes so failed opens leave no history entry. */
   #showOrderScreen(openingTableId?: string): void {
     if (
       this.activeTabKey === "floor" &&
@@ -5204,8 +5203,6 @@ export class TillApp extends LitElement {
     this.openingTableId = undefined;
   }
 
-  /** Both callers' `left()` reads `#orderVisit`, which every newer open moves, so it also stops an
-   * open a newer one has overtaken. */
   #leaveFailedOpen(shownEarly: boolean, left: () => boolean, session: number): void {
     if (!shownEarly || left() || session !== this.#operatorSession || !this.#orderScreenShown())
       return;
@@ -12257,7 +12254,7 @@ export class TillApp extends LitElement {
       this.activeTableId === tableId &&
       this.activeTabId === billId
     ) {
-      await this.#orderScreen()?.showHistoryPane(pane);
+      await this.#navigation.tableScreen()?.showHistoryPane(pane);
       return;
     }
     const guard = navigationGuardFor(window);
@@ -12274,10 +12271,6 @@ export class TillApp extends LitElement {
     }
     this.activeTabKey = this.#navigation.requestedTab();
     await this.#openTableFromEvent({ tableId, seated: true, billId }, address);
-  }
-
-  #orderScreen(): TillTableOrderScreen | null {
-    return this.renderRoot.querySelector<TillTableOrderScreen>("till-table-order-screen");
   }
 
   async #writeTableAddress(address: TableAddress | null | undefined): Promise<void> {
@@ -12429,7 +12422,6 @@ export class TillApp extends LitElement {
       order?.openPay();
   }
 
-  /** The bar keeps its own floor snapshot through a failed reload. */
   #openingFloor(fromBar: boolean): readonly TableState[] {
     return fromBar ? this.barFloor : this.tables;
   }
@@ -13008,8 +13000,6 @@ export class TillApp extends LitElement {
     );
   };
 
-  /** D9: the held bill's button shows its order screen; any other opens its table. Both close an
-   * open overlay first. Slice 11, D6–D7: either shows the bill {@link barBillToOpen} names, if any. */
   #onOpenBarTable({ tableId, held }: { tableId: string; held: boolean }): void {
     if (held) {
       if (this.#activeTab() === this.#tableOrderTabKey() && this.drill === undefined) return;
@@ -13039,8 +13029,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  /** Slice 11, D7: back at the held table, the held bill counts as this person's newest record, so
-   * another bill is shown only when the held one holds nothing of theirs unsent. */
   async #showHeldBarBill(tableId: string): Promise<void> {
     const party = this.barFloor.find((table) => table.id === tableId)?.party;
     const held = this.#heldBill();

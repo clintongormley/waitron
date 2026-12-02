@@ -1,5 +1,5 @@
 import { UrlStateController, navigationGuardFor, type NavigationLeave } from "@waitron/ui";
-import type { ReactiveControllerHost } from "lit";
+import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
@@ -22,7 +22,7 @@ interface Step {
   opening?: number;
 }
 
-interface TablePaneScreen {
+interface TablePaneScreen extends HTMLElement {
   historyPane: TablePane;
   updateComplete: Promise<unknown>;
   showHistoryPane(pane: TablePane): Promise<void>;
@@ -48,7 +48,7 @@ interface TillNavigationScreen {
   restoreTab(tab: BuiltInScreen, counterFloor: boolean): void;
   restoreTable(address: TableAddress): void;
   replaceInvalidTable(): void;
-  tableScreen(): TablePaneScreen | null;
+  tableOpening(): boolean;
 }
 
 export class TillNavigation {
@@ -58,7 +58,7 @@ export class TillNavigation {
   readonly #url: UrlStateController;
 
   constructor(
-    private readonly host: ReactiveControllerHost & HTMLElement,
+    private readonly host: LitElement,
     private readonly screen: TillNavigationScreen,
     private readonly leave: NavigationLeave,
   ) {
@@ -158,6 +158,11 @@ export class TillNavigation {
     );
   }
 
+  tableScreen(): TablePaneScreen | null {
+    if (this.screen.tableOpening()) return null;
+    return this.host.renderRoot.querySelector<TablePaneScreen>("till-table-order-screen");
+  }
+
   async showTable(
     tableId: string,
     billId: string,
@@ -165,7 +170,7 @@ export class TillNavigation {
     current: () => boolean,
   ): Promise<void> {
     await this.host.updateComplete;
-    const screen = this.screen.tableScreen();
+    const screen = this.tableScreen();
     await screen?.updateComplete;
     if (!current()) return;
     const pane =
@@ -175,7 +180,7 @@ export class TillNavigation {
   }
 
   changePane(event: CustomEvent<{ pane: TablePane; push: boolean }>): void {
-    const screen = this.screen.tableScreen();
+    const screen = this.tableScreen();
     if (!this.screen.handheld() || screen === null || !this.tableAddress()) return;
     const { pane, push } = event.detail;
     if (!push) {
@@ -200,10 +205,9 @@ export class TillNavigation {
 
   #openTable(tableId: string, billId: string, pane: TablePane, replace: boolean): void {
     const opening = this.#step()?.opening ?? this.#position()?.index;
-    const currentTab = this.read("till-tab");
     this.#writeStep(
       {
-        "till-tab": currentTab === "counter" ? "counter" : "floor",
+        "till-tab": this.read("till-tab") === "counter" ? "counter" : "floor",
         "till-view": null,
         "till-station": null,
         "till-table": tableId,
