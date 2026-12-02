@@ -209,35 +209,43 @@ it("keeps a past week's label and day rows scoped to the selected week", async (
   expect(root.querySelector("wt-amount-block [slot=label]")?.textContent).toBe("Worked");
 });
 
+function textLineCount(element: Element): number {
+  const text = document.createRange();
+  text.selectNodeContents(element);
+  return [...text.getClientRects()].filter((rect) => rect.width > 0).length;
+}
+
 it.each(["en-GB", "es-ES"])(
   "gives the dashboard period its own line on a phone in %s",
   async (locale) => {
-    const view = hoursView({ period: { start: "2026-01-26", end: "2026-02-02" } });
+    const view = hoursView({
+      period: { start: "2026-09-21", end: "2026-09-28" },
+      days: [{ date: "2026-09-25", sessions: [], workedMinutes: 0 }],
+    });
     const { el, host } = await mount({ dashboard: true, locale, view });
-    host.style.inlineSize = "374px";
+    host.style.inlineSize = "344px";
     const root = el.shadowRoot!;
     const control = root.querySelector("wt-segmented-control")!;
     const choices = control.getBoundingClientRect();
-    for (const button of control.shadowRoot!.querySelectorAll("button")) {
-      const label = document.createRange();
-      label.selectNodeContents(button);
-      expect([...label.getClientRects()].filter((rect) => rect.width > 0)).toHaveLength(1);
-    }
+    for (const button of control.shadowRoot!.querySelectorAll("button"))
+      expect(textLineCount(button)).toBe(1);
     const stepper = root.querySelector(".period")!;
     expect(stepper.getBoundingClientRect().top).toBeGreaterThan(choices.bottom);
-    const period = document.createRange();
-    period.selectNodeContents(stepper.querySelector("strong")!);
-    expect([...period.getClientRects()].filter((rect) => rect.width > 0)).toHaveLength(1);
+    expect(textLineCount(stepper.querySelector("strong")!)).toBe(1);
+    expect(textLineCount(root.querySelector(".row small")!)).toBe(1);
     expect(stepper.getBoundingClientRect().right).toBeLessThanOrEqual(
       host.getBoundingClientRect().right,
     );
   },
 );
 
-it("uses the wider dashboard row and date while keeping the period controls together", async () => {
+it.each([
+  ["en-GB", "5 Jan"],
+  ["es-ES", "5 ene"],
+])("keeps wide rows and the period on one line in %s", async (locale, rowDate) => {
   const view = hoursView();
   view.days[0]!.sessions[0]!.breakMinutes = 30;
-  const { el, host } = await mount({ dashboard: true, view });
+  const { el, host } = await mount({ dashboard: true, locale, view });
   host.style.inlineSize = "760px";
   const root = el.shadowRoot!;
   const choices = root.querySelector("wt-segmented-control")!.getBoundingClientRect();
@@ -245,6 +253,9 @@ it("uses the wider dashboard row and date while keeping the period controls toge
   expect(stepper.top).toBeLessThan(choices.bottom);
   expect(stepper.left).toBeGreaterThan(choices.right);
   const row = root.querySelector('[data-day="2026-01-05"]')!;
-  expect(row.querySelector("small")?.textContent?.trim()).toBe("5 Jan");
+  expect(row.querySelector("small")?.textContent?.trim()).toBe(rowDate);
   expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(80);
+  el.view = hoursView({ period: { start: "2026-09-28", end: "2026-10-05" } });
+  await el.updateComplete;
+  expect(textLineCount(root.querySelector(".period strong")!)).toBe(1);
 });

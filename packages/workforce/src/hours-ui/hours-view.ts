@@ -188,15 +188,18 @@ export class HoursView extends LitElement {
       .payroll wt-icon {
         flex: none;
       }
+      :host([dashboard]) .row {
+        grid-template-columns: calc(var(--wt-space-6) + var(--wt-space-5)) minmax(0, 1fr) auto auto;
+      }
       @container hours (min-width: 500px) {
         .window {
           grid-template-columns: minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr);
           align-items: center;
         }
         .period {
-          max-inline-size: calc(var(--wt-tap-min) * 7);
+          max-inline-size: calc(var(--wt-tap-min) * 8);
         }
-        .row {
+        :host([dashboard]) .row {
           grid-template-columns:
             calc(var(--wt-tap-min) + var(--wt-space-5)) minmax(0, 1fr)
             auto auto;
