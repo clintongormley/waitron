@@ -122,7 +122,6 @@ export class TillStationScreen extends LitElement {
         gap: var(--wt-space-4);
         padding: var(--wt-space-4);
       }
-
       @media ${unsafeCSS(PHONE_WIDTH)} {
         .screen {
           padding-inline: 0;
@@ -130,7 +129,7 @@ export class TillStationScreen extends LitElement {
       }
 
       /* Leave room for the localized Counter label when the station name fills the middle. */
-      wt-top-bar::part(heading) {
+      wt-top-bar[data-counter-back]::part(heading) {
         max-inline-size: calc(
           100cqi - 2 * (var(--wt-tap-min) + 2 * var(--wt-space-6) + var(--wt-space-5))
         );
@@ -1092,6 +1091,7 @@ export class TillStationScreen extends LitElement {
             : opts.showBack
               ? html`<wt-top-bar
                   wrap-heading
+                  ?data-counter-back=${this.backKey === "station.back"}
                   .heading=${this.#activeStation?.name ?? t("station.title")}
                   .backLabel=${t(this.backKey === "station.back" ? "tab.counter" : "action.back")}
                   .backAccessibleLabel=${t(this.backKey)}

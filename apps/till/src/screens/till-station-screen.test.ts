@@ -308,6 +308,13 @@ describe("till-station-screen", () => {
       expect(label.textContent).toBe("Mostrador");
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
       await expect.element(page.getByRole("button", { name: "Volver al mostrador" })).toBeVisible();
+      const bar = el.shadowRoot!.querySelector("wt-top-bar")!;
+      const heading = bar.shadowRoot!.querySelector("h2")!;
+      const counterHeadingWidth = heading.getBoundingClientRect().width;
+      el.backKey = "action.back";
+      await el.updateComplete;
+      await bar.updateComplete;
+      expect(heading.getBoundingClientRect().width).toBeGreaterThan(counterHeadingWidth);
     } finally {
       setLocale("en-GB");
     }
