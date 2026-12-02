@@ -424,8 +424,10 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     el.append(floor);
     const root = el.shadowRoot!;
     const bar = () => root.querySelector<HTMLElement>("[data-floor-bar]");
-    await vi.waitFor(() => expect(bar()).not.toBeNull());
-    expect(root.querySelector(".head")).toBeNull();
+    await vi.waitFor(() => {
+      expect(bar()).not.toBeNull();
+      expect(root.querySelector(".head")).toBeNull();
+    });
     expect(root.querySelectorAll('[data-test="more-menu"]')).toHaveLength(1);
     expect(bar()!.querySelector("[data-floor-zone-chooser]")!.textContent).toContain("Dining room");
     expect(bar()!.querySelector('[slot="badge"]')).toHaveProperty("count", 2);
@@ -517,8 +519,9 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     );
     await page.viewport(700, 844);
     await vi.waitFor(() => expect(bar()).not.toBeNull());
-    expect(floor.shadowRoot!.querySelector(".zone-toolbar [data-zone]")).toBeNull();
-    expect(zoneMenu.shadowRoot!.querySelector("wt-row-actions")?.hidden).toBe(true);
+    expect(floor.shadowRoot!.querySelector(".actions [data-zone]")).toBeNull();
+    expect(zoneMenu.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
+    expect(floor.shadowRoot!.querySelector(".zone-toolbar")).toBeNull();
     const zoneChooser = bar()!.querySelector<HTMLElement>("[data-floor-zone-chooser]")!;
     await userEvent.click(zoneChooser.shadowRoot!.querySelector("button")!);
     const selected = zoneChooser.querySelector<HTMLButtonElement>('[aria-checked="true"]')!;
@@ -534,7 +537,9 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
     await userEvent.keyboard("{Escape}");
     expect(bar()).toBe(originalBar);
     expect(more().shadowRoot!.activeElement).toBe(moreTrigger);
-    expect(floor.shadowRoot!.querySelector(".zone-toolbar [data-zone]")).toBeNull();
+    expect(floor.shadowRoot!.querySelector(".actions [data-zone]")).toBeNull();
+    expect(floor.shadowRoot!.querySelector(".zone-toolbar")).toBeNull();
+    expect(wideMenu.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
     await page.viewport(700, 844);
     expect(more().shadowRoot!.activeElement).toBe(moreTrigger);
     floor.zones = [

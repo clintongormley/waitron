@@ -3432,14 +3432,14 @@ badges).
 
 The till's screens carry badges too, each built by `helpBadge` (`apps/till/src/widgets/help-badge.ts`)
 with its text from `apps/till/src/i18n/help-strings.ts`. Counter: Park. Counter and Order: the dishes' search field, whose box links to the Products
-guide. Floor: the tables toolbar (its text follows the map or list view and whether today's floor
-may be changed), whose box links to the Table service guide's Take the order section; the layout
+guide. Floor: a tables badge above the map or list (its text follows the view and whether today's
+floor may be changed), whose box links to the Table service guide's Take the order section; the layout
 banner and the Needs moving window when it offers Leave it here. Order: the Fire group,
 whose box links to the Station service guide's section on a dish sent after its period ended; the
 group is drawn only as wide as its buttons so the badge sits on Fire's corner; side by side, while
-the New order has a dish but none is ticked, and so no bar is drawn, the same badge hangs on the foot's Send. Counter's payment buttons carry none yet. At phone width the Floor's toolbar and banner keep
-room on their trailing side for half the badge, whether help is on or off, so a badge stays inside
-the window and turning help on moves nothing; the layout banner is only as wide as its words and
+the New order has a dish but none is ticked, and so no bar is drawn, the same badge hangs on the foot's Send. Counter's payment buttons carry none yet. At phone width, Floor reserves space at the
+trailing edge so both badges stay inside the window and turning help on moves nothing. The layout
+banner is only as wide as its words and
 Update layout, so while they fit on one line its badge hangs on that button's corner. On a till wider than a phone, Counter's
 dishes and order lists scroll in a box that keeps half the badge's target clear at its top, so the
 search field's badge is whole

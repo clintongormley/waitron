@@ -23,10 +23,6 @@ export class TillFloorZoneMenu extends LitElement {
         position: absolute;
       }
 
-      wt-row-actions[hidden] {
-        display: none;
-      }
-
       .rows {
         display: flex;
         flex-direction: column;
@@ -240,35 +236,38 @@ export class TillFloorZoneMenu extends LitElement {
     const zone = this.zone;
     const planned = zone !== null && this.canChangeToday;
     if (!planned && !this.phone) return nothing;
-    return html`<wt-row-actions
-        label=${planned ? t("floor.zone_menu") : t("floor.view_menu")}
-        align="end"
-        ?hidden=${this.embedded}
-      >
-        ${
-          this.phone && !this.embedded
-            ? html`<wt-button
-                icon=${this.view === "map" ? "menu-list" : "menu-map"}
-                data-menu-item="view"
-                @click=${() => this.#emit("zone-toggle-view", {})}
-              >
-                ${this.view === "map" ? t("floor.view_list") : t("floor.view_map")}
-              </wt-button>`
-            : nothing
-        }
-        ${this.embedded ? nothing : this.#planRows()}
-      </wt-row-actions>
-      ${
-        planned
-          ? html`${this.#dialog("spares", t("floor.add_spare"), this.#spares())}
-            ${this.#dialog("taken-off", t("floor.taken_off"), this.#takenOff())}
-            ${this.#dialog(
-              "reset",
-              t("floor.reset_title").replace("{zone}", () => zone.name),
-              this.#reset(zone),
-            )}`
-          : nothing
-      }`;
+    return html`${
+      this.embedded
+        ? nothing
+        : html`<wt-row-actions
+            label=${planned ? t("floor.zone_menu") : t("floor.view_menu")}
+            align="end"
+          >
+            ${
+              this.phone
+                ? html`<wt-button
+                    icon=${this.view === "map" ? "menu-list" : "menu-map"}
+                    data-menu-item="view"
+                    @click=${() => this.#emit("zone-toggle-view", {})}
+                  >
+                    ${this.view === "map" ? t("floor.view_list") : t("floor.view_map")}
+                  </wt-button>`
+                : nothing
+            }
+            ${this.#planRows()}
+          </wt-row-actions>`
+    }
+    ${
+      planned
+        ? html`${this.#dialog("spares", t("floor.add_spare"), this.#spares())}
+          ${this.#dialog("taken-off", t("floor.taken_off"), this.#takenOff())}
+          ${this.#dialog(
+            "reset",
+            t("floor.reset_title").replace("{zone}", () => zone.name),
+            this.#reset(zone),
+          )}`
+        : nothing
+    }`;
   }
 }
 

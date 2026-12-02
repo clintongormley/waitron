@@ -353,13 +353,6 @@ export class TillFloorScreen extends LitElement {
         padding-inline: var(--wt-space-1);
       }
 
-      .zone-toolbar {
-        display: flex;
-        min-width: 0;
-        align-items: center;
-        gap: var(--wt-space-2);
-      }
-
       /* As wide as its words and button, so its help badge hangs on Update layout's corner. */
       .layout-due {
         display: flex;
@@ -2191,34 +2184,32 @@ export class TillFloorScreen extends LitElement {
         tabindex="-1"
         aria-label=${t("floor.title")}
       >
-        <div class="zone-toolbar">
-          <div class="actions help-anchor">
-            ${
-              this.useFloorFooter ||
-              this.#phone.matches ||
-              (firstRead === undefined ? empty !== nothing : !remembered)
-                ? nothing
-                : html`<wt-button
-                    class="view-toggle"
-                    data-view-toggle
-                    variant="secondary"
-                    ?disabled=${firstRead !== undefined}
-                    @click=${() => this.#toggleView(view)}
-                  >
-                    ${remembered || view === "map" ? t("floor.view_list") : t("floor.view_map")}
-                  </wt-button>`
-            }
-            ${this.#zoneMenu(planned, activeKey, view)}
-            ${helpBadge(
-              view === "list"
-                ? "help.floor.tables_list"
-                : this.canChangeToday
-                  ? "help.floor.tables_map"
-                  : "help.floor.tables_map_view",
-              t("floor.map_label"),
-              { guide: "table-service.service-steps" },
-            )}
-          </div>
+        <div class="actions help-anchor">
+          ${
+            this.useFloorFooter ||
+            this.#phone.matches ||
+            (firstRead === undefined ? empty !== nothing : !remembered)
+              ? nothing
+              : html`<wt-button
+                  class="view-toggle"
+                  data-view-toggle
+                  variant="secondary"
+                  ?disabled=${firstRead !== undefined}
+                  @click=${() => this.#toggleView(view)}
+                >
+                  ${remembered || view === "map" ? t("floor.view_list") : t("floor.view_map")}
+                </wt-button>`
+          }
+          ${this.#zoneMenu(planned, activeKey, view)}
+          ${helpBadge(
+            view === "list"
+              ? "help.floor.tables_list"
+              : this.canChangeToday
+                ? "help.floor.tables_map"
+                : "help.floor.tables_map_view",
+            t("floor.map_label"),
+            { guide: "table-service.service-steps" },
+          )}
         </div>
         ${this.#showAllZones ? nothing : this.#layoutBanner(activeKey)}
         ${
