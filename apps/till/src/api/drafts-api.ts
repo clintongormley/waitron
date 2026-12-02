@@ -75,6 +75,7 @@ export interface FreshDraftLine {
   joinGroupId: string | null;
   afterGroupId: string | null;
   beforeGroupId?: string;
+  releaseOverride?: GroupRelease;
   unavailable: boolean;
 }
 

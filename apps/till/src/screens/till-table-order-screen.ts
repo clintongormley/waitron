@@ -98,7 +98,6 @@ import type { SentLineInfo, SentReorderDetail } from "../widgets/sent-orders.js"
 import { byFiringOrder, sentPanel, type SentSlice, waitsForFire } from "../state/sent-panel.js";
 import { type SentWindowCount, partlyServed, sentWindowShare } from "../state/sent-window.js";
 import { sentLineNet } from "../state/sent-window.js";
-import "@waitron/ui/src/components/wt-course-heading.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   conjunctionList,
@@ -249,7 +248,7 @@ import type { DraftGroup } from "../state/draft-groups.js";
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
 import { segmentedOptionStyles } from "../widgets/segmented-control-styles.js";
 import type { Place } from "../state/draft-place.js";
-import { fireGroupNames } from "../state/fire-group-name.js";
+import { draftCourseHeading, draftNames } from "./draft-course-heading.js";
 import {
   draftLayout,
   fireGroups,
@@ -4406,31 +4405,26 @@ export class TillTableOrderScreen extends LitElement {
     });
   }
 
-  #draftNames(store: WorkingOrderStore, layout: readonly LayoutGroup[]) {
-    const names = fireGroupNames(layout, store.lines, this.groups);
-    return new Map(layout.map((group, index) => [group.key, names[index]!]));
-  }
-
   #draftSections(store: WorkingOrderStore): TemplateResult {
     const layout = this.#draftLayout(store);
-    const names = this.#draftNames(store, layout);
+    const names = draftNames(store, layout, this.groups);
     return html`<div class="draft-sections" data-draft-sections>
       ${repeat(
         layout,
         (group) => group.key,
         (group) => {
-          const { name, mark, markLabel } = names.get(group.key)!;
-          return html`<section class="draft-group" data-draft-group=${group.key} aria-label=${name}>
+          const heading = names.get(group.key)!;
+          return html`<section
+            class="draft-group"
+            data-draft-group=${group.key}
+            aria-label=${heading.name}
+          >
             ${
               this.tablePayFirst
                 ? nothing
-                : html`<wt-course-heading
-                    level="3"
-                    mark=${mark}
-                    mark-label=${markLabel}
-                    data-draft-group-name
-                    >${name}</wt-course-heading
-                  >`
+                : draftCourseHeading(this, store, group, layout[1], heading, () =>
+                    this.#canDragDraft(store),
+                  )
             }
             <div class="draft-group-rows">
               ${repeat(
@@ -4853,7 +4847,7 @@ export class TillTableOrderScreen extends LitElement {
   #draftMoveDialog(store: WorkingOrderStore): TemplateResult {
     const opening = this.#draftMoveOpening;
     const layout = this.#draftLayout(store);
-    const names = this.#draftNames(store, layout);
+    const names = draftNames(store, layout, this.groups);
     const named = (key: string, fallback: string) => {
       const name = names.get(key);
       return name === undefined ? fallback : `${name.name} · ${name.markLabel}`;

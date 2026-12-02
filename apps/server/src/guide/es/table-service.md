@@ -711,10 +711,11 @@ plato en **Nuevo pedido** lleva una etiqueta: **sale ya** va a cocina al enviar 
 espera hasta que lo marches. En cualquier ronda, envía Pica pica y Platos principales juntos para
 que salga primero el Pica pica. En la demostración española, las Bebidas van directamente a su
 estación y puedes servirlas en cualquier momento. Cuando marques el Pica pica como servido, pulsa
-**Marchar** para enviar los principales en espera. Los principales que añadas después pueden salir ya. Para
-preparar los principales con el Pica pica desde el principio, márcalos, pulsa **Mover a…** y elige
-el orden del plato que sale ya.
-**+ Nuevo orden del plato** deja los platos marcados en espera en un orden del plato nuevo.
+**Marchar** para enviar los principales en espera. Los principales que añadas después pueden salir ya.
+Para cambiar cuándo va a cocina un orden del plato nuevo, toca su etiqueta **sale ya** o **en espera**.
+Si pones en espera el orden automático, las bebidas siguen yendo directamente a su estación.
+Para enviar un plato antes que los demás principales, márcalo, pulsa **Mover a…**, elige
+**+ Nuevo orden del plato** y toca la etiqueta de cada orden para elegir cuál espera.
 Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**.
 
 En una pantalla más ancha, como la de una caja o una tableta, el pedido ocupa su propia columna a la

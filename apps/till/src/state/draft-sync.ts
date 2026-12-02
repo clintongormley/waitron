@@ -257,6 +257,7 @@ function lineKey(input: DraftLineInput): string {
     input.joinGroupId,
     input.afterGroupId,
     input.beforeGroupId,
+    input.releaseOverride,
     (input.options ?? []).map((answer) => `${answer.listId} ${answer.labelId}`).sort(),
     (input.extras ?? [])
       .flatMap(({ listId, picks }) =>

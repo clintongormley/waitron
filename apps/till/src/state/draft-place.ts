@@ -1,14 +1,33 @@
 import { addDecimal, compareDecimal, decimal } from "@waitron/shared";
-import type { CurrentOrderRow, CurrentOrders, OrderGroup } from "../api/kitchen-api.js";
+import type {
+  CurrentOrderRow,
+  CurrentOrders,
+  GroupRelease,
+  OrderGroup,
+} from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { OrderLine } from "./working-order.js";
 
 export type Place =
   | { kind: "fire" }
-  | { kind: "new"; slot: number; afterGroupId?: string; beforeGroupId?: string }
+  | {
+      kind: "new";
+      slot: number;
+      afterGroupId?: string;
+      beforeGroupId?: string;
+      releaseOverride?: GroupRelease;
+    }
   | { kind: "join"; groupId: string };
 
 type GroupPlace = Exclude<Place, { kind: "fire" }>;
+
+export function placeRelease(place: Place): GroupRelease {
+  return place.kind === "new"
+    ? (place.releaseOverride ?? "hold")
+    : place.kind === "fire"
+      ? "fire"
+      : "hold";
+}
 
 export interface HeldGroupView {
   id: string;
@@ -64,13 +83,14 @@ export function placeFor(
 ): { place: Place; shift?: { from: number } } {
   const course = ctx.courses.find((candidate) => candidate.id === courseId);
   if (course === undefined || sendsNow(course, ctx.zoneId)) return { place: { kind: "fire" } };
-  return placeAmongGroups(course.id, ctx, courseWaits(course, ctx));
+  return placeAmongGroups(course.id, ctx, courseWaits(course, ctx), true);
 }
 
 function placeAmongGroups(
   courseId: string | null,
   ctx: PlaceContext,
   hold: boolean,
+  joinImmediate = false,
 ): ReturnType<typeof placeFor> {
   const groups = new Map<string, { place: GroupPlace; courseIds: Set<string | null> }>();
   const keyOf = (place: GroupPlace) =>
@@ -98,7 +118,10 @@ function placeAmongGroups(
     ...newPlaces.filter((place) => !anchors.has(place.beforeGroupId ?? place.afterGroupId ?? "")),
   );
 
-  const matches = firingOrder.find((place) => groups.get(keyOf(place))!.courseIds.has(courseId));
+  const matchesCourse = (place: GroupPlace) => groups.get(keyOf(place))!.courseIds.has(courseId);
+  const matches =
+    firingOrder.find((place) => placeRelease(place) === "hold" && matchesCourse(place)) ??
+    (joinImmediate ? firingOrder.find(matchesCourse) : undefined);
   if (matches !== undefined) return { place: { ...matches } };
   if (!hold) return { place: { kind: "fire" } };
 
@@ -111,7 +134,11 @@ function placeAmongGroups(
     });
   });
   const later = firingOrder[laterIndex];
-  if (later?.kind === "new") return { place: { ...later }, shift: { from: later.slot } };
+  if (later?.kind === "new") {
+    const position = { ...later };
+    delete position.releaseOverride;
+    return { place: position, shift: { from: later.slot } };
+  }
   const nextSlot =
     later === undefined
       ? undefined

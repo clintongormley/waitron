@@ -1756,10 +1756,11 @@ describe("DraftSync: after a submission", () => {
 });
 
 describe("DraftSync: a party's draft store", () => {
-  it.each([
+  it.each<Pick<FreshDraftLine, "slot" | "joinGroupId" | "afterGroupId" | "releaseOverride">>([
     { slot: 2, joinGroupId: null, afterGroupId: null },
     { slot: 0, joinGroupId: "g3", afterGroupId: null },
     { slot: 1, joinGroupId: null, afterGroupId: "g3" },
+    { slot: 1, joinGroupId: null, afterGroupId: null, releaseOverride: "hold" },
   ])(
     "takes a save's changed placement %j instead of keeping a different arrangement",
     async (wire) => {
@@ -1773,7 +1774,13 @@ describe("DraftSync: a party's draft store", () => {
         requestLimitMs: LIMIT,
       });
       await draft.load();
-      draft.store.placer = () => ({ place: { kind: "new", slot: 1 } });
+      draft.store.placer = () => ({
+        place: {
+          kind: "new",
+          slot: 1,
+          ...(wire.releaseOverride === undefined ? {} : { releaseOverride: "fire" }),
+        },
+      });
       draft.store.addProduct(steak, "1");
       server.saveDraft.mockImplementationOnce(async (party, input) => {
         const result = server.save(party, input);
@@ -1789,6 +1796,9 @@ describe("DraftSync: a party's draft store", () => {
               kind: "new",
               slot: wire.slot,
               ...(wire.afterGroupId === null ? {} : { afterGroupId: wire.afterGroupId }),
+              ...(wire.releaseOverride === undefined
+                ? {}
+                : { releaseOverride: wire.releaseOverride }),
             }
           : { kind: "join", groupId: "g3" },
       );

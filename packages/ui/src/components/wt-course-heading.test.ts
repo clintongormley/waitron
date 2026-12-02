@@ -209,6 +209,21 @@ it("draws the held pill's edge when its fill matches the heading", async () => {
   expect(pill.boxShadow).toBe("rgb(125, 131, 144) 0px 0px 0px 1px inset");
 });
 
+it("paints the timing button with the venue font and the pill’s typography", async () => {
+  const el = await mount(
+    '<wt-course-heading mark="now" mark-label="Sends now" mark-action>Mains</wt-course-heading>',
+  );
+  el.style.setProperty("--wt-font-family", "monospace");
+  el.style.setProperty("--wt-font-size-sm", "11px");
+  el.style.setProperty("--wt-font-weight-bold", "800");
+  const button = getComputedStyle(mark(el)!);
+  expect([button.fontFamily, button.fontSize, button.fontWeight]).toEqual([
+    "monospace",
+    "11px",
+    "800",
+  ]);
+});
+
 it("reflects dropping, and paints it from tokens as a dashed outline inside a lifted wash", async () => {
   const el = (await mount("<wt-course-heading>Mains</wt-course-heading>")) as WtCourseHeading;
   el.style.setProperty("--wt-color-surface-lifted", "rgb(31, 32, 33)");

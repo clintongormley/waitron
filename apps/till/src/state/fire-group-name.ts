@@ -60,7 +60,7 @@ export function fireGroupNames(
       counted.set(base, place);
       taken.add(name);
     }
-    const now = group.kind === "fire";
+    const now = group.release === "fire";
     return {
       name,
       mark: now ? "now" : "held",

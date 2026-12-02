@@ -803,6 +803,81 @@ describe("New order: course headings", () => {
       ),
     ].map((each) => [each.textContent!.trim(), each.mark, each.markLabel]);
 
+  it("switches which Mains sends and keeps automatic drinks sending now", async () => {
+    const drinks = {
+      id: "drinks",
+      name: "Drinks",
+      displayOrder: 3,
+      fireNowZoneIds: [],
+      fireAnyTime: true,
+    };
+    const { el } = await mount({ courses: [...courses, drinks] });
+    const draft = store(el);
+    draft.addProduct(dish("Steak", "mains"), "1");
+    draft.addProduct(dish("Baked cod", "mains"), "1");
+    draft.addProduct(dish("Beer", "drinks"), "1");
+    draft.setLinePlaces([1], { kind: "new", slot: 1 });
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true, scripted: true });
+
+    const timing = (key: string) =>
+      heading(el, key).shadowRoot!.querySelector<HTMLButtonElement>("button[part=mark]");
+    expect(timing("new:1")?.textContent?.trim()).toBe("held · fire later");
+    await userEvent.click(timing("new:1")!);
+    timing("fire")!.focus();
+    await userEvent.keyboard("{Enter}");
+    await el.updateComplete;
+
+    expect(pills(el)).toEqual([
+      ["Drinks", "now", "sends now"],
+      ["Mains · 1", "held", "held · fire later"],
+      ["Mains · 2", "now", "sends now"],
+    ]);
+    expect(draft.lines[2]!.place?.kind ?? "fire").toBe("fire");
+    expect(heading(el, "fire").shadowRoot!.querySelector("button")).toBeNull();
+    expect(heading(el, "new:1").shadowRoot!.activeElement).toBe(timing("new:1"));
+  });
+
+  it.each(["new", "join"] as const)(
+    "holds the automatic course ahead of the first draft %s at its sent-group anchor",
+    async (kind) => {
+      const { el } = await mount({ courses, groups: [held("sent", 1, 7)] });
+      const draft = store(el);
+      draft.addProduct(dish("Steak", "mains"), "1");
+      draft.addProduct(dish("Flan", "dessert"), "1");
+      draft.setLinePlaces(
+        [1],
+        kind === "new" ? { kind, slot: 1, afterGroupId: "sent" } : { kind, groupId: "sent" },
+      );
+      const submissions: SubmitDraftDetail[] = [];
+      el.addEventListener("submit-draft", (event) =>
+        submissions.push((event as CustomEvent<SubmitDraftDetail>).detail),
+      );
+      await el.updateComplete;
+      await showView(el, "order", { ifShown: true, scripted: true });
+      await userEvent.click(heading(el, "fire").shadowRoot!.querySelector("button[part=mark]")!);
+      await el.updateComplete;
+      await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-action="send-all"]')!);
+
+      expect(submissions[0]!.lines.map(({ menuItemId }) => menuItemId)).toEqual([
+        "offer-Steak",
+        "offer-Flan",
+      ]);
+      expect(submissions[0]!.groups).toEqual([
+        {
+          release: "hold",
+          [kind === "new" ? "afterGroupId" : "beforeGroupId"]: "sent",
+          lineIndexes: [0],
+        },
+        {
+          release: "hold",
+          [kind === "new" ? "afterGroupId" : "joinGroupId"]: "sent",
+          lineIndexes: [1],
+        },
+      ]);
+    },
+  );
+
   it("gives a mixed course one heading naming its courses, with its pill and no course sub-headings", async () => {
     const { el } = await mount({ courses });
     const draft = store(el);

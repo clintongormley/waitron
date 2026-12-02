@@ -3,7 +3,7 @@ import { lineGross } from "./order-line.js";
 import type { GroupRelease } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import { lineProductName } from "../widgets/product-name.js";
-import type { Place } from "./draft-place.js";
+import { placeRelease, type Place } from "./draft-place.js";
 import type { OrderLine } from "./working-order.js";
 
 interface LayoutHeldGroup {
@@ -15,6 +15,7 @@ interface LayoutHeldGroup {
 export interface LayoutGroup {
   key: string;
   kind: "fire" | "new" | "join";
+  release: GroupRelease;
   slot: number | null;
   groupId: string | null;
   displayNumber: number | null;
@@ -124,6 +125,7 @@ export function draftLayout({ lines, courses, groups, locale }: LayoutInput): La
     return {
       key,
       kind: place.kind,
+      release: placeRelease(place),
       slot: place.kind === "new" ? place.slot : null,
       groupId: place.kind === "join" ? place.groupId : null,
       displayNumber: place.kind === "join" ? (target?.displayNumber ?? null) : null,
@@ -138,12 +140,17 @@ export function sendAllGroups(
   held: readonly LayoutHeldGroup[],
   sendable: (index: number) => boolean,
 ): SubmitGroup[] {
-  return placedGroups(lines, held).flatMap(({ place, indexes }) => {
+  const immediate: number[] = [];
+  const waiting = placedGroups(lines, held).flatMap(({ place, indexes }) => {
     const accepted = indexes.filter(sendable);
     if (accepted.length === 0) return [];
+    if (placeRelease(place) === "fire") {
+      immediate.push(...accepted);
+      return [];
+    }
     return [
       {
-        release: place.kind === "fire" ? ("fire" as const) : ("hold" as const),
+        release: "hold" as const,
         indexes: accepted,
         ...(place.kind === "join" ? { joinGroupId: place.groupId } : {}),
         ...(place.kind === "new" && place.afterGroupId !== undefined
@@ -155,6 +162,7 @@ export function sendAllGroups(
       },
     ];
   });
+  return immediate.length === 0 ? waiting : [{ release: "fire", indexes: immediate }, ...waiting];
 }
 
 export function fireGroups(

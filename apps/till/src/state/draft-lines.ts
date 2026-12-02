@@ -28,6 +28,9 @@ export function toDraftLineInput(line: OrderLine): DraftLineInput {
     ...(line.place?.kind === "new" && line.place.beforeGroupId !== undefined
       ? { beforeGroupId: line.place.beforeGroupId }
       : {}),
+    ...(line.place?.kind === "new" && line.place.releaseOverride !== undefined
+      ? { releaseOverride: line.place.releaseOverride }
+      : {}),
   };
   const { product } = line;
   if (product.menuItemId === undefined) {
@@ -111,6 +114,9 @@ export function fromDraftLine(
               slot: line.slot,
               ...(line.afterGroupId === null ? {} : { afterGroupId: line.afterGroupId }),
               ...(line.beforeGroupId === undefined ? {} : { beforeGroupId: line.beforeGroupId }),
+              ...(line.releaseOverride === undefined
+                ? {}
+                : { releaseOverride: line.releaseOverride }),
             },
           }
         : {}),

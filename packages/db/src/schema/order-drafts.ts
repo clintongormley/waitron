@@ -25,6 +25,7 @@ import { workingOrders } from "./orders.js";
 import { parties } from "./parties.js";
 
 export const orderDraftState = enumType(["open", "submitted", "discarded"]);
+const draftRelease = enumType(["fire", "hold"]);
 
 export const orderDrafts = table(
   "order_drafts",
@@ -78,11 +79,12 @@ export const orderDraftLines = table(
     quantity: quantity("quantity").notNull(),
     courseId: id("course_id"),
     makeAtStationId: id("make_at_station_id"),
-    // Fire now is slot 0; a join keeps 0, and a new held group uses a positive slot.
+    // Automatic sends-now and joins use slot 0. A numbered course keeps its slot when its timing changes.
     slot: count("slot").notNull().default(0),
     joinGroupId: id("join_group_id"),
     afterGroupId: id("after_group_id"),
     beforeGroupId: id("before_group_id"),
+    releaseOverride: draftRelease("release_override"),
     // `normaliseDraftLines` never adds this row to another, nor another to it.
     noMerge: flag("no_merge").notNull().default(false),
     setMenuId: id("set_menu_id"),
@@ -138,5 +140,7 @@ export const orderDraftLines = table(
       "order_draft_lines_before_ck",
       sql`${t.beforeGroupId} is null or (${t.slot} >= 1 and ${t.afterGroupId} is null)`,
     ),
+    check("order_draft_lines_release_ck", enumCheck(t.releaseOverride)),
+    check("order_draft_lines_release_slot_ck", sql`${t.releaseOverride} is null or ${t.slot} >= 1`),
   ],
 );

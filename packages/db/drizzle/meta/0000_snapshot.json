@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c48cc09f-8ab7-40c1-96f8-67bfb5e9420b",
+  "id": "3b68d805-32fe-40ad-976f-40b19df7e677",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -4143,6 +4143,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "release_override": {
+          "name": "release_override",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "no_merge": {
           "name": "no_merge",
           "type": "integer",
@@ -4303,6 +4310,14 @@
         "order_draft_lines_before_ck": {
           "name": "order_draft_lines_before_ck",
           "value": "\"order_draft_lines\".\"before_group_id\" is null or (\"order_draft_lines\".\"slot\" >= 1 and \"order_draft_lines\".\"after_group_id\" is null)"
+        },
+        "order_draft_lines_release_ck": {
+          "name": "order_draft_lines_release_ck",
+          "value": "\"order_draft_lines\".\"release_override\" in ('fire', 'hold')"
+        },
+        "order_draft_lines_release_slot_ck": {
+          "name": "order_draft_lines_release_slot_ck",
+          "value": "\"order_draft_lines\".\"release_override\" is null or \"order_draft_lines\".\"slot\" >= 1"
         }
       }
     },
