@@ -37,18 +37,29 @@ it("reveals the row again when its scroll ends, after what is above it grew duri
     .toBeCloseTo(0, 0);
 });
 
-it("leaves the area where a person put it when they touch it while the reveal scrolls", async () => {
-  const { area, row } = rows();
-  revealAddedRow(row, () => true);
-  await expect.poll(() => area.scrollTop, { interval: 1 }).toBeGreaterThan(0);
-  await frames(3);
-  area.dispatchEvent(new PointerEvent("pointerdown"));
-  const end = ended(area);
-  area.scrollTop = 0;
-  await end;
-  await frames(10);
-  expect(area.scrollTop).toBe(0);
-});
+it.each(["pointerdown", "touchstart"])(
+  "%s stops the moving reveal and leaves the area where the person puts it",
+  async (type) => {
+    const { area, row } = rows();
+    const destination = area.scrollHeight - area.clientHeight;
+    revealAddedRow(row, () => true);
+    await expect
+      .poll(() => area.scrollTop > 0 && area.scrollTop < destination, { interval: 1 })
+      .toBe(true);
+    area.dispatchEvent(new Event(type));
+    await frames(1);
+    const stoppedAt = area.scrollTop;
+    await frames(10);
+    expect(area.scrollTop).toBe(stoppedAt);
+    expect(stoppedAt).toBeLessThan(destination);
+
+    const end = ended(area);
+    area.scrollTop = 0;
+    await end;
+    await frames(10);
+    expect(area.scrollTop).toBe(0);
+  },
+);
 
 it("does not reveal the row again once it is no longer the dish to show", async () => {
   const { area, row } = rows();

@@ -534,8 +534,19 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
   expect(textRects(titleStart)[0]?.top).toBe(textRects(zone)[0]?.top);
   expect(textRects(zone)).toHaveLength(1);
   const scroller = basket.parentElement!;
+  const settled = new Promise<void>((resolve) => {
+    scroller.addEventListener("scrollend", () => resolve(), { once: true });
+  });
   for (let index = 0; index < 5; index++) screen.store.addProduct(croquettesDish, "1");
   await basket.updateComplete;
+  const lastRow = inShadow(basket, '[data-draft-row="6"]');
+  expect(lastRow.getBoundingClientRect().bottom).toBeGreaterThan(
+    scroller.getBoundingClientRect().bottom,
+  );
+  await settled;
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  // End the reveal's follow-up checks before positioning the basket for the row click.
+  scroller.dispatchEvent(new PointerEvent("pointerdown"));
   scroller.scrollTop = scroller.scrollHeight;
   expect(scroller.scrollTop).toBeGreaterThan(0);
   expect(top.getBoundingClientRect().top).toBeGreaterThanOrEqual(

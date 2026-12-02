@@ -132,10 +132,13 @@ export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
     for (const kind of touches) target[change](kind, stop, { passive: true });
   };
   const still = () => current() && scrollAreaOf(row) === area;
-  function stop() {
+  function stop(event?: Event) {
     clearTimeout(timer);
     cancelAnimationFrame(frame);
     listen(false);
+    if (event?.type === "pointerdown" || event?.type === "touchstart") {
+      area.scrollTo({ top: area.scrollTop, left: area.scrollLeft, behavior: "instant" });
+    }
   }
   function settle() {
     target.removeEventListener("scrollend", settle);
