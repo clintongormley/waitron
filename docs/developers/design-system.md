@@ -1575,7 +1575,8 @@ between the top of the column and the scroll area. `.layout` and
 width crosses. The Counter (till redesign 12c) switches at the same 768 px window and shares the
 order column (`orderColumnShared`): its width, its reach to the window's right and bottom edges (on
 a handheld, to the top of the bottom bar), the 56 px Pay and Send and `KeyboardBand`; it keeps its
-own cells and the till's header. Its head under `KeyboardBand` is the ticket's bar and the total's
+own cells and the till's header, which its held grid covers while the keyboard leaves less than
+500 px showing (`SHORT_HEIGHT`, the height the table order moves its head under). Its head under `KeyboardBand` is the ticket's bar and the total's
 own line, which scroll with the rows while the keyboard leaves them too little room (guard:
 `till-counter-screen.wide.test.ts`, weaker than the sentence: of `KeyboardBand` it checks only Pay
 and Send above the keyboard and the dish added shown whole). Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
