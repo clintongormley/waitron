@@ -590,7 +590,7 @@ export class TillBillPayDialog extends LitElement {
     if (cashFigure != null) this.#cashDue = cashFigure.applied;
     if (changed.has("refusal")) {
       this.#feedback.newRefusal();
-      // Continue's own ask found short the cash the screen's read had answered: `updated` reads it
+      // The press's own check found short the cash the screen's read had answered: `updated` reads it
       // again.
       if (this.#cashScreen && cashShort(this.refusal) && cashQuote?.preview != null)
         this.#quoteKey = "";
@@ -1051,7 +1051,7 @@ export class TillBillPayDialog extends LitElement {
   }
 
   /** One press checks and takes the cash shown, unless a tip from the change or a newly needed
-   * own-receipt question needs the window first. The Cash screen stays up while it is out. */
+   * own-receipt question needs the window first. */
   #cashTakes(): boolean {
     const shown = this.#cashScreen ? this.#openingQuote()?.preview : null;
     if (shown == null || offersTipFromChange(shown, this.tipsEnabled)) return false;
@@ -1068,7 +1068,7 @@ export class TillBillPayDialog extends LitElement {
       (this.handheld ? this.takesReaderCard : this.cardReader !== "none");
     if (
       !this.quoteContext ||
-      // Continue waits on the Cash screen's read, so a balance not yet read does not hold it back.
+      // The Cash screen's press waits on its read, so a balance not yet read does not hold it back.
       (method === "cash" ? this.balance !== null && !this.#owing() : !this.#owing()) ||
       errors.size > 0 ||
       (!card && !this.takesCash) ||

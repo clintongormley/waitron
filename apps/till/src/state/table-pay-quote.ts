@@ -174,7 +174,7 @@ export function unreadQuote(
 
 /** The Cash screen's read of the cash chosen. Cash found short is read again without it, so the
  * screen can show the new amount to pay; any other refusal, that read's included, comes back as
- * `error` for the app to handle as a refused Continue, with nothing in the quote. */
+ * `error`, with nothing in the quote. */
 export async function readCashQuote(
   ...args: QuoteArgs
 ): Promise<{ quote: TablePayQuote; error?: unknown }> {

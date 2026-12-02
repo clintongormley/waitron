@@ -1298,8 +1298,8 @@ bill, choose **Cash** or **Card** and **Confirm payment** for €0.00 to close i
 
 **A receipt of their own.** When a guest pays part of a bill that has no invoice yet and is set for
 a receipt, ask whether they want their own receipt for that amount. On the opening Pay screen,
-answer before choosing **Charge** or **Cash**. If it appears on a confirmation after the Cash
-screen, answer it, then press **Take payment**. **Yes** prints a separate receipt for that payment.
+answer before choosing **Charge** or **Cash**. If the question appears on the confirmation,
+answer before taking payment. **Yes** prints a separate receipt for that payment.
 **No** lists it on the bill's final receipt.
 To see which table's receipt took a part payment off, open its receipt in **Find a bill**.
 

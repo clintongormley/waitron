@@ -1386,8 +1386,8 @@ cuenta, elige **Efectivo** o **Tarjeta** y pulsa **Confirmar cobro** por 0,00 �
 
 **Un ticket propio.** Cuando un cliente paga una parte de una cuenta que aún no tiene factura y que
 va con ticket, pregúntale si quiere su propio ticket por ese importe. En la primera pantalla de
-**Cobrar**, responde antes de elegir **Cobrar** o **Efectivo**. Si aparece en una confirmación
-después de la pantalla de efectivo, respóndela y pulsa **Cobrar**. **Sí** imprime un ticket separado para ese pago.
+**Cobrar**, responde antes de elegir **Cobrar** o **Efectivo**. Si la pregunta aparece en la
+confirmación, responde antes de cobrar. **Sí** imprime un ticket separado para ese pago.
 **No** lo incluye en el ticket final de la cuenta.
 Para ver qué ticket de la mesa descontó un pago parcial, abre su ticket en **Buscar cuenta**.
 
