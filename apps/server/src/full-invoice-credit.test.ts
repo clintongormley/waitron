@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, onTestFinished } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
@@ -258,6 +258,26 @@ describe("Nothing was served on a printed full invoice", () => {
       status: 409,
       code: "fiscal.taxpayer_domicile_missing",
     });
+    expect(written()).toEqual(before);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+  });
+
+  it("refuses when the regime does not admit a correction of the invoice, writing nothing and taking no corrective number", async () => {
+    const party = await printedUnserved(true, "Tarta");
+    const spy = vi
+      .spyOn(venue.backend, "correctionAdmissionFor")
+      .mockResolvedValue({ eligible: false, reason: "missing", fullInvoice: true });
+    onTestFinished(() => spy.mockRestore());
+    const before = written();
+
+    const answer = await cancel(party.tabId);
+
+    expect({ status: answer.status, code: answer.json.code, params: answer.json.params }).toEqual({
+      status: 400,
+      code: "sale.correction_not_admitted",
+      params: { reason: "missing" },
+    });
+    expect(spy).toHaveBeenCalled();
     expect(written()).toEqual(before);
     expect(await statusOf(venue, party.tabId)).toBe("placed");
   });
