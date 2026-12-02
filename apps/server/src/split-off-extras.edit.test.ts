@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  kitchenNotices,
   printJobs,
   ticketItems,
   withTransaction,
@@ -503,6 +504,79 @@ describe("editing split-off extras", () => {
       ).rejects.toMatchObject({
         code: "ticket.already_started",
         params: { ticketItemId: chips.id, stationName: "Fryer" },
+      });
+      expect((await state(tx, id)).lines.find((row) => row.parentLineId === null)?.note).toBeNull();
+    });
+  });
+
+  async function startAll(tx: Transaction, id: string) {
+    const ids = (await state(tx, id)).items.map((item) => item.id);
+    await tx.update(ticketItems).set({ state: "preparing" }).where(inArray(ticketItems.id, ids));
+  }
+  async function agreedEdit(tx: Transaction, venue: Venue) {
+    const id = venue.party.tabId;
+    return updateOrderLine(
+      tx,
+      venue.cfg,
+      id,
+      1,
+      { portionLineNos: [], note: "Cold" },
+      await revision(tx, id),
+      OPERATOR,
+      undefined,
+      true,
+    );
+  }
+
+  it("changes a water whose chips started in place when the Fryer agrees", async () => {
+    const venue = await setupSplitExtrasVenue();
+    const id = venue.party.tabId;
+    await withTransaction(db, async (tx) => {
+      await addTabRound(tx, venue.cfg, id, [line(venue, "water", "1", 1)]);
+      await startAll(tx, id);
+      await agreedEdit(tx, venue);
+      expect((await state(tx, id)).lines.find((row) => row.parentLineId === null)?.note).toBe(
+        "Cold",
+      );
+      expect(
+        await tx
+          .select({ kind: kitchenNotices.kind, wasStarted: kitchenNotices.wasStarted })
+          .from(kitchenNotices)
+          .where(eq(kitchenNotices.workingOrderId, id)),
+      ).toEqual([{ kind: "recalled", wasStarted: true }]);
+    });
+  });
+
+  it("refuses changing a water whose started extras are at two stations, even with an agreement", async () => {
+    const venue = await setupSplitExtrasVenue();
+    const id = venue.party.tabId;
+    await withTransaction(db, async (tx) => {
+      await setRoutingCell(
+        tx,
+        { row: { kind: "category", categoryId: venue.folders.toppings }, zoneId: null },
+        { kind: "station", stationId: venue.stations.grill },
+      );
+      await addTabRound(tx, venue.cfg, id, [
+        {
+          ...line(venue, "water"),
+          extras: [
+            {
+              listId: venue.lists.water,
+              picks: [
+                { productId: venue.products.chips, quantity: 1 },
+                { productId: venue.products.cheese, quantity: 1 },
+              ],
+            },
+          ],
+        },
+      ]);
+      const { items } = await state(tx, id);
+      expect(items.map((item) => item.stationId).sort()).toEqual(
+        [venue.stations.fryer, venue.stations.grill].sort(),
+      );
+      await startAll(tx, id);
+      await expect(agreedEdit(tx, venue)).rejects.toMatchObject({
+        code: "ticket.already_started",
       });
       expect((await state(tx, id)).lines.find((row) => row.parentLineId === null)?.note).toBeNull();
     });

@@ -142,7 +142,8 @@ export async function prepareLineEdits(
   /**
    * Refuses what the kitchen state forbids, the stations' choice only for a change; answers
    * which record first shows fired work. A bare raise leaves the started work alone, so it is not
-   * refused as started.
+   * refused as started; nor is work at the dish's own station when that kitchen agreed (a dish
+   * with no ticket of its own: the one station holding its started parts).
    */
   const firedWork = (
     line: EditableParent,
@@ -153,9 +154,13 @@ export async function prepareLineEdits(
     const records = [line, ...line.children].flatMap((part) =>
       part.ticket === null ? [] : [part.ticket],
     );
+    const startedAt = new Set(
+      records.filter((record) => isStarted(record.state)).map((record) => record.stationId),
+    );
+    const agreedStation =
+      line.ticket?.stationId ?? (startedAt.size === 1 ? [...startedAt][0] : undefined);
     const started = records.find(
-      (record) =>
-        isStarted(record.state) && !(kitchenAgreed && record.stationId === line.ticket?.stationId),
+      (record) => isStarted(record.state) && !(kitchenAgreed && record.stationId === agreedStation),
     );
     if (started !== undefined && !bareRaise) {
       throw new AppError("ticket.already_started", {

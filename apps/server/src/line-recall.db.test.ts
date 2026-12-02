@@ -622,7 +622,7 @@ describe("recallLine", () => {
       }
     });
 
-    it("refuses a started dish at a station that allows no change after sending as started", async () => {
+    it("refuses a started dish at a station that allows no change after sending with ticket.already_started", async () => {
       const bill = await started();
       await inTx(venue, (tx) =>
         tx
