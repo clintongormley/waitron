@@ -103,6 +103,18 @@ PDFKit 0.20.2 still embeds fonts through fontkit 2.0.4, and our PDFs rendered by
 Taking 3 later needs `data.trie` shipped beside each bundle, or unicode-properties resolved to its
 browser build, plus pinned licence fallbacks for dfa 2.0.0 and brotli 2.1.0.
 
+PDFKit 0.21.0 is held at 0.20.2 for the same reason: `npm view pdfkit@0.21.0 dependencies` lists
+`fontkit: '^3.0.0'` (0.20.2 lists `'^2.0.4'`), and Dependabot's grouped PR #4861 failed its bundle builds
+with `No licence notices found for: brotli@2.2.0, dfa@2.0.0`. `.github/dependabot.yml` ignores
+`pdfkit` `>=0.21.0` until fontkit 3 is taken.
+
+### @napi-rs/canvas stays on 1.1.x, 2 December 2026
+
+#4861's move of @napi-rs/canvas from 1.1.1 to 1.2.1 failed 9 cases of `packages/recovery-pack/src/render-pack.test.ts`
+in run 46716389202, job test-light-b, with `Failed to execute 'fill' on 'CanvasRenderingContext2D':
+The provided value '[object Path2D]' is not a valid enum value of type CanvasFillRule`; it is that
+test's PDF rasteriser, a devDependency, not the product's PDF writing.
+
 ### Hono router security qualification, 1 November 2026
 
 Hono 4.13.16 replaces 4.13.14 in all ten declaring manifests and the lockfile.

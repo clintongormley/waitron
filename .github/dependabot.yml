@@ -13,6 +13,9 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "@vitest/*"
         update-types: ["version-update:semver-major"]
+      # pdfkit 0.21 needs fontkit 3: docs/backlog/dependencies.md → fontkit stays on 2.0.4.
+      - dependency-name: pdfkit
+        versions: [">=0.21.0"]
     groups:
       # No update-types, so once the ignore above goes a major moves vitest and @vitest/* together:
       # @vitest/browser-playwright 5 fails at startup beside vitest 4 (#766).
