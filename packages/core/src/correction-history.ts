@@ -299,7 +299,8 @@ export async function refuseMovedFigures(
 /**
  * {@link readCorrectionAmountHistory}'s history, refused as it is, with what it was read from: the
  * invoice's stored lines, its and its earlier corrections' stored figures, and, by invoice line,
- * the cents those corrections took off a divided set menu's part. `stored`, when given, is what
+ * the cents those corrections took off a divided set menu's part. `taken` holds the pieces of
+ * `history.consumed` that its deduction lines took off the meal. `stored`, when given, is what
  * `readStored` read of `saleId` in this transaction.
  */
 export async function readCorrectionHistorySources(
@@ -312,6 +313,7 @@ export async function readCorrectionHistorySources(
   earlierLines: Pick<InvoiceLine, "correctsLineId" | "lineGross">[];
   partsTaken: Map<string, number>;
   figures: VersionFigures[];
+  taken: CorrectionAmountHistory["consumed"];
 }> {
   const { sale, corrections, earlierLines } = stored ?? (await readStored(tx, saleId));
 
@@ -350,7 +352,14 @@ export async function readCorrectionHistorySources(
   }
 
   const meal = lines.filter((line) => line.advanceRole !== "deduction");
-  const { vatBreakdown, taken } = mealView(sale.vatBreakdown, meal, lines);
+  const { vatBreakdown, taken: deducted } = mealView(sale.vatBreakdown, meal, lines);
+  const taken = deducted.map((piece) => ({
+    saleLineId: piece.saleLineId,
+    rate: basisPointsToDecimal(piece.rate),
+    gross: centsToDecimal(piece.gross),
+    base: centsToDecimal(piece.base),
+    tax: centsToDecimal(piece.gross - piece.base),
+  }));
   const history: CorrectionAmountHistory = {
     lines: meal.map((line) => ({
       id: line.id,
@@ -362,13 +371,7 @@ export async function readCorrectionHistorySources(
     })),
     vatBreakdown,
     consumed: [
-      ...taken.map((piece) => ({
-        saleLineId: piece.saleLineId,
-        rate: basisPointsToDecimal(piece.rate),
-        gross: centsToDecimal(piece.gross),
-        base: centsToDecimal(piece.base),
-        tax: centsToDecimal(piece.gross - piece.base),
-      })),
+      ...taken,
       ...earlierLines.map((line) => ({
         saleLineId: line.correctsLineId!,
         rate: basisPointsToDecimal(line.vatRate),
@@ -390,6 +393,7 @@ export async function readCorrectionHistorySources(
     earlierLines,
     partsTaken,
     figures: [sale, ...corrections],
+    taken,
   };
 }
 

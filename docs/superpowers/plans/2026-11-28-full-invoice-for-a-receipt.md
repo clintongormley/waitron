@@ -81,9 +81,9 @@ never anything this plan adds. *FechaOperacion* is the record's "day the sale ha
    sustitución de esta tendrá que informarse con la clave "F1".» (AEAT procedures FAQ, design §6).
    **Once PR 6 lands** staff can turn one past receipt, including one already partly refunded, into a
    company invoice, by print or email, and later refunds go on that invoice. A receipt that is an
-   advance is built by PR 7 (one the table's invoice has taken off stays refused). **Still
-   unavailable** until PRs 8–9: receipts that took an advance off (PR 8) or are still unpaid
-   (PR 9); and for good (D7): one full invoice for several receipts.
+   advance is built by PR 7 (one the table's invoice has taken off stays refused), and a receipt
+   that took an advance off by PR 8. **Still unavailable** until PR 9: receipts still unpaid; and
+   for good (D7): one full invoice for several receipts.
    **Simplest alternative:** the accountant issues the invoice by hand, outside Waitron's numbering
    and record chain; it does not meet the ask. Keeping the unused F3 code on `main` costs every
    reader below a second exclusion to maintain, so removing it is the smaller thing.
@@ -114,7 +114,7 @@ never anything this plan adds. *FechaOperacion* is the record's "day the sale ha
 | A-D4 (owner) | A receipt with a refund | **Inverted.** Admitted at its standing value. Refused only when nothing is left (every euro given back), while a refund is open or a card refund is still pending |
 | A-D5 (adviser) | The sale's date | Both new records carry the receipt's day in FechaOperacion when it is earlier than today (spec D10). Same day: no FechaOperacion on either, as `record-sale.ts:276-281` and `backend.ts:313-316` already decide. Kept because it matches Waitron's existing rule that a sale counts in its real day's VAT period (owner, 2026-11-14, as the plan review cites it; I did not read that record). Against it, AEAT's own worked example of a substitution done as a credit then a new invoice (option 2) leaves the date blank on the credit: «Tipo Factura: F1 / Fecha Operación: dejar en blanco / Fecha expedición: 18/10/2024 / Desglose IVA: se indicará el importe que se rectifica con signo contrario» (AEAT procedures FAQ, option 2, example 1; design §6). The adviser is asked (question 15); PR 0 cannot settle it |
 | A-D6 | A refund after the swap | An R1 on the full invoice (R1 "S" once plan 1 lands), the money paid back from the receipt's payments. The F3's "money back with no corrective" path goes |
-| A-D7 | Advances | Refused by PRs 3–6. An advance's receipt is built by PR 7 (rules there; refused once the table's invoice has taken it off). Still refused: a receipt that took an advance off (PR 8) and one still unpaid (PR 9) |
+| A-D7 | Advances | Refused by PRs 3–6. An advance's receipt is built by PR 7 (rules there; refused once the table's invoice has taken it off). A receipt that took an advance off is built by PR 8 (P8-1 to P8-8). Still refused: one still unpaid (PR 9) |
 | A-D8 (adviser) | Series | Full invoice: the full-invoice series. Credit: the receipt series (`standard`), which `recordSale` already requires for a sale naming nobody (`record-sale.ts:250`). Question 15 asks |
 | **New** | | |
 | N1 | Storage | Option (b), §4: column `sales.credits_sale_id` plus table `sale_reissues`, whose columns name an original, a credit and a full invoice so plan 2 can reuse it (Seams section) |
@@ -1507,7 +1507,8 @@ every advance (A-D7 as built): the payer is told to keep the receipt.
 As built (2026-12-02, PR 7b), where it differs from the tasks above and PR 7's rules:
 - An advance already taken off is refused `advance_taken_off`, and the till says "This payment on
   account was already taken off the table's receipt, so it cannot become a full invoice." with the
-  usual "as it is" sentence (`apps/till/src/i18n/codes.ts`).
+  usual "as it is" sentence (`apps/till/src/i18n/codes.ts`). PR 8 (2026-12-02) changed "the
+  table's receipt" to "the table's bill" there, since that bill may now be a full invoice.
 - Task 7.3a's helper in `sale-payments.ts` was removed: `bill-advances.ts`, `receipt-adjustments.ts`
   and `accountant-export.ts` each read the full invoice in the same query as the advance.
 - The Pay window also sends the full invoice's sale (`fullInvoiceSaleId`), and the till opens Refund
@@ -1541,7 +1542,7 @@ off by FF/14"; the advance's own give-back is unchanged.
 
 ### PR 8 as expanded (2026-12-02, lane A; supersedes Task 8.1's file list where they differ)
 
-Status: written for the watcher's approval. Base `main` `58611039d3`; every line number below is
+Status: cleared by the watcher 2026-12-02 16:01 with two changes, and built (as-built note below). Base `main` `58611039d3`; every line number below is
 that commit's and was read, not run. The reader trace read every product file that
 `rg -n "deductsSaleId|deducts_sale_id|advanceRole|advance_role|advancesTakenOff" packages apps -g '!*.test.ts'`
 lists, and `cancel-credit.ts` and `standing-credit.ts`, which share the standing read; no test was
@@ -1717,6 +1718,21 @@ name FS/12.
 
 **Size, re-estimated:** about +60 product lines (core ~35, server ~25, till −4), +450 test lines,
 +20 doc lines. No schema change, no migration. Two tasks, one pull request.
+
+As built (2026-12-02, PR 8), where it differs from the above:
+- The watcher's two changes: the test with FS/12 made FF/13 before the bill took it off was not
+  written, and the `TakenOffBy` comment in `advance-taken-off.ts` says `saleId` is always the sale holding the money and
+  `invoiceNumber` may be its full invoice's.
+- FF/14's printed roll gives prices without VAT («Precios sin IVA»): the dishes at 109,09 and the
+  payment-on-account line at −27,27. Its A4 copy gives −30,00 for that line.
+- More till wording changed than P8-6 lists: `document.taken_off_by` reads "Taken off by
+  {number}", and `advance.taken_off_final_invoice`, its two variants and `advance_taken_off` say
+  "the table's bill" where they said "the table's receipt". The guide's sentence on finding what
+  took a part payment off changed with them, in English and Spanish (P8-7 said no change).
+- `docs/backlog/fiscal.md`'s advances section names PR 8.
+- Question 15's sub-point says the payment-on-account line's base on FF/14 can differ from FS/12's
+  own, not that it is a cent from it: a probe with seven 1.05 dishes less a 7.33 advance gave
+  three cents.
 
 **Alternatives.** Keep the reading refunds use (FF/14 lists the last dishes €30.00 cheaper, no
 payment-on-account line): no new reading, but FF/14 hides that an advance was paid, and nothing

@@ -376,16 +376,6 @@ const REFUSALS: [reason: string, make: () => Promise<SaleId>][] = [
       return advance;
     },
   ],
-  [
-    "takes_off_advance",
-    async () => {
-      const advance = await soldThroughCore([beer()], paidInCash());
-      return soldThroughCore(
-        [{ ...beer(), advanceRole: "deduction", deductsSaleId: advance }],
-        paidInCash(),
-      );
-    },
-  ],
   ["unpaid", () => soldThroughCore([beer()], { kind: "deferred" })],
   [
     "nothing_left",

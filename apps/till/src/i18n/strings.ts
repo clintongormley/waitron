@@ -680,7 +680,7 @@ export const en = {
     "Full invoice replacement is not available yet. You can print the receipt.",
   "document.receipt": "Receipt",
   "document.invoice": "Invoice",
-  "document.taken_off_by": "Taken off by receipt {number}",
+  "document.taken_off_by": "Taken off by {number}",
   "document.printer_read_failed": "Could not read the receipt printers. Refresh to try again.",
   "document.no_printers": "No receipt printers are available. Refresh after changing Equipment.",
   "document.no_receipt_printer":
@@ -3801,7 +3801,7 @@ export const es: Record<StringKey, string> = {
     "El cambio por una factura completa aún no está disponible. Puedes imprimir el ticket.",
   "document.receipt": "Ticket",
   "document.invoice": "Factura",
-  "document.taken_off_by": "Descontado en el ticket {number}",
+  "document.taken_off_by": "Descontado en {number}",
   "document.printer_read_failed":
     "No se pudieron cargar las impresoras de tickets. Pulsa Actualizar para volver a intentarlo.",
   "document.no_printers":

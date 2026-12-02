@@ -37,7 +37,6 @@ export type ReissueRefusal =
   | "correction_open"
   | "refund_pending"
   | "advance_taken_off"
-  | "takes_off_advance"
   | "unpaid";
 
 export interface RecordReissueInput {
@@ -273,12 +272,6 @@ async function admitReissue(
       ),
     );
   if (pending !== undefined) throw refuse("refund_pending");
-
-  const [deduction] = await tx
-    .select({ id: saleLines.id })
-    .from(saleLines)
-    .where(and(eq(saleLines.saleId, receiptId), eq(saleLines.advanceRole, "deduction")));
-  if (deduction !== undefined) throw refuse("takes_off_advance");
 
   // Any line naming it, a reopened bill's abandoned invoice included (decision P7-1,
   // docs/superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md).

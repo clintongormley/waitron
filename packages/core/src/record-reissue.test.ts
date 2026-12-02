@@ -33,6 +33,7 @@ import { hashPin, loginWithPin } from "@waitron/identity";
 import { recordReplacement } from "./record-replacement.js";
 import { previewReissue, recordReissue } from "./record-reissue.js";
 import { readReceiptStanding } from "./receipt-standing.js";
+import { standingCredit } from "./standing-credit.js";
 import type { ReissueRefusal, RecordReissueInput } from "./record-reissue.js";
 import { recordSale } from "./record-sale.js";
 import { settleSale } from "./settle-sale.js";
@@ -948,12 +949,297 @@ it("refuses an advance whose bill took it off and was reopened, not yet reprinte
   await expectRefused(advance, "advance_taken_off");
 });
 
-it("refuses a receipt that takes an advance off", async () => {
-  const advance = await sell();
-  const lines = beerAndChips();
-  lines[1] = { ...lines[1]!, advanceRole: "deduction", deductsSaleId: advance };
-  const receipt = await sell({ lines });
-  await expectRefused(receipt, "takes_off_advance");
+/** A dish line at 10%. */
+function dish(lineNo: number, name: string, gross: string, base: string): RecordSaleLine {
+  return {
+    lineNo,
+    name,
+    descriptions: { "es-ES": name },
+    quantity: "1",
+    unitPrice: base,
+    vatRate: "10.00",
+    lineTotal: base,
+    lineGross: gross,
+  };
+}
+
+/** A line taking `advance` off, as `deductAdvances` (apps/server/src/advance-deduction.ts)
+ * stores it: negative gross and base, at the advance's rate. */
+function deduction(
+  lineNo: number,
+  advance: SaleId,
+  gross: string,
+  base: string,
+  vatRate = "10.00",
+): RecordSaleLine {
+  return {
+    lineNo,
+    name: "Payment on account",
+    descriptions: { "es-ES": "Payment on account" },
+    quantity: "1",
+    unitPrice: base,
+    vatRate,
+    lineTotal: base,
+    lineGross: gross,
+    advanceRole: "deduction",
+    deductsSaleId: advance,
+  };
+}
+
+function storedLines(saleId: SaleId) {
+  return suite.db
+    .select({
+      lineNo: saleLines.lineNo,
+      lineTotal: saleLines.lineTotal,
+      lineGross: saleLines.lineGross,
+      advanceRole: saleLines.advanceRole,
+      deductsSaleId: saleLines.deductsSaleId,
+    })
+    .from(saleLines)
+    .where(eq(saleLines.saleId, saleId))
+    .orderBy(saleLines.lineNo);
+}
+
+const baseSum = (lines: { lineTotal: number }[]) =>
+  lines.reduce((sum, line) => sum + line.lineTotal, 0);
+
+it("makes a receipt that took a 30.00 advance off a full invoice, repeating its deduction line as filed", async () => {
+  const advance = await sellAdvance();
+  const bill = await seedWorkingOrder(suite.db, { status: "placed" });
+  const receipt = await sellBillTakingOff(advance, bill.id);
+  expect(await saleRow(receipt)).toMatchObject({
+    total: 9000,
+    vatBreakdown: [{ rate: "10.00", base: "81.82", tax: "8.18" }],
+  });
+
+  const { creditSaleId, invoiceSaleId } = await swap(receipt);
+
+  expect(await saleRow(creditSaleId)).toMatchObject({
+    total: -9000,
+    vatBreakdown: [{ rate: "10.00", base: "-81.82", tax: "-8.18" }],
+    creditsSaleId: receipt,
+  });
+  const creditLines = await storedLines(creditSaleId);
+  expect(creditLines).toEqual([
+    { lineNo: 1, lineTotal: -10909, lineGross: -12000, advanceRole: null, deductsSaleId: null },
+    {
+      lineNo: 2,
+      lineTotal: 2727,
+      lineGross: 3000,
+      advanceRole: "deduction",
+      deductsSaleId: advance,
+    },
+  ]);
+  expect(baseSum(creditLines)).toBe(-8182);
+
+  expect(await saleRow(invoiceSaleId)).toMatchObject({
+    seriesId: fullSeriesId,
+    total: 9000,
+    vatBreakdown: [{ rate: "10.00", base: "81.82", tax: "8.18" }],
+    counterpartyTaxId: "12345678Z",
+  });
+  const invoiceLines = await storedLines(invoiceSaleId);
+  expect(invoiceLines).toEqual([
+    { lineNo: 1, lineTotal: 10909, lineGross: 12000, advanceRole: null, deductsSaleId: null },
+    {
+      lineNo: 2,
+      lineTotal: -2727,
+      lineGross: -3000,
+      advanceRole: "deduction",
+      deductsSaleId: advance,
+    },
+  ]);
+  expect(baseSum(invoiceLines)).toBe(8182);
+});
+
+it("charges a dish given back on before the swap what is left of it, the deduction line as filed", async () => {
+  const advance = await sellAdvance();
+  const receipt = await sell({
+    total: "90.00",
+    lines: [
+      dish(1, "Paella", "80.00", "72.73"),
+      dish(2, "Wine", "40.00", "36.36"),
+      deduction(3, advance, "-30.00", "-27.27"),
+    ],
+  });
+  const [paella] = await lineIdsOf(receipt);
+  await giveBack(seat, receipt, "20.00", [paella!]);
+
+  const { creditSaleId, invoiceSaleId } = await swap(receipt);
+
+  expect(await saleRow(invoiceSaleId)).toMatchObject({
+    total: 7000,
+    vatBreakdown: [{ rate: "10.00", base: "63.64", tax: "6.36" }],
+  });
+  const invoiceLines = await storedLines(invoiceSaleId);
+  expect(invoiceLines).toEqual([
+    expect.objectContaining({ lineNo: 1, lineGross: 6000, advanceRole: null }),
+    expect.objectContaining({ lineNo: 2, lineGross: 4000, advanceRole: null }),
+    {
+      lineNo: 3,
+      lineTotal: -2727,
+      lineGross: -3000,
+      advanceRole: "deduction",
+      deductsSaleId: advance,
+    },
+  ]);
+  expect(baseSum(invoiceLines)).toBe(6364);
+  expect(await saleRow(creditSaleId)).toMatchObject({
+    total: -7000,
+    vatBreakdown: [{ rate: "10.00", base: "-63.64", tax: "-6.36" }],
+  });
+  expect(baseSum(await storedLines(creditSaleId))).toBe(-6364);
+});
+
+it("repeats each deduction line of a receipt that took two advances off, each naming its own", async () => {
+  const first = await sellAdvance();
+  const second = await sellAdvance();
+  const receipt = await sell({
+    total: "60.00",
+    vatBreakdown: [{ rate: decimal("10.00"), base: decimal("54.55"), tax: decimal("5.45") }],
+    lines: [
+      dish(1, "Paella", "120.00", "109.09"),
+      deduction(2, first, "-30.00", "-27.27"),
+      deduction(3, second, "-30.00", "-27.27"),
+    ],
+  });
+
+  const { creditSaleId, invoiceSaleId } = await swap(receipt);
+
+  expect(await storedLines(invoiceSaleId)).toEqual([
+    { lineNo: 1, lineTotal: 10909, lineGross: 12000, advanceRole: null, deductsSaleId: null },
+    {
+      lineNo: 2,
+      lineTotal: -2727,
+      lineGross: -3000,
+      advanceRole: "deduction",
+      deductsSaleId: first,
+    },
+    {
+      lineNo: 3,
+      lineTotal: -2727,
+      lineGross: -3000,
+      advanceRole: "deduction",
+      deductsSaleId: second,
+    },
+  ]);
+  expect(await storedLines(creditSaleId)).toEqual([
+    { lineNo: 1, lineTotal: -10909, lineGross: -12000, advanceRole: null, deductsSaleId: null },
+    { lineNo: 2, lineTotal: 2727, lineGross: 3000, advanceRole: "deduction", deductsSaleId: first },
+    {
+      lineNo: 3,
+      lineTotal: 2727,
+      lineGross: 3000,
+      advanceRole: "deduction",
+      deductsSaleId: second,
+    },
+  ]);
+  expect(await saleRow(invoiceSaleId)).toMatchObject({
+    total: 6000,
+    vatBreakdown: [{ rate: "10.00", base: "54.55", tax: "5.45" }],
+  });
+});
+
+it("repeats a deduction line whose base the sign rule adjusted, its bases summing to the filed 0.04", async () => {
+  const advance = await sellAdvance();
+  // deductAdvances' example 6: 30.05 less a 30.00 advance files 0.04 and 0.01, the deduction
+  // line taking -27.28 rather than the advance's own -27.27.
+  const receipt = await sell({
+    total: "0.05",
+    vatBreakdown: [{ rate: decimal("10.00"), base: decimal("0.04"), tax: decimal("0.01") }],
+    lines: [dish(1, "Paella", "30.05", "27.32"), deduction(2, advance, "-30.00", "-27.28")],
+  });
+
+  const { creditSaleId, invoiceSaleId } = await swap(receipt);
+
+  const invoiceLines = await storedLines(invoiceSaleId);
+  expect(invoiceLines).toEqual([
+    { lineNo: 1, lineTotal: 2732, lineGross: 3005, advanceRole: null, deductsSaleId: null },
+    {
+      lineNo: 2,
+      lineTotal: -2728,
+      lineGross: -3000,
+      advanceRole: "deduction",
+      deductsSaleId: advance,
+    },
+  ]);
+  expect(baseSum(invoiceLines)).toBe(4);
+  expect(await saleRow(invoiceSaleId)).toMatchObject({
+    total: 5,
+    vatBreakdown: [{ rate: "10.00", base: "0.04", tax: "0.01" }],
+  });
+  expect(baseSum(await storedLines(creditSaleId))).toBe(-4);
+});
+
+it("files on the full invoice the negative group of an advance at a rate no dish has, and the positive one on the credit", async () => {
+  const advance = await sell({
+    total: "30.00",
+    lines: [
+      {
+        lineNo: 1,
+        name: "Payment on account",
+        descriptions: { "es-ES": "Payment on account" },
+        quantity: "1",
+        unitPrice: "24.79",
+        vatRate: "21.00",
+        lineTotal: "24.79",
+        lineGross: "30.00",
+        advanceRole: "payment_on_account",
+      },
+    ],
+  });
+  const receipt = await sell({
+    total: "90.00",
+    vatBreakdown: [
+      { rate: decimal("10.00"), base: decimal("109.09"), tax: decimal("10.91") },
+      { rate: decimal("21.00"), base: decimal("-24.79"), tax: decimal("-5.21") },
+    ],
+    lines: [
+      dish(1, "Paella", "120.00", "109.09"),
+      deduction(2, advance, "-30.00", "-24.79", "21.00"),
+    ],
+  });
+
+  const { creditSaleId, invoiceSaleId } = await swap(receipt);
+
+  expect(await saleRow(invoiceSaleId)).toMatchObject({
+    total: 9000,
+    vatBreakdown: [
+      { rate: "10.00", base: "109.09", tax: "10.91" },
+      { rate: "21.00", base: "-24.79", tax: "-5.21" },
+    ],
+  });
+  expect(await saleRow(creditSaleId)).toMatchObject({
+    total: -9000,
+    vatBreakdown: [
+      { rate: "10.00", base: "-109.09", tax: "-10.91" },
+      { rate: "21.00", base: "24.79", tax: "5.21" },
+    ],
+  });
+  expect(await storedLines(invoiceSaleId)).toEqual([
+    { lineNo: 1, lineTotal: 10909, lineGross: 12000, advanceRole: null, deductsSaleId: null },
+    {
+      lineNo: 2,
+      lineTotal: -2479,
+      lineGross: -3000,
+      advanceRole: "deduction",
+      deductsSaleId: advance,
+    },
+  ]);
+});
+
+it("leaves a whole credit of a receipt that took an advance off and was given back on reading no deduction line", async () => {
+  const advance = await sellAdvance();
+  const bill = await seedWorkingOrder(suite.db, { status: "placed" });
+  const receipt = await sellBillTakingOff(advance, bill.id);
+  await giveBack(seat, receipt, "20.00");
+
+  const credit = await withTransaction(suite.db, (tx) => standingCredit(tx, receipt));
+
+  expect(credit.total).toBe("-70.00");
+  expect(
+    credit.lines.map((line) => [line.lineNo, line.lineGross, line.advanceRole ?? null]),
+  ).toEqual([[1, "-70.00", null]]);
 });
 
 it("refuses a receipt nobody has paid yet", async () => {

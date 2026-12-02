@@ -83,9 +83,11 @@ export interface AccountantInvoice {
   voidedAt: string | null;
   /** The day a minus row is listed under. */
   listedDay?: string;
-  /** On a part payment's ticket: how it was paid, and the table's ticket that took it off. */
+  /** On a part payment's ticket: how it was paid, and the number of the table's ticket that took
+   * it off, or of the full invoice that ticket was since made. */
   advance?: AdvanceCell;
-  /** On a table's ticket (never a corrective): the part payments it took off. */
+  /** On a table's ticket, or the full invoice it was since made (never a corrective or a credit):
+   * the part payments it took off. */
   takesOff?: string[];
 }
 
@@ -112,7 +114,8 @@ export interface RefundWithoutCorrective {
    * ticket has neither). */
   customerName?: string;
   customerTaxId?: string;
-  /** On a part payment's ticket, the table's ticket that took it off. */
+  /** On a part payment's ticket, the number of the table's ticket that took it off, or of the full
+   * invoice that ticket was since made. */
   takenOffBy: string | null;
   /** The refund's share of each VAT rate of the ticket, as {@link refundVatShares} divides it. */
   vat: { rate: string; base: Decimal; tax: Decimal }[];
@@ -249,7 +252,8 @@ export function partPaymentsAmong(tx: Transaction, saleIds: readonly string[]) {
  * How each part payment in `rows` was paid and the table's ticket that took it off (`takenOff`,
  * from {@link advancesTakenOff}), and each such ticket's part payments in the order they were
  * issued, whatever the order of `rows`. A part payment made a full invoice is taken off as that
- * full invoice, whose row carries the part payment's cell too.
+ * full invoice, whose row carries the part payment's cell too. A table's ticket made a full
+ * invoice keeps its "takes off" cell, and the full invoice's row carries the same one.
  */
 export function linkPaymentsOnAccount(
   rows: readonly PartPaymentRow[],
@@ -267,13 +271,15 @@ export function linkPaymentsOnAccount(
     advances.set(row.saleId, cell);
     const { fullInvoice } = row;
     if (fullInvoice !== null) advances.set(fullInvoice.saleId, cell);
-    if (final !== undefined)
-      takesOff.set(final.saleId, [
-        ...(takesOff.get(final.saleId) ?? []),
-        fullInvoice === null
-          ? formatInvoiceNumber(row.code, row.number)
-          : formatInvoiceNumber(row.fullInvoiceCode!, fullInvoice.number),
-      ]);
+    if (final === undefined) continue;
+    const number =
+      fullInvoice === null
+        ? formatInvoiceNumber(row.code, row.number)
+        : formatInvoiceNumber(row.fullInvoiceCode!, fullInvoice.number);
+    for (const taker of final.reissuedAs === undefined
+      ? [final.saleId]
+      : [final.saleId, final.reissuedAs])
+      takesOff.set(taker, [...(takesOff.get(taker) ?? []), number]);
   }
   return { advances, takesOff };
 }

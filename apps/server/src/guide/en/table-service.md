@@ -1337,7 +1337,7 @@ a receipt, ask whether they want their own receipt for that amount. On the openi
 answer before choosing **Charge** or **Cash**. If the question appears on the confirmation,
 answer before taking payment. **Yes** prints a separate receipt for that payment.
 **No** lists it on the bill's final receipt.
-To see which table's receipt took a part payment off, open its receipt in **Find a bill**.
+To see what took a part payment off, open the part payment's receipt in **Find a bill**.
 
 **Cash and change.** Choose **Cash**, then tap what the guest handed over, **Exact** or a round
 amount, or type it on the keypad. Check **Change to give**, then press the button that says what
