@@ -50,6 +50,7 @@ async function inPhoneFont(el: HTMLElement): Promise<void> {
     '[data-kind="product"] .name',
   );
   expect(getComputedStyle(name).fontFamily).toBe(PHONE_FONT);
+  expect(getComputedStyle(name).textRendering).toBe("geometricprecision");
 }
 
 afterEach(async () => {
@@ -232,15 +233,15 @@ it.each(["es", "en"])("one long word in a 70 px box under lang=%s", async (lang)
   }
 });
 
-/** Beside the order a counted name is an uncounted one's size, as on the table's menu; on a phone's
- * Menu sheet, smaller. */
-const COUNTED_NAME_SIZE: Record<"beside" | "phone", Record<number, string>> = {
+/** Beside the order a counted name is an uncounted one's size, as on the table's menu; in the
+ * narrow Counter's Menu sheet, smaller. */
+const COUNTED_NAME_SIZE: Record<"beside" | "sheet", Record<number, string>> = {
   beside: { 100: "14px", 130: "18px" },
-  phone: { 100: "12px", 130: "16px" },
+  sheet: { 100: "12px", 130: "16px" },
 };
 
 /** A 130% case must draw scaled text. */
-function expectDrawnAt(el: HTMLElement, scale: number, where: "beside" | "phone" = "beside"): void {
+function expectDrawnAt(el: HTMLElement, scale: number, where: "beside" | "sheet" = "beside"): void {
   const name = inShadow(
     el.shadowRoot!.querySelector("till-menu-browser"),
     '[data-kind="product"][data-in-order] .name',
@@ -285,7 +286,7 @@ it.each([100, 130])(
   async (scale) => {
     const el = await mountCounter(390, 844, "15", scale);
     await document.fonts.ready;
-    expectDrawnAt(el, scale, "phone");
+    expectDrawnAt(el, scale, "sheet");
     expect(box(el, "till-basket").width).toBeGreaterThan(300);
     expect(box(el, "till-menu-browser").width).toBe(0);
     expect(await placement(el)).toEqual(allWhole);
@@ -347,7 +348,7 @@ async function mountLongNames(
   await el.shadowRoot!.querySelector("till-menu-browser")!.updateComplete;
   await new Promise((resolve) => requestAnimationFrame(resolve));
   await new Promise((resolve) => requestAnimationFrame(resolve));
-  expectDrawnAt(el, scale, "phone");
+  expectDrawnAt(el, scale, "sheet");
   return el;
 }
 
@@ -423,6 +424,7 @@ it.each([
   [844, 390, 100],
   [844, 390, 130],
   [700, 1000, 130],
+  [390, 844, 130],
 ])(
   "at %ix%i and %i%, long names under Spanish stay inside their boxes, a bill line breaking a word only with a hyphen and a tile never",
   async (width, height, scale) => {

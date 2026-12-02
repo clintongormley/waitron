@@ -580,8 +580,7 @@ Each tile takes at least 15% of the grid within a 100–160px range, and the gri
 columns. Where the Counter draws dish names whole rather than cut with "…" (a window matching
 `PHONE_WIDTH` or `LANDSCAPE_PHONE`, or a portrait one up to 900 px wide: `compactDishNameStyles`),
 no column is narrower than 100 px times the name size over 14 px (`--menu-tile-min-width`), so
-larger text gives fewer, wider tiles: beside the order at 844 × 390, three columns at 100% text and
-two at 130%. Empty tracks preserve the width of each tile when the last row is short. The till and
+larger text gives fewer, wider tiles. Empty tracks preserve the width of each tile when the last row is short. The till and
 preview use painted or neutral tiles with centred names. The owner removed tile photos and the nutrition mark
 on 24 November (“i think we drop the photos, and the icon”). You can still use the till's filter or
 long-press a product for its information. A folder identifies a section and the accessible name
@@ -1744,7 +1743,7 @@ not unsent, as a placed order's basket holds dishes already sent. The number is 
 `--wt-menu-count-ring-width` in `--wt-color-bg`; no space is kept above the name for it, and the
 grid keeps room at its top and end for the number and its ring, except at its end in the narrow
 table screen's menu sheet, whose side margin holds it. A tile's name shows at most two
-lines, cut with "…". On a counted tile the name's first line keeps the number's reach into the
+lines, cut with "…", except where the Counter draws it whole (the tile grid, above). On a counted tile the name's first line keeps the number's reach into the
 tile clear on both sides, measured from the number as drawn, so a wider number ("99+") or larger
 text keeps more room. Where that leaves the first line empty or puts a line under the number,
 `apps/till/src/widgets/counted-name.ts` sets the tile's `data-name-room` to `none`, `end` or

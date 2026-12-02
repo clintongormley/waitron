@@ -98,7 +98,7 @@ function placeDue(): void {
 }
 
 /** One tile's search for the first room that keeps its name on its first line and clear of its
- * count. */
+ * count, or failing that the first that draws the whole name clear of it. */
 class Placement {
   readonly #name: HTMLElement;
   readonly #tile: HTMLElement;
@@ -149,7 +149,8 @@ class Placement {
     return true;
   }
 
-  /** Whether the name starts on its first line with no line under the count or its ring. */
+  /** Whether the name starts on its first line with no line under the count or its ring; also notes
+   * the first room that draws the whole name clear of the count below its first line. */
   fits(): boolean {
     const name = this.#name;
     const look = getComputedStyle(name);
