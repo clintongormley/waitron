@@ -37,7 +37,7 @@
     "@waitron/media": "workspace:*"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "@vitest/coverage-v8": "^4.1.12",
     "@waitron/migrations": "workspace:*",
     "@waitron/store": "workspace:*",
