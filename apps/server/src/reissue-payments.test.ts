@@ -1,3 +1,4 @@
+import { layoutA4Invoice } from "./invoice-layout.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
@@ -211,24 +212,6 @@ async function givenBack(saleId: string, request: GiveBackRequest): Promise<void
   expect(given.status, JSON.stringify(given.json)).toBe(200);
 }
 
-it("keeps cash given back against an original card tender visible after reissue", async () => {
-  const { tabId } = await seatedWith(venue, "Small beer");
-  const { fullInvoice } = await seedReissuedReceipt(venue, tabId, {
-    beforeReissue: async (saleId) => {
-      const way = giveBack.tenderOf(venue, saleId, "card");
-      await givenBack(saleId, giveBack.ask("goodwill", "3.00", { way, cashInstead: true }));
-    },
-  });
-  const detail = await inTx(venue, (tx) => readOrderDetail(tx, tabId, "all", false));
-  expect({
-    tenders: detail.tenders,
-    invoice: (await a4(fullInvoice.saleId)).result.payments,
-  }).toMatchObject({
-    tenders: [{ method: "card", amount: "9.00", refunds: [{ method: "cash", applied: "3.00" }] }],
-    invoice: [{ method: "card", amount: "6.00", refunds: [{ method: "cash", amount: "3.00" }] }],
-  });
-});
-
 /** A bill of three Small beers (9.00) paid by `parts`, then settled; its receipt, the beer
  * the give-back view lists first, and the card tender's id when a card paid. */
 async function beersPaid(...parts: giveBack.Part[]) {
@@ -247,8 +230,28 @@ async function beersPaid(...parts: giveBack.Part[]) {
     `/api/transactions/${receiptId}/give-back`,
   );
   const [beer] = (view.json as unknown as { lines: { id: string }[] }).lines;
-  return { receiptId, beerId: beer!.id };
+  return { billId, receiptId, beerId: beer!.id };
 }
+
+it("prints a completed sale's cash payout on the full invoice made later", async () => {
+  const { billId, receiptId } = await beersPaid({ reader: "9.00" });
+  const way = giveBack.tenderOf(venue, receiptId, "card");
+  await givenBack(receiptId, giveBack.ask("goodwill", "3.00", { way, cashInstead: true }));
+  const detail = await inTx(venue, (tx) => readOrderDetail(tx, billId, "all", false));
+  expect(detail.tenders).toMatchObject([
+    { method: "card", amount: "9.00", refunds: [{ method: "cash", applied: "3.00" }] },
+  ]);
+  const { invoiceSaleId } = await reissue(venue, brandSaleId(receiptId));
+  const invoice = await a4(invoiceSaleId);
+  expect(invoice.result.total).toBe("6.00");
+  const printed = layoutA4Invoice(invoice).flatMap(({ elements }) =>
+    elements.flatMap((element) =>
+      element.kind === "text" ? [element.text.replace(/\s+/g, " ")] : [],
+    ),
+  );
+  expect(printed).toContain("Pagado · Tarjeta 9,00 €");
+  expect(printed).toContain("Devolución (Efectivo) -3,00 €");
+});
 
 /** A card receipt for three beers, one given back to the card before the swap: the receipt, its
  * full invoice, the card tender and what the full invoice lists. */

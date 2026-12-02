@@ -12,15 +12,16 @@ Start 4a from main after the owner lands #4922 (reviewed head `5a9f3b00e5`). Mai
 Receipts, A4 invoices and dashboard order details show €15 charged to the card and €5 given back in cash.
 Reproduce the display in all three views first. Carry the stored payout method through `apps/server/src/bill-payment-money.ts`,
 `apps/server/src/receipt-payments.ts`, `apps/server/src/sale-payments.ts` and `packages/orders-sales/src/receipt-sale-types.ts`.
-Reuse receipt, reissue and corrective links, including direct card tenders. In `apps/server/src/receipt-document.ts`
+Reuse receipt and corrective links when making a full invoice after a cash payout. In `apps/server/src/receipt-document.ts`
 and `apps/server/src/invoice-layout.ts`, compose the existing Refund and Cash labels for cash against a card.
 Use “Refund (Cash)”, “Devolución (Efectivo)” (ES/GL), “Devolució (Efectiu)” (CA/Valencian) and
 “Itzulketa (Eskudirua)” (EU). Same-method refunds keep their label. Pass the payout through `apps/server/src/orders-detail.ts`,
 `apps/dashboard/src/api/orders-api.ts` and `apps/dashboard/src/widgets/order-detail-dialog.ts` to the existing order view.
 
-Use `apps/server/src/till-api.receipt.test.ts`, `apps/server/src/invoice-layout.test.ts`,
-`apps/server/src/orders-list.test.ts` and `apps/dashboard/src/widgets/order-detail-dialog.test.ts` to check the original charge,
-the cash label and the same-method control across a reprint and direct tender. Estimate +140–180/−15–30 product,
+Use `apps/server/src/bill-refunds.card.test.ts`, `apps/server/src/invoice-layout.test.ts`,
+`apps/server/src/reissue-payments.test.ts`, `apps/server/src/orders-list.test.ts` and
+`apps/dashboard/src/widgets/order-detail-dialog.test.ts` to check the original charge, the cash label,
+and the same-method control across a receipt copy, a later full invoice and order details. Estimate +140–180/−15–30 product,
 +90–120/−5–10 tests. Printed wording changes. Give the owner receipt and A4 samples as well as the dashboard capture.
 
 ## 4b · Choose cash or card in both refund windows

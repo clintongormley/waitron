@@ -105,7 +105,6 @@ export async function readTenderBlock(
   tx: Transaction,
   saleId: SaleId,
   workingOrderId: string | null,
-  tenderId?: string,
 ): Promise<TenderBlock> {
   const [row] = await tx
     .select({
@@ -116,12 +115,7 @@ export async function readTenderBlock(
       billPaymentId: tenders.billPaymentId,
     })
     .from(tenders)
-    .where(
-      and(
-        eq(tenders.saleId, saleId),
-        tenderId === undefined ? undefined : eq(tenders.id, tenderId),
-      ),
-    )
+    .where(eq(tenders.saleId, saleId))
     // Two tenders can share a millisecond; a tie falls back to `rowid`, the order the rows were
     // written in.
     .orderBy(tenders.settledAt, sql`${tenders}.rowid`)
