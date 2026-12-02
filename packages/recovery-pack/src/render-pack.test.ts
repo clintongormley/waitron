@@ -151,9 +151,9 @@ describe("the master key's page", () => {
     );
     const pages = await rendered(bytes);
     expect(pages).toHaveLength(1);
-    expect(pages[0]!.text).toContain("Paquet de recuperació de Waitron · Bar Nora");
-    expect(pages[0]!.text).toContain("Clau mestra · 2026-11-23 · QZJV");
-    expect(pages[0]!.text).toContain(`${cloud} · rescue.venue.example`);
+    expect(pages[0]!.text).toBe(
+      `Paquet de recuperació de Waitron · Bar Nora Clau mestra · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 Clau mestra ${cloud} · rescue.venue.example`,
+    );
     expect((await PDFDocument.load(bytes)).getTitle()).toBe("Paquet de recuperació de Waitron");
     expect(await readRecoveryPackPdf(bytes)).toEqual(file);
   });
