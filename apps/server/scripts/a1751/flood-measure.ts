@@ -16,7 +16,7 @@ import {
   createProduct,
   saveCustomerMenuOnlineSettings,
 } from "@waitron/menu";
-import { CLOUD_STAFF_CERT_FILE, CLOUD_STAFF_KEY_FILE } from "@waitron/store";
+import { CLOUD_DIR, CLOUD_STAFF_CERT_FILE, CLOUD_STAFF_KEY_FILE } from "@waitron/store";
 import { CUSTOMER_PHOTOS } from "../../src/customer-menu-public-view.js";
 import { mintSelfSignedServerCert } from "../../src/self-signed-cert.js";
 import { publishWorkingMenu } from "../../src/testing/publish-menu.js";
@@ -85,7 +85,7 @@ async function seed(
     hostnames: [hostname],
     ipAddresses: [],
   });
-  await mkdir(join(stateDir, "cloud"), { recursive: true, mode: 0o700 });
+  await mkdir(join(stateDir, CLOUD_DIR), { recursive: true, mode: 0o700 });
   await writeFile(join(stateDir, CLOUD_STAFF_KEY_FILE), material.serverKeyPem, { mode: 0o600 });
   await writeFile(join(stateDir, CLOUD_STAFF_CERT_FILE), material.serverCertPem);
 

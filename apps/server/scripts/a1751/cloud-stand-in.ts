@@ -3,6 +3,7 @@
 // cloud-stand-in.ts <box state folder> <hostname> <ready file>
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { CLOUD_CONNECTION_FILE, CLOUD_DIR } from "@waitron/store";
 import { installationFixture } from "../../test/cloud-installation-fixture.js";
 
 const [stateDir, hostname, readyFile] = process.argv.slice(2);
@@ -19,9 +20,9 @@ const f = await installationFixture(undefined, {
 });
 await f.client.refresh();
 // The box and the fixture must read one saved state, as `boot.fiscal-retry.test.ts` arranges.
-const source = join(f.stateDir, "cloud/connection.json");
-const destination = join(stateDir, "cloud/connection.json");
-await mkdir(join(stateDir, "cloud"), { recursive: true, mode: 0o700 });
+const source = join(f.stateDir, CLOUD_CONNECTION_FILE);
+const destination = join(stateDir, CLOUD_CONNECTION_FILE);
+await mkdir(join(stateDir, CLOUD_DIR), { recursive: true, mode: 0o700 });
 await writeFile(destination, await readFile(source), { mode: 0o600 });
 await rm(source);
 await symlink(destination, source);
