@@ -2964,6 +2964,44 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     expect(backend.requests).toHaveLength(1);
   });
 
+  it("refuses as unusable history, before the number, a stored version that already took more off a line than it has", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, beerAndChips());
+    const [beer, chips] = await lineIdsOf(receiptId);
+    // Stored without core's writer: 3.63 off the 3.00 beer.
+    const stored = await seedBareSale(
+      suite.db,
+      { deviceId, nodeId, seriesId: rectSeriesId },
+      {
+        total: "-3.63",
+        correctsSaleId: receiptId,
+        vatBreakdown: [{ rate: "21.00", base: "-3.00", tax: "-0.63" }],
+        restatesSaleId: receiptId,
+        restatedTotal: "5.37",
+        restatedVatBreakdown: [{ rate: "21.00", base: "4.44", tax: "0.93" }],
+      },
+    );
+    const [copy] = await suite.db.select().from(saleLines).where(eq(saleLines.id, beer!));
+    await suite.db.insert(saleLines).values({
+      ...copy!,
+      id: crypto.randomUUID(),
+      saleId: stored,
+      quantity: -1000,
+      lineTotal: -300,
+      lineGross: -363,
+      correctsLineId: beer!,
+    });
+    const salesBefore = await countRows("sales");
+    const nextBefore = await rectSeriesNext();
+
+    expect(await refusalOf(backend, receiptId, off(chips!, "0.83", "1.00"))).toMatchObject({
+      code: "sale.correction_history_unusable",
+    });
+    expect(await rectSeriesNext()).toBe(nextBefore);
+    expect(await countRows("sales")).toBe(salesBefore);
+    expect(backend.requests).toHaveLength(0);
+  });
+
   it("files a restatement taking exactly what the versions left of a line", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, beerAndChips());

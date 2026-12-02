@@ -131,7 +131,8 @@ export interface RecordCorrectionInput {
    * the stored breakdown stay the change, while the record files the invoice's figures after it.
    * Ignored, filing by differences, when the invoice already holds a correction by differences.
    * Refused with `sale.correction_amount_invalid` when its lines, with the versions before it, take
-   * more off an invoice line than it has (`refuseRestatementPastLines`). A plain `Error` beside
+   * more off an invoice line than it has, and with `sale.correction_history_unusable` when the
+   * versions before it already do (`refuseRestatementPastLines`). A plain `Error` beside
    * `wholeInvoice`, or when the restated total would not be above zero,
    * its split would not add up to it, or a rate would be left below zero: no route sends it yet.
    */
@@ -187,7 +188,8 @@ export interface RecordCorrectionInput {
  * correction's lines may name a line or not, and may name the same one; with it, each names a
  * different invoice line. A restatement whose lines, with the versions before it, take more off
  * an invoice line than it has (`refuseRestatementPastLines`) is refused with
- * `sale.correction_amount_invalid` after all of those and before the number; then one whose
+ * `sale.correction_amount_invalid` after all of those and before the number
+ * (`sale.correction_history_unusable` when the versions before it already do); then one whose
  * invoice's corrections do not add up to its latest version's figures is refused with
  * `sale.correction_history_unusable`, before the number; then a plain `Error` when the restated total is not above zero, its split does
  * not add up to it, or a rate is left below zero, also before the number. A failed integrity check records an incident and the correction proceeds
@@ -398,13 +400,11 @@ export async function recordCorrection(
         rows: await tx.select().from(saleLines).where(eq(saleLines.saleId, correctsSaleId)),
         vatBreakdown: original.vatBreakdown,
       },
-      [
-        ...earlier.corrections.map((row) => ({
-          rows: earlier.lines.filter((line) => line.saleId === row.id),
-          vatBreakdown: row.vatBreakdown,
-        })),
-        { rows: saleLineRows("", input.lines, { corrective: true }), vatBreakdown },
-      ],
+      earlier.corrections.map((row) => ({
+        rows: earlier.lines.filter((line) => line.saleId === row.id),
+        vatBreakdown: row.vatBreakdown,
+      })),
+      { rows: saleLineRows("", input.lines, { corrective: true }), vatBreakdown },
     );
   }
   const restatement = restating

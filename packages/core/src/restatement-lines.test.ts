@@ -40,9 +40,10 @@ function taking(gross: number, part: number | null): SaleRows {
   };
 }
 
+/** What `refuseRestatementPastLines` throws for `versions`, the last one the restatement filed. */
 const refusal = (versions: SaleRows[]) => {
   try {
-    refuseRestatementPastLines(invoice, versions);
+    refuseRestatementPastLines(invoice, versions.slice(0, -1), versions.at(-1)!);
     return null;
   } catch (error) {
     return error;
@@ -52,6 +53,12 @@ const refusal = (versions: SaleRows[]) => {
 describe("refuseRestatementPastLines", () => {
   it("admits taking the whole share and the whole own price over two versions", () => {
     expect(refusal([taking(800, 800), taking(100, null)])).toBeNull();
+  });
+
+  it("refuses earlier versions already past a limit as unusable history, whatever the new one takes", () => {
+    expect(refusal([taking(900, 900), taking(0, null)])).toMatchObject({
+      code: "sale.correction_history_unusable",
+    });
   });
 
   it("refuses taking more than its own price off it", () => {
