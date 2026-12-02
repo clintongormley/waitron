@@ -148,11 +148,7 @@ The logo of the theme in use shows in these places:
 
 - **The dashboard's banner**, before the business's legal name, both when you are signed in and on
   the sign-in page.
-- **A handheld's top bar**, in place of the word "Waitron". It is the first thing the bar leaves
-  out when it is short of room, and a narrow screen, such as a phone's, leaves it out altogether.
-- **A cash register's top bar**, first, before the **Counter** and **Floor** tabs, while everything
-  on the bar fits beside it. When the bar fills, the logo steps aside and the controls keep their
-  space. The logo returns when it fits again.
+- **The top of Counter and of Floor on a wide screen**, in place of the word “Waitron”.
 - **The sign-in screen of a cash register or handheld**, above the device’s name when you choose a person, and above your name when you enter your PIN.
 - **"Powered by Waitron"**, which shows while a logo is set: under the dashboard's sign-in form; in
   the dashboard's banner once you are signed in, before the buttons at its end (on a narrow screen,

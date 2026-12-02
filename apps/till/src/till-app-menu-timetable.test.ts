@@ -1,10 +1,12 @@
 import { waitForTableExit } from "../test/open-test-table.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   draftServer,
   mountWidget,
+  openTillMore,
   startCounterBasket,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
@@ -1202,9 +1204,8 @@ describe("the remembered default and the session", () => {
     api.menuState.mockResolvedValue(state([BREAKFAST, LUNCH]));
 
     counter(el).store.removeLine(0);
-    el.shadowRoot!.querySelector("till-shell")!
-      .shadowRoot!.querySelector<HTMLElement>("wt-button.profile")!
-      .click();
+    const menu = await openTillMore(el.shadowRoot!.querySelector("till-shell")!, "phone");
+    await userEvent.click(menu.querySelector<HTMLElement>(".profile")!);
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-profile-dialog")!, "profile-switch", {
       profileId: "pr-bar",

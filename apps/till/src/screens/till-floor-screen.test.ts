@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, floorRoomControls } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { TillFloorScreen } from "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
@@ -569,7 +569,7 @@ describe("till-floor-screen", () => {
     expect(card.querySelector(".capacity")).toBeNull();
   });
 
-  it("orders the zone tabs by displayOrder", async () => {
+  it("orders the chooser rooms by displayOrder", async () => {
     const { el } = await mount({
       zones: [
         zone({ id: "z2", name: "Terraza", displayOrder: 1 }),
@@ -577,24 +577,24 @@ describe("till-floor-screen", () => {
       ],
       tables: [table({ id: "t1", zoneId: "z1" })],
     });
-    const tabs = [...el.shadowRoot!.querySelectorAll("[data-zone]")].map((tab) =>
-      tab.getAttribute("data-zone"),
+    const tabs = [...(await floorRoomControls(el)).querySelectorAll("[data-floor-zone]")].map(
+      (tab) => tab.getAttribute("data-floor-zone"),
     );
     // Comedor (displayOrder 0) precedes Terraza (displayOrder 1) regardless of array order.
     expect(tabs).toEqual(["z1", "z2"]);
   });
 
-  it("shows no zoneless tab when every table belongs to a zone", async () => {
+  it("shows no zone-less choice when every table belongs to a zone", async () => {
     const { el } = await mount({
       zones: [zone({ id: "z1", name: "Comedor" })],
       tables: [table({ id: "t1", zoneId: "z1" })],
     });
-    expect(el.shadowRoot!.querySelector('[data-zone="none"]')).toBeNull();
+    expect((await floorRoomControls(el)).querySelector('[data-floor-zone="none"]')).toBeNull();
   });
 
-  it("renders an empty floor without tabs or cards", async () => {
+  it("renders an empty floor without rooms or cards", async () => {
     const { el } = await mount({ zones: [], tables: [] });
-    expect(el.shadowRoot!.querySelectorAll("[data-zone]")).toHaveLength(0);
+    expect((await floorRoomControls(el)).querySelectorAll("[data-floor-zone]")).toHaveLength(0);
     expect(el.shadowRoot!.querySelectorAll("[data-table]")).toHaveLength(0);
   });
 });
@@ -628,7 +628,7 @@ describe("till-floor-screen — map/list toggle and tray", () => {
     });
     expect(el.shadowRoot!.querySelector('[data-table="t2"]')).not.toBeNull();
     expect(el.shadowRoot!.querySelector('[data-table="t1"]')).toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>('[data-zone="z1"]')!.click();
+    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z1"]')!.click();
     await el.updateComplete;
     expect(location.pathname).toBe("/pos/tabs/floor/zone/z1");
     const back = new Promise<void>((resolve) =>
@@ -655,9 +655,11 @@ describe("closed floor zones", () => {
       });
       const open = vi.fn();
       el.addEventListener("open-table", open);
-      expect(el.shadowRoot!.querySelector("[data-zone]")!.textContent?.trim()).toBe(
-        locale === "en-GB" ? "Terrace · Closed" : "Terrace · Cerrada",
-      );
+      expect(
+        (await floorRoomControls(el))
+          .querySelector("[data-floor-zone] wt-menu-row")!
+          .getAttribute("label"),
+      ).toBe(locale === "en-GB" ? "Terrace · Closed" : "Terrace · Cerrada");
       el.shadowRoot!.querySelector<HTMLElement>("[data-table]")!.click();
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector("till-seat-dialog")).not.toBeNull();
@@ -708,11 +710,15 @@ it("opens the first zone for an address with an empty zone segment", async () =>
     zones: [zone(), zone({ id: "z2", name: "Terrace", displayOrder: 1 })],
     tables: [table(), table({ id: "t9", label: "9", zoneId: null })],
   });
-  expect(el.shadowRoot!.querySelector('[data-zone="none"]')).toBeNull();
-  expect(el.shadowRoot!.querySelector('[data-zone="z1"]')!.getAttribute("variant")).toBe("primary");
+  expect((await floorRoomControls(el)).querySelector('[data-floor-zone="none"]')).toBeNull();
+  expect(
+    (await floorRoomControls(el))
+      .querySelector('[data-floor-zone="z1"]')!
+      .getAttribute("aria-checked"),
+  ).toBe("true");
   expect(el.shadowRoot!.querySelector('[data-table="t1"]')).not.toBeNull();
   expect(el.shadowRoot!.querySelector('[data-table="t9"]')).toBeNull();
-  el.shadowRoot!.querySelector<HTMLElement>('[data-zone="z2"]')!.click();
+  (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
   await el.updateComplete;
   expect(location.pathname).toBe("/pos/tabs/floor/zone/z2");
 });

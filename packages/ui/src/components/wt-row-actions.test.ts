@@ -1354,16 +1354,23 @@ describe("opens-below", () => {
     }
   });
 
-  it.each([false, true])(
-    "repositions an open list (opens-below=%s) on resize and keeps its focused last action in view without observer loops",
-    async (opensBelow) => {
+  it.each(["above", "below", "sheet"] as const)(
+    "repositions an open %s menu on resize and keeps its focused last action in view without observer loops",
+    async (placement) => {
       const errors: string[] = [];
       const onError = (event: ErrorEvent) => errors.push(event.message);
       window.addEventListener("error", onError);
       await page.viewport(900, 800);
       try {
         const { el, trigger, popup, actions } = await longMenu(15);
-        el.opensBelow = opensBelow;
+        el.opensBelow = placement === "below";
+        el.bottomSheet = placement === "sheet";
+        el.sheetVariant = el.bottomSheet ? "menu" : "";
+        const menu = document.createElement("div");
+        menu.setAttribute("role", "menu");
+        for (const action of actions) action.setAttribute("role", "menuitem");
+        menu.append(...actions);
+        el.append(menu);
         el.style.insetInlineStart = "auto";
         el.style.right = "8px";
         await el.updateComplete;
@@ -1373,12 +1380,19 @@ describe("opens-below", () => {
         await page.viewport(390, 400);
         await vi.waitFor(() => {
           const box = popup.getBoundingClientRect();
-          expect(box.right).toBeLessThanOrEqual(innerWidth - 8 + 0.5);
-          expect(box.bottom).toBeLessThanOrEqual(innerHeight - 8 + 0.5);
-          if (opensBelow) expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
-          expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.bottom);
+          const inset = el.bottomSheet ? 0 : 8;
+          expect(box.right).toBeLessThanOrEqual(innerWidth - inset + 0.5);
+          expect(box.bottom).toBeLessThanOrEqual(innerHeight - inset + 0.5);
+          if (el.opensBelow) expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom, 0);
+          const rows = el.bottomSheet ? popup.querySelector('[part="rows"]')! : popup;
+          expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+            rows.getBoundingClientRect().bottom + 0.5,
+          );
         });
         expect(last.shadowRoot!.activeElement).toBe(last.shadowRoot!.querySelector("button"));
+        const scroll = vi.spyOn(last, "scrollIntoView");
+        window.dispatchEvent(new Event("resize"));
+        expect(scroll).toHaveBeenCalledTimes(1);
         expect(errors.filter((message) => message.includes("ResizeObserver"))).toEqual([]);
       } finally {
         window.removeEventListener("error", onError);

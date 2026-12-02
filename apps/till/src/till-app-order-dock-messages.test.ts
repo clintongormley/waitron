@@ -184,10 +184,8 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
       (el as unknown as { submittedNotice: string }).submittedNotice = "Sent";
       await expect.poll(() => toast(el, "submitted").open).toBe(true);
       const controls = shell(el).shadowRoot!.querySelector<HTMLElement>(".floor-controls");
-      // A till's floor has no controls at its foot; there the message drops back to where the
-      // order's dock was.
-      expect(controls === null).toBe(formFactor === "till");
-      const floorTop = controls?.getBoundingClientRect().top ?? innerHeight;
+      expect(controls).not.toBeNull();
+      const floorTop = controls!.getBoundingClientRect().top;
       await expect
         .poll(() => {
           const bottom = toastBox(el, "submitted").bottom;

@@ -31,7 +31,6 @@ import {
   floorMoreSheet,
   floorTransferRow,
   measureFloorControls,
-  restoreFloorZoneFocus,
   startingFloorControls,
   transferMoreBadge,
   transferMoreLabel,
@@ -247,6 +246,11 @@ export class TillShell extends LitElement {
       .head > wt-venue-logo.counter-logo:not([data-room]) {
         position: absolute;
         visibility: hidden;
+      }
+
+      .head[data-logo-header]:not(:has(> .counter-logo[data-room])) {
+        padding-block: 0;
+        border-block-end: 0;
       }
 
       .brand {
@@ -491,7 +495,7 @@ export class TillShell extends LitElement {
     this,
     undefined,
     () =>
-      this.narrowFloor &&
+      this.#floorControls !== undefined &&
       this.clockAvailable &&
       this.clockState !== null &&
       this.clockState.state !== "out",
@@ -784,7 +788,7 @@ export class TillShell extends LitElement {
             this.#emit("floor-controls-resized", measureFloorControls(this.#floorControls));
             continue;
           }
-          this.#setNarrowFloor(entry.contentRect.width < 800);
+          this.narrowFloor = entry.contentRect.width < 800;
           // The bar can move when the shell resizes without changing the bar's height.
           if (this.#floorControls) measureFloorControls(this.#floorControls);
           if (this.formFactor === "till") {
@@ -821,34 +825,6 @@ export class TillShell extends LitElement {
     popup?.addEventListener("toggle", this.#onPopupToggle);
     popup?.addEventListener("beforetoggle", this.#onPopupOpening);
     this.#watchedPopup = popup;
-  }
-
-  #setNarrowFloor(narrow: boolean): void {
-    if (this.narrowFloor === narrow) return;
-    const hadFloorControls = this.isNarrowFloor;
-    this.narrowFloor = narrow;
-    if (hadFloorControls === this.isNarrowFloor) return;
-    if (narrow) {
-      const focused = this.shadowRoot!.activeElement;
-      if (focused?.matches('.head wt-row-actions[data-test="more-menu"]'))
-        void this.updateComplete.then(() =>
-          this.renderRoot
-            .querySelector<WtRowActions>('.floor-bar [data-test="more-menu"]')
-            ?.focus(),
-        );
-      return;
-    }
-    if (!this.#floorControls) return;
-    const open = [...this.#floorControls.querySelectorAll<WtRowActions>("wt-row-actions")].find(
-      (menu) => menu.shadowRoot?.querySelector("[popover]")?.matches(":popover-open"),
-    );
-    if (!open) return;
-    open.hide();
-    void this.#settled().then(() => {
-      if (this.isNarrowFloor) return;
-      if (open.hasAttribute("data-floor-zone-chooser")) void restoreFloorZoneFocus(this);
-      else this.renderRoot.querySelector<WtRowActions>('.head [data-test="more-menu"]')?.focus();
-    });
   }
 
   /** Marks the handheld bar's More again whenever what it hides below can change: a scroll, the
@@ -987,11 +963,15 @@ export class TillShell extends LitElement {
     const strip = head?.querySelector<HTMLElement>(".till-strip");
     const session = head?.querySelector<HTMLElement>(".session");
     const box = head?.querySelector<HTMLElement>(":scope > wt-venue-logo.counter-logo");
+    const logoWidth = box?.getBoundingClientRect().width ?? 0;
+    if (head?.hasAttribute("data-logo-header")) {
+      this.counterLogoRoom = logoWidth > 0;
+      return;
+    }
     if (!head || !strip || !session || !box) {
       this.counterLogoRoom = false;
       return;
     }
-    const logoWidth = box.getBoundingClientRect().width;
     const style = getComputedStyle(head);
     const gap = parseFloat(style.columnGap) || 0;
     const rects = [...head.querySelectorAll(counterStripItems)].map((child) =>
@@ -1629,11 +1609,16 @@ export class TillShell extends LitElement {
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
     const handheld = kindOfFormFactor(this.formFactor) === "handheld";
     const showFooter = !hasDrill && !this.#barless();
-    const bottomFloor = showFooter && this.isNarrowFloor ? floor : null;
+    const bottomFloor = showFooter ? floor : null;
     const counterFooter =
-      showFooter && handheld && this.activeScreen === "counter" && this.counterZones.length > 0;
+      showFooter &&
+      this.activeScreen === "counter" &&
+      (this.counterZones.length > 0 || this.floorKitchenRows.length > 0);
     const startingFooter = this.starting && this.isNarrowFloor && showFooter;
-    if (floor) floor.useFloorFooter = Boolean(bottomFloor);
+    if (floor) {
+      floor.useFloorFooter = !this.#barless();
+      floor.wideFloor = !this.isNarrowFloor;
+    }
     const nameInMore = this.#nameInMore();
     this.#shownName = nameInMore;
     if (this.#menuOpen()) this.#heldName = nameInMore;
@@ -1657,12 +1642,29 @@ export class TillShell extends LitElement {
     const shortcuts =
       bottomFloor && this.formFactor !== "till"
         ? this.barTables.filter(
-            ({ current, tableId }) => current || !bottomFloor.coversDraft(tableId),
+            ({ current, tableId }) =>
+              !this.isNarrowFloor || current || !bottomFloor.coversDraft(tableId),
           )
         : [];
+    const till = this.formFactor === "till";
+    const wideFloor = bottomFloor !== null && !this.narrowFloor;
+    const brand = till
+      ? counterFooter || wideFloor
+        ? this.#counterLogo()
+        : nothing
+      : wideFloor
+        ? this.#brandMark()
+        : nothing;
     return html`
       <div class="shell">
-        ${shortcuts.length ? html`<header class="head">${this.#primaryTabs([], undefined, false, "", shortcuts)}</header>` : nothing}
+        ${
+          brand !== nothing || shortcuts.length
+            ? html`<header class="head" ?data-logo-header=${till}>
+                ${brand}
+                ${shortcuts.length ? this.#primaryTabs([], undefined, false, "", shortcuts) : nothing}
+              </header>`
+            : nothing
+        }
         ${
           this.#barless() ||
           bottomFloor ||

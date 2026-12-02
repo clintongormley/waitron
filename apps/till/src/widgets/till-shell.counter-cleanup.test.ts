@@ -112,7 +112,7 @@ it.each([
       }
       const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
       await more.updateComplete;
-      const zones = el.shadowRoot!.querySelector<WtRowActions>("[data-counter-zones]")!;
+      const zones = el.shadowRoot!.querySelector<WtRowActions>("[data-floor-zone-chooser]")!;
       await zones.updateComplete;
       const zoneTrigger = zones.shadowRoot!.querySelector("button")!;
       await vi.waitFor(() => {
@@ -122,11 +122,10 @@ it.each([
         const zone = zoneTrigger.getBoundingClientRect();
         expect(zone.width).toBeGreaterThanOrEqual(150);
         expect(zone.right).toBeLessThanOrEqual(innerWidth);
-        const head = el.shadowRoot!.querySelector("header")!;
-        const session = head.querySelector(".session")!;
+        const bar = el.shadowRoot!.querySelector("[data-floor-bar]")!;
         const right =
-          head.getBoundingClientRect().right - parseFloat(getComputedStyle(head).paddingRight);
-        expect(session.getBoundingClientRect().right).toBeCloseTo(right, 0);
+          bar.getBoundingClientRect().right - parseFloat(getComputedStyle(bar).paddingRight);
+        expect(button.right).toBeCloseTo(right, 0);
       });
       await userEvent.click(zoneTrigger);
       expect(zones.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);

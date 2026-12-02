@@ -15,8 +15,14 @@ import lightLockup from "../../../../packages/ui/brand/waitron-lockup.svg?raw";
 import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
 import { nextLogoLoad, png } from "@waitron/ui/test/venue-logo-fixture.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { BUSY_COUNTER as BUSY, cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  BUSY_COUNTER as BUSY,
+  cleanupWidgets,
+  mountWidget,
+  showShellDrill,
+} from "./test-helpers.js";
 import { lockupFileInks } from "@waitron/ui/src/test-helpers.js";
+import "../screens/till-floor-screen.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 
@@ -329,16 +335,19 @@ describe("Powered by Waitron at the foot of a cash register's More", () => {
   it("goes when the logo fails and comes back once its retry loads", async () => {
     await atViewport(1280, 800, async () => {
       const loads = nextLogoLoad();
-      const el = await mountWithLogo(undefined, counter);
+      const el = await mountWithLogo(undefined, BUSY);
       await loads;
       expect(lineOf(el)).not.toBeNull();
       const bar = counterLogo(el)!;
+      const header = bar.closest("header")!;
+      expect(header.getBoundingClientRect().height).toBeGreaterThan(0);
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
       try {
         bar.shadowRoot!.querySelector("img")!.dispatchEvent(new Event("error"));
         await settle(el);
         expect(currentVenueLogo()).toMatchObject({ failed: true });
         expect(lineOf(el)).toBeNull();
+        expect(header.getBoundingClientRect().height).toBe(0);
         const back = nextLogoLoad();
         await vi.advanceTimersByTimeAsync(60_001);
         await back;
@@ -348,10 +357,25 @@ describe("Powered by Waitron at the foot of a cash register's More", () => {
       }
       expect(currentVenueLogo()).toMatchObject({ failed: false });
       expect(lines(el)).toHaveLength(1);
+      expect(header.getBoundingClientRect().height).toBeGreaterThan(0);
     });
   });
 
-  it("the line shows while a logo is in use even when the bar has no room for the logo", async () => {
+  it("leaves the wide Floor without a branding header when no logo is set", async () => {
+    startFrom(FIXTURE_ANSWER);
+    await atViewport(1280, 800, async () => {
+      const { el } = await mountWidget<TillShell>("till-shell", {
+        ...counter,
+        activeScreen: "floor",
+      });
+      el.append(document.createElement("till-floor-screen"));
+      await settle(el);
+      expect(el.shadowRoot!.querySelector("[data-floor-bar]")).not.toBeNull();
+      expect(el.shadowRoot!.querySelector("header.head")).toBeNull();
+    });
+  });
+
+  it("the line shows while a logo is in use even when the drill header has no room for it", async () => {
     const before = currentLocale();
     setLocale("es-ES");
     try {
@@ -359,7 +383,9 @@ describe("Powered by Waitron at the foot of a cash register's More", () => {
         const loads = nextLogoLoad();
         const el = await mountWithLogo(undefined, BUSY);
         await loads;
+        await showShellDrill(el);
         await settle(el);
+        expect(el.shadowRoot!.querySelector(".head .till-strip")).not.toBeNull();
         const logoShown = () => counterLogo(el)!.checkVisibility({ visibilityProperty: true });
         expect(logoShown()).toBe(true);
         el.style.width = "360px";

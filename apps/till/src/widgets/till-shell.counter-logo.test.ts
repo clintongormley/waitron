@@ -18,6 +18,7 @@ import {
   COUNTER_LOGO as LOGO,
   mountWidget,
   QUIET_COUNTER as QUIET,
+  showShellDrill,
 } from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
@@ -40,8 +41,11 @@ function startFrom(answer: unknown): void {
   startVenueTheme(document.documentElement, { fetchImpl: never });
 }
 
-const mount = (props: Partial<TillShell>, theme?: "light" | "dark") =>
-  mountWidget<TillShell>("till-shell", props, theme);
+async function mount(props: Partial<TillShell>, theme?: "light" | "dark") {
+  const mounted = await mountWidget<TillShell>("till-shell", props, theme);
+  await showShellDrill(mounted.el);
+  return mounted;
+}
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 

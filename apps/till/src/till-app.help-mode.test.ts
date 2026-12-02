@@ -1,7 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
-import { currentHelpMode, setHelpMode, type WtRowActions } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, servedMenus } from "./widgets/test-helpers.js";
+import { currentHelpMode, setHelpMode } from "@waitron/ui";
+import { cleanupWidgets, mountWidget, openTillMore, servedMenus } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { ServerRouter } from "./api/server-router.js";
@@ -141,15 +141,16 @@ function switchButton(bar: TillShell): HTMLButtonElement {
 }
 
 async function turnHelpOn(bar: TillShell): Promise<void> {
+  const inMore = bar.shadowRoot!.querySelector("[data-floor-bar]") !== null;
+  const menu = inMore ? await openTillMore(bar) : null;
   await userEvent.click(switchButton(bar));
   expect(currentHelpMode()).toBe(true);
+  if (menu?.shadowRoot?.querySelector(":popover-open")) await userEvent.keyboard("{Escape}");
 }
 
 async function logOutFromMore(el: TillApp, bar: TillShell): Promise<void> {
-  const more = bar.shadowRoot!.querySelector<WtRowActions>("[data-test=more-menu]")!;
-  await more.updateComplete;
-  await userEvent.click(more.shadowRoot!.querySelector("button")!);
-  await userEvent.click(bar.shadowRoot!.querySelector<HTMLElement>("wt-button.logout")!);
+  const more = await openTillMore(bar);
+  await userEvent.click(more.querySelector<HTMLElement>(".logout")!);
   await vi.waitFor(() => expect(lock(el)).not.toBeNull());
 }
 
@@ -205,17 +206,18 @@ it("help stays on between Counter and Floor", async ({ onTestFinished }) => {
   });
   const bar = await signIn(el);
   await turnHelpOn(bar);
-  const tab = (name: string) =>
-    [...bar.shadowRoot!.querySelectorAll<HTMLButtonElement>("button.tab")].find(
-      (button) => button.textContent!.trim() === name,
-    )!;
-  await vi.waitFor(() => expect(tab("Floor")).toBeDefined());
-  await userEvent.click(tab("Floor"));
+  const counterChooser = bar.shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
+  await userEvent.click(counterChooser.shadowRoot!.querySelector("button")!);
+  await userEvent.click(
+    counterChooser.querySelector<HTMLElement>('[data-floor-zone="zone-floor"]')!,
+  );
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull());
   expect(currentHelpMode()).toBe(true);
   const chooser = bar.shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
   await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
-  await page.getByRole("menuitem", { name: "zone-counter", exact: true }).click();
+  await userEvent.click(
+    chooser.querySelector<HTMLElement>('[data-floor-counter-zone="zone-counter"]')!,
+  );
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull(),
   );

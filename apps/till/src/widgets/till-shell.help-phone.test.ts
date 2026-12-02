@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { setHelpMode } from "@waitron/ui";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, openTillMore } from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -141,39 +141,60 @@ describe("till-shell's language chooser in More, beside the Help switch", () => 
     },
   );
 
-  describe.each([
-    ["without", {}],
-    ["with", zones],
-  ] as const)("%s a counter-zone menu", (_label, extra) => {
-    it.each(cases)(
-      "a till at %ipx in %s keeps the chooser in More and the switch on the bar",
-      async (width, locale) => {
-        setLocale(locale);
-        await page.viewport(width, 844);
-        const { el } = await mountWidget<TillShell>("till-shell", { ...till, ...extra });
-        await settle(el);
-        expect(chooserInMore(el)).toBe(true);
-        expect(moreChooser(el)!.getAttribute("layout")).toBe("group");
-        const help = switchOf(el);
-        expect(help.nextElementSibling!.classList.contains("operator-menu")).toBe(true);
-        await expectTappable(help);
-        await expectTappable(
-          el.shadowRoot!.querySelector<HTMLElement & LitElement>(".session > .operator-menu")!,
-        );
-        await expectTappable(moreOf(el)!);
-        expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
-        const tabs = el.shadowRoot!.querySelector<HTMLElement>(".head .tabs")!;
-        const box = (tabs.closest(".till-strip") ?? tabs).getBoundingClientRect();
-        expect(tabs.children).toHaveLength(2);
-        for (const tab of tabs.children) {
-          const r = tab.getBoundingClientRect();
-          expect(r.width).toBeGreaterThanOrEqual(44);
-          expect(r.left).toBeGreaterThanOrEqual(box.left - 0.5);
-          expect(r.right).toBeLessThanOrEqual(box.right + 0.5);
-        }
-      },
-    );
-  });
+  it.each(cases)(
+    "a till at %ipx in %s without zones keeps the chooser in More and the switch on the bar",
+    async (width, locale) => {
+      setLocale(locale);
+      await page.viewport(width, 844);
+      const { el } = await mountWidget<TillShell>("till-shell", till);
+      await settle(el);
+      expect(chooserInMore(el)).toBe(true);
+      expect(moreChooser(el)!.getAttribute("layout")).toBe("group");
+      const help = switchOf(el);
+      expect(help.nextElementSibling!.classList.contains("operator-menu")).toBe(true);
+      await expectTappable(help);
+      await expectTappable(
+        el.shadowRoot!.querySelector<HTMLElement & LitElement>(".session > .operator-menu")!,
+      );
+      await expectTappable(moreOf(el)!);
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+      const tabs = el.shadowRoot!.querySelector<HTMLElement>(".head .tabs")!;
+      const box = (tabs.closest(".till-strip") ?? tabs).getBoundingClientRect();
+      expect(tabs.children).toHaveLength(2);
+      for (const tab of tabs.children) {
+        const r = tab.getBoundingClientRect();
+        expect(r.width).toBeGreaterThanOrEqual(44);
+        expect(r.left).toBeGreaterThanOrEqual(box.left - 0.5);
+        expect(r.right).toBeLessThanOrEqual(box.right + 0.5);
+      }
+    },
+  );
+
+  it.each(cases)(
+    "a till at %ipx in %s with zones keeps Help in More and languages on its second page",
+    async (width, locale) => {
+      setLocale(locale);
+      await page.viewport(width, 844);
+      const { el } = await mountWidget<TillShell>("till-shell", { ...till, ...zones });
+      await settle(el);
+      const bar = el.shadowRoot!.querySelector("[data-floor-bar]")!;
+      expect(barChooser(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-language-chooser")).toBeNull();
+      const menu = await openTillMore(el);
+      expect(switchOf(el).closest("wt-row-actions")).toBe(menu);
+      const chooser = bar.querySelector<HTMLElement & LitElement>("[data-floor-zone-chooser]")!;
+      await userEvent.keyboard("{Escape}");
+      await expectTappable(chooser);
+      await expectTappable(menu);
+      await openTillMore(el);
+      await expectTappable(switchOf(el));
+      await openTillMore(el, "phone");
+      const languages = menu.querySelectorAll("wt-language-chooser");
+      expect(languages).toHaveLength(1);
+      expect(languages[0]!.getAttribute("layout")).toBe("segmented");
+      expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth);
+    },
+  );
 
   it("in More the languages sit in the Settings group, after Equipment and before Theme", async () => {
     await page.viewport(320, 844);

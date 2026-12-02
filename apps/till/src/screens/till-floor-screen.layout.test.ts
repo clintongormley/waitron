@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  toggleFloorView,
+  floorRoomControls,
+} from "../widgets/test-helpers.js";
 import type { FloorRefreshDetail, TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
@@ -101,14 +106,12 @@ afterEach(() => {
 });
 
 describe("till-floor-screen: the layout banner", () => {
-  it("says the period's layout is ready, under the tabs and above the map and the list", async () => {
+  it("says the period's layout is ready, above the map and the list", async () => {
     setLocale("en-GB");
     const { el } = await mount([zone("z1", "Terrace", dinner), zone("z2", "Bar", null)]);
     expect(statusText(el)).toBe("Dinner layout is ready.");
     expect(updateButton(el)!.textContent!.trim()).toBe("Update layout");
-    const tabs = el.shadowRoot!.querySelector(".zone-toolbar")!;
     const map = el.shadowRoot!.querySelector("wt-floor-map")!;
-    expect(follows(tabs, bannerOf(el)!)).toBe(true);
     expect(follows(bannerOf(el)!, map)).toBe(true);
 
     await toggleFloorView(el);
@@ -141,7 +144,7 @@ describe("till-floor-screen: the layout banner", () => {
       tables: [table("t1", "z1", {}), table("t2", "z2", {})],
     });
     expect(bannerOf(el)).toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>('.tabs [data-zone="z2"]')!.click();
+    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
     await el.updateComplete;
     expect(statusText(el)).toBe("Dinner layout is ready.");
   });

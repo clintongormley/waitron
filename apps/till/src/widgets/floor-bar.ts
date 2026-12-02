@@ -3,7 +3,6 @@ import {
   buildZoneTabs,
   menuSheetGroupDividers,
   menuSheetGroupHeadingStyles,
-  type FloorCueIcon,
   type WtRowActions,
   type ZoneTab,
 } from "@waitron/ui";
@@ -18,7 +17,6 @@ import { countText, t } from "../i18n/t.js";
 import type { TillClockAction } from "../state/clocking.js";
 import {
   floorJob,
-  kindCue,
   kindWords,
   mapKinds,
   readyJobWarns,
@@ -32,7 +30,7 @@ import { floorMenuLayers, floorMenuLayerStyles, type FloorMenuLayer } from "./fl
 
 import "@waitron/ui/src/components/wt-menu-row.js";
 
-type ZoneJob = {
+export type ZoneJob = {
   kind: MapKind;
   words: string;
   pill?: string;
@@ -58,12 +56,6 @@ export const floorToastStyles = css`
       calc(var(--wt-order-dock-height) + var(--wt-space-2))
     );
     z-index: 10;
-  }
-  .app:has(till-floor-screen[ready-bar]) .submitted-toast {
-    bottom: calc(
-      var(--wt-page-padding) + var(--wt-tap-min) + 2 * var(--wt-space-3) +
-        env(safe-area-inset-bottom)
-    );
   }
 `;
 
@@ -119,6 +111,7 @@ export const floorBarStyles = css`
   ${menuSheetGroupDividers}
   ${floorMenuLayerStyles}
   .floor-controls {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     flex: none;
@@ -128,13 +121,21 @@ export const floorBarStyles = css`
     --wt-row-actions-sheet-inline-inset: var(--wt-page-padding, 0px);
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: auto;
+    grid-auto-flow: column;
     gap: var(--wt-space-2);
     padding: var(--wt-space-2) max(var(--wt-space-3), env(safe-area-inset-right))
       max(var(--wt-space-2), env(safe-area-inset-bottom))
       max(var(--wt-space-3), env(safe-area-inset-left));
     background: var(--wt-color-surface);
     border-block-start: 1px solid var(--wt-color-border);
+  }
+  @container (min-width: 800px) {
+    .floor-bar [data-floor-zone-chooser] {
+      inline-size: calc(7 * var(--wt-tap-min) + var(--wt-space-6));
+      max-inline-size: 100%;
+    }
   }
   .floor-bar::after {
     content: "";
@@ -246,6 +247,9 @@ export const floorBarStyles = css`
   }
   .floor-zone-trigger [aria-hidden] {
     font-size: var(--wt-font-size-md);
+  }
+  [data-floor-zone-chooser][data-zone-open] .floor-zone-trigger [aria-hidden] {
+    rotate: 180deg;
   }
   .floor-bar .floor-menu::part(trigger) {
     min-inline-size: calc(var(--wt-tap-min) + var(--wt-space-1));
@@ -483,6 +487,7 @@ export interface FloorKitchenRow {
 
 export interface FloorChooserActions {
   choose: () => void;
+  chooseLabel: string;
   counters: readonly { id: string; name: string; words?: string }[];
   openCounter: (zoneId: string) => void;
   kitchen: readonly FloorKitchenRow[];
@@ -497,9 +502,30 @@ export function pendingFloorControls(floor: TillFloorScreen, active: string | un
 }
 
 export interface CounterFloorContext {
-  zones: readonly FloorZone[];
+  zones: readonly Pick<FloorZone, "id" | "name" | "displayOrder" | "closed">[];
   tables: readonly TableState[];
   ready: readonly CounterReadyZone[];
+}
+
+export function counterFloorContext(
+  configuredZones: readonly Pick<FloorZone, "id" | "name">[],
+  floorZoneIds: readonly string[] | undefined,
+  liveZones: readonly FloorZone[],
+  tables: readonly TableState[],
+  ready: readonly CounterReadyZone[],
+): CounterFloorContext {
+  return {
+    zones: configuredZones
+      .filter(({ id }) => floorZoneIds?.includes(id))
+      .map(({ id, name }, displayOrder) => ({
+        id,
+        name,
+        displayOrder,
+        closed: liveZones.some((zone) => zone.id === id && zone.closed),
+      })),
+    tables,
+    ready,
+  };
 }
 
 export function floorControls(
@@ -517,6 +543,9 @@ export function floorControls(
   const ready = floor?.counterReady ?? context?.ready ?? [];
   const actions: FloorChooserActions = {
     choose: () => emit("open-device-zones"),
+    chooseLabel: t(
+      shell.formFactor === "phone-portrait" ? "floor.choose_zones" : "floor.choose_device_zones",
+    ),
     counters: shell.showCounter
       ? shell.counterZones.map((zone) => ready.find(({ id }) => id === zone.id) ?? zone)
       : [],
@@ -534,7 +563,7 @@ export function floorControls(
       name: zone.closed ? `${zone.name} · ${t("floor.closed")}` : zone.name,
     })),
   );
-  const marks = zoneTabMarks(context?.tables ?? [], tabs, undefined, now, true);
+  const marks = floorZoneMarks(context?.tables ?? [], tabs, now);
   const select = (zoneId: string | null) => emit("select-floor-zone", zoneId);
   return html`<div class="floor-controls" ?data-counter-controls=${floor === undefined}>
     ${
@@ -551,7 +580,7 @@ export function floorControls(
     }
     ${shell.clockAvailable ? floorBreakStrip(shell.clockState, now, shell.clockBusy, () => emit("clock-action", { action: "break-end" })) : nothing}
     ${floor?.pagingDots() ?? nothing}
-    <footer data-floor-bar class="floor-bar">
+    <footer data-floor-bar class="floor-bar" role="presentation">
       ${
         floor === undefined
           ? floorZoneControls(
@@ -575,7 +604,7 @@ export function floorControls(
 
 export function startingFloorControls(menu: TemplateResult): TemplateResult {
   return html`<div class="floor-controls">
-    <footer class="floor-bar">
+    <footer class="floor-bar" role="presentation">
       <wt-button variant="secondary" disabled>${t("floor.zones")}</wt-button>
       <wt-button variant="secondary" disabled data-view-toggle>${t("floor.view_list")}</wt-button>
       ${menu}
@@ -612,6 +641,13 @@ export async function restoreFloorZoneFocus(shell: TillShell | null): Promise<vo
   }
 }
 
+export async function restoreTillMoreFocus(shell: TillShell | null | undefined): Promise<void> {
+  await shell?.updateComplete;
+  const more = shell?.shadowRoot?.querySelector<WtRowActions>("[data-test=more-menu]");
+  await more?.updateComplete;
+  more?.focus();
+}
+
 export function floorZoneControls(
   tabs: readonly ZoneTab[],
   marks: Marks,
@@ -636,7 +672,7 @@ export function floorZoneControls(
     pending?: ReturnType<typeof pendingFloorControls>;
     layout?: FloorMenuLayer;
   },
-  { choose, counters, openCounter, kitchen, openKitchen }: FloorChooserActions,
+  { choose, chooseLabel, counters, openCounter, kitchen, openKitchen }: FloorChooserActions,
 ) {
   const name = allZones
     ? t("floor.all_zones")
@@ -651,6 +687,10 @@ export function floorZoneControls(
       sheet-variant="menu"
       label=${name}
       sheet-label=${t("floor.zones")}
+      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+        const chooser = event.currentTarget as HTMLElement;
+        if (event.target === chooser) chooser.toggleAttribute("data-zone-open", event.detail.open);
+      }}
     >
       <span slot="trigger" class="floor-zone-trigger"
         ><span>${name}</span><span aria-hidden="true">⌃</span></span
@@ -743,7 +783,7 @@ export function floorZoneControls(
                 data-open-device-zones
                 @click=${choose}
               >
-                <wt-menu-row label=${t("floor.choose_zones")} chevron></wt-menu-row>
+                <wt-menu-row label=${chooseLabel} chevron></wt-menu-row>
               </button>
             </div>
           `,
@@ -808,33 +848,25 @@ function otherZoneJob(name: string, job: ZoneJob, open: () => void) {
   </wt-button>`;
 }
 
-/** What a hidden zone's tab shows: its tables' most urgent state. */
-export interface ZoneTabMark extends ZoneJob {
-  icon: FloorCueIcon | null;
-}
-
-export function zoneTabMarks(
+export function floorZoneMarks(
   tables: readonly TableState[],
   tabs: readonly ZoneTab[],
-  activeKey: string | undefined,
   now: number,
-  jobWords = false,
-): Map<string, ZoneTabMark> {
-  const hidden = new Set(tabs.map((tab) => tab.key).filter((key) => key !== activeKey));
+): Marks {
+  const shown = new Set(tabs.map((tab) => tab.key));
   const byZone = new Map<string, { table: TableState; kinds: MapKind[] }[]>();
   for (const table of tables) {
-    if (table.zoneId === null || !hidden.has(table.zoneId)) continue;
+    if (table.zoneId === null || !shown.has(table.zoneId)) continue;
     const rows = byZone.get(table.zoneId) ?? [];
     rows.push({ table, kinds: mapKinds(table, now) });
     byZone.set(table.zoneId, rows);
   }
-  const marks = new Map<string, ZoneTabMark>();
+  const marks = new Map<string, ZoneJob>();
   for (const [zoneId, rows] of byZone) {
     const kind = topTabKind(new Set(rows.flatMap((row) => row.kinds)));
     if (kind === null) continue;
     const members = rows.filter((row) => row.kinds.includes(kind)).map((row) => row.table);
-    const icon = kindCue(kind, members, now)?.icon ?? null;
-    const job = jobWords ? floorJob(kind, members, now) : null;
+    const job = floorJob(kind, members, now);
     const words = job
       ? [job.text, job.time].filter(Boolean).join(" ")
       : kindWords(kind, members, now);
@@ -844,7 +876,6 @@ export function zoneTabMarks(
         : undefined;
     marks.set(zoneId, {
       kind,
-      icon,
       cue: job,
       words,
       pill,

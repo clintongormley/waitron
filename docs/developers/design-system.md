@@ -493,7 +493,7 @@ blocks give the same values.
 
 `--wt-color-table-calm-edge` is the soft left edge of a calm list card: `#8fb7f5` light, `#4d6aa6`
 dark. `--wt-color-danger-pulse-dim` and `--wt-color-warning-pulse-dim` are the colours a pulsing
-floor ring, a forgotten station card's band and outline, and the Ready bar's warning edge reach
+floor ring and a forgotten station card's band and outline reach
 half-way: `#e8bebc` and `#dccbb3` light,
 `#bd9ba0` and `#b9aa94` dark. The "floor ring and calm edge colours" cases in `colors.test.ts` hold,
 in both themes, that the edge is 2:1 or more on `--wt-color-surface` and 1.4:1 or more on
@@ -783,8 +783,7 @@ half-way, at full opacity — in dark, toward grey, not to the card;
 `packages/ui/src/floor-ring.ts` holds the floor rings' keyframes. A forgotten card on the station
 screen keeps its own keyframe, reads the fast duration and dims its band and outline to
 `--wt-color-danger-pulse-dim` half-way (`station-queue-styles.ts`); the pass's forgotten flash keeps its own
-keyframe and reads the fast duration. The Ready bar's warning edge (`till-floor-screen.ts`)
-reads the slow duration and dims to `--wt-color-warning-pulse-dim`.
+keyframe and reads the fast duration.
 
 Secondary and ghost `wt-button` variants keep their fill and text at full opacity on hover;
 their default border reads `--wt-color-primary-text`. If your screen paints the border through
@@ -1374,7 +1373,7 @@ On the till's floor screen, the map box follows the cropped zone's aspect ratio,
 so the surrounding controls and Unplaced tray have room. In phone-sized windows, its minimum
 height is one tap target with padding for the focus ring. The cap stays at least six tap heights
 on short windows, where the page can scroll (owner, 2026-10-10, A472). Bill requested
-chips share the map's purple tokens. On the list card and the unplaced table's token, a table holding dishes shows a quiet chip with a pause icon, “Held 2”, which counts down, “Held 2 · fire in 4 min”, once its reminder has a time; when that time comes the filled amber “Time to fire” chip, with a play icon, takes its place. On the map, when that is its most urgent state, the same table is drawn in the calm fill with the pause icon and its minutes left (“4′”), or “Held 2” before the reminder has a time. Take the order and Check the table use amber chips with minutes from the time each warning became due. Staff who can take orders get Snooze 5 min on the list card, in the table details and under the order heading. A card with a Snooze button uses a separate cover button for opening the table. The floor ranks table states in `PRECEDENCE` (`tableStates`, `apps/till/src/state/table-precedence.ts`); the map, the tab of a zone not on screen, the zone strip's edge marks and the order screen's status band follow that order too (`apps/till/src/state/floor-look.ts`), and the table details sheet's chips are sorted into it by `byPrecedence` (`apps/till/src/state/table-precedence.ts`, called from `apps/till/src/widgets/table-details-sheet.ts`). On the list card the most urgent state that draws an outline decides it — Forgotten red, pulsing fast; Overdue red and Time to fire amber, pulsing slowly, all thick; Waiting a thin steady amber, kept under a state that draws none — and every mark is listed in that order, “N to serve” last. Under reduced motion nothing moves and Forgotten's left edge turns wide and red. A seated table that needs nothing, or only waits on a held course, has a soft left edge, `--wt-color-table-calm-edge`; the first also says “✓ Nothing needed”. Reserved is pale amber on the card and the token. The unplaced token rings by its own timing band and due reminder only. `@waitron/ui`'s `floor-chips.ts` registers the `floor-*` icons the chips, the badges, the map's cues and the zone tabs draw. The table status band shows the map’s warning, danger, bill or ready colour in a tint, with the
+chips share the map's purple tokens. On the list card and the unplaced table's token, a table holding dishes shows a quiet chip with a pause icon, “Held 2”, which counts down, “Held 2 · fire in 4 min”, once its reminder has a time; when that time comes the filled amber “Time to fire” chip, with a play icon, takes its place. On the map, when that is its most urgent state, the same table is drawn in the calm fill with the pause icon and its minutes left (“4′”), or “Held 2” before the reminder has a time. Take the order and Check the table use amber chips with minutes from the time each warning became due. Staff who can take orders get Snooze 5 min on the list card, in the table details and under the order heading. A card with a Snooze button uses a separate cover button for opening the table. The floor ranks table states in `PRECEDENCE` (`tableStates`, `apps/till/src/state/table-precedence.ts`); the map, marks for other zones in the chooser and above the bar and the order screen's status band follow that order too (`apps/till/src/state/floor-look.ts`), and the table details sheet's chips are sorted into it by `byPrecedence` (`apps/till/src/state/table-precedence.ts`, called from `apps/till/src/widgets/table-details-sheet.ts`). On the list card the most urgent state that draws an outline decides it — Forgotten red, pulsing fast; Overdue red and Time to fire amber, pulsing slowly, all thick; Waiting a thin steady amber, kept under a state that draws none — and every mark is listed in that order, “N to serve” last. Under reduced motion nothing moves and Forgotten's left edge turns wide and red. A seated table that needs nothing, or only waits on a held course, has a soft left edge, `--wt-color-table-calm-edge`; the first also says “✓ Nothing needed”. Reserved is pale amber on the card and the token. The unplaced token rings by its own timing band and due reminder only. `@waitron/ui`'s `floor-chips.ts` registers the `floor-*` icons the chips, the badges, the map's cues and the zone chooser draw. The table status band shows the map’s warning, danger, bill or ready colour in a tint, with the
 leading job’s icon and words. Take the order and Check the table each carry their own Snooze button
 when the profile can take orders. When another job leads, the table warning gets a separate amber
 strip beneath it. A single-table details
@@ -1405,36 +1404,17 @@ The floor screen hands the map each table's `fixed` and, for a party
 at two or more groups, its `linkId`, so a fixed stool being dragged leaves a copy, with a line to
 the table marked as its drop target, and a party's tables are joined by a line. `canDrag` and the details sheet's
 actions follow `canChangeToday` (the profile's take-orders): without it nothing on the map moves,
-a free table cannot be seated, the sheet offers no changes for today and the zone menu holds no change. With it, on a zone with
-today's plan or whose department has a floor plan set (the zone list's `hasPlan`), a
-`wt-row-actions` ⋮ on the wide floor named "Today's plan" beside the List/Map toggle opens the zone menu: Add a spare
-table, Taken off today and "Reset to {set} plan", naming the set today's plan was last made from
-(`layoutSetName`; with none, that item is not shown). On a phone (`PHONE_WIDTH`) the List/Map
-toggle is the menu's first item, above a muted "Today's plan · {zone}" heading; a menu holding
-only that item is named "Floor view" (`apps/till/src/widgets/floor-zone-menu.ts`). Each change
-opens a `wt-dialog`. On the narrow floor, open **{zone} layout** from the zone chooser for these
-actions. The layout row is available for a selected room when you can change today's layout.
-The two lists name their tables by the names they show today, in number order (2, 9, 10),
-each list says so in one line when it is empty, and Reset asks before it resets.
+a free table cannot be seated, the sheet offers no changes for today and the zone menu holds no change.
+For staff who can change today's layout, the zone chooser offers **{zone} layout** when the room
+has today's plan or its department has a floor plan set (`hasPlan`). The layer offers Add a spare
+table, Taken off today, and Back to the … plan if today's plan has a name. Each choice opens a `wt-dialog`. The two lists use the names
+shown on today's map and sort their tables in number order. The reset asks before changing the layout.
 
-List/Map is remembered per zone on the device (`apps/till/src/state/floor-view-memory.ts`); a zone
-never switched shows Map when it has a table on the map, else List. A wide handheld floor shows
-a Ready bar at the foot of the Floor, `position: sticky` under the floor's
-`isolation: isolate`, replaces the per-station summary, listing the shown zones' tables with food
-ready; a till keeps the summary, titled "Ready" (`#readyBar`, `#stationSummary`). While a table's
-food has waited as long as its station's ready warning time (`readyBar`,
-`apps/till/src/state/table-signals.ts`), the bar's edge and heading turn `--wt-color-warning`, an
-inset `box-shadow` doubling the edge without changing the bar's size; the edge pulses at
-`--wt-duration-pulse-slow` to `--wt-color-warning-pulse-dim` (not moving under reduced motion, the
-floor's `reducedMotion` or the media query), the heading gains the first table's minutes ("Ready 4
-min"), warning tables come first and their entries are amber. The floor's one reminder timer
-redraws it when a table starts to warn and each minute while it warns. Entries that do not fit
-scroll sideways between the heading and Open ›, and an end hiding an entry fades over
-`--wt-space-6` (`apps/till/src/widgets/edge-fade.ts`, shared with the till bar's table buttons).
-While the bar is drawn the Floor carries a `ready-bar` attribute, and the app raises its Sent and Served toasts by
-the page's padding (`--wt-page-padding`, `apps/till/index.html`) so they sit above it. On the narrow
-floor the shell measures the toolbar for its sheets and the app's toasts
-(`apps/till/src/widgets/floor-bar.ts`).
+List and Map use the device's per-zone view memory (`apps/till/src/state/floor-view-memory.ts`).
+A zone uses Map if it has a placed table, or List if it has none, until someone picks a view.
+**All zones** shows the ready jobs for the rooms this device shows. A till also has its station
+summary while a single room is open. The floor's countdown refreshes the job cues, and the shell
+measures its bottom controls so the sheets and the Sent toast clear the bar.
 
 On the Order screen the New order's button bar (Move and Remove, then Fire; `.draft-bar`,
 `apps/till/src/screens/till-table-order-screen.ts`) is drawn in the order's dock, above the foot
@@ -3452,15 +3432,14 @@ badges).
 
 The till's screens carry badges too, each built by `helpBadge` (`apps/till/src/widgets/help-badge.ts`)
 with its text from `apps/till/src/i18n/help-strings.ts`. Counter: Park. Counter and Order: the dishes' search field, whose box links to the Products
-guide. Floor: the tables toolbar (its text follows the map or list view and whether today's floor
-may be changed), whose box links to the Table service guide's Take the order section; the layout
-banner; the Needs moving window when it offers Leave it here; and, on a handheld, the Ready bar,
-whose box links to the Table service guide's Ready bar section. Order: the Fire group,
+guide. Floor: a tables badge above the map or list (its text follows the view and whether today's
+floor may be changed), whose box links to the Table service guide's Take the order section; the layout
+banner and the Needs moving window when it offers Leave it here. Order: the Fire group,
 whose box links to the Station service guide's section on a dish sent after its period ended; the
 group is drawn only as wide as its buttons so the badge sits on Fire's corner; side by side, while
-the New order has a dish but none is ticked, and so no bar is drawn, the same badge hangs on the foot's Send. Counter's payment buttons carry none yet. At phone width the Floor's toolbar and banner keep
-room on their trailing side for half the badge, whether help is on or off, so a badge stays inside
-the window and turning help on moves nothing; the layout banner is only as wide as its words and
+the New order has a dish but none is ticked, and so no bar is drawn, the same badge hangs on the foot's Send. Counter's payment buttons carry none yet. At phone width, Floor reserves space at the
+trailing edge so both badges stay inside the window and turning help on moves nothing. The layout
+banner is only as wide as its words and
 Update layout, so while they fit on one line its badge hangs on that button's corner. On a till wider than a phone, Counter's
 dishes and order lists scroll in a box that keeps half the badge's target clear at its top, so the
 search field's badge is whole
@@ -7237,33 +7216,25 @@ including one with an empty canvas list. No earlier canvas settings are carried 
 Real-Chromium cases in `till-app-boot-and-counter.test.ts`, the shell suites
 and `till-app-kitchen-note.test.ts` cover the fixed mounts, fallback navigation and note drafts.
 
-Zones on this device lets a till or a handheld show a subset of the profile's permitted zones and
-choose the starting zone. On the narrow floor, tap the zone and choose **Choose zones for this
-phone…**. Elsewhere, open ☰ and find **Zones on this device** in Settings. These choices stay with the device and profile across operators and
-restarts. A display choice grants no permission. On a narrow till, the floor's zone chooser lists
-the selected counter zones by name beneath the table zones. A counter row opens Counter. The till header outside the narrow floor gives
-Counter one tab for one counter zone or a checked list for several. At phone width on Counter, the
-Counter and Floor tabs share their own row when Counter has several zones or Pass is present.
-With one Counter zone and no Pass, the tabs and account controls share a row when they fit. Long counter names end in an ellipsis.
-Floor shows the selected table zones. On a handheld with a selected counter, the shared Floor
-bar stays available at tablet widths. Its zone chooser lists counters with their ready marks.
-Choosing a counter opens its orders. Its name opens the same zone chooser beside **More** in the
-bottom bar. An urgent job in another zone can appear above the bar. A handheld opens on its **Opens first** zone once
-a choice is saved, or restores a Counter address that names a selected counter. If the choice read
-fails at sign-in, Floor shows the existing notice and the app waits for a successful read before
-offering Counter. Once a table has been opened, Floor can return to that table’s zone as described
-under Navigation and language controls.
-Below 800 CSS px of shell width, the floor has a bottom bar with a zone chooser, one button
-naming the other view (Map or List), and ☰. The zone chooser marks the selected zone with a check.
-**Kitchen screens**, below the zones, lists the device profile’s available Pass, Pass display or
-prep stations when the profile and device allow them. Each opens its board full screen. **Back**
-returns to the same floor zone and focuses the zone chooser.
-Both menus meet the top of the bar and centre above it at up to form width. On a narrow portrait
-phone they reach the screen edges. The bar stays tappable, and its surface fills the gutters at
-the screen edges in either orientation. An urgent cue from another zone appears above the bar.
-The outlined map shares its side edges with the cue and controls.
-In landscape, the drag hint sits beside the map area when part of the plan is off-screen.
-The wide floor keeps the top toolbar and shows pills only when there's more than one zone.
+**Choose zones for this phone** on a phone or **Choose zones for this device** on a tablet or till
+lets staff choose which permitted zones it shows and where it starts. These choices stay with the device and profile
+across operators and restarts. A display choice grants no permission.
+
+Floor and Counter share the chooser and **More** at the bottom at every width. Floor also has a
+**Map** or **List** switch when a single room is selected. A till on Counter shows its venue logo
+above the orders when one is set. The current counter is named in the zone chooser, which lists the shown rooms and
+counters, marks the active zone and lets staff switch to **All zones**. At a shell width of 800 CSS
+px, the chooser takes about 340 px at the start of the bar and the other buttons stay at the end.
+An urgent job in another zone can appear above the bar. A handheld opens on its **Opens first**
+zone once a choice is saved, or restores a Counter address that names a selected counter. If the
+choice read fails at sign-in, Floor shows the existing notice and the app waits for a successful
+read before offering Counter.
+
+**Kitchen screens** in the chooser lists the available Pass, Pass display or prep stations when
+the device and profile permit them. Each opens full screen. The back button returns to the same
+room or counter and focuses the chooser. The menu sheets follow the [Menu sheets](#menu-sheets)
+rules. In landscape, the map's drag hint sits beside the map area when part of the plan is off-screen.
+
 When a zone has nothing to draw, a sentence stands in for the tables: "This zone has no tables", "No table in this zone is in today's plan", or,
 after a failed tables or zones read, "The tables could not be read. Try again." with Retry; while a
 read is still out it draws as before. A till with no permitted zones shows an explanation, Settings

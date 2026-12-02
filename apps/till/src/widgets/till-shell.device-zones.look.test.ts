@@ -22,7 +22,7 @@ afterEach(async () => {
 for (const locale of ["en-GB", "es-ES"]) {
   for (const theme of ["light", "dark"] as const) {
     for (const width of [390, 1280]) {
-      it(`Counter list and Floor toolbar fit ${locale}/${theme}/${width}`, async () => {
+      it(`Counter list and Floor bottom bar fit ${locale}/${theme}/${width}`, async () => {
         setLocale(locale);
         await page.viewport(width, 844);
         expect(innerWidth).toBe(width);
@@ -98,16 +98,10 @@ for (const locale of ["en-GB", "es-ES"]) {
         });
         el.appendChild(floor);
         await floor.updateComplete;
-        const narrow = width === 390;
         const footer = () => el.shadowRoot!.querySelector<HTMLElement>("[data-floor-bar]");
-        await vi.waitFor(() => expect(footer() !== null).toBe(narrow));
-        const zoneMenu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
-        const actions = narrow
-          ? footer()!.querySelector('wt-row-actions[data-test="more-menu"]')!
-          : zoneMenu.shadowRoot!.querySelector("wt-row-actions")!;
-        const view = (narrow ? footer()! : floor.shadowRoot!).querySelector<HTMLElement>(
-          "[data-view-toggle]",
-        )!;
+        await vi.waitFor(() => expect(footer()).not.toBeNull());
+        const actions = footer()!.querySelector('wt-row-actions[data-test="more-menu"]')!;
+        const view = footer()!.querySelector<HTMLElement>("[data-view-toggle]")!;
         const pressView = async () => {
           await userEvent.click(view);
           await floor.updateComplete;
@@ -122,11 +116,16 @@ for (const locale of ["en-GB", "es-ES"]) {
         expect(popupOpen()).toBe(true);
         await userEvent.keyboard("{Escape}");
         expect(popupOpen()).toBe(false);
-        const zoneControl = narrow
-          ? footer()!.querySelector("[data-floor-zone-chooser]")!
-          : floor.shadowRoot!.querySelector(".tabs wt-button")!;
-        const controlRow = narrow ? footer()! : floor.shadowRoot!.querySelector(".actions")!;
-        expect(controlRow.getBoundingClientRect().right).toBeLessThanOrEqual(width);
+        const zoneControl = footer()!.querySelector("[data-floor-zone-chooser]")!;
+        const controlRow = footer()!.getBoundingClientRect();
+        expect(controlRow.right).toBeLessThanOrEqual(width);
+        expect(controlRow.top).toBeGreaterThan(floor.getBoundingClientRect().top);
+        if (width >= 800) {
+          expect(zoneControl.getBoundingClientRect().width).toBeLessThan(400);
+          expect(
+            view.getBoundingClientRect().left - zoneControl.getBoundingClientRect().right,
+          ).toBeGreaterThan(300);
+        }
         const mid = (element: Element) => {
           const { top, height } = element.getBoundingClientRect();
           return top + height / 2;
@@ -136,12 +135,12 @@ for (const locale of ["en-GB", "es-ES"]) {
           path: `__screenshots__/a740-zones/floor-${locale}-${theme}-${width}.png`,
         });
         const menu = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-          narrow ? "[data-floor-zone-chooser]" : "[data-counter-zones]",
+          "[data-floor-zone-chooser]",
         )!;
         await menu.updateComplete;
         await userEvent.click(menu.shadowRoot!.querySelector("button")!);
         expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-        const counterRow = narrow ? "data-floor-counter-zone" : "data-counter-zone";
+        const counterRow = "data-floor-counter-zone";
         expect(
           [...menu.querySelectorAll(`[${counterRow}]`)].map((row) => row.getAttribute(counterRow)),
         ).toEqual(["bar", "shop"]);

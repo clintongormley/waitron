@@ -1071,31 +1071,13 @@ can name a bill only at a table. The name is not printed on station tickets or r
 
 ## See which tables have food ready {#ready-bar}
 
-When the station has dishes ready, you want to know which tables to take them to without going to
-look. On a narrow floor, check the ready count on each table. If the line above the bottom bar
-names another zone with food ready, tap it to open that zone. You can also see each zone's
-current cue in the zone list.
+On **Floor**, check the ready count on each table. If the line above the bottom bar names another
+zone with food ready, tap it to open that zone. The zone menu also shows each zone's current cue.
 
-On a phone or tablet with a wide floor, the **Ready** bar lists each table with food ready and
-how many dishes are waiting, such as **Ready · T2 · 3**. Each table is shown by its short name, such
-as T2 for Table 2, or by its full name while it has none; a table joined to another for today shows
-both, such as T4+T5. While no food has waited too long, the table whose food has waited longest
-comes first.
-
-Food left at the pass goes cold, so the bar warns you when a dish has waited too long. Once a ready
-dish has waited as long as its station's **Ready warning** time (3 minutes unless you change it
-[in **Prep stations**](kitchen-service.md#service-lifetime)), the bar turns amber, its edge pulses
-slowly, and it says how long the first table's food has waited, such as **Ready 4 min · T5 · 2 ·
-T9 · 1**. Each station is judged by its own time, so a salad from a 6-minute station and a grilled
-dish from a 3-minute one warn at different moments. Tables whose food has waited that long come
-first, in amber, and the minutes keep counting while you watch. On a device set to reduce motion,
-the bar stays amber without pulsing. Tap a table to open it, or tap **Open ›** to open the first
-table listed. When more tables are ready than fit, slide the list sideways; a faded edge shows there
-are more that way.
-
-The bar lists only the tables in the zones this device shows, and it goes away once nothing is ready. A
-till instead shows a **Ready** list above the tables, one line for each station. The list counts
-ready food at tables in every zone the till's profile allows, not only the zones it shows.
+To see ready dishes across rooms, choose **All zones** and look under **To collect**. Each row
+names the table and shows how long its food has waited. Once it reaches the station's
+[**Ready warning** time](kitchen-service.md#service-lifetime), the row is highlighted. Tap the row
+to open the table.
 
 ## Set up bar seating and pickup {#bar-seating}
 
@@ -1150,18 +1132,17 @@ Tap a table to open it, then return to **Floor** to pick up the same list. On a 
 Counter, tap a ready Counter row to open its queue. When you’re looking at one room, tap the job
 above the bottom bar to go to the zone that needs you next.
 
-Tap **List** or **Map** to change the view. On a narrow floor, find the button at the bottom. The device keeps your choice for each zone, so the zone opens the same way
+Tap **List** or **Map** at the bottom to change the view. The device keeps your choice for each zone, so the zone opens the same way
 next time, and switching one zone leaves the others as they were. A zone you have not switched
 opens as a map when it has tables placed on its plan, and as a list when it has none. If the tables are
 too close together to tap on the map, switch that zone to **List**. When the map shows **Drag to see
 more tables**, drag the map to bring the rest into view.
-On a narrow Floor, tap the zone name at the bottom and look for the check beside your current zone. Tap another
+Tap the zone name at the bottom and look for the check beside your current zone. Tap another
 zone to switch, or use Up and Down and press Enter. Tap **More** (☰) for your clock actions.
 Open **Bills and cash** to find a bill or see transfers. Choose **Start break** below your name.
 Use **End break** above the bottom bar when you're ready to return. Choose **Clock out**, review
 your day and confirm to clock out and log out.
-On a wide handheld floor, open **More** at the top for **Equipment**, **Language** and
-**Theme** under **Settings**.
+Open **More**, then **This phone**, for **Equipment**, **Language** and **Theme**.
 
 ## Serve a closed zone {#closed-zone}
 
@@ -1199,9 +1180,8 @@ stay where they are, and tables you took off stay off. To set up early, choose *
 when the next plan is offered, then arrange the tables for that service. Your early setup carries
 into the service.
 
-On a narrow floor, tap the zone name, then **{zone} layout**, to add a spare table or put back a
+Tap the zone name, then **{zone} layout**, to add a spare table or put back a
 table you took off. To undo today's changes, choose **Back to the … plan** and confirm **Reset**.
-On a wide floor, open the zone's ⋮ menu and choose **Reset to … plan**.
 
 After resetting, move the free tables to match the map.
 
@@ -1239,18 +1219,18 @@ To choose which zones this device shows, see
 ## Choose the zones this device shows {#device-zones}
 
 A device shows every zone its profile allows. If you only work the terrace, the other zones get in
-the way, so you can choose which zones this device shows and which one it opens on. On a narrow
-floor, tap the current zone at the bottom, then **Choose zones for this phone**. On other screens,
+the way, so you can choose which zones this device shows and which one it opens on.
+On **Floor** or **Counter**, tap the current zone at the bottom, then **Choose zones for this phone**
+or **Choose zones for this device**. On other screens,
 open **More** (☰), then choose **Zones on this device** under **Settings**. Tick **Show** for each
 zone you want, choose the one that **Opens first**, and tap **Save**. Your choice takes priority
 over the profile's starting zone. With neither set, you open on **Floor** if there are table zones,
 or on the first **Counter** if there are only counter zones.
 
-On a phone, tablet or narrow till, choose a counter by name in the Floor zone chooser. You can also
+Choose a counter by name in the Floor zone chooser. You can also
 save a counter as the zone that **Opens first**. On **Counter**, tap **Handed over** beside a ready
 order or **New order** to start a basket. Under **Open orders**, tap a parked order to retrieve it
-or a sent order to see its dishes and actions. Tap **Back to Counter** from the basket. On a phone
-or tablet, tap the counter’s name at the bottom to choose another counter, a table zone or
+or a sent order to see its dishes and actions. Tap **Back to Counter** from the basket. Tap the counter’s name at the bottom to choose another counter, a table zone or
 **All zones**.
 After you open a table, see [Get back to your tables with unsent dishes](table-service.md#unsent-tables).
 

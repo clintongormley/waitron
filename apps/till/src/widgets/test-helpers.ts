@@ -1,4 +1,6 @@
 import axe from "axe-core";
+import { render } from "lit";
+import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import { commands, page, userEvent } from "vitest/browser";
 import { beforeEach, expect, vi, type Mock } from "vitest";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
@@ -27,6 +29,20 @@ import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { png } from "@waitron/ui/test/venue-logo-fixture.js";
 import indexHtml from "../../index.html?raw";
 import type { TillShell } from "./till-shell.js";
+
+export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone" | "time") {
+  const menu = shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+    'wt-row-actions[data-test="more-menu"]',
+  )!;
+  if (!menu.shadowRoot!.querySelector("[popover]")?.matches(":popover-open"))
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  await menu.updateComplete;
+  if (layer !== undefined) {
+    const link = menu.querySelector<HTMLElement>(`[data-floor-layer-link="${layer}"]`);
+    if (link) await userEvent.click(link);
+  }
+  return menu;
+}
 
 export async function showCounterMenu(screen: HTMLElement): Promise<void> {
   const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
@@ -114,6 +130,14 @@ export async function mountWidget<T extends HTMLElement>(
   host.appendChild(el);
   await (el as T & { updateComplete: Promise<unknown> }).updateComplete;
   return { el, host };
+}
+
+export async function showShellDrill(shell: TillShell): Promise<void> {
+  const drill = document.createElement("section");
+  drill.slot = "drill";
+  shell.append(drill);
+  await shell.updateComplete;
+  await shell.updateComplete;
 }
 
 /**
@@ -806,6 +830,31 @@ export function stylePlaceholder(el: HTMLElement, rule: string): void {
 export async function measured(): Promise<void> {
   for (let frame = 0; frame < 2; frame++)
     await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+/** Uses the same room choices as a shell with this Floor mounted. */
+export async function floorRoomControls(floor: TillFloorScreen): Promise<HTMLElement> {
+  const controls = document.createElement("div");
+  render(
+    floor.footerControls({
+      choose: () => undefined,
+      chooseLabel: "Choose zones",
+      counters: [],
+      kitchen: [],
+      openCounter: () => undefined,
+      openKitchen: () => undefined,
+    }),
+    controls,
+  );
+  floor.parentElement!.append(controls);
+  try {
+    await controls.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      "till-floor-menu-layers",
+    )!.updateComplete;
+    return controls;
+  } finally {
+    controls.remove();
+  }
 }
 
 /** Presses the floor's List/Map toggle: the toolbar's button, or on a phone the zone menu's item. */

@@ -383,7 +383,18 @@ describe("A773 pass screen: app", () => {
         permissions: [],
       });
       await flush(el);
-      await page.getByRole("button", { name: "Pase", exact: true }).click();
+      const chooser = el
+        .shadowRoot!.querySelector("till-shell")!
+        .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+          "[data-floor-zone-chooser]",
+        );
+      if (hasCounter) {
+        await chooser!.updateComplete;
+        await userEvent.click(chooser!.shadowRoot!.querySelector("button")!);
+        await page.getByRole("menuitem", { name: "Pase", exact: true }).click();
+      } else {
+        await page.getByRole("button", { name: "Pase", exact: true }).click();
+      }
       await flush(el);
       const screen = passScreen(el);
       expect(screen).not.toBeNull();
@@ -404,8 +415,17 @@ describe("A773 pass screen: app", () => {
       await userEvent.click(panelBackButton(bar));
       await flush(el);
       expect(passScreen(el)).toBeNull();
-      if (hasCounter) expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull();
-      else expect(el.shadowRoot!.querySelector("[data-device-zones-empty]")).not.toBeNull();
+      if (hasCounter) {
+        expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull();
+        const returned = el
+          .shadowRoot!.querySelector("till-shell")!
+          .shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
+        await vi.waitFor(() =>
+          expect(returned.shadowRoot!.activeElement).toBe(
+            returned.shadowRoot!.querySelector("button"),
+          ),
+        );
+      } else expect(el.shadowRoot!.querySelector("[data-device-zones-empty]")).not.toBeNull();
     },
   );
 });

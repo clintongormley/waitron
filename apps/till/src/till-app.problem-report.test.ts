@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { chooseTheme, leaveCoordinatorFor, type WtButton, type WtTextarea } from "@waitron/ui";
 import { clockApp, signIn, working } from "../test/clock-app.js";
 import type { TillApi } from "./api/client.js";
-import { cleanupWidgets, pageAt, resetPage } from "./widgets/test-helpers.js";
+import { cleanupWidgets, openTillMore, pageAt, resetPage } from "./widgets/test-helpers.js";
 import { dialogOpenUnder } from "./widgets/track-dialog.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { setReportBuild } from "./diagnostics.js";
@@ -54,16 +54,8 @@ it.each(["till", "phone-portrait"] as const)(
     Object.assign(el, { formFactor });
     await el.updateComplete;
     const shell = el.shadowRoot!.querySelector("till-shell")!;
-    const menu = await vi.waitFor(() => {
-      const menu = shell.shadowRoot!.querySelector(
-        `${narrow ? "[data-floor-bar]" : ".head"} [data-test=more-menu]`,
-      );
-      expect(menu).not.toBeNull();
-      return menu!;
-    });
-    await page.getByRole("button", { name: t("shell.more"), exact: true }).click();
-    if (narrow)
-      await userEvent.click(menu.querySelector<HTMLElement>("[data-floor-layer-link=phone]")!);
+    const menu = await openTillMore(shell, "phone");
+    expect(menu.closest("[data-floor-bar]")).not.toBeNull();
     expect(menu.querySelector("[data-report-problem]")).not.toBeNull();
     await page.getByRole("button", { name: t("problem_report.title"), exact: true }).click();
     await expect.poll(() => dialogOf(el).open).toBe(true);
@@ -219,9 +211,7 @@ it.each([
     await signIn(el);
     await working(el);
     const shell = el.shadowRoot!.querySelector("till-shell")!;
-    await shell.updateComplete;
-    const menu = shell.shadowRoot!.querySelector("[data-test=more-menu]")!;
-    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    const menu = await openTillMore(shell, "phone");
     await userEvent.click(menu.querySelector<WtButton>("[data-report-problem]")!);
     const dialog = dialogOf(el);
     await expect

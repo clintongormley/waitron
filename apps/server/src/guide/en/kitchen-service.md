@@ -148,8 +148,7 @@ screen**, choose **One item at a time** or **Whole ticket at once**. A card from
 station shows **Whole ticket** while a tap can still move it on, and a tap on one of its dishes moves the card's dishes at the same stage.
 To set when the station marks dishes as **Late**, **Overdue** or **Forgotten**, edit the station in
 **Prep stations** and open **Station screen**. Set each time higher than the one before it.
-**Ready warning** counts from when a dish is ready. On a wide handheld floor, the Ready bar turns
-amber once a ready dish has waited that long. See
+**Ready warning** counts from when a dish is ready. The table’s **To collect** row is highlighted after that time. See
 [See which tables have food ready](table-service.md#ready-bar).
 
 To set up a new station, open **Prep stations** and choose **Add a station**. Open **Tickets**,
@@ -181,9 +180,8 @@ The display offers **Log in** when its profile admits staff.
 
 ## Work the station screen {#kitchen-screen}
 
-On the narrow floor, tap the zone name at the bottom. Under **Kitchen screens**, choose your
-station. Its name appears at the top. Tap another station above the board to switch, or tap
-**Floor** to return to the same zone.
+On **Floor** or **Counter**, tap the zone name at the bottom. Under **Kitchen screens**, choose your
+station. Its name appears at the top. Tap another station above the board to switch, or use the back button to return to the same zone.
 
 The station screen shows a card for each group of dishes a table sent, and one for each counter
 order. A card names its table by the table's short name; a counter order with no table reads
@@ -257,9 +255,9 @@ as **Goes with Grill and Pastry**
 
 ## Work the pass {#pass-screen}
 
-On the narrow floor, open the zone chooser and pick **Pass** or **Pass display** under
+On **Floor** or **Counter**, open the zone chooser and pick **Pass** or **Pass display** under
 **Kitchen screens**. Scroll down to see the columns, or tap **Columns** to change which ones you
-see. Tap **Floor** to return to the floor.
+see. Use the back button to return to the zone you left.
 
 The pass shows a card for each group of dishes a table sends, across all of its bills, and one for
 each counter order. At first it shows the columns **To fire**, **In progress** and **Ready**, and a

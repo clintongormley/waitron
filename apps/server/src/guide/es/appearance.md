@@ -161,12 +161,7 @@ El logotipo del tema en uso se ve en estos lugares:
 
 - **La franja superior del panel**, antes de la razón social de la empresa, tanto con la sesión
   iniciada como en la página de inicio de sesión.
-- **La barra superior de un terminal de camarero**, en lugar de la palabra «Waitron». Es
-  lo primero que la barra deja fuera cuando le falta sitio, y una pantalla estrecha, como la de un
-  teléfono, lo deja fuera del todo.
-- **La barra superior de una caja registradora**, en primer lugar, antes de las pestañas
-  **Mostrador** y **Sala**, mientras todo lo de la barra cabe a su lado. Cuando la barra se llena,
-  el logotipo se aparta y los controles conservan su espacio. El logotipo vuelve cuando cabe de nuevo.
+- **La parte superior de Mostrador y de Sala en una pantalla ancha**, en lugar de la palabra «Waitron».
 - **La pantalla de inicio de sesión de una caja registradora o de un terminal de camarero**, encima
   del nombre del dispositivo al elegir a una persona y encima de tu nombre al introducir el PIN.
 - **«Con la tecnología de Waitron»**, que se ve mientras hay un logotipo: bajo el formulario de

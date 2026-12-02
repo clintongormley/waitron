@@ -535,7 +535,13 @@ import type { ReprintLanguageDetail } from "./widgets/reprint-language-dialog.js
 import { dialogOpenUnder } from "./widgets/track-dialog.js";
 import "./widgets/till-shell.js";
 import "./screens/till-hours-approval-screen.js";
-import { floorKitchenRows, floorToastStyles, restoreFloorZoneFocus } from "./widgets/floor-bar.js";
+import {
+  counterFloorContext,
+  floorKitchenRows,
+  floorToastStyles,
+  restoreFloorZoneFocus,
+  restoreTillMoreFocus,
+} from "./widgets/floor-bar.js";
 import "./screens/till-drawer-close.js";
 import "./screens/till-drawer-cash.js";
 import "./screens/till-waiter-float.js";
@@ -3128,7 +3134,7 @@ export class TillApp extends LitElement {
   }
 
   #kitchenBackKey(counterKey: "station.back" | "expo.back") {
-    const destination = this.drill?.fromFloorChooser ? "floor" : this.#homeScreen();
+    const destination = this.drill?.fromFloorChooser ? this.#activeTab() : this.#homeScreen();
     if (destination === "counter") return counterKey;
     return destination === "floor" ? "action.back_to_floor" : "action.back";
   }
@@ -5210,12 +5216,6 @@ export class TillApp extends LitElement {
 
   /** Write the address only once the open completes so failed opens leave no history entry. */
   #showOrderScreen(openingTableId?: string): void {
-    if (
-      this.activeTabKey === "floor" &&
-      this.floorAllZones &&
-      this.shadowRoot?.querySelector("till-shell")?.isNarrowFloor === false
-    )
-      this.floorAllZones = false;
     this.#openedFrom = this.activeTabKey;
     const orderTabKey = this.#tableOrderTabKey();
     if (orderTabKey !== undefined) {
@@ -23192,13 +23192,9 @@ export class TillApp extends LitElement {
         restoreFloorZoneFocus(this.shadowRoot!.querySelector("till-shell")),
       );
     else if (fromFindBill)
-      void this.updateComplete.then(() => {
-        this.shadowRoot
-          ?.querySelector("till-shell")
-          ?.shadowRoot?.querySelector("[data-test=more-menu]")
-          ?.shadowRoot?.querySelector("button")
-          ?.focus();
-      });
+      void this.updateComplete.then(() =>
+        restoreTillMoreFocus(this.shadowRoot?.querySelector("till-shell")),
+      );
   }
 
   readonly #floorDraftSaves = new Map<string, { session: number; done: Promise<boolean> }>();
@@ -23514,6 +23510,10 @@ export class TillApp extends LitElement {
         : (this.deviceZoneSelection?.zones.filter(({ id }) =>
             navigation?.counterZoneIds.includes(id),
           ) ?? []);
+      const startingZoneId =
+        this.formFactor === "till"
+          ? this.deviceZoneSelection?.startingZoneId
+          : navigation?.startingZoneId;
       return html`<till-floor-screen
         .counterReady=${counterReadyZones(counters, this.counterWaiting)}
         .incomingTransfers=${transfers ?? []}
@@ -23529,16 +23529,11 @@ export class TillApp extends LitElement {
               : this.zones.filter((zone) => navigation.floorZoneIds.includes(zone.id))
         }
         .selectedZoneId=${
-          // After a table, the move onto the Floor wrote its zone into the address,
-          // so the Floor reads the address, and a remount keeps a zone tapped since.
-          this.formFactor !== "till"
-            ? this.#floorReturnZone() === undefined &&
-              navigation?.floorZoneIds.includes(navigation.startingZoneId ?? "")
-              ? (navigation.startingZoneId ?? undefined)
-              : undefined
-            : navigation?.floorZoneIds.includes(this.deviceZoneSelection?.startingZoneId ?? "")
-              ? (this.deviceZoneSelection?.startingZoneId ?? undefined)
-              : undefined
+          this.#floorReturnZone() === undefined &&
+          startingZoneId != null &&
+          navigation?.floorZoneIds.includes(startingZoneId)
+            ? startingZoneId
+            : undefined
         }
         .tables=${signingIn ? [] : this.tables}
         .tablesReadAt=${this.tablesReadAt}
@@ -24946,17 +24941,7 @@ export class TillApp extends LitElement {
                           .showCounter=${counters.length > 0}
                           .showFloor=${openingScreen === "floor" || this.formFactor !== "till" || (navigation?.floorZoneIds.length ?? 0) > 0}
                           .testingKitchen=${this.#testingKitchen()}
-                          .counterFloorContext=${
-                            this.#handheld() && this.activeTabKey === "counter"
-                              ? {
-                                  zones: this.zones.filter(({ id }) =>
-                                    navigation?.floorZoneIds.includes(id),
-                                  ),
-                                  tables: this.tables,
-                                  ready: counterReadyZones(counters, this.counterWaiting),
-                                }
-                              : undefined
-                          }
+                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterReadyZones(counters, this.counterWaiting)) : undefined}
                           @select-floor-zone=${(event: CustomEvent<string | null>) => {
                             const zone = event.detail;
                             if (

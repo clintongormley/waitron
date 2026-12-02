@@ -1,7 +1,12 @@
 import { commands, page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { WtFloorMap } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  toggleFloorView,
+  floorRoomControls,
+} from "../widgets/test-helpers.js";
 import { mapTables } from "../state/floor-map.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
@@ -545,7 +550,8 @@ describe("till-floor-screen on the new map", () => {
       zones: [zone(), zone({ id: "z2", name: "Terraza", displayOrder: 1 })],
       tables: [planned("t1"), planned("t2", { zoneId: "z2" })],
     });
-    await click(el, '[data-zone="z2"]');
+    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
+    await el.updateComplete;
     expect(mapOf(el).fitKey).toBe("z2");
     expect(mapOf(el).tables.map((t) => t.id)).toEqual(["t2"]);
   });
@@ -562,7 +568,8 @@ describe("till-floor-screen on the new map", () => {
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     await map.updateComplete;
-    await click(el, '[data-zone="z2"]');
+    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
+    await el.updateComplete;
     expect(mapOf(el)).toBe(map);
     // Long enough for a second update to land, so a fit run one update early shows as misplaced.
     await new Promise(requestAnimationFrame);

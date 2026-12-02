@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  toggleFloorView,
+  floorRoomControls,
+} from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import "../widgets/till-shell.js";
@@ -73,7 +78,9 @@ async function mount(props: Record<string, unknown> = {}): Promise<TillFloorScre
 }
 
 async function showZone(el: TillFloorScreen, zoneId: string): Promise<void> {
-  el.shadowRoot!.querySelector<HTMLElement>(`.tabs [data-zone="${zoneId}"]`)!.click();
+  (await floorRoomControls(el))
+    .querySelector<HTMLElement>(`[data-floor-zone="${zoneId}"]`)!
+    .click();
   await el.updateComplete;
 }
 

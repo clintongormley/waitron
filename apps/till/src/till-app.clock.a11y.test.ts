@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
-import { cleanupWidgets, expectNoA11yViolations } from "./widgets/test-helpers.js";
+import { cleanupWidgets, expectNoA11yViolations, openTillMore } from "./widgets/test-helpers.js";
 import {
   clockApp,
   clockOutButton,
@@ -38,11 +38,7 @@ describe.each(["light", "dark"] as const)("till clocking app accessibility in %s
         await pageButton(f.el, "[data-clock-in]");
         await working(f.el);
         const shell = f.el.shadowRoot!.querySelector("till-shell")!;
-        const menu = shell.shadowRoot!.querySelector(
-          width === 390 ? 'wt-row-actions[data-test="more-menu"]' : "wt-row-actions.operator-menu",
-        )!;
-        await (menu as unknown as { updateComplete: Promise<unknown> }).updateComplete;
-        await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+        await openTillMore(shell);
         await expectNoA11yViolations(f.host);
         await userEvent.keyboard("{Escape}");
         f.api.logout.mockRejectedValueOnce(new TypeError("offline"));

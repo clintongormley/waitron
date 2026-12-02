@@ -2864,7 +2864,7 @@ reordered check five times in five without the added room, and passed five times
 
 The page's `system-ui` is San Francisco on macOS and DejaVu Sans on CI's ubuntu-26.04 runner. On
 2026-11-13 the Ready bar's "three short-named tables fit without scrolling at 390 px" cases
-(`apps/till/src/screens/till-floor-screen.ready-bar.test.ts`) passed on macOS and failed every
+([Ready bar tests before removal][historical-ready-bar-tests]) passed on macOS and failed every
 warning case in CI run 43397178586, at `expected 189 to be less than or equal to` 160, 150, 172
 and 162. DejaVu Sans, copied from Debian trixie's `fonts-dejavu-core` and loaded into the test on
 macOS, gave the same six numbers. A phone draws Roboto or San Francisco, so those cases measured
@@ -2875,6 +2875,9 @@ Noto Sans file. Measured that day for the three entries beside "Ready 10 min" at
 150. With A1105's narrower padding and gap reverted, the Noto Sans check failed all six
 warning cases (196 px against 164 to 183). With it pinned, the file passed on macOS and in a
 `node:26-trixie` container with Playwright's Chromium, where `fc-match system-ui` names DejaVu Sans.
+
+[historical-ready-bar-tests]: https://github.com/clintongormley/waitron/blob/646f1e131ee38283b1bf1096a6cd961bf437f4e5/apps/till/src/screens/till-floor-screen.ready-bar.test.ts
+
 `packages/ui/src/test-helpers.ts` exports the same `PHONE_FONT` and `loadPhoneFont()` for the
 shared components' checks (`wt-course-heading.test.ts`'s layout cases), loading a subset of that
 file kept inside the ui package (see
@@ -2921,7 +2924,7 @@ under `ui/` pass it. It also refuses such a path written in a comment, in a stri
 ## A check of what an observer's first report does polls for it, never counts frames
 
 On 2026-10-29 "shows the first tab at the strip's start when the strip comes back after the Floor
-had one zone" (`apps/till/src/screens/till-floor-screen.zone-tabs.test.ts`) failed two of #2238's
+had one zone" ([room tab tests before removal][historical-room-tab-tests]) failed two of #2238's
 three CI runs at `expected 50 to be close to 6`, 44 px being the start room the Floor scrolls the
 strip past. The strip comes back already marked as overflowing, before its tabs are drawn, so
 `#restStrip` in `till-floor-screen.ts` finds nothing to scroll and waits for a retry. The only
@@ -2933,6 +2936,8 @@ two-frame check with CI's numbers, and passed a poll on the first tab's place, t
 having rested the strip. With both observers silenced the poll failed too, as it did with the
 Floor's scroll deleted, so the poll still catches a strip that never rests. That CI's runs met a
 late report is inferred from these runs; the failing runs logged nothing that shows it.
+
+[historical-room-tab-tests]: https://github.com/clintongormley/waitron/blob/646f1e131ee38283b1bf1096a6cd961bf437f4e5/apps/till/src/screens/till-floor-screen.zone-tabs.test.ts
 
 So: when the outcome hangs on an observer's report, poll for the outcome. Two frames guarantee only
 the frames.

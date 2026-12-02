@@ -1145,34 +1145,14 @@ nombre no se imprime en las comandas de estación ni en los tickets.
 
 ## Ver qué mesas tienen comida lista {#ready-bar}
 
-En una pantalla estrecha, consulta cuántos platos están listos en cada mesa. Si el aviso encima
-de la barra indica que hay comida lista en otra zona, tócalo para ir allí. También puedes ver el
-aviso de cada zona en la lista de zonas.
+En **Sala**, consulta cuántos platos están listos en cada mesa. Si el aviso encima de la barra
+indica que hay comida lista en otra zona, tócalo para ir allí. También puedes ver el aviso de
+cada zona en el menú de zonas.
 
-Cuando la estación tiene platos listos, quieres saber a qué mesas llevarlos sin tener que ir a mirar.
-En un móvil o una tableta con la sala en pantalla ancha, una barra al pie de **Sala** muestra cada mesa con comida lista y cuántos
-platos esperan, por ejemplo **Listo · M2 · 3**. Cada mesa aparece con su nombre corto, por ejemplo
-M2 para Mesa 2, o con su nombre completo mientras no tenga uno; una mesa unida a otra hoy muestra
-las dos, por ejemplo M4+M5. Mientras ninguna comida haya esperado demasiado, primero aparece la
-mesa cuya comida lleva más tiempo esperando.
-
-La comida que se queda en el pase se enfría, así que la barra te avisa cuando un plato ha esperado
-demasiado. Cuando un plato listo ha esperado tanto como el tiempo de **Listo sin recoger** de su
-estación (3 minutos si no lo cambias
-[en **Estaciones de preparación**](kitchen-service.md#service-lifetime)), la barra se vuelve ámbar,
-su borde late despacio y dice cuánto ha esperado la comida de la primera mesa, por ejemplo **Listo
-4 min · M5 · 2 · M9 · 1**. Cada estación se juzga por su propio tiempo, así que una ensalada de una
-estación de 6 minutos y un plato de la parrilla de una de 3 avisan en momentos distintos. Las mesas
-cuya comida ha esperado ese tiempo van primero, en ámbar, y los minutos siguen contando mientras
-miras. En un dispositivo configurado para reducir el movimiento, la barra sigue en ámbar sin latir.
-Toca una mesa para abrirla, o toca **Abrir ›** para abrir la primera de la lista. Si hay más
-mesas de las que caben, desliza la lista hacia un lado; un borde difuminado indica que hay más por
-ese lado.
-
-La barra muestra solo las mesas de las zonas que enseña este dispositivo, y desaparece
-cuando no queda nada listo. Una caja muestra en cambio una lista **Listo** encima de las mesas, con
-una línea por cada estación. La lista cuenta la comida lista de las mesas de todas las zonas que
-permite su perfil, no solo de las que enseña.
+Para ver los platos listos en varias salas, elige **Todas las zonas** y consulta **Para recoger**.
+Cada fila indica la mesa y cuánto tiempo lleva esperando su comida. La fila se resalta al alcanzar
+el tiempo de [**Listo sin recoger**](kitchen-service.md#service-lifetime) de la estación. Toca la
+fila para abrir la mesa.
 
 ## Configurar las mesas del bar y la recogida {#bar-seating}
 
@@ -1232,18 +1212,17 @@ Toca una mesa para abrirla y vuelve a **Sala** para seguir en la misma lista. Si
 atiende el mostrador, toca la fila de un mostrador con pedidos listos para abrir su cola. Cuando veas
 una sola sala, toca la tarea encima de la barra inferior para ir a la zona que necesita tu atención.
 
-Toca **Lista** o **Mapa** para cambiar la vista. En una pantalla estrecha, el botón está abajo. El dispositivo guarda tu elección para cada zona, así
+Toca **Lista** o **Mapa** abajo para cambiar la vista. El dispositivo guarda tu elección para cada zona, así
 que la zona se abre igual la próxima vez, y cambiar una zona no cambia las demás. Una zona que no
 has cambiado se abre como mapa cuando tiene mesas colocadas en su plano, y como lista cuando no
 tiene ninguna. Si las mesas están demasiado juntas para tocarlas en el mapa, cambia esa zona a
 **Lista**. Cuando el mapa muestre **Arrastra para ver más**, arrástralo para ver las demás.
-En una pantalla estrecha, toca el nombre de la zona abajo y busca la marca junto a tu zona actual. Toca
+Toca el nombre de la zona abajo y busca la marca junto a tu zona actual. Toca
 otra zona para cambiar, o usa las flechas arriba y abajo y pulsa Enter. Abre **Más** (☰) para fichar.
 Abre **Cuentas y efectivo** para buscar una cuenta o revisar los traspasos. Elige
 **Iniciar descanso** debajo de tu nombre. Pulsa **Terminar descanso** encima de la barra inferior cuando
 vuelvas. Elige **Fichar salida**, revisa tu jornada y confirma para fichar la salida y cerrar sesión.
-En un móvil o una tableta con la sala en pantalla ancha, abre **Más** arriba para encontrar
-**Equipo**, **Idioma** y **Tema** en **Ajustes**.
+Abre **Más** y luego **Este móvil** para encontrar **Equipo**, **Idioma** y **Tema**.
 
 ## Atiende una zona cerrada {#closed-zone}
 
@@ -1285,10 +1264,9 @@ Para preparar la sala con antelación, elige **Actualizar plano** cuando se ofre
 plano y luego coloca las mesas para ese servicio. La distribución que prepares se conserva al
 empezar el servicio.
 
-En una pantalla estrecha, toca el nombre de la zona y elige **Distribución de {zona}** para añadir
+Toca el nombre de la zona y elige **Distribución de {zona}** para añadir
 una mesa de reserva o volver a colocar una que hayas quitado. Para deshacer los cambios de hoy,
-elige **Volver al plano …** y confirma **Restablecer**. En una pantalla ancha, abre el menú ⋮ de
-la zona y elige **Volver al plano …**.
+elige **Volver al plano …** y confirma **Restablecer**.
 
 Después de restablecer la zona, coloca las mesas libres como aparecen en el mapa.
 
@@ -1330,19 +1308,18 @@ Para elegir qué zonas muestra este dispositivo, consulta
 ## Elegir las zonas que muestra este dispositivo {#device-zones}
 
 Un dispositivo muestra todas las zonas que permite su perfil. Si solo atiendes la terraza, las demás
-zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cuál se abre. En una
-pantalla estrecha, toca el nombre de la zona abajo y elige **Elegir zonas para este móvil**.
+zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cuál se abre.
+En **Sala** o **Mostrador**, toca el nombre de la zona abajo y elige **Elegir zonas para este móvil**
+o **Elegir zonas para este dispositivo**.
 En las demás pantallas, abre **Más** (☰) y elige **Zonas en este dispositivo** en **Ajustes**.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil
 tampoco, entras en **Sala** si hay zonas de mesas o en el primer **Mostrador** si solo hay mostradores.
 
-En un móvil, una tableta o una caja con pantalla estrecha, elige el mostrador por su nombre
-en el selector de zonas de **Sala**. También puedes guardar un mostrador como la zona que **Abre primero**. En
+Elige el mostrador por su nombre en el selector de zonas de **Sala**. También puedes guardar un mostrador como la zona que **Abre primero**. En
 **Mostrador**, toca **Entregado** junto a un pedido listo o **Nuevo pedido** para empezar una cesta.
 En **Pedidos abiertos**, toca un pedido aparcado para recuperarlo o uno enviado para ver sus platos
-y acciones. Desde la cesta, toca **Volver al mostrador**. En un móvil o una tableta, toca el
-nombre del mostrador abajo para elegir otro mostrador, una zona de mesas o **Todas las zonas**.
+y acciones. Desde la cesta, toca **Volver al mostrador**. Toca el nombre del mostrador abajo para elegir otro mostrador, una zona de mesas o **Todas las zonas**.
 Tras abrir una mesa, mira
 [Volver a tus mesas con platos sin enviar](table-service.md#unsent-tables).
 
