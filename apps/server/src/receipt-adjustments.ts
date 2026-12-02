@@ -100,9 +100,13 @@ export async function receiptLines(
 
 const advanceSales = alias(sales, "advance_sales");
 const advanceSeries = alias(invoiceSeries, "advance_series");
+const advanceReissues = alias(saleReissues, "advance_reissues");
+const advanceInvoices = alias(sales, "advance_invoices");
+const advanceInvoiceSeries = alias(invoiceSeries, "advance_invoice_series");
 
 /** The sale's filed lines, each line taking an advance off naming that advance as its own ticket
- * does. One read, whatever the number of lines. */
+ * does, or, once its receipt was made a full invoice, as that full invoice does. One read,
+ * whatever the number of lines. */
 async function readFiledLines(tx: Transaction, saleId: string) {
   const rows = await tx
     .select({
@@ -125,12 +129,19 @@ async function readFiledLines(tx: Transaction, saleId: string) {
       advanceNumber: advanceSales.invoiceNumber,
       advanceIssuedAt: advanceSales.issuedAt,
       advanceOffset: advanceSales.issuedOffsetMinutes,
+      invoiceCode: advanceInvoiceSeries.code,
+      invoiceNumber: advanceInvoices.invoiceNumber,
+      invoiceIssuedAt: advanceInvoices.issuedAt,
+      invoiceOffset: advanceInvoices.issuedOffsetMinutes,
     })
     .from(saleLines)
     .innerJoin(sales, eq(sales.id, saleLines.saleId))
     .leftJoin(saleReissues, eq(saleReissues.invoiceSaleId, sales.id))
     .leftJoin(advanceSales, eq(advanceSales.id, saleLines.deductsSaleId))
     .leftJoin(advanceSeries, eq(advanceSeries.id, advanceSales.seriesId))
+    .leftJoin(advanceReissues, eq(advanceReissues.originalSaleId, saleLines.deductsSaleId))
+    .leftJoin(advanceInvoices, eq(advanceInvoices.id, advanceReissues.invoiceSaleId))
+    .leftJoin(advanceInvoiceSeries, eq(advanceInvoiceSeries.id, advanceInvoices.seriesId))
     .where(eq(sales.id, saleId))
     .orderBy(saleLines.lineNo);
   return withPrintedParts(rows).map(
@@ -141,6 +152,10 @@ async function readFiledLines(tx: Transaction, saleId: string) {
       advanceNumber,
       advanceIssuedAt,
       advanceOffset,
+      invoiceCode,
+      invoiceNumber,
+      invoiceIssuedAt,
+      invoiceOffset,
       ...row
     }) => ({
       ...row,
@@ -148,10 +163,15 @@ async function readFiledLines(tx: Transaction, saleId: string) {
       advance:
         advanceRole !== "deduction"
           ? null
-          : {
-              invoiceNumber: formatInvoiceNumber(advanceCode!, advanceNumber!),
-              issuedOn: localCalendarDate(new Date(advanceIssuedAt!), advanceOffset!),
-            },
+          : invoiceNumber !== null
+            ? {
+                invoiceNumber: formatInvoiceNumber(invoiceCode!, invoiceNumber),
+                issuedOn: localCalendarDate(new Date(invoiceIssuedAt!), invoiceOffset!),
+              }
+            : {
+                invoiceNumber: formatInvoiceNumber(advanceCode!, advanceNumber!),
+                issuedOn: localCalendarDate(new Date(advanceIssuedAt!), advanceOffset!),
+              },
     }),
   );
 }

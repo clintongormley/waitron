@@ -41,6 +41,7 @@ import { saleReceiptFacts } from "./receipt-guests.js";
 import { enqueueOriginalReceipt, type PrinterLookup } from "./receipt-print.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
+import { fullInvoicesOf } from "./sale-payments.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { saleLanguageFor } from "./venue-locale.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -283,6 +284,10 @@ export async function readBillAdvances(
     .where(inArray(billPayments.workingOrderId, [...workingOrderIds]))
     .orderBy(sales.issuedAt, sales.invoiceNumber);
   if (advances.length === 0) return { credits, payments };
+  const fullInvoices = await fullInvoicesOf(
+    tx,
+    advances.map((advance) => advance.saleId),
+  );
   const saleIds = sql.join(
     advances.map((advance) => sql`${advance.saleId}`),
     sql`, `,
@@ -340,12 +345,15 @@ export async function readBillAdvances(
       (sum, row) => addDecimal(sum, rawCentsToDecimal(row.total)),
       centsToDecimal(advance.total),
     );
-    const invoiceNumber = formatInvoiceNumber(advance.code, advance.number);
+    // Once the advance's receipt is made a full invoice, the payer holds that invoice: it names
+    // the ticket, while the money stays keyed on the receipt.
+    const paper = fullInvoices.get(advance.saleId) ?? advance;
+    const invoiceNumber = formatInvoiceNumber(paper.code, paper.number);
     const list = credits.get(advance.workingOrderId) ?? [];
     list.push({
       saleId: advance.saleId,
       invoiceNumber,
-      issuedAt: advance.issuedAt,
+      issuedAt: paper.issuedAt,
       groups: [...groups.values()],
       gross,
     });
@@ -355,9 +363,9 @@ export async function readBillAdvances(
       saleId: advance.saleId,
       ticket: {
         invoiceNumber,
-        issuedOn: localCalendarDate(new Date(advance.issuedAt), advance.issuedOffsetMinutes),
-        total: centsToDecimal(advance.total),
-        vatBreakdown: advance.vatBreakdown,
+        issuedOn: localCalendarDate(new Date(paper.issuedAt), paper.issuedOffsetMinutes),
+        total: centsToDecimal(paper.total),
+        vatBreakdown: paper.vatBreakdown,
       },
       left: gross,
       tipGivenBack: givenBack?.tips ?? 0,

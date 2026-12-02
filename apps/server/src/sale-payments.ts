@@ -1,7 +1,8 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
+  invoiceSeries,
   ownCorrectivesOf,
   refunds,
   saleReissues,
@@ -10,6 +11,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
+import { SQL_VARIABLE_LIMIT } from "@waitron/store";
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { readReceiptPayments, type TenderRefund } from "./receipt-payments.js";
 import { readTenderBlock } from "./till-sale.js";
@@ -27,6 +29,46 @@ export async function correctionSaleOf(tx: Transaction, saleId: SaleId): Promise
     .from(saleReissues)
     .where(eq(saleReissues.invoiceSaleId, saleId));
   return reissue === undefined ? saleId : (reissue.receiptId as SaleId);
+}
+
+/** The full invoice a receipt was made into (`sale_reissues`), as its own paper names it. */
+export type ReissuedAs = Pick<
+  typeof sales.$inferSelect,
+  "issuedAt" | "issuedOffsetMinutes" | "total" | "vatBreakdown"
+> & {
+  saleId: string;
+  code: (typeof invoiceSeries.$inferSelect)["code"];
+  number: (typeof sales.$inferSelect)["invoiceNumber"];
+};
+
+/** Of the receipts `receiptIds`, those made a full invoice, by receipt id: the full invoice each
+ * was made into. One read per {@link SQL_VARIABLE_LIMIT} ids. */
+export async function fullInvoicesOf(
+  tx: Transaction,
+  receiptIds: readonly string[],
+): Promise<Map<string, ReissuedAs>> {
+  const found = new Map<string, ReissuedAs>();
+  for (let start = 0; start < receiptIds.length; start += SQL_VARIABLE_LIMIT) {
+    const rows = await tx
+      .select({
+        receiptId: saleReissues.originalSaleId,
+        saleId: sales.id,
+        code: invoiceSeries.code,
+        number: sales.invoiceNumber,
+        issuedAt: sales.issuedAt,
+        issuedOffsetMinutes: sales.issuedOffsetMinutes,
+        total: sales.total,
+        vatBreakdown: sales.vatBreakdown,
+      })
+      .from(saleReissues)
+      .innerJoin(sales, eq(sales.id, saleReissues.invoiceSaleId))
+      .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+      .where(
+        inArray(saleReissues.originalSaleId, receiptIds.slice(start, start + SQL_VARIABLE_LIMIT)),
+      );
+    for (const { receiptId, ...invoice } of rows) found.set(receiptId, invoice);
+  }
+  return found;
 }
 
 /**
