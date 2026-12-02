@@ -7890,15 +7890,20 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     emit(shell(el), open);
     await flush(el);
     const back = el.shadowRoot!.querySelector(tag)!.shadowRoot!.querySelector(button);
-    const destination = name === "a till with counter zones" ? "Back to counter" : "Back";
+    const toCounter = name === "a till with counter zones";
     if (back?.localName === "wt-top-bar") {
       const label = back.shadowRoot!.querySelector('[part="back-label"]');
-      expect(text(label)).toBe(name === "a till with counter zones" ? "Counter" : "Back");
+      expect(text(label)).toBe(toCounter ? "Counter" : "Floor");
       await expect
-        .element(page.elementLocator(back).getByRole("button", { name: destination }))
+        .element(
+          page.elementLocator(back).getByRole("button", {
+            name: toCounter ? "Back to counter" : "Back to the floor",
+            exact: true,
+          }),
+        )
         .toBeVisible();
     } else {
-      expect(text(back)).toBe(destination);
+      expect(text(back)).toBe(toCounter ? "Back to counter" : "Back");
     }
   });
 

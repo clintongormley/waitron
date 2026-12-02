@@ -3073,6 +3073,12 @@ export class TillApp extends LitElement {
     return navigation?.home ?? undefined;
   }
 
+  #kitchenBackKey(counterKey: "station.back" | "expo.back") {
+    const destination = this.drill?.fromFloorChooser ? "floor" : this.#homeScreen();
+    if (destination === "counter") return counterKey;
+    return destination === "floor" ? "action.back_to_floor" : "action.back";
+  }
+
   #resolveScreen(requested: string | null): BuiltInScreen | undefined {
     if (this.formFactor === undefined || requested === null) return this.#homeScreen();
     const navigation = this.#deviceNavigation();
@@ -23996,7 +24002,7 @@ export class TillApp extends LitElement {
           slot="drill"
           .live=${this.#live}
           .api=${this.api}
-          .backKey=${!this.drill.fromFloorChooser && this.#homeScreen() === "counter" ? "station.back" : "action.back_to_floor"}
+          .backKey=${this.#kitchenBackKey("station.back")}
           .canMoveStation=${this.capabilities.includes("take-orders")}
           .canEditKitchenNote=${this.capabilities.includes("take-orders")}
           .deviceMode=${this.deviceMode}
@@ -24009,7 +24015,7 @@ export class TillApp extends LitElement {
           slot="drill"
           .live=${this.#live}
           .api=${this.api}
-          .backKey=${!this.drill.fromFloorChooser && this.#homeScreen() === "counter" ? "expo.back" : "action.back_to_floor"}
+          .backKey=${this.#kitchenBackKey("expo.back")}
           .runsPass=${this.capabilities.includes("run-the-pass")}
           .deviceId=${this.deviceId}
           .serverOrigin=${this.#serverOrigin()}

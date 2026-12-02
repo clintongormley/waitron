@@ -1,3 +1,4 @@
+import { es } from "../i18n/strings.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StationThresholds } from "@waitron/shared";
@@ -631,9 +632,9 @@ describe("till-station-screen", () => {
 
   it.each([
     ["en-GB", "station.back", "Back to counter"],
-    ["es-ES", "station.back", "Volver al mostrador"],
+    ["es-ES", "station.back", es["station.back"]],
     ["en-GB", "action.back_to_floor", "Back to the floor"],
-    ["es-ES", "action.back_to_floor", "Volver a la sala"],
+    ["es-ES", "action.back_to_floor", es["action.back_to_floor"]],
   ] as const)("in %s, the Back given %s reads %s", async (language, backKey, words) => {
     setLocale(language);
     try {

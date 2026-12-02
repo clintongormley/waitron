@@ -171,7 +171,8 @@ export class TillPassScreen extends LitElement {
   @property({ attribute: false }) reducedMotion?: boolean;
   /** Mounted inside a card host, which supplies the header. */
   @property({ type: Boolean }) embedded = false;
-  @property({ attribute: false }) backKey: "expo.back" | "action.back_to_floor" = "expo.back";
+  @property({ attribute: false }) backKey: "expo.back" | "action.back_to_floor" | "action.back" =
+    "expo.back";
   @property({ type: Boolean }) deviceMode = false;
   @property({ type: Boolean }) monitor = false;
   @property({ type: Boolean }) runsPass = false;
@@ -650,7 +651,7 @@ export class TillPassScreen extends LitElement {
             : html`<wt-top-bar
                 wrap-heading
                 .heading=${this.#title()}
-                .backLabel=${t(this.backKey === "expo.back" ? "tab.counter" : "tab.floor")}
+                .backLabel=${t(this.backKey === "expo.back" ? "tab.counter" : this.backKey === "action.back_to_floor" ? "tab.floor" : "action.back")}
                 .backAccessibleLabel=${t(this.backKey)}
                 @wt-back=${() => this.#back()}
               ></wt-top-bar>`

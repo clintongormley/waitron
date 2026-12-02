@@ -7,6 +7,7 @@ import {
   servedMenus,
 } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
+import { es } from "./i18n/strings.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import { passBoard, passCard, passItem } from "../test/pass-board-fixtures.js";
@@ -307,9 +308,11 @@ describe("A773 pass screen: app", () => {
       expect.soft(header.top - screen.top).toBe(0);
       expect.soft([header.left, header.right]).toEqual([screen.left, screen.right]);
       expect.soft([content.left - screen.left, screen.right - content.right]).toEqual([16, 16]);
-      expect.soft(bar.shadowRoot!.querySelector('[part="back-label"]')?.textContent).toBe("Sala");
+      expect
+        .soft(bar.shadowRoot!.querySelector('[part="back-label"]')?.textContent)
+        .toBe(es["tab.floor"]);
       const back = panelBackButton(bar);
-      expect.soft(back).toHaveAttribute("aria-label", "Volver a la sala");
+      expect.soft(back).toHaveAttribute("aria-label", es["action.back_to_floor"]);
       await userEvent.click(back);
       await vi.waitFor(() => expect(trigger()?.matches(":focus")).toBe(true));
       expect(location.pathname).not.toContain("/view/");
@@ -353,13 +356,18 @@ describe("A773 pass screen: app", () => {
     expect(api.releaseDevicePass).not.toHaveBeenCalled();
   });
 
-  it.each([390, 1280])(
-    "at %i px the till's configured Pass uses its profile board, and Back returns to the counter",
-    async (width) => {
+  it.each([
+    [390, true],
+    [1280, true],
+    [390, false],
+  ] as const)(
+    "at %i px the till's configured Pass uses its profile board and Back returns to its home (Counter configured: %s)",
+    async (width, hasCounter) => {
       const viewport = [innerWidth, innerHeight] as const;
       onTestFinished(() => page.viewport(...viewport));
       await page.viewport(width, 844);
       const api = stubApi({
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(hasCounter ? undefined : [])),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "till-dev",
           name: "Till 1",
@@ -386,13 +394,18 @@ describe("A773 pass screen: app", () => {
       expect(boardOf(el)).not.toBeNull();
       const bar = screen!.shadowRoot!.querySelector("wt-top-bar")!;
       const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
-      expect(label.textContent).toBe("Mostrador");
-      await expect.element(page.getByRole("button", { name: "Volver al mostrador" })).toBeVisible();
+      expect(label.textContent).toBe(hasCounter ? es["tab.counter"] : es["action.back"]);
+      await expect
+        .element(
+          page.getByRole("button", { name: hasCounter ? es["expo.back"] : es["action.back"] }),
+        )
+        .toBeVisible();
       expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
       await userEvent.click(panelBackButton(bar));
       await flush(el);
       expect(passScreen(el)).toBeNull();
-      expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull();
+      if (hasCounter) expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull();
+      else expect(el.shadowRoot!.querySelector("[data-device-zones-empty]")).not.toBeNull();
     },
   );
 });

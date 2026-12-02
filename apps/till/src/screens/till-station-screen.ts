@@ -204,7 +204,8 @@ export class TillStationScreen extends LitElement {
   @property({ attribute: false }) serverOrigin?: string;
   /** Mounted inside a card host, which supplies the header; the out-of-date banner stays. */
   @property({ type: Boolean }) embedded = false;
-  @property({ attribute: false }) backKey: "station.back" | "action.back_to_floor" = "station.back";
+  @property({ attribute: false }) backKey: "station.back" | "action.back_to_floor" | "action.back" =
+    "station.back";
   @property({ type: Boolean }) canMoveStation = false;
 
   @state() private stations: Station[] = [];
@@ -1070,7 +1071,7 @@ export class TillStationScreen extends LitElement {
                   wrap-heading
                   ?data-counter-back=${this.backKey === "station.back"}
                   .heading=${this.#activeStation?.name ?? t("station.title")}
-                  .backLabel=${t(this.backKey === "station.back" ? "tab.counter" : "tab.floor")}
+                  .backLabel=${t(this.backKey === "station.back" ? "tab.counter" : this.backKey === "action.back_to_floor" ? "tab.floor" : "action.back")}
                   .backAccessibleLabel=${t(this.backKey)}
                   @wt-back=${() => this.#back()}
                 ></wt-top-bar>`
