@@ -18,27 +18,31 @@ zone toolbar until PR 3. The other More menus, startup and map behavior are outs
    `apps/till/src/widgets/till-shell.ts` to a small `floor-menu-layers.ts` renderer. Keep the existing
    `wt-row-actions` host and grouped `wt-menu-row` markup, clock, float, Help, Log out and Powered by.
    Render the spec’s groups, subtitles and direct This phone rows. Use `data-keep-open` on layer
-   switches, focus Back on entry and clear local layer state on that sheet’s close event. Keep the
-   shell under its 1,750-line cap by removing its flat floor markup.
+   switches and focus Back on entry. Keep both footer layer states in `till-shell.ts`, where the
+   sheets render, and clear each on its own close event. Replace the flat markup to stay below
+   the shell’s 1,750-line cap.
 2. **Zones.** Extend the same browser suite with arrow-key entry and Back, layout absent under All
    zones, without edit permission or on Counter, and no action at zero. Keep the window behavior in
    `floor-zone-menu.test.ts` and the real Choose zones action in `till-app-device-zones.test.ts`.
    In `floor-bar.ts` keep the chooser’s `role="menu"`, current room/Counter/kitchen choices and badges.
    Use 52 px choices, then **{zone} layout** and **Choose zones for this phone**. Make the new actions
-   and Back keyboard menu items. Own the layout layer in the chooser and restore its first layer on
-   dismissal or a zone/permission change. Pass layout availability and actions from `footerControls`
-   in `screens/till-floor-screen.ts`, replacing `zonePlanRows`. Add the All zones gate. Reuse
+   and Back keyboard menu items, with `data-keep-open` on the layout entry and Back. Restore the
+   first layer on dismissal or a zone/permission change. Replace the existing `zonePlanRows` bridge
+   with one `layout` option from `footerControls` in `screens/till-floor-screen.ts` so that wiring
+   stays under 3,250 lines. Derive visibility in the chooser, including the All zones gate. Reuse
    `floor-zone-menu.ts` counts and window actions for **Add a spare table**, **Taken off** and
    **Back to the {set} plan**. Keep the existing named-set gate and wide toolbar.
 
 **Two proposals for watcher clearance.** In Bills and cash, keep one **Transfers** row with the
-incoming count. Use the existing action when there is incoming work, a pending outgoing request or
-an eligible saved bill on Counter. Otherwise show disabled **None**. The first layer says **Incoming
-transfers** for positive counts. In `till-app.ts` and `screens/till-hours-approval-screen.ts`,
-distinguish a permitted count that is loading or failed from a confirmed zero. Keep an unnumbered
-**Hours to approve** route outside **Waiting for you** while the count is unknown. Reserve that
-heading for positive counts. Test the outgoing-only case, a failed approvals read and a late count
-without lost focus. Give the layered labels their own EN/ES keys in `i18n/strings.ts`.
+known incoming count. In `till-app.ts` derive whether the row has work or an uncertain count from
+`receivingAllowed`, `error`, pending `sent` rows and `#currentTransferTabId()`. Keep
+the existing action for incoming work, a pending outgoing request, a saved eligible Counter bill,
+or a loading or failed read. Show disabled **None** when a completed read leaves no action. The
+first layer says **Incoming transfers** for positive counts. In `till-app.ts` and
+`screens/till-hours-approval-screen.ts`, distinguish a permitted count that is loading or failed
+from confirmed zero. While unknown, show unnumbered **Hours to approve** above the group links,
+outside **Waiting for you**. Reserve that heading for positive counts. Check outgoing-only, failed
+reads and a late count without lost focus. Give layered labels their own EN/ES keys in `i18n/strings.ts`.
 
 **Pass checks.** Watch new assertions fail on the flat menus, then pass after each change. Run the
 named suites plus `till-app.hours-approval.test.ts`, `till-app.problem-report.test.ts`,
@@ -46,7 +50,9 @@ named suites plus `till-app.hours-approval.test.ts`, `till-app.problem-report.te
 `till-floor-screen.zone-menu.test.ts` via `pnpm --filter @waitron/till exec vitest run <files>`.
 Check `pnpm --filter @waitron/till typecheck` and the root `product-file-size` and `action-menu-styles`
 guards. Update `apps/server/src/guide/{en,es}/{table-service,staff,about,till-notices}.md` and
-`docs/backlog.md`. Keep guide anchors and wide routes, and run `guide-content` and `guide-links`.
+`docs/backlog.md`. Keep guide anchors and wide routes. Run
+`pnpm --filter @waitron/server exec vitest run guide-content.test.ts` and
+`pnpm exec vitest run scripts/guide-links.test.ts`.
 
 **Pictures and size.** Compare `floor-menu-two-layers.html` in the shared `2026-12-01-floor-menu`
 mockups (`#top-busy`, `#top-quiet`, `#bills`, `#phone`, `#zone`, `#zones2`, `#wide`). Check 390 px,
