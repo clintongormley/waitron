@@ -669,13 +669,12 @@ hold the mains. In the Spanish demo, Drinks go straight to their station and you
 at any point. Once you mark the sharing plates served, tap **Fire** for the held mains. New mains
 can then send now. To change when a new course goes to the kitchen, tap its **sends now** or
 **held · fire later** pill. If you hold the automatic course, Drinks still go straight to their
-station. To send one dish before the other mains, tick it, tap **Move to…**, choose **+ New course**,
+station. To send one dish before the other mains, tick it, tap **Move**, choose **+ New course**,
 then tap the timing pill on each course to choose which waits. After you send
 everything, a handheld stays on the table until you tap **Floor**.
 
-On a wider screen, such as a till's or a tablet's, the order sits in its own column to the right of
-the menu. **Move to…**, **Remove** and **Fire** appear above **Pay** and **Send** once you tick a
-dish in **New order**.
+Tick a dish in **New order** to see **Move**, **Remove** and **Fire** above the order's bottom
+buttons. On a wider screen, the order sits in its own column to the right of the menu.
 
 On a phone or tablet, to move a dish in **New order**, take its row by the dots at its left edge
 (where a row has none, press and hold it) and drag it onto another course, onto a held course already sent, or onto **+ New course** at the

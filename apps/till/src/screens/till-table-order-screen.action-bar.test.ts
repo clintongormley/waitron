@@ -348,8 +348,7 @@ describe("till-table-order-screen: a newly added line is not hidden behind the a
   });
 });
 
-/** Twenty sent dishes listed and two unsent, on a part-paid bill with Full invoice, two receipt
- * languages and a saved full-invoice customer, on Order, scrolled to the top. */
+/** Twenty sent dishes and two unsent on a part-paid bill, scrolled to the top. */
 async function longBill(over: Partial<TillTableOrderScreen>) {
   const { el, host } = await orderedInWindow(
     390,
@@ -357,7 +356,6 @@ async function longBill(over: Partial<TillTableOrderScreen>) {
     {
       currentOrders: longSent,
       fullInvoices: true,
-
       party: footerParty,
       bills: [
         {

@@ -377,7 +377,7 @@ describe("A773 bill document choices retain their editing observation", () => {
     countryCode: "ES",
   };
 
-  async function opening(kind: "invoice" | "language", targetId = "wo-4") {
+  async function opening(kind: "invoice" | "language", targetId = "wo-4", chooseLanguage = true) {
     const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 8 });
     const setOrderReceiptLanguage = vi.fn().mockResolvedValue({ revision: 8 });
     const { el } = await mountApp({
@@ -405,7 +405,7 @@ describe("A773 bill document choices retain their editing observation", () => {
       }
       tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
       await flush(el);
-      if (dialog(el) !== null) await openBillLanguage(el);
+      if (chooseLanguage) await openBillLanguage(el);
     }
     await flush(el);
     const form = el.shadowRoot!.querySelector(
@@ -627,18 +627,28 @@ describe("A773 bill document choices retain their editing observation", () => {
     },
   );
 
-  it.each(["invoice", "language"] as const)(
-    "does not open a %s editor without an authoritative bill observation",
-    async (kind) => {
-      drafts.bills.delete("wo-4");
-      const { el, form, write } = await opening(kind);
-      expect(form).toBeNull();
-      expect(write).not.toHaveBeenCalled();
-      expect(el.shadowRoot!.textContent).toContain(
-        kind === "invoice" ? codeMessage("draft.out_of_date") : t("table.draft_save_failed"),
-      );
-    },
-  );
+  it("does not open an invoice editor without an authoritative bill observation", async () => {
+    drafts.bills.delete("wo-4");
+    const { el, form, write } = await opening("invoice");
+    expect(form).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.textContent).toContain(codeMessage("draft.out_of_date"));
+  });
+
+  it("refuses Change in Pay after the bill's editing observation disappears", async () => {
+    const { el, order, write } = await opening("language", "wo-5", false);
+    expect(dialog(el)).not.toBeNull();
+    drafts.bills.delete("wo-5");
+    emit(order, "take-payment", { workingOrderId: "wo-4" });
+    await vi.waitFor(() => expect(tableOrder(el).billEdit?.billId).toBe("wo-4"));
+    expect(dialog(el)).not.toBeNull();
+
+    await openBillLanguage(el);
+
+    expect(el.shadowRoot!.querySelector("till-reprint-language-dialog")).toBeNull();
+    expect(write).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.textContent).toContain(codeMessage("draft.out_of_date"));
+  });
 });
 
 describe("till-app: the three ways to pay part of a bill", () => {

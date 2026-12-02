@@ -1322,7 +1322,6 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) diningChoice: DiningChoice | UnreadDiningChoice | null = null;
   /** How the table's zone sells; null where the region has no distinction. */
   @property({ attribute: false }) diningStart: ZoneDining | null = null;
-  /** The receipt languages staff may choose for a bill; the choice shows only when there are several. */
   @property({ type: Boolean }) fullInvoices = false;
   /** The payments of the bill on screen, when it holds any; a balance of another bill is ignored. */
   @property({ attribute: false }) billBalance: BillBalance | null = null;
