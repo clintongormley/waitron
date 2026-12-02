@@ -3,7 +3,7 @@ import { customElement, property, query, state } from "lit/decorators.js";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { stagedLocaleLabels } from "../i18n/language-chooser.js";
-import { actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
+import { actionChoiceCheck, actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
 import "./wt-button.js";
 import "./wt-icon.js";
 
@@ -362,7 +362,7 @@ export class WtLanguageChooser extends LitElement {
                       data-test=${`lang-${l.code}`}
                       @click=${(event: Event) => this.#pick(event, l.code)}
                     >
-                      ${l.label}
+                      ${actionChoiceCheck()}${l.label}
                     </button>
                   `,
                 )}

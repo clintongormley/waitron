@@ -207,6 +207,12 @@ describe("wt-language-chooser", () => {
     await open(el);
     expect(optionOf(el, "es-ES")!.getAttribute("aria-checked")).toBe("true");
     expect(optionOf(el, "en-GB")!.getAttribute("aria-checked")).toBe("false");
+    const spanishCheck = optionOf(el, "es-ES")!.querySelector('wt-icon[name="choice-check"]');
+    const englishCheck = optionOf(el, "en-GB")!.querySelector('wt-icon[name="choice-check"]');
+    expect(spanishCheck).not.toBeNull();
+    expect(englishCheck).not.toBeNull();
+    expect(getComputedStyle(spanishCheck!).visibility).toBe("visible");
+    expect(getComputedStyle(englishCheck!).visibility).toBe("hidden");
 
     const resizeErrors: string[] = [];
     const onError = ({ message }: ErrorEvent) => {
@@ -219,6 +225,8 @@ describe("wt-language-chooser", () => {
       expect(nameOf(el)).toBe("English (server)");
       expect(optionOf(el, "es-ES")!.getAttribute("aria-checked")).toBe("false");
       expect(optionOf(el, "en-GB")!.getAttribute("aria-checked")).toBe("true");
+      expect(getComputedStyle(spanishCheck!).visibility).toBe("hidden");
+      expect(getComputedStyle(englishCheck!).visibility).toBe("visible");
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );

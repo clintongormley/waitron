@@ -4,6 +4,7 @@ import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
+  actionChoiceCheck,
   actionChoiceStyles,
   type WtRowActions,
 } from "@waitron/ui/src/components/wt-row-actions.js";
@@ -280,12 +281,7 @@ export class TillMenuSwitcher extends LitElement {
                       aria-checked=${menu.id === this.selectedId ? "true" : "false"}
                       @click=${() => this.#pick(menu.id)}
                     >
-                      <wt-icon
-                        data-row-check
-                        name="choice-check"
-                        size="lg"
-                        aria-hidden="true"
-                      ></wt-icon>
+                      ${actionChoiceCheck()}
                       <span>
                         <span data-menu-row-name>${menu.name}</span>
                         ${

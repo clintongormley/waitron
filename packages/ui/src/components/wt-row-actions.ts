@@ -79,6 +79,10 @@ export function rowActionTail(
   return html`${ordinary ? html`<hr part="menu-divider" />` : nothing}${tail}`;
 }
 
+export function actionChoiceCheck(): TemplateResult {
+  return html`<wt-icon data-row-check name="choice-check" size="lg" aria-hidden="true"></wt-icon>`;
+}
+
 export const actionChoiceStyles = css`
   [data-row-choice] {
     ${actionRowStyles}
@@ -105,6 +109,9 @@ export const actionChoiceStyles = css`
   [data-row-choice] wt-icon {
     flex: none;
     color: var(--wt-color-text-muted);
+  }
+  [data-row-choice] > [data-row-check] {
+    color: var(--wt-color-text);
   }
   [aria-checked="false"] > [data-row-check] {
     visibility: hidden;

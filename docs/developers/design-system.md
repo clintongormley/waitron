@@ -1175,6 +1175,9 @@ opening focuses the checked enabled item, or the first enabled item. Up and Down
 visible enabled items, Home and End reach the ends, and Tab closes the menu and moves on from its
 trigger. Plain action disclosures keep their ordinary Tab order.
 
+The language and theme pop-ups mark the checked option with a leading tick and separate each
+choice with a `--wt-color-border` line. Action menus use dividers between groups of actions.
+
 #### Menu sheets
 
 Use `bottom-sheet sheet-variant="menu"` on `wt-row-actions` for the till's menu sheet.

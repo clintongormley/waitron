@@ -130,10 +130,15 @@ describe("wt-theme-chooser", () => {
     expect(options).toHaveLength(3);
     expect(options.map((o) => o.textContent!.trim())).toEqual(["Light", "Dark", "Follow device"]);
     expect(options.map((o) => o.getAttribute("aria-checked"))).toEqual(["false", "true", "false"]);
-    expect(options.map((o) => o.querySelector("wt-icon")!.getAttribute("name"))).toEqual([
-      "theme-light",
-      "theme-dark",
-      "theme-device",
+    expect(
+      options.map((o) => o.querySelector('wt-icon[name^="theme-"]')!.getAttribute("name")),
+    ).toEqual(["theme-light", "theme-dark", "theme-device"]);
+    const checks = options.map((o) => o.querySelector('wt-icon[name="choice-check"]'));
+    expect(checks.every((check) => check !== null)).toBe(true);
+    expect(checks.map((check) => getComputedStyle(check!).visibility)).toEqual([
+      "hidden",
+      "visible",
+      "hidden",
     ]);
   });
 
@@ -304,7 +309,7 @@ describe("wt-theme-chooser", () => {
     await open(el);
     const option = optionOf(el, "light")!;
     expect(getComputedStyle(option).display).toBe("flex");
-    const icon = option.querySelector("wt-icon")!.getBoundingClientRect();
+    const icon = option.querySelector('wt-icon[name="theme-light"]')!.getBoundingClientRect();
     const range = document.createRange();
     const label = [...option.childNodes].find(
       (node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim() === "Light",

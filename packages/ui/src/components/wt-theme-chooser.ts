@@ -9,7 +9,7 @@ import {
 } from "../theme-choice.js";
 import { registerIcons } from "./wt-icon.js";
 import "./wt-button.js";
-import { actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
+import { actionChoiceCheck, actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
 
 registerIcons({
   "theme-light":
@@ -119,6 +119,7 @@ export class WtThemeChooser extends LitElement {
                       data-test=${`theme-${choice}`}
                       @click=${(event: Event) => this.#pick(event, choice)}
                     >
+                      ${actionChoiceCheck()}
                       <wt-icon name=${`theme-${choice}`}></wt-icon>${this.labels[choice]}
                     </button>
                   `,
