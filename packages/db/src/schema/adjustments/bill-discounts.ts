@@ -16,7 +16,7 @@ import {
 import { persons } from "../identity/persons.js";
 import { menus } from "../menus.js";
 import { workingOrderLines, workingOrders } from "../orders.js";
-import { adjustmentStage } from "./adjustments.js";
+import { adjustments, adjustmentStage } from "./adjustments.js";
 import type { AdjustmentPolicySnapshot } from "@waitron/shared";
 
 const billDiscountAction = enumType(["comp", "discount_percent", "discount_amount"]);
@@ -60,6 +60,8 @@ export const billDiscounts = table(
     approvedBy: id("approved_by"),
     note: label("note"),
     givenAt: tsString("given_at").notNull(),
+    // The printed bill's record that Reopen to split gives again with this row.
+    reappliesAdjustmentId: id("reapplies_adjustment_id"),
   },
   (t) => [
     foreignKey({
@@ -93,6 +95,11 @@ export const billDiscounts = table(
       name: "bill_discounts_shared_from_fk",
     }).onDelete("set null"),
     foreignKey({
+      columns: [t.reappliesAdjustmentId],
+      foreignColumns: [adjustments.id],
+      name: "bill_discounts_reapplies_fk",
+    }).onDelete("restrict"),
+    foreignKey({
       columns: [t.requestedBy],
       foreignColumns: [persons.id],
       name: "bill_discounts_requested_by_fk",
@@ -108,6 +115,7 @@ export const billDiscounts = table(
     index("bill_discounts_set_menu_line_idx").on(t.setMenuLineId),
     index("bill_discounts_set_menu_idx").on(t.setMenuId),
     index("bill_discounts_shared_from_idx").on(t.sharedFrom),
+    index("bill_discounts_reapplies_idx").on(t.reappliesAdjustmentId),
     index("bill_discounts_requested_by_idx").on(t.requestedBy),
     index("bill_discounts_approved_by_idx").on(t.approvedBy),
     check("bill_discounts_action_ck", enumCheck(t.action)),

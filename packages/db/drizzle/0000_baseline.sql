@@ -2618,12 +2618,14 @@ CREATE TABLE `bill_discounts` (
 	`approved_by` text,
 	`note` text,
 	`given_at` text NOT NULL,
+	`reapplies_adjustment_id` text,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`line_id`) REFERENCES `working_order_lines`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`carved_from`) REFERENCES `working_order_lines`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`set_menu_line_id`) REFERENCES `working_order_lines`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`set_menu_id`) REFERENCES `menus`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`shared_from`) REFERENCES `bill_discounts`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`reapplies_adjustment_id`) REFERENCES `adjustments`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`approved_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "bill_discounts_action_ck" CHECK("bill_discounts"."action" in ('comp', 'discount_percent', 'discount_amount')),
@@ -2661,6 +2663,7 @@ CREATE INDEX `bill_discounts_carved_from_idx` ON `bill_discounts` (`carved_from`
 CREATE INDEX `bill_discounts_set_menu_line_idx` ON `bill_discounts` (`set_menu_line_id`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_set_menu_idx` ON `bill_discounts` (`set_menu_id`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_shared_from_idx` ON `bill_discounts` (`shared_from`);--> statement-breakpoint
+CREATE INDEX `bill_discounts_reapplies_idx` ON `bill_discounts` (`reapplies_adjustment_id`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_requested_by_idx` ON `bill_discounts` (`requested_by`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_approved_by_idx` ON `bill_discounts` (`approved_by`);--> statement-breakpoint
 CREATE TABLE `departments` (

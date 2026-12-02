@@ -52,7 +52,7 @@ export interface NewAdjustment {
   preparationStarted?: boolean | null;
   refundHandoff?: boolean;
   refundValue?: Decimal | null;
-  /** The ended comp or discount this one gives again. */
+  /** The comp or discount this one gives again. */
   reappliesAdjustmentId?: string | null;
 }
 

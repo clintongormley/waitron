@@ -16,6 +16,7 @@ import { insertPartyBill } from "./parties.js";
 import { payForItems, previewPayForItems, type PayForItemsRequest } from "./pay-for-items.js";
 import { readGroupingCopies, saveBillGrouping } from "./set-menu-regroup.js";
 import { splitAfterPrint } from "./split-after-print.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { moveOrderLines } from "./working-order-transfer.js";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
@@ -117,6 +118,11 @@ function dishOf(row: { productId: string | null }) {
 
 function grouping(billId: string) {
   return specGrouping(spec, billId);
+}
+
+/** The bill's total as the till shows it before the invoice. */
+function shown(billId: string) {
+  return inTx(venue, (tx) => storedOrderTotal(tx, billId));
 }
 
 function idOf(billId: string, what: string, nth = 0) {
@@ -354,10 +360,11 @@ it("keeps a comped dish a la carte on the copy Reopen bill makes, where the Soup
   expect(copied).toEqual({
     rows: [
       { what: "Soup", price: 600, in: null },
-      { what: "Sirloin", price: 0, in: null },
+      { what: "Sirloin", price: 2400, in: null },
     ],
-    total: 600,
+    total: 3000,
   });
+  expect(await shown(billId)).toBe("6.00");
 
   const [copy] = await venue.db
     .select({ partyId: workingOrders.partyId })
@@ -368,13 +375,14 @@ it("keeps a comped dish a la carte on the copy Reopen bill makes, where the Soup
   expect(await grouping(billId)).toEqual({
     rows: [
       { what: "Soup", price: 0, in: "Special menu 1" },
-      { what: "Sirloin", price: 0, in: null },
+      { what: "Sirloin", price: 2400, in: null },
       { what: "Sea bass", price: 0, in: "Special menu 1" },
       { what: "Special menu 1", price: 2000 },
     ],
-    total: 2000,
+    total: 4400,
   });
-  expect((await specRows(spec, billId))[1]).toMatchObject({ listUnitPriceGross: 2400 });
+  expect(await shown(billId)).toBe("20.00");
+  expect((await specRows(spec, billId))[1]).toMatchObject({ listUnitPriceGross: null });
 });
 
 it("merges Soup on one bill and Hake on the other into one Daily", async () => {

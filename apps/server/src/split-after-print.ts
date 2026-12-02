@@ -1,4 +1,4 @@
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import {
   newId,
   insertInChunks,
@@ -10,7 +10,8 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { correctionTargetFor, latestVersionOf, withIssuanceTransaction } from "@waitron/core";
-import { AppError, stringToThousandths, type SaleId } from "@waitron/shared";
+import { lineGross } from "@waitron/adjustments";
+import { AppError, decimalToCents, stringToThousandths, type SaleId } from "@waitron/shared";
 import { holdsPayment } from "./bill-payment-rows.js";
 import { billReopenRefusal } from "./bill-reopen-state.js";
 import { creditWholeInvoice, type IssuedInvoice } from "./cancel-credit.js";
@@ -24,11 +25,10 @@ import {
   writeServiceCancellations,
 } from "./line-service-cancel.js";
 import { unservedDishes, type UnservedBillDish } from "./meal-end.js";
-import { carryLineReductions } from "./order-portions.js";
 import { bumpPartyRevision } from "./parties.js";
 import { carryBillSetMenuCopies } from "./set-menu-bill.js";
-import { endDiscountsCancelledWith } from "./set-menu-discount-ending.js";
 import { carryOrderedPeriods } from "./ordered-periods.js";
+import { giveDiscountsAgain } from "./split-after-print-discounts.js";
 import { carryReceivedPayments, refuseSplitMoney } from "./split-after-print-money.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import {
@@ -279,21 +279,6 @@ async function takeOffCopies(
     );
   };
   const stopped = unserved.filter(({ lineId }) => !started.has(lineId));
-  const copyIds = stopped.map(({ lineId }) => opened.lineCopies.get(lineId)!);
-  const copies = await tx
-    .select({ id: workingOrderLines.id, quantity: workingOrderLines.quantity })
-    .from(workingOrderLines)
-    .where(
-      inArray(workingOrderLines.id, sql`(select value from json_each(${JSON.stringify(copyIds)}))`),
-    );
-  await endDiscountsCancelledWith(
-    tx,
-    opened.billId,
-    stopped.flatMap(({ lineId, quantity }) => {
-      const copy = copies.find(({ id }) => id === opened.lineCopies.get(lineId));
-      return copy?.quantity === stringToThousandths(quantity) ? [copy.id] : [];
-    }),
-  );
   for (const extraId of [...started.values()].flat()) await takeOff(extraId, null);
   if (started.size > 0) {
     const rows = await tx
@@ -398,9 +383,10 @@ async function openSplitBill(
 }
 
 /**
- * Copies every line of `fromBillId` onto `toBillId`, which holds none, with whether its set menus were
- * proven cheapest, and answers each line's copy by the original's id. Kitchen state, print links and
- * sale links stay with the originals.
+ * Copies every line of `fromBillId` onto `toBillId`, which holds none, at its list price, with
+ * whether its set menus were proven cheapest, holds the printed bill's comps and discounts on the
+ * copies again ({@link giveDiscountsAgain}), and answers each line's copy by the original's id.
+ * Kitchen state, print links and sale links stay with the originals.
  */
 export async function copyBillDishes(
   tx: Transaction,
@@ -428,6 +414,18 @@ export async function copyBillDishes(
     parentLineId: row.parentLineId === null ? null : copyOf.get(row.parentLineId)!,
     setMenuLineId: row.setMenuLineId === null ? null : copyOf.get(row.setMenuLineId)!,
     cohortId: row.cohortId === null ? null : cohortFor(row.cohortId),
+    ...(row.listUnitPriceGross === null
+      ? {}
+      : {
+          unitPriceGross: row.listUnitPriceGross,
+          lineTotal: decimalToCents(
+            lineGross(
+              { unit: row.listUnitPriceGross, priceQuantity: row.priceQuantity },
+              row.quantity,
+            ),
+          ),
+          listUnitPriceGross: null,
+        }),
   }));
   // A long bill takes several statements, and a row's set menu or dish must already be stored: a set
   // menu's row can come after its dishes.
@@ -438,10 +436,9 @@ export async function copyBillDishes(
     workingOrderLines,
     copies.sort((a, b) => pointedAtFirst(a) - pointedAtFirst(b)),
   );
-  const pairs = rows.map((row) => ({ from: row.id, to: copyOf.get(row.id)! }));
-  await carryLineReductions(tx, pairs);
   await carryBillSetMenuCopies(tx, fromBillId, toBillId);
   await carryOrderedPeriods(tx, fromBillId, toBillId);
+  await giveDiscountsAgain(tx, fromBillId, toBillId, copyOf);
   const [from] = await tx
     .select({ setMenusExact: workingOrders.setMenusExact })
     .from(workingOrders)

@@ -1,5 +1,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import { expect, it } from "vitest";
+import { readPendingDiscounts } from "@waitron/adjustments";
 import { adjustmentLines, billSetMenuCopies, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -14,6 +15,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { readBillSetMenus } from "./set-menu-bill.js";
 import { readGroupingCopies, saveBillGrouping } from "./set-menu-regroup.js";
 import { splitAfterPrint } from "./split-after-print.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { COMP_BILL_REASON, GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { commandFor, inTx, type PartyVenue } from "./testing/party-venue.js";
@@ -163,7 +165,22 @@ function reductions(lineId: string) {
     .where(inArray(adjustmentLines.lineId, [lineId]));
 }
 
-it("a comped set-menu dish splits after print a la carte, with its comp", async () => {
+/** Each discount held on `billId`: its target, action, percentage and the record it gives again. */
+async function heldOn(billId: string) {
+  return (await inTx(venue, (tx) => readPendingDiscounts(tx, [billId]))).map((row) => ({
+    lineId: row.lineId,
+    setMenuLineId: row.setMenuLineId,
+    action: row.action,
+    percentBp: row.percentBp,
+    reapplies: row.reappliesAdjustmentId,
+  }));
+}
+
+function shownTotal(billId: string) {
+  return inTx(venue, (tx) => storedOrderTotal(tx, billId));
+}
+
+it("a comped set-menu dish splits after print a la carte, at its price, holding its comp again", async () => {
   const tab = await specBill(spec, "fire");
   const sirloins = (await specRows(spec, tab.tabId)).filter(({ name }) => name === "Sirloin");
   expect(sirloins).toHaveLength(2);
@@ -173,6 +190,7 @@ it("a comped set-menu dish splits after print a la carte, with its comp", async 
   const { billId } = await split(tab.tabId);
 
   const copied = await specRows(spec, billId);
+  const held = await heldOn(billId);
   for (const sirloin of sirloins) {
     const copy = copied.find(({ lineNo }) => lineNo === sirloin.lineNo)!;
     expect(copy).toMatchObject({
@@ -180,16 +198,27 @@ it("a comped set-menu dish splits after print a la carte, with its comp", async 
       setMenuRole: null,
       setMenuLineId: null,
       setMenuPlace: null,
-      unitPriceGross: 0,
-      lineTotal: 0,
-      listUnitPriceGross: 2400,
+      unitPriceGross: 2400,
+      lineTotal: 2400,
+      listUnitPriceGross: null,
     });
     const original = await reductions(sirloin.id);
     expect(original).toMatchObject([{ reduction: 2400 }]);
-    expect(await reductions(copy.id)).toEqual(original);
+    expect(await reductions(copy.id)).toEqual([]);
+    expect(held.filter(({ lineId }) => lineId === copy.id)).toEqual([
+      {
+        lineId: copy.id,
+        setMenuLineId: null,
+        action: "comp",
+        percentBp: null,
+        reapplies: original[0]!.adjustmentId,
+      },
+    ]);
   }
-  // Soup and Hake at 14.00, Soup and Sea bass at 20.00, two Soups at 6.00.
-  expect(copied.reduce((sum, { lineTotal }) => sum + lineTotal, 0)).toBe(4600);
+  expect(held).toHaveLength(2);
+  // Soup and Hake at 14.00, Soup and Sea bass at 20.00, two Soups at 6.00, two Sirloins at 24.00.
+  expect(copied.reduce((sum, { lineTotal }) => sum + lineTotal, 0)).toBe(9400);
+  expect(await shownTotal(billId)).toBe("46.00");
 
   const state = await inTx(venue, (tx) => readBillSetMenus(tx, billId));
   const offered = new Set(state.dishes.map(({ lineId }) => lineId));
@@ -197,7 +226,7 @@ it("a comped set-menu dish splits after print a la carte, with its comp", async 
   expect(copied.filter(({ name, id }) => name === "Sirloin" && offered.has(id))).toEqual([]);
 });
 
-it("a set-menu dish a whole-bill discount reduced splits after print in its set menu, with its part", async () => {
+it("a set-menu dish a whole-bill discount reduced splits after print in its set menu at its price, the bill holding the discount again", async () => {
   const tab = await specBill(spec, "fire");
   // Both Sirloins sit at +5.00 in a Daily menu; each is reduced and stays with its set menu.
   const sirloins = (await specRows(spec, tab.tabId)).filter(({ name }) => name === "Sirloin");
@@ -214,6 +243,7 @@ it("a set-menu dish a whole-bill discount reduced splits after print in its set 
   const { billId } = await split(tab.tabId);
 
   const copied = await specRows(spec, billId);
+  const original = await reductions(sirloins[0]!.id);
   for (const sirloin of sirloins) {
     const copy = copied.find(({ lineNo }) => lineNo === sirloin.lineNo)!;
     const setMenuLineNo = old.find(({ id }) => id === sirloin.setMenuLineId)!.lineNo;
@@ -221,19 +251,28 @@ it("a set-menu dish a whole-bill discount reduced splits after print in its set 
       name: "Sirloin",
       setMenuLineId: copied.find(({ lineNo }) => lineNo === setMenuLineNo)!.id,
       setMenuPlace: 1,
-      unitPriceGross: 250,
-      lineTotal: 250,
-      listUnitPriceGross: 500,
+      unitPriceGross: 500,
+      lineTotal: 500,
+      listUnitPriceGross: null,
     });
-    const original = await reductions(sirloin.id);
-    expect(original).toMatchObject([{ reduction: 250 }]);
-    expect(await reductions(copy.id)).toEqual(original);
-    expect(await movable(billId, copy.id)).toBe(false);
+    expect(await reductions(sirloin.id)).toMatchObject([{ reduction: 250 }]);
+    expect(await reductions(copy.id)).toEqual([]);
+    expect(await movable(billId, copy.id)).toBe(true);
   }
-  expect(copied.reduce((sum, { lineTotal }) => sum + lineTotal, 0)).toBe(3600);
+  expect(await heldOn(billId)).toEqual([
+    {
+      lineId: null,
+      setMenuLineId: null,
+      action: "discount_percent",
+      percentBp: 5000,
+      reapplies: original[0]!.adjustmentId,
+    },
+  ]);
+  expect(copied.reduce((sum, { lineTotal }) => sum + lineTotal, 0)).toBe(7200);
+  expect(await shownTotal(billId)).toBe("36.00");
 });
 
-it("a comped set menu splits after print with its comp", async () => {
+it("a comped set menu splits after print at its price, holding its comp again", async () => {
   const tab = await specBill(spec, "fire");
   const daily = (await specRows(spec, tab.tabId)).find(({ id }) => id === tab.daily[0])!;
   expect(daily).toMatchObject({ setMenuRole: "set_menu", lineTotal: 1400 });
@@ -246,14 +285,24 @@ it("a comped set menu splits after print with its comp", async () => {
   const copy = copied.find(({ lineNo }) => lineNo === daily.lineNo)!;
   expect(copy).toMatchObject({
     setMenuRole: "set_menu",
-    unitPriceGross: 0,
-    lineTotal: 0,
-    listUnitPriceGross: 1400,
+    unitPriceGross: 1400,
+    lineTotal: 1400,
+    listUnitPriceGross: null,
   });
   const original = await reductions(daily.id);
   expect(original).toMatchObject([{ reduction: 1400 }]);
-  expect(await reductions(copy.id)).toEqual(original);
-  expect(copied.reduce((sum, { lineTotal }) => sum + lineTotal, 0)).toBe(5800);
+  expect(await reductions(copy.id)).toEqual([]);
+  expect(await heldOn(billId)).toEqual([
+    {
+      lineId: null,
+      setMenuLineId: copy.id,
+      action: "comp",
+      percentBp: null,
+      reapplies: original[0]!.adjustmentId,
+    },
+  ]);
+  expect(copied.reduce((sum, { lineTotal }) => sum + lineTotal, 0)).toBe(7200);
+  expect(await shownTotal(billId)).toBe("58.00");
   expect(
     copied.filter(({ setMenuLineId }) => setMenuLineId === copy.id).map(({ name }) => name),
   ).toEqual(

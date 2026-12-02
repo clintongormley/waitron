@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { sales, workingOrderLines, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { signedInPerson } from "@waitron/identity";
@@ -11,7 +11,8 @@ import { correctionTargetFor } from "./correction-target.js";
  * correction credits the invoice whole (`not_whole`), `reopenedBillId` is an open bill whose
  * `reopened_from` bill's ticket has `saleId` as its correction target (`no_reopened_bill`), and
  * every line of that `reopened_from` bill has a line on `reopenedBillId` with the same name,
- * product, quantity and total (`dishes_missing`); then refuses `session.not_open` unless
+ * product, quantity and list price, the price before any comp or discount was written into it
+ * (`dishes_missing`); then refuses `session.not_open` unless
  * `sessionId` is open. Its person authorizes, with no permission. Only `openSplitBill`
  * (apps/server/src/split-after-print.ts) sets the link; nothing guards that. */
 export async function authorizeReopenedCredit(
@@ -47,11 +48,12 @@ async function dishKeys(tx: Transaction, billId: string): Promise<string[]> {
       name: workingOrderLines.name,
       productId: workingOrderLines.productId,
       quantity: workingOrderLines.quantity,
-      lineTotal: workingOrderLines.lineTotal,
+      priceQuantity: workingOrderLines.priceQuantity,
+      listUnit: sql<number>`coalesce(${workingOrderLines.listUnitPriceGross}, ${workingOrderLines.unitPriceGross})`,
     })
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, billId));
   return lines.map((line) =>
-    JSON.stringify([line.name, line.productId, line.quantity, line.lineTotal]),
+    JSON.stringify([line.name, line.productId, line.quantity, line.priceQuantity, line.listUnit]),
   );
 }

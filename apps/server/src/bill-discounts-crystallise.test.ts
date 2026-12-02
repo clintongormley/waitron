@@ -578,6 +578,39 @@ describe("crystalliseBillDiscounts", () => {
       note: "Cold",
     });
   });
+
+  it("names the record a held discount gives again, and none for one that gives none again", async () => {
+    const printed = await groupedBill([{ name: "Bread" }]);
+    await inTx(venue, (tx) => holdDiscount(tx, venue, { workingOrderId: printed }));
+    await inTx(venue, (tx) => crystalliseBillDiscounts(tx, venue.cfg, printed, { asked: true }));
+    const [first] = await inTx(venue, (tx) => adjustmentsOn(tx, printed));
+    const billId = await groupedBill([{ name: "Bread" }, { name: "Burger" }]);
+    const burger = await lineIdOf(venue, billId, 2);
+    await inTx(venue, async (tx) => {
+      await holdDiscount(tx, venue, {
+        workingOrderId: billId,
+        reappliesAdjustmentId: first!.id,
+        position: 1,
+      });
+      await holdDiscount(tx, venue, { lineId: burger, ...amountOf(50), position: 2 });
+    });
+
+    await inTx(venue, (tx) => crystalliseBillDiscounts(tx, venue.cfg, billId, { asked: true }));
+
+    const written = await inTx(venue, (tx) =>
+      tx
+        .select({ lineId: adjustments.lineId, reapplies: adjustments.reappliesAdjustmentId })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, billId)),
+    );
+    expect(written).toEqual(
+      expect.arrayContaining([
+        { lineId: null, reapplies: first!.id },
+        { lineId: burger, reapplies: null },
+      ]),
+    );
+    expect(written).toHaveLength(2);
+  });
 });
 
 /** A bill holding a set-menu discount whose set menu is gone, 50.00 off its 2.50 bread, and 10%

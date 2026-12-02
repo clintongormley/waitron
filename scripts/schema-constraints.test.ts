@@ -65,6 +65,7 @@ const EXPECTED_FOREIGN_KEYS = [
   ["bill_discounts", ["shared_from"], "bill_discounts"],
   ["bill_discounts", ["requested_by"], "persons"],
   ["bill_discounts", ["approved_by"], "persons"],
+  ["bill_discounts", ["reapplies_adjustment_id"], "adjustments"],
   ["availability", ["person_id"], "persons"],
   ["refunds", ["bill_payment_id"], "bill_payments"],
   ["refunds", ["device_id"], "devices"],

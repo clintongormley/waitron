@@ -77,7 +77,7 @@ export const adjustments = table(
     preparationStarted: flag("preparation_started"),
     refundHandoff: flag("refund_handoff").notNull().default(false),
     refundValue: money("refund_value"),
-    /** The ended comp or discount this one gives again. */
+    /** The comp or discount this one gives again. */
     reappliesAdjustmentId: id("reapplies_adjustment_id"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
   },

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  adjustments,
   readPendingDiscounts,
   type NewPendingDiscount,
   type PendingDiscount,
@@ -10,7 +11,7 @@ import { departments, workingOrderLines, workingOrders } from "@waitron/db";
 import { SimulatorPaymentProvider } from "@waitron/payments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { AppError } from "@waitron/shared";
+import { AppError, centsToDecimal } from "@waitron/shared";
 import { discountViewsOf } from "./bill-discounts-list.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { insertPartyBill } from "./parties.js";
@@ -629,6 +630,50 @@ describe("A1621-F Pay for items' preview runs the payment's own move and undoes 
     const newBill = await pay(bill, picks, shown);
 
     expect(await totalOf(newBill)).toBe(shown);
+  });
+
+  it("gives a printed bill's 10% again on its reopened bill, and the items paid take their share of it", async () => {
+    const bill = await billWith([
+      [venue.item("Flan"), "1"],
+      [venue.item(BEER), "1"],
+    ]);
+    await holdOffBill(bill);
+    await serveSpecBill(spec, bill.partyId, bill.tabId);
+    await printSpecBill(spec, bill.partyId, bill.tabId);
+    const records = (billId: string) =>
+      venue.db
+        .select({
+          lineId: adjustments.lineId,
+          percentBp: adjustments.percentBp,
+          id: adjustments.id,
+          reapplies: adjustments.reappliesAdjustmentId,
+        })
+        .from(adjustments)
+        .where(eq(adjustments.workingOrderId, billId));
+    const [printed] = await records(bill.tabId);
+    const flan = await specLineId(spec, bill.tabId, "Flan");
+    const [{ list }] = await venue.db
+      .select({ list: workingOrderLines.listUnitPriceGross })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.id, flan));
+    const picks = [{ lineId: flan }];
+
+    const shown = await preview(bill, picks);
+    const newBill = await pay(bill, picks, shown);
+
+    expect(shown).toBe(centsToDecimal((list! * 9) / 10));
+    expect(await totalOf(newBill)).toBe(shown);
+    expect(await records(newBill)).toEqual([
+      { lineId: null, percentBp: 1000, id: expect.any(String), reapplies: printed!.id },
+    ]);
+    const [reopened] = await venue.db
+      .select({ id: workingOrders.id })
+      .from(workingOrders)
+      .where(eq(workingOrders.reopenedFrom, bill.tabId));
+    const held = await inTx(venue, (tx) => readPendingDiscounts(tx, [reopened!.id]));
+    expect(
+      held.map((row) => [row.workingOrderId, row.percentBp, row.reappliesAdjustmentId]),
+    ).toEqual([[reopened!.id, 1000, printed!.id]]);
   });
 
   it("charges a reader card what its preview showed", async () => {

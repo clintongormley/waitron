@@ -20,7 +20,12 @@ import {
 import { recordReplacement } from "@waitron/core";
 import { loginWithPin } from "@waitron/identity";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
-import { adjustments, computeAdjustmentReport, listAdjustmentReasons } from "@waitron/adjustments";
+import {
+  adjustments,
+  computeAdjustmentReport,
+  listAdjustmentReasons,
+  readPendingDiscounts,
+} from "@waitron/adjustments";
 import { createExtraList, writeProductModifiers } from "@waitron/menu";
 import {
   computeCategorySales,
@@ -840,8 +845,16 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
       optionSnapshots: line!.optionSnapshots,
       unitName: line!.unitName,
     });
-    expect(priced(copy)).toEqual(priced(original));
-    expect(priced(extra)).toEqual(priced(originalExtra));
+    const atList = (line: typeof copy) => ({
+      ...priced(line),
+      unitPriceGross: line!.listUnitPriceGross,
+      lineTotal: line!.listUnitPriceGross,
+      listUnitPriceGross: null,
+    });
+    expect(priced(original)).toMatchObject({ unitPriceGross: 0, listUnitPriceGross: 2500 });
+    expect(priced(originalExtra)).toMatchObject({ unitPriceGross: 0, listUnitPriceGross: 100 });
+    expect(priced(copy)).toEqual(atList(original));
+    expect(priced(extra)).toEqual(atList(originalExtra));
     expect(extra!.parentLineId).toBe(copy!.id);
     const reductions = (lineIds: string[]) =>
       inTx(venue, (tx) =>
@@ -854,9 +867,18 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
           .where(inArray(adjustmentLines.lineId, lineIds))
           .orderBy(adjustmentLines.reduction),
       );
-    expect(await reductions([copy!.id, extra!.id])).toEqual(
-      await reductions([original!.id, originalExtra!.id]),
+    expect(await reductions([copy!.id, extra!.id])).toEqual([]);
+    const [comp] = await inTx(venue, (tx) =>
+      tx.select().from(adjustments).where(eq(adjustments.workingOrderId, party.tabId)),
     );
+    const held = await inTx(venue, (tx) => readPendingDiscounts(tx, [newBill]));
+    expect(
+      held.map(({ lineId, action, reappliesAdjustmentId }) => [
+        lineId,
+        action,
+        reappliesAdjustmentId,
+      ]),
+    ).toEqual([[copy!.id, "comp", comp!.id]]);
     expect(
       await inTx(venue, (tx) =>
         tx

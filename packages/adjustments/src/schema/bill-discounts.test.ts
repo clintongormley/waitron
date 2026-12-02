@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
+  adjustments,
   billDiscounts,
   captureError,
   checkFailed,
@@ -245,6 +246,37 @@ describe("A1621 bill_discounts: a discount held on an open bill until its invoic
     await db.delete(menus).where(eq(menus.id, free!.id));
   });
 
+  it("names a record it gives again only if that record exists", async () => {
+    const order = await bill();
+    const reason = await seedReason(db);
+    const [record] = await db
+      .insert(adjustments)
+      .values({
+        workingOrderId: order,
+        splits: [],
+        reasonId: reason.id,
+        reasonName: reason.name,
+        policySnapshot: policySnapshotOf(reason, { maxBillComp: null }),
+        action: "discount_percent",
+        percentBp: 1000,
+        beforeAmount: 1000,
+        afterAmount: 900,
+        reduction: 100,
+        nominalValue: 1000,
+        requestedBy: WAITER,
+      })
+      .returning({ id: adjustments.id });
+    const missing = await captureError(() =>
+      give({ workingOrderId: order, reappliesAdjustmentId: randomUUID() }),
+    );
+    expect(isRefusal(missing, FOREIGN_KEY_VIOLATION)).toBe(true);
+    const id = await give({ workingOrderId: order, reappliesAdjustmentId: record!.id });
+    expect((await pending(id))!.reappliesAdjustmentId).toBe(record!.id);
+    expect((await pending(await give({ workingOrderId: order })))!.reappliesAdjustmentId).toBe(
+      null,
+    );
+  });
+
   it("refuses an unknown action or origin", async () => {
     const order = await bill();
     await refusedBy(
@@ -426,6 +458,7 @@ describe("A1621 bill_discounts: a discount held on an open bill until its invoic
         "approved_by",
         "carved_from",
         "line_id",
+        "reapplies_adjustment_id",
         "requested_by",
         "set_menu_id",
         "set_menu_line_id",

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5b0b69fa-d5f8-4fbc-be3e-88fc1fd694d3",
+  "id": "ebaf1265-eeba-45d9-9169-3df876319882",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -17210,6 +17210,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "reapplies_adjustment_id": {
+          "name": "reapplies_adjustment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -17252,6 +17259,13 @@
           "name": "bill_discounts_shared_from_idx",
           "columns": [
             "shared_from"
+          ],
+          "isUnique": false
+        },
+        "bill_discounts_reapplies_idx": {
+          "name": "bill_discounts_reapplies_idx",
+          "columns": [
+            "reapplies_adjustment_id"
           ],
           "isUnique": false
         },
@@ -17347,6 +17361,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "bill_discounts_reapplies_fk": {
+          "name": "bill_discounts_reapplies_fk",
+          "tableFrom": "bill_discounts",
+          "tableTo": "adjustments",
+          "columnsFrom": [
+            "reapplies_adjustment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "bill_discounts_requested_by_fk": {
