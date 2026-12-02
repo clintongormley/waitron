@@ -377,7 +377,7 @@ it.each([
     requiredNote: resolveInstalledContentLanguageNote({ country: "ES", area: "Barcelona" }),
     label: "Required in Catalonia",
   },
-])("explains the fixed receipt language with '$label'", async ({ requiredNote, label }) => {
+])("explains the fixed receipt language with $label", async ({ requiredNote, label }) => {
   const { el } = await mount(false, false, undefined, {
     ...saved,
     requiredNote,
