@@ -52,8 +52,7 @@ export async function readSaleOperationDescription(
 }
 
 /** The description `target` (by default the invoice a correction of `saleId` is filed against) was
- * filed with, so a corrective repeats it; `saleId`'s department is read only where the seat keeps
- * none. */
+ * filed with; `saleId`'s department is read only where the seat keeps none. */
 export async function filedOrCurrentOperationDescription(
   tx: Transaction,
   backend: FiscalBackend,

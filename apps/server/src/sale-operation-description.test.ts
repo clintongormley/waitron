@@ -140,7 +140,7 @@ describe("department operation description", () => {
       expect(await read({}, source)).toBe("Deli meals");
     },
   );
-  it("fresh issuance follows the zone's current department, while corrections retain the sale's", async () => {
+  it("fresh issuance follows the zone's current department, while a sale reads its retained department", async () => {
     const f = await fixture();
     await authored(f.primary, { operationDescription: "Deli meals" });
     await authored(f.fallback, { operationDescription: "Terrace drinks" });
@@ -151,7 +151,7 @@ describe("department operation description", () => {
     expect(await read({}, { kind: "order", orderId: f.orderId })).toBe("Terrace drinks");
     expect(await read({}, { kind: "sale", saleId: f.saleId })).toBe("Deli meals");
   });
-  it("reads a retained deleted department for a correction", async () => {
+  it("reads a retained deleted department for a sale's fallback", async () => {
     const f = await fixture();
     await authored(f.primary, { operationDescription: "Retained meals" });
     await suite.db.update(departments).set({ active: false }).where(eq(departments.id, f.primary));
