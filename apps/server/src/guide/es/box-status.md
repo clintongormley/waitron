@@ -339,12 +339,13 @@ actualización, **Reiniciar el servidor** o a mano.
 
 Aquí se llama arranque al tiempo que va desde que el servidor arranca hasta que el reloj deja de
 parar los cobros. En el medio minuto siguiente al arranque, más o menos, cuando el servidor ha
-visto que no puede confirmar su hora por sí mismo, cada dispositivo TPV con la sesión iniciada, fuera de las páginas de fichaje y de asistencia, termina su línea roja de
-la hora con **Comprobar la hora** en lugar de **Consulta Estado del servidor en el panel**. En un servidor cuyo reloj marca
-una fecha anterior al 28 de octubre de 2024, o en uno que no envía registros a Hacienda, lo hace en
-la siguiente consulta de la caja, en unos 15 segundos. Cualquier empleado con la sesión iniciada en la caja puede pulsarlo; no necesita ningún
-permiso. La [guía de avisos de la caja](till-notices.md#notices) explica qué muestra el diálogo
-de la caja y qué hace cada botón.
+visto que no puede confirmar su hora por sí mismo, cada dispositivo TPV con la sesión iniciada
+fuera de las páginas de fichaje y de asistencia termina su línea roja de la hora con **Comprobar
+la hora** en lugar de **Consulta Estado del servidor en el panel**. Si el reloj del servidor
+marca una fecha anterior al 28 de octubre de 2024 o el servidor no envía registros a Hacienda,
+el dispositivo TPV muestra el botón en su siguiente consulta, en unos 15 segundos. Cualquier
+empleado con la sesión iniciada puede pulsarlo. La [guía de avisos de la caja](till-notices.md#notices)
+explica qué muestra el diálogo y qué hace cada botón.
 
 La caja envía su propia hora. Cuando está a más de un minuto de la del servidor, **Este dispositivo**
 pone el reloj del servidor a esa hora, y **El servidor** mantiene el reloj del servidor sea cual sea la

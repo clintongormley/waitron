@@ -129,7 +129,7 @@ aviso de una impresora de estación aparece en todos los dispositivos TPV. El de
 impresora aparece en los dispositivos TPV que imprimen en ella sus tickets, sus justificantes de pago
 o sus facturas completas. Revisa el papel, la corriente y el cable de la
 impresora. El aviso desaparece cuando la impresora imprime algo que se le envió después de ese
-trabajo. Si el servidor dejó de intentar enviarlo, esos dispositivos muestran
+trabajo. Si el servidor dejó de intentar enviar algún trabajo, esos dispositivos muestran
 **Impresora «Cocina» no pudo imprimir un ticket · Vuelve a imprimirlo** en ámbar hasta que se
 imprima una reimpresión (una comanda desde la mesa, un ticket desde su venta) o un reenvío desde
 **Impresoras**. Un ticket original que no se imprimió también se vuelve a intentar por sí solo cada

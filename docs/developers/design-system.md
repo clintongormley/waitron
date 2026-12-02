@@ -7206,9 +7206,8 @@ decide which zones to show.
 `isSmallScreen` in `apps/till/src/layout.ts` checks whether the screen's shorter side is under
 600 px. `presentationOf` uses that result to choose the POS layout. `builtInScreensFor` in
 `apps/till/src/built-in-screens.ts` provides the destinations. A wide POS device opens a table's
-Order over Floor. A narrow POS device opens the Order screen, which the open table's button on
-the bar represents. A prep
-station display needs `act-as-kds` before any station, pass, pass-monitor or selection notice is
+Order over Floor. A narrow POS device opens the Order screen. Use the open table's button on the
+bar to return to it. A prep station display needs `act-as-kds` before any station, pass, pass-monitor or selection notice is
 mounted. Profile screen preferences and restored URLs retain their capability checks.
 
 A menu's Device Home Page, receipt configuration, custom themes and the floor-plan editor remain
