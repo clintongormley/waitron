@@ -121,7 +121,9 @@ export const floorBarStyles = css`
     --wt-row-actions-sheet-inline-inset: var(--wt-page-padding, 0px);
     position: relative;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-auto-columns: auto;
+    grid-auto-flow: column;
     gap: var(--wt-space-2);
     padding: var(--wt-space-2) max(var(--wt-space-3), env(safe-area-inset-right))
       max(var(--wt-space-2), env(safe-area-inset-bottom))
@@ -245,6 +247,9 @@ export const floorBarStyles = css`
   }
   .floor-zone-trigger [aria-hidden] {
     font-size: var(--wt-font-size-md);
+  }
+  [data-floor-zone-chooser][data-zone-open] .floor-zone-trigger [aria-hidden] {
+    rotate: 180deg;
   }
   .floor-bar .floor-menu::part(trigger) {
     min-inline-size: calc(var(--wt-tap-min) + var(--wt-space-1));
@@ -518,7 +523,7 @@ export function floorControls(
   const actions: FloorChooserActions = {
     choose: () => emit("open-device-zones"),
     chooseLabel: t(
-      shell.formFactor === "till" ? "floor.choose_device_zones" : "floor.choose_zones",
+      shell.formFactor === "phone-portrait" ? "floor.choose_zones" : "floor.choose_device_zones",
     ),
     counters: shell.showCounter
       ? shell.counterZones.map((zone) => ready.find(({ id }) => id === zone.id) ?? zone)
@@ -654,6 +659,10 @@ export function floorZoneControls(
       sheet-variant="menu"
       label=${name}
       sheet-label=${t("floor.zones")}
+      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+        const chooser = event.currentTarget as HTMLElement;
+        if (event.target === chooser) chooser.toggleAttribute("data-zone-open", event.detail.open);
+      }}
     >
       <span slot="trigger" class="floor-zone-trigger"
         ><span>${name}</span><span aria-hidden="true">⌃</span></span

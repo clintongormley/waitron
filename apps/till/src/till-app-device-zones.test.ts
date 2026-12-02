@@ -796,7 +796,13 @@ it("opens the chosen narrow-floor counter after retrying a scoped offer read", a
           .mockRejectedValueOnce(new Error("Offline")),
       },
     );
+    el.parentElement!.id = "app";
+    const moreEdge = () =>
+      shell(el)
+        .shadowRoot!.querySelector('[data-floor-bar] [data-test="more-menu"]')!
+        .getBoundingClientRect().right;
     const chooser = await openZoneChooser(el);
+    const floorEdge = moreEdge();
     const shop = page.getByRole("menuitem", { name: counterName, exact: true });
     expect(shop.query()).not.toBeNull();
     expect(page.getByRole("menuitem", { name: "Patio counter" }).query()).toBeNull();
@@ -824,6 +830,7 @@ it("opens the chosen narrow-floor counter after retrying a scoped offer read", a
     expect(api.listZoneOffers.mock.calls).toEqual([["shop"], ["shop"]]);
     const counterTrigger = page.getByRole("button", { name: counterName, exact: true }).element();
     expect(counterTrigger.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
+    expect(moreEdge()).toBeCloseTo(floorEdge, 0);
     await openZoneChooser(el);
     await page.getByRole("menuitemradio", { name: "Room", exact: true }).click();
     await vi.waitFor(() => expect(zoneChooser(el)?.label).toBe("Room"));

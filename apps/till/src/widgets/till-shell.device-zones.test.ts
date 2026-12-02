@@ -42,9 +42,12 @@ it("opens the counter's checked zone list in the bottom bar and emits one select
   expect(menu).not.toBeNull();
   await (menu as TillShell).updateComplete;
   expect(menu!.textContent).toContain("Bar");
+  const arrow = menu!.querySelector(".floor-zone-trigger [aria-hidden]")!;
+  expect(getComputedStyle(arrow).rotate).toBe("none");
   const changed = vi.fn();
   el.addEventListener("counter-zone-selected", changed);
   await userEvent.click(menu!.shadowRoot!.querySelector("button")!);
+  await vi.waitFor(() => expect(getComputedStyle(arrow).rotate).toBe("180deg"));
   expect(menu!.querySelector('[data-floor-counter-zone="bar"]')!.getAttribute("aria-checked")).toBe(
     "true",
   );
@@ -59,19 +62,31 @@ it("opens the counter's checked zone list in the bottom bar and emits one select
   expect(changed.mock.calls[0]![0].detail).toEqual({ zoneId: "shop", counterFloor: true });
   expect(menu!.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
   await el.updateComplete;
+  await vi.waitFor(() => expect(getComputedStyle(arrow).rotate).toBe("none"));
   expect(menu!.textContent).toContain("Shop");
+  Object.assign(el, { selectedCounterZoneId: "unavailable-counter" });
+  await el.updateComplete;
+  expect(menu!.textContent).toContain(t("floor.zones"));
+  expect(menu!.textContent).not.toContain("unavailable-counter");
 });
 
-it("keeps Counter's navigation in the bottom bar on a handheld", async () => {
+it.each([
+  ["phone-portrait", "Choose zones for this phone"],
+  ["tablet-landscape", "Choose zones for this device"],
+] as const)("keeps Counter's navigation in the bottom bar on a %s", async (formFactor, label) => {
+  setLocale("en-GB");
   const { el } = await mountWidget<TillShell>("till-shell", {
-    formFactor: "phone-portrait",
+    formFactor,
     activeScreen: "counter",
     operatorName: "Ana",
     counterZones: [{ id: "bar", name: "Bar" }],
     selectedCounterZoneId: "bar",
   });
   const root = el.shadowRoot!;
-  expect(root.querySelector("[data-floor-bar] [data-floor-zone-chooser]")).not.toBeNull();
+  const chooser = root.querySelector("[data-floor-bar] [data-floor-zone-chooser]")!;
+  expect(chooser.querySelector("[data-open-device-zones] wt-menu-row")?.getAttribute("label")).toBe(
+    label,
+  );
   expect(root.querySelector("header.head")).toBeNull();
 });
 

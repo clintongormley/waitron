@@ -7216,8 +7216,8 @@ including one with an empty canvas list. No earlier canvas settings are carried 
 Real-Chromium cases in `till-app-boot-and-counter.test.ts`, the shell suites
 and `till-app-kitchen-note.test.ts` cover the fixed mounts, fallback navigation and note drafts.
 
-**Choose zones for this phone** on a handheld or **Choose zones for this device** on a till lets
-staff choose which permitted zones the device shows and where it starts. These choices stay with the device and profile
+**Choose zones for this phone** on a phone or **Choose zones for this device** on a tablet or till
+lets staff choose which permitted zones it shows and where it starts. These choices stay with the device and profile
 across operators and restarts. A display choice grants no permission.
 
 Floor and Counter share the chooser and **More** at the bottom at every width. Floor also has a
