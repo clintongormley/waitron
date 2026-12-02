@@ -313,6 +313,19 @@ describe("continuing a menu sheet from its anchor", () => {
     expect((top + bottom) / 2).toBeCloseTo(450, 0);
   });
 
+  it("is placed again when the window resizes, centred once its anchor has gone", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await anchoredSheet("left: 600px; top: 600px");
+    el.anchor!.remove();
+    const centre = () => {
+      const { left, right } = sheet(el).getBoundingClientRect();
+      return Math.round((left + right) / 2);
+    };
+    expect(centre()).toBe(810);
+    await page.viewport(1200, 900);
+    await expect.poll(centre).toBe(600);
+  });
+
   it("rises from the bottom across a phone, and follows the window between the two", async () => {
     await page.viewport(390, 844);
     const { el } = await anchoredSheet("right: 0; top: 300px");

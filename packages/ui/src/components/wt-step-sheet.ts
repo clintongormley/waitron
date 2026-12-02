@@ -121,8 +121,8 @@ export class WtStepSheet extends LitElement {
   @property({ type: Boolean, reflect: true }) busy = false;
   @property() message = "";
   /** The control whose menu sheet this step continues. Above the menu panel breakpoint the step is
-   * then drawn as that menu's panel, beside it, or centred while it is not drawn; without one the
-   * step rises from the bottom at every width. */
+   * then drawn as that menu's panel, beside it or centred if it is not drawn, placed when the step
+   * opens and when the window resizes; without one the step rises from the bottom at every width. */
   @property({ attribute: false }) anchor: Element | null = null;
   /** The anchor's edge the wide panel lines up with, as that menu's `align`. */
   @property() align: "start" | "end" = "start";
