@@ -148,7 +148,7 @@ today's rule; at 844 × 390 the order shows about two rows.
 ## Collisions
 
 No open pull request touches `till-counter-screen.ts`, `order-columns.ts`, `shell-edge.ts` or
-`keyboard-inset.ts` (checked 2026-12-02 13:30). Lane F's `till-app.ts` split does not meet it.
+`keyboard-inset.ts` (checked 2026-12-02 13:10). Lane F's `till-app.ts` split does not meet it.
 
 ## Questions for the watcher (defaults in brackets)
 
