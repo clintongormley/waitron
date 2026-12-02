@@ -9,15 +9,15 @@ If Waitron cannot verify this device for an action, reload or reopen Waitron on 
 
 ## When the till cannot reach the box {#cannot-open}
 
-If you see **Can't reach the box**, check that this phone is on the venue's WiFi. Leave the
-page open. The till opens by itself when the box is ready.
+If sign-in is covered by **Can't reach the box**, **No box is taking sales** or **The box is
+starting up**, leave the page open. The till checks again when the countdown ends. To check now,
+tap the circular arrow. Sign-in returns as soon as a box takes sales.
 
-If you are already on the venue's WiFi, check that the box is switched on. If it is, you may
-need to [install its certificate again](table-service.md#certificate-trust).
+If you see **Can't reach the box**, check that this device is on the venue's WiFi and that the
+box is switched on. If it is, you may need to
+[install its certificate again](table-service.md#certificate-trust).
 
-If the till is already open and says **Can't reach the box**, check that this device is on the
-venue's WiFi. Keep the screen open while the till checks again. On the PIN screen, scroll the
-notice above the keypad if needed, then press **Check again** to check now. In **Check your times**,
+If you were already signed in, keep the till open while it checks again. In **Check your times**,
 press **Retry read** if the read failed.
 
 ## Read the notice line {#notice-line}
@@ -150,16 +150,13 @@ When the till says **This box is no longer the main box**, wait for the till to 
 main box, then try again. If you already charged a card on the terminal, refund it there first.
 
 If the till says **The box is checking its backup before taking sales** or **No box is taking
-sales right now**, keep it open. The till carries on as soon as a box takes sales. On the sign-in
-screen, press **Check again** to check now. In **Check your times**, use **Retry read** once the
-box is ready.
+sales right now**, keep it open. The till carries on as soon as a box takes sales.
 
 ## Keep a report about a problem {#problem-report}
 
 If the till behaves unexpectedly, choose **Report a problem** from **☰**. Open **This phone**
-first when **☰** is in the bottom bar. Before sign-in or while
-the clock or attendance page is open, use the button above the page. Open the till over HTTPS if
-the button is missing.
+first when **☰** is in the bottom bar. On the sign-in, clock or attendance page, use the button
+above the page when it appears. Open the till over HTTPS to see the button.
 
 If **Send to Waitron Cloud** is available, review the Cloud attachment before sending it. It
 contains error codes, the Waitron version and basic details about the installation. The box tells

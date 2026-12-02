@@ -18306,76 +18306,147 @@ describe("till-app follows a server move", () => {
     }) as unknown as typeof fetch;
   }
 
-  async function lockAfterRound(
-    fetchImpl: typeof fetch,
-    servers: { nodeId: string; url: string; standing: "serving-secondary" }[],
-  ) {
+  async function mountLock(fetchImpl: typeof fetch, overrides: Record<string, unknown> = {}) {
     const router = new ServerRouter({ origin: BOX, fetchImpl, storage: memoryStorage() });
-    const api = stubApi({ getTill: vi.fn().mockResolvedValue({ ...till, servers }) });
+    const api = stubApi(overrides);
     const { el } = await mountWidget<TillApp>("till-app", { api, router });
     await flush(el);
-    await router.probeNow();
-    await flush(el);
+    const root = lock(el)!.shadowRoot!;
     await lock(el)!.updateComplete;
-    return { router, status: lock(el)!.shadowRoot!.querySelector("[data-server-status]") };
+    const round = async () => {
+      await router.probeNow();
+      await flush(el);
+    };
+    return { el, router, root, round };
   }
 
-  const spare = [{ nodeId: "c", url: CLOUD, standing: "serving-secondary" as const }];
+  it("keeps PIN entry after one miss, then covers it using the latest answer and restores it on Check now", async () => {
+    const answers: Record<string, object> = {};
+    const fetchImpl = answeringFetch(answers);
+    const { el, router, root, round } = await mountLock(fetchImpl);
+    root.querySelector<HTMLElement>('.operator-button[data-person="p1"]')!.click();
+    await lock(el)!.updateComplete;
+    await round();
+    expect(root.querySelector("till-numeric-pad")).not.toBeNull();
+    expect(root.querySelector("wt-stop-screen, [data-server-status]")).toBeNull();
 
-  it("on the sign-in screen, says no server is taking sales and names no box", async () => {
-    const { router, status } = await lockAfterRound(
-      answeringFetch({ [CLOUD]: { acceptingSales: false, term: 2, nodeId: "c" } }),
-      spare,
+    answers[BOX] = {
+      acceptingSales: false,
+      term: 2,
+      standing: "serving-primary",
+      waitingFor: "bucket",
+    };
+    await round();
+    const cover = root.querySelector("wt-stop-screen")!;
+    expect(cover?.heading).toBe(t("server.cover.bucket.heading"));
+    expect(root.querySelector("till-numeric-pad")).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-problem-report")?.triggerVisible).toBe(false);
+
+    answers[BOX] = { acceptingSales: true, term: 2, standing: "serving-primary" };
+    cover.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!.click();
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+    await vi.waitFor(() => expect(router.waiting).toBe(false));
+    await flush(el);
+    expect(root.querySelector("wt-stop-screen")).toBeNull();
+    expect(root.querySelector("till-numeric-pad")).not.toBeNull();
+  });
+
+  it("loads the till setup and roster after the box was unavailable on page load", async () => {
+    const answers: Record<string, object> = {};
+    const getTill = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.waiting_sales" })
+      .mockResolvedValue(till);
+    const listStaff = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.waiting_sales" })
+      .mockResolvedValue([{ personId: "p1", displayName: "Ana" }]);
+    const { root, round } = await mountLock(answeringFetch(answers), { getTill, listStaff });
+    await round();
+    await round();
+    answers[BOX] = { acceptingSales: true, term: 1 };
+    await round();
+    expect(getTill).toHaveBeenCalledTimes(2);
+    await vi.waitFor(() => expect(root.querySelector(".roster")?.textContent).toContain("Ana"));
+  });
+
+  it("shows one stop screen at sign-in while a disk-full notice is still cached", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const { el, root, round } = await mountLock(probeFetch(), {
+      getDeviceEquipment: vi.fn().mockResolvedValue(diskStopEquipment),
+    });
+    const disk = () => el.shadowRoot!.querySelector("wt-stop-screen");
+    await vi.advanceTimersByTimeAsync(15_000);
+    await flush(el);
+    expect(disk()).not.toBeNull();
+    await round();
+    expect(disk()).not.toBeNull();
+    await round();
+    expect(root.querySelector("wt-stop-screen")?.heading).toBe(
+      t("server.cover.unreachable.heading"),
     );
-    expect(router.waiting).toBe(true);
-    expect(status!.textContent).toContain(t("server.waiting_sales"));
-    expect(status!.querySelector("[data-check-again]")).not.toBeNull();
-    expect(status!.textContent).not.toContain("box.deli.test");
-    expect(status!.textContent).not.toContain("cloud.deli.test");
+    expect(disk()).toBeNull();
   });
 
-  it("shows the backup wait reported by the box on the sign-in screen", async () => {
-    const { status } = await lockAfterRound(
-      answeringFetch({
-        [BOX]: {
-          acceptingSales: false,
-          term: 2,
-          nodeId: "b",
-          standing: "serving-primary",
-          waitingFor: "bucket",
-        },
-      }),
-      [],
-    );
-    expect(status?.textContent).toContain(t("server.checking_backup"));
-  });
-
-  it("shows WiFi guidance beside Check again when the sign-in probe gets no reply", async () => {
-    const { status } = await lockAfterRound(probeFetch(), []);
-    expect(status!.textContent).toContain(t("server.none_answering"));
-    expect(status!.querySelector("[data-check-again]")).not.toBeNull();
-  });
-
-  it("draws no sign-in line on a one-box till whose box takes sales", async () => {
-    const { router, status } = await lockAfterRound(
+  it("leaves PIN entry available when a selling box waits for someone to confirm its time", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const { router, root, round } = await mountLock(
       answeringFetch({ [BOX]: { acceptingSales: true, term: 2, nodeId: "b" } }),
-      [],
+      {
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          roles: [],
+          notices: [
+            {
+              owner: "box-clock",
+              key: "clock.unconfirmed",
+              code: "clock.unconfirmed",
+              severity: "error",
+              params: { agreed: 1, cause: "start" },
+            },
+          ],
+        }),
+      },
     );
+    await round();
+    await round();
     expect(router.waiting).toBe(false);
-    expect(status).toBeNull();
+    expect(root.querySelector("wt-stop-screen, [data-server-status]")).toBeNull();
+    await vi.advanceTimersByTimeAsync(15_000);
+    await vi.waitFor(() => expect(root.querySelector("[data-clock-notice]")).not.toBeNull());
+    root.querySelector<HTMLElement>('.operator-button[data-person="p1"]')!.click();
+    await vi.waitFor(() => expect(root.querySelector("till-numeric-pad")).not.toBeNull());
   });
 
-  it("draws no sign-in line on a two-box till whose main box takes sales", async () => {
-    const { router, status } = await lockAfterRound(
+  it("keeps the kitchen display's own screen through two failed probes", async () => {
+    const { router, root, round } = await mountLock(probeFetch(), {
+      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds" }),
+    });
+    await round();
+    await round();
+    expect(router.salesWait?.reason).toBe("unreachable");
+    expect(root.querySelector("wt-stop-screen")).toBeNull();
+    expect(root.querySelector("[data-kitchen-retry]")).not.toBeNull();
+  });
+
+  it("draws no cover on a two-box till whose main box takes sales", async () => {
+    const { router, root, round } = await mountLock(
       answeringFetch({
         [BOX]: { acceptingSales: true, term: 2, nodeId: "b" },
         [CLOUD]: { acceptingSales: false, term: 2, nodeId: "c" },
       }),
-      spare,
+      {
+        getTill: vi.fn().mockResolvedValue({
+          ...till,
+          servers: [{ nodeId: "c", url: CLOUD, standing: "serving-secondary" }],
+        }),
+      },
     );
+    await round();
     expect(router.statuses().map((s) => s.state)).toEqual(["primary", "standby"]);
     expect(router.waiting).toBe(false);
-    expect(status).toBeNull();
+    expect(root.querySelector("wt-stop-screen, [data-server-status]")).toBeNull();
   });
 });
 
@@ -18495,7 +18566,13 @@ describe("the main-server strip", () => {
 
   it("hands both the strip and the sign-in panel the time the silence began, and both draw it as a panel", async () => {
     const { el, router } = await mount();
-    await silentFor(el, router, 20_000);
+    await router.probeNow();
+    await silentFor(el, router, 19_900);
+    const cover = () => lock(el)!.shadowRoot!.querySelector("wt-stop-screen");
+    expect(cover()).not.toBeNull();
+    await vi.advanceTimersByTimeAsync(100);
+    await settle(el);
+    expect(cover()).toBeNull();
     expect(lockStrip(el)!.panel).toBe(true);
     expect(lockStrip(el)!.silentSince).toBe(T0);
     await signIn(el, ["node.manage"]);

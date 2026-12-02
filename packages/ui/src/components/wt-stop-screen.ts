@@ -1,10 +1,12 @@
 import { css } from "lit";
-import { customElement } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { onModalChange, topModal } from "../modal-layer.js";
 import { WtDialog } from "./wt-dialog.js";
 
 @customElement("wt-stop-screen")
 export class WtStopScreen extends WtDialog {
+  @property({ reflect: true }) tone: "danger" | "neutral" = "danger";
+
   constructor() {
     super();
     this.dismissible = false;
@@ -41,6 +43,11 @@ export class WtStopScreen extends WtDialog {
         color: var(--wt-color-on-danger);
       }
 
+      :host([tone="neutral"]) dialog {
+        background: var(--wt-color-bg);
+        color: var(--wt-color-text);
+      }
+
       .body {
         width: 100%;
         flex: 1;
@@ -68,11 +75,14 @@ export class WtStopScreen extends WtDialog {
       ::slotted(wt-button) {
         width: 100%;
         max-width: var(--wt-till-form-column-width);
+        margin-block-start: var(--wt-space-2);
+      }
+
+      :host(:not([tone="neutral"])) ::slotted(wt-button) {
         --wt-action-background: var(--wt-color-on-danger);
         --wt-action-hover: var(--wt-color-on-danger);
         --wt-action-text: var(--wt-color-danger);
         --wt-action-border-color: var(--wt-color-on-danger);
-        margin-block-start: var(--wt-space-2);
       }
 
       ::slotted(p) {

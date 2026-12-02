@@ -21,8 +21,6 @@ import {
   expectChooserFaces,
   cleanupWidgets,
   mountWidget,
-  pageAt,
-  resetPage,
   textFieldsIn,
   tokenColour,
 } from "../widgets/test-helpers.js";
@@ -574,19 +572,17 @@ describe("till-lock-screen", () => {
     });
   });
 
-  it("keeps server status below the sign-in content, with the language chooser above both", async () => {
+  it("keeps the language chooser above the sign-in content", async () => {
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
       api: stubApi(),
       serverWaiting: true,
     });
     await flush(el);
     const chooser = el.shadowRoot!.querySelector("wt-language-chooser")!;
-    const status = el.shadowRoot!.querySelector("[data-server-status]")!;
     const content = el.shadowRoot!.querySelector(".screen")!;
     expect(chooser.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       content.getBoundingClientRect().top,
     );
-    expect(status.previousElementSibling).toBe(content);
   });
 
   it("updates its chooser when the till locale changes while sign-in stays open", async () => {
@@ -987,64 +983,76 @@ describe("till-lock-screen", () => {
     expect(query(el, "[data-logged-out-by-other]")).toBeNull();
   });
 
-  it("while no server takes sales, says so beside Check again and names no box", async () => {
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
-      api: stubApi(),
-      serverWaiting: true,
-    });
-    await flush(el);
-    const status = el.shadowRoot!.querySelector<HTMLElement>("[data-server-status]")!;
-    expect(status.getAttribute("role")).toBe("status");
-    expect(status.textContent!.replace(/\s+/g, " ").trim()).toBe(
-      `${t("server.waiting_sales")} ${t("server.check_again")}`,
-    );
-    expect(t("server.waiting_sales", "en")).toBe(
-      "No box is taking sales right now. The till carries on as soon as one does.",
-    );
-    const again = vi.fn();
-    el.addEventListener("check-again", again);
-    (el.shadowRoot!.querySelector("[data-check-again]") as HTMLElement).click();
-    expect(again).toHaveBeenCalledTimes(1);
-  });
-
-  it.each(["en", "es"] as const)(
-    "shows the backup wait beside Check again in %s",
-    async (locale) => {
-      const previous = currentLocale();
-      onTestFinished(() => setLocale(previous));
-      setLocale(locale);
-      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
-        api: stubApi(),
-        serverWaiting: true,
-        serverWaitingFor: "bucket",
-      });
+  it.each([
+    [
+      "unreachable",
+      "danger",
+      "Can't reach the box",
+      "It may be restarting, or this device may be off the venue's WiFi.",
+    ],
+    ["waiting", "danger", "No box is taking sales", "The till carries on as soon as one does."],
+    ["bucket", "neutral", "The box is starting up", "The till carries on as soon as it is ready."],
+  ] as const)(
+    "replaces roster and PIN entry with the %s cover",
+    async (reason, tone, heading, description) => {
+      const locale = currentLocale();
+      onTestFinished(() => setLocale(locale));
+      setLocale("en-GB");
+      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", { api: stubApi() });
       await flush(el);
-      const status = query(el, "[data-server-status]")!;
-      expect(status.getAttribute("role")).toBe("status");
-      expect(status.textContent!.replace(/\s+/g, " ").trim()).toBe(
-        `${t("server.checking_backup", locale)} ${t("server.check_again", locale)}`,
-      );
+      expect(query(el, ".roster")?.textContent).toContain("Ana");
+      click(el, 'wt-button.operator-button[data-person="p1"]');
+      await el.updateComplete;
+      expect(query(el, "till-numeric-pad")).not.toBeNull();
+      el.salesWait = { reason, checking: false, nextCheckAt: performance.now() + 5_000 };
+      await el.updateComplete;
+      const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
+      expect(cover?.heading).toBe(heading);
+      expect(cover.description).toBe(description);
+      expect(cover.tone).toBe(tone);
+      expect(
+        query(el, ".roster, till-numeric-pad, .language-corner, wt-venue-logo, [data-check-again]"),
+      ).toBeNull();
     },
   );
 
-  it.each([390, 820])("puts the connection banner above the roster at %i px", async (width) => {
-    await pageAt(width, 844);
-    onTestFinished(resetPage);
+  it("ticks the countdown and keeps Check now keyboard-operable in the cover's color", async () => {
+    const locale = currentLocale();
+    onTestFinished(() => setLocale(locale));
+    setLocale("en-GB");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
+    onTestFinished(() => void vi.useRealTimers());
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
       api: stubApi(),
-      serverWaiting: true,
-      noBoxAnswering: true,
+      salesWait: {
+        reason: "unreachable",
+        checking: false,
+        nextCheckAt: performance.now() + 10_000,
+      },
     });
-    await flush(el);
-    const banner = query(el, "[data-server-status]")!;
-    const again = banner.querySelector("[data-check-again]")!;
-    const box = banner.getBoundingClientRect();
-    const button = again.getBoundingClientRect();
-    expect(box.bottom).toBeLessThanOrEqual(query(el, ".roster")!.getBoundingClientRect().top);
-    expect(box.left).toBeCloseTo(el.getBoundingClientRect().left);
-    expect(box.right).toBeCloseTo(el.getBoundingClientRect().right);
-    expect(button.left).toBeGreaterThan(box.left);
-    expect(button.right).toBeLessThan(box.right);
+    await flushFake(el);
+    const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
+    const dialog = cover?.shadowRoot?.querySelector("dialog:modal")!;
+    expect(dialog).toBeTruthy();
+    expect(cover.textContent).toContain("Checking again in 10 s");
+    await vi.advanceTimersByTimeAsync(1_000);
+    await el.updateComplete;
+    expect(cover.textContent).toContain("Checking again in 9 s");
+    expect(cover.querySelector('[aria-live], [role="status"]')).toBeNull();
+    const button = cover.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!;
+    expect(button.getAttribute("aria-label")).toBe("Check now");
+    expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(getComputedStyle(button).color).toBe(getComputedStyle(dialog).color);
+    const again = vi.fn();
+    el.addEventListener("check-again", again);
+    button.focus();
+    vi.useRealTimers();
+    await userEvent.keyboard("{Enter}");
+    expect(again).toHaveBeenCalledOnce();
+    el.salesWait = { reason: "unreachable", checking: true, nextCheckAt: undefined };
+    await el.updateComplete;
+    expect(cover.textContent).toContain("Checking…");
   });
 
   it("shows the main-server strip, with the switch, in place of the waiting sentence", async () => {
@@ -1210,18 +1218,6 @@ describe("till-lock-screen", () => {
       expect(hovered.borderTopColor).toBe(tokenColour(panel, "--wt-color-danger"));
       expect([hovered.backgroundColor, hovered.color]).toEqual(before.slice(1));
     });
-
-    it("leaves Check again on the plain waiting line as it was", async () => {
-      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
-        api: stubApi(),
-        serverWaiting: true,
-      });
-      await flush(el);
-      const checkAgain = el.shadowRoot!.querySelector("[data-check-again]")!;
-      expect(checkAgain.getAttribute("size")).toBe("md");
-      const look = getComputedStyle(await nativeButton(checkAgain));
-      expect(look.backgroundColor).toBe(tokenColour(el.shadowRoot!, "--wt-color-surface"));
-    });
   });
 
   it("draws no line while a server takes sales", async () => {
@@ -1240,22 +1236,18 @@ describe("till-lock-screen", () => {
     expect(el.shadowRoot!.querySelector("[data-server-status]")).toBeNull();
   });
 
-  it("says the waiting sentence in Spanish", async () => {
+  it("shows the startup cover and Check now label in Spanish", async () => {
     const before = currentLocale();
+    onTestFinished(() => setLocale(before));
     setLocale("es-ES");
-    try {
-      const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
-        api: stubApi(),
-        serverWaiting: true,
-      });
-      await flush(el);
-      const line = el.shadowRoot!.querySelector("[data-server-status]")!.textContent!;
-      expect(line).toContain(
-        "Ningún servidor acepta ventas ahora mismo. La caja continúa en cuanto uno las acepte.",
-      );
-    } finally {
-      setLocale(before);
-    }
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi(),
+      salesWait: { reason: "bucket", checking: false, nextCheckAt: undefined },
+    });
+    await flush(el);
+    const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
+    expect(cover?.heading).toBe("El servidor se está iniciando");
+    expect(cover.querySelector("wt-icon-button")?.label).toBe("Comprobar ahora");
   });
 });
 
@@ -1417,11 +1409,7 @@ describe("the venue logo and Powered by on the sign-in", () => {
     expect(logo.shadowRoot!.querySelector(".box")!.hasAttribute("data-plate")).toBe(true);
   });
 
-  async function expectPoweredByLast(
-    el: TillLockScreen,
-    after: Element,
-    serverAbove = false,
-  ): Promise<void> {
+  async function expectPoweredByLast(el: TillLockScreen, after: Element): Promise<void> {
     const line = poweredBy(el)!;
     expect(line).not.toBeNull();
     expect(screen(el).lastElementChild).toBe(line);
@@ -1436,17 +1424,12 @@ describe("the venue logo and Powered by on the sign-in", () => {
     expect(Math.abs(centre(box) - centre(screen(el).getBoundingClientRect()))).toBeLessThanOrEqual(
       1,
     );
-    const status = query(el, "[data-server-status]")!;
-    const serverBox = status.getBoundingClientRect();
-    if (serverAbove) expect(serverBox.bottom).toBeLessThanOrEqual(above.top);
-    else expect(serverBox.top).toBeGreaterThanOrEqual(box.bottom);
   }
 
-  it("Powered by comes last in .screen, after the names and Switch device, 16 px below it, before the server status", async () => {
+  it("Powered by comes last in .screen, after the names and Switch device, 16 px below it", async () => {
     startFrom(withLogo(LIGHT));
     const { el } = await mountWithLogo({
       canChooseDevice: true,
-      serverWaiting: true,
     });
     expect(query(el, ".roster")).not.toBeNull();
     const switchDevice = query(el, "[data-switch-device]")!;
@@ -1461,7 +1444,6 @@ describe("the venue logo and Powered by on the sign-in", () => {
     startFrom(withLogo(LIGHT));
     const { el } = await mountWithLogo({
       canChooseDevice: true,
-      serverWaiting: true,
     });
     click(el, 'wt-button.operator-button[data-person="p1"]');
     await el.updateComplete;
@@ -1470,12 +1452,12 @@ describe("the venue logo and Powered by on the sign-in", () => {
     expect(pad.compareDocumentPosition(switchDevice) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    await expectPoweredByLast(el, switchDevice.closest(".switch-place")!, true);
+    await expectPoweredByLast(el, switchDevice.closest(".switch-place")!);
   });
 
   it("without dev mode, Powered by sits 16 px under the names", async () => {
     startFrom(withLogo(LIGHT));
-    const { el } = await mountWithLogo({ serverWaiting: true });
+    const { el } = await mountWithLogo({});
     await expectPoweredByLast(el, query(el, ".roster")!);
   });
 

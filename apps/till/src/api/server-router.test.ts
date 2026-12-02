@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   MAIN_SILENT_MS,
   NO_BOX_ANSWERING,
@@ -414,6 +414,81 @@ describe("ServerRouter", () => {
 describe("ServerRouter — polling, refusals and stored state", () => {
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it("backs off to thirty seconds while no box sells and goes back to five on an answer change", async () => {
+    vi.useFakeTimers();
+    const table: Record<string, Answer> = { [BOX]: "down" };
+    const fetchImpl = probeFetch(table);
+    const router = new ServerRouter({ origin: BOX, fetchImpl, storage: memoryStorage() });
+    router.start();
+    onTestFinished(() => router.stop());
+    await router.probeNow();
+    for (const [index, delay] of [5_000, 10_000, 20_000, 30_000, 30_000].entries()) {
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(fetchImpl).toHaveBeenCalledTimes(index + 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(fetchImpl).toHaveBeenCalledTimes(index + 2);
+    }
+
+    table[BOX] = {
+      acceptingSales: false,
+      term: 1,
+      standing: "serving-primary",
+      waitingFor: "bucket",
+    };
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(fetchImpl).toHaveBeenCalledTimes(7);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(fetchImpl).toHaveBeenCalledTimes(8);
+
+    // Both answers are standby with the same term and no reported wait, but the box changed roles.
+    table[BOX] = { acceptingSales: false, term: 1, standing: "serving-secondary" };
+    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+    table[BOX] = { acceptingSales: false, term: 1, standing: "sell-only" };
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(fetchImpl).toHaveBeenCalledTimes(11);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(fetchImpl).toHaveBeenCalledTimes(12);
+  });
+
+  it("resets the countdown on Check now and joins a check already in flight", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+    let release: (() => void) | undefined;
+    let rounds = 0;
+    const fetchImpl: typeof fetch = async () => {
+      if (++rounds === 3) await new Promise<void>((resolve) => (release = resolve));
+      throw new TypeError("Failed to fetch");
+    };
+    const router = new ServerRouter({ origin: BOX, fetchImpl, storage: memoryStorage() });
+    router.start();
+    onTestFinished(() => router.stop());
+    await router.probeNow();
+    expect(router.salesWait).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(5_000);
+    const now = performance.now();
+    expect(router.salesWait).toEqual({
+      reason: "unreachable",
+      checking: false,
+      nextCheckAt: now + 10_000,
+    });
+
+    const first = router.checkNow();
+    const second = router.checkNow();
+    expect(second).toBe(first);
+    expect(rounds).toBe(3);
+    expect(router.salesWait).toEqual({
+      reason: "unreachable",
+      checking: true,
+      nextCheckAt: undefined,
+    });
+    release!();
+    await first;
+    expect(router.salesWait?.nextCheckAt).toBe(now + 5_000);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(rounds).toBe(4);
+    expect(router.salesWait?.nextCheckAt).toBe(now + 15_000);
   });
 
   it.each([
@@ -1730,7 +1805,8 @@ describe("ServerRouter — the main box and the spare", () => {
       expect(r.mainSilentSince).not.toBeNull();
       table[VENUE] = { acceptingSales: true, term: 1, nodeId: "a" };
       table[A] = { acceptingSales: true, term: 1, nodeId: "a" };
-      await vi.advanceTimersByTimeAsync(10_000);
+      // Even at the capped retry interval, recovery clears the original silence.
+      await vi.advanceTimersByTimeAsync(33_000);
       expect(r.waiting).toBe(false);
       expect(r.mainSilentSince).toBeNull();
       r.stop();

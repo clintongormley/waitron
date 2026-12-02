@@ -1188,6 +1188,15 @@ export class TillApp extends LitElement {
     this.#decideReload();
   };
 
+  readonly #onSalesWait = (): void => {
+    if (this.screen !== "lock" || this.formFactor === "kds") return;
+    if (!this.router?.waiting && !this.#venueLocaleReady && this.errorKey === "boot.error") {
+      this.errorKey = undefined;
+      void this.#boot();
+    }
+    this.requestUpdate();
+  };
+
   @property({ attribute: false }) navigate: (url: string) => void = (url) => location.assign(url);
 
   @state() private mainServerRefused = false;
@@ -1279,6 +1288,7 @@ export class TillApp extends LitElement {
     this.#detach();
     this.router?.addEventListener("server-changed", this.#onServerChanged);
     this.router?.addEventListener("state-changed", this.#onServerState);
+    this.router?.addEventListener("sales-wait-changed", this.#onSalesWait);
     this.#subscribedRouter = this.router;
     this.#watchMainSilence();
   }
@@ -1290,6 +1300,7 @@ export class TillApp extends LitElement {
     this.#mainSilentTimer = undefined;
     this.#subscribedRouter?.removeEventListener("server-changed", this.#onServerChanged);
     this.#subscribedRouter?.removeEventListener("state-changed", this.#onServerState);
+    this.#subscribedRouter?.removeEventListener("sales-wait-changed", this.#onSalesWait);
     this.#subscribedRouter = undefined;
   }
 
@@ -24134,8 +24145,9 @@ export class TillApp extends LitElement {
     });
   }
 
-  #renderDiskStop() {
+  #renderDiskStop(coveringSignIn: boolean) {
     if (
+      coveringSignIn ||
       this.deviceMode ||
       this.formFactor === "kds" ||
       this.clockPage ||
@@ -24226,6 +24238,17 @@ export class TillApp extends LitElement {
       this.deviceZoneSelection?.zones.filter(({ id }) => navigation?.counterZoneIds.includes(id)) ??
       [];
     const noBoxAnswering = this.router?.noBoxAnswering ?? false;
+    const mainServerStrip = this.#mainServerStrip();
+    const salesWait =
+      this.screen === "lock" &&
+      shellFormFactor === undefined &&
+      this.formFactor !== "kds" &&
+      this.frontDoor === undefined &&
+      !this.attendancePage &&
+      !this.clockPage
+        ? this.router?.salesWait
+        : undefined;
+    const coveringSignIn = salesWait !== undefined && mainServerStrip === undefined;
     const attendanceMessage = this.attendancePage ? this.#attendanceMessage(true) : "";
     const { lateSendWindow, lateSendApproval } = this;
     const served = this.#currentServedCommand();
@@ -24275,7 +24298,7 @@ export class TillApp extends LitElement {
             )
           : nothing
       }
-      ${this.#renderPaymentsPaused()} ${this.#renderDiskStop()}
+      ${this.#renderPaymentsPaused()} ${this.#renderDiskStop(coveringSignIn)}
       <div
         class="app"
         @open-problem-report=${(event: CustomEvent<{ opener: HTMLElement }>) => {
@@ -24868,7 +24891,7 @@ export class TillApp extends LitElement {
             : nothing
         }
         <till-problem-report
-          .triggerVisible=${shellFormFactor === undefined}
+          .triggerVisible=${shellFormFactor === undefined && !coveringSignIn}
           .api=${this.operatorName !== "" ? this.api : undefined}
         ></till-problem-report>
         ${
@@ -25104,10 +25127,10 @@ export class TillApp extends LitElement {
                           .deviceId=${this.deviceId}
                           .canChooseDevice=${this.devTab || this.devDevices !== undefined}
                           .serverWaiting=${this.router?.waiting ?? false}
-                          .serverWaitingFor=${this.router?.waitingFor}
+                          .salesWait=${salesWait}
                           .noBoxAnswering=${noBoxAnswering}
-                          .mainServerSilent=${this.#mainServerStrip() !== undefined}
-                          .spareAnswering=${this.#mainServerStrip()?.spareAnswering ?? false}
+                          .mainServerSilent=${mainServerStrip !== undefined}
+                          .spareAnswering=${mainServerStrip?.spareAnswering ?? false}
                           .mainSilentSince=${this.router?.mainSilentSince ?? null}
                           .mainLastAnsweredAt=${this.router?.mainLastAnsweredAt ?? null}
                           .mainServerRefused=${this.mainServerRefused}
@@ -25120,7 +25143,7 @@ export class TillApp extends LitElement {
                           .loggedOutByOther=${this.#lockedForRefusedPerson}
                           .clockNotice=${this.pinClockNotice}
                           .notices=${this.pinNotices}
-                          @check-again=${() => void this.router?.probeNow()}
+                          @check-again=${() => void this.router?.checkNow()}
                         ></till-lock-screen>`,
                       )
         }

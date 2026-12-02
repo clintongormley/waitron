@@ -78,21 +78,19 @@ describe.each(["light", "dark"] as const)("till-lock-screen a11y (%s theme)", (t
     await expectNoA11yViolations(host);
   });
 
-  it.each([false, true])(
-    "has no violations on the server status and Check again (all boxes silent: %s)",
-    async (noBoxAnswering) => {
+  it.each(["unreachable", "waiting", "bucket"] as const)(
+    "has no violations on the %s cover with Check now",
+    async (reason) => {
       const { el, host } = await mountWidget<TillLockScreen>(
         "till-lock-screen",
-        {
-          api: stubApi(),
-          serverWaiting: true,
-          noBoxAnswering,
-        },
+        { api: stubApi(), salesWait: { reason, checking: true, nextCheckAt: undefined } },
         theme,
       );
-      await flush(el);
-      await expectNoA11yViolations(host);
-      await enterPin(el, "");
+      await vi.waitFor(() =>
+        expect(
+          el.shadowRoot!.querySelector("wt-stop-screen")?.shadowRoot?.querySelector("dialog:modal"),
+        ).toBeTruthy(),
+      );
       await expectNoA11yViolations(host);
     },
   );
