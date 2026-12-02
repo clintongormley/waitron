@@ -6,8 +6,16 @@ import type {
   BluetoothUnavailableReason,
 } from "@waitron/print-agent";
 import { Hono, type Context } from "hono";
+import { languageDetector } from "hono/language";
 import { isIP } from "node:net";
 import type { BluetoothAvailability } from "./bluetooth-availability.js";
+import { addressLabels } from "./i18n/address-label.js";
+
+const addressLanguage = languageDetector({
+  supportedLanguages: Object.keys(addressLabels),
+  order: ["header"],
+  caches: [],
+});
 
 export interface SetupDeps {
   snapshot: () => Promise<AgentSetupSnapshot>;
@@ -92,18 +100,19 @@ function layout(body: string): string {
 </html>`;
 }
 
-function formCard(deps: SetupDeps, savedUrl: string, error?: string): string {
+function formCard(deps: SetupDeps, savedUrl: string, language: string, error?: string): string {
   const name = escapeHtml(deps.defaultName);
+  const label = addressLabels[language as keyof typeof addressLabels];
   if (deps.envLocked) {
     return `<h1>Waitron print agent</h1>
 <p>This agent's box address is set by its container and cannot be changed here.</p>
-<dl><dt>Box address</dt><dd>${escapeHtml(savedUrl)}</dd></dl>`;
+<dl><dt lang="${language}">${label}</dt><dd>${escapeHtml(savedUrl)}</dd></dl>`;
   }
   return `<h1>Waitron print agent</h1>
 <p>Enter the address of the venue's box to connect this print agent.</p>
 ${error ? `<p class="error">${escapeHtml(error)}</p>` : ""}
 <form method="post" action="/setup">
-  <label for="serverUrl">Box address</label>
+  <label for="serverUrl" lang="${language}">${label}</label>
   <input id="serverUrl" name="serverUrl" type="url" placeholder="https://box.local" value="${escapeHtml(savedUrl)}" required>
   <label for="name">Name</label>
   <input id="name" name="name" type="text" value="${name}">
@@ -203,12 +212,12 @@ function bluetoothCard(bluetooth: BluetoothAvailability | undefined): string {
 <p>Bluetooth printers can't be found: ${bluetoothSentence(bluetooth.reason)}</p>`);
 }
 
-function renderRoot(deps: SetupDeps, snapshot: AgentSetupSnapshot): string {
+function renderRoot(deps: SetupDeps, snapshot: AgentSetupSnapshot, language: string): string {
   const sections: string[] = [];
   if (!snapshot.joined) {
     if (snapshot.status.phase !== "unconfigured")
       sections.push(card(connectionCard(snapshot.status)));
-    sections.push(card(formCard(deps, snapshot.config?.serverUrl ?? "")));
+    sections.push(card(formCard(deps, snapshot.config?.serverUrl ?? "", language)));
   } else {
     sections.push(card(connectionCard(snapshot.status)));
     // The spare is not lost, and a reset would make it forget its approval for nothing.
@@ -229,13 +238,14 @@ function forbidden(c: Context): Response {
 export function createSetupApp(deps: SetupDeps): Hono {
   const app = new Hono();
 
-  app.get("/", async (c) => {
+  app.get("/", addressLanguage, async (c) => {
     const snapshot = await deps.snapshot();
     if (networkRefused(snapshot, c)) return forbidden(c);
-    return c.html(renderRoot(deps, snapshot));
+    c.header("Vary", "Accept-Language");
+    return c.html(renderRoot(deps, snapshot, c.var.language));
   });
 
-  app.post("/setup", async (c) => {
+  app.post("/setup", addressLanguage, async (c) => {
     const snapshot = await deps.snapshot();
     if (networkRefused(snapshot, c)) return forbidden(c);
     if (snapshot.joined) return c.text("The print agent is already joined.", 409);
@@ -247,10 +257,17 @@ export function createSetupApp(deps: SetupDeps): Hono {
     const rawName = typeof form.name === "string" ? form.name.trim() : "";
     const origin = normaliseOrigin(rawUrl);
     if (origin === null) {
+      c.header("Vary", "Accept-Language");
       return c.html(
         layout(
-          card(formCard(deps, rawUrl, `That is not a valid http(s) address: ${rawUrl}`)) +
-            bluetoothCard(deps.bluetooth?.()),
+          card(
+            formCard(
+              deps,
+              rawUrl,
+              c.var.language,
+              `That is not a valid http(s) address: ${rawUrl}`,
+            ),
+          ) + bluetoothCard(deps.bluetooth?.()),
         ),
         400,
       );
