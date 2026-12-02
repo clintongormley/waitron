@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Measures whether a flood of customer-menu requests slows the till (A1751). Usage: run.sh <results folder>.
-# Ports start at FLOOD_MEASURE_PORT (default 18680) and use the next three.
+# Ports start at FLOOD_MEASURE_PORT (default 18680) and use the next three. Windows: quiet, flood, quiet,
+# flood, each FLOOD_MEASURE_WINDOW_S (300) after FLOOD_MEASURE_WARMUP_S (60) of the till alone, with
+# FLOOD_MEASURE_CLIENTS (64) flooding. FLOOD_MEASURE_MODE=control floods the trading port's original
+# photos instead, in one quiet and one flood window, to show the measurement can see a slowdown.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -98,27 +101,38 @@ export WAITRON_CLOUD_ORIGIN="$CLOUD_ORIGIN"
 export WAITRON_CUSTOMER_MENU_APP_DIR="$CUSTOMER_APP"
 export WAITRON_CUSTOMER_MENU_SOCKET="$CUSTOMER_SOCKET"
 
-echo "== starting the server"
-node --import tsx --import ./scripts/dev-hour-release.mjs \
-  --env-file="$WAITRON_DEV_ENV_FILE" \
-  --env-file-if-exists="$WAITRON_STATE_DIR/secrets.env" \
-  --env-file-if-exists="$WAITRON_STATE_DIR/trading.env" \
-  src/bin.ts >"$SCRATCH/server.log" 2>&1 &
-SERVER_PID=$!
-echo "server pid $SERVER_PID"
-for _ in $(seq 1 120); do
-  curl -s -o /dev/null "http://127.0.0.1:$PORT/api/till" && break
-  kill -0 "$SERVER_PID" 2>/dev/null || { tail -50 "$SCRATCH/server.log"; exit 1; }
-  sleep 1
+start_server() {
+  rm -f "$CUSTOMER_SOCKET"
+  node --import tsx --import ./scripts/dev-hour-release.mjs \
+    --env-file="$WAITRON_DEV_ENV_FILE" \
+    --env-file-if-exists="$WAITRON_STATE_DIR/secrets.env" \
+    --env-file-if-exists="$WAITRON_STATE_DIR/trading.env" \
+    src/bin.ts >>"$SCRATCH/server.log" 2>&1 &
+  SERVER_PID=$!
+  echo "server pid $SERVER_PID"
+  for _ in $(seq 1 120); do
+    curl -s -o /dev/null "http://127.0.0.1:$PORT/api/till" && return 0
+    kill -0 "$SERVER_PID" 2>/dev/null || { tail -50 "$SCRATCH/server.log"; return 1; }
+    sleep 1
+  done
+  echo "the server never answered" >&2
+  return 1
+}
+
+# Pictures are drawn once and then served from memory, so every window starts on a fresh server.
+WINDOWS="quiet-1 flood-1 quiet-2 flood-2"
+[ "${FLOOD_MEASURE_MODE:-}" = control ] && WINDOWS="quiet-1 flood-1"
+DRIVER_STATUS=0
+for name in $WINDOWS; do
+  echo "== $name: starting the server"
+  start_server || { DRIVER_STATUS=1; break; }
+  "$TSX" scripts/a1751/flood-measure.ts window "$name" "$SCRATCH/seeded.json" "$CUSTOMER_SOCKET" "$RESULTS" ||
+    DRIVER_STATUS=$?
+  stop_pid "$SERVER_PID"
+  SERVER_PID=""
+  [ "$DRIVER_STATUS" -eq 0 ] || break
 done
 
-echo "== proving the customer listener and the till picture routes"
-DRIVER_STATUS=0
-"$TSX" scripts/a1751/flood-measure.ts prove "$SCRATCH/seeded.json" "$CUSTOMER_SOCKET" ||
-  DRIVER_STATUS=$?
-
-stop_pid "$SERVER_PID"
-SERVER_PID=""
+[ "$DRIVER_STATUS" -ne 0 ] || "$TSX" scripts/a1751/flood-measure.ts report "$RESULTS" || DRIVER_STATUS=$?
 cp "$SCRATCH/server.log" "$SCRATCH/stand-in.log" "$RESULTS/" || true
-[ "$DRIVER_STATUS" -eq 0 ] || tail -30 "$SCRATCH/server.log"
 exit "$DRIVER_STATUS"
