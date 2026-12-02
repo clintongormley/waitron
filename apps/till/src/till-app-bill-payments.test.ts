@@ -4212,6 +4212,11 @@ describe("till-app: a bill that already holds money", () => {
         expect(text(settlement.shadowRoot!.querySelector('[slot="message"] p'))).toBe(
           "Could not check what is still owed on Table 4.",
         );
+        expect(
+          settlement
+            .shadowRoot!.querySelector('[slot="message"] wt-button')
+            ?.getAttribute("variant"),
+        ).toBe("secondary");
         afterPaid = true;
         await page.getByRole("button", { name: "Try again" }).click({ timeout: 2000 });
       }

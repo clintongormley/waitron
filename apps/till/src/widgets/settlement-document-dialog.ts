@@ -21,8 +21,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     ...TillTicketView.styles,
     css`
       .paid-facts {
-        margin: var(--wt-space-3);
+        margin: var(--wt-space-3) var(--wt-space-5);
         border-block-start: 1px solid var(--wt-color-border);
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-lg)) / 2);
       }
 
       .paid-facts div {
@@ -63,8 +64,26 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         font-size: var(--wt-font-size-md);
       }
 
+      .paid-receipt p.simulation-notice {
+        margin-block-end: var(--wt-space-2);
+      }
+
+      .bill-check {
+        display: grid;
+        gap: var(--wt-space-2);
+      }
+
+      .bill-check p {
+        margin: 0;
+      }
+
       .paid-delivery {
         margin: var(--wt-space-3);
+      }
+
+      .paid-delivery [data-test="retry-receipt"] {
+        inline-size: 100%;
+        margin-block-end: var(--wt-space-2);
       }
 
       .payment-slip {
@@ -184,7 +203,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     );
   }
 
-  #paidReceiptStatus(): { text: string; state?: "done" | "failed" } {
+  #paidReceiptStatus(): { text: string; state?: "done" | "failed" | "pending" } {
     if (this.receiptNeedsHandover) return { text: t("invoice.print_done") };
     const original = this.deliveries?.history.find(
       (attempt) => attempt.designation === "original" && attempt.status === "sent",
@@ -206,6 +225,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       const text = deliveryWords(current, false);
       if (text !== undefined) {
         const status = current.status;
+        if ((status === "queued" || status === "sending") && current.printerHold === null)
+          return { text, state: "pending" };
         return {
           text,
           state: status === "sent" ? "done" : status === "failed" ? "failed" : undefined,
@@ -213,8 +234,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }
     }
     if (receipt?.status === "queued" || receipt?.status === "printing")
-      return { text: t("paid.receipt_printing") };
-    if (receipt?.status === "failed") return { text: t("paid.receipt_failed"), state: "failed" };
+      return {
+        text: t(invoice ? `invoice.print_${receipt.status}` : "paid.receipt_printing"),
+        state: "pending",
+      };
+    if (receipt?.status === "failed")
+      return { text: t(invoice ? "invoice.print_failed" : "paid.receipt_failed"), state: "failed" };
     if (this.originalReceiptReadFailed || this.deliveriesReadFailed) {
       return {
         text: t(
@@ -223,7 +248,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       };
     }
     if (this.originalReceiptBusy || this.invoicePrinterLoading)
-      return { text: t("paid.delivery_loading") };
+      return { text: t("paid.delivery_loading"), state: "pending" };
     const closing = this.#closingState();
     if (closing === "no-printer") return { text: t("paid.receipt_no_printer") };
     return {
@@ -251,7 +276,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     >
       ${this.#practiceNotice()}
       ${
-        state !== "done" && (this.canPrintReceipt || this.receiptNeedsHandover)
+        state !== "done" &&
+        state !== "pending" &&
+        (this.canPrintReceipt || this.receiptNeedsHandover)
           ? html`<wt-button
               variant="link"
               class="receipt-status"
@@ -268,7 +295,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   }
 
   #deliveryScreen(heading: string) {
-    const title = t("paid.document_delivery");
+    const title = t(
+      this.result.invoiceType === "F1" ? "settlement.full_invoice" : "document.receipt",
+    );
     return html`<wt-dialog
       ${trackDialog()}
       open
@@ -362,12 +391,16 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         </dl>
         ${
           checking
-            ? html`<div slot="message"><p role="status">${t("paid.checking_bills")}</p></div>`
+            ? html`<div slot="message" class="bill-check">
+                <p role="status">${t("paid.checking_bills")}</p>
+              </div>`
             : retry === undefined
               ? nothing
-              : html`<div slot="message">
-                  <p role="alert">${fill(t("paid.bills_read_failed"), { table })}</p>
-                  <wt-button variant="link" @click=${retry}>${t("bill_pay.retry")}</wt-button>
+              : html`<div slot="message" class="bill-check">
+                  <p role="alert">
+                    ${fill(t("paid.bills_read_failed"), { table: table.replace(/ (?=\S+$)/, "\u00a0") })}
+                  </p>
+                  <wt-button variant="secondary" @click=${retry}>${t("bill_pay.retry")}</wt-button>
                 </div>`
         }
       </till-paid-screen>
@@ -395,7 +428,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             ? this.renderInvoicePrint()
             : nothing
       }
-      ${this.renderOriginalDelivery({ includeRetry: true })}
+      ${this.renderOriginalDelivery({ includeRetry: true, retryFirst: this.paidDelivery })}
       ${
         this.emailOpen && this.canPrintReceipt
           ? html`<till-invoice-email-dialog

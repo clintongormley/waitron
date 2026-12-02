@@ -813,7 +813,10 @@ export class TillTicketView extends LitElement {
     `;
   }
 
-  protected renderReceiptRetry(failedButSuperseded: boolean) {
+  protected renderReceiptRetry(
+    failedButSuperseded: boolean,
+    variant: "secondary" | "primary" = "secondary",
+  ) {
     const receiptBusy = this.originalReceiptBusy || this.deliveryBusy;
     const printerName = this.#retainedReceiptPrinterName();
     return this.canPrintReceipt &&
@@ -822,7 +825,7 @@ export class TillTicketView extends LitElement {
       !this.originalReceiptPrint.printerWithdrawn &&
       !failedButSuperseded
       ? html`<wt-button
-          variant="secondary"
+          variant=${variant}
           data-test="retry-receipt"
           size="lg"
           ?disabled=${receiptBusy}
@@ -841,7 +844,11 @@ export class TillTicketView extends LitElement {
     return deliversAsFullInvoice(this.result) && receipt?.status === "done" && !receipt.handover;
   }
 
-  protected renderOriginalDelivery({ includeRetry = false, showPrintReprint = false } = {}) {
+  protected renderOriginalDelivery({
+    includeRetry = false,
+    showPrintReprint = false,
+    retryFirst = false,
+  } = {}) {
     const attempt = this.deliveries?.current;
     const notQueued = this.originalReceiptPrint?.status === "not_queued";
     const failedReceipt = this.originalReceiptPrint?.status === "failed";
@@ -854,6 +861,9 @@ export class TillTicketView extends LitElement {
         attempt != null &&
         attempt.medium !== "receipt" &&
         (attempt.status === "queued" || attempt.status === "sending"));
+    const retry = includeRetry
+      ? this.renderReceiptRetry(failedButSuperseded, retryFirst ? "primary" : "secondary")
+      : nothing;
     const receiptBusy = this.originalReceiptBusy || this.deliveryBusy;
     const delivered =
       (notQueued && this.deliveries?.originalCompleted === true) || failedButDelivered;
@@ -918,7 +928,7 @@ export class TillTicketView extends LitElement {
                       </p>
                       ${this.originalReceiptPrint?.status === "not_queued" ? nothing : invoiceFallbackNote(this.originalReceiptPrint?.fallback)}`
               }
-              ${this.renderDelivery()}
+              ${retryFirst ? retry : nothing} ${this.renderDelivery()}
               ${
                 this.receiptNeedsHandover
                   ? html`<wt-button
@@ -941,7 +951,7 @@ export class TillTicketView extends LitElement {
                       >${t("invoice.check_print")}</wt-button
                     >`
               }
-              ${includeRetry ? this.renderReceiptRetry(failedButSuperseded) : nothing}
+              ${retryFirst ? nothing : retry}
             </section>`
           : nothing
       }

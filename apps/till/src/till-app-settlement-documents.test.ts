@@ -95,6 +95,7 @@ it("emails an F2 receipt only after Send and offers paper as a copy afterwards",
 
 it.each([
   ["done", "Receipt printed on Bar"],
+  ["queued", "Receipt printing"],
   ["failed", "Receipt could not print"],
 ] as const)(
   "shows the %s original on Paid and offers repair only when needed",
@@ -117,11 +118,14 @@ it.each([
     const chooser = documents(el)!;
     expect(chooser.shadowRoot!.querySelector("till-paid-screen")).not.toBeNull();
     expect(chooser.shadowRoot!.querySelector("[data-settlement-choice]")).toBeNull();
-    if (status === "done") {
+    if (status !== "failed") {
       const printed = page.getByText(wording, { exact: true });
       await expect.element(printed).toBeVisible();
       expect(getComputedStyle(printed.element()).fontSize).toBe("14px");
       expect(chooser.shadowRoot!.querySelector("[data-paid-delivery]")).toBeNull();
+      expect(getComputedStyle(chooser.shadowRoot!.querySelector(".paid-facts dt")!).fontSize).toBe(
+        "15px",
+      );
       return;
     }
     const deliveryAction = page.getByRole("button", {
@@ -131,8 +135,13 @@ it.each([
     expect(getComputedStyle(nativeButton).textDecorationLine).toContain("underline");
     await deliveryAction.click({ timeout: 2000 });
     await flush(el);
+    await expect.element(page.getByRole("dialog", { name: "Receipt", exact: true })).toBeVisible();
     const delivery = chooser.shadowRoot!.querySelector("[data-test=original-delivery]");
     expect(delivery).not.toBeNull();
+    const retry = delivery!.querySelector("[data-test=retry-receipt]")!;
+    const check = delivery!.querySelector("[data-test=refresh-receipt]")!;
+    expect(retry.getAttribute("variant")).toBe("primary");
+    expect(retry.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(api.printReceipt).not.toHaveBeenCalled();
   },
 );

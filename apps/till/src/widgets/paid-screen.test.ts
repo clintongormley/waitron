@@ -118,10 +118,11 @@ describe("till-paid-screen", () => {
     const el = await mount();
     const circle = getComputedStyle(tick(el));
     expect([circle.width, circle.height]).toEqual(["56px", "56px"]);
+    expect(circle.marginBlockStart).toBe("32px");
     expect(circle.backgroundColor).toBe(tokenColour(root(el), "--wt-color-success"));
     const icon = tick(el).querySelector("wt-icon")!;
     expect(icon.getAttribute("name")).toBe("check");
-    expect(getComputedStyle(icon).width).toBe("24px");
+    expect(getComputedStyle(icon).width).toBe("32px");
     expect(getComputedStyle(icon).color).toBe(tokenColour(root(el), "--wt-color-on-success"));
   });
 
@@ -273,9 +274,9 @@ describe("till-paid-screen", () => {
     const slip: PaymentSlipAction = { print: () => printed.push("slip") };
     const el = await mount({ slip });
     expect(text(slipButton(el))).toBe("Print payment slip");
-    expect(text(root(el).querySelector("[data-paid-slip-note]"))).toBe(
-      "Only if the guest asks. It prints once.",
-    );
+    const note = root(el).querySelector("[data-paid-slip-note]")!;
+    expect(text(note)).toBe("Only if the guest asks. It prints once.");
+    expect(getComputedStyle(note).fontSize).toBe("13px");
     slipButton(el)!.shadowRoot!.querySelector("button")!.click();
     expect(printed).toEqual(["slip"]);
 

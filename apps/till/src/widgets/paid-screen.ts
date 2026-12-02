@@ -52,15 +52,15 @@ export class TillPaidScreen extends LitElement {
         place-items: center;
         inline-size: calc(var(--wt-tap-min) + var(--wt-space-3));
         block-size: calc(var(--wt-tap-min) + var(--wt-space-3));
-        margin: var(--wt-space-4) auto 0;
+        margin: var(--wt-space-6) auto 0;
         border-radius: var(--wt-radius-full);
         background: var(--wt-color-success);
         color: var(--wt-color-on-success);
       }
 
       .tick wt-icon {
-        inline-size: var(--wt-space-5);
-        block-size: var(--wt-space-5);
+        inline-size: var(--wt-space-6);
+        block-size: var(--wt-space-6);
         color: inherit;
       }
 
@@ -102,7 +102,7 @@ export class TillPaidScreen extends LitElement {
 
       .slip-note {
         color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
       }
 
       .slip-printed {
