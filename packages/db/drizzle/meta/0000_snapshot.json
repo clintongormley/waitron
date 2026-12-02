@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "3b68d805-32fe-40ad-976f-40b19df7e677",
+  "id": "f845757a-83ec-4c78-aaef-9a31efc4cbc6",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -17064,6 +17064,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "carved_from": {
+          "name": "carved_from",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "set_menu_line_id": {
           "name": "set_menu_line_id",
           "type": "text",
@@ -17213,6 +17220,13 @@
           ],
           "isUnique": false
         },
+        "bill_discounts_carved_from_idx": {
+          "name": "bill_discounts_carved_from_idx",
+          "columns": [
+            "carved_from"
+          ],
+          "isUnique": false
+        },
         "bill_discounts_set_menu_line_idx": {
           "name": "bill_discounts_set_menu_line_idx",
           "columns": [
@@ -17274,6 +17288,19 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "bill_discounts_carved_from_fk": {
+          "name": "bill_discounts_carved_from_fk",
+          "tableFrom": "bill_discounts",
+          "tableTo": "working_order_lines",
+          "columnsFrom": [
+            "carved_from"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         },
         "bill_discounts_set_menu_line_fk": {
@@ -17364,6 +17391,10 @@
         "bill_discounts_target_ck": {
           "name": "bill_discounts_target_ck",
           "value": "(\"bill_discounts\".\"line_id\" is not null and \"bill_discounts\".\"working_order_id\" is null\n          and \"bill_discounts\".\"set_menu_line_id\" is null and \"bill_discounts\".\"set_menu_id\" is null and \"bill_discounts\".\"set_menu_name\" is null)\n        or (\"bill_discounts\".\"line_id\" is null and \"bill_discounts\".\"working_order_id\" is not null\n          and \"bill_discounts\".\"set_menu_line_id\" is null and \"bill_discounts\".\"set_menu_id\" is null and \"bill_discounts\".\"set_menu_name\" is null)\n        or (\"bill_discounts\".\"line_id\" is null and \"bill_discounts\".\"working_order_id\" is not null\n          and \"bill_discounts\".\"set_menu_id\" is not null and \"bill_discounts\".\"set_menu_name\" is not null)"
+        },
+        "bill_discounts_carved_from_ck": {
+          "name": "bill_discounts_carved_from_ck",
+          "value": "\"bill_discounts\".\"carved_from\" is null or (\"bill_discounts\".\"line_id\" is not null and \"bill_discounts\".\"carved_from\" <> \"bill_discounts\".\"line_id\")"
         },
         "bill_discounts_value_ck": {
           "name": "bill_discounts_value_ck",
