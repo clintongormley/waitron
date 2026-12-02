@@ -165,7 +165,10 @@ it.each(["light", "dark"] as const)(
     pointer(grip, "pointerdown", start);
     pointer(window, "pointermove", { x: start.x, y: start.y + 10 });
     await el.updateComplete;
-    for (const target of [grip, root.querySelector<HTMLElement>("[data-draft-new-course]")!]) {
+    const newCourse = root.querySelector<HTMLElement>("[data-draft-new-course]")!;
+    pointer(window, "pointermove", point(newCourse));
+    expect(newCourse.hasAttribute("dropping")).toBe(true);
+    for (const target of [grip, newCourse]) {
       expect(target.checkVisibility()).toBe(true);
       expect(target.getAttribute("aria-hidden")).toBe("true");
       expect(target.tabIndex).toBe(-1);
@@ -180,5 +183,6 @@ it.each(["light", "dark"] as const)(
     });
     await el.updateComplete;
     expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
+    await expectNoA11yViolations(host);
   },
 );
