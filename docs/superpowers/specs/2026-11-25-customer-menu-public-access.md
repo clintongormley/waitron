@@ -47,4 +47,6 @@ images. Before production, check that a venue block or a withdrawn route also st
 warm gateway cache, including cached photos. Production enablement follows the existing remote-access
 gates.
 
+2026-12-02: the flood was measured on the test box (A1751); the result is in the [customer menu design](2026-11-24-customer-menu-design.md#6-serving-it-and-protecting-the-till).
+
 [Gateway authority lifetime](../../developers/cloud-connection.md#local-remote-access-integration) · [Retired sender](https://github.com/clintongormley/waitron/pull/4266) · [Cloud hosted-copy backlog](https://github.com/waitron-io/waitron-cloud/blob/a11928c75b101bbca7b7b7eaa4b7da06c75388a1/docs/backlog/guest-menu.md)
