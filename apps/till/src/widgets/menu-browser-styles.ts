@@ -1,0 +1,107 @@
+import { css } from "lit";
+import { visuallyHiddenStyles } from "@waitron/ui";
+
+export const menuBrowserStyles = css`
+  :host {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--wt-space-4);
+    align-content: start;
+  }
+
+  /* The menu sheet's own side margin takes a count's overhang, so it sets this to 0px. */
+  .grid {
+    padding-inline-end: var(--menu-grid-end-room, calc(var(--count-outside) + var(--count-ring)));
+  }
+
+  :host([pinned-head]) [data-menu-head] {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--wt-color-bg);
+  }
+
+  /* The picker takes a line of its own, but a wrapping row still sums the two for its natural
+     width, so a screen sizing the menu from that width gives it room for both side by side. */
+  .menu-tools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--wt-space-2);
+  }
+
+  ::slotted([slot="menu-picker"]) {
+    flex: 1 0 100%;
+  }
+
+  [data-region="search"] {
+    display: flex;
+    flex: 1 1 auto;
+    gap: var(--wt-space-2);
+    align-items: center;
+    min-inline-size: 0;
+  }
+
+  [data-menu-content] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--wt-space-4);
+  }
+
+  [data-region="search"][inert],
+  [data-menu-content][inert] {
+    opacity: var(--wt-opacity-disabled);
+  }
+
+  [data-region="search"] wt-input {
+    flex: 1;
+    min-width: 0;
+    max-width: none;
+  }
+
+  section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--wt-space-2);
+  }
+
+  [data-region="results"] h2 {
+    ${visuallyHiddenStyles}
+  }
+
+  [data-region="results"] h3 {
+    margin: 0;
+    font-size: var(--wt-font-size-sm);
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  section[data-menu] + section[data-menu] {
+    padding-block-start: var(--wt-space-2);
+    border-block-start: 1px solid var(--wt-color-border);
+  }
+
+  .empty {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+
+  .empty {
+    margin: 0;
+  }
+
+  .notice {
+    margin: 0;
+    padding: var(--wt-space-2) var(--wt-space-3);
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-md);
+    background: var(--wt-color-surface-raised);
+    color: var(--wt-color-text);
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  .weigh {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    background: var(--wt-color-bg);
+  }
+`;
