@@ -171,10 +171,10 @@ import {
 import {
   billLabel,
   billLabelInText,
-  billClosable,
   billName,
   billNumberLabel,
   canCloseRefundedZeroBill,
+  emptyOpenBill,
   finishBlocker,
   overpaidOf,
   owing,
@@ -6634,8 +6634,9 @@ export class TillTableOrderScreen extends LitElement {
     const verb = (name: ActionVerb, key: StringKey) =>
       action(name, key, () => this.#chooseVerb(name));
     const { invoice, receipt, cancelCredit, reopen } = this.#billDocumentItems(shown);
-    const empty = billClosable(shown, this.lines.length, this.#draftStore?.lines.length ?? 0);
-    // Closing never frees the table, so on the party's only bill it would leave nothing to show.
+    const empty = emptyOpenBill(shown, this.lines.length, this.#draftStore?.lines.length ?? 0);
+    // Closing never frees the table, so the party's only bill is not offered; the server refuses it
+    // too (`bill.last_bill`, apps/server/src/bill-close.ts).
     const closable = empty && this.#shownBills().length > 1;
     const rows: (TemplateResult | typeof nothing)[] = [
       this.#printBillOffered(shown)

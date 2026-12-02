@@ -153,7 +153,7 @@ export function paidInPart(bill: { status?: PartyBill["status"]; hasPayments: bo
 }
 
 /** An open bill with nothing on it: a zero total, no dish sent or waiting to send, and nothing paid. */
-export function billClosable(bill: PartyBill, sentLines: number, draftLines: number): boolean {
+export function emptyOpenBill(bill: PartyBill, sentLines: number, draftLines: number): boolean {
   return (
     bill.status === "open" &&
     !bill.hasPayments &&

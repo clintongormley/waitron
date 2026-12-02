@@ -695,6 +695,51 @@ describe("Table and bill actions", () => {
     }
   });
 
+  it("on a short window the shared sheet scrolls whole rows under a heading that stays in view", async () => {
+    const rowsOf = (el: TillTableOrderScreen) => [
+      ...menu(el).querySelectorAll<HTMLElement>("[data-table-menu-bill] > button"),
+    ];
+    try {
+      const { el } = await inWideShell(1024, 768, {
+        lines: [line],
+        orderId: "wo-2",
+        party: twoTables,
+        bills,
+        tables: twoTables.tableIds.map((id) => table(id, twoTables)),
+      });
+      const sheet = menu(el);
+      await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
+      const rows = rowsOf(el);
+      expect(rows.length).toBeGreaterThanOrEqual(6);
+      const tall = Math.round(rows[0]!.getBoundingClientRect().height);
+
+      await page.viewport(1024, 300);
+      await resized(el);
+      const panel = sheet.shadowRoot!.querySelector('[part="sheet"]')!;
+      const heading = panel.querySelector("h2")!;
+      const last = rows.at(-1)!;
+      await Promise.all(sheet.shadowRoot!.getAnimations().map((running) => running.finished));
+      await expect
+        .poll(() => last.getBoundingClientRect().bottom)
+        .toBeGreaterThan(panel.getBoundingClientRect().bottom);
+      expect(rows.map((row) => Math.round(row.getBoundingClientRect().height))).toEqual(
+        rows.map(() => tall),
+      );
+      const headingTop = heading.getBoundingClientRect().top;
+
+      last.scrollIntoView({ block: "end" });
+
+      await expect.poll(() => last.getBoundingClientRect().bottom).toBeLessThanOrEqual(300);
+      expect(last.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        heading.getBoundingClientRect().bottom,
+      );
+      expect(heading.getBoundingClientRect().top).toBeCloseTo(headingTop);
+      expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
   it("heads the bill's actions with Pay's figure, its unsent dishes counted", async () => {
     const draftStore = new DraftStore();
     draftStore.appendLines([{ product: beer, quantity: "2" }]);
@@ -1570,48 +1615,12 @@ describe("A1760: Close this bill on an empty bill", () => {
     expect(billActionsOf(el).items.at(-1)).toBe("Cerrar esta cuenta");
   });
 
-  it("on a short window the shared sheet scrolls whole rows under a heading that stays in view", async () => {
-    const rowsOf = (el: TillTableOrderScreen) => [
-      ...menu(el).querySelectorAll<HTMLElement>("[data-table-menu-bill] > button"),
-    ];
-    try {
-      const { el } = await inWideShell(1024, 768, {
-        lines: [line],
-        orderId: "wo-2",
-        party: twoTables,
-        bills,
-        tables: twoTables.tableIds.map((id) => table(id, twoTables)),
-      });
-      const sheet = menu(el);
-      await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
-      const rows = rowsOf(el);
-      expect(rows.length).toBeGreaterThanOrEqual(6);
-      const tall = Math.round(rows[0]!.getBoundingClientRect().height);
+  it("Close this bill sends nothing while the screen is busy", async () => {
+    const el = await mountScreen({ bills: [other, empty], lines: [], busy: true });
+    const closes = capture(el, "close-bill");
 
-      await page.viewport(1024, 300);
-      await resized(el);
-      const panel = sheet.shadowRoot!.querySelector('[part="sheet"]')!;
-      const heading = panel.querySelector("h2")!;
-      const last = rows.at(-1)!;
-      await Promise.all(sheet.shadowRoot!.getAnimations().map((running) => running.finished));
-      await expect
-        .poll(() => last.getBoundingClientRect().bottom)
-        .toBeGreaterThan(panel.getBoundingClientRect().bottom);
-      expect(rows.map((row) => Math.round(row.getBoundingClientRect().height))).toEqual(
-        rows.map(() => tall),
-      );
-      const headingTop = heading.getBoundingClientRect().top;
+    item(el, '[data-action="close-bill"]')!.click();
 
-      last.scrollIntoView({ block: "end" });
-
-      await expect.poll(() => last.getBoundingClientRect().bottom).toBeLessThanOrEqual(300);
-      expect(last.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-        heading.getBoundingClientRect().bottom,
-      );
-      expect(heading.getBoundingClientRect().top).toBeCloseTo(headingTop);
-      expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
-    } finally {
-      await page.viewport(1280, 900);
-    }
+    expect(closes).toEqual([]);
   });
 });
