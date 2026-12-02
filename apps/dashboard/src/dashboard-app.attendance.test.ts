@@ -115,7 +115,9 @@ it.each([
 );
 it("lets a manager open their own hours as a separate page from Team", async () => {
   const { el, requests } = await mount(["workforce"], [], "manager");
-  const link = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-my-hours]");
+  const link = el.shadowRoot!.querySelector<HTMLElement>(
+    "#nav-group-panel-team [data-test=nav-my-hours]",
+  );
   expect(link?.textContent?.trim()).toBe("My hours");
   const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
   if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);

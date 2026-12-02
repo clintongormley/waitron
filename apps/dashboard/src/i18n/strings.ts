@@ -325,7 +325,7 @@ export const en = {
   "attendance.loading": "Reading attendance…",
   "attendance.details": "Details",
   "attendance.propose": "Propose a time change",
-  "attendance.self_change": "To change your own hours, use My Schedule → Hours.",
+  "attendance.self_change": "To change your own hours, open My hours.",
 
   "clock.in": "Clock in",
   "clock.out": "Clock out",
@@ -5536,7 +5536,7 @@ export const es: Record<StringKey, string> = {
   "attendance.loading": "Consultando las horas…",
   "attendance.details": "Detalles",
   "attendance.propose": "Proponer un cambio de horas",
-  "attendance.self_change": "Para corregir tus horas, abre Mi horario → Horas.",
+  "attendance.self_change": "Para corregir tus horas, abre Mis horas.",
 
   "clock.in": "Entrada",
   "clock.out": "Salida",
