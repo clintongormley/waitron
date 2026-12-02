@@ -1038,7 +1038,7 @@ export class TillShell extends LitElement {
     >`;
   }
 
-  #counterLogo(): TemplateResult | typeof nothing {
+  #counterLogo(hasOwnHeader = false): TemplateResult | typeof nothing {
     const state = this.#venueLogo.state;
     if (state.kind !== "logo") return nothing;
     const { logo } = state;
@@ -1048,7 +1048,7 @@ export class TillShell extends LitElement {
       light=${logo.light}
       dark=${logo.dark ?? nothing}
       alt=${this.legalName}
-      ?data-room=${this.counterLogoRoom}
+      ?data-room=${hasOwnHeader || this.counterLogoRoom}
       @wt-logo-error=${() => reportVenueLogoFailure(logo)}
       @wt-logo-load=${() => reportVenueLogoLoaded(logo)}
     ></wt-venue-logo>`;
@@ -1637,13 +1637,18 @@ export class TillShell extends LitElement {
               !this.isNarrowFloor || current || !bottomFloor.coversDraft(tableId),
           )
         : [];
-    const brandAbove = counterFooter || (bottomFloor !== null && !this.narrowFloor);
+    const brand =
+      counterFooter && this.formFactor === "till"
+        ? this.#counterLogo(true)
+        : bottomFloor !== null && !this.narrowFloor
+          ? this.#brandMark()
+          : nothing;
     return html`
       <div class="shell">
         ${
-          brandAbove || shortcuts.length
+          brand !== nothing || shortcuts.length
             ? html`<header class="head">
-                ${brandAbove ? this.#brandMark() : nothing}
+                ${brand}
                 ${shortcuts.length ? this.#primaryTabs([], undefined, false, "", shortcuts) : nothing}
               </header>`
             : nothing

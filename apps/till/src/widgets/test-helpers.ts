@@ -816,6 +816,7 @@ export async function floorRoomControls(floor: TillFloorScreen): Promise<HTMLEle
   render(
     floor.footerControls({
       choose: () => undefined,
+      chooseLabel: "Choose zones",
       counters: [],
       kitchen: [],
       openCounter: () => undefined,

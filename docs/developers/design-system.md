@@ -7216,13 +7216,13 @@ including one with an empty canvas list. No earlier canvas settings are carried 
 Real-Chromium cases in `till-app-boot-and-counter.test.ts`, the shell suites
 and `till-app-kitchen-note.test.ts` cover the fixed mounts, fallback navigation and note drafts.
 
-**Choose zones for this phone** in the Floor or Counter zone chooser lets staff choose which
-permitted zones the device shows and where it starts. These choices stay with the device and profile
+**Choose zones for this phone** on a handheld or **Choose zones for this device** on a till lets
+staff choose which permitted zones the device shows and where it starts. These choices stay with the device and profile
 across operators and restarts. A display choice grants no permission.
 
 Floor and Counter share the chooser and **More** at the bottom at every width. Floor also has a
-**Map** or **List** switch when a single room is selected. Counter has its venue mark above the
-orders, with the current counter named in the zone chooser. The chooser lists the shown rooms and
+**Map** or **List** switch when a single room is selected. A till on Counter shows its venue logo
+above the orders when one is set. The current counter is named in the zone chooser, which lists the shown rooms and
 counters, marks the active zone and lets staff switch to **All zones**. At a shell width of 800 CSS
 px, the chooser takes about 340 px at the start of the bar and the other buttons stay at the end.
 An urgent job in another zone can appear above the bar. A handheld opens on its **Opens first**

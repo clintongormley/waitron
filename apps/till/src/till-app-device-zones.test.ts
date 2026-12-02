@@ -1460,7 +1460,7 @@ it("opens Equipment from Counter More and device zones from its chooser", async 
   expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
   await userEvent.keyboard("{Escape}");
   await openZoneChooser(el);
-  await page.getByRole("menuitem", { name: t("floor.choose_zones"), exact: true }).click();
+  await page.getByRole("menuitem", { name: "Choose zones for this device", exact: true }).click();
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("till-device-zones-dialog")).not.toBeNull(),
   );
@@ -2238,6 +2238,12 @@ describe("a handheld's zones", () => {
     const { el } = await mount(selection(["bar", "room", "garden"], "bar", false));
     expect(await floorZoneIds(el)).toEqual(["room", "garden"]);
     expect(counter(el)).toBeNull();
+  });
+
+  it("keeps the till's starting room when two rooms have the same display order", async () => {
+    const chosen = selection(["garden", "room"], "garden", false);
+    const { el } = await mount({ ...chosen, zones: [zones[3]!, zones[2]!] });
+    expect(await activeTab(el)).toBe("garden");
   });
 
   it("offers a till's selected rooms from Counter before the first Floor read", async () => {

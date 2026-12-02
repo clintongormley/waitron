@@ -1306,7 +1306,8 @@ Para elegir qué zonas muestra este dispositivo, consulta
 
 Un dispositivo muestra todas las zonas que permite su perfil. Si solo atiendes la terraza, las demás
 zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cuál se abre.
-En **Sala** o **Mostrador**, toca el nombre de la zona abajo y elige **Elegir zonas para este móvil**.
+En **Sala** o **Mostrador**, toca el nombre de la zona abajo y elige **Elegir zonas para este móvil**
+o **Elegir zonas para este dispositivo**.
 En las demás pantallas, abre **Más** (☰) y elige **Zonas en este dispositivo** en **Ajustes**.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil

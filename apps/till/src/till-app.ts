@@ -23508,6 +23508,10 @@ export class TillApp extends LitElement {
         : (this.deviceZoneSelection?.zones.filter(({ id }) =>
             navigation?.counterZoneIds.includes(id),
           ) ?? []);
+      const startingZoneId =
+        this.formFactor === "till"
+          ? this.deviceZoneSelection?.startingZoneId
+          : navigation?.startingZoneId;
       return html`<till-floor-screen
         .counterReady=${counterReadyZones(counters, this.counterWaiting)}
         .incomingTransfers=${transfers ?? []}
@@ -23524,8 +23528,9 @@ export class TillApp extends LitElement {
         }
         .selectedZoneId=${
           this.#floorReturnZone() === undefined &&
-          navigation?.floorZoneIds.includes(navigation.startingZoneId ?? "")
-            ? (navigation.startingZoneId ?? undefined)
+          startingZoneId != null &&
+          navigation?.floorZoneIds.includes(startingZoneId)
+            ? startingZoneId
             : undefined
         }
         .tables=${signingIn ? [] : this.tables}

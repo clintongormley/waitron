@@ -1533,18 +1533,22 @@ describe("A841 the till follows the theme in use", () => {
       });
       await flush(el);
       await signIn(el);
-      const bar = () => shell(el).shadowRoot!.querySelector(".head")!;
-      await vi.waitFor(() => expect(bar().querySelector(":scope > .brand")).not.toBeNull());
-      expect(bar().querySelector("wt-venue-logo")).toBeNull();
+      const root = shell(el).shadowRoot!;
+      expect(root.querySelector("[data-floor-bar]")).not.toBeNull();
+      expect(root.querySelector(".head wt-venue-logo")).toBeNull();
+      expect(root.querySelector(".head .brand")).toBeNull();
       const light = png(120, 40);
       themeAnswer = { ...FIXTURE_ANSWER, hash: "h2", logo: { light, dark: null } };
       api.menuState.mockImplementation(async () => state("v1", "lf-1", "s2"));
       await poll(el);
-      await vi.waitFor(() =>
-        expect(bar().querySelector("wt-venue-logo")?.getAttribute("light")).toBe(light),
-      );
-      expect(bar().querySelector("wt-venue-logo")!.getAttribute("alt")).toBe("Bar Pepe");
-      expect(bar().querySelector(":scope > .brand")).toBeNull();
+      await vi.waitFor(() => {
+        const logo = root.querySelector(".head wt-venue-logo");
+        expect(logo?.getAttribute("light")).toBe(light);
+        expect(logo?.getAttribute("alt")).toBe("Bar Pepe");
+        expect(logo?.getBoundingClientRect().width).toBeGreaterThan(0);
+        expect(getComputedStyle(logo!).visibility).toBe("visible");
+      });
+      expect(root.querySelector(".head .brand")).toBeNull();
       expect(themeFetch).toHaveBeenCalledTimes(2);
     } finally {
       await page.viewport(before.width, before.height);

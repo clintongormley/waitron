@@ -482,6 +482,7 @@ export interface FloorKitchenRow {
 
 export interface FloorChooserActions {
   choose: () => void;
+  chooseLabel: string;
   counters: readonly { id: string; name: string; words?: string }[];
   openCounter: (zoneId: string) => void;
   kitchen: readonly FloorKitchenRow[];
@@ -516,6 +517,9 @@ export function floorControls(
   const ready = floor?.counterReady ?? context?.ready ?? [];
   const actions: FloorChooserActions = {
     choose: () => emit("open-device-zones"),
+    chooseLabel: t(
+      shell.formFactor === "till" ? "floor.choose_device_zones" : "floor.choose_zones",
+    ),
     counters: shell.showCounter
       ? shell.counterZones.map((zone) => ready.find(({ id }) => id === zone.id) ?? zone)
       : [],
@@ -635,7 +639,7 @@ export function floorZoneControls(
     pending?: ReturnType<typeof pendingFloorControls>;
     layout?: FloorMenuLayer;
   },
-  { choose, counters, openCounter, kitchen, openKitchen }: FloorChooserActions,
+  { choose, chooseLabel, counters, openCounter, kitchen, openKitchen }: FloorChooserActions,
 ) {
   const name = allZones
     ? t("floor.all_zones")
@@ -742,7 +746,7 @@ export function floorZoneControls(
                 data-open-device-zones
                 @click=${choose}
               >
-                <wt-menu-row label=${t("floor.choose_zones")} chevron></wt-menu-row>
+                <wt-menu-row label=${chooseLabel} chevron></wt-menu-row>
               </button>
             </div>
           `,

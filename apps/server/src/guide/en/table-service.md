@@ -1218,7 +1218,8 @@ To choose which zones this device shows, see
 
 A device shows every zone its profile allows. If you only work the terrace, the other zones get in
 the way, so you can choose which zones this device shows and which one it opens on.
-On **Floor** or **Counter**, tap the current zone at the bottom, then **Choose zones for this phone**. On other screens,
+On **Floor** or **Counter**, tap the current zone at the bottom, then **Choose zones for this phone**
+or **Choose zones for this device**. On other screens,
 open **More** (☰), then choose **Zones on this device** under **Settings**. Tick **Show** for each
 zone you want, choose the one that **Opens first**, and tap **Save**. Your choice takes priority
 over the profile's starting zone. With neither set, you open on **Floor** if there are table zones,

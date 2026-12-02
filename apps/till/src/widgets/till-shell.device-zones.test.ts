@@ -62,6 +62,19 @@ it("opens the counter's checked zone list in the bottom bar and emits one select
   expect(menu!.textContent).toContain("Shop");
 });
 
+it("keeps Counter's navigation in the bottom bar on a handheld", async () => {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    formFactor: "phone-portrait",
+    activeScreen: "counter",
+    operatorName: "Ana",
+    counterZones: [{ id: "bar", name: "Bar" }],
+    selectedCounterZoneId: "bar",
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-floor-bar] [data-floor-zone-chooser]")).not.toBeNull();
+  expect(root.querySelector("header.head")).toBeNull();
+});
+
 it("keeps Pass visible without a scroll hint when Transfers moves to More", async () => {
   const { innerWidth: width, innerHeight: height } = window;
   await page.viewport(320, 844);
