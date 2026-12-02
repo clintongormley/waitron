@@ -425,7 +425,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       invoice: { name: "Acme SL", delivery: null, receiptAllowed: false },
     });
     await firstPaid(invoiced.el, invoiced.quotes);
-    expect(paid(invoiced.el)!.receiptLine).toBe("On the bill's full invoice at the end");
+    expect(paid(invoiced.el)!.receiptLine).toBe("Full invoice at the end, with the bill");
   });
 
   it("on a till, Paid and the guest's row show what the reader captured, and Next is the bill's next share", async () => {
