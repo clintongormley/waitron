@@ -51,6 +51,27 @@ async function stopAndDialog() {
 
 const nativeOf = (el: HTMLElement) => el.shadowRoot!.querySelector("dialog")!;
 
+test("puts a second stop screen above the first until it closes", async () => {
+  const host = await mount(
+    '<div><wt-stop-screen id="offline" heading="Connection lost"></wt-stop-screen><wt-stop-screen id="disk" heading="Disk full"></wt-stop-screen></div>',
+  );
+  const first = host.querySelector<WtStopScreen>("#offline")!;
+  const second = host.querySelector<WtStopScreen>("#disk")!;
+  first.open = true;
+  await first.updateComplete;
+  second.open = true;
+  await second.updateComplete;
+  expect(nativeOf(first).matches(":modal")).toBe(true);
+  expect(nativeOf(second).matches(":modal")).toBe(true);
+  expect(underModal(first)).toBe(true);
+  expect(underModal(second)).toBe(false);
+
+  second.open = false;
+  await second.updateComplete;
+  expect(nativeOf(first).matches(":modal")).toBe(true);
+  expect(underModal(first)).toBe(false);
+});
+
 test("Escape leaves the stop screen open", async () => {
   const { stop } = await stopAndDialog();
   stop.open = true;

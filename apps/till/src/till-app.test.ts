@@ -18370,7 +18370,7 @@ describe("till-app follows a server move", () => {
     await vi.waitFor(() => expect(root.querySelector(".roster")?.textContent).toContain("Ana"));
   });
 
-  it("switches between a cached disk-full notice and the outage cover without a dialog error", async () => {
+  it("restores the cached disk-full warning when a box takes sales again", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     onTestFinished(() => void vi.useRealTimers());
     const answers: Record<string, object> = {};
