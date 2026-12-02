@@ -263,8 +263,9 @@ export async function saveHeldOrderIn(
  * {@link applyLineEdits} states; an absent optional field of `patch` keeps the line's own.
  * The same change goes to every dish of the observed Sent row, and a raised total
  * is added to the line itself. A line number the order does not hold is `tab.line_not_found`, and
- * an extras line, which follows its dish, `management.request_invalid`. Answers the order's
- * revision after the edit.
+ * an extras line, which follows its dish, `management.request_invalid`. With `kitchenAgreed`, a
+ * bill holding money is refused `bill.payments_received` before the line is read. Answers the
+ * order's revision after the edit.
  */
 export async function updateOrderLine(
   tx: Transaction,
