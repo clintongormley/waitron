@@ -7,7 +7,7 @@ import {
   sales,
   type Transaction,
 } from "@waitron/db";
-import { formatInvoiceNumber } from "@waitron/core";
+import { formatInvoiceNumber, receiptGrosses } from "@waitron/core";
 import type { FiscalBackend } from "@waitron/fiscal";
 import {
   AppError,
@@ -41,7 +41,6 @@ import {
   type GrossOrder,
   type OrderLineIdentity,
 } from "./stored-order-lines.js";
-import { receiptGrosses } from "./filed-grosses.js";
 import "./errors.js";
 
 /**

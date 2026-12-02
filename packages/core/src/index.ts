@@ -1,6 +1,7 @@
 // The entire public surface of @waitron/core. Re-exports only — no logic here.
 export { formatInvoiceNumber, recordSale } from "./record-sale.js";
 export { restate, sameFigures } from "./restatement-figures.js";
+export { receiptGrosses } from "./filed-grosses.js";
 export type { RecordSaleInput, RecordSaleLine, RecordSaleTender } from "./record-sale.js";
 export { refuseOverSimplifiedLimit } from "./simplified-limit.js";
 export { settleSale } from "./settle-sale.js";

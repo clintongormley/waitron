@@ -623,6 +623,24 @@ describe("readRestatedInvoice", () => {
     });
   });
 
+  it("is never stored taking more off a line than it has, so every restatement filed reads back", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const [beer] = await linesOf(invoice);
+    const offBeer = (base: string, gross: string) =>
+      goodwill(invoice, `-${gross}`, [
+        line(1, "Beer", "-1", base, "10.00", `-${base}`, `-${gross}`, {
+          correctsLineId: beer!.id,
+        }),
+      ]);
+    await expect(offBeer("3.64", "4.00")).rejects.toMatchObject({
+      code: "sale.correction_amount_invalid",
+    });
+    const correctives = await v.db.select().from(sales).where(eq(sales.correctsSaleId, invoice));
+    expect(correctives).toEqual([]);
+    const restated = await offBeer("2.73", "3.00");
+    expect(shown(await read(restated)).rows.map((row) => row.discount)).toEqual(["3.00", "0.00"]);
+  });
+
   it("refuses sale.correction_history_unusable when the stored history does not come to the version's restated total", async () => {
     const invoice = await issue(BEER_AND_CHIPS, "9.00");
     // A restatement claiming 6.00 with no line taking anything off the 9.00 invoice.
