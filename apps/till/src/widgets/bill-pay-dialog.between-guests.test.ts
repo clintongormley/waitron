@@ -244,6 +244,26 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
     expect(paid(el)?.receiptLine).toBe("Own receipt sent to Bar");
   });
 
+  it("offers no Pay the rest when another card holds the rest of the bill", async () => {
+    const { el, quotes } = await started(true);
+    await takeAmount(el, quotes);
+    expect(paid(el)?.heading).toBe("Paid");
+    const balance = el.balance!;
+    el.balance = {
+      ...balance,
+      reserved: "53.30",
+      outstanding: "0.00",
+      payments: [
+        ...balance.payments,
+        payment("p2", "53.30", { state: "pending", receivedAt: null }),
+      ],
+    };
+    await settle(el);
+
+    expect(paid(el)).toBeNull();
+    expect(root(el).querySelector("[data-pay-next]")).toBeNull();
+  });
+
   it("keeps the existing result when the answer points to a different payment", async () => {
     const { el, quotes } = await started(true);
     await takeAmount(el, quotes, "other-payment");

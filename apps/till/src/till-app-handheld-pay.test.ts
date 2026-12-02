@@ -3794,7 +3794,6 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await tick(el);
 
     expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
-    expect(dialog(el)!.taken?.paymentId).toBe(own.id);
     expect(paidScreen(el)!.sentence).toBe(t("paid.by_card").replace("{amount}", money("40.00")));
     expect(text(inDialog(el, "[data-pay-next]"))).toBe(
       t("split_equally.next_guest")
@@ -3803,6 +3802,35 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     );
     await tick(el, 3);
     expect(reads()).toBe(1);
+  });
+
+  it("opens Paid for An amount only after the reader payment is confirmed on a reread", async () => {
+    const getBillBalance = vi.fn(async () => balanceOf());
+    const { el } = await mountApp(
+      onPhone({
+        getBillBalance,
+        previewBillPayment: vi.fn().mockResolvedValue(share),
+        takeBillPayment: vi.fn().mockResolvedValue({
+          ...takenOf({ ...own, state: "pending" }, { reserved: "40.00", outstanding: "80.00" }),
+          outcome: "timeout",
+        }),
+      }),
+    );
+    await pressPaySheet(el, await openPhoneTable(el));
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "40");
+    const charge = await readyBillCharge(el);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    await userEvent.click(charge);
+    await vi.waitFor(() => expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull());
+    expect(paidScreen(el)).toBeNull();
+
+    getBillBalance.mockResolvedValue(ownIs("received"));
+    await tick(el);
+
+    expect(dialog(el)!.taken?.paymentId).toBe(own.id);
+    expect(paidScreen(el)?.heading).toBe(t("paid.title"));
+    expect(text(inDialog(el, "[data-pay-next]"))).toBe(`Pay the rest · ${money("80.00")}`);
   });
 
   it.each(["declined", "failed"] as const)(
