@@ -78,6 +78,7 @@ it("a 500 ms hold on a new row selects it: one selected, ticked and light blue, 
   const { el, draft } = await open();
   const before = [...draft.lines];
   expect(header(el).open).toBe(false);
+  expect(el.shadowRoot!.querySelector("till-table-warning-band")).not.toBeNull();
   const target = rowButton(el, 0);
   await hold(target);
   await el.updateComplete;
@@ -91,6 +92,7 @@ it("a 500 ms hold on a new row selects it: one selected, ticked and light blue, 
   );
   expect(el.shadowRoot!.querySelector("[data-order-top-bar]")).toBeNull();
   expect(el.shadowRoot!.querySelector(".head-actions")).toBeNull();
+  expect(el.shadowRoot!.querySelector("till-table-warning-band")).toBeNull();
   const at = point(q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
   pointer(window, "pointermove", at);
   await el.updateComplete;
