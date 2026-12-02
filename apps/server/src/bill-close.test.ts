@@ -10,6 +10,7 @@ import { readCancellationContext } from "./line-cancel-context.js";
 import { saveDraft } from "./order-drafts.js";
 import { TradingAdmission } from "./trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { placeGroups } from "./testing/group-submit-fixture.js";
 import { parkOrder } from "./working-order-open.js";
 import {
   billWith,
@@ -20,6 +21,7 @@ import {
 } from "./testing/adjustment-venue.js";
 import { cashPayment, send } from "./testing/bill-venue.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
+import { observedClosingBody } from "./testing/party-close-fixture.js";
 
 let venue: AdjustmentVenue;
 
@@ -68,9 +70,32 @@ async function removeEveryDish(p: Bill): Promise<void> {
   expect(await rowsOf(venue, p.billId)).toEqual([]);
 }
 
-async function emptiedBill(): Promise<Bill> {
+/** A new, empty bill opened on the party beside the bills it holds; answers its id. */
+async function openBill(partyId: string): Promise<string> {
+  const opened = await send(
+    venue.app,
+    venue.cookie.staff,
+    "POST",
+    `/api/parties/${partyId}/bills`,
+    {
+      expectedPartyRevision: (await partyOf(partyId)).revision,
+    },
+  );
+  expect(opened.status, JSON.stringify(opened.json)).toBe(200);
+  return (opened.json as { billId: string }).billId;
+}
+
+/** The party's only bill, its dishes removed. */
+async function onlyEmptiedBill(): Promise<Bill> {
   const p = await billWith(venue, [{ name: "Water" }]);
   await removeEveryDish(p);
+  return p;
+}
+
+/** An emptied bill beside another open bill of its party. */
+async function emptiedBill(): Promise<Bill> {
+  const p = await onlyEmptiedBill();
+  await openBill(p.partyId);
   return p;
 }
 
@@ -129,56 +154,93 @@ describe("POST /api/bills/:id/close", () => {
     expect(fiscalRows()).toEqual(filedBefore);
   });
 
-  it("closes the party's only bill without finishing the table", async () => {
-    const p = await emptiedBill();
+  it("refuses the party's only bill, leaving it open and the party seated", async () => {
+    const p = await onlyEmptiedBill();
     const filedBefore = fiscalRows();
+    const revisionBefore = (await partyOf(p.partyId)).revision;
 
     const answer = await close(p.billId, await closeBody(p));
 
-    expect(answer.json).toEqual({ state: "bill_closed" });
-    expect((await billOf(p.billId)).status).toBe("abandoned");
-    expect((await partyOf(p.partyId)).state).toBe("open");
+    expect(answer.status).toBe(409);
+    expect(answer.json).toMatchObject({
+      code: "bill.last_bill",
+      params: { workingOrderId: p.billId },
+    });
+    expect((await billOf(p.billId)).status).toBe("open");
+    const party = await partyOf(p.partyId);
+    expect(party.state).toBe("open");
+    expect(party.revision).toBe(revisionBefore);
     expect(fiscalRows()).toEqual(filedBefore);
   });
 
-  it("leaves the party seated on the floor after its only bill closes: a new bill can be opened, and Finish table frees the table", async () => {
+  it("refuses a bill whose only other bill was closed, as the till shows it alone", async () => {
     const p = await emptiedBill();
-    await close(p.billId, await closeBody(p));
-    const seatedRow = async () => {
-      const floor = await send(venue.app, venue.cookie.staff, "GET", "/api/tables/state");
-      expect(floor.status).toBe(200);
-      return (floor.json as { party: { id: string; openingBillId: string | null } | null }[]).find(
-        (row) => row.party?.id === p.partyId,
-      );
-    };
+    const other = (await venue.db.select().from(workingOrders)).find(
+      (bill) => bill.partyId === p.partyId && bill.id !== p.billId,
+    )!;
+    const first = await close(other.id, {
+      ...(await closeBody(p)),
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, other.id))],
+    });
+    expect(first.json).toEqual({ state: "bill_closed" });
 
-    expect((await seatedRow())?.party?.openingBillId).toBeNull();
-    const opened = await send(
-      venue.app,
-      venue.cookie.staff,
-      "POST",
-      `/api/parties/${p.partyId}/bills`,
-      { expectedPartyRevision: (await partyOf(p.partyId)).revision },
-    );
-    expect(opened.status, JSON.stringify(opened.json)).toBe(200);
-    const { billId } = opened.json as { billId: string };
-    expect((await seatedRow())?.party?.openingBillId).toBe(billId);
+    const answer = await close(p.billId, await closeBody(p));
 
-    const finished = await send(
-      venue.app,
-      venue.cookie.staff,
-      "POST",
-      `/api/parties/${p.partyId}/finish`,
-      {
-        expectedPartyRevision: (await partyOf(p.partyId)).revision,
-        expectedEdits: [
-          await inTx(venue, (tx) => readBillEditState(tx, p.billId)),
-          await inTx(venue, (tx) => readBillEditState(tx, billId)),
-        ],
-      },
+    expect(answer.json).toMatchObject({
+      code: "bill.last_bill",
+      params: { workingOrderId: p.billId },
+    });
+    expect((await billOf(p.billId)).status).toBe("open");
+    expect((await partyOf(p.partyId)).state).toBe("open");
+  });
+
+  it("closes an empty bill beside a paid one, leaving the party seated", async () => {
+    const paid = await billWith(venue, [{ name: "Water" }]);
+    const billId = await openBill(paid.partyId);
+    const settled = await cashPayment(venue, venue.cookie.staff, paid.billId, "20.00");
+    expect(settled.status, JSON.stringify(settled.json)).toBe(200);
+    expect((await billOf(paid.billId)).status).toBe("settled");
+    const p = { partyId: paid.partyId, billId };
+
+    const answer = await close(billId, await closeBody(p));
+
+    expect(answer.json).toEqual({ state: "bill_closed" });
+    expect((await billOf(billId)).status).toBe("abandoned");
+    expect((await partyOf(p.partyId)).state).toBe("open");
+  });
+
+  it("closes an empty bill beside one the guests left unpaid, leaving the party seated", async () => {
+    const left = await billWith(venue, [{ name: "Water" }]);
+    const billId = await openBill(left.partyId);
+    // A dish on the second bill keeps the party seated when the first is left unpaid.
+    await inTx(venue, (tx) =>
+      placeGroups(tx, venue.cfg, left.partyId, {
+        groups: [{ lines: [{ menuItemId: venue.item("Water"), quantity: "1" }], release: "fire" }],
+        operatorId: venue.staffId,
+        billId,
+      }),
     );
-    expect(finished.status, JSON.stringify(finished.json)).toBe(200);
-    expect(await seatedRow()).toBeUndefined();
+    const path = `/api/parties/${left.partyId}/unpaid-departure`;
+    const departed = await send(
+      venue.app,
+      venue.cookie.supervisor,
+      "POST",
+      path,
+      await observedClosingBody(venue.db, path, {
+        billId: left.billId,
+        expectedPartyRevision: (await partyOf(left.partyId)).revision,
+        reason: "Left without paying",
+      }),
+    );
+    expect(departed.status, JSON.stringify(departed.json)).toBe(200);
+    const p = { partyId: left.partyId, billId };
+    await removeEveryDish(p);
+
+    const answer = await close(billId, await closeBody(p));
+
+    expect(answer.json).toEqual({ state: "bill_closed" });
+    expect((await billOf(billId)).status).toBe("abandoned");
+    expect((await partyOf(p.partyId)).state).toBe("open");
   });
 
   it("refuses a bill that still holds a dish", async () => {
