@@ -112,6 +112,56 @@ describe("queue-pressure routing", () => {
   });
 
   it.each([
+    [
+      20,
+      19,
+      {
+        "test-server": 24,
+        "test-server-stream": 1,
+        "test-ui": 1,
+        "test-till": 7,
+        "bundle-smoke": 1,
+      },
+    ],
+    [19, 19, { "test-server": 24, "test-server-stream": 1 }],
+    [20, 0, { "test-server": 18 }],
+  ])(
+    "places a new batch with spare server slots and %i running, %i waiting on GitHub",
+    async (hostedRunning, hostedWaiting, selected) => {
+      const { options, run, jobs } = fixture(1);
+      showInHealthInventory(options, run);
+      labelServerJobs(jobs);
+      options.now = Date.parse("2026-12-02T05:33:25Z");
+      options.capacity = {
+        observedAt: options.now - 49_993,
+        slots: 12,
+        serverRunning: 1,
+        serverWaiting: 0,
+        hostedRunning,
+        hostedWaiting,
+      };
+      options.families = [
+        { id: "typecheck", count: 1, enabled: true },
+        { id: "root-guards", count: 1, enabled: true },
+        { id: "lint", count: 1, enabled: true },
+        { id: "test-server", count: 24, enabled: true },
+        { id: "test-server-stream", count: 1, enabled: true },
+        { id: "test-ui", count: 1, enabled: true },
+        { id: "test-till", count: 7, enabled: true },
+        { id: "bundle-smoke", count: 1, enabled: true },
+      ];
+      const outputs = [];
+      await healthCommand("route", options, {
+        output: (line) => outputs.push(line),
+        report: () => {},
+      });
+      expect(outputs.find((line) => line.startsWith("server_jobs="))).toBe(
+        `server_jobs=${JSON.stringify({ typecheck: 1, "root-guards": 1, lint: 1, ...selected })}`,
+      );
+    },
+  );
+
+  it.each([
     ["a lively hosted queue", [20, 39], 1_000, 0, 31],
     ["earlier server assignments visible in the queue", [20, 39], 1_000, 25, 16],
     ["a full batch worth moving", [20, 119], 1_000, 0, 45],

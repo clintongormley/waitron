@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from "node:util";
 import { setTimeout as delay } from "node:timers/promises";
 
 class InventoryUnavailable extends Error {}
+const HOSTED_SLOTS = 20;
 
 async function inventory(
   request,
@@ -418,10 +419,15 @@ export async function serverRoute(options) {
       const serverLoad = Math.max(serverRunning + serverWaiting, visibleServer);
       const freeSlots = Math.max(0, slots - serverLoad);
       const hostedLoad = Math.max(hostedRunning + hostedWaiting, state.hosted);
+      const preferServer = freeSlots > 0 && hostedRunning >= HOSTED_SLOTS && hostedWaiting > 0;
       // Solve (serverLoad + s) / slots = (hostedLoad + batch - s) / 20.
-      const balanced = Math.ceil(((hostedLoad + batch) * slots - serverLoad * 20) / (slots + 20));
-      serverJobLimit = Math.min(batch, Math.max(freeSlots, balanced));
-      balanceSummary = ` Capacity observed at ${observedAt}; ${visibleServer} visible server jobs; GitHub: ${hostedRunning} running, ${hostedWaiting} queued / 20 slots, ${state.hosted} visible hosted jobs; ${serverJobLimit} of ${batch} jobs on server (${Math.max(0, serverJobLimit - freeSlots)} beyond free slots).`;
+      const balanced = Math.ceil(
+        ((hostedLoad + batch) * slots - serverLoad * HOSTED_SLOTS) / (slots + HOSTED_SLOTS),
+      );
+      serverJobLimit = preferServer ? batch : Math.min(batch, Math.max(freeSlots, balanced));
+      balanceSummary = ` Capacity observed at ${observedAt}; ${visibleServer} visible server jobs; GitHub: ${hostedRunning} running, ${hostedWaiting} queued / ${HOSTED_SLOTS} slots, ${state.hosted} visible hosted jobs; ${serverJobLimit} of ${batch} jobs on server (${Math.max(0, serverJobLimit - freeSlots)} beyond free slots).`;
+      if (preferServer)
+        balanceSummary += " GitHub is full with queued jobs and the server has free slots.";
     }
     return {
       route: "hosted",
@@ -457,10 +463,11 @@ export async function serverRoute(options) {
   return {
     route:
       capacity.slots &&
-      (capacity.serverRunning + capacity.serverWaiting) * 20 <= (running + queued) * capacity.slots
+      (capacity.serverRunning + capacity.serverWaiting) * HOSTED_SLOTS <=
+        (running + queued) * capacity.slots
         ? "server"
         : "hosted",
-    reason: `${capacitySummary} Waitron hosted jobs: ${running} running, ${queued} queued / 20 slots.`,
+    reason: `${capacitySummary} Waitron hosted jobs: ${running} running, ${queued} queued / ${HOSTED_SLOTS} slots.`,
   };
 }
 

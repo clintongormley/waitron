@@ -271,7 +271,10 @@ A failed free-slot health check publishes zero slots; a full pool uses its recor
 
 After licence and sign-off pass, the first attempt fills free server slots, then places enough of
 the initial batch on the server to balance the total running and waiting jobs per slot on both
-sides, including the new jobs. GitHub counts as 20 slots and the server share rounds up. The
+sides, including the new jobs. When a current capacity observation shows all 20 GitHub slots
+occupied with jobs waiting, the whole eligible batch goes to the server if it still has a free
+slot. The planner makes this choice before those jobs enter either queue. GitHub counts as 20
+slots and the balanced server share rounds up. The
 planner uses the larger of the published total and the total visible in its existing CI health
 read for each pool. Adding those observations could count an admitted job twice while its runner
 is being prepared. Manual work and newly visible CI jobs can also occupy different slots, so the
