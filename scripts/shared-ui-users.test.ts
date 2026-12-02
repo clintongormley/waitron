@@ -17,11 +17,8 @@ const HELPERS = {
 const UNUSED = new Set([
   "DocumentPrinterForm",
   "popupPlacement",
-  "wt-answer-row",
   "wt-count-row",
-  "wt-dish-facts",
   "wt-form-error-summary",
-  "wt-step-sheet",
 ]);
 
 const INTERNAL_USERS = new Map([

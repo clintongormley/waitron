@@ -544,7 +544,8 @@ import {
 } from "./widgets/held-orders.js";
 import { waitingScope, type PayWaitingOrderDetail } from "./widgets/counter-waiting.js";
 import { moveRefusalKey } from "./widgets/station-choice-dialog.js";
-import { sentDishMoveStep } from "./widgets/move-station-sheet.js";
+import { stationMoveView } from "./widgets/station-move-view.js";
+import { servedToast } from "./widgets/served-toast.js";
 import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
 import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js";
 import type {
@@ -14894,46 +14895,16 @@ export class TillApp extends LitElement {
   }
 
   #renderServedToast(served: ServedCommand | null, inPrintChoice = false): TemplateResult {
-    const undo =
-      served === null
-        ? nothing
-        : keyed(
-            served,
-            html`<wt-button
-              slot=${inPrintChoice ? nothing : "action"}
-              variant=${inPrintChoice ? "ghost" : "secondary"}
-              data-undo-served
-              ?disabled=${this.groupCommandBusy}
-              @click=${() => void this.#undoServed(served)}
-              >${t("expo.undo")}</wt-button
-            >`,
-          );
-    if (inPrintChoice) {
-      const dish = served?.items.length === 1 ? served.names[0] : undefined;
-      const message =
-        served === null
-          ? ""
-          : dish === undefined
-            ? t("table.row_served")
-            : fill(t("meal_end.served_named"), { dish });
-      return html`<div class=${served === null ? "" : "print-served"} data-print-served>
-        <span role="status">${message}</span>${undo}
-      </div>`;
-    }
-    return html`<wt-toast
-      class="submitted-toast"
-      data-served-toast
-      .duration=${0}
-      .open=${served !== null}
-      .message=${served === null ? "" : [...served.names, t("table.row_served")].join(" · ")}
-      close-label=${t("table.submitted_close")}
-      @wt-close=${() => {
+    return servedToast(
+      served,
+      inPrintChoice,
+      this.groupCommandBusy,
+      (command) => void this.#undoServed(command),
+      () => {
         this.servedCommand = null;
         clearTimeout(this.#servedTimer);
-      }}
-    >
-      ${undo}
-    </wt-toast>`;
+      },
+    );
   }
 
   async #undoServed(served: ServedCommand): Promise<void> {
@@ -24075,35 +24046,17 @@ export class TillApp extends LitElement {
   }
 
   #renderMoveStationDialog(open: DishMove | WaitingOrderMove) {
-    if (open.kind !== "waiting" && open.counter !== true)
-      return sentDishMoveStep(this.renderRoot, {
-        open,
-        stations: this.stations,
-        choose: (stationId) =>
-          void this.#onStationChosen(
-            new CustomEvent("station-chosen", { detail: { stationId } }),
-            open,
-          ),
-        showing: () => this.movingStation === open,
-        close: () => (this.movingStation = null),
-      });
-    return html`<till-station-choice-dialog
-      mode="move"
-      .dishName=${open.name}
-      .stations=${this.stations}
-      .currentStationId=${open.stationId}
-      .busy=${open.busy}
-      .refusal=${open.refusal}
-      .stationName=${open.stationName ?? ""}
-      .wholeOrder=${open.kind === "waiting"}
-      @station-chosen=${(event: Event) =>
+    return stationMoveView(
+      this.renderRoot,
+      open,
+      this.stations,
+      (event) =>
         void (open.kind === "waiting"
           ? this.#onWaitingStationChosen(event, open)
-          : this.#onStationChosen(event, open))}
-      @close=${() => {
-        if (this.movingStation === open) this.movingStation = null;
-      }}
-    ></till-station-choice-dialog>`;
+          : this.#onStationChosen(event, open)),
+      () => this.movingStation === open,
+      () => (this.movingStation = null),
+    );
   }
 
   #renderMakeAtDialog(open: NonNullable<typeof this.makingAt>) {
