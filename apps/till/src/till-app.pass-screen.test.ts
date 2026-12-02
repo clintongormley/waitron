@@ -15,6 +15,7 @@ import "./till-app.js";
 import type { TillApp } from "./till-app.js";
 import type { TillPassScreen } from "./screens/till-pass-screen.js";
 import type { TillPassBoard } from "./widgets/pass-board.js";
+import type { TillShell } from "./widgets/till-shell.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { ReadOptions } from "./api/till-request.js";
@@ -425,12 +426,24 @@ describe("A773 pass screen: app", () => {
     await flush(el);
     await expect.element(grill()).toHaveTextContent(fractional);
 
-    const openedReads = counts.mock.calls.length;
     await page.viewport(1280, 844);
+    const wideShell = el.shadowRoot!.querySelector<TillShell>("till-shell")!;
+    await vi.waitFor(() => expect(wideShell.isNarrowFloor).toBe(false));
+    await expect.element(grill()).toHaveTextContent(fractional);
+
+    let finishRemoved!: (counts: Record<string, number>) => void;
+    counts.mockImplementationOnce(() => new Promise((resolve) => (finishRemoved = resolve)));
+    change("change", '[{"type":"ticket_items"}]');
+    await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(5));
+    const removedSignal = counts.mock.calls[4]![0].signal;
+    expect(removedSignal?.aborted).toBe(false);
+    wideShell.floorKitchenOpen = true;
     await vi.waitFor(() => expect(trigger()).toBeUndefined());
+    await vi.waitFor(() => expect(removedSignal?.aborted).toBe(true));
+    finishRemoved({ grill: 9000 });
     change("change", '[{"type":"ticket_items"}]');
     await flush(el);
-    expect(counts).toHaveBeenCalledTimes(openedReads);
+    expect(counts).toHaveBeenCalledTimes(5);
   });
 
   it("a kitchen display without act-as-kds mounts no pass or station screen", async () => {
