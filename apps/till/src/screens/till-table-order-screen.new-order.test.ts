@@ -204,16 +204,14 @@ describe("New order: stored placement and selection", () => {
     expect(basket.shadowRoot!.querySelector('[data-draft-row="0"]')!.textContent).toContain("Beer");
   });
 
-  it("keeps Move to quiet until selected, and offers Fire now, every new slot, held targets and a new course", async () => {
+  it("hides Move until selected, and offers Fire now, every new slot, held targets and a new course", async () => {
     const { el } = await mount({ groups: [held("later", 3, 4), held("first", 1, 7)] });
     const draft = store(el);
     draft.addProduct(beer, "1");
     draft.addProduct(flan, "1");
     draft.setLinePlaces([1], { kind: "new", slot: 2 });
     await el.updateComplete;
-    expect(move(el)).not.toBeNull();
-    expect(move(el)!.disabled).toBe(true);
-    expect(move(el)!.variant).toBe("secondary");
+    expect(move(el)).toBeNull();
     await showView(el, "order", { scripted: true });
     await tickGroup(el, "fire");
     await el.updateComplete;
@@ -297,7 +295,7 @@ describe("New order: stored placement and selection", () => {
     const draft = store(el);
     draft.addProduct(beer, "1");
     await el.updateComplete;
-    expect(move(el)).not.toBeNull();
+    expect(move(el)).toBeNull();
     await showView(el, "order", { scripted: true });
     await tickGroup(el, "fire");
     await userEvent.click(move(el)!);
@@ -402,7 +400,7 @@ describe("New order: stored placement and selection", () => {
     el.draftStore = draft;
     await el.updateComplete;
     expect(ticked(el, "fire")).toEqual(["false"]);
-    expect(move(el)!.disabled).toBe(true);
+    expect(move(el)).toBeNull();
   });
 
   it("ignores a captured new-slot choice after that slot has emptied", async () => {

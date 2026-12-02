@@ -10,7 +10,7 @@ import {
   resized,
   scrollSettled,
   showView,
-  tickedForBarWhenWide,
+  tickForDraftBar,
 } from "./till-table-order-screen.test-helpers.js";
 import { current, now, row } from "./till-table-order-screen.current-orders.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -41,7 +41,7 @@ const pane = (el: TillTableOrderScreen) =>
 const barTop = (el: TillTableOrderScreen) =>
   el.wide
     ? pane(el).getBoundingClientRect().bottom
-    : el.shadowRoot!.querySelector(".draft-bar")!.getBoundingClientRect().top;
+    : el.shadowRoot!.querySelector("[data-order-dock]")!.getBoundingClientRect().top;
 
 /** A handheld at `width` × `height` on Order, its scroll area the window below `head` pixels, where
  * the app draws its top bar, its text in `font` when one is named. */
@@ -242,7 +242,7 @@ describe("on a handheld with room for about one row above the dock", () => {
       const n = 4;
       expect(el.wide).toBe(width >= 720);
       // The pane's height here allows for the draft bar, which side by side comes with a tick.
-      await tickedForBarWhenWide(el);
+      await tickForDraftBar(el);
       await lastShowing(el, host, n);
       if (el.wide) {
         const area = expectPaneHoldsARow(el, n + 1);
@@ -306,7 +306,7 @@ describe("on a handheld with room for about one row above the dock", () => {
       const n = 4;
       expect(el.wide).toBe(width >= 720);
       // The pane's height here allows for the draft bar, which side by side comes with a tick.
-      await tickedForBarWhenWide(el);
+      await tickForDraftBar(el);
       await lastShowing(el, host, n);
       if (el.wide) {
         const area = expectPaneHoldsARow(el, n + 1);
@@ -342,7 +342,7 @@ describe("on a handheld with room for about one row above the dock", () => {
       const n = 4;
       expect(el.wide).toBe(width >= 720);
       // The pane's height here allows for the draft bar, which side by side comes with a tick.
-      await tickedForBarWhenWide(el);
+      await tickForDraftBar(el);
       await lastShowing(el, host, n);
       const before = host.scrollTop;
       if (el.wide) {

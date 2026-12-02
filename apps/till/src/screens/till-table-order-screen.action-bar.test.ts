@@ -23,7 +23,7 @@ import {
   showView,
   shownView,
   tap,
-  tickedForBarWhenWide,
+  tickForDraftBar,
 } from "./till-table-order-screen.test-helpers.js";
 import { storedDish } from "./till-table-order-screen.sent-fallback.test-helpers.js";
 import {
@@ -77,7 +77,7 @@ async function orderedInWindow(
   for (const [n, dish] of ordered.entries()) {
     await tap(el, dish.name);
     // Side by side the draft bar is drawn once a row is ticked.
-    if (n === 0 && tickFirst) await tickedForBarWhenWide(el);
+    if (n === 0 && tickFirst) await tickForDraftBar(el);
   }
   return { el, host };
 }
@@ -357,7 +357,7 @@ async function longBill(over: Partial<TillTableOrderScreen>) {
     {
       currentOrders: longSent,
       fullInvoices: true,
-      receiptLanguages: ["es-ES", "en-GB"],
+
       party: footerParty,
       bills: [
         {
@@ -455,14 +455,7 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     expect(Math.abs(dock.bottom - area.bottom)).toBeLessThanOrEqual(1);
     expect(dock.top).toBeLessThanOrEqual(box.top);
     expect(foot.querySelector("[data-pay-sheet]")).not.toBeNull();
-    for (const before of [
-      "[data-choose-bill-invoice]",
-      "[data-choose-bill-language]",
-      "[data-invoice-choice]",
-      "[data-bill-payments] > .amount",
-      "[data-bill-received]",
-      "[data-bill-actions] h2",
-    ]) {
+    for (const before of ["[data-bill-payments] > .amount", "[data-bill-received]"]) {
       const part = root.querySelector(before)!;
       expect(part, before).not.toBeNull();
       expect(foot.contains(part), before).toBe(false);
@@ -472,6 +465,7 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
 
   it("on a handheld, the draft bar rides just above the foot", async () => {
     const { el } = await longBill({ handheld: true });
+    await tickForDraftBar(el);
     const foot = el.shadowRoot!.querySelector("[data-order-foot-bar]")!.getBoundingClientRect();
     const bar = el.shadowRoot!.querySelector(".draft-bar")!.getBoundingClientRect();
 
@@ -528,6 +522,7 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     "with the New order emptied (handheld: %s), only the foot's Send is left, disabled, and no draft bar",
     async (handheld) => {
       const { el } = await longBill({ handheld });
+      await tickForDraftBar(el);
       const root = el.shadowRoot!;
       expect(root.querySelector(".draft-bar [data-draft-action]")).not.toBeNull();
       el.draftStore!.clear();
@@ -541,7 +536,7 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     },
   );
 
-  it("on a short phone, Move to… and Fire stay whole above the foot and the foot's Send whole in it, on opening Order and wherever it is scrolled", async () => {
+  it("on a short phone, Move and Fire stay whole above the foot and the foot's Send whole in it, on opening Order and wherever it is scrolled", async () => {
     const { el, host } = await orderedInWindow(
       390,
       shortPhoneArea,
@@ -551,6 +546,7 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     await showView(el, "order");
     await linesRendered(el);
 
+    await tickForDraftBar(el);
     await expectBarWholeAboveFoot(el, host);
   });
 
@@ -576,12 +572,14 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     await linesRendered(el);
     expect(shownView(el)).toBe("order");
 
+    await tickForDraftBar(el);
     await expectBarWholeAboveFoot(el, host);
   });
 
   it("on a phone, the bar beside the foot is shut and faded while a round is being sent", async () => {
     const { el } = await orderedInWindow(390, 700, { handheld: true }, dishes.slice(0, 2));
     await showView(el, "order");
+    await tickForDraftBar(el);
     const bar = el.shadowRoot!.querySelector(".draft-bar")!;
     expect(bar.closest("[data-order-dock]")).not.toBeNull();
     const parts = () => [
@@ -602,6 +600,7 @@ describe("till-table-order-screen: the order foot over a long bill", () => {
     const { el, host } = await orderedInWindow(390, 700, { handheld: true }, dishes.slice(0, -1));
     await showView(el, "order");
     await linesRendered(el);
+    await tickForDraftBar(el);
     host.scrollTop = 0;
     await resized(el);
     expect(el.shadowRoot!.querySelector("[data-order-foot-bar]")).not.toBeNull();

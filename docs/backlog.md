@@ -579,8 +579,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   The table order has its own Floor button and shows the table name above the guests and party
   name. The table name opens the shared action sheet with Finish table at the end.
   The order shows the allergy warning only for recorded allergies. Select unsent dishes to remove
-  them. Pay offers the receipt-language choice. Removing the duplicate invoice and receipt-language
-  choices from the Charge section remains open (A1767).
+  them.
   Hold a table in Map or List and release to see its summary and jobs, open its order or seat a
   party.
   The ⋮ beside the bill picker opens the current bill's actions. Merge bills and Move this bill

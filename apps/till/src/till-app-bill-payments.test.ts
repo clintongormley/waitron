@@ -1,3 +1,4 @@
+import { openPayInvoice, payInvoiceLine } from "../test/invoice-choice-requests-app.js";
 import { orderBackButton } from "./screens/till-table-order-screen.test-helpers.js";
 import {
   INVOICE_SCREEN,
@@ -14,6 +15,7 @@ import { TillApi as RealTillApi } from "./api/client.js";
 import { ServerRouter, withServerTarget } from "./api/server-router.js";
 import {
   billChoiceText,
+  chooseInvoiceFromTableMenu,
   openTableMenu,
 } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
@@ -119,6 +121,16 @@ import type { PayRequest } from "./widgets/bill-pay-dialog.js";
 // takes it, and the bill's balance follows.
 
 let api: TillApi;
+
+const billLanguageLine = (el: TillApp) =>
+  payInvoiceLine(el)?.shadowRoot?.querySelector("[data-pay-receipt-language]") ?? null;
+
+async function openBillLanguage(el: TillApp): Promise<void> {
+  if (dialog(el) === null) await openDialog(el, "rest");
+  await vi.waitFor(() => expect(billLanguageLine(el)).not.toBeNull());
+  billLanguageLine(el)!.querySelector<HTMLElement>("[data-change-receipt-language]")!.click();
+  await flush(el);
+}
 
 const fullInvoicesOn = () => ({
   getTill: vi.fn().mockResolvedValue({ ...till, fullInvoices: true }),
@@ -384,10 +396,17 @@ describe("A773 bill document choices retain their editing observation", () => {
       setOrderReceiptLanguage,
     });
     const order = await openTable(el);
-    emit(order, kind === "invoice" ? "choose-bill-invoice" : "choose-bill-receipt-language", {
-      workingOrderId: targetId,
-      revision: 7,
-    });
+    if (kind === "invoice") {
+      emit(order, "choose-bill-invoice", { workingOrderId: targetId, revision: 7 });
+    } else {
+      if (targetId !== "wo-4") {
+        emit(order, "take-payment", { workingOrderId: targetId });
+        await vi.waitFor(() => expect(tableOrder(el).orderId).toBe(targetId));
+      }
+      tableOrder(el).shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+      await flush(el);
+      if (dialog(el) !== null) await openBillLanguage(el);
+    }
     await flush(el);
     const form = el.shadowRoot!.querySelector(
       kind === "invoice" ? INVOICE_SCREEN : "till-reprint-language-dialog",
@@ -471,7 +490,9 @@ describe("A773 bill document choices retain their editing observation", () => {
             answer = resolve;
           }),
       );
-      const shownLanguage = text(order.shadowRoot!.querySelector("[data-choose-bill-language]"));
+      const shownLanguage = order.bills.find(
+        (bill) => bill.workingOrderId === "wo-4",
+      )?.receiptLanguage;
       confirm(kind, form!);
       await flush(el);
       expect(write).toHaveBeenCalledOnce();
@@ -481,7 +502,7 @@ describe("A773 bill document choices retain their editing observation", () => {
       await flush(el);
       if (kind === "invoice") expect(form!.isConnected).toBe(true);
       else
-        expect(text(order.shadowRoot!.querySelector("[data-choose-bill-language]"))).toBe(
+        expect(order.bills.find((bill) => bill.workingOrderId === "wo-4")?.receiptLanguage).toBe(
           shownLanguage,
         );
     },
@@ -506,6 +527,12 @@ describe("A773 bill document choices retain their editing observation", () => {
           confirm(kind, form!);
           await flush(el);
           expect(write).toHaveBeenCalledOnce();
+          if (kind === "language" && change === "missing") {
+            emit(dialog(el)!, "bill-pay-close");
+            await flush(el);
+            emit(order, "take-payment", { workingOrderId: "wo-4" });
+            await vi.waitFor(() => expect(tableOrder(el).orderId).toBe("wo-4"));
+          }
           const edit = drafts.edit;
           if (change === "missing") drafts.bills.delete(targetId);
           else
@@ -576,8 +603,8 @@ describe("A773 bill document choices retain their editing observation", () => {
         expect(vi.mocked(el.api.getPartyBills).mock.calls.length).toBe(readsBeforeAnswer + 1);
       } else {
         expect(order.bills.find((row) => row.workingOrderId === "wo-4")!.revision).toBe(8);
-        expect(text(order.shadowRoot!.querySelector("[data-choose-bill-language]"))).toContain(
-          "English",
+        expect(order.bills.find((bill) => bill.workingOrderId === "wo-4")?.receiptLanguage).toBe(
+          "en-GB",
         );
       }
       expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
@@ -607,7 +634,9 @@ describe("A773 bill document choices retain their editing observation", () => {
       const { el, form, write } = await opening(kind);
       expect(form).toBeNull();
       expect(write).not.toHaveBeenCalled();
-      expect(el.shadowRoot!.textContent).toContain(codeMessage("draft.out_of_date"));
+      expect(el.shadowRoot!.textContent).toContain(
+        kind === "invoice" ? codeMessage("draft.out_of_date") : t("table.draft_save_failed"),
+      );
     },
   );
 });
@@ -676,11 +705,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     const { el } = await mountApp({ ...fullInvoicesOn(), getPartyBills, setOrderInvoiceChoice });
     const order = await openTable(el);
 
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const dialog = invoiceScreen(el);
     expect(dialog).not.toBeNull();
@@ -693,7 +718,9 @@ describe("till-app: the three ways to pay part of a bill", () => {
       invoiceType: "F1",
       recipient,
     });
-    expect(text(order.shadowRoot!.querySelector("[data-invoice-choice]"))).toContain("Ana García");
+    expect(
+      order.bills.find((bill) => bill.workingOrderId === order.orderId)?.recipient?.legalName,
+    ).toContain("Ana García");
   });
 
   it("reports a bill refresh failure after saving a full-invoice recipient", async () => {
@@ -704,11 +731,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 8 });
     const { el } = await mountApp({ ...fullInvoicesOn(), getPartyBills, setOrderInvoiceChoice });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
 
     emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
@@ -737,11 +760,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       .mockResolvedValueOnce({ revision: 1 });
     const { el } = await mountApp({ ...fullInvoicesOn(), setOrderInvoiceChoice });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const form = invoiceScreen(el)!;
     await typeRecipient(form, anaGarcia);
@@ -777,11 +796,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     });
     const { el } = await mountApp({ ...fullInvoicesOn(), setOrderInvoiceChoice });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
 
     emit(invoiceScreen(el)!, "invoice-recipient-confirm", {
@@ -829,11 +844,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       .mockResolvedValue({ revision: 9 });
     const { el } = await mountApp({ ...fullInvoicesOn(), setOrderInvoiceChoice });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const form = invoiceScreen(el)!;
     await typeRecipient(form, anaGarcia);
@@ -887,11 +898,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         getPartyBills,
       });
       const order = await openTable(el);
-      order
-        .shadowRoot!.querySelector<HTMLElement>(
-          "[data-choose-bill-invoice]:not([data-table-menu] *)",
-        )!
-        .click();
+      await chooseInvoiceFromTableMenu(order);
       await flush(el);
       const form = invoiceScreen(el)!;
       const name = form.shadowRoot!.querySelector("wt-input[name=legalName]")!;
@@ -952,14 +959,10 @@ describe("till-app: the three ways to pay part of a bill", () => {
       ]);
       const { el } = await mountApp({ ...fullInvoicesOn(), getPartyBills, setOrderInvoiceChoice });
       const order = await openTable(el);
-      expect(text(order.shadowRoot!.querySelector("[data-invoice-choice]"))).toContain(
-        "Ana García",
-      );
-      order
-        .shadowRoot!.querySelector<HTMLElement>(
-          "[data-choose-bill-invoice]:not([data-table-menu] *)",
-        )!
-        .click();
+      expect(
+        order.bills.find((bill) => bill.workingOrderId === order.orderId)?.recipient?.legalName,
+      ).toContain("Ana García");
+      await chooseInvoiceFromTableMenu(order);
       await flush(el);
       const form = invoiceScreen(el)!;
       return { el, order, form };
@@ -986,7 +989,9 @@ describe("till-app: the three ways to pay part of a bill", () => {
         ],
       ]);
       expect(invoiceScreen(el)).toBeNull();
-      expect(order.shadowRoot!.querySelector("[data-invoice-choice]")).toBeNull();
+      expect(
+        order.bills.find((bill) => bill.workingOrderId === order.orderId)?.recipient,
+      ).toBeNull();
     });
 
     it("keeps the window open with the server's wording once a payment has been received", async () => {
@@ -1012,11 +1017,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
         getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 7 })]),
       });
       const order = await openTable(el);
-      order
-        .shadowRoot!.querySelector<HTMLElement>(
-          "[data-choose-bill-invoice]:not([data-table-menu] *)",
-        )!
-        .click();
+      await chooseInvoiceFromTableMenu(order);
       await flush(el);
 
       const form = invoiceScreen(el)!;
@@ -1051,12 +1052,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
       const { el } = await mountApp({ ...fullInvoicesOn(), getPartyBills, setOrderInvoiceChoice });
       const order = await openTable(el);
       const open = async () => {
-        const opener = () =>
-          order.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-            "[data-choose-bill-invoice]:not([data-table-menu] *)",
-          )!;
-        await vi.waitFor(() => expect(opener().disabled).toBe(false));
-        opener().click();
+        await chooseInvoiceFromTableMenu(order);
         await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
         await flush(el);
         return invoiceScreen(el)!;
@@ -1111,9 +1107,9 @@ describe("till-app: the three ways to pay part of a bill", () => {
       form.shadowRoot!.querySelector<HTMLElement>("[data-invoice-save]")!.click();
       await flush(el);
       expect(setOrderInvoiceChoice.mock.calls[0]![1].invoiceType).toBe("F1");
-      expect(text(order.shadowRoot!.querySelector("[data-invoice-choice]"))).toContain(
-        "Ana García",
-      );
+      expect(
+        order.bills.find((bill) => bill.workingOrderId === order.orderId)?.recipient?.legalName,
+      ).toContain("Ana García");
 
       (await open()).shadowRoot!.querySelector<HTMLElement>("[data-invoice-simplified]")!.click();
       await flush(el);
@@ -1127,7 +1123,9 @@ describe("till-app: the three ways to pay part of a bill", () => {
           recipient: null,
         },
       ]);
-      expect(order.shadowRoot!.querySelector("[data-invoice-choice]")).toBeNull();
+      expect(
+        order.bills.find((bill) => bill.workingOrderId === order.orderId)?.recipient,
+      ).toBeNull();
     });
   });
 
@@ -1553,13 +1551,17 @@ describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice
 
   /** Opens the table, taps the Full invoice `selector` names, confirms a recipient, and answers
    * what was sent. */
-  async function chooseFrom(selector: string): Promise<unknown[][]> {
+  async function chooseFrom(from: "menu" | "pay"): Promise<unknown[][]> {
     const getPartyBills = vi.fn().mockResolvedValue([billOf({ revision: 7 })]);
     const setOrderInvoiceChoice = vi.fn().mockResolvedValue({ revision: 8 });
     const { el } = await mountApp({ ...fullInvoicesOn(), getPartyBills, setOrderInvoiceChoice });
     const order = await openTable(el);
 
-    order.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
+    if (from === "menu") await chooseInvoiceFromTableMenu(order);
+    else {
+      await openDialog(el, "rest");
+      await openPayInvoice(el);
+    }
     await flush(el);
     const dialog = invoiceScreen(el);
     expect(dialog).not.toBeNull();
@@ -1570,8 +1572,8 @@ describe("A803 invoice entry: the ⋮ and the payment step open one Full invoice
   }
 
   it("the ⋮'s Full invoice and the payment step's write the same bill at the same revision", async () => {
-    const fromMenu = await chooseFrom("[data-table-menu] [data-choose-bill-invoice]");
-    const fromPayStep = await chooseFrom(".bill-choices [data-choose-bill-invoice]");
+    const fromMenu = await chooseFrom("menu");
+    const fromPayStep = await chooseFrom("pay");
 
     expect(fromMenu).toEqual([
       [
@@ -1646,7 +1648,6 @@ describe("A803 LOOK F7: focus goes back to what opened Full invoice", () => {
     countryCode: "ES",
   };
   const MENU = "[data-table-menu]";
-  const PAY_AREA = ".bill-choices [data-choose-bill-invoice]";
 
   /** Focus is on `host` or inside it: `host` is on the chain of focused elements that runs
    * through every shadow root. */
@@ -1672,13 +1673,10 @@ describe("A803 LOOK F7: focus goes back to what opened Full invoice", () => {
     });
     const order = await openTable(el);
     await showBillFooter(order);
-    if (from === "menu") {
-      await openTableMenu(order);
-      await userEvent.click(
-        order.shadowRoot!.querySelector<HTMLElement>(`${MENU} [data-choose-bill-invoice]`)!,
-      );
-    } else {
-      await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>(PAY_AREA)!);
+    if (from === "menu") await chooseInvoiceFromTableMenu(order);
+    else {
+      await openDialog(el, "rest");
+      await openPayInvoice(el);
     }
     await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
     await flush(el);
@@ -1714,27 +1712,13 @@ describe("A803 LOOK F7: focus goes back to what opened Full invoice", () => {
   it.each([
     ["saving", save],
     ["Back", back],
-  ] as const)("after %s from the pay area, focus is on its Full invoice", async (_, close) => {
-    const { el, order, dialog } = await openFrom("pay");
+  ] as const)("after %s from Pay, focus is on its invoice choice", async (_, close) => {
+    const { el, dialog } = await openFrom("pay");
 
     await close(el, dialog);
 
     expect(invoiceScreen(el)).toBeNull();
-    expect(focusedOn(order.shadowRoot!.querySelector(PAY_AREA)!)).toBe(true);
-  });
-
-  it("after saving from the pay area, focus is on the ⋮ when that Full invoice has gone", async () => {
-    const { el, order, dialog, setOrderInvoiceChoice } = await openFrom("pay");
-    setOrderInvoiceChoice.mockImplementation(async () => {
-      order.fullInvoices = false;
-      await order.updateComplete;
-      return { revision: 8 };
-    });
-
-    await save(el, dialog);
-
-    expect(order.shadowRoot!.querySelector(PAY_AREA)).toBeNull();
-    expect(focusedOn(order.shadowRoot!.querySelector(MENU)!)).toBe(true);
+    await expect.poll(() => focusedOn(payInvoiceLine(el)!)).toBe(true);
   });
 });
 
@@ -8720,16 +8704,13 @@ describe("till-app: a party bill's receipt language", () => {
   const withLanguages = () => ({
     getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: offered }),
   });
-  const languageButton = (order: TillTableOrderScreen) =>
-    order.shadowRoot!.querySelector<HTMLElement>("[data-choose-bill-language]");
   const languageDialog = (el: TillApp) =>
     el.shadowRoot!.querySelector<HTMLElement & { purpose: string }>("till-reprint-language-dialog");
   const radio = (el: TillApp, language: string) =>
     languageDialog(el)!.shadowRoot!.querySelector<HTMLInputElement>(`input[value="${language}"]`)!;
 
-  async function choose(el: TillApp, order: TillTableOrderScreen, language: string) {
-    languageButton(order)!.click();
-    await flush(el);
+  async function choose(el: TillApp, language: string) {
+    await openBillLanguage(el);
     radio(el, language).click();
     languageDialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-reprint-confirm]")!.click();
     await flush(el);
@@ -8747,10 +8728,11 @@ describe("till-app: a party bill's receipt language", () => {
       setOrderReceiptLanguage,
     });
     const order = await openTable(el);
-    expect(text(languageButton(order))).toBe("Receipt: Spanish");
+    await openDialog(el, "rest");
+    await vi.waitFor(() => expect(billLanguageLine(el)).not.toBeNull());
+    expect(text(billLanguageLine(el))).toBe("Receipt in Spanish · Change");
 
-    languageButton(order)!.click();
-    await flush(el);
+    await openBillLanguage(el);
     expect(languageDialog(el)!.purpose).toBe("receipt");
     expect(radio(el, "es-ES").checked).toBe(true);
     radio(el, "ca-ES").click();
@@ -8763,16 +8745,16 @@ describe("till-app: a party bill's receipt language", () => {
       language: "ca-ES",
     });
     expect(languageDialog(el)).toBeNull();
-    expect(text(languageButton(order))).toBe("Receipt: Catalan");
+    expect(text(billLanguageLine(el))).toBe("Receipt in Catalan · Change");
     expect(order.revision).toBe(8);
 
-    await choose(el, order, "gl-ES");
+    await choose(el, "gl-ES");
     expect(setOrderReceiptLanguage).toHaveBeenLastCalledWith("wo-4", {
       expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
       revision: 8,
       language: "gl-ES",
     });
-    expect(text(languageButton(order))).toBe("Receipt: Galician");
+    expect(text(billLanguageLine(el))).toBe("Receipt in Galician · Change");
     expect(order.revision).toBe(9);
   });
 
@@ -8783,11 +8765,12 @@ describe("till-app: a party bill's receipt language", () => {
       getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 7, receiptLanguage: "ca-ES" })]),
       setOrderReceiptLanguage,
     });
-    const order = await openTable(el);
-    expect(text(languageButton(order))).toBe("Receipt: Catalan");
+    await openTable(el);
+    await openDialog(el, "rest");
+    await vi.waitFor(() => expect(billLanguageLine(el)).not.toBeNull());
+    expect(text(billLanguageLine(el))).toBe("Receipt in Catalan · Change");
 
-    languageButton(order)!.click();
-    await flush(el);
+    await openBillLanguage(el);
     expect(radio(el, "ca-ES").checked).toBe(true);
     languageDialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-reprint-confirm]")!.click();
     await flush(el);
@@ -8806,17 +8789,19 @@ describe("till-app: a party bill's receipt language", () => {
       getPartyBills: vi.fn().mockResolvedValue([billOf({ revision: 7 })]),
       setOrderReceiptLanguage,
     });
-    const order = await openTable(el);
-    expect(text(languageButton(order))).toBe("Ticket: Español");
+    await openTable(el);
+    await openDialog(el, "rest");
+    await vi.waitFor(() => expect(billLanguageLine(el)).not.toBeNull());
+    expect(text(billLanguageLine(el))).toBe("Ticket en español · Cambiar");
 
-    await choose(el, order, "ca-ES");
+    await choose(el, "ca-ES");
 
     expect(text(el.shadowRoot!.querySelector('[role="alert"]'))).toContain(
       "No se pudo guardar el idioma del ticket, inténtalo de nuevo",
     );
-    expect(text(languageButton(order))).toBe("Ticket: Español");
+    expect(text(billLanguageLine(el))).toBe("Ticket en español · Cambiar");
 
-    await choose(el, order, "ca-ES");
+    await choose(el, "ca-ES");
     expect(setOrderReceiptLanguage.mock.calls).toEqual([
       [
         "wo-4",
@@ -8835,7 +8820,7 @@ describe("till-app: a party bill's receipt language", () => {
         },
       ],
     ]);
-    expect(text(languageButton(order))).toBe("Ticket: Catalán");
+    expect(text(billLanguageLine(el))).toBe("Ticket en catalán · Cambiar");
   });
 
   it("reads the party's bills again when the choice was refused as out of date, and chooses from what it reads", async () => {
@@ -8855,22 +8840,22 @@ describe("till-app: a party bill's receipt language", () => {
       })
       .mockResolvedValueOnce({ revision: 10 });
     const { el } = await mountApp({ ...withLanguages(), getPartyBills, setOrderReceiptLanguage });
-    const order = await openTable(el);
+    await openTable(el);
 
-    await choose(el, order, "ca-ES");
+    await choose(el, "ca-ES");
 
     expect(text(el.shadowRoot!.querySelector('[role="alert"]'))).toBe(
       "This order was changed on another device. It has been reloaded: check it and make your change again",
     );
-    expect(text(languageButton(order))).toBe("Receipt: Galician");
+    expect(text(billLanguageLine(el))).toBe("Receipt in Galician · Change");
 
-    await choose(el, order, "ca-ES");
+    await choose(el, "ca-ES");
     expect(setOrderReceiptLanguage).toHaveBeenLastCalledWith("wo-4", {
       expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
       revision: 9,
       language: "ca-ES",
     });
-    expect(text(languageButton(order))).toBe("Receipt: Catalan");
+    expect(text(billLanguageLine(el))).toBe("Receipt in Catalan · Change");
   });
 
   it("keeps each bill of the party on its own language", async () => {
@@ -8899,16 +8884,24 @@ describe("till-app: a party bill's receipt language", () => {
     const { el } = await mountApp({ ...withLanguages(), getPartyBills, setOrderReceiptLanguage });
     const order = await openTable(el);
 
-    await choose(el, order, "ca-ES");
-    expect(text(languageButton(order))).toBe("Receipt: Catalan");
+    await choose(el, "ca-ES");
+    expect(text(billLanguageLine(el))).toBe("Receipt in Catalan · Change");
 
+    emit(dialog(el)!, "bill-pay-close");
+    await flush(el);
     emit(order, "take-payment", { workingOrderId: "wo-5" });
-    await flush(el);
-    expect(text(languageButton(order))).toBe("Receipt: Galician");
+    await vi.waitFor(() => expect(tableOrder(el).orderId).toBe("wo-5"));
+    await openDialog(el, "rest");
+    await vi.waitFor(() => expect(billLanguageLine(el)).not.toBeNull());
+    expect(text(billLanguageLine(el))).toBe("Receipt in Galician · Change");
 
-    emit(order, "take-payment", { workingOrderId: "wo-4" });
+    emit(dialog(el)!, "bill-pay-close");
     await flush(el);
-    expect(text(languageButton(order))).toBe("Receipt: Catalan");
+    emit(order, "take-payment", { workingOrderId: "wo-4" });
+    await vi.waitFor(() => expect(tableOrder(el).orderId).toBe("wo-4"));
+    await openDialog(el, "rest");
+    await vi.waitFor(() => expect(billLanguageLine(el)).not.toBeNull());
+    expect(text(billLanguageLine(el))).toBe("Receipt in Catalan · Change");
     expect(setOrderReceiptLanguage.mock.calls).toEqual([
       [
         "wo-4",
@@ -8935,7 +8928,7 @@ describe("till-app: a party bill's receipt language", () => {
       setOrderReceiptLanguage,
     });
     const order = await openTable(el);
-    await choose(el, order, "ca-ES");
+    await choose(el, "ca-ES");
     emit(order, "logout");
     await flush(el);
 
@@ -9031,11 +9024,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     });
     const order = await openTable(el);
 
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const dialog = recipientDialog(el)!;
     expect(getInvoiceDeliveryOptions).toHaveBeenCalledOnce();
@@ -9076,11 +9065,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
       getPartyBills,
     });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const dialog = recipientDialog(el)!;
     expect(dialog.savedDelivery).toEqual(invoiceDelivery);
@@ -9111,11 +9096,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
       getPartyBills,
     });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const dialog = recipientDialog(el)!;
     const email = () =>
@@ -9147,11 +9128,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     const getInvoiceDeliveryOptions = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
     const { el } = await mountApp({ ...fullInvoicesOn(), getInvoiceDeliveryOptions });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const dialog = recipientDialog(el)!;
     expect(dialog.deliveryOptions).toBeNull();
@@ -9172,11 +9149,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
       getPartyBills,
     });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const choice = {
       invoiceType: "F1",
@@ -9227,11 +9200,7 @@ describe("till-app: a bill's full invoice offers A4 on the device's invoice prin
     );
     const { el } = await mountApp({ ...fullInvoicesOn(), getInvoiceDeliveryOptions });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     expect(recipientDialog(el)).toBeNull();
     emit(order, "logout");
@@ -9295,11 +9264,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
       getPartyBills,
     });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     await fillAndSave(el, "Ana García López");
     expect(setOrderInvoiceChoice).toHaveBeenCalledWith("wo-4", {
@@ -9324,11 +9289,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
       getPartyBills,
     });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     emit(recipientDialog(el)!, "invoice-recipient-confirm", {
       invoiceType: "F1",
@@ -9362,11 +9323,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
       getPartyBills,
     });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const form = recipientDialog(el)!;
     const field = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
@@ -9411,11 +9368,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
       getPartyBills,
     });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     await fillAndSave(el);
     const form = recipientDialog(el)!;
@@ -9437,9 +9390,10 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
       getPartyBills,
     });
     const order = await openTable(el);
+    await openTableMenu(order);
     const button = () =>
-      order.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
+      order.shadowRoot!.querySelector<HTMLButtonElement>(
+        "[data-table-menu] [data-choose-bill-invoice]",
       )!;
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
@@ -9471,11 +9425,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
     );
     const { el } = await mountApp({ ...fullInvoicesOn(), getInvoiceDeliveryOptions });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     expect(getInvoiceDeliveryOptions).toHaveBeenCalledOnce();
 

@@ -1536,19 +1536,15 @@ above a 1 px `--wt-color-border` divider. The allergy's words scroll in their ow
 window because the kitchen may be missing the ticket. The dining choice and bill notice
 (`[data-bill-gone]`) scroll with the dishes. The order shows the allergy line only when someone
 has recorded an allergy. Open **Allergies** from the table name to record an answer or edit it.
-The warning line keeps the same element as it moves so Change can take focus back after the width
-crosses 768 px.
+Change can take focus back after the width crosses 768 px.
 The menu and order pane scroll independently. The bar and dock stay in place from the first row to
 the last. The wide status notice sits above the dock, at the trailing edge so the dish checkboxes
 stay in reach. On a narrow phone the status notice opens below allergy Change. The order column
 reaches through the page’s padding to the window’s right and bottom edges.
 The foot's buttons are 56 px tall (`--wt-field-height`) with `--wt-space-3` under them, where narrow they are
 52. An opened or newly added row stops `--wt-space-2` above the pane's bottom. In ordinary table
-service the draft bar (Move to…, Remove, Fire) is drawn in the dock only while at least one new row
-is ticked, as frames
-m and s draw no bar and spec §4 brings those actions in with a selection (watcher, 2026-11-30
-12:57); with none ticked the pane reaches down to the foot. Tick unsent dishes to remove them
-using the selection bar. A ticked row any part of which showed
+service the draft bar offers Move, Remove and Fire while at least one new row is ticked. With none
+ticked the pane reaches down to the foot. Tick unsent dishes to remove them using the selection bar. A ticked row any part of which showed
 in the pane, and which the arriving bar would cover, is brought back `--wt-space-2` above it
 (`TickedRowKept`). With help on, a dish in the New order and nothing ticked, the badge Fire carries when the bar is drawn
 hangs on the top trailing corner of the foot's Send instead, inside the column's end; a tick moves
@@ -1850,13 +1846,12 @@ The bill picker and its actions sit together before the Eat here / Take away con
   tips, the person takes payments and the bill comes to more than nothing, Keep €5.00 as tip;
   on a device that cannot take payment, the To pay row with Pay's amount;
   "Still to pay at this table", what the table's bills still owe (another bill counted with its
-  saved unsent dishes), only with a party and while a
-  second bill owes; then the pay section. The bill's Full invoice choice (with a saved customer's name and identifier
-  below it) and its receipt language when several are offered sit in the flow; Pay itself is in the
-  order's foot (see "The order foot" above). A part-paid bill also shows what it has received and still
-  owes. The [shared bill payment window](#shared-bill-payment-window) owns the amount choices.
-  Retained whole-payment confirmations and zero-total completion keep their existing controls. Discount the bill is never
-  in the foot.
+  saved unsent dishes), only with a party and while a second bill owes. A part-paid bill also shows
+  what it has received and still owes. Pay sits in the order foot and opens the
+  [shared bill payment window](#shared-bill-payment-window) for payment amounts, Full invoice (with
+  a saved customer's name and identifier below it), and receipt language when several are offered.
+  The bill’s ⋮ also offers Full invoice. Retained whole-payment confirmations and zero-total
+  completion keep their inline controls. Discount the bill is never in the foot.
 
 Guards: `apps/till/src/screens/till-table-order-screen.bill-switcher.test.ts`,
 `till-table-order-screen.table-menu.test.ts`, `till-table-order-screen.panel-footer.test.ts` ("A803

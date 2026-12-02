@@ -13,7 +13,7 @@ import {
   resized,
   showView,
   store,
-  tickedForBarWhenWide,
+  tickForDraftBar,
 } from "./till-table-order-screen.test-helpers.js";
 
 let locale = currentLocale();
@@ -47,7 +47,7 @@ async function mountWithLines(
   await mounted.el.updateComplete;
   await resized(mounted.el);
   await showView(mounted.el, "order", { ifShown: true });
-  if (ticked) await tickedForBarWhenWide(mounted.el);
+  if (ticked) await tickForDraftBar(mounted.el);
   return mounted;
 }
 
@@ -176,7 +176,7 @@ describe("Order's help badge on Fire", () => {
         `wt-help-tooltip[aria-label="${helpBadgeLabel(t("table.draft_actions"))}"]`,
       );
     expect(badges()).toHaveLength(1);
-    await tickedForBarWhenWide(el);
+    await tickForDraftBar(el);
     expect(badges()).toHaveLength(1);
     expect(badges()[0]!.closest(".draft-actions")).not.toBeNull();
   });

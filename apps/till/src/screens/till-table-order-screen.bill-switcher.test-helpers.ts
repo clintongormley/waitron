@@ -66,6 +66,13 @@ export async function openTableMenu(el: TillTableOrderScreen): Promise<void> {
   expect(tableMenuIsOpen(el)).toBe(true);
 }
 
+export async function chooseInvoiceFromTableMenu(el: TillTableOrderScreen): Promise<void> {
+  await openTableMenu(el);
+  await userEvent.click(
+    el.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-choose-bill-invoice]")!,
+  );
+}
+
 /** Closes the ⋮'s list, and fails unless it is closed afterwards. */
 export async function closeTableMenu(el: TillTableOrderScreen): Promise<void> {
   expect(tableMenuIsOpen(el)).toBe(true);

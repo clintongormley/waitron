@@ -38,7 +38,6 @@ describe.each(["en", "es"] as const)("the bill footer in %s", (locale) => {
               ],
               billBalance: partial ? footerBalance : null,
               fullInvoices: true,
-              receiptLanguages: ["es-ES", "en-GB"],
             },
             theme,
           );
@@ -52,11 +51,7 @@ describe.each(["en", "es"] as const)("the bill footer in %s", (locale) => {
           expect(footer.querySelector("[data-discount-bill]")).toBeNull();
           expect(q("[data-pay-sheet] .foot-amount")!.checkVisibility()).toBe(true);
           const controls = [q("[data-pay-sheet]")!];
-          for (const control of [
-            ...controls,
-            q("[data-choose-bill-invoice]:not([data-table-menu] *)")!,
-            q("[data-choose-bill-language]")!,
-          ]) {
+          for (const control of controls) {
             expect(control.checkVisibility()).toBe(true);
             const rect = control.getBoundingClientRect();
             expect(rect.height).toBeGreaterThanOrEqual(44);

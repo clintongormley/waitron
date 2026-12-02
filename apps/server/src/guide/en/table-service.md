@@ -822,8 +822,9 @@ Below the order, the foot keeps **Pay** and **Send**. **Pay** shows what this bi
 including dishes not yet sent. On a device that does not take payments, **To pay** shows that
 amount instead of **Pay**. When more than one of the table's bills owes money, **Still to pay at
 this table** above the foot shows what the whole table owes, dishes not yet sent on any of its
-bills included. The bill's **Full invoice** choice and
-receipt language sit above the foot when offered. A partly paid bill whose invoice is not yet issued also shows what has been
+bills included. Open **Pay** to choose a receipt language or a full invoice. To enter invoice
+details before paying, choose **Full invoice** from the bill's **⋮**. A partly paid bill whose
+invoice is not yet issued also shows what has been
 received and what remains. The foot has no **Park**: a table's bill already waits at its table. On a
 handheld, when a bill is paid with a simplified invoice and others are not, **Back to the table**
 opens the first unpaid bill.

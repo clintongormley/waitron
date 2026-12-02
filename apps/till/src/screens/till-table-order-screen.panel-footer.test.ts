@@ -1,3 +1,4 @@
+import { chooseInvoiceFromTableMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { panelBackButton, cleanupWidgets } from "../widgets/test-helpers.js";
@@ -260,7 +261,7 @@ describe("the bill actions below Sent and New order", () => {
         ],
       },
     ]);
-    await userEvent.click(q(el, "[data-choose-bill-invoice]:not([data-table-menu] *)")!);
+    await chooseInvoiceFromTableMenu(el);
     expect(invoices.map((event) => event.detail)).toEqual([
       { workingOrderId: "wo-4", revision: 7 },
     ]);
@@ -527,62 +528,36 @@ describe("A803 pay scope", () => {
     });
   }
 
-  it("draws, for an open owing bill, what the table still owes, this bill's Full invoice, then Pay in the foot", async () => {
+  it("draws, for an open owing bill, what the table still owes before Pay", async () => {
     const { el } = await mountFooter(twoBills);
     await resized(el);
-    expect(await footParts(el)).toEqual([
-      "table still to pay",
-      "data-choose-bill-invoice",
-      "foot pay",
-    ]);
+    expect(await footParts(el)).toEqual(["table still to pay", "foot pay"]);
     expect(q(el, "[data-discount-bill]:not([data-table-menu] *)")).toBeNull();
   });
 
-  it("adds the bill's receipt language when two receipt languages are offered", async () => {
-    const { el } = await mountFooter({ ...twoBills, receiptLanguages: ["es-ES", "en-GB"] });
-    await resized(el);
-    expect(await footParts(el)).toEqual([
-      "table still to pay",
-      "data-choose-bill-invoice",
-      "data-choose-bill-language",
-      "foot pay",
-    ]);
-  });
-
-  it("draws, for a part-paid bill, what the table and the bill still owe, its choices, then Pay", async () => {
+  it("draws, for a part-paid bill, what the table and the bill still owe before Pay", async () => {
     const { el } = await mountFooter(partPaid);
     await resized(el);
-    expect(await footParts(el)).toEqual([
-      "table still to pay",
-      "bill still to pay",
-      "data-choose-bill-invoice",
-      "foot pay",
-    ]);
+    expect(await footParts(el)).toEqual(["table still to pay", "bill still to pay", "foot pay"]);
   });
 
-  it("draws, on a handheld, what the table still owes, the bill's choices and one Pay", async () => {
+  it("draws, on a handheld, what the table still owes and one Pay", async () => {
     const { el } = await mountFooter({ ...twoBills, handheld: true });
     await resized(el);
-    expect(await footParts(el)).toEqual([
-      "table still to pay",
-      "data-choose-bill-invoice",
-      "foot pay",
-    ]);
+    expect(await footParts(el)).toEqual(["table still to pay", "foot pay"]);
   });
 
-  it("offers one Full invoice on the payment step, and none for a presented bill with an invoice number", async () => {
+  it("offers one Full invoice in the bill menu, and none for a presented bill with an invoice number", async () => {
     const { el } = await mountFooter(twoBills);
     await resized(el);
     expect(
-      el.shadowRoot!.querySelectorAll("[data-choose-bill-invoice]:not([data-table-menu] *)"),
+      el.shadowRoot!.querySelectorAll("[data-table-menu] [data-choose-bill-invoice]"),
     ).toHaveLength(1);
     expect(q(el, "till-tender-pay")).toBeNull();
 
     el.bills = [{ ...footerBill, status: "placed", invoiceNumber: "F-0001" }, twoBills.bills[1]!];
-    el.receiptLanguages = ["es-ES", "en-GB"];
     await el.updateComplete;
     expect(q(el, "[data-choose-bill-invoice]")).toBeNull();
-    expect(q(el, "[data-choose-bill-language]:not([data-table-menu] *)")).not.toBeNull();
     expect(q(el, "[data-pay-sheet]")).not.toBeNull();
   });
 

@@ -874,8 +874,9 @@ Debajo del pedido, el pie mantiene **Cobrar** y **Enviar**. **Cobrar** muestra l
 cuenta, incluidos los platos sin enviar. En un dispositivo que no cobra, **A pagar** muestra ese
 importe en lugar de **Cobrar**. Cuando más de una cuenta de la mesa debe dinero,
 **Pendiente de pago en la mesa**, encima del pie, muestra lo que debe toda la mesa, incluidos los
-platos sin enviar de cualquiera de sus cuentas. La elección de
-**Factura completa** y el idioma del ticket aparecen encima del pie cuando se ofrecen. Una cuenta cobrada en parte cuya factura aún no se ha
+platos sin enviar de cualquiera de sus cuentas. Abre **Cobrar** para elegir el idioma del ticket
+o una factura completa. Para introducir los datos antes de cobrar, elige **Factura completa** en
+**⋮** junto a la cuenta. Una cuenta cobrada en parte cuya factura aún no se ha
 emitido también muestra cuánto se ha recibido y cuánto queda. El pie no tiene **Aparcar**: la
 cuenta ya espera en su mesa. En un terminal de camarero, si se cobra una cuenta con factura simplificada y quedan otras,
 **Volver a la mesa** abre la primera cuenta pendiente.

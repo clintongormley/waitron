@@ -39,23 +39,17 @@ describe.each(["en", "es"] as const)("direct actions %s", (locale) => {
       };
       // Side by side the bar comes in with the first ticked row.
       expect(el.wide).toBe(width === 1280);
-      if (el.wide) {
-        expect(button('[data-draft-action="fire-selected"]')).toBeNull();
-        expect(button("[data-draft-move]")).toBeNull();
-        await expectNoA11yViolations(host);
-        await ticked();
-      }
+      expect(button('[data-draft-action="fire-selected"]')).toBeNull();
+      expect(button("[data-draft-move]")).toBeNull();
+      await expectNoA11yViolations(host);
+      await ticked();
       const fire = button('[data-draft-action="fire-selected"]')!;
       const send = button('[data-draft-action="send-all"]')!;
       const move = button("[data-draft-move]")!;
       await Promise.all([fire.updateComplete, send.updateComplete, move.updateComplete]);
-      if (!el.wide) {
-        expect(fire.shadowRoot!.querySelector("button")!.disabled).toBe(true);
-        expect(fill(fire)).toBe(fill(move));
-        expect(fill(send)).not.toBe(fill(move));
-      }
       expect(send.textContent!.trim()).toBe(locale === "en" ? "Send 3" : "Enviar 3");
       expect(fire.textContent!.trim()).toBe(locale === "en" ? "Fire" : "Marchar");
+      expect(move.textContent!.trim()).toBe(locale === "en" ? "Move" : "Mover");
       for (const button of [fire, send, move]) {
         const box = button.shadowRoot!.querySelector("button")!.getBoundingClientRect();
         expect(box.width).toBeGreaterThanOrEqual(44);
@@ -65,7 +59,6 @@ describe.each(["en", "es"] as const)("direct actions %s", (locale) => {
       }
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
       await expectNoA11yViolations(host);
-      if (!el.wide) await ticked();
       await Promise.all([fire.updateComplete, move.updateComplete]);
       expect(fire.shadowRoot!.querySelector("button")!.disabled).toBe(false);
       expect(fill(fire)).toBe(fill(send));

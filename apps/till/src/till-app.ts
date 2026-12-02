@@ -9356,13 +9356,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  #onChooseBillReceiptLanguage(event: Event): void {
-    const { workingOrderId, revision } = (
-      event as CustomEvent<{ workingOrderId: string; revision: number }>
-    ).detail;
-    this.#askBillReceiptLanguage(workingOrderId, revision);
-  }
-
   #askBillReceiptLanguage(workingOrderId: string, revision: number): void {
     const bill = this.partyBills.find((row) => row.workingOrderId === workingOrderId);
     const partyId = this.orderParty?.id;
@@ -20614,9 +20607,7 @@ export class TillApp extends LitElement {
       name: billLabel(bill),
       expectedEdit,
       api: this.api,
-      opener:
-        tapped?.closest<HTMLElement>("[data-table-menu]") ??
-        (tapped?.hasAttribute("data-choose-bill-invoice") ? (tapped as HTMLElement) : undefined),
+      opener: tapped?.closest<HTMLElement>("[data-table-menu]") ?? undefined,
       screen,
     };
     this.invoiceRecipientBill = target;
@@ -23926,7 +23917,6 @@ export class TillApp extends LitElement {
           .dining=${this.#tableBillDining(this.activeTabId)}
           .diningChoice=${this.#tableBillDiningChoice(this.activeTabId)}
           .diningStart=${this.#tableDining}
-          .receiptLanguages=${this.receiptLanguages}
           .fullInvoices=${this.fullInvoices}
           .billBalance=${this.billBalance}
           .tipsEnabled=${this.tipsEnabled}
@@ -24502,7 +24492,6 @@ export class TillApp extends LitElement {
         @pay-presented=${(event: Event) => this.#onPayPresented(event)}
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}
         @choose-bill-invoice=${(event: Event) => this.#onChooseBillInvoice(event)}
-        @choose-bill-receipt-language=${(event: Event) => this.#onChooseBillReceiptLanguage(event)}
         @refund-excess=${(event: Event) => void this.#onRefundExcess(event)}
         @keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onKeepAsTip(event.detail.overpaid)}

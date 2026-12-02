@@ -11,7 +11,7 @@ import {
   mount,
   resized,
   showView,
-  tickedForBarWhenWide,
+  tickForDraftBar,
 } from "./till-table-order-screen.test-helpers.js";
 import {
   current,
@@ -161,7 +161,7 @@ it.each([1280, 844])(
     await resized(el);
     el.draftStore!.addProduct(beer, "1");
     await el.updateComplete;
-    await tickedForBarWhenWide(el);
+    await tickForDraftBar(el);
     await resized(el);
     const pane = find(el, "[data-draft-pane]");
     const divider =

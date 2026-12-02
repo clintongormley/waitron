@@ -22,9 +22,10 @@ import {
   shownView,
   tap,
   viewToggles,
-  tickedForBarWhenWide,
+  tickForDraftBar,
 } from "./till-table-order-screen.test-helpers.js";
 import {
+  footerBalance,
   footerBill,
   footerParty,
   mountFooter,
@@ -98,10 +99,12 @@ describe("the order foot's Send", () => {
     ]);
     const root = el.shadowRoot!;
     expect.soft(root.querySelector("[data-discard-draft]")).toBeNull();
-    expect(root.querySelector("[data-draft-remove]:not([disabled])")).toBeNull();
+    expect.soft(root.querySelector(".draft-bar")).toBeNull();
     await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    expect.soft(words(root.querySelector("[data-draft-move]")!)).toBe("Move");
     await userEvent.click(root.querySelector<HTMLElement>("[data-draft-remove]")!);
     expect(el.draftStore!.lines.map(({ product }) => product.id)).toEqual([flan.id]);
+    expect(root.querySelector(".draft-bar")).toBeNull();
   });
 
   it("offers one Pay and send action for the whole draft in a pay-first table zone", async () => {
@@ -190,7 +193,7 @@ describe("the order foot's Send", () => {
     // The count is 0; the widget's own tests prove 0 draws a quiet, disabled Send.
     expect(words(send)).toBe("Send");
     expect(await submitted(el, send)).toBeUndefined();
-    await tickedForBarWhenWide(el);
+    await tickForDraftBar(el);
     const bar = el.shadowRoot!.querySelector(".draft-bar")!;
     expect(bar.querySelector('[data-draft-action="send-all"]')).toBeNull();
     expect(bar.querySelector('[data-draft-action="fire-selected"]')).not.toBeNull();
@@ -212,6 +215,13 @@ describe("the order foot's Send", () => {
 });
 
 describe("the order foot's Pay", () => {
+  it("offers Pay for an open bill without a separate Charge section", async () => {
+    const { el } = await mountFooter({ fullInvoices: true });
+    const root = el.shadowRoot!;
+    expect(foot(el, "pay")).not.toBeNull();
+    expect(root.querySelector("[data-bill-actions] .pay")).toBeNull();
+  });
+
   const fresh = {
     product: beer,
     quantity: "2",
@@ -377,7 +387,7 @@ describe("the order foot's Menu", () => {
   });
 });
 
-describe("the draft bar shows only while the New order has a dish, and side by side only once one is ticked", () => {
+describe("the draft bar shows only with a ticked new dish", () => {
   it.each([
     [390, 844, true],
     [390, 844, false],
@@ -393,8 +403,8 @@ describe("the draft bar shows only while the New order has a dish, and side by s
     el.draftStore!.addProduct(beer, "1");
     await drawn(el);
     expect(el.wide).toBe(width >= 768);
-    expect(root.querySelector("[data-order-dock] .draft-bar") === null).toBe(el.wide);
-    await tickedForBarWhenWide(el);
+    expect(root.querySelector("[data-order-dock] .draft-bar")).toBeNull();
+    await tickForDraftBar(el);
     expect(root.querySelector("[data-order-dock] .draft-bar")).not.toBeNull();
   });
 });
@@ -493,7 +503,7 @@ describe("Order opens with its order clear of the dock", () => {
   it("on a short phone, scrolls the order below Back when its first row would be under the dock", async () => {
     const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
     host.style.width = "390px";
-    host.style.height = "340px";
+    host.style.height = "290px";
     host.style.overflowY = "auto";
     await resized(el);
     await tap(el, dishes[0]!.name);
@@ -508,13 +518,20 @@ describe("Order opens with its order clear of the dock", () => {
     expect(first.bottom).toBeLessThanOrEqual(dockOf(el).getBoundingClientRect().top);
   });
 
-  it("keeps the screen's top when the order's first row is clear of the dock, though the bill's Charge is under it", async () => {
+  it("keeps the screen's top when the order's first row is clear of the dock, though the order has content below it", async () => {
     const face = await loadPhoneFont();
     try {
-      const { el, host } = await mount({ products: dishes, menus: menuOf(dishes) });
+      const { el, host } = await mount({
+        products: dishes,
+        menus: menuOf(dishes),
+        orderId: footerBill.workingOrderId,
+        party: footerParty,
+        bills: [{ ...footerBill, hasPayments: true, outstanding: "8.00" }],
+        billBalance: footerBalance,
+      });
       host.style.setProperty("--wt-font-family", PHONE_FONT);
       host.style.width = "390px";
-      host.style.height = "530px";
+      host.style.height = "450px";
       host.style.overflowY = "auto";
       await resized(el);
       await tap(el, dishes[0]!.name);
@@ -525,12 +542,10 @@ describe("Order opens with its order clear of the dock", () => {
       const dockTop = dockOf(el).getBoundingClientRect().top;
       const heading = root.querySelector("#draft-title")!.getBoundingClientRect();
       const dish = draftRows(root)[0]!.getBoundingClientRect();
-      const charge = root.querySelector("[data-bill-actions]")!.getBoundingClientRect();
       expect(host.scrollTop).toBe(0);
       expect(host.scrollHeight).toBeGreaterThan(host.clientHeight);
       expect(heading.bottom).toBeLessThanOrEqual(dockTop);
       expect(dish.bottom).toBeLessThanOrEqual(dockTop);
-      expect(charge.bottom).toBeGreaterThan(dockTop);
     } finally {
       document.fonts.delete(face);
     }

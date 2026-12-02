@@ -19,7 +19,7 @@ import {
   scrollSettled,
   showView,
   shownView,
-  tickedForBarWhenWide,
+  tickForDraftBar,
 } from "./till-table-order-screen.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import type { OrderLine } from "../state/working-order.js";
@@ -523,7 +523,7 @@ describe("opening a row near the window's foot", () => {
   }
 
   const barTop = (el: TillTableOrderScreen) =>
-    el.shadowRoot!.querySelector(".draft-bar")!.getBoundingClientRect().top;
+    el.shadowRoot!.querySelector("[data-order-dock]")!.getBoundingClientRect().top;
   const orderPane = (el: TillTableOrderScreen) =>
     el.shadowRoot!.querySelector<HTMLElement>("[data-draft-pane]")!;
   /** What the order scrolls in: side by side its own pane, narrow the host. */
@@ -589,7 +589,7 @@ describe("opening a row near the window's foot", () => {
       expect(el.wide).toBe(width >= 720);
       const scroller = orderScroller(el, host);
       // Side by side the draft bar, which this case's sizes allow for, comes with a ticked row.
-      await tickedForBarWhenWide(el);
+      await tickForDraftBar(el);
       if (el.wide)
         expect(orderPane(el).getBoundingClientRect().height).toBeGreaterThanOrEqual(
           row(el, 9).closest(".entry")!.getBoundingClientRect().height,
@@ -638,8 +638,7 @@ describe("opening a row near the window's foot", () => {
       await resized(el);
       const docked = el.shadowRoot!.querySelector("[data-order-dock]");
       expect(docked).not.toBeNull();
-      // Side by side the draft bar comes only with a ticked row.
-      expect(docked!.querySelector(".draft-bar") === null).toBe(el.wide);
+      expect(docked!.querySelector(".draft-bar")).toBeNull();
       const scroller = orderScroller(el, host);
       expect(scroller === host).toBe(toWidth < 720);
       scroller.scrollTop = 0;

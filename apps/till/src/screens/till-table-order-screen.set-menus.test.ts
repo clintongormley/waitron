@@ -18,7 +18,7 @@ import {
   mount,
   resized,
   showView,
-  tickedForBarWhenWide,
+  tickForDraftBar,
 } from "./till-table-order-screen.test-helpers.js";
 
 afterEach(cleanupWidgets);
@@ -198,7 +198,7 @@ it.each([
     host.style.width = `${width}px`;
     await resized(el);
     await showView(el, "order", { ifShown: true });
-    await tickedForBarWhenWide(el);
+    await tickForDraftBar(el);
     const root = el.shadowRoot!;
     const order = page.elementLocator(el);
     const dock = () => root.querySelector<HTMLElement>("[data-order-dock]")!;

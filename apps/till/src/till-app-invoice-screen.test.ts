@@ -7,6 +7,7 @@ import {
   invoiceOf,
   lock,
   openTable,
+  openDialog,
   resetBillPayDrafts,
   showBillFooter,
   stubApi,
@@ -17,6 +18,7 @@ import {
   SPANISH_CUSTOMER,
   fill,
   openCounterSaleInvoice,
+  openPayInvoice,
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
 import {
@@ -33,7 +35,7 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillProduct } from "./api/menu-api.js";
 import { billLabel } from "./state/bill-state.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
-import { openTableMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
+import { chooseInvoiceFromTableMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import "./till-app.js";
 
 beforeEach(() => {
@@ -58,31 +60,25 @@ async function openTableWith(overrides: Record<string, unknown> = {}) {
   return { el, order };
 }
 
-async function openFrom(el: TillApp, order: TillTableOrderScreen, from: "menu" | "button") {
-  if (from === "menu") {
-    await openTableMenu(order);
-    await userEvent.click(
-      order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu] [data-choose-bill-invoice]")!,
-    );
-  } else
-    await userEvent.click(
-      order.shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!,
-    );
+async function openFrom(el: TillApp, order: TillTableOrderScreen, from: "menu" | "pay") {
+  if (from === "menu") await chooseInvoiceFromTableMenu(order);
+  else {
+    await openDialog(el, "rest");
+    await openPayInvoice(el);
+  }
   await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
   await flush(el);
   return invoiceScreen(el)!;
 }
 
 describe("the till opens the full invoice as a full screen", () => {
-  it.each(["menu", "button"] as const)(
-    "from the bill's %s, Back names the table and the bill is under the heading",
+  it.each(["menu", "pay"] as const)(
+    "from the bill's %s, Back names its source and the bill is under the heading",
     async (from) => {
       const { el, order } = await openTableWith();
       const screen = await openFrom(el, order, from);
 
-      expect(screen.backLabel).toBe(order.tableHeading);
+      expect(screen.backLabel).toBe(from === "pay" ? t("action.pay") : order.tableHeading);
       expect(screen.backLabel).not.toBe("");
       expect(screen.billName).toBe(billLabel(billOf({ revision: 7 })));
     },
@@ -114,7 +110,7 @@ describe("the till opens the full invoice as a full screen", () => {
         .fn()
         .mockRejectedValueOnce({ code: "invoice_delivery.printer_invalid" }),
     });
-    const screen = await openFrom(el, order, "button");
+    const screen = await openFrom(el, order, "menu");
     await fill(screen, SPANISH_CUSTOMER);
     await useFullInvoice(el, screen);
     await vi.waitFor(() => expect(getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2));
@@ -146,7 +142,7 @@ describe("the till opens the full invoice as a full screen", () => {
           }),
       ),
     });
-    const screen = await openFrom(el, order, "button");
+    const screen = await openFrom(el, order, "menu");
     await fill(screen, SPANISH_CUSTOMER);
     await useFullInvoice(el, screen);
     await chooseInvoiceDelivery(screen, "email");
@@ -170,7 +166,7 @@ describe("the till opens the full invoice as a full screen", () => {
           }),
       ),
     });
-    const screen = await openFrom(el, order, "button");
+    const screen = await openFrom(el, order, "menu");
     await fill(screen, { ...SPANISH_CUSTOMER, identifierType: "passport" });
     await fill(screen, { identifierCountryCode: "FR" });
     await useFullInvoice(el, screen);
@@ -194,7 +190,7 @@ describe("the till opens the full invoice as a full screen", () => {
         .fn()
         .mockRejectedValueOnce({ code: "management.request_invalid", field: "delivery.recipient" }),
     });
-    const screen = await openFrom(el, order, "button");
+    const screen = await openFrom(el, order, "menu");
     await fill(screen, SPANISH_CUSTOMER);
     await chooseInvoiceDelivery(screen, "email");
     await fill(screen, { email: "guest@example.com" });

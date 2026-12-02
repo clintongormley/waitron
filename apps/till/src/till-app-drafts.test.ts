@@ -7308,12 +7308,17 @@ describe("line-edit unsaved station choice", () => {
 
 // The split response carries a party revision; the new draft references arrive on the following read.
 describe("fresh draft commands", () => {
-  it("saves an empty draft when staff select and remove its last unsent dish", async () => {
+  it("saves an empty draft and presents the invoice when removing its last unsent dish settles the bill", async () => {
     const { el } = await mountApp({ listAdjustmentReasons: vi.fn(), applyAdjustment: vi.fn() });
     const order = await openTable(el);
     await tap(el, "Beer");
     await showView(order, "order", { ifShown: true });
     await vi.waitFor(() => expect(server.drafts[0]?.lines).toHaveLength(1));
+    const save = server.saveDraft.getMockImplementation()!;
+    server.saveDraft.mockImplementationOnce(async (partyId, ask) => ({
+      ...(await save(partyId, ask)),
+      invoice: invoiceOf("8.00"),
+    }));
 
     const root = order.shadowRoot!;
     await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
@@ -7324,6 +7329,11 @@ describe("fresh draft commands", () => {
     await vi.waitFor(() => expect(server.drafts.flatMap(({ lines }) => lines)).toEqual([]), {
       timeout: 8_000,
     });
+    await expect
+      .poll(
+        () => el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result.invoiceNumber,
+      )
+      .toBe("F-0007");
     expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
     expect(api.applyAdjustment).not.toHaveBeenCalled();
   });
