@@ -245,9 +245,12 @@ it("names the failed Floor read when the box replies with HTTP 500", async () =>
   expect(retry()?.textContent?.trim()).toBe("Try again");
   expect(noTables(el)).toBeNull();
 
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   emit(floorOf(el)!, "floor-refresh", { poll: true });
-  await vi.waitFor(() => expect(fetchTables).toHaveBeenCalledTimes(2));
+  await vi.advanceTimersByTimeAsync(15_000);
+  vi.useRealTimers();
   await settle(el);
+  expect(fetchTables).toHaveBeenCalledTimes(2);
   expect(readFailed(el)?.textContent?.trim()).toBe("The tables could not be loaded.");
 
   retry()!.click();
