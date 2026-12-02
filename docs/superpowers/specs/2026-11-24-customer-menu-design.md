@@ -228,6 +228,27 @@ Phone and computer, from 360 px up (mock 18 for the phone, 16 and 19 for a compu
   requests and work in progress; past it a customer gets "try again shortly". Behind the tunnel every
   visitor looks the same to the box, so per-visitor limits are Cloud's. A test with a busy till shows a
   sale's time is unchanged under a flood.
+- **Measured (A1751, 2 December 2026)** on the test box (Intel i5-6400T, 4 cores, 8 GB; Node 26.11.1),
+  with `apps/server/scripts/a1751/run.sh`: a throwaway venue with 200 published dishes, each with a
+  1600×1200 photo; a till making one cash sale and reading one till picture each second; 64 clients
+  flooding the customer listener's pages and 400 photo sizes. Each 5-minute window follows a restart
+  (pictures are drawn once, then served from memory), and each flood window is compared with the same
+  span of the quiet window before it. Windows ran on c0f7b55e69; the reports came from d24d52971a.
+  **Result: FAIL, on till pictures only, while the customer photos are first drawn.**
+
+  | ms, both pairs: median / worst 5%           | Quiet             | Flood             |
+  | ------------------------------------------- | ----------------- | ----------------- |
+  | Sale, first 80–93 s (photos being drawn)    | 86–89 / 97–99     | 79–81 / 114–120   |
+  | Sale, rest of the window                    | 82–86 / 95–102    | 78 / 100–103      |
+  | Till picture, first 80–93 s (all new draws) | 346–349 / 364–365 | 368–379 / 422–461 |
+  | Till picture, rest of the window            | 78–81 / 353–358   | 72–78 / 378–408   |
+
+  Every sale succeeded (1,200). The menu answered about 91 pages and photos a second and turned away
+  about 40% of requests as over its limits. A till picture that has to be drawn takes about 20–30 ms
+  longer at the median while the box draws customer photos (about 80–90 s after a restart); sales, and
+  till pictures already in memory, are unchanged. The control, the same flood aimed at the
+  original-photo route that takes the write lock, moved a sale's median from 80 to 301 ms, so the
+  measurement can see a slowdown.
 - **Caching**: photos, fonts and app files for a year, under names that change with them (photos already do,
   `packages/media/src/routes.ts`); the page and the menu about one minute, so a publication or a switched-off
   menu shows within that (**my call**: the minute).
