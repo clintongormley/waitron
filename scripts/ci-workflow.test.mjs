@@ -4262,6 +4262,8 @@ describe("the WebKit start-up job", () => {
 });
 
 describe("the sharded jobs", () => {
+  const workforceDeadlineSeconds = 421;
+
   it.each([
     ["test-server", "Run the server shard", 404],
     [
@@ -4272,7 +4274,7 @@ describe("the sharded jobs", () => {
     ["test-heavy", "Run the db shard", 414],
     ["test-provisioning", "Run the provisioning shard", 409],
     ["test-identity", "Run the identity shard", 418],
-    ["test-workforce", "Run the workforce shard", 421],
+    ["test-workforce", "Run the workforce shard", workforceDeadlineSeconds],
     ["test-light-a", "Run the light-a shard", 414],
     ["test-light-b", "Run the light-b shard", 424],
   ])("bounds %s's test command with its measured diagnostic deadline", (id, name, seconds) => {
@@ -4301,7 +4303,13 @@ describe("the sharded jobs", () => {
           step,
         );
       expect(deadline, shard.id).not.toBeNull();
-      expect(Number(deadline[1]), shard.id).toBe(pkg === "@waitron/fiscal-verifactu" ? 420 : 360);
+      const seconds =
+        pkg === "@waitron/workforce"
+          ? workforceDeadlineSeconds
+          : pkg === "@waitron/fiscal-verifactu"
+            ? 420
+            : 360;
+      expect(Number(deadline[1]), shard.id).toBe(seconds);
       expect(step, shard.id).toContain("set -euo pipefail");
     }
   });
