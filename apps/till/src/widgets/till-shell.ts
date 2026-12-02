@@ -13,8 +13,6 @@ import {
   VENUE_LOGO_RETRY_MS,
   VenueLogoController,
   baseStyles,
-  currentThemeChoice,
-  themeChoices,
   reportVenueLogoFailure,
   reportVenueLogoLoaded,
   themeChoicesStyles,
@@ -67,7 +65,7 @@ import { PHONE_WIDTH, chooserStyles } from "./chooser-styles.js";
 import { counterHeaderStyles, counterStripItems } from "./counter-header-styles.js";
 import { markOrderEdge, shellEdgeStyles } from "./shell-edge.js";
 import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
-import { themeChooser, themeLabels } from "./theme-chooser.js";
+import { menuThemeChoices, themeChooser } from "./theme-chooser.js";
 import "./guide-sheet.js";
 import { hoursApprovalMenuItem } from "./till-hours-approval-menu-item.js";
 import { waiterFloatMenu, type WaiterFloatMenuOptions } from "./till-waiter-float-menu.js";
@@ -516,6 +514,7 @@ export class TillShell extends LitElement {
    * chrome (owner decision 2026-09-04). */
   @property({ type: Boolean }) kiosk = false;
   @property({ type: Boolean }) canSwitchProfile = false;
+  @property() floorProfileName = "";
   @property({ type: Boolean }) canCloseDrawer = false;
   @property({ attribute: false }) waiterFloat?: WaiterFloatMenuOptions;
   @property({ type: Boolean }) canChooseDevice = false;
@@ -1181,6 +1180,7 @@ export class TillShell extends LitElement {
         ? floorMoreRow(label, () => this.#emit(type), {
             className: cls === nothing ? undefined : cls,
             help,
+            value: type === "open-profile" ? this.floorProfileName : undefined,
           })
         : this.#withHelp(
             html`<wt-button
@@ -1316,13 +1316,8 @@ export class TillShell extends LitElement {
     `;
   }
 
-  #themeChoices(): TemplateResult {
-    return html`${themeChoices({
-      active: currentThemeChoice(),
-      labels: themeLabels(),
-      shortDeviceLabel: t("theme.device_short"),
-      onPick: (choice) => this.#emit(THEME_SELECTED_EVENT, { choice }),
-    })}${this.#pressBuzzSwitch()}`;
+  #themeChoices(joined = false): TemplateResult {
+    return html`${menuThemeChoices((choice) => this.#emit(THEME_SELECTED_EVENT, { choice }), joined)}${this.#pressBuzzSwitch()}`;
   }
 
   #pressBuzzSwitch(): TemplateResult | typeof nothing {
@@ -1404,7 +1399,7 @@ export class TillShell extends LitElement {
           items["transfer-button"],
         ],
         time: [this.#operatorHours(true), items.schedule],
-        settings: html`${this.#chooser("segmented")}${this.#themeChoices()}${items.equipment}${items.profile}`,
+        settings: html`${this.#chooser("segmented")}${this.#themeChoices(true)}${items.equipment}${items.profile}`,
         information: html`${this.#reportOption(true)}${this.#aboutOption(true)}`,
         help: this.#helpSwitch(),
         logout: floorMoreRow(t("shell.logout"), () => this.#emit("logout"), {

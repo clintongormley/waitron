@@ -20,16 +20,21 @@ export const floorMenuLayerStyles = css`
     ${menuSheetGroupStyles}
   }
   till-floor-menu-layers [data-sheet-group] + [data-sheet-group] {
-    margin-block-start: var(--wt-space-2);
+    margin-block-start: var(--wt-space-4);
   }
   till-floor-menu-layers [data-sheet-heading] {
     ${menuSheetGroupHeadingStyles}
     display: block;
   }
+  .floor-menu :is(.floor-operator, .floor-clock-actions) {
+    padding-inline: 0;
+  }
   .floor-menu till-floor-menu-layers > section + [data-sheet-group],
-  .floor-menu till-floor-menu-layers > [data-sheet-group]:has(> .logout),
   .floor-menu [data-floor-waiting] + [data-sheet-group]:not([data-floor-waiting]) {
-    margin-block-start: var(--wt-space-4);
+    margin-block-start: var(--wt-space-6);
+  }
+  .floor-menu till-floor-menu-layers > [data-sheet-group]:has(> .logout) {
+    margin-block-start: var(--wt-space-5);
   }
   [data-floor-layer-link] {
     min-block-size: var(--wt-menu-row-height);
@@ -50,6 +55,13 @@ export const floorMenuLayerStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
+  [data-floor-layer-copy] small::first-letter {
+    text-transform: uppercase;
+  }
+  .floor-menu wt-segmented-control::part(button) {
+    font-weight: var(--wt-font-weight-normal);
+    font-size: var(--wt-font-size-md);
+  }
   [data-floor-layer-heading] {
     display: flex;
     align-items: center;
@@ -68,6 +80,10 @@ export const floorMenuLayerStyles = css`
   }
   [data-floor-waiting] [data-row-choice] {
     border-radius: 0;
+  }
+  [data-menu-item][disabled] wt-menu-row::part(trailing),
+  wt-menu-row[data-open-transfers][disabled]::part(trailing) {
+    font-size: var(--wt-menu-row-label-size);
   }
 `;
 
@@ -199,8 +215,8 @@ export function floorMoreLayers(options: {
   const billCopy = (
     [
       "find_bill.open",
-      "drawer_entry.title",
-      "floor.close_drawer",
+      "floor.cash_subtitle",
+      "floor.drawer_subtitle",
       "floor.transfer_subtitle",
     ] as const
   )

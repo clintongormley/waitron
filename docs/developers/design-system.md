@@ -1184,7 +1184,7 @@ At up to 480 px it rises from the bottom. Above that width it draws a rounded 42
 keeps the scrim. The panel opens above a visible trigger if it fits there. Otherwise it uses the
 side with more room. Only its rows scroll when they outgrow that space. A hidden trigger opens
 the panel centred in its available pane. A wide panel opened from the Floor bottom bar has
-rounded top corners and square bottom corners. The breakpoint and width read the shared
+rounded corners and sits above the bar with a gap. The breakpoint and width read the shared
 `--wt-menu-sheet-panel-breakpoint` and `--wt-menu-sheet-panel-width` tokens.
 
 Wrap related rows in a direct child with `data-sheet-group`. It draws a rounded surface on
@@ -7013,9 +7013,8 @@ The language controls display the names from `SUPPORTED_LOCALES` before their op
 puts `wt-language-chooser` at the trailing end of its top bar: in the setup wizard's card header,
 after the logo; in the dashboard's banner only while nobody is signed in, just after the Theme
 chooser with nothing following it (signed in, the languages are a `layout="group"` row in the
-account menu; see "Dashboard banner"); inside More on a signed-in till; on a signed-in handheld,
-inside More at every width, in its Settings group after Equipment and before Theme, as the same
-`layout="group"` row a till's More holds, and never on the bar. A till screen with no
+account menu; see "Dashboard banner"); inside More on a signed-in till or handheld. In the Floor
+bottom bar's More, Language is the first row under **This phone**, before Theme. A till screen with no
 top bar — the sign-in and join screens, the prep station display and kiosk mode, whose shell draws no bar
 — holds it at the top right, above the content. The prep station display's and kiosk mode's corner
 holds an ⓘ after the Help switch and before Theme, a ghost `wt-button` named "About Waitron"
@@ -7031,8 +7030,9 @@ the till's sign-in and join screens and the prep station display's and kiosk mod
 dashboard's banner while nobody is signed in (signed in, Theme is in the account menu; see
 "Dashboard banner"). On a signed-in till the shell's bar has no Theme chooser: Theme, then Vibrate on button press where
 the device has a touch screen and its browser supports vibration, are in the signed-in person's menu under their name, Log out is in More, and the clock actions stay under the name. On a signed-in
-handheld, Theme and Log out are both in More, never in the name's menu: Theme and then Vibrate on button
-press (where the device has a touch screen and its browser supports vibration) last in the Settings group, and Log out last of all but for the "Powered by" line, which follows it under a rule while a
+handheld, Theme and Log out are both in More. The Floor bottom bar's menu puts a segmented Theme
+control in **This phone**, followed by Vibrate on button press where the browser offers it. Log out
+stays at the end of the first layer, above the "Powered by" line while a
 venue logo is in use (A1096). Measured 2026-10-17 in A681's re-look of the till's person menu: as
 three rows before Log out, the group pushed Log out below the visible More menu at 360×640, 360×740,
 320×740 and 390×664. Measured 2026-10-17 in the real-browser look for A681: with the chooser on the

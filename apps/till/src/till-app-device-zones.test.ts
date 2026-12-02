@@ -3507,8 +3507,8 @@ describe("a handheld's zones", () => {
   const acceptZones = (el: TillApp) =>
     el.shadowRoot!.querySelector("till-department-transfers")!.serviceZones.map((zone) => zone.id);
 
-  it.each(["empty", "outgoing", "unread"] as const)(
-    "shows the Floor transfer action for a %s queue",
+  it.each(["empty", "outgoing", "unread", "failed refresh", "saved bill", "answered"] as const)(
+    "shows the Floor transfer action for %s",
     async (state) => {
       await pageAt(390, 844);
       try {
@@ -3530,17 +3530,46 @@ describe("a handheld's zones", () => {
           if (state === "unread") throw new Error("Server down");
           return { receiving: false, count: 0, requests: [] };
         });
-        const sent = vi.fn(async () => ({ requests: state === "outgoing" ? [request] : [] }));
+        const sent = vi.fn(async () => ({
+          requests:
+            state === "outgoing"
+              ? [request]
+              : state === "answered"
+                ? [{ ...request, status: "declined" as const, reason: "Closing" }]
+                : [],
+        }));
+        const stream = liveReadFixture();
+        const room = state === "saved bill" ? "bar" : "garden";
         const { el } = await mountHandheld(
-          selection(["garden"], "garden"),
-          "phone-portrait",
+          selection([room], room),
+          state === "failed refresh" ? "till" : "phone-portrait",
           {
             ...transferApi,
             listIncomingDepartmentTransfers: incoming,
             listDepartmentSentTransfers: sent,
+            readLiveEvents: stream.read,
           },
           ["payment.take"],
         );
+        if (state === "failed refresh") {
+          await expect.poll(() => shell(el).floorTransferActionable).toBe(false);
+          incoming.mockRejectedValue(new Error("Server down"));
+          await vi.waitFor(() => expect(stream.reads).not.toHaveLength(0));
+          stream.event("ready");
+          stream.event("change", JSON.stringify([{ type: "department_transfer_requests" }]));
+          await expect.poll(() => incoming.mock.calls.length).toBeGreaterThan(1);
+        }
+        if (state === "saved bill") {
+          await page.getByRole("button", { name: "New order", exact: true }).click();
+          const screen = counter(el)!;
+          screen.store.loadFrom(
+            "saved",
+            [{ product: screen.products[0]!, quantity: "1" }],
+            "Lunch",
+            1,
+          );
+          el.requestUpdate();
+        }
         const menu = await vi.waitFor(() => {
           const menu = shell(el).shadowRoot!.querySelector(
             "[data-floor-bar] [data-test=more-menu]",
@@ -3552,17 +3581,20 @@ describe("a handheld's zones", () => {
         await userEvent.click(menu.shadowRoot!.querySelector("button")!);
         const bills = page.getByRole("button", { name: /^Bills and cash/ }).query();
         if (bills) await userEvent.click(bills);
-        const entry = page.getByRole("button", {
-          name: state === "empty" ? "Transfers None" : "Transfers",
-          exact: true,
-        });
-        await expect.poll(() => entry.query(), { timeout: 1_000 }).not.toBeNull();
+        const entry = page.getByRole("button", { name: "Transfers", exact: true });
         if (state === "empty") {
-          await expect.element(entry).toBeDisabled();
+          await expect
+            .element(page.getByRole("button", { name: "Transfers None", exact: true }))
+            .toBeDisabled();
         } else {
+          await expect.poll(() => entry.query(), { timeout: 1_000 }).not.toBeNull();
           await entry.click();
           const transfers = el.shadowRoot!.querySelector("till-department-transfers")!;
           await expect.poll(() => transfers.open).toBe(true);
+          if (state === "answered")
+            expect(
+              transfers.shadowRoot!.querySelector("[data-sent=sent-1]")?.textContent,
+            ).toContain("Closing");
         }
       } finally {
         await resetPage();

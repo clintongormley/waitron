@@ -24981,6 +24981,7 @@ export class TillApp extends LitElement {
                           .kiosk=${this.deviceMode}
                           .canChooseDevice=${this.deviceMode && (this.devTab || this.devDevices !== undefined)}
                           .canSwitchProfile=${this.approvedProfiles.length > 1}
+                          .floorProfileName=${this.approvedProfiles.find(({ id }) => id === this.activeProfileId)?.name ?? ""}
                           .canCloseDrawer=${this.deviceEquipment?.drawerPrinterId != null}
                           .waiterFloat=${signingIn ? undefined : { api: this.api, session: this.#operatorSession, canMove: this.#mayOpenDrawer }}
                           .transferAvailable=${transfers !== undefined}
@@ -24989,7 +24990,7 @@ export class TillApp extends LitElement {
                             (transfers.receivingAllowed === undefined ||
                               transfers.error !== undefined ||
                               transfers.incoming.length > 0 ||
-                              transfers.sent.some(({ status }) => status === "pending") ||
+                              transfers.sent.length > 0 ||
                               this.#currentTransferTabId() !== undefined)
                           }
                           @open-transfers=${(event: CustomEvent<TransferEntry | null>) => {

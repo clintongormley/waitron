@@ -189,10 +189,12 @@ export const floorBarStyles = css`
     box-shadow: none;
   }
   .floor-bar wt-row-actions[data-sheet-panel]::part(sheet) {
-    border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
+    border-radius: var(--wt-radius-lg);
+    border: var(--wt-field-line-width) solid var(--wt-color-border);
+    translate: 0 calc(-1 * var(--wt-space-2));
   }
-  .floor-bar wt-row-actions:not([data-sheet-panel])::part(rows) {
-    padding-block-end: 0;
+  .floor-bar wt-row-actions::part(rows) {
+    padding-inline: var(--wt-space-4);
   }
   .floor-bar > [data-view-toggle]::part(button) {
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1));
@@ -266,7 +268,7 @@ export const floorBarStyles = css`
     ${menuSheetGroupHeadingStyles}
   }
   .floor-bar [data-floor-zone-chooser] [role="group"] + [data-sheet-group] {
-    margin-block-start: var(--wt-space-2);
+    margin-block-start: var(--wt-space-4);
   }
   .floor-menu .logout {
     --wt-font-weight-normal: var(--wt-font-weight-bold);
@@ -398,7 +400,7 @@ export function floorMoreRow(
     action
     ?divider=${!logout}
     .chevron=${!logout && !options.disabled}
-    .disabled=${options.disabled ?? false}
+    ?disabled=${options.disabled}
     data-clock-action=${options.clock === "retry" ? nothing : (options.clock ?? nothing)}
     ?data-clock-retry=${options.clock === "retry"}
     class=${options.className ?? nothing}
@@ -425,10 +427,15 @@ export function floorHoursRows(busy: boolean, press: () => void) {
 }
 
 export function floorTransferRow(
-  shell: Pick<TillShell, "transferCount" | "floorTransferActionable">,
+  shell: Pick<
+    TillShell,
+    "transferCount" | "floorTransferActionable" | "canCloseDrawer" | "affordances"
+  >,
   open: () => void,
 ) {
   const available = shell.floorTransferActionable ?? shell.transferCount !== 0;
+  if (!available && !shell.canCloseDrawer && !shell.affordances.includes("find-bill"))
+    return nothing;
   return floorMoreRow(t("department_transfer.short"), open, {
     value: available ? shell.transferCount || "" : t("floor.no_transfers"),
     disabled: !available,

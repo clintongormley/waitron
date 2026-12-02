@@ -37,9 +37,10 @@ zone toolbar until PR 3. The other More menus, startup and map behavior are outs
 
 **Two rows for visual review.** In Bills and cash, keep one **Transfers** row with the
 known incoming count. In `till-app.ts` derive whether the row has work or an uncertain count from
-`receivingAllowed`, `error`, pending `sent` rows and `#currentTransferTabId()`. Keep
-the existing action for incoming work, a pending outgoing request, a saved eligible Counter bill,
-or a loading or failed read. Show disabled **None** when a completed read leaves no action. The
+`receivingAllowed`, `error`, `sent` rows and `#currentTransferTabId()`. Keep the existing action
+for incoming work, a pending or recently answered outgoing request, a saved eligible Counter bill,
+or a loading or failed read. The watcher cleared keeping answers reachable at 02:14 on 2 December.
+Show disabled **None** inside a group when a completed read leaves no action. The
 first layer says **Incoming transfers** for positive counts. In `till-app.ts` and
 `screens/till-hours-approval-screen.ts`, distinguish a permitted count that is loading or failed
 from confirmed zero. While unknown, show unnumbered **Hours to approve** above the group links,

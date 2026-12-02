@@ -1177,12 +1177,11 @@ it("keeps the Floor approval shortcut after a failed read and hides it after a c
     f.getAttendanceManagerQueue.mockReturnValue(held.promise);
     await userEvent.click(trigger);
     await expect.element(entry, { timeout: 1_000 }).toBeVisible();
-    await page.getByRole("button", { name: /^This phone/ }).click();
+    (entry.element() as HTMLElement).focus();
     held.resolve(empty);
     await expect.poll(() => shell.floorApprovalPending).toBe(false);
-    const back = page.getByRole("button", { name: "Back", exact: true });
-    await expect.poll(() => back.query()?.matches(":focus")).toBe(true);
-    await back.click();
+    const phone = page.getByRole("button", { name: /^This phone/ });
+    await expect.poll(() => phone.query()?.matches(":focus")).toBe(true);
     expect(entry.query()).toBeNull();
   } finally {
     await resetPage();
