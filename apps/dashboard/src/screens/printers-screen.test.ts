@@ -4922,7 +4922,7 @@ it("says a network printer may print through any venue agent", async () => {
   expect(q(el, "[data-test=printer-detail-connected-through]")).toBeNull();
 });
 
-it("reads today's last print as Today and the time", async () => {
+it("reads today's last print as Hoy and the time", async () => {
   // An hour ago, but never before today's local midnight, so the case is Today at any hour.
   const midnight = new Date();
   midnight.setHours(0, 0, 0, 0);
@@ -4942,7 +4942,7 @@ it("reads today's last print as Today and the time", async () => {
   await flush(el);
   const shown = text(el, "[data-test=printer-detail-last-print]") ?? "";
   expect(shown).toBe(formatRecentMinute(lastPrintAt));
-  expect(shown.startsWith(t("time.today_at").split("{time}")[0]!)).toBe(true);
+  expect(shown.startsWith("Hoy ")).toBe(true);
 });
 
 it("starts calibration from printer details at the paper settings step", async () => {

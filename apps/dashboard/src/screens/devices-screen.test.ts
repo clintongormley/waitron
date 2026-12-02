@@ -528,19 +528,32 @@ describe("devices-screen", () => {
     expect(dq(el.shadowRoot!, "[data-test=device-row-d2]")).toBeTruthy();
   });
 
-  it("shows label, profile name, resolved station name, formatted last-seen", async () => {
-    const api = stubApi();
-    const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", { api });
-    await flush(el);
+  it.each([
+    ["en-GB", "Today 14:30"],
+    ["es-ES", "Hoy 14:30"],
+  ])(
+    "shows label, profile name, station and localized last-seen in %s",
+    async (locale, expected) => {
+      const previous = currentLocale();
+      setLocale(locale);
+      vi.setSystemTime(new Date("2026-08-25T18:00:00.000Z"));
+      try {
+        const { el } = await mountWidget<DevicesScreen>("dashboard-devices-screen", {
+          api: stubApi(),
+        });
+        await flush(el);
 
-    expect(deepText(el, "[data-test=device-label-d1]")).toBe("Grill display");
-    // The deviceProfileId resolves to the profile's display name, not the raw id.
-    expect(deepText(el, "[data-test=device-profile-d1]")).toBe("Counter till");
-    expect(dq(el.shadowRoot!, "[data-test=device-screen-d1-station]")).toBeNull();
-    expect(dq(el.shadowRoot!, "[data-test=device-status-d1]")).toBeNull();
-    // Last-seen is the timestamp formatted to the minute, not the raw ISO string.
-    expect(deepText(el, "[data-test=device-last-seen-d1]")).toBe("2026-08-25 14:30");
-  });
+        expect(deepText(el, "[data-test=device-label-d1]")).toBe("Grill display");
+        expect(deepText(el, "[data-test=device-profile-d1]")).toBe("Counter till");
+        expect(dq(el.shadowRoot!, "[data-test=device-screen-d1-station]")).toBeNull();
+        expect(dq(el.shadowRoot!, "[data-test=device-status-d1]")).toBeNull();
+        expect(deepText(el, "[data-test=device-last-seen-d1]")).toBe(expected);
+      } finally {
+        setLocale(previous);
+        vi.useRealTimers();
+      }
+    },
+  );
 
   it("leaves a null profile empty, says a kitchen screen with no kitchen screen has none, and a null last-seen Never", async () => {
     const api = stubApi();

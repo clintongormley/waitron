@@ -7,7 +7,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
 import type { A4PrintJobPreview, PrintJobPreview, PrintJobRow } from "../api/printing-api.js";
-import { formatIsoMinute } from "../date-utils.js";
+import { formatRecentMinute } from "../date-utils.js";
 import { codeMessage } from "../i18n/codes.js";
 import { jobStatusName } from "../i18n/domain.js";
 import { jobErrorMessage, jobStatus, jobWaitMessage } from "./printer-job-status.js";
@@ -189,8 +189,12 @@ export class PrintJobPreviewDialog extends LitElement {
           >${jobStatusName(status)}</span
         >
         <time datetime=${time} data-test="preview-time"
-          >${t(job.deliveredAt === null ? "printers.queued_at" : "printers.delivered_at")}
-          ${formatIsoMinute(time)}</time
+          >${fill(
+            job.deliveredAt === null
+              ? "printers.preview_queued_at"
+              : "printers.preview_delivered_at",
+            { time: formatRecentMinute(time) },
+          )}</time
         >
       </p>
       ${[jobErrorMessage(job), jobWaitMessage(job)].map((reason) =>
@@ -223,7 +227,7 @@ export class PrintJobPreviewDialog extends LitElement {
           this.reprintError
             ? html`<p class="error" role="alert">
                 ${fill("printers.preview_reprint_refused", {
-                  time: formatIsoMinute(this.reprintError.queuedAt),
+                  time: formatRecentMinute(this.reprintError.queuedAt),
                   reason: codeMessage(this.reprintError.code),
                 })}
               </p>`

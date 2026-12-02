@@ -1,0 +1,73 @@
+import { expect, it, vi } from "vitest";
+import {
+  formatBusinessDate,
+  formatCalendarDay,
+  formatDayAndMonth,
+  formatRecentMinute,
+} from "./index.js";
+
+it.each([
+  ["en-GB", "2026-11-06T12:09:00Z", "Today 13:09"],
+  ["en-GB", "2026-11-05T22:59:00Z", "Yesterday 23:59"],
+  ["en-GB", "2026-11-03T12:09:00Z", "3 Nov 13:09"],
+  ["en-GB", "2025-11-03T12:09:00Z", "3 Nov 2025 13:09"],
+  ["es-ES", "2026-11-06T12:09:00Z", "Hoy 13:09"],
+  ["es-ES", "2026-11-05T22:59:00Z", "Ayer 23:59"],
+  ["es-ES", "2026-11-03T12:09:00Z", "3 nov 13:09"],
+  ["es-ES", "2025-11-03T12:09:00Z", "3 nov 2025 13:09"],
+])("formats %s at %s as %s", (locale, at, expected) => {
+  expect(
+    formatRecentMinute(at, locale, {
+      now: new Date("2026-11-06T17:00:00Z"),
+      timeZone: "Europe/Madrid",
+    }),
+  ).toBe(expected);
+});
+
+it("uses the display zone across midnight and a year boundary", () => {
+  expect(
+    formatRecentMinute("2026-01-01T04:59:00Z", "en-GB", {
+      now: new Date("2026-01-01T05:01:00Z"),
+      timeZone: "America/New_York",
+    }),
+  ).toBe("Yesterday 23:59");
+});
+
+it("calls the 23-hour spring-change day yesterday from the next local midnight", () => {
+  expect(
+    formatRecentMinute("2026-03-08T05:00:00Z", "en-GB", {
+      now: new Date("2026-03-09T04:00:00Z"),
+      timeZone: "America/New_York",
+    }),
+  ).toBe("Yesterday 00:00");
+});
+
+it("follows a browser zone change when no zone was supplied", () => {
+  const at = "2026-11-06T00:09:00Z";
+  const options = { now: new Date("2026-11-06T06:00:00Z") };
+  vi.stubEnv("TZ", "UTC");
+  try {
+    expect(formatRecentMinute(at, "en-GB", options)).toBe("Today 00:09");
+    vi.stubEnv("TZ", "America/New_York");
+    expect(formatRecentMinute(at, "en-GB", options)).toBe("Yesterday 19:09");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("keeps a date-only value on its named day west of UTC", () => {
+  vi.stubEnv("TZ", "America/New_York");
+  try {
+    expect(formatBusinessDate("2026-10-20", "en-GB")).toBe("Tue 20 Oct");
+    expect(formatBusinessDate("2026-10-20", "es-ES")).toBe("mar 20 oct");
+    expect(formatDayAndMonth("2026-10-20", "en-GB")).toBe("20 Oct");
+    expect(formatDayAndMonth("2026-10-20", "es-ES")).toBe("20 oct");
+    expect(formatDayAndMonth("2026-12-31", "en-GB")).toBe("31 Dec");
+    expect(formatDayAndMonth("2027-01-01", "en-GB")).toBe("1 Jan");
+    expect(formatCalendarDay("2027-01-01", "en-GB")).toBe("1 Jan 2027");
+    expect(formatCalendarDay("2027-01-01", "es-ES")).toBe("1 ene 2027");
+    expect(formatCalendarDay("2026-12-31", "en-GB")).toBe("31 Dec 2026");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});

@@ -78,6 +78,12 @@ export {
 } from "./iban.js";
 export { formatDuration } from "./duration-format.js";
 export {
+  formatBusinessDate,
+  formatCalendarDay,
+  formatDayAndMonth,
+  formatRecentMinute,
+} from "./date-time.js";
+export {
   JOIN_SIDES,
   NEW_TABLE_SIZE,
   freeSide,

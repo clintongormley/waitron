@@ -1,3 +1,8 @@
+import {
+  formatBusinessDate as sharedBusinessDate,
+  formatCalendarDay as sharedCalendarDay,
+  formatDayAndMonth as sharedDayAndMonth,
+} from "@waitron/shared";
 import { currentLocale } from "./i18n.js";
 
 /** An ISO-8601 instant as `YYYY-MM-DD HH:MM` in the BROWSER's local timezone, not UTC: an operator
@@ -57,28 +62,18 @@ export function formatChangeoverMoment(
 
 /** A `YYYY-MM-DD` business date names a calendar day, so it is read in UTC, never the browser's zone. */
 export function formatBusinessDate(day: string, locale: string = currentLocale()): string {
-  const p = partsOf(new Date(`${day}T00:00:00.000Z`), locale, {
-    timeZone: "UTC",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
-  return `${p.weekday} ${p.day} ${p.month}`;
+  return sharedBusinessDate(day, locale);
 }
 
 /** A `YYYY-MM-DD` date as its day, short month and year, "1 Jan 2027", read in UTC like
  * `formatBusinessDate`. */
 export function formatCalendarDay(day: string, locale: string = currentLocale()): string {
-  return dateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(
-    new Date(`${day}T00:00:00.000Z`),
-  );
+  return sharedCalendarDay(day, locale);
 }
 
 /** A `YYYY-MM-DD` date as its day and short month, "20 Nov", read in UTC like `formatBusinessDate`. */
 export function formatDayAndMonth(day: string, locale: string = currentLocale()): string {
-  return dateTimeFormat(locale, { timeZone: "UTC", day: "numeric", month: "short" }).format(
-    new Date(`${day}T00:00:00.000Z`),
-  );
+  return sharedDayAndMonth(day, locale);
 }
 
 export function formatDayLength(minutes: number): string {

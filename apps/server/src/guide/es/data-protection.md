@@ -528,8 +528,9 @@ una decisión tuya, tomada con tu asesor. Esta página te da las preguntas, no l
 Para responder a esas preguntas necesitas hechos: qué quedó expuesto, de quién era y desde cuándo.
 Esto es lo que el panel puede mostrarte.
 
-- **Dispositivos** muestra el **Visto por última vez** de cada dispositivo, la última vez que el
-  servidor tuvo noticias de él. Un dispositivo eliminado sale de esa lista, lo que quita su **Visto
+- En **Dispositivos**, copia la fecha y la hora de **Visto por última vez** si necesitas anotar
+  cuándo recibió el servidor la última señal de un dispositivo. Escribe la fecha completa si la pantalla dice
+  **Hoy** o **Ayer**. Un dispositivo eliminado sale de esa lista, lo que quita su **Visto
   por última vez** de la pantalla, así que anótalo antes de eliminar el dispositivo.
 - Ninguna pantalla muestra quién inició sesión en qué dispositivo. La copia de los datos de cada
   persona sí lo hace: un administrador la descarga desde **Usuarios**, con **Descargar sus datos**

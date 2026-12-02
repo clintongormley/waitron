@@ -47,7 +47,7 @@ import {
 } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { formatIsoMinute } from "../date-utils.js";
+import { formatRecentMinute } from "../date-utils.js";
 import { a4Choices, a4PrinterName, printerLabel } from "../i18n/domain.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
@@ -1074,7 +1074,7 @@ export class DevicesScreen extends LitElement {
 
   #lastSeen(iso: string | null): string {
     if (iso === null) return t("devices.last_seen_never");
-    return formatIsoMinute(iso);
+    return formatRecentMinute(iso);
   }
 
   #battery(device: DeviceRow): TemplateResult {

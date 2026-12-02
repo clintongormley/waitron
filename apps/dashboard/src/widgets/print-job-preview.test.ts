@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtModal } from "@waitron/ui/src/components/wt-modal.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
-import { fill, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { PrintJobPreview } from "../api/printing-api.js";
 import { PrintJobPreviewDialog } from "./print-job-preview.js";
 
@@ -29,6 +29,41 @@ afterEach(async () => {
 });
 
 describe("print job preview", () => {
+  it.each([
+    ["en-GB", "Delivered · Today 13:09"],
+    ["es-ES", "Entregado · Hoy 13:09"],
+  ])("labels the delivery time in %s", async (locale, expected) => {
+    const previous = currentLocale();
+    const deliveredAt = "2026-11-06T13:09:05.000Z";
+    setLocale(locale);
+    vi.setSystemTime(new Date("2026-11-06T18:00:00.000Z"));
+    try {
+      const { el } = await mountWidget<PrintJobPreviewDialog>("dashboard-print-job-preview", {
+        open: true,
+        job: {
+          id: "job",
+          printerId: "printer",
+          printerName: "Kitchen",
+          status: "done",
+          canResend: true,
+          attempts: 1,
+          lastError: null,
+          createdAt: "2026-11-06T13:00:00.000Z",
+          deliveredAt,
+          reprintRule: "own",
+          reprintPrinterIds: [],
+          stuck: false,
+        } satisfies NonNullable<PrintJobPreviewDialog["job"]>,
+      });
+      const time = el.shadowRoot!.querySelector("[data-test=preview-time]")!;
+      expect(time.textContent!.trim().replace(/\s+/g, " ")).toBe(expected);
+      expect(time.getAttribute("datetime")).toBe(deliveredAt);
+    } finally {
+      setLocale(previous);
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     ["light", 1280],
     ["dark", 1280],
