@@ -766,10 +766,10 @@ volver al principio de la carta, o el nombre de una sección para volver a ella.
 Un número en la esquina de un plato indica cuántos hay de él en tu **Nuevo pedido** en una mesa, o
 en la cesta en el **Mostrador**.
 
-**Lo último añadido**, abajo, muestra el último plato que has añadido: en el **Mostrador**, y en una
-mesa en una pantalla de menos de 720 px de ancho. En la mayoría de platos puedes cambiar ahí la
-cantidad o quitarlo; toca su nombre para cambiar sus detalles. En una pantalla de mesa más ancha lo
-muestra el pedido junto a la carta.
+**Lo último añadido**, abajo, muestra el último plato que has añadido en una pantalla de mesa o de
+Mostrador de menos de 720 px de ancho. En la mayoría de platos puedes cambiar ahí la cantidad o
+quitarlo; toca su nombre para cambiar sus detalles. En una pantalla más ancha lo muestra el pedido
+junto a la carta.
 
 ## Menús {#set-menus}
 

@@ -1701,8 +1701,7 @@ cover in the sheet" cases in `screens/till-table-order-screen.menu-sheet.test.ts
 `screens/till-counter-screen.test.ts` and `screens/till-counter-screen.a11y.test.ts`. The till's menu search field fills with `--wt-color-surface`
 rather than the outlined `wt-input`'s page colour. Last added's label and name sit together in a
 44 px tap area, the name at `--wt-font-size-lg` bold, and the foot's bar pads 10 12 22 so Order
-spans it. Side by side, a table draws no Last added and no bar under the menu; the Counter keeps
-its Last added. Showing Order scrolls the New order's last row clear of the dock stuck at the foot, as far as the
+spans it. Side by side, neither a table nor the Counter draws Last added or a bar under the menu. Showing Order scrolls the New order's last row clear of the dock stuck at the foot, as far as the
 order's top can rise to just under the top bar with Back. Side by side, the period
 line pads `--wt-space-3` above and below, its paragraph takes no block margins (so a wrapped line's
 rows stay `--wt-space-2` apart), and `--wt-space-2` more separates it from the menu box. A weighed dish's
@@ -8032,9 +8031,9 @@ retrieves the order on one tap and has a separate actions menu. Sent orders expa
 dishes and actions. Staff choose another counter to see its orders, and open seated bills on Floor.
 Back to Counter returns from the basket to the chosen counter through the draft prompt when needed.
 
-The Counter and the narrow table screen share a last-added strip after the menu: in the layout flow
-on the Counter, and in the foot of the rising menu (`[data-menu-sheet]`), above Order, on the narrow
-table screen. The strip must leave the final product row uncovered; a side-by-side table screen draws none. Adding a dish while the order is in view, including merging into an
+The narrow Counter and the narrow table screen share a last-added strip in the foot of the rising
+menu (`[data-menu-sheet]`), above Order. The strip must leave the final product row uncovered; side
+by side, neither draws one. Adding a dish while the order is in view, including merging into an
 existing line, reveals that line in the order scroller; unrelated updates preserve the scroll position. The strip's
 quantity stepper is drawn only for a whole-unit dish outside a set menu, and at 1 its bin removes
 the line. Its label and name open the line's dish options panel, and a held press does the same. On a narrow table screen, opening it shows Order.

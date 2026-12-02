@@ -12,7 +12,7 @@ import type { TillCounterScreen } from "./till-counter-screen.js";
 
 const PAGE_PADDING = 24;
 
-/** Stops the keyboard a case started with `keyboard`. */
+/** Stops the keyboard a case started with `keyboardShows`. */
 let stopKeyboard: (() => void) | undefined;
 
 afterEach(async () => {
