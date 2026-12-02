@@ -33,6 +33,7 @@ import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { recordCorrection } from "./record-correction.js";
+import { recordCustomerCorrection } from "./record-customer-correction.js";
 import type { RecordCorrectionInput } from "./record-correction.js";
 import { recordSale } from "./record-sale.js";
 import { recordReplacement } from "./record-replacement.js";
@@ -1959,6 +1960,69 @@ describe("recordCorrection — a full invoice's corrective, asked for with fullI
       });
     },
   );
+
+  describe("after a correction of the customer's details", () => {
+    const CORRECTED: Counterparty = { ...SPANISH, legalName: "Ana García López" };
+    const CORRECTED_ADDRESS = "4 Main Street, 28013 Madrid, Spain";
+
+    /** The F1, then a correction of its customer's name and address; both ids. */
+    async function fixedInvoice(backend: FakeFiscalBackend) {
+      const { saleId: originalId } = await sellFull(backend);
+      const { saleId: fixId } = await withTransaction(suite.db, (tx) =>
+        recordCustomerCorrection(tx, backend, {
+          origin: deviceOrigin(deviceId),
+          operationDescription: "Venta en establecimiento",
+          nodeId,
+          seriesId: fullRectSeriesId,
+          correctsSaleId: originalId,
+          counterparty: CORRECTED,
+          recipientAddress: CORRECTED_ADDRESS,
+          authz: { sessionId: supervisorSessionId },
+          clock: steadyClock,
+        }),
+      );
+      return { originalId, fixId };
+    }
+
+    async function customerOf(saleId: SaleId) {
+      const [row] = await suite.db
+        .select({
+          counterpartyTaxId: sales.counterpartyTaxId,
+          counterpartyLegalName: sales.counterpartyLegalName,
+          counterpartyCountryCode: sales.counterpartyCountryCode,
+          counterpartyAddress: sales.counterpartyAddress,
+        })
+        .from(sales)
+        .where(eq(sales.id, saleId));
+      return row;
+    }
+
+    const asCorrected = {
+      counterpartyTaxId: "12345678Z",
+      counterpartyLegalName: "Ana García López",
+      counterpartyCountryCode: "ES",
+      counterpartyAddress: CORRECTED_ADDRESS,
+    };
+
+    it("a give-back's restatement copies and files the customer as corrected, naming the fix", async () => {
+      const backend = new FakeFiscalBackend(suite.db);
+      const { originalId, fixId } = await fixedInvoice(backend);
+      const filing = vi.spyOn(backend, "recordCorrection");
+
+      const { saleId } = await correct(
+        backend,
+        originalId,
+        full({ ...credit("2.48", "-3.00"), byRestatement: true }),
+      );
+
+      expect(await customerOf(saleId)).toEqual(asCorrected);
+      expect(filing.mock.calls[0]![1].counterparty).toEqual(CORRECTED);
+      expect(filing.mock.calls[0]![2]).toMatchObject({
+        correctsSaleId: originalId,
+        rectifiesSaleId: fixId,
+      });
+    });
+  });
 
   it.each(["other", "article_80"] as const)(
     "refuses a whole credit for reason %s when the business has no registered address, taking no number",

@@ -10,6 +10,7 @@ import {
   invoiceDeliveries,
   printJobs,
   receiptReprints,
+  saleReissues,
   sales,
   refunds,
   tenders,
@@ -444,6 +445,148 @@ it("uses a full invoice's recorded customer and domicile without inventing anoth
   });
   expect((await print(row.id)).status).toBe(200);
   expect(await immutable()).toEqual(before);
+});
+it("names the customer as a correction of their details left them", async () => {
+  const source = await billlessSale(venue);
+  const [sale] = await store.db.select().from(sales).where(eq(sales.id, source));
+  const saleId = randomUUID();
+  const recorded = {
+    counterpartyTaxId: "B12345674",
+    counterpartyAddress: "Recorded customer address",
+    counterpartyCountryCode: "ES",
+    taxpayerDomicile: "Recorded issuer domicile",
+    fiscalState: "not_applicable" as const,
+  };
+  await inTx(venue, async (tx) => {
+    await tx.insert(sales).values({
+      ...sale!,
+      ...recorded,
+      id: saleId,
+      invoiceNumber: 900001,
+      workingOrderId: null,
+      counterpartyLegalName: "Recorded customer",
+    });
+    await tx
+      .insert(tenders)
+      .values({ saleId, method: "cash", amount: 1210, settledAt: "2026-10-15T11:00:00.000Z" });
+    await tx.insert(sales).values({
+      ...sale!,
+      ...recorded,
+      id: randomUUID(),
+      invoiceNumber: 900002,
+      workingOrderId: null,
+      total: 0,
+      vatBreakdown: [],
+      correctsSaleId: saleId,
+      correctionReason: "other",
+      restatesSaleId: saleId,
+      restatedTotal: sale!.total,
+      restatedVatBreakdown: sale!.vatBreakdown,
+      counterpartyLegalName: "Corrected customer",
+      counterpartyAddress: "Corrected customer address",
+    });
+  });
+  const row = await target({}, saleId);
+  expect(await get(row.id)).toMatchObject({
+    status: 200,
+    json: { invoiceNumber: "A/900001", customerName: "Corrected customer" },
+  });
+});
+it("names the customer as a correction of a replaced invoice's replacement left them", async () => {
+  const source = await billlessSale(venue);
+  const [sale] = await store.db.select().from(sales).where(eq(sales.id, source));
+  const saleId = randomUUID();
+  const replacementId = randomUUID();
+  const recorded = {
+    counterpartyTaxId: "B12345674",
+    counterpartyAddress: "Recorded customer address",
+    counterpartyCountryCode: "ES",
+    taxpayerDomicile: "Recorded issuer domicile",
+    fiscalState: "not_applicable" as const,
+    workingOrderId: null,
+  };
+  await inTx(venue, async (tx) => {
+    await tx.insert(sales).values({
+      ...sale!,
+      ...recorded,
+      id: saleId,
+      invoiceNumber: 900001,
+      counterpartyLegalName: "Recorded customer",
+    });
+    await tx
+      .insert(tenders)
+      .values({ saleId, method: "cash", amount: 1210, settledAt: "2026-10-15T11:00:00.000Z" });
+    await tx.insert(sales).values({
+      ...sale!,
+      ...recorded,
+      id: replacementId,
+      invoiceNumber: 900002,
+      correctsSaleId: saleId,
+      correctionReason: "other",
+      replacesOriginal: true,
+      counterpartyLegalName: "Recorded customer",
+    });
+    await tx.insert(sales).values({
+      ...sale!,
+      ...recorded,
+      id: randomUUID(),
+      invoiceNumber: 900003,
+      total: 0,
+      vatBreakdown: [],
+      correctsSaleId: replacementId,
+      correctionReason: "other",
+      restatesSaleId: replacementId,
+      restatedTotal: sale!.total,
+      restatedVatBreakdown: sale!.vatBreakdown,
+      counterpartyLegalName: "Corrected customer",
+      counterpartyAddress: "Corrected customer address",
+    });
+  });
+  const row = await target({}, saleId);
+  expect(await get(row.id)).toMatchObject({
+    status: 200,
+    json: { invoiceNumber: "A/900001", customerName: "Corrected customer" },
+  });
+  expect((await print(row.id)).status).toBe(200);
+  const text = decodeTicket((await printed()).jobs.at(-1)!.payload);
+  expect(text).toContain("Corrected customer");
+  expect(text).not.toContain("Recorded customer");
+});
+it("names no customer on a receipt's slip after the receipt was reissued as a full invoice", async () => {
+  const receiptId = await billlessSale(venue);
+  const [receipt] = await store.db.select().from(sales).where(eq(sales.id, receiptId));
+  const creditId = randomUUID();
+  const invoiceId = randomUUID();
+  await inTx(venue, async (tx) => {
+    await tx.insert(sales).values({
+      ...receipt!,
+      id: creditId,
+      invoiceNumber: 900001,
+      workingOrderId: null,
+      fiscalState: "not_applicable",
+      total: -receipt!.total,
+      creditsSaleId: receiptId,
+    });
+    await tx.insert(sales).values({
+      ...receipt!,
+      id: invoiceId,
+      invoiceNumber: 900002,
+      workingOrderId: null,
+      fiscalState: "not_applicable",
+      counterpartyTaxId: "B12345674",
+      counterpartyLegalName: "Full invoice customer",
+      counterpartyAddress: "Full invoice customer address",
+      counterpartyCountryCode: "ES",
+    });
+    await tx
+      .insert(saleReissues)
+      .values({ originalSaleId: receiptId, creditSaleId: creditId, invoiceSaleId: invoiceId });
+  });
+  const row = await target({}, receiptId);
+  expect(await get(row.id)).toMatchObject({
+    status: 200,
+    json: { invoiceNumber: "A/1", customerName: null },
+  });
 });
 it("refuses with receipt.no_printer, printing and auditing nothing, when the device has no active receipt printer", async () => {
   const row = await target();

@@ -86,10 +86,12 @@ export type CorrectionRequest = {
   rectifiesSaleId?: SaleId;
   operationDate?: string;
 } & (
-  | { replaces?: true; restatement?: never }
+  | { replaces?: true; restatement?: never; customerChange?: never }
   | {
       replaces?: never;
       restatement: { replaced: FiledVersionFigures; restated: FiledVersionFigures };
+      /** The restatement's `sale.counterparty` corrects the customer's details. */
+      customerChange?: true;
     }
 );
 

@@ -12,7 +12,7 @@ import {
 import { findPaymentByBillPayment, payments } from "@waitron/payments";
 import { readReceiptLanguage } from "@waitron/menu";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { formatInvoiceNumber } from "@waitron/core";
+import { formatInvoiceNumber, latestVersionOf, replacementOrSelf } from "@waitron/core";
 import { AppError, addDecimal, decimal, saleId as brandSaleId } from "@waitron/shared";
 import { esc, labelAmountLines, prepareText, wrapText, type EscSetting } from "@waitron/printing";
 import { receiptLabelsFor } from "@waitron/country-packs";
@@ -100,6 +100,14 @@ export async function readTenderRefundAcknowledgment(
             : { domicile: sale!.sale.taxpayerDomicile }),
         });
   if (issuer === undefined) throw new AppError("sale.not_found", { saleId: row.saleId });
+  // A correction of the customer's details restates the sale, or its replacement: the latest
+  // version names them. Not `correctionTargetFor`, which would name a reissued receipt's full
+  // invoice's customer under the receipt's number.
+  const corrected = await replacementOrSelf(tx, brandSaleId(row.saleId));
+  const [latest] = await tx
+    .select({ customerName: sales.counterpartyLegalName })
+    .from(sales)
+    .where(eq(sales.id, await latestVersionOf(tx, corrected)));
   const card =
     row.provider === null || row.providerPaymentRef === null
       ? []
@@ -119,7 +127,7 @@ export async function readTenderRefundAcknowledgment(
       refund: toTenderRefundView(row),
       invoiceNumber: formatInvoiceNumber(sale!.code, sale!.sale.invoiceNumber),
       issuer,
-      customerName: sale!.sale.counterpartyLegalName,
+      customerName: latest!.customerName,
       method: row.method,
       last4: card[0]?.last4 ?? null,
       printQueued: await hasPrint(),

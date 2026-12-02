@@ -38,6 +38,7 @@ import type { GiveBackRequest } from "./give-back-plan.js";
 import { runMailPass } from "./mail-sender.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
+import { correctCustomer } from "./testing/customer-fix.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
@@ -363,6 +364,21 @@ describe("the give-back preview shows where the corrective full invoice will go"
       emailAvailable: true,
       emailNeedsReceiptContact: false,
     });
+  });
+
+  it("names the customer as a correction of their details left them", async () => {
+    const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
+    await correctCustomer(
+      venue,
+      saleId,
+      { taxId: fixture.CUSTOMER_TAX_ID, legalName: "Harbour Foods Ltd", countryCode: "ES" },
+      "4 Quay Street, 28013 Madrid, Madrid",
+    );
+
+    const shown = await preview(saleId, ask("goodwill", "10.00"));
+
+    expect(shown.status, JSON.stringify(shown.json)).toBe(200);
+    expect(shown.json.corrective).toMatchObject({ customerName: "Harbour Foods Ltd" });
   });
 
   it("shows nothing about a corrective full invoice on a simplified invoice", async () => {

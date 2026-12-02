@@ -17,6 +17,7 @@ import {
 } from "@waitron/db";
 import { listOutstandingSales, recordCorrection } from "@waitron/core";
 import {
+  correctiveRecipientsOf,
   correctiveRecordsOf,
   filedInvoiceOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -32,6 +33,7 @@ import { departments } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { creditWholeInvoice, readOrderInvoice } from "./cancel-credit.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { correctCustomer } from "./testing/customer-fix.js";
 import { chooseFullInvoice, CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
 import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
@@ -488,6 +490,38 @@ describe("Reopen bill on a printed full invoice", () => {
       },
     ]);
     expect(choiceOf(billId)).toEqual({ ...HARBOUR, ...PRINTED() });
+  });
+
+  it("after a correction of the customer's details, starts the bill with the corrected customer and files its R4 by differences naming that correction", async () => {
+    const party = await printedFull("Tarta");
+    const invoice = await saleOf(party.tabId);
+    await correctCustomer(
+      venue,
+      invoice.id,
+      { taxId: CUSTOMER_TAX_ID, legalName: "Harbour Foods Ltd", countryCode: "ES" },
+      "4 Quay Street, 28013 Madrid, Madrid",
+    );
+
+    const billId = await reopened(party.tabId);
+
+    expect(choiceOf(billId)).toEqual({
+      ...HARBOUR,
+      legalName: "Harbour Foods Ltd",
+      address: "4 Quay Street, 28013 Madrid, Madrid",
+      ...PRINTED(),
+    });
+    const records = correctiveRecipientsOf(venue.db, invoice.id);
+    const corrected = [{ name: "Harbour Foods Ltd", taxId: CUSTOMER_TAX_ID }];
+    expect(records).toEqual([
+      expect.objectContaining({ type: "R4", by: "replacement", customers: corrected }),
+      {
+        type: "R4",
+        by: "differences",
+        number: expect.any(String),
+        customers: corrected,
+        corrects: [records[0]!.number],
+      },
+    ]);
   });
 
   it("Move dishes of some dishes from the reopened bill to a new bill gives that bill the same choice", async () => {

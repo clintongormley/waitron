@@ -230,6 +230,45 @@ export function correctiveRecordsOf(
     order by s.invoice_number`);
 }
 
+/** Every invoice filed against `saleId`, in number order: its record's invoice type, whether it
+ * corrects by differences or replaces, its number, the customers its record names (any field
+ * other than the name and tax number kept under AEAT's own key) and the numbers of the invoices it
+ * corrects. */
+export function correctiveRecipientsOf(
+  db: Database,
+  saleId: string,
+): {
+  type: string;
+  by: "differences" | "replacement" | null;
+  number: string;
+  customers: { name: string; taxId: string }[];
+  corrects: string[];
+}[] {
+  return db
+    .all<{ type: string; by: string | null; number: string; customer: string; names: string }>(
+      sql`select r.tipo_factura as type, r.tipo_rectificativa as by,
+                 r.num_serie_factura as number, r.destinatarios as customer,
+                 r.facturas_rectificadas as names
+          from sales s join verifactu_records r on r.sale_id = s.id
+          where s.corrects_sale_id = ${saleId} order by s.invoice_number`,
+    )
+    .map((row) => ({
+      type: row.type,
+      by: row.by === "I" ? "differences" : row.by === "S" ? "replacement" : null,
+      number: row.number,
+      customers: (
+        JSON.parse(row.customer) as { IDDestinatario: { NombreRazon: string; NIF: string }[] }
+      ).IDDestinatario.map(({ NombreRazon, NIF, ...rest }) => ({
+        name: NombreRazon,
+        taxId: NIF,
+        ...rest,
+      })),
+      corrects: (
+        JSON.parse(row.names) as { IDFacturaRectificada: { NumSerieFactura: string }[] }
+      ).IDFacturaRectificada.map((named) => named.NumSerieFactura),
+    }));
+}
+
 /** Stores AEAT's refusal, with `code`, as the filing reply to one record. */
 export async function refuseRecord(db: Database, recordId: string, code: string): Promise<void> {
   await db
