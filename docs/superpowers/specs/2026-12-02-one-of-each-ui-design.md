@@ -252,7 +252,7 @@ owner, the approved one first (A) in every picture. The HTML is in `html/`.
   (`apps/till/src/widgets/first-read-notice.ts`, its timer in the till screens) move into it. The
   unused `wt-data-table-message` becomes the empty piece or goes (A1795's allowlist).
 - The button always says **Try again** (today also "Retry" and "Try now"); the message names what
-  failed: "<Thing> could not be loaded." `wt-data-table`'s own failure message gains the button.
+  failed: "`[thing]` could not be loaded." `wt-data-table`'s own failure message gains the button.
 - The till's failure notice says "Can't reach the box … Check this phone is on the venue's WiFi"
   even when the box answered with an error (seen with a 500). It keeps that wording only when the box
   cannot be reached, and otherwise says what could not be loaded.
