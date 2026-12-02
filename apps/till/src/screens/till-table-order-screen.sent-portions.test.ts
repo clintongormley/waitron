@@ -668,6 +668,20 @@ it.each([
   },
 );
 
+it("the which-part step draws its two answers in one group, as the dish's actions were", async () => {
+  const el = await openPartServed();
+  const actions = inSheet(el, "[data-sheet-group]")!;
+  const fill = getComputedStyle(actions).backgroundColor;
+  await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
+  await expect.poll(() => inSheet(el, "[data-sent-part]")).not.toBeNull();
+  const groups = el
+    .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
+    .shadowRoot!.querySelectorAll("li[data-open] [data-sent-more] [data-sheet-group]");
+  expect(groups).toHaveLength(1);
+  expect(groups[0]!.querySelectorAll("[data-sent-part]")).toHaveLength(2);
+  expect(getComputedStyle(groups[0]!).backgroundColor).toBe(fill);
+});
+
 it("the which-part step says its counts in Spanish, one served portion in the singular", async () => {
   setLocale("es");
   const el = await openPartServed();

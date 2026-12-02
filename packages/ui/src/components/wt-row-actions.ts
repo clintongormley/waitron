@@ -7,6 +7,7 @@ import { tabbables } from "../tabbable.js";
 import { menuPanelWide, placeMenuPanel } from "./menu-panel-placement.js";
 import {
   menuSheetForcedEdgeStyles,
+  menuSheetGroupStyles,
   menuSheetHandleStyles,
   menuSheetHeadingStyles,
   menuSheetLayerStyles,
@@ -49,11 +50,7 @@ export const actionDividerStyles = css`
   border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
 `;
 
-export const menuSheetGroupStyles = css`
-  border-radius: var(--wt-radius-lg);
-  background: var(--wt-color-surface);
-  overflow: clip;
-`;
+export { menuSheetGroupStyles };
 
 export const menuSheetGroupDividers = css`
   [data-sheet-group] > wt-menu-row:last-child,

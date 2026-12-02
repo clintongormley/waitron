@@ -8,11 +8,13 @@ afterEach(async () => {
   await emulateForcedColours(null);
 });
 
-test("the line above stays, and the mark keeps an edge at its usual size when its fill is removed", async () => {
-  const el = await mount('<wt-answer-row label="Manager special" mark="Manager"></wt-answer-row>');
+test("the line under stays, and the mark keeps an edge at its usual size when its fill is removed", async () => {
+  const el = await mount(
+    '<wt-answer-row label="Manager special" mark="Manager"></wt-answer-row><wt-answer-row label="Bar"></wt-answer-row>',
+  );
   const row = getComputedStyle(el.shadowRoot!.querySelector("button")!);
-  expect([row.borderTopStyle, row.borderTopWidth]).toEqual(["solid", "1px"]);
-  expect(row.borderTopColor).not.toBe(row.backgroundColor);
+  expect([row.borderBottomStyle, row.borderBottomWidth]).toEqual(["solid", "1px"]);
+  expect(row.borderBottomColor).not.toBe(row.backgroundColor);
   const mark = getComputedStyle(el.shadowRoot!.querySelector('[part~="mark"]')!);
   expect([mark.borderTopStyle, mark.borderTopWidth]).toEqual(["solid", "1px"]);
   expect(mark.borderTopColor).not.toBe(mark.backgroundColor);

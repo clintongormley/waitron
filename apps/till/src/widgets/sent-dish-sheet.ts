@@ -165,7 +165,8 @@ function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetCho
 
 function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
   const tone = part.action === "void" ? "danger" : "";
-  return html`<wt-answer-row
+  return html`<div data-sheet-group>
+    <wt-answer-row
       data-sent-part="unserved"
       label=${part.unserved}
       tone=${tone}
@@ -178,7 +179,8 @@ function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
       tone=${tone}
       ?disabled=${view.disabled}
       @click=${() => part.pick(true)}
-    ></wt-answer-row>`;
+    ></wt-answer-row>
+  </div>`;
 }
 
 /** The which-part step's Back, named for the action the step belongs to. */

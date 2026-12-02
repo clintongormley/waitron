@@ -8,6 +8,7 @@ import {
   menuSheetBackIconStyles,
   menuSheetBackStyles,
   menuSheetForcedEdgeStyles,
+  menuSheetGroupStyles,
   menuSheetHandleStyles,
   menuSheetHeadingStyles,
   menuSheetLayerStyles,
@@ -51,6 +52,7 @@ export class WtStepSheet extends LitElement {
         flex-direction: column;
         ${sheetSurfaceStyles}
         ${menuSheetSurfaceStyles}
+        background: var(--wt-color-menu-sheet-ground);
       }
       .sheet:focus {
         outline: none;
@@ -77,6 +79,7 @@ export class WtStepSheet extends LitElement {
       }
       h2 {
         ${menuSheetHeadingStyles}
+        padding-inline: calc(var(--wt-space-3) + var(--wt-menu-row-padding-start));
       }
       .back {
         ${menuSheetBackStyles}
@@ -90,12 +93,20 @@ export class WtStepSheet extends LitElement {
       }
       .message {
         margin: 0;
-        padding: var(--wt-space-1) var(--wt-menu-row-padding-start) var(--wt-space-2);
+        padding: var(--wt-space-1) calc(var(--wt-space-3) + var(--wt-menu-row-padding-start))
+          var(--wt-space-2);
         color: var(--wt-color-text);
         font-size: var(--wt-font-size-md);
       }
       .rows {
         ${menuSheetRowsStyles}
+        padding-inline: var(--wt-space-3);
+      }
+      ::slotted([data-sheet-group]) {
+        ${menuSheetGroupStyles}
+      }
+      ::slotted([data-sheet-group]:not(:last-child)) {
+        margin-block-end: var(--wt-space-2);
       }
       @media (forced-colors: active) {
         .sheet {

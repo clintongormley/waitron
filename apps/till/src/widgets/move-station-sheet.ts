@@ -38,19 +38,21 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
     message=${open.refusal === null ? "" : moveRefusalText(open.refusal, false, open.stationName ?? "")}
     @wt-step-sheet-back=${view.back}
     @wt-step-sheet-dismiss=${view.dismiss}
-    >${view.stations.map((station) => {
-      const current = station.id === open.stationId;
-      return html`<wt-answer-row
-        data-station=${station.id}
-        label=${
-          current || station.open
-            ? station.name
-            : t("dead_end.station_closed").replace("{station}", () => station.name)
-        }
-        description=${current ? t("table.station_making") : ""}
-        ?current=${current}
-        @click=${() => view.choose(station.id)}
-      ></wt-answer-row>`;
-    })}</wt-step-sheet
+    ><div data-sheet-group>
+      ${view.stations.map((station) => {
+        const current = station.id === open.stationId;
+        return html`<wt-answer-row
+          data-station=${station.id}
+          label=${
+            current || station.open
+              ? station.name
+              : t("dead_end.station_closed").replace("{station}", () => station.name)
+          }
+          description=${current ? t("table.station_making") : ""}
+          ?current=${current}
+          @click=${() => view.choose(station.id)}
+        ></wt-answer-row>`;
+      })}
+    </div></wt-step-sheet
   >`;
 }

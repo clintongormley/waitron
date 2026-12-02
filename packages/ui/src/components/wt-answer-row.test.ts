@@ -131,8 +131,24 @@ describe("busy and disabled", () => {
   });
 });
 
+it("in a sheet group, draws a line under each answer but the last, and none above", async () => {
+  await mount(
+    '<div data-sheet-group><wt-answer-row label="Kitchen"></wt-answer-row><wt-answer-row label="Bar"></wt-answer-row></div>',
+  );
+  const rows = [...host.querySelectorAll<WtAnswerRow>("wt-answer-row")];
+  await Promise.all(rows.map((each) => each.updateComplete));
+  const [first, last] = rows.map((each) => getComputedStyle(button(each)));
+  expect([first!.borderTopStyle, first!.borderBottomStyle, first!.borderBottomWidth]).toEqual([
+    "none",
+    "solid",
+    "1px",
+  ]);
+  expect([last!.borderTopStyle, last!.borderBottomColor]).toEqual(["none", "rgba(0, 0, 0, 0)"]);
+  expect(first!.minHeight).toBe(last!.minHeight);
+});
+
 describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (theme) => {
-  it("draws the line above, the words, the amount, the mark and the tick from tokens", async () => {
+  it("draws the line under, the words, the amount, the mark and the tick from tokens", async () => {
     const el = (await mountThemed(
       '<wt-answer-row label="Started" description="Charge it" amount="€7.80" mark="Manager" current></wt-answer-row>',
       theme,
@@ -153,12 +169,12 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     host.style.setProperty("--wt-font-size-sm", "11px");
 
     const row = getComputedStyle(button(el));
-    expect([row.borderTopStyle, row.borderTopWidth, row.borderTopColor]).toEqual([
+    expect([row.borderBottomStyle, row.borderBottomWidth, row.borderBottomColor]).toEqual([
       "solid",
       "1px",
       "rgb(1, 2, 3)",
     ]);
-    expect(row.borderBottomStyle).toBe("none");
+    expect(row.borderTopStyle).toBe("none");
     expect([row.paddingTop, row.paddingLeft, row.paddingRight]).toEqual(["8px", "21px", "21px"]);
     expect([row.display, row.gridTemplateColumns.split(" ").length]).toEqual(["grid", 2]);
     expect([row.rowGap, row.columnGap, row.minHeight]).toEqual(["2px", "12px", "60px"]);

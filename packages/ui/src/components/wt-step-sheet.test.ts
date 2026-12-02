@@ -368,7 +368,7 @@ describe("continuing a menu sheet from its anchor", () => {
 });
 
 describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (theme) => {
-  it("draws the dimmed page, surface, corners, handle, heading and Back from tokens", async () => {
+  it("draws the dimmed page, the menu sheet ground, corners, handle, heading and Back from tokens", async () => {
     const el = (await mountThemed(
       '<wt-step-sheet heading="Why?" back-label="Void 1 Croquettes" message="Try again."><button>Entry error</button></wt-step-sheet>',
       theme,
@@ -381,7 +381,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
       probe.style.color = `var(${token})`;
       return getComputedStyle(probe).color;
     };
-    const surface = read("--wt-color-surface");
+    const ground = read("--wt-color-menu-sheet-ground");
     const primaryText = read("--wt-color-primary-text");
     const muted = read("--wt-color-text-muted");
     const text = read("--wt-color-text");
@@ -393,7 +393,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     host.style.setProperty("--wt-radius-lg", "19px");
     expect(getComputedStyle(layer(el)).backgroundColor).toBe("rgb(1, 2, 3)");
     const drawn = getComputedStyle(sheet(el));
-    expect(drawn.backgroundColor).toBe(surface);
+    expect(drawn.backgroundColor).toBe(ground);
     expect([drawn.borderTopLeftRadius, drawn.borderTopRightRadius]).toEqual(["19px", "19px"]);
     expect(drawn.borderBottomLeftRadius).toBe("0px");
     const handle = getComputedStyle(sheet(el), "::before");
@@ -418,6 +418,34 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     expect(back(el)!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(getComputedStyle(back(el)!.querySelector("wt-icon")!).color).toBe(primaryText);
     expect(getComputedStyle(page.getByRole("alert").element()).color).toBe(text);
+  });
+
+  it("draws its rows in white rounded groups 12 px in from its sides, as the menu sheet does", async () => {
+    await page.viewport(390, 844);
+    try {
+      const el = (await mountThemed(
+        '<wt-step-sheet heading="Move to station"><div data-sheet-group><wt-answer-row label="Kitchen"></wt-answer-row><wt-answer-row label="Bar"></wt-answer-row></div><div data-sheet-group><wt-answer-row label="Terrace"></wt-answer-row></div></wt-step-sheet>',
+        theme,
+      )) as WtStepSheet;
+      el.open = true;
+      await el.updateComplete;
+      const probe = document.createElement("span");
+      host.append(probe);
+      probe.style.color = "var(--wt-color-surface)";
+      const surface = getComputedStyle(probe).color;
+      host.style.setProperty("--wt-radius-lg", "19px");
+      const [first, second] = [...el.querySelectorAll("[data-sheet-group]")];
+      const group = getComputedStyle(first!);
+      expect([group.backgroundColor, group.borderTopLeftRadius]).toEqual([surface, "19px"]);
+      const box = sheet(el).getBoundingClientRect();
+      const inner = first!.getBoundingClientRect();
+      expect([inner.left - box.left, box.right - inner.right]).toEqual([12, 12]);
+      expect(second!.getBoundingClientRect().top - inner.bottom).toBe(8);
+      const heading = sheet(el).querySelector("h2")!;
+      expect(parseFloat(getComputedStyle(heading).paddingLeft)).toBe(32);
+    } finally {
+      await page.viewport(1280, 900);
+    }
   });
 
   it("leaves 6 px between the chevron's drawn stroke and Back's label, as the frame's ‹ does", async () => {

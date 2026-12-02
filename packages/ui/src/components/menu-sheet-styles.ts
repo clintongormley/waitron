@@ -71,6 +71,13 @@ export const menuSheetRowsStyles = css`
   padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
 `;
 
+/** A `data-sheet-group`: related rows on one rounded surface over the menu sheet ground. */
+export const menuSheetGroupStyles = css`
+  border-radius: var(--wt-radius-lg);
+  background: var(--wt-color-surface);
+  overflow: clip;
+`;
+
 /** For the surface's `::before`. */
 export const menuSheetHandleStyles = css`
   content: "";
