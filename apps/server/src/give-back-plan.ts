@@ -82,7 +82,7 @@ export interface GiveBackPlan {
   parts: GiveBackPart[];
   /** What the chosen way cannot hold of the correction, left on it for the other payments. */
   leftUnderWay: string;
-  /** The rights the parts need that this person lacks. */
+  /** Missing rights, plus Refund payments for a cash payout against a card. */
   needs: GiveBackRight[];
   manual: boolean;
   /** Present only when the give-back files a corrective full invoice: where it would go. */
@@ -229,6 +229,7 @@ export async function planGiveBack(
   who: { device: DeviceBinding | null; authority: PersonAuthority },
   body: object,
 ): Promise<GiveBackPlan> {
+  const request = parseGiveBackRequest(body as Record<string, unknown>);
   const { plan, rights, filesFullCorrective } = await planWithRights(
     tx,
     deps,
@@ -236,11 +237,13 @@ export async function planGiveBack(
     reading,
     saleId,
     who.device,
-    body,
+    request,
   );
   return {
     ...plan,
-    needs: rights.filter((right) => !holds(who.authority, right)),
+    needs: rights.filter(
+      (right) => (right === "sale.refund" && request.cashInstead) || !holds(who.authority, right),
+    ),
     ...(filesFullCorrective && who.device !== null
       ? { corrective: await readCorrectiveChoice(tx, deps, cfg, who.device, saleId) }
       : {}),
@@ -278,14 +281,13 @@ export async function planWithRights(
   reading: TrustedReading,
   saleId: SaleId,
   device: DeviceBinding | null,
-  body: object,
+  request: GiveBackRequest,
 ): Promise<{
   plan: Omit<GiveBackPlan, "needs" | "corrective">;
   rights: GiveBackRight[];
   /** The give-back files a corrective full invoice. */
   filesFullCorrective: boolean;
 }> {
-  const request = parseGiveBackRequest(body as Record<string, unknown>);
   const facts = await readFacts(tx, deps, cfg, reading, saleId, device, {
     includeDishDetails: request.portionCounts !== undefined,
     ...(request.cashInstead ? { cashInstead: true } : {}),

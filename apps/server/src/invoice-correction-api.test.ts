@@ -693,7 +693,14 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
     });
     const ask = cashBody({ amount: "3.00", tenderId: card });
     const before = counts();
-    expect(await giveCash(id, { ...ask, override: undefined })).toMatchObject({
+    const admin = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.deviceId, ...supervisor() }),
+    );
+    const deviceProof = venue.cookie
+      .split("; ")
+      .find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+    const adminCookie = `${SESSION_COOKIE}=${admin.token}; ${deviceProof}`;
+    expect(await giveCash(id, { ...ask, override: undefined }, adminCookie)).toMatchObject({
       status: 403,
       json: {
         code: "authorization.not_permitted",

@@ -2929,7 +2929,11 @@ describe("Give money back in cash for a card", () => {
         { ...ask("goodwill", "5.00", { way: card }), cashInstead: true },
         options,
       ),
-    ).toEqual(planned([{ kind: "correction", amount: "5.00", way: card, lineIds: [] }]));
+    ).toEqual(
+      planned([{ kind: "correction", amount: "5.00", way: card, lineIds: [] }], {
+        needs: ["sale.refund"],
+      }),
+    );
   });
 
   it("refuses goodwill paid in cash from a card that only has its extra left", async () => {
