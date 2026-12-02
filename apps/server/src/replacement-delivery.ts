@@ -10,12 +10,12 @@ import { optionalDocument, reportOptionalDocumentFailure } from "./optional-docu
 const replacementRequestKey = (saleId: string) => `replacement:${saleId}`;
 
 /**
- * Emails the replacement `saleId` of the full invoice `replacedSaleId`, filed by Put this right
- * under `personId` (request key `replacement:<saleId>`), when the way {@link readWayOf} reads for
- * `replacedSaleId` is email and this box can email it now. Any other way sends nothing. When the
- * way was email but it cannot be sent, or reading the way or sending threw, it records a failed
- * attempt so the replacement shows as undelivered. An error its own reads or writes raise is reported, not
- * thrown, unless the engine ended the whole transaction.
+ * Emails the replacement `saleId` of the full invoice `replacedSaleId`, filed by Fix's Send the
+ * replacement under `personId` (request key `replacement:<saleId>`), when the way
+ * {@link readWayOf} reads for `replacedSaleId` is email and this box can email it now. Any other
+ * way sends nothing. When the way was email but it cannot be sent, or reading the way or sending
+ * threw, it records a failed attempt so the replacement shows as undelivered. An error its own
+ * reads or writes raise is reported, not thrown, unless the engine ended the whole transaction.
  */
 export async function sendFiledReplacement(
   tx: Transaction,

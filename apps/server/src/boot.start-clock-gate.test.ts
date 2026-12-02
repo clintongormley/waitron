@@ -613,7 +613,8 @@ describe("the start clock gate as boot wires it", () => {
   });
 });
 
-describe("Put this right as boot wires it", () => {
+// Here, not in boot.invoice-delivery.test.ts, whose box files no Spanish records: Fix needs one.
+describe("Fix's Send the replacement as boot wires it", () => {
   it("emails a full invoice's replacement the way the invoice went, on a box that can send invoice email", async () => {
     await withTransaction(suite.db, async (tx) => {
       await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });

@@ -87,7 +87,7 @@ async function fullInvoice() {
 const refused = (saleId: string) =>
   inTx(venue, (tx) => refusedWithCaseOpen(tx, saleId, new Date()));
 
-/** Puts `record` right with a replacement under `actionKey`, on a box whose invoice email is
+/** Fixes `record` with a replacement under `actionKey`, on a box whose invoice email is
  * `mail` (absent: it has none). */
 async function putRight(
   record: { recordId: string; issuedOn: string },
@@ -147,7 +147,7 @@ const deliveriesOf = (saleId: string) =>
     .from(invoiceDeliveries)
     .where(eq(invoiceDeliveries.saleId, saleId));
 
-describe("a full invoice's replacement filed by Put this right", () => {
+describe("a full invoice's replacement sent by Fix's Send the replacement", () => {
   it("is emailed to the address the full invoice went to", async () => {
     const saleId = await fullInvoice();
     await fixture.markDelivered(venue, saleId, {
