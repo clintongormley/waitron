@@ -16,7 +16,10 @@ import {
   workingOrders,
 } from "@waitron/db";
 import { listOutstandingSales, recordCorrection } from "@waitron/core";
-import { correctiveRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  correctiveRecordsOf,
+  filedInvoiceOf,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import {
@@ -273,7 +276,7 @@ describe("Nothing was served on a printed full invoice", () => {
     const answer = await cancel(party.tabId);
 
     expect({ status: answer.status, code: answer.json.code, params: answer.json.params }).toEqual({
-      status: 400,
+      status: 409,
       code: "sale.correction_not_admitted",
       params: { reason: "missing" },
     });
@@ -507,10 +510,8 @@ describe("Reopen bill on a printed full invoice", () => {
     const sold = await saleOf(paid.json.billId as string);
     expect({
       taxId: sold.counterpartyTaxId,
-      type: venue.db.all<{ type: string }>(
-        sql`select tipo_factura as type from verifactu_records where sale_id = ${sold.id}`,
-      ),
-    }).toEqual({ taxId: CUSTOMER_TAX_ID, type: [{ type: "F1" }] });
+      kind: filedInvoiceOf(venue.db, sold.id).kind,
+    }).toEqual({ taxId: CUSTOMER_TAX_ID, kind: "F1" });
   });
 
   it("a move from an ordinary open full-invoice bill to a new bill still carries nothing", async () => {

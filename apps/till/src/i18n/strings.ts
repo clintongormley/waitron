@@ -2802,6 +2802,7 @@ export const en = {
   "split.done":
     "Receipt cancelled and the bill reopened. Move each guest's dishes to their own bill, then print each one.",
   "split.credited_elsewhere": "This bill's receipt was already cancelled on another device.",
+  "split.credited_elsewhere_full": "This bill's invoice was already cancelled on another device.",
   "bill_refund.done_cash": "Refunded: {amount}. Hand it over in cash.",
   "bill_refund.done_card": "Refunded: {amount} to the card.",
   "bill_refund.done_terminal": "The refund of {amount} on the card terminal is recorded.",
@@ -5842,6 +5843,7 @@ export const es: Record<StringKey, string> = {
   "split.done":
     "Ticket anulado y cuenta reabierta. Pasa los platos de cada cliente a su propia cuenta y después imprime cada una.",
   "split.credited_elsewhere": "El ticket de esta cuenta ya se anuló en otro dispositivo.",
+  "split.credited_elsewhere_full": "La factura de esta cuenta ya se anuló en otro dispositivo.",
   "bill_refund.done_cash": "Devuelto: {amount}. Entrégalo en efectivo.",
   "bill_refund.done_card": "Devuelto: {amount} a la tarjeta.",
   "bill_refund.done_terminal": "La devolución de {amount} en el datáfono queda registrada.",

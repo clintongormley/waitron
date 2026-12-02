@@ -288,7 +288,10 @@ export class TillCancelCreditDialog extends LitElement {
   }
 
   #doneText(done: CancelCreditDone): string {
-    if (this.mode === "split" && done.creditedElsewhere) return t("split.credited_elsewhere");
+    if (this.mode === "split" && done.creditedElsewhere)
+      return t(
+        this.customer === null ? "split.credited_elsewhere" : "split.credited_elsewhere_full",
+      );
     if (this.customer !== null) {
       const [numbered, unnumbered] =
         this.mode === "split"

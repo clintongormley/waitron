@@ -803,7 +803,7 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
 
     el.done = { filed: "corrective", corrective: "FR/4", creditedElsewhere: true };
     await el.updateComplete;
-    expect(done(el)).toBe(t("split.credited_elsewhere"));
+    expect(done(el)).toBe("This bill's invoice was already cancelled on another device.");
   });
 
   it("speaks Spanish", async () => {
@@ -841,6 +841,9 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
     expect(done(split)).toBe(
       "Se emitió una factura rectificativa para Acme SL. La cuenta está reabierta.",
     );
+    split.done = { filed: "corrective", corrective: "FR/4", creditedElsewhere: true };
+    await split.updateComplete;
+    expect(done(split)).toBe("La factura de esta cuenta ya se anuló en otro dispositivo.");
   });
 
   it("a customer name holding $& is shown as typed", async () => {

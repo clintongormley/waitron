@@ -89,6 +89,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "series.no_corrective_for_node": 409,
   // The series handed out a number a sale already holds: the server's state, not the request.
   "sale.number_reused": 409,
+  "sale.correction_not_admitted": 409,
   "sale.correction_not_whole": 409,
   "sale.correction_unsupported": 409,
   // A record built from the invoice as stored, or from the server's own pricing, disagrees with
