@@ -1780,7 +1780,7 @@ export const en = {
   "copied_bill.close": "Close as paid on the old box",
   "copied_bill.unknown": "Not known",
   "copied_bill.refused_payments":
-    "This bill already holds a payment, so it cannot be closed as paid on the old box. Choose Not paid. If the guests paid the rest on the old box, record it in Pay by hand: cash as Cash, a card as Other card machine. Taking it again charges them twice.",
+    "This bill already holds a payment, so it cannot be closed as paid on the old box. Choose Back, then Not paid. If the guests paid the rest on the old box, record it in Pay by hand: cash as Cash, a card as Other card machine. Taking it again charges them twice.",
   "copied_bill.refused_payment_in_flight":
     "A card payment on this bill has no outcome yet. Check it in the dashboard, under Check card payments, then answer again.",
   "copied_bill.refused_refund_in_progress":
@@ -4860,7 +4860,7 @@ export const es: Record<StringKey, string> = {
   "copied_bill.close": "Cerrar como pagada en el servidor anterior",
   "copied_bill.unknown": "No se sabe",
   "copied_bill.refused_payments":
-    "Esta cuenta ya tiene un pago, así que no se puede cerrar como pagada en el servidor anterior. Elige «No ha pagado». Si los clientes pagaron el resto en el servidor anterior, regístralo a mano en Cobrar: el efectivo como Efectivo y la tarjeta como Otro datáfono. Si lo cobras otra vez, pagarán dos veces.",
+    "Esta cuenta ya tiene un pago, así que no se puede cerrar como pagada en el servidor anterior. Elige «Atrás» y después «No ha pagado». Si los clientes pagaron el resto en el servidor anterior, regístralo a mano en Cobrar: el efectivo como Efectivo y la tarjeta como Otro datáfono. Si lo cobras otra vez, pagarán dos veces.",
   "copied_bill.refused_payment_in_flight":
     "Un pago con tarjeta de esta cuenta aún no tiene resultado. Revísalo en el panel, en Comprobar pagos con tarjeta, y vuelve a responder.",
   "copied_bill.refused_refund_in_progress":
