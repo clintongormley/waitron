@@ -189,6 +189,16 @@ async function pressPaySheet(el: TillApp, order: Element): Promise<void> {
   await flush(el);
 }
 
+async function closeBillPay(el: TillApp, discardDraft = false): Promise<void> {
+  emit(dialog(el)!, "bill-pay-close");
+  if (discardDraft) {
+    await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
+    await discardUnsavedLeave(el);
+  }
+  await expect.poll(() => dialog(el)).toBeNull();
+  await flush(el);
+}
+
 const THIRD_READER = equipmentItem(READER_ID, "Lector 3", { portable: true, provider: "sumup" });
 const FOURTH_READER = equipmentItem("c45f83b1-3333-4333-8333-333333333333", "Lector 4", {
   portable: true,
@@ -255,6 +265,49 @@ beforeEach(() => {
 afterEach(cleanupWidgets);
 
 describe("till-app: paying a table from a handheld", () => {
+  it("browser Back leaves Pay on the same table bill", async () => {
+    const { el } = await mountApp(onPhone());
+    const order = await openPhoneTable(el);
+    const orderPath = location.pathname;
+    const push = vi.spyOn(history, "pushState");
+    try {
+      await pressPaySheet(el, order);
+
+      expect(dialog(el)).not.toBeNull();
+      expect(location.pathname).toBe(`${orderPath}/payment/pay`);
+      expect(push).toHaveBeenCalledTimes(1);
+
+      history.back();
+
+      await expect.poll(() => location.pathname).toBe(orderPath);
+      await expect.poll(() => dialog(el)).toBeNull();
+      expect(tableOrder(el).orderId).toBe("wo-4");
+      expect(push).toHaveBeenCalledTimes(1);
+    } finally {
+      push.mockRestore();
+    }
+  });
+
+  it("Pay's own Back returns through browser history to the bill", async () => {
+    const { el } = await mountApp(onPhone());
+    const order = await openPhoneTable(el);
+    const orderPath = location.pathname;
+    await pressPaySheet(el, order);
+
+    const go = vi.spyOn(history, "go");
+    try {
+      const topBar = inDialog(el, "[data-quiet-pay] wt-top-bar")!;
+      emit(topBar, "wt-back");
+
+      await expect.poll(() => dialog(el)).toBeNull();
+      await expect.poll(() => location.pathname).toBe(orderPath);
+      expect(go).toHaveBeenCalledExactlyOnceWith(-1);
+      expect(tableOrder(el).orderId).toBe("wo-4");
+    } finally {
+      go.mockRestore();
+    }
+  });
+
   it("Pay opens the sheet on the whole bill, naming the phone's reader, and reads the equipment again", async () => {
     const overrides = onPhone();
     const { el } = await mountApp(overrides);
@@ -478,8 +531,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
     expect(sent()).toEqual([]);
 
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     await pressPaySheet(el, order);
     await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
     expect(previewBillPayment).toHaveBeenCalledTimes(2);
@@ -1598,8 +1650,7 @@ describe("an unanswered presented payment on a handheld", () => {
     const original = structuredClone(
       (takeBillPayment.mock.calls.at(-1) as unknown as [string, BillPaymentRequest])[1],
     );
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el, true);
     getPartyBills.mockResolvedValue([placedBill]);
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el);
@@ -1729,8 +1780,7 @@ describe("an unanswered presented payment on a handheld", () => {
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el, true);
 
     emit(order, "find-bill-pay", {
       workingOrderId: "wo-4",
@@ -2237,8 +2287,7 @@ describe("till-app: a pick from the sheet", () => {
     const { setDeviceEquipment } = heldPicks();
     const el = await phoneSheet({ setDeviceEquipment, takeBillPayment });
     await takeBillPaymentFromDialog(el);
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     await pressPaySheet(el, tableOrder(el));
     await expect.poll(() => dialog(el)!.busy, { timeout: 10_000 }).toBe(false);
     expect(dialog(el)!.confirmationLocked).toBe(true);
@@ -2262,8 +2311,7 @@ describe("till-app: a pick from the sheet", () => {
     getDeviceEquipment.mockImplementation(
       () => new Promise<DeviceEquipment>((resolve) => reads.push(resolve)),
     );
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     await pressPaySheet(el, tableOrder(el));
     await openRow(el);
     expect(reads).toHaveLength(1);
@@ -2338,8 +2386,7 @@ describe("till-app: a pick from the sheet", () => {
           );
         }),
     );
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     await pressPaySheet(el, tableOrder(el));
     await openRow(el);
     reads[0]!(readers(SECOND_READER));
@@ -2604,8 +2651,7 @@ describe("till-app: a pick from the sheet that fails", () => {
     await pick(el, "receiptPrinterId", "Cocina");
     expect((await field(el, "receiptPrinterId")).error).not.toBe("");
 
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     await pressPaySheet(el, tableOrder(el));
     await openRow(el);
 
@@ -2619,8 +2665,7 @@ describe("till-app: a pick from the sheet that fails", () => {
     );
     const el = await phoneSheet({ setDeviceEquipment });
     await pick(el, "receiptPrinterId", "Cocina");
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     await pressPaySheet(el, tableOrder(el));
 
     refuse({ code: "device.binding_invalid", status: 400 });
@@ -3236,8 +3281,7 @@ describe("till-app: a sticker's notice inside the sheet", () => {
     await tap(el);
     await vi.waitFor(() => expect(inDialog(el, "[data-pay-notice]")).not.toBeNull());
 
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
 
     expect(dialog(el)).toBeNull();
     expect(toast(el).open).toBe(false);
@@ -4404,8 +4448,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     const el = await settlingCard(getFiledTicket);
     await tick(el);
     expect(getFiledTicket).toHaveBeenCalledTimes(1);
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
 
     answer();
     await flush(el);
@@ -4526,8 +4569,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
         payments: [paymentOf({ ...own, submissionId, state: "pending" })],
       }),
     );
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await pressPaySheet(el, order);
     await vi.waitFor(() => expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull());
@@ -6189,7 +6231,7 @@ describe("till-app: a phone's first payment picks up the one free reader (defaul
     );
   }
   async function closeSheet(el: TillApp): Promise<void> {
-    if (dialog(el) !== null) emit(dialog(el)!, "bill-pay-close");
+    if (dialog(el) !== null) await closeBillPay(el);
     else emit(presented(el)!, "presented-pay-close");
     await flush(el);
   }
@@ -6666,7 +6708,7 @@ describe("till-app: why the sheet's reader has gone (default 19)", () => {
     };
   }
   async function closeSheet(el: TillApp): Promise<void> {
-    if (dialog(el) !== null) emit(dialog(el)!, "bill-pay-close");
+    if (dialog(el) !== null) await closeBillPay(el);
     else emit(presented(el)!, "presented-pay-close");
     await flush(el);
   }
@@ -7380,7 +7422,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     const pay = vi.fn().mockRejectedValue(notHeld());
     const { el, order } = await billUnanswered({ getPartyBills, pay });
     getPartyBills.mockResolvedValue([billOf({ status: "placed" })]);
-    dialog(el)!.dispatchEvent(new CustomEvent("bill-pay-close", { bubbles: true, composed: true }));
+    await closeBillPay(el);
     order.dispatchEvent(
       new CustomEvent("pay-presented", {
         detail: { workingOrderId: billOf().workingOrderId },
@@ -7402,7 +7444,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     const { el, order, getDeviceEquipment } = await billUnanswered({ getPartyBills, pay });
     await checkAgainRefused(el);
     getPartyBills.mockResolvedValue([billOf({ status: "placed" })]);
-    dialog(el)!.dispatchEvent(new CustomEvent("bill-pay-close", { bubbles: true, composed: true }));
+    await closeBillPay(el);
     order.dispatchEvent(
       new CustomEvent("pay-presented", {
         detail: { workingOrderId: billOf().workingOrderId },
@@ -7517,7 +7559,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
     getPartyBills: Mock,
   ): Promise<void> {
     getPartyBills.mockResolvedValue([billOf({ status: "placed" })]);
-    dialog(el)!.dispatchEvent(new CustomEvent("bill-pay-close", { bubbles: true, composed: true }));
+    await closeBillPay(el);
     order.dispatchEvent(
       new CustomEvent("pay-presented", {
         detail: { workingOrderId: billOf().workingOrderId },

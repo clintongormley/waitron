@@ -3083,6 +3083,9 @@ export class TillApp extends LitElement {
       restoreTable: (address) => void this.#restoreAddressedTable(address),
       replaceInvalidTable: () => this.#replaceInvalidTable(),
       tableOpening: () => this.tableOpening,
+      closeTablePay: () => {
+        if (this.billPaying?.surface === "table") this.#closeBillPaying();
+      },
     },
     {
       isDirty: () =>
@@ -10992,6 +10995,7 @@ export class TillApp extends LitElement {
         @bill-pay-deferred=${() => this.#onBillPayDeferred()}
         @bill-pay-close=${() => {
           const open = this.billPaying;
+          if (open?.surface === "table") return this.#navigation.dismissTablePay();
           this.#closeBillPaying();
           if (open !== null) this.#releaseFoundCounterBill(open);
         }}
@@ -21738,6 +21742,7 @@ export class TillApp extends LitElement {
       ...(out === undefined ? {} : { ...out.shown, busy: true, refusal: { code: "sending" } }),
     };
     this.billPaying = open;
+    if (open.surface === "table" && !refunding) this.#navigation.openTablePay(billId);
     if (open.surface === "table" && this.#draftSync === undefined && this.#splitPanel === undefined)
       this.#scheduleBillDraftRefresh();
     void this.#readForSheet(() => {

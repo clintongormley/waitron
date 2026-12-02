@@ -5,7 +5,8 @@ import { diag } from "./diagnostics.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
 import type { Drill } from "./state/till-app-types.js";
 
-const noTable = { "till-table": null, "till-bill": null, "till-pane": null };
+const noPayment = { "till-payment": null };
+const noTable = { "till-table": null, "till-bill": null, "till-pane": null, ...noPayment };
 
 export type TablePane = "order" | "menu";
 export interface TableAddress {
@@ -49,6 +50,7 @@ interface TillNavigationScreen {
   restoreTable(address: TableAddress): void;
   replaceInvalidTable(): void;
   tableOpening(): boolean;
+  closeTablePay(): void;
 }
 
 export class TillNavigation {
@@ -214,6 +216,7 @@ export class TillNavigation {
         "till-table": tableId,
         "till-bill": billId,
         "till-pane": replace && pane === "menu" ? "menu" : null,
+        ...noPayment,
       },
       replace,
       opening,
@@ -232,6 +235,19 @@ export class TillNavigation {
     );
   }
 
+  openTablePay(billId: string): void {
+    if (this.tableAddress()?.billId !== billId) return;
+    this.#writeStep({ "till-payment": "pay" }, false, this.#step()?.opening, true);
+  }
+
+  dismissTablePay(): void {
+    if (this.read("till-payment") !== null) {
+      if (this.back()) return;
+      this.#writeStep(noPayment, true, undefined, true);
+    }
+    this.screen.closeTablePay();
+  }
+
   back(toOpening = false): boolean {
     const step = this.#step();
     const position = this.#position();
@@ -248,7 +264,7 @@ export class TillNavigation {
   #route(pane?: TablePane): string {
     const table = this.tableAddress();
     return table
-      ? JSON.stringify([table.tableId, table.billId, pane ?? table.pane])
+      ? JSON.stringify([table.tableId, table.billId, pane ?? table.pane, this.read("till-payment")])
       : (this.read("till-view") ?? "");
   }
 
@@ -289,6 +305,8 @@ export class TillNavigation {
 
   onHistory(): void {
     if (this.#writingUrl || !this.screen.inShell()) return;
+    this.screen.closeTablePay();
+    if (this.read("till-payment") !== null) this.#writeStep(noPayment, true, undefined, true);
     if (this.hasTableAddress()) {
       const address = this.tableAddress();
       if (address) this.screen.restoreTable(address);
