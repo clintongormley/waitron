@@ -672,9 +672,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   section or set menu is open by then (till redesign 12b holds the two columns to the part the
   keyboard leaves). Safari is untested: there is
   no Apple device. In the same landscape check, with no keyboard, the owner looks at whether the
-  Counter's order still shows only a sliver one line high, as on 21 November (A1565). In headless
-  Chromium at 1280 × 640 with 12 dishes the Counter shows 7 whole rows since 12c, but showed 6
-  before it, so that fixture does not reproduce what the owner saw.
+  Counter's order still shows only a sliver one line high, as on 21 November (A1565), and on a
+  till at 1024 × 768 with text at 130%. In headless Chromium with 12 dishes the Counter shows 7
+  whole rows at 1280 × 640 and 9 at 1024 × 768 with text at 130% since 12c, but showed 6 and 8
+  before it (2026-12-02, the 12c review's probe, on a till), so that fixture does not reproduce
+  what the owner saw.
 
 - **A1569. Dish information and sold-out wording on the till.** Nothing on an available dish's tile
   shows that holding it opens the window. Staff see **Sold out** on the till and **Unavailable** on

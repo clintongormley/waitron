@@ -256,10 +256,10 @@ export interface BandParts {
  * staff notice above it; its top and bottom follow the visible part as the person pans it.
  *
  * While held, the order shows the row of the dish added last ({@link BandParts.lastDish}) whole at its foot
- * as the keyboard comes or changes height and after each dish added. Where the rows' room under the
- * order's top bar and its head cannot hold that row whole, the head scrolls with the rows while
- * the bar stays ({@link headScrolls}); that is decided at each of those, and again when the screen's
- * box changes size and when that row leaves the order. When the keyboard goes, the head is fixed again, except under 500 px tall,
+ * as the keyboard comes or changes height and after each dish added. Where the rows' room under any
+ * top bar and the head cannot hold that row whole, the head scrolls with the rows
+ * ({@link headScrolls}); that is decided at each of those, and again when the screen's
+ * box changes size and when that row leaves the order. When the keyboard goes, the head is fixed again, except where `short` matches,
  * and the menu's scroll is put back where it was before the keyboard came if the same menu,
  * section and set menu are open. */
 export class KeyboardBand implements ReactiveController {
@@ -281,7 +281,7 @@ export class KeyboardBand implements ReactiveController {
     host.addController(this);
   }
 
-  /** Whether the order's head is drawn inside its pane: under 500 px tall, or for the keyboard. */
+  /** Whether the order's head is drawn inside its pane: where `short` matches, or for the keyboard. */
   get headScrolls(): boolean {
     return this.parts.head?.short?.matches === true || this.#inPane;
   }
@@ -402,9 +402,10 @@ export class KeyboardBand implements ReactiveController {
     const grid = this.#held;
     const { head, foot, lastDish } = this.parts;
     const row = lastDish(this.draft());
-    const fixed = grid && head?.fixed(grid);
     const dock = grid?.querySelector(foot);
-    if (!grid || !row || fixed === undefined || !dock) return false;
+    if (!grid || !row || !dock) return false;
+    const fixed = head?.fixed(grid);
+    if (fixed === undefined) return false;
     const height = (element: Element | null) => element?.getBoundingClientRect().height ?? 0;
     const bar = grid.querySelector(":scope > [data-order-top-bar]");
     return height(row) > height(grid) - height(bar) - fixed - height(dock);

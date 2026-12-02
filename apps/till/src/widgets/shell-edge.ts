@@ -18,8 +18,8 @@ export const shellEdgeStyles = css`
     --wt-screen-edge: var(--wt-page-padding, 0px);
   }
 
-  /* The Counter keeps the shell's header, so only the body's sides and bottom reach the window;
-     it pads itself back by both edges. */
+  /* Only the sides here; the next rule adds the bottom. Both screens pad themselves back by
+     --wt-screen-edge. */
   :host([data-order-edge="body"]) .body,
   :host([data-order-edge="counter"]) .body {
     margin-inline: calc(-1 * var(--wt-page-padding, 0px));
