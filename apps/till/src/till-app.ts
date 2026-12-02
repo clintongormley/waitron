@@ -24970,14 +24970,10 @@ export class TillApp extends LitElement {
                           .clockState=${this.clockSnapshot.state}
                           .clockBusy=${this.clockSnapshot.busy || this.attendanceSnapshot?.busy === true || this.attendanceSnapshot?.uncertainCommandId != null}
                           @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+                            if (!event.detail.open) return;
                             const chooser = event.composedPath()[0] as HTMLElement;
-                            if (
-                              event.detail.open &&
-                              chooser.matches("[data-floor-zone-chooser]") &&
-                              chooser.querySelector("[data-floor-kitchen-row]")
-                            )
-                              this.#kitchenEntryCounts.open(chooser, this.api, this.#live);
-                            if (event.detail.open && chooser.matches("[data-test=more-menu]"))
+                            this.#kitchenEntryCounts.open(chooser, this.api, this.#live);
+                            if (chooser.matches("[data-test=more-menu]"))
                               void this.shadowRoot
                                 ?.querySelector("till-hours-approval-screen")
                                 ?.refresh();

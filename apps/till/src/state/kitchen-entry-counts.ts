@@ -14,6 +14,11 @@ export class KitchenEntryCountRead {
     api: Pick<KitchenApi, "getKitchenEntryCounts">,
     live: TillLiveConnection | undefined,
   ): void {
+    if (
+      !chooser.matches("[data-floor-zone-chooser]") ||
+      !chooser.querySelector("[data-floor-kitchen-row]")
+    )
+      return;
     this.close();
     const visit = new AbortController();
     // The chooser emits its final close on removal, when that event can only reach the chooser.
