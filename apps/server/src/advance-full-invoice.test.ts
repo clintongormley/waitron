@@ -2,11 +2,23 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
+import { recordReplacement } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { billAdvances, parties, refunds, sales, tenders, workingOrders } from "@waitron/db";
+import {
+  billAdvances,
+  parties,
+  readLiveSeriesIdTx,
+  refunds,
+  sales,
+  tenders,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import {
   advanceBills,
   printed,
@@ -28,10 +40,10 @@ import { layoutA4Invoice } from "./invoice-layout.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import "./errors.js";
 
-// A payment on account whose payer had its receipt made a full invoice before the table's bill was
-// printed (full invoice plan, Task 7.3a). The advance is paid on 19 November 2026 and swapped on
-// 25 November, so a paper naming the advance's own date, or the full invoice's date of operation
-// (the receipt's day), names 19/11/2026 rather than the full invoice's issue day.
+// A payment on account whose payer had its receipt made a full invoice. The advance is paid on
+// 19 November 2026 and swapped on 25 November, so a paper naming the advance's own date, or the
+// full invoice's date of operation (the receipt's day), names 19/11/2026 rather than the full
+// invoice's issue day.
 let advanceVenue: AdvanceVenue;
 let adminCookie: string;
 
@@ -46,9 +58,16 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { seated, seatedTakeaway, payRest, restId, advanceFacts, readTicket } = advanceBills(
-  () => advanceVenue,
-);
+const {
+  seated,
+  seatedTakeaway,
+  advance,
+  payRest,
+  restId,
+  advanceFacts,
+  readTicket,
+  recordBreakdown: filedBreakdown,
+} = advanceBills(() => advanceVenue);
 
 // Europe/Madrid, UTC+1 in November.
 const ADVANCE_DAY = "2026-11-19T12:00:00.000Z";
@@ -56,36 +75,12 @@ const GIVE_BACK_DAY = "2026-11-22T12:00:00.000Z";
 const SWAP_DAY = "2026-11-25T12:00:00.000Z";
 
 /** A €30.00 cash advance on `billId`, paid on 19 November with its own receipt; its sale's id. */
-async function advanceOn19November(billId: string): Promise<string> {
-  const paid = await send(
-    venue().appAt(clockAtIso(ADVANCE_DAY)),
-    venue().cookie,
-    "POST",
-    `/api/working-orders/${billId}/payments`,
-    {
-      submissionId: randomUUID(),
-      kind: "contribution",
-      amount: "30.00",
-      method: "cash",
-      tendered: "30.00",
-      applied: "30.00",
-      tip: "0.00",
-      ownReceipt: true,
-    },
-  );
-  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-  const [advance] = await inTx(venue(), (tx) =>
-    tx.select().from(billAdvances).where(eq(billAdvances.workingOrderId, billId)),
-  );
-  return advance!.advanceSaleId;
+function advanceOn19November(billId: string): Promise<string> {
+  return advance(billId, "30.00", venue().appAt(clockAtIso(ADVANCE_DAY)));
 }
 
-/** Makes the receipt `saleId` a full invoice on 25 November; the full invoice's number. */
-async function swapOn25November(saleId: string): Promise<string> {
-  return (await swappedOn25November(saleId)).invoiceNumber;
-}
-
-/** {@link swapOn25November}, answering the credit's and the full invoice's ids too. */
+/** Makes the receipt `saleId` a full invoice on 25 November: the credit's and the full invoice's
+ * ids, and the full invoice's number. */
 async function swappedOn25November(
   saleId: string,
 ): Promise<{ creditSaleId: string; invoiceSaleId: string; invoiceNumber: string }> {
@@ -142,11 +137,6 @@ async function giveBackFive(saleId: string, day = GIVE_BACK_DAY): Promise<void> 
   expect(given.status, JSON.stringify(given.json)).toBe(200);
 }
 
-/** The advance's ticket as the Pay window lists it on the bill's payments. */
-async function payWindowTicket(billId: string): Promise<unknown> {
-  return (await payWindowAdvance(billId)).ticket;
-}
-
 /** The advance's payment as the Pay window lists it on the bill's payments. */
 async function payWindowAdvance(billId: string): Promise<{ ticket?: unknown; left?: unknown }> {
   const read = await send(
@@ -163,14 +153,6 @@ async function payWindowAdvance(billId: string): Promise<{ ticket?: unknown; lef
   return advances[0]!;
 }
 
-/** The one filed record of `saleId`, refused by none of AEAT's checks, as rate/base/tax rows. */
-function filedBreakdown(saleId: string): string[][] {
-  const records = filedInvoicesOf(venue().db, saleId, new Date());
-  expect(records).toHaveLength(1);
-  expect(records[0]!.errors).toEqual([]);
-  return records[0]!.breakdown.map((row) => [...row]);
-}
-
 async function storedBreakdown(saleId: string) {
   const [sale] = await inTx(venue(), (tx) =>
     tx
@@ -185,7 +167,7 @@ describe("an advance made a full invoice before the table's bill is printed", ()
   it("the €120.00 bill takes off the full invoice by its number and issue day, −30.00, total 90.00, filed as without the swap", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advanceOn19November(billId);
-    const fullInvoice = await swapOn25November(advanceId);
+    const { invoiceNumber: fullInvoice } = await swappedOn25November(advanceId);
 
     const invoice = await payRest(billId, "90.00");
 
@@ -225,9 +207,9 @@ describe("an advance made a full invoice before the table's bill is printed", ()
   it("the Pay window lists the full invoice, 25/11/2026, €30.00", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advanceOn19November(billId);
-    const fullInvoice = await swapOn25November(advanceId);
+    const { invoiceNumber: fullInvoice } = await swappedOn25November(advanceId);
 
-    expect(await payWindowTicket(billId)).toMatchObject({
+    expect((await payWindowAdvance(billId)).ticket).toMatchObject({
       invoiceNumber: fullInvoice,
       issuedOn: "2026-11-25",
       total: "30.00",
@@ -239,9 +221,9 @@ describe("an advance made a full invoice before the table's bill is printed", ()
     const billId = await seated("Tasting menu");
     const advanceId = await advanceOn19November(billId);
     await giveBackFive(advanceId);
-    const fullInvoice = await swapOn25November(advanceId);
+    const { invoiceNumber: fullInvoice } = await swappedOn25November(advanceId);
 
-    expect(await payWindowTicket(billId)).toMatchObject({
+    expect((await payWindowAdvance(billId)).ticket).toMatchObject({
       invoiceNumber: fullInvoice,
       issuedOn: "2026-11-25",
       total: "25.00",
@@ -327,6 +309,56 @@ describe("an advance made a full invoice: the receipt note, the heading and the 
       readReceiptEmailDocument(venue().backend, tx, venue().cfg, creditSaleId),
     );
     expect(creditCopy.result.orderLabel).toBe(label);
+  });
+
+  it("an R1 of the full invoice's R4 replacement keeps the heading the advance was issued under, on screen and on its A4 copy, after the bill is renamed", async () => {
+    const billId = await seated("Tasting menu");
+    const advanceId = await advanceOn19November(billId);
+    const label = await frozenLabel(billId);
+    const { invoiceSaleId } = await swappedOn25November(advanceId);
+    const replacement = await inTx(venue(), async (tx) => {
+      await refusedByAeat(tx, invoiceSaleId);
+      const session = await loginWithPin(tx, {
+        deviceId: venue().deviceId,
+        personId: venue().adminId,
+        pin: "1234",
+      });
+      return recordReplacement(tx, venue().backend, {
+        operationDescription: "Restaurante",
+        origin: venue().cfg.origin,
+        nodeId: venue().cfg.nodeId,
+        seriesId: brandSeriesId(
+          await readLiveSeriesIdTx(tx, venue().cfg.nodeId, "full_corrective"),
+        ),
+        correctsSaleId: brandSaleId(invoiceSaleId),
+        authz: { sessionId: session.id },
+        clock: venue().clock,
+      });
+    });
+    const given = await giveBackFrom(advanceId, "10.00");
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    const [r1, ...more] = await salesCorrecting(replacement.saleId);
+    expect(more).toEqual([]);
+    const [bill] = await inTx(venue(), (tx) =>
+      tx
+        .select({ orderNumber: workingOrders.orderNumber })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, billId)),
+    );
+    await renameBill(billId);
+
+    for (const saleId of [replacement.saleId, r1!]) {
+      const screen = await readTicket(saleId);
+      expect([screen.orderLabel, screen.orderNumber], saleId).toEqual([label, bill!.orderNumber]);
+      const a4 = await inTx(venue(), (tx) =>
+        readInvoiceDocument(venue().backend, tx, venue().cfg, saleId),
+      );
+      expect([a4.result.orderLabel, a4.result.orderNumber], saleId).toEqual([
+        label,
+        bill!.orderNumber,
+      ]);
+      expect(a4OrderPair(a4), saleId).toEqual([label, String(bill!.orderNumber)]);
+    }
   });
 
   it("the A4 copy of the advance's receipt, its full invoice and its credit names the bill's heading and order number, as the screen does", async () => {
@@ -589,6 +621,46 @@ describe("money back on an advance made a full invoice", () => {
     expect(
       await inTx(venue(), (tx) => tx.select().from(refunds).where(eq(refunds.saleId, advanceId))),
     ).toEqual([]);
+    expect(await salesCorrecting(invoiceSaleId)).toEqual([]);
+    expect(await salesCorrecting(advanceId)).toEqual([]);
+  });
+
+  it("once the table's invoice is given back in full, a plain €20.00 refund from the full invoice records against the advance's receipt and files nothing", async () => {
+    const billId = await seated("Tasting menu");
+    const advanceId = await advanceOn19November(billId);
+    const { invoiceSaleId } = await swappedOn25November(advanceId);
+    await payRest(billId, "90.00");
+    const finalSaleId = await restId(billId);
+    const tableGiven = await giveBackFrom(finalSaleId, "90.00");
+    expect(tableGiven.status, JSON.stringify(tableGiven.json)).toBe(200);
+    const [row] = await inTx(venue(), (tx) =>
+      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, advanceId)),
+    );
+
+    const refunded = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/transactions/${invoiceSaleId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: row!.id,
+        appliedAmount: "20.00",
+        tipAmount: "0.00",
+        reason: "Paid too much",
+        override: { personId: venue().adminId, pin: "1234" },
+      },
+    );
+
+    expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
+    expect(
+      await inTx(venue(), (tx) =>
+        tx
+          .select({ appliedAmount: refunds.appliedAmount, state: refunds.state })
+          .from(refunds)
+          .where(eq(refunds.saleId, advanceId)),
+      ),
+    ).toEqual([{ appliedAmount: 2000, state: "completed" }]);
     expect(await salesCorrecting(invoiceSaleId)).toEqual([]);
     expect(await salesCorrecting(advanceId)).toEqual([]);
   });

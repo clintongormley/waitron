@@ -11,9 +11,11 @@ import {
   type Database,
 } from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
+import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { createCategory, createProduct } from "@waitron/menu";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { localCalendarDate, type Dining } from "@waitron/shared";
+import type { Hono } from "hono";
 import type { BillPaymentRequest } from "../bill-payment-types.js";
 import { receiptDayNumeric } from "../receipt-dates.js";
 import { formatReceipt } from "../receipt-ticket.js";
@@ -105,7 +107,12 @@ export function advanceBills(current: () => AdvanceVenue) {
     });
   }
 
-  function cash(billId: string, amount: string, extra: Record<string, unknown> = {}) {
+  function cash(
+    billId: string,
+    amount: string,
+    extra: Record<string, unknown> = {},
+    app: Hono = venue().app,
+  ) {
     const body = {
       submissionId: randomUUID(),
       kind: "contribution",
@@ -116,18 +123,12 @@ export function advanceBills(current: () => AdvanceVenue) {
       tip: "0.00",
       ...extra,
     } as BillPaymentRequest;
-    return send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      `/api/working-orders/${billId}/payments`,
-      body,
-    );
+    return send(app, venue().cookie, "POST", `/api/working-orders/${billId}/payments`, body);
   }
 
-  /** A cash advance of `amount` whose payer wants their own receipt; its sale's id. */
-  async function advance(billId: string, amount: string): Promise<string> {
-    const paid = await cash(billId, amount, { ownReceipt: true });
+  /** A cash advance of `amount` whose payer wants their own receipt, sent to `app`; its sale's id. */
+  async function advance(billId: string, amount: string, app?: Hono): Promise<string> {
+    const paid = await cash(billId, amount, { ownReceipt: true }, app);
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     const rows = await inTx(venue(), (tx) =>
       tx.select().from(billAdvances).where(eq(billAdvances.workingOrderId, billId)),
@@ -179,6 +180,15 @@ export function advanceBills(current: () => AdvanceVenue) {
     return inTx(venue(), (tx) => readTransactionReceipt(venue().backend, tx, venue().cfg, saleId));
   }
 
+  /** The one filed record of `saleId`, with no error from `@waitron/verifactu`'s `validate`, as
+   * sorted rate/base/tax rows. */
+  function recordBreakdown(saleId: string): string[][] {
+    const records = filedInvoicesOf(venue().db, saleId, new Date());
+    expect(records).toHaveLength(1);
+    expect(records[0]!.errors).toEqual([]);
+    return records[0]!.breakdown.map((row) => [...row]).sort();
+  }
+
   return {
     seated,
     seatedTakeaway,
@@ -189,6 +199,7 @@ export function advanceBills(current: () => AdvanceVenue) {
     advanceFacts,
     caption,
     readTicket,
+    recordBreakdown,
   };
 }
 

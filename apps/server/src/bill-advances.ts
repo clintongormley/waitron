@@ -1,5 +1,6 @@
 import "./errors.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import {
   billAdvances,
   billPayments,
@@ -9,6 +10,7 @@ import {
   invoiceSeries,
   orderTableLabels,
   readLiveSeriesIdTx,
+  saleReissues,
   sales,
   refunds,
   tenders,
@@ -41,7 +43,6 @@ import { saleReceiptFacts } from "./receipt-guests.js";
 import { enqueueOriginalReceipt, type PrinterLookup } from "./receipt-print.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
-import { fullInvoicesOf } from "./sale-payments.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { saleLanguageFor } from "./venue-locale.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -257,6 +258,9 @@ export interface BillAdvances {
   payments: Map<string, AdvancePaymentMoney>;
 }
 
+const fullInvoiceSales = alias(sales, "full_invoice_sales");
+const fullInvoiceSeries = alias(invoiceSeries, "full_invoice_series");
+
 /** {@link BillAdvances} of these bills. */
 export async function readBillAdvances(
   tx: Transaction,
@@ -276,18 +280,25 @@ export async function readBillAdvances(
       issuedOffsetMinutes: sales.issuedOffsetMinutes,
       total: sales.total,
       vatBreakdown: sales.vatBreakdown,
+      fullInvoice: {
+        number: fullInvoiceSales.invoiceNumber,
+        issuedAt: fullInvoiceSales.issuedAt,
+        issuedOffsetMinutes: fullInvoiceSales.issuedOffsetMinutes,
+        total: fullInvoiceSales.total,
+        vatBreakdown: fullInvoiceSales.vatBreakdown,
+      },
+      fullInvoiceCode: fullInvoiceSeries.code,
     })
     .from(billPayments)
     .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
     .innerJoin(sales, eq(sales.id, billAdvances.advanceSaleId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .leftJoin(saleReissues, eq(saleReissues.originalSaleId, sales.id))
+    .leftJoin(fullInvoiceSales, eq(fullInvoiceSales.id, saleReissues.invoiceSaleId))
+    .leftJoin(fullInvoiceSeries, eq(fullInvoiceSeries.id, fullInvoiceSales.seriesId))
     .where(inArray(billPayments.workingOrderId, [...workingOrderIds]))
     .orderBy(sales.issuedAt, sales.invoiceNumber);
   if (advances.length === 0) return { credits, payments };
-  const fullInvoices = await fullInvoicesOf(
-    tx,
-    advances.map((advance) => advance.saleId),
-  );
   const saleIds = sql.join(
     advances.map((advance) => sql`${advance.saleId}`),
     sql`, `,
@@ -347,7 +358,10 @@ export async function readBillAdvances(
     );
     // Once the advance's receipt is made a full invoice, the payer holds that invoice: it names
     // the ticket, while the money stays keyed on the receipt.
-    const paper = fullInvoices.get(advance.saleId) ?? advance;
+    const paper =
+      advance.fullInvoice === null
+        ? advance
+        : { ...advance.fullInvoice, code: advance.fullInvoiceCode! };
     const invoiceNumber = formatInvoiceNumber(paper.code, paper.number);
     const list = credits.get(advance.workingOrderId) ?? [];
     list.push({

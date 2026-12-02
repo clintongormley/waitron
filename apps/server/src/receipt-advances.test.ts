@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { decimal, sumDecimals } from "@waitron/shared";
-import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { buildReceiptDocument, type ReceiptDocumentInput } from "./receipt-document.js";
 import { formatReceipt } from "./receipt-ticket.js";
@@ -39,15 +38,17 @@ useVenueDb({
   },
 });
 
-const { seated, seatedTakeaway, advance, payRest, restId, advanceFacts, caption, readTicket } =
-  advanceBills(() => advanceVenue);
-
-function recordBreakdown(saleId: string): string[][] {
-  const records = filedInvoicesOf(advanceVenue.venue.db, saleId, new Date());
-  expect(records).toHaveLength(1);
-  expect(records[0]!.errors).toEqual([]);
-  return records[0]!.breakdown.map((row) => [...row]).sort();
-}
+const {
+  seated,
+  seatedTakeaway,
+  advance,
+  payRest,
+  restId,
+  advanceFacts,
+  caption,
+  readTicket,
+  recordBreakdown,
+} = advanceBills(() => advanceVenue);
 
 /** The receipt's lines add up to its TOTAL, and its VAT table is the filed record's. */
 function expectBalanced(invoice: TillSaleResult, record: string[][]): void {

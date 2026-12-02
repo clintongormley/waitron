@@ -186,12 +186,11 @@ export async function readTransactionReceipt(
   const groupId =
     sale.workingOrderId ??
     (scope.workingOrderIds.length === 1 ? scope.workingOrderIds[0] : undefined);
-  const advance = await readAdvanceOrderLabel(tx, sale);
   return {
-    ...(groupId === undefined
-      ? { orderLabel: null, orderNumber: 0 }
-      : await readReceiptOrder(tx, groupId)),
-    ...(advance === undefined ? {} : { orderLabel: advance.orderLabel }),
+    ...((await readAdvanceOrderLabel(tx, sale)) ??
+      (groupId === undefined
+        ? { orderLabel: null, orderNumber: 0 }
+        : await readReceiptOrder(tx, groupId))),
     ...(await readReceiptPresentation(tx, sale, sale.locale, cfg.practiceMode === true)),
     ...issuer,
     ...(issuer.issuer === undefined && taxpayer !== null

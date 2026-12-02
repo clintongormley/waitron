@@ -536,6 +536,8 @@ describe("accountant workbook", () => {
       number,
       issuedAt,
       method: "cash" as const,
+      fullInvoice: null,
+      fullInvoiceCode: null,
     });
     // As two reads might return them: the later part payment's read first, and one part payment
     // found by both reads.

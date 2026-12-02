@@ -33,7 +33,6 @@ import {
 } from "@waitron/db";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
 import { advancesTakenOff, type TakenOffBy } from "./advance-taken-off.js";
-import { fullInvoicesOf, type ReissuedAs } from "./sale-payments.js";
 import { formatInvoiceNumber } from "@waitron/core";
 import { listPurchaseInvoices } from "@waitron/purchasing";
 import { addDays } from "@waitron/venue-service";
@@ -188,7 +187,14 @@ export interface PartPaymentRow {
   number: number;
   issuedAt: string;
   method: PaymentMethod;
+  /** The full invoice its receipt was made into (`sale_reissues`), if any. */
+  fullInvoice: { saleId: string; number: number } | null;
+  fullInvoiceCode: string | null;
 }
+
+const fullInvoiceSales = alias(sales, "full_invoice_sales");
+const fullInvoiceSeries = alias(invoiceSeries, "full_invoice_series");
+const reissuedAmong = alias(saleReissues, "reissued_among");
 
 /**
  * The part payments among the sales `saleIds`, made a full invoice that is among them
@@ -204,11 +210,16 @@ export function partPaymentsAmong(tx: Transaction, saleIds: readonly string[]) {
       number: sales.invoiceNumber,
       issuedAt: sales.issuedAt,
       method: billPayments.method,
+      fullInvoice: { saleId: fullInvoiceSales.id, number: fullInvoiceSales.invoiceNumber },
+      fullInvoiceCode: fullInvoiceSeries.code,
     })
     .from(billAdvances)
     .innerJoin(sales, eq(sales.id, billAdvances.advanceSaleId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .leftJoin(saleReissues, eq(saleReissues.originalSaleId, billAdvances.advanceSaleId))
+    .leftJoin(fullInvoiceSales, eq(fullInvoiceSales.id, saleReissues.invoiceSaleId))
+    .leftJoin(fullInvoiceSeries, eq(fullInvoiceSeries.id, fullInvoiceSales.seriesId))
     .where(
       or(
         inArray(billAdvances.advanceSaleId, [...saleIds]),
@@ -226,9 +237,9 @@ export function partPaymentsAmong(tx: Transaction, saleIds: readonly string[]) {
         inArray(
           billAdvances.advanceSaleId,
           tx
-            .select({ id: saleReissues.originalSaleId })
-            .from(saleReissues)
-            .where(inArray(saleReissues.invoiceSaleId, [...saleIds])),
+            .select({ id: reissuedAmong.originalSaleId })
+            .from(reissuedAmong)
+            .where(inArray(reissuedAmong.invoiceSaleId, [...saleIds])),
         ),
       ),
     );
@@ -237,13 +248,12 @@ export function partPaymentsAmong(tx: Transaction, saleIds: readonly string[]) {
 /**
  * How each part payment in `rows` was paid and the table's ticket that took it off (`takenOff`,
  * from {@link advancesTakenOff}), and each such ticket's part payments in the order they were
- * issued, whatever the order of `rows`. A part payment made a full invoice (`fullInvoices`, by
- * part payment) is taken off as that full invoice, whose row carries the part payment's cell too.
+ * issued, whatever the order of `rows`. A part payment made a full invoice is taken off as that
+ * full invoice, whose row carries the part payment's cell too.
  */
 export function linkPaymentsOnAccount(
   rows: readonly PartPaymentRow[],
   takenOff: ReadonlyMap<string, TakenOffBy>,
-  fullInvoices: ReadonlyMap<string, ReissuedAs> = new Map(),
 ): { advances: Map<string, AdvanceCell>; takesOff: Map<string, string[]> } {
   const advances = new Map<string, AdvanceCell>();
   const takesOff = new Map<string, string[]>();
@@ -255,14 +265,14 @@ export function linkPaymentsOnAccount(
     const final = takenOff.get(row.saleId);
     const cell = { paidBy: row.method, takenOffBy: final?.invoiceNumber ?? null };
     advances.set(row.saleId, cell);
-    const fullInvoice = fullInvoices.get(row.saleId);
-    if (fullInvoice !== undefined) advances.set(fullInvoice.saleId, cell);
+    const { fullInvoice } = row;
+    if (fullInvoice !== null) advances.set(fullInvoice.saleId, cell);
     if (final !== undefined)
       takesOff.set(final.saleId, [
         ...(takesOff.get(final.saleId) ?? []),
-        fullInvoice === undefined
+        fullInvoice === null
           ? formatInvoiceNumber(row.code, row.number)
-          : formatInvoiceNumber(fullInvoice.code, fullInvoice.number),
+          : formatInvoiceNumber(row.fullInvoiceCode!, fullInvoice.number),
       ]);
   }
   return { advances, takesOff };
@@ -279,11 +289,9 @@ async function readPaymentsOnAccount(
   for (let start = 0; start < saleIds.length; start += third)
     for (const row of await partPaymentsAmong(tx, saleIds.slice(start, start + third)))
       rows.push(row);
-  const advanceIds = [...new Set(rows.map((row) => row.saleId))];
   return linkPaymentsOnAccount(
     rows,
-    await advancesTakenOff(tx, advanceIds),
-    await fullInvoicesOf(tx, advanceIds),
+    await advancesTakenOff(tx, [...new Set(rows.map((row) => row.saleId))]),
   );
 }
 
