@@ -9,7 +9,9 @@ Start 4a from main after the owner lands #4922 (reviewed head `5a9f3b00e5`). Mai
 
 ## 4a · Show where the money went
 
-Receipts, A4 invoices and dashboard order details show €15 charged to the card and €5 given back in cash.
+For a payout before settlement, receipt copies, A4 invoices and dashboard order details show €15 charged
+to the card and €5 given back in cash. After settlement, order details and a full invoice made later show
+the cash payout. The original receipt copy and the corrective’s own document omit that later payout.
 Reproduce the display in all three views first. Carry the stored payout method through `apps/server/src/bill-payment-money.ts`,
 `apps/server/src/receipt-payments.ts`, `apps/server/src/sale-payments.ts` and `packages/orders-sales/src/receipt-sale-types.ts`.
 Reuse receipt and corrective links when making a full invoice after a cash payout. In `apps/server/src/receipt-document.ts`

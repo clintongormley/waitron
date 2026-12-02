@@ -1,4 +1,3 @@
-import { layoutA4Invoice } from "./invoice-layout.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
@@ -9,6 +8,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import { readReceiptEmailDocument, readInvoiceDocument } from "./invoice-document.js";
+import { layoutA4Invoice } from "./invoice-layout.js";
 import {
   inTx,
   provisionBillVenue,
@@ -212,8 +212,6 @@ async function givenBack(saleId: string, request: GiveBackRequest): Promise<void
   expect(given.status, JSON.stringify(given.json)).toBe(200);
 }
 
-/** A bill of three Small beers (9.00) paid by `parts`, then settled; its receipt, the beer
- * the give-back view lists first, and the card tender's id when a card paid. */
 async function beersPaid(...parts: giveBack.Part[]) {
   const billId = await tabWith(venue, "Small beer");
   await inTx(venue, (tx) =>
@@ -251,6 +249,7 @@ it("prints a completed sale's cash payout on the full invoice made later", async
   );
   expect(printed).toContain("Pagado · Tarjeta 9,00 €");
   expect(printed).toContain("Devolución (Efectivo) -3,00 €");
+  expect(await printedText(invoiceSaleId)).toContain("Devolución (Efectivo)");
 });
 
 /** A card receipt for three beers, one given back to the card before the swap: the receipt, its
