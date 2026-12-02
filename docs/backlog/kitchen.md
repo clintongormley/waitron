@@ -151,8 +151,10 @@ Change dish.
 recall it and edit it or even cancel it. if it has been started then we can ask the kitchen if it
 is possible to change or cancel it, and make a decision about returning money if they want to
 cancel a started dish." The box's recall route (`POST /api/parties/:id/bills/:billId/recall`, PR
-3a) takes a sent dish back into New order with a RECALLED slip; a started dish only when the
-request says the kitchen agreed, and the station setting still applies. Discounted, set-menu,
+3a) takes a sent dish back into New order, so a dish can leave the bill without Cancel item again
+(this reverses the 2026-11-11 line above for that route). A fired dish's station gets a RECALLED
+slip, and a held dish whose HOLD paper printed gets HOLD CANCELLED. A started dish is taken back
+only when the request says the kitchen agreed, and the station setting still applies. Discounted, set-menu,
 custom, partly cancelled and served dishes, and bills holding money, are refused.
 
 **2026-11-25 (A1080, owner's answer B of 2026-10-25).** If the save encounters "already fired",

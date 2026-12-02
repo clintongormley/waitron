@@ -2394,9 +2394,6 @@ across transactions is a commented decision, never a default.** `provisionVenue`
 before its venue transaction opens, and its header says so. `adoptFromPrimary` splits its writes across
 files and both databases. Its setup record lets the spare reset until `trading.env` is published,
 after which a staged reset preserves the adopted identity.
-Taking a sent dish back into New order (`recallLine`, `apps/server/src/line-recall.ts`, A1762)
-removes the dish and saves the draft in the route's one transaction, so a draft save that refuses
-leaves the dish on the bill (the one-transaction case in `apps/server/src/line-recall.db.test.ts`).
 
 A secret check that derives an scrypt key should be the exception: it takes the `Database` rather
 than a `tx` and derives the key with no transaction open, because `withTransaction` is the venue's

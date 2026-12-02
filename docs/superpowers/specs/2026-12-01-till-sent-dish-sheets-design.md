@@ -191,6 +191,10 @@ count of a sent dish stays a Cancel (`table.change_dish_lower`). Today's refused
 a dish the kitchen started while the sheet was open is refused with today's
 `table.change_dish_started` words in the sheet, which then offers Cancel… and Discount… as usual.
 
+**2026-12-02:** the owner's later answer on a started dish (`docs/backlog/kitchen.md`, "2026-12-02
+(A1762…)") replaces "offered only while the kitchen has not started the dish" and the Cancel-only
+lowering above; the plan's PR 3 and PR 4 sections say what is built instead.
+
 ### 5. Move to station (owner approved phone 5)
 
 The stations as rows, the one making it now ticked ("Making it now"). One tap moves it.
