@@ -4430,6 +4430,10 @@ it("reprints the selected preview and returns the keyboard to the printout", asy
 });
 
 it("shows a late reprint refusal inside the preview after stepping to another job", async () => {
+  vi.setSystemTime(new Date("2026-08-26T14:00:00.000Z"));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   let fail!: (error: unknown) => void;
   const api = stubApi({
     resendPrintJob: vi.fn().mockImplementation(() => new Promise((_, reject) => (fail = reject))),
@@ -4453,7 +4457,7 @@ it("shows a late reprint refusal inside the preview after stepping to another jo
   const preview = q(el, "dashboard-print-job-preview")!;
   const alert = () => preview.shadowRoot!.querySelector("[role=alert]");
   expect.soft(alert()?.textContent).toContain(codeMessage("print_job.not_resendable"));
-  expect.soft(alert()?.textContent).toContain("2026-08-25 13:00");
+  expect.soft(alert()?.textContent).toContain("(Ayer 13:00)");
   q(el, "[data-test=preview-close]")!.click();
   await flush(el);
   q(el, "[data-test=view-job-j1]")!.click();
