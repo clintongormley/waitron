@@ -72,7 +72,7 @@ it("opens the counter's checked zone list in the bottom bar and emits one select
 
 it.each([
   ["phone-portrait", "Choose zones for this phone"],
-  ["tablet-landscape", "Choose zones for this device"],
+  ["till", "Choose zones for this device"],
 ] as const)("keeps Counter's navigation in the bottom bar on a %s", async (formFactor, label) => {
   setLocale("en-GB");
   const { el } = await mountWidget<TillShell>("till-shell", {
