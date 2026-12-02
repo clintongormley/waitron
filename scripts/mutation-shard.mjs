@@ -38,7 +38,7 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const HEAVY_FILES = {
   db: {},
   ui: {
-    "src/components/wt-combobox.ts": 4,
+    "src/components/wt-combobox.ts": 5,
     "src/components/wt-data-table.ts": 14,
     "src/components/wt-dialog.ts": 6,
     "src/components/wt-floor-plan-canvas.ts": 2,
@@ -115,8 +115,13 @@ export function shardFiles(pkg, shard, total, root = REPO_ROOT) {
   const ranges = Object.keys(heavy)
     .sort()
     .flatMap((path) => {
-      const lineCount = readFileSync(join(packageDir, path), "utf8").split("\n").length;
-      return splitRanges(path, lineCount, heavy[path]);
+      const lines = readFileSync(join(packageDir, path), "utf8").split("\n");
+      // Cut between methods so neither shard loses a mutation that spans the new boundary.
+      const finalRangeStart =
+        pkg === "ui" && path === "src/components/wt-combobox.ts"
+          ? lines.findIndex((line) => line.startsWith("  private triggerLabelledBy(")) + 1
+          : undefined;
+      return splitRanges(path, lines.length, heavy[path], finalRangeStart);
     });
   const costsPath = join(packageDir, "mutation-costs.json");
   const costs = existsSync(costsPath) ? JSON.parse(readFileSync(costsPath, "utf8")) : undefined;
@@ -145,14 +150,23 @@ export function shardFiles(pkg, shard, total, root = REPO_ROOT) {
 }
 
 /** Contiguous ranges covering lines 1..`lineCount` with no gaps or overlaps. */
-export function splitRanges(path, lineCount, parts) {
-  const base = Math.floor(lineCount / parts);
-  const extra = lineCount % parts;
+export function splitRanges(path, lineCount, parts, finalRangeStart) {
+  const evenParts = finalRangeStart === undefined ? parts : parts - 1;
+  const base = Math.floor(lineCount / evenParts);
+  const extra = lineCount % evenParts;
   const ranges = [];
   let start = 1;
-  for (let i = 0; i < parts; i++) {
+  for (let i = 0; i < evenParts; i++) {
     const end = start + base + (i < extra ? 1 : 0) - 1;
-    ranges.push(`${path}:${start}-${end}`);
+    if (i === evenParts - 1 && finalRangeStart !== undefined) {
+      if (finalRangeStart <= start || finalRangeStart > end)
+        throw new Error(
+          `${path}: expected the split before triggerLabelledBy inside lines ${start}-${end}`,
+        );
+      ranges.push(`${path}:${start}-${finalRangeStart - 1}`, `${path}:${finalRangeStart}-${end}`);
+    } else {
+      ranges.push(`${path}:${start}-${end}`);
+    }
     start = end + 1;
   }
   return ranges;

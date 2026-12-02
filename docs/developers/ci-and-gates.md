@@ -1604,6 +1604,12 @@ heaviest of the new ranges at 5,478–6,154 summed seconds across the three runs
 7,062–8,313 in their old jobs. The workflow still allows 50 minutes per shard and requires a
 combined score of at least 90%.
 
+**ui, 2 December 2026 (A1790).** Both attempts of [run 46830815643](https://github.com/clintongormley/waitron/actions/runs/46830815643)
+reached the 50-minute limit on the last combobox range. The workflow adds one job and splits that
+range before `triggerLabelledBy`, keeping the previous three ranges. Stryker 10.1.1 emitted 211 and
+140 mutations for the new ranges. Their combined locations, mutators and replacements matched all
+351 from the old range. The other 38 jobs kept their target lists.
+
 **Why (A1309).** The nightly run 41392057587 (2026-11-02) failed: `mutation-db (10)` was cancelled
 by its 25-minute job limit at 390 of 391 mutants. Two things lay behind it.
 

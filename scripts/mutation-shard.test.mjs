@@ -290,7 +290,7 @@ describe("HEAVY_FILES", () => {
     expect(HEAVY_FILES).toEqual({
       db: {},
       ui: {
-        "src/components/wt-combobox.ts": 4,
+        "src/components/wt-combobox.ts": 5,
         "src/components/wt-data-table.ts": 14,
         "src/components/wt-dialog.ts": 6,
         "src/components/wt-floor-plan-canvas.ts": 2,
@@ -385,8 +385,19 @@ describe("shardFiles", () => {
       join(dir, "packages", "ui", "stryker.config.json"),
       JSON.stringify({ mutate: ["src/**/*.ts"] }),
     );
-    const ranges = heavy.sort().flatMap((path) => splitRanges(path, 120, HEAVY_FILES.ui[path]));
-    expect(ranges).toHaveLength(28);
+    const combobox = "src/components/wt-combobox.ts";
+    writeFileSync(
+      join(dir, "packages", "ui", combobox),
+      "line\n".repeat(109) + "  private triggerLabelledBy(\n" + "line\n".repeat(9),
+    );
+    const ranges = [
+      ...["1-30", "31-60", "61-90", "91-109", "110-120"].map((range) => `${combobox}:${range}`),
+      ...heavy
+        .filter((path) => path !== combobox)
+        .sort()
+        .flatMap((path) => splitRanges(path, 120, HEAVY_FILES.ui[path])),
+    ];
+    expect(ranges).toHaveLength(29);
     const total = ranges.length + 3;
     const shards = Array.from({ length: total }, (_, i) => shardFilesOf("ui", i + 1, total, dir));
     expect(shards).toEqual([
@@ -439,13 +450,17 @@ describe("shardFiles", () => {
       join(dir, "packages/ui/stryker.config.json"),
       JSON.stringify({ mutate: ["src/**/*.ts"] }),
     );
+    writeFileSync(
+      join(dir, "packages/ui/src/components/wt-combobox.ts"),
+      "line\n".repeat(109) + "  private triggerLabelledBy(\n" + "line\n".repeat(9),
+    );
+    expect(() => shardFilesOf("ui", 1, 29, dir)).toThrow(
+      /29 shards cannot hold the 29 heavy ranges plus the other files/,
+    );
     expect(() => shardFilesOf("ui", 1, 28, dir)).toThrow(
-      /28 shards cannot hold the 28 heavy ranges plus the other files/,
+      /28 shards cannot hold the 29 heavy ranges/,
     );
-    expect(() => shardFilesOf("ui", 1, 27, dir)).toThrow(
-      /27 shards cannot hold the 28 heavy ranges/,
-    );
-    expect(shardFilesOf("ui", 29, 29, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 30, 30, dir)).toEqual(["src/a.ts"]);
   });
 });
 
