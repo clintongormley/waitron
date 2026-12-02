@@ -35,10 +35,9 @@ type PrintedVersion = Pick<
 
 /**
  * The corrected bill of the restatement `sale`, null when `sale` restates nothing. It counts the
- * versions from the invoice up to `sale`, never a later one, and a correction by differences of the
- * invoice written before `sale`. Refused with `sale.correction_history_unusable` when a counted row
- * names a line not on the invoice, or the lines' gross less discounts, set-menu shares taken and
- * reductions is not `sale`'s restated total.
+ * versions from the invoice up to `sale`, never a later one. Refused with
+ * `sale.correction_history_unusable` when a counted row names a line not on the invoice, or the
+ * lines' gross less discounts, set-menu shares taken and reductions is not `sale`'s restated total.
  */
 export async function readRestatedInvoice(
   tx: Transaction,
@@ -65,23 +64,12 @@ export async function readRestatedInvoice(
   `);
   const versions = new Set(path.map((row) => row.id));
   const correctives = await tx
-    .select({
-      id: sales.id,
-      restatesSaleId: sales.restatesSaleId,
-      vatBreakdown: sales.vatBreakdown,
-      rowid: sql<number>`${sales}.rowid`,
-    })
+    .select({ id: sales.id, vatBreakdown: sales.vatBreakdown })
     .from(sales)
     .where(correctivesOf(sql`${sales}`, sql`${invoiceId}`))
     .orderBy(sql`${sales}.rowid`);
-  const printed = correctives.find((row) => row.id === sale.id);
-  if (printed === undefined) unusable();
-  // Written order, not issue time, which a clock stepped back puts out of order; `rowid` is the
-  // order `sales` rows were written on this box (`standingAtReissue`, orders-sales'
-  // invoice-typing.ts).
-  const counted = correctives.filter(
-    (row) => versions.has(row.id) || (row.restatesSaleId === null && row.rowid < printed.rowid),
-  );
+  if (!correctives.some((row) => row.id === sale.id)) unusable();
+  const counted = correctives.filter((row) => versions.has(row.id));
 
   const [invoice] = await tx
     .select({ vatBreakdown: sales.vatBreakdown })
