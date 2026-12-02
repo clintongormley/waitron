@@ -4,7 +4,7 @@ Split the till by screen, one move per pull request, and keep the existing tests
 Trial #4261 moved 95 app lines in about 81 minutes. Cut and paste whole blocks so reviewers can compare the old and new text directly.
 
 Lane F’s queue records the owner’s “go” on 1 December at 14:34, relayed from waitron-4b. The watcher’s 2 December 11:26 note in `questions.md` asks for “mechanical moves by screen with the code unchanged” and to “pick the first moves from files they touch least”.
-Start after Claude reviews this plan, the watcher clears it, and A1759 PR 2 (#4930, open at the baseline) lands. A1765 (#4888 and #4899) and A1759 PR 1 (#4915) are on main. Do this work before the remaining A1027 work.
+The watcher cleared this plan on 2 December at 11:40 after Claude reviewed it. Start the first two moves while A1759 PR 2 (#4930) is open. If its size-limit edit conflicts, take main’s copy and reapply only this move’s cap change. A1765 (#4888 and #4899) and A1759 PR 1 (#4915) are on main. Do this work before the remaining A1027 work.
 
 ## Size baseline on 2 December 2026
 
