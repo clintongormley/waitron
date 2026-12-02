@@ -7890,11 +7890,16 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     emit(shell(el), open);
     await flush(el);
     const back = el.shadowRoot!.querySelector(tag)!.shadowRoot!.querySelector(button);
-    const backText =
-      back?.localName === "wt-top-bar"
-        ? back.shadowRoot!.querySelector('[part="back-label"]')
-        : back;
-    expect(text(backText)).toBe(name === "a till with counter zones" ? "Back to counter" : "Back");
+    const destination = name === "a till with counter zones" ? "Back to counter" : "Back";
+    if (back?.localName === "wt-top-bar") {
+      const label = back.shadowRoot!.querySelector('[part="back-label"]');
+      expect(text(label)).toBe(name === "a till with counter zones" ? "Counter" : "Back");
+      await expect
+        .element(page.elementLocator(back).getByRole("button", { name: destination }))
+        .toBeVisible();
+    } else {
+      expect(text(back)).toBe(destination);
+    }
   });
 
   it("on a till with counter zones, it loads into the counter as before, with no collecting dialog", async () => {

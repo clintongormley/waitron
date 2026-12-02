@@ -137,11 +137,6 @@ export class TillPassScreen extends LitElement {
         .screen {
           padding-inline: 0;
         }
-
-        wt-top-bar::part(back-label) {
-          overflow-wrap: anywhere;
-          text-wrap: wrap;
-        }
       }
 
       .stale {
@@ -679,7 +674,8 @@ export class TillPassScreen extends LitElement {
             : html`<wt-top-bar
                 wrap-heading
                 .heading=${this.#title()}
-                .backLabel=${t(this.backKey)}
+                .backLabel=${t(this.backKey === "expo.back" ? "tab.counter" : "action.back")}
+                .backAccessibleLabel=${t(this.backKey)}
                 @wt-back=${() => this.#back()}
               ></wt-top-bar>`
         }

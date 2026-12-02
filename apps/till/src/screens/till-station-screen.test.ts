@@ -292,18 +292,25 @@ describe("till-station-screen", () => {
     await expect.element(page.getByRole("heading", { name: "Barra", exact: true })).toBeVisible();
   });
 
-  it("keeps the full Back label beside a long station name on a phone", async () => {
+  it("fits the Spanish Counter label beside a long station name on a phone", async () => {
     await pageAt(390, 844);
-    const longStation = { ...stations[0], name: "Parrilla y platos calientes de la casa" };
-    const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
-      api: stubApi({ listStations: vi.fn().mockResolvedValue([longStation, stations[1]]) }),
-    });
-    await flush(el);
-    const label = el
-      .shadowRoot!.querySelector("wt-top-bar")!
-      .shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
-    expect(label.textContent).toBe("Back to counter");
-    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+    setLocale("es-ES");
+    try {
+      const longStation = { ...stations[0], name: "Grill and the house hot dishes station" };
+      const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+        api: stubApi({ listStations: vi.fn().mockResolvedValue([longStation, stations[1]]) }),
+      });
+      await flush(el);
+      await expect.element(page.getByRole("heading", { name: longStation.name })).toBeVisible();
+      const label = el
+        .shadowRoot!.querySelector("wt-top-bar")!
+        .shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+      expect(label.textContent).toBe("Mostrador");
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+      await expect.element(page.getByRole("button", { name: "Volver al mostrador" })).toBeVisible();
+    } finally {
+      setLocale("en-GB");
+    }
   });
 
   it("hands the widget each station's orders with their own bump mode", async () => {

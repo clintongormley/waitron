@@ -127,11 +127,13 @@ export class TillStationScreen extends LitElement {
         .screen {
           padding-inline: 0;
         }
+      }
 
-        wt-top-bar::part(back-label) {
-          overflow-wrap: anywhere;
-          text-wrap: wrap;
-        }
+      /* Leave room for the localized Counter label when the station name fills the middle. */
+      wt-top-bar::part(heading) {
+        max-inline-size: calc(
+          100cqi - 2 * (var(--wt-tap-min) + 2 * var(--wt-space-6) + var(--wt-space-5))
+        );
       }
 
       .title {
@@ -1091,7 +1093,8 @@ export class TillStationScreen extends LitElement {
               ? html`<wt-top-bar
                   wrap-heading
                   .heading=${this.#activeStation?.name ?? t("station.title")}
-                  .backLabel=${t(this.backKey)}
+                  .backLabel=${t(this.backKey === "station.back" ? "tab.counter" : "action.back")}
+                  .backAccessibleLabel=${t(this.backKey)}
                   @wt-back=${() => this.#back()}
                 ></wt-top-bar>`
               : html`<header><h1 class="title">${t("station.title")}</h1></header>`

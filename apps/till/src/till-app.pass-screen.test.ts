@@ -340,42 +340,46 @@ describe("A773 pass screen: app", () => {
     expect(api.releaseDevicePass).not.toHaveBeenCalled();
   });
 
-  it("the till's configured Pass drill uses its profile board, and Back returns to the counter", async () => {
-    const viewport = [innerWidth, innerHeight] as const;
-    onTestFinished(() => page.viewport(...viewport));
-    await page.viewport(390, 844);
-    const api = stubApi({
-      getDeviceIdentity: vi.fn().mockResolvedValue({
-        deviceId: "till-dev",
-        name: "Till 1",
-        formFactor: "pos",
-        kitchenScreens: [{ kind: "pass", available: true, stations: [], zones: null }],
-      }),
-    }) as TillApi & Record<string, ReturnType<typeof vi.fn>>;
-    const { el } = await mountWidget<TillApp>("till-app", { api });
-    await flush(el);
-    emit(el.shadowRoot!.querySelector("till-lock-screen")!, "logged-in", {
-      personId: "p1",
-      displayName: "Ana",
-      permissions: [],
-    });
-    await flush(el);
-    await page.getByRole("button", { name: "Pase", exact: true }).click();
-    await flush(el);
-    const screen = passScreen(el);
-    expect(screen).not.toBeNull();
-    expect(screen!.getAttribute("slot")).toBe("drill");
-    expect(screen!.deviceId).toBe("till-dev");
-    expect(screen!.serverOrigin).toBe(location.origin);
-    expect(api.getDevicePassBoard).toHaveBeenCalled();
-    expect(boardOf(el)).not.toBeNull();
-    const bar = screen!.shadowRoot!.querySelector("wt-top-bar")!;
-    const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
-    expect(label.textContent).toBe("Volver al mostrador");
-    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
-    await userEvent.click(panelBackButton(bar));
-    await flush(el);
-    expect(passScreen(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull();
-  });
+  it.each([390, 1280])(
+    "at %i px the till's configured Pass uses its profile board, and Back returns to the counter",
+    async (width) => {
+      const viewport = [innerWidth, innerHeight] as const;
+      onTestFinished(() => page.viewport(...viewport));
+      await page.viewport(width, 844);
+      const api = stubApi({
+        getDeviceIdentity: vi.fn().mockResolvedValue({
+          deviceId: "till-dev",
+          name: "Till 1",
+          formFactor: "pos",
+          kitchenScreens: [{ kind: "pass", available: true, stations: [], zones: null }],
+        }),
+      }) as TillApi & Record<string, ReturnType<typeof vi.fn>>;
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-lock-screen")!, "logged-in", {
+        personId: "p1",
+        displayName: "Ana",
+        permissions: [],
+      });
+      await flush(el);
+      await page.getByRole("button", { name: "Pase", exact: true }).click();
+      await flush(el);
+      const screen = passScreen(el);
+      expect(screen).not.toBeNull();
+      expect(screen!.getAttribute("slot")).toBe("drill");
+      expect(screen!.deviceId).toBe("till-dev");
+      expect(screen!.serverOrigin).toBe(location.origin);
+      expect(api.getDevicePassBoard).toHaveBeenCalled();
+      expect(boardOf(el)).not.toBeNull();
+      const bar = screen!.shadowRoot!.querySelector("wt-top-bar")!;
+      const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+      expect(label.textContent).toBe("Mostrador");
+      await expect.element(page.getByRole("button", { name: "Volver al mostrador" })).toBeVisible();
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+      await userEvent.click(panelBackButton(bar));
+      await flush(el);
+      expect(passScreen(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull();
+    },
+  );
 });
