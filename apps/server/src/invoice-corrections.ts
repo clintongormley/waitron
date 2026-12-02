@@ -67,7 +67,7 @@ import {
 import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
 import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
-import { readSaleOperationDescription } from "./sale-operation-description.js";
+import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
@@ -536,7 +536,7 @@ export async function fileCorrectionIn(
     await readLiveSeriesIdTx(tx, cfg.nodeId, fullInvoice ? "full_corrective" : "corrective"),
   );
   const { saleId: correctiveSaleId } = await recordCorrection(tx, deps.backend, {
-    operationDescription: await readSaleOperationDescription(tx, cfg, { kind: "sale", saleId }),
+    operationDescription: await filedOrCurrentOperationDescription(tx, deps.backend, cfg, saleId),
     origin: cfg.origin,
     nodeId: cfg.nodeId,
     seriesId,

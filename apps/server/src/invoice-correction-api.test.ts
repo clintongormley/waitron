@@ -54,6 +54,7 @@ import {
   previewedSplit,
 } from "./testing/invoice-correction.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { filedDescriptions } from "./testing/department-description.js";
 import {
   watchDerivationsAndLock,
   watchedDerivationCount,
@@ -190,8 +191,9 @@ function counts() {
 /** The id of a correction of €5.00 opened on `saleId` by the main till's person. */
 const opened = (saleId: string) => openedCorrection(venue, saleId, body(), venue.cookie);
 
-/** Replaces the bill as the administrator would once AEAT has refused it. */
-function replace(saleId: SaleId): Promise<SaleId> {
+/** Replaces the bill as the administrator would once AEAT has refused it, filing the replacement
+ * with `operationDescription`. */
+function replace(saleId: SaleId, operationDescription = "Restaurante"): Promise<SaleId> {
   return inTx(venue, async (tx) => {
     await refusedByAeat(tx, saleId);
     const session = await loginWithPin(tx, {
@@ -200,7 +202,7 @@ function replace(saleId: SaleId): Promise<SaleId> {
       pin: "1234",
     });
     const replaced = await recordReplacement(tx, venue.backend, {
-      operationDescription: "Restaurante",
+      operationDescription,
       origin: venue.cfg.origin,
       nodeId: venue.cfg.nodeId,
       seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
@@ -608,6 +610,20 @@ describe("a replaced bill is corrected through its replacement", () => {
     const { correctiveSaleId } = (filed.json as { correction: { correctiveSaleId: string } })
       .correction;
     expect(await correctedBy(correctiveSaleId)).toBe(replacementId);
+  });
+
+  it("files the corrective with the description the replacement was filed with", async () => {
+    const saleId = await sold(["10.00"]);
+    const replacementId = await replace(saleId, "Replacement wording");
+    expect(filedDescriptions(venue, replacementId)).toEqual(["Replacement wording"]);
+    expect(filedDescriptions(venue, saleId)).not.toContain("Replacement wording");
+
+    const filed = await giveCash(await opened(saleId), cashBody());
+
+    expect(filed).toMatchObject({ status: 200, json: { correction: { state: "filed" } } });
+    const { correctiveSaleId } = (filed.json as { correction: { correctiveSaleId: string } })
+      .correction;
+    expect(filedDescriptions(venue, correctiveSaleId)).toEqual(["Replacement wording"]);
   });
 
   it("cancels and credits the bill by crediting the replacement whole", async () => {

@@ -50,6 +50,7 @@ import {
 } from "./testing/advance-bills.js";
 import { readCorrectableNow } from "./invoice-corrections.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { filedDescriptions } from "./testing/department-description.js";
 import { openCorrection, previewCorrection } from "./testing/invoice-correction.js";
 import "./errors.js";
 
@@ -504,6 +505,19 @@ describe("an advance corrected before the meal ends", () => {
 
     expect(invoice.lines.at(-1)).toMatchObject({ gross: "-20.00" });
     expect(recordOf(await restId(billId))).toEqual([["10.00", "90.91", "9.09"]]);
+  });
+
+  it("files the corrective of the advance's ticket with the advance's own description, not the department's", async () => {
+    const billId = await seated("Tasting menu");
+    const advanceId = await advance(billId, "30.00");
+    const [advanceWords] = filedDescriptions(venue(), advanceId);
+    expect(advanceWords).toMatch(/^Pago a cuenta/);
+
+    const correctiveId = await correct(advanceId, "10.00", [
+      { rate: "10.00", base: "9.09", tax: "0.91" },
+    ]);
+
+    expect(filedDescriptions(venue(), correctiveId)).toEqual([advanceWords]);
   });
 
   it("moves category sales as the VAT summary, the advance's €10 back under payments on account, and top sellers by the menu alone", async () => {
