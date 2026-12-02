@@ -282,6 +282,7 @@ export class TillCounterScreen extends LitElement {
       .customItem=${this.#takesCustomItems()}
       mergeUnitDishes
       wrap-dish-names
+      ?beside-order=${this.wide}
       @weighing-change=${(event: CustomEvent<{ weighing: boolean }>) => {
         this.weighing = event.detail.weighing;
       }}

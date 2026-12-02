@@ -338,19 +338,27 @@ describe("Counter's order column drawn as the table's (frame m)", () => {
     expect(textLeft(quantity()) - textLeft(status), "opened").toBe(0);
   });
 
-  it("draws a counted tile's name and price at an uncounted tile's size", async () => {
-    const { el } = await inCounterShell(1280, 800, "till", sending);
-    const tiles = [
-      ...inShadow(el, "till-menu-browser")!.shadowRoot!.querySelectorAll<HTMLElement>(
-        '[data-kind="product"]',
-      ),
-    ];
-    const look = (tile: HTMLElement) =>
-      [".name", ".price"].map((part) => getComputedStyle(tile.querySelector(part)!).fontSize);
-    const counted = tiles.find((tile) => tile.hasAttribute("data-in-order"))!;
-    const uncounted = tiles.find((tile) => !tile.hasAttribute("data-in-order"))!;
-    expect(look(counted)).toEqual(look(uncounted));
-  });
+  it.each([
+    [1280, 800],
+    [800, 1280],
+    [844, 390],
+  ])(
+    "at %i × %i draws a counted tile's name and price at an uncounted tile's size",
+    async (width, height) => {
+      const { el } = await inCounterShell(width, height, "till", sending);
+      expect(sideBySide(el), "side by side").toBe(true);
+      const tiles = [
+        ...inShadow(el, "till-menu-browser")!.shadowRoot!.querySelectorAll<HTMLElement>(
+          '[data-kind="product"]',
+        ),
+      ];
+      const look = (tile: HTMLElement) =>
+        [".name", ".price"].map((part) => getComputedStyle(tile.querySelector(part)!).fontSize);
+      const counted = tiles.find((tile) => tile.hasAttribute("data-in-order"))!;
+      const uncounted = tiles.find((tile) => !tile.hasAttribute("data-in-order"))!;
+      expect(look(counted)).toEqual(look(uncounted));
+    },
+  );
 
   it("draws Pay's and Send's words 16 px, as the table order's foot does", async () => {
     const { el } = await inCounterShell(1280, 800, "till", sending);

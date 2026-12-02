@@ -207,14 +207,14 @@ it.each(["es", "en"])("one long word in a 70 px box under lang=%s", async (lang)
   }
 });
 
-/** Beside the order a counted name is an uncounted one's size, as on the table's menu; on a phone,
- * smaller. */
+/** Beside the order a counted name is an uncounted one's size, as on the table's menu; on a phone's
+ * Menu sheet, smaller. */
 const COUNTED_NAME_SIZE: Record<"beside" | "phone", Record<number, string>> = {
   beside: { 100: "14px", 130: "18px" },
   phone: { 100: "12px", 130: "16px" },
 };
 
-/** A 130% case must draw scaled text, even when the dish count leaves less room for its name. */
+/** A 130% case must draw scaled text. */
 function expectDrawnAt(el: HTMLElement, scale: number, where: "beside" | "phone" = "beside"): void {
   const name = inShadow(
     el.shadowRoot!.querySelector("till-menu-browser"),
@@ -282,11 +282,16 @@ const LONG_NAMES = [
   "Gingerbread",
 ].map((name, index) => product(`long-name-${index}`, name, "9.50"));
 
-/** The counter at 130% under content language `lang`, the long names on its tiles and the first,
+/** The counter at `scale` under content language `lang`, the long names on its tiles and the first,
  * second and fourth on its bill, with every break other than a hyphen switched off. */
-async function mountLongNames(width: number, height: number, lang: string): Promise<HTMLElement> {
+async function mountLongNames(
+  width: number,
+  height: number,
+  lang: string,
+  scale = 130,
+): Promise<HTMLElement> {
   setContentLanguages({ defaultLanguage: lang, languages: [lang] });
-  await pageAt(width, height, 130);
+  await pageAt(width, height, scale);
   const store = new WorkingOrderStore();
   for (const index of [0, 1, 3]) store.addProduct(LONG_NAMES[index]!, "1");
   const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
@@ -306,7 +311,7 @@ async function mountLongNames(width: number, height: number, lang: string): Prom
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, noBreak];
   }
   await document.fonts.ready;
-  expectDrawnAt(el, 130);
+  expectDrawnAt(el, scale);
   return el;
 }
 
@@ -376,12 +381,14 @@ function brokenWords(names: DrawnName[]): string[] {
 }
 
 it.each([
-  [1280, 800],
-  [1024, 768],
+  [1280, 800, 130],
+  [1024, 768, 130],
+  [800, 1280, 130],
+  [844, 390, 100],
 ])(
-  "at %ix%i and 130%, long names under Spanish stay inside their boxes, a bill line breaking a word only with a hyphen and a tile never",
-  async (width, height) => {
-    const el = await mountLongNames(width, height, "es");
+  "at %ix%i and %i%, long names under Spanish stay inside their boxes, a bill line breaking a word only with a hyphen and a tile never",
+  async (width, height, scale) => {
+    const el = await mountLongNames(width, height, "es", scale);
     const names = drawnNames(el);
     expect(names.length, "tiles and bill lines drawn").toBe(LONG_NAMES.length + 3);
     const over = overflows(names);

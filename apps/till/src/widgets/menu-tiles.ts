@@ -134,7 +134,7 @@ export const compactDishNameStyles: CSSResult = css`
       font-size: var(--wt-font-size-md);
     }
 
-    :host([wrap-dish-names]) [data-kind="product"][data-in-order] .name {
+    :host([wrap-dish-names]:not([beside-order])) [data-kind="product"][data-in-order] .name {
       font-size: var(--wt-font-size-sm);
     }
     :host([wrap-dish-names]) [data-kind="product"]::part(button) {
