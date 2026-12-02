@@ -260,7 +260,7 @@ it.each([
   },
 );
 
-it("station move from More carries the sent row's original bill, dish and station", async () => {
+it("station move from More carries the sent row's original bill, dish and station, holding the sheet until the app settles", async () => {
   const orders = structuredClone(current());
   orders.groups[2]!.rows[0]!.kitchen!.stationId = "cold";
   orders.groups[2]!.rows[0]!.kitchen!.movable = true;
@@ -274,10 +274,29 @@ it("station move from More carries the sent row's original bill, dish and statio
   await userEvent.click(s(el, "[data-sent-line-station]"));
   await el.updateComplete;
   expect(events.map((event) => event.detail)).toEqual([
-    { workingOrderId: "wo-4", lineId: "l-flan", name: "Flan", stationId: "cold" },
+    {
+      workingOrderId: "wo-4",
+      lineId: "l-flan",
+      name: "Flan",
+      stationId: "cold",
+      asked: expect.any(Function),
+      settled: expect.any(Function),
+    },
   ]);
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
-  expect(sheetIsOpen(el)).toBe(false);
+  expect(sheetIsOpen(el)).toBe(true);
+  const station = () => s(el, "li[data-open] [data-sent-line-station]") as HTMLButtonElement;
+  expect(station().disabled).toBe(true);
+  expect(station().getAttribute("aria-busy")).toBe("true");
+  const detail = events[0]!.detail as { asked: () => boolean; settled: (opened: boolean) => void };
+  expect(detail.asked()).toBe(true);
+  detail.settled(false);
+  await el.updateComplete;
+  expect(sheetIsOpen(el)).toBe(true);
+  expect(station().disabled).toBe(false);
+  expect(station().hasAttribute("aria-busy")).toBe(false);
+  await closeSheet(el);
+  expect(detail.asked()).toBe(false);
 });
 
 it.each(["owner", "paid", "unmovable", "started", "row-unmovable"] as const)(

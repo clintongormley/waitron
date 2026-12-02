@@ -412,6 +412,45 @@ describe("continuing a menu sheet from its anchor", () => {
     expectShownOnlyAt(recording.stop(), box);
   });
 
+  it.each([1280, 390])(
+    "opened while its anchor's menu is still open at %i wide, closes that menu once the step is seen, the page dimmed once on every frame",
+    async (width) => {
+      const { menu, panel, step } = await fromLowMenu();
+      await page.viewport(width, 800);
+      await frames(2);
+      const menuLayer = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      const seen: { shown: boolean; dims: number }[] = [];
+      let running = true;
+      const tick = () => {
+        if (!running) return;
+        const open = [
+          [menuLayer, panel],
+          [layer(step), sheet(step)],
+        ].filter(([each]) => each!.matches(":popover-open"));
+        seen.push({
+          shown: open.some(([, surface]) =>
+            surface!.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+          ),
+          dims: open.filter(
+            ([each]) => getComputedStyle(each!).backgroundColor !== "rgba(0, 0, 0, 0)",
+          ).length,
+        });
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      step.insertAdjacentHTML("beforeend", answers(4));
+      step.open = true;
+      await step.updateComplete;
+      await expect.poll(() => menuLayer.matches(":popover-open")).toBe(false);
+      await frames(3);
+      running = false;
+      expect(step.hasAttribute("data-placing")).toBe(false);
+      expect(seen.filter((frame) => !frame.shown)).toEqual([]);
+      expect(seen.filter((frame) => frame.dims !== 1)).toEqual([]);
+      expect(layer(step).matches(":popover-open")).toBe(true);
+    },
+  );
+
   it("opened from its anchor's menu panel above the anchor, keeps that panel's bottom edge", async () => {
     await page.viewport(1280, 800);
     const menu = (await mount(

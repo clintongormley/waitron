@@ -99,7 +99,14 @@ describe.each(["en", "es"] as const)("Sent service migration in %s", (locale) =>
         el.addEventListener("move-station", (event) => moves.push((event as CustomEvent).detail));
         await userEvent.click(move);
         expect(moves).toEqual([
-          { workingOrderId: "wo-4", lineId: "l-flan", name: "Flan", stationId: "cold" },
+          {
+            workingOrderId: "wo-4",
+            lineId: "l-flan",
+            name: "Flan",
+            stationId: "cold",
+            asked: expect.any(Function),
+            settled: expect.any(Function),
+          },
         ]);
       },
     );

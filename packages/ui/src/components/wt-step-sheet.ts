@@ -53,6 +53,10 @@ export class WtStepSheet extends LitElement {
       :host([data-sheet-panel]) [popover]:is(:popover-open, .\\:popover-open) {
         place-items: center;
       }
+      /* The menu it continues still dims the page. */
+      :host([data-over-menu]) [popover] {
+        background: transparent;
+      }
       .sheet {
         display: flex;
         flex-direction: column;
@@ -143,7 +147,8 @@ export class WtStepSheet extends LitElement {
   @property() message = "";
   /** The control whose menu sheet this step continues. Above the menu panel breakpoint the step is
    * then drawn as that menu's panel, beside it or centred if it is not drawn, placed when the step
-   * opens and when the window resizes; without one the step rises from the bottom at every width. */
+   * opens and when the window resizes; without one the step rises from the bottom at every width.
+   * The anchor's menu, if still open as the step opens, closes once the step is seen. */
   @property({ attribute: false }) anchor: Element | null = null;
   /** The anchor's edge the wide panel lines up with, as that menu's `align`. */
   @property() align: "start" | "end" = "start";
@@ -157,6 +162,8 @@ export class WtStepSheet extends LitElement {
   #panelPlace?: MenuPanelPlace;
   // The anchor's menu panel's place as this step opens, which its first place continues from.
   #carried?: MenuPanelPlace;
+  // The anchor's menu, open as this step opened, which shows until the step is seen.
+  #menu: HTMLElement | null = null;
   // Rows added after opening can outgrow the panel's side. Placing it from this callback would
   // resize the observed sheet inside it, which the browser reports as a loop.
   readonly #sheetResize = new ResizeObserver(() =>
@@ -206,6 +213,9 @@ export class WtStepSheet extends LitElement {
   #show(): void {
     if (!this.isConnected || this.layer.matches(":popover-open")) return;
     this.#opener = deepActiveElement();
+    this.#menu =
+      this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
+    this.toggleAttribute("data-over-menu", this.#menu !== null);
     this.layer.showPopover();
     this.#panelPlace = undefined;
     this.#carried = this.anchor === null ? undefined : menuPanelBeside(this.anchor, this, false);
@@ -214,7 +224,7 @@ export class WtStepSheet extends LitElement {
     if (this.hasAttribute("data-sheet-panel")) {
       this.toggleAttribute("data-placing", true);
       requestAnimationFrame(() => this.#settle());
-    }
+    } else this.#takeOver();
     this.#sheetResize.observe(this.sheet);
     window.addEventListener("resize", this.#place);
     this.#focusStart();
@@ -226,6 +236,14 @@ export class WtStepSheet extends LitElement {
     if (this.#isShown()) this.#place();
     this.#carried = undefined;
     this.removeAttribute("data-placing");
+    this.#takeOver();
+  }
+
+  /** Closes the anchor's menu in the frame this step is first seen, so no frame shows neither. */
+  #takeOver(): void {
+    if (this.#menu?.matches(":popover-open") && this.#isShown()) this.#menu.hidePopover();
+    this.#menu = null;
+    this.removeAttribute("data-over-menu");
   }
 
   readonly #place = (): void => {
@@ -266,6 +284,8 @@ export class WtStepSheet extends LitElement {
 
   #hide(): void {
     this.removeAttribute("data-placing");
+    this.removeAttribute("data-over-menu");
+    this.#menu = null;
     window.removeEventListener("resize", this.#place);
     this.#sheetResize.disconnect();
     const focusInside = this.#holdsFocus();

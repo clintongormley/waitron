@@ -196,6 +196,143 @@ describe("a table's sent dish moves station in a step sheet", () => {
     expectShownOnlyAt(recording.stop(), box);
   });
 
+  /** Each frame from the tap: when, whether the ⋮ sheet or the step's sheet is seen, and how many
+   * layers dim the page. */
+  function recordSheets(el: TillApp) {
+    const seen: { at: number; sheet: boolean; dims: number }[] = [];
+    let running = true;
+    const layers = () => {
+      const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]");
+      return [
+        [more?.shadowRoot?.querySelector("[popover]"), more?.shadowRoot?.querySelector(".actions")],
+        [
+          stationSheet(el)?.shadowRoot?.querySelector("[popover]"),
+          stationSheet(el)?.shadowRoot?.querySelector("[part='sheet']"),
+        ],
+      ];
+    };
+    const tick = (at: number) => {
+      if (!running) return;
+      const open = layers().filter(([layer]) => layer?.matches(":popover-open") === true);
+      seen.push({
+        at,
+        sheet: open.some(([, sheet]) => {
+          const box = sheet!.getBoundingClientRect();
+          return (
+            sheet!.checkVisibility({ opacityProperty: true, visibilityProperty: true }) &&
+            box.width > 0 &&
+            box.height > 0
+          );
+        }),
+        dims: open.filter(
+          ([layer]) => getComputedStyle(layer!).backgroundColor !== "rgba(0, 0, 0, 0)",
+        ).length,
+      });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    return () => {
+      running = false;
+      return seen;
+    };
+  }
+
+  /** Stations that take `ms` to come once `slow` is set, or are refused with `refuse`. */
+  function slowStations(ms: number, refuse = false) {
+    const read = { slow: false };
+    const listStations = vi.fn(async () => {
+      if (!read.slow) return stations;
+      await new Promise((resolve) => setTimeout(resolve, ms));
+      if (refuse) throw { code: "server.internal" };
+      return stations;
+    });
+    return { read, listStations };
+  }
+
+  async function tapStationRecording(el: TillApp) {
+    await openSentDetails(panelOf(el), "line-1");
+    await flush(el);
+    await frames(2);
+    const stop = recordSheets(el);
+    await userEvent.click(
+      panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
+    );
+    return stop;
+  }
+
+  it.each([390, 1280])(
+    "shows a sheet, the page dimmed once, on every frame from the tap until the step at %i wide",
+    async (width) => {
+      await page.viewport(width, 800);
+      const { read, listStations } = slowStations(200);
+      const { el } = await tableWithSentWine({ listStations }, width);
+      read.slow = true;
+      const stop = await tapStationRecording(el);
+      await expect.poll(() => stationSheet(el)?.open, { timeout: 2000 }).toBe(true);
+      await expect.poll(() => stationSheet(el)!.hasAttribute("data-placing")).toBe(false);
+      await expect.poll(() => dishSheetOpen(el)).toBe(false);
+      await frames(3);
+      const seen = stop();
+      expect(seen.at(-1)!.at - seen[0]!.at, "ms recorded").toBeGreaterThanOrEqual(200);
+      expect(seen.filter((frame) => !frame.sheet).length, "frames with no sheet seen").toBe(0);
+      expect(
+        seen.filter((frame) => frame.dims !== 1).length,
+        "frames not dimmed exactly once",
+      ).toBe(0);
+    },
+  );
+
+  it("keeps the ⋮ sheet, its choices held, while the stations come", async () => {
+    const { read, listStations } = slowStations(200);
+    const { el } = await tableWithSentWine({ listStations });
+    read.slow = true;
+    await openSentDetails(panelOf(el), "line-1");
+    await flush(el);
+    const station = () =>
+      panelOf(el).shadowRoot!.querySelector<HTMLButtonElement>(
+        "li[data-open] [data-sent-line-station]",
+      );
+    await userEvent.click(station()!);
+    await flush(el);
+    expect(dishSheetOpen(el)).toBe(true);
+    expect(stationSheet(el)).toBeNull();
+    expect(station()!.disabled).toBe(true);
+    expect(station()!.getAttribute("aria-busy")).toBe("true");
+    await expect.poll(() => stationSheet(el)?.open, { timeout: 2000 }).toBe(true);
+  });
+
+  it("opens no step once the ⋮ sheet is closed while the stations come", async () => {
+    const { read, listStations } = slowStations(200);
+    const { el } = await tableWithSentWine({ listStations });
+    read.slow = true;
+    await openSentDetails(panelOf(el), "line-1");
+    await flush(el);
+    await userEvent.click(
+      panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
+    );
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => dishSheetOpen(el)).toBe(false);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await flush(el);
+    expect(stationSheet(el)).toBeNull();
+  });
+
+  it("shows a sheet on every frame when the stations read fails, the step listing those known", async () => {
+    const { read, listStations } = slowStations(200, true);
+    const { el } = await tableWithSentWine({ listStations });
+    read.slow = true;
+    const stop = await tapStationRecording(el);
+    await expect.poll(() => stationSheet(el)?.open, { timeout: 2000 }).toBe(true);
+    await expect.poll(() => dishSheetOpen(el)).toBe(false);
+    await frames(3);
+    const seen = stop();
+    expect(seen.at(-1)!.at - seen[0]!.at, "ms recorded").toBeGreaterThanOrEqual(200);
+    expect(seen.filter((frame) => !frame.sheet).length, "frames with no sheet seen").toBe(0);
+    expect(
+      [...stationSheet(el)!.querySelectorAll<WtAnswerRow>("wt-answer-row")].map((row) => row.label),
+    ).toEqual(["Kitchen", "Upstairs bar"]);
+  });
+
   it("lists the stations, the current one marked as making it now, under the step's heading", async () => {
     const { el } = await tableWithSentWine();
     const sheet = await openStationSheet(el);

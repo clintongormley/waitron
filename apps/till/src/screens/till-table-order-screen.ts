@@ -1366,6 +1366,9 @@ export class TillTableOrderScreen extends LitElement {
   } | null = null;
   /** The pending row whose Change dish window is open, from Change… or a refused change. */
   @state() private sentWindow: TillTableOrderScreen["sentLinePending"] = null;
+  /** The pending row whose sheet holds its choices while the app reads the stations for Move to
+   * station…, until the step takes over from it or the app gives up. */
+  @state() private sentStationAsking: TillTableOrderScreen["sentLinePending"] = null;
   /** The pending row whose sheet asks which part Cancel… or Discount… takes. */
   @state() private sentPart: {
     pending: NonNullable<TillTableOrderScreen["sentLinePending"]>;
@@ -3208,6 +3211,7 @@ export class TillTableOrderScreen extends LitElement {
         @sent-line-closed=${(event: Event) => {
           event.stopPropagation();
           if (this.sentWindow !== this.sentLinePending) this.sentLinePending = null;
+          this.sentStationAsking = null;
         }}
         @sent-line-info=${(event: CustomEvent<SentLineInfo>) => {
           event.stopPropagation();
@@ -3635,7 +3639,8 @@ export class TillTableOrderScreen extends LitElement {
       pending !== this.sentLinePending ||
       !this.isConnected ||
       this.busy ||
-      this.groupCommandBusy
+      this.groupCommandBusy ||
+      this.sentStationAsking !== null
     )
       return;
     if (!asked && this.#sentChangeHeld(pending)) {
@@ -3656,7 +3661,8 @@ export class TillTableOrderScreen extends LitElement {
       (action === "comp" && this.#sentCompTarget(members) === undefined)
     )
       return;
-    this.sentLinePending = null;
+    // Move to station… keeps the sheet until its step takes over from it.
+    if (action !== "station") this.sentLinePending = null;
     this.renderRoot.querySelector<WtDialog>("[data-sent-line-dialog]")!.closeAfter("saved");
     const lineIds =
       members.length > 1 ? { lineIds: members.map((member) => member.row.lineId) } : {};
@@ -3666,14 +3672,20 @@ export class TillTableOrderScreen extends LitElement {
       this.#dispatch("adjust", { kind: "comp", target: this.#sentCompTarget(members)! });
     else if (action === "void")
       this.#dispatch("cancel-item", { lineId: slice.row.lineId, ...lineIds });
-    else
+    else {
+      this.sentStationAsking = pending;
       this.#dispatch("move-station", {
         workingOrderId: slice.row.workingOrderId,
         lineId: slice.row.lineId,
         ...lineIds,
         name: slice.row.name,
         stationId: slice.row.kitchen!.stationId,
+        asked: () => this.sentLinePending === pending,
+        settled: (opened: boolean) => {
+          if (!opened && this.sentStationAsking === pending) this.sentStationAsking = null;
+        },
       });
+    }
   }
 
   #sentGroup(row: CurrentOrderRow): CurrentOrderGroup | undefined {
@@ -3721,7 +3733,8 @@ export class TillTableOrderScreen extends LitElement {
         kind: "working",
         id: lead.lineId,
       }),
-      disabled: this.busy || this.groupCommandBusy,
+      disabled: this.busy || this.groupCommandBusy || this.sentStationAsking !== null,
+      asking: this.sentStationAsking === pending,
       choices: sentChoices(
         offers,
         (action) =>

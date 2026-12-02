@@ -63,6 +63,8 @@ export interface SentDishSheetView {
   /** Who at the table is allergic to the dish. */
   allergy: string | undefined;
   disabled: boolean;
+  /** Move to station… was tapped and waits for the stations. */
+  asking?: boolean;
   choices: readonly SentSheetChoice[];
   part?: SentPartStep;
 }
@@ -156,6 +158,7 @@ function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetCho
     ${marker}
     data-tone=${action === "void" ? "danger" : nothing}
     ?data-keep-open=${keepOpen === true}
+    aria-busy=${action === "station" && view.asking === true ? "true" : nothing}
     aria-label=${action === "unserve" ? `${t(words)} · ${view.row.name}` : nothing}
     ?disabled=${view.disabled}
     @click=${act}
@@ -244,7 +247,7 @@ export function sentChoices(
   };
   const plain = (["fire", "unserve", "change", "station"] as const)
     .filter((action) => offers[action])
-    .map((action) => ({ action, act: () => act(action) }));
+    .map((action) => ({ action, act: () => act(action), keepOpen: action === "station" }));
   return [...plain, ...split("comp"), ...split("void")];
 }
 

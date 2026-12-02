@@ -194,6 +194,8 @@ it("A803 portion grouping: Move station on a grouped row moves every member", as
       lineIds: ["s-1", "s-2"],
       name: "Steak",
       stationId: "grill",
+      asked: expect.any(Function),
+      settled: expect.any(Function),
     },
   ]);
 });

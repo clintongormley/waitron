@@ -61,7 +61,14 @@ it.each(["editable", "service-only"] as const)(
     expect(moves).toEqual([]);
     await userEvent.click(action);
     expect(moves.map((event) => event.detail)).toEqual([
-      { workingOrderId: "wo-4", lineId: line.id, name: "Recorded dish", stationId: "bar" },
+      {
+        workingOrderId: "wo-4",
+        lineId: line.id,
+        name: "Recorded dish",
+        stationId: "bar",
+        asked: expect.any(Function),
+        settled: expect.any(Function),
+      },
     ]);
     expect(moves[0]!.bubbles && moves[0]!.composed).toBe(true);
   },

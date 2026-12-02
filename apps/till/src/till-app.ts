@@ -15061,6 +15061,8 @@ export class TillApp extends LitElement {
         name: string;
         stationId: string | null;
         counter?: boolean;
+        /** False once the ⋮ sheet Move to station… was tapped on has closed. */
+        asked?: () => boolean;
       }>
     ).detail;
     if (
@@ -15113,6 +15115,7 @@ export class TillApp extends LitElement {
         limit?.signal.aborted === true ||
         api !== this.api ||
         this.#moveStationOpening !== opening ||
+        detail.asked?.() === false ||
         session !== this.#operatorSession ||
         visit !== this.#orderVisit ||
         orderId !== (detail.counter === true ? this.#store.id : this.activeTabId) ||
@@ -24449,7 +24452,10 @@ export class TillApp extends LitElement {
         @unsnooze-group=${(event: Event) => void this.#onUnsnoozeGroup(event)}
         @set-line-course=${(event: Event) => void this.#onSetLineCourse(event)}
         @send-lines=${(event: Event) => void this.#onSendLines(event)}
-        @move-station=${(event: Event) => void this.#onMoveStation(event)}
+        @move-station=${(event: CustomEvent<{ settled?: (opened: boolean) => void }>) =>
+          void this.#onMoveStation(event).finally(() =>
+            event.detail.settled?.(this.movingStation !== null),
+          )}
         @open-make-at=${(event: Event) => void this.#onOpenMakeAt(event)}
         @adjust=${(event: Event) => void this.#onAdjust(event)}
         @cancel-item=${(event: CustomEvent<{ lineId: string; lineIds?: string[] }>) => void this.#onCancelItem(event)}

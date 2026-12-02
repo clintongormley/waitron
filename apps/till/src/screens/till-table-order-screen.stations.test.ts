@@ -128,7 +128,14 @@ it("offers a movable Sent dish once and dispatches its bill, line and station", 
   expect(sheet.querySelectorAll("[data-sent-line-station]")).toHaveLength(1);
   await userEvent.click(sheet.querySelector<HTMLElement>("[data-sent-line-station]")!);
   expect(events).toEqual([
-    { workingOrderId: "wo-4", lineId: "line-1", name: "Beer", stationId: "bar" },
+    {
+      workingOrderId: "wo-4",
+      lineId: "line-1",
+      name: "Beer",
+      stationId: "bar",
+      asked: expect.any(Function),
+      settled: expect.any(Function),
+    },
   ]);
   el.lines = [{ ...sent, movable: false, state: "preparing" }];
   await el.updateComplete;
@@ -156,7 +163,14 @@ it("offers the sent-read dish with empty editable bill lines", async () => {
   expect(button).not.toBeNull();
   await userEvent.click(button);
   expect(events).toEqual([
-    { workingOrderId: "wo-4", lineId: "line-paid", name: "Beer", stationId: "bar" },
+    {
+      workingOrderId: "wo-4",
+      lineId: "line-paid",
+      name: "Beer",
+      stationId: "bar",
+      asked: expect.any(Function),
+      settled: expect.any(Function),
+    },
   ]);
 });
 
@@ -211,7 +225,14 @@ it("moves a presented bill's queued dish through Sent with no editable line copy
   expect(button).not.toBeNull();
   await userEvent.click(button!);
   expect(events).toEqual([
-    { workingOrderId: "wo-4", lineId: "presented-dish", name: "Beer", stationId: "bar" },
+    {
+      workingOrderId: "wo-4",
+      lineId: "presented-dish",
+      name: "Beer",
+      stationId: "bar",
+      asked: expect.any(Function),
+      settled: expect.any(Function),
+    },
   ]);
 });
 
