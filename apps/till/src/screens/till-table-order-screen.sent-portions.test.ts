@@ -703,11 +703,27 @@ it.each(["void", "comp"] as const)(
     const events = capture(el, action === "void" ? "cancel-item" : "adjust");
     await userEvent.click(inSheet(el, `[data-sent-line-${action}]`)!);
     await expect.poll(() => parts(el)).toHaveLength(2);
+    const answer = inSheet(el, '[data-sent-part="unserved"]')!;
+    await expect.poll(() => answer.matches(":focus-within")).toBe(true);
     el.bills = [{ ...bill, status: "settled" }];
     await el.updateComplete;
     await expect.poll(() => parts(el)).toEqual([]);
     expect(sheetOpen(el)).toBe(true);
     expect(events).toEqual([]);
+    // Discount… is gone once the bill settles, so focus lands on the sheet's first action.
+    const landing = inSheet(
+      el,
+      action === "void" ? "[data-sent-line-void]" : "[data-sent-action]:not([disabled])",
+    )!;
+    expect(landing).not.toBeNull();
+    await expect.poll(() => landing.matches(":focus")).toBe(true);
+    el.bills = [bill];
+    await el.updateComplete;
+    await el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!.updateComplete;
+    expect(parts(el)).toEqual([]);
+    expect(inSheet(el, `[data-sent-line-${action}]`)).not.toBeNull();
+    el.bills = [{ ...bill, status: "settled" }];
+    await el.updateComplete;
     if (action === "comp") {
       expect(inSheet(el, "[data-sent-line-comp]")).toBeNull();
       return;

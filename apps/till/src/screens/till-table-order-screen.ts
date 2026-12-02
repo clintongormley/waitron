@@ -124,6 +124,7 @@ import { quantityText, servableDishes, serveListed, trimQuantity } from "../widg
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import {
   sentChoices,
+  type SentOffers,
   sentDishSheet,
   sentPartStep,
   sentSliceState,
@@ -2337,7 +2338,26 @@ export class TillTableOrderScreen extends LitElement {
       this.billNaming = null;
       this.counting = null;
     }
+    this.#followSentPart();
     this.#followSentChange();
+  }
+
+  /** Once the which-part step's action may no longer take either part, goes back to the dish's
+   * actions for good, as the step's Back does; focus that was in the step moves with it. */
+  #followSentPart(): void {
+    const asked = this.sentPart;
+    if (asked === null) return;
+    const members = asked.pending === this.sentLinePending ? this.#sentLineMembers() : undefined;
+    const offers = members?.[0] === undefined ? undefined : this.#sentOffers(members).offers;
+    if (offers?.[asked.action] && offers[`${asked.action}Served`]) return;
+    this.sentPart = null;
+    const panel = this.renderRoot.querySelector<LitElement>("till-sent-orders");
+    const active = panel?.shadowRoot?.activeElement;
+    if (offers !== undefined && active?.closest("li[data-open]")?.querySelector("[data-sent-part]"))
+      this.#focusOpenSentRow(
+        `[data-sent-line-${asked.action}]`,
+        "[data-sent-action]:not([disabled])",
+      );
   }
 
   /** Keeps the open Sent window's fields on the dish as it is stored. Once the dish can no longer be
@@ -3679,19 +3699,8 @@ export class TillTableOrderScreen extends LitElement {
       )
     )
       return nothing;
-    const takeBack = this.#sentTakeBack(members);
+    const { offers, takeBack, apart } = this.#sentOffers(members!);
     const share = sentWindowShare(members!, takeBack);
-    const apart = this.#sentServedApart(members, takeBack);
-    const offers = {
-      fire: members!.every((member) => this.#canFireSent(member)),
-      unserve: takeBack !== undefined && takeBack.every((member) => this.#sentBillOpen(member.row)),
-      change: this.#sentChangeLines(members!) !== undefined,
-      station: members!.every((member) => this.#canMoveSent(member)),
-      comp: this.#sentCompTarget(members!) !== undefined,
-      compServed: apart !== undefined && this.#sentCompTarget(apart) !== undefined,
-      void: this.#canVoidSent(slice!),
-      voidServed: apart !== undefined && this.#canVoidSent(apart[0]!),
-    };
     const asked = this.sentPart?.pending === pending ? this.sentPart.action : undefined;
     // Asked only while the action may still take either part, by the rule `sentChoices` asks by.
     const part =
@@ -3736,6 +3745,28 @@ export class TillTableOrderScreen extends LitElement {
     });
   }
 
+  /** What the sheet may offer for the pending dish's `members`; `apart` is the served part a partly
+   * served row's Cancel… and Discount… may take alone. */
+  #sentOffers(members: readonly SentSlice[]): {
+    offers: SentOffers;
+    takeBack: readonly SentSlice[] | undefined;
+    apart: readonly SentSlice[] | undefined;
+  } {
+    const takeBack = this.#sentTakeBack(members);
+    const apart = this.#sentServedApart(members, takeBack);
+    const offers = {
+      fire: members.every((member) => this.#canFireSent(member)),
+      unserve: takeBack !== undefined && takeBack.every((member) => this.#sentBillOpen(member.row)),
+      change: this.#sentChangeLines(members) !== undefined,
+      station: members.every((member) => this.#canMoveSent(member)),
+      comp: this.#sentCompTarget(members) !== undefined,
+      compServed: apart !== undefined && this.#sentCompTarget(apart) !== undefined,
+      void: this.#canVoidSent(members[0]!),
+      voidServed: apart !== undefined && this.#canVoidSent(apart[0]!),
+    };
+    return { offers, takeBack, apart };
+  }
+
   #openSentWindow(pending: NonNullable<typeof this.sentLinePending>): void {
     if (pending !== this.sentLinePending || this.busy || this.groupCommandBusy) return;
     this.sentWindow = pending;
@@ -3750,10 +3781,18 @@ export class TillTableOrderScreen extends LitElement {
   ): void {
     if (pending !== this.sentLinePending || this.busy || this.groupCommandBusy) return;
     this.sentPart = action === undefined ? null : { pending, action };
+    this.#focusOpenSentRow(focus);
+  }
+
+  /** Once drawn, focuses the first of `selectors` found in the open sent row. */
+  #focusOpenSentRow(...selectors: string[]): void {
     void this.updateComplete.then(async () => {
       const panel = this.renderRoot.querySelector<LitElement>("till-sent-orders");
       await panel?.updateComplete;
-      panel?.shadowRoot?.querySelector<HTMLElement>(`li[data-open] ${focus}`)?.focus();
+      for (const selector of selectors) {
+        const target = panel?.shadowRoot?.querySelector<HTMLElement>(`li[data-open] ${selector}`);
+        if (target) return target.focus();
+      }
     });
   }
 
