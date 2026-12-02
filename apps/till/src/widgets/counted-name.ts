@@ -107,6 +107,9 @@ class Placement {
   readonly #ring: number;
   readonly #fontSize: number;
   #rooms: Room[];
+  /** The first room tried that draws the whole name inside its box and clear of the count, though
+   * not on its first line, and whether it has been put back for want of a better one. */
+  #whole?: { room: Room; used: boolean };
 
   constructor(
     name: HTMLElement,
@@ -135,10 +138,15 @@ class Placement {
     else this.#tile.setAttribute("data-name-room", room);
   }
 
-  /** Moves to the next room, or leaves the last one tried in place when none is left. */
+  /** Moves to the next room; when none is left, back to the first that drew the whole name, or
+   * else leaves the last one tried in place. */
   next(): boolean {
     this.#rooms.shift();
-    return this.#rooms.length > 0;
+    if (this.#rooms.length > 0) return true;
+    if (this.#whole === undefined || this.#whole.used) return false;
+    this.#whole.used = true;
+    this.#rooms = [this.#whole.room];
+    return true;
   }
 
   /** Whether the name starts on its first line with no line under the count or its ring. */
@@ -146,30 +154,37 @@ class Placement {
     const name = this.#name;
     const look = getComputedStyle(name);
     const own = name.getBoundingClientRect();
-    const lines = textLines(name, own.right - parseFloat(look.paddingRight));
+    // A name drawn whole, as the Counter's are, spills a word too wide for its line rather than
+    // cutting it with "…".
+    const cuts = look.textOverflow === "ellipsis" && look.overflowX !== "visible";
+    const lines = textLines(name, cuts ? own.right - parseFloat(look.paddingRight) : undefined);
     // A tile out of the layout, as in a hidden panel, draws no lines.
     if (lines.length === 0) return true;
-    if (lines[0]!.top - own.top >= this.#fontSize / 2) return false;
     const ring = this.#ring;
     const count = this.#count;
-    return !lines.some(
+    const clear = !lines.some(
       (line) =>
         line.left < count.right + ring &&
         count.left - ring < line.right &&
         line.top < count.bottom + ring &&
         count.top - ring < line.bottom,
     );
+    if (lines[0]!.top - own.top < this.#fontSize / 2) return clear;
+    if (clear && this.#whole === undefined && drawnWhole(name, look, own))
+      this.#whole = { room: this.#rooms[0], used: false };
+    return false;
   }
 }
 
 /**
  * On a counted tile's `.name-start`. Where the room kept on both sides of the name's first line
  * leaves that line empty, or puts a line under the count or its ring, sets the tile's
- * `data-name-room` to the first of `none`, `end` and `both` that does neither; when none does,
- * `both` stays. Placed at the next frame, never while a ResizeObserver is delivering, and again
- * when the tile or the count changes size; a redraw keeps a room that still fits while the count's
- * width and the name's text and language are unchanged, since a redraw can give the tile another
- * dish.
+ * `data-name-room` to the first of `none`, `end` and `both` that does neither; when none does, to
+ * the first that draws the whole name inside its box and clear of the count, its first word
+ * starting the second line, or else to `both`. Placed at the next frame, never while a
+ * ResizeObserver is delivering, and again when the tile or the count changes size; a redraw keeps a
+ * room that still fits while the count's width and the name's text and language are unchanged,
+ * since a redraw can give the tile another dish.
  */
 class CountedName extends AsyncDirective {
   #start?: HTMLElement;
@@ -243,11 +258,27 @@ class CountedName extends AsyncDirective {
   }
 }
 
+/** Whether `name` shows all of its text, every line inside its padding: a name whose words do not
+ * fit spills past it, as one cut with "…" runs past its last shown line. */
+function drawnWhole(name: HTMLElement, look: CSSStyleDeclaration, own: DOMRect): boolean {
+  if (name.scrollHeight > name.clientHeight) return false;
+  const text = [...name.childNodes].find((node) => node.nodeType === Node.TEXT_NODE);
+  if (text === undefined) return true;
+  const words = document.createRange();
+  words.selectNodeContents(text);
+  const start = own.left + parseFloat(look.paddingLeft) - 0.5;
+  const end = own.right - parseFloat(look.paddingRight) + 0.5;
+  return [...words.getClientRects()].every(
+    (box) => box.width === 0 || (start <= box.left && box.right <= end),
+  );
+}
+
 /** The lines of `name`'s text the two-line cut leaves shown, each as wide as its text. A line cut
  * with "…", which Chromium draws as a second, shortened box of the line's text with the "…" after
  * it, is taken to reach `cutEnd`: the last shown line of a name with more text than it shows, and
- * a line whose text runs past `cutEnd`. */
-function textLines(name: HTMLElement, cutEnd: number): DOMRect[] {
+ * a line whose text runs past `cutEnd`. With no `cutEnd`, the name cuts nothing and each line
+ * reaches as far as its text. */
+function textLines(name: HTMLElement, cutEnd: number | undefined): DOMRect[] {
   const text = [...name.childNodes].find((node) => node.nodeType === Node.TEXT_NODE);
   // Lit draws an empty name as no text at all.
   if (text === undefined) return [];
@@ -272,7 +303,12 @@ function textLines(name: HTMLElement, cutEnd: number): DOMRect[] {
   const shown = [...lines];
   const clamped = name.scrollHeight > name.clientHeight;
   return shown.map(([top, line], index) => {
-    const right = clamped && index === shown.length - 1 ? cutEnd : Math.min(line.right, cutEnd);
+    const right =
+      cutEnd === undefined
+        ? line.right
+        : clamped && index === shown.length - 1
+          ? cutEnd
+          : Math.min(line.right, cutEnd);
     return new DOMRect(line.left, top, Math.max(0, right - line.left), line.height);
   });
 }

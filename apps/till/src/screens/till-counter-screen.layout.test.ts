@@ -1,4 +1,4 @@
-import { afterEach, expect, it, describe } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, it, describe } from "vitest";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
 import { page, userEvent } from "vitest/browser";
@@ -8,9 +8,12 @@ import type { Station } from "../api/kitchen-api.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import {
   cleanupWidgets,
+  loadPhoneFont,
   mountWidget,
   pageAt,
+  PHONE_FONT,
   pickerCancel,
+  placeGlyphsFractionally,
   resetPage,
   servedMenus,
   shownLines,
@@ -26,6 +29,28 @@ import { doneness } from "../../test/dish-options.js";
 
 const originalLocale = currentLocale();
 const originalContentLanguages = currentContentLanguages();
+
+let phoneFont: FontFace;
+beforeAll(async () => {
+  phoneFont = await loadPhoneFont();
+});
+afterAll(() => {
+  document.fonts.delete(phoneFont);
+});
+
+/** Draws `el` in {@link PHONE_FONT}, glyphs at fractions of a pixel, for a check of what fits. */
+async function inPhoneFont(el: HTMLElement): Promise<void> {
+  el.style.setProperty("--wt-font-family", PHONE_FONT);
+  for (const tag of ["till-menu-browser", "till-basket"])
+    placeGlyphsFractionally(el.shadowRoot!.querySelector(tag)!.shadowRoot!);
+  await document.fonts.ready;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  const name = inShadow(
+    el.shadowRoot!.querySelector("till-menu-browser"),
+    '[data-kind="product"] .name',
+  );
+  expect(getComputedStyle(name).fontFamily).toBe(PHONE_FONT);
+}
 
 afterEach(async () => {
   cleanupWidgets();
@@ -283,7 +308,8 @@ const LONG_NAMES = [
 ].map((name, index) => product(`long-name-${index}`, name, "9.50"));
 
 /** The counter at `scale` under content language `lang`, the long names on its tiles and the first,
- * second and fourth on its bill, with every break other than a hyphen switched off. */
+ * second and fourth on its bill, with every break other than a hyphen switched off, in a phone's
+ * font. */
 async function mountLongNames(
   width: number,
   height: number,
@@ -310,7 +336,7 @@ async function mountLongNames(
     const root = el.shadowRoot!.querySelector(tag)!.shadowRoot!;
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, noBreak];
   }
-  await document.fonts.ready;
+  await inPhoneFont(el);
   expectDrawnAt(el, scale);
   return el;
 }
@@ -483,7 +509,7 @@ it.each(countedDishSizes)(
     if (width === 390) await userEvent.click(inShadow(tender, '[data-foot="menu"]'));
     const browser = screen.shadowRoot!.querySelector("till-menu-browser")!;
     await browser.updateComplete;
-    await document.fonts.ready;
+    await inPhoneFont(screen);
     const name = [
       ...browser.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"] .name'),
     ].find((tile) => tile.textContent?.trim() === "Hamburguesa")!;

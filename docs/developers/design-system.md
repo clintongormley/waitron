@@ -1748,7 +1748,10 @@ lines, cut with "…". On a counted tile the name's first line keeps the number'
 tile clear on both sides, measured from the number as drawn, so a wider number ("99+") or larger
 text keeps more room. Where that leaves the first line empty or puts a line under the number,
 `apps/till/src/widgets/counted-name.ts` sets the tile's `data-name-room` to `none`, `end` or
-`both`, whichever first keeps the name on its first line and clear of the number. The name can
+`both`, whichever first keeps the name on its first line and clear of the number. Where none does,
+it takes the first that draws the whole name inside its box and clear of the number, the first word
+starting the second line, and otherwise `both`; a name drawn whole, as on the Counter, is measured
+where its words reach, not where "…" would cut them. The name can
 wrap differently once the first one is added, and the tile keeps its height: 76 px below a 720 px
 viewport and 84 px from it, at the default text size.
 Every count comes from `apps/till/src/state/new-order-count.ts`: `newOrderItems` (the sheet's
