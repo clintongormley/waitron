@@ -19,7 +19,7 @@ import {
 import { authorizeManager, requireFreshManagementSignIn, persons } from "@waitron/identity";
 import type { ProvisionedNode } from "@waitron/module";
 import { makeNewMasterKey, type MadeMasterKey, type NewMasterKey } from "@waitron/provisioning";
-import type { PackLocale } from "@waitron/recovery-pack";
+import { isPackCoverLocale, type PackCoverLocale } from "@waitron/recovery-pack";
 import {
   createErrorBoundary,
   readRawJsonBody,
@@ -129,14 +129,14 @@ function requireSecurePackRequest(c: Context): void {
 }
 
 /** Print a new copy with the current master key, or make a new master key, which needs no old one. */
-type MakeRequest = { locale: PackLocale } & ({ masterKey: string } | { newMasterKey: true });
+type MakeRequest = { locale: PackCoverLocale } & ({ masterKey: string } | { newMasterKey: true });
 
 function makeRequest(body: unknown): MakeRequest {
   if (body === null || typeof body !== "object" || Array.isArray(body)) invalid("shape");
   const fields = body as Record<string, unknown>;
   const keys = Object.keys(fields).sort().join(",");
   if (
-    (fields.locale !== "en" && fields.locale !== "es") ||
+    !isPackCoverLocale(fields.locale) ||
     !(
       (keys === "locale,masterKey" && typeof fields.masterKey === "string") ||
       (keys === "locale,newMasterKey" && fields.newMasterKey === true)

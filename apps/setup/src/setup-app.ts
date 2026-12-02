@@ -2192,16 +2192,12 @@ export class SetupApp extends LitElement {
             locale,
             ...cloudSignInArgs,
           )
-        : request.mode === "prepare" || cloudSignInTab
-          ? this.api.provision(
-              request,
-              this.#localeChosen ? locale : undefined,
-              request.mode === "prepare" ? locale : undefined,
-              ...cloudSignInArgs,
-            )
-          : this.#localeChosen
-            ? this.api.provision(request, locale)
-            : this.api.provision(request));
+        : this.api.provision(
+            request,
+            this.#localeChosen ? locale : undefined,
+            locale,
+            ...cloudSignInArgs,
+          ));
       if (!this.isConnected || generation !== this.#rootGeneration) return;
       this.#rootBaseline = submitted;
       this.#rootScope?.commit(submitted);

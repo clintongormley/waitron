@@ -1,6 +1,17 @@
 export type PackLocale = "en" | "es";
 export type PartKind = "bucket";
 
+const COVER_LOCALES = ["en", "es", "ca-ES", "ca-ES-valencia"] as const;
+export type PackCoverLocale = (typeof COVER_LOCALES)[number];
+
+export function isPackCoverLocale(locale: unknown): locale is PackCoverLocale {
+  return COVER_LOCALES.some((candidate) => locale === candidate);
+}
+
+export function packCoverLocaleFor(locale: string): PackCoverLocale {
+  return isPackCoverLocale(locale) ? locale : locale.startsWith("es") ? "es" : "en";
+}
+
 type Words = {
   title: string;
   heading: (venue: string) => string;
@@ -58,7 +69,7 @@ export const PACK_WORDS = {
     ...packCa,
     cloudQr: (host: string) => `Inicia el local en Waitron Cloud · ${host}`,
   },
-};
+} satisfies Record<PackCoverLocale, Words>;
 
 /** The words of the pages the server builds for each part, and of a part that failed. */
 export type PartFailure = { what: string; todo: string };

@@ -904,6 +904,16 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
     expect(pack.getTitle()).toBe("Waitron recovery pack");
   });
 
+  it.each(["ca-ES", "ca-ES-valencia"])("draws the completion pack in %s", async (locale) => {
+    const response = await realApp(PREPRODUCTION_BOX)(body("prepare"), {
+      headers: { "accept-language": "es-ES", "x-waitron-recovery-pack-locale": locale },
+    });
+    expect(response.status).toBe(200);
+    const { recoveryPackPdf } = await response.json();
+    const pack = await PDFDocument.load(Buffer.from(recoveryPackPdf, "base64"));
+    expect(pack.getTitle()).toBe("Paquet de recuperació de Waitron");
+  });
+
   it("delivers the text key without a pack record when PDF drawing fails", async () => {
     const fonts = vi
       .spyOn(invoiceFont, "loadRecoveryPackFonts")

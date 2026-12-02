@@ -201,13 +201,25 @@ describe("the form", () => {
     },
   );
 
-  it("Print sends the locale and the typed master key, and nothing about a new key", async () => {
-    const { el, api } = await open({ at: HELD });
-    await type(el);
-    button(el, "make-pack")!.click();
-    await expect.poll(() => api.makeRecoveryPack.mock.calls.length).toBe(1);
-    expect(api.makeRecoveryPack.mock.calls[0]![0]).toEqual({ locale: "en", masterKey: TYPED });
-  });
+  it.each([
+    ["en-GB", "en"],
+    ["es-ES", "es"],
+    ["ca-ES", "ca-ES"],
+    ["ca-ES-valencia", "ca-ES-valencia"],
+  ] as const)(
+    "Print sends the %s locale and the typed master key, and nothing about a new key",
+    async (locale, packLocale) => {
+      setLocale(locale);
+      const { el, api } = await open({ at: HELD });
+      await type(el);
+      button(el, "make-pack")!.click();
+      await expect.poll(() => api.makeRecoveryPack.mock.calls.length).toBe(1);
+      expect(api.makeRecoveryPack.mock.calls[0]![0]).toEqual({
+        locale: packLocale,
+        masterKey: TYPED,
+      });
+    },
+  );
 
   it.each([
     ["en-GB", MASTER_KEY_FIELD_WORDS.en.wrongKey("2026-10-12 · QZJV")],

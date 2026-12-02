@@ -7,7 +7,11 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { MadeMasterKey } from "@waitron/provisioning";
-import { renderRecoveryPack, type PackLocale, type RenderPackInput } from "@waitron/recovery-pack";
+import {
+  renderRecoveryPack,
+  type PackCoverLocale,
+  type RenderPackInput,
+} from "@waitron/recovery-pack";
 import { isAppError } from "@waitron/shared";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import type { Logger } from "./logger.js";
@@ -59,7 +63,7 @@ export type SetupPack = { pdf: string; record: PackRecord; revision: number };
  */
 export async function makeMasterKeyRecoveryPack(
   db: Database,
-  locale: PackLocale,
+  locale: PackCoverLocale,
   log: Logger,
   shown: { made: MadeMasterKey; madeAt: string },
 ): Promise<SetupPack | undefined> {
