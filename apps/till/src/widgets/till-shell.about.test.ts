@@ -65,7 +65,7 @@ const till: Partial<TillShell> = {
   loadLocales,
 };
 
-const handheld = (formFactor: "phone-portrait" | "tablet-landscape"): Partial<TillShell> => ({
+const handheld = (formFactor: "phone-portrait" | "till"): Partial<TillShell> => ({
   formFactor,
   activeScreen: "floor",
   operatorName: "Ana",
@@ -135,7 +135,7 @@ describe("About Waitron in the till's More", () => {
 
   it.each([
     ["phone-portrait", 320],
-    ["tablet-landscape", 1024],
+    ["till", 1024],
   ] as const)(
     "a handheld's More offers it just above Log out, at phone and tablet width (%s, %ipx)",
     async (formFactor, width) => {

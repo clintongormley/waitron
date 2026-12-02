@@ -364,7 +364,7 @@ export const PAGE_PADDING = 24;
 /**
  * The screen in the real `till-shell` filling a `width` × `height` window with the page's padding:
  * as a till opens a table, in the shell's drill box, or, `handheld`, as a tablet's Order tab, inside
- * the shell's body and `embedded`, as a tablet unless `formFactor` names another handheld.
+ * the shell's body and `embedded`, with the narrow POS presentation unless `formFactor` names another presentation.
  */
 export async function inWideShell(
   width: number,
@@ -377,7 +377,7 @@ export async function inWideShell(
 ) {
   await page.viewport(width, height);
   const { el: shell, host } = await mountWidget<TillShell>("till-shell", {
-    formFactor: formFactor ?? (handheld ? "tablet-landscape" : "till"),
+    formFactor: formFactor ?? (handheld ? "phone-portrait" : "till"),
     operatorName: "Ana",
   });
   Object.assign(host.style, {

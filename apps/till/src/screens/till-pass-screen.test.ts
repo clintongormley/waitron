@@ -63,7 +63,7 @@ const deviceBoard = (
 });
 
 function identity(kitchenScreens: ResolvedKitchenScreen[]): DeviceIdentity {
-  return { deviceId: "dev-1", formFactor: "till", name: "Till 1", kitchenScreens };
+  return { deviceId: "dev-1", formFactor: "pos", name: "Till 1", kitchenScreens };
 }
 
 const chosen = (kind: ResolvedKitchenScreen["kind"], available = true): ResolvedKitchenScreen => ({

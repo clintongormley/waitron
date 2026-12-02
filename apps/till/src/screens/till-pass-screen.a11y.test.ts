@@ -250,7 +250,7 @@ describe.each(["light", "dark"] as const)("till-pass-screen a11y (%s theme)", (t
     const api = {
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "dev-1",
-        formFactor: "till",
+        formFactor: "pos",
         name: "Till 1",
         kitchenScreens: [{ kind: "pass", available: true, stations, zones }],
       }),
@@ -267,7 +267,7 @@ describe.each(["light", "dark"] as const)("till-pass-screen a11y (%s theme)", (t
     const api = {
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "dev-1",
-        formFactor: "till",
+        formFactor: "pos",
         name: "Till 1",
         kitchenScreens: [{ kind: "pass", available: false, stations: [], zones: null }],
       }),

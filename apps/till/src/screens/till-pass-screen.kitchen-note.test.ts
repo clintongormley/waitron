@@ -73,7 +73,7 @@ describe("whole-order instructions on pass boards", () => {
       const api = {
         getDeviceIdentity: vi.fn(async () => ({
           deviceId: "d",
-          formFactor: "till",
+          formFactor: "pos",
           name: "Pass",
           kitchenScreens: [
             { kind: "pass", available: true, stations: [], zones: null, showNonPassStations: true },

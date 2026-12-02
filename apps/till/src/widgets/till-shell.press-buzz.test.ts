@@ -33,7 +33,7 @@ afterEach(async () => {
 
 const handheld = (): Promise<{ el: TillShell }> =>
   mountWidget<TillShell>("till-shell", {
-    formFactor: "tablet-landscape",
+    formFactor: "phone-portrait",
     activeScreen: "counter",
     operatorName: "Ana",
     loadLocales: async () => [{ code: "en-GB", label: "English" }],

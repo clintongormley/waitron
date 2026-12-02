@@ -441,7 +441,7 @@ describe("the cash register's bar measures its room again", () => {
       const el = await quietEdge();
       expect(shown(el)).toBe(true);
       el.style.width = "";
-      el.formFactor = "tablet-landscape";
+      el.formFactor = "phone-portrait";
       await settle(el);
       expect(head(el).querySelector(".counter-logo")).toBeNull();
       expect(head(el).querySelector(":scope > wt-venue-logo:not(.counter-logo)")).not.toBeNull();

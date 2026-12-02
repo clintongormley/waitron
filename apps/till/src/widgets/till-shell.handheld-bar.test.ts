@@ -252,7 +252,7 @@ describe("a handheld's bar above phone width", () => {
     setLocale("en-GB");
     await atViewport(1024, 768, async () => {
       const { el } = await mountWidget<TillShell>("till-shell", {
-        formFactor: "tablet-landscape",
+        formFactor: "till",
         activeScreen: "floor",
         operatorName: "Marta Ruiz",
         barTables: [],

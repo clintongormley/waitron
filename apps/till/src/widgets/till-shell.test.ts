@@ -22,7 +22,7 @@ const mountWidget = <T extends TillShell>(
   tag: string,
   props: Partial<T>,
   theme?: "light" | "dark",
-) => mountBaseWidget<T>(tag, { formFactor: "tablet-landscape", ...props }, theme);
+) => mountBaseWidget<T>(tag, { formFactor: "phone-portrait", ...props }, theme);
 
 // Many cases here list More's or the name menu's contents, which hold the vibrate switch only on a
 // touch screen; headless Chromium has none.
@@ -48,7 +48,7 @@ describe("till-shell", () => {
     await page.viewport(1280, 844);
     try {
       const { el } = await mountWidget<TillShell>("till-shell", {
-        formFactor: "tablet-landscape",
+        formFactor: "phone-portrait",
         operatorName: "Ana",
         clockAvailable: true,
         clockState: {
@@ -105,7 +105,7 @@ describe("till-shell", () => {
     await page.viewport(390, 844);
     try {
       const { el } = await mountWidget<TillShell>("till-shell", {
-        formFactor: "tablet-landscape",
+        formFactor: "phone-portrait",
         operatorName: "Ana",
         clockAvailable: true,
         clockState: {
@@ -134,7 +134,7 @@ describe("till-shell", () => {
 
   it("unknown clock state offers Retry and disables clock writes", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       operatorName: "Ana",
       clockAvailable: true,
       clockError: "Could not read the clock",
@@ -184,7 +184,7 @@ describe("till-shell", () => {
 
   it("emits show-station only when the station affordance is present", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       activeScreen: "floor",
       affordances: ["station"],
     });
@@ -196,7 +196,7 @@ describe("till-shell", () => {
 
   it("offers Find a bill from the header when the operator can collect a debt", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       affordances: ["find-bill"],
     });
     const seen: string[] = [];
@@ -207,7 +207,7 @@ describe("till-shell", () => {
 
   it("omits an affordance button that is not in affordances", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       activeScreen: "floor",
       affordances: ["station"],
     });
@@ -218,7 +218,7 @@ describe("till-shell", () => {
 
   it("emits show-expo, show-schedule and logout from the header chrome", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       activeScreen: "floor",
       affordances: ["expo", "schedule"],
     });
@@ -233,7 +233,7 @@ describe("till-shell", () => {
   });
 
   it("offers Equipment without the retired Allergens action, emitting open-equipment", async () => {
-    const { el } = await mountWidget<TillShell>("till-shell", { formFactor: "tablet-landscape" });
+    const { el } = await mountWidget<TillShell>("till-shell", { formFactor: "phone-portrait" });
     const equipment = el.shadowRoot!.querySelector<HTMLElement>("wt-button.equipment")!;
     expect(equipment.textContent).toContain(t("equipment.open"));
     expect(el.shadowRoot!.querySelector("wt-button.allergens")).toBeNull();
@@ -244,7 +244,7 @@ describe("till-shell", () => {
   });
 
   it("offers Profile before Equipment only when the device can switch profile, emitting open-profile", async () => {
-    const { el } = await mountWidget<TillShell>("till-shell", { formFactor: "tablet-landscape" });
+    const { el } = await mountWidget<TillShell>("till-shell", { formFactor: "phone-portrait" });
     expect(el.shadowRoot!.querySelector("wt-button.profile")).toBeNull();
     el.canSwitchProfile = true;
     await el.updateComplete;
@@ -269,7 +269,7 @@ describe("till-shell", () => {
 
   it("shows the operator name in the header", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       activeScreen: "floor",
       operatorName: "Ana",
     });
@@ -282,7 +282,7 @@ describe("till-shell", () => {
     await page.viewport(1280, 844);
     try {
       const { el } = await mountWidget<TillShell>("till-shell", {
-        formFactor: "tablet-landscape",
+        formFactor: "phone-portrait",
         activeScreen: "floor",
         operatorName: "Ana",
         loadLocales: async () => [{ code: "es-ES", label: "Español" }],
@@ -307,7 +307,7 @@ describe("till-shell", () => {
     const height = window.innerHeight;
     try {
       const { el } = await mountWidget<TillShell>("till-shell", {
-        formFactor: "tablet-landscape",
+        formFactor: "phone-portrait",
         loadLocales: async () => [{ code: "es-ES", label: "Español" }],
       });
       const chooser = el.shadowRoot!.querySelector("wt-language-chooser")!;
@@ -342,7 +342,7 @@ describe("till-shell", () => {
     setLocale("es-ES");
     try {
       const { el } = await mountWidget<TillShell>("till-shell", {
-        formFactor: "tablet-landscape",
+        formFactor: "phone-portrait",
         loadLocales: async () => [],
       });
       setLocale("en-GB");
@@ -357,7 +357,7 @@ describe("till-shell", () => {
 
   it("lets one composed chooser selection reach its parent", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       activeScreen: "floor",
       loadLocales: async () => [
         { code: "en-GB", label: "English" },
@@ -381,7 +381,7 @@ describe("till-shell", () => {
 
   it("omits the language chooser when loadLocales is not supplied (no throw-on-open surface)", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       activeScreen: "floor",
     });
     expect(el.shadowRoot!.querySelector("wt-language-chooser")).toBeNull();
@@ -398,7 +398,7 @@ describe("till-shell", () => {
       setLocale("en-GB");
       try {
         const { el } = await mountWidget<TillShell>("till-shell", {
-          formFactor: "tablet-landscape",
+          formFactor: "phone-portrait",
           activeScreen: "counter",
           operatorName: "Ana",
           loadLocales: async () => [{ code: "en-GB", label: "English" }],
@@ -440,7 +440,7 @@ describe("till-shell", () => {
       setLocale("es-ES");
       try {
         const { el } = await mountWidget<TillShell>("till-shell", {
-          formFactor: "tablet-landscape",
+          formFactor: "phone-portrait",
           operatorName: "Ana",
         });
         const menu = menuOf(el) as WtRowActions;
@@ -460,7 +460,7 @@ describe("till-shell", () => {
   it("marks the new choice in More when the theme choice changes", async () => {
     await atViewport(1280, async () => {
       const { el } = await mountWidget<TillShell>("till-shell", {
-        formFactor: "tablet-landscape",
+        formFactor: "phone-portrait",
         activeScreen: "counter",
         operatorName: "Ana",
       });
@@ -486,7 +486,7 @@ describe("till-shell", () => {
   it("asks for a theme picked in More, closes the menu and leaves applying it to the app", async () => {
     await atViewport(1280, async () => {
       const { el } = await mountWidget<TillShell>("till-shell", {
-        formFactor: "tablet-landscape",
+        formFactor: "phone-portrait",
         activeScreen: "counter",
         operatorName: "Ana",
       });
@@ -517,7 +517,7 @@ describe("till-shell", () => {
         const { el } = await mountWidget<TillShell>(
           "till-shell",
           {
-            formFactor: "tablet-landscape",
+            formFactor: "phone-portrait",
             operatorName: "Ana",
             clockAvailable: true,
             clockState: {
@@ -550,7 +550,7 @@ describe("till-shell", () => {
 
   it("makes the body inert while a drill-in is slotted", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       activeScreen: "floor",
     });
     expect(el.shadowRoot!.querySelector<HTMLElement>("main.body")!.hasAttribute("inert")).toBe(
@@ -571,7 +571,7 @@ describe("till-shell", () => {
 
   it("keeps a drill-in over a long tab after the tab is scrolled", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       loadLocales: async () => [{ code: "en-GB", label: "English" }],
     });
     const content = document.createElement("div");
@@ -612,10 +612,8 @@ describe("till-shell", () => {
   });
 
   it.each([
-    ["en-GB", "tablet-landscape"],
-    ["es-ES", "phone-portrait"],
     ["en-GB", "phone-portrait"],
-    ["es-ES", "tablet-landscape"],
+    ["es-ES", "phone-portrait"],
   ] as const)(
     "fits the header, every button on screen, at phone width in %s with %s",
     async (locale, formFactor) => {
@@ -675,7 +673,7 @@ describe("till-shell", () => {
 
   it("renders the full header when not in kiosk mode (default)", async () => {
     const { el } = await mountWidget<TillShell>("till-shell", {
-      formFactor: "tablet-landscape",
+      formFactor: "phone-portrait",
       activeScreen: "floor",
     });
     expect(el.shadowRoot!.querySelector("header")).not.toBeNull();
@@ -720,7 +718,7 @@ it("keeps the theme chooser beside the language chooser on a kitchen display, at
   expect(own.left).toBeGreaterThan(shell.left + shell.width / 2);
 });
 
-it.each(["till", "phone-portrait", "tablet-landscape"] as const)(
+it.each(["till", "phone-portrait"] as const)(
   "translates fixed primary screens for %s on a language switch",
   async (formFactor) => {
     const original = currentLocale();
@@ -740,7 +738,7 @@ it.each(["till", "phone-portrait", "tablet-landscape"] as const)(
 );
 
 const full: Partial<TillShell> = {
-  formFactor: "tablet-landscape",
+  formFactor: "phone-portrait",
   activeScreen: "floor",
   operatorName: "Ana Fernández",
   affordances: ["find-bill", "station", "expo", "schedule"],
@@ -861,7 +859,7 @@ describe("till-shell's Zones on this device entry", () => {
   });
 });
 
-it.each(["till", "tablet-landscape"] as const)(
+it.each(["till", "phone-portrait"] as const)(
   "opens Close drawer from More on a %s with a drawer",
   async (formFactor) => {
     const { el } = await mountWidget<TillShell>("till-shell", {
@@ -1372,7 +1370,7 @@ describe("a handheld's table buttons", () => {
     it("again when the strip narrows under the selected table", async () => {
       await atViewport(1280, async () => {
         const { el } = await mountWidget<TillShell>("till-shell", {
-          formFactor: "tablet-landscape",
+          formFactor: "phone-portrait",
           activeScreen: "order",
           operatorName: "Ana",
           barTables: tenTables("t10"),
@@ -2714,7 +2712,7 @@ describe("till-shell above phone width", () => {
 it.each([
   ["till", ["Counter", "Floor"], "counter", "floor"],
   ["phone-portrait", ["Floor"], "floor", null],
-  ["tablet-landscape", ["Floor"], "floor", null],
+  ["phone-portrait", ["Floor"], "floor", null],
 ] as const)(
   "fixed primary screens for %s work without an authored tab list",
   async (formFactor, labels, _home, second) => {

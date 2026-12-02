@@ -90,7 +90,7 @@ it("a removed start opens Floor without selecting a hidden zone", () => {
   });
 });
 
-it.each(["till", "phone-portrait", "tablet-landscape"] as const)(
+it.each(["till", "phone-portrait"] as const)(
   "%s opens a saved Counter and keeps table zones separate",
   (formFactor) => {
     expect(
@@ -108,7 +108,7 @@ it.each(["till", "phone-portrait", "tablet-landscape"] as const)(
   },
 );
 
-it.each(["phone-portrait", "tablet-landscape"] as const)(
+it.each(["phone-portrait"] as const)(
   "%s splits chosen zones by service and opens Floor in the absence of a named start",
   (formFactor) => {
     const chosen = { ...selection, selectedZoneIds: ["garden", "shop", "foreign"] };
@@ -141,7 +141,7 @@ it.each(["phone-portrait", "tablet-landscape"] as const)(
   },
 );
 
-it.each(["phone-portrait", "tablet-landscape"] as const)(
+it.each(["phone-portrait"] as const)(
   "%s has no Floor home when no chosen zone is still offered",
   (formFactor) => {
     expect(

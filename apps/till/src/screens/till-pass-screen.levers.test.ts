@@ -60,7 +60,7 @@ const deviceBoard = (board: PassBoard = leverBoard()): DevicePassBoard => ({
 
 const identity = (): DeviceIdentity => ({
   deviceId: "dev-1",
-  formFactor: "till",
+  formFactor: "pos",
   name: "Till 1",
   kitchenScreens: [
     {
