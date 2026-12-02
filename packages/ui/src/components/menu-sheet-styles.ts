@@ -135,11 +135,11 @@ export const sheetEnterStyles = css`
   }
 `;
 
-/** A small sunken pill inside a sheet: a dish's allergen, an answer's mark. */
+/** A small pill inside a sheet: a dish's allergen, an answer's mark. */
 export const sheetPillStyles = css`
   padding: calc(var(--wt-space-1) / 2) var(--wt-space-2);
   border-radius: var(--wt-radius-full);
-  background: var(--wt-color-surface-sunken);
+  background: var(--wt-color-sheet-pill);
   color: var(--wt-color-text);
   font-size: var(--wt-font-size-sm);
   font-weight: var(--wt-font-weight-bold);

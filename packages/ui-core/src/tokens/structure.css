@@ -53,6 +53,8 @@
   --wt-menu-sheet-panel-breakpoint: 480px;
   --wt-menu-sheet-panel-width: 420px;
   --wt-color-menu-sheet-ground: light-dark(#f1f3f6, var(--wt-color-bg));
+  /* Distinct from the menu sheet ground and its groups in both themes. */
+  --wt-color-sheet-pill: light-dark(var(--wt-color-surface-sunken), var(--wt-color-surface-raised));
   --wt-row-actions-bottom-offset: 0px;
   --wt-row-actions-offset: 0px;
   --wt-menu-sheet-handle-width: 40px;

@@ -147,7 +147,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     const text = read("--wt-color-text");
 
     host.style.setProperty("--wt-color-border", "rgb(1, 2, 3)");
-    host.style.setProperty("--wt-color-surface-sunken", "rgb(4, 5, 6)");
+    host.style.setProperty("--wt-color-sheet-pill", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-menu-row-padding-start", "21px");
     host.style.setProperty("--wt-menu-row-label-size", "17px");
     host.style.setProperty("--wt-font-size-sm", "11px");
@@ -186,6 +186,19 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     ]);
     host.style.setProperty("--wt-color-primary", "rgb(10, 11, 12)");
     expect(getComputedStyle(part(el, "check")!).color).toBe("rgb(10, 11, 12)");
+  });
+
+  it("fills its mark in a colour that stands out from the sheet group it sits in", async () => {
+    const el = (await mountThemed(
+      '<wt-answer-row label="Manager special" mark="Manager"></wt-answer-row>',
+      theme,
+    )) as WtAnswerRow;
+    const probe = document.createElement("span");
+    host.append(probe);
+    probe.style.color = "var(--wt-color-surface)";
+    expect(getComputedStyle(part(el, "mark")!).backgroundColor).not.toBe(
+      getComputedStyle(probe).color,
+    );
   });
 
   it("draws a danger answer's label in the danger colour", async () => {

@@ -74,6 +74,18 @@ describe("content", () => {
 });
 
 describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (theme) => {
+  it("fills the pills in a colour that stands out from the menu sheet's ground", async () => {
+    const el = (await mountThemed(FACTS, theme)) as WtDishFacts;
+    const probe = document.createElement("span");
+    host.append(probe);
+    probe.style.color = "var(--wt-color-menu-sheet-ground)";
+    const ground = getComputedStyle(probe).color;
+    const fill = getComputedStyle(el.querySelector('[slot="pills"]')!).backgroundColor;
+    expect(fill).not.toBe(ground);
+    probe.style.color = "var(--wt-color-surface-sunken)";
+    if (theme === "light") expect(fill).toBe(getComputedStyle(probe).color);
+  });
+
   it("draws the caption, title, price, lines, the note and the pills from tokens", async () => {
     const el = (await mountThemed(FACTS, theme)) as WtDishFacts;
     const probe = document.createElement("span");
@@ -85,7 +97,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     const muted = read("--wt-color-text-muted");
     const text = read("--wt-color-text");
 
-    host.style.setProperty("--wt-color-surface-sunken", "rgb(4, 5, 6)");
+    host.style.setProperty("--wt-color-sheet-pill", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-font-size-md", "15px");
     host.style.setProperty("--wt-menu-row-padding-start", "21px");
     host.style.setProperty("--wt-letter-spacing-caps", "2px");
