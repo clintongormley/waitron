@@ -1016,51 +1016,18 @@ describe("till-lock-screen", () => {
     },
   );
 
-  it("ticks the countdown and keeps Check now keyboard-operable in the cover's color", async () => {
-    const locale = currentLocale();
-    onTestFinished(() => setLocale(locale));
-    setLocale("en-GB");
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
-    onTestFinished(() => void vi.useRealTimers());
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
-      api: stubApi(),
-      salesWait: {
-        reason: "unreachable",
-        checking: false,
-        nextCheckAt: performance.now() + 10_000,
-      },
-    });
-    await flushFake(el);
-    const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
-    const dialog = cover.shadowRoot!.querySelector("dialog:modal")!;
-    expect(dialog).toBeTruthy();
-    expect(cover.textContent).toContain("Checking again in 10 s");
-    await vi.advanceTimersByTimeAsync(1_000);
-    await el.updateComplete;
-    expect(cover.textContent).toContain("Checking again in 9 s");
-    expect(cover.querySelector('[aria-live], [role="status"]')).toBeNull();
-    const button = cover.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!;
-    expect(button.getAttribute("aria-label")).toBe("Check now");
-    expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
-    expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-    expect(getComputedStyle(button).color).toBe(getComputedStyle(dialog).color);
-    const again = vi.fn();
-    el.addEventListener("check-again", again);
-    button.focus();
-    vi.useRealTimers();
-    await userEvent.keyboard("{Enter}");
-    expect(again).toHaveBeenCalledOnce();
-    el.salesWait = { reason: "unreachable", checking: true, nextCheckAt: undefined };
-    await el.updateComplete;
-    expect(cover.textContent).toContain("Checking…");
-  });
-
   it.each([
-    ["en-GB", "Checking again in 10 s", "Checking again in 9 s", "Checking…"],
-    ["es-ES", "Nueva comprobación en 10 s", "Nueva comprobación en 9 s", "Comprobando…"],
+    ["en-GB", "Checking again in 10 s", "Checking again in 9 s", "Checking…", "Check now"],
+    [
+      "es-ES",
+      "Nueva comprobación en 10 s",
+      "Nueva comprobación en 9 s",
+      "Comprobando…",
+      "Comprobar ahora",
+    ],
   ] as const)(
-    "keeps Check now in place while the %s status changes",
-    async (locale, ten, nine, checking) => {
+    "keeps the retry button in place and keyboard-operable in %s",
+    async (locale, ten, nine, checking, label) => {
       const before = currentLocale();
       onTestFinished(() => setLocale(before));
       setLocale(locale);
@@ -1076,33 +1043,36 @@ describe("till-lock-screen", () => {
       });
       await flushFake(el);
       const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
-      const button = cover.querySelector("wt-icon-button")!;
+      const dialog = cover.shadowRoot!.querySelector("dialog:modal")!;
+      expect(dialog).toBeTruthy();
       expect(cover.textContent).toContain(ten);
-      const start = button.getBoundingClientRect().x;
+      const button = cover.querySelector("wt-icon-button")!.shadowRoot!.querySelector("button")!;
+      const start = button.getBoundingClientRect();
 
       await vi.advanceTimersByTimeAsync(1_000);
       await el.updateComplete;
       expect(cover.textContent).toContain(nine);
-      expect(button.getBoundingClientRect().x).toBe(start);
+      expect(button.getBoundingClientRect().x).toBe(start.x);
+      expect(cover.querySelector('[aria-live], [role="status"]')).toBeNull();
+      expect(button.getAttribute("aria-label")).toBe(label);
+      expect(start.width).toBeGreaterThanOrEqual(44);
+      expect(start.height).toBeGreaterThanOrEqual(44);
+      expect(getComputedStyle(button).color).toBe(getComputedStyle(dialog).color);
+      const svg = button.querySelector("wt-icon")!.shadowRoot!.querySelector("svg")!;
+      expect(svg.getBoundingClientRect().width).toBeGreaterThanOrEqual(20);
 
+      const again = vi.fn();
+      el.addEventListener("check-again", again);
+      button.focus();
+      vi.useRealTimers();
+      await userEvent.keyboard("{Enter}");
+      expect(again).toHaveBeenCalledOnce();
       el.salesWait = { reason: "unreachable", checking: true, nextCheckAt: undefined };
       await el.updateComplete;
       expect(cover.textContent).toContain(checking);
-      expect(button.getBoundingClientRect().x).toBe(start);
+      expect(button.getBoundingClientRect().x).toBe(start.x);
     },
   );
-
-  it("draws a larger retry arrow inside the Check now button", async () => {
-    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
-      api: stubApi(),
-      salesWait: { reason: "unreachable", checking: true, nextCheckAt: undefined },
-    });
-    await flush(el);
-    const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
-    const icon = cover.querySelector("wt-icon-button")!.shadowRoot!.querySelector("wt-icon")!;
-    const svg = icon.shadowRoot!.querySelector("svg")!;
-    expect(svg.getBoundingClientRect().width).toBeGreaterThanOrEqual(20);
-  });
 
   it("keeps servidor with the preceding word on the Spanish phone cover", async () => {
     const before = currentLocale();
@@ -1118,13 +1088,12 @@ describe("till-lock-screen", () => {
       await flush(el);
       const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
       const heading = cover.shadowRoot!.querySelector("h2")!;
-      const words = [...heading.childNodes].find((node) =>
-        node.textContent?.includes("el servidor"),
-      )!;
-      const start = words.textContent!.lastIndexOf("el servidor");
+      const words = [...heading.childNodes].find((node) => node.textContent?.endsWith("servidor"))!;
+      expect(words.textContent).toMatch(/el\sservidor$/);
+      const end = words.textContent!.length;
       const phrase = document.createRange();
-      phrase.setStart(words, start);
-      phrase.setEnd(words, start + "el servidor".length);
+      phrase.setStart(words, end - "el servidor".length);
+      phrase.setEnd(words, end);
       expect(phrase.getClientRects()).toHaveLength(1);
     } finally {
       await page.viewport(...viewport);

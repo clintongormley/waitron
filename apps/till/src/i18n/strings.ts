@@ -6008,7 +6008,7 @@ export const es: Record<StringKey, string> = {
   "server.checking_backup":
     "El servidor está comprobando su copia de seguridad antes de aceptar ventas.",
   "server.check_again": "Comprobar de nuevo",
-  "server.cover.unreachable.heading": "No se puede conectar con el servidor",
+  "server.cover.unreachable.heading": "No se puede conectar con el\u00a0servidor",
   "server.cover.unreachable.description":
     "Puede que se esté reiniciando o que este dispositivo no esté conectado a la red WiFi del local.",
   "server.cover.waiting.heading": "Ningún servidor acepta ventas",

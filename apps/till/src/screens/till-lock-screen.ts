@@ -198,10 +198,6 @@ export class TillLockScreen extends LitElement {
         margin-top: var(--wt-space-4);
       }
 
-      wt-stop-screen::part(body) {
-        text-wrap: balance;
-      }
-
       .box-check {
         display: grid;
         grid-template-columns: minmax(0, max-content) auto;
@@ -211,7 +207,6 @@ export class TillLockScreen extends LitElement {
         margin-block-start: var(--wt-space-4);
         font-variant-numeric: tabular-nums;
         text-align: end;
-        text-wrap: wrap;
       }
 
       .box-check > span,
@@ -220,8 +215,8 @@ export class TillLockScreen extends LitElement {
       }
 
       .box-check::before {
-        /* Reserve room for two digits so the button stays under the same point. */
-        content: attr(data-countdown-width);
+        /* The retry tops out at 30 seconds. Reserve two digits so the button stays in place. */
+        content: attr(data-width-text);
         visibility: hidden;
       }
 
@@ -763,7 +758,7 @@ export class TillLockScreen extends LitElement {
       heading=${t(`server.cover.${reason}.heading`)}
       description=${t(`server.cover.${reason}.description`)}
     >
-      <div class="box-check" data-countdown-width=${countdown.replace("{n}", "00")}>
+      <div class="box-check" data-width-text=${countdown.replace("{n}", "00")}>
         <span
           >${
             checking || nextCheckAt === undefined
