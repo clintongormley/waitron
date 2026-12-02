@@ -1429,8 +1429,8 @@ confirmación, responde antes de cobrar. **Sí** imprime un ticket separado para
 Para ver dónde se descontó un pago parcial, abre el ticket de ese pago en **Buscar cuenta**.
 
 **Efectivo y cambio.** Elige **Efectivo** y toca lo que te ha entregado el cliente, **Exacto** o un
-importe redondo, o escríbelo en el teclado. Si el local acepta propinas y hay cambio, elige en
-**Dejar de propina** si el cliente no deja nada, **Todo el cambio** o **Una cantidad**. Revisa
+importe redondo, o escríbelo en el teclado. Si el local acepta propinas y el cliente deja cambio de
+propina, elige **Todo el cambio** o **Una cantidad** en **Dejar de propina**. Revisa
 **Cambio a devolver** y pulsa el botón que dice lo que has recibido, como
 **Recibido 90,00 € · cambio 9,48 €**, o **Recibido 100,00 € · sin cambio** si deja todo el cambio de
 propina: esa sola pulsación cobra el pago. Devuelve ese cambio al cliente. Si la cuenta ha cambiado

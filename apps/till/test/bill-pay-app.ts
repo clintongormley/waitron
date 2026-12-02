@@ -693,8 +693,8 @@ export async function takeBillPaymentFromDialog(el: TillApp): Promise<void> {
     return;
   }
   await press(el, "[data-pay-continue]");
-  // Cash with no tip to leave and no question to answer is taken on that one press; a lost
-  // answer's Check again is the test's to press.
+  // Cash with no question to answer is taken on that one press; a lost answer's Check again is the
+  // test's to press.
   const pay = dialog(el);
   if (pay !== null && !pay.confirmationLocked && inDialog(el, "[data-pay-confirm]") !== null)
     await press(el, "[data-pay-confirm]");

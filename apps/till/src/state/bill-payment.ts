@@ -78,6 +78,12 @@ export function typedMoney(value: string): Decimal | null {
   return amount === null ? null : toScale(decimal(amount), MONEY_SCALE);
 }
 
+/** A typed amount as drafts compare it: at the money scale, or the text itself when it is not an
+ * amount, so two different invalid entries stay different. */
+export function amountKey(value: string): string | { invalid: string } {
+  return typedMoney(value) ?? { invalid: value };
+}
+
 /** Two amounts added, at the money scale. */
 export function moneyPlus(a: string, b: string): Decimal {
   return toScale(addDecimal(decimal(a), decimal(b)), MONEY_SCALE);

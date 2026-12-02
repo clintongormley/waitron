@@ -1253,7 +1253,6 @@ describe("till-app: the three ways to pay part of a bill", () => {
     const previewBillPayment = vi.fn(async () => cash("120.00", "30.00"));
     const taken = deferred<unknown>();
     const takeBillPayment = vi.fn(() => taken.promise);
-    // Tips off: change left offers no tip, so nothing needs the confirmation window.
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }),
       previewBillPayment,
@@ -1557,7 +1556,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
     expect(text(inDialog(el, "[data-cash-change] strong"))).toBe(money("10.00"));
     await press(el, 'input[name="leaveTip"][value="all"]');
     await expect.poll(() => text(inDialog(el, "[data-cash-change] strong"))).toBe(money("0.00"));
-    expect(text(inDialog(el, "[data-cash-breakdown]"))).toBe(
+    expect(text(inDialog(el, "[data-quiet-pay-breakdown]"))).toBe(
       `Bill ${money("40.00")} + tip ${money("10.00")}`,
     );
     expect(text(inDialog(el, "[data-pay-continue]"))).toBe(`Took ${money("50.00")} · no change`);
@@ -6062,7 +6061,6 @@ describe("till-app: a partly paid order at the counter", () => {
     "takes %s in cash at the Counter on one press with one check and one take",
     async (_, amount) => {
       const taken = deferred<unknown>();
-      // Exact cash: no change to leave as a tip, so nothing needs the confirmation window.
       const el = await retrieved({
         previewBillPayment: vi.fn().mockResolvedValue(cash(amount ?? "70.00", "0.00")),
         takeBillPayment: vi.fn(() => taken.promise),

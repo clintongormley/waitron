@@ -421,3 +421,59 @@ for (const handheld of [false, true])
     expect(form.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
     expect(unload()).toBe(false);
   });
+
+/** The Cash screen with €15 chosen and the box's €5.00 change for it in. */
+async function cashWithChange(form: TillBillPayDialog) {
+  const reads: TablePayQuoteRequest[] = [];
+  form.addEventListener("bill-pay-quote", (event) =>
+    reads.push((event as CustomEvent<TablePayQuoteRequest>).detail),
+  );
+  [...form.shadowRoot!.querySelectorAll<HTMLElement & { label: string }>("[data-cash-tile]")]
+    .find((tile) => tile.label === "€15")!
+    .click();
+  await expect.poll(() => reads.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "15.00" });
+  const figure = {
+    kind: "allocated",
+    applied: "10.00",
+    tip: "0.00",
+    change: "5.00",
+    charged: null,
+  };
+  form.checkedQuote = {
+    request: reads.at(-1)!,
+    preview: figure,
+    cash: figure,
+    refusal: null,
+    revisions: {},
+  } as TillBillPayDialog["checkedQuote"];
+  await form.updateComplete;
+}
+
+function backToPay(form: TillBillPayDialog) {
+  form
+    .shadowRoot!.querySelector("[data-cash-pay] wt-top-bar")!
+    .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+}
+
+const tipChosen = (form: TillBillPayDialog) =>
+  form.shadowRoot!.querySelector<HTMLInputElement>("[data-leave-tip] input:checked")?.value;
+
+it("on the Cash screen, Back with a tip chosen from the change leaves nothing unsaved and drops the tip", async () => {
+  const { app, form } = await mount({ quiet: true });
+  await openCash(form);
+  await cashWithChange(form);
+  click(form, '[data-leave-tip] input[value="all"]');
+  await form.updateComplete;
+  expect(unload()).toBe(true);
+
+  backToPay(form);
+  await form.updateComplete;
+  expect(form.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
+  expect((await question(app)).open).toBe(false);
+  expect(unload()).toBe(false);
+
+  click(form, "[data-quiet-pay-cash]");
+  await form.updateComplete;
+  await cashWithChange(form);
+  expect(tipChosen(form)).toBe("none");
+});

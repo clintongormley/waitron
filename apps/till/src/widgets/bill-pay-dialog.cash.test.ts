@@ -878,7 +878,7 @@ it("offers today's three tip choices under the change on the Cash screen, with t
   expect(find(el, "[data-cash-change]")!.compareDocumentPosition(row)).toBe(
     Node.DOCUMENT_POSITION_FOLLOWING,
   );
-  expect(find(el, "[data-cash-pay] [data-cash-breakdown]")).toBeNull();
+  expect(find(el, "[data-cash-pay] [data-quiet-pay-breakdown]")).toBeNull();
 });
 
 it("takes all of the change as a tip on one press, with the box's figures for it", async () => {
@@ -896,9 +896,11 @@ it("takes all of the change as a tip on one press, with the box's figures for it
   await answer(el, seen.at(-1)!, { preview: tipped("80.52", "19.48", "0.00") });
 
   expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("100.00"));
-  expect(text(find(el, "[data-cash-pay] [data-cash-breakdown]"))).toBe(
+  expect(text(find(el, "[data-cash-pay] [data-quiet-pay-breakdown]"))).toBe(
     `Bill ${money("80.52")} + tip ${money("19.48")}`,
   );
+  // The Cash screen has no Enter tip or Edit tip: the choices under the change set the tip.
+  expect(find(el, "[data-cash-pay] [data-quiet-pay-tip]")).toBeNull();
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("0.00")}`);
   expect(text(foot(el))).toBe(`Took ${money("100.00")} · no change`);
   // The tiles stay those of the bill's amount.
@@ -914,7 +916,7 @@ it("takes all of the change as a tip on one press, with the box's figures for it
   expect(checks).toEqual([]);
 });
 
-it("gives back the rest of the change when an amount of it is left as a tip, and all of it again for None", async () => {
+it("gives back the rest of the change when an amount of it is left as a tip, and all of it again for Nothing", async () => {
   const el = await mount();
   const seen = reads(el);
   const taken = confirms(el);
@@ -927,7 +929,7 @@ it("gives back the rest of the change when an amount of it is left as a tip, and
     .toEqual({ method: "cash", tendered: "100.00", addedTip: "5" });
   await answer(el, seen.at(-1)!, { preview: tipped("80.52", "5.00", "14.48") });
 
-  expect(text(find(el, "[data-cash-pay] [data-cash-breakdown]"))).toBe(
+  expect(text(find(el, "[data-cash-pay] [data-quiet-pay-breakdown]"))).toBe(
     `Bill ${money("80.52")} + tip ${money("5.00")}`,
   );
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("14.48")}`);
@@ -1002,14 +1004,227 @@ it("offers no tip from the change with tips off", async () => {
   expect(text(foot(el))).toBe(`Took ${money("100.00")} · give ${money("19.48")}`);
 });
 
-it("takes exact cash on one press with tips on, there being no change to leave", async () => {
+it("offers no tip from exact cash with tips on, and takes it on one press", async () => {
   const el = await mount();
   const seen = reads(el);
   const taken = confirms(el);
   await openCash(el, seen);
   await chooseCash(el, seen, t("bill_pay.cash_exact"), cashFigure("80.52", "0.00"));
 
+  expect(find(el, "[data-leave-tip]")).toBeNull();
   foot(el).click();
   await el.updateComplete;
   expect(taken).toEqual([{ quote: el.checkedQuote }]);
+});
+
+const tipField = (el: TillBillPayDialog) =>
+  find<HTMLElement & { error: string; value: string }>(el, 'wt-input[name="tipAmount"]');
+
+it("drops the tip's limit from the cash before when other cash is chosen, so an unanswered read leaves the press free", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  const checks = previews(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  await leaveTip(el, "part", "20");
+  expect(tipField(el)!.error).not.toBe("");
+  expect(foot(el).disabled).toBe(true);
+
+  await pressKeys(el, ["1", "5", "0"]);
+  // While the box reads the new cash, the choices stay without the old limit.
+  expect(find(el, "[data-leave-tip]")).not.toBeNull();
+  expect(tipField(el)!.error).toBe("");
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "150" });
+  await answer(el, seen.at(-1)!, { refusal: { code: "server.internal" } });
+
+  expect(find(el, "[data-leave-tip]")).toBeNull();
+  expect(foot(el).disabled).toBe(false);
+  expect(text(foot(el))).toBe(t("bill_pay.continue"));
+  foot(el).click();
+  await el.updateComplete;
+  expect(checks.map((each) => each.pay)).toEqual([{ method: "cash", tendered: "150" }]);
+});
+
+it("takes the tip choices and their error away when the box finds the new cash short", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  await leaveTip(el, "part", "20");
+
+  await pressKeys(el, ["5", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "50" });
+  await answer(el, seen.at(-1)!, {
+    cash: cardFigure("80.52"),
+    refusal: { code: "management.request_invalid", field: "tendered" },
+  });
+
+  expect(find(el, "[data-leave-tip]")).toBeNull();
+  expect(tipField(el)).toBeNull();
+  expect(text(find(el, "[data-cash-error]"))).toBe(t("bill_pay.tendered_short"));
+});
+
+it("leaves all of the change of the new cash as the tip when other cash is chosen", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  await leaveTip(el, "all");
+  await expect
+    .poll(() => seen.at(-1)?.asked.pay)
+    .toEqual({ method: "cash", tendered: "100.00", addedTip: "19.48" });
+  await answer(el, seen.at(-1)!, { preview: tipped("80.52", "19.48", "0.00") });
+
+  const before = seen.length;
+  await chooseCash(el, seen, "€90", cashFigure("80.52", "9.48"));
+  // The new cash is read first without a tip, then with all of its change.
+  expect(seen[before]!.asked.pay).toEqual({ method: "cash", tendered: "90.00" });
+  await expect
+    .poll(() => seen.at(-1)?.asked.pay)
+    .toEqual({ method: "cash", tendered: "90.00", addedTip: "9.48" });
+});
+
+it("in the window after an unanswered read, asks again for all of the change before taking when the bill changed", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  const taken = confirms(el);
+  const checks = previews(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  await leaveTip(el, "all");
+  await expect
+    .poll(() => seen.at(-1)?.asked.pay)
+    .toEqual({ method: "cash", tendered: "100.00", addedTip: "19.48" });
+  await answer(el, seen.at(-1)!, { refusal: { code: "server.internal" } });
+
+  foot(el).click();
+  await el.updateComplete;
+  expect(checks.map((each) => each.pay)).toEqual([
+    { method: "cash", tendered: "100.00", addedTip: "19.48" },
+  ]);
+  // A dish taken off since: the box's answer gives €5.00 back with the old tip.
+  el.asked = checks[0]!;
+  el.preview = tipped("75.52", "19.48", "5.00");
+  await el.updateComplete;
+  expect(find<HTMLInputElement>(el, '[data-leave-tip] input[value="all"]')!.checked).toBe(true);
+
+  find(el, "[data-pay-confirm]")!.click();
+  await el.updateComplete;
+  expect(taken).toEqual([]);
+  expect(checks.at(-1)!.pay).toEqual({ method: "cash", tendered: "100.00", addedTip: "24.48" });
+
+  el.asked = checks.at(-1)!;
+  el.preview = tipped("75.52", "24.48", "0.00");
+  await el.updateComplete;
+  find(el, "[data-pay-confirm]")!.click();
+  await el.updateComplete;
+  expect(taken).toHaveLength(1);
+  expect(checks).toHaveLength(2);
+});
+
+const padKey = (el: TillBillPayDialog, key: string) =>
+  page.elementLocator(
+    find(el, "till-numeric-pad")!.shadowRoot!.querySelector<HTMLElement>(`[data-key="${key}"]`)!,
+  );
+
+it("types the keypad into the tip amount while its field is being typed in, and the cash stays as it was", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  await leaveTip(el, "part");
+  tipField(el)!.shadowRoot!.querySelector("input")!.focus();
+  expect(tipField(el)!.shadowRoot!.activeElement?.localName).toBe("input");
+
+  // A tap on a key takes the focus from the field; the keys still type the tip.
+  for (const key of ["5", ".", "5"]) await userEvent.click(padKey(el, key));
+  await el.updateComplete;
+  expect(tipField(el)!.shadowRoot!.activeElement).toBeNull();
+
+  expect(tipField(el)!.value).toBe("5.5");
+  expect(find(el, "[data-cash-typed]")).toBeNull();
+  expect(chosen(el)).toEqual(["€100"]);
+  await expect
+    .poll(() => seen.at(-1)?.asked.pay)
+    .toEqual({ method: "cash", tendered: "100.00", addedTip: "5.5" });
+  const cashRead = seen.flatMap(({ asked }) => (asked.pay.method === "cash" ? [asked.pay] : []));
+  expect([...new Set(cashRead.map((pay) => pay.tendered))]).toEqual(["100.00"]);
+
+  // Choosing cash again gives the keypad back to the cash.
+  await userEvent.click(page.elementLocator(tile(el, "€90")!));
+  await userEvent.click(padKey(el, "9"));
+  await el.updateComplete;
+  expect(text(find(el, "[data-cash-typed]"))).toBe("9");
+});
+
+it("types a till's keyboard into the tip amount, not the cash, while the field is being typed in", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  await leaveTip(el, "part");
+  tipField(el)!.shadowRoot!.querySelector("input")!.focus();
+
+  await userEvent.keyboard("1");
+  await userEvent.click(padKey(el, "."));
+  await userEvent.keyboard("5");
+  await el.updateComplete;
+
+  expect(tipField(el)!.value).toBe("1.5");
+  expect(find(el, "[data-cash-typed]")).toBeNull();
+  await expect
+    .poll(() => seen.at(-1)?.asked.pay)
+    .toEqual({ method: "cash", tendered: "100.00", addedTip: "1.5" });
+});
+
+it("gives the keypad back to the cash once it types cash while the tip choices are away", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  await leaveTip(el, "part");
+  tipField(el)!.shadowRoot!.querySelector("input")!.focus();
+  await userEvent.keyboard("5");
+  await expect
+    .poll(() => seen.at(-1)?.asked.pay)
+    .toEqual({ method: "cash", tendered: "100.00", addedTip: "5" });
+
+  // A dish added since: the box finds the tip more than is left over, and the choices go.
+  await answer(el, seen.at(-1)!, {
+    cash: cardFigure("95.00"),
+    refusal: { code: "management.request_invalid", field: "addedTip" },
+  });
+  expect(find(el, "[data-leave-tip]")).toBeNull();
+
+  for (const key of ["9", "0"]) await userEvent.click(padKey(el, key));
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("85.00", "5.00") });
+  expect(find(el, "[data-leave-tip]")).not.toBeNull();
+
+  await userEvent.click(padKey(el, "1"));
+  await el.updateComplete;
+  expect(text(find(el, "[data-cash-typed]"))).toBe("901");
+  expect(tipField(el)!.value).toBe("5");
+});
+
+it("opens the window with no tip after the tip choices went with the cash before", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  const checks = previews(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  await leaveTip(el, "part", "20");
+
+  await pressKeys(el, ["1", "5", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "150" });
+  await answer(el, seen.at(-1)!, { refusal: { code: "server.internal" } });
+  foot(el).click();
+  await el.updateComplete;
+  expect(checks.map((each) => each.pay)).toEqual([{ method: "cash", tendered: "150" }]);
+  el.asked = checks[0]!;
+  el.preview = cashFigure("80.52", "69.48");
+  await el.updateComplete;
+
+  expect(find<HTMLInputElement>(el, '[data-leave-tip] input[value="none"]')!.checked).toBe(true);
+  expect(tipField(el)).toBeNull();
 });

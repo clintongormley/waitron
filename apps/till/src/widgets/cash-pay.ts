@@ -6,7 +6,7 @@ import {
   formatWholeEuros,
   type Decimal,
 } from "@waitron/shared";
-import { formatDecimalInput } from "@waitron/ui";
+import { formatDecimalInput, type DraftOwner } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -15,13 +15,21 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type { AllocationPreview } from "../api/payments-api.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { cashShort, moneyPlus, typedAmount, type PayMethod } from "../state/bill-payment.js";
+import {
+  cashShort,
+  moneyPlus,
+  typedAmount,
+  amountKey,
+  type PayMethod,
+} from "../state/bill-payment.js";
 import type { TablePayQuote } from "../state/table-pay-quote.js";
 import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import "./numeric-pad.js";
+import type { Field } from "./bill-pay-refusal-field.js";
+import { quietTipBreakdown } from "./quiet-pay.js";
 
 export type TipMode = "none" | "all" | "part";
 export type CashPay = Extract<PayMethod, { method: "cash" }>;
@@ -44,6 +52,35 @@ export function tipAmountError(amount: string, cash: Cash): string | null {
   return tipFromChangeError(amount, changeAndTip(cash.preview));
 }
 
+/** The tip field's error for a typed tip that cannot be left from `cash`'s change. */
+export function tipErrors(amount: string, cash: Cash): Map<Field, string> {
+  const error = tipAmountError(amount, cash);
+  return new Map(error === null ? [] : [["tipAmount", error]]);
+}
+
+export interface TipDraft {
+  mode: TipMode;
+  amount: string;
+}
+
+/** A tip from the change as a draft: the amount counts only under An amount, compared as money. */
+export function tipDraftOwner(
+  id: object,
+  parent: object,
+  current: () => TipDraft,
+  restore: (value: TipDraft) => void,
+): DraftOwner<TipDraft> {
+  const key = (amount: string) => JSON.stringify(amountKey(amount));
+  return {
+    id,
+    parent,
+    current,
+    restore,
+    snapshot: (value) => ({ ...value }),
+    equal: (a, b) => a.mode === b.mode && (a.mode !== "part" || key(a.amount) === key(b.amount)),
+  };
+}
+
 /** Why a tip typed from the change cannot be left when `most` is the change and tip together. */
 export function tipFromChangeError(amount: string, most: Decimal): string | null {
   const tip = typedAmount(amount);
@@ -60,8 +97,8 @@ export interface CashLeft {
   left: Decimal;
 }
 
-/** The leftover a Cash screen read answered; none after the box refused a tip as more than is left
- * over, so the cash is read again without it; otherwise `kept`. */
+/** The leftover a Cash screen read answered; none after the box refused as short a read that
+ * carried a tip, so the cash is read again without it; otherwise `kept`. */
 export function cashLeftOf(quote: TablePayQuote | null, kept: CashLeft | null): CashLeft | null {
   const pay = quote?.request.asked.pay;
   if (pay?.method !== "cash") return kept;
@@ -84,6 +121,21 @@ export function cashTipAsked(
   if (mode === "all") return { addedTip: left, error: null };
   const error = tipFromChangeError(amount, left);
   return error === null ? { addedTip: typedAmount(amount)!, error } : { error };
+}
+
+/** The Cash screen's tip for the cash `tendered`, from what the box left over for that cash. While
+ * the box has not answered for it, the choices stay on screen with nothing to ask and no error. */
+export function cashTipFor(
+  mode: TipMode,
+  amount: string,
+  left: CashLeft | null,
+  tendered: string | null,
+  waiting: boolean,
+): ReturnType<typeof cashTipAsked> {
+  if (left !== null && left.tendered === tendered) return cashTipAsked(mode, amount, left);
+  return waiting && tendered !== null && cashTipAsked(mode, amount, left) !== null
+    ? { error: null }
+    : null;
 }
 
 /** The tip an answer leaves from the change, when it leaves one. */
@@ -113,7 +165,7 @@ export function cashRows(cash: Cash): TemplateResult {
     </div>`;
 }
 
-/** With tips on, change left over offers a tip from it, which the window asks before taking. */
+/** With tips on, the window offers a tip from any change left over. */
 export function offersTipFromChange(preview: AllocationPreview, tipsEnabled: boolean): boolean {
   return (
     tipsEnabled &&
@@ -228,13 +280,13 @@ export const cashPayStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
+  .cash-change strong.unknown {
+    color: var(--wt-color-text-muted);
+  }
+
   .cash-pay [data-leave-tip],
   .cash-pay wt-input[name="tipAmount"] {
     margin: 0 var(--wt-space-3) var(--wt-space-2);
-  }
-
-  .cash-change strong.unknown {
-    color: var(--wt-color-text-muted);
   }
 
   /* In the cash column, as the short-cash message is; an empty set takes no room. */
@@ -309,7 +361,7 @@ export const cashPayStyles = css`
     }
 
     /* An empty breakdown as a flex item would push the amount off centre by its gap. */
-    .cash-pay-figures wt-amount-block:not(:has([data-cash-breakdown]))::part(breakdown) {
+    .cash-pay-figures wt-amount-block:not(:has([data-quiet-pay-breakdown]))::part(breakdown) {
       display: none;
     }
 
@@ -332,8 +384,14 @@ export interface CashScreen {
   change: string | null;
   /** The tip the box's answer leaves from the change, when it leaves one. */
   tip?: string | null;
-  /** The tip choices, with tips on and change left. */
+  /** The tip choices, with tips on and change left, kept while other cash is read. */
   tipChoice?: TemplateResult;
+  /** The tip amount while its field is the one being typed in: the keypad then edits it, not the
+   * cash. */
+  keypadTip?: string | null;
+  typeTip?: (value: string) => void;
+  /** A tap or focus outside the keypad landed in the tip amount's field, or elsewhere. */
+  tipFocused?: (focused: boolean) => void;
   error: string;
   bottom: string;
   recovery: TemplateResult | typeof nothing;
@@ -346,6 +404,16 @@ export interface CashScreen {
   choose: (amount: string) => void;
   type: (value: string) => void;
   proceed: () => void;
+}
+
+const TIP_FIELD = 'wt-input[name="tipAmount"]';
+
+/** A tap counts as well as focus, whether or not it moves focus; the keypad's own taps and focus
+ * never count, as tapping a key takes the focus from the tip field. */
+function typingIn(screen: CashScreen, event: Event): void {
+  const path = event.composedPath().filter((each) => each instanceof Element);
+  if (path.some((each) => each.localName === "till-numeric-pad")) return;
+  screen.tipFocused?.(path.some((each) => each.matches(TIP_FIELD)));
 }
 
 export function cashPay(screen: CashScreen): TemplateResult {
@@ -376,7 +444,11 @@ export function cashPay(screen: CashScreen): TemplateResult {
       .backDisabled=${screen.busy}
       @wt-back=${screen.back}
     ></wt-top-bar>
-    <div class="cash-pay">
+    <div
+      class="cash-pay"
+      @focusin=${(event: Event) => typingIn(screen, event)}
+      @pointerdown=${(event: Event) => typingIn(screen, event)}
+    >
       <div class="cash-pay-figures">
         <wt-amount-block>
           <span slot="label">${t("bill_pay.quiet_amount")}</span>
@@ -386,12 +458,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
           ${
             screen.due === null || screen.tip == null
               ? nothing
-              : html`<span slot="breakdown" data-cash-breakdown
-                  >${fill(t("bill_pay.quiet_breakdown"), {
-                    amount: money(screen.due),
-                    tip: money(screen.tip),
-                  })}</span
-                >`
+              : quietTipBreakdown({ amount: money(screen.due), tip: money(screen.tip) })
           }
         </wt-amount-block>
         ${
@@ -440,11 +507,14 @@ export function cashPay(screen: CashScreen): TemplateResult {
       <till-numeric-pad
         ascending
         compact
-        .value=${screen.typed ? screen.tendered : ""}
+        .value=${screen.keypadTip ?? (screen.typed ? screen.tendered : "")}
         .disabled=${screen.busy}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
-          if (cashTyped(event.detail.value)) screen.type(event.detail.value);
+          const { value } = event.detail;
+          if (!cashTyped(value)) return;
+          if (screen.keypadTip != null) screen.typeTip?.(value);
+          else screen.type(value);
         }}
         @pad-enter=${screen.proceed}
       ></till-numeric-pad>

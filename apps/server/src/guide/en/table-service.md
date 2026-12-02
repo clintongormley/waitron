@@ -1339,8 +1339,8 @@ answer before taking payment. **Yes** prints a separate receipt for that payment
 To see what took a part payment off, open the part payment's receipt in **Find a bill**.
 
 **Cash and change.** Choose **Cash**, then tap what the guest handed over, **Exact** or a round
-amount, or type it on the keypad. If the venue takes tips and there is change, choose under
-**Leave as a tip** whether the guest leaves none of it, **All of the change** or **An amount**.
+amount, or type it on the keypad. If the venue takes tips and the guest leaves some of the change as a tip,
+choose **All of the change** or **An amount** under **Leave as a tip**.
 Check **Change to give**, then press the button that says what you took, such as
 **Took €90.00 · give €9.48**, or **Took €100.00 · no change** with all of it left as a tip: that
 one press takes the payment. Give that change to the guest. If the bill changed meanwhile, the

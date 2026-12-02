@@ -327,20 +327,25 @@ export function quietTipBreakdown({
   wording?:
     "bill_pay.quiet_breakdown" | "bill_pay.quiet_breakdown_share" | "bill_pay.items_breakdown";
   tip?: string;
-  busy: boolean;
-  expanded: boolean;
-  edit: () => void;
+  busy?: boolean;
+  expanded?: boolean;
+  /** Pay's tip button; without it the line only reads the amount and tip. */
+  edit?: () => void;
   remove?: boolean;
 }): TemplateResult {
   return html`<div slot="breakdown" data-quiet-pay-breakdown>
     ${tip === undefined ? nothing : html`<span>${fill(t(wording), { amount, tip })}</span>`}
-    <wt-button
-      variant="ghost"
-      data-quiet-pay-tip
-      .ariaExpanded=${remove ? null : String(expanded)}
-      .disabled=${busy}
-      @click=${edit}
-      >${t(remove ? "bill_pay.remove_tip" : tip === undefined ? "bill_pay.quiet_tip" : "bill_pay.quiet_edit_tip")}</wt-button
-    >
+    ${
+      edit === undefined
+        ? nothing
+        : html`<wt-button
+            variant="ghost"
+            data-quiet-pay-tip
+            .ariaExpanded=${remove ? null : String(expanded === true)}
+            .disabled=${busy === true}
+            @click=${edit}
+            >${t(remove ? "bill_pay.remove_tip" : tip === undefined ? "bill_pay.quiet_tip" : "bill_pay.quiet_edit_tip")}</wt-button
+          >`
+    }
   </div>`;
 }

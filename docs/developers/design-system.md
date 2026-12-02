@@ -8173,17 +8173,23 @@ once a keypad key is pressed, with a 2 px primary border, 10 px corners and 40 p
 figures; Exact and three round amounts as `check-position="hidden"` `wt-choice-tile`s two across
 (`state/cash-amounts.ts`: the next multiple above the amount of each euro note, then of €50); a
 lifted "Change to give" panel, 26 px bold change at the trailing edge; with tips on and change
-left, the confirmation's "Leave as a tip" choices (None, All of the change, An amount with its
+left, the confirmation's "Leave as a tip" choices (Nothing, All of the change, An amount with its
 field) under the change panel; `till-numeric-pad`
 `ascending compact`; and one button in `wt-foot-button-bar` reading "Took €90.00 · give €9.48" or
 "Took €80.52 · no change" once the box's change is in. The screen opens with nothing chosen,
-every time. A key clears the chosen tile and a tile clears the typed amount. Every figure is the
+every time. A key typing cash clears the chosen tile and a tile clears the typed amount. Every figure is the
 box's: the screen reads the payment with the cash chosen, at once after a tile and 150 ms after the
-last key, and shows its amount and change. A tip chosen from the change is read with the cash
-(`addedTip`, once the box has said what is left over, 150 ms after a key in An amount); To pay then
-reads the bill and the tip together, with "Bill €80.52 + tip €19.48" under it, and a typed tip above
-what is left over shows its error under the field and disables the button; until then the change reads a muted "–" and the button is
-quiet and disabled, and an answer for cash chosen before is dropped. Before cash is chosen, To pay
+last key, and shows its amount and change; until then the change reads a muted "–" and the button is
+quiet and disabled, and an answer for cash chosen before is dropped. A tip chosen from the change is
+read with the cash (`addedTip`, once the box has said what is left over, 150 ms after a key in An
+amount); To pay then reads the bill and the tip together, with Pay's "Bill €80.52 + tip €19.48" line
+under it (`quietTipBreakdown`, without Pay's tip button), and a typed tip above what is left over
+shows its error under the field and disables the button. The tip choices and their limit follow the
+cash chosen: other cash keeps the choice but drops the old limit while its read is out, and the
+choices go once the box answers that cash with no change, refuses it or fails to answer. While An
+amount is chosen and its field was the last thing tapped or focused on the screen outside the keypad,
+the keypad, and a till's keyboard through it, types the tip, not the cash; a tap or focus anywhere
+else between the top bar and the foot gives the keypad back to the cash. Before cash is chosen, To pay
 is the card figure without its tip. When To pay moves so that no tile offers the cash chosen, that
 cash shows in the typed-amount display, so the change always has its cash on screen; a key then
 starts a new amount. When the box finds the cash short, on the screen's read or on the press's own
