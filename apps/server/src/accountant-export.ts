@@ -249,7 +249,8 @@ export function partPaymentsAmong(tx: Transaction, saleIds: readonly string[]) {
  * How each part payment in `rows` was paid and the table's ticket that took it off (`takenOff`,
  * from {@link advancesTakenOff}), and each such ticket's part payments in the order they were
  * issued, whatever the order of `rows`. A part payment made a full invoice is taken off as that
- * full invoice, whose row carries the part payment's cell too.
+ * full invoice, whose row carries the part payment's cell too. A table's ticket made a full
+ * invoice keeps its "takes off" cell, and the full invoice's row carries the same one.
  */
 export function linkPaymentsOnAccount(
   rows: readonly PartPaymentRow[],
@@ -267,13 +268,15 @@ export function linkPaymentsOnAccount(
     advances.set(row.saleId, cell);
     const { fullInvoice } = row;
     if (fullInvoice !== null) advances.set(fullInvoice.saleId, cell);
-    if (final !== undefined)
-      takesOff.set(final.saleId, [
-        ...(takesOff.get(final.saleId) ?? []),
-        fullInvoice === null
-          ? formatInvoiceNumber(row.code, row.number)
-          : formatInvoiceNumber(row.fullInvoiceCode!, fullInvoice.number),
-      ]);
+    if (final === undefined) continue;
+    const number =
+      fullInvoice === null
+        ? formatInvoiceNumber(row.code, row.number)
+        : formatInvoiceNumber(row.fullInvoiceCode!, fullInvoice.number);
+    for (const taker of final.reissuedAs === undefined
+      ? [final.saleId]
+      : [final.saleId, final.reissuedAs])
+      takesOff.set(taker, [...(takesOff.get(taker) ?? []), number]);
   }
   return { advances, takesOff };
 }

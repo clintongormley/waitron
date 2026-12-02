@@ -1,8 +1,10 @@
 import "./errors.js";
 import { and, eq, inArray, isNotNull, isNull, notExists } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import {
   invoiceSeries,
   saleLines,
+  saleReissues,
   sales,
   saleSettlements,
   saleVoids,
@@ -25,19 +27,29 @@ import { readRefundableTenders } from "./tender-refund-balance.js";
 import { readInvoiceNumber, readInvoiceNumbers } from "./stored-order-lines.js";
 
 const ZERO = decimal("0.00");
+const fullInvoiceSales = alias(sales, "full_invoice_sales");
+const fullInvoiceSeries = alias(invoiceSeries, "full_invoice_series");
+const reissuedFrom = alias(saleReissues, "reissued_from");
 
-/** The invoice that took an advance off. */
+/**
+ * The invoice that took an advance off. `saleId` is always the sale holding the bill's money, the
+ * table's receipt, even once it was made a full invoice; `invoiceNumber` is then the full
+ * invoice's, whose sale is `reissuedAs`. Every money check reads `saleId`: read as one document,
+ * the full invoice holds no money and a refund of the advance would give it back twice.
+ */
 export interface TakenOffBy {
   saleId: string;
   invoiceNumber: string;
+  reissuedAs?: string;
 }
 
 /**
  * The invoice that took each of the advances `advanceSaleIds` off, by advance: the earliest sale
  * with a line deducting it that is neither a corrective nor the invoice of a bill since reopened,
  * whose money, an advance's payment included, moved to the reopened bill.
- * A corrective or a replacement copies that line, so it is never the one named;
- * an advance no invoice took off is absent. One read per {@link SQL_VARIABLE_LIMIT} advances.
+ * A corrective, a replacement, and a receipt's credit and full invoice copy that line, so none is
+ * the one named; an advance no invoice took off is absent. One read per
+ * {@link SQL_VARIABLE_LIMIT} advances.
  */
 export async function advancesTakenOff(
   tx: Transaction,
@@ -51,14 +63,27 @@ export async function advancesTakenOff(
         id: sales.id,
         code: invoiceSeries.code,
         number: sales.invoiceNumber,
+        reissuedAs: saleReissues.invoiceSaleId,
+        fullInvoiceCode: fullInvoiceSeries.code,
+        fullInvoiceNumber: fullInvoiceSales.invoiceNumber,
       })
       .from(saleLines)
       .innerJoin(sales, eq(sales.id, saleLines.saleId))
       .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+      .leftJoin(saleReissues, eq(saleReissues.originalSaleId, sales.id))
+      .leftJoin(fullInvoiceSales, eq(fullInvoiceSales.id, saleReissues.invoiceSaleId))
+      .leftJoin(fullInvoiceSeries, eq(fullInvoiceSeries.id, fullInvoiceSales.seriesId))
       .where(
         and(
           inArray(saleLines.deductsSaleId, advanceSaleIds.slice(start, start + SQL_VARIABLE_LIMIT)),
           isNull(sales.correctsSaleId),
+          isNull(sales.creditsSaleId),
+          notExists(
+            tx
+              .select({ id: reissuedFrom.id })
+              .from(reissuedFrom)
+              .where(eq(reissuedFrom.invoiceSaleId, sales.id)),
+          ),
           notExists(
             tx
               .select({ id: workingOrders.id })
@@ -70,10 +95,16 @@ export async function advancesTakenOff(
       .orderBy(sales.issuedAt, sales.invoiceNumber);
     for (const row of rows)
       if (!takenOff.has(row.advanceId!))
-        takenOff.set(row.advanceId!, {
-          saleId: row.id,
-          invoiceNumber: formatInvoiceNumber(row.code, row.number),
-        });
+        takenOff.set(
+          row.advanceId!,
+          row.reissuedAs === null
+            ? { saleId: row.id, invoiceNumber: formatInvoiceNumber(row.code, row.number) }
+            : {
+                saleId: row.id,
+                invoiceNumber: formatInvoiceNumber(row.fullInvoiceCode!, row.fullInvoiceNumber!),
+                reissuedAs: row.reissuedAs,
+              },
+        );
   }
   return takenOff;
 }
