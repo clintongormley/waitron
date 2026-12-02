@@ -4134,7 +4134,7 @@ describe("till-app: a bill that already holds money", () => {
     expect(ticket.result.invoiceNumber).toBe("F-0007");
   });
 
-  it.each(["still owing", "already paid", "read failed"] as const)(
+  it.each(["still owing", "already paid", "read failed", "presented"] as const)(
     "shows the last payment on Paid when the next bill is %s",
     async (state) => {
       const next = billOf({
@@ -4143,6 +4143,7 @@ describe("till-app: a bill that already holds money", () => {
         billName: "Ana",
         total: "21.90",
         outstanding: "21.90",
+        status: state === "presented" ? "placed" : "open",
       });
       const takeBillPayment = vi
         .fn()
@@ -4192,6 +4193,9 @@ describe("till-app: a bill that already holds money", () => {
       expect(printReceipt).not.toHaveBeenCalled();
       if (state === "read failed") {
         expect(page.getByRole("button", { name: "Pay Bill 2 · Ana" }).query()).toBeNull();
+        expect(text(settlement.shadowRoot!.querySelector('[slot="message"] p'))).toBe(
+          "Could not load the table’s bills.",
+        );
         afterPaid = true;
         await page.getByRole("button", { name: "Retry bills" }).click({ timeout: 2000 });
       }
@@ -4203,6 +4207,10 @@ describe("till-app: a bill that already holds money", () => {
       if (state === "already paid") {
         expect(tableOrder(el).orderId).toBe("wo-4");
         expect(dialog(el)).toBeNull();
+        expect(text(el.shadowRoot!.querySelector('p.error[role="alert"]'))).toBe("");
+      } else if (state === "presented") {
+        expect(tableOrder(el).orderId).toBe("wo-9");
+        expect(el.shadowRoot!.querySelector("till-presented-pay-dialog")?.amount).toBe("21.90");
       } else {
         expect(tableOrder(el).orderId).toBe("wo-9");
         expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("21.90"));
@@ -5375,7 +5383,7 @@ describe("till-app: a partly paid order at the counter", () => {
     expect(warning?.message).toContain(money("125.00"));
   });
 
-  it("sends a retrieved unpaid Counter bill through whole-order Card Pay", async () => {
+  it("pays a retrieved Counter bill on a reader and starts a new sale from Paid", async () => {
     const el = await retrieved({
       listWorkingOrders: vi
         .fn()
@@ -5388,13 +5396,29 @@ describe("till-app: a partly paid order at the counter", () => {
           outstanding: "120.00",
         }),
       ),
-      pay: vi.fn().mockResolvedValue({ outcome: "captured", ticket: invoiceOf("120.00") }),
+      pay: vi.fn().mockResolvedValue({
+        outcome: "captured",
+        ticket: {
+          ...invoiceOf("120.00"),
+          payment: paymentOf({
+            applied: "120.00",
+            method: "card",
+            entry: "reader",
+            tendered: null,
+            change: null,
+          }),
+        },
+      }),
     });
     emit(counter(el), "collect-card", {});
     await flush(el);
     expect(api.pay).toHaveBeenCalledOnce();
     expect(api.pay).toHaveBeenCalledWith(expect.objectContaining({ id: "wo-1" }));
     expect(api.takeBillPayment).not.toHaveBeenCalled();
+    await page.getByRole("button", { name: "New sale", exact: true }).click({ timeout: 2000 });
+    await flush(el);
+    expect(counter(el).store.id).not.toBe("wo-1");
+    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
   });
 
   it("warns when a counter whole-card slip fails without charging again", async () => {

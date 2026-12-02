@@ -836,6 +836,11 @@ export class TillTicketView extends LitElement {
       : nothing;
   }
 
+  protected get receiptNeedsHandover(): boolean {
+    const receipt = this.originalReceiptPrint;
+    return deliversAsFullInvoice(this.result) && receipt?.status === "done" && !receipt.handover;
+  }
+
   protected renderOriginalDelivery({ includeRetry = false, showPrintReprint = false } = {}) {
     const attempt = this.deliveries?.current;
     const notQueued = this.originalReceiptPrint?.status === "not_queued";
@@ -915,9 +920,7 @@ export class TillTicketView extends LitElement {
               }
               ${this.renderDelivery()}
               ${
-                deliversAsFullInvoice(this.result) &&
-                this.originalReceiptPrint?.status === "done" &&
-                !this.originalReceiptPrint.handover
+                this.receiptNeedsHandover
                   ? html`<wt-button
                       variant="primary"
                       data-test="confirm-handover"

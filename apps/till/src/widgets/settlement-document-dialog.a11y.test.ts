@@ -186,3 +186,27 @@ for (const language of ["en-GB", "es-ES"])
         expect(el.shadowRoot!.querySelector(`[data-settlement-closing="${state}"]`)).not.toBeNull();
         await expectNoA11yViolations(host);
       });
+
+for (const theme of ["light", "dark"] as const)
+  it(`Paid and its delivery screen are accessible in ${theme}`, async () => {
+    setLocale("en-GB");
+    const { host } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        result: { ...invoiceOf("30.00"), invoiceType: "F2" },
+        paid: { amount: "30.00", method: "cash", change: "10.00", tip: "0.00" },
+        table: "Table 4",
+        bill: "Bill 1",
+        canPrintReceipt: true,
+        originalReceiptPrint: { status: "failed", jobId: "job-1", canRetry: true },
+      },
+      theme,
+    );
+    await expectNoA11yViolations(host);
+    await page.getByRole("button", { name: "Receipt could not print" }).click({ timeout: 2000 });
+    await expectNoA11yViolations(host);
+    await userEvent.keyboard("{Escape}");
+    await expect
+      .element(page.getByRole("button", { name: "Receipt could not print" }), { timeout: 2000 })
+      .toBeVisible();
+  });

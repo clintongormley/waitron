@@ -313,7 +313,8 @@ import "./widgets/attendance-day-dialog.js";
 import "./screens/till-counter-screen.js";
 import "./screens/till-ticket-view.js";
 import "./widgets/settlement-document-dialog.js";
-import { nextPaidBill, owesPayment, paidPayment } from "./state/paid-payment.js";
+import { paidPayment } from "./state/paid-payment.js";
+import { settlementFlow, settlementForTicket } from "./state/paid-settlement.js";
 import "./screens/till-refund-acknowledgment.js";
 import "./screens/till-schedule-screen.js";
 import "./screens/till-floor-screen.js";
@@ -494,7 +495,6 @@ import {
 } from "./state/table-pay-quote.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
 import {
-  billAfterDocument,
   billAfterItems,
   billNoticeText,
   creditedNotice,
@@ -2754,8 +2754,37 @@ export class TillApp extends LitElement {
   @state() private billPaying: BillPaying | null = null;
   @state() private deferredClosing: DeferredClosing | null = null;
   #deferredCloses = 0;
-  @state() private settlementBills: "loading" | "ready" | "failed" = "loading";
   @state() private settlementDocument: SettlementDocument | null = null;
+  readonly #settlement = settlementFlow(this, {
+    shown: () => this.settlementDocument,
+    ticketId: () => this.ticketWorkingOrderId,
+    billId: () => this.activeTabId,
+    visit: () => this.#orderVisit,
+    bills: () => this.partyBills,
+    tableTitle: () => this.#activeTableTitle(),
+    readNumber: () => this.#partyBillsRead,
+    invalidateAmountRead: () => this.#amountsReread++,
+    readBills: (follow, passive, retain) =>
+      this.#loadPartyBills(undefined, follow, passive, false, retain),
+    readLines: () => this.#loadTabLines(),
+    readBalance: () => this.#loadBillBalance(),
+    rereadAmounts: (bill, visit, withLines) =>
+      this.#rereadAmounts(bill, visit, undefined, withLines),
+    switchTo: (bill) => this.#switchToBill(bill),
+    showCredited: (bill) => this.#showCredited(bill),
+    error: () => this.errorKey,
+    setError: (error) => (this.errorKey = error),
+    hasOwnEditWaiting: () => this.#draftSync?.ownEditWaiting === true,
+    askForOwedReceipt: () => void this.#askForOwedReceipt(),
+    clearDocument: () => (this.settlementDocument = null),
+    clearTicket: () => {
+      this.#receiptPrintVisit++;
+      this.ticketWorkingOrderId = undefined;
+      this.invoiceEmailOpen = false;
+    },
+    newSale: () => this.#onNewSale(),
+    replaceBasket: (proceed) => this.#replaceBasket(proceed),
+  });
   @state() private slipRequest?: {
     paymentId: string;
     state: NonNullable<PaymentSlipAction["state"]>;
@@ -6166,12 +6195,7 @@ export class TillApp extends LitElement {
       this.result = result;
       if (this.#store.id === id && basketVisit === this.#store.loadGeneration)
         this.#commitBasket(payload);
-      this.#showTicket(id, true, {
-        surface: "counter",
-        cashChange: result.tender.method === "cash" ? result.tender.change : null,
-        paid: result.payment && paidPayment(result.payment),
-        slipPaymentId: result.slipPaymentId,
-      });
+      this.#showTicket(id, true, settlementForTicket("counter", result));
       if (result.slipPrintFailed) this.errorKey = "payment_slip.capture_failed";
       paid = true;
     } catch (error) {
@@ -6419,12 +6443,14 @@ export class TillApp extends LitElement {
         this.result = out.ticket;
         if (this.#store.id === id && basketVisit === this.#store.loadGeneration)
           this.#commitBasket(payload);
-        this.#showTicket(id, true, {
-          surface: "counter",
-          cashChange: null,
-          paid: out.ticket.payment && paidPayment(out.ticket.payment, readerName),
-          slipPaymentId: readerMakesSlip ? undefined : out.ticket.slipPaymentId,
-        });
+        this.#showTicket(
+          id,
+          true,
+          settlementForTicket("counter", out.ticket, {
+            name: readerName,
+            printsSlip: readerMakesSlip,
+          }),
+        );
         paid = true;
       } else {
         if (
@@ -7790,12 +7816,7 @@ export class TillApp extends LitElement {
       this.#saleSendEnded(id);
       if (session !== this.#operatorSession) return;
       this.result = result;
-      this.#showTicket(id, true, {
-        surface: "counter",
-        cashChange: result.tender.method === "cash" ? result.tender.change : null,
-        paid: result.payment && paidPayment(result.payment),
-        slipPaymentId: result.slipPaymentId,
-      });
+      this.#showTicket(id, true, settlementForTicket("counter", result));
       if (result.slipPrintFailed) this.errorKey = "payment_slip.capture_failed";
       collected = true;
     } catch (error) {
@@ -8477,12 +8498,7 @@ export class TillApp extends LitElement {
       this.shadowRoot!.querySelector("till-find-bill-dialog")?.closeSaved();
       this.result = result;
       this.findingBill = false;
-      this.#showTicket(workingOrderId, !payment.invoiced, {
-        surface: "counter",
-        cashChange: result.tender.method === "cash" ? result.tender.change : null,
-        paid: result.payment && paidPayment(result.payment),
-        slipPaymentId: result.slipPaymentId,
-      });
+      this.#showTicket(workingOrderId, !payment.invoiced, settlementForTicket("counter", result));
       if (result.slipPrintFailed) this.errorKey = "payment_slip.capture_failed";
       collected = true;
     } catch (error) {
@@ -13598,7 +13614,7 @@ export class TillApp extends LitElement {
     retainOnFailure = background,
   ): Promise<ReadBills> {
     const party = this.orderParty;
-    const paid = this.settlementDocument?.paid;
+    const settlement = this.settlementDocument;
     if (background && this.#ownBillsChanges > 0)
       return {
         read: -1,
@@ -13625,7 +13641,7 @@ export class TillApp extends LitElement {
       if (read === this.#partyBillsRead) {
         const before = this.partyBills;
         this.partyBills = bills;
-        if (paid != null && this.settlementDocument?.paid === paid) this.settlementBills = "ready";
+        this.#settlement.billsRead(settlement, "ready");
         if (this.activeTabId !== undefined) this.#refreshOpenPayLines(this.activeTabId);
         this.#followSplitBills(bills);
         this.#syncDraftBillStatus();
@@ -13639,8 +13655,7 @@ export class TillApp extends LitElement {
       }
       return answer;
     } catch {
-      if (paid != null && this.settlementDocument?.paid === paid && read === this.#partyBillsRead)
-        this.settlementBills = "failed";
+      if (read === this.#partyBillsRead) this.#settlement.billsRead(settlement, "failed");
       if (
         read === this.#partyBillsRead &&
         !retainOnFailure &&
@@ -21101,12 +21116,7 @@ export class TillApp extends LitElement {
       )
         return false;
       this.result = result;
-      this.#showTicket(id, !payment.invoiced, {
-        surface: "table",
-        cashChange: result.tender.method === "cash" ? result.tender.change : null,
-        paid: result.payment && paidPayment(result.payment),
-        slipPaymentId: result.slipPaymentId,
-      });
+      this.#showTicket(id, !payment.invoiced, settlementForTicket("table", result));
       if (result.slipPrintFailed) this.errorKey = "payment_slip.capture_failed";
       paid = true;
     } catch (error) {
@@ -21354,12 +21364,14 @@ export class TillApp extends LitElement {
       if (out.outcome === "captured") {
         this.#closePresented(id);
         this.result = out.ticket;
-        this.#showTicket(billId, bill.receiptAvailable !== true, {
-          surface: "table",
-          cashChange: null,
-          paid: out.ticket.payment && paidPayment(out.ticket.payment, readerName),
-          slipPaymentId: readerMakesSlip ? undefined : out.ticket.slipPaymentId,
-        });
+        this.#showTicket(
+          billId,
+          bill.receiptAvailable !== true,
+          settlementForTicket("table", out.ticket, {
+            name: readerName,
+            printsSlip: readerMakesSlip,
+          }),
+        );
         return;
       }
       this.#showPresentedRefusal(
@@ -22663,7 +22675,6 @@ export class TillApp extends LitElement {
     this.#closeBillPaying();
     this.#releaseFoundCounterBill(open);
     this.result = invoice;
-    // A counter order is no bill of the party a handheld may still hold.
     this.#showTicket(paidOn ?? open.billId, open.printed !== true, {
       surface: open.surface,
       cashChange: payment.change,
@@ -23231,7 +23242,6 @@ export class TillApp extends LitElement {
     this.originalReceiptAvailable = invoiceIssuedNow;
     if (settlement !== null) {
       this.settlementDocument = settlement;
-      // A full-invoice sale's window starts on Full invoice and asks for the invoice printers itself.
       if (this.result?.invoiceType !== "F1") void this.#readInvoicePrinters("receipt");
     } else {
       this.#navigation.pushDrill({ kind: "ticket" });
@@ -23242,88 +23252,7 @@ export class TillApp extends LitElement {
       settlement?.surface === "table" &&
       (settlement.paid != null || (this.handheldMode && this.result?.invoiceType !== "F1"))
     )
-      void this.#readSettlementBills();
-  }
-
-  async #readSettlementBills(): Promise<void> {
-    this.#amountsReread++;
-    this.settlementBills = "loading";
-    const settlement = this.settlementDocument;
-    const { read, bills, setAside } = await this.#loadPartyBills(undefined, true, true);
-    if (settlement !== this.settlementDocument) return;
-    if (setAside && this.settlementBills === "loading") this.settlementBills = "failed";
-    if (bills !== null && read === this.#partyBillsRead && this.errorKey === "table.reread_failed")
-      this.errorKey = undefined;
-  }
-
-  #closeSettlement(next?: string): void {
-    const settlement = this.settlementDocument;
-    if (settlement === null) return;
-    const close = () => {
-      if (this.settlementDocument !== settlement) return;
-      void this.#askForOwedReceipt();
-      if (settlement.surface === "table" && next === undefined) void this.#onBackToTable();
-      else {
-        this.settlementDocument = null;
-        if (next === undefined && !settlement.keepsBasket) this.#onNewSale();
-      }
-      this.#receiptPrintVisit++;
-      this.ticketWorkingOrderId = undefined;
-      this.invoiceEmailOpen = false;
-      if (next !== undefined) void this.#payAfterSettlement(next);
-    };
-    if (settlement.surface === "table" || settlement.keepsBasket) close();
-    else this.#replaceBasket(close);
-  }
-
-  async #payAfterSettlement(next: string): Promise<void> {
-    const visit = this.#orderVisit;
-    const current = () => visit === this.#orderVisit;
-    const { bills, read } = await this.#loadPartyBills(undefined, false, false, false, true);
-    if (!current()) return;
-    if (
-      read !== this.#partyBillsRead ||
-      !bills?.some((bill) => bill.workingOrderId === next && owesPayment(bill))
-    ) {
-      this.errorKey = "table.reread_failed";
-      return;
-    }
-    if (!(await this.#switchToBill(next)) || this.activeTabId !== next) return;
-    const [lines, balance] = await Promise.all([this.#loadTabLines(), this.#loadBillBalance()]);
-    if (!current() || this.activeTabId !== next) return;
-    if (lines && balance) await this.#openBillPaying("whole", this.#payLinesOnScreen());
-    else this.errorKey = "table.reread_failed";
-  }
-
-  #otherBillsToPay(): PartyBill[] {
-    const paid = this.partyBills.find((bill) => bill.workingOrderId === this.ticketWorkingOrderId);
-    if (paid === undefined) return [];
-    return shownBills(this.partyBills).filter((bill) => bill !== paid && stillToPay(bill));
-  }
-
-  /** Move to the next bill before reading its balance, and read its lines beside the floor. */
-  async #onBackToTable(): Promise<void> {
-    if (this.settlementDocument?.surface !== "table") return;
-    const { returnTo } = this.settlementDocument;
-    this.settlementDocument = null;
-    const next = billAfterDocument(returnTo, this.activeTabId, this.#otherBillsToPay());
-    const visit = this.#orderVisit;
-    if (
-      !this.#draftSync?.ownEditWaiting ||
-      typeof this.errorKey !== "object" ||
-      !("code" in this.errorKey) ||
-      this.errorKey.code !== "bill.paid"
-    )
-      this.errorKey = undefined;
-    const moved = next !== undefined && (await this.#switchToBill(next));
-    if (this.activeTabId === undefined) await this.#loadPartyBills();
-    else if (moved)
-      await Promise.all([
-        this.#loadTabLines(),
-        this.#rereadAmounts(this.activeTabId, visit, undefined, false),
-      ]);
-    else await this.#rereadAmounts(this.activeTabId, visit);
-    if (moved) this.#showCredited(next);
+      void this.#settlement.readBills();
   }
 
   #onBackToCounter(): void {
@@ -24319,15 +24248,7 @@ export class TillApp extends LitElement {
   }
 
   override render() {
-    const settlement = this.settlementDocument;
-    const nextPaid =
-      this.settlementBills === "ready" && settlement?.surface === "table"
-        ? nextPaidBill(this.partyBills, this.ticketWorkingOrderId, settlement.returnTo)
-        : undefined;
-    const settlementTable = settlement?.surface === "table" ? this.#activeTableTitle() : "";
-    const paidBill = this.partyBills.find(
-      (bill) => bill.workingOrderId === this.ticketWorkingOrderId,
-    );
+    const paid = this.#settlement.view();
     const signingIn = this.signInReadView !== undefined;
     const openingScreen = signingIn ? this.#navigation.requestedTab() : undefined;
     const shellFormFactor = this.#inShell() || signingIn ? this.formFactor : undefined;
@@ -24866,13 +24787,13 @@ export class TillApp extends LitElement {
                 .simulatedCardPayment=${this.result?.simulatedCardPayment === true}
                 .result=${this.result!}
                 .cashChange=${this.settlementDocument.cashChange}
-                .paid=${settlement?.paid ?? null}
-                .bill=${paidBill === undefined ? "" : billLabel(paidBill)}
+                .paid=${this.settlementDocument.paid ?? null}
+                .bill=${paid.bill}
                 .panelInset=${this.#payOrderPanePlacement({ surface: this.settlementDocument.surface, billId: this.activeTabId ?? this.ticketWorkingOrderId ?? "" }).start}
-                .table=${settlementTable}
-                .newSale=${settlement?.surface === "counter" && !settlement.keepsBasket}
-                .next=${nextPaid}
-                .retryBills=${settlement?.surface === "table" && this.settlementBills === "failed" ? () => void this.#readSettlementBills() : undefined}
+                .table=${paid.table}
+                .newSale=${this.settlementDocument.surface === "counter" && !this.settlementDocument.keepsBasket}
+                .next=${paid.next}
+                .retryBills=${paid.retry}
                 .paymentSlip=${this.#paymentSlip(this.ticketWorkingOrderId, this.settlementDocument.slipPaymentId)}
                 .canOpenDrawer=${this.#mayOpenDrawer}
                 .invoiceLocale=${this.invoiceLocale}
@@ -24899,7 +24820,7 @@ export class TillApp extends LitElement {
                 @invoice-printer-open=${(event: CustomEvent<{ role: "receipt" | "invoice" }>) => void this.#readInvoicePrinters(event.detail.role)}
                 @equipment-change=${this.#onInvoiceEquipmentChange}
                 @invoice-printer-retry=${this.#onInvoicePrinterRetry}
-                @settlement-close=${(event: CustomEvent<string | null>) => this.#closeSettlement(event.detail ?? undefined)}
+                @settlement-close=${(event: CustomEvent<string | null>) => this.#settlement.close(event.detail ?? null)}
               ></till-settlement-document-dialog>`
         }
         ${this.movingStation === null ? nothing : this.#renderMoveStationDialog(this.movingStation)}

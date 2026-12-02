@@ -188,10 +188,11 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       (attempt) => attempt.designation === "original" && attempt.status === "sent",
     );
     const receipt = this.originalReceiptPrint;
+    const invoice = this.result.invoiceType === "F1";
     const printed = (printer?: string) =>
       printer === undefined
-        ? t("paid.receipt_printed_unnamed")
-        : fill(t("paid.receipt_printed"), { printer });
+        ? t(invoice ? "paid.invoice_printed_unnamed" : "paid.receipt_printed_unnamed")
+        : fill(t(invoice ? "paid.invoice_printed" : "paid.receipt_printed"), { printer });
     if (original !== undefined)
       return deliveryWords(original, false) ?? printed(original.printerName);
     if (receipt?.status === "done") return printed(receipt.printerName);
@@ -203,7 +204,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       return t("paid.receipt_printing");
     if (receipt?.status === "failed") return t("paid.receipt_failed");
     if (this.originalReceiptReadFailed || this.deliveriesReadFailed)
-      return t("invoice.delivery_read_failed");
+      return t(
+        this.autoRefreshDelivery ? "invoice.delivery_rechecking" : "paid.delivery_read_failed",
+      );
     if (this.originalReceiptBusy || this.invoicePrinterLoading) return t("paid.delivery_loading");
     const closing = this.#closingState();
     if (closing === "no-printer") return t("paid.receipt_no_printer");
@@ -225,7 +228,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     return html`<div slot="receipt" class="paid-receipt">
       ${this.#practiceNotice()}
       ${
-        this.canPrintReceipt
+        this.canPrintReceipt || this.receiptNeedsHandover
           ? html`<wt-button
               variant="ghost"
               data-paid-delivery
@@ -271,6 +274,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   #paid(payment: PaidPayment) {
     const money = (amount: string) => formatMoney(amount, currentLocale());
     const heading = t("paid.title");
+    if (this.paidDelivery) return this.#deliveryScreen(heading);
     const next = this.next;
     const back =
       this.table !== ""
@@ -334,14 +338,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           this.retryBills === undefined
             ? nothing
             : html`<div slot="message">
-                <p role="alert">${t("table.reread_failed")}</p>
+                <p role="alert">${t("paid.bills_read_failed")}</p>
                 <wt-button variant="ghost" @click=${this.retryBills}
                   >${t("paid.retry_bills")}</wt-button
                 >
               </div>`
         }
       </till-paid-screen>
-      ${this.paidDelivery ? this.#deliveryScreen(heading) : nothing}
     </wt-dialog>`;
   }
 
