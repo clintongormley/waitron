@@ -1,5 +1,9 @@
 # A bill that has been paid more than it comes to
 
+> **2 December 2026:** parts of this design are replaced by
+> [Overpaid bills, made simpler](2026-12-02-overpaid-bills-simpler-design.md), which the owner
+> approved that day. Its section 11 lists which parts.
+
 Status: design approved by the owner, 24 November 2026 at 23:2x in the watcher's window: "yes build it,
 and make the cash back an assignable permission". The owner was shown the watcher's summaries of both drafts and five of the seven pictures, not this
 text whole; what the summaries did not name is the writer's, for the owner to overrule.
