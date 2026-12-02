@@ -227,16 +227,17 @@ export interface Plan {
   /** What the subject cost before it: on the whole bill or a set menu, its shown total without the discount it
    * replaces. */
   before: Decimal;
-  /** What a comp or discount held on the bill is given on; null on a dish, an extra or a cancel. */
+  /** What a comp or discount held on the bill is given on; null on a cancel and on one giving an
+   * ended discount again on a dish or an extra. */
   held: HeldTarget | null;
   /** A held discount as the held discounts' working-out gives it; null when `held` is, and on a
-   * dish. */
+   * dish or an extra. */
   asked: AskedDiscount | null;
   /** A dish's held discount as holding it works out, which `reduction` and `approval` count, with
-   * what the save held for it (`given`). Null for anything but a discount held on a dish; where the
-   * dish is no till row and only part of its line is taken, on a bill that holds no discount and no
-   * set menu, so its own lines show what it takes; and where it had to be given to be worked out
-   * and there was no `cfg` to write with (`floorUntried`). */
+   * what the save held for it (`given`). Null for anything but a discount held on a dish or an
+   * extra; where the dish is no till row and only part of its line is taken, on a bill that holds
+   * no discount and no set menu, so its own lines show what it takes; and where it had to be given
+   * to be worked out and there was no `cfg` to write with (`floorUntried`). */
   dish: HeldDishFigures | null;
   stage: AdjustmentStage | null;
   /** Covers `pastLimits` too: one PIN approves both. */

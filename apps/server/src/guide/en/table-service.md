@@ -14,10 +14,10 @@ amount or reason.
 A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill, a
 set menu's shows under the set menu in **Bill**, and a dish's Free, 10% or 2.00 off shows under the
 dish. Free or a percentage off a dish also covers extras added to it later. An extra's Free or
-discount shows under the extra and goes when the extra goes. To take a discount off, choose
-**Remove** beside it before the bill is paid or printed. A dish that is free or has a discount of its
-own leaves its set menu and is charged at its own price; it rejoins the set menu when you remove the
-discount. On a Counter order
+discount shows under the extra, or under its dish, followed by the extra's name. To take a
+discount off, choose **Remove** beside it before the bill is paid or printed. A dish that is free or
+has a discount of its own leaves its set menu, and the discount comes off its own price; it rejoins
+the set menu when you remove the discount. On a Counter order
 sent before payment, you can remove it until the guest pays. If removing a discount, or giving a
 different one in its place, would take another discount past its reason's limit or the bill's
 discount limit, ask someone with **Approve discounts** to enter their PIN.

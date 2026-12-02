@@ -541,7 +541,7 @@ lines) reads the preview's `billTotal`, `reduction` and `needsApproval` (`:372-3
 also read by `state/split-selection.ts:101-114`, `state/portion-groups.ts:60-70`,
 `till-app.ts:8790` and `:17323`. `discountNotices` is declared and never read
 (`api/floor-api.ts:137`, `api/orders-api.ts:161`). 6b, 6c and 9 change these; the split and portion
-readers keep reading written records, which open bills no longer hold after 7d.
+readers keep reading written records, which open bills no longer hold after 8.
 
 ---
 

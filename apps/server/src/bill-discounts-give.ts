@@ -76,8 +76,8 @@ export type HeldTarget =
   | (Extract<AskedTarget, { kind: "line" }> & { name: string; extra: boolean });
 
 /** What `ask` holds its comp or discount on; null for a cancel, and for one giving an ended
- * discount again, which is written onto its lines. A till row of portions is named by its first
- * dish or extra. */
+ * discount again on a dish or an extra, which is written onto its lines. A till row of portions is
+ * named by its first dish or extra. */
 export async function heldTargetOf(
   tx: Transaction,
   ask: Pick<AdjustmentAsk, "orderId" | "lineId" | "lineIds" | "action" | "reapplies">,
@@ -530,9 +530,9 @@ export async function replacingDishTotal(
 }
 
 /**
- * Holds the comp or discount `plan` judged on `target`, the whole bill, a set menu or a dish, as a
- * row of its own, the lines left at their prices, first deleting what it replaces in the same
- * transaction. A dish is first released from its set menu or has its part split off, as
+ * Holds the comp or discount `plan` judged on `target`, the whole bill, a set menu, or a dish or an
+ * extra, as a row of its own, the lines left at their prices, first deleting what it replaces in the
+ * same transaction. A dish is first released from its set menu or has its part split off, as
  * {@link heldDishLines} says, and the bill's set menus are worked out again around it; `before` is
  * the bill's total before, for the simplified-invoice limit a released dish can raise it past. The
  * plan has already refused an amount its target cannot take (`refuseExceedingAmount`, or the
