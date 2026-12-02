@@ -287,6 +287,30 @@ describe("under a dish", () => {
     });
   });
 
+  it("labels a dish's held Free Gratis in Spanish, and one on an extra its row shows as words Gratis · the extra", async () => {
+    setLocale("es");
+    const free = { origin: "given", action: "comp", percentBp: null, amount: null } as const;
+    const rows = await drawn(
+      discountsUnder(
+        view(
+          [
+            { ...burgerShare, ...free, id: "d-burger", takes: "12.00" },
+            { ...burgerShare, ...free, id: "d-olives", target: { kind: "line", lineId: "olives" } },
+          ],
+          { nameOf: (lineId) => ({ burger: "Burger", olives: "Olives" })[lineId] },
+        ),
+        ["burger", "olives"],
+        true,
+        ["olives"],
+      ),
+    );
+
+    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
+      "Gratis",
+      "Gratis · Olives",
+    ]);
+  });
+
   it("marks a dish's own discount bigger than the dish with the dish's words, keeping its label", async () => {
     const [row] = await drawn(
       discountsUnder(

@@ -1362,6 +1362,7 @@ describe("A803 monetary comparison: a whole-bill discount over registered portio
     await withTransaction(db, async (tx) => {
       const { bill, portions } = await bills(tx, [many(ids.drink, 3)]);
       await adjust(tx, bill, "comp", portions[1]!.lineId);
+      await crystalliseBillDiscounts(tx, cfg, bill, { asked: true });
 
       expect(await pricesByOrdinal(tx, portions)).toEqual([333, 0, 333]);
     });

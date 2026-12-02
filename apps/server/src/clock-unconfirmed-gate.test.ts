@@ -284,6 +284,7 @@ function moneyState() {
     refunds: rowCount("refunds", sql`sale_id is not null`),
     providerRefunds: rowCount("payment_refunds"),
     adjustments: rowCount("adjustments"),
+    heldDiscounts: rowCount("bill_discounts"),
     departures: rowCount("unpaid_departures"),
     deferredClosures: rowCount("deferred_closures"),
     holdOutcomes: rowCount("payments", sql`hold_outcome is not null`),
@@ -849,7 +850,8 @@ describe("the till's money routes behind the start clock gate", () => {
     expect(reduced.status).toBe(200);
     expect(reduced.json.invoice).toBeUndefined();
     expect(moneyState()).toMatchObject({
-      adjustments: before.adjustments + 1,
+      adjustments: before.adjustments,
+      heldDiscounts: before.heldDiscounts + 1,
       records: before.records,
       sales: before.sales,
       tenders: before.tenders,

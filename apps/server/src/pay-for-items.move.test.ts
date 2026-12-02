@@ -14,6 +14,7 @@ import { createExtraList, createProduct, writeProductModifiers } from "@waitron/
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { centsToDecimal } from "@waitron/shared";
 import { applyAdjustment } from "./adjustments-apply.js";
+import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { readBillEditState } from "./bill-editing.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
@@ -366,6 +367,7 @@ describe("A1515 pay for items: moving the chosen items to a new bill", () => {
         },
         v.cfg.locale,
       );
+      await crystalliseBillDiscounts(tx, v.cfg, billId, { asked: true });
     });
     const comped = await v.db
       .select()

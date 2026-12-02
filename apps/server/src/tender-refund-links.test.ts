@@ -25,6 +25,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import { setRoutingCell } from "@waitron/venue-service";
 import { applyAdjustment } from "./adjustments-apply.js";
+import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import { recordAttendanceFact } from "./attendance-capture.js";
 import { readBillEditState } from "./bill-editing.js";
 import { createStation } from "./kitchen.js";
@@ -373,6 +374,7 @@ describe("a refund names the cancels it pays back", () => {
           },
           venue.cfg.locale,
         );
+        await crystalliseBillDiscounts(tx, venue.cfg, b.billId, { asked: true });
         const [row] = await tx
           .select({ id: adjustments.id })
           .from(adjustments)

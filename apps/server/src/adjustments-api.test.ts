@@ -467,6 +467,7 @@ describe("approval through the route (plan D6)", () => {
       { cookie: venue.cookie.staff },
     );
     expect(applied.status).toBe(200);
+    await crystallised(venue, billId);
     expect((await recordedOn(billId))[0]).toMatchObject({
       requestedBy: venue.staffId,
       approvedBy: venue.managerId,
@@ -1245,7 +1246,7 @@ describe("the route's own rules", () => {
 
     expect(answer.status).toBe(200);
     expect(answer.json).toEqual({
-      adjustmentIds: [expect.any(String)],
+      adjustmentIds: [],
       revision: revision + 1,
       party: null,
       invoice: expect.objectContaining({ total: "0.00", tender: { method: "unpaid" } }),
@@ -1253,7 +1254,8 @@ describe("the route's own rules", () => {
     expect(await recordedOn(orderId)).toMatchObject([
       { action: "comp", lineId: rows[0]!.id, reduction: 1200 },
     ]);
-    expect(await revisionOf(orderId)).toBe(revision + 1);
+    // The invoice writes the held Free onto the line after the answer's revision was read.
+    expect(await revisionOf(orderId)).toBe(revision + 2);
     expect((await rowsOf(venue, orderId)).map((row) => [row.name, row.lineTotal])).toEqual([
       ["Burger", "0.00"],
     ]);
@@ -1533,6 +1535,7 @@ describe("what the till reads", () => {
     const [burger, steak] = [await todayLine(venue, billId, 1), await todayLine(venue, billId, 2)];
     expect((await post(billId, { ...burger, action: "comp" })).status).toBe(200);
     expect((await post(billId, { ...steak, action: "comp", quantity: "1" })).status).toBe(200);
+    await crystallised(venue, billId);
 
     const answer = await send(
       venue.app,
@@ -1552,8 +1555,8 @@ describe("what the till reads", () => {
     }));
     expect(lines).toEqual([
       { name: "Burger", unitPriceGross: "0.00", listUnitPriceGross: "12.00" },
-      // The part of the Steak not comped kept its price, and still names the price it had.
-      { name: "Steak", unitPriceGross: "25.00", listUnitPriceGross: "25.00" },
+      // The part of the Steak not comped was split off unadjusted, so it names no earlier price.
+      { name: "Steak", unitPriceGross: "25.00" },
       // Each steak is its own portion line (A803), so the comped one stays before the Bread.
       { name: "Steak", unitPriceGross: "0.00", listUnitPriceGross: "25.00" },
       { name: "Bread", unitPriceGross: "2.50" },

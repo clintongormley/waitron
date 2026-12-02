@@ -1240,7 +1240,7 @@ describe("A803 portions: part of a row, and a row's extras", () => {
   const olivesOf = async (billId: string) =>
     (await rowsOf(venue, billId)).filter((row) => row.name === "Olives").map((row) => row.id);
 
-  it("A803 portions: the olives of a row of two pizzas, named together, are discounted as one olives line", async () => {
+  it("A803 portions: the olives of a row of two pizzas, named together, are refused an amount they cannot take whole, which one olives line takes a cent an olive (a stated difference)", async () => {
     const lines = [{ name: "Pizza", quantity: "2", olives: 2 }, bread];
     const grouped = await groupedBill(lines);
     const portions = await portionsBill(lines);
@@ -1249,14 +1249,18 @@ describe("A803 portions: part of a row, and a row's extras", () => {
     expect(members).toHaveLength(2);
     const ask = { action: "discount_amount", amount: "0.03" } as const;
     await adjust(grouped.billId, { ...ask, lineId: line! });
-    await adjust(portions.billId, { ...ask, lineId: members[1]!, lineIds: members });
+    await crystallised(venue, grouped.billId);
 
     const today = await outcomeOf(grouped.billId);
     // Today's olives line takes a whole cent off each olive.
     expect(today.record).toMatchObject({ reduction: 4, lineQuantity: 4000 });
-    const rows = await outcomeOf(portions.billId);
-    expectSameMoney(today, rows);
-    expect(await recordedOn(portions.billId)).toMatchObject([{ lineId: members[0] }]);
+    // Shared over the two olives lines, 0.02 and 0.01, the second cannot come off two olives whole.
+    await refusedWith(
+      portions.billId,
+      { ...ask, lineId: members[1]!, lineIds: members },
+      "adjustment.exceeds_amount",
+      { requested: "0.03", available: "0.02" },
+    );
   });
 
   it("A803 portions: part of a row takes the last portion not already cancelled", async () => {
@@ -2204,7 +2208,7 @@ describe("A803 portions: a row's approval verdicts are one line's", () => {
     });
   });
 
-  it("A803 portions: a row of unserved portions beside a served one records stage fired, where today's partly served line records served, and a comp on it gets one line's verdict", async () => {
+  it("A803 portions: a row of unserved portions beside a served one records stage fired, as does today's partly served line once its unserved part is split off, and a comp on it gets one line's verdict", async () => {
     const grouped = await groupedBill(burgers("3"));
     const portions = await portionsBill(burgers("3"));
     const [line] = await dishesNamed(grouped.billId, "Burger");
@@ -2218,7 +2222,8 @@ describe("A803 portions: a row's approval verdicts are one line's", () => {
     await adjust(grouped.billId, { ...comp, lineId: line!, quantity: "2" });
     await adjust(portions.billId, { ...comp, ...rowOf(row.slice(1)) });
 
-    expect((await recordedOn(grouped.billId)).map((record) => record.stage)).toEqual(["served"]);
+    // The record names the two unserved Burgers split off for the comp, not the line before it.
+    expect((await recordedOn(grouped.billId)).map((record) => record.stage)).toEqual(["fired"]);
     expect((await recordedOn(portions.billId)).map((record) => record.stage)).toEqual(["fired"]);
   });
 });
@@ -2491,7 +2496,7 @@ describe("A803 portions: a copy of a portion keeps the lines its discounts cover
 
   const pizza: RoundLine[] = [{ name: "Pizza", quantity: "1", olives: 1 }, bread];
 
-  it("A803 portions: 50% off an unsent pizza's olive, the pizza raised to two by an edit: 50% off the copy's olive goes through, as on today's widened olives line, the pizza staying above its floor", async () => {
+  it("A803 portions: 50% off an unsent pizza's olive, the pizza raised to two by an edit: the copy's olive takes none of it, and 50% off it goes through, as on today's widened olives line, the pizza staying above its floor", async () => {
     const grouped = await unsentBill(pizza, false);
     const portions = await unsentBill(pizza, true);
     const [olive] = await olivesOf(grouped.billId);
@@ -2508,9 +2513,8 @@ describe("A803 portions: a copy of a portion keeps the lines its discounts cover
     const today = await asked(grouped.billId, crew({ lineId: olive! }));
     expect(today).toBeNull();
     expect(await asked(portions.billId, crew({ lineId: copyOlive! }))).toEqual(today);
-    expect(await takenOn(portions.billId, true)).toEqual([
-      ["Olives 0.75 off 0.75 of 1.000", "Olives 0.75 off 0.75 of 1.000"],
-    ]);
+    // Units added to a dish holding a discount go on a line of their own (PR 5), extras included.
+    expect(await takenOn(portions.billId, true)).toEqual([["Olives 0.75 off 0.75 of 1.000"]]);
   });
 
   it("A803 portions: 50% off an unsent burger, raised to two by an edit, adds a burger at a fresh price that takes 50% off without asking, as today's separately priced line does", async () => {

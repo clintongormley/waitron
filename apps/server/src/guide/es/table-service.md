@@ -13,11 +13,12 @@ junto al selector de cuentas. Elige **Revisar descuento** para ver el importe an
 Usa la flecha para volver y cambiar el importe o el motivo.
 
 Un descuento en toda la cuenta aparece en su propia línea, en **Descuentos**, al pie de la cuenta,
-el de un menú aparece bajo el menú en **Cuenta**, y el 10 % o los 2,00 de descuento de un plato
-aparecen bajo el plato. Un porcentaje en un plato cubre también los extras que se le añadan después.
+el de un menú aparece bajo el menú en **Cuenta**, y el Gratis, el 10 % o los 2,00 de descuento de
+un plato aparecen bajo el plato. Gratis o un porcentaje en un plato cubren también los extras que se
+le añadan después. El Gratis o el descuento de un extra aparece bajo el extra y se va con él.
 Para quitar un descuento, pulsa **Quitar** junto a él antes de cobrar o imprimir la cuenta. Un plato
-con descuento propio sale de su menú y se cobra a su precio; vuelve al menú cuando quitas el
-descuento.
+gratis o con descuento propio sale de su menú y se cobra a su precio; vuelve al menú cuando quitas
+el descuento.
 En un pedido del mostrador enviado antes de cobrar, puedes quitarlo hasta que el cliente pague. Si al
 quitar un descuento, o al dar otro en su lugar, otro descuento superara el límite de su motivo o el
 de la cuenta, pide a alguien con **Aprobar descuentos** que introduzca su PIN.
@@ -37,7 +38,6 @@ En un local nuevo, **Queja**, **Invitación** y **Descuento general** empiezan e
 
 Si un descuento deja la cuenta a cero, Waitron la cierra y emite la factura en el momento. Entrega esa factura al cliente.
 
-Si cambias los extras de un plato gratis o su variante en un pedido aparcado, deja de ser gratis.
 Si cambias los extras o la variante de un plato con un importe descontado, elige **Mantener**,
 **Cambiar importe** o **Quitar**. Si no puedes cambiar descuentos, o el cambio supera un límite,
 elige **Pedir aprobación** y pide a alguien con **Aprobar descuentos** que introduzca su PIN.

@@ -19,6 +19,7 @@ import { splitAfterPrint } from "./split-after-print.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { moveOrderLines } from "./working-order-transfer.js";
 import { mergeBills, moveDishes } from "./testing/bill-action-fixture.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { ensureOperator, GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
@@ -233,6 +234,7 @@ it("moves alone a dish its own comp took out of its Daily, with its comp (D31)",
   const target = await partyBill(source);
 
   await move(source, target, [sirloin]);
+  await crystallised(venue, target.tabId);
 
   expect(await grouping(source.tabId)).toEqual({
     rows: [{ what: "Soup", price: 600, in: null }],
@@ -252,8 +254,7 @@ it("moves alone a dish a comp of its row took nothing off, which keeps no list p
   const source = await seated();
   await send(source, ["Soup", "Soup", "Soup", "Sirloin", "Sirloin", "Sirloin"]);
   const sirloins = await Promise.all([0, 1, 2].map((nth) => idOf(source.tabId, "Sirloin", nth)));
-  // One of the three-Sirloin row comped: the comp names the row's first Sirloin and the third it
-  // took; the stamp it puts on every Sirloin of the row is cleared as the bill is worked out again.
+  // One of the three-Sirloin row comped: Free is held on the third Sirloin alone, stamping none.
   await inTx(venue, async (tx) =>
     applyAdjustment(
       tx,
@@ -296,6 +297,7 @@ it("moves alone a dish a comp of its row took nothing off, which keeps no list p
     ],
     total: 1900,
   });
+  await crystallised(venue, source.tabId);
   const left = await grouping(source.tabId);
   expect(left.total).toBe(3100);
   expect(left.rows.filter(({ what }) => what === "Sirloin")).toEqual([
