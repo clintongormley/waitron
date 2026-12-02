@@ -820,8 +820,8 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     es: "Escribe la misma dirección que aparece en este fallo de entrega.",
   },
   "email.retry_unavailable": {
-    en: "The box could not prepare another copy of this email, so nothing was sent. Reload the delivery failures before trying again.",
-    es: "El servidor no ha podido preparar otra copia de este correo y no ha enviado nada. Vuelve a cargar los fallos de entrega antes de volver a intentarlo.",
+    en: "The box could not retry this email. Nothing was sent. Reload this page to check whether this email is still available to retry.",
+    es: "El servidor no ha podido reintentar este envío y no ha enviado nada. Vuelve a cargar esta página para ver si aún puedes reintentar el envío.",
   },
   "management.request_invalid": {
     en: "Check the form and try again",

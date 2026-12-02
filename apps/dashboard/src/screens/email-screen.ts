@@ -253,6 +253,7 @@ export class EmailScreen extends LitElement {
           : t(`email.retry.${status}`);
     const error = this.retryError?.id === id ? this.retryError.code : undefined;
     const busy = this.retryBusy === id;
+    const sendLabel = status === "unknown" ? "email.retry.check_send" : "email.retry.send";
     const draft = this.retryDraft?.id === id ? this.retryDraft : undefined;
     const addressRefused = error === "email.retry_address_mismatch";
     const valid = draft !== undefined && !addressRefused && isValidEmail(draft.recipient);
@@ -314,14 +315,18 @@ export class EmailScreen extends LitElement {
                   .disabled=${!valid}
                   .loading=${busy}
                   @click=${() => void this.#retry(id)}
-                  >${t(busy ? "email.retry.sending" : "email.retry.send")}</wt-button
+                  >${t(busy ? "email.retry.sending" : sendLabel)}</wt-button
                 >
               </wt-form-actions>
             </div>`
           : html`
-              <wt-notice duration="0" class=${queued ? "retry-success" : "error"}
-                >${error ? codeMessage(error) : words}</wt-notice
-              >
+              ${
+                words !== nothing || error
+                  ? html`<wt-notice duration="0" class=${queued ? "retry-success" : "error"}
+                      >${error ? codeMessage(error) : words}</wt-notice
+                    >`
+                  : nothing
+              }
               ${
                 queued
                   ? nothing

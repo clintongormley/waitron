@@ -215,7 +215,7 @@ it.each([
   ["cooldown", "once every 30 days", 100000],
   ["unknown", "Use Retry email to check the previous attempt", null],
   ["refused", "Waitron Cloud did not queue the email", null],
-  ["allowance_exhausted", "used its Cloud email allowance", null],
+  ["allowance_exhausted", "used its email allowance in Waitron Cloud", null],
 ] as const)(
   "shows the %s typed retry reply (%j, delay %s)",
   async (status, wording, retryAfterSeconds) => {
@@ -243,6 +243,7 @@ it.each([
     });
     const retry = page.getByRole("button", { name: "Retry email" });
     await expect.element(retry).toBeVisible();
+    expect(q(el, ".failure-row wt-notice")).toBeNull();
     await retry.click();
     const input = el.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
     expect(input.value).toBe("");
@@ -273,7 +274,9 @@ it.each([
       const addressField = page.getByRole("textbox", { name: /Type the full email address/ });
       await expect.element(addressField).toHaveValue("");
       await addressField.fill(address);
-      await page.getByRole("button", { name: "Send retry" }).click();
+      const checkAndSend = page.getByRole("button", { name: "Check and send" });
+      expect(checkAndSend.query()).not.toBeNull();
+      await checkAndSend.click();
       await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
       expect(send).toHaveBeenLastCalledWith(messageId, address);
     }
@@ -308,6 +311,7 @@ it("requires an edit after an address refusal and keeps Send retry available aft
   await submit.click();
   await expect.element(page.getByText(codeMessage("email.retry_address_mismatch"))).toBeVisible();
   expect(submit.element().hasAttribute("disabled")).toBe(true);
+  await vi.waitFor(() => expect(field.element().matches(":focus")).toBe(true));
   await userEvent.keyboard("{Enter}");
   expect(send).toHaveBeenCalledTimes(1);
   await field.fill("buyer@example.test");
