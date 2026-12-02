@@ -631,7 +631,7 @@ describe("readRestatedInvoice", () => {
     });
   });
 
-  it("is never stored taking more off a line than it has, so every restatement filed reads back", async () => {
+  it("refuses 4.00 off a 3.00 beer, writing nothing, then files and reads back 3.00 off it", async () => {
     const invoice = await issue(BEER_AND_CHIPS, "9.00");
     const [beer] = await linesOf(invoice);
     const offBeer = (base: string, gross: string) =>

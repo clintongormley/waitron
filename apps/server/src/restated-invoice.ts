@@ -67,8 +67,7 @@ export async function readRestatedInvoice(
   const correctives = await tx
     .select({ id: sales.id, vatBreakdown: sales.vatBreakdown })
     .from(sales)
-    .where(correctivesOf(sql`${sales}`, sql`${invoiceId}`))
-    .orderBy(sql`${sales}.rowid`);
+    .where(correctivesOf(sql`${sales}`, sql`${invoiceId}`));
   if (!correctives.some((row) => row.id === sale.id)) unusable();
   const counted = correctives.filter((row) => versions.has(row.id));
 
@@ -127,9 +126,9 @@ export async function readRestatedInvoice(
     const gross = decimalToCents(grossOf.get(line.id)!);
     const share = Math.max(line.setMenuPart ?? 0, 0);
     const { sold, part, base } = taken.get(line.id) ?? { sold: 0, part: 0, base: 0 };
-    // The give-back flow refuses taking more than is left on a line (`sale.correction_amount_invalid`)
-    // and takes a share only up to what is left of it (core's `correctionLinesFor`); a stored row
-    // past a bound is refused by the sum check below when its version's total counted all of it.
+    // Core refuses a restatement past these bounds (`refuseRestatementPastLines`); the clamps cover
+    // rows stored outside `recordCorrection`, refused by the sum check below when their version's
+    // total counted all of it.
     const discount = clamp(sold, Math.max(gross - share, 0));
     const setMenuPartTaken = clamp(part, share);
     remaining += gross - discount - setMenuPartTaken;
