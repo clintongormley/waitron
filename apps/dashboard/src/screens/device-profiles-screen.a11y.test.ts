@@ -33,7 +33,7 @@ const profiles: DeviceProfile[] = [
     name: "Front counter",
 
     capabilities: ["integrated-card-payment"],
-    formFactor: "till",
+    formFactor: "pos",
     inactivityTimeoutSeconds: null,
     receiptPrinterIds: ["pr2", "pr1"],
     paymentSlipPrinterIds: ["pr-old"],

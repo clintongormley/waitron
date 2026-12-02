@@ -57,7 +57,7 @@ const profiles: DeviceProfile[] = [
     name: "Front counter",
 
     capabilities: ["integrated-card-payment", "open-cash-drawer"],
-    formFactor: "till",
+    formFactor: "pos",
     inactivityTimeoutSeconds: null,
     receiptPrinterIds: [],
     paymentSlipPrinterIds: [],
@@ -229,7 +229,7 @@ describe("device profile editor tabs", () => {
     },
   );
 
-  it.each(["till", "kds"] as const)(
+  it.each(["pos", "kds"] as const)(
     "groups a %s profile's fields and preserves its draft across tabs",
     async (formFactor) => {
       const api = stubApi({
@@ -241,7 +241,7 @@ describe("device profile editor tabs", () => {
       const tabs = el.shadowRoot!.querySelector("wt-tabs");
       expect(tabs).not.toBeNull();
       expect(tabs!.items.map((item) => item.key)).toEqual(
-        formFactor === "till"
+        formFactor === "pos"
           ? ["general", "where", "who", "capabilities", "equipment"]
           : ["general", "kitchen", "who", "capabilities"],
       );
@@ -251,7 +251,7 @@ describe("device profile editor tabs", () => {
       )!;
       change(el, "profile-name", "Draft counter");
       const placements =
-        formFactor === "till"
+        formFactor === "pos"
           ? [
               ["profile-starting-screen", "general"],
               ["profile-department", "where"],
@@ -269,7 +269,7 @@ describe("device profile editor tabs", () => {
         expect(control.closest("[slot]")!.getAttribute("slot")).toBe(tab);
         expect(control.checkVisibility()).toBe(true);
       }
-      await selectProfileTab(el, formFactor === "till" ? "equipment" : "capabilities");
+      await selectProfileTab(el, formFactor === "pos" ? "equipment" : "capabilities");
       expect(name.checkVisibility()).toBe(false);
       expect(el.shadowRoot!.querySelector("wt-form-actions")!.closest("wt-tabs")).toBeNull();
       await selectProfileTab(el, "general");
@@ -277,7 +277,7 @@ describe("device profile editor tabs", () => {
       expect(name.value).toBe("Draft counter");
       change(el, "profile-name", profiles[0]!.name);
       await flush(el);
-      await selectProfileTab(el, formFactor === "till" ? "equipment" : "capabilities");
+      await selectProfileTab(el, formFactor === "pos" ? "equipment" : "capabilities");
       el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-cancel]")!.click();
       await flush(el);
       await profileAction(el, "edit-p1");
@@ -661,7 +661,7 @@ describe("device-profiles-screen list mode", () => {
       "Front counter (copia)",
 
       ["integrated-card-payment", "open-cash-drawer"],
-      "till",
+      "pos",
       null,
       NO_PRINTERS,
       { ...ORDERING, admittedStaffRoleIds: ["job-waiter", "job-chef"] },
@@ -854,7 +854,7 @@ describe("device-profiles-screen editor form", () => {
     expect(kdsSwitch.checked).toBe(false);
     // The form-factor picker pre-selects the loaded profile's form factor (p1 is a till).
     const formFactor = el.shadowRoot!.querySelector<Combobox>("[data-test=profile-form-factor]")!;
-    expect(formFactor.value).toBe("till");
+    expect(formFactor.value).toBe("pos");
   });
 
   it("Edit pre-selects a non-default form factor and Save sends it via updateDeviceProfile", async () => {
@@ -893,14 +893,14 @@ describe("device-profiles-screen editor form", () => {
       "Front counter",
 
       ["open-cash-drawer"],
-      "till",
+      "pos",
       null,
       NO_PRINTERS,
     );
   });
 
   it("a non-KDS draft renders the inactivity-timeout input; 5 minutes saves 300 seconds (trailing arg)", async () => {
-    const phone: DeviceProfile = { ...profiles[0], formFactor: "phone-portrait" };
+    const phone: DeviceProfile = { ...profiles[0], formFactor: "pos" };
     const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(phone) });
     const el = await mount(api);
     await profileAction(el, "edit-p1");
@@ -917,7 +917,7 @@ describe("device-profiles-screen editor form", () => {
       "Front counter",
 
       ["integrated-card-payment", "open-cash-drawer"],
-      "phone-portrait",
+      "pos",
       300,
       NO_PRINTERS,
     );
@@ -996,7 +996,7 @@ describe("device-profiles-screen editor form", () => {
     selectFormFactor(el, "kds");
     await flush(el);
     change(el, "profile-inactivity", "30");
-    selectFormFactor(el, "till");
+    selectFormFactor(el, "pos");
     await flush(el);
 
     const input = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
@@ -1008,7 +1008,7 @@ describe("device-profiles-screen editor form", () => {
   it("Edit seeds the inactivity-timeout input in minutes from the stored seconds (300 → 5)", async () => {
     const phone: DeviceProfile = {
       ...profiles[0],
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       inactivityTimeoutSeconds: 300,
     };
     const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(phone) });
@@ -1131,7 +1131,7 @@ describe("device-profiles-screen remaining edges", () => {
   ])("clears the inactivity timeout when the minutes field is %s", async (_label, value) => {
     const phone: DeviceProfile = {
       ...profiles[0]!,
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       inactivityTimeoutSeconds: 300,
     };
     const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(phone) });
@@ -1151,7 +1151,7 @@ describe("device-profiles-screen remaining edges", () => {
         "Front counter",
 
         ["integrated-card-payment", "open-cash-drawer"],
-        "phone-portrait",
+        "pos",
         null,
         NO_PRINTERS,
       ),
@@ -1159,7 +1159,7 @@ describe("device-profiles-screen remaining edges", () => {
   });
 
   it("saves the profile when Enter is pressed in the inactivity field", async () => {
-    const phone: DeviceProfile = { ...profiles[0]!, formFactor: "phone-portrait" };
+    const phone: DeviceProfile = { ...profiles[0]!, formFactor: "pos" };
     const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(phone) });
     const el = await mount(api);
     await profileAction(el, "edit-p1");
@@ -1186,7 +1186,7 @@ describe("device-profiles-screen remaining edges", () => {
         "Front counter",
 
         ["integrated-card-payment", "open-cash-drawer"],
-        "phone-portrait",
+        "pos",
         120,
         NO_PRINTERS,
       ),
@@ -1235,13 +1235,11 @@ describe("device-profiles-screen fields", () => {
     expect(formFactor.name).toBe("formFactor");
     expect(formFactor.label).toBe(t("device_profiles.form_factor"));
     expect(formFactor.search).toBe("auto");
-    expect(formFactor.options.map((o) => o.value)).toEqual(["pos", "kds", "till"]);
-    expect(formFactor.options.find(({ value }) => value === "till")?.label).toBe(
-      "Caja registradora",
-    );
-    expect(formFactor.value).toBe("till");
+    expect(formFactor.options.map((o) => o.value)).toEqual(["pos", "kds"]);
+    expect(formFactor.options.find(({ value }) => value === "pos")?.label).toBe("Dispositivo TPV");
+    expect(formFactor.value).toBe("pos");
 
-    await chooseOption(formFactor, "pos");
+    await chooseOption(formFactor, "kds");
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=profile-save]")!.click();
     await flush(el);
@@ -1249,8 +1247,8 @@ describe("device-profiles-screen fields", () => {
       "p1",
       "Front counter",
 
-      ["integrated-card-payment", "open-cash-drawer"],
-      "pos",
+      [],
+      "kds",
       null,
       NO_PRINTERS,
     );
@@ -1654,7 +1652,7 @@ describe("device-profiles-screen kitchen screens", () => {
     await flush(el);
   }
 
-  it.each([kitchen, till, { ...till, formFactor: "phone-portrait" as const }])(
+  it.each([kitchen, till])(
     "selects one screen on a $formFactor profile and replaces the previous kind",
     async (profile) => {
       const { api, el } = await edit(profile, {
@@ -1930,11 +1928,11 @@ describe("device-profiles-screen kitchen screens", () => {
     });
   });
 
-  it.each(["till", "kds"] as const)(
+  it.each(["pos", "kds"] as const)(
     "focuses a %s profile's refused station-screen choice in its own tab",
     async (formFactor) => {
       const profile =
-        formFactor === "till" ? { ...profiles[0]!, capabilities: ["show-station"] } : kitchen;
+        formFactor === "pos" ? { ...profiles[0]!, capabilities: ["show-station"] } : kitchen;
       const { el } = await edit(profile, stored, {
         updateDeviceProfile: vi.fn().mockRejectedValue({
           code: "device_profile.access_invalid",
@@ -1943,7 +1941,7 @@ describe("device-profiles-screen kitchen screens", () => {
       });
       rename(el);
       await save(el);
-      const tab = formFactor === "till" ? "capabilities" : "kitchen";
+      const tab = formFactor === "pos" ? "capabilities" : "kitchen";
       await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-tabs")!.value).toBe(tab));
       const group = el.shadowRoot!.querySelector("[data-test=profile-kitchen-screens]")!;
       expect(el.shadowRoot!.activeElement).toBe(group);
@@ -3896,7 +3894,7 @@ for (const locale of ["en", "es"]) {
       try {
         const phone: DeviceProfile = {
           ...profiles[0]!,
-          formFactor: "phone-portrait",
+          formFactor: "pos",
           inactivityTimeoutSeconds: 90,
         };
         const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(phone) });
@@ -3921,7 +3919,7 @@ for (const locale of ["en", "es"]) {
           "Front counter",
 
           ["integrated-card-payment", "open-cash-drawer"],
-          "phone-portrait",
+          "pos",
           150,
           NO_PRINTERS,
         );
@@ -3935,7 +3933,7 @@ for (const locale of ["en", "es"]) {
 it("decimal input inactivity refuses ambiguous marks without clearing the timeout", async () => {
   const phone: DeviceProfile = {
     ...profiles[0]!,
-    formFactor: "phone-portrait",
+    formFactor: "pos",
     inactivityTimeoutSeconds: 90,
   };
   const api = stubApi({ getDeviceProfile: vi.fn().mockResolvedValue(phone) });
@@ -4351,7 +4349,7 @@ describe("A182 canvas retirement", () => {
       "p1",
       "Fixed counter",
       ["integrated-card-payment", "open-cash-drawer"],
-      "till",
+      "pos",
       null,
       NO_PRINTERS,
     ]);

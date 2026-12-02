@@ -14,7 +14,7 @@ registerIcons(DASHBOARD_ICONS);
 const device: DeviceRow = {
   id: "d1",
   label: "Counter",
-  kind: "till",
+  kind: "pos",
   active: true,
   kitchenScreens: [],
   deviceProfileId: "p1",
@@ -41,7 +41,7 @@ const profile: DeviceProfile = {
   name: "Counter",
 
   capabilities: [],
-  formFactor: "till",
+  formFactor: "pos",
   inactivityTimeoutSeconds: null,
   receiptPrinterIds: [],
   paymentSlipPrinterIds: [],

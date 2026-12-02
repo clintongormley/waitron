@@ -36,7 +36,7 @@ const profile: DeviceProfile = {
   name: "Counter",
 
   capabilities: [],
-  formFactor: "till",
+  formFactor: "pos",
   inactivityTimeoutSeconds: null,
   receiptPrinterIds: [],
   paymentSlipPrinterIds: [],
@@ -126,7 +126,7 @@ async function mount(overrides: Partial<DashboardApi> = {}) {
   const accept = vi.fn(async () => ({
     deviceId: "d1",
     name: "Renamed",
-    formFactor: "till" as const,
+    formFactor: "pos" as const,
   }));
   const api = {
     listDevices: async () => [],
@@ -287,10 +287,10 @@ it("refused pairing retains changed settings and asks before cleanup", async () 
   expect((q(screen, "[data-test=pair-name]") as HTMLInputElement).value).toBe("Renamed");
 });
 it("submitted pairing remains nondismissible and newer delivered input stays dirty", async () => {
-  let resolve!: (value: { deviceId: string; name: string; formFactor: "till" }) => void;
+  let resolve!: (value: { deviceId: string; name: string; formFactor: "pos" }) => void;
   const accept = vi.fn(
     () =>
-      new Promise<{ deviceId: string; name: string; formFactor: "till" }>((r) => {
+      new Promise<{ deviceId: string; name: string; formFactor: "pos" }>((r) => {
         resolve = r;
       }),
   );
@@ -306,7 +306,7 @@ it("submitted pairing remains nondismissible and newer delivered input stays dir
     expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
     change(screen, "name", "Newer");
   } finally {
-    resolve({ deviceId: "d1", name: "Renamed", formFactor: "till" });
+    resolve({ deviceId: "d1", name: "Renamed", formFactor: "pos" });
   }
   await expect
     .poll(() => (q(screen, "[data-test=pair-cancel]") as HTMLButtonElement | null)?.disabled)
@@ -324,11 +324,11 @@ it("submitted pairing remains nondismissible and newer delivered input stays dir
 });
 for (const outcome of ["success", "refusal"] as const) {
   it(`a departed pairing ${outcome} leaves the replacement baseline and message alone`, async () => {
-    let resolve!: (value: { deviceId: string; name: string; formFactor: "till" }) => void;
+    let resolve!: (value: { deviceId: string; name: string; formFactor: "pos" }) => void;
     let reject!: (error: unknown) => void;
     const accept = vi.fn(
       () =>
-        new Promise<{ deviceId: string; name: string; formFactor: "till" }>((yes, no) => {
+        new Promise<{ deviceId: string; name: string; formFactor: "pos" }>((yes, no) => {
           resolve = yes;
           reject = no;
         }),
@@ -341,7 +341,7 @@ for (const outcome of ["success", "refusal"] as const) {
     try {
       await open(screen, "j2");
     } finally {
-      if (outcome === "success") resolve({ deviceId: "d1", name: "Renamed", formFactor: "till" });
+      if (outcome === "success") resolve({ deviceId: "d1", name: "Renamed", formFactor: "pos" });
       else reject({ code: "connection.failed" });
     }
     await screen.updateComplete;

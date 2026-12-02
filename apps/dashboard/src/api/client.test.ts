@@ -2053,13 +2053,13 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
       name: "Counter",
 
       capabilities: ["open-cash-drawer"],
-      formFactor: "till",
+      formFactor: "pos",
       inactivityTimeoutSeconds: 300,
     };
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(stored, true, 201));
     const api = new DashboardApi("", fetchImpl);
     expect(
-      await api.createDeviceProfile("Counter", ["open-cash-drawer"], "till", 300, {
+      await api.createDeviceProfile("Counter", ["open-cash-drawer"], "pos", 300, {
         receiptPrinterIds: ["pr2", "pr1"],
         paymentSlipPrinterIds: ["pr3"],
       }),
@@ -2072,7 +2072,7 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
         name: "Counter",
 
         capabilities: ["open-cash-drawer"],
-        formFactor: "till",
+        formFactor: "pos",
         inactivityTimeoutSeconds: 300,
         receiptPrinterIds: ["pr2", "pr1"],
         paymentSlipPrinterIds: ["pr3"],
@@ -2121,7 +2121,7 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
       "Terrace",
 
       ["take-orders"],
-      "phone-portrait",
+      "pos",
       null,
       printers,
       {
@@ -2132,7 +2132,7 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
         startingScreen: "show-schedule",
       },
     );
-    await api.updateDeviceProfile("p1", "Terrace", [], "phone-portrait", null, printers, {
+    await api.updateDeviceProfile("p1", "Terrace", [], "pos", null, printers, {
       startingScreen: null,
     });
     const bodies = (fetchImpl.mock.calls as unknown as [string, RequestInit][]).map(([, init]) =>
@@ -2143,7 +2143,7 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
         name: "Terrace",
 
         capabilities: ["take-orders"],
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         inactivityTimeoutSeconds: null,
         receiptPrinterIds: [],
         paymentSlipPrinterIds: [],
@@ -2157,7 +2157,7 @@ describe("DashboardApi — devices, pairing mode and join requests", () => {
         name: "Terrace",
 
         capabilities: [],
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         inactivityTimeoutSeconds: null,
         receiptPrinterIds: [],
         paymentSlipPrinterIds: [],

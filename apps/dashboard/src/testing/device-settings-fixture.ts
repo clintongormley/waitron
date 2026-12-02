@@ -4,7 +4,7 @@ import { deep, mountReceiptApp } from "./department-receipt-app-fixture.js";
 export const deviceProfile: DeviceProfile = {
   id: "dp1",
   name: "Counter",
-  formFactor: "till",
+  formFactor: "pos",
   capabilities: [],
   inactivityTimeoutSeconds: null,
   startingScreen: null,

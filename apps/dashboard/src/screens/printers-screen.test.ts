@@ -1140,7 +1140,7 @@ describe("guided printer calibration", () => {
       listDiscoveredPrinters: vi.fn().mockResolvedValue(discovered),
       createPrinter: vi.fn().mockResolvedValue({ id: "p9", outcome: "created" }),
       listDeviceProfiles: vi.fn().mockResolvedValue([
-        { id: "till", name: "Till", formFactor: "till" },
+        { id: "till", name: "Till", formFactor: "pos" },
         { id: "kitchen", name: "Kitchen", formFactor: "kds" },
       ]),
       assignPrinterProfiles: vi.fn().mockResolvedValue(undefined),
@@ -13112,7 +13112,7 @@ describe("office printers in discovery", () => {
       listPagePrinters,
       listDeviceProfiles: vi
         .fn()
-        .mockResolvedValue([{ id: "till", name: "Till", formFactor: "till" }]),
+        .mockResolvedValue([{ id: "till", name: "Till", formFactor: "pos" }]),
       assignPrinterProfiles: vi.fn().mockResolvedValue(undefined),
     });
     el.canManageStationPrinters = true;

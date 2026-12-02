@@ -100,7 +100,7 @@ const deviceProfiles: DeviceProfile[] = [
     name: "Counter till",
 
     capabilities: [],
-    formFactor: "till",
+    formFactor: "pos",
     inactivityTimeoutSeconds: null,
     receiptPrinterIds: [],
     paymentSlipPrinterIds: [],
@@ -121,7 +121,7 @@ const deviceProfiles: DeviceProfile[] = [
     name: "Waiter handheld",
 
     capabilities: [],
-    formFactor: "phone-portrait",
+    formFactor: "pos",
     inactivityTimeoutSeconds: null,
     receiptPrinterIds: [],
     paymentSlipPrinterIds: [],
@@ -394,7 +394,7 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
       const till: DeviceRow = {
         ...devices[0]!,
         id: "till",
-        kind: "till",
+        kind: "pos",
         kitchenScreens: [],
         madeHereStationIds: ["s2"],
       };
@@ -506,7 +506,7 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
     const till: DeviceRow = {
       ...devices[0]!,
       id: "till",
-      kind: "till",
+      kind: "pos",
       kitchenScreens: [],
       madeHereStationIds: ["s2"],
     };
@@ -547,7 +547,7 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
       const till: DeviceRow = {
         ...devices[0]!,
         id: "till",
-        kind: "till",
+        kind: "pos",
         kitchenScreens: [],
         receiptPrinterId: null,
         paymentSlipPrinterId: null,
@@ -632,7 +632,7 @@ describe.each(["light", "dark"] as const)("devices-screen a11y (%s theme)", (the
       const till: DeviceRow = {
         ...devices[0]!,
         id: "till",
-        kind: "till",
+        kind: "pos",
         kitchenScreens: [],
         approvedProfileIds: ["dp1", "dp-bar"],
       };
