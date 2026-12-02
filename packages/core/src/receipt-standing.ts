@@ -44,8 +44,8 @@ export interface ReceiptStanding {
   /** At each rate, what the same sales' stored splits sum to; a rate netting to nothing drops
    * unless a line still stands at it. */
   vatBreakdown: VatBreakdownLine[];
-  /** The lines with what is left of each, at their own line numbers; on a receipt that takes no
-   * advance off, they sum to `vatBreakdown` at each rate. A line refunds took to nothing drops; a
+  /** The lines with what is left of each, at their own line numbers, a line taking an advance off
+   * as filed; they sum to `vatBreakdown` at each rate. A line refunds took to nothing drops; a
    * line filed at 0.00 stays, unless it is a divided set menu's row with none of its price left on
    * its dishes. A line whose parent dropped stands on its own. */
   lines: RecordSaleLine[];
@@ -53,9 +53,10 @@ export interface ReceiptStanding {
 
 /**
  * What the receipt `receiptId` stands at once every corrective of it is counted: what a full
- * invoice issued in its place repeats, and its credit negates. Refused as
- * `readCorrectionAmountHistory` refuses its history, and with `sale.correction_history_unusable`
- * when a stored split carries a surcharge or a divided set menu's part would be left above nothing.
+ * invoice issued in its place repeats, and its credit negates, each line taking an advance off
+ * as filed. Refused as `readCorrectionAmountHistory` refuses its history, and with
+ * `sale.correction_history_unusable` when a stored split carries a surcharge or a divided set
+ * menu's part would be left above nothing.
  * For a receipt already made a full invoice it answers the receipt as it stood before the swap;
  * `previewReissue` refuses that receipt.
  */
@@ -71,21 +72,28 @@ export async function receiptStandingOf(
   tx: Transaction,
   standsAs: SaleId,
 ): Promise<ReceiptStanding> {
-  return (await receiptStandingAndLines(tx, standsAs)).standing;
+  return (await receiptStandingAndLines(tx, standsAs, undefined, { keepDeductions: true }))
+    .standing;
 }
 
 /** {@link receiptStandingOf}'s answer with the receipt's stored lines it was read from. `stored`,
- * when given, stands for what `readStored` would read of `standsAs` in this transaction. */
+ * when given, stands for what `readStored` would read of `standsAs` in this transaction. Without
+ * `keepDeductions`, a line taking an advance off is left out and what it took off is counted as
+ * taken from the meal's lines, as refunds read it. */
 export async function receiptStandingAndLines(
   tx: Transaction,
   standsAs: SaleId,
   stored?: StoredHistory,
+  { keepDeductions = false }: { keepDeductions?: boolean } = {},
 ): Promise<{ standing: ReceiptStanding; invoiceLines: InvoiceLine[] }> {
-  const { history, invoiceLines, figures, partsTaken } = await readCorrectionHistorySources(
-    tx,
-    standsAs,
-    stored,
-  );
+  const sources = await readCorrectionHistorySources(tx, standsAs, stored);
+  const { invoiceLines, figures, partsTaken, taken } = sources;
+  const history = keepDeductions
+    ? {
+        ...sources.history,
+        consumed: sources.history.consumed.filter((piece) => !taken.includes(piece)),
+      }
+    : sources.history;
   const remaining = remainingLines(history);
 
   const receipt = alias(sales, "receipt");
@@ -123,7 +131,7 @@ export async function receiptStandingAndLines(
   const baseLeft = basesLeft(history, kept);
   const keptIds = new Set(kept.map((line) => line.id));
 
-  const lines = kept.map((line): RecordSaleLine => {
+  const meal = kept.map((line): RecordSaleLine => {
     const row = rowById.get(line.id)!;
     const parent =
       row.parentLineId !== null && keptIds.has(row.parentLineId)
@@ -142,6 +150,25 @@ export async function receiptStandingAndLines(
       setMenuPart: part === undefined ? null : centsToDecimal(part),
     } satisfies Required<RecordSaleLine>;
   });
+  const deductions = keepDeductions
+    ? invoiceLines
+        .filter((row) => row.advanceRole === "deduction")
+        .map(
+          (row): RecordSaleLine =>
+            ({
+              ...storedLineFacts(row),
+              lineNo: row.lineNo,
+              quantity: thousandthsToDecimal(row.quantity),
+              lineTotal: centsToDecimal(row.lineTotal),
+              lineGross: centsToDecimal(row.lineGross!),
+              listGross: centsToDecimal(row.listGross ?? row.lineGross!),
+              parentLineNo: null,
+              correctsLineId: null,
+              setMenuPart: null,
+            }) satisfies Required<RecordSaleLine>,
+        )
+    : [];
+  const lines = [...meal, ...deductions].sort((left, right) => left.lineNo - right.lineNo);
 
   const split = new Map<number, { rate: string; base: number; tax: number }>();
   for (const group of figures.flatMap((entry) => entry.vatBreakdown)) {

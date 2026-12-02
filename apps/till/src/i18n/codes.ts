@@ -1247,10 +1247,6 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string }> = {
     en: `This payment on account was already taken off the table's receipt, so it cannot become a full invoice. ${AS_IT_IS.en}`,
     es: `Este pago a cuenta ya se descontó en el ticket de la mesa, así que no se puede convertir en factura completa. ${AS_IT_IS.es}`,
   },
-  takes_off_advance: {
-    en: `This receipt takes off a payment on account. ${NOT_YET.en} ${AS_IT_IS.en}`,
-    es: `Este ticket descuenta un pago a cuenta. ${NOT_YET.es} ${AS_IT_IS.es}`,
-  },
   unpaid: {
     en: `This receipt is not fully paid, or its payment was deferred. ${NOT_YET.en} ${AS_IT_IS.en}`,
     es: `Este ticket no está pagado del todo, o su pago se aplazó. ${NOT_YET.es} ${AS_IT_IS.es}`,

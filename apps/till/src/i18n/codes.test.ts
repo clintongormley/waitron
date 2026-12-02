@@ -1943,11 +1943,6 @@ it.each([
     "Este pago a cuenta ya se descontó en el ticket de la mesa, así que no se puede convertir en factura completa. Entrega al cliente el ticket tal como está.",
   ],
   [
-    "takes_off_advance",
-    `This receipt takes off a payment on account. ${NOT_YET.en} Give the customer the receipt as it is.`,
-    `Este ticket descuenta un pago a cuenta. ${NOT_YET.es} Entrega al cliente el ticket tal como está.`,
-  ],
-  [
     "unpaid",
     `This receipt is not fully paid, or its payment was deferred. ${NOT_YET.en} Give the customer the receipt as it is.`,
     `Este ticket no está pagado del todo, o su pago se aplazó. ${NOT_YET.es} Entrega al cliente el ticket tal como está.`,
@@ -1998,7 +1993,6 @@ it("does not send staff to somebody else from a full invoice refusal", () => {
     "correction_open",
     "refund_pending",
     "advance_taken_off",
-    "takes_off_advance",
     "unpaid",
   ];
   for (const reason of reasons) {
