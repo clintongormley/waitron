@@ -489,7 +489,21 @@ export class WtRowActions extends LitElement {
     const focused = this.menuRows().find((row) => row.matches(":focus-within"));
     if (focused !== this.#openedOn) focused?.scrollIntoView({ block: "nearest" });
   };
-  readonly #onScroll = (): void => this.positionPopup(false);
+  readonly #onScroll = (): void => {
+    if (!this.bottomSheet) {
+      const { bottom, top, right, left } = this.trigger.getBoundingClientRect();
+      if (
+        bottom <= 0 ||
+        top >= innerHeight ||
+        right <= 0 ||
+        left >= document.documentElement.clientWidth
+      ) {
+        this.hide();
+        return;
+      }
+    }
+    this.positionPopup(false);
+  };
   readonly #onOutsideFocus = (event: Event): void => {
     if (!event.composedPath().includes(this)) this.hide();
   };
@@ -526,6 +540,7 @@ export class WtRowActions extends LitElement {
     if (this.bottomSheet) {
       const { style } = this.popup;
       style.removeProperty("top");
+      style.removeProperty("bottom");
       style.removeProperty("left");
       style.removeProperty("max-height");
       style.removeProperty("width");
@@ -557,14 +572,10 @@ export class WtRowActions extends LitElement {
     const mode = below ? "below" : "above";
     const placement = popupPlacement(trigger, height, innerHeight, mode, { gap });
     const scrollTop = this.popup.scrollTop;
-    this.popup.style.maxHeight = opensBelow
-      ? `${below ? cap : placement.maxHeight}px`
-      : height > placement.maxHeight
-        ? `${placement.maxHeight}px`
-        : "";
+    this.popup.style.maxHeight = `${below ? cap : placement.maxHeight}px`;
     const popup = this.popup.getBoundingClientRect();
     const alignRight = (this.align === "end") !== (getComputedStyle(this).direction === "rtl");
-    const { left, top } = popupPlacement(trigger, popup.height, innerHeight, mode, {
+    const { left, top, bottom } = popupPlacement(trigger, popup.height, innerHeight, mode, {
       gap,
       inline: {
         anchor: trigger,
@@ -574,7 +585,9 @@ export class WtRowActions extends LitElement {
       },
     });
     this.popup.style.left = `${left}px`;
-    this.popup.style.top = `${top}px`;
+    // Keep an above menu on its trigger edge even before the next size observation.
+    this.popup.style.top = bottom === undefined ? `${top}px` : "auto";
+    this.popup.style.bottom = bottom === undefined ? "auto" : `${bottom}px`;
     this.popup.scrollTop = scrollTop;
     if (keepFocusedRowVisible) {
       const focused = this.rows().find((row) => row.matches(":focus-within"));

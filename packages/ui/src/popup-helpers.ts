@@ -33,23 +33,25 @@ export function popupPlacement(
   viewportHeight: number,
   mode: "below" | "above",
   { gap = 0, inline }: PopupPlacementOptions = {},
-): { top: number; maxHeight: number; left?: number } {
+): { top: number; maxHeight: number; left?: number; bottom?: number } {
   const viewportBottom = viewportHeight - VIEWPORT_MARGIN;
   const belowTop = Math.max(VIEWPORT_MARGIN, Math.min(viewportBottom, anchor.bottom + gap));
   const aboveBottom = Math.max(VIEWPORT_MARGIN, Math.min(viewportBottom, anchor.top - gap));
   const below = Math.max(0, viewportBottom - belowTop);
   const above = aboveBottom - VIEWPORT_MARGIN;
-  const placement =
-    mode === "above" && height > below && above > below
-      ? { top: Math.max(VIEWPORT_MARGIN, aboveBottom - height), maxHeight: above }
-      : { top: belowTop, maxHeight: below };
+  const opensAbove = mode === "above" && height > below && above > below;
+  const placement = opensAbove
+    ? { top: Math.max(VIEWPORT_MARGIN, aboveBottom - height), maxHeight: above }
+    : { top: belowTop, maxHeight: below };
   if (!inline) return placement;
   const wanted = inline.alignRight ? inline.anchor.right - inline.width : inline.anchor.left;
   const left = Math.max(
     VIEWPORT_MARGIN,
     Math.min(wanted, inline.viewportWidth - inline.width - VIEWPORT_MARGIN),
   );
-  return { ...placement, left };
+  return opensAbove
+    ? { ...placement, left, bottom: viewportHeight - aboveBottom }
+    : { ...placement, left };
 }
 
 const ROWS = ".group-heading, [role=option]";

@@ -239,7 +239,7 @@ it("the handheld More menu keeps its host height cap below the bar after rotatio
     });
     await vi.waitFor(() => {
       expect(popup.getBoundingClientRect().top).toBeCloseTo(
-        trigger.getBoundingClientRect().bottom,
+        trigger.getBoundingClientRect().bottom + 4,
         0,
       );
       expect(popup.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight - 8);
@@ -272,7 +272,7 @@ async function openHandheldMore(affordances: ShellAffordance[]) {
   const underTrigger = () => {
     expect(popup.matches(":popover-open")).toBe(true);
     expect(popup.getBoundingClientRect().top).toBeCloseTo(
-      trigger.getBoundingClientRect().bottom,
+      trigger.getBoundingClientRect().bottom + 4,
       0,
     );
   };

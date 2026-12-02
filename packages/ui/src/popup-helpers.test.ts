@@ -41,16 +41,22 @@ it.each([
 
 it.each([
   { anchor: { top: 50, bottom: 94, left: 10, right: 54 }, left: 8, top: 98, maxHeight: 294 },
-  { anchor: { top: 320, bottom: 364, left: 345, right: 389 }, left: 192, top: 116, maxHeight: 308 },
+  {
+    anchor: { top: 320, bottom: 364, left: 345, right: 389 },
+    left: 192,
+    top: 116,
+    maxHeight: 308,
+    bottom: 84,
+  },
   { anchor: { top: 30, bottom: 74, left: 250, right: 294 }, left: 114, top: 78, maxHeight: 314 },
 ])(
   "keeps the gap and clamps the trailing-aligned menu at $anchor",
-  ({ anchor, left, top, maxHeight }) => {
+  ({ anchor, left, top, maxHeight, bottom }) => {
     expect(
       popupPlacement(anchor, 200, 400, "above", {
         gap: 4,
         inline: { anchor, width: 180, viewportWidth: 380, alignRight: true },
       }),
-    ).toEqual({ left, top, maxHeight });
+    ).toEqual({ left, top, maxHeight, bottom });
   },
 );

@@ -76,6 +76,38 @@ it("keeps focus on a slotted opener when Escape closes its menu", async () => {
   expect(document.activeElement).toBe(opener);
 });
 
+it("keeps a growing pop-up above its trigger before the size observer places it again", async () => {
+  const menu = (await mount(`<wt-row-actions label="Menu" style="position:fixed;bottom:8px">
+    <button>Edit</button>
+  </wt-row-actions>`)) as WtRowActions;
+  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const trigger = menu.shadowRoot!.querySelector("button")!;
+  menu.show();
+  const edge = trigger.getBoundingClientRect().top - 4;
+  expect(popup.getBoundingClientRect().bottom).toBeCloseTo(edge, 0);
+  menu.insertAdjacentHTML("beforeend", "<button>Delete</button>".repeat(5));
+  await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  expect(popup.getBoundingClientRect().bottom).toBeCloseTo(edge, 0);
+});
+
+it("closes a menu when a scroll takes its trigger off screen", async () => {
+  const scroller = await mount(`<div style="height:350px;overflow:auto">
+    <div style="height:900px;padding-top:180px">
+      <wt-row-actions label="Menu"><button>Edit</button></wt-row-actions>
+    </div>
+  </div>`);
+  const menu = scroller.querySelector<WtRowActions>("wt-row-actions")!;
+  await menu.updateComplete;
+  const trigger = menu.shadowRoot!.querySelector("button")!;
+  const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  menu.show();
+  expect(popup.matches(":popover-open")).toBe(true);
+  scroller.scrollTop = 320;
+  expect(trigger.getBoundingClientRect().bottom).toBeLessThan(0);
+  await expect.poll(() => popup.matches(":popover-open")).toBe(false);
+  expect(scroller.scrollTop).toBe(320);
+});
+
 it("leaves a 4px gap under an anchored menu trigger", async () => {
   const menu = (await mount(
     '<wt-row-actions label="Menu"><button>Edit</button></wt-row-actions>',
