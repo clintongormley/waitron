@@ -18602,11 +18602,12 @@ export class TillApp extends LitElement {
     if (this.#billCompositionCurrent(asked)) await this.#refreshBillDraft();
   }
 
-  /** Close this bill and show the bill {@link billToShow} picks, if any. The table stays seated, the
-   * party's last bill included: only Finish table frees it (owner, 2 Dec). */
-  async #onCloseBill(): Promise<void> {
-    const billId = this.activeTabId;
-    if (billId === undefined) return;
+  /** Close this bill on the bill on screen, then show the bill {@link billToShow} picks, if any. The
+   * table stays seated: only Finish table frees it (owner, 2 Dec). A failed bills read after the
+   * close keeps the list last read, less the closed bill, and says the table could not be read. */
+  async #onCloseBill(event: Event): Promise<void> {
+    const billId = (event as CustomEvent<{ workingOrderId: string }>).detail.workingOrderId;
+    if (billId !== this.activeTabId) return;
     await this.#ownBillsChange(async () => {
       this.errorKey = undefined;
       const asked = this.#billComposition([billId]);
@@ -18620,8 +18621,9 @@ export class TillApp extends LitElement {
         if (!this.#billCompositionCurrent(asked)) return;
         if (this.#copiedBills.refused(error, billId) || this.#offerBillEditConflicts(error, asked))
           return;
-        if ((error as { code?: string } | undefined)?.code === "bill.not_empty") {
-          this.errorKey = { code: "bill.not_empty" };
+        const code = (error as { code?: string } | undefined)?.code;
+        if (code === "bill.not_empty" || code === "bill.last_bill") {
+          this.errorKey = { code };
           await this.#loadLinesAndBills();
         } else if (isPaymentsReceived(error)) {
           this.errorKey = "table.close_bill_paid";
@@ -18630,13 +18632,14 @@ export class TillApp extends LitElement {
         return;
       }
       if (!this.#billCompositionCurrent(asked)) return;
-      const known = this.partyBills;
-      const { bills } = await this.#loadPartyBills(undefined, false);
+      const remaining = this.partyBills.filter((bill) => bill.workingOrderId !== billId);
+      const { read, bills } = await this.#loadPartyBills(undefined, false);
       if (!this.#billCompositionCurrent(asked)) return;
-      const next = billToShow(
-        undefined,
-        (bills ?? known).filter((bill) => bill.workingOrderId !== billId),
-      );
+      if (bills === null && read === this.#partyBillsRead) {
+        this.partyBills = remaining;
+        this.errorKey = "table.reread_failed";
+      }
+      const next = billToShow(undefined, bills ?? remaining);
       if (next !== undefined) this.#chooseBill(next);
       else this.activeTabId = undefined;
       await this.#loadTabLines();
@@ -24532,7 +24535,7 @@ export class TillApp extends LitElement {
         @move-dishes-open=${(event: Event) => void this.#onMoveDishesOpen(event)}
         @move-dishes=${(event: Event) => void this.#ownBillsChange(() => this.#onMoveDishes(event))}
         @finish-table=${() => void this.#onFinishTable()}
-        @close-bill=${() => void this.#onCloseBill()}
+        @close-bill=${(event: Event) => void this.#onCloseBill(event)}
         @record-unpaid-departure=${(event: Event) => this.#onRecordUnpaidDeparture(event)}
         @end-meal=${(event: Event) => void this.#onEndMeal(event)}
         @meal-end-declined=${(event: CustomEvent<MealEndDeclinedDetail>) => this.#onMealEndDeclined(event.detail)}

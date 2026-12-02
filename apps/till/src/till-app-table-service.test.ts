@@ -4952,7 +4952,7 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
 
     it.each([
       ["a bill still owing money", bill("wo-7", 1)],
-      ["a bill holding only a free dish", empty("wo-7", 1)],
+      ["another empty bill", empty("wo-7", 1)],
       ["a presented bill", bill("wo-7", 1, { status: "placed" })],
     ])("beside %s, closes the bill alone and shows that bill", async (_, other) => {
       const el = await closeEmpty([other]);
@@ -5019,11 +5019,45 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
       },
     );
 
-    it("when another till closed the other bill meanwhile, shows no bill and no closed one", async () => {
+    it("when another till closed the other bill meanwhile, says this is the table's only bill and keeps it on screen without the row", async () => {
+      let refused = false;
+      const { el } = await mountApp({
+        getPartyBills: vi.fn(async () => [
+          empty("wo-7", 1, refused ? { status: "abandoned" } : {}),
+          empty("wo-8", 2),
+        ]),
+        closeBill: vi.fn(async () => {
+          refused = true;
+          throw { code: "bill.last_bill", status: 409 };
+        }),
+        finishTable: vi.fn().mockResolvedValue({ state: "closed" }),
+        getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
+      });
+      await toTableOrder(el);
+      await choose(el, '[data-switch-bill="wo-8"]');
+      const closeRow = () =>
+        tableOrder(el)!.shadowRoot!.querySelector('[data-table-menu] [data-action="close-bill"]');
+      expect(closeRow()).not.toBeNull();
+
+      emit(tableOrder(el)!, "close-bill", { workingOrderId: "wo-8" });
+      await flush(el);
+      await flush(el);
+      await flush(el);
+
+      expect(api.closeBill).toHaveBeenCalledTimes(1);
+      expect(banner(el)!.textContent).toContain(codeMessage("bill.last_bill"));
+      expect(api.finishTable).not.toHaveBeenCalled();
+      expect(tableOrder(el)!.party?.id).toBe("v-2");
+      expect(tableOrder(el)!.orderId).toBe("wo-8");
+      expect(rows(el)).toEqual(["wo-8"]);
+      expect(closeRow()).toBeNull();
+    });
+
+    it("when the other bill moved away meanwhile, shows no bill and no closed one", async () => {
       const closed = () => vi.mocked(api.closeBill).mock.calls.length > 0;
       const el = await closeEmpty([], {
         getPartyBills: vi.fn(async () => [
-          empty("wo-7", 1, closed() ? { status: "abandoned" } : {}),
+          ...(closed() ? [] : [empty("wo-7", 1)]),
           empty("wo-8", 2, closed() ? { status: "abandoned" } : {}),
         ]),
       });
@@ -5033,6 +5067,36 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
       expect(tableOrder(el)!.party?.id).toBe("v-2");
       expect(tableOrder(el)!.orderId).toBeUndefined();
       expect(rows(el)).toEqual([]);
+    });
+
+    it("a failed bills read after the close keeps the other bill listed and says the table could not be read again", async () => {
+      const closed = () => vi.mocked(api.closeBill).mock.calls.length > 0;
+      const el = await closeEmpty([], {
+        getPartyBills: vi.fn(async () => {
+          if (closed()) throw new TypeError("Failed to fetch");
+          return [bill("wo-7", 1), empty("wo-8", 2)];
+        }),
+      });
+
+      expect(api.closeBill).toHaveBeenCalledTimes(1);
+      expect(tableOrder(el)!.orderId).toBe("wo-7");
+      expect(rows(el)).toEqual(["wo-7"]);
+      expect(banner(el)?.textContent?.trim()).toBe(t("table.reread_failed"));
+    });
+
+    it("a close asked for a bill no longer on screen sends nothing", async () => {
+      const { el } = await mountApp({
+        closeBill: vi.fn().mockResolvedValue({ state: "bill_closed" }),
+        getPartyBills: vi.fn().mockResolvedValue([bill("wo-7", 1), empty("wo-8", 2)]),
+      });
+      await toTableOrder(el);
+      await choose(el, '[data-switch-bill="wo-7"]');
+
+      emit(tableOrder(el)!, "close-bill", { workingOrderId: "wo-8" });
+      await flush(el);
+
+      expect(api.closeBill).not.toHaveBeenCalled();
+      expect(tableOrder(el)!.orderId).toBe("wo-7");
     });
 
     it.each(["en-GB", "es-ES"])(
