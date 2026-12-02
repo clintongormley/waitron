@@ -27,7 +27,7 @@ let token: string;
 let personId: string;
 let node: SeededNode;
 let generation: NonNullable<ModuleRouteContext["recordGeneration"]>;
-let sendCalls: { saleId: string; personId: string }[];
+let sendCalls: { saleId: string; replacedSaleId: string; personId: string }[];
 let sentCalls: string[];
 let seenInTransaction: unknown[];
 /** Sales the fake send finished handing over, which the fake read answers from. */
@@ -156,6 +156,15 @@ beforeEach(async () => {
   });
 });
 
+/** The sale whose record is `registroId`. */
+async function saleOfRecord(registroId: string) {
+  const [record] = await suite.db
+    .select({ saleId: verifactuRecords.saleId })
+    .from(verifactuRecords)
+    .where(eq(verifactuRecords.id, registroId));
+  return record!.saleId;
+}
+
 function send(registroId: string, actionKey = "replace-1") {
   const app = new Hono();
   mountRecordRemedies(
@@ -187,7 +196,9 @@ it("hands a full invoice's replacement to the host once, with the person, and an
     .from(verifactuRecords)
     .where(eq(verifactuRecords.id, result.registroId));
   expect(record).toEqual({ tipoFactura: "R4" });
-  expect(sendCalls).toEqual([{ saleId: result.saleId, personId }]);
+  expect(sendCalls).toEqual([
+    { saleId: result.saleId, replacedSaleId: await saleOfRecord(registroId), personId },
+  ]);
   expect(seenInTransaction).toEqual([
     { tipoFactura: "R4", resolvedBy: result.registroId, recordId: result.registroId },
   ]);
@@ -275,7 +286,9 @@ it("keeps the replacement and the case's resolution when the host's send throws,
     });
     expect(await caseEventByActionKey(tx, "written-by-the-send")).toBeUndefined();
   });
-  expect(sendCalls).toEqual([{ saleId: result.saleId, personId }]);
+  expect(sendCalls).toEqual([
+    { saleId: result.saleId, replacedSaleId: await saleOfRecord(registroId), personId },
+  ]);
   expect(logs).toEqual([
     {
       level: "warn",

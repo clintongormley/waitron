@@ -4,7 +4,10 @@ import type { Transaction } from "@waitron/db";
 export interface ReplacementDelivery {
   /** Runs inside the remedy's transaction, after the replacement and its case event are written,
    * in a savepoint: a throw undoes only what it wrote. */
-  sendReplacement(tx: Transaction, input: { saleId: string; personId: string }): Promise<void>;
+  sendReplacement(
+    tx: Transaction,
+    input: { saleId: string; replacedSaleId: string; personId: string },
+  ): Promise<void>;
   /** How the replacement was sent, read from the host's own record of it. */
   replacementSent(tx: Transaction, saleId: string): Promise<"email" | null>;
 }

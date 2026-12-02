@@ -70,7 +70,7 @@ export async function applyReplacementInvoiceRequest(
           if (target.tipoFactura !== "F1") return;
           await withRecoverableWrite(
             tx,
-            () => delivery.sendReplacement(tx, { saleId, personId }),
+            () => delivery.sendReplacement(tx, { saleId, replacedSaleId: target.saleId, personId }),
             (error) =>
               log("warn", "fiscal.replacement_send_failed", {
                 saleId,

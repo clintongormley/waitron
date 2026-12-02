@@ -1,6 +1,6 @@
 import "./errors.js";
 import { and, eq } from "drizzle-orm";
-import { invoiceDeliveries, sales, type Transaction } from "@waitron/db";
+import { invoiceDeliveries, type Transaction } from "@waitron/db";
 import type { ReplacementDelivery } from "@waitron/module";
 import { readEmailNow, readWayOf } from "./corrective-delivery.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
@@ -10,26 +10,26 @@ import { optionalDocument, reportOptionalDocumentFailure } from "./optional-docu
 const replacementRequestKey = (saleId: string) => `replacement:${saleId}`;
 
 /**
- * Emails the replacement `saleId` of a full invoice, filed by Put this right under `personId`
- * (request key `replacement:<saleId>`), when the way {@link readWayOf} reads for the invoice it
- * replaced is email and this box can email it now. Any other way sends nothing. When the way was
- * email but it cannot be sent, or reading the way or sending threw, it records a failed attempt so
- * the replacement shows as undelivered. An error its own reads or writes raise is reported, not
+ * Emails the replacement `saleId` of the full invoice `replacedSaleId`, filed by Put this right
+ * under `personId` (request key `replacement:<saleId>`), when the way {@link readWayOf} reads for
+ * `replacedSaleId` is email and this box can email it now. Any other way sends nothing. When the
+ * way was email but it cannot be sent, or reading the way or sending threw, it records a failed
+ * attempt so the replacement shows as undelivered. An error its own reads or writes raise is reported, not
  * thrown, unless the engine ended the whole transaction.
  */
 export async function sendFiledReplacement(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
-  { saleId, personId }: { saleId: string; personId: string },
+  {
+    saleId,
+    replacedSaleId,
+    personId,
+  }: { saleId: string; replacedSaleId: string; personId: string },
 ): Promise<void> {
   const requestKey = replacementRequestKey(saleId);
   let recipient: string | null = null;
   const outcome = await optionalDocument(tx, "sendFiledReplacement", saleId, async () => {
-    const [replacement] = await tx
-      .select({ replaced: sales.correctsSaleId })
-      .from(sales)
-      .where(eq(sales.id, saleId));
-    const { way } = await readWayOf(tx, replacement!.replaced!);
+    const { way } = await readWayOf(tx, replacedSaleId);
     if (way?.medium !== "email" || way.recipient === null) return "not_emailed" as const;
     recipient = way.recipient;
     if (!(await readEmailNow(tx, deps, saleId)).emailAvailable)
