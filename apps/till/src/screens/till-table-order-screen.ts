@@ -6543,7 +6543,9 @@ export class TillTableOrderScreen extends LitElement {
       invoice,
       receipt,
       shown.status === "open" && !empty ? verb("move-dishes", "table.action_move_dishes") : nothing,
-      shown.status === "open" ? verb("merge", "table.action_merge_bills") : nothing,
+      shown.status === "open" && this.#otherBills().length > 0
+        ? verb("merge", "table.action_merge_bills")
+        : nothing,
       this.#movable() ? verb("move-bill", "table.action_move_bill") : nothing,
       action("name-bill", "table.action_name_bill", () => this.#openBillNaming()),
       this.#adjustable() && this.lines.length > 0

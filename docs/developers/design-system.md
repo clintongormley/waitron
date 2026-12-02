@@ -1873,9 +1873,10 @@ The bill picker and its actions sit together before the Eat here / Take away con
   Move dishes, Merge bills, Move this bill, Name this bill, Discount the bill and Record unpaid
   departure, as the bill's state allows. Receipt copy appears near the top when offered. Nothing
   was served and Reopen bill appear at the end when offered. Close this bill comes last, on an open
-  bill with no dishes, nothing waiting to send and no payment, when the party shows another bill;
-  an empty bill offers no Move dishes. Print the bill and Receipt copy
-  require this device to be able to print the document.
+  bill with no dishes, nothing waiting to send and no payment, when the party shows another bill.
+  Merge bills appears only when its picker has a bill to list: another open bill of the party
+  holding no payment, pending or received. An empty bill offers no Move dishes. Print the bill and
+  Receipt copy require this device to be able to print the document.
 - **The action panel.** A menu choice that needs a picker opens it beside the order. The
   heading takes focus and scrolls into view. Back and Escape close the panel and return focus
   to the menu that opened it. Escape closes an open list first. Naming and guests windows
