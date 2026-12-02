@@ -75,7 +75,7 @@ export async function receiptStandingOf(
 }
 
 /** {@link receiptStandingOf}'s answer with the receipt's stored lines it was read from. `stored`,
- * when given, is what `readStored` read of `standsAs` in this transaction. */
+ * when given, stands for what `readStored` would read of `standsAs` in this transaction. */
 export async function receiptStandingAndLines(
   tx: Transaction,
   standsAs: SaleId,

@@ -20,8 +20,8 @@ export interface StandingCredit {
  * The credit that takes the correction target `targetId` (`correctionTargetFor`) to zero: minus its
  * stored figures and every corrective's change (`correctivesOf`), per rate in whole cents, and its
  * lines, read as `receiptStandingOf` reads what is left of each. Refused as that read refuses, and
- * as `latestVersionFigures` refuses the history. `known`, when given, is what `readStored` and
- * `latestVersionOf` read of `targetId` in this transaction.
+ * as `latestVersionFigures` refuses the history. `known`, when given, stands for what `readStored`
+ * and `latestVersionOf` would read of `targetId` in this transaction.
  */
 export async function standingCredit(
   tx: Transaction,

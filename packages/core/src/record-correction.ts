@@ -104,7 +104,7 @@ export interface RecordCorrectionInput {
    * correct is credited at what it stands at instead (`standingFor`): `standingCredit`'s breakdown
    * is stored and filed, and its lines stored; it is refused with `sale.correction_not_admitted`,
    * before the number, when the regime's newest filed figures of the invoice or of a correction
-   * cannot be read or differ from the stored ones, as `previewCorrectionAmounts` refuses them.
+   * cannot be read or differ from the stored ones.
    */
   wholeInvoice?: boolean;
   /**
@@ -172,7 +172,8 @@ export interface RecordCorrectionInput {
  * what is on the invoice, and before the number, a line value the converters refuse (overflow,
  * or not a decimal) included. A line naming, as the line it reverses, one that is not on the
  * invoice being corrected is refused with `sale.correction_line_not_on_invoice` after all of those
- * and before the number; then a whole-invoice credit of an invoice nothing corrects yet whose
+ * and before the number (on a whole credit of an invoice already holding corrections, with
+ * `sale.correction_not_whole` instead); then a whole-invoice credit of an invoice nothing corrects yet whose
  * lines do not reverse it line for line is refused with `sale.correction_line_not_reversed`, also
  * before the number. A
  * `partialVatBreakdown` is refused with `sale.correction_breakdown_invalid` first when it disagrees
@@ -602,7 +603,7 @@ function assertReversesLineForLine(
  * the caller's; null for an invoice nothing corrects yet. Refused with
  * `sale.correction_not_whole` unless the credit's total is minus what the invoice stands at
  * (`standsAt`, in cents) and that is not zero; then as `standingCredit` refuses; then as
- * `previewCorrectionAmounts` refuses filed figures that moved from the stored ones; then with
+ * `refuseMovedFigures` refuses filed figures that moved from the stored ones; then with
  * `sale.correction_not_whole` unless its lines match that answer's in the fields compared below.
  */
 async function standingFor(
