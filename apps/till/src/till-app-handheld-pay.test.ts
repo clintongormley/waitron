@@ -294,6 +294,30 @@ describe("till-app: paying a table from a handheld", () => {
     }
   });
 
+  it("browser Back keeps table Pay open while its reader answers", async () => {
+    let answer!: (result: BillPaymentResult) => void;
+    const tender = new Promise<BillPaymentResult>((resolve) => (answer = resolve));
+    const takeBillPayment = vi.fn(() => tender);
+    const { el } = await mountApp(onPhone({ takeBillPayment }));
+    await pressPaySheet(el, await openPhoneTable(el));
+    const payPath = location.pathname;
+    await takeBillPaymentFromDialog(el);
+    await expect.poll(() => takeBillPayment.mock.calls.length).toBe(1);
+
+    const go = vi.spyOn(history, "go");
+    try {
+      history.back();
+      await expect.poll(() => go.mock.calls).toEqual([[1]]);
+      await expect.poll(() => location.pathname).toBe(payPath);
+      expect(dialog(el)?.busy).toBe(true);
+    } finally {
+      go.mockRestore();
+      answer({ ...takenOf({}, {}), outcome: "declined" });
+      await flush(el);
+    }
+    await expect.poll(() => dialog(el)?.busy).toBe(false);
+  });
+
   it("Pay's own Back returns through browser history to the bill", async () => {
     const { el } = await mountApp(onPhone());
     const order = await openPhoneTable(el);
@@ -1256,7 +1280,7 @@ describe("a presented bill on a handheld", () => {
     expect(documentChoice(el)).not.toBeNull();
   });
 
-  it("Done replaces the receipt address with the table bill", async () => {
+  it("Done replaces the receipt address with the bill, and one Back leaves it", async () => {
     const { el } = await openPresented();
     await payFromSheet(el, { method: "cash", tendered: "120.00" });
     expect(location.pathname).toMatch(/\/bill\/wo-4\/payment\/receipt$/);
@@ -1271,6 +1295,9 @@ describe("a presented bill on a handheld", () => {
     } finally {
       replace.mockRestore();
     }
+    history.back();
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z1");
+    expect(floor(el)).not.toBeNull();
   });
 
   it("cash handed over beyond the bill shows the change to give back on the document choice", async () => {

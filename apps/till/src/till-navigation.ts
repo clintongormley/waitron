@@ -16,6 +16,7 @@ export interface TableAddress {
 }
 
 type Position = { epoch: string; index: number };
+type RoutePosition = Position & { route: string };
 type PayPhase = "pay" | "split" | "share" | "receipt";
 type PayStep = Position & { parent: number; phase: PayPhase };
 interface Step {
@@ -23,6 +24,7 @@ interface Step {
   route: string;
   parent: number;
   opening?: number;
+  retiredPayParent?: number;
 }
 
 interface TablePaneScreen extends HTMLElement {
@@ -61,6 +63,7 @@ export class TillNavigation {
   #writingWithinTable = false;
   #livePay?: PayStep;
   #dismissingPay = false;
+  #lastPosition?: RoutePosition;
   readonly #steps = new Map<number, Step>();
   readonly #url: UrlStateController;
 
@@ -336,19 +339,42 @@ export class TillNavigation {
     const receiptFor = receipt?.surface === "table" ? (receipt.returnTo ?? ticketBill) : undefined;
     if (receiptFor !== undefined && this.tableAddress()?.billId === receiptFor) {
       this.#writePay("receipt", pay.parent, true);
-    } else if (!payOpen) {
-      this.#livePay = undefined;
-      this.#writeStep(noPayment, true, undefined, true);
-    }
+    } else if (!payOpen) this.#retirePay(pay);
   }
 
   closePayReceipt(next: string | null, done = false): void {
-    if (this.#currentPay()?.phase === "receipt") {
+    const pay = this.#currentPay();
+    if (pay?.phase === "receipt") {
       if (next === null && !done && this.#backFromPay()) return;
-      this.#livePay = undefined;
-      this.#writeStep(noPayment, true, undefined, true);
+      this.#retirePay(pay);
     }
     this.screen.closePayReceipt(next);
+  }
+
+  #retirePay(pay: PayStep): void {
+    this.#livePay = undefined;
+    this.#writeStep(noPayment, true, undefined, true);
+    const step = this.#step();
+    if (step) step.retiredPayParent = pay.parent;
+  }
+
+  #skipRetiredPay(from: RoutePosition | undefined, to: Position | undefined): boolean {
+    if (!from || !to || from.epoch !== to.epoch || to.index >= from.index) return false;
+    const step = this.#steps.get(from.index);
+    if (
+      step?.epoch !== from.epoch ||
+      step.route !== from.route ||
+      step.retiredPayParent === undefined
+    )
+      return false;
+    const parent = this.#steps.get(step.retiredPayParent);
+    const toIndex =
+      parent?.epoch === from.epoch && parent.route === step.route
+        ? parent.parent
+        : step.retiredPayParent;
+    if (to.index <= toIndex) return false;
+    history.go(toIndex - to.index);
+    return true;
   }
 
   back(toOpening = false): boolean {
@@ -407,10 +433,13 @@ export class TillNavigation {
   }
 
   onHistory(): void {
+    const from = this.#lastPosition;
+    const position = this.#position();
+    this.#lastPosition = position && { ...position, route: this.#route() };
     if (this.#writingUrl || !this.screen.inShell()) return;
     this.#dismissingPay = false;
+    if (this.#skipRetiredPay(from, position)) return;
     const phase = this.read("till-payment");
-    const position = this.#position();
     const pay = this.#livePay;
     const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
     if (
