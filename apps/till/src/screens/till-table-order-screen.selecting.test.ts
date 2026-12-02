@@ -326,7 +326,7 @@ it("at 390×844 an unfolded dish's own row is a plain row while selecting: its b
   ]);
 });
 
-it("at 390×844 with nothing for the head to show, the order starts under the header with no empty band, and New course is not drawn while selecting", async () => {
+it("at 390×844 with nothing for the head to show, the order starts under the header with no empty band, and New course stays hidden through selection", async () => {
   await page.viewport(390, 844);
   const { el } = await open("390px");
   await showView(el, "order", { ifShown: true });

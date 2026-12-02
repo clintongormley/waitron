@@ -611,7 +611,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   dragged to another course by its grip, or onto the Remove area that replaces the foot while
   dragging. The order scrolls near the visible edges, and **+ New course** appears at the end of
   the list during the drag. Removing a new dish offers Undo for 5 seconds. Holding a new dish
-  selects it: the header reads "N selected" with Cancel, and the foot offers Remove, Move and Send these now.
+  selects it: the header reads "N selected" with Cancel, and the foot offers Remove, Move and
+  Send these now.
   The Floor map fills its space, fits the whole room, and pages between table zones with a swipe
   or Left and Right. The wide All zones overview is still open.
   The wide floor bar, order, menu,
