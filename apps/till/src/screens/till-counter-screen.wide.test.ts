@@ -307,6 +307,38 @@ describe("Counter's order column", () => {
   });
 });
 
+/** Where the first of `node`'s text is drawn from. */
+function textLeft(node: Element): number {
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  return range.getClientRects()[0]!.left;
+}
+
+const openService = {
+  service: {
+    open: true,
+    zoneOpen: true,
+    periodName: null,
+    periodOccurrenceKey: null,
+    keepOpen: null,
+    closedZoneName: null,
+  } as unknown as TillCounterScreen["service"],
+};
+
+describe("Counter's order column drawn as the table's (frame m)", () => {
+  it("starts a row's quantity in line with the receipt printer's line, closed and opened", async () => {
+    const { el } = await inCounterShell(1280, 800, "till", { ...sending, ...openService });
+    const basket = inShadow(el, "till-basket")!;
+    const status = el.shadowRoot!.querySelector("[data-receipt-status]")!;
+    const quantity = () => basket.shadowRoot!.querySelector(".row-qty")!;
+    expect(textLeft(quantity()) - textLeft(status)).toBe(0);
+    await userEvent.click(inShadow(basket, '[data-draft-row="0"]')!);
+    await expect.poll(() => basket.querySelector("[data-draft-open]")).not.toBeNull();
+    await settled(el);
+    expect(textLeft(quantity()) - textLeft(status), "opened").toBe(0);
+  });
+});
+
 describe("Counter under the till's header", () => {
   it.each([
     ["the queue", { counterFloor: true, store: new WorkingOrderStore() }],

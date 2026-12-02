@@ -653,6 +653,7 @@ export class TillBasket extends LitElement {
               dragging: this.draggedLines?.includes(line) ?? false,
               selecting: this.selectingLines !== undefined,
               ticked: this.selectingLines?.includes(line) ?? false,
+              plain: this.counterTicket,
               disabled: this.#rowBlocked(),
               below:
                 adjustable !== null && listed !== undefined
