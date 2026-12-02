@@ -23,6 +23,7 @@ import {
   lock,
   press,
   resetBillPayDrafts,
+  reviewItems,
   shell,
   stubApi,
   takenOf,
@@ -52,6 +53,7 @@ beforeEach(() => {
 afterEach(cleanupWidgets);
 
 async function enterCash(el: TillApp, tendered: string): Promise<void> {
+  await reviewItems(el);
   await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
   await type(el, "tendered", tendered);
 }

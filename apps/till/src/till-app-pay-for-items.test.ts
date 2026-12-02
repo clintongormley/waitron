@@ -24,6 +24,7 @@ import {
   press,
   takeBillPaymentFromDialog,
   resetBillPayDrafts,
+  reviewItems,
   roleOf,
   SECOND_READER,
   stubApi,
@@ -548,7 +549,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
     });
     await choosePrintedItems(el, [4]);
     await expect.poll(() => formError(el)).toBe(codeMessage("bill.unserved_dishes"));
-    expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
+    expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
     expect(api.previewItemPayment).toHaveBeenCalledOnce();
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
     expect(api.payForItems).not.toHaveBeenCalled();
@@ -567,8 +568,8 @@ describe("till-app: Pay for items on a bill of their own", () => {
       }),
     });
     await choosePrintedItems(el, [4]);
-    await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
+    await expect.poll(() => formError(el)).not.toBe("");
 
     expect(formError(el)).toBe(codeMessage("bill.unserved_dishes"));
     expect(formError(el)).not.toContain(t("split.unserved_stop"));
@@ -584,8 +585,8 @@ describe("till-app: Pay for items on a bill of their own", () => {
         .mockRejectedValue({ code: "bill.below_advances", status: 409, advances: "15.00" }),
     });
     await chooseItems(el, [4]);
-    await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
+    await expect.poll(() => formError(el)).not.toBe("");
     expect(formError(el)).toBe(codeMessage("bill.below_advances", "en", { advances: "15.00" }));
     expect(formError(el)).toContain(`its own receipt (${money("15.00")})`);
   });
@@ -599,9 +600,10 @@ describe("till-app: Pay for items on a bill of their own", () => {
       }),
     });
     await chooseItems(el, [4]);
-    await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
-    expect(formError(el)).toBe(fill(t("bill_pay.items_set_menu_dish"), { dishName: "Tarta" }));
+    await expect.poll(() => inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
+    await expect
+      .poll(() => formError(el))
+      .toBe(fill(t("bill_pay.items_set_menu_dish"), { dishName: "Tarta" }));
   });
 
   it("a comped or discounted set-menu dish chosen alone says to choose its set menu too", async () => {
@@ -613,8 +615,8 @@ describe("till-app: Pay for items on a bill of their own", () => {
       }),
     });
     await chooseItems(el, [4, 5]);
-    await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
+    await expect.poll(() => formError(el)).not.toBe("");
     expect(formError(el)).toBe(
       fill(t("bill_pay.items_set_menu_adjusted"), { dishNames: "Tarta and Vino" }),
     );
@@ -770,7 +772,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
 
     expect(api.payForItems).toHaveBeenCalledWith("wo-4", expect.anything(), expect.anything());
     expect(formError(el)).toBe(t("bill_pay.card_declined"));
-    expect(paymentStart(el)).not.toBeNull();
+    expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
     expect(tableOrder(el).orderId).toBe("wo-5");
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(
       creditedNotice("Bill 2"),
@@ -780,6 +782,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(dialog(el)!.balance).toEqual(reopened);
     expect(vi.mocked(api.getTabLines).mock.calls).toContainEqual(["wo-5"]);
     await pressPayDish(el, 4);
+    expect(inDialog(el, "[data-items-continue]")).not.toBeNull();
+    await reviewItems(el);
+    expect(paymentStart(el)).not.toBeNull();
     await press(el, "[data-pay-continue]");
     expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![0]).toBe("wo-5");
   });
@@ -1505,7 +1510,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
 
     async function chooseFirst(el: TillApp): Promise<string> {
       const lineId = await pickFirst(el);
-      await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+      await reviewItems(el);
       await type(el, "tendered", "50");
       return lineId;
     }
@@ -1958,7 +1963,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       });
       await pickFirst(el);
       await expect.poll(() => formError(el)).toBe(codeMessage("draft.out_of_date"));
-      expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
+      expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
       expect(api.previewItemPayment).not.toHaveBeenCalled();
       expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
     });

@@ -1,4 +1,12 @@
 import { billPayDialogStyles } from "./bill-pay-dialog-styles.js";
+import {
+  itemsField,
+  itemsPayStyles,
+  itemsContinue,
+  itemsTitle,
+  pickableUnits,
+  shownPickQuantity,
+} from "./items-pay.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
@@ -29,22 +37,11 @@ import type { PayInvoice } from "./pay-invoice-line.js";
 import { renderPayInvoiceChoice } from "./pay-items-invoice-line.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import {
-  MONEY_SCALE,
-  compareDecimal,
-  decimal,
-  equalShare,
-  formatMoney,
-  multiplyDecimal,
-  sumDecimals,
-  toScale,
-  type Decimal,
-} from "@waitron/shared";
+import { compareDecimal, decimal, equalShare, formatMoney, type Decimal } from "@waitron/shared";
 import {
   baseStyles,
   FormFeedback,
   bottomMessage,
-  formatDecimalInput,
   submitOnEnter,
   leaveCoordinatorFor,
   type WtButton,
@@ -54,10 +51,8 @@ import {
   type LeaveReason,
   type WtShareList,
 } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-stepper.js";
 import {
   payNotice,
   payNoticeStyles,
@@ -224,6 +219,7 @@ export class TillBillPayDialog extends LitElement {
     baseStyles,
     choiceRowStyles,
     quietPayStyles,
+    itemsPayStyles,
     outsideCardStyles,
     helpAnchorStyles,
     payNoticeStyles,
@@ -333,6 +329,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) deferredOffered: DeferredOffer = { state: "hidden" };
 
   @state() private chosenWay: PayWay = "whole";
+  @state() private itemsReview = false;
   @state() private picks = new Map<number, number>();
   @state() private typedAmountValue = "";
   @state() private people = "";
@@ -573,6 +570,7 @@ export class TillBillPayDialog extends LitElement {
       // Another bill's dishes carry other ids and numbers, so a choice from the bill left is not
       // carried across, and nothing chosen there is marked missing here.
       this.picks = new Map();
+      this.itemsReview = false;
       this.ownReceipt = null;
       this.#feedback.reset();
     }
@@ -591,9 +589,10 @@ export class TillBillPayDialog extends LitElement {
         const units = known.has(line.lineNo)
           ? this.picks.get(line.lineNo)
           : unitsById.get(line.lineId);
-        if (units !== undefined) picks.set(line.lineNo, Math.min(units, this.#units(line)));
+        if (units !== undefined) picks.set(line.lineNo, Math.min(units, pickableUnits(line)));
       }
       this.picks = picks;
+      if (picks.size === 0) this.itemsReview = false;
     }
     const cashQuote = this.#cashScreen ? this.#openingQuote() : null;
     const cashFigure = cashQuote?.preview ?? cashQuote?.cash;
@@ -771,23 +770,6 @@ export class TillBillPayDialog extends LitElement {
 
   #money(amount: string): string {
     return formatMoney(amount, currentLocale());
-  }
-
-  /** The units of `line` that can be picked: one when it is paid only whole. */
-  #units(line: PayLine): number {
-    return line.unitTotal === null ? 1 : Number(line.quantity);
-  }
-
-  #pickAmount(line: PayLine, units: number): Decimal {
-    return line.unitTotal === null
-      ? decimal(line.total)
-      : toScale(multiplyDecimal(decimal(line.unitTotal), decimal(String(units))), MONEY_SCALE);
-  }
-
-  #shownQuantity(line: PayLine, units: number): string {
-    return line.unitTotal === null
-      ? formatDecimalInput(line.quantity, currentLocale())
-      : String(units);
   }
 
   #choice(): PayChoice {
@@ -988,9 +970,11 @@ export class TillBillPayDialog extends LitElement {
 
   async #focusButton(selector: string): Promise<void> {
     await this.updateComplete;
-    const host = this.shadowRoot!.querySelector<WtButton>(selector)!;
-    await host.updateComplete;
-    host.shadowRoot!.querySelector("button")!.focus();
+    const host = this.shadowRoot!.querySelector<WtButton>(selector);
+    await host?.updateComplete;
+    const button = host?.shadowRoot?.querySelector("wt-button") ?? host;
+    await button?.updateComplete;
+    button?.shadowRoot?.querySelector("button")?.focus();
   }
 
   async #backFromSecondCard(): Promise<void> {
@@ -1072,13 +1056,12 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #quoteRequest(): TablePayQuoteRequest | null {
-    const method = this.#cashScreen ? "cash" : "card";
+    const reader = this.handheld ? this.takesReaderCard : this.cardReader !== "none";
+    const manual = this.#itemsOnScreen && !reader && (this.takesManualCard || !this.handheld);
+    const method = this.#cashScreen ? "cash" : manual ? "manual" : "card";
     const errors = this.#ownErrors(method);
     const invalidTip = errors.delete("cardTip");
-    const card =
-      method === "card" &&
-      !invalidTip &&
-      (this.handheld ? this.takesReaderCard : this.cardReader !== "none");
+    const card = method !== "cash" && !invalidTip && (reader || manual);
     if (
       !this.quoteContext ||
       // The Cash screen's press waits on its read, so a balance not yet read does not hold it back.
@@ -1222,15 +1205,57 @@ export class TillBillPayDialog extends LitElement {
     const errors = this.#fieldErrors(own);
     const manual = this.takesManualCard || (!this.handheld && this.cardReader === "none");
     const sharePay = this.#sharePay;
+    const reviewItems = this.#itemsOnScreen && this.itemsReview && !emptyItems;
+    const partItems = reviewItems && this.#choice().kind === "items";
+    const quoted = checked != null || cashChecked != null;
     const stillToPay = Number(this.people.trim());
+    const reading =
+      this.balance === null
+        ? html`<p role="status" data-pay-balance>${t("bill_pay.reading")}</p>`
+        : nothing;
+    if (this.#itemsOnScreen && !reviewItems)
+      return quietPay({
+        title: t("bill_pay.way_items"),
+        subtitle: [
+          this.billName,
+          this.balance === null ? "" : this.#money(this.balance.outstanding),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        back: t("action.pay"),
+        wrapBack: true,
+        close: () => this.#backFromItems(),
+        body: html`<p class="items-question">${t("bill_pay.items_question")}</p>
+          ${reading} ${this.#notices(this.#heldNotices())} ${this.#wayFields(errors, itemsUnpriced)}`,
+        actions: html`<wt-form-actions .error=${this.#bottomMessage(errors)}
+            >${recoveryLink(this.#shownRefusal)}</wt-form-actions
+          >${itemsContinue(this.#pickedCount(), base, this.busy || !quoted, () => {
+            if (this.busy || this.#openingQuote() !== quote || !quoted) return;
+            this.itemsReview = true;
+            void this.#focusButton("wt-top-bar");
+          })}`,
+      });
     return quietPay({
-      title: sharePay ? shareTitle(this.#run, stillToPay) : t("action.pay"),
+      title: partItems
+        ? itemsTitle(this.#pickedCount())
+        : reviewItems
+          ? t("bill_pay.way_whole")
+          : sharePay
+            ? shareTitle(this.#run, stillToPay)
+            : t("action.pay"),
       subtitle: this.billName,
-      back: sharePay
-        ? t("bill_pay.share_back")
-        : this.openingBack || this.tableName || t("action.back"),
-      wrapBack: sharePay || this.openingBack !== "",
-      close: () => (sharePay ? this.#openSplit() : this.#requestClose()),
+      back: reviewItems
+        ? t("bill_pay.way_items")
+        : sharePay
+          ? t("bill_pay.share_back")
+          : this.openingBack || this.tableName || t("action.back"),
+      wrapBack: reviewItems || sharePay || this.openingBack !== "",
+      close: () => {
+        if (reviewItems && this.quietEntry && !this.busy) this.quietEntry = false;
+        else if (reviewItems) this.#backFromItems();
+        else if (sharePay) this.#openSplit();
+        else this.#requestClose();
+      },
       equipment: payDeviceSheet(this, this.busy || this.confirmationLocked, (open) => {
         this.rowOpen = open;
       }),
@@ -1241,11 +1266,22 @@ export class TillBillPayDialog extends LitElement {
           ? undefined
           : quietTipBreakdown({
               amount: base === null ? "" : this.#money(base),
-              wording: sharePay ? "bill_pay.quiet_breakdown_share" : "bill_pay.quiet_breakdown",
+              wording: partItems
+                ? "bill_pay.items_breakdown"
+                : sharePay
+                  ? "bill_pay.quiet_breakdown_share"
+                  : "bill_pay.quiet_breakdown",
               tip: tip === null || base === null ? undefined : this.#money(tip),
               busy: this.busy || itemsUnpriced,
-              expanded: this.quietTip,
-              edit: () => (this.quietTip = !this.quietTip),
+              expanded: !partItems && this.quietTip,
+              edit: () => {
+                if (!partItems) this.quietTip = !this.quietTip;
+                else {
+                  this.cardTip = "";
+                  this.#changedDraft();
+                }
+              },
+              remove: partItems,
             }),
       shares:
         sharePay && base !== null && this.balance !== null
@@ -1259,11 +1295,10 @@ export class TillBillPayDialog extends LitElement {
       )}
       ${
         this.quietEntry
-          ? html`${this.#wayFields(errors)} ${this.#entryFields(errors)}`
-          : html` ${this.quietTip ? this.#quietTipEditor(errors) : nothing}
-            ${this.balance === null ? html`<p role="status" data-pay-balance>${t("bill_pay.reading")}</p>` : nothing}
+          ? html`${this.#wayFields(errors, false, reviewItems)} ${this.#entryFields(errors)}`
+          : html` ${this.quietTip && !partItems ? this.#quietTipEditor(errors) : nothing} ${reading}
             ${
-              sharePay
+              sharePay || reviewItems
                 ? nothing
                 : quietWays(
                     this.chosenWay,
@@ -1274,13 +1309,18 @@ export class TillBillPayDialog extends LitElement {
                       if (way !== this.chosenWay) this.#run.end();
                       if (way === "share" && this.#splitsOnScreen) return this.#openSplit();
                       this.chosenWay = way;
+                      this.itemsReview = false;
+                      if (way === "items" && this.#itemsOnScreen)
+                        void this.#focusButton("wt-top-bar");
                       this.ownReceipt = null;
                       this.#changedDraft();
                     },
                   )
             }
-            ${sharePay ? nothing : this.#invoiceLine()} ${this.#wayFields(errors, itemsUnpriced)}
-            ${receipt === null ? nothing : this.#itemsReceiptWarning(receipt)}
+            ${reviewItems ? this.#wayFields(errors, itemsUnpriced, true) : nothing}
+            ${sharePay ? nothing : this.#invoiceLine(partItems ? receipt : null)}
+            ${reviewItems ? nothing : this.#wayFields(errors, itemsUnpriced)}
+            ${receipt === null || partItems ? nothing : this.#itemsReceiptWarning(receipt)}
             ${ownReceipt ? this.#ownReceiptChoice() : nothing} ${this.#deferred()}
             ${sharePay && !holdsOtherPayments(this.balance, this.#run) ? nothing : this.#payments()}
             ${!this.takesCash && (card || manual) ? html`<p class="muted cash-at-till">${t("tender.cash_at_till")}</p>` : nothing}
@@ -1338,11 +1378,33 @@ export class TillBillPayDialog extends LitElement {
                 ? undefined
                 : {
                     primary: !card && this.takesManualCard,
-                    disabled: !this.#canAsk(),
+                    disabled: !this.#canAsk() || (reviewItems && !quoted),
                     run: () => this.#quietMethod("manual"),
                   },
             })}`,
     });
+  }
+
+  get #itemsOnScreen(): boolean {
+    return this.quiet && this.chosenWay === "items" && this.itemsBarred === null;
+  }
+
+  #backFromItems(): void {
+    if (this.busy) return;
+    if (this.itemsReview && this.picks.size > 0) {
+      this.itemsReview = false;
+      void this.#focusButton("wt-top-bar");
+      return;
+    }
+    this.itemsReview = false;
+    this.chosenWay = "whole";
+    this.ownReceipt = null;
+    this.#changedDraft();
+    void this.#focusButton('[data-quiet-pay-way="items"]');
+  }
+
+  #pickedCount(): number {
+    return [...this.picks.values()].reduce((count, units) => count + units, 0);
   }
 
   #quietAmount(): Decimal | null {
@@ -1800,7 +1862,7 @@ export class TillBillPayDialog extends LitElement {
             const shown =
               group.length > 1
                 ? String(group.length)
-                : this.#shownQuantity(line, this.picks.get(line.lineNo)!);
+                : shownPickQuantity(line, this.picks.get(line.lineNo)!);
             return shown === "1" ? line.name : `${line.name} ×${shown}`;
           })
           .join(", ");
@@ -1987,12 +2049,27 @@ export class TillBillPayDialog extends LitElement {
   #wayFields(
     errors: ReadonlyMap<Field, string>,
     itemsUnpriced = false,
+    review = false,
   ): TemplateResult | typeof nothing {
     switch (this.chosenWay) {
       case "whole":
         return nothing;
       case "items":
-        return this.#itemsField(errors.get("lines"), itemsUnpriced);
+        return itemsField({
+          lines: this.lines,
+          picks: this.picks,
+          error: errors.get("lines"),
+          busy: this.busy,
+          unpriced: itemsUnpriced,
+          wholeFirst: this.#itemsOnScreen,
+          review,
+          change: (picks) => {
+            if (!this.isConnected || !this.#active || this.busy) return;
+            this.picks = picks;
+            this.#changedDraft();
+            this.#changed("lines");
+          },
+        });
       case "contribution":
         return this.#input(
           "amount",
@@ -2014,106 +2091,6 @@ export class TillBillPayDialog extends LitElement {
           { required: true, error: errors.get("people"), submit: "[data-pay-continue]" },
         );
     }
-  }
-
-  #itemsField(error: string | undefined, unpriced: boolean): TemplateResult {
-    if (this.lines.length === 0)
-      return html`<p class="muted" data-items-none>${t("bill_pay.items_none")}</p>`;
-    return html`<fieldset
-      class="choice"
-      data-pay-lines
-      ?data-unpriced=${unpriced}
-      ?disabled=${this.busy}
-      aria-invalid=${error === undefined ? nothing : "true"}
-      aria-describedby=${error === undefined ? nothing : "lines-error"}
-      tabindex=${error === undefined ? nothing : "-1"}
-    >
-      <legend>${t("bill_pay.items")}</legend>
-      ${portionGroups(
-        this.lines,
-        (line) => line.portionKey ?? null,
-        (line) => line.lineNo,
-      ).map((group) => this.#lineRow(group))}
-      ${
-        error === undefined
-          ? nothing
-          : html`<p class="field-error" id="lines-error" data-error-for="lines">${error}</p>`
-      }
-    </fieldset>`;
-  }
-
-  #lineRow(group: PayLine[]): TemplateResult {
-    const line = group[0]!;
-    const grouped = group.length > 1;
-    const remaining = grouped ? group.length : this.#units(line);
-    const selected = group.filter((member) => this.picks.has(member.lineNo));
-    const units = grouped ? selected.length : (this.picks.get(line.lineNo) ?? 0);
-    const quantity = grouped ? String(remaining) : this.#shownQuantity(line, remaining);
-    const total = grouped
-      ? sumDecimals(group.map((member) => decimal(member.total)))
-      : this.#pickAmount(line, remaining);
-    const stepping = units > 0 && remaining > 1;
-    const portion = !stepping
-      ? ""
-      : this.#money(
-          grouped
-            ? sumDecimals(selected.map((member) => decimal(member.total)))
-            : this.#pickAmount(line, units),
-        );
-    const setCount = (count: number) => {
-      if (!this.isConnected || !this.#active || this.busy) return;
-      const next = new Map(this.picks);
-      if (grouped) {
-        for (const member of group) next.delete(member.lineNo);
-        const chosen = [...selected, ...group.filter((member) => !this.picks.has(member.lineNo))];
-        for (const member of chosen.slice(0, count)) next.set(member.lineNo, 1);
-      } else if (count === 0) {
-        next.delete(line.lineNo);
-      } else {
-        next.set(line.lineNo, count);
-      }
-      this.picks = next;
-      this.#changedDraft();
-      this.#changed("lines");
-    };
-    return html`<wt-dish-pick-row
-      name="line"
-      data-pay-line=${line.lineNo}
-      .label=${line.name}
-      .quantity=${quantity}
-      .amount=${this.#money(total)}
-      .checked=${units > 0}
-      .indeterminate=${units > 0 && units < remaining}
-      .disabled=${this.busy}
-      .portionLabel=${stepping ? t("bill_pay.paying_portions") : ""}
-      .portionAmount=${portion}
-      @wt-change=${(event: Event) => {
-        event.stopPropagation();
-        setCount(units === 0 ? 1 : 0);
-      }}
-    >
-      ${
-        stepping
-          ? html`<wt-stepper
-              slot="stepper"
-              variant="portion"
-              .label=${line.name}
-              .value=${units}
-              .min=${1}
-              .max=${remaining}
-              .disabled=${this.busy}
-              .formatCount=${(value: number, max: number) =>
-                fill(t("give_back.portion_count"), { count: String(value), total: String(max) })}
-              .decreaseLabel=${(name: string) => fill(t("action.decrease"), { label: name })}
-              .increaseLabel=${(name: string) => fill(t("action.increase"), { label: name })}
-              @wt-change=${(event: CustomEvent<{ value: number }>) => {
-                event.stopPropagation();
-                setCount(event.detail.value);
-              }}
-            ></wt-stepper>`
-          : nothing
-      }
-    </wt-dish-pick-row>`;
   }
 
   #methodRadio(method: Method): TemplateResult {
@@ -2362,9 +2339,10 @@ export class TillBillPayDialog extends LitElement {
     </fieldset>`;
   }
 
-  #invoiceLine() {
+  #invoiceLine(receipt: AllocationPreview | null) {
     const items = this.chosenWay === "items" && this.#choice().kind !== "whole";
-    return renderPayInvoiceChoice(items, this, (name) => this.#emit(name));
+    const warning = receipt === null ? nothing : this.#itemsReceiptWarning(receipt);
+    return renderPayInvoiceChoice(items, this, warning, (name) => this.#emit(name));
   }
 
   #itemsReceiptWarning(preview: AllocationPreview): TemplateResult | typeof nothing {

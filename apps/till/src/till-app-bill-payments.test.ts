@@ -65,6 +65,7 @@ import {
   readyBillCharge,
   answerOwnReceipt,
   resetBillPayDrafts,
+  reviewItems,
   deviceSheet,
   equipmentItem,
   equipmentWith,
@@ -4071,13 +4072,15 @@ describe("till-app: the bill's balance is read once for each answer", () => {
     const { el } = await mountApp({
       getPartyBills: vi.fn().mockResolvedValue([partly]),
       getBillBalance: vi.fn().mockResolvedValue(heldMoney),
-      previewBillPayment: vi
-        .fn()
-        .mockRejectedValue({ code: "management.request_invalid", field: "lines" }),
+      previewItemPayment: vi.fn(async (_id, ask) => {
+        if (ask.method === "cash") throw { code: "management.request_invalid", field: "lines" };
+        return { total: "40.00", applied: "40.00", tip: "0.00", change: null };
+      }),
     });
     await openTable(el);
     await openDialog(el, "items");
     await pressPayDish(el, 1);
+    await reviewItems(el);
     const once = (before: ReturnType<typeof readCounts>) => ({
       balance: before.balance + 1,
       bills: before.bills + 1,

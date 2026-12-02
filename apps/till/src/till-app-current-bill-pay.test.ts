@@ -16,6 +16,7 @@ import {
   openTable,
   press,
   resetBillPayDrafts,
+  reviewItems,
   stubApi,
   takeBillPaymentFromDialog,
   text,
@@ -215,8 +216,10 @@ it.each(["live", "fallback"])(
     await openDialog(el, "items");
     expect(dialog(el)!.shadowRoot!.querySelectorAll("wt-dish-pick-row")).toHaveLength(1);
     await pressPayDish(el, 1);
-    quantityButton(payDishStepper(dialog(el)!, 1)).click();
-    await flush(el);
+    for (let count = 12; count > 2; count--) {
+      quantityButton(payDishStepper(dialog(el)!, 1), -1).click();
+      await flush(el);
+    }
     await type(el, "tendered", "10");
     getTabLines.mockResolvedValue({ lines: portions.slice(1), revision: 1 });
     getBillBalance.mockResolvedValue(balanceOf({ total: "33.00", outstanding: "33.00" }));
@@ -234,6 +237,8 @@ it.each(["live", "fallback"])(
     ]);
     expect(dialog(el)!.balance!.outstanding).toBe("33.00");
     inDialog(el, "[data-cash-pay] wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+    await flush(el);
+    inDialog(el, "[data-quiet-pay] wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
     await flush(el);
     expect(payDishStepper(dialog(el)!, 2).value).toBe(1);
     await type(el, "tendered", "10");
@@ -254,13 +259,17 @@ it.each(["en", "es"])(
       .mockResolvedValue({ lines: [line({ lineNo: 1, name: "Dessert" })], revision: 0 });
     const api = stubApi({
       getTabLines,
-      previewBillPayment: vi.fn().mockRejectedValue({ code: "tab.line_not_found" }),
+      previewBillPayment: vi.fn(async (_id, ask) => {
+        if (ask.method === "cash") throw { code: "tab.line_not_found" };
+        return { kind: "allocated", applied: "1.00", charged: "1.00", tip: "0.00", change: null };
+      }),
     });
     const { el } = await mountWidget<TillApp>("till-app", { api });
     await openTable(el);
     await openDialog(el, "items");
     setLocale(locale);
     await pressPayDish(el, 1);
+    await reviewItems(el);
     getTabLines.mockResolvedValue({ lines: [], revision: 1 });
     await type(el, "tendered", "10");
     await press(el, "[data-pay-continue]");

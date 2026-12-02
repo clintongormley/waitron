@@ -12,6 +12,7 @@ import {
   press,
   pressPayDish,
   resetBillPayDrafts,
+  reviewItems,
   stubApi,
   takeBillPaymentFromDialog,
   takenOf,
@@ -172,6 +173,7 @@ async function payForTarta(
   await flush(el);
   await choosePayWay(el, "items");
   await pressPayDish(el, 4);
+  await reviewItems(el);
   return { el, api };
 }
 
@@ -183,8 +185,7 @@ const lineText = (el: TillApp) =>
 
 async function payCash(el: TillApp) {
   await type(el, "tendered", "50");
-  await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
+  await takeBillPaymentFromDialog(el);
 }
 
 describe("till-app: Pay for items on a printed full invoice", () => {
@@ -525,14 +526,12 @@ describe("till-app: Pay for items on a printed full invoice", () => {
   });
 
   it.each(["en", "es"] as const)(
-    "the confirm step says in %s that a corrective invoice cancels the printed full invoice",
+    "the Items review and Cash say in %s that a corrective invoice cancels the printed full invoice",
     async (locale) => {
       const { el } = await payForTarta();
       await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeTruthy());
       setLocale(locale);
       await flush(el);
-      await type(el, "tendered", "50");
-      await press(el, "[data-pay-continue]");
       const warning = fillIn(t("bill_pay.items_own_bill_printed_full"), {
         customer: "Example Trading SL",
       });
@@ -541,6 +540,9 @@ describe("till-app: Pay for items on a printed full invoice", () => {
         expect(warning).toBe(
           "This cancels the invoice to Example Trading SL with a corrective invoice and reopens the bill.",
         );
+      expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(warning);
+      await choosePayMethod(el, "cash");
+      await type(el, "tendered", "50");
       expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(warning);
     },
   );

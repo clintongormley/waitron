@@ -1,0 +1,183 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import {
+  MONEY_SCALE,
+  decimal,
+  formatMoney,
+  multiplyDecimal,
+  sumDecimals,
+  toScale,
+  type Decimal,
+} from "@waitron/shared";
+import { formatDecimalInput } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-dish-pick-row.js";
+import "@waitron/ui/src/components/wt-stepper.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { portionGroups } from "../state/portion-groups.js";
+import type { PayLine } from "./bill-pay-dialog.js";
+
+const money = (value: string): string => formatMoney(value, currentLocale());
+
+export const itemsPayStyles = css`
+  .items-question {
+    padding-block: var(--wt-space-3);
+    color: var(--wt-color-text-muted);
+  }
+
+  [data-items-review] legend {
+    color: var(--wt-color-text-muted);
+    font-weight: var(--wt-font-weight-normal);
+  }
+`;
+
+export function itemsTitle(count: number): string {
+  return fill(t(count === 1 ? "bill_pay.items_one" : "bill_pay.items_many"), {
+    count: String(count),
+  });
+}
+
+export function itemsContinue(
+  count: number,
+  amount: string | null,
+  disabled: boolean,
+  next: () => void,
+): TemplateResult {
+  return html`<wt-foot-button-bar>
+    <wt-button data-items-continue variant="primary" .disabled=${disabled} @click=${next}>
+      ${count === 0 ? t("bill_pay.items_select") : itemsTitle(count)}${amount === null ? "" : ` · ${money(amount)}`}
+    </wt-button>
+  </wt-foot-button-bar>`;
+}
+
+/** The units of `line` that can be picked: one when it is paid only whole. */
+export function pickableUnits(line: PayLine): number {
+  return line.unitTotal === null ? 1 : Number(line.quantity);
+}
+
+function pickAmount(line: PayLine, units: number): Decimal {
+  return line.unitTotal === null
+    ? decimal(line.total)
+    : toScale(multiplyDecimal(decimal(line.unitTotal), decimal(String(units))), MONEY_SCALE);
+}
+
+export function shownPickQuantity(line: PayLine, units: number): string {
+  return line.unitTotal === null
+    ? formatDecimalInput(line.quantity, currentLocale())
+    : String(units);
+}
+
+interface ItemsField {
+  lines: readonly PayLine[];
+  picks: ReadonlyMap<number, number>;
+  error?: string;
+  busy: boolean;
+  unpriced?: boolean;
+  wholeFirst: boolean;
+  review?: boolean;
+  change: (picks: Map<number, number>) => void;
+}
+
+export function itemsField(field: ItemsField): TemplateResult {
+  const { error, unpriced, busy, lines, review } = field;
+  if (lines.length === 0)
+    return html`<p class="muted" data-items-none>${t("bill_pay.items_none")}</p>`;
+  return html`<fieldset
+    class="choice"
+    data-pay-lines
+    ?data-items-review=${review}
+    ?data-unpriced=${unpriced}
+    ?disabled=${busy}
+    aria-invalid=${error === undefined ? nothing : "true"}
+    aria-describedby=${error === undefined ? nothing : "lines-error"}
+    tabindex=${error === undefined ? nothing : "-1"}
+  >
+    <legend class=${field.wholeFirst && !review ? "quiet-pay-ways-label" : nothing}>
+      ${t(review ? "bill_pay.items_review" : "bill_pay.items")}
+    </legend>
+    ${portionGroups(
+      lines,
+      (line) => line.portionKey ?? null,
+      (line) => line.lineNo,
+    ).map((group) => lineRow(group, field))}
+    ${
+      error === undefined
+        ? nothing
+        : html`<p class="field-error" id="lines-error" data-error-for="lines">${error}</p>`
+    }
+  </fieldset>`;
+}
+
+function lineRow(group: PayLine[], field: ItemsField): TemplateResult | typeof nothing {
+  const { picks, busy, review } = field;
+  const line = group[0]!;
+  const grouped = group.length > 1;
+  const remaining = grouped ? group.length : pickableUnits(line);
+  const selected = group.filter((member) => picks.has(member.lineNo));
+  const units = grouped ? selected.length : (picks.get(line.lineNo) ?? 0);
+  if (review && units === 0) return nothing;
+  const quantity = grouped
+    ? String(review ? units : remaining)
+    : shownPickQuantity(line, review ? units : remaining);
+  const total = grouped
+    ? sumDecimals((review ? selected : group).map((member) => decimal(member.total)))
+    : pickAmount(line, review ? units : remaining);
+  const stepping = !review && units > 0 && remaining > 1;
+  const portion = !stepping
+    ? ""
+    : money(
+        grouped
+          ? sumDecimals(selected.map((member) => decimal(member.total)))
+          : pickAmount(line, units),
+      );
+  const setCount = (count: number) => {
+    const next = new Map(picks);
+    if (grouped) {
+      for (const member of group) next.delete(member.lineNo);
+      const chosen = [...selected, ...group.filter((member) => !picks.has(member.lineNo))];
+      for (const member of chosen.slice(0, count)) next.set(member.lineNo, 1);
+    } else if (count === 0) {
+      next.delete(line.lineNo);
+    } else {
+      next.set(line.lineNo, count);
+    }
+    field.change(next);
+  };
+  return html`<wt-dish-pick-row
+    name="line"
+    data-pay-line=${line.lineNo}
+    .displayOnly=${review ?? false}
+    .label=${line.name}
+    .quantity=${quantity}
+    .amount=${money(total)}
+    .checked=${units > 0}
+    .indeterminate=${units > 0 && units < remaining}
+    .disabled=${busy}
+    .portionLabel=${stepping ? t("bill_pay.paying_portions") : ""}
+    .portionAmount=${portion}
+    @wt-change=${(event: Event) => {
+      event.stopPropagation();
+      setCount(units === 0 ? (field.wholeFirst ? remaining : 1) : 0);
+    }}
+  >
+    ${
+      stepping
+        ? html`<wt-stepper
+            slot="stepper"
+            variant="portion"
+            .label=${line.name}
+            .value=${units}
+            .min=${1}
+            .max=${remaining}
+            .disabled=${busy}
+            .formatCount=${(value: number, max: number) =>
+              fill(t("give_back.portion_count"), { count: String(value), total: String(max) })}
+            .decreaseLabel=${(name: string) => fill(t("action.decrease"), { label: name })}
+            .increaseLabel=${(name: string) => fill(t("action.increase"), { label: name })}
+            @wt-change=${(event: CustomEvent<{ value: number }>) => {
+              event.stopPropagation();
+              setCount(event.detail.value);
+            }}
+          ></wt-stepper>`
+        : nothing
+    }
+  </wt-dish-pick-row>`;
+}
