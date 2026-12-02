@@ -174,7 +174,7 @@ import {
   type Dining,
   type PendingDiscountView,
 } from "@waitron/shared";
-import { currentLocale, differentPeopleText, fill, setLocale, t } from "./i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage, freeItemAtFinishMessage } from "./i18n/codes.js";
 import {
   SENT_DISH_SAVE_REFUSALS,
@@ -558,10 +558,14 @@ import type {
   SplitTableDetail,
 } from "./screens/till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
+import { renderRefreshNotice } from "./screens/counter-refresh-notice.js";
+import {
+  renderDifferentPeopleConfirmation,
+  renderMergeInvoiceQuestion,
+} from "./screens/table-bill-confirmations.js";
 import {
   amountToPay,
   billLabel,
-  billLabelInText,
   billName,
   billNumberLabel,
   billToShow,
@@ -672,7 +676,6 @@ import type {
 import type { CustomItemApproval, GroupCommand, SaleLine } from "./api/order-types.js";
 import {
   mergeInvoiceChoice,
-  mergeInvoiceNames,
   mergeInvoiceQuestion,
   type MergeInvoiceQuestion,
 } from "./state/merge-invoice.js";
@@ -5167,36 +5170,7 @@ export class TillApp extends LitElement {
   }
 
   #renderRefreshNotice(list: RefreshList): TemplateResult {
-    const retry = this.refreshRetries[list];
-    // The status region stays in the page and holds only the message, so the countdown's ticks never
-    // change what it announces.
-    return html`<div
-      class="refresh-notice"
-      data-refresh-notice=${list}
-      ?data-active=${retry !== undefined}
-    >
-      <p class="refresh-message" role="status">${retry === undefined ? "" : t(retry.messageKey)}</p>
-      ${
-        retry === undefined
-          ? nothing
-          : html`<p class="refresh-countdown">
-                ${
-                  retry.inFlight
-                    ? t("refresh.retrying")
-                    : retry.secondsLeft === 1
-                      ? t("refresh.retry_in_one")
-                      : t("refresh.retry_in").replace("{n}", String(retry.secondsLeft))
-                }
-              </p>
-              <wt-button
-                variant="secondary"
-                data-refresh-retry
-                .loading=${retry.inFlight}
-                @click=${() => void this.#retryRefresh(list)}
-                >${t("refresh.try_now")}</wt-button
-              >`
-      }
-    </div>`;
+    return renderRefreshNotice(list, this.refreshRetries[list], () => this.#retryRefresh(list));
   }
 
   /** Menu selection filters the product grid without changing the working order or browser history. */
@@ -16758,95 +16732,17 @@ export class TillApp extends LitElement {
   }
 
   #renderDifferentPeopleConfirmation(): TemplateResult | typeof nothing {
-    const confirmation = this.differentPeopleConfirmation;
-    if (confirmation === null) return nothing;
-    return html`<wt-dialog
-      ${trackDialog()}
-      data-confirm-different-people
-      .open=${true}
-      .heading=${t("table.confirm_different_people_title")}
-      @wt-close=${() => this.#cancelDifferentPeople()}
-    >
-      <p>${differentPeopleText(confirmation.limit)}</p>
-      <div slot="footer">
-        <wt-button variant="secondary" data-cancel @click=${() => this.#cancelDifferentPeople()}
-          >${t("action.cancel")}</wt-button
-        >
-        <wt-button
-          variant="primary"
-          data-confirm
-          @click=${() => void this.#confirmDifferentPeople()}
-          >${t("table.confirm_different_people_action")}</wt-button
-        >
-      </div>
-    </wt-dialog>`;
+    return renderDifferentPeopleConfirmation(
+      this.differentPeopleConfirmation,
+      () => this.#cancelDifferentPeople(),
+      () => this.#confirmDifferentPeople(),
+    );
   }
 
   #renderMergeInvoiceQuestion(): TemplateResult | typeof nothing {
-    const ask = this.mergeInvoiceAsk;
-    if (ask === null) return nothing;
-    const { question } = ask;
-    const { intoName, fromName } = mergeInvoiceNames(question);
-    const into = question.into === null ? "" : billLabel(question.into);
-    const from = billLabel(question.from);
-    const move = ask.kind === "move";
-    const bills = {
-      into,
-      from,
-      intoInText: billLabelInText(into),
-      fromInText: billLabelInText(from),
-      intoName: intoName ?? "",
-      fromName,
-    };
-    const cancel = html`<wt-button
-      variant="secondary"
-      data-merge-cancel
-      @click=${() => void this.#answerMergeInvoice(null)}
-      >${t(move ? "table.move_invoice_cancel" : "table.merge_invoice_cancel")}</wt-button
-    >`;
-    const keep = (side: "into" | "from", text: string) =>
-      html`<wt-button
-        variant="primary"
-        data-merge-keep=${side}
-        @click=${() => void this.#answerMergeInvoice(side)}
-        >${text}</wt-button
-      >`;
-    const simplified = intoName === null;
-    const text = move
-      ? simplified
-        ? question.into === null
-          ? "table.move_invoice_new_text"
-          : "table.move_invoice_text"
-        : "table.move_invoice_both_text"
-      : simplified
-        ? "table.merge_invoice_text"
-        : "table.merge_invoice_both_text";
-    return html`<wt-dialog
-      ${trackDialog()}
-      data-merge-invoice
-      .open=${true}
-      .heading=${fill(
-        t(simplified ? "table.merge_invoice_title" : "table.merge_invoice_both_title"),
-        bills,
-      )}
-      @wt-close=${() => void this.#answerMergeInvoice(null)}
-    >
-      <p>${fill(t(text), simplified ? { ...bills, name: fromName } : bills)}</p>
-      <div slot="footer">
-        ${cancel}
-        ${
-          simplified
-            ? keep(
-                "from",
-                fill(t(move ? "table.move_invoice_action" : "table.merge_invoice_action"), {
-                  name: fromName,
-                }),
-              )
-            : html`${keep("into", fill(t("table.merge_invoice_keep"), { name: bills.intoName }))}
-              ${keep("from", fill(t("table.merge_invoice_keep"), { name: fromName }))}`
-        }
-      </div>
-    </wt-dialog>`;
+    return renderMergeInvoiceQuestion(this.mergeInvoiceAsk, (keep) =>
+      this.#answerMergeInvoice(keep),
+    );
   }
 
   #clearErrorKeepingLateChange(): void {

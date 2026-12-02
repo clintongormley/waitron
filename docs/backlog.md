@@ -662,7 +662,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
   redesign we should reach a happy state with small files, so anything left that is big should be
   refactored". The trial was #4261 (95 of `till-app.ts`'s about 26,000 lines in about 81 minutes).
-  [Implementation plan](superpowers/plans/2026-12-02-f-split-till-app-rest.md).
+  Extract the split summary and kitchen print notice from the table order screen next. Use the
+  first two rounds to size the remaining moves by whole screen flow.
+  [Implementation plan](superpowers/plans/2026-12-02-f-split-till-app-core.md).
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
   with a keyboard, #3986).** On 21 November the owner's Oppo phone passed, and so did the Pixel
