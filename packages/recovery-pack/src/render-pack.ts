@@ -57,7 +57,7 @@ export function packPageNumbers(parts: readonly PackPart[]): Map<PackPart, numbe
 
 /** How the pack prints instants (in `timeZone`). */
 export function packDates(locale: PackLocale, timeZone: string) {
-  const language = locale === "en" ? "en-GB" : "es-ES";
+  const language = locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : locale;
   let long: Intl.DateTimeFormat;
   let short: Intl.DateTimeFormat;
   let time: Intl.DateTimeFormat;
@@ -102,7 +102,7 @@ async function digestOf(bytes: Uint8Array): Promise<string> {
  */
 export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8Array<ArrayBuffer>> {
   const { locale, pack, parts } = input;
-  if (locale !== "en" && locale !== "es") refuse("locale");
+  if (!Object.hasOwn(PACK_WORDS, locale)) refuse("locale");
   const { masterKey, masterKeyName } = input.file;
   if (masterKey === null || masterKeyName === null) refuse("masterKey");
   const words = PACK_WORDS[locale];

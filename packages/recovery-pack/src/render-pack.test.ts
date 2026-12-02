@@ -7,6 +7,7 @@ import { PDFDocument } from "pdf-lib";
 import { MAX_PACK_PDF, type RecoveryPackFile } from "./pack-file.js";
 import { readRecoveryPackPdf } from "./read-pack-pdf.js";
 import { PACK_WORDS, PART_WORDS } from "./i18n/pack-words.js";
+import { partFailure } from "./i18n/part-words.js";
 import {
   packDates,
   renderRecoveryPack,
@@ -136,6 +137,36 @@ describe("the master key's page", () => {
     expect(pages[0]!.text).toBe(
       "Paquete de recuperación de Waitron · Bar Nora Clave maestra · 2026-11-23 · QZJV 88DP 74BA YPVB RRM5 XFV2 WPQY B5M5 Clave maestra",
     );
+  });
+
+  it.each([
+    ["ca-ES", "Inicia el local a Waitron Cloud", "Còpia al contenidor"],
+    ["ca-ES-valencia", "Inicia el local en Waitron Cloud", "Còpia en el contenidor"],
+  ] as const)("prints and reopens a recovery pack in %s", async (locale, cloud, part) => {
+    const bytes = await renderRecoveryPack(
+      input({
+        locale,
+        cloudAddress: "https://rescue.venue.example/",
+        parts: [
+          {
+            kind: "bucket",
+            state: "failed",
+            failure: partFailure(locale, "backup.recovery_key_too_short"),
+          },
+        ],
+      }),
+    );
+    const pages = await rendered(bytes);
+    expect(pages).toHaveLength(2);
+    expect(pages[0]!.text).toContain("Paquet de recuperació de Waitron · Bar Nora");
+    expect(pages[0]!.text).toContain("Clau mestra · 2026-11-23 · QZJV");
+    expect(pages[0]!.text).toContain(`${cloud} · rescue.venue.example`);
+    expect(pages[1]!.text).toContain(`${part}: no s’ha pogut generar`);
+    expect(pages[1]!.text).toContain("Pàgina 2 de 2");
+    expect(pages[1]!.text).toContain("12 d’oct. del 2026");
+    expect(pages[1]!.text).toContain("Canvia la clau de les còpies");
+    expect(pages[1]!.text).not.toContain("[U+2192]");
+    expect(await readRecoveryPackPdf(bytes)).toEqual(file);
   });
 
   it("the attached file carries masterKey and masterKeyName", async () => {
