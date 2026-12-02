@@ -2019,9 +2019,9 @@ it("words the whole-invoice correction refusals for cancelling and reopening too
     "Esta factura se ha rectificado mientras trabajabas. Vuelve a abrir la cuenta para ver lo que queda e inténtalo de nuevo.",
   );
   expect(codeMessage("sale.correction_history_unusable", "en")).toBe(
-    "This invoice's earlier corrections cannot be read, so it cannot be refunded, cancelled or reopened here.",
+    "The earlier corrections to this receipt or invoice cannot be read, so it cannot be refunded, cancelled or reopened.",
   );
   expect(codeMessage("sale.correction_history_unusable", "es")).toBe(
-    "No se pueden leer las rectificaciones anteriores de esta factura, así que aquí no se puede devolver, anular ni reabrir.",
+    "No se pueden leer las rectificaciones anteriores de este ticket o factura, así que no se puede devolver, anular ni reabrir.",
   );
 });

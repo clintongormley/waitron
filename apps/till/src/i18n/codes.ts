@@ -526,8 +526,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Los platos elegidos no están en este ticket. Cierra esta ventana y vuelve a abrir Devolución.",
   },
   "sale.correction_history_unusable": {
-    en: "This invoice's earlier corrections cannot be read, so it cannot be refunded, cancelled or reopened here.",
-    es: "No se pueden leer las rectificaciones anteriores de esta factura, así que aquí no se puede devolver, anular ni reabrir.",
+    en: "The earlier corrections to this receipt or invoice cannot be read, so it cannot be refunded, cancelled or reopened.",
+    es: "No se pueden leer las rectificaciones anteriores de este ticket o factura, así que no se puede devolver, anular ni reabrir.",
   },
   "give_back.changed": {
     en: "What can be refunded on this receipt changed since it was checked. Nothing has been refunded. Check the new amounts and press Refund again.",
