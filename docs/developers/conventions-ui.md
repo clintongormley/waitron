@@ -231,6 +231,23 @@ the page a box serves while it waits for its peers), each
 held to the number of LINES it draws a field on, so a field swapped for another, a hidden input
 made visible, or a field added on a line that already has one passes. See design-system.md → Forms.
 
+## Shared UI pieces land with their first users
+
+Check the [shared UI catalogue](shared-pieces.md) before building a control. If you add a shared
+piece, include the screen that uses it. Remove a piece from the unused list when you adopt or
+delete it. The list is for pieces already present when the check landed.
+
+`scripts/shared-ui-users.test.ts` reads literal registrations under the two shared UI packages'
+`src/` directories. For elements it counts literal opening tags and `document.createElement`
+calls outside the defining package. For the four named helpers it checks value references to
+named imports from `@waitron/ui` and their individual source entry points. It skips tests, test
+support and the workbench, and checks the named internal users of `wt-unsaved-changes` and
+`wt-qr-scanner` separately. It is weaker than its name. Computed registrations, tags assembled
+at runtime, namespace imports and re-exports through other packages are outside the scan. The
+check sees source references even when a screen never renders them. It checks files in this
+repository, so consumers of the published package live outside its reach. Review checks that
+the catalogue describes each piece and points to an example or its source.
+
 ## The user guides
 
 The user guides are Markdown files in `apps/server/src/guide/<language>/<page>.md`, English in

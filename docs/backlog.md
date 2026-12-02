@@ -1493,13 +1493,9 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
   download helper in `@waitron/ui`, one problem-report screen, one passkey routine, and the
   behind-the-scenes ones (guide links, gestures, refresh timers, arrow keys). Lane item; file lists in
   the [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1794--consolidations-with-no-look-to-decide).
-- **A1795. Keep it one of each** (owner, 2026-12-02, "go"). A guard that every shared `wt-*` piece
-  has a real user (allowlist that only shrinks), a catalogue page and a CLAUDE.md rule, one standing
-  review question, guards refusing hand-made copies as each round lands, helpers modules need moved
-  out of `apps/dashboard`, and a monthly sweep by the watcher. The thirteen design rounds that go
-  with it are listed in the
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#the-design-rounds-in-order);
-  each round adds its own item when its look is agreed.
+- **Keep the shared pieces in use.** Each [one-of-each round](superpowers/specs/2026-12-02-one-of-each-ui-design.md#the-design-rounds-in-order)
+  moves its module helpers out of the dashboard and adds its own duplicate checks. The watcher
+  adds the standing review question and runs the monthly sweep.
 - **A1798. One of each, round 1: pop-ups and sheets** (owner, 2026-12-02). Every till sheet white with
   rows edge to edge; sheets on the till only, the dashboard keeps pop-ups on phones; one pop-up look,
   one placement helper, pop-ups follow what opened them. Lane item;
