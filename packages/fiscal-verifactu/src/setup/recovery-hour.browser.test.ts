@@ -8,7 +8,7 @@ import type {
   ModulePromotionEntry,
 } from "@waitron/module/src/setup-contract.js";
 import { FISCAL_SETUP } from "./first-fiscal-screen.js";
-import { recoveryHourStrings } from "./recovery-hour.js";
+import { recoveryHourStrings } from "./recovery-hour-words.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
 
 const MASTER_KEY = encodeMasterKeyCode(new Uint8Array(16).fill(7));
@@ -1795,7 +1795,7 @@ async function mountPromotion(
   {
     locale = "en",
     timeZone = "America/New_York",
-  }: { locale?: "en" | "es"; timeZone?: string } = {},
+  }: { locale?: ModulePromotionEntry["locale"]; timeZone?: string } = {},
 ) {
   const host = document.createElement("main");
   applyTokens(host);
@@ -3014,6 +3014,18 @@ it("an emergency switch draws no details tick, series, Edit, Clear or Proceed, c
     "compare-clocks",
     "select",
   ]);
+});
+it.each([
+  ["ca-ES", "l’hora d’aquest servidor"],
+  ["ca-ES-valencia", "l’hora d’este servidor"],
+] as const)("shows the emergency clock choice and its action in %s", async (locale, prompt) => {
+  const { prepare, release } = emergencyPrepare(() => differing);
+  release();
+  const el = await mountPromotion(prepare, "emergency", { locale });
+  await vi.waitFor(() => expect(text(el)).toContain(prompt));
+  expect(button(el, "device-correct").textContent?.trim()).toBe(
+    "El teu dispositiu té l’hora correcta",
+  );
 });
 it("a Spanish emergency switch leaves saying it is checking the box's time to the page", async () => {
   const { prepare } = emergencyPrepare();

@@ -24,6 +24,15 @@ import {
   seriesPurposeCa,
   fiscalSetupStrings,
 } from "../packages/fiscal-verifactu/src/setup/strings.js";
+import {
+  controlledWaitValencia,
+  emergencyClockValencia,
+  emergencyClockWords,
+  emergencyWaitValencia,
+  promotionWords,
+  recoveryHourStrings,
+  recoveryHourValencia,
+} from "../packages/fiscal-verifactu/src/setup/recovery-hour-words.js";
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
 
 type Strings = Readonly<Record<string, string>>;
@@ -60,6 +69,30 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     base: seriesPurposeCa,
   },
   {
+    name: "Catalan and Valencian fiscal restore and handover",
+    english: clockText(recoveryHourStrings.en),
+    base: clockText(recoveryHourStrings["ca-ES"]),
+    overrides: clockText(recoveryHourValencia),
+  },
+  {
+    name: "Catalan and Valencian emergency switch clock",
+    english: clockText(emergencyClockWords.en),
+    base: clockText(emergencyClockWords["ca-ES"]),
+    overrides: clockText(emergencyClockValencia),
+  },
+  {
+    name: "Catalan and Valencian planned handover wait",
+    english: promotionWords.controlled.en,
+    base: promotionWords.controlled["ca-ES"],
+    overrides: controlledWaitValencia,
+  },
+  {
+    name: "Catalan and Valencian emergency switch wait",
+    english: promotionWords.emergency.en,
+    base: promotionWords.emergency["ca-ES"],
+    overrides: emergencyWaitValencia,
+  },
+  {
     name: "Catalan recovery pack",
     english: packText("en"),
     base: packText("ca-ES"),
@@ -75,6 +108,21 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     base: orderCounts(tillSpanish),
   },
 ];
+
+function clockText(
+  words: Readonly<Record<string, string | ((first: string, second: string) => string)>>,
+): Strings {
+  return Object.fromEntries(
+    Object.entries(words).map(([key, text]) => [
+      key,
+      typeof text === "string"
+        ? text
+        : key === "secondClockOpen"
+          ? text("{address}", "")
+          : text("{city}", "{abbreviation}"),
+    ]),
+  );
+}
 
 function packText(locale: keyof typeof PACK_WORDS): Strings {
   const { title, heading, masterKeyLabel, masterKeyQr, cloudQr } = PACK_WORDS[locale];

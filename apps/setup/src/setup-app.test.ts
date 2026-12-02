@@ -6893,6 +6893,30 @@ describe("a recovery request refused because another setup holds the server", ()
     proceed().click();
   }
 
+  it("keeps the existing fiscal restore step when changing from Catalan to Valencian", async () => {
+    const { copy } = await recoveryApp("archive", "preparation");
+    const previous = currentLocale();
+    try {
+      setLocale("ca-ES");
+      copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+      const recoveryEntry = () =>
+        copy
+          .shadowRoot!.querySelector("setup-recovery-allocation")
+          ?.shadowRoot?.querySelector("vf-recovery-hour");
+      await vi.waitFor(() =>
+        expect(recoveryEntry()?.shadowRoot?.textContent).toContain("Comprova aquest local"),
+      );
+      const entry = recoveryEntry();
+      setLocale("ca-ES-valencia");
+      await vi.waitFor(() =>
+        expect(entry?.shadowRoot?.textContent).toContain("Comprova este local"),
+      );
+      expect(recoveryEntry()).toBe(entry);
+    } finally {
+      setLocale(previous);
+    }
+  });
+
   it.each([
     ["archive", ["https://192.168.10.10", "https://10.0.0.5"], "https://192.168.10.10"],
     ["bucket", ["https://192.168.10.10"], "https://192.168.10.10"],

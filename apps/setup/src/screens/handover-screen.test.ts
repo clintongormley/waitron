@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
 import { SetupApi } from "../api/client.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { handoverEs } from "../i18n/strings/handover.js";
 import type { SetupHandoverScreen } from "./handover-screen.js";
 import "./handover-screen.js";
@@ -84,52 +85,62 @@ it("does not expose clock selection until the final copy is actually placed", as
   }
 });
 
-it("shows the venue's saved time zone on the clock step, never this device's", async () => {
-  const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");
-  // A zone the browser running this test is not in, so passing the device's zone fails.
-  const venueZone =
-    Intl.DateTimeFormat().resolvedOptions().timeZone === "Europe/Madrid"
-      ? "Atlantic/Canary"
-      : "Europe/Madrid";
-  const api = new SetupApi(
-    "",
-    vi.fn<typeof fetch>(
-      async () => new Response(JSON.stringify({ body: { ...status, timeZone: venueZone } })),
-    ),
-  );
-  const { el } = await mountWidget<SetupHandoverScreen>("setup-handover-screen", {
-    api,
-    operationId: "move one",
-  });
-  try {
-    const q = <T extends HTMLElement>(root: HTMLElement, selector: string) =>
-      root.shadowRoot!.querySelector<T>(selector)!;
-    await vi.waitFor(() => expect(q(el, '[name="handover-password"]')).not.toBeNull());
-    for (const [name, value] of [
-      ["handover-email", "owner@example.com"],
-      ["handover-password", "correct horse"],
-      ["handover-code", "123456"],
-    ] as const) {
-      const field = q<LitElement>(el, `[name="${name}"]`);
-      await field.updateComplete;
-      const native = field.shadowRoot!.querySelector("input")!;
-      native.value = value;
-      native.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-    }
-    await el.updateComplete;
-    q(el, "[data-test=authenticate]").click();
-    await vi.waitFor(() => expect(q(el, "vf-recovery-hour")).not.toBeNull());
-    const entry = q<LitElement>(el, "vf-recovery-hour");
-    await entry.updateComplete;
-    expect((entry as unknown as { context: { timeZone: string } }).context.timeZone).toBe(
-      venueZone,
+it.each([
+  ["en-GB", "Check this venue", "Times below are in the venue’s time zone."],
+  ["ca-ES-valencia", "Comprova este local", "Les hores es mostren en el fus horari del local."],
+])(
+  "shows the saved venue time zone on the fiscal clock step in %s",
+  async (locale, heading, intro) => {
+    const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");
+    // A zone the browser running this test is not in, so passing the device's zone fails.
+    const venueZone =
+      Intl.DateTimeFormat().resolvedOptions().timeZone === "Europe/Madrid"
+        ? "Atlantic/Canary"
+        : "Europe/Madrid";
+    const api = new SetupApi(
+      "",
+      vi.fn<typeof fetch>(
+        async () => new Response(JSON.stringify({ body: { ...status, timeZone: venueZone } })),
+      ),
     );
-    expect(entry.shadowRoot!.textContent).toContain(venueZone);
-    expect(el.shadowRoot!.textContent).toContain("Times below are in the venue’s time zone.");
-  } finally {
-    cleanupWidgets();
-  }
-});
+    const previous = currentLocale();
+    setLocale(locale);
+    try {
+      const { el } = await mountWidget<SetupHandoverScreen>("setup-handover-screen", {
+        api,
+        operationId: "move one",
+      });
+      const q = <T extends HTMLElement>(root: HTMLElement, selector: string) =>
+        root.shadowRoot!.querySelector<T>(selector)!;
+      await vi.waitFor(() => expect(q(el, '[name="handover-password"]')).not.toBeNull());
+      for (const [name, value] of [
+        ["handover-email", "owner@example.com"],
+        ["handover-password", "correct horse"],
+        ["handover-code", "123456"],
+      ] as const) {
+        const field = q<LitElement>(el, `[name="${name}"]`);
+        await field.updateComplete;
+        const native = field.shadowRoot!.querySelector("input")!;
+        native.value = value;
+        native.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      }
+      await el.updateComplete;
+      q(el, "[data-test=authenticate]").click();
+      await vi.waitFor(() => expect(q(el, "vf-recovery-hour")).not.toBeNull());
+      const entry = q<LitElement>(el, "vf-recovery-hour");
+      await entry.updateComplete;
+      expect((entry as unknown as { context: { timeZone: string } }).context.timeZone).toBe(
+        venueZone,
+      );
+      expect(entry.shadowRoot!.textContent).toContain(venueZone);
+      expect(entry.shadowRoot!.textContent).toContain(heading);
+      expect(el.shadowRoot!.textContent).toContain(intro);
+    } finally {
+      cleanupWidgets();
+      setLocale(previous);
+    }
+  },
+);
 
 it("turns off autocorrect, the capital first letter and spellcheck on the sign-in code", async () => {
   const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");
@@ -380,7 +391,6 @@ it.each(["en", "es"])(
   "explains a failed copy check and links the emergency procedure in %s",
   async (locale) => {
     const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");
-    const { currentLocale, setLocale, t } = await import("../i18n/t.js");
     const previous = currentLocale();
     setLocale(locale === "es" ? "es-ES" : "en-GB");
     try {
@@ -440,7 +450,6 @@ it.each([
   ["es-ES", handoverEs["handover.source"]],
 ])("describes a failed source attempt before and after acceptance in %s", async (locale, words) => {
   const { mountWidget, cleanupWidgets } = await import("../widgets/test-helpers.js");
-  const { currentLocale, setLocale } = await import("../i18n/t.js");
   const original = currentLocale();
   setLocale(locale);
   try {

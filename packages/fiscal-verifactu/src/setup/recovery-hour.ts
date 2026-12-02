@@ -22,23 +22,10 @@ import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-rea
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import {
-  ClockWait,
-  clockWaitStrings,
-  readClocks,
-  record,
-  validWait,
-  type ClockComparison,
-  type SharedClockWords,
-} from "./clock-wait.js";
-import {
-  checkVenueStrings,
-  checkVenueStyles,
-  detailRow,
-  focusNewScreen,
-  regionName,
-} from "./check-venue.js";
-import { fiscalSetupStrings, seriesPurposes } from "./strings.js";
+import { ClockWait, readClocks, record, validWait, type ClockComparison } from "./clock-wait.js";
+import { checkVenueStyles, detailRow, focusNewScreen, regionName } from "./check-venue.js";
+import { emergencyClockWords, promotionWords, recoveryHourStrings } from "./recovery-hour-words.js";
+import { fiscalSetupLocale, seriesPurposeLabel, seriesPurposes } from "./strings.js";
 
 type RecoveryContext = Parameters<NonNullable<SetupContribution["createRecovery"]>>[0];
 type PromotionContext = Parameters<NonNullable<SetupContribution["createPromotion"]>>[0] & {
@@ -46,134 +33,6 @@ type PromotionContext = Parameters<NonNullable<SetupContribution["createPromotio
 };
 type Context = RecoveryContext | PromotionContext;
 const isPromotion = (context: Context): context is PromotionContext => "mode" in context;
-/** A planned hand-over's main box still answers, so no till there offers the switch. */
-export const promotionWords = {
-  emergency: {
-    en: {
-      secondClockDo:
-        "Open this page on a till or phone on the venue's network, sign in and press Try again, or let the box keep its time over the internet.",
-      secondClockEnds:
-        "It carries on by itself once the box keeps its time over the internet, while this page stays open.",
-    },
-    es: {
-      secondClockDo:
-        "Abre esta página en una caja o un móvil del local, identifícate y pulsa Volver a intentarlo, o deja que el servidor se ponga en hora por internet.",
-      secondClockEnds:
-        "Sigue sola cuando el servidor se ponga en hora por internet, mientras esta página siga abierta.",
-    },
-  },
-  controlled: {
-    en: {
-      secondClockDo:
-        "Let the box keep its time over the internet, or open this handover page on another phone or laptop.",
-      secondClockEnds: "Keep this page open, or continue on the other device.",
-    },
-    es: {
-      secondClockDo:
-        "Deja que el servidor se ponga en hora por internet o abre esta página de traspaso en otro móvil o portátil.",
-      secondClockEnds: "Mantén esta página abierta o continúa en el otro dispositivo.",
-    },
-  },
-} as const;
-const internetCheck =
-  "It is very important that the time on this box is correct, but it cannot currently check its time over the internet.";
-const internetCheckEs =
-  "Es muy importante que la hora de este servidor sea correcta, pero ahora mismo no puede comprobarla por internet.";
-/** Typed from the shared sets, so renaming a shared key fails here instead of leaving a word unused. */
-type EmergencyClockWords = Pick<
-  SharedClockWords,
-  | "whichCorrect"
-  | "confirmWhy"
-  | "serverTime"
-  | "thisDevice"
-  | "theServer"
-  | "bothWrong"
-  | "correctDevice"
-  | "deviceFailed"
-  | "deviceSynchronised"
-  | "deviceLater"
-  | "laterAfterSet"
-  | "later"
-  | "inUse"
-> &
-  Required<Pick<SharedClockWords, "deviceCorrect">> &
-  Pick<(typeof checkVenueStrings)["en"], "compareAgain"> &
-  Pick<SharedClockWords, "whyWait" | "whySecondClock" | "minuteTaken" | "newCodeIn"> & {
-    clockHeading: string;
-    /** Names the page's own button, which this step does not draw. */
-    staleTwice: string;
-    zoneTime: (city: string, abbreviation: string) => string;
-    zoneNote: (city: string) => string;
-  };
-export const emergencyClockWords = {
-  en: {
-    clockHeading: "Check the time",
-    whyWait: "Waiting to confirm this box's time before the venue starts.",
-    whySecondClock:
-      "Before the venue starts here, the box checks its time over the internet, or you confirm it against this device's time.",
-    minuteTaken:
-      "This box must wait a moment before the venue can start. It carries on by itself when the countdown ends.",
-    newCodeIn: "Starting in",
-    whichCorrect: `${internetCheck} Which device is correct?`,
-    confirmWhy: `${internetCheck} Check that both times below are right, then press Confirm the time.`,
-    serverTime: "This box",
-    thisDevice: "Your device",
-    theServer: "The box is correct",
-    deviceCorrect: "Your device is correct",
-    bothWrong: "Both are wrong",
-    correctDevice: "Set this device's clock to the right time, then press Check again.",
-    compareAgain: "Check again",
-    deviceFailed:
-      "The box could not set its clock from this device. Check this device's date and time, then press Your device is correct again.",
-    deviceSynchronised:
-      "The box keeps its time over the internet, so its time is right. Correct the time on this device, then press Check again.",
-    deviceLater:
-      "The box's time was not changed: this device's time is earlier than a time this venue has already used, so it is probably wrong. Correct the time on this device, press Check again, then choose which time is correct.",
-    laterAfterSet:
-      "The venue cannot start: the box's time is now earlier than a time this venue has already used, so this device's time is probably wrong. Correct the time on this device, press Check again, then choose which time is correct.",
-    later:
-      "The venue cannot start yet: this box's time is earlier than a time this venue has already used. Press Check again.",
-    inUse: "The venue cannot be started. This is a fault in Waitron.",
-    staleTwice:
-      "Starting the venue took too long after this box's time was checked, twice in a row, so the venue has not started. Press Try again.",
-    zoneTime: (city, abbreviation) => `${city} time (${abbreviation})`,
-    zoneNote: (city) => `Your device is set to ${city} time; both are shown in the venue's time.`,
-  },
-  es: {
-    clockHeading: "Comprueba la hora",
-    whyWait: "Esperando a confirmar la hora del servidor antes de iniciar el local.",
-    whySecondClock:
-      "Antes de iniciar el local aquí, el servidor comprueba su hora por internet, o la confirmas con la hora de este dispositivo.",
-    minuteTaken:
-      "El servidor debe esperar un momento antes de iniciar el local. Sigue solo cuando termine la cuenta atrás.",
-    newCodeIn: "Empieza en",
-    whichCorrect: `${internetCheckEs} ¿Qué dispositivo tiene la hora correcta?`,
-    confirmWhy: `${internetCheckEs} Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora.`,
-    serverTime: "Este servidor",
-    thisDevice: "Tu dispositivo",
-    theServer: "El servidor tiene la hora correcta",
-    deviceCorrect: "Tu dispositivo tiene la hora correcta",
-    bothWrong: "Las dos están mal",
-    correctDevice: "Pon este dispositivo en la hora correcta y pulsa Volver a comprobar.",
-    compareAgain: "Volver a comprobar",
-    deviceFailed:
-      "El servidor no ha podido ponerse en hora con este dispositivo. Comprueba la fecha y la hora de este dispositivo y vuelve a pulsar Tu dispositivo tiene la hora correcta.",
-    deviceSynchronised:
-      "El servidor se pone en hora por internet, así que su hora es correcta. Corrige la hora de este dispositivo y pulsa Volver a comprobar.",
-    deviceLater:
-      "La hora del servidor no ha cambiado: la hora de este dispositivo es anterior a una hora que este local ya ha usado, así que probablemente está mal. Corrige la hora de este dispositivo, pulsa Volver a comprobar y elige qué hora es la correcta.",
-    laterAfterSet:
-      "El local no puede iniciarse: la hora del servidor es ahora anterior a una hora que este local ya ha usado, así que probablemente la hora de este dispositivo está mal. Corrige la hora de este dispositivo, pulsa Volver a comprobar y elige qué hora es la correcta.",
-    later:
-      "El local todavía no puede iniciarse: la hora de este servidor es anterior a una hora que este local ya ha usado. Pulsa Volver a comprobar.",
-    inUse: "No se puede iniciar el local. Es un fallo de Waitron.",
-    staleTwice:
-      "Iniciar el local tardó demasiado después de comprobar la hora de este servidor, dos veces seguidas, así que el local no se ha iniciado. Pulsa Volver a intentarlo.",
-    zoneTime: (city, abbreviation) => `hora de ${city} (${abbreviation})`,
-    zoneNote: (city) =>
-      `Tu dispositivo está en la hora de ${city}; las dos se muestran en la hora del local.`,
-  },
-} satisfies Record<"en" | "es", EmergencyClockWords>;
 const stale = (cause: unknown) =>
   record(cause) &&
   cause.code === "sif.allocation_invalid" &&
@@ -207,65 +66,6 @@ interface Selected {
   identity: string;
   input: { allocation: { series: { code: string; purpose: (typeof seriesPurposes)[number] }[] } };
 }
-export const recoveryHourStrings = {
-  en: {
-    ...clockWaitStrings.en,
-    ...checkVenueStrings.en,
-    inUse: `${clockWaitStrings.en.inUse} Reload this page and start the restore again: a new restore creates new invoice series.`,
-    heading: "Recover this box",
-    promotionHeading: "Start the venue on this box",
-    promotionFailed:
-      "Check your password and code, then try again. Use a fresh authenticator code.",
-    promotionConnection:
-      "This operation needs an encrypted connection from this box's own page. Open the box's HTTPS address, then try again.",
-    promotionThrottled: "Wait before trying your password again.",
-    promotionPermission: "Use an administrator account allowed to hand over the venue.",
-    promotionClock: "The clock check is too old. Check the clocks again before starting the venue.",
-    deviceInvoices: "Invoices seen on this device",
-    deviceInvoicesHint:
-      "These are the last invoices this browser kept for this taxpayer and environment. The list may be incomplete.",
-    stopped: "The old box has been shut down.",
-    sole: "I am the only person recovering this venue.",
-    continue: "Continue",
-    missing: "Complete recovery before continuing.",
-    key: "Check the key for this backup.",
-    secondClockLead:
-      "It is very important that the box's time is correct, and it can't check its time over the Internet right now. Either:",
-    secondClockFix: "fix the Internet connection, and this page carries on by itself, or",
-    secondClockOpen: (address?: string) =>
-      `open this page${address ? ` on ${address}` : ""} on a phone or till on the venue's network, and carry on there`,
-    clear: "Clear",
-  },
-  es: {
-    ...clockWaitStrings.es,
-    ...checkVenueStrings.es,
-    inUse: `${clockWaitStrings.es.inUse} Recarga esta página y vuelve a empezar la restauración: una restauración nueva crea series de facturas nuevas.`,
-    heading: "Recuperar este servidor",
-    promotionHeading: "Iniciar el local en este servidor",
-    promotionFailed:
-      "Revisa la contraseña y usa un código nuevo del autenticador. Después, vuelve a intentarlo.",
-    promotionConnection:
-      "Esta operación necesita una conexión cifrada desde la página del propio servidor. Abre la dirección HTTPS del servidor y vuelve a intentarlo.",
-    promotionThrottled: "Espera antes de volver a probar la contraseña.",
-    promotionPermission: "Usa una cuenta de administrador con permiso para traspasar el local.",
-    promotionClock:
-      "La comprobación del reloj ha caducado. Vuelve a comprobar los relojes antes de iniciar el local.",
-    deviceInvoices: "Facturas vistas en este dispositivo",
-    deviceInvoicesHint:
-      "Son las últimas facturas que este navegador guardó para este contribuyente y entorno. La lista puede estar incompleta.",
-    stopped: "El servidor anterior se ha apagado.",
-    sole: "Soy la única persona recuperando este local.",
-    continue: "Continuar",
-    missing: "Completa la recuperación antes de continuar.",
-    key: "Revisa la clave de esta copia.",
-    secondClockLead:
-      "Es muy importante que la hora del servidor sea correcta, y ahora mismo no puede comprobar su hora por internet. Puedes:",
-    secondClockFix: "arreglar la conexión a internet, y esta página seguirá sola, o",
-    secondClockOpen: (address?: string) =>
-      `abrir esta página${address ? ` en ${address}` : ""} desde un móvil o una caja de la red del local, y seguir allí`,
-    clear: "Borrar",
-  },
-};
 @customElement("vf-recovery-hour")
 export class RecoveryHourEntry extends LitElement {
   static override styles = [
@@ -305,7 +105,7 @@ export class RecoveryHourEntry extends LitElement {
     checkVenueStyles,
   ];
   @property({ attribute: false }) context!: Context;
-  @property() locale: "en" | "es" = "en";
+  @property() locale = "en";
   @property() errorMessage?: string;
   @property() refusedField?: string;
   @property({ attribute: false }) starting = false;
@@ -537,12 +337,12 @@ export class RecoveryHourEntry extends LitElement {
    */
   refusalMessage(cause: unknown): string {
     return isEmergency(this.context) && stale(cause)
-      ? emergencyClockWords[this.locale].staleTwice
+      ? emergencyClockWords[fiscalSetupLocale(this.locale)].staleTwice
       : this.#refusal(cause);
   }
   /** A refusal of this step's own request. */
   #refusal(cause: unknown): string {
-    const words = recoveryHourStrings[this.locale];
+    const words = recoveryHourStrings[fiscalSetupLocale(this.locale)];
     if (record(cause)) {
       if (cause.explained === true) return "";
       if (cause.code === "node.operation_page_required") return words.promotionConnection;
@@ -686,22 +486,22 @@ export class RecoveryHourEntry extends LitElement {
     if (again && current()) await this.#run(true);
   }
   override render() {
-    const en = this.locale === "en";
+    const locale = fiscalSetupLocale(this.locale);
     const context = this.context;
     const promote = isPromotion(context);
-    const emergencyWords = isEmergency(context) ? emergencyClockWords[this.locale] : undefined;
+    const emergencyWords = isEmergency(context) ? emergencyClockWords[locale] : undefined;
     const emergency = emergencyWords !== undefined;
-    const baseWords = en ? recoveryHourStrings.en : recoveryHourStrings.es;
-    const keyWords: MasterKeyInputCopy = MASTER_KEY_FIELD_WORDS[this.locale];
+    const baseWords = recoveryHourStrings[locale];
+    const keyWords: MasterKeyInputCopy = MASTER_KEY_FIELD_WORDS[locale];
     const words = promote
       ? {
           ...baseWords,
-          ...promotionWords[context.scenario][this.locale],
-          inUse: en ? clockWaitStrings.en.inUse : clockWaitStrings.es.inUse,
+          ...promotionWords[context.scenario][locale],
           ...emergencyWords,
         }
       : {
           ...baseWords,
+          inUse: baseWords.restoreInUse,
           whySecondClock: baseWords.secondClockLead,
           secondClockChoices: [
             baseWords.secondClockFix,
@@ -833,7 +633,7 @@ export class RecoveryHourEntry extends LitElement {
                     promote
                       ? nothing
                       : html`${detailRow(words.environment, words[context.selection.environment])}
-                        ${detailRow(words.country, regionName(this.locale, context.selection.country))}
+                        ${detailRow(words.country, regionName(locale, context.selection.country))}
                         ${detailRow(words.taxId, context.selection.taxId)}`
                   }
                   ${detailRow(words.zone, displayZone)}
@@ -866,7 +666,7 @@ export class RecoveryHourEntry extends LitElement {
         ${this.#wait.renderProblem(
           words,
           clock,
-          this.locale,
+          locale,
           displayZone,
           () => void this.#setClock(),
           { press: () => void this.#run(false, true), busy: this.busy },
@@ -887,7 +687,7 @@ export class RecoveryHourEntry extends LitElement {
               <h4 tabindex="-1">${words.chosen}</h4>
               <ul>
                 ${selectedHour.input.allocation.series.map(
-                  (s) => html`<li>${s.code} — ${fiscalSetupStrings[this.locale][s.purpose]}</li>`,
+                  (s) => html`<li>${s.code} — ${seriesPurposeLabel(s.purpose, locale)}</li>`,
                 )}
               </ul>
             </section>`
