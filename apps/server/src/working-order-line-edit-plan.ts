@@ -79,9 +79,27 @@ export interface LineEditPlan {
   /** A sent line keeps its options answers while the edit names none it does not hold: a rename
    * cannot be told from a change. A line not yet sent goes through `editUnsentLineOptions`. */
   keepRecordedAnswers?: true;
-  /** The kitchen agreed to change a dish it has started: lifts `ticket.already_started` for the
-   * dish's own station only, in a per-line edit. */
+  /** The kitchen agreed to change a dish it has started: lifts `ticket.already_started` at
+   * {@link agreedStationOf}'s station only, in a per-line edit. */
   kitchenAgreed?: true;
+}
+
+/**
+ * The one station whose kitchen agreed to an edit of `dishes`, one request's row: the first dish
+ * holding started work answers with its own ticket's station, or, with no ticket of its own, the
+ * one station holding its started parts; with nothing started, the first dish's own station.
+ */
+function agreedStationOf(dishes: readonly EditableParent[]): string | undefined {
+  const startedAt = (dish: EditableParent) =>
+    new Set(
+      [dish, ...dish.children].flatMap(({ ticket }) =>
+        ticket !== null && isStarted(ticket.state) ? [ticket.stationId] : [],
+      ),
+    );
+  const dish = dishes.find((candidate) => startedAt(candidate).size > 0) ?? dishes[0];
+  if (dish === undefined) return undefined;
+  const started = startedAt(dish);
+  return dish.ticket?.stationId ?? (started.size === 1 ? [...started][0] : undefined);
 }
 
 type Action = "free" | "change" | "raise" | "drop";
@@ -139,11 +157,14 @@ export async function prepareLineEdits(
       throw new AppError("ticket.already_sent", { workingOrderId: orderId, lineId: sent.id });
     }
   };
+  const agreedStation =
+    plan.kitchenAgreed === true
+      ? agreedStationOf(plan.edits.map(({ parent }) => parent))
+      : undefined;
   /**
    * Refuses what the kitchen state forbids, the stations' choice only for a change; answers
    * which record first shows fired work. A bare raise leaves the started work alone, so it is not
-   * refused as started; nor is work at the dish's own station when that kitchen agreed (a dish
-   * with no ticket of its own: the one station holding its started parts).
+   * refused as started; nor is work at the station whose kitchen agreed.
    */
   const firedWork = (
     line: EditableParent,
@@ -154,11 +175,6 @@ export async function prepareLineEdits(
     const records = [line, ...line.children].flatMap((part) =>
       part.ticket === null ? [] : [part.ticket],
     );
-    const startedAt = new Set(
-      records.filter((record) => isStarted(record.state)).map((record) => record.stationId),
-    );
-    const agreedStation =
-      line.ticket?.stationId ?? (startedAt.size === 1 ? [...startedAt][0] : undefined);
     const started = records.find(
       (record) => isStarted(record.state) && !(kitchenAgreed && record.stationId === agreedStation),
     );
@@ -590,5 +606,5 @@ export async function prepareLineEdits(
     zoneConfirmation,
     customItems,
   );
-  return { changes, priced, pricedAs, extrasChangedIds, chargesUnchanged };
+  return { changes, priced, pricedAs, extrasChangedIds, chargesUnchanged, agreedStation };
 }

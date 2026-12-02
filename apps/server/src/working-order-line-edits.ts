@@ -92,6 +92,7 @@ async function correctKitchenBeforeLineEdits(
   orderId: string,
   changes: PreparedLineEdit[],
   removed: LineEditPlan["removed"],
+  agreedStation: string | undefined,
 ) {
   // Before any line changes: a notice and a slip copy the line as it stands.
   const held = await planHeldCorrections(tx, orderId, changes, removed);
@@ -99,7 +100,7 @@ async function correctKitchenBeforeLineEdits(
     workingOrderLineId: part.id,
     stationId: part.ticket!.stationId,
     quantity,
-    wasStarted: isStarted(part.ticket!.state),
+    wasStarted: isStarted(part.ticket!.state) || part.ticket!.stationId === agreedStation,
   });
   const recalled = changes
     .filter(({ action }) => action === "change")
@@ -215,6 +216,7 @@ export async function applyLineEdits(
     pricedAs,
     extrasChangedIds,
     chargesUnchanged: preparedChargesUnchanged,
+    agreedStation,
   } = await prepareLineEdits(
     tx,
     cfg,
@@ -313,7 +315,14 @@ export async function applyLineEdits(
     }
   }
 
-  const held = await correctKitchenBeforeLineEdits(tx, cfg, orderId, changes, plan.removed);
+  const held = await correctKitchenBeforeLineEdits(
+    tx,
+    cfg,
+    orderId,
+    changes,
+    plan.removed,
+    agreedStation,
+  );
 
   let nextLineNo = order.maxLineNo;
   const inserted: WorkingOrderLineInsert[] = [];
@@ -325,6 +334,7 @@ export async function applyLineEdits(
   const keepStations = new Map<string, string>();
   const keepReleased = new Set<string>();
   const keepRequestedAt = new Map<string, string>();
+  const keepStarted = new Map<string, { stationId: string; preparingAt: string }>();
   const keepSentNumber = new Map<number, string[]>();
   const copiedContexts: { from: string; to: string }[] = [];
   const copiedDishes: { from: string; to: string }[] = [];
@@ -406,6 +416,12 @@ export async function applyLineEdits(
         if (sent !== null) keepSentNumber.set(sent, [...(keepSentNumber.get(sent) ?? []), line.id]);
         if (ticket.firedAt !== null) keepReleased.add(line.id);
         else if (ticket.requestedAt !== null) keepRequestedAt.set(line.id, ticket.requestedAt);
+        // The kitchen that agreed is redoing the work, so Cancel and Recall still see it started.
+        if (ticket.firedAt !== null && ticket.stationId === agreedStation)
+          keepStarted.set(line.id, {
+            stationId: ticket.stationId,
+            preparingAt: ticket.preparingAt ?? routing.at.toISOString(),
+          });
       }
       if (parent.ticket !== null) {
         await tx.delete(ticketItems).where(eq(ticketItems.id, parent.ticket.id));
@@ -699,6 +715,7 @@ export async function applyLineEdits(
     keepAllergies,
     keepReleased,
     keepRequestedAt,
+    keepStarted,
     routing,
   });
   for (const [sent, lineIds] of keepSentNumber)

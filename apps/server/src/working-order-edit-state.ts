@@ -136,6 +136,7 @@ export interface EditableLine {
     holdPaperQueued: boolean;
     firedAt: string | null;
     state: TicketState;
+    preparingAt: string | null;
     stationId: string;
     stationChosenAt: string | null;
     courseId: string | null;
@@ -364,6 +365,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
       holdPaperQueued: ticketItems.holdPaperQueued,
       firedAt: ticketItems.firedAt,
       state: ticketItems.state,
+      preparingAt: ticketItems.preparingAt,
       stationId: ticketItems.stationId,
       stationChosenAt: ticketItems.stationChosenAt,
       ticketCourseId: ticketItems.courseId,
@@ -416,6 +418,7 @@ export async function readEditableOrder(tx: Transaction, orderId: string): Promi
             holdPaperQueued: row.holdPaperQueued!,
             firedAt: row.firedAt,
             state: row.state!,
+            preparingAt: row.preparingAt,
             stationId: row.stationId!,
             stationChosenAt: row.stationChosenAt,
             courseId: row.ticketCourseId,
