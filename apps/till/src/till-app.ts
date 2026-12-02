@@ -544,7 +544,7 @@ import {
 } from "./widgets/held-orders.js";
 import { waitingScope, type PayWaitingOrderDetail } from "./widgets/counter-waiting.js";
 import { moveRefusalKey } from "./widgets/station-choice-dialog.js";
-import { moveStationSheet } from "./widgets/move-station-sheet.js";
+import { sentDishMoveStep } from "./widgets/move-station-sheet.js";
 import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
 import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js";
 import type {
@@ -24094,12 +24094,8 @@ export class TillApp extends LitElement {
   }
 
   #renderMoveStationDialog(open: DishMove | WaitingOrderMove) {
-    const sentOrders = () =>
-      this.renderRoot
-        .querySelector("till-table-order-screen")
-        ?.shadowRoot?.querySelector("till-sent-orders");
     if (open.kind !== "waiting" && open.counter !== true)
-      return moveStationSheet({
+      return sentDishMoveStep(this.renderRoot, {
         open,
         stations: this.stations,
         choose: (stationId) =>
@@ -24107,22 +24103,8 @@ export class TillApp extends LitElement {
             new CustomEvent("station-chosen", { detail: { stationId } }),
             open,
           ),
-        back: () => {
-          if (this.movingStation !== open || open.busy) return;
-          this.movingStation = null;
-          sentOrders()?.openMore(open.lineId)?.show();
-        },
-        // Taken off the page rather than closed, the step cannot give focus back itself.
-        dismiss: () => {
-          if (this.movingStation !== open) return;
-          this.movingStation = null;
-          sentOrders()?.openMore(open.lineId)?.focus();
-        },
-        insets: this.renderRoot.querySelector("till-table-order-screen")?.orderSheetInsets ?? {
-          start: 0,
-          end: 0,
-        },
-        anchor: sentOrders()?.openMore(open.lineId) ?? null,
+        showing: () => this.movingStation === open,
+        close: () => (this.movingStation = null),
       });
     return html`<till-station-choice-dialog
       mode="move"

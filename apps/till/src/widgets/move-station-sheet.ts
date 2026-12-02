@@ -56,3 +56,38 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
     </div></wt-step-sheet
   >`;
 }
+
+export interface SentDishMoveStep {
+  open: DishMove;
+  stations: readonly Station[];
+  choose: (stationId: string) => void;
+  /** Whether `open` is still the move being shown. */
+  showing: () => boolean;
+  close: () => void;
+}
+
+/** The move step raised from a table's sent dish ⋮ sheet in `root`: Back reopens that sheet, and a
+ * dismissal hands focus back to the dish's ⋮. */
+export function sentDishMoveStep(root: ParentNode, step: SentDishMoveStep): TemplateResult {
+  const { open } = step;
+  const screen = () => root.querySelector("till-table-order-screen");
+  const sentOrders = () => screen()?.shadowRoot?.querySelector("till-sent-orders");
+  return moveStationSheet({
+    open,
+    stations: step.stations,
+    choose: step.choose,
+    back: () => {
+      if (!step.showing() || open.busy) return;
+      step.close();
+      sentOrders()?.openMore(open.lineId)?.show();
+    },
+    // Taken off the page rather than closed, the step cannot give focus back itself.
+    dismiss: () => {
+      if (!step.showing()) return;
+      step.close();
+      sentOrders()?.openMore(open.lineId)?.focus();
+    },
+    insets: screen()?.orderSheetInsets ?? { start: 0, end: 0 },
+    anchor: sentOrders()?.openMore(open.lineId) ?? null,
+  });
+}
