@@ -24990,7 +24990,8 @@ export class TillApp extends LitElement {
                             (transfers.receivingAllowed === undefined ||
                               transfers.error !== undefined ||
                               transfers.incoming.length > 0 ||
-                              transfers.sent.length > 0 ||
+                              transfers.sent.some(({ status }) => status === "pending") ||
+                              transfers.notifications.length > 0 ||
                               this.#currentTransferTabId() !== undefined)
                           }
                           @open-transfers=${(event: CustomEvent<TransferEntry | null>) => {

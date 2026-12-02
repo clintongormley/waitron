@@ -2193,24 +2193,29 @@ describe("a handheld's zones", () => {
   });
 
   it("a profile switch leaves the old Counter for the new profile's Floor", async () => {
+    let profileId = "profile";
     const { el, api } = await mountHandheld(
-      { ...selection(["bar", "room", "garden"], "bar"), profileId: "profile" },
+      { ...selection(["bar", "room", "garden"], "bar"), profileId },
       "phone-portrait",
       {
-        getDeviceIdentity: vi.fn().mockResolvedValue({
+        getDeviceIdentity: vi.fn(async () => ({
           deviceId: "device",
           name: "Phone",
           formFactor: "pos",
-          profileId: "profile",
+          profileId,
           approvedProfiles: [
             { id: "profile", name: "Waiter" },
             { id: "other", name: "Terrace" },
           ],
+        })),
+        switchDeviceProfile: vi.fn(async (nextProfileId: string) => {
+          profileId = nextProfileId;
+          return { activeProfileId: profileId };
         }),
-        switchDeviceProfile: vi.fn().mockResolvedValue({ activeProfileId: "other" }),
       },
     );
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("bar"));
+    expect(shell(el).floorProfileName).toBe("Waiter");
     api.getDeviceZones.mockResolvedValue({
       ...selection(["shop", "garden"], "garden"),
       profileId: "other",
@@ -2231,6 +2236,7 @@ describe("a handheld's zones", () => {
     await vi.waitFor(() => expect(floor(el)?.zones.map((zone) => zone.id)).toEqual(["garden"]));
     expect(counter(el)).toBeNull();
     expect(location.pathname).not.toContain("/zone/bar");
+    await vi.waitFor(() => expect(shell(el).floorProfileName).toBe("Terrace"));
   });
 
   it("opens a phone on the Counter named by its profile and loads that zone's offers", async () => {
@@ -3542,7 +3548,7 @@ describe("a handheld's zones", () => {
         const room = state === "saved bill" ? "bar" : "garden";
         const { el } = await mountHandheld(
           selection([room], room),
-          state === "failed refresh" ? "till" : "phone-portrait",
+          state === "failed refresh" ? "pos" : "phone-portrait",
           {
             ...transferApi,
             listIncomingDepartmentTransfers: incoming,
@@ -3591,10 +3597,27 @@ describe("a handheld's zones", () => {
           await entry.click();
           const transfers = el.shadowRoot!.querySelector("till-department-transfers")!;
           await expect.poll(() => transfers.open).toBe(true);
-          if (state === "answered")
+          if (state === "answered") {
             expect(
               transfers.shadowRoot!.querySelector("[data-sent=sent-1]")?.textContent,
             ).toContain("Closing");
+            await page
+              .elementLocator(transfers.shadowRoot!.querySelector("[data-close-transfers]")!)
+              .click();
+            await expect.poll(() => transfers.open).toBe(false);
+            await page
+              .elementLocator(transfers.shadowRoot!.querySelector("[data-dismiss]")!)
+              .click();
+            await expect
+              .poll(() => shell(el).floorTransferActionable, { timeout: 1_000 })
+              .toBe(false);
+            await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+            const bills = page.getByRole("button", { name: /^Bills and cash/ });
+            if (bills.query()) await bills.click();
+            await expect
+              .element(page.getByRole("button", { name: "Transfers None", exact: true }))
+              .toBeDisabled();
+          }
         }
       } finally {
         await resetPage();

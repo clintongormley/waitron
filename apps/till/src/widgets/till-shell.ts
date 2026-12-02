@@ -1134,10 +1134,9 @@ export class TillShell extends LitElement {
     >`;
   }
 
-  #transferButton(menu: "floor" | "handheld" | "till"): TemplateResult | typeof nothing {
+  #transferButton(menu: "handheld" | "till"): TemplateResult | typeof nothing {
     if (!this.transferAvailable) return nothing;
     const open = () => this.#emit("open-transfers");
-    if (menu === "floor") return floorTransferRow(this, open);
     const label = t("department_transfer.short");
     return this.#withHelp(
       html`<wt-button icon="menu-open" data-open-transfers @click=${open}
@@ -1208,7 +1207,7 @@ export class TillShell extends LitElement {
         this.transferCount !== undefined
           ? html`<span data-test="department-transfers">${this.#transferText()}</span>`
           : nothing,
-      "transfer-button": this.#transferButton(inFloorMenu ? "floor" : "handheld"),
+      "transfer-button": inFloorMenu ? nothing : this.#transferButton("handheld"),
     };
   }
 
@@ -1396,8 +1395,9 @@ export class TillShell extends LitElement {
           items["find-bill"],
           this.#drawerItem("cash", true),
           this.#drawerItem("close", true),
-          items["transfer-button"],
         ],
+        transfer: (hasOtherActions) =>
+          floorTransferRow(this, () => this.#emit("open-transfers"), hasOtherActions),
         time: [this.#operatorHours(true), items.schedule],
         settings: html`${this.#chooser("segmented")}${this.#themeChoices(true)}${items.equipment}${items.profile}`,
         information: html`${this.#reportOption(true)}${this.#aboutOption(true)}`,

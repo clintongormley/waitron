@@ -1150,40 +1150,47 @@ it("keeps the Floor approval shortcut focused as its count arrives and opens the
   }
 });
 
-it("keeps the Floor approval shortcut after a failed read and hides it after a confirmed zero", async () => {
-  await pageAt(390, 844);
-  try {
-    const empty = { items: [], finishedDays: [] };
-    const f = await manager(empty);
-    f.getAttendanceManagerQueue.mockRejectedValue(new Error("Server down"));
-    Object.assign(f.el, { formFactor: "phone-portrait" });
-    const shell = f.el.shadowRoot!.querySelector("till-shell")!;
-    const menu = await vi.waitFor(() => {
-      const menu = shell.shadowRoot!.querySelector<HTMLElement>(
-        "[data-floor-bar] [data-test=more-menu]",
+it.each(["Hours to approve", "This phone"])(
+  "keeps Floor approvals after a failed read and hides a confirmed zero while %s has focus",
+  async (focusedRow) => {
+    await pageAt(390, 844);
+    try {
+      const empty = { items: [], finishedDays: [] };
+      const f = await manager(empty);
+      f.getAttendanceManagerQueue.mockRejectedValue(new Error("Server down"));
+      Object.assign(f.el, { formFactor: "phone-portrait" });
+      const shell = f.el.shadowRoot!.querySelector("till-shell")!;
+      const menu = await vi.waitFor(() => {
+        const menu = shell.shadowRoot!.querySelector<HTMLElement>(
+          "[data-floor-bar] [data-test=more-menu]",
+        );
+        expect(menu).toBeTruthy();
+        return menu!;
+      });
+      const trigger = menu.shadowRoot!.querySelector("button")!;
+      await userEvent.click(trigger);
+      await vi.waitFor(() => expect(f.getAttendanceManagerQueue).toHaveBeenCalled());
+      await expect(f.getAttendanceManagerQueue.mock.results[0]!.value).rejects.toThrow(
+        "Server down",
       );
-      expect(menu).toBeTruthy();
-      return menu!;
-    });
-    const trigger = menu.shadowRoot!.querySelector("button")!;
-    await userEvent.click(trigger);
-    await vi.waitFor(() => expect(f.getAttendanceManagerQueue).toHaveBeenCalled());
-    await expect(f.getAttendanceManagerQueue.mock.results[0]!.value).rejects.toThrow("Server down");
-    const entry = page.getByRole("button", { name: "Hours to approve", exact: true });
-    await expect.poll(() => entry.query(), { timeout: 1_000 }).not.toBeNull();
-    expect(page.getByText("Waiting for you").query()).toBeNull();
-    await userEvent.keyboard("{Escape}");
-    const held = deferred<AttendanceManagerQueue>();
-    f.getAttendanceManagerQueue.mockReturnValue(held.promise);
-    await userEvent.click(trigger);
-    await expect.element(entry, { timeout: 1_000 }).toBeVisible();
-    (entry.element() as HTMLElement).focus();
-    held.resolve(empty);
-    await expect.poll(() => shell.floorApprovalPending).toBe(false);
-    const phone = page.getByRole("button", { name: /^This phone/ });
-    await expect.poll(() => phone.query()?.matches(":focus")).toBe(true);
-    expect(entry.query()).toBeNull();
-  } finally {
-    await resetPage();
-  }
-});
+      const entry = page.getByRole("button", { name: "Hours to approve", exact: true });
+      await expect.poll(() => entry.query(), { timeout: 1_000 }).not.toBeNull();
+      expect(page.getByText("Waiting for you").query()).toBeNull();
+      await userEvent.keyboard("{Escape}");
+      const held = deferred<AttendanceManagerQueue>();
+      f.getAttendanceManagerQueue.mockReturnValue(held.promise);
+      await userEvent.click(trigger);
+      await expect.element(entry, { timeout: 1_000 }).toBeVisible();
+      const phone = page.getByRole("button", { name: /^This phone/ });
+      if (focusedRow === "This phone") await phone.click();
+      else (entry.element() as HTMLElement).focus();
+      held.resolve(empty);
+      await expect.poll(() => shell.floorApprovalPending).toBe(false);
+      if (focusedRow === "This phone") await page.getByRole("button", { name: "Back" }).click();
+      await expect.poll(() => phone.query()?.matches(":focus")).toBe(true);
+      expect(entry.query()).toBeNull();
+    } finally {
+      await resetPage();
+    }
+  },
+);

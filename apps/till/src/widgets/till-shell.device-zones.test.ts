@@ -365,6 +365,8 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
     expect(menu.shadowRoot!.querySelector(":popover-open")).toBeNull();
     el.affordances = [];
     await trigger.click();
+    await expect.element(dialog, { timeout: 1_000 }).toBeVisible();
+    await expect.element(page.getByRole("button", { name: /^This phone/ })).toBeVisible();
     expect(page.getByRole("button", { name: "Transfers None", exact: true }).query()).toBeNull();
   } finally {
     await page.viewport(1280, 900);
@@ -871,7 +873,7 @@ it.each([
         )!;
         if (selector === ".floor-menu")
           expect(menu.querySelector('section[aria-label="Your time"]')).toBeNull();
-        expect(lastRow.getBoundingClientRect().width).toBe(width - 24);
+        expect(lastRow.getBoundingClientRect().width).toBe(width - 32);
         expect([
           selector,
           getComputedStyle(sheet).borderBlockEndWidth,
@@ -888,10 +890,11 @@ it.each([
         expect(paint.boxShadow).not.toBe("none");
         expect(parseFloat(paint.borderTopLeftRadius)).toBeGreaterThan(0);
         expect(paint.borderTopRightRadius).toBe(paint.borderTopLeftRadius);
-        expect([paint.borderBottomLeftRadius, paint.borderBottomRightRadius]).toEqual([
-          "0px",
-          "0px",
-        ]);
+        expect(paint.borderBottomLeftRadius).toBe(paint.borderTopLeftRadius);
+        expect(paint.borderBottomRightRadius).toBe(paint.borderTopRightRadius);
+        expect(
+          footer.getBoundingClientRect().top - sheet.getBoundingClientRect().bottom,
+        ).toBeGreaterThanOrEqual(7);
         expect(getComputedStyle(popup.querySelector('[part="rows"]')!).paddingBottom).not.toBe(
           "0px",
         );

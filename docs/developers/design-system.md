@@ -7014,7 +7014,8 @@ puts `wt-language-chooser` at the trailing end of its top bar: in the setup wiza
 after the logo; in the dashboard's banner only while nobody is signed in, just after the Theme
 chooser with nothing following it (signed in, the languages are a `layout="group"` row in the
 account menu; see "Dashboard banner"); inside More on a signed-in till or handheld. In the Floor
-bottom bar's More, Language is the first row under **This phone**, before Theme. A till screen with no
+bottom bar's More, Language is the first row under **This phone**, before Theme. The other handheld
+More menu puts the language chooser in Settings, after Equipment and before Theme. A till screen with no
 top bar — the sign-in and join screens, the prep station display and kiosk mode, whose shell draws no bar
 — holds it at the top right, above the content. The prep station display's and kiosk mode's corner
 holds an ⓘ after the Help switch and before Theme, a ghost `wt-button` named "About Waitron"
@@ -7030,8 +7031,10 @@ the till's sign-in and join screens and the prep station display's and kiosk mod
 dashboard's banner while nobody is signed in (signed in, Theme is in the account menu; see
 "Dashboard banner"). On a signed-in till the shell's bar has no Theme chooser: Theme, then Vibrate on button press where
 the device has a touch screen and its browser supports vibration, are in the signed-in person's menu under their name, Log out is in More, and the clock actions stay under the name. On a signed-in
-handheld, Theme and Log out are both in More. The Floor bottom bar's menu puts a segmented Theme
-control in **This phone**, followed by Vibrate on button press where the browser offers it. Log out
+handheld, More holds Theme and Log out at every width, and the person's menu holds their clock
+and hours actions. In the handheld More menu away from the Floor bottom bar, Theme and Vibrate on
+button press end the Settings group. The Floor bottom bar's menu puts a segmented Theme control in
+**This phone**, followed by Vibrate on button press where the browser offers it. Log out
 stays at the end of the first layer, above the "Powered by" line while a
 venue logo is in use (A1096). Measured 2026-10-17 in A681's re-look of the till's person menu: as
 three rows before Log out, the group pushed Log out below the visible More menu at 360×640, 360×740,

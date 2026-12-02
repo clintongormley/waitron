@@ -427,15 +427,13 @@ export function floorHoursRows(busy: boolean, press: () => void) {
 }
 
 export function floorTransferRow(
-  shell: Pick<
-    TillShell,
-    "transferCount" | "floorTransferActionable" | "canCloseDrawer" | "affordances"
-  >,
+  shell: Pick<TillShell, "transferAvailable" | "transferCount" | "floorTransferActionable">,
   open: () => void,
+  hasOtherActions: boolean,
 ) {
+  if (!shell.transferAvailable) return nothing;
   const available = shell.floorTransferActionable ?? shell.transferCount !== 0;
-  if (!available && !shell.canCloseDrawer && !shell.affordances.includes("find-bill"))
-    return nothing;
+  if (!available && !hasOtherActions) return nothing;
   return floorMoreRow(t("department_transfer.short"), open, {
     value: available ? shell.transferCount || "" : t("floor.no_transfers"),
     disabled: !available,

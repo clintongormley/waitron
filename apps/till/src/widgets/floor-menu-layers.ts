@@ -188,7 +188,8 @@ export function floorMenuLayers(
 
 export function floorMoreLayers(options: {
   operator: TemplateResult;
-  bills: readonly [findBill: Row, cash: Row, closeDrawer: Row, transfers: Row];
+  bills: readonly [findBill: Row, cash: Row, closeDrawer: Row];
+  transfer: (hasOtherActions: boolean) => Row;
   time: readonly [hours: Row, schedule: Row];
   settings: TemplateResult;
   information: TemplateResult;
@@ -199,7 +200,11 @@ export function floorMoreLayers(options: {
   incoming: number;
   open: (action: "hours-approval" | "open-transfers") => void;
 }) {
-  const bills = options.bills.filter((row) => row !== nothing);
+  const billRows: Row[] = [
+    ...options.bills,
+    options.transfer(options.bills.some((row) => row !== nothing)),
+  ];
+  const bills = billRows.filter((row) => row !== nothing);
   const time = options.time.filter((row) => row !== nothing);
   const layer = (
     key: string,
@@ -220,7 +225,7 @@ export function floorMoreLayers(options: {
       "floor.transfer_subtitle",
     ] as const
   )
-    .filter((_, index) => options.bills[index] !== nothing)
+    .filter((_, index) => billRows[index] !== nothing)
     .map((key) => t(key));
   const billsLayer = layer("bills", t("floor.menu_bills_cash"), bills, billCopy);
   const timeLayer = layer("time", t("floor.menu_time"), time, [
