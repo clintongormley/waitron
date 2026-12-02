@@ -3,7 +3,7 @@ import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-k
 import { checkVenueStrings } from "./check-venue.js";
 import { clockWaitStrings } from "./clock-wait.js";
 import { firstHourStrings } from "./first-hour.js";
-import { promotionWords, recoveryHourStrings } from "./recovery-hour.js";
+import { promotionWords, recoveryHourStrings } from "./recovery-hour-words.js";
 import { fiscalSetupStrings } from "./strings.js";
 
 // The Waitron machine is "the box" in English and "servidor" in Spanish, never "equipo" (owner,

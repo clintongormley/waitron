@@ -796,7 +796,7 @@ export class SetupHandoverScreen extends LitElement {
     };
     // Each request reads the fields again: a code typed after a refusal carries on the same check.
     this.entry = contribution[0]!.createPromotion!({
-      locale: currentLocale().startsWith("es") ? "es" : "en",
+      locale: currentLocale(),
       scenario: this.#isEmergency ? "emergency" : "controlled",
       binding,
       timeZone: status.timeZone,
@@ -2080,6 +2080,9 @@ export class SetupHandoverScreen extends LitElement {
     )
       return this.#fields();
     return html`<p role="status">${t(status ? "handover.copy" : "handover.loading")}</p>`;
+  }
+  override willUpdate(): void {
+    if (this.entry) this.entry.locale = currentLocale();
   }
   override render() {
     this.#emailStepDrawn = false;

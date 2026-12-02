@@ -55,7 +55,7 @@ export interface SharedClockWords {
 type ClockRowWords = Pick<ClockWords, "serverTime" | "thisDevice" | "unavailable">;
 
 /** `true` appends the zone's abbreviation; a function words the abbreviation into a phrase. */
-type ZoneNaming = boolean | ((abbreviation: string) => string);
+type ZoneNaming = boolean | ((abbreviation: string, instantMs: number) => string);
 
 export interface ClockComparison {
   id: string;
@@ -665,7 +665,7 @@ export function renderClockRows(
   const zone = (ms: number) => {
     if (!named) return "";
     const abbreviation = zoneName.formatToParts(ms).find((p) => p.type === "timeZoneName")!.value;
-    return named === true ? ` ${abbreviation}` : `, ${named(abbreviation)}`;
+    return named === true ? ` ${abbreviation}` : `, ${named(abbreviation, ms)}`;
   };
   const box = clock.usable.find((r) => r.source === "box");
   const boxMinute = box && minutes.format(middle(box));

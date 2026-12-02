@@ -28,7 +28,7 @@ export interface InitialSetupActions {
 export interface SetupContribution {
   readonly module: string;
   createRecovery?(context: {
-    locale: "en" | "es";
+    locale: string;
     selection: RecoveryKeySelection & {
       sourceId: string;
       country: string;
@@ -77,7 +77,7 @@ export interface ModuleRecoveryPreparationRequest {
   proposal: unknown;
 }
 export interface ModuleRecoveryEntry extends HTMLElement {
-  locale: "en" | "es";
+  locale: string;
   errorMessage?: string;
   refusedField?: string;
   clear(): void;
@@ -85,7 +85,7 @@ export interface ModuleRecoveryEntry extends HTMLElement {
 }
 
 export interface ModulePromotionContext {
-  locale: "en" | "es";
+  locale: string;
   scenario: "controlled" | "emergency";
   binding: RecoveryOperationBinding;
   timeZone: string;
@@ -94,7 +94,7 @@ export interface ModulePromotionContext {
 export interface ModulePromotionEntry extends HTMLElement {
   /** Empty for an error carrying `explained: true`, which the page has already put into words. */
   refusalMessage(error: unknown): string;
-  locale: "en" | "es";
+  locale: string;
   /** Set by the page while it sends the start this entry's own action asked for. */
   starting: boolean;
   clear(): void;
