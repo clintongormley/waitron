@@ -43,8 +43,8 @@ a policy that requires only security keys can block app passwords.
 ## Email the daily sales report {#daily-report}
 
 In **System → Email**, turn on **Email the daily report**, choose recipients and save. Each
-recipient needs an account email address and access to **Sales & takings**. Check your email
-settings on the same page. To get the day's figures yourself, open
+recipient needs an account email address and access to **Sales & takings**. Set up a mail server
+on the same page, or use paid email on a box paired with test Cloud. To get the day's figures yourself, open
 **Sales & takings** and select the day. Choose a printer and select **Print category sales**, or
 select **Download for accountant (XLSX)** if you can export reports.
 
@@ -116,8 +116,8 @@ Continue becomes available after the mail server accepts a test of those setting
 With **Manage boxes** (Admin by default), choose **Remove mail server** and read the confirmation. **Stop** keeps the settings.
 Removing the mail server clears its saved login details too; enter them again if you set it up later.
 
-If you rely on your own mail server for receipts or reports, use **Change mail server** to replace it.
-If you have enabled test Cloud email,
+On a production box, keep a mail server for receipt email, the daily report and monthly Hours
+reminders. Choose **Change mail server** to replace it. If you have enabled test Cloud email,
 Cloud can send [account email](email.md#cloud-account-email). Sales continue. On a development box without
 Cloud email, check the test inbox. If the settings fail to reload after removal, retry loading
 them. The removal has already succeeded.

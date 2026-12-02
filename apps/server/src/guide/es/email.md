@@ -49,7 +49,8 @@ organización. Por ejemplo, una política que solo permite llaves de seguridad p
 
 En **Sistema → Correo**, activa **Enviar el informe diario por correo**, elige los destinatarios
 y guarda. Cada destinatario necesita una dirección de correo en su cuenta y acceso a **Ventas y
-cobros**. Revisa los ajustes de correo en la misma página.
+cobros**. Configura un servidor de correo en la misma página o usa el correo de pago en un
+servidor vinculado a Cloud de prueba.
 Para obtener las cifras del día, abre **Ventas y cobros** y selecciona la fecha. Elige una
 impresora y pulsa **Imprimir ventas por categoría**, o pulsa **Descargar para tu gestor (XLSX)**
 si puedes exportar informes.
@@ -132,8 +133,8 @@ Con **Gestionar servidores** (Admin de forma predeterminada), elige **Quitar ser
 los ajustes. Al quitar el servidor también se borran sus datos de acceso; introdúcelos de nuevo
 si lo configuras más adelante.
 
-Si usas tu propio servidor de correo para enviar recibos o informes, elige **Cambiar servidor de
-correo** para sustituirlo. Si has activado el correo de
-Cloud de prueba, Cloud puede enviar el [correo de cuentas](email.md#cloud-account-email). Las ventas
+En un servidor de producción, conserva un servidor de correo para enviar recibos, el informe diario
+y los recordatorios mensuales de Horas. Elige **Cambiar servidor de correo** para sustituirlo. Si has
+activado el correo de Cloud de prueba, Cloud puede enviar el [correo de cuentas](email.md#cloud-account-email). Las ventas
 continúan. En un servidor de desarrollo sin correo de Cloud, consulta el buzón de prueba. Si los
 ajustes no se cargan tras quitar el servidor, vuelve a cargarlos. El servidor ya se ha quitado.

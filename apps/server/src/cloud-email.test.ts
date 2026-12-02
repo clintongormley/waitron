@@ -103,9 +103,10 @@ it("keeps SMTP for a paired box that never relayed, then remembers enabled acros
 });
 
 it.each([
-  { enabled: false, consent: true },
-  { enabled: true, consent: false },
-])("clears the saved paid grant on downgrade to %j", async ({ enabled, consent }) => {
+  { enabled: false, consent: true, via: "lookup" },
+  { enabled: true, consent: false, via: "lookup" },
+  { enabled: true, consent: false, via: "refresh" },
+])("clears the saved paid grant on downgrade to %j", async ({ enabled, consent, via }) => {
   const f = await installationFixture(undefined, { emailConfiguration: true });
   try {
     const authority = grant();
@@ -127,13 +128,13 @@ it.each([
     f.patch({
       emailRelay: { version: 1, grant: { ...authority, enabled }, consent, sender: null },
     });
-    if (!consent) {
+    if (via === "refresh") {
       await restarted.refresh();
-      expect(await restarted.paidEmailRelayEnabled()).toBe(false);
+    } else {
+      expect(await restarted.emailRelay()).toEqual(enabled ? authority : null);
+      expect(await restarted.emailRelayEnabled()).toBe(enabled);
     }
-    expect(await restarted.emailRelay()).toEqual(enabled ? authority : null);
     expect(await restarted.paidEmailRelayEnabled()).toBe(false);
-    expect(await restarted.emailRelayEnabled()).toBe(enabled);
   } finally {
     await f.close();
   }
