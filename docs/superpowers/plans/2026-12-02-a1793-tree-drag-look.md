@@ -7,38 +7,41 @@ row you can drop into.
 
 The [design](../specs/2026-12-02-one-drag-look-design.md#why) on main at `3b1bc9ee0a` records
 “we should use the same style throughout”. In session `waitron-ec`
-(`e1c8d813-e58e-4336-9a81-3b4b8557d72c`), the owner answered “y” at 11:31 CET to using the
-till’s look everywhere and at 12:00 to the narrower tree copy in `approved-tree-up.png` and
-`approved-tree-down.png`. The watcher relayed those answers at 15:03 on 2 December. PR 1
-landed the shared paint in #4991. Shortcut tiles and the till’s two drags follow in later PRs.
+(`e1c8d813-e58e-4336-9a81-3b4b8557d72c`), the owner answered **“y”** at 11:31 CET to “Should I go
+ahead with the till's look everywhere?” and **“y”** at 12:00 to “Does this look right for the
+trees, with the copy narrowed to the name column?” The watcher recorded both answers and named
+`approved-tree-up.png` and `approved-tree-down.png` in Lane D’s `questions.md` at 15:03 on 2 December.
+PR 1 landed the shared paint in #4991. The tiles and till drags follow in later PRs.
 
 1. **Start in Chromium.** Adapt the lower-sibling and drop-into cases in
    `apps/dashboard/src/widgets/menu-structure-table.test.ts` to measure the copy’s fixed left edge,
    pointer offset, empty source box and dashed target across the pinned menu cell. In
    `product-list.test.ts`, adapt the category-drag case to check the copy keeps the folder icon
    and leaves out availability controls. In `packages/venue-service/src/dashboard/departments-zones-drag.test.ts`,
-   adapt the first grip-drag case to check the copy contains the zone’s name and grip, the source
-   box stays in its row and the destination line is dashed. Keep the one-write-on-release and
-   keyboard focus assertions. Run each changed case and observe the expected visual assertion fail.
-2. **Reuse the shared copy and gap.** Extend `packages/ui/src/components/wt-drag-copy.ts` so the
-   copy accepts the caller’s leading content and can sit below the pointer by `--wt-space-5`.
-   Keep the list and Customise placement and their existing tests. In the dashboard’s
-   `tree-drag.ts`, `menu-structure-table.ts` and `product-list.ts`, use the leading grip, visible
-   arrow, photo or folder icon, name and existing muted count or multi-selection label. Keep the
-   live square-photo replacement case in `tree-drag.test.ts`. Paint the source box and inset
-   target outline across the pinned last cell without changing measured row geometry. Keep the existing
-   between-row gap and the marks redrawn by row key after refresh.
-3. **Use the copy in Departments and zones.** In venue-service’s `departments-zones-drag.ts` and
-   `departments-list.ts`, replace the cloned table row with the zone grip and name, use the
-   shared source-box paint and draw the existing destination gap’s line dashed. Keep the
-   gathered drop positions, edge scrolling, keyboard position announcements and focus return.
-   The keyboard keeps its destination indicator as you step through positions.
-4. **Rerun the named suites.** Run each file with its package’s `pnpm --filter <package> exec
-   vitest run <files>`, including `wt-drag-copy.test.ts`, `wt-drag-copy.a11y.test.ts`,
-   `reorder-table.test.ts` and `wt-data-table.column-arrangement.test.ts`. Capture all three
-   real screens mid-drag in light and dark, wide and phone where used, beside the approved
-   tree pictures for Lane P and then the owner. Describe the feedback in
-   `docs/developers/design-system.md` and the English and Spanish `products.md` and
-   `table-service.md` guides.
+   adapt the first grip-drag case to check the narrow copy follows the pointer, the source box
+   stays in its row and the destination line is dashed. Keep the one-write-on-release and keyboard
+   focus assertions. Observe the visual assertions fail before changing production code.
+2. **Reuse the copy and gap in `wt-drag-copy.ts`.** In dashboard `tree-drag.ts`,
+   `menu-structure-table.ts` and `product-list.ts`, replace `dragGhost`, its placement and its CSS
+   with the shared paint and a Lit copy template. Let the screen render and remove it so
+   `liveMediaImage` unsubscribes. Keep the grip, visible arrow, photo or folder icon, name and
+   muted count. For a group, keep the first item’s icon or photo and the “N items” label, and
+   draw a source box for each marked row. Anchor the natural-width copy to the row’s left edge,
+   cap it at the name column width and place its top at pointer Y plus `--wt-space-5` (24 px).
+   In `tree-drag.test.ts`, keep the live photo replacement assertion and check the new placement.
+3. **Paint without moving hit areas.** Hide source cells with opacity and draw the shared box on
+   a positioned row pseudo-element above the pinned cell. Tint drop-into cells, replace their
+   solid shadows and start ring with one inset dashed outline above the pinned cell, and keep the
+   between-row gap and repaint by key. In venue-service’s `departments-zones-drag.ts` and
+   `departments-list.ts`, replace `zone-row-lift` and the clone with `createDragCopy` using the
+   zone name and the same pointer placement. Use the source row’s height for the existing gap.
+   Draw its line dashed and remove the copy on release. On keyboard moves, show the destination
+   line and keep the focused grip visible. Retain the move path, announcements and edge scrolling.
+4. **Verify the named suites.** Run `pnpm --filter <package> exec vitest run <files>` for all changed
+   tests, including `product-browser.test.ts`, `menus-screen.test.ts`, `menu-structure-table.a11y.test.ts`
+   in both themes and the shared copy, reorder and column-arrangement suites. Compare all three real
+   screens mid-drag with the approved pictures, in both themes and at wide and phone widths where
+   used, for Lane P and then the owner. Update `design-system.md`, `shared-pieces.md` and the
+   affected English and Spanish guide sections with one sentence on where to release the row.
 
-Estimate 180–260 added product lines, 100–150 added test lines and up to 25 guide lines.
+Estimate 180–260 added product lines, 120–180 added test lines and up to 25 guide lines.
