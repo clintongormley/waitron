@@ -2160,10 +2160,31 @@ jobs:
             src/till-app-parties.test.ts,
             src/till-app-parties-closing.test.ts,
             src/screens/till-table-order-screen.line-detail.test.ts,
+            src/screens/till-table-order-screen.wide.test.ts,
             src/widgets/bill-refund-dialog.unsaved.test.ts
           DEBUG: pw:api
         run: |
           set -euo pipefail
+          # A1027: the wide file can move when the test inventory changes.
+          if [[ "$RUNNER_ENVIRONMENT" == github-hosted ]]; then
+            if ! wide_shard=$(
+              cd apps/till && pnpm exec vitest list --filesOnly --json | node --input-type=module -e '
+                import { readFileSync } from "node:fs";
+                import { balancedShards, relativeTestPath } from "../../scripts/vitest-duration-sequencer.mjs";
+                const specs = JSON.parse(readFileSync(0, "utf8"));
+                const paths = [...new Set(specs.map(({ file }) => relativeTestPath(process.cwd(), file)))];
+                const durations = JSON.parse(readFileSync("test-durations.json", "utf8"));
+                const wideShard = balancedShards(paths, durations, 7).findIndex((files) =>
+                  files.includes("src/screens/till-table-order-screen.wide.test.ts"));
+                if (wideShard < 0) process.exit(1);
+                console.log(wideShard + 1);
+              '
+            ); then
+              echo "::warning::Could not locate the wide order-screen test for viewport tracing"
+            elif [[ "$wide_shard" == '${{ matrix.shard }}' ]]; then
+              export VITEST_BROWSER_DEBUG=debug
+            fi
+          fi
           pnpm --filter "@waitron/till" ls --depth -1 --json \
             | node scripts/changed-packages.mjs runnable test:shard
           node scripts/run-with-deadline.mjs 360 --diagnostics -- pnpm --filter "@waitron/till" test:shard --coverage.enabled=${{ needs.changes.outputs.full }} \
