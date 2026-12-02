@@ -111,9 +111,9 @@ const remaining: Record<string, number> = {
   "packages/venue-service/src/hours-occurrences.ts": 1,
 };
 
-// Weaker than its name: a syntax scan of non-test TypeScript. It sees direct property access
-// on the bare Intl identifier and toLocaleString on new Date or with literal date options.
-// Each legacy formatter import or re-export counts once regardless of how often it is called.
+// Weaker than its name: a syntax scan of non-test TypeScript. It sees bare Intl.DateTimeFormat,
+// direct toLocaleDateString and toLocaleTimeString, and toLocaleString on new Date or with literal
+// date options. Each named legacy import or re-export counts once, regardless of its call count.
 function dateFormattingCount(file: string, source: string): number {
   if (!/DateTimeFormat|toLocale(?:Date|Time)?String|dateTimeFormat|formatIsoMinute/.test(source))
     return 0;

@@ -526,9 +526,9 @@ them, and unfinished refunds with the reason typed for each. Deleting the device
 nothing on it. The till app deletes a person's unfinished refunds when that person signs out or the
 till locks itself, but keeps the other two. Refunds left when the till was closed, reloaded or
 refused by the box, as it is once deleted, stay on the device. [Record the date and time in
-**Last seen**](data-protection.md#breach-records), then choose **Delete** in its row: it ends every
-staff sign-in on the device and stops
-it connecting. Waitron refuses Delete while a payment is in progress on it. Find who used it from
+**Last seen**](data-protection.md#breach-records) on **Devices**, then choose **Delete** in its row.
+That ends every staff sign-in on the device and stops it connecting. Waitron refuses Delete while
+a payment is in progress on it. Find who used it from
 the copies of each person's data. A deleted device can still ask to come back and appear under
 **Devices asking to join**. Never add a device you lost back to the venue.
 

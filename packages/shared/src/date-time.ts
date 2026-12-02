@@ -1,5 +1,4 @@
 const formatters = new Map<string, Intl.DateTimeFormat>();
-const dayLabels = new Map<string, readonly [today: string, yesterday: string]>();
 const msPerDay = 86_400_000;
 
 function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
@@ -37,18 +36,6 @@ function calendarMinute(at: Date, timeZone: string | undefined): { day: string; 
   return { day: `${year!.padStart(4, "0")}-${month}-${day}`, time: `${hour}:${minute}` };
 }
 
-function relativeDayLabels(locale: string): readonly [string, string] {
-  let labels = dayLabels.get(locale);
-  if (labels === undefined) {
-    const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
-    const label = (day: number) =>
-      formatter.format(day, "day").replace(/^./u, (first) => first.toLocaleUpperCase(locale));
-    labels = [label(0), label(-1)];
-    dayLabels.set(locale, labels);
-  }
-  return labels;
-}
-
 export function formatRecentMinute(
   instant: string | number | Date,
   locale: string,
@@ -58,7 +45,10 @@ export function formatRecentMinute(
   const today = calendarMinute(now, timeZone);
   // Compare calendar days on a UTC timeline so an intervening clock change cannot skew the count.
   const daysAgo = (Date.parse(today.day) - Date.parse(date.day)) / msPerDay;
-  if (daysAgo === 0 || daysAgo === 1) return `${relativeDayLabels(locale)[daysAgo]} ${date.time}`;
+  if (daysAgo === 0 || daysAgo === 1) {
+    const word = new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(-daysAgo, "day");
+    return `${word.charAt(0).toLocaleUpperCase(locale)}${word.slice(1)} ${date.time}`;
+  }
   const day = dateFormat(locale, {
     timeZone: "UTC",
     day: "numeric",

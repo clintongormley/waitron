@@ -571,8 +571,8 @@ motivo escrito en cada una. Eliminar el dispositivo no borra nada en él. La
 aplicación de caja borra las devoluciones sin terminar de una persona cuando esa persona cierra la
 sesión o la caja se bloquea sola, pero conserva las otras dos. Las que quedaron cuando la caja se
 cerró, se recargó o el servidor la rechazó, como ocurre al eliminarla, siguen en el dispositivo.
-[Anota la fecha y la hora de **Visto por última vez**](data-protection.md#breach-records) y después
-elige **Eliminar** en su fila:
+[Anota la fecha y la hora de **Visto por última vez**](data-protection.md#breach-records) en
+**Dispositivos** y después elige **Eliminar** en su fila:
 cierra todas las sesiones del personal en el dispositivo y le impide conectarse. Waitron rechaza
 Eliminar mientras haya un pago en curso en él. Averigua quién lo usó con las copias de los datos de
 cada persona. Un dispositivo eliminado puede pedir volver y aparecer en **Dispositivos que

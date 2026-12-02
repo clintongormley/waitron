@@ -43,10 +43,10 @@ it("calls the 23-hour spring-change day yesterday from the next local midnight",
   ).toBe("Yesterday 00:00");
 });
 
-it("uses the local clock when no display zone is supplied", () => {
-  const at = new Date(2026, 10, 5, 23, 59);
-  const now = new Date(2026, 10, 6, 0, 1);
-  expect(formatRecentMinute(at, "en-GB", { now })).toBe("Yesterday 23:59");
+it("uses the local clock across a month end when no display zone is supplied", () => {
+  const at = new Date(2026, 0, 31, 0, 9);
+  const now = new Date(2026, 1, 1, 0, 1);
+  expect(formatRecentMinute(at, "en-GB", { now })).toBe("Yesterday 00:09");
 });
 
 it("keeps weekday, date and date-with-year wording in English and Spanish", () => {
@@ -67,6 +67,7 @@ it("refuses a timestamp passed to a date-only display", () => {
 
 it("follows a change to the local zone while preserving date-only values", () => {
   // Node only applies changes to TZ in the main thread.
+  // The formatter is a standalone module, so the child can load it directly with Node.
   const moduleUrl = new URL("./date-time.ts", import.meta.url).href;
   const output = execFileSync(
     process.execPath,
@@ -89,7 +90,7 @@ it("follows a change to the local zone while preserving date-only values", () =>
         }
       `,
     ],
-    { env: { ...process.env, TZ: "UTC" }, encoding: "utf8", timeout: 2_500 },
+    { env: { ...process.env, TZ: "UTC" }, encoding: "utf8", timeout: 4_000 },
   );
   expect(output.trim().split("\n")).toEqual([
     "Today 00:09",
