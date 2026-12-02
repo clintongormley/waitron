@@ -32,6 +32,15 @@ export const shellEdgeStyles = css`
     margin-block-end: calc(-1 * var(--wt-page-padding, 0px));
     --wt-screen-edge-block-end: var(--wt-page-padding, 0px);
   }
+
+  /* Upright, a bar under the region has already taken the region to the window's sides
+     (floor-bar.ts), so the Counter's body stays in it and is not padded back. */
+  @media (orientation: portrait) {
+    :host([data-order-edge="counter"]) .shell:has(> .floor-controls) > .region > .body {
+      margin-inline: 0;
+      --wt-screen-edge: 0px;
+    }
+  }
 `;
 
 const holds = (nodes: readonly Element[], name: string) =>

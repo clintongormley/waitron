@@ -236,6 +236,28 @@ describe("Counter's order column", () => {
     expect(hit?.closest('[data-foot="pay"]')).toBe(footButton(el, "pay"));
   });
 
+  // Upright, the handheld's bar under the sale already takes the shell's region to the window's
+  // sides (floor-bar.ts), so the edge mark must not take the body past them again.
+  it("meets an upright handheld's right at 800 × 1280 and stops at its bar, inside the window", async () => {
+    const { el, shell } = await inCounterShell(800, 1280, "tablet-landscape", sending);
+    const bar = shell.shadowRoot!.querySelector(".floor-controls")!;
+    expect(bar).toBeVisible();
+    expect(rect(basketCell(el)).width).toBe(400);
+    expect(rect(basketCell(el)).right).toBe(800);
+    expect(rect(inShadow(el, ".payment-cell")!).bottom).toBe(rect(bar).top);
+    const body = shell.shadowRoot!.querySelector(".body")!;
+    expect([rect(body).left, rect(body).right], "the shell's body").toEqual([0, 800]);
+  });
+
+  // Measured on main at e20704dfc3: the narrow sale filled the window's width, 0 to 390.
+  it("keeps an upright phone's narrow sale where it was, inside the window", async () => {
+    const { el, shell } = await inCounterShell(390, 844, "phone-portrait", sending);
+    expect(el.wide).toBe(false);
+    const body = shell.shadowRoot!.querySelector(".body")!;
+    expect([rect(body).left, rect(body).right], "the shell's body").toEqual([0, 390]);
+    expect([rect(basketCell(el)).left, rect(basketCell(el)).right], "the order").toEqual([0, 390]);
+  });
+
   it("draws Pay and Send 56 tall side by side and 52 under the switch", async () => {
     const { el } = await inCounterShell(1280, 800, "till", sending);
     expect([rect(footButton(el, "pay")).height, rect(footButton(el, "send")).height]).toEqual([
