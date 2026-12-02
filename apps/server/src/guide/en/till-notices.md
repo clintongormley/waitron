@@ -156,7 +156,8 @@ box is ready.
 
 ## Keep a report about a problem {#problem-report}
 
-If the till behaves unexpectedly, choose **Report a problem** from **☰**. Before sign-in or while
+If the till behaves unexpectedly, choose **Report a problem** from **☰**. Open **This phone**
+first when **☰** is in the bottom bar. Before sign-in or while
 the clock or attendance page is open, use the button above the page. Open the till over HTTPS if
 the button is missing.
 

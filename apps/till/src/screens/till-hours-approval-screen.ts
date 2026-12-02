@@ -369,7 +369,7 @@ export class TillHoursApprovalScreen extends LitElement {
     } catch (error) {
       if (lifetime.aborted) return;
       this.queue = this.lookups = null;
-      this.#emit("hours-approval-count", 0);
+      this.#emit("hours-approval-count", null);
       this.readError = this.#message(error, true);
     } finally {
       if (!lifetime.aborted) this.reading = false;

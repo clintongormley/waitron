@@ -4,7 +4,9 @@ Staff see pending work first, find less-used actions one tap deeper and reach to
 Zones. This is Lane F’s “(2) ☰ in two layers + the zone sheet's layout row” with decisions 3 and 5
 of the [owner-approved menu design](../specs/2026-12-01-till-floor-menu-two-layers-design.md).
 The watcher’s 1 December 17:16 sequence puts the universal bar in PR 3. Lane D’s shared menu rows
-and wide panel are on main (#4905, `f397200ca4`). Build clearance is pending.
+and wide panel are on main (#4905, `f397200ca4`). Claude reviewed the plan and its fixes. The watcher
+cleared the build at 01:35 on 2 December in Lane F’s `questions.md`, with the two rows below pending
+the owner's visual verdict. The watcher cleared the size of the combined slice at 01:54.
 
 **Scope.** Change the existing Floor footer and its reuse on handheld Counter with Counter zones
 (`till-shell.ts:526,786,1633–1641`). Keep the wide header, Floor/Counter/Pass routes, List/Map and
@@ -18,9 +20,9 @@ zone toolbar until PR 3. The other More menus, startup and map behavior are outs
    `apps/till/src/widgets/till-shell.ts` to a small `floor-menu-layers.ts` renderer. Keep the existing
    `wt-row-actions` host and grouped `wt-menu-row` markup, clock, float, Help, Log out and Powered by.
    Render the spec’s groups, subtitles and direct This phone rows. Use `data-keep-open` on layer
-   switches and focus Back on entry. Keep both footer layer states in `till-shell.ts`, where the
-   sheets render, and clear each on its own close event. Replace the flat markup to stay below
-   the shell’s 1,750-line cap.
+   switches and focus Back on entry. Keep each sheet's layer state in the small element in
+   `floor-menu-layers.ts` and clear it on that sheet's close event. Replace the flat markup to stay
+   below the shell’s 1,750-line cap.
 2. **Zones.** Extend the same browser suite with arrow-key entry and Back, layout absent under All
    zones, without edit permission or on Counter, and no action at zero. Keep the window behavior in
    `floor-zone-menu.test.ts` and the real Choose zones action in `till-app-device-zones.test.ts`.
@@ -33,7 +35,7 @@ zone toolbar until PR 3. The other More menus, startup and map behavior are outs
    `floor-zone-menu.ts` counts and window actions for **Add a spare table**, **Taken off** and
    **Back to the {set} plan**. Keep the existing named-set gate and wide toolbar.
 
-**Two proposals for watcher clearance.** In Bills and cash, keep one **Transfers** row with the
+**Two rows for visual review.** In Bills and cash, keep one **Transfers** row with the
 known incoming count. In `till-app.ts` derive whether the row has work or an uncertain count from
 `receivingAllowed`, `error`, pending `sent` rows and `#currentTransferTabId()`. Keep
 the existing action for incoming work, a pending outgoing request, a saved eligible Counter bill,

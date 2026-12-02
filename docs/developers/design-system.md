@@ -1394,7 +1394,8 @@ table, Taken off today and "Reset to {set} plan", naming the set today's plan wa
 (`layoutSetName`; with none, that item is not shown). On a phone (`PHONE_WIDTH`) the List/Map
 toggle is the menu's first item, above a muted "Today's plan · {zone}" heading; a menu holding
 only that item is named "Floor view" (`apps/till/src/widgets/floor-zone-menu.ts`). Each change
-opens a `wt-dialog`. On the narrow floor these same actions appear in ☰ under the zone's name.
+opens a `wt-dialog`. On the narrow floor, open **{zone} layout** from the zone chooser for these
+actions. The layout row is available for a selected room when you can change today's layout.
 The two lists name their tables by the names they show today, in number order (2, 9, 10),
 each list says so in one line when it is empty, and Reset asks before it resets.
 
@@ -3365,7 +3366,8 @@ the dashboard shows one in its banner and turns help off whenever it returns to 
 On the till, `till-shell` alone draws a `wt-help-switch`, on its bar: on a till, first in the bar's
 session row, before the person's menu and More; on a handheld, after the person's name while the
 name is on the bar, and before More, so Help and More stay together at the end whether or not the
-name is in More. It is never in More, and the lock screen (drawn in the shell's place) has none.
+name is in More. When More is in the Floor bottom bar, its first layer holds the Help switch.
+The lock screen (drawn in the shell's place) has none.
 On a station screen and in kiosk mode, where the shell draws no bar, the switch goes first in the
 corner, before the theme and language choosers (station screens below). On a till at phone width nothing else
 leaves the bar for it, so the tab strip, which already scrolls sideways there, gets narrower: 8 px

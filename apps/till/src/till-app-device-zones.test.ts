@@ -2707,7 +2707,7 @@ describe("a handheld's zones", () => {
       await el.updateComplete;
     }
 
-    it("returns to All zones after opening a job while More keeps the last room", async () => {
+    it("returns to All zones after opening a job and offers layout only for a selected room", async () => {
       await pageAt(390, 844);
       try {
         const garden = gardenTable();
@@ -2753,14 +2753,12 @@ describe("a handheld's zones", () => {
         await expect.element(job()).toBeVisible();
         expect(zoneChooser(el)?.label).toBe("All zones");
         expect(location.pathname).toBe("/pos/tabs/floor/zone/room");
-        const more =
-          shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-            "[data-test=more-menu]",
-          )!;
-        await userEvent.click(more.shadowRoot!.querySelector("button")!);
-        await expect
-          .element(page.getByText("Room · until the next service", { exact: true }))
-          .toBeVisible();
+        await openZoneChooser(el);
+        const layout = page.getByRole("menuitem", { name: /^Room layout/ });
+        expect(layout.query()).toBeNull();
+        await page.getByRole("menuitemradio", { name: "Room", exact: true }).click();
+        await openZoneChooser(el);
+        await expect.element(layout).toBeVisible();
       } finally {
         await resetPage();
       }
@@ -3508,6 +3506,69 @@ describe("a handheld's zones", () => {
   };
   const acceptZones = (el: TillApp) =>
     el.shadowRoot!.querySelector("till-department-transfers")!.serviceZones.map((zone) => zone.id);
+
+  it.each(["empty", "outgoing", "unread"] as const)(
+    "shows the Floor transfer action for a %s queue",
+    async (state) => {
+      await pageAt(390, 844);
+      try {
+        const request = {
+          id: "sent-1",
+          tabId: "tab-1",
+          sourceDepartmentId: "department",
+          destinationDepartmentId: "deli",
+          senderId: "ana",
+          resolvedBy: null,
+          destinationZoneId: null,
+          status: "pending" as const,
+          reason: null,
+          createdAt: "2026-10-07T09:00:00.000Z",
+          resolvedAt: null,
+          revision: 0,
+        };
+        const incoming = vi.fn(async () => {
+          if (state === "unread") throw new Error("Server down");
+          return { receiving: false, count: 0, requests: [] };
+        });
+        const sent = vi.fn(async () => ({ requests: state === "outgoing" ? [request] : [] }));
+        const { el } = await mountHandheld(
+          selection(["garden"], "garden"),
+          "phone-portrait",
+          {
+            ...transferApi,
+            listIncomingDepartmentTransfers: incoming,
+            listDepartmentSentTransfers: sent,
+          },
+          ["payment.take"],
+        );
+        const menu = await vi.waitFor(() => {
+          const menu = shell(el).shadowRoot!.querySelector(
+            "[data-floor-bar] [data-test=more-menu]",
+          );
+          expect(menu).toBeTruthy();
+          return menu!;
+        });
+        await vi.waitFor(() => expect(sent).toHaveBeenCalled());
+        await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+        const bills = page.getByRole("button", { name: /^Bills and cash/ }).query();
+        if (bills) await userEvent.click(bills);
+        const entry = page.getByRole("button", {
+          name: state === "empty" ? "Transfers None" : "Transfers",
+          exact: true,
+        });
+        await expect.poll(() => entry.query(), { timeout: 1_000 }).not.toBeNull();
+        if (state === "empty") {
+          await expect.element(entry).toBeDisabled();
+        } else {
+          await entry.click();
+          const transfers = el.shadowRoot!.querySelector("till-department-transfers")!;
+          await expect.poll(() => transfers.open).toBe(true);
+        }
+      } finally {
+        await resetPage();
+      }
+    },
+  );
 
   it.each(handhelds)(
     "the transfer accept list offers every profile zone, table zones included (%s)",

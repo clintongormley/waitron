@@ -62,6 +62,8 @@ it.each(["till", "phone-portrait"] as const)(
       return menu!;
     });
     await page.getByRole("button", { name: t("shell.more"), exact: true }).click();
+    if (narrow)
+      await userEvent.click(menu.querySelector<HTMLElement>("[data-floor-layer-link=phone]")!);
     expect(menu.querySelector("[data-report-problem]")).not.toBeNull();
     await page.getByRole("button", { name: t("problem_report.title"), exact: true }).click();
     await expect.poll(() => dialogOf(el).open).toBe(true);

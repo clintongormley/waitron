@@ -28,11 +28,10 @@ import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import {
   floorBarStyles,
   floorControls,
-  floorDeviceRows,
   floorHoursRows,
-  floorMenuSection,
   floorMoreRow,
   floorMoreSheet,
+  floorTransferRow,
   measureFloorControls,
   restoreFloorZoneFocus,
   startingFloorControls,
@@ -41,6 +40,7 @@ import {
   type CounterFloorContext,
   type FloorKitchenRow,
 } from "./floor-bar.js";
+import { floorMoreLayers } from "./floor-menu-layers.js";
 import { floorClockStyles, floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js";
 import { type HelpKey, helpBadgeLabel, helpText } from "../i18n/help-strings.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -503,10 +503,12 @@ export class TillShell extends LitElement {
   @property({ type: Boolean }) clockAvailable = false;
   @property({ type: Boolean }) hoursBusy = false;
   @property({ attribute: false }) hoursApprovalCount?: number;
+  @property({ type: Boolean }) floorApprovalPending = false;
   @property({ type: Boolean }) clockBusy = false;
   @property() clockError = "";
   @property({ attribute: false }) transferCount?: number;
   @property({ type: Boolean }) transferAvailable = false;
+  @property({ attribute: false }) floorTransferActionable?: boolean;
   @property({ attribute: false }) affordances: ShellAffordance[] = [];
   @property({ attribute: false }) barTables: readonly BarTable[] = [];
   @property({ attribute: false }) loadLocales?: () => Promise<{ code: string; label: string }[]>;
@@ -1135,12 +1137,9 @@ export class TillShell extends LitElement {
 
   #transferButton(menu: "floor" | "handheld" | "till"): TemplateResult | typeof nothing {
     if (!this.transferAvailable) return nothing;
-    const label = t("department_transfer.short");
     const open = () => this.#emit("open-transfers");
-    const help = "help.more.transfers";
-    if (menu === "floor") {
-      return floorMoreRow(label, open, { value: this.transferCount, help, transfers: true });
-    }
+    if (menu === "floor") return floorTransferRow(this, open);
+    const label = t("department_transfer.short");
     return this.#withHelp(
       html`<wt-button icon="menu-open" data-open-transfers @click=${open}
         >${label}${
@@ -1152,7 +1151,7 @@ export class TillShell extends LitElement {
             : nothing
         }</wt-button
       >`,
-      help,
+      "help.more.transfers",
       label,
     );
   }
@@ -1391,30 +1390,31 @@ export class TillShell extends LitElement {
     </wt-row-actions>`;
   }
 
-  #floorMenu(floor?: TillFloorScreen): TemplateResult {
+  #floorMenu(): TemplateResult {
     const items = this.#items(true);
     return floorMoreSheet(
       this.transferCount,
       this.clockAvailable && this.clockState?.state === "on_break",
-      html`
-        <section aria-label=${t("floor.menu_you")}>
-          ${this.#operatorActions(false, true)}${waiterFloatMenu(this.waiterFloat)}${hoursApprovalMenuItem(this.hoursApprovalCount, () => this.#emit("hours-approval"), true)}
-        </section>
-        ${floor?.zonePlanRows() ?? nothing}
-        ${floorMenuSection("floor.menu_bills_cash", html`${items["find-bill"]}${this.#drawerItem("cash", true)}${this.#drawerItem("close", true)}${items["transfer-button"]}`)}
-        ${this.clockAvailable || items.schedule !== nothing ? floorMenuSection("floor.menu_time", html`${this.#operatorHours(true)}${items.schedule}`) : nothing}
-        ${floorMenuSection(
-          "floor.menu_device",
-          html`
-            ${floorDeviceRows(this.#chooser("segmented"), this.#helpSwitch(), html`${items.equipment}${items.profile}${this.#themeChoices()}`)}
-            ${this.#reportOption(true)}${this.#aboutOption(true)}
-          `,
-        )}
-        <div data-sheet-group>
-          ${floorMoreRow(t("shell.logout"), () => this.#emit("logout"), { className: "logout" })}
-        </div>
-        ${this.#poweredBy()}
-      `,
+      floorMoreLayers({
+        operator: html`${this.#operatorActions(false, true)}${waiterFloatMenu(this.waiterFloat)}`,
+        bills: [
+          items["find-bill"],
+          this.#drawerItem("cash", true),
+          this.#drawerItem("close", true),
+          items["transfer-button"],
+        ],
+        time: [this.#operatorHours(true), items.schedule],
+        settings: html`${this.#chooser("segmented")}${this.#themeChoices()}${items.equipment}${items.profile}`,
+        information: html`${this.#reportOption(true)}${this.#aboutOption(true)}`,
+        help: this.#helpSwitch(),
+        logout: floorMoreRow(t("shell.logout"), () => this.#emit("logout"), {
+          className: "logout",
+        }),
+        poweredBy: this.#poweredBy(),
+        approvals: this.floorApprovalPending ? undefined : (this.hoursApprovalCount ?? 0),
+        incoming: this.transferCount ?? 0,
+        open: (action) => this.#emit(action),
+      }),
     );
   }
 
@@ -1724,7 +1724,7 @@ export class TillShell extends LitElement {
             ? floorControls(
                 this,
                 bottomFloor ?? undefined,
-                this.#floorMenu(bottomFloor ?? undefined),
+                this.#floorMenu(),
                 this.#clock.now,
                 (event, detail) => this.#emit(event, detail),
               )

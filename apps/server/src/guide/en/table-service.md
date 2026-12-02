@@ -1132,8 +1132,8 @@ opens as a map when it has tables placed on its plan, and as a list when it has 
 too close together to tap on the map, switch that zone to **List**. When the map shows **Drag to see
 more tables**, drag the map to bring the rest into view.
 On a narrow Floor, tap the zone name at the bottom and look for the check beside your current zone. Tap another
-zone to switch, or use Up and Down and press Enter. Open **More** (☰) from the same bar for your clock actions, changes to today's floor,
-bills and cash, hours and schedule, Help and settings. Choose **Start break** below your name.
+zone to switch, or use Up and Down and press Enter. Tap **More** (☰) for your clock actions.
+Open **Bills and cash** to find a bill or see transfers. Choose **Start break** below your name.
 Use **End break** above the bottom bar when you're ready to return. Choose **Clock out**, review
 your day and confirm to clock out and log out.
 On a wide handheld floor, open **More** at the top for **Equipment**, **Language** and
@@ -1175,7 +1175,9 @@ stay where they are, and tables you took off stay off. To set up early, choose *
 when the next plan is offered, then arrange the tables for that service. Your early setup carries
 into the service.
 
-To undo today's changes to a zone, open its ⋮ menu, choose **Reset to … plan** for the plan named there, and confirm **Reset**.
+On a narrow floor, tap the zone name, then **{zone} layout**, to add a spare table or put back a
+table you took off. To undo today's changes, choose **Back to the … plan** and confirm **Reset**.
+On a wide floor, open the zone's ⋮ menu and choose **Reset to … plan**.
 
 After resetting, move the free tables to match the map.
 
@@ -1185,8 +1187,8 @@ When a table shows **Needs moving**, move it and choose **Mark moved**.
 
 ## Choose this device's equipment {#equipment}
 
-On a till, choose **More**, **Settings**, then **Equipment**. On a handheld, choose **More**,
-then **Equipment**. In each available list, choose the equipment you want this device to use,
+When **More** is in the bottom bar, choose **This phone**, then **Equipment**. In the top bar,
+open **More** and choose **Equipment** from the settings. In each available list, choose the equipment you want this device to use,
 or **Inherit** to follow its profile's choice.
 
 If the profile's card reader says **Free to choose**, select **Inherit** on the device
@@ -1200,7 +1202,8 @@ If you use the list to choose equipment another device carries, confirm **Take i
 ## Switch this device's profile {#device-profile}
 
 When this device is approved for another profile you are allowed to use, **More** (☰) offers
-**Profile**. Choose another **Device profile** and tap **Switch**.
+**Profile**. Open **This phone** first when **More** is in the bottom bar. Choose another
+**Device profile** and tap **Switch**.
 
 Before switching, park or clear the order in progress. If a card payment is still in progress,
 choose **Check card payments / sign in** to check its outcome, signing in there if asked.
@@ -1213,7 +1216,7 @@ To choose which zones this device shows, see
 
 A device shows every zone its profile allows. If you only work the terrace, the other zones get in
 the way, so you can choose which zones this device shows and which one it opens on. On a narrow
-floor, tap the current zone at the bottom, then **Choose zones for this phone…**. On other screens,
+floor, tap the current zone at the bottom, then **Choose zones for this phone**. On other screens,
 open **More** (☰), then choose **Zones on this device** under **Settings**. Tick **Show** for each
 zone you want, choose the one that **Opens first**, and tap **Save**. Your choice takes priority
 over the profile's starting zone. With neither set, you open on **Floor** if there are table zones,

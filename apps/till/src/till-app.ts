@@ -2157,7 +2157,7 @@ export class TillApp extends LitElement {
   /** Bumped when the operator's session ends by logout or a server switch, so an answer arriving
    * afterwards can tell that the session it was asked in has ended. */
   #operatorSession = 0;
-  @state() private hoursApprovalCount?: { session: number; api: TillApi; count: number };
+  @state() private hoursApprovalCount?: { session: number; api: TillApi; count: number | null };
   /** The person the server session now belongs to, and so the person any draft save goes in as. It
    * moves at the start of a sign-in; {@link operatorPersonId} moves only once that sign-in loads. */
   get #sessionPersonId(): string {
@@ -24033,7 +24033,7 @@ export class TillApp extends LitElement {
         .api=${api}
         .personId=${this.operatorPersonId}
         .backLabel=${t(this.#homeScreen() === "counter" ? "tab.counter" : "tab.floor")}
-        @hours-approval-count=${(event: CustomEvent<number>) => {
+        @hours-approval-count=${(event: CustomEvent<number | null>) => {
           this.hoursApprovalCount = { session, api, count: event.detail };
         }}
         @hours-approval-close=${() => this.#requestLeave(() => this.#navigation.popDrill())}
@@ -24164,6 +24164,13 @@ export class TillApp extends LitElement {
 
   override render() {
     const signingIn = this.signInReadView !== undefined;
+    const canApproveHours = this.#allowsDestination("hours-approval");
+    const approvalRead = this.hoursApprovalCount;
+    const approvalCount =
+      approvalRead?.session === this.#operatorSession && approvalRead.api === this.api
+        ? approvalRead.count
+        : null;
+    const transfers = this.transferSnapshot;
     const openingScreen = signingIn ? this.#navigation.requestedTab() : undefined;
     const shellFormFactor = this.#inShell() || signingIn ? this.formFactor : undefined;
     const navigation = this.#deviceNavigation();
@@ -24962,7 +24969,8 @@ export class TillApp extends LitElement {
                                 ?.querySelector("till-hours-approval-screen")
                                 ?.refresh();
                           }}
-                          .hoursApprovalCount=${!this.#allowsDestination("hours-approval") ? undefined : this.hoursApprovalCount?.session === this.#operatorSession && this.hoursApprovalCount.api === this.api ? this.hoursApprovalCount.count : 0}
+                          .hoursApprovalCount=${canApproveHours ? (approvalCount ?? 0) : undefined}
+                          .floorApprovalPending=${canApproveHours && approvalCount === null}
                           .hoursBusy=${this.clockSnapshot.busy || this.attendanceSnapshot?.busy === true}
                           .clockError=${this.#attendanceMessage()}
                           .affordances=${this.#affordanceList}
@@ -24975,11 +24983,19 @@ export class TillApp extends LitElement {
                           .canSwitchProfile=${this.approvedProfiles.length > 1}
                           .canCloseDrawer=${this.deviceEquipment?.drawerPrinterId != null}
                           .waiterFloat=${signingIn ? undefined : { api: this.api, session: this.#operatorSession, canMove: this.#mayOpenDrawer }}
-                          .transferAvailable=${this.transferSnapshot !== undefined}
+                          .transferAvailable=${transfers !== undefined}
+                          .floorTransferActionable=${
+                            transfers !== undefined &&
+                            (transfers.receivingAllowed === undefined ||
+                              transfers.error !== undefined ||
+                              transfers.incoming.length > 0 ||
+                              transfers.sent.some(({ status }) => status === "pending") ||
+                              this.#currentTransferTabId() !== undefined)
+                          }
                           @open-transfers=${(event: CustomEvent<TransferEntry | null>) => {
                             this.transferQueue = event.detail ?? true;
                           }}
-                          .transferCount=${this.transferSnapshot?.receivingAllowed === true ? this.transferSnapshot.incoming.length : undefined}
+                          .transferCount=${transfers?.receivingAllowed === true ? transfers.incoming.length : undefined}
                           .loadLocales=${this.#loadLocales}
                           @screen-select=${(
                             e: CustomEvent<{ screen: BuiltInScreen; counterFloor?: boolean }>,

@@ -275,7 +275,8 @@ abrir el TPV sin registrar ninguna de estas acciones.
 
 Usa **Iniciar descanso** y **Terminar descanso** para una pausa durante tu turno. Cuando termines de trabajar, elige **Fichar salida**, revisa tu jornada y confirma. Si te vas del terminal y quieres seguir con la jornada abierta, usa **Salir**.
 
-Abre **Mis horas** en el menú de tu nombre o en **Más** si usas un dispositivo de mano.
+Abre **Mis horas** en el menú de tu nombre o en **Más** si usas un dispositivo de mano. Si aparece
+**Tu jornada** en **Más**, ábrela primero.
 Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante. Abre un
 día para ver los fichajes y quién los añadió.
 
@@ -286,7 +287,7 @@ envía un cambio, responde en **Comprueba tus horas** al iniciar sesión.
 
 ## Aprobar los días terminados {#approve-hours}
 
-En tu caja, abre **Más** y elige **Por aprobar**. El número indica las solicitudes, los
+En tu caja, abre **Más** y elige **Horas por aprobar** o **Por aprobar**. El número indica las solicitudes, los
 desacuerdos y los días terminados que puedes atender desde la caja. En la sección **En desacuerdo**,
 compara el cambio del responsable con la respuesta de la persona. Para cambiar las horas, pulsa
 **Editar** en una solicitud o un desacuerdo, o abre una fila en **Días terminados**. Pulsa

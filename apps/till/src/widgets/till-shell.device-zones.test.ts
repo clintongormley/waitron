@@ -314,7 +314,62 @@ it("the handheld More menu follows ☰ when a wider window moves it", async () =
   }
 });
 
+it("keeps the Floor More sheet open through group changes and restores focus on Back", async () => {
+  setLocale("en-GB");
+  await page.viewport(390, 844);
+  try {
+    const { el } = await mountWidget<TillShell>("till-shell", {
+      formFactor: "phone-portrait",
+      activeScreen: "floor",
+      operatorName: "Ana",
+      clockAvailable: true,
+      affordances: ["find-bill"],
+      transferAvailable: true,
+      transferCount: 0,
+    });
+    el.append(document.createElement("till-floor-screen"));
+    const menu = await vi.waitFor(() => {
+      const menu = el.shadowRoot!.querySelector("[data-floor-bar] wt-row-actions.floor-menu");
+      expect(menu).not.toBeNull();
+      return menu!;
+    });
+    const trigger = page.elementLocator(menu.shadowRoot!.querySelector("button")!);
+    await trigger.click();
+    const dialog = page.getByRole("dialog", { name: "More" });
+    await expect.element(dialog, { timeout: 1_000 }).toBeVisible();
+    const bills = page.getByRole("button", { name: /^Bills and cash/ });
+    await expect.poll(() => bills.query(), { timeout: 1_000 }).not.toBeNull();
+    expect(page.getByText("Waiting for you").query()).toBeNull();
+    await expect
+      .element(page.getByRole("button", { name: "My hours" }), { timeout: 1_000 })
+      .toBeVisible();
+    expect(page.getByRole("button", { name: "Find a bill", exact: true }).query()).toBeNull();
+    await bills.click();
+    const back = page.getByRole("button", { name: "Back" });
+    await expect.poll(() => back.query()?.matches(":focus")).toBe(true);
+    await expect
+      .element(page.getByRole("button", { name: "Transfers None" }), { timeout: 1_000 })
+      .toBeDisabled();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => bills.query()?.matches(":focus")).toBe(true);
+    await bills.click();
+    await userEvent.keyboard("{Escape}");
+    expect(trigger.element().matches(":focus")).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    await expect.element(bills, { timeout: 1_000 }).toBeVisible();
+    await bills.click();
+    const findBill = vi.fn();
+    el.addEventListener("find-bill", findBill);
+    await page.getByRole("button", { name: "Find a bill", exact: true }).click();
+    expect(findBill).toHaveBeenCalledOnce();
+    expect(menu.shadowRoot!.querySelector(":popover-open")).toBeNull();
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
 it("puts the narrow Floor controls in one bottom bar and returns focus on widening", async () => {
+  setLocale("en-GB");
   await page.viewport(390, 844);
   try {
     const { el } = await mountWidget<TillShell>("till-shell", {
@@ -337,6 +392,7 @@ it("puts the narrow Floor controls in one bottom bar and returns focus on wideni
     });
     const floor = document.createElement("till-floor-screen");
     floor.canChangeToday = true;
+    floor.setAllZones = (all) => (floor.allZones = all);
     floor.zones = [
       {
         id: "room",
@@ -381,21 +437,44 @@ it("puts the narrow Floor controls in one bottom bar and returns focus on wideni
     expect(more().shadowRoot!.activeElement).toBe(moreTrigger);
 
     await openMore();
-    await expect.element(page.getByRole("button", { name: /^Transfers.*2/ })).toBeVisible();
-    await expect.element(page.getByRole("button", { name: "Close the drawer" })).toBeVisible();
+    const incoming = page.getByRole("button", { name: /^Incoming transfers.*2/ });
+    await expect.poll(() => incoming.query(), { timeout: 1_000 }).not.toBeNull();
+    expect(incoming.element().querySelector("wt-count-badge")?.tone).toBe("warning");
+    await page.getByRole("button", { name: /^Bills and cash/ }).click();
+    await expect
+      .element(page.getByRole("button", { name: "Close the drawer" }), { timeout: 1_000 })
+      .toBeVisible();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
     expect(more().querySelector("wt-menu-row:not([action], [divider]):empty")).toBeNull();
     const person = more().querySelector(".floor-operator-name")!;
     expect(person.closest("section")?.querySelector('[data-clock-action="out"]')).not.toBeNull();
-    await expect.element(page.getByRole("button", { name: "Taken off 0" })).toBeVisible();
+    expect(more().querySelector('[data-menu-item="spares"]')).toBeNull();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(trigger);
+    const layout = page.getByRole("menuitem", { name: /^Dining room layout/ });
+    await expect.poll(() => layout.query(), { timeout: 1_000 }).not.toBeNull();
+    await userEvent.keyboard("{End}{ArrowUp}");
+    expect(layout.element().matches(":focus")).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    const back = page.getByRole("menuitem", { name: "Back", exact: true });
+    await expect.poll(() => back.query()?.matches(":focus")).toBe(true);
     await expect
-      .element(page.getByRole("button", { name: "Back to the Dinner plan" }))
-      .toBeVisible();
-    await userEvent.click(
-      more().querySelector('[data-menu-item="spares"]')!.shadowRoot!.querySelector("button")!,
-    );
+      .element(page.getByRole("menuitem", { name: "Taken off None" }), { timeout: 1_000 })
+      .toBeDisabled();
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => layout.query()?.matches(":focus")).toBe(true);
+    await userEvent.keyboard("{Enter}");
+    floor.canChangeToday = false;
+    const diningRoom = page.getByRole("menuitemradio", { name: "Dining room" });
+    await expect.poll(() => diningRoom.query()?.matches(":focus")).toBe(true);
+    expect(layout.query()).toBeNull();
+    floor.canChangeToday = true;
+    await expect.element(layout, { timeout: 1_000 }).toBeVisible();
+    await layout.click();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
     const zoneMenu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
     await vi.waitFor(() =>
-      expect(zoneMenu.shadowRoot!.querySelector('[data-dialog="spares"]')).toHaveProperty(
+      expect(zoneMenu.shadowRoot!.querySelector('[data-dialog="reset"]')).toHaveProperty(
         "open",
         true,
       ),
@@ -404,13 +483,13 @@ it("puts the narrow Floor controls in one bottom bar and returns focus on wideni
     await vi.waitFor(() => expect(bar()).toBeNull());
     const wideMenu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
     expect(wideMenu).toBe(zoneMenu);
-    expect(wideMenu.shadowRoot!.querySelector('[data-dialog="spares"]')).toHaveProperty(
+    expect(wideMenu.shadowRoot!.querySelector('[data-dialog="reset"]')).toHaveProperty(
       "open",
       true,
     );
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() =>
-      expect(zoneMenu.shadowRoot!.querySelector('[data-dialog="spares"]')).toHaveProperty(
+      expect(zoneMenu.shadowRoot!.querySelector('[data-dialog="reset"]')).toHaveProperty(
         "open",
         false,
       ),
@@ -446,6 +525,11 @@ it("puts the narrow Floor controls in one bottom bar and returns focus on wideni
     ];
     await floor.updateComplete;
     const zones = bar()!.querySelector("wt-row-actions[data-floor-zone-chooser]")!;
+    await userEvent.click(zones.shadowRoot!.querySelector("button")!);
+    await page.getByRole("menuitemradio", { name: "All zones", exact: true }).click();
+    await userEvent.click(zones.shadowRoot!.querySelector("button")!);
+    expect(page.getByRole("menuitem", { name: /^Terrace layout/ }).query()).toBeNull();
+    await page.getByRole("menuitemradio", { name: "Terrace", exact: true }).click();
     await userEvent.click(zones.shadowRoot!.querySelector("button")!);
     await vi.waitFor(() => expect(zones.shadowRoot!.querySelector(":popover-open")).not.toBeNull());
     await page.viewport(800, 844);
@@ -491,8 +575,7 @@ it.each([
       const more = () => el.shadowRoot!.querySelector<HTMLElement>(".floor-menu")!;
       await vi.waitFor(() => expect(more()).not.toBeNull());
       await userEvent.click(more().shadowRoot!.querySelector("button")!);
-      const hours = page.getByRole("region", { name: t("floor.menu_time") });
-      await expect.element(hours.getByRole("button", { name: t("hours.mine") })).toBeVisible();
+      await expect.element(page.getByRole("button", { name: t("hours.mine") })).toBeVisible();
       const start = page.getByText(label, { exact: true });
       expect(start.elements(), `visible clock-in label: ${label}`).toHaveLength(1);
       await expect.element(start).toBeVisible();
@@ -582,7 +665,9 @@ it("aligns Counter choices with table zones and opens Shop once from the keyboar
     el.addEventListener("counter-zone-selected", selected);
     await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
     const room = chooser.querySelector<HTMLButtonElement>('[data-floor-zone="room"]')!;
-    const counterRows = Array.from(chooser.querySelectorAll('[role="menuitem"] wt-menu-row'));
+    const counterRows = Array.from(
+      chooser.querySelectorAll("[data-floor-counter-zone] wt-menu-row"),
+    );
     expect(counterRows.map((row) => row.getAttribute("label"))).toEqual(["Bar", "Shop"]);
     const roomLabel = room.querySelector("wt-menu-row")!.shadowRoot!.querySelector(".label")!;
     for (const row of counterRows) {
@@ -697,6 +782,10 @@ it("shows the active language in the joined floor menu choice and gives Log out 
     const more = () => el.shadowRoot!.querySelector<HTMLElement>(".floor-menu")!;
     await vi.waitFor(() => expect(more()).not.toBeNull());
     await userEvent.click(more().shadowRoot!.querySelector("button")!);
+    const logout = more().querySelector(".logout")!.shadowRoot!.querySelector("button")!;
+    expect(logout.querySelector('[part="chevron"]')).toBeNull();
+    expect(getComputedStyle(logout).fontWeight).toBe("600");
+    await page.getByRole("button", { name: /^This phone/ }).click();
     const chooser = more().querySelector("wt-language-chooser")!;
     const choices = () => [...chooser.shadowRoot!.querySelectorAll(".choice")];
     await vi.waitFor(() => expect(choices()).toHaveLength(2));
@@ -707,9 +796,6 @@ it("shows the active language in the joined floor menu choice and gives Log out 
     expect(getComputedStyle(chooser.shadowRoot!.querySelector(".group-label")!).fontSize).toBe(
       "16px",
     );
-    const logout = more().querySelector(".logout")!.shadowRoot!.querySelector("button")!;
-    expect(logout.querySelector('[part="chevron"]')).toBeNull();
-    expect(getComputedStyle(logout).fontWeight).toBe("600");
   } finally {
     await page.viewport(1280, 900);
   }

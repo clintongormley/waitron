@@ -1209,8 +1209,8 @@ has cambiado se abre como mapa cuando tiene mesas colocadas en su plano, y como 
 tiene ninguna. Si las mesas están demasiado juntas para tocarlas en el mapa, cambia esa zona a
 **Lista**. Cuando el mapa muestre **Arrastra para ver más**, arrástralo para ver las demás.
 En una pantalla estrecha, toca el nombre de la zona abajo y busca la marca junto a tu zona actual. Toca
-otra zona para cambiar, o usa las flechas arriba y abajo y pulsa Enter. Abre **Más** (☰) en la misma barra para fichar, cambiar el plano de hoy,
-buscar cuentas, gestionar el efectivo, consultar tu jornada, pedir ayuda o abrir los ajustes. Elige
+otra zona para cambiar, o usa las flechas arriba y abajo y pulsa Enter. Abre **Más** (☰) para fichar.
+Abre **Cuentas y efectivo** para buscar una cuenta o revisar los traspasos. Elige
 **Iniciar descanso** debajo de tu nombre. Pulsa **Terminar descanso** encima de la barra inferior cuando
 vuelvas. Elige **Fichar salida**, revisa tu jornada y confirma para fichar la salida y cerrar sesión.
 En un móvil o una tableta con la sala en pantalla ancha, abre **Más** arriba para encontrar
@@ -1256,7 +1256,10 @@ Para preparar la sala con antelación, elige **Actualizar plano** cuando se ofre
 plano y luego coloca las mesas para ese servicio. La distribución que prepares se conserva al
 empezar el servicio.
 
-Para deshacer los cambios de hoy en una zona, abre su menú ⋮, elige **Volver al plano …** con el nombre del plano que aparece y confirma **Restablecer**.
+En una pantalla estrecha, toca el nombre de la zona y elige **Distribución de {zona}** para añadir
+una mesa de reserva o volver a colocar una que hayas quitado. Para deshacer los cambios de hoy,
+elige **Volver al plano …** y confirma **Restablecer**. En una pantalla ancha, abre el menú ⋮ de
+la zona y elige **Volver al plano …**.
 
 Después de restablecer la zona, coloca las mesas libres como aparecen en el mapa.
 
@@ -1266,8 +1269,8 @@ Cuando una mesa indique **Por mover**, muévela y elige **Marcar movida**.
 
 ## Elegir el equipo de este dispositivo {#equipment}
 
-En una caja, elige **Más**, **Ajustes** y **Equipo**. En un dispositivo de mano, elige **Más**
-y **Equipo**. En cada lista disponible, elige el equipo que quieres usar en este dispositivo,
+Cuando **Más** esté en la barra inferior, elige **Este móvil** y luego **Equipo**. En la barra
+superior, abre **Más** y elige **Equipo** en los ajustes. En cada lista disponible, elige el equipo que quieres usar en este dispositivo,
 o **Heredar** para seguir la elección de su perfil.
 
 Si el lector del perfil indica **Disponible para elegir**, selecciona **Heredar**
@@ -1283,7 +1286,8 @@ equipo que lleva otro dispositivo, confirma **Quitárselo**.
 ## Cambiar el perfil de este dispositivo {#device-profile}
 
 Cuando este dispositivo está aprobado para otro perfil que tienes permiso para usar, **Más** (☰)
-ofrece **Perfil**. Elige otro **Perfil de dispositivo** y toca **Cambiar**.
+ofrece **Perfil**. Abre primero **Este móvil** si **Más** está en la barra inferior. Elige otro
+**Perfil de dispositivo** y toca **Cambiar**.
 
 Antes de cambiar, aparca o vacía el pedido en curso. Si hay un pago con tarjeta en curso,
 elige **Comprobar pagos con tarjeta / acceder** para consultar el resultado e inicia
@@ -1298,7 +1302,7 @@ Para elegir qué zonas muestra este dispositivo, consulta
 
 Un dispositivo muestra todas las zonas que permite su perfil. Si solo atiendes la terraza, las demás
 zonas estorban, así que puedes elegir cuáles muestra este dispositivo y en cuál se abre. En una
-pantalla estrecha, toca el nombre de la zona abajo y elige **Elegir zonas para este móvil…**.
+pantalla estrecha, toca el nombre de la zona abajo y elige **Elegir zonas para este móvil**.
 En las demás pantallas, abre **Más** (☰) y elige **Zonas en este dispositivo** en **Ajustes**.
 Marca **Mostrar** en cada zona que quieras, elige la que **Abre primero** y toca **Guardar**.
 Tu elección tiene prioridad sobre la zona inicial del perfil. Si no has elegido ninguna y el perfil

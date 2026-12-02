@@ -2291,6 +2291,7 @@ export class TillFloorScreen extends LitElement {
         selectAll: this.setAllZones === undefined ? undefined : () => this.#selectZone(null),
         toggle: () => this.#toggleView(view),
         pending: pendingFloorControls(this, this.activeZone),
+        layout: this.shadowRoot?.querySelector("till-floor-zone-menu")?.layoutLayer(),
       },
       actions,
     );
@@ -2310,10 +2311,6 @@ export class TillFloorScreen extends LitElement {
       this.counterReady,
       openCounter,
     );
-  }
-
-  zonePlanRows() {
-    return this.shadowRoot?.querySelector("till-floor-zone-menu")?.planRows(true) ?? nothing;
   }
 
   coversDraft(tableId: string): boolean {
