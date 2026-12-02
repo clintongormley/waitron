@@ -28,6 +28,18 @@ export interface EmailInbox {
   messages: TestEmailSummary[];
 }
 
+export interface EmailFailures {
+  entries: {
+    messageId: string;
+    recipient: string | null;
+    class:
+      "invoice" | "daily_report" | "attendance_question" | "monthly_hours_reminder" | "box_alert";
+    failedAt: string;
+    reason: "hard_bounce" | "complaint" | "provider_suppressed";
+  }[];
+  olderCount: number;
+}
+
 export interface EmailSettingsDraft {
   server: string;
   port: number;
@@ -114,6 +126,9 @@ export class EmailThemeApi extends TranslationsApi {
   }
   getEmailInbox(): Promise<EmailInbox> {
     return this.#request<EmailInbox>("/management-api/email", "GET");
+  }
+  getEmailFailures(): Promise<EmailFailures | null> {
+    return this.#request("/management-api/email/failures", "GET");
   }
   getEmailSettings(): Promise<EmailSettingsView> {
     return this.#request<EmailSettingsView>("/management-api/email/settings", "GET");

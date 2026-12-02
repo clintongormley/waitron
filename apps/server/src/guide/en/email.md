@@ -95,6 +95,12 @@ also add a mail server in **System → Email**. If your saved mail settings are 
 queued invitations, password resets and email-change codes wait for working settings. Correct
 the settings and send another test before requesting a fresh link or code.
 
+## Check delivery failures {#delivery-failures}
+
+With **Manage staff permissions**, open **System → Email** and look under **Couldn't deliver**
+while paid Cloud email is on. The list shows the address, message, time and reason
+for delivery failures in the last 31 days.
+
 ## Check the test result {#test-results}
 
 An accepted test means the mail server took the message. Check your inbox, including junk mail.

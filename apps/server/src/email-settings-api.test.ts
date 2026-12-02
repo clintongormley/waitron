@@ -1183,6 +1183,7 @@ it("lets a default Manager open a captured demo inbox and read its message", asy
   mountEmailInboxApi(
     app,
     {
+      paidMailFailures: async () => null,
       db: suite.db,
       resolveMode: async () =>
         (

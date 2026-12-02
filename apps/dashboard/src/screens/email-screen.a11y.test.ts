@@ -24,6 +24,7 @@ const LOCAL: EmailInbox = {
 function stubApi(inbox: EmailInbox): DashboardApi {
   return {
     getEmailInbox: vi.fn().mockResolvedValue(inbox),
+    getEmailFailures: vi.fn().mockResolvedValue(null),
     getTestEmail: vi.fn().mockResolvedValue({
       id: "mail-1",
       from: LOCAL.messages[0]!.from,

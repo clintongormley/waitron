@@ -1,5 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { EmailInbox } from "../api/email-theme-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -31,6 +32,7 @@ const LOCAL: EmailInbox = {
 function api(inbox: EmailInbox = LOCAL): DashboardApi {
   return {
     getEmailInbox: vi.fn().mockResolvedValue(inbox),
+    getEmailFailures: vi.fn().mockResolvedValue(null),
     getTestEmail: vi.fn().mockResolvedValue({
       id: "mail-1",
       from: LOCAL.messages[0]!.from,
@@ -82,6 +84,7 @@ describe("email-screen", () => {
     expect(el.shadowRoot!.textContent).not.toContain("Set up your account");
     expect(el.shadowRoot!.textContent).not.toContain("Open the link");
     expect(client.getTestEmail).not.toHaveBeenCalled();
+    expect(client.getEmailFailures).not.toHaveBeenCalled();
   });
 
   it("ignores a captured-message click after the permission is removed", async () => {
@@ -140,6 +143,78 @@ describe("email-screen", () => {
 
     expect(q(el, "[role=alert]")).not.toBeNull();
     expect(q(el, "[role=alert]")?.textContent).not.toContain("server.internal");
+  });
+});
+
+it("shows paid Cloud delivery failures on a phone even without a configured mail server", async () => {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(390, 844);
+  const liveData = new LiveData();
+  const recipient = "restaurantaccountsdepartmentfortheinvoicereturns@example.test";
+  const client = api({ mode: "unconfigured", count: 0, messages: [] });
+  const passive = vi.fn().mockResolvedValue({
+    entries: [
+      {
+        messageId: "e9c7d27b-0fb1-4566-a400-9f3a5b88af45",
+        class: "invoice",
+        failedAt: "2026-12-01T10:15:00.000Z",
+        reason: "hard_bounce",
+        recipient,
+      },
+    ],
+    olderCount: 2,
+  });
+  const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+    api: Object.assign(client, { liveData, background: { ...client, getEmailFailures: passive } }),
+    canReadCaptured: true,
+  });
+  el.style.maxWidth = "358px";
+  const reason = "The recipient's mail server rejected the address";
+  const addressText = page.getByText(recipient, { exact: true });
+  const reasonText = page.getByText(reason, { exact: true });
+  await vi.waitFor(() => {
+    expect(reasonText.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      addressText.element().getBoundingClientRect().bottom,
+    );
+  });
+  const entry = page.getByRole("listitem").element();
+  expect(entry.textContent).toContain("Invoice");
+  expect(entry.textContent).toContain("1 Dec 2026, 10:15");
+  expect(entry.scrollWidth).toBeLessThanOrEqual(entry.clientWidth);
+  expect(el.shadowRoot!.textContent).toContain("2 more in the last 31 days.");
+  expect(client.getEmailFailures).not.toHaveBeenCalled();
+
+  passive.mockRejectedValueOnce({ code: "cloud.unavailable" });
+  liveData.refresh();
+  await vi.waitFor(() => {
+    expect(q(el, "[role=status]")?.textContent).toBe(
+      "Waitron could not reach Cloud or verify its reply. Try again.",
+    );
+    expect(addressText.query()).toBeNull();
+  });
+  liveData.refresh();
+  await vi.waitFor(() => expect(addressText.query()).not.toBeNull());
+  expect(q(el, "[role=status]")).toBeNull();
+});
+
+it.each([
+  { outcome: "off", feed: null, wording: "" },
+  {
+    outcome: "empty",
+    feed: { entries: [], olderCount: 0 },
+    wording: "Couldn't deliver No delivery failures in the last 31 days.",
+  },
+])("keeps the captured inbox when the failure list is $outcome", async ({ feed, wording }) => {
+  const client = api();
+  vi.mocked(client.getEmailFailures).mockResolvedValue(feed);
+  const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+    api: client,
+    canReadCaptured: true,
+  });
+  await vi.waitFor(() => {
+    expect(q(el, "[data-test=message-mail-1]")).not.toBeNull();
+    expect(q(el, "section")?.textContent?.trim().replace(/\s+/gu, " ") ?? "").toBe(wording);
   });
 });
 

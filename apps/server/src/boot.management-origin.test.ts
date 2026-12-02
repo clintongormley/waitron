@@ -688,11 +688,13 @@ describe("a session holding invoice.inspect alone, in the running server", () =>
         ...(method === "GET" ? {} : { body: "{}" }),
       });
       if (response.headers.get("content-type")?.includes("application/json")) {
-        const body = (await response.json()) as { error?: { code?: unknown; params?: unknown } };
+        const body = (await response.json()) as {
+          error?: { code?: unknown; params?: unknown };
+        } | null;
         answers.set(route, {
           status: response.status,
-          code: body.error?.code,
-          params: body.error?.params,
+          code: body?.error?.code,
+          params: body?.error?.params,
         });
       } else {
         await response.body?.cancel();

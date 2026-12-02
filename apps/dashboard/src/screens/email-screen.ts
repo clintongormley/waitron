@@ -5,9 +5,14 @@ import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "./email-settings-panel.js";
 import type { DashboardApi } from "../api/client.js";
-import type { EmailInbox, TestEmail, TestEmailAddress } from "../api/email-theme-api.js";
+import type {
+  EmailFailures,
+  EmailInbox,
+  TestEmail,
+  TestEmailAddress,
+} from "../api/email-theme-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
@@ -43,11 +48,14 @@ export class EmailScreen extends LitElement {
         gap: var(--wt-space-2);
         margin: 0;
       }
-      .message-list button {
-        width: 100%;
+      .message-list button,
+      .failure-row {
         padding: var(--wt-space-3);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-sm);
+      }
+      .message-list button {
+        width: 100%;
         background: transparent;
         color: var(--wt-color-text);
         text-align: start;
@@ -79,6 +87,9 @@ export class EmailScreen extends LitElement {
       .error {
         color: var(--wt-color-danger);
       }
+      .failure-row {
+        overflow-wrap: anywhere;
+      }
     `,
   ];
 
@@ -95,6 +106,15 @@ export class EmailScreen extends LitElement {
       this.errorKey = codeOf(error);
     },
   );
+  readonly #failureQueries = new DashboardQueries(
+    this,
+    () => this.api,
+    (error) => {
+      this.failureError = codeOf(error);
+    },
+  );
+  @state() private failureError?: string;
+  @state() private failures: EmailFailures | null = null;
   @state() private inbox?: EmailInbox;
   @state() private message?: TestEmail;
   @state() private errorKey: string | null = null;
@@ -107,6 +127,7 @@ export class EmailScreen extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#load();
+    this.#watchFailures();
   }
 
   override disconnectedCallback(): void {
@@ -118,7 +139,26 @@ export class EmailScreen extends LitElement {
     if (changed.has("canReadCaptured") || changed.has("api")) {
       ++this.#messageGeneration;
       this.message = undefined;
+      if (this.hasUpdated) this.#watchFailures();
     }
+  }
+
+  #watchFailures(): void {
+    this.#failureQueries.release("getEmailFailures");
+    this.failures = null;
+    this.failureError = undefined;
+    if (!this.canReadCaptured) return;
+    void this.#failureQueries
+      .watch(
+        "getEmailFailures",
+        [],
+        (value) => {
+          this.failures = value;
+          this.failureError = undefined;
+        },
+        { passive: true },
+      )
+      .catch(() => undefined);
   }
 
   async #load(): Promise<void> {
@@ -205,6 +245,41 @@ export class EmailScreen extends LitElement {
     </article>`;
   }
 
+  #renderFailures() {
+    if (!this.canReadCaptured) return nothing;
+    const failed = this.failureError;
+    const feed = failed ? null : this.failures;
+    if (!failed && !feed) return nothing;
+    const date = new Intl.DateTimeFormat(currentLocale(), {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    return html`<section>
+      <h2>${t("email.failures.title")}</h2>
+      ${failed ? html`<p class="error" role="status">${codeMessage(failed)}</p>` : nothing}
+      ${
+        feed?.entries.length
+          ? html`<ol class="message-list" role="list" aria-label=${t("email.failures.title")}>
+              ${feed.entries.map(
+                (row) =>
+                  html`<li class="failure-row">
+                    <strong>${row.recipient ?? t("email.failures.no_address")}</strong>
+                    <span>
+                      ${t(`email.failures.${row.class}`)} ·
+                      <time datetime=${row.failedAt}>${date.format(new Date(row.failedAt))}</time>
+                    </span>
+                    <span>${t(`email.failures.${row.reason}`)}</span>
+                  </li>`,
+              )}
+            </ol>`
+          : feed
+            ? html`<p class="empty">${t("email.failures.empty")}</p>`
+            : nothing
+      }
+      ${feed?.olderCount ? html`<p>${fill("email.failures.more", { count: new Intl.NumberFormat(currentLocale()).format(feed.olderCount) })}</p>` : nothing}
+    </section>`;
+  }
+
   override render(): TemplateResult {
     return html`
       <h1>${t("email.title")}</h1>
@@ -221,6 +296,7 @@ export class EmailScreen extends LitElement {
               </p>`
             : nothing
       }
+      ${this.#renderFailures()}
       ${
         this.errorKey
           ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`

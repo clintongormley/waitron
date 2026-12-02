@@ -10,7 +10,7 @@ import type { CloudInstallationCredentials, SavedCloudState } from "./cloud-clie
 import { machinePayload, readCloudInstallationView } from "./cloud-installation.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 
-import { AppError } from "@waitron/shared";
+import { AppError, isUuid } from "@waitron/shared";
 import "./errors.js";
 
 export interface CloudEmailGrant {
@@ -111,12 +111,17 @@ async function fetchEmailConfiguration(
   signal?: AbortSignal,
   managementOrigin?: string,
   onRefusal?: OnRefusal,
+  paidMailFailures?: true,
 ) {
   const { response, value, envelope } = await emailExchange(
     state,
     "configuration",
     randomUUID(),
-    JSON.stringify({ servicesVersion: 2, ...(managementOrigin ? { managementOrigin } : {}) }),
+    JSON.stringify({
+      servicesVersion: 2,
+      ...(managementOrigin ? { managementOrigin } : {}),
+      paidMailFailures,
+    }),
     signal,
   );
   const used = JSON.stringify(state.lifecycle!.lease);
@@ -147,6 +152,60 @@ export async function fetchCloudEmailGrant(
 ) {
   const { reply } = await fetchEmailConfiguration(state, signal, managementOrigin, onRefusal);
   return readCloudEmailGrant(reply.emailRelay);
+}
+
+const paidMailClasses = [
+  "invoice",
+  "daily_report",
+  "attendance_question",
+  "monthly_hours_reminder",
+  "box_alert",
+] as const;
+const paidMailFailureReasons = ["hard_bounce", "complaint", "provider_suppressed"] as const;
+
+export interface PaidMailFailures {
+  entries: {
+    messageId: string;
+    class: (typeof paidMailClasses)[number];
+    failedAt: string;
+    reason: (typeof paidMailFailureReasons)[number];
+  }[];
+  olderCount: number;
+}
+
+export async function fetchPaidMailFailures(
+  state: CloudInstallationCredentials,
+  onRefusal: OnRefusal,
+): Promise<PaidMailFailures | null> {
+  const { reply } = await fetchEmailConfiguration(state, undefined, undefined, onRefusal, true);
+  const feed = record(reply.emailRelay) ? reply.emailRelay.paidFailures : undefined;
+  if (feed === undefined) return null;
+  if (
+    !record(feed) ||
+    !Array.isArray(feed.entries) ||
+    feed.entries.length > 100 ||
+    typeof feed.olderCount !== "number" ||
+    !Number.isSafeInteger(feed.olderCount) ||
+    feed.olderCount < 0
+  )
+    throw new AppError("cloud.unavailable", {});
+  const entries = feed.entries.map((entry: unknown) => {
+    if (!record(entry)) throw new AppError("cloud.unavailable", {});
+    const { messageId, failedAt } = entry;
+    const messageClass = paidMailClasses.find((kind) => kind === entry.class);
+    const reason = paidMailFailureReasons.find((reason) => reason === entry.reason);
+    if (
+      typeof messageId !== "string" ||
+      !isUuid(messageId) ||
+      !messageClass ||
+      !reason ||
+      typeof failedAt !== "string" ||
+      !Number.isFinite(Date.parse(failedAt))
+    )
+      throw new AppError("cloud.unavailable", {});
+    return { messageId, class: messageClass, failedAt, reason };
+  });
+  return { entries, olderCount: feed.olderCount };
 }
 
 export async function fetchStaffEmailApproval(
