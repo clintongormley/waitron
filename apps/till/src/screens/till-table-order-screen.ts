@@ -218,6 +218,7 @@ import {
   lastDish,
   OrderOpeningPlace,
   orderColumnStyles,
+  screenHeadHeight,
   ShortWindow,
   TickedRowKept,
 } from "./order-columns.js";
@@ -2229,7 +2230,7 @@ export class TillTableOrderScreen extends LitElement {
       pane: "[data-draft-pane]",
       foot: "[data-order-dock]",
       lastDish: (store) => lastDish(this.renderRoot, store),
-      head: { selector: ".screen-head", short: this.#short },
+      head: { fixed: screenHeadHeight, short: this.#short },
     });
   }
 

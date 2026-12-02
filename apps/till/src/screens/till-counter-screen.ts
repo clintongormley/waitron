@@ -86,12 +86,23 @@ export class TillCounterScreen extends LitElement {
     new StoreChangeController(this, () => this.store);
     this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
     new MenuCover(this);
-    // Its top bar is sticky inside the ticket, so it has no head to move.
-    new KeyboardBand(this, () => this.store, {
+    this.#band = new KeyboardBand(this, () => this.store, {
       grid: ".sale-grid",
       menu: ".menu-cell",
       pane: ".basket-cell",
       foot: ".payment-cell",
+      // The head is the ticket's bar and the total. The bar sticks inside the pane, where the row
+      // is placed a space above the pane's foot, so that space is taken from the rows' room too.
+      head: {
+        fixed: (grid) => {
+          const bar = grid.querySelector("till-basket")?.shadowRoot?.querySelector("wt-top-bar");
+          const total = grid.querySelector("[data-order-total]");
+          if (!bar) return undefined;
+          const height = (element: Element | null) => element?.getBoundingClientRect().height ?? 0;
+          const space = parseFloat(getComputedStyle(grid).getPropertyValue("--wt-space-2"));
+          return height(bar) + space + height(total);
+        },
+      },
       lastDish: (store) =>
         lastAddedRow(
           [
@@ -103,6 +114,8 @@ export class TillCounterScreen extends LitElement {
         ),
     });
   }
+
+  readonly #band: KeyboardBand;
 
   static override styles = counterScreenStyles;
 
@@ -365,7 +378,24 @@ export class TillCounterScreen extends LitElement {
   #measure(width: number): void {
     const wide = width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH;
     if (wide && !this.wide) this.menuOpen = false;
+    const narrowed = this.wide && !wide;
     this.wide = wide;
+    if (narrowed) void this.#focusShown((this.renderRoot as ShadowRoot).activeElement);
+  }
+
+  /** Narrowing shuts the menu away, and with it a control that had focus there; focus then goes to
+   * Menu, which opens it again. */
+  async #focusShown(focused: Element | null): Promise<void> {
+    await this.updateComplete;
+    await this.renderRoot.querySelector("till-tender-pay")?.updateComplete;
+    if (focused !== null && !focused.checkVisibility())
+      this.#menuButton()?.focus({ preventScroll: true });
+  }
+
+  #menuButton(): HTMLElement | null | undefined {
+    return this.renderRoot
+      .querySelector("till-tender-pay")
+      ?.shadowRoot?.querySelector<HTMLElement>('[data-foot="menu"]');
   }
 
   override disconnectedCallback(): void {
@@ -554,11 +584,7 @@ export class TillCounterScreen extends LitElement {
     this.menuOpen = open;
     await this.updateComplete;
     if (open) this.renderRoot.querySelector<HTMLElement>("[data-menu-sheet]")?.focus();
-    else
-      this.renderRoot
-        .querySelector("till-tender-pay")
-        ?.shadowRoot?.querySelector<HTMLElement>('[data-foot="menu"]')
-        ?.focus();
+    else this.#menuButton()?.focus();
   }
 
   #lastAdded() {
@@ -636,6 +662,16 @@ export class TillCounterScreen extends LitElement {
     const showTotal = this.store.lineCount !== 0 && !(payOffered && hasPayWindow);
     const menusOn = this.#menusOn();
     const lastOrdersEnded = this.service?.open === true && !menusOn;
+    const headScrolls = this.wide && this.#band.headScrolls;
+    const totalCell = html`<div
+      class="total-cell"
+      data-order-total
+      ?hidden=${!showTotal && notCheapest === undefined}
+      ?inert=${menuUp}
+    >
+      ${showTotal ? html`<till-total .store=${this.store} .previewTotal=${total}></till-total>` : nothing}
+      ${notCheapest === undefined ? nothing : html`<p class="not-cheapest" data-not-cheapest>${notCheapest}</p>`}
+    </div>`;
     return html`<div class="body grid-body">
       <div class="sale-grid">
         <div class="menu-cell" data-menu-scroll>
@@ -659,7 +695,7 @@ export class TillCounterScreen extends LitElement {
             footerHidden: this.weighing,
           })}
         </div>
-        <div class="basket-cell" ?inert=${menuUp}>
+        <div class="basket-cell" ?inert=${menuUp} ?data-head-scrolls=${headScrolls}>
           <till-basket
             stacked
             counterTicket
@@ -704,11 +740,9 @@ export class TillCounterScreen extends LitElement {
                 })}`,
             )}
           </till-basket>
+          ${headScrolls ? totalCell : nothing}
         </div>
-        <div class="total-cell" ?hidden=${!showTotal && notCheapest === undefined} ?inert=${menuUp}>
-          ${showTotal ? html`<till-total .store=${this.store} .previewTotal=${total}></till-total>` : nothing}
-          ${notCheapest === undefined ? nothing : html`<p class="not-cheapest" data-not-cheapest>${notCheapest}</p>`}
-        </div>
+        ${headScrolls ? nothing : totalCell}
         <div class="payment-cell" ?inert=${menuUp}>
           ${
             overpaid !== null

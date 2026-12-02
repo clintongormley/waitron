@@ -167,9 +167,15 @@ export const counterScreenStyles = [
     :host([wide]) .menu-cell {
       padding-inline: var(--wt-space-4);
     }
-    :host([wide]) .total-cell,
+    :host([wide]) .sale-grid > .total-cell,
     :host([wide]) .payment-cell {
       border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
+    }
+    .basket-cell[data-head-scrolls] {
+      scroll-padding-block-start: 0;
+    }
+    .basket-cell[data-head-scrolls] till-basket::part(top-bar) {
+      position: static;
     }
 
     @media ${unsafeCSS(LANDSCAPE_PHONE)} {

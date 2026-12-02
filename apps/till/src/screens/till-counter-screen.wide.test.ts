@@ -171,12 +171,15 @@ describe("Counter switches at the table's 768 px window", () => {
     await userEvent.click(menuButton(el)!);
     await settled(el);
     expect(sheet(el)).toBeVisible();
+    searchField(el).focus();
     await page.viewport(768, 800);
     await settled(el);
     expect(sideBySide(el)).toBe(true);
+    expect(searchField(el).matches(":focus"), "search keeps focus side by side").toBe(true);
     await page.viewport(767, 800);
     await settled(el);
     expect(oneAtATime(el)).toBe(true);
+    expect(menuButton(el)!.matches(":focus"), "focus on Menu once the menu is shut").toBe(true);
   });
 });
 
@@ -298,12 +301,13 @@ class FakeViewport extends EventTarget implements VisibleArea {
 
 /** The device's keyboard reported through the real watcher onto `root`, the mounted theme root,
  * leaving `height` of the page showing above it. */
-async function keyboardShows(root: HTMLElement, height: number): Promise<void> {
+async function keyboardShows(root: HTMLElement, height: number): Promise<FakeViewport> {
   const viewport = new FakeViewport();
   stopKeyboard = watchKeyboardInsets({ visualViewport: viewport, innerHeight }, root);
   viewport.height = height;
   viewport.dispatchEvent(new Event("resize"));
   await frames();
+  return viewport;
 }
 
 const dishes = Array.from({ length: 12 }, (_, index) =>
@@ -323,15 +327,15 @@ const entryOf = (el: TillCounterScreen, name: string) =>
     ...inShadow(el, "till-basket")!.shadowRoot!.querySelectorAll<HTMLElement>('[part~="entry"]'),
   ].find((entry) => entry.textContent!.includes(name))!;
 
-/** Whether the point at the centre of `target` is drawn by it, across shadow roots. */
-function hitsCentre(target: Element): boolean {
+/** Whether the point at the centre of `target`, or `down` px below its top, is drawn by it, across
+ * shadow roots. */
+function hitsCentre(target: Element, down?: number): boolean {
   const box = rect(target);
-  let hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  const x = box.left + box.width / 2;
+  const y = box.top + (down ?? box.height / 2);
+  let hit = document.elementFromPoint(x, y);
   while (hit?.shadowRoot) {
-    const inner = hit.shadowRoot.elementFromPoint(
-      box.left + box.width / 2,
-      box.top + box.height / 2,
-    );
+    const inner = hit.shadowRoot.elementFromPoint(x, y);
     if (inner === null || inner === hit) break;
     hit = inner;
   }
@@ -356,10 +360,6 @@ async function scrollStill(box: Element): Promise<void> {
   }
 }
 
-/** Showing above the keyboard where the ticket under its sticky bar can hold a row whole: at 256 a
- * till's header leaves the ticket 84 px, 56 of them its bar, against a 52 px row and its space. */
-const ROW_FITS = { till: 300, "tablet-landscape": 256 } as const;
-
 describe.each<[string, "till" | "tablet-landscape"]>([
   ["a till", "till"],
   ["a handheld tablet", "tablet-landscape"],
@@ -380,8 +380,70 @@ describe.each<[string, "till" | "tablet-landscape"]>([
     expect(hitsCentre(footButton(el, "send")), "a tap on Send's centre").toBe(true);
   });
 
-  it(`at 1280 × 640 with ${ROW_FITS[formFactor]} px showing shows the dish added last whole above the foot, from the Counter's rows`, async () => {
-    const shows = ROW_FITS[formFactor];
+  // A balance not yet read holds Pay back and draws the total in a cell of its own above the foot.
+  it.each([
+    ["hidden", null],
+    ["showing", undefined],
+  ] as const)(
+    "at 1280 × 640 with 256 px showing and the total %s shows a dish added from search whole above Pay and Send",
+    async (shown, overpaidBalance) => {
+      const store = new WorkingOrderStore();
+      for (const dish of dishes) store.addMerging(dish, "1");
+      const { el, host } = await inCounterShell(1280, 640, formFactor, {
+        ...sending,
+        products: dishes,
+        menus: dishMenus,
+        store,
+        overpaidBalance,
+      });
+      expect(inShadow(el, "till-total") !== null, `the total ${shown}`).toBe(shown === "showing");
+      const field = searchField(el);
+      field.focus();
+      const keyboard = await keyboardShows(host, 256);
+      await userEvent.type(field, "dish 1");
+      await settled(el);
+      const tile = [
+        ...inShadow(el, "till-menu-browser")!.shadowRoot!.querySelectorAll<HTMLElement>(
+          '[data-kind="product"]',
+        ),
+      ].find((each) => /Dish 1(?!\d)/.test(each.textContent!))!;
+      expect(rect(tile).bottom, "the search tile above the keyboard").toBeLessThanOrEqual(256);
+      await userEvent.click(tile);
+      await settled(el);
+      await scrollStill(basketCell(el));
+      expect(store.lines[0]!.quantity).toBe("2");
+      const row = entryOf(el, "Dish 1");
+      const cell = rect(basketCell(el));
+      const foot = rect(inShadow(el, ".payment-cell")!);
+      expect(foot.bottom, "the foot's bottom").toBeLessThanOrEqual(256);
+      const pay = inShadow(inShadow(el, "till-tender-pay")!, '[data-foot="pay"]');
+      expect(pay !== null, "Pay drawn").toBe(shown === "hidden");
+      if (pay !== null) expect(hitsCentre(pay), "a tap on Pay's centre").toBe(true);
+      expect(hitsCentre(footButton(el, "send")), "a tap on Send's centre").toBe(true);
+      expect(rect(row).top, "Dish 1's top, in the ticket").toBeGreaterThanOrEqual(cell.top - 0.5);
+      expect(rect(row).bottom, "Dish 1's foot, above Pay and Send").toBeLessThanOrEqual(
+        Math.min(cell.bottom, foot.top) + 0.5,
+      );
+      expect(hitsCentre(row, 4), "a tap just inside Dish 1's top").toBe(true);
+      expect(hitsCentre(row), "a tap on Dish 1's centre").toBe(true);
+
+      keyboard.height = innerHeight;
+      keyboard.dispatchEvent(new Event("resize"));
+      await settled(el);
+      const bar = inShadow(el, "till-basket")!.shadowRoot!.querySelector("wt-top-bar")!;
+      expect(getComputedStyle(bar).position, "the ticket's bar once the keyboard goes").toBe(
+        "sticky",
+      );
+      expect(
+        inShadow(el, ".sale-grid > [data-order-total]"),
+        "the total's own cell",
+      ).not.toBeNull();
+      expect(inShadow(el, ".basket-cell [data-order-total]"), "a total in the ticket").toBeNull();
+    },
+  );
+
+  it("at 1280 × 640 with 256 px showing shows the dish added last whole above the foot, from the Counter's rows", async () => {
+    const shows = 256;
     const store = new WorkingOrderStore();
     for (const dish of dishes) store.addMerging(dish, "1");
     // Dish 2 grows its row, high up the ticket: not the last row.
@@ -406,11 +468,12 @@ describe.each<[string, "till" | "tablet-landscape"]>([
     expect(rect(inShadow(el, ".payment-cell")!).bottom, "the foot's bottom").toBeLessThanOrEqual(
       shows,
     );
-    expect(row.top, "Dish 2's top, under the ticket's bar").toBeGreaterThanOrEqual(
-      bar.bottom - 0.5,
+    expect(row.top, "Dish 2's top, in the ticket and under its bar").toBeGreaterThanOrEqual(
+      Math.max(cell.top, bar.bottom) - 0.5,
     );
     const space = parseFloat(getComputedStyle(basketCell(el)).getPropertyValue("--wt-space-2"));
     expect(cell.bottom - row.bottom, "Dish 2's space above the foot").toBeCloseTo(space, 0);
+    expect(hitsCentre(entryOf(el, "Dish 2"), 4), "a tap just inside Dish 2's top").toBe(true);
     expect(hitsCentre(entryOf(el, "Dish 2")), "a tap on Dish 2's centre").toBe(true);
   });
 });

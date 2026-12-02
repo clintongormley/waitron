@@ -574,6 +574,7 @@ export class TillBasket extends LitElement {
         : nothing;
     const beforeLines = this.counterTicket
       ? html`<wt-top-bar
+            part="top-bar"
             .backLabel=${this.counterBack ? t("tab.counter") : null}
             .backAccessibleLabel=${this.counterBack ? t("counter.floor_back") : null}
             .backDisabled=${this.orderInFlight}

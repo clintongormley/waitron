@@ -194,8 +194,10 @@ export interface BandParts {
   foot: string;
   /** The order's row of `store`'s dish added last. */
   lastDish: (store: WorkingOrderStore | null) => Element | undefined;
-  /** The order's head, drawn inside the pane where the keyboard leaves the rows too little room. */
-  head?: { selector: string; short: ShortWindow };
+  /** The order's head, drawn inside the pane, scrolling with the rows, where the keyboard leaves
+   * the rows too little room, and always where `short` matches. `fixed` is the room it takes from
+   * the rows while fixed, undefined where there is no head. */
+  head?: { fixed: (grid: Element) => number | undefined; short?: ShortWindow };
 }
 
 /** While the device's keyboard is up, the side-by-side grid is held to the part of the window the
@@ -233,7 +235,7 @@ export class KeyboardBand implements ReactiveController {
 
   /** Whether the order's head is drawn inside its pane: under 500 px tall, or for the keyboard. */
   get headScrolls(): boolean {
-    return this.parts.head?.short.matches === true || this.#inPane;
+    return this.parts.head?.short?.matches === true || this.#inPane;
   }
 
   readonly #moved = (event: Event): void => {
@@ -350,14 +352,14 @@ export class KeyboardBand implements ReactiveController {
    * whole. */
   #cramped(): boolean {
     const grid = this.#held;
-    const { head: heads, foot, lastDish } = this.parts;
+    const { head, foot, lastDish } = this.parts;
     const row = lastDish(this.draft());
-    const head = heads && grid?.querySelector(heads.selector);
+    const fixed = grid && head?.fixed(grid);
     const dock = grid?.querySelector(foot);
-    if (!grid || !row || !head || !dock) return false;
+    if (!grid || !row || fixed === undefined || !dock) return false;
     const height = (element: Element | null) => element?.getBoundingClientRect().height ?? 0;
     const bar = grid.querySelector(":scope > [data-order-top-bar]");
-    return height(row) > height(grid) - height(bar) - fixedHeight(grid, head) - height(dock);
+    return height(row) > height(grid) - height(bar) - fixed - height(dock);
   }
 
   /** Whether the head changed place. */
@@ -393,6 +395,12 @@ export class KeyboardBand implements ReactiveController {
     for (const name of ["--band-left", "--band-width", "--band-top"])
       grid.style.removeProperty(name);
   }
+}
+
+/** {@link BandParts.head}'s `fixed` for the `.screen-head` in `grid`. */
+export function screenHeadHeight(grid: Element): number | undefined {
+  const head = grid.querySelector(".screen-head");
+  return head === null ? undefined : fixedHeight(grid, head);
 }
 
 /** The height `head` would have drawn above the pane in `grid`, where its block padding is the
