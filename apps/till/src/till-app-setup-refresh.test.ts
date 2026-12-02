@@ -853,6 +853,16 @@ describe("A768 the till follows the venue's setup revision", () => {
     expect(courseIds(venue(el).courses)).toEqual(["drinks", "mains", "desserts"]);
   });
 
+  it("reads tables on each setup poll while a phone is on Counter", async () => {
+    const { el } = await counterBasket({ smallScreen: true });
+    api.getTablesState.mockClear();
+    await poll(el);
+    expect(api.getTablesState).toHaveBeenCalledExactlyOnceWith({ signal: expect.any(AbortSignal) });
+    await poll(el);
+    expect(api.getTablesState).toHaveBeenCalledTimes(2);
+    expect(api.getTablesState).toHaveBeenLastCalledWith({ signal: expect.any(AbortSignal) });
+  });
+
   it("a settings read that answers after a server switch applies nothing", async () => {
     const { el, switchServer } = await mountWithRouter();
     await openTable(el);
