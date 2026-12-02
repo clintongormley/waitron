@@ -1,26 +1,36 @@
 /// <reference types="@vitest/browser-playwright" />
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { noOrderWarning } from "../../test/table-warning.js";
 import type { PartyAllergyRead } from "@waitron/module";
+import type { WtRowActions } from "@waitron/ui";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { setLocale } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
+import { watchKeyboardInsets, type VisibleArea } from "../state/keyboard-inset.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
+import type { TillModifierPicker } from "../widgets/modifier-picker.js";
+import "../widgets/notice-strip.js";
+import type { TillNoticeStrip } from "../widgets/notice-strip.js";
+import type { TillTenderPay } from "../widgets/tender-pay.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { OPENING_LIMIT_MS } from "./order-columns.js";
 import {
   beer,
   browser,
+  burger,
   draftRow,
+  ham,
   inWideShell,
   menuOf,
   menuSheetBody,
+  openDraftLine,
   openRowControls,
   PAGE_PADDING,
+  products,
   resized,
   showView,
   tap,
@@ -41,8 +51,13 @@ import { current, row } from "./till-table-order-screen.current-orders.test-help
 import { bill as setMenuState } from "../../test/set-menu-widgets.js";
 import { partyBill } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
+/** Stops the keyboard a case started with `keyboard`. */
+let stopKeyboard: (() => void) | undefined;
+
 beforeEach(() => setLocale("en"));
 afterEach(async () => {
+  stopKeyboard?.();
+  stopKeyboard = undefined;
   cleanupWidgets();
   await page.viewport(414, 896);
 });
@@ -74,6 +89,9 @@ function draftOf(products: readonly TillProduct[]): DraftStore {
 const root = (el: TillTableOrderScreen) => el.shadowRoot!;
 const pane = (el: TillTableOrderScreen) =>
   root(el).querySelector<HTMLElement>("[data-draft-pane]")!;
+const headOf = (el: TillTableOrderScreen) => root(el).querySelector<HTMLElement>(".screen-head")!;
+const topBar = (el: TillTableOrderScreen) =>
+  root(el).querySelector<HTMLElement>("[data-order-top-bar]")!;
 const dock = (el: TillTableOrderScreen) =>
   root(el).querySelector<HTMLElement>("[data-order-dock]")!;
 const foot = (el: TillTableOrderScreen, kind: "pay" | "send") =>
@@ -110,12 +128,27 @@ function hitAt(element: Element): Element | null {
 
 /** A real mouse wheel of `deltaY` at `point`, in this test frame's coordinates. */
 async function wheelAt(point: { x: number; y: number }, deltaY: number): Promise<void> {
-  const frame = window.frameElement!.getBoundingClientRect();
-  const scale = frame.width / window.innerWidth;
-  const [x, y] = [frame.left + point.x * scale, frame.top + point.y * scale];
+  const { x, y } = onPage(point);
   const session = cdp();
   await session.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
   await session.send("Input.dispatchMouseEvent", { type: "mouseWheel", x, y, deltaX: 0, deltaY });
+}
+
+/** `point`, in this test frame's coordinates, as the page holding the frame reads it. */
+function onPage(point: { x: number; y: number }): { x: number; y: number } {
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / window.innerWidth;
+  return { x: frame.left + point.x * scale, y: frame.top + point.y * scale };
+}
+
+/** A real finger put down at `point`, moved by `dy`, then lifted. */
+async function swipeAt(point: { x: number; y: number }, dy: number): Promise<void> {
+  const session = cdp();
+  const start = onPage(point);
+  const end = onPage({ x: point.x, y: point.y + dy });
+  await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [start] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [end] });
+  await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
 
 /** Whether `inner` is `outer` or inside it, across shadow roots. */
@@ -777,7 +810,6 @@ const HEAD_MOST = 126;
 
 describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handheld) => {
   const box = (node: Element) => node.getBoundingClientRect();
-  const headOf = (el: TillTableOrderScreen) => root(el).querySelector<HTMLElement>(".screen-head")!;
   /** The head's content box, inside its padding. */
   function inner(head: HTMLElement) {
     const style = getComputedStyle(head);
@@ -1522,5 +1554,906 @@ describe("an opening side by side whose wait is let go late", () => {
     release();
     await scrollSettled(pane(el));
     expect(pane(el).scrollTop).toBeGreaterThan(0);
+  });
+});
+
+class FakeViewport extends EventTarget implements VisibleArea {
+  height = innerHeight;
+  offsetTop = 0;
+  scale = 1;
+}
+
+/** The device's keyboard, reported through the real watcher as a browser reports it, onto `root`,
+ * the mounted theme root that declares the values: `shows` is how much of the page's height is
+ * left above it, and `pans` moves that visible part down the page by `offsetTop`. */
+function keyboard(root: HTMLElement): {
+  shows(height: number): Promise<void>;
+  pans(offsetTop: number): Promise<void>;
+} {
+  const viewport = new FakeViewport();
+  stopKeyboard = watchKeyboardInsets({ visualViewport: viewport, innerHeight }, root);
+  const report = async (kind: "resize" | "scroll") => {
+    viewport.dispatchEvent(new Event(kind));
+    for (let frame = 0; frame < 2; frame++)
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+  };
+  return {
+    async shows(height) {
+      viewport.height = height;
+      await report("resize");
+    },
+    async pans(offsetTop) {
+      viewport.offsetTop = offsetTop;
+      await report("scroll");
+    },
+  };
+}
+
+/** A staff notice in the shell's strip, which sits above the table order's own bar. */
+async function staffNoticeAbove(
+  el: TillTableOrderScreen,
+  shell: Element,
+): Promise<TillNoticeStrip> {
+  const strip = document.createElement("till-notice-strip");
+  strip.slot = "notices";
+  strip.notices = [
+    {
+      owner: "core",
+      key: "storage.space_low",
+      code: "storage.space_low",
+      severity: "warning",
+      params: {},
+    },
+  ];
+  shell.append(strip);
+  await strip.updateComplete;
+  await drawn(el);
+  return strip;
+}
+const searchField = (el: TillTableOrderScreen) =>
+  browser(el)
+    .shadowRoot!.querySelector('[data-region="search"] wt-input')!
+    .shadowRoot!.querySelector("input")!;
+
+/** The boxes holding `el`, the page included, that have been scrolled from their start. */
+function scrolledAround(el: Element): string[] {
+  const moved: string[] = [];
+  for (let node: Node | null = el; node !== null;) {
+    if (node instanceof Element && (node.scrollTop !== 0 || node.scrollLeft !== 0))
+      moved.push(`${node.tagName}.${node.className}`);
+    node = node instanceof ShadowRoot ? node.host : (node.parentNode ?? null);
+  }
+  return moved;
+}
+
+const shownTiles = (el: TillTableOrderScreen) =>
+  [...browser(el).shadowRoot!.querySelectorAll<HTMLElement>("wt-button.tile")].filter(
+    (tile) => tile.getBoundingClientRect().height > 0,
+  );
+
+/** Enough showing at 1280 × 640 for the dish added last and its space under the order's top bar
+ * and its fixed bill controls, with room left for CI's larger fonts: at 280 the rows had 86 px
+ * against the 60 the row and its space take, measured here. Only for a table that draws no
+ * warning strip (`quiet`): `seated`'s "2 ready" strip makes the controls 41 px taller. */
+const HEAD_FITS = 280;
+
+describe.each(kinds)("the table order side by side with the keyboard up on %s", (_, handheld) => {
+  it("at 1280 × 640 with 256 px showing keeps Send, the search and a row of results above the keyboard without moving the page", async () => {
+    const { el, host, region } = await inWideShell(1280, 640, {
+      handheld,
+      ...paying(),
+      products,
+      menus: menuOf(products),
+    });
+    await drawn(el);
+    const regionTop = region.getBoundingClientRect().top;
+    const field = searchField(el);
+    field.focus();
+    await keyboard(host).shows(256);
+    await userEvent.type(field, "b");
+    await expect.poll(() => shownTiles(el).length).toBeGreaterThan(0);
+    await resized(el);
+    const send = foot(el, "send").getBoundingClientRect();
+    expect(send.bottom, `Send ${send.top}–${send.bottom}`).toBeLessThanOrEqual(256);
+    expect(within(foot(el, "send"), hitAt(foot(el, "send")))).toBe(true);
+    const box = field.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(256);
+    const shown = shownTiles(el);
+    const first = shown[0]!.getBoundingClientRect().top;
+    for (const tile of shown.filter(
+      (each) => Math.abs(each.getBoundingClientRect().top - first) < 1,
+    )) {
+      const tileBox = tile.getBoundingClientRect();
+      expect(tileBox.top, "a result's top").toBeGreaterThanOrEqual(0);
+      expect(tileBox.bottom, "a result's bottom").toBeLessThanOrEqual(256);
+    }
+    expect(scrolledAround(el)).toEqual([]);
+    expect(region.getBoundingClientRect().top).toBe(regionTop);
+  });
+
+  it("at 1280 × 640 with 256 px showing keeps a staff notice above the order in view and tappable, the columns below it and the dish added last whole above the dock", async () => {
+    const { el, host, shell } = await inWideShell(1280, 640, {
+      handheld,
+      products: dishesOf(8),
+      menus: menuOf(dishesOf(8)),
+      party,
+      tables: [seated],
+      bills: [footerBill],
+      lines: sentDishes(3),
+      draftStore: draftOf(dishesOf(8).slice(0, 4)),
+    });
+    const notice = await staffNoticeAbove(el, shell);
+    searchField(el).focus();
+    await keyboard(host).shows(256);
+    const columns = root(el).querySelector(".screen.columns")!.getBoundingClientRect();
+    expect(notice.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(columns.top + 0.5);
+    expect(within(notice, hitAt(notice))).toBe(true);
+    expect(columns.bottom).toBeLessThanOrEqual(256.5);
+    expect(within(pane(el), headOf(el)), "the bill controls are in the rows' scroll").toBe(true);
+    await expectWholeAboveDock(el, "Dish 3");
+  });
+
+  it("at 800 × 1280 with a 330 px keyboard keeps a staff notice above the order in view, the columns below it", async () => {
+    const { el, host, shell } = await inWideShell(800, 1280, {
+      handheld,
+      draftStore: draftOf([beer]),
+    });
+    const notice = await staffNoticeAbove(el, shell);
+    searchField(el).focus();
+    await keyboard(host).shows(1280 - 330);
+    const columns = root(el).querySelector(".screen.columns")!.getBoundingClientRect();
+    expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(columns.top + 0.5);
+    expect(within(notice, hitAt(notice))).toBe(true);
+    expect(columns.bottom).toBeLessThanOrEqual(1280 - 330 + 0.5);
+    expect(foot(el, "send").getBoundingClientRect().bottom).toBeLessThanOrEqual(1280 - 330);
+  });
+
+  it("at 800 × 1280 with a 330 px keyboard moves the columns below a staff notice that comes while the keyboard is up, and back up when it goes", async () => {
+    const { el, host, shell } = await inWideShell(800, 1280, {
+      handheld,
+      draftStore: draftOf([beer]),
+    });
+    const grid = () => root(el).querySelector(".screen.columns")!.getBoundingClientRect();
+    searchField(el).focus();
+    await keyboard(host).shows(1280 - 330);
+    const alone = grid().top;
+    const notice = await staffNoticeAbove(el, shell);
+    await expect.poll(() => grid().top).toBeGreaterThan(alone);
+    expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(grid().top + 0.5);
+    expect(within(notice, hitAt(notice))).toBe(true);
+    expect(grid().bottom).toBeLessThanOrEqual(1280 - 330 + 0.5);
+    notice.remove();
+    await expect.poll(() => grid().top).toBe(alone);
+  });
+
+  it("at 1280 × 640 with 256 px showing keeps the columns in the visible part when the person pans it down, without scrolling the page", async () => {
+    const { el, host, region } = await inWideShell(1280, 640, { handheld, ...paying() });
+    await drawn(el);
+    const regionTop = region.getBoundingClientRect().top;
+    const field = searchField(el);
+    field.focus();
+    const device = keyboard(host);
+    await device.shows(256);
+    await device.pans(40);
+    const grid = root(el).querySelector(".screen.columns")!.getBoundingClientRect();
+    expect([grid.top, grid.bottom]).toEqual([40, 296]);
+    const box = field.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(40);
+    expect(box.bottom).toBeLessThanOrEqual(296);
+    expect(foot(el, "send").getBoundingClientRect().bottom).toBeLessThanOrEqual(296);
+    expect(scrolledAround(el)).toEqual([]);
+    expect(region.getBoundingClientRect().top).toBe(regionTop);
+  });
+
+  it("with the keyboard up, fits the columns to the window when it narrows from 1280 to 800 × 640", async () => {
+    const { el, host } = await inWideShell(1280, 640, { handheld, ...paying() });
+    await drawn(el);
+    const grid = () => root(el).querySelector(".screen.columns")!.getBoundingClientRect();
+    searchField(el).focus();
+    const device = keyboard(host);
+    await device.shows(256);
+    await page.viewport(800, 640);
+    await resized(el);
+    await resized(el);
+    expect(el.wide).toBe(true);
+    const held = grid();
+    const send = foot(el, "send").getBoundingClientRect();
+    expect(send.right, `Send ${send.left}–${send.right}`).toBeLessThanOrEqual(800);
+    expect(send.bottom).toBeLessThanOrEqual(256);
+    expect(within(foot(el, "send"), hitAt(foot(el, "send")))).toBe(true);
+    await device.shows(640);
+    await resized(el);
+    const rest = grid();
+    expect([held.left, held.width]).toEqual([rest.left, rest.width]);
+  });
+
+  it("at 1280 × 640 keeps the columns under a staff notice above the order while the keyboard is up and puts them back when it goes", async () => {
+    const { el, host, shell } = await inWideShell(1280, 640, {
+      handheld,
+      draftStore: draftOf([beer]),
+    });
+    const notice = await staffNoticeAbove(el, shell);
+    const grid = () => root(el).querySelector(".screen.columns")!.getBoundingClientRect();
+    const before = grid();
+    searchField(el).focus();
+    const device = keyboard(host);
+    await device.shows(256);
+    expect(grid().bottom).toBeLessThanOrEqual(256.5);
+    expect(grid().top, "under the notice while the keyboard is up").toBe(before.top);
+    await device.shows(640);
+    await resized(el);
+    const after = grid();
+    expect([after.top, after.left, after.width, after.height]).toEqual([
+      before.top,
+      before.left,
+      before.width,
+      before.height,
+    ]);
+    expect(notice.getBoundingClientRect().bottom).toBeLessThanOrEqual(after.top + 0.5);
+    expect(within(notice, hitAt(notice))).toBe(true);
+  });
+
+  /** The New order's row for the dish called `name`. */
+  const newRow = (el: TillTableOrderScreen, name: string) =>
+    [...root(el).querySelectorAll<TillBasket>("[data-draft-pane] till-basket")]
+      .flatMap((basket) => [...basket.shadowRoot!.querySelectorAll('[part~="entry"]')])
+      .find((entry) => entry.textContent!.includes(name))!;
+
+  async function expectWholeAboveDock(
+    el: TillTableOrderScreen,
+    name: string,
+    shows = 256,
+  ): Promise<void> {
+    await scrollSettled(pane(el));
+    const entry = newRow(el, name);
+    const row = entry.getBoundingClientRect();
+    const dockTop = dock(el).getBoundingClientRect().top;
+    expect(dockTop, "the dock's top").toBeLessThanOrEqual(shows);
+    expect(row.top, `${name}'s top`).toBeGreaterThanOrEqual(
+      pane(el).getBoundingClientRect().top - 0.5,
+    );
+    expect(dockTop - row.bottom, `${name}'s space above the dock`).toBeCloseTo(
+      token(el, "--wt-space-2"),
+      0,
+    );
+    expect(within(entry, hitAt(entry)), `a tap on ${name}'s middle`).toBe(true);
+  }
+
+  /** Four new dishes, Dish 3 added last, under three sent ones, with the keyboard up and the
+   * search focused, `shows` px showing above it. */
+  async function orderWithKeyboard(shows = 256, over: Partial<TillTableOrderScreen> = {}) {
+    const fresh = dishesOf(8);
+    const draft = new DraftStore();
+    for (const product of fresh.slice(0, 4)) draft.addMerging(product, "1");
+    const { el, host } = await inWideShell(1280, 640, {
+      handheld,
+      products: fresh,
+      menus: menuOf(fresh),
+      party,
+      tables: [seated],
+      bills: [footerBill],
+      lines: sentDishes(3),
+      draftStore: draft,
+      ...over,
+    });
+    await drawn(el);
+    const field = searchField(el);
+    field.focus();
+    const device = keyboard(host);
+    await device.shows(shows);
+    return { el, field, device };
+  }
+
+  it("at 1280 × 640 with 256 px showing shows the dish added last whole a small space above the dock, before typing and after each dish added from the results", async () => {
+    const { el, field } = await orderWithKeyboard();
+    await expectWholeAboveDock(el, "Dish 3");
+    await userEvent.type(field, "dish");
+    await expect.poll(() => shownTiles(el).length).toBeGreaterThan(1);
+    // Dish 6 and 7 are new rows below; Dish 1 grows a row above the ones showing.
+    for (const name of ["Dish 6", "Dish 1", "Dish 7"]) {
+      await tap(el, name);
+      await drawn(el);
+      await expectWholeAboveDock(el, name);
+    }
+  });
+
+  /** A menu of 40 dishes with the keyboard up and "dish" searched, so the results reach well below
+   * the window even once the keyboard goes. */
+  async function searchedWithKeyboard() {
+    const many = dishesOf(40);
+    const { el, host } = await inWideShell(1280, 640, {
+      handheld,
+      ...paying(),
+      products: many,
+      menus: menuOf(many),
+    });
+    await drawn(el);
+    const body = wideMenuBody(el)!;
+    const before = body.scrollTop;
+    const field = searchField(el);
+    field.focus();
+    const device = keyboard(host);
+    await device.shows(256);
+    await userEvent.type(field, "dish");
+    await expect.poll(() => shownTiles(el).length).toBeGreaterThan(12);
+    await resized(el);
+    return { el, body, before, device };
+  }
+
+  it(`at 1280 × 640 with ${HEAD_FITS} px showing keeps the bill controls fixed under the order's top bar, above its rows`, async () => {
+    const { el } = await orderWithKeyboard(HEAD_FITS, { tables: [quiet] });
+    await expectWholeAboveDock(el, "Dish 3", HEAD_FITS);
+    expect(pane(el).scrollTop, "the rows scrolled").toBeGreaterThan(0);
+    expect(within(pane(el), headOf(el))).toBe(false);
+    const grid = root(el).querySelector(".screen.columns")!.getBoundingClientRect();
+    const bar = topBar(el).getBoundingClientRect();
+    expect(bar.top).toBeCloseTo(grid.top, 0);
+    expect(headOf(el).getBoundingClientRect().top).toBeCloseTo(bar.bottom, 0);
+    expect(headOf(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      pane(el).getBoundingClientRect().top + 0.5,
+    );
+  });
+
+  it.each([240, 220])(
+    "at 1280 × 640 with %i px showing, where the room under the order's top bar and its fixed bill controls cannot hold the dish added last and its space, scrolls the bill controls with the rows to show that dish whole, the bar staying put, and fixes them again when the keyboard goes",
+    async (shows) => {
+      const { el, device } = await orderWithKeyboard(shows);
+      await expectWholeAboveDock(el, "Dish 3", shows);
+      expect(within(pane(el), headOf(el)), "the bill controls are in the rows' scroll").toBe(true);
+      const area = pane(el).getBoundingClientRect();
+      expect(headOf(el).getBoundingClientRect().top, "the bill controls scrolled up").toBeLessThan(
+        area.top,
+      );
+      const grid = root(el).querySelector(".screen.columns")!.getBoundingClientRect();
+      const bar = topBar(el).getBoundingClientRect();
+      expect(bar.top, "the bar at the columns' top").toBeCloseTo(grid.top, 0);
+      expect(bar.bottom, "the rows start under the bar").toBeCloseTo(area.top, 0);
+      await device.shows(640);
+      await resized(el);
+      await el.updateComplete;
+      expect(within(pane(el), headOf(el)), "the bill controls fixed again").toBe(false);
+    },
+  );
+
+  /** The sent row for the dish called `name`. */
+  const sentRow = (el: TillTableOrderScreen, name: string) => {
+    const rows = [
+      ...root(el).querySelectorAll("[data-sent-orders] li"),
+      ...(root(el).querySelector("till-sent-orders")?.shadowRoot?.querySelectorAll("li") ?? []),
+    ].filter((item) => item.textContent!.includes(name));
+    expect(rows).toHaveLength(1);
+    return rows[0]!;
+  };
+
+  it("at 1280 × 640 with 256 px showing and no new dish shows the last sent row whole a small space above the dock", async () => {
+    const { el, host } = await inWideShell(1280, 640, {
+      handheld,
+      party,
+      tables: [seated],
+      bills: [footerBill],
+      lines: sentDishes(6),
+      draftStore: new DraftStore(),
+    });
+    await drawn(el);
+    searchField(el).focus();
+    await keyboard(host).shows(256);
+    await scrollSettled(pane(el));
+    const row = sentRow(el, "Sent dish 5").getBoundingClientRect();
+    expect(row.top).toBeGreaterThanOrEqual(pane(el).getBoundingClientRect().top - 0.5);
+    expect(dock(el).getBoundingClientRect().top - row.bottom).toBeCloseTo(
+      token(el, "--wt-space-2"),
+      0,
+    );
+  });
+
+  it("at 1280 × 640 puts the menu's scroll back where it was before the keyboard came when it goes", async () => {
+    const { el, body, before, device } = await searchedWithKeyboard();
+    expect(body.scrollTop, "the menu moved for the keyboard").not.toBe(before);
+    await device.shows(640);
+    await resized(el);
+    expect(body.scrollHeight - body.clientHeight).toBeGreaterThan(before);
+    expect(body.scrollTop).toBe(before);
+  });
+
+  /** The menu's middle, at a height the 256 px left above the keyboard shows. */
+  const menuPoint = (body: HTMLElement) => {
+    const box = body.getBoundingClientRect();
+    return { x: box.left + box.width / 2, y: 200 };
+  };
+
+  it("at 1280 × 640 puts the menu back when the keyboard goes even after the person wheeled it while it was up", async () => {
+    const { el, body, before, device } = await searchedWithKeyboard();
+    const raised = body.scrollTop;
+    await wheelAt(menuPoint(body), 60);
+    await scrollSettled(body);
+    expect(body.scrollTop, "the person's wheel moved the menu").toBeGreaterThan(raised);
+    expect(body.scrollTop).not.toBe(before);
+    await device.shows(640);
+    await resized(el);
+    expect(body.scrollHeight - body.clientHeight).toBeGreaterThan(before);
+    expect(body.scrollTop).toBe(before);
+  });
+
+  it("at 1280 × 640 puts the menu back when the keyboard goes even after the person swiped it while it was up", async () => {
+    const { el, body, before, device } = await searchedWithKeyboard();
+    const raised = body.scrollTop;
+    await swipeAt(menuPoint(body), -100);
+    await scrollSettled(body);
+    expect(body.scrollTop, "the person's swipe moved the menu").toBeGreaterThan(raised);
+    expect(body.scrollTop).not.toBe(before);
+    await device.shows(640);
+    await resized(el);
+    expect(body.scrollHeight - body.clientHeight).toBeGreaterThan(before);
+    expect(body.scrollTop).toBe(before);
+  });
+
+  /** `many` side by side with the menu scrolled 120 px and the keyboard up over the search. */
+  async function menuMovedWithKeyboard(over: Partial<TillTableOrderScreen>) {
+    const { el, host } = await inWideShell(1280, 640, { handheld, ...paying(), ...over });
+    await drawn(el);
+    const body = wideMenuBody(el)!;
+    body.scrollTop = 120;
+    await scrollSettled(body);
+    expect(body.scrollTop).toBe(120);
+    const field = searchField(el);
+    field.focus({ preventScroll: true });
+    const device = keyboard(host);
+    await device.shows(256);
+    return { el, body, field, device };
+  }
+
+  it("at 1280 × 640 puts the menu back 120 px down when the keyboard goes after a search", async () => {
+    const many = dishesOf(40);
+    const { el, body, field, device } = await menuMovedWithKeyboard({
+      products: many,
+      menus: menuOf(many),
+    });
+    await userEvent.type(field, "dish");
+    await expect.poll(() => shownTiles(el).length).toBeGreaterThan(12);
+    body.scrollTop = 40;
+    await scrollSettled(body);
+    expect(body.scrollTop, "moved off 120 while the keyboard is up").toBe(40);
+    await device.shows(640);
+    await resized(el);
+    await scrollSettled(body);
+    expect(body.scrollHeight - body.clientHeight).toBeGreaterThan(120);
+    expect(body.scrollTop).toBe(120);
+  });
+
+  /** The menu's body, moved to 40 px while the keyboard is up, keeps that place when it goes
+   * rather than going back to the 120 px it was at before. */
+  async function expectMenuLeftAlone(
+    body: HTMLElement,
+    device: { shows(height: number): Promise<void> },
+  ) {
+    body.scrollTop = 40;
+    await scrollSettled(body);
+    expect(body.scrollTop).toBe(40);
+    expect(body.scrollHeight - body.clientHeight).toBeGreaterThan(120);
+    await device.shows(640);
+    await scrollSettled(body);
+    expect(body.scrollTop).toBe(40);
+  }
+
+  it("at 1280 × 640 leaves the menu's scroll alone when the keyboard goes if another menu was chosen while it was up", async () => {
+    const many = dishesOf(40);
+    const [first] = menuOf(many);
+    const second = { ...first!, id: "another-menu", name: "Another menu", isDefault: false };
+    const { el, body, device } = await menuMovedWithKeyboard({
+      products: [...many, ...many.map((item) => ({ ...item, menuId: second.id }))],
+      menus: [first!, second],
+      selectedMenuId: first!.id,
+    });
+    el.selectedMenuId = second.id;
+    await drawn(el);
+    expect(browser(el).menu?.id).toBe(second.id);
+    expect(wideMenuBody(el), "the screen draws the other menu in the same body").toBe(body);
+    await expectMenuLeftAlone(body, device);
+  });
+
+  it("at 1280 × 640 leaves the menu's scroll alone when the keyboard goes if a section was opened while it was up", async () => {
+    const many = dishesOf(80);
+    const { el, body, field, device } = await menuMovedWithKeyboard({
+      products: many,
+      menus: menuOf(many, (product) => (Number(product.id.slice(5)) < 40 ? "Specials" : undefined)),
+    });
+    await userEvent.type(field, "Specials");
+    await tap(el, "Specials");
+    await expect
+      .poll(() => browser(el).shadowRoot!.querySelector('[data-region="section"]'))
+      .not.toBeNull();
+    expect(wideMenuBody(el), "the screen draws the section in the same body").toBe(body);
+    await expectMenuLeftAlone(body, device);
+  });
+
+  it(`at 1280 × 640 with ${HEAD_FITS} px showing, scrolls the bill controls with the rows when the window shrinks from 640 to 600 px tall and fixed controls would leave less than the dish added last`, async () => {
+    const { el } = await orderWithKeyboard(HEAD_FITS, { tables: [quiet] });
+    await expectWholeAboveDock(el, "Dish 3", HEAD_FITS);
+    expect(within(pane(el), headOf(el))).toBe(false);
+    await page.viewport(1280, 600);
+    await resized(el);
+    const grid = root(el).querySelector(".screen.columns")!;
+    await expect.poll(() => grid.getBoundingClientRect().height).toBe(HEAD_FITS - 40);
+    await expect.poll(() => within(pane(el), headOf(el))).toBe(true);
+    await expectWholeAboveDock(el, "Dish 3", HEAD_FITS - 40);
+  });
+
+  it("at 1280 × 640 with room under the top bar and fixed bill controls for a sent row but not the dish added last, fixes the bill controls again when the order's new rows are cleared, the last sent row whole above the dock", async () => {
+    const fresh = dishesOf(8);
+    const draft = draftOf(fresh.slice(0, 4));
+    const { el, host } = await inWideShell(1280, 640, {
+      handheld,
+      products: fresh,
+      menus: menuOf(fresh),
+      party,
+      tables: [seated],
+      bills: [footerBill],
+      lines: sentDishes(1),
+      draftStore: draft,
+    });
+    await drawn(el);
+    const height = (element: Element) => element.getBoundingClientRect().height;
+    const fixed = height(topBar(el)) + height(headOf(el)) + height(dock(el));
+    const sent = height(sentRow(el, "Sent dish 0")) + token(el, "--wt-space-2");
+    const shows = Math.ceil(fixed + sent) + 2;
+    expect(shows - fixed, "no room for the dish added last").toBeLessThan(
+      height(newRow(el, "Dish 3")),
+    );
+    searchField(el).focus();
+    await keyboard(host).shows(shows);
+    await expect.poll(() => within(pane(el), headOf(el))).toBe(true);
+    draft.clear();
+    await drawn(el);
+    expect(draft.lines).toHaveLength(0);
+    await expect.poll(() => within(pane(el), headOf(el))).toBe(false);
+    await scrollSettled(pane(el));
+    const row = sentRow(el, "Sent dish 0").getBoundingClientRect();
+    expect(row.top).toBeGreaterThanOrEqual(pane(el).getBoundingClientRect().top - 0.5);
+    expect(dock(el).getBoundingClientRect().top - row.bottom).toBeCloseTo(
+      token(el, "--wt-space-2"),
+      0,
+    );
+  });
+
+  it("at 1280 × 640 with the keyboard leaving room for the dish added last but not the space under it, keeps the bill controls fixed and shows the row whole from its top", async () => {
+    const { el, device } = await orderWithKeyboard(HEAD_FITS, { tables: [quiet] });
+    await expectWholeAboveDock(el, "Dish 3", HEAD_FITS);
+    expect(within(pane(el), headOf(el))).toBe(false);
+    const room = pane(el).getBoundingClientRect().height;
+    const row = newRow(el, "Dish 3").getBoundingClientRect().height;
+    const gap = token(el, "--wt-space-2");
+    const shows = HEAD_FITS - Math.round(room - row) + Math.floor(gap / 2);
+    expect(room - (HEAD_FITS - shows)).toBeGreaterThanOrEqual(row);
+    expect(room - (HEAD_FITS - shows)).toBeLessThan(row + gap);
+    await device.shows(shows);
+    await scrollSettled(pane(el));
+    expect(within(pane(el), headOf(el)), "the bill controls stay fixed").toBe(false);
+    const area = pane(el).getBoundingClientRect();
+    const box = newRow(el, "Dish 3").getBoundingClientRect();
+    expect(box.top).toBeCloseTo(area.top, 0);
+    expect(box.bottom).toBeLessThanOrEqual(dock(el).getBoundingClientRect().top + 0.5);
+  });
+
+  it("at 1280 × 640 with 220 px showing shows a row taller than the order's room from its top, Pay and Send above the keyboard", async () => {
+    const { el, device } = await orderWithKeyboard();
+    await device.shows(220);
+    el.draftStore!.addMerging(dishesOf(8)[6]!, "1", { note: "Keep on the side. ".repeat(24) });
+    await drawn(el);
+    await scrollSettled(pane(el));
+    const area = pane(el).getBoundingClientRect();
+    const latest = newRow(el, "Dish 6").getBoundingClientRect();
+    expect(latest.height).toBeGreaterThan(area.height);
+    expect(latest.top).toBeCloseTo(area.top, 0);
+    for (const action of ["pay", "send"] as const) {
+      expect(foot(el, action).getBoundingClientRect().bottom).toBeLessThanOrEqual(220);
+      expect(within(foot(el, action), hitAt(foot(el, action)))).toBe(true);
+    }
+  });
+
+  it("at 1280 × 640 with a long allergy note fixes the bill controls again when the keyboard lowers to leave room for the dish added last under them", async () => {
+    const { el, device } = await orderWithKeyboard(220, {
+      allergyView: { ...allergic, snapshot: { ...allergic.snapshot, guests: noted(1, 500) } },
+    });
+    await expectWholeAboveDock(el, "Dish 3", 220);
+    expect(within(pane(el), headOf(el)), "the bill controls are in the rows' scroll").toBe(true);
+    const bar = topBar(el).getBoundingClientRect().height;
+    const inPane = headOf(el).getBoundingClientRect().height;
+    const row = newRow(el, "Dish 3").getBoundingClientRect().height;
+    const foot = dock(el).getBoundingClientRect().height;
+    await device.shows(640);
+    await resized(el);
+    await el.updateComplete;
+    expect(within(pane(el), headOf(el))).toBe(false);
+    const fixed = headOf(el).getBoundingClientRect().height;
+    // The room fixed controls leave holds the row and its space; the room under the controls as
+    // drawn in the rows, the note at its full length, would not hold the row.
+    const shows = Math.ceil(bar + fixed + foot + row + token(el, "--wt-space-2")) + 2;
+    expect(shows - bar - inPane - foot, "the whole note leaves too little").toBeLessThan(row);
+    await device.shows(220);
+    await expect.poll(() => within(pane(el), headOf(el))).toBe(true);
+    await device.shows(shows);
+    await expect.poll(() => within(pane(el), headOf(el))).toBe(false);
+    await expectWholeAboveDock(el, "Dish 3", shows);
+  });
+
+  it("at 1280 × 640 fixes the bill controls again when a long allergy note is shortened while they are in the rows and the keyboard lowers to leave room under the shorter fixed controls", async () => {
+    const long = { ...allergic, snapshot: { ...allergic.snapshot, guests: noted(1, 500) } };
+    const { el, device } = await orderWithKeyboard(220, { allergyView: allergic });
+    expect(within(pane(el), headOf(el)), "the bill controls are in the rows' scroll").toBe(true);
+    const bar = topBar(el).getBoundingClientRect().height;
+    await device.shows(640);
+    await resized(el);
+    await el.updateComplete;
+    expect(within(pane(el), headOf(el))).toBe(false);
+    const short = headOf(el).getBoundingClientRect().height;
+    const row = newRow(el, "Dish 3").getBoundingClientRect().height;
+    const foot = dock(el).getBoundingClientRect().height;
+    el.allergyView = long;
+    await drawn(el);
+    const tall = headOf(el).getBoundingClientRect().height;
+    await device.shows(220);
+    await expect.poll(() => within(pane(el), headOf(el))).toBe(true);
+    el.allergyView = allergic;
+    await drawn(el);
+    // The room under the shorter fixed controls holds the row and its space; under the fixed
+    // controls with the long note it would not hold the row.
+    const shows = Math.ceil(bar + short + foot + row + token(el, "--wt-space-2")) + 2;
+    expect(
+      shows - bar - tall - foot,
+      "the long note's fixed controls leave too little",
+    ).toBeLessThan(row);
+    await device.shows(shows);
+    await expect.poll(() => within(pane(el), headOf(el))).toBe(false);
+    await expectWholeAboveDock(el, "Dish 3", shows);
+  });
+
+  it("at 1280 × 640 keeps the bill controls in the rows when the keyboard lowers to leave room for the dish added last under the controls as drawn in the rows but not under the taller fixed controls", async () => {
+    const { el, device } = await orderWithKeyboard(220);
+    expect(within(pane(el), headOf(el)), "the bill controls are in the rows' scroll").toBe(true);
+    const inPane = headOf(el).getBoundingClientRect().height;
+    const bar = topBar(el).getBoundingClientRect().height;
+    const row = newRow(el, "Dish 3").getBoundingClientRect().height;
+    const foot = dock(el).getBoundingClientRect().height;
+    await device.shows(640);
+    await resized(el);
+    await el.updateComplete;
+    expect(within(pane(el), headOf(el))).toBe(false);
+    const fixed = headOf(el).getBoundingClientRect().height;
+    await device.shows(220);
+    await expect.poll(() => within(pane(el), headOf(el))).toBe(true);
+    // Fixed controls leave the row 3 px short; the controls as drawn in the rows would leave it room.
+    const shows = Math.ceil(bar + fixed + foot + row) - 3;
+    expect(shows - bar - inPane - foot, "the controls in the rows are shorter").toBeGreaterThan(
+      row,
+    );
+    await device.shows(shows);
+    await expectWholeAboveDock(el, "Dish 3", shows);
+    expect(within(pane(el), headOf(el)), "the bill controls stay in the rows").toBe(true);
+  });
+
+  it("at 1280 × 640 keeps focus on the bill's menu when the keyboard goes and the bill controls leave the order's rows", async () => {
+    const { el, device } = await orderWithKeyboard(220);
+    await expectWholeAboveDock(el, "Dish 3", 220);
+    const menu = root(el).querySelector<HTMLElement>(".bill-menu")!;
+    expect(within(pane(el), menu)).toBe(true);
+    menu.focus({ preventScroll: true });
+    expect(menu.matches(":focus")).toBe(true);
+    await device.shows(640);
+    await resized(el);
+    await el.updateComplete;
+    expect(within(pane(el), menu)).toBe(false);
+    expect(root(el).querySelector(".bill-menu")).toBe(menu);
+    expect(menu.matches(":focus")).toBe(true);
+  });
+
+  it("at 1280 × 640 keeps the bill's menu open when the keyboard goes and the bill controls leave the order's rows", async () => {
+    const { el, device } = await orderWithKeyboard(220);
+    await expectWholeAboveDock(el, "Dish 3", 220);
+    const menu = root(el).querySelector<WtRowActions>(".bill-menu")!;
+    expect(within(pane(el), menu)).toBe(true);
+    const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    menu.show();
+    expect(popup.matches(":popover-open")).toBe(true);
+    await device.shows(640);
+    await resized(el);
+    await el.updateComplete;
+    expect(within(pane(el), menu)).toBe(false);
+    expect(root(el).querySelector(".bill-menu")).toBe(menu);
+    expect(popup.matches(":popover-open")).toBe(true);
+  });
+
+  it("at 844 × 390 keeps the bill controls in the order's rows when the keyboard goes", async () => {
+    const { el, host } = await inWideShell(844, 390, { handheld, ...shortOrder(6) });
+    await drawn(el);
+    expect(within(pane(el), headOf(el))).toBe(true);
+    searchField(el).focus();
+    const device = keyboard(host);
+    await device.shows(220);
+    await scrollSettled(pane(el));
+    expect(within(pane(el), headOf(el))).toBe(true);
+    await device.shows(390);
+    await drawn(el);
+    expect(within(pane(el), headOf(el))).toBe(true);
+  });
+
+  /** Every listener added and removed on `targets` from now until `stop`, each with its capture
+   * flag, so a removal must match its add in all four. */
+  function listenerLog(targets: (target: EventTarget) => boolean) {
+    const add = vi.spyOn(EventTarget.prototype, "addEventListener");
+    const remove = vi.spyOn(EventTarget.prototype, "removeEventListener");
+    const calls = (spy: typeof add, from: number) =>
+      spy.mock.calls
+        .map(([kind, fn, options], index) => ({
+          target: spy.mock.contexts[index] as EventTarget,
+          kind,
+          fn,
+          capture:
+            typeof options === "boolean"
+              ? options
+              : Boolean((options as EventListenerOptions | undefined)?.capture),
+        }))
+        .slice(from)
+        .filter(({ target }) => targets(target));
+    return {
+      added: (since: [number, number] = [0, 0]) => calls(add, since[0]),
+      /** The kinds of listener added since `since` and not removed since then. */
+      left: (since: [number, number] = [0, 0]) =>
+        calls(add, since[0])
+          .filter(
+            (one) =>
+              !calls(remove, since[1]).some(
+                (other) =>
+                  other.target === one.target &&
+                  other.kind === one.kind &&
+                  other.fn === one.fn &&
+                  other.capture === one.capture,
+              ),
+          )
+          .map(({ kind }) => kind),
+      now: (): [number, number] => [add.mock.calls.length, remove.mock.calls.length],
+      stop() {
+        add.mockRestore();
+        remove.mockRestore();
+      },
+    };
+  }
+
+  it("at 1280 × 640 listens for the person's input only while the keyboard is up", async () => {
+    const { el, host } = await inWideShell(1280, 640, { handheld, ...paying() });
+    await drawn(el);
+    searchField(el).focus();
+    const device = keyboard(host);
+    const targets: EventTarget[] = [el, window, wideMenuBody(el)!];
+    const log = listenerLog((target) => targets.includes(target));
+    try {
+      await device.shows(256);
+      expect(log.added().length, "listeners added as the keyboard comes").toBeGreaterThan(0);
+      await device.shows(640);
+      expect(log.left(), "left when the keyboard goes").toEqual([]);
+      const since = log.now();
+      await device.shows(256);
+      expect(log.added(since).length).toBeGreaterThan(0);
+      el.remove();
+      expect(log.left(since), "left when the screen goes").toEqual([]);
+    } finally {
+      log.stop();
+    }
+  });
+});
+
+const optionsBox = (picker: Element) =>
+  picker.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+
+async function openedPicker(
+  holder: Element,
+): Promise<TillModifierPicker & { updateComplete: Promise<unknown> }> {
+  const picker = await expect
+    .poll(() => holder.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker"))
+    .not.toBeNull()
+    .then(() => holder.shadowRoot!.querySelector<TillModifierPicker>("till-modifier-picker")!);
+  await picker.updateComplete;
+  await expect.poll(() => optionsBox(picker).open).toBe(true);
+  return picker;
+}
+
+const cookedHam: TillProduct = { ...ham, offeredModifiers: burger.offeredModifiers };
+
+describe.each(kinds)("a dish's options rise over the order column on %s", (_, handheld) => {
+  async function expectOverColumn(el: TillTableOrderScreen, picker: Element): Promise<void> {
+    const column = pane(el).getBoundingClientRect();
+    const sheet = () =>
+      picker.shadowRoot!.querySelector("wt-full-screen-panel")!.getBoundingClientRect();
+    await expect
+      .poll(() => sheet().left + sheet().width / 2)
+      .toBeCloseTo((column.left + column.right) / 2, 0);
+    expect(sheet().left).toBeGreaterThanOrEqual(column.left - 0.5);
+    expect(sheet().right).toBeLessThanOrEqual(column.right + 0.5);
+  }
+
+  async function weighedPicker(el: TillTableOrderScreen) {
+    await tap(el, cookedHam.name);
+    const weigh = browser(el).shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
+    await weigh.updateComplete;
+    const pad = weigh.shadowRoot!.querySelector<HTMLElement>("till-numeric-pad")!;
+    pad.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.250" } }));
+    await weigh.updateComplete;
+    weigh.shadowRoot!.querySelector<HTMLElement>("wt-button.add")!.click();
+    await weigh.updateComplete;
+    return openedPicker(weigh);
+  }
+
+  const weighedMenu = { products: [cookedHam], menus: menuOf([cookedHam]) };
+
+  async function narrowedSideBySide(el: TillTableOrderScreen): Promise<void> {
+    await page.viewport(1000, 800);
+    await resized(el);
+    await resized(el);
+    expect(el.wide).toBe(true);
+  }
+
+  it("at 1280 × 800 from a menu tile, and follows the order column when the window narrows to 1000 × 800", async () => {
+    const { el } = await inWideShell(1280, 800, { handheld });
+    await tap(el, "Burger");
+    const picker = await openedPicker(browser(el));
+    await expectOverColumn(el, picker);
+    await narrowedSideBySide(el);
+    await expectOverColumn(el, picker);
+  });
+
+  it("at 1280 × 800 from a weighed dish, and follows the order column when the window narrows to 1000 × 800", async () => {
+    const { el } = await inWideShell(1280, 800, { handheld, ...weighedMenu });
+    const picker = await weighedPicker(el);
+    await expectOverColumn(el, picker);
+    await narrowedSideBySide(el);
+    await expectOverColumn(el, picker);
+  });
+
+  it("at 1280 × 800 from a row's Options, and follows the order column when the window narrows to 1000 × 800", async () => {
+    const { el } = await inWideShell(1280, 800, { handheld, draftStore: draftOf([burger]) });
+    await drawn(el);
+    const picker = await openDraftLine(el, 0);
+    await expect.poll(() => optionsBox(picker).open).toBe(true);
+    await expectOverColumn(el, picker);
+    await narrowedSideBySide(el);
+    await expectOverColumn(el, picker);
+  });
+
+  it("at 700 × 800, below side by side, opens a row's Options across the whole window", async () => {
+    const { el } = await inWideShell(700, 800, { handheld, draftStore: draftOf([burger]) });
+    expect(el.wide).toBe(false);
+    const picker = await openDraftLine(el, 0);
+    await expect.poll(() => optionsBox(picker).open).toBe(true);
+    expect(optionsBox(picker).getBoundingClientRect()).toMatchObject({ left: 0, width: 700 });
+  });
+
+  it("from a menu tile follows the window from 1280 to 700 × 800, across the window below side by side", async () => {
+    const { el } = await inWideShell(1280, 800, { handheld });
+    await tap(el, "Burger");
+    const picker = await openedPicker(browser(el));
+    await expectOverColumn(el, picker);
+    await page.viewport(700, 800);
+    await resized(el);
+    expect(el.wide).toBe(false);
+    await expect.poll(() => optionsBox(picker).getBoundingClientRect().left).toBe(0);
+    expect(optionsBox(picker).getBoundingClientRect().width).toBe(700);
+  });
+});
+
+describe("a dish's options on a phone", () => {
+  it("in a 390 px window opens a dish's options across the whole window", async () => {
+    // A table opened on a phone starts on its menu; an order opened with no table starts on Order.
+    const { el } = await inWideShell(390, 844, {
+      handheld: true,
+      formFactor: "phone-portrait",
+      activeTableId: seated.id,
+      tables: [seated],
+      party,
+    });
+    expect(el.wide).toBe(false);
+    await tap(el, "Burger");
+    const box = optionsBox(await openedPicker(browser(el))).getBoundingClientRect();
+    expect([box.left, box.width]).toEqual([0, 390]);
   });
 });

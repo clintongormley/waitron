@@ -1559,7 +1559,8 @@ rows by course and then by name, so that row need not be its last. With no new r
 order's top, or, under 500 px tall, on the last sent row a small space above the dock (watcher,
 2026-11-30 20:04). While the table's first read is out, the loading screen draws the order column at
 the same `--order-column-width`, with the same 1 px divider, so the column's edge stays put when
-the order arrives. In a window under 500 px tall the bill controls, printing problem and any
+the order arrives. In a window under 500 px tall, or while the keyboard leaves the rows too little
+room (`KeyboardBand`, below), the table's warning band, bill controls, printing problem and any
 recorded allergy are the first part of the order pane and scroll with the rows. The allergy's words
 are shown in full there. `ShortWindow` reopens a bill menu or restores focus when its controls move
 between the top of the column and the scroll area. `.layout` and
@@ -1593,6 +1594,47 @@ focus on the table's name kept as the window's height crosses 500 px; the table 
 390 × 844 window turns to 844 × 390 is checked in `till-table-order-screen.table-menu.test.ts`, and
 the badge on Send with nothing ticked, moving to Fire with a tick, at 1280 px with the screen mounted
 alone, in `till-table-order-screen.help.test.ts`.
+
+**The table order above the keyboard (till redesign 12b).** While a
+device's own keyboard is up, `watchKeyboardInsets` sends a `wt-keyboard` event on `window` with the
+insets, and the side-by-side grid (`KeyboardBand` in `order-columns.ts`) is held with
+`position: fixed` to the part of the window the keyboard leaves, below a staff notice the shell
+draws above the order, measured again when the notice comes or goes. A field inside the held grid goes to the top of its own
+column as the keyboard opens and is kept in view within it as the keyboard changes height; the page
+does not scroll. While the grid is held, the order shows the row of the dish added last (the
+opening's choice; with no new dish, the lowest sent row) whole `--wt-space-2` above the dock, as the
+keyboard comes and after each dish added. Where the room under the order's top bar and its head
+(the table's warning band, the bill controls, a printing problem and a recorded allergy) cannot hold the row whole, the head is
+drawn inside the order's pane and scrolls with the rows while the bar stays, as under 500 px tall,
+so the row shows whole; elsewhere the head stays fixed under the bar. This is decided again as the keyboard comes or changes height, after each
+dish added, when the screen's own box changes size (the window, or a staff notice coming or going)
+and when the row leaves the order, measuring the head as
+a fixed head would draw it, even while it is in the pane. Where the pane
+can hold the row but not the space under it, or not even the row, the row shows from its top. When the
+keyboard goes the grid returns to where it was, the head is fixed again (under 500 px tall it stays
+in the pane), and the menu's scroll goes back to where it was before the keyboard came, even when
+the person scrolled it meanwhile, if the same menu, section and set menu are still open: words
+typed in the search do not change that (watcher, 2026-12-01). Guards: the keyboard cases in
+`till-table-order-screen.wide.test.ts` and the `wt-keyboard` cases in `keyboard-inset.test.ts`,
+weaker than the paragraph: a fake visible area stands in for the keyboard, in headless Chromium,
+and the field cases check which scroll is asked for, not where the field lands in its column. The
+head's place is checked at 240 and 220 px showing, where it moves into the pane, and at 280, where
+it stays fixed under the bar, with room for the row but not its space, with a row taller than the room, with a long allergy note as
+the keyboard lowers to leave room under the fixed head, with that note shortened while the head is
+in the pane and the keyboard then lowering to leave room under the shorter fixed head, with the
+keyboard lowering to leave room under the head as drawn in the pane but not under the taller fixed
+head, as the window shrinks from 640 to 600 px,
+when the new rows are cleared and a sent row that fits takes over, and at 844 × 390 as the keyboard
+goes; focus on the bill's menu, and that menu kept open, are checked as the keyboard goes at
+1280 × 640 and the head leaves the pane. A staff notice is checked in view above the columns at
+256 px showing, with the dish added last whole and the head in the pane, and with a 330 px keyboard
+upright, before the keyboard comes and coming and going while it is up. Not checked: the window growing back while the keyboard is
+up, one row removed rather than all cleared, and the head growing while it is in the pane. The last
+row growing in place, as with a note or a quantity, is neither checked nor decided again: those
+edits change the same row of the order, which is neither a dish added nor the row leaving. The menu
+is checked going back to its top after a search, a mouse wheel and a swipe, and to 120 px down
+after a search, and staying where it was moved when another menu or a section was opened; not when
+a set menu was opened.
 
 **Table screen below the width: the rising menu, its Order foot and tile numbers (A797 slice 10).**
 Below `DRAFT_SIDE_BY_SIDE_MIN_WIDTH` (720 px of the screen's own width) the table screen is not
@@ -1725,7 +1767,7 @@ an 8 px gap, with no top bar or foot. On a phone that window is the screen width
 (366 at 390), in every language, and at most `--wt-modal-compact-width` elsewhere
 (`widgets/dish-details-window-styles.ts`, through `--wt-dialog-max-width` and the window's `body` part).
 The panel is a `wt-dialog full-screen` holding a `wt-full-screen-panel`. When you open a dish
-from a wide Counter order, its panel rises over the order column. Its `wt-top-bar` sets
+from a wide Counter or table order, its panel rises centred over the order column. Its `wt-top-bar` sets
 `close-label` (“Close”), so the × sits at the start, with the dish's name as the heading and its
 menu price as the subtitle; an opened row is headed by the size now picked, named as the order row
 writes it (“Staff soup (Cup)”, then “Staff soup (Bowl)” once Bowl is tapped), over the price of one
@@ -1762,8 +1804,10 @@ dish), then Add, 52 tall, filling the rest, reading “Add · €23.50”
 under an unmet group. The × and Escape ask before dropping changes. Where it differs from frame `f`
 1, on purpose: the hint is `sm` (12) where `f` 1 draws 13; the foot's shadow is lighter (the menu
 sheet's edge colour, black at about 3%, where `f` 1 draws 6%); the counted rows, an amount other than
-one piece and the allergen marks are not drawn in `f` 1, nor a chosen priced tile's corner check; Counter and the wide till show the panel full width until
-PR 12, as it sets no `--wt-dialog-inset-inline-start`; on a screen wider than a form, the choices,
+one piece and the allergen marks are not drawn in `f` 1, nor a chosen priced tile's corner check; on a wide table order or Counter the panel
+rises centred over the order column, from a menu tile, a row's Options or, on the table order, a
+weighed dish (A1763; cases in `till-table-order-screen.wide.test.ts` and
+`till-counter-screen.layout.test.ts`); on a screen wider than a form, the choices,
 the note, the message and the foot's controls keep to one centred column of `--wt-form-max-width`,
 the foot's 12 at the sides measured from that column, while the top bar and the foot's shaded edge
 run the full width. A list at its maximum disables its unpicked

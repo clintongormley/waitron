@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import "@waitron/ui/src/components/wt-dialog.js";
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
-import { keyboardInsets, watchKeyboardInsets, type VisibleArea } from "./keyboard-inset.js";
+import {
+  KEYBOARD_EVENT,
+  keyboardInsets,
+  watchKeyboardInsets,
+  type VisibleArea,
+} from "./keyboard-inset.js";
 
 // Readings estimated from screenshots of the owner's Pixel tablet in landscape, 2026-11-21.
 describe("keyboardInsets", () => {
@@ -120,6 +125,47 @@ describe("watchKeyboardInsets", () => {
     viewport.move(640, 0, "resize");
     expect(inset()).toBe("");
     expect(top()).toBe("");
+  });
+
+  it("tells the window when the keyboard comes, changes height and goes, but not on a pan", () => {
+    const seen: unknown[] = [];
+    const note = (event: Event) => seen.push((event as CustomEvent).detail);
+    window.addEventListener(KEYBOARD_EVENT, note);
+    try {
+      const viewport = new FakeViewport();
+      start(viewport);
+      viewport.move(256, 0, "resize");
+      viewport.move(256, 40, "scroll");
+      viewport.move(192, 87, "resize");
+      viewport.move(640, 0, "resize");
+      expect(seen).toEqual([
+        { top: 0, bottom: 384 },
+        { top: 87, bottom: 361 },
+        { top: 0, bottom: 0 },
+      ]);
+    } finally {
+      window.removeEventListener(KEYBOARD_EVENT, note);
+    }
+  });
+
+  it("tells the window of the page it was handed, not this one", () => {
+    const frame = document.createElement("iframe");
+    document.body.append(frame);
+    const seen: string[] = [];
+    const theirs = () => seen.push("theirs");
+    const ours = () => seen.push("ours");
+    frame.contentWindow!.addEventListener(KEYBOARD_EVENT, theirs);
+    window.addEventListener(KEYBOARD_EVENT, ours);
+    try {
+      const viewport = new FakeViewport();
+      root = frame.contentDocument!.documentElement;
+      stop = watchKeyboardInsets({ visualViewport: viewport, innerHeight: 640 }, root);
+      viewport.move(256, 0, "resize");
+      expect(seen).toEqual(["theirs"]);
+    } finally {
+      window.removeEventListener(KEYBOARD_EVENT, ours);
+      frame.remove();
+    }
   });
 
   it("stops following once stopped", () => {
@@ -263,6 +309,24 @@ describe("watchKeyboardInsets and the focused field", () => {
     viewport.move(640, 0, "resize");
     await frame();
     expect(scrolled()).toEqual([]);
+  });
+
+  it("takes a field held to the keyboard's band to the top as the keyboard opens, then only as far as needed", async () => {
+    const viewport = new FakeViewport();
+    const band = document.createElement("section");
+    band.toggleAttribute("data-keyboard-band", true);
+    const input = document.createElement("input");
+    band.append(input);
+    const scrolled = start(viewport, band);
+    input.focus();
+    viewport.move(256, 0, "resize");
+    await frame();
+    viewport.move(220, 0, "resize");
+    await frame();
+    expect(scrolled()).toEqual([
+      [input, TOP],
+      [input, AS_NEEDED],
+    ]);
   });
 
   it("brings a field in an open window only as far as needed, as the keyboard opens and goes", async () => {

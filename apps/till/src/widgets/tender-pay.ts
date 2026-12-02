@@ -57,6 +57,7 @@ import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { trackDialog } from "./track-dialog.js";
 import { helpAnchorStyles, helpBadge } from "./help-badge.js";
+import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 
 /**
  * For `cash`, `amount` is the FULL operator-entered tendered amount, never the total — the
@@ -330,6 +331,7 @@ export class TillTenderPay extends LitElement {
   @property() mode: OrderFlow = "prepay";
   /** Only amount entry, for a screen that takes payment elsewhere. */
   @property({ type: Boolean }) weighOnly = false;
+  @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
   @property({ type: Boolean }) paymentWindow = false;
   @property({ attribute: false }) counterFoot?: {
     amount: string | null;
@@ -414,8 +416,16 @@ export class TillTenderPay extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener("resize", this.#placeOrderPanels);
     this.requestUpdate();
   }
+
+  readonly #placeOrderPanels = () => {
+    const dish = this.renderRoot.querySelector("till-modifier-picker");
+    if (dish === null) return;
+    const insets = this.readOrderSheetInsets?.();
+    if (insets) dish.orderSheetInsets = insets;
+  };
 
   /** The table's menu sheet gives its footer's room to the weighing keypad while it is up. */
   override updated(changed: PropertyValues<this>): void {
@@ -430,6 +440,7 @@ export class TillTenderPay extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    window.removeEventListener("resize", this.#placeOrderPanels);
     this.#entryScope?.dispose();
     this.#extrasScope?.dispose();
     this.#entryScope = undefined;
@@ -995,6 +1006,7 @@ export class TillTenderPay extends LitElement {
             .product=${this.modifierDraft.product}
             .filters=${this.filters}
             .quantity=${this.modifierDraft.quantity}
+            .orderSheetInsets=${this.readOrderSheetInsets?.()}
             @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) => {
               event.stopPropagation();
               if (!this.modifierDraft) return;

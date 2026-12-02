@@ -1,13 +1,15 @@
 import { css, LitElement, type ReactiveController, type ReactiveControllerHost } from "lit";
 import type { WtRowActions } from "@waitron/ui";
+import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
-import type { WorkingOrderStore } from "../state/working-order.js";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import { KEYBOARD_EVENT, type KeyboardInsets } from "../state/keyboard-inset.js";
 import { SHORT_WINDOW } from "../widgets/chooser-styles.js";
 
 /** Whether the window is under 500 px tall, where the side-by-side order draws its head inside the
- * order's pane so the head scrolls away with the rows (watcher, 2026-11-30). Moving the head
- * takes it out of the page for a moment, which closes a `wt-row-actions` menu open in it and drops
- * focus inside it; both are put back. */
+ * order's pane so the head scrolls away with the rows. Moving the head, for this or for
+ * {@link KeyboardBand}, takes it out of the page for a moment, which closes a `wt-row-actions` menu
+ * open in it and drops focus inside it; both are put back. */
 export class ShortWindow implements ReactiveController {
   readonly #query: MediaQueryController;
   #place?: { head: Element; parent: Node | null; open: WtRowActions[]; focused?: HTMLElement };
@@ -127,10 +129,7 @@ export class TickedRowKept implements ReactiveController {
     );
     const pane = this.host.renderRoot.querySelector<HTMLElement>("[data-draft-pane]");
     if (!this.host.wide || pane === null || !ticked.isConnected) return;
-    const below =
-      rowOf(ticked).getBoundingClientRect().bottom +
-      parseFloat(getComputedStyle(pane).getPropertyValue("--wt-space-2")) -
-      pane.getBoundingClientRect().bottom;
+    const below = footOffset(pane, rowOf(ticked));
     if (below > 0) pane.scrollTop += below;
   }
 }
@@ -178,6 +177,219 @@ export class AllergyTabStop implements ReactiveController {
   }
 }
 
+/** While the device's keyboard is up, the side-by-side grid is held to the part of the window the
+ * keyboard leaves, below anything the shell draws above the screen. The grid is marked
+ * `data-keyboard-band`, which `watchKeyboardInsets` reads to keep a field focused in it in view as
+ * the band changes height. Its sides and resting top are measured with the grid released, again
+ * whenever the keyboard changes height or the screen's box its size, as when the shell draws a
+ * staff notice above it; its top and bottom follow the visible part as the person pans it.
+ *
+ * While held, the order shows the row of the dish added last ({@link lastDish}) whole at its foot
+ * as the keyboard comes or changes height and after each dish added. Where the rows' room under the
+ * order's top bar and its head cannot hold that row whole, the head scrolls with the rows while
+ * the bar stays ({@link headScrolls}); that is decided at each of those, and again when the screen's
+ * box changes size and when that row leaves the order. When the keyboard goes, the head is fixed again, except under 500 px tall,
+ * and the menu's scroll is put back where it was before the keyboard came if the same menu,
+ * section and set menu are open. */
+export class KeyboardBand implements ReactiveController {
+  /** Whether the keyboard puts the order's head inside its pane. */
+  #inPane = false;
+  #insets: KeyboardInsets = { top: 0, bottom: 0 };
+  #held?: HTMLElement;
+  #placing?: object;
+  #seen?: { store: WorkingOrderStore | null; addition?: number; line?: OrderLine };
+  #menu?: { body: Element; shownAt: string; top: number };
+  // No keydown: typing in the search must not stop the order's placing.
+  static readonly #touches = ["pointerdown", "wheel", "touchstart"];
+
+  constructor(
+    private readonly host: ColumnsHost,
+    private readonly draft: () => WorkingOrderStore | null,
+    private readonly short: ShortWindow,
+  ) {
+    host.addController(this);
+  }
+
+  /** Whether the order's head is drawn inside its pane: under 500 px tall, or for the keyboard. */
+  get headScrolls(): boolean {
+    return this.short.matches || this.#inPane;
+  }
+
+  readonly #moved = (event: Event): void => {
+    const wasUp = this.#insets.top + this.#insets.bottom > 0;
+    this.#insets = (event as CustomEvent<KeyboardInsets>).detail;
+    const up = this.#insets.top + this.#insets.bottom > 0;
+    if (up && !wasUp) {
+      this.#listen(true);
+      this.#noteMenu();
+    }
+    this.#hold(true);
+    if (!up) {
+      this.#listen(false);
+      this.#scrollHead(false);
+      this.#restoreMenu();
+    } else if (this.#held !== undefined) void this.#place();
+  };
+
+  readonly #resized = new ResizeObserver(() => {
+    if (this.#held === undefined) return;
+    this.#hold(true);
+    void this.#place(false);
+  });
+
+  readonly #touched = (): void => {
+    this.#placing = undefined;
+  };
+
+  hostConnected(): void {
+    window.addEventListener(KEYBOARD_EVENT, this.#moved);
+    this.#resized.observe(this.host);
+  }
+
+  /** Only while the keyboard is up, when the order is placed. */
+  #listen(on: boolean): void {
+    for (const kind of KeyboardBand.#touches)
+      if (on) this.host.addEventListener(kind, this.#touched, { capture: true, passive: true });
+      else this.host.removeEventListener(kind, this.#touched, { capture: true });
+  }
+
+  /** A keyboard that goes while the screen is away sends it nothing, so it is taken as gone. */
+  hostDisconnected(): void {
+    window.removeEventListener(KEYBOARD_EVENT, this.#moved);
+    this.#resized.disconnect();
+    this.#listen(false);
+    this.#insets = { top: 0, bottom: 0 };
+    this.#menu = undefined;
+    this.#inPane = false;
+    this.#release();
+  }
+
+  hostUpdated(): void {
+    if (this.#insets.top + this.#insets.bottom > 0) this.#hold(false);
+    const store = this.draft();
+    const seen = this.#seen;
+    const line = store?.lastAdded ?? store?.lines.at(-1);
+    this.#seen = { store, addition: store?.lastAddition, line };
+    if (this.#held === undefined || seen?.store !== store) return;
+    // The basket's own reveal does not leave a grown row `--wt-space-2` above the dock.
+    if (seen.addition !== store?.lastAddition) void this.#place();
+    else if (seen.line !== line) void this.#place(false);
+  }
+
+  /** The menu shown and its scrolling body. */
+  #menuShown(): { body: Element; shownAt: string } | undefined {
+    const panel = this.host.renderRoot.querySelector(".columns [data-browsing]:not([hidden])");
+    const body = panel?.shadowRoot?.querySelector("[part~=body]");
+    const browser = panel?.querySelector<TillMenuBrowser>("till-menu-browser");
+    return body && browser ? { body, shownAt: browser.shownAt } : undefined;
+  }
+
+  #noteMenu(): void {
+    const shown = this.host.wide ? this.#menuShown() : undefined;
+    this.#menu = shown && { ...shown, top: shown.body.scrollTop };
+  }
+
+  /** The screen draws every menu and section in the same body, so what it shows is compared too. */
+  #restoreMenu(): void {
+    const menu = this.#menu;
+    this.#menu = undefined;
+    const shown = this.#menuShown();
+    if (menu !== undefined && menu.body === shown?.body && menu.shownAt === shown.shownAt)
+      menu.body.scrollTop = menu.top;
+  }
+
+  /** Placed again on each frame until the rows stop moving, as the opening is; a touch ends it.
+   * Unless `always`, the head is decided again and the order placed only where the head moved. */
+  async #place(always = true): Promise<void> {
+    const placing = {};
+    if (always) this.#placing = placing;
+    const root = this.host.renderRoot;
+    await settled(root.querySelector("[data-draft-pane]") ?? root);
+    if (this.#held === undefined || (always && this.#placing !== placing)) return;
+    if (this.#scrollHead(this.#cramped())) {
+      this.#placing = placing;
+      await this.host.updateComplete;
+      await settled(root.querySelector("[data-draft-pane]") ?? root);
+    } else if (!always) return;
+    for (let frame = 0, still = 0; frame < 60 && still < 3; frame++) {
+      const pane = root.querySelector<HTMLElement>("[data-draft-pane]");
+      if (this.#placing !== placing || this.#held === undefined || pane === null) return;
+      const before = pane.scrollTop;
+      const row = lastDish(root, this.draft());
+      pane.scrollTop = Math.round(before + (row === undefined ? 0 : shownOffset(pane, row)));
+      still = pane.scrollTop === before ? still + 1 : 0;
+      await nextFrame();
+    }
+    if (this.#placing === placing) this.#placing = undefined;
+  }
+
+  /** Whether the rows' room under the top bar and a fixed head cannot hold {@link lastDish}'s row
+   * whole. */
+  #cramped(): boolean {
+    const grid = this.#held;
+    const row = lastDish(this.host.renderRoot, this.draft());
+    const head = grid?.querySelector(".screen-head");
+    const dock = grid?.querySelector("[data-order-dock]");
+    if (!grid || !row || !head || !dock) return false;
+    const height = (element: Element | null) => element?.getBoundingClientRect().height ?? 0;
+    const bar = grid.querySelector(":scope > [data-order-top-bar]");
+    return height(row) > height(grid) - height(bar) - fixedHeight(grid, head) - height(dock);
+  }
+
+  /** Whether the head changed place. */
+  #scrollHead(on: boolean): boolean {
+    if (on === this.#inPane) return false;
+    this.#inPane = on;
+    this.host.requestUpdate();
+    return true;
+  }
+
+  #hold(measure: boolean): void {
+    const { top, bottom } = this.#insets;
+    const grid =
+      this.host.wide && top + bottom > 0
+        ? this.host.renderRoot.querySelector<HTMLElement>(".screen.columns")
+        : null;
+    if (grid === (this.#held ?? null) && !measure) return;
+    this.#release();
+    if (grid === null) return;
+    const box = grid.getBoundingClientRect();
+    grid.style.setProperty("--band-left", `${box.left}px`);
+    grid.style.setProperty("--band-width", `${box.width}px`);
+    grid.style.setProperty("--band-top", `${box.top}px`);
+    grid.toggleAttribute("data-keyboard-band", true);
+    this.#held = grid;
+  }
+
+  #release(): void {
+    const grid = this.#held;
+    this.#held = undefined;
+    if (grid === undefined) return;
+    grid.removeAttribute("data-keyboard-band");
+    for (const name of ["--band-left", "--band-width", "--band-top"])
+      grid.style.removeProperty(name);
+  }
+}
+
+/** The height `head` would have drawn above the pane in `grid`, where its block padding is the
+ * fixed rule's, not the pane's, and the allergy's words are held to two taps' height. The fixed
+ * padding is read from an undrawn head placed in the grid for the moment. */
+function fixedHeight(grid: Element, head: Element): number {
+  const probe = Object.assign(document.createElement("div"), { className: "screen-head" });
+  probe.style.display = "none";
+  grid.append(probe);
+  const padding = (element: Element) => {
+    const style = getComputedStyle(element);
+    return parseFloat(style.paddingBlockStart) + parseFloat(style.paddingBlockEnd);
+  };
+  const whole = head.getBoundingClientRect().height - padding(head) + padding(probe);
+  probe.remove();
+  const words = head.closest("[data-draft-pane]") && head.querySelector(".allergy-summary");
+  if (!words) return whole;
+  const cap = 2 * parseFloat(getComputedStyle(words).getPropertyValue("--wt-tap-min"));
+  return whole - Math.max(0, words.getBoundingClientRect().height - cap);
+}
+
 /** A ticked row's box: its tick is slotted into its basket entry. */
 function rowOf(tick: Element): Element {
   return (tick as HTMLElement).assignedSlot?.closest("[part~=entry]") ?? tick;
@@ -188,9 +400,8 @@ function rowOf(tick: Element): Element {
 export const OPENING_LIMIT_MS = 2000;
 
 /** Where a table opened side by side starts (spec §8; watcher, 2026-11-30): with the New order's
- * heading at the top of the order's rows when every new row fits under it; otherwise on the row of
- * the line added last (the New order draws its rows by course and name, so that row need not be
- * its last), a small space above the dock. With no new rows, under 500 px tall, on the last sent
+ * heading at the top of the order's rows when every new row fits under it; otherwise on
+ * {@link lastDish}'s row, a small space above the dock. With no new rows, under 500 px tall, on the last sent
  * row, so a dish shows. Once, at opening, and not after the person has scrolled the order. A later
  * opening, another order, the screen leaving or the time limit ends an opening, even one still
  * waiting for the order to draw. */
@@ -202,7 +413,7 @@ export class OrderOpeningPlace implements ReactiveController {
   constructor(
     private readonly host: ColumnsHost,
     private readonly draft: () => WorkingOrderStore | null,
-    private readonly short: () => boolean,
+    private readonly short: ShortWindow,
   ) {
     host.addController(this);
   }
@@ -269,34 +480,58 @@ export class OrderOpeningPlace implements ReactiveController {
   /** How far the order must scroll from where it is to start where it should. */
   #offset(pane: HTMLElement): number {
     const root = this.host.renderRoot;
-    const area = pane.getBoundingClientRect();
-    const entries = [...root.querySelectorAll("[data-round-controls] till-basket")].flatMap(
-      (basket) => [...(basket.shadowRoot?.querySelectorAll("[part~=entry]") ?? [])],
-    );
-    const footOf = (row: Element) =>
-      row.getBoundingClientRect().bottom +
-      parseFloat(getComputedStyle(pane).getPropertyValue("--wt-space-2")) -
-      area.bottom;
-    if (entries.length === 0) {
-      if (!this.short()) return 0;
-      const sent = root.querySelector("till-sent-orders")?.shadowRoot?.querySelectorAll("li") ?? [];
-      const rows = [...root.querySelectorAll("[data-sent-orders] li"), ...sent];
-      return rows.length === 0 ? 0 : Math.max(...rows.map(footOf));
-    }
+    const entries = newRows(root);
+    if (entries.length === 0 && !this.short.matches) return 0;
     const heading = root.querySelector(".draft-head");
-    const lowest = Math.max(...entries.map(footOf));
-    if (heading !== null) {
-      const top = heading.getBoundingClientRect().top - area.top;
-      if (lowest - top <= 0) return top;
+    if (entries.length > 0 && heading !== null) {
+      const top = heading.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+      if (Math.max(...entries.map((row) => footOffset(pane, row))) - top <= 0) return top;
     }
-    const store = this.draft();
-    const line = store?.lastAdded ?? store?.lines.at(-1);
-    const index = line === undefined ? -1 : store!.lines.indexOf(line);
-    const newest = entries.find(
-      (entry) => entry.querySelector(`[data-line-detail="${index}"]`) !== null,
-    );
-    return newest === undefined ? 0 : footOf(newest);
+    const row = lastDish(root, this.draft());
+    return row === undefined ? 0 : footOffset(pane, row);
   }
+}
+
+/** The New order's rows, across its baskets. */
+function newRows(root: ParentNode): Element[] {
+  return [...root.querySelectorAll("[data-round-controls] till-basket")].flatMap((basket) => [
+    ...(basket.shadowRoot?.querySelectorAll("[part~=entry]") ?? []),
+  ]);
+}
+
+const gap = (pane: HTMLElement) =>
+  parseFloat(getComputedStyle(pane).getPropertyValue("--wt-space-2"));
+
+/** How far `pane` must scroll for `row`'s foot to sit a small space above the pane's bottom. */
+function footOffset(pane: HTMLElement, row: Element): number {
+  return row.getBoundingClientRect().bottom + gap(pane) - pane.getBoundingClientRect().bottom;
+}
+
+/** As {@link footOffset}, except that where the pane is too short for the row and its space, the
+ * row shows from its top, where its name is, rather than losing its top to keep the space. */
+function shownOffset(pane: HTMLElement, row: Element): number {
+  const box = row.getBoundingClientRect();
+  const area = pane.getBoundingClientRect();
+  return box.height + gap(pane) <= area.height ? footOffset(pane, row) : box.top - area.top;
+}
+
+/** The row of the line the store added or grew last, else of its last line: the New order draws
+ * its rows by course and name, so that row need not be its last. With no new rows, the lowest
+ * sent row. */
+function lastDish(root: ParentNode, store: WorkingOrderStore | null): Element | undefined {
+  const entries = newRows(root);
+  if (entries.length === 0) {
+    const shadow = root.querySelector("till-sent-orders")?.shadowRoot?.querySelectorAll("li");
+    const rows = [...root.querySelectorAll("[data-sent-orders] li"), ...(shadow ?? [])];
+    const bottom = (row: Element) => row.getBoundingClientRect().bottom;
+    return rows.reduce<Element | undefined>(
+      (lowest, row) => (lowest === undefined || bottom(row) > bottom(lowest) ? row : lowest),
+      undefined,
+    );
+  }
+  const line = store?.lastAdded ?? store?.lines.at(-1);
+  const index = line === undefined ? -1 : store!.lines.indexOf(line);
+  return entries.find((entry) => entry.querySelector(`[data-line-detail="${index}"]`) !== null);
 }
 
 const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
@@ -317,7 +552,7 @@ async function settled(root: ParentNode): Promise<void> {
 
 /** The wide order: the menu in one column and the order in another at `--order-column-width`, each
  * scrolling on its own, with the bar above the order, the bill controls at the top (inside the scroll area under
- * 500 px tall) and the dock
+ * 500 px tall or while the keyboard leaves the rows too little room) and the dock
  * under it. The grid fills the
  * box the shell holds the screen in, a till's drill box or a handheld's body, which reach the
  * window's sides and bottom (`shell-edge.ts`), so the order column meets them. `.layout` and
@@ -506,6 +741,16 @@ export const orderColumnStyles = css`
     padding-inline: var(--wt-space-3);
     border-inline-start: 1px solid var(--wt-color-border);
     background: var(--wt-color-surface);
+  }
+
+  /* Held to the band the keyboard leaves, as a full-screen window is. */
+  .screen.columns[data-keyboard-band] {
+    position: fixed;
+    inset-block: max(var(--wt-keyboard-top), var(--band-top)) var(--wt-keyboard-inset);
+    left: var(--band-left);
+    width: var(--band-width);
+    margin: 0;
+    z-index: 1;
   }
 
   /* Windows and panels draw over the screen; they take no row of the grid, and while closed no

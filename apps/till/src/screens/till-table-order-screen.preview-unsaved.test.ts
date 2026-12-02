@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
 import type { WtInput } from "@waitron/ui";
@@ -85,7 +85,10 @@ class LineLeaveApp extends LitElement {
 }
 customElements.define("line-leave-test-app", LineLeaveApp);
 beforeEach(() => setLocale("en"));
-afterEach(cleanupWidgets);
+afterEach(async () => {
+  cleanupWidgets();
+  await page.viewport(414, 896);
+});
 const noteField = '[data-test="line-note"]';
 function unload() {
   const event = new Event("beforeunload", { cancelable: true });
@@ -94,8 +97,8 @@ function unload() {
 }
 const openDraftLine = openRawDraftLine;
 async function mount() {
-  const { el: app, host } = await mountWidget<LineLeaveApp>("line-leave-test-app", {});
-  host.style.width = "1280px";
+  await page.viewport(1280, 896);
+  const { el: app } = await mountWidget<LineLeaveApp>("line-leave-test-app", {});
   const screen = app.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
   await resized(screen);
   await tap(screen, "Beer");

@@ -13,6 +13,9 @@ export interface KeyboardInsets {
 
 const NONE: KeyboardInsets = { top: 0, bottom: 0 };
 
+/** The event {@link watchKeyboardInsets} sends the page's window, carrying the {@link KeyboardInsets}. */
+export const KEYBOARD_EVENT = "wt-keyboard";
+
 /** How much of a full-height page lies above and below the visible area while a device's own
  * keyboard covers it, in whole CSS pixels. A pinch zoom also shrinks the visible area, so a zoom
  * 1% or more away from 1 counts as no keyboard. */
@@ -36,7 +39,8 @@ function setLength(root: HTMLElement, name: string, value: number): void {
 }
 
 /** Keeps `--wt-keyboard-inset` and `--wt-keyboard-top` on `root` in step with the keyboard, for a
- * browser that leaves the page full height under it. */
+ * browser that leaves the page full height under it, and tells `root`'s window with a
+ * {@link KEYBOARD_EVENT} when the keyboard comes, goes or changes height. */
 export function watchKeyboardInsets(win: KeyboardWindow, root: HTMLElement): () => void {
   const viewport = win.visualViewport;
   if (!viewport) return () => {};
@@ -53,6 +57,9 @@ export function watchKeyboardInsets(win: KeyboardWindow, root: HTMLElement): () 
     setLength(root, "--wt-keyboard-top", insets.top);
     // A pan keeps the band's height, and scrolling then would undo the person's pan.
     if (!resized) return;
+    root.ownerDocument.defaultView?.dispatchEvent(
+      new CustomEvent<KeyboardInsets>(KEYBOARD_EVENT, { detail: { ...insets } }),
+    );
     if (frame === undefined) opening = wasDown;
     else cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => {
@@ -61,11 +68,15 @@ export function watchKeyboardInsets(win: KeyboardWindow, root: HTMLElement): () 
       if (field === undefined) return;
       // A window that shrinks to the new band can leave the field being typed in hidden below its
       // scrolled body.
-      if (inOpenSurface(field)) field.scrollIntoView({ block: "nearest" });
+      if (drawnInside(field, ":popover-open, dialog:modal"))
+        field.scrollIntoView({ block: "nearest" });
       // A page field goes to the top of the band as the keyboard opens, so what lies beneath it
       // shows too; later, that would undo the person's scrolling.
       else if (opening && current.top + current.bottom > 0)
         field.scrollIntoView({ block: "start" });
+      // A box held to the band moves with it, so its field is kept in view within its own scroller.
+      else if (drawnInside(field, "[data-keyboard-band]"))
+        field.scrollIntoView({ block: "nearest" });
     });
   };
   update();
@@ -78,10 +89,10 @@ export function watchKeyboardInsets(win: KeyboardWindow, root: HTMLElement): () 
   };
 }
 
-/** Whether `node` is drawn inside an open modal dialog or popover. */
-function inOpenSurface(node: Node): boolean {
+/** Whether `node` is drawn inside an element matching `selector`, across shadow roots and slots. */
+function drawnInside(node: Node, selector: string): boolean {
   for (let at: Node | null = node; at; at = renderedParent(at))
-    if (at instanceof Element && at.matches(":popover-open, dialog:modal")) return true;
+    if (at instanceof Element && at.matches(selector)) return true;
   return false;
 }
 

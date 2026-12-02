@@ -38,6 +38,7 @@ import type { DocumentMember, DocumentTile } from "@waitron/shared";
 import "./modifier-picker.js";
 import "./tender-pay.js";
 import type { ModifierConfirmDetail } from "./modifier-picker.js";
+import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import type { LineSelection, WorkingOrderStore } from "../state/working-order.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -86,6 +87,7 @@ export class TillMenuBrowser extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener("resize", this.#placeOrderPanels);
     this.#gestures = new Gestures(this, {
       holdStart: (at) => {
         if (at.target === this.#pressedTarget) this.#suppressClick = true;
@@ -101,6 +103,7 @@ export class TillMenuBrowser extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    window.removeEventListener("resize", this.#placeOrderPanels);
     this.#gestures?.disconnect();
     this.#pressedProduct = undefined;
     this.infoProduct = undefined;
@@ -268,6 +271,14 @@ export class TillMenuBrowser extends LitElement {
 
   /** Uses the shared amount keypad when this screen takes payment elsewhere. */
   @property({ type: Boolean }) weighs = false;
+  @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
+
+  readonly #placeOrderPanels = () => {
+    const dish = this.renderRoot.querySelector("till-modifier-picker");
+    if (dish === null) return;
+    const insets = this.readOrderSheetInsets?.();
+    if (insets) dish.orderSheetInsets = insets;
+  };
 
   #waitingForMenu(): boolean {
     return this.hasMenuBox && this.menu === undefined;
@@ -290,6 +301,11 @@ export class TillMenuBrowser extends LitElement {
   /** Draws {@link customItemTile} last on Home; a tap emits `custom-item-open`. */
   @property({ type: Boolean }) customItem = false;
   @state() private setMenuFolder?: { id?: string; held: boolean };
+
+  /** Which menu, section and set menu are open; the search is not part of it. */
+  get shownAt(): string {
+    return JSON.stringify([this.menu?.id, this.path, this.setMenuFolder ?? null]);
+  }
 
   #indexed?: { menu: TillZoneMenu; products: TillProduct[]; index: MenuIndex };
 
@@ -965,6 +981,7 @@ export class TillMenuBrowser extends LitElement {
               .store=${this.store}
               .products=${this.unfilteredServedProducts ?? this.servedProducts}
               .filters=${this.filters}
+              .readOrderSheetInsets=${this.readOrderSheetInsets}
             ></till-tender-pay>`
           : nothing
       }
@@ -974,6 +991,7 @@ export class TillMenuBrowser extends LitElement {
               .product=${this.pickerProduct}
               .filters=${this.filters}
               .setMenuDish=${this.#pickerSetMenu !== undefined}
+              .orderSheetInsets=${this.readOrderSheetInsets?.()}
               @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) =>
                 this.#onModifierConfirm(event.detail)}
               @wt-modifier-cancel=${() => {
