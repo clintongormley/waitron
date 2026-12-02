@@ -415,6 +415,7 @@ describe("A773 pass screen: app", () => {
 
     change("change", '[{"type":"ticket_items"}]');
     await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(3));
+    expect(counts.mock.calls[2]![0].signal?.aborted).toBe(false);
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(counts.mock.calls[2]![0].signal?.aborted).toBe(true));
     await userEvent.click(trigger()!);
