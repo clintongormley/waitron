@@ -7,7 +7,7 @@ import { routableServers, servingPrimaryNodeId } from "@waitron/membership";
 import { readPairLink, readPinnedPrimaryKey } from "@waitron/node-db";
 import { codeOf } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
-import { SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
+import { isLocked, SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
 import {
   createS3ObjectStore,
   followGeneration,
@@ -257,7 +257,12 @@ export function startSpareFollow(deps: SpareFollowDeps) {
         const { key } = await context();
         if (!binding?.startsWith(`${key}:`)) return undefined;
         // The normal read-only SQLite connection takes the locks the follower respects.
-        return diskKeyIdInCopy(outPath);
+        try {
+          return await diskKeyIdInCopy(outPath);
+        } catch (error) {
+          if (!isLocked(error)) throw error;
+          return undefined;
+        }
       }),
     async facts(): Promise<SpareFollowFacts | null> {
       const { link, stream, cached } = await reading();

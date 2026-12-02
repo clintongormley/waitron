@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { sql } from "drizzle-orm";
 import { SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   deletePairLinkTx,
@@ -162,6 +163,14 @@ describe("spare following", () => {
     await vi.waitFor(() => expect(running!.progress()).toEqual(progress));
     expect(follow.mock.calls[0]![0].outPath).toBe(join(dir, SPARE_FOLLOW_DIR, VENUE_FILE));
     await mintMasterKey(suite.db);
+    await expect(running.readDiskKeyId()).resolves.toBe(diskKeyId(copiedKey));
+    const writer = new DatabaseSync(join(dir, SPARE_FOLLOW_DIR, VENUE_FILE));
+    try {
+      writer.exec("begin exclusive");
+      await expect(running.readDiskKeyId()).resolves.toBeUndefined();
+    } finally {
+      writer.close();
+    }
     await expect(running.readDiskKeyId()).resolves.toBe(diskKeyId(copiedKey));
     observation = "unknown";
     await vi.waitFor(() => expect(running!.progress()?.state).toBe("unknown"));

@@ -256,6 +256,19 @@ function events(event: string): { level: string; peerNodeId?: string; reason?: s
 }
 
 describe("runSpareSettings", () => {
+  it("sends backup settings but withholds the disk root from a plain HTTP spare", async () => {
+    const master = makeMasterKey();
+    await mintMasterKey(mainBox.db, { bytes: master });
+    await mintMasterKey(spareBox.db, { bytes: master });
+    await saveDiskRoot(mainDir, master);
+    const contact = "http://127.0.0.1:8080";
+    await holdMainChart(contact);
+    await link("streaming");
+    await start();
+    expect(await digestIn(spareDir)).toBe(await digestIn(mainDir));
+    expect(requests).toEqual([`${contact}/api/node/backup-settings`]);
+  });
+
   it("delivers the rotated disk root after the reconnecting spare reads the new key", async () => {
     const previous = makeMasterKey();
     await mintMasterKey(mainBox.db, { bytes: previous });
