@@ -4,8 +4,15 @@ import { cleanupWidgets, measured, mountWidget, textRects } from "./test-helpers
 import { courses, daily } from "../../test/set-menu-widgets.js";
 
 import { TillSetMenuFolder } from "./set-menu-folder.js";
+import { setMenuChoice } from "./set-menu-filter.js";
+import type { MenuFilters } from "../menu-filter.js";
 
 afterEach(cleanupWidgets);
+
+const filtered =
+  (filters: MenuFilters): TillSetMenuFolder["choiceOf"] =>
+  (pick) =>
+    setMenuChoice(pick, filters);
 
 async function mount() {
   return mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
@@ -88,7 +95,7 @@ it("greys a choice the menu filter rules out and keeps one it allows", async () 
     copy: { ...daily, offers: [{ ...soup!, dietaryDeclarations: ["vegetarian"] }, sirloin!] },
     versionId: "lunch",
     courseNames: courses,
-    filters: { diets: ["no-meat"], exclude: {} },
+    choiceOf: filtered({ diets: ["no-meat"], exclude: {} }),
   });
   expect(shownChoices(el)).toEqual([
     ["Soup Included", false],
@@ -108,7 +115,7 @@ it("greys a choice holding an allergen the filter hides", async () => {
     },
     versionId: "lunch",
     courseNames: courses,
-    filters: { diets: [], exclude: { milk: "all" } },
+    choiceOf: filtered({ diets: [], exclude: { milk: "all" } }),
   });
   expect(shownChoices(el)).toEqual([
     ["Soup Included · Nothing matches the filter", true],
@@ -127,7 +134,7 @@ it("wraps a greyed choice on a phone as one sentence, its notice after the name"
       copy: { ...daily, offers: [roast] },
       versionId: "lunch",
       courseNames: courses,
-      filters: { diets: ["no-meat"], exclude: {} },
+      choiceOf: filtered({ diets: ["no-meat"], exclude: {} }),
     });
     await measured();
     const button = el.shadowRoot!.querySelector("wt-button")!;
@@ -174,7 +181,7 @@ it("shows a choice whose only variant the filter leaves is sold out as sold out"
     copy: { ...daily, offers: [wine("Wine", false), wine("Cava", true)] },
     versionId: "lunch",
     courseNames: courses,
-    filters: { diets: [], exclude: { milk: "all" } },
+    choiceOf: filtered({ diets: [], exclude: { milk: "all" } }),
   });
   expect(shownChoices(el)).toEqual([
     ["Wine +€3.00 · Sold out", true],

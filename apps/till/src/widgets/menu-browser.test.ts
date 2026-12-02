@@ -720,8 +720,9 @@ describe("set-menu folders", () => {
       offer = none,
       onBill = false,
       filters: TillMenuBrowser["filters"] = { diets: [], exclude: {} },
+      others: (typeof daily.offers)[number][] = [],
     ) {
-      const copy = { ...daily, offers: [offer] };
+      const copy = { ...daily, offers: [offer, ...others] };
       const withDaily = { ...setMenuBill, copies: [setMenuCopyOf(copy, "lunch")], dishes: [] };
       withDaily.setMenus = withDaily.setMenus.filter(({ copyId }) => copyId === daily.key);
       const mounted = await mount({
@@ -750,14 +751,65 @@ describe("set-menu folders", () => {
       expect(store.lines[0]!.product.allergens).toEqual({ milk: {} });
     });
 
-    it("adds nothing when the bill's own copy declares an allergen the filter excludes", async () => {
-      const { el, store, tapDish } = await mountCorrectedFolder(none, false, {
-        diets: [],
-        exclude: { milk: "all" },
-      });
+    const noMilk = { diets: [], exclude: { milk: "all" } } as const;
+    async function openDaily(el: TillMenuBrowser) {
+      await tap(el, entry(el, "structure", daily.name));
+      const folder = root(el).querySelector("till-set-menu-folder")!;
+      await folder.updateComplete;
+      const choices = Array.from(folder.shadowRoot!.querySelectorAll<Button>("wt-button"), (b) => [
+        b.textContent!.replace(/\s+/g, " ").trim(),
+        b.disabled,
+      ]);
+      const pick = (offer: (typeof daily.offers)[number]) =>
+        folder.dispatchEvent(
+          new CustomEvent("pick-set-menu-dish", {
+            detail: { setMenuId: daily.menuId, versionId: "lunch", offer },
+            bubbles: true,
+            composed: true,
+          }),
+        );
+      return { choices, pick };
+    }
+
+    it("greys a dish the bill's own copy gives an excluded allergen, and a tap adds nothing", async () => {
+      const { el, store } = await mountCorrectedFolder(none, false, noMilk);
       el.ownSetMenuOffer = corrected();
-      await tapDish();
+      const { choices, pick } = await openDaily(el);
+      expect(choices).toEqual([
+        [`Sirloin +${formatMoney("5.00", currentLocale())} · Nothing matches the filter`, true],
+      ]);
+      pick(none);
+      await el.updateComplete;
       expect(store.lines).toEqual([]);
+    });
+
+    it("redraws a choice when the same lookup answers with a corrected copy", async () => {
+      let own = none;
+      const { el } = await mountCorrectedFolder(none, false, noMilk);
+      el.ownSetMenuOffer = (line) => (line.setMenuId === daily.menuId ? own : undefined);
+      const { choices } = await openDaily(el);
+      expect(choices).toEqual([[`Sirloin +${formatMoney("5.00", currentLocale())}`, false]]);
+      own = declared({ milk: {} });
+      el.requestUpdate();
+      await el.updateComplete;
+      const folder = root(el).querySelector("till-set-menu-folder")!;
+      await folder.updateComplete;
+      expect(folder.shadowRoot!.querySelector<Button>("wt-button")!.disabled).toBe(true);
+    });
+
+    it("keeps live, and adds, a dish whose excluded allergen the bill's own copy drops", async () => {
+      const bass = { ...declared({}), id: "sea-bass", name: "Sea bass" };
+      const milky = declared({ milk: {} });
+      const { el, store } = await mountCorrectedFolder(milky, false, noMilk, [bass]);
+      el.ownSetMenuOffer = corrected(none);
+      const { choices, pick } = await openDaily(el);
+      expect(choices).toEqual([
+        [`Sirloin +${formatMoney("5.00", currentLocale())}`, false],
+        [`Sea bass +${formatMoney("5.00", currentLocale())}`, false],
+      ]);
+      pick(milky);
+      await el.updateComplete;
+      expect(store.lines).toMatchObject([{ product: { allergens: {} }, setMenuId: daily.menuId }]);
     });
 
     it("adds a folder dish one at a time, under the folder's price", async () => {

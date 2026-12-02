@@ -2,8 +2,15 @@ import { afterEach, expect, it } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { courses, daily } from "../../test/set-menu-widgets.js";
 import { TillSetMenuFolder } from "./set-menu-folder.js";
+import { setMenuChoice } from "./set-menu-filter.js";
+import type { MenuFilters } from "../menu-filter.js";
 
 afterEach(cleanupWidgets);
+
+const filtered =
+  (filters: MenuFilters): TillSetMenuFolder["choiceOf"] =>
+  (pick) =>
+    setMenuChoice(pick, filters);
 
 it.each(["light", "dark"] as const)("the set-menu folder is accessible in %s", async (theme) => {
   const { el, host } = await mountWidget<TillSetMenuFolder>(
@@ -26,7 +33,7 @@ it.each(["light", "dark"] as const)(
         copy: { ...daily, offers: [{ ...soup!, allergens: { milk: {} } }, ...rest] },
         versionId: "lunch",
         courseNames: courses,
-        filters: { diets: [], exclude: { milk: "all" } },
+        choiceOf: filtered({ diets: [], exclude: { milk: "all" } }),
       },
       theme,
     );

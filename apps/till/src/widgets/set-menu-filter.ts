@@ -5,8 +5,9 @@ import {
   visibleProducts,
   type MenuFilters,
 } from "../menu-filter.js";
-import type { TillProduct } from "../api/menu-api.js";
-import type { OrderingCopy } from "../state/set-menus.js";
+import { menuOfferToTillProduct, type TillProduct } from "../api/menu-api.js";
+import { refreshProductDeclarations } from "../state/menu-refresh.js";
+import { setMenuLineOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
 import type { PickSetMenuDishDetail } from "./set-menu-folder.js";
 import { hasSomethingToSell, setMenuProduct } from "./product-pick.js";
 
@@ -35,12 +36,25 @@ export function filteredDish(product: TillProduct, filters: MenuFilters): TillPr
   return visibleProducts([product], "", filters)[0];
 }
 
-/** The choice as the folder's copy declares it, through {@link filteredDish}. */
-export function filteredSetMenuChoice(
+/** `product` with the declarations its own set menu holds for it now, which a menu correction can
+ * change after the folder's copy was drawn. */
+export function withOwnDeclarations(
+  product: TillProduct,
+  setMenuId: string,
+  own: OwnSetMenuOffers | undefined,
+): TillProduct {
+  const offer = own?.(setMenuLineOf({ product, setMenuId }));
+  return refreshProductDeclarations(product, offer && menuOfferToTillProduct(offer));
+}
+
+/** The dish a tap on the choice adds, through {@link filteredDish}: its button is drawn from the
+ * same answer, so a choice never looks live yet adds nothing. */
+export function setMenuChoice(
   pick: PickSetMenuDishDetail,
   filters: MenuFilters,
+  own?: OwnSetMenuOffers,
 ): TillProduct | undefined {
-  return filteredDish(setMenuProduct(pick), filters);
+  return filteredDish(withOwnDeclarations(setMenuProduct(pick), pick.setMenuId, own), filters);
 }
 
 export function setMenuChoiceState(choice: TillProduct | undefined): SetMenuChoiceState {
@@ -52,9 +66,8 @@ export function setMenuChoiceState(choice: TillProduct | undefined): SetMenuChoi
 export function setMenuAllowed({ copy, versionId }: OrderingCopy, filters: MenuFilters): boolean {
   if (activeFilterCount(filters) === 0) return true;
   const pickable = (offer: ServedSetMenuOffer, under: MenuFilters) =>
-    setMenuChoiceState(
-      filteredSetMenuChoice({ setMenuId: copy.menuId, versionId, offer }, under),
-    ) === "pickable";
+    setMenuChoiceState(setMenuChoice({ setMenuId: copy.menuId, versionId, offer }, under)) ===
+    "pickable";
   return setMenuCourseOffers(copy).every(
     (offers) =>
       !offers.some((offer) => pickable(offer, EMPTY_MENU_FILTERS)) ||

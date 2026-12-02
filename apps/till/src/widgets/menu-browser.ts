@@ -38,16 +38,16 @@ import type { DocumentMember, DocumentTile } from "@waitron/shared";
 import "./modifier-picker.js";
 import "./tender-pay.js";
 import type { ModifierConfirmDetail } from "./modifier-picker.js";
-import { menuOfferToTillProduct, type TillProduct, type TillZoneMenu } from "../api/menu-api.js";
+import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import type { LineSelection, WorkingOrderStore } from "../state/working-order.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { descriptionFor } from "./dish-format.js";
 import { helpBadge } from "./help-badge.js";
 import { productName, soldByTheUnit } from "./product-name.js";
-import { hasSomethingToSell, pickProduct, setMenuProduct } from "./product-pick.js";
-import { setMenuLineOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
-import { filteredDish, memoAllowedSetMenus } from "./set-menu-filter.js";
+import { hasSomethingToSell, pickProduct } from "./product-pick.js";
+import type { OrderingCopy, OwnSetMenuOffers } from "../state/set-menus.js";
+import { memoAllowedSetMenus, setMenuChoice, withOwnDeclarations } from "./set-menu-filter.js";
 import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
 import {
   customItemTile,
@@ -378,9 +378,10 @@ export class TillMenuBrowser extends LitElement {
         this.setMenuFolder = undefined;
     }
     if (this.pickerProduct && this.#pickerSetMenu !== undefined)
-      this.pickerProduct = this.#withOwnDeclarations(
+      this.pickerProduct = withOwnDeclarations(
         this.pickerProduct,
         this.#pickerSetMenu.setMenuId,
+        this.ownSetMenuOffer,
       );
     if (this.#waitingForMenu()) {
       this.#pendingSection = undefined;
@@ -512,19 +513,11 @@ export class TillMenuBrowser extends LitElement {
     this.notFound = false;
   }
 
-  #withOwnDeclarations(product: TillProduct, setMenuId: string): TillProduct {
-    const own = this.ownSetMenuOffer?.(setMenuLineOf({ product, setMenuId }));
-    return refreshProductDeclarations(product, own && menuOfferToTillProduct(own));
-  }
-
   #pickSetMenu(pick: PickSetMenuDishDetail, confirmed?: ModifierConfirmDetail): void {
     const product =
       confirmed === undefined
-        ? filteredDish(
-            this.#withOwnDeclarations(setMenuProduct(pick), pick.setMenuId),
-            this.filters,
-          )
-        : this.#withOwnDeclarations(confirmed.product, pick.setMenuId);
+        ? setMenuChoice(pick, this.filters, this.ownSetMenuOffer)
+        : withOwnDeclarations(confirmed.product, pick.setMenuId, this.ownSetMenuOffer);
     if (product === undefined) return;
     if (!hasSomethingToSell(product) || this.store.editsLocked) return;
     if (confirmed === undefined && needsModifierPicker(product)) {
@@ -810,6 +803,9 @@ export class TillMenuBrowser extends LitElement {
   }
 
   #setMenuView(row: OrderingCopy | undefined): TemplateResult {
+    // New at each render: the till's ownSetMenuOffer keeps its identity while its answers change.
+    const choiceOf = (pick: PickSetMenuDishDetail) =>
+      setMenuChoice(pick, this.filters, this.ownSetMenuOffer);
     return html`<section data-region="section">
       <nav class="set-menu-back" aria-label=${t("menu.breadcrumb")}>
         <wt-button
@@ -829,7 +825,7 @@ export class TillMenuBrowser extends LitElement {
               .versionId=${row.versionId}
               .courseNames=${this.setMenuCourses}
               .busy=${this.store.editsLocked}
-              .filters=${this.filters}
+              .choiceOf=${choiceOf}
               @pick-set-menu-dish=${(event: CustomEvent<PickSetMenuDishDetail>) => this.#pickSetMenu(event.detail)}
             ></till-set-menu-folder>`
       }
