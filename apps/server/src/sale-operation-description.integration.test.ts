@@ -289,6 +289,7 @@ it("a department with no description files the fiscal seat's default for the sal
     venue.operatorId,
   );
   expect(records(id)).toEqual([{ description: "Seat default" }]);
+  await authored("Department wording added later");
   const session = await withTransaction(venue.db, (tx) =>
     loginWithPin(tx, { deviceId: venue.deviceId, personId: venue.adminId, pin: "1234" }),
   );
