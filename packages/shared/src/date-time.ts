@@ -69,8 +69,8 @@ export function formatRecentMinute(
 }
 
 function calendarDay(day: string): Date {
-  // ISO dates without a time name the same day everywhere when read and formatted in UTC.
-  return new Date(day);
+  // Use UTC for both reading and formatting a calendar date.
+  return new Date(`${day}T00:00:00.000Z`);
 }
 
 export function formatBusinessDate(day: string, locale: string): string {
