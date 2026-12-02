@@ -3128,7 +3128,7 @@ export class TillApp extends LitElement {
   }
 
   #kitchenBackKey(counterKey: "station.back" | "expo.back") {
-    const destination = this.drill?.fromFloorChooser ? "floor" : this.#homeScreen();
+    const destination = this.drill?.fromFloorChooser ? this.#activeTab() : this.#homeScreen();
     if (destination === "counter") return counterKey;
     return destination === "floor" ? "action.back_to_floor" : "action.back";
   }
@@ -5210,12 +5210,6 @@ export class TillApp extends LitElement {
 
   /** Write the address only once the open completes so failed opens leave no history entry. */
   #showOrderScreen(openingTableId?: string): void {
-    if (
-      this.activeTabKey === "floor" &&
-      this.floorAllZones &&
-      this.shadowRoot?.querySelector("till-shell")?.isNarrowFloor === false
-    )
-      this.floorAllZones = false;
     this.#openedFrom = this.activeTabKey;
     const orderTabKey = this.#tableOrderTabKey();
     if (orderTabKey !== undefined) {
@@ -23529,16 +23523,10 @@ export class TillApp extends LitElement {
               : this.zones.filter((zone) => navigation.floorZoneIds.includes(zone.id))
         }
         .selectedZoneId=${
-          // After a table, the move onto the Floor wrote its zone into the address,
-          // so the Floor reads the address, and a remount keeps a zone tapped since.
-          this.formFactor !== "till"
-            ? this.#floorReturnZone() === undefined &&
-              navigation?.floorZoneIds.includes(navigation.startingZoneId ?? "")
-              ? (navigation.startingZoneId ?? undefined)
-              : undefined
-            : navigation?.floorZoneIds.includes(this.deviceZoneSelection?.startingZoneId ?? "")
-              ? (this.deviceZoneSelection?.startingZoneId ?? undefined)
-              : undefined
+          this.#floorReturnZone() === undefined &&
+          navigation?.floorZoneIds.includes(navigation.startingZoneId ?? "")
+            ? (navigation.startingZoneId ?? undefined)
+            : undefined
         }
         .tables=${signingIn ? [] : this.tables}
         .tablesReadAt=${this.tablesReadAt}
@@ -24947,11 +24935,18 @@ export class TillApp extends LitElement {
                           .showFloor=${openingScreen === "floor" || this.formFactor !== "till" || (navigation?.floorZoneIds.length ?? 0) > 0}
                           .testingKitchen=${this.#testingKitchen()}
                           .counterFloorContext=${
-                            this.#handheld() && this.activeTabKey === "counter"
+                            !signingIn && this.activeTabKey === "counter"
                               ? {
-                                  zones: this.zones.filter(({ id }) =>
-                                    navigation?.floorZoneIds.includes(id),
-                                  ),
+                                  zones: (this.deviceZoneSelection?.zones ?? [])
+                                    .filter(({ id }) => navigation?.floorZoneIds.includes(id))
+                                    .map(({ id, name }, displayOrder) => ({
+                                      id,
+                                      name,
+                                      displayOrder,
+                                      closed: this.zones.some(
+                                        (zone) => zone.id === id && zone.closed,
+                                      ),
+                                    })),
                                   tables: this.tables,
                                   ready: counterReadyZones(counters, this.counterWaiting),
                                 }

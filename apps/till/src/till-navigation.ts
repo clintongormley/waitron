@@ -92,16 +92,16 @@ export class TillNavigation {
     const activeTab = screen.resolveScreen(key ?? null);
     screen.setActiveTab(activeTab);
     const handheld = screen.handheld();
-    if (handheld && from === "floor" && activeTab === "counter" && !retainDestination) {
+    if (from === "floor" && activeTab === "counter" && !retainDestination) {
       screen.rememberFloorZone(this.read("till-zone"));
     }
     if (from === "floor" && activeTab !== "floor" && !(handheld && activeTab === "counter"))
       screen.stopFirstFloorRead();
     let zone: string | null | undefined;
-    if (handheld && activeTab === "counter") {
+    if (activeTab === "counter" && (handheld || !retainDestination)) {
       zone = screen.counterZone();
     } else if (activeTab === "floor") {
-      if (handheld && this.read("till-tab") === "counter") {
+      if (this.read("till-tab") === "counter") {
         zone = screen.floorReturnZone() ?? null;
       } else if (
         from !== "floor" &&
@@ -294,14 +294,16 @@ export class TillNavigation {
       else this.screen.replaceInvalidTable();
       return;
     }
-    if (this.screen.handheld() && this.read("till-tab") === "counter") {
+    if (this.read("till-tab") === "counter") {
       const zone = this.read("till-zone");
       if (zone !== null && this.screen.canOpenCounterZone(zone)) {
         this.screen.restoreCounterZone(zone);
         return;
       }
-      this.screen.restoreTab("floor", false);
-      return;
+      if (this.screen.handheld()) {
+        this.screen.restoreTab("floor", false);
+        return;
+      }
     }
     const key = this.requestedTab();
     if (key !== undefined) this.screen.restoreTab(key, key === "counter");

@@ -615,8 +615,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Send these now.
   The Floor map fills its space, fits the whole room, and pages between table zones with a swipe
   or Left and Right. The wide All zones overview is still open.
-  The wide floor bar, order, menu,
-  table-move and bill action panels, and Send and move allergy prompts remain.
+  Floor and Counter share the bottom navigation. The wide All zones grid, Counter To do, order,
+  menu, table-move and bill action panels, and Send and move allergy prompts remain.
   The presented whole payment follows Table Pay.
   Table and Counter Pay show the
   checked amount and receipt questions, start the reader from **Charge**, record a separate-machine

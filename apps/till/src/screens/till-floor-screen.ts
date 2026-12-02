@@ -944,6 +944,11 @@ export class TillFloorScreen extends LitElement {
   }
 
   @property({ attribute: false }) useFloorFooter = false;
+  @property({ attribute: false }) wideFloor = false;
+
+  get #compactFloor(): boolean {
+    return this.useFloorFooter && !this.wideFloor;
+  }
   @property({ type: Boolean }) allZones = false;
   @property({ attribute: false }) setAllZones?: (all: boolean) => void;
   @property({ attribute: false }) counterReady: readonly CounterReadyZone[] = [];
@@ -1110,7 +1115,7 @@ export class TillFloorScreen extends LitElement {
     event.stopPropagation();
     const tableId = (event as CustomEvent<{ tableId: string }>).detail.tableId;
     const opener = (event.currentTarget as WtFloorMap).tableOpener(tableId);
-    this.#showDetails(tableId, () => opener?.focus({ preventScroll: true }), this.useFloorFooter);
+    this.#showDetails(tableId, () => opener?.focus({ preventScroll: true }), this.#compactFloor);
   }
 
   #showDetails(tableId: string, restoreFocus: () => void, draft: boolean): void {
@@ -1330,7 +1335,7 @@ export class TillFloorScreen extends LitElement {
     const { tableId } = (event as CustomEvent<{ tableId: string }>).detail;
     const found = this.tables.find((table) => table.id === tableId);
     if (found !== undefined)
-      this.#openTable(found, null, undefined, this.useFloorFooter ? { draft: true } : undefined);
+      this.#openTable(found, null, undefined, this.#compactFloor ? { draft: true } : undefined);
   }
 
   #previewDrop(api: TillApi, action: DropAction): PendingDrop {
@@ -2351,7 +2356,7 @@ export class TillFloorScreen extends LitElement {
           )
         : nothing;
     const jobs =
-      this.useFloorFooter &&
+      (this.#compactFloor || this.#showAllZones) &&
       view === "list" &&
       firstRead === undefined &&
       empty === nothing &&
@@ -2440,7 +2445,7 @@ export class TillFloorScreen extends LitElement {
             ? nothing
             : floorStationSummary(
                 this.tables,
-                this.canOpenStation && !this.useFloorFooter
+                this.canOpenStation && !this.#compactFloor
                   ? (id) => this.#emit("show-station", { stationId: id })
                   : undefined,
               )
@@ -2458,7 +2463,7 @@ export class TillFloorScreen extends LitElement {
                       aria-hidden="true"
                       .placeholders=${shapes}
                       .fitKey=${knownZone!.id}
-                      .compact=${this.useFloorFooter}
+                      .compact=${this.#compactFloor}
                     ></wt-floor-map>`
                   : undefined,
               )
@@ -2525,7 +2530,7 @@ export class TillFloorScreen extends LitElement {
           data-floor-map
           .tables=${onMap}
           .fitKey=${activeKey ?? ""}
-          .compact=${this.useFloorFooter}
+          .compact=${this.#compactFloor}
           .copy=${this.#floorMapCopy()}
           .reducedMotion=${this.reducedMotion}
           .canDrag=${this.canChangeToday}
@@ -2561,8 +2566,8 @@ export class TillFloorScreen extends LitElement {
       class="tray-item"
       data-tray-table=${table.id}
       data-floor-table=${table.id}
-      ?data-floor-draft=${this.useFloorFooter}
-      @click=${() => this.#openTable(table, null, undefined, this.useFloorFooter ? { draft: true } : undefined)}
+      ?data-floor-draft=${this.#compactFloor}
+      @click=${() => this.#openTable(table, null, undefined, this.#compactFloor ? { draft: true } : undefined)}
     >
       <wt-table-token
         .table=${this.#toFloorTable(table)}

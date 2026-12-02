@@ -347,9 +347,8 @@ describe("the POS presentation", () => {
       await toCounter(el);
       await vi.waitFor(() => expect(counter(el)).not.toBeNull());
       expect(shell(el)!.formFactor).toBe(expected);
-      expect(Boolean(shell(el)!.shadowRoot!.querySelector(".till-strip"))).toBe(
-        expected === "till",
-      );
+      expect(shell(el)!.shadowRoot!.querySelector("[data-floor-bar]")).not.toBeNull();
+      expect(shell(el)!.shadowRoot!.querySelector("[data-view-toggle]")).toBeNull();
     },
   );
 });
@@ -3504,6 +3503,7 @@ describe("till-app fits the page it is given", () => {
     await more.updateComplete;
     expectChooserOnPage(more.shadowRoot!.querySelector("button")!.getBoundingClientRect(), pageBox);
     await userEvent.click(more.shadowRoot!.querySelector("button")!);
+    await userEvent.click(more.querySelector<HTMLElement>('[data-floor-layer-link="phone"]')!);
     const edges = edgesOf(el, shell(el)!);
     expect(edges.app).toBe(pageBottom);
     expect(edges.screen).toBe(pageBottom);
@@ -5327,7 +5327,7 @@ describe("department transfers across operator lifetimes", () => {
   for (const locale of ["en-GB", "es-ES"]) {
     for (const theme of ["light", "dark"]) {
       for (const width of [1024, 1280]) {
-        it(`keeps the counter's top bar to one row, its More icon drawn: ${locale}, ${theme}, ${width}`, async () => {
+        it(`keeps the Counter bar to one row and draws its More icon: ${locale}, ${theme}, ${width}`, async () => {
           const desk = transfers();
           await page.viewport(width, 800);
           try {
@@ -5347,13 +5347,9 @@ describe("department transfers across operator lifetimes", () => {
             await frame();
             await frame();
             const root = shell(el)!.shadowRoot!;
-            const header = root.querySelector("header")!;
-            const box = header.getBoundingClientRect();
-            const parts = [
-              ...header.querySelectorAll<HTMLElement>(
-                ":scope > .brand, :scope > .tabs, :scope > .session > *",
-              ),
-            ]
+            const bar = root.querySelector("[data-floor-bar]")!;
+            const box = bar.getBoundingClientRect();
+            const parts = [...bar.children]
               .map((part) => part.getBoundingClientRect())
               .filter((r) => r.width > 0 && r.height > 0);
             const centres = parts.map((r) => r.top + r.height / 2);
@@ -5367,7 +5363,7 @@ describe("department transfers across operator lifetimes", () => {
             const menu = root.querySelector<HTMLElement>('[data-test="more-menu"]')!;
             expect(menu.getAttribute("icon")).toBe("hamburger");
             const path = menu
-              .shadowRoot!.querySelector("wt-icon")!
+              .querySelector('wt-icon[slot="trigger"]')!
               .shadowRoot!.querySelector("svg path");
             expect(path?.getAttribute("d")).toBe(
               "M2 3.5H14V4.8H2ZM2 7.35H14V8.65H2ZM2 11.2H14V12.5H2Z",
@@ -6899,13 +6895,18 @@ it.each([["till", "floor", "till-floor-screen"]] as const)(
     });
     await toCounter(el);
     const fixedShell = el.shadowRoot!.querySelector("till-shell")!;
-    const buttons = fixedShell.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tab");
-    expect(buttons).toHaveLength(2);
-    await userEvent.click(buttons[1]!);
+    const chooser = fixedShell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "[data-floor-zone-chooser]",
+    )!;
+    await chooser.updateComplete;
+    await userEvent.click(chooser.shadowRoot!.querySelector("button")!);
+    const rooms = chooser.querySelectorAll<HTMLButtonElement>("[data-floor-zone]");
+    expect(rooms).toHaveLength(1);
+    await userEvent.click(rooms[0]!);
     await flush(el);
     const screen = el.shadowRoot!.querySelector(tag);
     expect(screen).not.toBeNull();
-    expect(location.pathname).toBe(`/pos/tabs/${destination}`);
+    expect(location.pathname).toBe(`/pos/tabs/${destination}/zone/look-zone`);
   },
 );
 
@@ -7659,7 +7660,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
               expect(screen!.shadowRoot!.querySelector("[data-order-top-bar]")).not.toBeNull();
             } else if (view.formFactor === "kds") {
               expect(shellRoot.querySelector("header")).toBeNull();
-            } else if ((width < 800 || "smallScreen" in view) && view.name.endsWith("-floor")) {
+            } else {
               const chooser = await vi.waitFor(() => {
                 const control = shellRoot.querySelector(
                   "[data-floor-bar] [data-floor-zone-chooser]",
@@ -7669,10 +7670,8 @@ for (const locale of ["en-GB", "es-ES"] as const)
               });
               expect(shellRoot.querySelectorAll(".tab")).toHaveLength(0);
               expect(chooser.querySelectorAll("[data-floor-counter-zone]")).toHaveLength(1);
-            } else {
-              expect(shellRoot.querySelectorAll(".tab")).toHaveLength(
-                "smallScreen" in view ? 1 : 2,
-              );
+              if (view.screen === "counter")
+                expect(shellRoot.querySelector("[data-view-toggle]")).toBeNull();
             }
             if (view.name === "kitchen-monitor")
               expect((screen as unknown as { monitor: boolean }).monitor).toBe(true);

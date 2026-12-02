@@ -452,7 +452,12 @@ export class WtRowActions extends LitElement {
     if ((this.popup as HTMLElement | null) !== null) this.positionPopup();
   }
 
-  private readonly onWindowResize = (): void => this.positionPopup();
+  private readonly onWindowResize = (): void => {
+    this.positionPopup();
+    if (!this.menuSheet) return;
+    const focused = this.menuRows().find((row) => row.matches(":focus-within"));
+    if (focused !== this.#openedOn) focused?.scrollIntoView({ block: "nearest" });
+  };
 
   override updated(changed: PropertyValues<this>): void {
     // Applying the new placement in the resize callback would resize its observed box again.

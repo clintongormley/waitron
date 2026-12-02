@@ -21,7 +21,7 @@ afterEach(() => {
   setLocale(locale);
 });
 
-it("opens the counter's checked zone list and emits one selection under a real click", async () => {
+it("opens the counter's checked zone list in the bottom bar and emits one selection under a real click", async () => {
   setLocale("en-GB");
   const { el } = await mountWidget<TillShell>("till-shell", {
     formFactor: "till",
@@ -35,28 +35,31 @@ it("opens the counter's checked zone list and emits one selection under a real c
       selectedCounterZoneId: "bar",
     },
   });
-  const menu = el.shadowRoot!.querySelector<HTMLElement>("[data-counter-zones]");
+  const bar = el.shadowRoot!.querySelector("[data-floor-bar]");
+  expect(bar).not.toBeNull();
+  expect(bar!.querySelector("[data-view-toggle]")).toBeNull();
+  const menu = bar!.querySelector<HTMLElement>("[data-floor-zone-chooser]");
   expect(menu).not.toBeNull();
   await (menu as TillShell).updateComplete;
-  expect(menu!.textContent).toContain("Counter: Bar");
+  expect(menu!.textContent).toContain("Bar");
   const changed = vi.fn();
   el.addEventListener("counter-zone-selected", changed);
   await userEvent.click(menu!.shadowRoot!.querySelector("button")!);
-  expect(menu!.querySelector('[data-counter-zone="bar"]')!.getAttribute("aria-checked")).toBe(
+  expect(menu!.querySelector('[data-floor-counter-zone="bar"]')!.getAttribute("aria-checked")).toBe(
     "true",
   );
-  expect(menu!.querySelector('[data-counter-zone="shop"]')!.getAttribute("aria-checked")).toBe(
-    "false",
-  );
+  expect(
+    menu!.querySelector('[data-floor-counter-zone="shop"]')!.getAttribute("aria-checked"),
+  ).toBe("false");
   el.addEventListener("counter-zone-selected", () => {
     Object.assign(el, { selectedCounterZoneId: "shop" });
   });
-  await userEvent.click(menu!.querySelector<HTMLElement>('[data-counter-zone="shop"]')!);
+  await userEvent.click(menu!.querySelector<HTMLElement>('[data-floor-counter-zone="shop"]')!);
   expect(changed).toHaveBeenCalledOnce();
   expect(changed.mock.calls[0]![0].detail).toEqual({ zoneId: "shop", counterFloor: true });
   expect(menu!.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
   await el.updateComplete;
-  expect(menu!.textContent).toContain("Counter: Shop");
+  expect(menu!.textContent).toContain("Shop");
 });
 
 it("keeps Pass visible without a scroll hint when Transfers moves to More", async () => {
@@ -123,7 +126,7 @@ it.each(["light", "dark"] as const)(
       },
       theme,
     );
-    const menu = el.shadowRoot!.querySelector<HTMLElement>("[data-counter-zones]");
+    const menu = el.shadowRoot!.querySelector<HTMLElement>("[data-floor-zone-chooser]");
     expect(menu).not.toBeNull();
     await (menu as TillShell).updateComplete;
     await userEvent.click(page.elementLocator(menu!.shadowRoot!.querySelector("button")!));
@@ -157,18 +160,21 @@ it("a long counter menu follows a phone rotation and keeps its last zone reachab
       })),
       selectedCounterZoneId: "zone-0",
     });
-    const menu = el.shadowRoot!.querySelector<HTMLElement>("[data-counter-zones]")!;
+    const menu = el.shadowRoot!.querySelector<HTMLElement>("[data-floor-zone-chooser]")!;
     await (menu as TillShell).updateComplete;
     const trigger = menu.shadowRoot!.querySelector("button")!;
     const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
     await userEvent.click(trigger);
-    await userEvent.keyboard("{End}");
+    const last = menu.querySelector<HTMLElement>('[data-floor-counter-zone="zone-19"]')!;
+    await userEvent.keyboard("{End}{ArrowUp}");
+    expect(last.matches(":focus")).toBe(true);
     await page.viewport(844, 390);
     await vi.waitFor(() => {
       const box = popup.getBoundingClientRect();
-      expect(box.bottom).toBeLessThanOrEqual(innerHeight - 8);
-      expect(box.top).toBeGreaterThanOrEqual(8);
-      const last = menu.querySelector<HTMLElement>('[data-counter-zone="zone-19"]')!;
+      expect(box.bottom).toBeLessThanOrEqual(
+        el.shadowRoot!.querySelector("[data-floor-bar]")!.getBoundingClientRect().top,
+      );
+      expect(box.top).toBeGreaterThanOrEqual(0);
       expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(box.bottom);
     });
     const selected: string[] = [];
@@ -375,7 +381,7 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
   }
 });
 
-it("puts the narrow Floor controls in one bottom bar and returns focus on widening", async () => {
+it("keeps one Floor bar and returns focus to its buttons across resizing", async () => {
   setLocale("en-GB");
   await page.viewport(390, 844);
   try {
@@ -493,8 +499,9 @@ it("puts the narrow Floor controls in one bottom bar and returns focus on wideni
         true,
       ),
     );
+    const originalBar = bar();
     await page.viewport(820, 844);
-    await vi.waitFor(() => expect(bar()).toBeNull());
+    expect(bar()).toBe(originalBar);
     const wideMenu = floor.shadowRoot!.querySelector("till-floor-zone-menu")!;
     expect(wideMenu).toBe(zoneMenu);
     expect(wideMenu.shadowRoot!.querySelector('[data-dialog="reset"]')).toHaveProperty(
@@ -524,15 +531,12 @@ it("puts the narrow Floor controls in one bottom bar and returns focus on wideni
       .toHaveAccessibleName("Terrace");
     await openMore();
     await page.viewport(800, 844);
-    await vi.waitFor(() => {
-      expect(bar()).toBeNull();
-      expect(more().shadowRoot!.activeElement).toBe(more().shadowRoot!.querySelector("button"));
-    });
-    expect(floor.shadowRoot!.querySelector(".zone-toolbar")).not.toBeNull();
+    await userEvent.keyboard("{Escape}");
+    expect(bar()).toBe(originalBar);
+    expect(more().shadowRoot!.activeElement).toBe(moreTrigger);
+    expect(floor.shadowRoot!.querySelector(".zone-toolbar [data-zone]")).toBeNull();
     await page.viewport(700, 844);
-    await vi.waitFor(() =>
-      expect(more().shadowRoot!.activeElement).toBe(more().shadowRoot!.querySelector("button")),
-    );
+    expect(more().shadowRoot!.activeElement).toBe(moreTrigger);
     floor.zones = [
       ...floor.zones,
       { ...floor.zones[0]!, id: "patio", name: "Patio", displayOrder: 1 },
@@ -547,13 +551,9 @@ it("puts the narrow Floor controls in one bottom bar and returns focus on wideni
     await userEvent.click(zones.shadowRoot!.querySelector("button")!);
     await vi.waitFor(() => expect(zones.shadowRoot!.querySelector(":popover-open")).not.toBeNull());
     await page.viewport(800, 844);
-    await vi.waitFor(() => {
-      expect(bar()).toBeNull();
-      expect(floor.shadowRoot!.activeElement).toBe(
-        floor.shadowRoot!.querySelector('[data-zone="terrace"]'),
-      );
-      expect(floor.shadowRoot!.activeElement).not.toBeNull();
-    });
+    await userEvent.keyboard("{Escape}");
+    expect(bar()).toBe(originalBar);
+    expect(zones.shadowRoot!.activeElement).toBe(zones.shadowRoot!.querySelector("button"));
   } finally {
     await page.viewport(1280, 900);
   }

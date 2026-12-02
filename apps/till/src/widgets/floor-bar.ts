@@ -119,6 +119,7 @@ export const floorBarStyles = css`
   ${menuSheetGroupDividers}
   ${floorMenuLayerStyles}
   .floor-controls {
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     flex: none;
@@ -135,6 +136,12 @@ export const floorBarStyles = css`
       max(var(--wt-space-3), env(safe-area-inset-left));
     background: var(--wt-color-surface);
     border-block-start: 1px solid var(--wt-color-border);
+  }
+  @container (min-width: 800px) {
+    .floor-bar [data-floor-zone-chooser] {
+      inline-size: calc(7 * var(--wt-tap-min) + var(--wt-space-6));
+      max-inline-size: 100%;
+    }
   }
   .floor-bar::after {
     content: "";
@@ -497,7 +504,7 @@ export function pendingFloorControls(floor: TillFloorScreen, active: string | un
 }
 
 export interface CounterFloorContext {
-  zones: readonly FloorZone[];
+  zones: readonly Pick<FloorZone, "id" | "name" | "displayOrder" | "closed">[];
   tables: readonly TableState[];
   ready: readonly CounterReadyZone[];
 }

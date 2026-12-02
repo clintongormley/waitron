@@ -3,7 +3,7 @@ import { openDraftLine } from "./screens/till-table-order-screen.test-helpers.js
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { clockState, deferred } from "../test/clock-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   floorPartyBills,
   cleanupWidgets,
@@ -722,12 +722,13 @@ describe("A768 the till follows the venue's setup revision", () => {
       getDeviceIdentity: vi.fn().mockResolvedValue(identity("pass")),
     });
     await signIn(el);
-    expect(shell(el).shadowRoot!.querySelector("wt-button.expo")).not.toBeNull();
+    const choice = () => shell(el).shadowRoot!.querySelector("[data-floor-kitchen-row]");
+    expect(choice()).not.toBeNull();
     api.getTill.mockResolvedValue({ ...info, setupRevision: "s1" });
     api.getDeviceIdentity.mockResolvedValue(identity("station"));
     api.menuState.mockImplementation(async () => state("v1", "lf-1", "s1"));
     await poll(el);
-    expect(shell(el).shadowRoot!.querySelector("wt-button.expo")).toBeNull();
+    expect(choice()).toBeNull();
   });
 
   it("keeps a newer profile read when an older poll answers afterwards", async () => {
@@ -899,7 +900,14 @@ describe("A768 the till follows the venue's setup revision", () => {
       getTill: vi.fn().mockResolvedValueOnce(noCourses).mockResolvedValue(moved),
     });
     await signIn(el);
-    shell(el).shadowRoot!.querySelector<HTMLElement>("wt-button.profile")!.click();
+    const more =
+      shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+        '[data-test="more-menu"]',
+      )!;
+    await more.updateComplete;
+    await userEvent.click(more.shadowRoot!.querySelector("button")!);
+    await userEvent.click(more.querySelector<HTMLElement>('[data-floor-layer-link="phone"]')!);
+    await userEvent.click(more.querySelector<HTMLElement>("wt-menu-row.profile")!);
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-profile-dialog")!, "profile-switch", {
       profileId: "pr-bar",
@@ -934,7 +942,14 @@ describe("A768 the till follows the venue's setup revision", () => {
   };
 
   async function switchProfile(el: TillApp): Promise<void> {
-    shell(el).shadowRoot!.querySelector<HTMLElement>("wt-button.profile")!.click();
+    const more =
+      shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+        '[data-test="more-menu"]',
+      )!;
+    await more.updateComplete;
+    await userEvent.click(more.shadowRoot!.querySelector("button")!);
+    await userEvent.click(more.querySelector<HTMLElement>('[data-floor-layer-link="phone"]')!);
+    await userEvent.click(more.querySelector<HTMLElement>("wt-menu-row.profile")!);
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-profile-dialog")!, "profile-switch", {
       profileId: "pr-bar",
@@ -1519,9 +1534,8 @@ describe("A841 the till follows the theme in use", () => {
       await flush(el);
       await signIn(el);
       const bar = () => shell(el).shadowRoot!.querySelector(".head")!;
-      await vi.waitFor(() => expect(bar().querySelector(".till-strip")).not.toBeNull());
+      await vi.waitFor(() => expect(bar().querySelector(":scope > .brand")).not.toBeNull());
       expect(bar().querySelector("wt-venue-logo")).toBeNull();
-      expect(bar().querySelector(".brand")).toBeNull();
       const light = png(120, 40);
       themeAnswer = { ...FIXTURE_ANSWER, hash: "h2", logo: { light, dark: null } };
       api.menuState.mockImplementation(async () => state("v1", "lf-1", "s2"));
@@ -1530,7 +1544,7 @@ describe("A841 the till follows the theme in use", () => {
         expect(bar().querySelector("wt-venue-logo")?.getAttribute("light")).toBe(light),
       );
       expect(bar().querySelector("wt-venue-logo")!.getAttribute("alt")).toBe("Bar Pepe");
-      expect(bar().querySelector(".brand")).toBeNull();
+      expect(bar().querySelector(":scope > .brand")).toBeNull();
       expect(themeFetch).toHaveBeenCalledTimes(2);
     } finally {
       await page.viewport(before.width, before.height);

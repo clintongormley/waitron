@@ -169,9 +169,7 @@ estación** y, en **Marcado en la pantalla**, elige **Un plato cada vez** o
 la tarjeta que están en la misma fase.
 Para fijar cuándo la estación marca un plato con **Demora**, **Con retraso** u **Olvidado**, edita la
 estación en **Estaciones de preparación** y abre **Pantalla de la estación**. Pon cada tiempo por
-encima del anterior. **Listo sin recoger** cuenta desde que el plato está listo. En una tableta o un
-móvil con la sala en pantalla ancha, la barra Listo se vuelve ámbar cuando un plato listo ha
-esperado ese tiempo. Consulta
+encima del anterior. **Listo sin recoger** cuenta desde que el plato está listo. Al alcanzar ese tiempo, se resalta la fila de la mesa en **Para recoger**. Consulta
 [Ver qué mesas tienen comida lista](table-service.md#ready-bar).
 
 Para configurar una estación nueva, abre **Estaciones de preparación** y elige **Añadir una
@@ -206,9 +204,8 @@ y puedes volver a entrar al regresar. La pantalla ofrece **Entrar** cuando su pe
 
 ## Trabaja con la pantalla de estación {#kitchen-screen}
 
-En el plano estrecho, toca el nombre de la zona abajo. Elige tu estación en **Pantallas de cocina**.
-Su nombre aparece arriba. Toca otra estación encima del tablero para cambiar de estación o
-**Sala** para volver a la misma zona.
+En **Sala** o **Mostrador**, toca el nombre de la zona abajo. Elige tu estación en **Pantallas de cocina**.
+Su nombre aparece arriba. Toca otra estación encima del tablero para cambiar de estación o usa el botón de retroceso para volver a la misma zona.
 
 La pantalla de estación muestra una tarjeta por cada grupo de platos que envió una mesa, y una por
 cada pedido de mostrador. Una tarjeta nombra su mesa por su nombre corto; un pedido de mostrador sin
@@ -291,9 +288,9 @@ al pase](kitchen-service.md#station-waits)).
 
 ## Trabaja en el pase {#pass-screen}
 
-En el plano estrecho, abre el selector de zonas y elige **Pase** o **Pantalla de pase** en
+En **Sala** o **Mostrador**, abre el selector de zonas y elige **Pase** o **Pantalla de pase** en
 **Pantallas de cocina**. Desplázate hacia abajo para ver las columnas o toca **Columnas** para
-elegir cuáles se muestran. Toca **Sala** para volver al plano.
+elegir cuáles se muestran. Usa el botón de retroceso para volver a la zona que dejaste.
 
 El pase muestra una tarjeta por cada grupo de platos que envía una mesa, en todas sus cuentas, y una
 por cada pedido de mostrador. Al principio muestra las columnas **Por marchar**, **En curso** y
