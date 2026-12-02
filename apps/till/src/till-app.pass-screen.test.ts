@@ -429,7 +429,7 @@ describe("A773 pass screen: app", () => {
     await page.viewport(1280, 844);
     const wideShell = el.shadowRoot!.querySelector<TillShell>("till-shell")!;
     await vi.waitFor(() => expect(wideShell.isNarrowFloor).toBe(false));
-    await expect.element(grill()).toHaveTextContent(fractional);
+    await expect.element(grill().getByText(fractional, { exact: true })).toBeVisible();
 
     let finishRemoved!: (counts: Record<string, number>) => void;
     counts.mockImplementationOnce(() => new Promise((resolve) => (finishRemoved = resolve)));

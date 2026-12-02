@@ -7233,8 +7233,9 @@ read before offering Counter.
 **Kitchen screens** in the chooser lists the available Pass, Pass display or prep stations when
 the device and profile permit them. When there is work, a green pill shows how many dishes the pass
 can send out and a neutral pill shows how many sent dishes are waiting or preparing at a station.
-Each opens full screen. The back button returns to the same room or counter and focuses the chooser. The menu sheets follow the [Menu sheets](#menu-sheets)
-rules. In landscape, the map's drag hint sits beside the map area when part of the plan is off-screen.
+Each opens full screen. The back button returns to the same room or counter and focuses the chooser.
+The menu sheets follow the [Menu sheets](#menu-sheets) rules. In landscape, the map's drag hint
+sits beside the map area when part of the plan is off-screen.
 
 When a zone has nothing to draw, a sentence stands in for the tables: "This zone has no tables", "No table in this zone is in today's plan", or,
 after a failed tables or zones read, "The tables could not be read. Try again." with Retry; while a
