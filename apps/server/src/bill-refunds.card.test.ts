@@ -467,7 +467,7 @@ it("prints the original card charge and the cash payout on a receipt copy", asyn
     line.trim().replace(/\s+/g, " "),
   );
   expect(lines).toContain("Tarjeta 15,00 €");
-  expect(lines).toContain("Devolución (Efectivo) -5,00 €");
+  expect(lines).toContain("Devuelto en efectivo -5,00 €");
 });
 
 it("rolls back the cash payout if the till has no assigned drawer", async () => {

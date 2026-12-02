@@ -523,9 +523,9 @@ it.each([
 });
 
 it.each([
-  ["en-GB", "bill", "card", /Card\s€15\.00/, /Refund \(Cash\)\s€5\.00/],
-  ["es-ES", "bill", "card", /Tarjeta\s15,00\s€/, /Devolución \(Efectivo\)\s5,00\s€/],
-  ["en-GB", "sale", "card", /Card\s€15\.00/, /Refund \(Cash\)\s€5\.00/],
+  ["en-GB", "bill", "card", /Card\s€15\.00/, /Given back in cash\s€5\.00/],
+  ["es-ES", "bill", "card", /Tarjeta\s15,00\s€/, /Devuelto en efectivo\s5,00\s€/],
+  ["en-GB", "sale", "card", /Card\s€15\.00/, /Given back in cash\s€5\.00/],
   ["en-GB", "bill", "cash", /Cash\s€15\.00/, /Refund\s€5\.00/],
 ])(
   "shows a cash payout in %s for a %s paid by %s",

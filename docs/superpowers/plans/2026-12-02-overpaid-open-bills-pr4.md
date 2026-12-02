@@ -15,9 +15,9 @@ the cash payout. The original receipt copy and the corrective’s own document o
 Reproduce the display in all three views first. Carry the stored payout method through `apps/server/src/bill-payment-money.ts`,
 `apps/server/src/receipt-payments.ts`, `apps/server/src/sale-payments.ts` and `packages/orders-sales/src/receipt-sale-types.ts`.
 Reuse receipt and corrective links when making a full invoice after a cash payout. In `apps/server/src/receipt-document.ts`
-and `apps/server/src/invoice-layout.ts`, compose the existing Refund and Cash labels for cash against a card.
-Use “Refund (Cash)”, “Devolución (Efectivo)” (ES/GL), “Devolució (Efectiu)” (CA/Valencian) and
-“Itzulketa (Eskudirua)” (EU). Same-method refunds keep their label. Pass the payout through `apps/server/src/orders-detail.ts`,
+and `apps/server/src/invoice-layout.ts`, use a single translated phrase for cash returned against a card.
+Use “Given back in cash” and “Devuelto en efectivo” in English and Spanish. Same-method refunds
+keep their label. Pass the payout through `apps/server/src/orders-detail.ts`,
 `apps/dashboard/src/api/orders-api.ts` and `apps/dashboard/src/widgets/order-detail-dialog.ts` to the existing order view.
 
 Use `apps/server/src/bill-refunds.card.test.ts`, `apps/server/src/invoice-layout.test.ts`,

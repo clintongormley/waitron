@@ -832,7 +832,7 @@ describe("layoutA4Invoice", () => {
     ];
     const elements = lastPage(layoutA4Invoice(input));
     named(elements, `${labels.paid} · ${labels.card} ${money("15.00")}`);
-    named(elements, `${labels.refund} (${labels.cash}) ${money("-5.00")}`);
+    named(elements, `Devuelto en efectivo ${money("-5.00")}`);
     named(elements, `${labels.refund} ${money("-1.00")}`);
   });
 
