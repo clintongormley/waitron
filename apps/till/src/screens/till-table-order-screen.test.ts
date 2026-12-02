@@ -5345,15 +5345,21 @@ describe("till-table-order-screen", () => {
       );
     });
 
-    it("shows an empty-state when the party has no other bill to merge", async () => {
+    it("shows an empty-state when the party's last other bill to merge goes while the picker is open", async () => {
+      const others = [
+        { ...paidBill, billNumber: 2 },
+        { ...placedBill, billNumber: 3 },
+      ];
       const { el } = await mount({
         lines: [pendingLine],
         orderId: "wo-4",
         party: anaParty,
-        bills: [tabBill, { ...paidBill, billNumber: 2 }, { ...placedBill, billNumber: 3 }],
+        bills: [tabBill, ...others, { ...checkBill, billNumber: 4 }],
       });
       await toMenu(el);
       click(el, '[data-action="merge"]');
+      await el.updateComplete;
+      el.bills = [tabBill, ...others];
       await el.updateComplete;
       expect(el.shadowRoot!.querySelector("[data-target-picker]")!.textContent).toContain(
         t("table.no_other_bills"),

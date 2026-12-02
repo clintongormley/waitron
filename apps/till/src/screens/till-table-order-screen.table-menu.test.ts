@@ -1280,7 +1280,7 @@ describe("Table and bill actions", () => {
       expect(billItem(el, '[data-action="move-dishes"]')).not.toBeNull();
     });
 
-    it("an open bill holding no payment, beside one that does, still offers Move dishes and Merge bills", async () => {
+    it("an open bill holding no payment, beside one that does, still offers Move dishes but no Merge bills", async () => {
       const el = await mountScreen({
         bills: [
           partyBill("wo-2", 2, "54.00", { total: "54.00" }),
@@ -1289,7 +1289,7 @@ describe("Table and bill actions", () => {
       });
 
       expect(billItem(el, '[data-action="move-dishes"]')).not.toBeNull();
-      expect(billItem(el, '[data-action="merge"]')).not.toBeNull();
+      expect(billItem(el, '[data-action="merge"]')).toBeNull();
     });
   });
 
@@ -1549,6 +1549,42 @@ describe("Table and bill actions", () => {
   });
 });
 
+describe("A1760-2: Merge bills is offered only when its picker lists a bill", () => {
+  const dishes = partyBill("wo-2", 2, "4.50");
+
+  it("is not offered on the party's only bill with dishes, but is beside a second open bill with nothing paid", async () => {
+    const alone = await mountScreen({ bills: [dishes] });
+    expect(billActionsOf(alone).items).not.toContain("Merge bills");
+
+    const paired = await mountScreen({ bills: [partyBill("wo-1", 1, "10.00"), dishes] });
+    expect(billActionsOf(paired).items).toContain("Merge bills");
+  });
+
+  it.each([
+    ["a paid bill", partyBill("wo-1", 1, "10.00", { status: "settled", outstanding: "0.00" })],
+    ["a presented bill", partyBill("wo-1", 1, "10.00", { status: "placed" })],
+  ])(
+    "is not offered on an open bill beside only %s, which its picker cannot list",
+    async (_, beside) => {
+      const el = await mountScreen({ bills: [beside, dishes] });
+
+      expect(billActionsOf(el).items).not.toContain("Merge bills");
+    },
+  );
+
+  it("is offered on an open bill beside another open bill with nothing paid", async () => {
+    const el = await mountScreen({
+      bills: [
+        partyBill("wo-1", 1, "10.00", { status: "settled", outstanding: "0.00" }),
+        dishes,
+        partyBill("wo-3", 3, "6.00"),
+      ],
+    });
+
+    expect(billActionsOf(el).items).toContain("Merge bills");
+  });
+});
+
 describe("A1760: Close this bill on an empty bill", () => {
   const empty = partyBill("wo-2", 2, "0.00");
   const other = partyBill("wo-1", 1, "10.00");
@@ -1568,13 +1604,13 @@ describe("A1760: Close this bill on an empty bill", () => {
       "the party's only bill beside a closed one",
       [partyBill("wo-1", 1, "0.00", { status: "abandoned" }), empty],
     ],
-  ])("is not offered on %s, and Move dishes is not offered either", async (_, bills) => {
+  ])("is not offered on %s, and neither are Move dishes or Merge bills", async (_, bills) => {
     const el = await mountScreen({ bills, lines: [] });
 
     const { items } = billActionsOf(el);
     expect(items).not.toContain("Close this bill");
     expect(items).not.toContain("Move dishes");
-    expect(items).toContain("Merge bills");
+    expect(items).not.toContain("Merge bills");
   });
 
   it.each([
