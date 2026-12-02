@@ -1,0 +1,119 @@
+import { html, nothing, render } from "lit";
+import { afterEach, expect, it } from "vitest";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
+import { currentLocale, setLocale } from "../i18n/t.js";
+import { partPaidScreen } from "./part-paid.js";
+import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+
+const originalLocale = currentLocale();
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(originalLocale);
+});
+
+const received: BillPaymentView = {
+  id: "cash",
+  submissionId: "sub-cash",
+  kind: "contribution",
+  shareOf: null,
+  method: "cash",
+  entry: null,
+  applied: "20.00",
+  tip: "2.00",
+  tendered: "25.00",
+  change: "3.00",
+  state: "received",
+  createdAt: "2026-11-28T20:00:00Z",
+  receivedAt: "2026-11-28T20:00:00Z",
+  refunds: [],
+};
+
+it("shows the original payment and change above the bill’s net payments, pending card and balance", async () => {
+  setLocale("en");
+  const balance: BillBalance = {
+    workingOrderId: "wo-4",
+    status: "open",
+    total: "65.50",
+    received: "20.00",
+    reserved: "10.00",
+    outstanding: "35.50",
+    tips: "2.00",
+    payments: [
+      {
+        ...received,
+        id: "prior",
+        submissionId: "sub-prior",
+        applied: "5.00",
+        tip: "0.00",
+        tendered: "5.00",
+        change: "0.00",
+        refunds: [
+          {
+            id: "refund",
+            paymentId: "prior",
+            submissionId: "sub-refund",
+            appliedAmount: "5.00",
+            tipAmount: "0.00",
+            reason: "Correct amount",
+            state: "completed",
+            createdAt: "2026-11-28T20:02:00Z",
+            completedAt: "2026-11-28T20:02:00Z",
+          },
+        ],
+      },
+      received,
+      {
+        ...received,
+        id: "card",
+        submissionId: "sub-card",
+        kind: "share",
+        shareOf: 2,
+        method: "card",
+        entry: "reader",
+        state: "pending",
+        receivedAt: null,
+        applied: "10.00",
+        tip: "0.00",
+        tendered: null,
+        change: null,
+      },
+    ],
+  };
+  const { el } = await mountWidget<HTMLDivElement>("div", {});
+  render(
+    partPaidScreen({
+      balance,
+      payment: received,
+      billName: "Bill 1",
+      place: "Table 4",
+      slip: null,
+      fullInvoice: false,
+      notices: html`<p role="alert">Check the card payment</p>`,
+      refusal: nothing,
+      next() {},
+      close() {},
+    }),
+    el,
+  );
+
+  const paid = el.querySelector("till-paid-screen")!;
+  await paid.updateComplete;
+  expect(paid.subtitle).toBe("Bill 1 · €35.50 left");
+  expect(paid.sentence).toBe("€22.00 in cash");
+  expect(paid.extraLine).toBe("Give €3.00 in change");
+  expect(paid.receiptLine).toBe("Receipt at the end, with the bill");
+  expect(paid.querySelector('[role="alert"]')?.textContent).toBe("Check the card payment");
+  const box = paid.querySelector("dl");
+  expect(
+    Array.from(box?.querySelectorAll("dt, dd") ?? [], (cell) => cell.textContent?.trim()),
+  ).toEqual([
+    "Bill 1",
+    "€65.50",
+    "An amount, cash",
+    "−€20.00",
+    "Split equally, card · Pending",
+    "−€10.00",
+    "Still to pay",
+    "€35.50",
+  ]);
+});

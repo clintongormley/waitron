@@ -173,6 +173,108 @@ async function started(phone: boolean, over: Partial<TillBillPayDialog> = {}) {
   return { el, quotes };
 }
 
+async function takeAmount(
+  el: TillBillPayDialog,
+  quotes: TablePayQuoteRequest[],
+  paymentId: string | null = "p1",
+  facts: Partial<BillPaymentView> = {},
+): Promise<void> {
+  await choose(el, "contribution");
+  const input = root(el)
+    .querySelector('wt-input[name="amount"]')!
+    .shadowRoot!.querySelector("input")!;
+  input.value = "20.00";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await settle(el);
+  await pay(
+    el,
+    quotes,
+    "20.00",
+    {
+      received: "20.00",
+      outstanding: "53.30",
+      payments: [payment("p1", "20.00", { kind: "contribution", shareOf: null, ...facts })],
+    },
+    paymentId === null ? { change: null } : { change: null, paymentId },
+  );
+}
+
+describe("till-bill-pay-dialog: Paid after An amount", () => {
+  it.each([true, false])(
+    "opens Whole bill on the same bill when staff choose Pay the rest (phone %s)",
+    async (phone) => {
+      const { el, quotes } = await started(phone);
+      await takeAmount(el, quotes);
+      expect(paid(el)?.heading).toBe("Paid");
+      expect(text(inPaid(el, "[data-pay-next]"))).toBe(`Pay the rest · ${money("53.30")}`);
+
+      const charges = capture(el, "bill-pay-confirm");
+      await next(el, quotes);
+
+      expect(paid(el)).toBeNull();
+      expect(el.balance?.workingOrderId).toBe("wo-4");
+      expect(quotes.at(-1)?.asked.choice).toEqual({ kind: "whole" });
+      expect(charges).toHaveLength(0);
+    },
+  );
+
+  it("takes Back to Table through the ordinary close path", async () => {
+    const { el, quotes } = await started(true);
+    await takeAmount(el, quotes);
+    expect(paid(el)?.heading).toBe("Paid");
+    expect(text(inPaid(el, "[data-pay-close]"))).toBe("Back to Table 4");
+    const closed = new Promise((resolve) =>
+      el.addEventListener("bill-pay-close", resolve, { once: true }),
+    );
+    inPaid(el, "[data-pay-close]")!.click();
+    await closed;
+    expect(el.balance?.outstanding).toBe("53.30");
+  });
+
+  it("keeps the original own-receipt printer after the device's equipment changes", async () => {
+    const { el, quotes } = await started(false, {
+      equipment: { roles: [roleOf("receipt", equipmentItem("printer-1", "Bar"), [])] },
+    });
+    await takeAmount(el, quotes, "p1", { hasTicket: true });
+    expect(paid(el)?.receiptLine).toBe("Own receipt sent to Bar");
+
+    el.equipment = { roles: [roleOf("receipt", equipmentItem("printer-2", "Kitchen"), [])] };
+    await settle(el);
+
+    expect(paid(el)?.receiptLine).toBe("Own receipt sent to Bar");
+  });
+
+  it("leaves Paid when another card holds the rest of the bill", async () => {
+    const { el, quotes } = await started(true);
+    await takeAmount(el, quotes);
+    expect(paid(el)?.heading).toBe("Paid");
+    const balance = el.balance!;
+    el.balance = {
+      ...balance,
+      reserved: "53.30",
+      outstanding: "0.00",
+      payments: [
+        ...balance.payments,
+        payment("p2", "53.30", { state: "pending", receivedAt: null }),
+      ],
+    };
+    await settle(el);
+
+    expect(paid(el)).toBeNull();
+    expect(root(el).querySelector("[data-pay-next]")).toBeNull();
+  });
+
+  it.each([null, "other-payment"])(
+    "keeps the existing result without a matching payment id (%s)",
+    async (paymentId) => {
+      const { el, quotes } = await started(true);
+      await takeAmount(el, quotes, paymentId);
+      expect(paid(el)).toBeNull();
+      expect(root(el).querySelector("[data-pay-taken]")).not.toBeNull();
+    },
+  );
+});
+
 describe("till-bill-pay-dialog: between guests of Split equally", () => {
   it("on a till, Paid follows Guest 1's share and Next opens Guest 2 with the split kept", async () => {
     const { el, quotes } = await started(false);
@@ -323,7 +425,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
       invoice: { name: "Acme SL", delivery: null, receiptAllowed: false },
     });
     await firstPaid(invoiced.el, invoiced.quotes);
-    expect(paid(invoiced.el)!.receiptLine).toBe("On the bill's full invoice at the end");
+    expect(paid(invoiced.el)!.receiptLine).toBe("Full invoice at the end, with the bill");
   });
 
   it("on a till, Paid and the guest's row show what the reader captured, and Next is the bill's next share", async () => {
@@ -565,8 +667,8 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
 
   it.each([
     ["Counter on a phone", true, { counter: true }, "share"],
-    ["An amount on a phone", true, {}, "contribution"],
-    ["An amount on a till", false, {}, "contribution"],
+    ["An amount with a share result on a phone", true, {}, "contribution"],
+    ["An amount with a share result on a till", false, {}, "contribution"],
     ["Items on a phone", true, {}, "items"],
     ["Items on a till", false, {}, "items"],
   ] as const)(
@@ -600,7 +702,13 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
         el,
         quotes,
         way === "share" ? "24.44" : "20.00",
-        { received: "20.00", outstanding: "53.30", payments: [payment("p1", "20.00")] },
+        {
+          received: "20.00",
+          outstanding: "53.30",
+          payments: [
+            payment("p1", "20.00", way === "items" ? { kind: "contribution", shareOf: null } : {}),
+          ],
+        },
         { change: null, paymentId: "p1" },
       );
 
@@ -755,6 +863,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     await firstPaid(el, quotes);
 
     expect(paid(el)!.label).toBe(es["split_equally.guest_paid"].replace("{guest}", "Comensal 1"));
+    expect(paid(el)!.receiptLine).toBe("Ticket al final, con la cuenta");
     expect(text(inPaid(el, "[data-pay-next]"))).toBe(
       words(
         es["split_equally.next_guest"]

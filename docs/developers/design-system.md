@@ -8078,8 +8078,14 @@ for want of one switched on, or waiting for the card), over any warnings and not
 the sides, a small gap apart and 12 px above the share list,
 with the next guest `current` and detailed "next", then Change the number of guests, a ghost button in `--wt-color-primary-text`, which opens
 Split equally with the count kept. The foot's next step names the next guest and their share. A
-till whose share card is left at the reader ends the split and shows Pay's form; Counter, An
-amount and Items keep their window or form.
+till whose share card is left at the reader ends the split and shows Pay's form. Counter and Items
+keep their window or form.
+
+After a confirmed **An amount** payment on a table bill with money still due, **Paid** shows what
+was taken including any tip, with change on its own line. The bill box below the notices shows the
+bill total, each payment's way and method with its net deduction, pending card amounts, and **Still
+to pay** in bold. **Pay the rest** opens **Whole bill** for the same bill so staff can choose how to
+pay. **Back to Table** leaves the bill open. Payment slip uses the shared foot link.
 
 Pay shows the server's checked amount and any required receipt answers. Charge starts the reader
 for that amount. Cash opens the Cash screen (`widgets/cash-pay.ts`, frame `ah` 3): a `wt-top-bar`

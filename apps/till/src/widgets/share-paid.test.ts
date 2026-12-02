@@ -3,6 +3,7 @@ import { html, nothing, render } from "lit";
 import { formatMoney } from "@waitron/shared";
 import { applyTokens, type WtButton, type WtShareList } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { es } from "../i18n/strings.js";
 import { ShareRun, type ShareTaken } from "../state/share-run.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
@@ -279,10 +280,15 @@ describe("sharePaidScreen", () => {
     );
   });
 
-  it("puts a share with no receipt of its own on the bill's receipt, or its full invoice", () => {
-    expect(shown().receiptLine).toBe("On the bill's receipt at the end");
-    expect(shown({}, { fullInvoice: true }).receiptLine).toBe(
-      "On the bill's full invoice at the end",
-    );
-  });
+  it.each([
+    ["en", "Receipt at the end, with the bill", "Full invoice at the end, with the bill"],
+    ["es", es["paid.receipt_at_end"], es["paid.invoice_at_end"]],
+  ] as const)(
+    "names the bill's document for a share without its own receipt in %s",
+    (locale, receipt, invoice) => {
+      setLocale(locale);
+      expect(shown().receiptLine).toBe(receipt);
+      expect(shown({}, { fullInvoice: true }).receiptLine).toBe(invoice);
+    },
+  );
 });

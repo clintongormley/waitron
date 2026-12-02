@@ -1304,15 +1304,27 @@ describe("till-app: the three ways to pay part of a bill", () => {
   });
 
   it("pays for chosen items, then a contribution, then an equal share, showing the balance after each", async () => {
+    const contribution = paymentOf({ applied: "20.00", tendered: "25.00", change: "5.00" });
+    const share = paymentOf({
+      id: "pay-share",
+      kind: "share",
+      shareOf: 3,
+      applied: "20.00",
+      tendered: "20.00",
+    });
     const answers = [
-      takenOf(
-        { applied: "20.00", tendered: "25.00", change: "5.00" },
-        { total: "80.00", received: "20.00", outstanding: "60.00" },
-      ),
-      takenOf(
-        { kind: "share", shareOf: 3, applied: "20.00", tendered: "20.00" },
-        { total: "80.00", received: "40.00", outstanding: "40.00" },
-      ),
+      takenOf(contribution, {
+        total: "80.00",
+        received: "20.00",
+        outstanding: "60.00",
+        payments: [contribution],
+      }),
+      takenOf(share, {
+        total: "80.00",
+        received: "40.00",
+        outstanding: "40.00",
+        payments: [contribution, share],
+      }),
     ];
     // The server's side: each payment taken is what the bill and its balance read afterwards.
     let latest = balanceOf();
@@ -1372,8 +1384,14 @@ describe("till-app: the three ways to pay part of a bill", () => {
     expect(shownBalance(el)).toEqual(balanceShows("80.00", "0.00", "80.00"));
     await type(el, "amount", "20");
     await takeCash(el, { tendered: "25" });
-    expect(shownBalance(el)).toEqual(balanceShows("80.00", "20.00", "60.00"));
+    expect(paidScreen(el)?.subtitle).toBe(`Bill 1 · ${money("60.00")} left`);
+    expect(dialog(el)!.balance).toMatchObject({
+      total: "80.00",
+      received: "20.00",
+      outstanding: "60.00",
+    });
 
+    await press(el, "[data-pay-next]");
     await choosePayWay(el, "share");
     await splitAmong(el, 3);
     await takeCash(el, { tendered: "20" });
@@ -1433,7 +1451,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
           tendered: "25",
         },
       ]),
-      [
+      ...["the next Cash screen's read", "Continue"].map(() => [
         "wo-4",
         {
           expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
@@ -1442,7 +1460,7 @@ describe("till-app: the three ways to pay part of a bill", () => {
           method: "cash",
           tendered: "20",
         },
-      ],
+      ]),
     ]);
     expect(sent()).toEqual([
       {
@@ -1475,17 +1493,17 @@ describe("till-app: the three ways to pay part of a bill", () => {
   });
 
   it("prints the confirmed part payer's slip before the next payment", async () => {
+    const payment = paymentOf({ id: "cash-part", applied: "40.00", change: "10.00" });
     const printer = equipmentItem("slips", "Slips");
     const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
     const { el } = await mountApp({
-      takeBillPayment: vi
-        .fn()
-        .mockResolvedValue(
-          takenOf(
-            { id: "cash-part", applied: "40.00", change: "10.00" },
-            { received: "40.00", outstanding: "80.00" },
-          ),
-        ),
+      takeBillPayment: vi.fn().mockResolvedValue(
+        takenOf(payment, {
+          received: "40.00",
+          outstanding: "80.00",
+          payments: [payment],
+        }),
+      ),
       getDeviceEquipment: vi.fn().mockResolvedValue({
         roles: [roleOf("payment_slip", printer, [printer])],
       }),
@@ -1498,9 +1516,13 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await press(el, "[data-pay-continue]");
     expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
     await press(el, "[data-pay-confirm]");
+    expect(paidScreen(el)?.heading).toBe(t("paid.title"));
     expect(printPaymentSlip).not.toHaveBeenCalled();
     await press(el, "[data-print-payment-slip]");
     expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "cash-part");
+    expect(inDialog(el, "[data-paid-slip-printed]")).not.toBeNull();
+    await press(el, "[data-pay-next]");
+    await choosePayWay(el, "contribution");
     await type(el, "amount", "20");
     expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
   });
@@ -3992,7 +4014,12 @@ describe("till-app: the bill's balance is read once for each answer", () => {
       balance: after,
     }));
 
-    expect(shownBalance(el)).toEqual(balanceShows("120.00", "70.00", "50.00"));
+    expect(paidScreen(el)?.subtitle).toBe(`Bill 1 · ${money("50.00")} left`);
+    expect(dialog(el)!.balance).toMatchObject({
+      total: "120.00",
+      received: "70.00",
+      outstanding: "50.00",
+    });
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-received]"))).toContain(
       money("70.00"),
     );

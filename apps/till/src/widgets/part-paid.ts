@@ -1,0 +1,129 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { ref } from "lit/directives/ref.js";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { formMessage } from "@waitron/ui";
+import type { BillPaymentView } from "../api/payments-api.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { refundableOf } from "../state/bill-payment.js";
+import { paidPayment } from "../state/paid-payment.js";
+import type { PayPrinter } from "../state/pay-equipment.js";
+import { focusOnArrival, receiptLine, type PaidContinuation } from "./share-paid.js";
+
+interface PartPaid extends PaidContinuation {
+  readonly payment: BillPaymentView;
+  readonly printer?: PayPrinter;
+  readonly reader?: string;
+}
+
+const money = (amount: string) => formatMoney(amount, currentLocale());
+
+export function partPaidScreen(paid: PartPaid): TemplateResult | null {
+  const payment = paidPayment(paid.payment, paid.reader);
+  if (payment === null) return null;
+  const amount = money(paid.balance.outstanding);
+  return html`<till-paid-screen
+    ${ref(focusOnArrival)}
+    .backLabel=${paid.place}
+    .heading=${t("paid.title")}
+    .subtitle=${fill(t("split_equally.subtitle_left"), { bill: paid.billName, amount })}
+    .sentence=${fill(
+      t(
+        payment.reader !== undefined
+          ? "bill_pay.taken_on_reader"
+          : payment.method === "card"
+            ? "paid.by_card"
+            : "paid.in_cash",
+      ),
+      { amount: money(payment.amount), reader: payment.reader ?? "" },
+    )}
+    .receiptLine=${receiptLine(
+      { ownReceipt: paid.payment.hasTicket, printer: paid.printer, state: "received" },
+      paid.fullInvoice,
+    )}
+    .extraLine=${
+      payment.change === null || payment.change === "0.00"
+        ? null
+        : fill(t("paid.change"), { amount: money(payment.change) })
+    }
+    .next=${fill(t("paid.pay_the_rest"), { amount })}
+    .backToTable=${fill(t("paid.back_to"), { place: paid.place })}
+    .slip=${paid.slip}
+    @paid-next=${(event: Event) => {
+      event.stopPropagation();
+      paid.next();
+    }}
+    @paid-back=${(event: Event) => {
+      event.stopPropagation();
+      paid.close();
+    }}
+  >
+    <div class="part-paid">
+      <div class="share-paid-notices">${paid.notices}</div>
+      <dl class="part-paid-box">
+        <div>
+          <dt>${paid.billName}</dt>
+          <dd>${money(paid.balance.total)}</dd>
+        </div>
+        ${paid.balance.payments.map(deduction)}
+        <div class="part-paid-left">
+          <dt>${t("paid.still_to_pay")}</dt>
+          <dd>${amount}</dd>
+        </div>
+      </dl>
+    </div>
+    ${paid.refusal === nothing ? nothing : html`<div slot="message">${formMessage(paid.refusal)}</div>`}
+  </till-paid-screen>`;
+}
+
+function deduction(payment: BillPaymentView): TemplateResult | typeof nothing {
+  const pending = payment.state === "pending";
+  if (!pending && payment.state !== "received") return nothing;
+  const applied = pending ? payment.applied : refundableOf(payment).applied;
+  if (compareDecimal(decimal(applied), decimal("0")) <= 0) return nothing;
+  const way = t(payment.kind === "share" ? "bill_pay.way_share" : "bill_pay.way_contribution");
+  const method = t(payment.method === "cash" ? "tender.cash" : "tender.card").toLocaleLowerCase(
+    currentLocale(),
+  );
+  const label = fill(t(pending ? "paid.deduction_pending" : "paid.deduction"), { way, method });
+  return html`<div class="part-paid-deduction">
+    <dt>${label}</dt>
+    <dd>−${money(applied)}</dd>
+  </div>`;
+}
+
+export const partPaidStyles = css`
+  .part-paid-box {
+    margin: 0 var(--wt-space-3);
+    padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--wt-space-3);
+    border: 1px solid var(--wt-color-border);
+    border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
+    background: var(--wt-color-surface);
+    font-size: var(--wt-font-size-md);
+  }
+
+  .part-paid-box > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--wt-space-2);
+    padding-block: calc(var(--wt-space-1) + var(--wt-space-1) / 4);
+  }
+
+  .part-paid-box dd {
+    margin: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .part-paid-deduction {
+    color: var(--wt-color-text-muted);
+  }
+
+  .part-paid-box .part-paid-left {
+    border-block-start: 1px solid var(--wt-color-border);
+    margin-block-start: var(--wt-space-1);
+    padding-block-start: var(--wt-space-2);
+    font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 2);
+    font-weight: var(--wt-font-weight-bold);
+  }
+`;

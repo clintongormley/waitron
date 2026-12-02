@@ -21971,6 +21971,7 @@ export class TillApp extends LitElement {
           ? {
               taken: {
                 change: payment.change,
+                paymentId: payment.id,
                 settled: true,
                 slipPaymentId: taken.slipPaymentId,
                 ...(taken.slipBillId === undefined ? {} : { slipBillId: taken.slipBillId }),

@@ -590,7 +590,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   and elapsed time. Use **Cancel payment** from that screen on SumUp and Stripe Terminal readers.
   After a confirmed payment settles the bill, **Paid** shows that payment and the document’s
   delivery. From there you can open delivery controls, pay the named next bill or return to the
-  table. The remaining Paid work covers part payments and selecting dishes to pay for.
+  table. After **An amount** on a table bill, **Paid** shows what was taken and the bill's remaining
+  balance. **Pay the rest** opens **Whole bill** for that bill. Paid after choosing dishes, and a
+  dedicated **Another amount** action, are still open.
   The Floor zone chooser opens selected Counter zones on tills and handhelds, and opens the
   device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
   **New order**. On a till that starts on the Floor, **New sale** on Paid returns to that Counter's
