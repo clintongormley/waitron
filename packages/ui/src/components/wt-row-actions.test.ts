@@ -35,6 +35,13 @@ registerIcons({
 
 afterEach(cleanup);
 
+async function afterInitialPlacement() {
+  // The initial size notice places the menu on the next frame and can itself change its size.
+  for (let frame = 0; frame < 4; frame++) {
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  }
+}
+
 it("keeps an anchored menu next to a trigger scrolling inside an enclosing shadow root", async () => {
   const scroller = await mountInShadowRoot(`
     <div style="height: 350px; overflow: auto">
@@ -47,14 +54,39 @@ it("keeps an anchored menu next to a trigger scrolling inside an enclosing shado
   const trigger = menu.shadowRoot!.querySelector("button")!;
   const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
   menu.show();
-  await new Promise<void>((resolve) =>
-    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-  );
+  await afterInitialPlacement();
   const before = popup.getBoundingClientRect().top;
   const triggerBefore = trigger.getBoundingClientRect().top;
   scroller.scrollTop = 90;
   expect(trigger.getBoundingClientRect().top).toBeCloseTo(triggerBefore - 90, 0);
   await expect.poll(() => popup.getBoundingClientRect().top).toBeCloseTo(before - 90, 0);
+});
+
+it("follows a trigger slotted into a scrolling pop-up", async () => {
+  const container = await mount(`
+    <div>
+      <style>wt-row-actions[data-parent]::part(popup) { max-height: 160px !important; }</style>
+      <wt-row-actions data-parent label="Account" opens-below>
+        <div style="height: 60px"></div>
+        <wt-row-actions label="Language" data-keep-open>
+          <button>English</button><button>Spanish</button>
+        </wt-row-actions>
+        <div style="height: 180px"></div>
+      </wt-row-actions>
+    </div>`);
+  const [parent, child] = container.querySelectorAll<WtRowActions>("wt-row-actions");
+  await parent!.updateComplete;
+  await child!.updateComplete;
+  parent!.show();
+  child!.show();
+  const parentPopup = parent!.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const childPopup = child!.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  const trigger = child!.shadowRoot!.querySelector("button")!;
+  await afterInitialPlacement();
+  const bottom = trigger.getBoundingClientRect().bottom;
+  parentPopup.scrollTop = 32;
+  expect(trigger.getBoundingClientRect().bottom).toBeCloseTo(bottom - 32, 0);
+  await expect.poll(() => childPopup.getBoundingClientRect().top).toBeCloseTo(bottom - 28, 0);
 });
 
 it("keeps focus on a slotted opener when Escape closes its menu", async () => {
@@ -2653,6 +2685,8 @@ describe("role-menu navigation", () => {
     await userEvent.keyboard("{Home}");
     expect(document.activeElement).toBe(first);
     await userEvent.keyboard("{End}");
+    expect(document.activeElement).toBe(last);
+    await userEvent.keyboard("a");
     expect(document.activeElement).toBe(last);
   });
 

@@ -510,76 +510,6 @@ describe("wt-language-chooser", () => {
     expect(getComputedStyle(popupOf(el)).boxShadow).toBe("rgb(9, 10, 11) 1px 2px 3px 4px");
   });
 
-  it("follows its trigger when the part of the page holding it scrolls while the menu is open", async () => {
-    await mount(
-      '<div class="scroller" style="height: 400px; overflow: auto"><div style="height: 3000px"><div style="height: 200px"></div><div style="display: flex; justify-content: flex-end; padding-inline: var(--wt-space-3)"><wt-language-chooser active="en-GB"></wt-language-chooser></div></div></div>',
-    );
-    const el = host.querySelector<WtLanguageChooser>("wt-language-chooser")!;
-    el.loadLocales = twoLocales;
-    // A resize left over from an earlier test's viewport change would re-place the menu by itself.
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    await open(el);
-    const before = triggerOf(el).getBoundingClientRect();
-
-    host.querySelector(".scroller")!.scrollTop = 150;
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-
-    const trigger = triggerOf(el).getBoundingClientRect();
-    const menu = popupOf(el).getBoundingClientRect();
-    expect(before.top - trigger.top).toBeCloseTo(150, 0);
-    expect(menu.top).toBeGreaterThanOrEqual(trigger.bottom);
-    expect(menu.top - trigger.bottom).toBeLessThan(trigger.height);
-    expect(Math.abs(menu.right - trigger.right)).toBeLessThanOrEqual(1);
-  });
-
-  it("follows its trigger when a container inside the shadow root holding it scrolls", async () => {
-    const scroller = await mountInShadowRoot(
-      '<div style="height: 400px; overflow: auto"><div style="height: 3000px"><div style="height: 200px"></div><wt-language-chooser active="en-GB"></wt-language-chooser></div></div>',
-    );
-    const el = scroller.querySelector<WtLanguageChooser>("wt-language-chooser")!;
-    el.loadLocales = twoLocales;
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-    await open(el);
-    const before = triggerOf(el).getBoundingClientRect();
-
-    scroller.scrollTop = 150;
-    await new Promise((resolve) => requestAnimationFrame(resolve));
-
-    const trigger = triggerOf(el).getBoundingClientRect();
-    const menu = popupOf(el).getBoundingClientRect();
-    expect(before.top - trigger.top).toBeCloseTo(150, 0);
-    expect(menu.top).toBeGreaterThanOrEqual(trigger.bottom);
-    expect(menu.top - trigger.bottom).toBeLessThan(trigger.height);
-  });
-
-  it("follows its trigger when the row-actions panel it is slotted into scrolls", async () => {
-    const container = await mount(`
-      <div>
-        <style>wt-row-actions::part(popup) { max-height: 160px !important; }</style>
-        <wt-row-actions label="Account" opens-below>
-          <div style="height: 60px"></div>
-          <wt-language-chooser active="en-GB" below-only data-keep-open></wt-language-chooser>
-          <div style="height: 180px"></div>
-        </wt-row-actions>
-      </div>`);
-    const parent = container.querySelector("wt-row-actions")!;
-    const el = container.querySelector("wt-language-chooser")!;
-    el.loadLocales = twoLocales;
-    await parent.updateComplete;
-    parent.show();
-    await open(el);
-    const popup = parent.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-    const button = triggerOf(el);
-    const before = button.getBoundingClientRect().bottom;
-    const gap = () =>
-      popupOf(el).getBoundingClientRect().top - button.getBoundingClientRect().bottom;
-    const initialGap = gap();
-    expect(initialGap).toBeGreaterThan(0);
-    popup.scrollTop = 32;
-    expect(button.getBoundingClientRect().bottom).toBeCloseTo(before - 32, 0);
-    await expect.poll(gap).toBeCloseTo(initialGap, 0);
-  });
-
   it("a page scroll while the list is still loading opens nothing early", async () => {
     let finish!: (value: Awaited<ReturnType<typeof twoLocales>>) => void;
     const el = await mountChooser({
@@ -770,50 +700,12 @@ describe("wt-language-chooser keyboard, dismissal and focus", () => {
     expect(deepActive()).toBe(innerTriggerOf(el));
   });
 
-  it("arrow keys move between the options and wrap; Home and End reach the ends", async () => {
-    const el = await mountChooser({ active: "es-ES", loadLocales: twoLocales });
-    await openWithEnter(el);
-    const es = optionOf(el, "es-ES");
-    const en = optionOf(el, "en-GB");
-
-    await userEvent.keyboard("{ArrowDown}");
-    expect(deepActive()).toBe(en);
-    await userEvent.keyboard("{ArrowDown}");
-    expect(deepActive()).toBe(es);
-    await userEvent.keyboard("{ArrowUp}");
-    expect(deepActive()).toBe(en);
-    await userEvent.keyboard("{ArrowUp}");
-    expect(deepActive()).toBe(es);
-    await userEvent.keyboard("{End}");
-    expect(deepActive()).toBe(en);
-    await userEvent.keyboard("{Home}");
-    expect(deepActive()).toBe(es);
-    await userEvent.keyboard("a");
-    expect(deepActive()).toBe(es);
-    expect(menuOf(el)).not.toBeNull();
-  });
-
   it("an arrow key on the trigger moves nothing", async () => {
     const el = await mountChooser({ active: "es-ES", loadLocales: twoLocales });
     await openWithEnter(el);
     innerTriggerOf(el).focus();
     await userEvent.keyboard("{ArrowDown}");
     expect(deepActive()).toBe(innerTriggerOf(el));
-  });
-
-  it("Escape closes the menu, returns focus to the trigger, and goes no further", async () => {
-    const el = await mountChooser({ active: "es-ES", loadLocales: twoLocales });
-    const heard: string[] = [];
-    host.addEventListener("keydown", (event) => heard.push(event.key));
-    await openWithEnter(el);
-    heard.length = 0;
-
-    await userEvent.keyboard("{Escape}");
-    await el.updateComplete;
-
-    expect(menuOf(el)).toBeNull();
-    expect(deepActive()).toBe(innerTriggerOf(el));
-    expect(heard).toEqual([]);
   });
 
   it("Escape with the menu closed passes on to whatever surrounds the chooser", async () => {
