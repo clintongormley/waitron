@@ -915,6 +915,45 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       expect(ports.removed).toHaveBeenCalledExactlyOnceWith("10% removed");
     });
 
+    it.each(["removed", "refused"])(
+      "settles Remove when its fresh request without the PIN is %s",
+      async (result) => {
+        const { removal, ports, controller } = refusedOnce();
+        const removeDiscount = vi.mocked(removal.api.removeDiscount);
+        removeDiscount.mockRejectedValueOnce({ code: "working_order.out_of_date", revision: 3 });
+        if (result === "refused")
+          removeDiscount.mockRejectedValueOnce({ code: "working_order.out_of_date", revision: 4 });
+        const done = controller.remove({
+          discountId: "d-10",
+          removed: "10% removed",
+          counter: false,
+        });
+        await vi.waitFor(() => expect(controller.approval).not.toBeNull());
+        ports.removal.mockReturnValue({ ...removal, revision: 3 });
+
+        await controller.approve({ personId: "p-m", pin: "7777" });
+
+        expect(removeDiscount).toHaveBeenCalledTimes(3);
+        expect(removeDiscount.mock.calls[2]![2]).toEqual({
+          expectedRevision: 3,
+          expectedEdit: edit,
+          submissionId: expect.any(String),
+        });
+        expect(controller.approval).toBeNull();
+        expect(controller.removing).toBeNull();
+        expect(await done).toBe(result === "removed");
+        if (result === "removed") {
+          expect(ports.removed).toHaveBeenCalledExactlyOnceWith("10% removed");
+          expect(ports.refused).not.toHaveBeenCalled();
+        } else {
+          expect(ports.removed).not.toHaveBeenCalled();
+          expect(ports.refused).toHaveBeenCalledExactlyOnceWith({
+            code: "working_order.out_of_date",
+          });
+        }
+      },
+    );
+
     it("keeps one Remove out from the first tap until its PIN step settles, so another tap meanwhile sends nothing", async () => {
       const { removal, controller } = refusedOnce();
       let list!: (people: (typeof martha)[]) => void;

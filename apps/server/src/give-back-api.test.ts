@@ -214,6 +214,8 @@ describe("GET /api/transactions/:saleId/give-back and its preview", () => {
     const saleId = await restId(billId);
     const receipt = (await read(saleId)).json as unknown as GiveBackView;
     const lineId = receipt.lines[0]!.id;
+    const dishes = { purpose: "dishes", amount: "5.00", lineIds: [lineId] };
+    const counted = { ...dishes, portionCounts: { [lineId]: 1 } };
     for (const [body, field] of [
       [{ purpose: "tip", amount: "5.00" }, "purpose"],
       [{ purpose: "goodwill", amount: "0.00" }, "amount"],
@@ -223,8 +225,16 @@ describe("GET /api/transactions/:saleId/give-back and its preview", () => {
       [{ purpose: "dishes", amount: "5.00", lineIds: [lineId, lineId] }, "lineIds"],
       [{ purpose: "dishes", amount: "5.00" }, "lineIds"],
       [{ purpose: "extra", amount: "1.00", extra: "1.00" }, "extra"],
+      [{ ...dishes, portionCounts: null }, "portionCounts"],
+      [{ ...dishes, portionCounts: { [lineId]: 1.5 } }, "portionCounts"],
+      [{ ...dishes, portionCounts: {} }, "portionCounts"],
+      [{ ...dishes, allocation: { [lineId]: { count: 1, cents: 500 } } }, "allocation"],
+      [{ ...counted, allocation: [] }, "allocation"],
+      [{ ...counted, allocation: { [lineId]: null } }, "allocation"],
+      [{ ...counted, allocation: { [lineId]: { count: 1, cents: 0 } } }, "allocation"],
+      [{ ...counted, allocation: {} }, "allocation"],
     ] as const)
-      expect(await preview(saleId, body)).toEqual({
+      expect(await preview(saleId, body), JSON.stringify(body)).toEqual({
         status: 400,
         json: { code: "management.request_invalid", params: { field } },
       });

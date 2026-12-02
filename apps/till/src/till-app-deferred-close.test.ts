@@ -193,6 +193,63 @@ it("sends once the unsent dishes are removed, however often the refusal came", a
   expect(documents(el)).not.toBeNull();
 });
 
+it("keeps Close open while saving the removed draft dishes fails", async () => {
+  const api = deferredApi();
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openClosing(el);
+  addWater(el);
+  const save = vi.mocked(api.saveDraft);
+  await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+  const saveDraft = save.getMockImplementation()!;
+  save.mockRejectedValue({ code: "storage.disk_full", status: 507 });
+  tableOrder(el).draftStore!.removeLine(0);
+  await flush(el);
+
+  await confirm(el);
+
+  expect(save).toHaveBeenLastCalledWith(
+    "v1",
+    expect.objectContaining({ lines: [] }),
+    expect.anything(),
+  );
+  expect(api.closeDeferred).not.toHaveBeenCalled();
+  expect(closing(el)?.open).toBe(true);
+  expect(closing(el)?.busy).toBe(false);
+  expect(closing(el)?.refusal).toBe(codeMessage("storage.disk_full"));
+  save.mockImplementation(saveDraft);
+  await confirm(el);
+  expect(api.closeDeferred).toHaveBeenCalledOnce();
+  expect(documents(el)).not.toBeNull();
+});
+
+it("reads the bill again before retrying Close after its re-read failed", async () => {
+  const api = deferredApi({
+    closeDeferred: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "deferred_close.conflict", status: 409 })
+      .mockResolvedValue(closedAs("open")),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openClosing(el);
+  const readBills = vi.mocked(api.getPartyBills);
+  readBills.mockRejectedValue(new TypeError("Failed to fetch"));
+  await confirm(el);
+  expect(closing(el)?.open).toBe(true);
+  expect(closing(el)?.busy).toBe(false);
+  expect(closing(el)?.refusal).toBe(codeMessage("deferred_close.conflict"));
+  const reads = readBills.mock.calls.length;
+  await confirm(el);
+  expect(readBills).toHaveBeenCalledTimes(reads + 1);
+  expect(api.closeDeferred).toHaveBeenCalledOnce();
+  expect(closing(el)?.refusal).toBe(t("deferred_close.unanswered"));
+
+  readBills.mockResolvedValue([billOf()]);
+  await confirm(el);
+  expect(closing(el)).toBeNull();
+  expect(api.closeDeferred).toHaveBeenCalledTimes(2);
+  expect(documents(el)).not.toBeNull();
+});
+
 it("after a refusal, the next confirm carries a new id and the re-read revision and total", async () => {
   const api = deferredApi({
     closeDeferred: vi

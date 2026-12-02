@@ -2299,6 +2299,48 @@ describe("a handheld's zones", () => {
         expect(location.pathname).not.toContain("/zone/bar");
       }
     });
+
+    it.each(["shop", "bar"])(
+      "returns from Floor to an earlier %s Counter entry when permitted",
+      async (zone) => {
+        history.replaceState(null, "", `/pos/tabs/counter/zone/${zone}`);
+        history.pushState(null, "", "/pos/tabs/floor/zone/room");
+        const { el, api } = await mountHandheld(selection(["shop", "room"], "room"));
+        expect(await activeTab(el)).toBe("room");
+        const moved = () =>
+          new Promise<void>((done) =>
+            window.addEventListener("popstate", () => done(), { once: true }),
+          );
+        const back = moved();
+        history.back();
+        await back;
+        if (zone === "shop") {
+          await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
+          expect(api.listZoneOffers).toHaveBeenCalledWith("shop");
+          expect(location.pathname).toBe("/pos/tabs/counter/zone/shop");
+        } else {
+          await vi.waitFor(() => expect(location.pathname).toBe("/pos/tabs/floor"));
+          expect(await activeTab(el)).toBe("room");
+          expect(counter(el)).toBeNull();
+          expect(api.listZoneOffers).not.toHaveBeenCalledWith("bar");
+        }
+
+        const forward = moved();
+        history.forward();
+        await forward;
+        expect(await activeTab(el)).toBe("room");
+        expect(location.pathname).toBe("/pos/tabs/floor/zone/room");
+
+        if (zone === "shop") {
+          const reads = api.listZoneOffers.mock.calls.length;
+          const backAgain = moved();
+          history.back();
+          await backAgain;
+          await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("shop"));
+          expect(api.listZoneOffers).toHaveBeenCalledTimes(reads);
+        }
+      },
+    );
   });
 
   async function openTable(
