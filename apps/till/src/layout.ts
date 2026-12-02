@@ -15,8 +15,8 @@ export interface ReceiptConfig {
   logo?: string;
 }
 
-export type FormFactor = "till" | "phone-portrait" | "tablet-landscape" | "kds";
-export type WireFormFactor = "pos" | FormFactor;
+export type FormFactor = "till" | "phone-portrait" | "kds";
+export type WireFormFactor = "pos" | "kds";
 export const SMALL_SCREEN_MAX_SIDE = 599;
 
 export function isSmallScreen({ width, height }: Pick<Screen, "width" | "height">): boolean {
@@ -24,23 +24,18 @@ export function isSmallScreen({ width, height }: Pick<Screen, "width" | "height"
 }
 
 export function presentationOf(wire: WireFormFactor, smallScreen: boolean): FormFactor {
-  if (wire !== "pos") return wire;
-  return smallScreen ? "phone-portrait" : "till";
+  if (wire === "kds") return "kds";
+  return wire === "pos" && smallScreen ? "phone-portrait" : "till";
 }
 
-/** An unknown form factor returns `undefined`, which boot treats as a normal operator till. */
-export type DeviceKind = "pos" | "kds_station" | "handheld" | "till";
-export const LIVE_STREAM_KINDS: readonly DeviceKind[] = ["pos", "till"];
+export type DeviceKind = "pos" | "kds_station";
+export const LIVE_STREAM_KINDS: readonly DeviceKind[] = ["pos"];
 
+/** A value from an unknown device does not opt it in to a POS live stream or a station screen. */
 export function kindOfFormFactor(ff: string): DeviceKind | undefined {
   switch (ff) {
     case "pos":
       return "pos";
-    case "till":
-      return "till";
-    case "phone-portrait":
-    case "tablet-landscape":
-      return "handheld";
     case "kds":
       return "kds_station";
     default:

@@ -1846,7 +1846,7 @@ describe("till-app session activity", () => {
     expect(sa.reacquire).toHaveBeenCalledOnce();
   });
 
-  it("treats a device with an unknown form factor as an ordinary till on the login screen", async () => {
+  it("treats a device with an unknown form factor as POS on the login screen", async () => {
     const sa = fakeSessionActivity();
     const { el } = await mountApp(
       {
@@ -1860,7 +1860,7 @@ describe("till-app session activity", () => {
     );
     await flush(el);
 
-    expect(sa.configure.mock.calls.at(-1)![0]).toMatchObject({ loggedIn: false, kind: "till" });
+    expect(sa.configure.mock.calls.at(-1)![0]).toMatchObject({ loggedIn: false, kind: "pos" });
     expect(lock(el)).not.toBeNull();
     expect(lock(el)!.deviceName).toBe("Future device");
   });

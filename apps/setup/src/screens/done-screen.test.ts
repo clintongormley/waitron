@@ -260,7 +260,9 @@ describe("setup-done-screen", () => {
     const el = await mountDone(() => new Promise(() => {}), { restored: "bucket" });
     expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Rebuilt from your bucket");
     const steps = q(el, "[data-test=device-steps]")!.textContent!.replace(/\s+/g, " ");
-    expect(steps).toContain("opened at https://waitron.local reconnect by themselves");
+    expect(steps).toContain(
+      "POS devices and station screens that were opened at https://waitron.local reconnect by themselves",
+    );
     expect(steps).toContain("opened at an IP address");
     expect(steps).toContain("port 9110");
     expect(q(el, "[data-test=backup-nudge]")).toBeNull();
@@ -1277,7 +1279,9 @@ describe("setup-done-screen", () => {
     expect(q(el, "h1")!.textContent!.trim()).toBe("Reconstruido desde tu bucket");
     const steps = q(el, "[data-test=device-steps]")!.textContent!.replace(/\s+/g, " ");
     expect(steps).toContain("Los dispositivos dependen de cómo se configuró cada uno:");
-    expect(steps).toContain("https://waitron.local");
+    expect(steps).toContain(
+      "Los dispositivos TPV y las pantallas de estación que se abrieron en https://waitron.local se vuelven a conectar solos.",
+    );
     expect(steps).toContain("/setup/trust");
     expect(steps).toContain("puerto 9110");
   });

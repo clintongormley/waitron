@@ -90,7 +90,7 @@ it("a removed start opens Floor without selecting a hidden zone", () => {
   });
 });
 
-it.each(["till", "phone-portrait", "tablet-landscape"] as const)(
+it.each(["till", "phone-portrait"] as const)(
   "%s opens a saved Counter and keeps table zones separate",
   (formFactor) => {
     expect(
@@ -108,51 +108,46 @@ it.each(["till", "phone-portrait", "tablet-landscape"] as const)(
   },
 );
 
-it.each(["phone-portrait", "tablet-landscape"] as const)(
-  "%s splits chosen zones by service and opens Floor in the absence of a named start",
-  (formFactor) => {
-    const chosen = { ...selection, selectedZoneIds: ["garden", "shop", "foreign"] };
-    const zones = { counterZoneIds: ["shop"], floorZoneIds: ["garden"], home: "floor" };
-    expect(deviceZoneNavigation(formFactor, { ...chosen, startingZoneId: "shop" })).toEqual({
-      ...zones,
+it("narrow POS splits chosen zones by service and opens Floor in the absence of a named start", () => {
+  const formFactor = "phone-portrait";
+  const chosen = { ...selection, selectedZoneIds: ["garden", "shop", "foreign"] };
+  const zones = { counterZoneIds: ["shop"], floorZoneIds: ["garden"], home: "floor" };
+  expect(deviceZoneNavigation(formFactor, { ...chosen, startingZoneId: "shop" })).toEqual({
+    ...zones,
+    startingZoneId: "shop",
+    home: "counter",
+  });
+  expect(
+    deviceZoneNavigation(formFactor, {
+      ...chosen,
+      saved: false,
       startingZoneId: "shop",
-      home: "counter",
-    });
-    expect(
-      deviceZoneNavigation(formFactor, {
-        ...chosen,
-        saved: false,
-        startingZoneId: "shop",
-        startingZoneFrom: null,
-      }),
-    ).toEqual({ ...zones, startingZoneId: null });
-    expect(
-      deviceZoneNavigation(formFactor, {
-        ...chosen,
-        saved: false,
-        startingZoneId: "garden",
-        startingZoneFrom: null,
-      }),
-    ).toEqual({ ...zones, startingZoneId: null });
-    expect(deviceZoneNavigation(formFactor, { ...chosen, startingZoneId: "room" })).toEqual({
-      ...zones,
-      startingZoneId: null,
-    });
-  },
-);
+      startingZoneFrom: null,
+    }),
+  ).toEqual({ ...zones, startingZoneId: null });
+  expect(
+    deviceZoneNavigation(formFactor, {
+      ...chosen,
+      saved: false,
+      startingZoneId: "garden",
+      startingZoneFrom: null,
+    }),
+  ).toEqual({ ...zones, startingZoneId: null });
+  expect(deviceZoneNavigation(formFactor, { ...chosen, startingZoneId: "room" })).toEqual({
+    ...zones,
+    startingZoneId: null,
+  });
+});
 
-it.each(["phone-portrait", "tablet-landscape"] as const)(
-  "%s has no Floor home when no chosen zone is still offered",
-  (formFactor) => {
-    expect(
-      deviceZoneNavigation(formFactor, {
-        ...selection,
-        selectedZoneIds: ["foreign"],
-        startingZoneId: "foreign",
-      }),
-    ).toEqual({ counterZoneIds: [], floorZoneIds: [], startingZoneId: null, home: null });
-  },
-);
+it("narrow POS has no Floor home when no chosen zone is still offered", () => {
+  expect(
+    deviceZoneNavigation("phone-portrait", {
+      ...selection,
+      selectedZoneIds: ["foreign"],
+      startingZoneId: "foreign",
+    }),
+  ).toEqual({ counterZoneIds: [], floorZoneIds: [], startingZoneId: null, home: null });
+});
 
 it.each(["till", "phone-portrait"] as const)(
   "%s opens the profile's named Counter",

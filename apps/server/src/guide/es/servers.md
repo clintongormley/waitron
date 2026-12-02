@@ -114,7 +114,7 @@ Usa un servidor de reserva que haya terminado de unirse a este local. Apaga el s
 anterior y mantenlo apagado, porque dos servidores principales encendidos podrían cobrar y enviar
 registros por separado. El cambio no se puede deshacer.
 
-Si la pantalla de la caja o del terminal de camarero se pone roja, déjala abierta. Cuando el
+Si la pantalla de tu dispositivo TPV se pone roja, déjala abierta. Cuando el
 servidor principal vuelva a responder, podrás seguir con tu pedido. Si el servidor de reserva
 responde, elige **Cambiar al servidor de reserva**. Para hacer el cambio, inicia sesión en el
 servidor de reserva con el permiso **Gestionar servidores**. Cuando el servidor

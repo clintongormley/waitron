@@ -6,8 +6,6 @@ afterEach(() => setLocale("en-GB"));
 
 it("labels each known device kind with its localised copy, never the raw token", () => {
   expect(deviceKindLabel("pos")).toBe("POS device");
-  expect(deviceKindLabel("till")).toBe("Counter till");
-  expect(deviceKindLabel("handheld")).toBe("Handheld");
   expect(deviceKindLabel("kds_station")).toBe("Prep station display");
   setLocale("es-ES");
   expect(deviceKindLabel("pos")).toBe("Dispositivo TPV");

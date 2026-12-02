@@ -1,14 +1,11 @@
-export const FORM_FACTORS = ["pos", "kds", "till", "phone-portrait", "tablet-landscape"] as const;
+export const FORM_FACTORS = ["pos", "kds"] as const;
 export type FormFactor = (typeof FORM_FACTORS)[number];
 
-export type DeviceKind = "pos" | "kds_station" | "handheld" | "till";
+export type DeviceKind = "pos" | "kds_station";
 
 export function kindOfFormFactor(ff: FormFactor): DeviceKind {
   const kinds = {
     pos: "pos",
-    till: "till",
-    "phone-portrait": "handheld",
-    "tablet-landscape": "handheld",
     kds: "kds_station",
   } satisfies Record<FormFactor, DeviceKind>;
   return kinds[ff];

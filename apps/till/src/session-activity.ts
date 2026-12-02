@@ -47,7 +47,7 @@ export class SessionActivity {
 
   #config: SessionActivityConfig = {
     loggedIn: false,
-    kind: "till",
+    kind: "pos",
     timeoutSeconds: null,
     onIdle: () => {},
   };

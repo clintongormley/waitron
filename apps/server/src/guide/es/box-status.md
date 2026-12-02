@@ -240,7 +240,7 @@ base de datos, la clave de cifrado de copias y las copias guardadas.
 
 ## Cuando el servidor no tiene espacio {#out-of-space}
 
-Cuando el disco está lleno, las cajas y los terminales de mano muestran **Disco lleno.
+Cuando el disco está lleno, los dispositivos TPV muestran **Disco lleno.
 Waitron no puede funcionar.** En Estado del servidor, **Ventas** y **Espacio en disco** se ponen
 en rojo.
 
@@ -306,8 +306,7 @@ Poner la hora puede cerrar tu sesión en el panel de gestión. Cuando el reloj s
 hora, en cualquier sentido, termina toda sesión del panel que se estaba usando justo antes, así que
 el diálogo añade **Vuelve a iniciar sesión para seguir.** Un paso menor hacia delante acorta, en lo
 que mide el paso, el tiempo que una sesión del panel puede quedarse sin usar antes de terminar; un
-paso menor hacia atrás no termina ninguna sesión. Las cajas y los terminales de mano siguen con su sesión
-iniciada.
+paso menor hacia atrás no termina ninguna sesión. La sesión en los dispositivos TPV sigue abierta.
 
 Si el servidor se niega a poner su reloj en hora, el diálogo dice por qué encima de sus botones. Por
 ejemplo, cuando la parte del servidor que pone su reloj en hora no responde, dice **Este servidor no
@@ -340,7 +339,7 @@ actualización, **Reiniciar el servidor** o a mano.
 
 Aquí se llama arranque al tiempo que va desde que el servidor arranca hasta que el reloj deja de
 parar los cobros. En el medio minuto siguiente al arranque, más o menos, cuando el servidor ha
-visto que no puede confirmar su hora por sí mismo, cada caja y terminal de mano con alguien con la sesión iniciada, fuera de las páginas de fichaje y de asistencia, termina su línea roja de
+visto que no puede confirmar su hora por sí mismo, cada dispositivo TPV con la sesión iniciada, fuera de las páginas de fichaje y de asistencia, termina su línea roja de
 la hora con **Comprobar la hora** en lugar de **Consulta Estado del servidor en el panel**. En un servidor cuyo reloj marca
 una fecha anterior al 28 de octubre de 2024, o en uno que no envía registros a Hacienda, lo hace en
 la siguiente consulta de la caja, en unos 15 segundos. Cualquier empleado con la sesión iniciada en la caja puede pulsarlo; no necesita ningún
@@ -380,7 +379,7 @@ la hora de las mismas maneras.
 
 El servidor confirma su hora por sí solo en cuanto su [servicio de hora](box-status.md#clock-service)
 contacta con un servidor de hora por internet, o, salvo si espera por una venta
-rechazada o por una nueva instalación fiscal, en cuanto dos cajas o terminales de mano encendidos y conectados coinciden con su reloj, aunque
+rechazada o por una nueva instalación fiscal, en cuanto dos dispositivos TPV conectados coinciden con su reloj, aunque
 estén en la pantalla de inicio de sesión.
 
 Con **Gestionar servidores** puedes confirmarla antes en esta página.
@@ -424,14 +423,13 @@ una hora que ya es correcta.
 ## Dispositivos como testigos de la hora {#clock-witnesses}
 
 Un servidor no puede saber por sí solo que su reloj está mal, así que lo compara con otros relojes.
-Las cajas registradoras y los terminales de camarero envían su propia hora al servidor cada 15
+Los dispositivos TPV envían su propia hora al servidor cada 15
 segundos, más o menos, mientras hay alguien con la sesión iniciada en ellos o mientras muestran la
-pantalla de inicio de sesión. Las pantallas de estación no envían la suya. Una caja o un terminal de mano que
-funciona en el propio servidor no cuenta, y los dispositivos con una misma dirección de red cuentan
+pantalla de inicio de sesión. Las pantallas de estación no envían la suya. Un dispositivo TPV que funciona en el propio servidor no cuenta, y los dispositivos con una misma dirección de red cuentan
 como uno.
 
 Mientras el servicio de hora del servidor mantiene su reloj en hora por internet, el servidor se fía
-de su propio reloj: una caja o un terminal de mano con la sesión iniciada que se aleja de él más de un minuto
+de su propio reloj: un dispositivo TPV con la sesión iniciada que se aleja de él más de un minuto
 muestra **La hora de este dispositivo es incorrecta · Corrígela en los ajustes del dispositivo**, y la
 campana no avisa por la hora de los dispositivos.
 

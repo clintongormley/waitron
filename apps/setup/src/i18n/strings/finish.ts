@@ -69,7 +69,7 @@ export const finishEn = {
   "done.link.email": "Email inbox",
   "done.devices.intro": "Devices depend on how each was set up:",
   "done.devices.local":
-    "Tills, handhelds and station screens that were opened at https://waitron.local reconnect by themselves.",
+    "POS devices and station screens that were opened at https://waitron.local reconnect by themselves.",
   "done.devices.ip":
     "Any that were opened at an IP address (for example by scanning a QR code) must be opened again: go to /setup/trust on this box, scan its QR code, and set the device up again.",
   "done.devices.print_agent":
@@ -190,7 +190,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.link.email": "Bandeja de correo",
   "done.devices.intro": "Los dispositivos dependen de cómo se configuró cada uno:",
   "done.devices.local":
-    "Las cajas, los terminales de mano y las pantallas de estación que se abrieron en https://waitron.local se vuelven a conectar solos.",
+    "Los dispositivos TPV y las pantallas de estación que se abrieron en https://waitron.local se vuelven a conectar solos.",
   "done.devices.ip":
     "Los que se abrieron en una dirección IP (por ejemplo, escaneando un código QR) hay que volver a abrirlos: ve a /setup/trust en este servidor, escanea su código QR y vuelve a configurar el dispositivo.",
   "done.devices.print_agent":
@@ -314,7 +314,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.link.email": "Safata d’entrada",
   "done.devices.intro": "Cada dispositiu es reconnecta segons com el vas configurar:",
   "done.devices.local":
-    "Les caixes, els terminals de mà i les pantalles de les estacions que es van obrir a https://waitron.local es reconnecten automàticament.",
+    "Els dispositius TPV i les pantalles de les estacions que es van obrir a https://waitron.local es reconnecten automàticament.",
   "done.devices.ip":
     "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a /setup/trust en aquest servidor, escaneja el codi QR i torna a configurar el dispositiu.",
   "done.devices.print_agent":

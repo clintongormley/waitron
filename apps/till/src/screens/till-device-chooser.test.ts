@@ -75,7 +75,7 @@ describe("till-device-chooser", () => {
 
   it.each([
     ["pos", "Dispositivo TPV"],
-    ["till", "Caja registradora"],
+    ["kds_station", "Pantalla de estación"],
   ] as const)("labels the %s device in Spanish in the device list", async (kind, label) => {
     setLocale("es-ES");
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {

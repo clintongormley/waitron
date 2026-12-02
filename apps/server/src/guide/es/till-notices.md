@@ -1,6 +1,6 @@
 # Avisos de la caja
 
-Cuando el servidor necesita atención, tu caja o terminal de mano muestra un aviso bajo la barra
+Cuando el servidor necesita atención, tu dispositivo TPV muestra un aviso bajo la barra
 superior. La pantalla del PIN también avisa de que queda poco espacio y de que los cobros
 esperan a que se confirme la hora del servidor. Después de iniciar sesión, puedes leer los avisos
 en las páginas de fichaje y asistencia. Vuelve a la caja para usar **Abrir cajón** o
@@ -34,7 +34,7 @@ desplaza la pantalla hacia abajo, así que nunca tapa el pedido. Mientras está 
 número aparece **Ocultar**: tócalo para cerrar la lista.
 
 No hay botón para cerrar un aviso. En una pantalla de estación, fíjate en el aviso de conexión si
-el servidor deja de responder. La lista de avisos para el personal está en la caja y en el terminal de mano.
+el servidor deja de responder. La lista de avisos para el personal está en los dispositivos TPV.
 
 ## Qué significa cada aviso {#notices}
 
@@ -42,7 +42,7 @@ el servidor deja de responder. La lista de avisos para el personal está en la c
 alimentación y la conexión de la impresora y pulsa **Abrir cajón** si aún necesitas abrirlo. Si
 se te pide, elige a alguien que pueda autorizar la apertura e introduce su PIN.
 
-**Disco lleno. Waitron no puede funcionar.** cubre la caja o el terminal de mano, incluida la
+**Disco lleno. Waitron no puede funcionar.** cubre tu dispositivo TPV, incluida la
 pantalla del PIN. Sigue **Avisa al encargado** para que libere espacio en la
 [página Estado del servidor](box-status.md#free-space). Si hay un cobro en curso, comprueba primero
 su resultado. Si el aviso indica qué hacer con un cobro, sigue primero esas instrucciones. Mantén
@@ -58,7 +58,7 @@ decir **Comprobar la hora** en su lugar, como se explica más abajo.
 
 **Los cobros esperan: el servidor espera a que se conecten dispositivos y coincidan con su hora (0
 de 2 por ahora) · Comprobar la hora** es rojo. Cuando el servidor arranca sin la hora de internet,
-los cobros esperan. Vuelven a funcionar solos en cuanto dos cajas o terminales de mano están encendidos y
+los cobros esperan. Vuelven a funcionar solos en cuanto dos dispositivos TPV están encendidos y
 conectados, aunque estén en la pantalla de inicio de sesión, y coinciden con la hora del servidor.
 Si no, usa **Comprobar la hora**: mantén la hora del servidor si es correcta, o usa la de este
 dispositivo si lo es esa. La pantalla de inicio de sesión y las páginas de fichaje y de asistencia muestran las mismas palabras, sin
@@ -125,9 +125,9 @@ encargado**.
 
 **Impresora «Cocina» no imprime · desde 21:16** es ámbar. Un trabajo enviado a esa impresora a
 las 21:16 lleva dos minutos o más sin imprimirse, o el servidor ha dejado de intentar enviarlo. El
-aviso de una impresora de estación aparece en todas las cajas registradoras y todos los terminales de
-camarero; el de cualquier otra impresora, solo en los que imprimen en ella sus tickets, sus
-justificantes de pago o sus facturas completas. Revisa el papel, la corriente y el cable de la
+aviso de una impresora de estación aparece en todos los dispositivos TPV. El de cualquier otra
+impresora aparece en los dispositivos TPV que imprimen en ella sus tickets, sus justificantes de pago
+o sus facturas completas. Revisa el papel, la corriente y el cable de la
 impresora. El aviso desaparece cuando la impresora imprime algo que se le envió después de ese
 trabajo. Si el servidor dejó de intentar enviar algún trabajo, las cajas muestran entonces
 **Impresora «Cocina» no pudo imprimir un ticket · Vuelve a imprimirlo** en ámbar hasta que se

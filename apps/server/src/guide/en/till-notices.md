@@ -1,6 +1,6 @@
 # Till notices
 
-When the box needs attention, your till or handheld shows a notice under its top bar. The PIN
+When the box needs attention, your POS device shows a notice under its top bar. The PIN
 screen also warns about low disk space and payments waiting for the box's time. After sign-in,
 you can read notices on the clock-in and attendance pages. Go back to the till to use
 **Open drawer** or **Check the time**.
@@ -32,7 +32,7 @@ screen down, so it never covers the order. While it is open, the count reads **H
 close the list.
 
 There is no close button for a notice. On a prep station display, look for the connection line if
-the box stops answering. The staff-notice list is on the till and handheld.
+the box stops answering. The staff-notice list is on POS devices.
 
 ## What each notice means {#notices}
 
@@ -40,7 +40,7 @@ the box stops answering. The staff-notice list is on the till and handheld.
 power and connection, then use **Open drawer** if you still need it open. If asked, choose someone
 who can authorise opening it and enter their PIN.
 
-**Disk full. Waitron cannot operate.** covers the till or handheld, including the PIN screen.
+**Disk full. Waitron cannot operate.** covers your POS device, including the PIN screen.
 Follow **Tell a manager** so they can free space on the [Box status page](box-status.md#free-space).
 If a payment is in progress, check its result first. Follow any payment advice the warning shows
 and stay signed in while space is freed.
@@ -54,7 +54,7 @@ on the [Box status page](box-status.md#clock-own-device). Just after the box sta
 
 **Payments wait: the box is waiting for devices to connect and agree with its time (0 of 2 so
 far) · Check the time** is red. When the box starts without the internet's time, payments wait.
-They start again by themselves once two tills or handhelds are switched on and connected, even at
+They start again by themselves once two POS devices are switched on and connected, even at
 the sign-in screen, and agree with the box's time. Otherwise, use **Check the time**: keep the
 box's time if it is right, or use this device's time if that is. The sign-in, clock-in and attendance
 pages show the same words, without **Check the time**: move past them to use it.
@@ -116,8 +116,8 @@ waiting sales needs one, the hint reads **Tell a manager** instead.
 
 **Printer “Kitchen” not printing · since 21:16** is amber. A ticket sent to that printer at 21:16
 has waited two minutes or more without printing, or the box has stopped trying to send it. A
-station printer's notice shows on every till and handheld; any other printer's only on the tills
-and handhelds that print their receipts, payment slips or full invoices to it. Check the printer's
+station printer's notice shows on every POS device. For any other printer, the notice shows on
+POS devices that print their receipts, payment slips or full invoices to it. Check the printer's
 paper, power and cable. The notice goes once the printer prints anything sent to it after that
 ticket. If the box stopped trying to send a ticket, the tills then show **Printer “Kitchen”
 could not print a ticket · Reprint it** in amber until a reprint of it (a station ticket from the

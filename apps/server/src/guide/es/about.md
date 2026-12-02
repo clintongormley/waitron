@@ -10,11 +10,11 @@ Para abrirla:
 
 - En el panel, elige **Acerca de Waitron** en el menú de cuenta, o la línea al pie de la página de
   inicio de sesión.
-- En una caja o un terminal de camarero, elige **Acerca de Waitron** en **Más** (☰). Abre primero
-  **Este móvil** si **Más** está en la barra inferior.
-- En una pantalla de estación, en la pantalla de inicio de sesión de una caja o de un terminal de
-  camarero, en las pantallas **Configurar este dispositivo** y **Esperando aprobación**, y en el
-  asistente de configuración, elige **ⓘ**.
+- En un dispositivo TPV, elige **Acerca de Waitron** en **Más** (☰). Abre primero **Este móvil** si
+  **Más** está en la barra inferior.
+- En una pantalla de estación, en la pantalla de inicio de sesión de un dispositivo TPV, en las
+  pantallas **Configurar este dispositivo** y **Esperando aprobación**, y en el asistente de
+  configuración, elige **ⓘ**.
 - Antes de configurar el servidor, o mientras está detenido, abre `/legal/declaration` en la
   dirección del servidor.
 

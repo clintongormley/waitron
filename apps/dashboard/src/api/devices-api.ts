@@ -1,5 +1,6 @@
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import type { DeleteImpact } from "@waitron/shared";
+import type { FormFactor } from "../device-profile-types.js";
 import type { DashboardApi } from "./client.js";
 import { KitchenApi } from "./kitchen-api.js";
 
@@ -47,7 +48,7 @@ export interface RoleEquipment {
   resolved: { id: string; name: string; available: boolean } | null;
 }
 
-export type FormFactor = "pos" | "till" | "phone-portrait" | "tablet-landscape" | "kds";
+export type { FormFactor } from "../device-profile-types.js";
 /** Where a profile serves; `allowedZoneIds` null is every zone of the department. */
 export interface ProfileServiceScope {
   departmentId: string | null;

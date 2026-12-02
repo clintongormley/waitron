@@ -162,7 +162,7 @@ El logotipo del tema en uso se ve en estos lugares:
 - **La franja superior del panel**, antes de la razón social de la empresa, tanto con la sesión
   iniciada como en la página de inicio de sesión.
 - **La parte superior de Mostrador y de Sala en una pantalla ancha**, en lugar de la palabra «Waitron».
-- **La pantalla de inicio de sesión de una caja registradora o de un terminal de camarero**, encima
+- **La pantalla de inicio de sesión de un dispositivo TPV**, encima
   del nombre del dispositivo al elegir a una persona y encima de tu nombre al introducir el PIN.
 - **«Con la tecnología de Waitron»**, que se ve mientras hay un logotipo: bajo el formulario de
   inicio de sesión del panel; en la franja superior del panel con la sesión iniciada, antes de los

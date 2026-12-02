@@ -21,13 +21,7 @@ import { departments } from "./venue-service/service.js";
  * The values MUST equal `FORM_FACTORS` in `packages/layouts/src/device-types.ts`; @waitron/layouts owns
  * the type, this declaration is the storage.
  */
-export const deviceFormFactorEnum = enumType([
-  "pos",
-  "kds",
-  "till",
-  "phone-portrait",
-  "tablet-landscape",
-]);
+export const deviceFormFactorEnum = enumType(["pos", "kds"]);
 
 export const printerListRoles = ["receipt", "payment_slip", "cash_drawer", "invoice"] as const;
 export type PrinterListRole = (typeof printerListRoles)[number];

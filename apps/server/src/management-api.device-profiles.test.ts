@@ -661,6 +661,26 @@ describe("Management API — device-profile CRUD (Task 4)", () => {
     }
   });
 
+  it.each(["till", "phone-portrait", "tablet-landscape"])(
+    "refuses to create a device profile for the retired %s form factor",
+    async (formFactor) => {
+      const res = await mountApp().request("/management-api/device-profiles", {
+        method: "POST",
+        headers: { ...JSON_HEADERS, cookie: managerCookie },
+        body: JSON.stringify({
+          name: uniqueName("RetiredKind"),
+          formFactor,
+          ...ordering,
+          capabilities: [],
+        }),
+      });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        error: { code: "management.request_invalid", params: { field: "formFactor" } },
+      });
+    },
+  );
+
   it("PUT with a malformed body → 400 management.request_invalid naming the field", async () => {
     const app = mountApp();
     // A real profile to target, so the body screen — not a not-found — is what fires.

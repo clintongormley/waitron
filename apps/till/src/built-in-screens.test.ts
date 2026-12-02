@@ -6,7 +6,6 @@ describe("fixed device destinations", () => {
   const cases = [
     { formFactor: "till", screens: ["counter", "floor"], home: "counter" },
     { formFactor: "phone-portrait", screens: ["floor", "order", "counter"], home: "floor" },
-    { formFactor: "tablet-landscape", screens: ["floor", "order", "counter"], home: "floor" },
     { formFactor: "kds", screens: ["kitchen"], home: "kitchen" },
   ] satisfies { formFactor: FormFactor; screens: string[]; home: string }[];
 
@@ -36,7 +35,6 @@ describe("fixed device destinations", () => {
     expect(resolveBuiltInScreen("till", "order")).toBe("counter");
     expect(resolveBuiltInScreen("phone-portrait", "counter")).toBe("counter");
     expect(resolveBuiltInScreen("phone-portrait", "kitchen")).toBe("floor");
-    expect(resolveBuiltInScreen("tablet-landscape", "kitchen")).toBe("floor");
     expect(resolveBuiltInScreen("kds", "floor")).toBe("kitchen");
   });
 });

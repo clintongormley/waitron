@@ -1164,7 +1164,7 @@ export class TillApp extends LitElement {
   }
 
   smallScreen: boolean | undefined;
-  #deviceKind: DeviceKind = "till";
+  #deviceKind: DeviceKind = "pos";
 
   /** `router` can be set after `connectedCallback`, so both it and `willUpdate` subscribe; a doubled
    * `server-changed` would boot twice. */
@@ -3952,7 +3952,7 @@ export class TillApp extends LitElement {
     this.kitchenScreenNotice = undefined;
     this.kitchenScreenSwitched = undefined;
     clearTimeout(this.#switchedTimer);
-    this.#deviceKind = "till";
+    this.#deviceKind = "pos";
     this.deviceName = undefined;
     const previousDeviceId = this.deviceId;
     this.deviceId = undefined;
@@ -3990,7 +3990,7 @@ export class TillApp extends LitElement {
       this.#holdIdentity(identity);
       this.#makeNow.selectDevice(identity.deviceId);
       void this.#refreshMakeNow();
-      this.#deviceKind = kind ?? "till";
+      this.#deviceKind = kind ?? "pos";
       if (kind !== undefined && LIVE_STREAM_KINDS.includes(kind)) {
         if (
           this.#live === undefined ||
@@ -4060,7 +4060,7 @@ export class TillApp extends LitElement {
         this.#live = undefined;
       }
       const presentation = presentationOf(identity.formFactor, this.smallScreen ?? false);
-      this.handheldMode = kindOfFormFactor(presentation) === "handheld";
+      this.handheldMode = presentation === "phone-portrait";
       if (kind === "kds_station") {
         let show: () => void;
         try {
@@ -5258,7 +5258,7 @@ export class TillApp extends LitElement {
   }
 
   #handheld(): boolean {
-    return kindOfFormFactor(this.formFactor ?? "") === "handheld";
+    return this.formFactor === "phone-portrait";
   }
 
   #canOpenCounterZone(zoneId: string): boolean {
@@ -9958,11 +9958,7 @@ export class TillApp extends LitElement {
   }
 
   #choosesZones(): boolean {
-    return (
-      this.formFactor === "till" ||
-      this.formFactor === "phone-portrait" ||
-      this.formFactor === "tablet-landscape"
-    );
+    return this.formFactor === "till" || this.formFactor === "phone-portrait";
   }
 
   #deviceZoneAllows(zoneId: string, holdingTable = false): boolean {
@@ -23556,7 +23552,7 @@ export class TillApp extends LitElement {
         .floorBillRequest=${this.#billRequests.fromFloor}
         .hasSavedFloorDraft=${this.#hasSavedFloorDraft}
         .floorJobSettled=${this.#floorJobSettled}
-        .handheld=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}
+        .handheld=${this.#handheld()}
         .viewMemory=${this.#floorViewChoices()}
       ></till-floor-screen>`;
     }
@@ -23581,7 +23577,7 @@ export class TillApp extends LitElement {
       .openingTable=${this.barFloor.find(({ id }) => id === this.openingTableId)}
       .menuFirstRead=${this.tableMenuFirstRead}
       .retryMenuRead=${this.#openingMenuRead?.retry}
-      .menuReadOnPhone=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}
+      .menuReadOnPhone=${this.#handheld()}
       embedded
       .lines=${this.tabLines}
       .groups=${this.tabGroups}
@@ -23732,7 +23728,7 @@ export class TillApp extends LitElement {
 
   #activeTabBody(openingScreen?: BuiltInScreen): TemplateResult | typeof nothing {
     const tab = this.#activeTab();
-    const handheld = kindOfFormFactor(this.formFactor ?? "") === "handheld";
+    const handheld = this.#handheld();
     if (this.signInReadView !== undefined) {
       if (openingScreen === undefined)
         return firstFloorRead(
@@ -23818,7 +23814,7 @@ export class TillApp extends LitElement {
           .openingTable=${this.barFloor.find(({ id }) => id === this.openingTableId)}
           .menuFirstRead=${this.tableMenuFirstRead}
           .retryMenuRead=${this.#openingMenuRead?.retry}
-          .menuReadOnPhone=${kindOfFormFactor(this.formFactor ?? "") === "handheld"}
+          .menuReadOnPhone=${this.#handheld()}
           .backLabelKey=${this.activeTabKey === "counter" ? "tab.counter" : "tab.floor"}
           slot="drill"
           .lines=${this.tabLines}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CapabilityFlag } from "./layout.js";
+import type { CapabilityFlag, WireFormFactor } from "./layout.js";
 import { kindOfFormFactor, presentationOf } from "./layout.js";
 
 describe("device capability mirror", () => {
@@ -12,11 +12,13 @@ describe("device capability mirror", () => {
 describe("kindOfFormFactor mirror", () => {
   it("maps each known form factor to its device kind", () => {
     expect(kindOfFormFactor("pos")).toBe("pos");
-    expect(kindOfFormFactor("till")).toBe("till");
     expect(kindOfFormFactor("kds")).toBe("kds_station");
-    expect(kindOfFormFactor("phone-portrait")).toBe("handheld");
-    expect(kindOfFormFactor("tablet-landscape")).toBe("handheld");
   });
+
+  it.each(["till", "phone-portrait", "tablet-landscape"])(
+    "treats the retired %s wire value as unknown",
+    (value) => expect(kindOfFormFactor(value)).toBeUndefined(),
+  );
 
   it("returns undefined for an unknown form factor (graceful widening)", () => {
     expect(kindOfFormFactor("hologram")).toBeUndefined();
@@ -24,6 +26,11 @@ describe("kindOfFormFactor mirror", () => {
 });
 
 describe("POS presentation", () => {
+  it("keeps an unrecognised wire value on the ordinary wide sign-in presentation", () => {
+    const retiredWireValue = "phone-portrait" as WireFormFactor;
+    expect(presentationOf(retiredWireValue, true)).toBe("till");
+  });
+
   it.each([
     [true, "phone-portrait"],
     [false, "till"],

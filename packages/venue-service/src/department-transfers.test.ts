@@ -148,8 +148,8 @@ describe("departmental tab transfers", () => {
     const v = await venue();
     await withTransaction(suite.db, async (tx) => {
       for (const [name, formFactor, departmentId, retired] of [
-        ["Foreign desk", "till", v.a, false],
-        ["Retired desk", "till", v.b, true],
+        ["Foreign desk", "pos", v.a, false],
+        ["Retired desk", "pos", v.b, true],
         ["Kitchen display", "kds", v.b, false],
       ] as const) {
         const [profile] = await seedDeviceProfiles(tx, {

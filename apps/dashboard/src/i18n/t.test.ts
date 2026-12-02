@@ -46,8 +46,11 @@ it("titles the Sales tender section by device in English and Spanish", () => {
   expect(t("sales.tender_title", "es-ES")).toBe("Cobros por dispositivo");
 });
 
-it("keeps the cash-register wording for the till form factor", () => {
-  expect(en["device_profiles.form_factor.till"]).toBe("Cash register");
+it("names the POS and prep station display types in English and Spanish", () => {
+  expect(en["device_profiles.form_factor.pos"]).toBe("POS device");
+  expect(es["device_profiles.form_factor.pos"]).toBe("Dispositivo TPV");
+  expect(en["device_profiles.form_factor.kds"]).toBe("Prep station display");
+  expect(es["device_profiles.form_factor.kds"]).toBe("Pantalla de estación");
 });
 
 it("heads the Sales screen's tender column Device, because a sale's origin is a device", () => {

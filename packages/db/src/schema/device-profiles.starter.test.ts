@@ -37,3 +37,23 @@ describe("starter device profiles", () => {
     expect(engineErrorMessage(error)).toContain("device_profiles_starter_ck");
   });
 });
+
+describe("stored device profile form factors", () => {
+  const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
+
+  it.each(["till", "phone-portrait", "tablet-landscape"])(
+    "refuses the retired %s value",
+    async (formFactor) => {
+      const timestamp = "2026-12-01T10:00:00.000Z";
+      const error = await captureError(() =>
+        withTransaction(suite.db, (tx) =>
+          tx.execute(sql`
+          insert into device_profiles (id, name, form_factor, created_at, updated_at)
+          values (${newId()}, 'Retired kind', ${formFactor}, ${timestamp}, ${timestamp})
+        `),
+        ),
+      );
+      expect(engineErrorMessage(error)).toContain("device_profiles_form_factor_ck");
+    },
+  );
+});
