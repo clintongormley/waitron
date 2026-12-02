@@ -4547,10 +4547,16 @@ describe("till-app: an order that moves to a party whose groups answer late", ()
     await flush(el, 6);
 
     expect(rows(el)).toEqual(["Flan ×1"]);
-    const actions = [...tableOrder(el)!.shadowRoot!.querySelectorAll("[data-draft-action]")].map(
-      (action) => action.getAttribute("data-draft-action"),
-    );
-    expect(actions).toEqual(["fire-selected", "send-all"]);
+    const order = tableOrder(el)!;
+    await showView(order, "order", { ifShown: true });
+    const root = order.shadowRoot!;
+    const actions = () =>
+      [...root.querySelectorAll("[data-draft-action]")].map((action) =>
+        action.getAttribute("data-draft-action"),
+      );
+    expect(actions()).toEqual(["send-all"]);
+    await userEvent.click(root.querySelector<HTMLElement>('[data-draft-select="0"]')!);
+    expect(actions()).toEqual(["fire-selected", "send-all"]);
     expect(
       tableOrder(el)!
         .shadowRoot!.querySelector("[data-draft-group]")!
