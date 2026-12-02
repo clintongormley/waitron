@@ -35,7 +35,7 @@ import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/prese
 import type { TillTenderPay } from "./widgets/tender-pay.js";
 import type { TillSplitEqually } from "./widgets/split-equally.js";
 import { FakeNdefReader, installNfc, PRINTER_ID, READER_ID } from "../test/equipment-nfc.js";
-import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
+import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
 import { cameraFilming, cameraShowing } from "@waitron/ui/test/qr-camera.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import type { BillRow } from "./api/find-bill-types.js";
@@ -4825,6 +4825,9 @@ describe("the document choice on a handheld", () => {
       .mockResolvedValue(printed);
     const { el } = await threeShares(simplified(), { getReceiptPrintStatus });
     await vi.waitFor(() => expect(documentChoice(el)?.originalReceiptReadFailed).toBe(true));
+    expect(text(inChoice(el, "[data-paid-delivery]"))).toBe(
+      "Could not check the receipt’s delivery.",
+    );
     await openDelivery(el);
     expect(text(inChoice(el, '[data-test="original-delivery"]'))).toContain(
       t("invoice.print_status_failed"),
@@ -4840,16 +4843,42 @@ describe("the document choice on a handheld", () => {
     );
   });
 
-  it("Reimprimir queues a copy of the ticket", async () => {
-    const { el } = await threeShares(simplified());
-    await openDelivery(el);
-    await vi.waitFor(() => expect(inChoice(el, '[data-test="reprint"]')).not.toBeNull());
+  it("on a handheld, the printed receipt is plain on Paid and Find a bill prints its copy", async () => {
+    const receipt = simplified();
+    const row = transactionRow({
+      saleId: "sale-paid",
+      transactionId: "sale-paid",
+      workingOrderId: "wo-4",
+      invoiceNumber: receipt.invoiceNumber,
+      type: "sale",
+    });
+    const { el } = await threeShares(receipt, {
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+      listBills: vi.fn().mockResolvedValue(listPage([])),
+      listTransactions: vi.fn().mockResolvedValue(listPage([row])),
+      getTransactionReceipt: vi.fn().mockResolvedValue(receipt),
+      reprintTransaction: vi.fn().mockResolvedValue(undefined),
+    });
+    expect(inChoice(el, "[data-paid-delivery]")).toBeNull();
+    await userEvent.click(documentsBack(el));
+    await flush(el);
+    emit(shell(el), "find-bill");
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", { row });
+    await flush(el);
+    const ticket = ticketView(el)!;
+    const ticketAction = (action: string) =>
+      ticket.shadowRoot!.querySelector<HTMLElement>(`[data-test="${action}"]`)!;
+    await userEvent.click(ticketAction("document-print-toggle"));
+    await flush(el);
+    await vi.waitFor(() => expect(ticketAction("reprint")).not.toBeNull());
 
-    inChoice(el, '[data-test="reprint"]')!.click();
+    await userEvent.click(ticketAction("reprint"));
     await flush(el);
 
-    expect(vi.mocked(api.reprint)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(api.reprint).mock.calls[0]![0]).toBe("wo-4");
+    expect(api.getTransactionReceipt).toHaveBeenCalledWith("sale-paid", expect.any(Object));
+    expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-paid", undefined);
   });
 
   it("Finish table finishes the table once", async () => {

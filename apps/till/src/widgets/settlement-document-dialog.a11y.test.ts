@@ -195,8 +195,7 @@ for (const theme of ["light", "dark"] as const)
       {
         result: { ...invoiceOf("30.00"), invoiceType: "F2" },
         paid: { amount: "30.00", method: "cash", change: "10.00", tip: "0.00" },
-        table: "Table 4",
-        bill: "Bill 1",
+        paidTable: { table: "Table 4", bill: "Bill 1", checking: false },
         canPrintReceipt: true,
         originalReceiptPrint: { status: "failed", jobId: "job-1", canRetry: true },
       },

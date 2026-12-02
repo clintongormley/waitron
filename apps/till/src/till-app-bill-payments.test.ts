@@ -4134,7 +4134,7 @@ describe("till-app: a bill that already holds money", () => {
     expect(ticket.result.invoiceNumber).toBe("F-0007");
   });
 
-  it.each(["still owing", "already paid", "read failed", "presented"] as const)(
+  it.each(["still owing", "already paid", "read failed", "loading", "presented"] as const)(
     "shows the last payment on Paid when the next bill is %s",
     async (state) => {
       const next = billOf({
@@ -4155,8 +4155,11 @@ describe("till-app: a bill that already holds money", () => {
           ),
         );
       const printReceipt = vi.fn().mockResolvedValue(undefined);
+      let releaseBills = () => {};
+      const billsReady = new Promise<void>((resolve) => (releaseBills = resolve));
       let afterPaid = false;
       const getPartyBills = vi.fn(async () => {
+        if (state === "loading" && takeBillPayment.mock.calls.length > 0) await billsReady;
         if (state === "read failed" && takeBillPayment.mock.calls.length > 0 && !afterPaid)
           throw new Error("offline");
         return [
@@ -4191,13 +4194,26 @@ describe("till-app: a bill that already holds money", () => {
         .element(page.getByText(`${money("70.00")} in cash`), { timeout: 2000 })
         .toBeVisible();
       expect(printReceipt).not.toHaveBeenCalled();
+      if (state === "loading") {
+        try {
+          expect(
+            text(settlement.shadowRoot!.querySelector('[slot="message"] [role="status"]')),
+          ).toBe("Checking what is still owed…");
+          expect(page.getByRole("button", { name: "Pay Bill 2 · Ana" }).query()).toBeNull();
+          const paid = settlement.shadowRoot!.querySelector("till-paid-screen")!;
+          expect(paid.shadowRoot!.querySelector("[data-pay-next]")).toBeNull();
+          expect(text(paid.shadowRoot!.querySelector("[data-pay-close]"))).toBe("Back to Table 4");
+        } finally {
+          releaseBills();
+        }
+      }
       if (state === "read failed") {
         expect(page.getByRole("button", { name: "Pay Bill 2 · Ana" }).query()).toBeNull();
         expect(text(settlement.shadowRoot!.querySelector('[slot="message"] p'))).toBe(
-          "Could not load the table’s bills.",
+          "Could not check what is still owed on Table 4.",
         );
         afterPaid = true;
-        await page.getByRole("button", { name: "Retry bills" }).click({ timeout: 2000 });
+        await page.getByRole("button", { name: "Try again" }).click({ timeout: 2000 });
       }
       afterPaid = true;
       await page.getByRole("button", { name: "Pay Bill 2 · Ana" }).click({ timeout: 2000 });

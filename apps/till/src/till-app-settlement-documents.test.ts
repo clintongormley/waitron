@@ -97,7 +97,7 @@ it.each([
   ["done", "Receipt printed on Bar"],
   ["failed", "Receipt could not print"],
 ] as const)(
-  "shows a %s original on Paid and offers its delivery controls",
+  "shows the %s original on Paid and offers repair only when needed",
   async (status, wording) => {
     const api = stubApi({
       recordSale: vi.fn().mockResolvedValue({
@@ -117,7 +117,19 @@ it.each([
     const chooser = documents(el)!;
     expect(chooser.shadowRoot!.querySelector("till-paid-screen")).not.toBeNull();
     expect(chooser.shadowRoot!.querySelector("[data-settlement-choice]")).toBeNull();
-    await page.getByRole("button", { name: wording }).click({ timeout: 2000 });
+    if (status === "done") {
+      const printed = page.getByText(wording, { exact: true });
+      await expect.element(printed).toBeVisible();
+      expect(getComputedStyle(printed.element()).fontSize).toBe("14px");
+      expect(chooser.shadowRoot!.querySelector("[data-paid-delivery]")).toBeNull();
+      return;
+    }
+    const deliveryAction = page.getByRole("button", {
+      name: `${wording} — Open delivery options`,
+    });
+    const nativeButton = await deliveryAction.element();
+    expect(getComputedStyle(nativeButton).textDecorationLine).toContain("underline");
+    await deliveryAction.click({ timeout: 2000 });
     await flush(el);
     const delivery = chooser.shadowRoot!.querySelector("[data-test=original-delivery]");
     expect(delivery).not.toBeNull();

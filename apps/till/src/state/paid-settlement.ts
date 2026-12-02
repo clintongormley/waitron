@@ -49,6 +49,14 @@ interface SettlementActions {
 
 type BillsStatus = "loading" | "ready" | "failed";
 
+export interface PaidTable {
+  table: string;
+  bill: string;
+  next?: PartyBill;
+  checking: boolean;
+  retry?: () => void;
+}
+
 export function settlementFlow(host: LitElement, actions: SettlementActions) {
   let billsStatus: BillsStatus = "loading";
 
@@ -128,7 +136,7 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
     billsRead(document: SettlementDocument | null, status: "ready" | "failed"): void {
       if (document?.paid != null && document === actions.shown()) setBillsStatus(status);
     },
-    view() {
+    view(): PaidTable {
       const document = actions.shown();
       const table = document?.surface === "table";
       const bills = table ? actions.bills() : [];
@@ -139,6 +147,7 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
         bill: paid === undefined ? "" : billLabel(paid),
         next:
           table && billsStatus === "ready" ? nextPaidBill(bills, id, document.returnTo) : undefined,
+        checking: table && billsStatus === "loading",
         retry: table && billsStatus === "failed" ? () => void readBills() : undefined,
       };
     },

@@ -24248,7 +24248,6 @@ export class TillApp extends LitElement {
   }
 
   override render() {
-    const paid = this.#settlement.view();
     const signingIn = this.signInReadView !== undefined;
     const openingScreen = signingIn ? this.#navigation.requestedTab() : undefined;
     const shellFormFactor = this.#inShell() || signingIn ? this.formFactor : undefined;
@@ -24788,12 +24787,9 @@ export class TillApp extends LitElement {
                 .result=${this.result!}
                 .cashChange=${this.settlementDocument.cashChange}
                 .paid=${this.settlementDocument.paid ?? null}
-                .bill=${paid.bill}
+                .paidTable=${this.#settlement.view()}
                 .panelInset=${this.#payOrderPanePlacement({ surface: this.settlementDocument.surface, billId: this.activeTabId ?? this.ticketWorkingOrderId ?? "" }).start}
-                .table=${paid.table}
                 .newSale=${this.settlementDocument.surface === "counter" && !this.settlementDocument.keepsBasket}
-                .next=${paid.next}
-                .retryBills=${paid.retry}
                 .paymentSlip=${this.#paymentSlip(this.ticketWorkingOrderId, this.settlementDocument.slipPaymentId)}
                 .canOpenDrawer=${this.#mayOpenDrawer}
                 .invoiceLocale=${this.invoiceLocale}

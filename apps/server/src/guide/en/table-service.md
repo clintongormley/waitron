@@ -156,7 +156,8 @@ lists it on the refund day. That path has not yet been tested with SumUp.
 ## Choose documents after paying {#settlement-document}
 
 After the last payment on a bill, **Paid** shows what you just took and where the document went.
-Tap the delivery line to check it, try again, choose another printer or email it when available.
+Tap the delivery link to check it, try again, choose another printer or email it when available.
+For a copy of a printed receipt, open it in **Find a bill** and choose **Print/Reprint**.
 If another bill still needs payment, press **Pay** with that bill’s name, or go back to the table.
 Choose **Full invoice instead** before paying. For a full invoice after payment, open the receipt in
 **Find a bill**. If an edit settles a bill, its **Customer document** window opens.
