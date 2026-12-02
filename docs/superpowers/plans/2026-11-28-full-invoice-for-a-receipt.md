@@ -1722,7 +1722,7 @@ name FS/12.
 payment-on-account line): no new reading, but FF/14 hides that an advance was paid, and nothing
 but FS/20 names FS/12. Or keep refusing (A-D7 as built): the company is told to keep the receipt.
 
-## PR 9 (FISCAL; about +80 and −25 product lines, +405 test lines, re-estimated 2026-12-02): an unpaid or deferred receipt
+## PR 9 (FISCAL; about +105 and −25 product lines, +575 test lines, re-estimated 2026-12-02): an unpaid or deferred receipt
 
 **Expand before dispatch** (as PR 7).
 
@@ -1760,7 +1760,10 @@ TILL-REDESIGN-FISCAL PR 9"). The owner answered P9-1 that evening: "Build the un
 (the entry "## WATCHER 2026-12-02 20:08 — PR 9 P9-1: the owner wants the unpaid receipts built
 too", same file). Task 9.2 builds that answer, under **Added 2026-12-02 (unpaid receipts, owner's
 answer)** at the end of this section. The watcher reviews only that part and the lines elsewhere
-in the section marked "(revised 2026-12-02)", which point to it. D8 (spec line 26: "Receipts that
+in the section marked "(revised 2026-12-02)", which point to it. A fresh-context read of that
+addition ran on `312a4e4c20` (read and run): one Important finding (no test failed with the main
+Cancel guard deleted), five Minor ones and a check on question 2; all are applied in a second
+commit, and the lines they changed are marked "(fresh read, 2026-12-02)". D8 (spec line 26: "Receipts that
 are an advance, that took an advance off, or that are still unpaid are refused by the first pull
 requests and built by later pull requests of the same plan"; the owner: "ok, but make sure it is
 part of the plan") is now met in full. A fresh-context read (read and run) found two Important
@@ -2133,10 +2136,11 @@ invoice should never have existed.
   the departure row kept. Case F ran the other order (swap, then departure); the departure's answer
   named the receipt. When Acme's person comes in to pay, staff find the bill the same way: by
   FS/160, by the table or, after Task 9.2, by FF/18's number or "Acme". They collect €9.00 in cash
-  or by card, which settles FS/160 on the day they pay. A bank transfer cannot be recorded for such a bill,
-  with or without the swap. The collection window takes cash or card only
-  (`find-bill-dialog.ts:329-360`), and deferred close is offered only on a table's or the Counter's
-  Pay (`till-app.ts:11233-11275`). That predates PR 9; see question 2 below.
+  or by card, which settles FS/160 on the day they pay. If Acme pays by bank transfer instead, the till
+  cannot close the bill as a pay-later bill: the collection window takes cash or card only
+  (`find-bill-dialog.ts:329-360`), and the till offers pay-later close only on a table's or the
+  Counter's Pay (`till-app.ts:11233-11275`). The box itself would accept it (fresh read,
+  2026-12-02; question 2). That predates PR 9.
 - A bill left unpaid that already holds a part payment opens in Pay, not the collection window
   (`till-app.ts:7896-7911`, `find-bill-bills.ts:128-130`). A Counter order issued and still waiting
   for payment reaches Pay or the collection window too. **Full invoice instead** is in both places.
@@ -2148,7 +2152,12 @@ pinned at `find-bill-transactions.test.ts:200`, `:218`). Pay offers **Full invoi
 on a bill not yet printed (`pay-invoice-choice.ts:118-133`, `open.printed !== true`). Task 9.2 adds
 a way in at both places that take an unsettled receipt's money: Pay on a printed bill (a table's,
 or one that Find a bill opens there, `till-app.ts:7896-7911`), and Find a bill's collection window
-(`find-bill-dialog.ts`). In each, **Full invoice instead** (the existing words, `invoice.full_instead`,
+(`find-bill-dialog.ts`). On Pay it is a branch of its own, keyed on `open.printed === true` and the
+balance naming its sale, whatever the surface (fresh read, 2026-12-02). Today's offer needs an open
+party or the Counter's own panel (`pay-invoice-choice.ts:122-133`), so it would never show for a
+part-paid bill whose guests left, which Find a bill opens in Pay as a printed Counter-surface bill
+(`till-app.ts:7896-7911`). `printed` is true there (`:7908`), on a table bill with a receipt and on
+a Counter order with one (`:21735-21744`). In each, **Full invoice instead** (the existing words, `invoice.full_instead`,
 EN `strings.ts:856`, ES `:3981`) opens the bill's receipt through `#openHistoricalReceipt`. There
 PR 6's **Make it a full invoice** does the rest (`till-ticket-view.ts:915`). Back then returns to
 Find a bill, as it does after a part payment's own ticket (`till-app.ts:22904-22914`). The till gets
@@ -2161,12 +2170,12 @@ swap.** Each was read at the lines cited; "case" names a run above.
 
 | Route (till words) | Server path | After the swap, with only `unpaid` removed | Task 9.2 |
 |---|---|---|---|
-| Take a payment, whole or part (Pay; collection window) | `POST /api/working-orders/:id/payments` → `bill-payment-settlement.ts:332-365` → `settleIssuedOrder` (`till-sale.ts:527-550`) | settles the receipt; the tenders go on the receipt (cases A, B, E, F) | nothing |
+| Take a payment, whole or part (Pay; collection window) | `POST /api/working-orders/:id/payments` → `bill-payment-settlement.ts:332-365` → `settleIssuedOrder` (`till-sale.ts:527-550`) | settles the receipt; the tenders go on the receipt (cases A, B, E, F). The till's settlement window then shows the receipt (`getFiledTicket(billId)`, `GET /api/sales/:workingOrderId`, `readSettledTicket`, `till-sale.ts:217-300`) | nothing; the window is kept (P9-14) |
 | Nothing was served (Cancel) | `POST /api/working-orders/:id/cancel` (`till-drawer-and-cancel-routes.ts:113-142`) → `cancelPlacedOrder` (`working-order-counter.ts:185-225`) | **annuls the receipt** while its credit and full invoice stand. `cancelPermission` reads the customer and correctives of the receipt itself (`cancel-credit.ts:56-73`), so it answers `sale.void` and `recordVoid` runs (`working-order-counter.ts:208-209`). Case D: answer `filed: "cancellation"`, a `sale_voids` row and an `anulacion` record for the receipt | acts on the full invoice. `cancelPermission` asks `correctionTargetNamesACustomer` (`correction-history.ts:194-203`), which follows the swap, so it answers `sale.rectify`. `creditWholeInvoice` then files an R1 on the full invoice to its customer and settles the receipt owing nothing (`cancel-credit.ts:102-148`), as Nothing was served does on a printed full invoice (`full-invoice-credit.test.ts:177-215`). Case D with the change: R1 −€18.00 on the full invoice, no annulment. Control D0, with no swap: still a cancellation |
 | The same, when a corrective reached the receipt before the swap | as above | the credit is the receipt's whole total set against the full invoice's lines (`cancel-credit.ts:115-127`), and is refused. Case H: receipt €30.00 less a −€12.00 corrective, full invoice €18.00; Cancel refused `sale.correction_exceeds_total` (remaining 18.00, correction −30.00) | `creditWholeInvoice` takes `standingCredit` whenever the target is not the bill's own sale (one condition at `:116`). Case H with the change: R1 −€18.00. Such a corrective reaches an unpaid receipt only through the Fiscal filing page's corrective remedy (`packages/fiscal-verifactu/src/record-remedy-corrective.ts`), since Correct invoice needs a settled sale (`invoice-corrections.ts:157-161`) |
 | Reopen bill; Pay's **Items** on a printed bill | `POST /api/working-orders/:id/split-after-print` → `reopenToSplitIn` (`split-after-print.ts:109-147`); `pay-for-items.ts:399-436` | Reopen bill credits the full invoice with an R4 to its customer and reopens the dishes on a new bill set as a full invoice to the same customer (`creditWholeInvoice` at `split-after-print.ts:121-128` through `correctionTargetFor`; `invoicedCustomer`, `:333-350`; `authorizeReopenedCredit`, `correction-reopen.ts:26-33`), as on a printed full invoice (`full-invoice-credit.test.ts:474-491`). Case C: R4 −€48.00 naming the customer's tax id, number FR/1; new bill F1 "Acme SL"; old bill abandoned; receipt settled. **Items** is refused `sale.correction_unsupported` naming the full invoice, as on a printed full invoice (`pay-for-items.ts:425-428`; `full-invoice-credit.test.ts:545-557`) (read) | nothing on the server; the dialogs' words (below) |
 | Record unpaid departure | `unpaid-departure.ts:66-152` | records the debt against the receipt (case F) | nothing |
-| Close as deferred payment (a table's or the Counter's Pay) | `closeBillDeferredTx` (`deferred-close.ts:90-251`) | admitted: its "already corrected" check reads `correctivesOf`, which leaves the credit and the full invoice out (`:303-330`). It settles the receipt with one `deferred` tender and writes the `deferred_closures` row naming it (helper, run) | nothing; P9-4 and P9-5 then name the full invoice on its paper and on the sheet |
+| Close as deferred payment (a table's or the Counter's Pay) | `closeBillDeferredTx` (`deferred-close.ts:90-251`) | admitted: its "already corrected" check reads `correctivesOf`, which leaves the credit and the full invoice out (`:303-330`). It settles the receipt with one `deferred` tender and writes the `deferred_closures` row naming it (helper, run) | the till then opens the full invoice, not the receipt (P9-14). Without that, `#onDeferredClosed` and `#onCounterDeferredClosed` (`till-app.ts:11532-11585`) open the documents window on the receipt through `getFiledTicket(billId)`, offering to print or email the credited receipt with a transfer instruction quoting the receipt's number; and a full invoice printed at a swap made before the close showed an amount owed, not bank details. P9-4 and P9-5 name the full invoice on any print or reprint of it and on the sheet (fresh read, 2026-12-02) |
 | The day's close | `close-of-day.ts:194-202`, `:245-270` | leaves alone a bill that already has an invoice | nothing |
 | Print the bill | `meal-end.ts:120-121` | refused `meal_end.already_issued` | nothing |
 | Answer "Has this table paid?" on a bill copied at a restore | `copied-bill-answer.ts:31-112` | files nothing either way | the swap itself refuses `copied_bill.unanswered` while the receipt's bill awaits that answer (`refuseUnansweredCopiedBill`, `copied-bill-mark.ts:17`), as Cancel and Reopen do (`working-order-counter.ts:273-274`), because the old box may already have credited it. Existing code and wording (`apps/till/src/i18n/codes.ts:178-181`), which tells staff to answer the question on the bill, then try again |
@@ -2186,6 +2195,12 @@ files a corrective invoice to Acme. `readPartyBills` (`parties.ts:590-704`) gain
 legal name of the full invoice's customer when the bill's receipt was made one, and the till passes
 `bill.recipient?.legalName ?? bill.reissuedTo ?? null` at `till-app.ts:20143`. The dialog's
 full-invoice words (`cancel-credit-dialog.ts:240`, `:300-307`, `:428-448`) then apply unchanged.
+Another till learns `reissuedTo` only at its next read of the party's bills (fresh read,
+2026-12-02): the swap writes no party revision (`full-invoice-reissue-api.ts:102-159`; read). The
+till's live `billDraft` subscription lists `sales` and `sale_reissues` among its tables
+(`apps/till/src/api/live-connection.ts:85-104`), but whether a notice there makes another till read
+the party's bills again was not traced. Until it does, that till's dialog shows the receipt's
+words; what the box files is the same, since the box decides it.
 
 **Refusals.** No receipt is refused for being unpaid. `unpaid` goes from `ReissueRefusal` and
 `admitReissue` (`record-reissue.ts:32-41`, `:291-299` [`:284-292`]), and from the till's words with
@@ -2226,6 +2241,18 @@ code.
   owed originals would still print today (`owedSales`, `owed-receipts.ts:244-268`, reads no swap;
   read, not run).
 - **P9-13. Where staff press it:** as above. The cheaper alternative is question 1.
+- **P9-14. After a swapped bill is closed as pay later, the till opens the full invoice; after it is
+  paid, the settlement window stays on the receipt** (fresh read, 2026-12-02). Pay later: staff need
+  the full invoice's paper with the bank details (P9-4), and the receipt's window would offer the
+  credited receipt instead. Cost: `readSettledTicket` (`till-sale.ts:217-300`) answers `reissuedAs`
+  (the full invoice's sale id and number, read through `sale_reissues`), about +5 server lines;
+  `#onDeferredClosed` and `#onCounterDeferredClosed` (`till-app.ts:11532-11585`) open it with
+  `#openHistoricalReceipt` in place of `#showTicket` when it is there, about +6 till lines; one
+  `till-app` test. Paid: the settlement window shows the change to give and the payment just taken
+  (`#showTicket`'s `settlementForTicket`, `till-app.ts:21086`), which the full invoice's past-document
+  view does not; it offers a copy of the receipt, which nobody asks staff to hand over, and the full
+  invoice, reprinted from Find a bill, lists the payment (helper, run). Accepted, at no cost; the
+  same redirect there would cost about +15 till lines more and lose the change shown.
 
 **Task 9.2 (one implementer, after Task 9.1, same pull request): admit an unpaid receipt, with its
 guards.**
@@ -2243,10 +2270,12 @@ guards.**
   the search (`:262`) adds the full invoice's number and customer, read through `sale_reissues`.
 - `apps/server/src/bill-balance.ts`: `readBillBalance` (`:232`) answers the issued sale's id.
 - `apps/server/src/parties.ts`: `readPartyBills` (`:590-704`) answers `reissuedTo`.
-- `apps/till/src`: the API types for those three fields; `state/pay-invoice-choice.ts` offers
-  **Full invoice instead** on a printed bill whose balance names its sale; `widgets/find-bill-dialog.ts`
-  shows it; `till-app.ts` opens the receipt for both through `#openHistoricalReceipt` and passes
-  `reissuedTo` to the cancel dialog (`:20143`); `i18n/codes.ts` deletes `unpaid` (`:1254-1257`
+- `apps/server/src/till-sale.ts`: `readSettledTicket` (`:217-300`) answers `reissuedAs` (P9-14).
+- `apps/till/src`: the API types for those four fields; `state/pay-invoice-choice.ts` offers
+  **Full invoice instead** on a printed bill whose balance names its sale, whatever the surface (a
+  branch beside today's `offered`, `:122-133`); `widgets/find-bill-dialog.ts` shows it; `till-app.ts`
+  opens the receipt for both through `#openHistoricalReceipt`, passes `reissuedTo` to the cancel
+  dialog (`:20143`), and opens the full invoice after a pay-later close (`:11532-11585`, P9-14); `i18n/codes.ts` deletes `unpaid` (`:1254-1257`
   [`:1250-1253`]) and `NOT_YET` (`:1193-1196`).
 - Guide, one sentence each, English after `table-service.md:209` and Spanish after `:224` (lines at
   `32501607fa`; the file has moved on `main` since): "A printed bill not yet paid, or one whose
@@ -2287,25 +2316,44 @@ guards.**
     full invoice and paid; `POST /api/sales/:billId/receipt` with `ifOwed` then queues no job for
     the receipt, where the same steps without the swap queue one. It fails if `stillOwed`'s new
     condition is deleted (case G).
-  - `apps/server/src/full-invoice-credit.test.ts`: (1) in "Nothing was served on a printed full
-    invoice", a receipt of Tarta and House salad, the salad credited first (the file's
-    `creditLine`), then made a full invoice. The party's bills read names Acme in `reissuedTo`.
-    Cancel files one R1 of −€18.00 on the full invoice to its customer, writes no `sale_voids` row
-    and no annulment, and settles the receipt. It fails with either `cancel-credit.ts` change
-    deleted: a cancellation (case D), or `sale.correction_exceeds_total` (case H). (2) In "Reopen
-    bill on a printed full invoice", a receipt made a full invoice and then reopened files an R4 on
-    the full invoice and opens a bill set as a full invoice to the same customer (case C).
+  - `apps/server/src/full-invoice-credit.test.ts`, in "Nothing was served on a printed full
+    invoice" (fresh read, 2026-12-02: (1a) is new; the earlier text said (1b) failed with either
+    change deleted, which was wrong):
+    - (1a) one Tarta, printed with Print anyway, made a full invoice, then Cancel: the party's bills
+      read names Acme in `reissuedTo`; Cancel files one R1 of −€18.00 on the full invoice to its
+      customer, writes no `sale_voids` row and no annulment record, and settles the receipt. It
+      fails if the `cancelPermission` change (`:62-66`) is deleted: case D filed a cancellation,
+      and the fresh read's run filed an annulment.
+    - (1b) Tarta and House salad, the salad credited first (the file's `creditLine`), then made a
+      full invoice: Cancel files one R1 of −€18.00 on the full invoice. It fails only if the `:116`
+      change is deleted (case H: `sale.correction_exceeds_total`). The `cancelPermission` change
+      does not matter here: the earlier corrective already sends Cancel down the corrective path
+      through the receipt's own "has a corrective" read (`cancel-credit.ts:67-72`); the fresh read
+      put back only that change and this case still answered `corrective`.
+    - (2) In "Reopen bill on a printed full invoice", a receipt made a full invoice and then
+      reopened files an R4 on the full invoice and opens a bill set as a full invoice to the same
+      customer (case C).
   - `apps/server/src/copied-bill-mark.refusals.test.ts`: a marked bill's receipt (the file's
     `mark`) is refused `copied_bill.unanswered` by Make it a full invoice, with nothing written.
   - `apps/server/src/find-bill-bills.test.ts`: a bill left unpaid, then made a full invoice, is found
     by the full invoice's number and by "Acme", and its row carries the receipt's sale id.
-  - `apps/server/src/deferred-payment-export.test.ts`: an issued Counter bill
-    (`t.counterOrder("placed", true)`) made a full invoice and then closed as a deferred payment:
-    its row names the full invoice in `reissuedAs`. This is P9-5's column met in the other order.
-  - Till: pressing **Full invoice instead** on Pay for a printed bill, and in the collection window,
-    opens that bill's receipt (one test each, at the `till-app` level, where the receipt opens); the
-    Nothing was served dialog of a bill with `reissuedTo` shows the full invoice's words naming Acme
-    (one test).
+  - `apps/server/src/deferred-close.test.ts` (fresh read, 2026-12-02: moved and renamed; P9-5's
+    lookup does not depend on the order): "still closes a bill whose receipt was made a full invoice
+    as a pay-later bill". An issued Counter bill (`t.counterOrder("placed", true)`) made a full
+    invoice, then closed: one `deferred_closures` row and one `deferred` tender on the receipt. It
+    fails if deferred close's "already corrected" check (`deferred-close.ts:303-330`) comes to count
+    the swap.
+  - `apps/server/src/full-invoice-unpaid.test.ts` case (1) also reads `GET /api/sales/:billId` after
+    the payment: it answers `reissuedAs` naming the full invoice (P9-14).
+  - `apps/till/src/state/pay-invoice-choice.test.ts`: **Full invoice instead** is offered on a printed
+    bill whose balance names its sale, on a table, on the Counter and on a part-paid bill whose
+    guests left opened from Find a bill, and not on a printed bill whose balance names none.
+  - Till, at the `till-app` level (fresh read, 2026-12-02: so deleting the wiring fails them):
+    pressing **Full invoice instead** on Pay for a printed bill, and in the collection window,
+    opens that bill's receipt (one test each); the Nothing was served dialog of a bill whose party
+    read carries `reissuedTo` shows the full invoice's words naming Acme, which fails if the
+    `?? bill.reissuedTo` at `till-app.ts:20143` is deleted; a pay-later close of a bill whose ticket
+    carries `reissuedAs` opens the full invoice, not the receipt's documents window (P9-14).
 - **Changed test checks** (named in the PR): the core case above; `full-invoice-reissue-api.test.ts:389`
   [`:379`] loses its `unpaid` row; `apps/till/src/i18n/codes.test.ts:1950-1954` [`:1945-1949`] and
   `:2002` [`:1996`] lose `unpaid`; `apps/till/src/full-invoice-reissue-flow.test.ts:258` and
@@ -2318,11 +2366,19 @@ guards.**
   `scripts/guide-links.test.ts`, `scripts/corrective-sums.test.ts` (root project), and, unedited,
   `packages/fiscal-verifactu/src/inmutabilidad.test.ts` and the golden huella files.
 
-**Size of Task 9.2, estimated:** about +55 and −20 product lines (core −7; server +19 and −4; till
-+32 and −8; guide +4), about +250 test lines, about +20 doc lines. No schema change, no migration,
-no new error code. That is above "well under +45" on lines added. The cause is the till's two ways
-in (about +32), which the earlier +45 had costed as one server condition. Without them, Task 9.2
-would be about +23 and −19 (question 1).
+**Size of Task 9.2, re-estimated after the fresh read:** about +80 and −20 product lines (core −7;
+server about +33 and −4: the swap's copied-bill check +1, `cancel-credit.ts` +1 −4, the owed
+original's condition +7, Find a bill's sale id and full-invoice search join +8, the balance's sale
+id +3, `reissuedTo` +8, `reissuedAs` +5; till about +45 and −8: types +4, Pay's branch +6, Pay's
+wiring +6, the collection window +10, `till-app` handlers +12, P9-14 +6, the dialog +1, `codes.ts`
+−8; guide +4), about +420 test lines (core ±10; server about +230; till about +190, four of them
+`till-app` tests at about +40 each; `codes.test.ts` −10), about +20 doc lines. No schema change, no
+migration, no new error code. That is well above the +45 product and +350 test lines aimed at
+(fresh read, 2026-12-02: the first estimate, +55 and +250, was low). The causes: the till's two ways
+in (about +40 product and +150 test lines), and the reads the till needs for them and for the
+dialogs (`reissuedTo`, `reissuedAs`, the sale ids). With question 1's cheaper option, Task 9.2 would
+be about +45 and −20 product lines and +290 test lines; without P9-14, 11 product and about 50 test
+lines fewer.
 
 **Questions** (my recommended default first):
 1. **Where staff press it** (watcher, or the owner for the screens). Default: **Full invoice
@@ -2332,10 +2388,19 @@ would be about +23 and −19 (question 1).
    `find-bill-transactions.test.ts:200-218`. Every printed or left-unpaid bill would then also
    appear there as a transaction marked "Unpaid" (`find-bill-row.ts:60`), and staff at a table would
    have to go to Find a bill rather than Pay.
-2. **A company paying by bank transfer for a bill its guests left unpaid** (watcher). Default:
-   outside PR 9. Waitron cannot record that payment with or without the swap: the collection window
-   takes cash or card only, and deferred close is not offered there. The watcher decides whether it
-   earns a backlog entry; backlog Q42 (`docs/backlog.md:1919`) covers only bills closed from Pay.
+2. **A company paying by bank transfer for a bill its guests left unpaid** (watcher; fresh read,
+   2026-12-02). Only the till's entry is missing. Run: in a throwaway worktree at `32501607fa`
+   (since deleted), a €18.00 table bill recorded as left unpaid (`departed`) and then sent to
+   `closeBillDeferredTx` (`deferredCloseKit`, with the bill's own edit state) was closed: answer
+   `classification: "deferred_payment"`, the bill `settled`, one `deferred_closures` row, and the
+   departure row kept. The route adds only sign-in and device-profile checks
+   (`deferred-close-api.ts:140-215`; read). A bill whose guests left after a part payment stays
+   refused, `prior_payment` (`deferred-close.ts:149-150`; read). Cost of the missing entry: a
+   **Close as deferred payment** choice in the collection window, using the till's existing pay-later
+   flow, about +30 till lines, +60 test lines and one guide sentence in each language. Default:
+   outside PR 9, as its own small change, since it has nothing to do with the swap; the watcher
+   decides whether to queue it. Backlog Q42 (`docs/backlog.md:1919`) covers only bills closed
+   from Pay.
 3. **P9-11** (watcher). Default: act on the full invoice, as above; the alternative is a refusal
    with one new code.
 
