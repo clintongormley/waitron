@@ -869,7 +869,8 @@ swap (rows copied, a held different row a conflict).
 As built (2026-11-30, PR 4b): Task 4.3b's bank-details lookup (`receipt-deferred-payment.ts`) and
 deferred-close's `reissued` state are not built, because `recordReissue` refuses an unpaid receipt
 (`unpaid`), so neither can be reached; both move to Task 9.1. `advance-taken-off.ts` gets no test:
-`recordReissue` refuses a receipt that is an advance or takes one off. The order detail's `reissue`
+`recordReissue` refuses a receipt that is an advance or takes one off (2026-12-02: since PR 7b an
+advance not yet taken off is admitted; see PR 7b's as-built note). The order detail's `reissue`
 block carries the two numbers and the customer, not totals or who. The tax-office screen and its CSV
 show `reissueOf`; the accountant workbook carries no link column (PR 4c: the credit's row now names its receipt in the existing Original invoice columns). Find a bill gives the swap's full
 invoice the receipt's ways of paying. A handover return copies the `sale_reissues` row, and
@@ -1502,6 +1503,21 @@ refusal: it admits the reopened-bill case at the cost of an issue-time compariso
 deduction reader. For P7-7, rebuild the advance's words from what `bill_advances` keeps: the bill's
 tables at payment are not kept, so the rebuild could differ from what was filed. Or keep refusing
 every advance (A-D7 as built): the payer is told to keep the receipt.
+
+As built (2026-12-02, PR 7b), where it differs from the tasks above and PR 7's rules:
+- An advance already taken off is refused `advance_taken_off`, and the till says "This payment on
+  account was already taken off the table's receipt, so it cannot become a full invoice." with the
+  usual "as it is" sentence (`apps/till/src/i18n/codes.ts`).
+- Task 7.3a's helper in `sale-payments.ts` was removed: `bill-advances.ts`, `receipt-adjustments.ts`
+  and `accountant-export.ts` each read the full invoice in the same query as the advance.
+- The Pay window also sends the full invoice's sale (`fullInvoiceSaleId`), and the till opens Refund
+  on it, so a row showing the full invoice gives money back from the full invoice.
+- The frozen heading is read by `apps/server/src/advance-order-label.ts`, which follows corrections,
+  credits and full invoices back to the advance however deep; the A4 and email copy of an advance's
+  own receipt also takes the bill's heading, order number and takeaway mark from it.
+- Task 7.4's tests are in `advance-full-invoice.test.ts`, beside the swap helpers; money given back
+  after the table's bill is reopened is in `reopen-with-advance.test.ts`.
+- The backlog's A447 now says an advance's ticket can be made a full invoice.
 
 ## PR 8 (FISCAL; about +100 product lines, +250 test lines, to be re-estimated): a receipt that took an advance off
 
