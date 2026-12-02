@@ -1327,8 +1327,8 @@ it("paying Items on a sent Counter order lists Waiting again, with what is left 
 it.each(["waiting", "new"] as const)(
   "returns to the selected Counter after paying from %s",
   async (entry) => {
-    const zones = deviceZonesFixture(["bar-de-abajo"], ["z1"], null);
-    zones.zones[0]!.name = "Downstairs bar";
+    const zones = deviceZonesFixture(["terrace", "bar-de-abajo"], ["z1"], null);
+    zones.zones[1]!.name = "Downstairs bar";
     zones.startingZoneId = "z1";
     let settled = false;
     const { el, api } = await sentWaitingOrder(
