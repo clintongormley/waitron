@@ -7358,7 +7358,9 @@ with no selection box: the quantity follows the grip);
 the row it left is a slot, a `--wt-field-line-width-active` dashed `--wt-color-border` edge with
 `--wt-radius-md` and its content hidden; the course it would join sets its heading's `dropping`,
 never its own course, where a drop changes nothing; the
-list scrolls near its edges (`DragEdgeScroll`). After the last course, **+ New course**
+list scrolls near its edges (`DragEdgeScroll`). On a narrow order, these edges sit just below the
+sticky order bar and just above the dock. Holding the dish over the dock also scrolls the order.
+After the last course, **+ New course**
 (`[data-draft-new-course]`, hidden from assistive technology) is a drop target only: `menu-add` (`lg`) and
 the words in bold `--wt-color-primary-text`, inside a `--wt-field-line-width-active` dashed
 `--wt-color-border` edge,

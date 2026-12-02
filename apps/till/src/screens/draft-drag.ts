@@ -10,6 +10,7 @@ import type { TillApi } from "../api/client.js";
 import type { LayoutGroup } from "../state/draft-layout.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
+import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftLift } from "./draft-lift.js";
 
 /** What the drag reads from the order screen. */
@@ -20,6 +21,7 @@ export interface DraftDragScreen {
   api(): TillApi | undefined;
   /** Whether the screen lets the waiter arrange this order's new dishes now. */
   canDrag(store: WorkingOrderStore): boolean;
+  wide(): boolean;
   scope(): string;
   groups(): string;
   heldGroup(id: string): boolean;
@@ -227,7 +229,21 @@ export class DraftDrag implements ReactiveController {
     holdPageCursor();
     this.#cursorHeld = true;
     this.#at = at;
-    this.#edge.start(press.control, at, () => this.#light(this.#target(this.#at)));
+    const scroller = scrollAreaOf(press.control);
+    this.#edge.start(
+      press.control,
+      at,
+      () => this.#light(this.#target(this.#at)),
+      "y",
+      (element) => {
+        if (element !== scroller || this.#screen.wide()) return undefined;
+        const root = this.#host.renderRoot;
+        return {
+          start: root.querySelector("[data-order-top-bar]")?.getBoundingClientRect().bottom,
+          end: root.querySelector("[data-order-dock]")?.getBoundingClientRect().top,
+        };
+      },
+    );
     this.#setDragging(true);
   }
 

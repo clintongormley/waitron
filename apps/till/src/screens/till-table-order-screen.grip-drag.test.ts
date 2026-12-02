@@ -16,7 +16,14 @@ import {
   pointer,
   q,
 } from "./till-table-order-screen.drag.test-helpers.js";
-import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import {
+  beer,
+  flan,
+  inWideShell,
+  mount,
+  resized,
+  showView,
+} from "./till-table-order-screen.test-helpers.js";
 import { footerBill, footerParty } from "./till-table-order-screen.panel-footer.test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
@@ -262,6 +269,62 @@ it("at phone size, a row held near the foot scrolls the list", async () => {
   await vi.waitFor(() => expect(scroller.scrollTop).toBeGreaterThan(top));
   pointer(window, "pointercancel", at);
 });
+
+it.each([
+  [390, 844, true, false],
+  [844, 390, true, true],
+  [1280, 800, false, true],
+] as const)(
+  "at %i × %i, dragging at the visible edges scrolls both ways and reaches + New course",
+  async (width, height, handheld, wide) => {
+    const draft = new DraftStore();
+    draft.loadFrom(
+      "draft",
+      Array.from({ length: 16 }, (_, index) => ({
+        product: { ...flan, id: `dish-${index}`, name: `Dish ${index}` },
+        quantity: "1",
+        place: { kind: "fire" as const },
+      })),
+    );
+    const { el } = await inWideShell(width, height, { handheld, draftStore: draft });
+    await showView(el, "order", { ifShown: true, scripted: true });
+    await baskets(el);
+    expect(el.wide).toBe(wide);
+    const scroller = scrollAreaOf(grip(el, 0));
+    scroller.scrollTop = 0;
+    const start = point(grip(el, 0));
+    await take(el, 0, { x: start.x, y: start.y + 10 });
+    const bin = q(el, "[data-draft-bin]");
+    const dock = q(el, "[data-order-dock]");
+    const end = q(el, "[data-draft-new-course]");
+    const bottom = () =>
+      wide ? scroller.getBoundingClientRect().bottom : dock.getBoundingClientRect().top;
+    expect(end.getBoundingClientRect().top).toBeGreaterThan(bottom());
+    const down = { x: start.x, y: bottom() - 8 };
+    pointer(window, "pointermove", down);
+    await expect.poll(() => scroller.scrollTop).toBeGreaterThan(40);
+
+    const from = scroller.scrollTop;
+    const top = wide
+      ? scroller.getBoundingClientRect().top
+      : q(el, "[data-order-top-bar]").getBoundingClientRect().bottom;
+    pointer(window, "pointermove", { x: start.x, y: top + 8 });
+    await expect.poll(() => scroller.scrollTop).toBeLessThan(from - 15);
+
+    const overBin = point(bin);
+    pointer(window, "pointermove", overBin);
+    expect(bin.hasAttribute("hot")).toBe(true);
+    pointer(window, "pointermove", down);
+    await expect
+      .poll(() => end.getBoundingClientRect().top + 16, { timeout: 4500 })
+      .toBeLessThan(bottom());
+    const drop = { x: point(end).x, y: end.getBoundingClientRect().top + 8 };
+    pointer(window, "pointermove", drop);
+    expect(end.hasAttribute("dropping")).toBe(true);
+    await release(el, drop);
+    expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
+  },
+);
 
 it("on a 320 px phone, a new row draws its grip and tick box, keeps a one-word name on one line, and a grip drag moves it", async () => {
   await page.viewport(320, 640);

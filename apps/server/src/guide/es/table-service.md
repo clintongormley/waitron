@@ -683,6 +683,10 @@ plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene
 casillas y toca **Quitar** en la barra bajo el pedido, o arrastra un plato a la zona roja **Quitar**
 del pie. Toca **Deshacer** antes de 5 segundos para recuperarlos.
 
+Para llegar a un pase que queda fuera de la vista, mantén el plato que arrastras cerca del borde
+superior o inferior de la lista para desplazarla. Suéltalo al final, en **+ Nuevo orden del plato**,
+para crear un pase solo para ese plato.
+
 Usa **Nota para la cocina** en las opciones del plato para dar indicaciones como «Salsa aparte».
 Para leer la nota en el pedido, busca el icono de mensaje debajo de las opciones del plato.
 

@@ -609,7 +609,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   pill to choose when it sends. Dragging a new course by its heading remains open (A1759 PR 2).
   Move to… offers **+ New course**. A new dish is
   dragged to another course by its grip, or onto the Remove area that replaces the foot while
-  dragging; removing a new dish offers Undo for 5 seconds. Holding a new dish selects it: the
+  dragging. The order scrolls near the visible edges during the drag.
+  Removing a new dish offers Undo for 5 seconds. Holding a new dish selects it: the
   header reads "N selected" with Cancel, and the foot offers Remove, Move and Send these now.
   The Floor map fills its space, fits the whole room, and pages between table zones with a swipe
   or Left and Right. The wide All zones overview is still open.
