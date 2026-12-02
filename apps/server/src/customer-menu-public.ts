@@ -33,7 +33,7 @@ type PublicView = Pick<ReturnType<typeof createPublicMenuView>, "read" | "readPh
 
 function previewTags(
   title: string,
-  menuName: string | undefined,
+  description: string,
   venueName: string,
   url: string | undefined,
   image: string | undefined,
@@ -42,7 +42,7 @@ function previewTags(
     ["title", title],
     ["type", "website"],
     ["site_name", venueName],
-    ["description", menuName],
+    ["description", description],
     ["url", url],
     ["image", image],
   ];
@@ -185,7 +185,7 @@ export function createCustomerMenuApp(
         : undefined;
       const origin = await publicOrigin?.().catch(() => undefined);
       const photoOf = (item: { image: string | null }) =>
-        item.image ? photoUrls[item.image]?.list : undefined;
+        item.image ? photoUrls[item.image]?.detail : undefined;
       const firstWithPhoto =
         !dish && !logoUrl
           ? findGuestDish(menu.members, (item) => photoOf(item) !== undefined)
@@ -196,7 +196,7 @@ export function createCustomerMenuApp(
       const title = dish?.name ?? menu.name;
       const tags = previewTags(
         title,
-        dish ? menu.name : undefined,
+        dish ? menu.name : venueName,
         venueName,
         origin && origin + (dish ? pathname : `/${address}/${language}`),
         origin && previewPhoto ? origin + previewPhoto : undefined,

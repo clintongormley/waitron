@@ -377,6 +377,20 @@ it("serves the guest snapshot and exact HTTPS reads, with relative redirects and
   );
 });
 
+it("previews the saved menu link with the venue's name and the till photo", async () => {
+  const { ask, photo } = await httpsFixture();
+  const saved = await ask((await ask("/lunch")).headers.location as string);
+  expect(saved.status).toBe(200);
+  expect(saved.body).toContain('<meta property="og:title" content="Lunch">');
+  expect(saved.body).toContain(
+    '<meta property="og:description" content="Venue &amp; &quot;Terrace&quot;">',
+  );
+  expect(saved.body).toContain('<meta property="og:url" content="https://guest.example/lunch/en">');
+  expect(saved.body).toContain(
+    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v2/${photo!.filename}/till/5000-5000-100.webp">`,
+  );
+});
+
 it("shares the published dish in its language over HTTPS", async () => {
   const { ask, productId, photo } = await httpsFixture();
   const path = `/lunch/es/dish/${productId}`;
@@ -389,7 +403,7 @@ it("shares the published dish in its language over HTTPS", async () => {
     '<meta property="og:site_name" content="Venue &amp; &quot;Terrace&quot;">',
   );
   expect(dish.body).toContain(`<meta property="og:url" content="https://guest.example${path}">`);
-  const image = `https://guest.example/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp`;
+  const image = `https://guest.example/_customer-menu/photos/v2/${photo!.filename}/till/5000-5000-100.webp`;
   expect(dish.body).toContain(`<meta property="og:image" content="${image}">`);
   expect(await ask(path, "HEAD")).toMatchObject({ status: 200, body: "" });
   expect(await ask(path + "?source=social", "HEAD")).toMatchObject({
@@ -408,7 +422,10 @@ it("serves the menu preview for a stale dish and uses its published photos", asy
   expect(stale.body).toContain('<meta property="og:title" content="Menu">');
   expect(stale.body).toContain('<meta property="og:url" content="https://guest.example/lunch/es">');
   expect(stale.body).toContain(
-    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp">`,
+    '<meta property="og:description" content="Venue &amp; &quot;Terrace&quot;">',
+  );
+  expect(stale.body).toContain(
+    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v2/${photo!.filename}/till/5000-5000-100.webp">`,
   );
 
   const dish = `/lunch/es/dish/${productId}`;
@@ -418,11 +435,11 @@ it("serves the menu preview for a stale dish and uses its published photos", asy
       .set({ logoImage: photo!.filename })
       .where(eq(customerMenuStyles.isDefault, true));
   });
-  const image = (kind: string) =>
-    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/${kind}/`;
+  const image = (kind: string, version = "v1") =>
+    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/${version}/${photo!.filename}/${kind}/`;
   expect((await ask("/lunch/es")).body).toContain(image("display"));
   expect((await ask(missing)).body).toContain(image("display"));
-  expect((await ask(dish)).body).toContain(image("square"));
+  expect((await ask(dish)).body).toContain(image("till", "v2"));
 
   await withTransaction(suite.db, (tx) =>
     saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, photos: "none" }),
@@ -443,6 +460,9 @@ it.each([
   const menu = await ask("/lunch/en");
   expect(menu.status).toBe(200);
   expect(menu.body).toContain('<meta property="og:title" content="Lunch">');
+  expect(menu.body).toContain(
+    '<meta property="og:description" content="Venue &amp; &quot;Terrace&quot;">',
+  );
   expect(menu.body).not.toContain('property="og:url"');
   expect(menu.body).not.toContain('property="og:image"');
 });
