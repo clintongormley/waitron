@@ -3504,10 +3504,10 @@ describe("part of a dish with extras (B11d)", () => {
     );
     expect(await recordedOn(billId)).toMatchObject([
       {
-        lineId: pizza,
+        lineId: await carvedPizza,
         action: "comp",
         quantity: 1000,
-        lineQuantity: 2000,
+        lineQuantity: 1000,
         beforeAmount: 1050,
         afterAmount: 0,
         reduction: 1050,

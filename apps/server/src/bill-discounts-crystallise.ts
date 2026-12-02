@@ -299,23 +299,36 @@ async function writeWorked(
 /** One discount given as one row of the till (`given_together`), though a split left it on
  * several lines: the held row of its first part, the first of its lines in line order and that
  * line's dish, the quantity of every part's line, what writing each part left to record, and the
- * split the give made of the till row it was given on, if any. */
+ * splits the give made of the till row it was given on. */
 interface Given {
   held: PendingDiscount;
   line: Row | null;
   dish: Row | null;
   quantity: number;
   written: Written[];
-  split: AdjustmentSplit | null;
+  splits: AdjustmentSplit[];
 }
 
-/** The split a dish's discount given on part of a line made when it was given, from that line,
- * still on this bill (`lineOf`), to `given`'s; null on any other discount. Recorded as the written
- * discount recorded it, it marks the two as one dish on a full invoice. */
-function splitGiven(given: Given, lineOf: ReadonlyMap<string, Row>): AdjustmentSplit | null {
+/** An extra's product, list, name and variant, which a split leaves the same on both its parts. */
+const extraKey = (row: Row) =>
+  JSON.stringify([row.productId, row.extraListId, row.name, row.variantName]);
+
+/** The splits a dish's discount given on part of a line made when it was given, from that line,
+ * still on this bill (`lineOf`), to `given`'s, the dish's and then each of its extras', paired by
+ * {@link extraKey} in line order; none on any other discount. Recorded as a discount written when
+ * given recorded them; the dish's marks its parts as one dish on a full invoice. */
+function splitsGiven(given: Given, lineOf: ReadonlyMap<string, Row>): AdjustmentSplit[] {
   const from = given.held.carvedFrom;
-  if (from === null || given.line === null || !lineOf.has(from)) return null;
-  return { from, to: given.line.id };
+  if (from === null || given.line === null || !lineOf.has(from)) return [];
+  const to = given.line.id;
+  const extrasOf = (dishId: string) =>
+    [...lineOf.values()].filter(({ parentLineId }) => parentLineId === dishId);
+  const left = extrasOf(from);
+  const extras = extrasOf(to).flatMap((extra): AdjustmentSplit[] => {
+    const at = left.findIndex((one) => extraKey(one) === extraKey(extra));
+    return at === -1 ? [] : [{ from: left.splice(at, 1)[0]!.id, to: extra.id }];
+  });
+  return [{ from, to }, ...extras];
 }
 
 /**
@@ -345,10 +358,7 @@ async function recordGiven(tx: Transaction, billId: string, given: Given): Promi
             creditedTo: line.creditedTo,
             stage: stageOf(dish!),
           },
-    splits: [
-      ...given.written.flatMap(({ splits }) => splits),
-      ...(given.split === null ? [] : [given.split]),
-    ],
+    splits: [...given.written.flatMap(({ splits }) => splits), ...given.splits],
     quantity: line === null ? null : thousandthsToDecimal(quantity),
     reason: { id: held.reasonId, name: held.reasonName, policy: held.policySnapshot },
     action: held.action,
@@ -426,7 +436,7 @@ export async function crystalliseBillDiscounts(
     const rows = await readRows(tx, billId);
     const lineOf = new Map(rows.map((row) => [row.id, row]));
     const record = async (given: Given) =>
-      recordGiven(tx, billId, { ...given, split: splitGiven(given, lineOf) });
+      recordGiven(tx, billId, { ...given, splits: splitsGiven(given, lineOf) });
     const parts: Parts = {
       rowOf: new Map(rows.map((row) => [row.id, { ...row }])),
       partsOf: new Map(rows.map(({ id }) => [id, [id]])),
@@ -445,7 +455,7 @@ export async function crystalliseBillDiscounts(
         const written = await writeWorked(tx, cfg, billId, parts, discount, one);
         const dish = line?.parentLineId == null ? line : lineOf.get(line.parentLineId)!;
         if (open === null) {
-          open = { held, line, dish, quantity: 0, written: [], split: null };
+          open = { held, line, dish, quantity: 0, written: [], splits: [] };
         } else if (line !== null && open.line !== null && line.lineNo < open.line.lineNo) {
           // Rows held together at one moment have ids in no order; the record names the first line.
           Object.assign(open, { line, dish });

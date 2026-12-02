@@ -1215,11 +1215,11 @@ describe("A803 portions: part of a row, and a row's extras", () => {
       quantity: "1",
     });
 
-    expect(grouped.record).toMatchObject({ reduction: 1050, quantity: 1000, lineQuantity: 2000 });
+    expect(grouped.record).toMatchObject({ reduction: 1050, quantity: 1000, lineQuantity: 1000 });
     expectSameMoney(grouped, portions);
     expect(await pricesOf(bill.billId)).toEqual([
-      ["Pizza", "9.00", "9.00"],
-      ["Olives", "1.50", "1.50"],
+      ["Pizza", "9.00", null],
+      ["Olives", "1.50", null],
       ["Pizza", "0.00", "9.00"],
       ["Olives", "0.00", "1.50"],
       ["Bread", "2.50", null],
@@ -1227,7 +1227,7 @@ describe("A803 portions: part of a row, and a row's extras", () => {
     const ids = (await rowsOf(venue, bill.billId)).map((row) => row.id);
     expect(await recordedOn(bill.billId)).toMatchObject([
       {
-        lineId: ids[0],
+        lineId: ids[2],
         splits: [
           { from: ids[0], to: ids[2] },
           { from: ids[1], to: ids[3] },
