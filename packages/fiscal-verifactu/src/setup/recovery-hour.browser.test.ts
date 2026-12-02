@@ -1998,7 +1998,7 @@ it("a Spanish handover start names each new series' use and offers Continuar", a
   );
   expect(button(el, "continue").textContent!.trim()).toBe("Continuar");
 });
-it("a restore lists each new series with what it is for, in English and Spanish, and draws no Continue", async () => {
+it("a restore lists each new series with what it is for, in the chosen language and draws no Continue", async () => {
   const { el } = await pressed();
   await vi.waitFor(() =>
     expect(seriesRows(el)).toEqual([
@@ -2018,6 +2018,16 @@ it("a restore lists each new series with what it is for, in English and Spanish,
     "R-0CSQW — Tickets rectificativos",
     "RF-0CSQW — Facturas rectificativas",
   ]);
+  for (const locale of ["ca-ES", "ca-ES-valencia"]) {
+    el.locale = locale;
+    await el.updateComplete;
+    expect(seriesRows(el)).toEqual([
+      "A-0CSQW — Factures simplificades (tiquets)",
+      "FF-0CSQW — Factures completes",
+      "R-0CSQW — Tiquets rectificatius",
+      "RF-0CSQW — Factures rectificatives",
+    ]);
+  }
   expect(el.shadowRoot!.querySelector("[data-test=continue]")).toBeNull();
 });
 it("compares and selects a promotion without a recovery key or recovery declarations, by itself on an emergency switch", async () => {
@@ -2955,7 +2965,6 @@ const promotionSelects = (prepare: Mock<(proposal: unknown) => Promise<unknown>>
     .map(([proposal]) => proposal as { action: string })
     .filter((proposal) => proposal.action === "select");
 const ownZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-const ownCity = ownZone.split("/").at(-1)!.replace(/_/g, " ");
 
 it("an emergency switch draws no details tick, series, Edit, Clear or Proceed, checks the clocks by itself, hands the operation on at once, and after a clear starts again only when asked", async () => {
   const { prepare, release } = emergencyPrepare();
@@ -3057,14 +3066,14 @@ it.each([
     "Check the time",
     "It is very important that the time on this box is correct, but it cannot currently check its time over the internet. Check that both times below are right, then press Confirm the time.",
     ["This box", "Your device"],
-    /, New York time \(GMT-4\)$/,
+    /, Eastern Time \(GMT-4\)$/,
   ],
   [
     "es",
     "Comprueba la hora",
     "Es muy importante que la hora de este servidor sea correcta, pero ahora mismo no puede comprobarla por internet. Comprueba que las dos horas de abajo son correctas y pulsa Confirmar la hora.",
     ["Este servidor", "Tu dispositivo"],
-    /, hora de New York \(GMT-4\)$/,
+    /, hora oriental \(GMT-4\)$/,
   ],
 ] as const)(
   "an emergency switch without internet time asks to confirm both times in the venue's named zone (%s)",
@@ -3103,7 +3112,7 @@ it.each([
     ["The box is correct", "Your device is correct", "Both are wrong"],
     "Set this device's clock to the right time, then press Check again.",
     "Check again",
-    /, New York time \(GMT-4\)$/,
+    /, Eastern Time \(GMT-4\)$/,
   ],
   [
     "es",
@@ -3115,7 +3124,7 @@ it.each([
     ],
     "Pon este dispositivo en la hora correcta y pulsa Volver a comprobar.",
     "Volver a comprobar",
-    /, hora de New York \(GMT-4\)$/,
+    /, hora oriental \(GMT-4\)$/,
   ],
 ] as const)(
   "an emergency switch whose clocks differ asks which device is correct in the owner's words (%s)",
@@ -3397,14 +3406,25 @@ it.each([
   },
 );
 it.each([
-  ["en", `Your device is set to ${ownCity} time; both are shown in the venue's time.`],
-  ["es", `Tu dispositivo está en la hora de ${ownCity}; las dos se muestran en la hora del local.`],
+  ["en", "Your device’s time zone: Eastern Time. Both times are shown in the venue’s time zone."],
+  [
+    "es",
+    "Zona horaria de tu dispositivo: hora oriental. Las dos horas se muestran en la zona horaria del local.",
+  ],
+  [
+    "ca-ES",
+    "Fus horari del teu dispositiu: hora oriental d’Amèrica del Nord. Les dues hores es mostren en el fus horari del local.",
+  ],
+  [
+    "ca-ES-valencia",
+    "Fus horari del teu dispositiu: hora oriental d’Amèrica del Nord. Les dues hores es mostren en el fus horari del local.",
+  ],
 ] as const)(
   "an emergency switch says when this device's zone differs from the venue's (%s), and not when it matches",
   async (locale, note) => {
     const { prepare, release } = emergencyPrepare(() => deviceOnly);
     release();
-    const venueZone = ownZone === "Pacific/Chatham" ? "America/New_York" : "Pacific/Chatham";
+    const venueZone = "Pacific/Chatham";
     const el = await mountPromotion(prepare, "emergency", { locale, timeZone: venueZone });
     await vi.waitFor(() => expect(zoneNote(el)).toBe(note));
     const second = emergencyPrepare(() => deviceOnly);
@@ -3416,6 +3436,22 @@ it.each([
     expect(zoneNote(same)).toBeUndefined();
   },
 );
+it("explains a planned handover’s refused series without restore instructions", async () => {
+  const prepare = vi.fn(async (proposal: unknown) => {
+    const action = (proposal as { action: string }).action;
+    if (action === "clock-challenge") return { id: "challenge" };
+    if (action === "compare-clocks") return { id: "comparison", clock };
+    throw { code: "sif.allocation_invalid", params: { reason: "minute_in_use" } };
+  });
+  const el = await mountPromotion(prepare, "controlled", { locale: "ca-ES-valencia" });
+  check(el, "recovery-details-confirmed");
+  await userEvent.click(button(el, "compare"));
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector("[data-test=minute-in-use]")?.textContent?.trim()).toBe(
+      "No es poden crear les sèries de factures per un error de Waitron.",
+    ),
+  );
+});
 it("a planned handover keeps the details tick, Proceed and the series with Continue", async () => {
   const prepare = vi.fn(async (proposal: unknown) => {
     const action = (proposal as { action: string }).action;

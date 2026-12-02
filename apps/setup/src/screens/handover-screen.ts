@@ -2081,6 +2081,9 @@ export class SetupHandoverScreen extends LitElement {
       return this.#fields();
     return html`<p role="status">${t(status ? "handover.copy" : "handover.loading")}</p>`;
   }
+  override willUpdate(): void {
+    if (this.entry) this.entry.locale = currentLocale();
+  }
   override render() {
     this.#emailStepDrawn = false;
     const status = this.status;

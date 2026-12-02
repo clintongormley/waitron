@@ -7,16 +7,15 @@ import {
 } from "./clock-wait.js";
 import type { FiscalSetupLocale } from "./strings.js";
 
-/** A planned hand-over's main box still answers, so no till there offers the switch. */
 const emergencyWaitCa = {
   secondClockDo:
-    "Obre aquesta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna-ho a provar. També pots deixar que el servidor ajusti el rellotge per internet.",
+    "Obre aquesta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna\u2011ho a provar. També pots deixar que el servidor ajusti el rellotge per internet.",
   secondClockEnds:
     "Si deixes aquesta pàgina oberta, continuarà quan el servidor ajusti el rellotge per internet.",
 };
 export const emergencyWaitValencia = {
   secondClockDo:
-    "Obri esta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna-ho a provar. També pots deixar que el servidor ajuste el rellotge per internet.",
+    "Obri esta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna\u2011ho a provar. També pots deixar que el servidor ajuste el rellotge per internet.",
   secondClockEnds:
     "Si deixes esta pàgina oberta, continuarà quan el servidor ajuste el rellotge per internet.",
 } satisfies Partial<typeof emergencyWaitCa>;
@@ -89,8 +88,7 @@ type EmergencyClockWords = Pick<
     clockHeading: string;
     /** Names the page's own button, which this step does not draw. */
     staleTwice: string;
-    zoneTime: (city: string, abbreviation: string) => string;
-    zoneNote: (city: string) => string;
+    zoneNote: (zone: string) => string;
   };
 const internetCheckCa =
   "És molt important que l’hora d’aquest servidor sigui correcta, però ara no es pot comprovar per internet.";
@@ -111,24 +109,23 @@ const emergencyClockCa: EmergencyClockWords = {
   theServer: "El servidor té l’hora correcta",
   deviceCorrect: "El teu dispositiu té l’hora correcta",
   bothWrong: "Cap de les dues hores és correcta",
-  correctDevice: "Corregeix l’hora d’aquest dispositiu i prem Torna-ho a comprovar.",
+  correctDevice: "Corregeix l’hora d’aquest dispositiu i prem Torna\u2011ho a comprovar.",
   compareAgain: "Torna-ho a comprovar",
   deviceFailed:
     "El servidor no ha pogut ajustar el rellotge a l’hora d’aquest dispositiu. Comprova’n la data i l’hora i torna a prémer El teu dispositiu té l’hora correcta.",
   deviceSynchronised:
-    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregeix l’hora d’aquest dispositiu i prem Torna-ho a comprovar.",
+    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregeix l’hora d’aquest dispositiu i prem Torna\u2011ho a comprovar.",
   deviceLater:
-    "L’hora del servidor no ha canviat. L’hora d’aquest dispositiu és anterior a una que el local ja ha fet servir i probablement és incorrecta. Corregeix-la, prem Torna-ho a comprovar i tria quina hora és la correcta.",
+    "L’hora del servidor no ha canviat. L’hora d’aquest dispositiu és anterior a una que el local ja ha fet servir i probablement és incorrecta. Corregeix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
   laterAfterSet:
-    "No es pot obrir el local. El servidor ara marca una hora anterior a una que el local ja ha fet servir. Probablement l’hora d’aquest dispositiu és incorrecta. Corregeix-la, prem Torna-ho a comprovar i tria quina hora és la correcta.",
+    "No es pot obrir el local. El servidor ara marca una hora anterior a una que el local ja ha fet servir. Probablement l’hora d’aquest dispositiu és incorrecta. Corregeix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
   later:
-    "Encara no es pot obrir el local. El servidor marca una hora anterior a una que el local ja ha fet servir. Prem Torna-ho a comprovar.",
+    "Encara no es pot obrir el local. El servidor marca una hora anterior a una que el local ja ha fet servir. Prem Torna\u2011ho a comprovar.",
   inUse: "No es pot obrir el local per un error de Waitron.",
   staleTwice:
-    "En dos intents seguits ha passat massa temps entre la comprovació de l’hora del servidor i l’inici del local. El local encara no s’ha obert. Prem Torna-ho a provar.",
-  zoneTime: (city, abbreviation) => `Hora de ${city} (${abbreviation})`,
-  zoneNote: (city) =>
-    `El teu dispositiu té l’hora de ${city}. Les dues hores es mostren en el fus horari del local.`,
+    "En dos intents seguits ha passat massa temps entre la comprovació de l’hora del servidor i l’inici del local. El local encara no s’ha obert. Prem Torna\u2011ho a provar.",
+  zoneNote: (zone) =>
+    `Fus horari del teu dispositiu: ${zone}. Les dues hores es mostren en el fus horari del local.`,
 };
 export const emergencyClockValencia = {
   whyWait: "Esperem que es confirme l’hora del servidor abans d’obrir el local.",
@@ -140,15 +137,15 @@ export const emergencyClockValencia = {
   whichCorrect: `${internetCheckValencia} Quin dispositiu té l’hora correcta?`,
   confirmWhy: `${internetCheckValencia} Comprova que les dues hores que es mostren són correctes i prem Confirma l’hora.`,
   serverTime: "Este servidor",
-  correctDevice: "Corregix l’hora d’este dispositiu i prem Torna-ho a comprovar.",
+  correctDevice: "Corregix l’hora d’este dispositiu i prem Torna\u2011ho a comprovar.",
   deviceFailed:
     "El servidor no ha pogut ajustar el rellotge a l’hora d’este dispositiu. Comprova’n la data i l’hora i torna a prémer El teu dispositiu té l’hora correcta.",
   deviceSynchronised:
-    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregix l’hora d’este dispositiu i prem Torna-ho a comprovar.",
+    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregix l’hora d’este dispositiu i prem Torna\u2011ho a comprovar.",
   deviceLater:
-    "L’hora del servidor no ha canviat. L’hora d’este dispositiu és anterior a una que el local ja ha fet servir i probablement és incorrecta. Corregix-la, prem Torna-ho a comprovar i tria quina hora és la correcta.",
+    "L’hora del servidor no ha canviat. L’hora d’este dispositiu és anterior a una que el local ja ha fet servir i probablement és incorrecta. Corregix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
   laterAfterSet:
-    "No es pot obrir el local. El servidor ara marca una hora anterior a una que el local ja ha fet servir. Probablement l’hora d’este dispositiu és incorrecta. Corregix-la, prem Torna-ho a comprovar i tria quina hora és la correcta.",
+    "No es pot obrir el local. El servidor ara marca una hora anterior a una que el local ja ha fet servir. Probablement l’hora d’este dispositiu és incorrecta. Corregix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
 } satisfies Partial<EmergencyClockWords>;
 export const emergencyClockWords = {
   en: {
@@ -181,8 +178,8 @@ export const emergencyClockWords = {
     inUse: "The venue cannot be started. This is a fault in Waitron.",
     staleTwice:
       "Starting the venue took too long after this box's time was checked, twice in a row, so the venue has not started. Press Try again.",
-    zoneTime: (city, abbreviation) => `${city} time (${abbreviation})`,
-    zoneNote: (city) => `Your device is set to ${city} time; both are shown in the venue's time.`,
+    zoneNote: (zone) =>
+      `Your device’s time zone: ${zone}. Both times are shown in the venue’s time zone.`,
   },
   es: {
     clockHeading: "Comprueba la hora",
@@ -214,9 +211,8 @@ export const emergencyClockWords = {
     inUse: "No se puede iniciar el local. Es un fallo de Waitron.",
     staleTwice:
       "Iniciar el local tardó demasiado después de comprobar la hora de este servidor, dos veces seguidas, así que el local no se ha iniciado. Pulsa Volver a intentarlo.",
-    zoneTime: (city, abbreviation) => `hora de ${city} (${abbreviation})`,
-    zoneNote: (city) =>
-      `Tu dispositivo está en la hora de ${city}; las dos se muestran en la hora del local.`,
+    zoneNote: (zone) =>
+      `Zona horaria de tu dispositivo: ${zone}. Las dos horas se muestran en la zona horaria del local.`,
   },
   "ca-ES": emergencyClockCa,
   "ca-ES-valencia": { ...emergencyClockCa, ...emergencyClockValencia },
@@ -244,7 +240,7 @@ const recoveryHourCa = {
   key: "Comprova la clau d’aquesta còpia de seguretat.",
   secondClockLead:
     "És molt important que l’hora del servidor sigui correcta i ara mateix no es pot comprovar per internet. Pots fer una d’aquestes dues coses:",
-  secondClockFix: "Restableix la connexió a internet i aquesta pàgina continuarà sola, o bé",
+  secondClockFix: "restableix la connexió a internet i aquesta pàgina continuarà sola, o bé",
   secondClockOpen: (address?: string) =>
     `obre aquesta pàgina${address ? ` a ${address}` : ""} en un mòbil o una caixa de la xarxa del local i continua allà`,
   clear: "Esborra",
@@ -255,6 +251,7 @@ export const recoveryHourValencia = {
   restoreInUse: `${clockWaitCa.inUse} Torna a carregar esta pàgina i comença la restauració de nou. Cada restauració crea sèries de factures noves.`,
   heading: "Recupera este servidor",
   promotionHeading: "Obri el local en este servidor",
+  promotionPermission: "Fes servir un compte d’administració amb permís per a traspassar el local.",
   promotionConnection:
     "Esta operació necessita una connexió xifrada des de la pàgina del mateix servidor. Obri l’adreça HTTPS del servidor i torna-ho a provar.",
   deviceInvoices: "Factures vistes en este dispositiu",
@@ -264,7 +261,7 @@ export const recoveryHourValencia = {
   key: "Comprova la clau d’esta còpia de seguretat.",
   secondClockLead:
     "És molt important que l’hora del servidor siga correcta i ara mateix no es pot comprovar per internet. Pots fer una d’estes dos coses:",
-  secondClockFix: "Restablix la connexió a internet i esta pàgina continuarà sola, o bé",
+  secondClockFix: "restablix la connexió a internet i esta pàgina continuarà sola, o bé",
   secondClockOpen: (address?: string) =>
     `obri esta pàgina${address ? ` en ${address}` : ""} en un mòbil o una caixa de la xarxa del local i continua allí`,
 } satisfies Partial<typeof recoveryHourCa>;

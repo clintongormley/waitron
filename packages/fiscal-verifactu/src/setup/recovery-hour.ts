@@ -22,10 +22,22 @@ import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-rea
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { ClockWait, readClocks, record, validWait, type ClockComparison } from "./clock-wait.js";
+import {
+  ClockWait,
+  dateTimeFormat,
+  readClocks,
+  record,
+  validWait,
+  type ClockComparison,
+} from "./clock-wait.js";
 import { checkVenueStyles, detailRow, focusNewScreen, regionName } from "./check-venue.js";
 import { emergencyClockWords, promotionWords, recoveryHourStrings } from "./recovery-hour-words.js";
-import { fiscalSetupLocale, seriesPurposeLabel, seriesPurposes } from "./strings.js";
+import {
+  fiscalSetupLocale,
+  seriesPurposeLabel,
+  seriesPurposes,
+  type FiscalSetupLocale,
+} from "./strings.js";
 
 type RecoveryContext = Parameters<NonNullable<SetupContribution["createRecovery"]>>[0];
 type PromotionContext = Parameters<NonNullable<SetupContribution["createPromotion"]>>[0] & {
@@ -38,7 +50,12 @@ const stale = (cause: unknown) =>
   cause.code === "sif.allocation_invalid" &&
   record(cause.params) &&
   cause.params.reason === "clock_stale";
-const zoneCity = (timeZone: string) => timeZone.split("/").at(-1)!.replace(/_/g, " ");
+function timeZoneLabel(locale: FiscalSetupLocale, timeZone: string, at: number): string {
+  const name = dateTimeFormat(locale, timeZone, { timeZoneName: "longGeneric" })
+    .formatToParts(at)
+    .find((part) => part.type === "timeZoneName")!.value;
+  return name.replace(/^Hora /, "hora ");
+}
 /** Focus is on nothing, or on the page itself, as when the focused control was removed. */
 function focusFallen(): boolean {
   let active = document.activeElement;
@@ -672,10 +689,14 @@ export class RecoveryHourEntry extends LitElement {
           { press: () => void this.#run(false, true), busy: this.busy },
           emergencyWords
             ? {
-                named: (abbreviation) =>
-                  emergencyWords.zoneTime(zoneCity(displayZone), abbreviation),
+                named: (abbreviation, instant) => {
+                  const name = timeZoneLabel(locale, displayZone, instant);
+                  return name === abbreviation ? name : `${name} (${abbreviation})`;
+                },
                 note:
-                  ownZone === displayZone ? undefined : emergencyWords.zoneNote(zoneCity(ownZone)),
+                  ownZone === displayZone
+                    ? undefined
+                    : emergencyWords.zoneNote(timeZoneLabel(locale, ownZone, Date.now())),
               }
             : undefined,
         )}

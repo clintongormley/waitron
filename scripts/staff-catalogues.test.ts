@@ -109,17 +109,11 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
   },
 ];
 
-function clockText(
-  words: Readonly<Record<string, string | ((first: string, second: string) => string)>>,
-): Strings {
+function clockText(words: Readonly<Record<string, string | ((value: string) => string)>>): Strings {
   return Object.fromEntries(
     Object.entries(words).map(([key, text]) => [
       key,
-      typeof text === "string"
-        ? text
-        : key === "secondClockOpen"
-          ? text("{address}", "")
-          : text("{city}", "{abbreviation}"),
+      typeof text === "string" ? text : text(key === "secondClockOpen" ? "{address}" : "{zone}"),
     ]),
   );
 }

@@ -135,6 +135,13 @@ it.each([
       expect(entry.shadowRoot!.textContent).toContain(venueZone);
       expect(entry.shadowRoot!.textContent).toContain(heading);
       expect(el.shadowRoot!.textContent).toContain(intro);
+      if (locale === "ca-ES-valencia") {
+        setLocale("ca-ES");
+        await vi.waitFor(() =>
+          expect(entry.shadowRoot!.textContent).toContain("Comprova aquest local"),
+        );
+        expect(q(el, "vf-recovery-hour")).toBe(entry);
+      }
     } finally {
       cleanupWidgets();
       setLocale(previous);
