@@ -1,3 +1,4 @@
+import { es } from "../i18n/strings.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StationThresholds } from "@waitron/shared";
@@ -5,7 +6,13 @@ import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { page, userEvent } from "vitest/browser";
 import type { WtDialog } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, pageAt, resetPage } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  pageAt,
+  panelBackButton,
+  resetPage,
+} from "../widgets/test-helpers.js";
 import { STATION_COLUMNS } from "../state/kitchen-columns.js";
 import type { TillKitchenColumnsDialog } from "../widgets/kitchen-columns-dialog.js";
 import { TillStationScreen } from "./till-station-screen.js";
@@ -268,8 +275,9 @@ describe("till-station-screen", () => {
     );
   });
 
-  it("picking another station loads that station's queue", async () => {
+  it("picking another station loads its queue and shows its saved name even when closed", async () => {
     const api = stubApi({
+      listStations: vi.fn().mockResolvedValue([stations[0], { ...stations[1], open: false }]),
       getStationQueue: vi
         .fn()
         .mockResolvedValueOnce({ printersDown: [], items: kitchenQueue, notices: [] }) // default station on connect
@@ -282,6 +290,35 @@ describe("till-station-screen", () => {
     expect(api.getStationQueue).toHaveBeenLastCalledWith("st-2");
     expect(queueWidget(el)!.groups).toEqual(barQueue);
     expect(el.shadowRoot!.querySelector('[data-station="st-2"]')!.classList).toContain("active");
+    await expect.element(page.getByRole("heading", { name: "Barra", exact: true })).toBeVisible();
+  });
+
+  it("fits the Spanish Counter label beside a long station name on a phone", async () => {
+    await pageAt(390, 844);
+    setLocale("es-ES");
+    try {
+      const longStation = { ...stations[0], name: "Grill and the house hot dishes station" };
+      const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+        api: stubApi({ listStations: vi.fn().mockResolvedValue([longStation, stations[1]]) }),
+      });
+      await flush(el);
+      await expect.element(page.getByRole("heading", { name: longStation.name })).toBeVisible();
+      const label = el
+        .shadowRoot!.querySelector("wt-top-bar")!
+        .shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+      expect(label.textContent).toBe("Mostrador");
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+      await expect.element(page.getByRole("button", { name: "Volver al mostrador" })).toBeVisible();
+      const bar = el.shadowRoot!.querySelector("wt-top-bar")!;
+      const heading = bar.shadowRoot!.querySelector("h2")!;
+      const counterHeadingWidth = heading.getBoundingClientRect().width;
+      el.backKey = "action.back_to_floor";
+      await el.updateComplete;
+      await bar.updateComplete;
+      expect(heading.getBoundingClientRect().width).toBeGreaterThan(counterHeadingWidth);
+    } finally {
+      setLocale("en-GB");
+    }
   });
 
   it("hands the widget each station's orders with their own bump mode", async () => {
@@ -589,15 +626,15 @@ describe("till-station-screen", () => {
     await flush(el);
     const spy = vi.fn();
     el.addEventListener("back-to-counter", spy);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-back]")!.click();
+    await userEvent.click(panelBackButton(el.shadowRoot!.querySelector("wt-top-bar")!));
     expect(spy).toHaveBeenCalledOnce();
   });
 
   it.each([
     ["en-GB", "station.back", "Back to counter"],
-    ["es-ES", "station.back", "Volver al mostrador"],
-    ["en-GB", "action.back", "Back"],
-    ["es-ES", "action.back", "Atrás"],
+    ["es-ES", "station.back", es["station.back"]],
+    ["en-GB", "action.back_to_floor", "Back to the floor"],
+    ["es-ES", "action.back_to_floor", es["action.back_to_floor"]],
   ] as const)("in %s, the Back given %s reads %s", async (language, backKey, words) => {
     setLocale(language);
     try {
@@ -606,7 +643,7 @@ describe("till-station-screen", () => {
         backKey,
       } as Partial<TillStationScreen>);
       await flush(el);
-      expect(el.shadowRoot!.querySelector("[data-back]")!.textContent!.trim()).toBe(words);
+      await expect.element(page.getByRole("button", { name: words, exact: true })).toBeVisible();
     } finally {
       setLocale("en-GB");
     }
@@ -770,8 +807,11 @@ describe("till-station-screen", () => {
       embedded: true,
     });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("header.head")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-back]")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".screen > header")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-top-bar")).toBeNull();
+    expect(
+      page.getByRole("button", { name: t("station.back"), exact: true }).elements(),
+    ).toHaveLength(0);
     expect(el.shadowRoot!.querySelector(".actions .stale")).not.toBeNull();
   });
 
@@ -779,7 +819,7 @@ describe("till-station-screen", () => {
     const api = stubApi();
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("header.head")).not.toBeNull();
+    await expect.element(page.getByRole("heading", { name: "Cocina", exact: true })).toBeVisible();
   });
 
   it("suppresses the queue-surface header when embedded", async () => {
@@ -811,7 +851,7 @@ describe("till-station-screen", () => {
       embedded: true,
     });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("header.head")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".screen > header")).toBeNull();
   });
 });
 
@@ -900,7 +940,10 @@ describe("till-station-screen device mode", () => {
       deviceMode: true,
     });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("[data-back]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-top-bar")).toBeNull();
+    expect(
+      page.getByRole("button", { name: t("station.back"), exact: true }).elements(),
+    ).toHaveLength(0);
   });
 
   it("a 401 device probe (revoked cookie) emits device-unauthorized and shows no enrol sub-view", async () => {

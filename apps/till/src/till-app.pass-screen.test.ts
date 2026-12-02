@@ -1,7 +1,13 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { cleanupWidgets, mountWidget, servedMenus } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  panelBackButton,
+  servedMenus,
+} from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
+import { es } from "./i18n/strings.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import { passBoard, passCard, passItem } from "../test/pass-board-fixtures.js";
@@ -274,7 +280,9 @@ describe("A773 pass screen: app", () => {
       ).toEqual(rows);
       expect(more.querySelector(".station, .expo")).toBeNull();
       if (rows.length === 0) return;
+      let screenTag = "till-pass-screen";
       if (kind === "station") {
+        screenTag = "till-station-screen";
         await kitchen.getByRole("menuitem", { name: "Cold", exact: true }).click();
         await vi.waitFor(() => {
           const screen = el.shadowRoot!.querySelector("till-station-screen");
@@ -292,7 +300,20 @@ describe("A773 pass screen: app", () => {
       }
       expect(shell.shadowRoot!.querySelector(".head")).toBeNull();
       if (checkTimeOnPass) await expect.element(checkTime).toBeVisible();
-      await page.getByRole("button", { name: "Atrás", exact: true }).click();
+      const boardScreen = el.shadowRoot!.querySelector(screenTag)!;
+      const bar = boardScreen.shadowRoot!.querySelector("wt-top-bar")!;
+      const content = bar.nextElementSibling!.getBoundingClientRect();
+      const header = bar.getBoundingClientRect();
+      const screen = boardScreen.getBoundingClientRect();
+      expect.soft(header.top - screen.top).toBe(0);
+      expect.soft([header.left, header.right]).toEqual([screen.left, screen.right]);
+      expect.soft([content.left - screen.left, screen.right - content.right]).toEqual([16, 16]);
+      expect
+        .soft(bar.shadowRoot!.querySelector('[part="back-label"]')?.textContent)
+        .toBe(es["tab.floor"]);
+      const back = panelBackButton(bar);
+      expect.soft(back).toHaveAttribute("aria-label", es["action.back_to_floor"]);
+      await userEvent.click(back);
       await vi.waitFor(() => expect(trigger()?.matches(":focus")).toBe(true));
       expect(location.pathname).not.toContain("/view/");
       expect(chooser()?.getAttribute("label")).toBe(checkTimeOnPass ? "Terrace" : "Room");
@@ -335,35 +356,56 @@ describe("A773 pass screen: app", () => {
     expect(api.releaseDevicePass).not.toHaveBeenCalled();
   });
 
-  it("the till's configured Pass drill uses its profile board, and Back returns to the counter", async () => {
-    const api = stubApi({
-      getDeviceIdentity: vi.fn().mockResolvedValue({
-        deviceId: "till-dev",
-        name: "Till 1",
-        formFactor: "pos",
-        kitchenScreens: [{ kind: "pass", available: true, stations: [], zones: null }],
-      }),
-    }) as TillApi & Record<string, ReturnType<typeof vi.fn>>;
-    const { el } = await mountWidget<TillApp>("till-app", { api });
-    await flush(el);
-    emit(el.shadowRoot!.querySelector("till-lock-screen")!, "logged-in", {
-      personId: "p1",
-      displayName: "Ana",
-      permissions: [],
-    });
-    await flush(el);
-    emit(el.shadowRoot!.querySelector("till-shell")!, "show-expo");
-    await flush(el);
-    const screen = passScreen(el);
-    expect(screen).not.toBeNull();
-    expect(screen!.getAttribute("slot")).toBe("drill");
-    expect(screen!.deviceId).toBe("till-dev");
-    expect(screen!.serverOrigin).toBe(location.origin);
-    expect(api.getDevicePassBoard).toHaveBeenCalled();
-    expect(boardOf(el)).not.toBeNull();
-    screen!.shadowRoot!.querySelector<HTMLElement>("[data-back]")!.click();
-    await flush(el);
-    expect(passScreen(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull();
-  });
+  it.each([
+    [390, true],
+    [1280, true],
+    [390, false],
+  ] as const)(
+    "at %i px the till's configured Pass uses its profile board and Back returns to its home (Counter configured: %s)",
+    async (width, hasCounter) => {
+      const viewport = [innerWidth, innerHeight] as const;
+      onTestFinished(() => page.viewport(...viewport));
+      await page.viewport(width, 844);
+      const api = stubApi({
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(hasCounter ? undefined : [])),
+        getDeviceIdentity: vi.fn().mockResolvedValue({
+          deviceId: "till-dev",
+          name: "Till 1",
+          formFactor: "pos",
+          kitchenScreens: [{ kind: "pass", available: true, stations: [], zones: null }],
+        }),
+      }) as TillApi & Record<string, ReturnType<typeof vi.fn>>;
+      const { el } = await mountWidget<TillApp>("till-app", { api });
+      await flush(el);
+      emit(el.shadowRoot!.querySelector("till-lock-screen")!, "logged-in", {
+        personId: "p1",
+        displayName: "Ana",
+        permissions: [],
+      });
+      await flush(el);
+      await page.getByRole("button", { name: "Pase", exact: true }).click();
+      await flush(el);
+      const screen = passScreen(el);
+      expect(screen).not.toBeNull();
+      expect(screen!.getAttribute("slot")).toBe("drill");
+      expect(screen!.deviceId).toBe("till-dev");
+      expect(screen!.serverOrigin).toBe(location.origin);
+      expect(api.getDevicePassBoard).toHaveBeenCalled();
+      expect(boardOf(el)).not.toBeNull();
+      const bar = screen!.shadowRoot!.querySelector("wt-top-bar")!;
+      const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+      expect(label.textContent).toBe(hasCounter ? es["tab.counter"] : es["action.back"]);
+      await expect
+        .element(
+          page.getByRole("button", { name: hasCounter ? es["expo.back"] : es["action.back"] }),
+        )
+        .toBeVisible();
+      expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+      await userEvent.click(panelBackButton(bar));
+      await flush(el);
+      expect(passScreen(el)).toBeNull();
+      if (hasCounter) expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull();
+      else expect(el.shadowRoot!.querySelector("[data-device-zones-empty]")).not.toBeNull();
+    },
+  );
 });

@@ -1,18 +1,11 @@
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
 import { ContentLanguageController, TickingClock, baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
-import {
-  LitElement,
-  type PropertyValues,
-  type TemplateResult,
-  css,
-  html,
-  nothing,
-  unsafeCSS,
-} from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
@@ -120,24 +113,8 @@ export class TillPassScreen extends LitElement {
   static override styles = [
     baseStyles,
     unavailableStyles,
+    kitchenScreenLayout,
     css`
-      :host {
-        display: block;
-      }
-
-      .screen {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-4);
-        padding: var(--wt-space-4);
-      }
-
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        .screen {
-          padding-inline: 0;
-        }
-      }
-
       .stale {
         margin: 0;
       }
@@ -194,7 +171,8 @@ export class TillPassScreen extends LitElement {
   @property({ attribute: false }) reducedMotion?: boolean;
   /** Mounted inside a card host, which supplies the header. */
   @property({ type: Boolean }) embedded = false;
-  @property({ attribute: false }) backKey: "expo.back" | "action.back" = "expo.back";
+  @property({ attribute: false }) backKey: "expo.back" | "action.back_to_floor" | "action.back" =
+    "expo.back";
   @property({ type: Boolean }) deviceMode = false;
   @property({ type: Boolean }) monitor = false;
   @property({ type: Boolean }) runsPass = false;
@@ -630,20 +608,9 @@ export class TillPassScreen extends LitElement {
 
   #lead(slot?: "lead"): TemplateResult | typeof nothing {
     if (this.#onDevice())
-      return html`<h1 class="title" slot=${slot ?? nothing}>${this.deviceName ?? ""}</h1>
+      return html`<h1 class="title" slot=${slot ?? nothing}>${this.#title()}</h1>
         ${this.#covers(slot)}`;
-    if (this.embedded) return nothing;
-    return html`<h1 class="title" slot=${slot ?? nothing}>${t("expo.title")}</h1>
-      ${this.#covers(slot)}
-      <wt-button
-        class="back"
-        slot=${slot ?? nothing}
-        data-back
-        variant="secondary"
-        @click=${() => this.#back()}
-      >
-        ${t(this.backKey)}
-      </wt-button>`;
+    return this.embedded ? nothing : this.#covers(slot);
   }
 
   #unavailable(slot?: "status"): TemplateResult[] {
@@ -678,6 +645,17 @@ export class TillPassScreen extends LitElement {
   override render() {
     const boardId = this.#boardId();
     return html`<section class="screen" aria-label=${t("expo.title")}>
+        ${
+          this.#onDevice() || this.embedded
+            ? nothing
+            : html`<wt-top-bar
+                wrap-heading
+                .heading=${this.#title()}
+                .backLabel=${t(this.backKey === "expo.back" ? "tab.counter" : this.backKey === "action.back_to_floor" ? "tab.floor" : "action.back")}
+                .backAccessibleLabel=${t(this.backKey)}
+                @wt-back=${() => this.#back()}
+              ></wt-top-bar>`
+        }
         ${
           boardId === null || !this.#shows()
             ? html`${this.#lead()}${this.#unavailable()}${

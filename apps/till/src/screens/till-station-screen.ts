@@ -1,19 +1,12 @@
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
-import {
-  LitElement,
-  type PropertyValues,
-  type TemplateResult,
-  css,
-  html,
-  nothing,
-  unsafeCSS,
-} from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { segmentedOptionStyles } from "../widgets/segmented-control-styles.js";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
 import { helpBadge, kitchenHelpStyles } from "../widgets/help-badge.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { UrlStateController, baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import { tillPath } from "../navigation.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -109,30 +102,14 @@ export class TillStationScreen extends LitElement {
     baseStyles,
     segmentedOptionStyles,
     unavailableStyles,
+    kitchenScreenLayout,
     kitchenHelpStyles,
     css`
-      :host {
-        display: block;
-      }
-
-      .screen {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-4);
-        padding: var(--wt-space-4);
-      }
-
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        .screen {
-          padding-inline: 0;
-        }
-      }
-
-      .head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
+      /* Leave room for the localized Counter label when the station name fills the middle. */
+      wt-top-bar[data-counter-back]::part(heading) {
+        max-inline-size: calc(
+          100cqi - 2 * (var(--wt-tap-min) + 2 * var(--wt-space-6) + var(--wt-space-5))
+        );
       }
 
       .title {
@@ -227,7 +204,8 @@ export class TillStationScreen extends LitElement {
   @property({ attribute: false }) serverOrigin?: string;
   /** Mounted inside a card host, which supplies the header; the out-of-date banner stays. */
   @property({ type: Boolean }) embedded = false;
-  @property({ attribute: false }) backKey: "station.back" | "action.back" = "station.back";
+  @property({ attribute: false }) backKey: "station.back" | "action.back_to_floor" | "action.back" =
+    "station.back";
   @property({ type: Boolean }) canMoveStation = false;
 
   @state() private stations: Station[] = [];
@@ -1088,21 +1066,16 @@ export class TillStationScreen extends LitElement {
         ${
           this.embedded
             ? nothing
-            : html`<header class="head">
-                <h1 class="title">${t("station.title")}</h1>
-                ${
-                  opts.showBack
-                    ? html`<wt-button
-                        class="back"
-                        data-back
-                        variant="secondary"
-                        @click=${() => this.#back()}
-                      >
-                        ${t(this.backKey)}
-                      </wt-button>`
-                    : nothing
-                }
-              </header>`
+            : opts.showBack
+              ? html`<wt-top-bar
+                  wrap-heading
+                  ?data-counter-back=${this.backKey === "station.back"}
+                  .heading=${this.#activeStation?.name ?? t("station.title")}
+                  .backLabel=${t(this.backKey === "station.back" ? "tab.counter" : this.backKey === "action.back_to_floor" ? "tab.floor" : "action.back")}
+                  .backAccessibleLabel=${t(this.backKey)}
+                  @wt-back=${() => this.#back()}
+                ></wt-top-bar>`
+              : html`<header><h1 class="title">${t("station.title")}</h1></header>`
         }
         <div class="actions">
           ${opts.showMerge === true ? this.#mergeToggle() : nothing}
@@ -1147,8 +1120,12 @@ export class TillStationScreen extends LitElement {
     return html`<p class="empty">${t("station.no_stations")}</p>`;
   }
 
+  get #activeStation(): Station | undefined {
+    return this.stations.find((station) => station.id === this.activeStationId);
+  }
+
   #body(): TemplateResult {
-    const active = this.stations.find((station) => station.id === this.activeStationId);
+    const active = this.#activeStation;
     return html`
       <nav class="picker" aria-label=${t("station.pick")}>
         ${this.stations.map((station) => this.#pick(station))}

@@ -102,9 +102,14 @@ const screens: [
     TILL_SPACING,
   ],
   [
-    "station",
+    "station display",
     async () =>
-      (await mountWidget<TillStationScreen>("till-station-screen", { api: pendingApi })).el,
+      (
+        await mountWidget<TillStationScreen>("till-station-screen", {
+          deviceMode: true,
+          api: pendingApi,
+        })
+      ).el,
     ".screen",
     TILL_SPACING,
   ],
@@ -146,6 +151,20 @@ describe("device screens at phone width", () => {
       expect(contentBox(el, wideSelector)).toEqual(wide);
     });
   }
+
+  it.each(["till-station-screen", "till-pass-screen"])(
+    "gives the signed-in %s a 16px inset under a full-width phone bar",
+    async (tag) => {
+      await onPage(411);
+      const { el } = await mountWidget<TillStationScreen | TillPassScreen>(tag, {
+        api: pendingApi,
+      });
+      const bar = el.shadowRoot!.querySelector("wt-top-bar")!.getBoundingClientRect();
+      expect.soft(contentBox(el, ".screen")).toEqual({ left: 16, width: 379 });
+      expect.soft([bar.left, bar.right]).toEqual([0, 411]);
+      expect(bar.top).toBe(el.getBoundingClientRect().top);
+    },
+  );
 
   it.each([
     [390, 844, 44],

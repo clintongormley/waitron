@@ -1,6 +1,6 @@
 import { es } from "../i18n/strings.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { allergenLabel } from "../i18n/allergen-names.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -10,6 +10,7 @@ import {
   mountWidget,
   namedIcons,
   pageAt,
+  panelBackButton,
   resetPage,
 } from "../widgets/test-helpers.js";
 import { PASS_COLUMNS } from "../state/kitchen-columns.js";
@@ -1566,31 +1567,34 @@ describe("A773 pass screen", () => {
         initialBoard: deviceBoard(),
       });
       expect(lead(el)).toEqual(["Pass 1"]);
-      expect(el.shadowRoot!.querySelector("[data-back]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-top-bar")).toBeNull();
+      expect(
+        page.getByRole("button", { name: t("expo.back"), exact: true }).elements(),
+      ).toHaveLength(0);
     });
 
     it("on a till names the pass and its Back emits back-to-counter once", async () => {
       const el = await mount({});
-      expect(lead(el)).toEqual([t("expo.title"), t("expo.back")]);
-      const back = el.shadowRoot!.querySelector<HTMLElement>("till-pass-board > [data-back]")!;
-      expect(back.getAttribute("slot")).toBe("lead");
+      await expect.element(page.getByRole("heading", { name: t("expo.title") })).toBeVisible();
+      const bar = el.shadowRoot!.querySelector("wt-top-bar")!;
+      expect(bar.nextElementSibling).toBe(boardOf(el));
       const seen = vi.fn();
       el.addEventListener("back-to-counter", seen);
-      back.click();
+      await userEvent.click(panelBackButton(bar));
       expect(seen).toHaveBeenCalledOnce();
     });
 
     it.each([
       ["en-GB", "expo.back", "Back to counter"],
-      ["es-ES", "expo.back", "Volver al mostrador"],
-      ["en-GB", "action.back", "Back"],
-      ["es-ES", "action.back", "Atrás"],
+      ["es-ES", "expo.back", es["expo.back"]],
+      ["en-GB", "action.back_to_floor", "Back to the floor"],
+      ["es-ES", "action.back_to_floor", es["action.back_to_floor"]],
     ] as const)("in %s, the Back given %s reads %s", async (language, backKey, words) => {
       const previous = currentLocale();
       try {
         setLocale(language);
-        const el = await mount({ backKey } as Partial<TillPassScreen>);
-        expect(el.shadowRoot!.querySelector("[data-back]")!.textContent!.trim()).toBe(words);
+        await mount({ backKey });
+        await expect.element(page.getByRole("button", { name: words, exact: true })).toBeVisible();
       } finally {
         setLocale(previous);
       }
@@ -1600,7 +1604,10 @@ describe("A773 pass screen", () => {
       const el = await mount({ embedded: true });
       expect(boardOf(el)).not.toBeNull();
       expect(lead(el)).toEqual([]);
-      expect(el.shadowRoot!.querySelector("[data-back], .title")).toBeNull();
+      expect(el.shadowRoot!.querySelector("wt-top-bar, .title")).toBeNull();
+      expect(
+        page.getByRole("button", { name: t("expo.back"), exact: true }).elements(),
+      ).toHaveLength(0);
     });
 
     it("puts the stale line in the board's status slot", async () => {
@@ -2117,12 +2124,20 @@ describe("A773 pass screen: a pass monitor", () => {
   }
   /** The board's own Columns and column headings (D72); only a till's monitor adds its Back. */
   const BOARD_CONTROLS = "[data-columns-open], [data-column-toggle]";
-  const TILL_CONTROLS = `${BOARD_CONTROLS}, [data-back]`;
-  const actionButtons = (el: TillPassScreen, excused = BOARD_CONTROLS) =>
-    deepQueryAll(el.shadowRoot!, "button, wt-button, [role='button']").filter((node) => {
+  const actionButtons = (el: TillPassScreen, hasBack = false) => {
+    const back = hasBack
+      ? el.shadowRoot!.querySelector("wt-top-bar")?.shadowRoot?.querySelector("wt-button")
+      : undefined;
+    return deepQueryAll(el.shadowRoot!, "button, wt-button, [role='button']").filter((node) => {
       const host = (node.getRootNode() as ShadowRoot).host;
-      return !node.matches(excused) && !host?.matches(excused);
+      return (
+        node !== back &&
+        host !== back &&
+        !node.matches(BOARD_CONTROLS) &&
+        !host?.matches(BOARD_CONTROLS)
+      );
     });
+  };
 
   it("on a kitchen display, reads the monitor's board under the device's name and nothing else", async () => {
     const api = fakeApi({ getDevicePassMonitorBoard: vi.fn().mockResolvedValue(deviceBoard()) });
@@ -2143,25 +2158,21 @@ describe("A773 pass screen: a pass monitor", () => {
   });
 
   it.each([
-    [
-      "on a kitchen display",
-      () => mountDisplay(fakeApi(), deviceBoard(busyBoard())),
-      BOARD_CONTROLS,
-    ],
+    ["on a kitchen display", () => mountDisplay(fakeApi(), deviceBoard(busyBoard())), false],
     [
       "at a till whose device chose it",
       () => mount({ api: tillApi(deviceBoard(busyBoard())) }),
-      TILL_CONTROLS,
+      true,
     ],
   ])(
     "%s, draws its Held cards and no button but Columns, its column headings and a till's Back, though it runs the pass",
-    async (_, mountOne, excused) => {
+    async (_, mountOne, hasBack) => {
       const el = await mountOne();
       expect(boardOf(el)!.mode).toBe("monitor");
       expect(boardOf(el)!.runsPass).toBe(true);
       expect(cardKeys(el)).toEqual(["group:g-2", "group:g-4", "group:g-1", "bill:order-1"]);
       expect(boardOf(el)!.shadowRoot!.querySelector("[data-columns-open]")).not.toBeNull();
-      expect(actionButtons(el, excused)).toEqual([]);
+      expect(actionButtons(el, hasBack)).toEqual([]);
     },
   );
 
@@ -2170,7 +2181,7 @@ describe("A773 pass screen: a pass monitor", () => {
     const el = await mount({ api });
     expect(api.getDevicePassMonitorBoard).toHaveBeenCalledOnce();
     expect(api.getDevicePassBoard).not.toHaveBeenCalled();
-    expect(el.shadowRoot!.querySelector("[data-back]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("wt-top-bar")).not.toBeNull();
   });
 
   it("on a kitchen display, draws no button but Columns and its headings with a stale read and an overdue card", () =>

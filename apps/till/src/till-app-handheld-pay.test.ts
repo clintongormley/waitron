@@ -7921,12 +7921,12 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
   });
   it.each([
     ["a handheld", "show-schedule", "till-schedule-screen", "wt-button.back"],
-    ["a handheld", "show-station", "till-station-screen", "[data-back]"],
-    ["a handheld", "show-expo", "till-pass-screen", "[data-back]"],
+    ["a handheld", "show-station", "till-station-screen", "wt-top-bar"],
+    ["a handheld", "show-expo", "till-pass-screen", "wt-top-bar"],
     ["a till with no counter zones", "show-schedule", "till-schedule-screen", "wt-button.back"],
-    ["a till with no counter zones", "show-expo", "till-pass-screen", "[data-back]"],
+    ["a till with no counter zones", "show-expo", "till-pass-screen", "wt-top-bar"],
     ["a till with counter zones", "show-schedule", "till-schedule-screen", "wt-button.back"],
-    ["a till with counter zones", "show-expo", "till-pass-screen", "[data-back]"],
+    ["a till with counter zones", "show-expo", "till-pass-screen", "wt-top-bar"],
     [
       "a till with counter zones whose starting zone is a table zone",
       "show-schedule",
@@ -7937,7 +7937,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       "a till with counter zones whose starting zone is a table zone",
       "show-expo",
       "till-pass-screen",
-      "[data-back]",
+      "wt-top-bar",
     ],
   ] as const)("on %s, %s's back button names where it goes", async (name, open, tag, button) => {
     const device =
@@ -7974,7 +7974,21 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     emit(shell(el), open);
     await flush(el);
     const back = el.shadowRoot!.querySelector(tag)!.shadowRoot!.querySelector(button);
-    expect(text(back)).toBe(name === "a till with counter zones" ? "Back to counter" : "Back");
+    const toCounter = name === "a till with counter zones";
+    if (back?.localName === "wt-top-bar") {
+      const label = back.shadowRoot!.querySelector('[part="back-label"]');
+      expect(text(label)).toBe(toCounter ? "Counter" : "Floor");
+      await expect
+        .element(
+          page.elementLocator(back).getByRole("button", {
+            name: toCounter ? "Back to counter" : "Back to the floor",
+            exact: true,
+          }),
+        )
+        .toBeVisible();
+    } else {
+      expect(text(back)).toBe(toCounter ? "Back to counter" : "Back");
+    }
   });
 
   it("on a till with counter zones, it loads into the counter as before, with no collecting dialog", async () => {
