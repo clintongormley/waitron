@@ -30,9 +30,27 @@ it.each([
   ["above", 100, 140, 600, 400, 140, 252],
   ["above", 210, 250, 600, 400, 8, 202],
   ["above", 50, 90, 80, 400, 90, 302],
+  ["below", -100, -60, 80, 400, 8, 384],
+  ["above", 460, 504, 80, 400, 312, 384],
 ] as const)(
   "%s placement at %i–%i for %ipx in %ipx",
   (mode, top, bottom, height, viewport, y, maxHeight) => {
     expect(popupPlacement({ top, bottom }, height, viewport, mode)).toEqual({ top: y, maxHeight });
+  },
+);
+
+it.each([
+  { anchor: { top: 50, bottom: 94, left: 10, right: 54 }, left: 8, top: 98, maxHeight: 294 },
+  { anchor: { top: 320, bottom: 364, left: 345, right: 389 }, left: 192, top: 116, maxHeight: 308 },
+  { anchor: { top: 30, bottom: 74, left: 250, right: 294 }, left: 114, top: 78, maxHeight: 314 },
+])(
+  "keeps the gap and clamps the trailing-aligned menu at $anchor",
+  ({ anchor, left, top, maxHeight }) => {
+    expect(
+      popupPlacement(anchor, 200, 400, "above", {
+        gap: 4,
+        inline: { anchor, width: 180, viewportWidth: 380, alignRight: true },
+      }),
+    ).toEqual({ left, top, maxHeight });
   },
 );

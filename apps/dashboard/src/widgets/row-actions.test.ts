@@ -59,7 +59,7 @@ describe("row actions", () => {
     await userEvent.click(trigger);
     const bounds = await firstFrame;
     const anchor = trigger.getBoundingClientRect();
-    expect(bounds.top).toBeCloseTo(anchor.bottom, 0);
+    expect(bounds.top).toBeCloseTo(anchor.bottom + 4, 0);
     expect(bounds.left).toBeCloseTo(anchor.left, 0);
   });
 

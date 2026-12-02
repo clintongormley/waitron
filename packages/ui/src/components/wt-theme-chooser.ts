@@ -1,7 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
+import { customElement, property, query, state } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
-import { MenuPopover, menuPopoverStyles } from "../menu-popover.js";
 import {
   THEME_CHOICES,
   THEME_SELECTED_EVENT,
@@ -10,6 +9,7 @@ import {
 } from "../theme-choice.js";
 import { registerIcons } from "./wt-icon.js";
 import "./wt-button.js";
+import { actionChoiceStyles, type WtRowActions } from "./wt-row-actions.js";
 
 registerIcons({
   "theme-light":
@@ -34,20 +34,10 @@ export interface WtThemeLabels {
 export class WtThemeChooser extends LitElement {
   static override styles = [
     baseStyles,
-    menuPopoverStyles,
+    actionChoiceStyles,
     css`
       :host {
         display: inline-block;
-      }
-
-      .chooser {
-        display: flex;
-      }
-
-      .option {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
       }
     `,
   ];
@@ -63,44 +53,35 @@ export class WtThemeChooser extends LitElement {
 
   @state() private open = false;
 
-  readonly #menuPopover = new MenuPopover(this, {
-    trigger: () => this.#trigger(),
-    close: () => this.#close(),
-  });
+  @query("wt-row-actions") private actions!: WtRowActions;
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.#close();
+    this.open = false;
   }
 
-  #toggle(): void {
+  #toggle(event: Event): void {
+    event.preventDefault();
     if (this.open) {
-      this.#close();
+      this.open = false;
+      this.actions.hide();
       return;
     }
     this.open = true;
-    this.#menuPopover.listen();
-    void this.updateComplete.then(() => this.#menuPopover.focusChecked());
+    void this.updateComplete.then(() => {
+      if (this.open) this.actions.show();
+    });
   }
 
-  #close(): void {
-    this.open = false;
-    this.#menuPopover.unlisten();
-  }
-
-  #trigger(): HTMLElement {
-    return this.renderRoot.querySelector<HTMLElement>('[data-test="theme-trigger"]')!;
-  }
-
-  #onKeydown(event: KeyboardEvent): void {
-    if (!this.open) return;
-    this.#menuPopover.keydown(event);
+  #onToggle(event: CustomEvent<{ open: boolean }>): void {
+    event.stopPropagation();
+    this.open = event.detail.open;
   }
 
   #pick(event: Event, choice: ThemeChoice): void {
     event.stopPropagation();
-    this.#close();
-    this.#trigger().focus();
+    this.open = false;
+    this.actions.hide({ restoreFocus: true });
     this.dispatchEvent(
       new CustomEvent<{ choice: ThemeChoice }>(THEME_SELECTED_EVENT, {
         detail: { choice },
@@ -113,25 +94,26 @@ export class WtThemeChooser extends LitElement {
   override render() {
     const active: ThemeChoice = isThemeChoice(this.active) ? this.active : "device";
     return html`
-      <div class="chooser" @keydown=${(event: KeyboardEvent) => this.#onKeydown(event)}>
+      <wt-row-actions align="end" @wt-row-actions-toggle=${this.#onToggle}>
         <wt-button
+          slot="opener"
           variant="secondary"
           data-test="theme-trigger"
           aria-haspopup="menu"
           aria-expanded=${this.open}
           aria-label=${`${this.labels.theme}: ${this.labels[active]}`}
-          @click=${() => this.#toggle()}
+          @click=${this.#toggle}
         >
           <wt-icon name=${`theme-${active}`} size="lg"></wt-icon>
         </wt-button>
         ${
           this.open
-            ? html`<div class="menu" role="menu" popover="manual">
+            ? html`<div role="menu">
                 ${THEME_CHOICES.map(
                   (choice) => html`
                     <button
                       type="button"
-                      class="option"
+                      data-row-choice
                       role="menuitemradio"
                       aria-checked=${choice === active}
                       data-test=${`theme-${choice}`}
@@ -144,7 +126,7 @@ export class WtThemeChooser extends LitElement {
               </div>`
             : nothing
         }
-      </div>
+      </wt-row-actions>
     `;
   }
 }

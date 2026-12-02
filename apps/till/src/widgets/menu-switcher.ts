@@ -61,7 +61,6 @@ export class TillMenuSwitcher extends LitElement {
       .menu-box {
         display: block;
         --dropdown-box-padding-end: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-        --wt-row-actions-offset: var(--wt-space-2);
       }
       .menu-box[data-open]::part(trigger) {
         border-color: var(--wt-color-primary);
@@ -184,7 +183,7 @@ export class TillMenuSwitcher extends LitElement {
   #raiseForRoom(): void {
     const box = this.renderRoot.querySelector<WtRowActions>("wt-row-actions")!;
     if (box.roomShortfall(2) <= 0) return;
-    const gap = parseFloat(getComputedStyle(box).getPropertyValue("--wt-row-actions-offset")) || 0;
+    const gap = parseFloat(getComputedStyle(box).getPropertyValue("--wt-space-1")) || 0;
     const { top } = box.getBoundingClientRect();
     const scroller = scrollAncestors(this).find(
       (node): node is HTMLElement =>

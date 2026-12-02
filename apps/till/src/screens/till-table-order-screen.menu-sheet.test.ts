@@ -1350,12 +1350,12 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(gap).toBeCloseTo(token(el, "--wt-space-2"), 1);
   });
 
-  it("hangs the panel 8 under the box, the box's width, and dims the sheet from 6 under the box to its foot", async () => {
+  it("hangs the panel 4 under the box, the box's width, and dims the sheet from 6 under the box to its foot", async () => {
     const { el } = await opened();
     expect(isShown(menuCoverOf(el))).toBe(true);
     const box = menuBox(menuSwitcherOf(el)).getBoundingClientRect();
     const panel = menuBoxPanel(menuSwitcherOf(el)).getBoundingClientRect();
-    expect(panel.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
+    expect(panel.top).toBeCloseTo(box.bottom + token(el, "--wt-space-1"), 1);
     expect([panel.left, panel.width]).toEqual([box.left, box.width]);
     expectCoverOverSheet(el);
     // The Order foot is under the cover too; the box is not.
@@ -1425,7 +1425,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
         menuBoxPanel(menuSwitcherOf(el)).getBoundingClientRect().top - box.bottom,
       ];
     };
-    const expected = [token(el, "--wt-space-1") * 1.5, token(el, "--wt-space-2")];
+    const expected = [token(el, "--wt-space-1") * 1.5, token(el, "--wt-space-1")];
     const before = menuBox(menuSwitcherOf(el)).getBoundingClientRect().top;
     expect(gaps()[0]).toBeCloseTo(expected[0]!, 1);
     expect(gaps()[1]).toBeCloseTo(expected[1]!, 1);
@@ -1654,17 +1654,17 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     const box = menuBox(switcher).getBoundingClientRect();
     expect(box.top).toBeLessThan(start.top);
     expect(box.top).toBeCloseTo(
-      scroller.getBoundingClientRect().top + token(el, "--wt-space-2"),
+      scroller.getBoundingClientRect().top + token(el, "--wt-space-1"),
       0,
     );
     const panel = menuBoxPanel(switcher);
     const seen = panel.getBoundingClientRect();
-    expect(seen.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
+    expect(seen.top).toBeCloseTo(box.bottom + token(el, "--wt-space-1"), 1);
     expect(panel.scrollTop).toBe(0);
     const [period, first, second] = partsOf(switcher);
     for (const part of [period!, first!, second!]) expectInView(part, seen);
     const third = menuBoxRows(switcher)[2]!.getBoundingClientRect();
-    expect(innerHeight - 8 - (start.bottom + token(el, "--wt-space-2"))).toBeLessThan(
+    expect(innerHeight - 8 - (start.bottom + token(el, "--wt-space-1"))).toBeLessThan(
       third.top + third.height / 2 - seen.top,
     );
   });
@@ -1686,7 +1686,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     await boxScrolledTo(
       switcher,
       scroller,
-      innerHeight - 8 - token(el, "--wt-space-2") - room - box.height,
+      innerHeight - 8 - token(el, "--wt-space-1") - room - box.height,
     );
     await openMenuBox(switcher);
     await nextFrame();
@@ -1732,7 +1732,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     expect(second!.getBoundingClientRect().bottom).toBeLessThanOrEqual(shownBottom(switcher) + 0.5);
   });
 
-  // In the menu's own column the box rises no higher than 8 under the column's top, which at 390
+  // In the menu's own column the box rises no higher than 4 under the column's top, which at 390
   // tall leaves less room than the wrapped name needs, so the check is that the box rises from a
   // place where the name on one line would have fitted.
   it("on a phone on its side, the first opening measures a menu name wrapped at the box's width", async () => {
@@ -1757,7 +1757,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     // As on the first opening after the box is drawn, the panel has no width of its own yet.
     panel.style.removeProperty("width");
     await openWithRoom(el, switcher, scroller, unwrapped + 2);
-    const expectedTop = scroller.getBoundingClientRect().top + token(el, "--wt-space-2");
+    const expectedTop = scroller.getBoundingClientRect().top + token(el, "--wt-space-1");
     expect(
       Math.abs(menuBox(switcher).getBoundingClientRect().top - expectedTop),
     ).toBeLessThanOrEqual(1);
@@ -1776,7 +1776,7 @@ describe("till-table-order-screen: the menu box's panel and cover in the sheet",
     const box = menuBox(switcher).getBoundingClientRect();
     expect(box.top).toBeCloseTo(start.top, 1);
     const seen = menuBoxPanel(switcher).getBoundingClientRect();
-    expect(seen.top).toBeCloseTo(box.bottom + token(el, "--wt-space-2"), 1);
+    expect(seen.top).toBeCloseTo(box.bottom + token(el, "--wt-space-1"), 1);
     expect(seen.bottom).toBeLessThanOrEqual(innerHeight - 8 + 0.5);
     expect(menuBoxIsOpen(switcher)).toBe(true);
   });

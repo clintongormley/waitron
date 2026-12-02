@@ -50,7 +50,6 @@ export class SeasonChips extends LitElement {
         padding: 0;
       }
       wt-row-actions {
-        --wt-row-actions-offset: var(--wt-space-2);
         --wt-row-menu-min-width: calc(6 * var(--wt-tap-min));
         min-inline-size: 0;
       }

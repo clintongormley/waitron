@@ -20,6 +20,10 @@ const triggerOf = (el: WtThemeChooser) =>
 const innerTriggerOf = (el: WtThemeChooser) => triggerOf(el).shadowRoot!.querySelector("button")!;
 const triggerIconOf = (el: WtThemeChooser) => triggerOf(el).querySelector("wt-icon")!;
 const menuOf = (el: WtThemeChooser) => el.shadowRoot!.querySelector<HTMLElement>('[role="menu"]');
+const popupOf = (el: WtThemeChooser) =>
+  el
+    .shadowRoot!.querySelector("wt-row-actions")!
+    .shadowRoot!.querySelector<HTMLElement>("[popover]")!;
 const optionOf = (el: WtThemeChooser, choice: ThemeChoice) =>
   el.shadowRoot!.querySelector<HTMLElement>(`[data-test="theme-${choice}"]`);
 const optionsOf = (el: WtThemeChooser) => [
@@ -273,7 +277,7 @@ describe("wt-theme-chooser", () => {
 
     const space = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-1"));
     const trigger = triggerOf(el).getBoundingClientRect();
-    const menu = menuOf(el)!.getBoundingClientRect();
+    const menu = popupOf(el).getBoundingClientRect();
     expect(Math.abs(menu.top - (trigger.bottom + space))).toBeLessThanOrEqual(1);
     expect(Math.abs(menu.right - trigger.right)).toBeLessThanOrEqual(1);
     expect(menu.left).toBeGreaterThanOrEqual(0);
@@ -287,7 +291,7 @@ describe("wt-theme-chooser", () => {
     host.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-color-border", "rgb(7, 8, 9)");
     await open(el);
-    const menu = getComputedStyle(menuOf(el)!);
+    const menu = getComputedStyle(popupOf(el));
     expect(menu.backgroundColor).toBe("rgb(1, 2, 3)");
     expect(getComputedStyle(optionOf(el, "light")!).color).toBe("rgb(4, 5, 6)");
     expect(menu.borderTopColor).toBe("rgb(7, 8, 9)");
