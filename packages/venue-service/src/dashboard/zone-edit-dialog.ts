@@ -34,7 +34,8 @@ const equal = (a: ZoneEditInput, b: ZoneEditInput) =>
   a.collectionNumber === b.collectionNumber &&
   a.tablePayFirst === b.tablePayFirst;
 type Field = keyof ZoneEditInput;
-const policyFields = ["orderStart", "paidWhen", "collectionNumber"] as const;
+const counterFields = ["paidWhen", "collectionNumber"] as const;
+const policyFields = ["orderStart", ...counterFields] as const;
 export const zoneSettingFields = [
   { name: "name", labelKey: "venue.zone_name" },
   { name: "orderStart", labelKey: "venue.order_start" },
@@ -123,6 +124,12 @@ export class ZoneEditDialog extends LitElement {
     );
   }
 
+  private departmentPolicy(departmentId: string) {
+    return this.model.salePolicies.departments.find(
+      (policy) => policy.departmentId === departmentId,
+    );
+  }
+
   protected override willUpdate() {
     const row = this.zone;
     if (!row) {
@@ -186,6 +193,17 @@ export class ZoneEditDialog extends LitElement {
       this.draft = copy(source);
       this.scope.commit(source);
     }
+    if (
+      effectiveOrderStart(
+        this.draft!.orderStart,
+        this.departmentPolicy(row.departmentId)?.orderStart,
+      ) === "table"
+    )
+      for (const field of counterFields) {
+        const saved = this.baseline![field];
+        if (this.draft![field] !== saved || this.refused[field] !== undefined)
+          this.changed(field, saved);
+      }
   }
   private current(id: string, generation: object) {
     return this.isConnected && this.zone?.id === id && this.generation === generation;
@@ -296,9 +314,7 @@ export class ZoneEditDialog extends LitElement {
     if (!zone || !this.draft) return nothing;
     const generation = this.generation,
       current = () => this.current(zone.id, generation);
-    const department = this.model.salePolicies.departments.find(
-      (policy) => policy.departmentId === zone.departmentId,
-    );
+    const department = this.departmentPolicy(zone.departmentId);
     const follows: ServiceSettingsValue = {
       orderStart: department?.orderStart ?? "counter",
       paidWhen: department?.paidWhen ?? "prepay",

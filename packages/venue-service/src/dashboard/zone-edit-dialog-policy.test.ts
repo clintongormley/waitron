@@ -283,7 +283,7 @@ it.each([
 ] as const)(
   "a refused %s survives a different service edit until its own value changes",
   async (refused, corrected, other, value) => {
-    await mount();
+    await mount("z2", "counter");
     el.api = settingsApi((async () => {
       throw { code: "management.request_invalid", params: { field: refused } };
     }) as DashboardRequest);

@@ -86,6 +86,8 @@ it("keeps the counter choices through a table-service save and follows the depar
   await el.updateComplete;
   await clickServiceChoice(control("orderStart")!, "");
   expect(counterNames()).toEqual(["paidWhen", "collectionNumber"]);
+  await clickServiceChoice(control("paidWhen")!, "prepay");
+  await clickServiceChoice(control("collectionNumber")!, "none");
   await clickServiceChoice(control("orderStart")!, "table");
   expect(counterNames()).toEqual([]);
   zoneSave(el).click();
@@ -104,6 +106,35 @@ it("keeps the counter choices through a table-service save and follows the depar
       ],
     ]);
 });
+it.each(["zone selection", "department refresh"])(
+  "returns Save to quiet when %s hides the only edited counter choice",
+  async (change) => {
+    const { el, app } = await mountZoneEditor();
+    const model = structuredClone(el.model);
+    model.salePolicies.zones[0]!.orderStart = change === "zone selection" ? "table" : null;
+    model.salePolicies.departments[0]!.orderStart = "counter";
+    el.model = model;
+    await el.updateComplete;
+    const root = (await zoneFields(el)).shadowRoot!;
+    const start =
+      root.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>("[name=orderStart]")!;
+    if (change === "zone selection") await clickServiceChoice(start, "counter");
+    const paid =
+      root.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>("[name=paidWhen]")!;
+    await clickServiceChoice(paid, "ticket_then_pay");
+    expect(zoneSave(el).disabled).toBe(false);
+    if (change === "zone selection") await clickServiceChoice(start, "table");
+    else {
+      const refreshed = structuredClone(model);
+      refreshed.salePolicies.departments[0]!.orderStart = "table";
+      el.model = refreshed;
+      await el.updateComplete;
+    }
+    expect(root.querySelector("[name=paidWhen]")).toBeNull();
+    expect(zoneSave(el).disabled).toBe(true);
+    expect(app.leave.coordinator.isDirty()).toBe(false);
+  },
+);
 it("leaves room above and below the Zone editor on a tall desktop", async () => {
   const oldWidth = window.innerWidth;
   const oldHeight = window.innerHeight;
