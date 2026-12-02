@@ -770,10 +770,6 @@ describe("Customer menu page", () => {
       .element(page.getByRole("link", { name: "From the garden" }))
       .not.toBeInTheDocument();
     expect((search.element().getRootNode() as ShadowRoot).activeElement).toBe(search.element());
-    await search.fill("roas");
-    await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
-    await search.fill("roas ");
-    await expect.element(page.getByText(noResults, { exact: true })).toBeVisible();
     await search.fill("courses");
     await expect.element(page.getByText("Two courses", { exact: true })).toBeVisible();
     await expect
@@ -783,6 +779,10 @@ describe("Customer menu page", () => {
     await expect
       .element(page.getByText(noResults, { exact: true }), { timeout: 1000 })
       .toHaveRole("status");
+    await search.fill("roas");
+    await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
+    await search.fill("roas ");
+    await expect.element(page.getByText(noResults, { exact: true })).toBeVisible();
     await expect.element(page.getByRole("heading", { name: "Allergen key" })).toBeVisible();
     await search.fill("");
     await expect.element(page.getByText("House bread", { exact: true })).toBeVisible();
