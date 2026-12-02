@@ -273,6 +273,7 @@ describe("setup-done-screen", () => {
       await vi.waitFor(() =>
         expect(status.textContent).toContain("Check that the box is switched on"),
       );
+      expect(status.textContent?.trim()).toMatch(/^The box has not come back yet\./);
       expect(status.textContent).toContain(location.origin);
       expect(q(el, "[data-test=link-server]")).toBeNull();
       getStatus.mockImplementation(readySetupRoute);
@@ -282,18 +283,32 @@ describe("setup-done-screen", () => {
     }
   });
 
-  it("keeps the connection instructions readable and links them only once the box answers", async () => {
-    const getStatus = vi.fn().mockResolvedValue({ provisioned: false });
-    const el = await mountDone(getStatus, { restored: "bucket" });
-    const steps = q(el, "[data-test=device-steps]")!;
-    expect(steps.textContent).toContain("How to reconnect your devices:");
-    expect(steps.textContent).toContain("/setup/trust");
-    expect(steps.querySelector('a[href="/setup/trust"]')).toBeNull();
-    getStatus.mockImplementation(readySetupRoute);
-    await vi.waitFor(() =>
-      expect(steps.querySelector('a[href="/setup/trust"]')?.getAttribute("target")).toBe("_blank"),
-    );
-  });
+  it.each([
+    ["en-GB", "How to reconnect your devices:", "/setup/trust (opens in a new tab)"],
+    [
+      "es-ES",
+      "Cómo volver a conectar tus dispositivos:",
+      "/setup/trust (se abre en una pestaña nueva)",
+    ],
+  ])(
+    "shows the trust address until the box answers, then offers a link with a new-tab notice (%s)",
+    async (locale, heading, accessibleName) => {
+      setLocale(locale);
+      const getStatus = vi.fn().mockResolvedValue({ provisioned: false });
+      const el = await mountDone(getStatus, { restored: "bucket" });
+      const steps = q(el, "[data-test=device-steps]")!;
+      expect(steps.textContent).toContain(heading);
+      expect(steps.textContent).toContain("/setup/trust");
+      expect(steps.querySelector('a[href="/setup/trust"]')).toBeNull();
+      getStatus.mockImplementation(readySetupRoute);
+      const trustLink = await vi.waitFor(() => {
+        const link = steps.querySelector<HTMLAnchorElement>('a[href="/setup/trust"]');
+        expect(link?.target).toBe("_blank");
+        return link!;
+      });
+      await expect.element(trustLink).toHaveAccessibleName(accessibleName);
+    },
+  );
 
   it("announces the restart on the provision/restore path", async () => {
     const el = await mountDone(() => new Promise(() => {}));

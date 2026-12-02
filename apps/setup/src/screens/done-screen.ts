@@ -739,10 +739,17 @@ export class SetupDoneScreen extends LitElement {
 
   #deviceSteps(): TemplateResult {
     const [before, after] = t("done.devices.ip").split("{trust}");
+    const address = "/setup/trust";
     const trust =
       this.ready || this.needsAttention
-        ? html`<a href="/setup/trust" target="_blank" rel="noopener">/setup/trust</a>`
-        : "/setup/trust";
+        ? html`<a
+            href=${address}
+            target="_blank"
+            rel="noopener"
+            aria-label=${format("done.devices.trust_new_tab", { address })}
+            >${address}</a
+          >`
+        : address;
     return html`<wt-card data-test="device-steps">
       <h2 class="card-heading">${t("done.devices.intro")}</h2>
       <ul>
