@@ -229,9 +229,7 @@ describe("DEFAULT_PROFILE_CAPABILITIES", () => {
       "take-orders",
       "hand-over-orders",
     ]);
-    expect(
-      DEFAULT_DEVICE_PROFILES.find(({ starter }) => starter === "waiter")?.capabilities,
-    ).toEqual([
+    const waiterCapabilities = [
       "take-orders",
       "take-cash",
       "integrated-card-payment",
@@ -240,10 +238,11 @@ describe("DEFAULT_PROFILE_CAPABILITIES", () => {
       "prepare-orders",
       "hand-over-orders",
       "clock-in",
-    ]);
-    expect(DEFAULT_PROFILE_CAPABILITIES["phone-portrait"]).toEqual(
+    ];
+    expect(DEFAULT_PROFILE_CAPABILITIES["phone-portrait"]).toEqual(waiterCapabilities);
+    expect(
       DEFAULT_DEVICE_PROFILES.find(({ starter }) => starter === "waiter")?.capabilities,
-    );
+    ).toEqual(waiterCapabilities);
     expect(DEFAULT_PROFILE_CAPABILITIES["tablet-landscape"]).toEqual([]);
     expect(validateCapabilities(["take-cash"])).toEqual(["take-cash"]);
   });

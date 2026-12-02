@@ -2762,10 +2762,6 @@ describe("till-app", () => {
   });
 
   describe("fixed selling screens and profile controls", () => {
-    const withCounterTab: FormFactor = "phone-portrait";
-    const withFloorCard: FormFactor = "till";
-
-    const withSaleTab: FormFactor = "phone-portrait";
     const readers = [
       {
         printsOwnSlipAutomatically: false,
@@ -2776,7 +2772,6 @@ describe("till-app", () => {
     ];
 
     async function toFixedCounter(
-      _formFactor: FormFactor,
       tillOverrides: Record<string, unknown> = {},
       overrides: Record<string, unknown> = {},
     ): Promise<TillApp> {
@@ -2851,7 +2846,6 @@ describe("till-app", () => {
 
     it("loads the counter's lists at login and shows held orders on fixed Counter", async () => {
       const el = await toFixedCounter(
-        withCounterTab,
         {},
         { listWorkingOrders: vi.fn().mockResolvedValue([heldSummary]) },
       );
@@ -2865,7 +2859,6 @@ describe("till-app", () => {
 
     it("loads the counter's held-orders list and the kitchen stations at login, never the default station's queue, and displays the held rows", async () => {
       const el = await toFixedCounter(
-        withFloorCard,
         { orderFlow: "ticket_then_pay" },
         {
           listWorkingOrders: vi.fn().mockResolvedValue([parkedAtCounter]),
@@ -2890,27 +2883,24 @@ describe("till-app", () => {
     it.each([
       {
         tab: "counter",
-        formFactor: withCounterTab,
         capabilities: withReader,
         offered: "stripe_terminal",
       },
       {
         tab: "counter",
-        formFactor: withCounterTab,
         capabilities: ["print-receipt"],
         offered: "none",
       },
       {
         tab: "sale",
-        formFactor: withSaleTab,
         capabilities: withReader,
         offered: "stripe_terminal",
       },
-      { tab: "sale", formFactor: withSaleTab, capabilities: ["print-receipt"], offered: "none" },
+      { tab: "sale", capabilities: ["print-receipt"], offered: "none" },
     ])(
       "on its $tab tab, gives the pay card the reader $offered when its profile's capabilities are $capabilities",
-      async ({ tab, formFactor, capabilities, offered }) => {
-        const el = await toFixedCounter(formFactor, {
+      async ({ tab, capabilities, offered }) => {
+        const el = await toFixedCounter({
           capabilities,
           cardProvider: "stripe_terminal",
           activeReaders: readers,
@@ -2923,9 +2913,8 @@ describe("till-app", () => {
       },
     );
 
-    it("says the handheld is not set up for the reader when the server refuses it the reader", async () => {
+    it("says the POS device is not set up when the server refuses it the reader", async () => {
       const el = await toFixedCounter(
-        withCounterTab,
         {
           capabilities: withReader,
           cardProvider: "stripe_terminal",
@@ -2955,7 +2944,6 @@ describe("till-app", () => {
 
     it("says the profile does not allow it when the server refuses the sale for want of a profile action", async () => {
       const el = await toFixedCounter(
-        withCounterTab,
         {
           capabilities: withReader,
           cardProvider: "stripe_terminal",
@@ -2990,7 +2978,6 @@ describe("till-app", () => {
         .fn()
         .mockRejectedValue({ code: "device.forbidden_action", status: 403, action: "pay" });
       const el = await toFixedCounter(
-        withSaleTab,
         {
           capabilities: [...withReader, "take-cash"],
           cardProvider: "stripe_terminal",
@@ -3037,7 +3024,7 @@ describe("till-app", () => {
         overrides: Record<string, unknown>,
       ): Promise<TillApp> {
         if (device === "handheld")
-          return toFixedCounter(withFloorCard, { orderFlow: "ticket_then_pay" }, overrides);
+          return toFixedCounter({ orderFlow: "ticket_then_pay" }, overrides);
         const { el } = await mountApp({
           zonePolicy: { serviceMode: "ticket_then_pay" },
           getTill: vi.fn().mockResolvedValue({ ...till, orderFlow: "ticket_then_pay" }),
@@ -3142,67 +3129,6 @@ describe("till-app", () => {
         expect(stationsOf(el)).toEqual([defaultStation]);
       });
     });
-  });
-
-  describe("a till whose device profile decides whether it is offered the card reader", () => {
-    const readers = [
-      {
-        printsOwnSlipAutomatically: false,
-        id: "5b1c3a52-0000-4000-8000-000000000001",
-        name: "Barra",
-        provider: "stripe_terminal",
-      },
-    ];
-    const withReader = ["print-receipt", "integrated-card-payment"];
-    const payCard = (el: TillApp, tab: string): TillTenderPay =>
-      tab === "counter"
-        ? tenderPay(el)
-        : activeTabGrid(el)!.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
-
-    async function toTill(capabilities: string[]): Promise<TillApp> {
-      const { el } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({
-          ...till,
-          capabilities,
-          cardProvider: "stripe_terminal",
-          activeReaders: readers,
-          defaultReaderId: readers[0]!.id,
-        }),
-        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
-      });
-      await flush(el);
-      emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
-      await flush(el);
-      return el;
-    }
-
-    it.each([
-      {
-        tab: "counter",
-        capabilities: withReader,
-        offered: "stripe_terminal",
-      },
-      {
-        tab: "counter",
-        capabilities: ["print-receipt"],
-        offered: "none",
-      },
-      {
-        tab: "sale",
-        capabilities: withReader,
-        offered: "stripe_terminal",
-      },
-      { tab: "sale", capabilities: ["print-receipt"], offered: "none" },
-    ])(
-      "on its $tab tab, gives the pay card the reader $offered when its profile's capabilities are $capabilities",
-      async ({ tab, capabilities, offered }) => {
-        const el = await toTill(capabilities);
-        selectTab(el, tab);
-        await flush(el);
-        await startCounterBasket(el);
-        expect(payCard(el, tab).cardProvider).toBe(offered);
-      },
-    );
   });
 
   describe("a back-to-counter that arrives on the lock screen", () => {
