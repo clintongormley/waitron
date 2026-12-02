@@ -1,9 +1,23 @@
 import { afterEach, describe, expect, it, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, host, mount, mountInShadowRoot } from "../test-helpers.js";
+import {
+  cleanup,
+  expectShownOnlyAt,
+  frames,
+  host,
+  mount,
+  mountInShadowRoot,
+  recordFrames,
+} from "../test-helpers.js";
 import { mountThemed } from "../a11y-helpers.js";
 import { applyTokens } from "../tokens/index.js";
+import type { WtRowActions } from "./wt-row-actions.js";
 import type { WtStepSheet } from "./wt-step-sheet.js";
+import "./wt-row-actions.js";
+import "./wt-menu-row.js";
+import "./wt-icon.js";
+import { css } from "lit";
+import { menuSheetBackIconStyles, menuSheetSlottedBackStyles } from "./menu-sheet-styles.js";
 import "./wt-step-sheet.js";
 import "./wt-answer-row.js";
 import "./wt-count-row.js";
@@ -255,8 +269,296 @@ test("takes the order screen's placement: the inline inset and the bottom bar's 
   expect(layer(el).getBoundingClientRect()).toMatchObject({ left: 0, width: 1280, bottom: 820 });
 });
 
+describe("continuing a menu sheet from its anchor", () => {
+  async function anchoredSheet(place: string, attributes = "") {
+    const el = (await mount(
+      `<wt-step-sheet heading="Move to station" ${attributes}>${ROWS}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const opener = document.createElement("button");
+    opener.textContent = "⋮";
+    opener.style.cssText = `position: fixed; width: 44px; height: 44px; ${place}`;
+    host.append(opener);
+    el.anchor = opener;
+    el.open = true;
+    await el.updateComplete;
+    return { el, opener: opener.getBoundingClientRect() };
+  }
+
+  afterEach(() => page.viewport(1280, 900));
+
+  it("on a wide window draws the menu's panel, lined up with the anchor's start and 8 px above it", async () => {
+    await page.viewport(1280, 900);
+    const { el, opener } = await anchoredSheet("left: 600px; top: 600px");
+    host.style.setProperty("--wt-radius-lg", "19px");
+    const box = sheet(el).getBoundingClientRect();
+    expect(el.hasAttribute("data-sheet-panel")).toBe(true);
+    expect(box.width).toBe(420);
+    expect(box.left).toBeCloseTo(opener.left, 0);
+    expect(box.bottom).toBeCloseTo(opener.top - 8, 0);
+    const drawn = getComputedStyle(sheet(el));
+    expect([drawn.borderTopLeftRadius, drawn.borderBottomLeftRadius]).toEqual(["19px", "19px"]);
+    expect(getComputedStyle(sheet(el), "::before").display).toBe("none");
+  });
+
+  it("lines up with the anchor's end when its align says so, and opens below an anchor near the top", async () => {
+    await page.viewport(1280, 900);
+    const { el, opener } = await anchoredSheet("left: 900px; top: 20px", 'align="end"');
+    const box = sheet(el).getBoundingClientRect();
+    expect(box.right).toBeCloseTo(opener.right, 0);
+    expect(box.top).toBeCloseTo(opener.bottom + 8, 0);
+  });
+
+  it("is drawn whole over its anchor when it fits neither above nor below it", async () => {
+    await page.viewport(1280, 800);
+    const answers = Array.from(
+      { length: 8 },
+      (_, index) => `<wt-answer-row label="Station ${index + 1}"></wt-answer-row>`,
+    ).join("");
+    const el = (await mount(
+      `<wt-step-sheet heading="Move to station" back-label="Sirloin">${answers}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const opener = document.createElement("button");
+    opener.style.cssText = "position: fixed; width: 44px; height: 44px; right: 30px; top: 308px";
+    host.append(opener);
+    el.anchor = opener;
+    el.align = "end";
+    el.open = true;
+    await el.updateComplete;
+    const box = sheet(el).getBoundingClientRect();
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    expect(box.height).toBeGreaterThan(800 - 352 - 16);
+    expect(rows.scrollHeight).toBe(rows.clientHeight);
+    expect(box.bottom).toBeCloseTo(792, 0);
+    expect(box.top).toBeLessThan(308);
+  });
+
+  it("is placed again, whole over its anchor, when rows arriving after it opened fit neither side", async () => {
+    await page.viewport(1280, 800);
+    const { el, opener } = await anchoredSheet("right: 30px; top: 349px", 'align="end"');
+    for (const row of el.querySelectorAll("button")) row.remove();
+    el.insertAdjacentHTML(
+      "beforeend",
+      Array.from(
+        { length: 8 },
+        (_, index) => `<wt-answer-row label="Station ${index + 1}"></wt-answer-row>`,
+      ).join(""),
+    );
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    await expect.poll(() => sheet(el).getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(sheet(el).getBoundingClientRect().top).toBeLessThan(opener.top);
+  });
+
+  const answers = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, index) => `<wt-answer-row label="Station ${index + 1}"></wt-answer-row>`,
+    ).join("");
+  const menuRows = (count: number) =>
+    `<div data-sheet-group>${Array.from(
+      { length: count },
+      (_, index) => `<wt-menu-row action label="Action ${index + 1}"></wt-menu-row>`,
+    ).join("")}</div>`;
+
+  /** A ⋮ low on a 1280 × 800 till, its menu panel open and settled over it against the bottom
+   * margin, and a step sheet not yet opened from it. */
+  async function fromLowMenu() {
+    await page.viewport(1280, 800);
+    const menu = (await mount(
+      `<wt-row-actions label="Dish" bottom-sheet sheet-variant="menu" align="end" style="position: fixed; top: 349px; right: 30px">${menuRows(9)}</wt-row-actions>`,
+    )) as WtRowActions;
+    const panel = menu.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    await frames(2);
+    const step = document.createElement("wt-step-sheet") as WtStepSheet;
+    step.heading = "Move to station";
+    step.backLabel = "Sirloin";
+    step.anchor = menu;
+    step.align = "end";
+    host.append(step);
+    await step.updateComplete;
+    return { menu, panel, step };
+  }
+
+  it("rows its page adds just after it opens: the panel is first shown where it ends up", async () => {
+    await page.viewport(1280, 800);
+    const { el } = await anchoredSheet("right: 30px; top: 349px", 'align="end"');
+    el.open = false;
+    await el.updateComplete;
+    for (const row of el.querySelectorAll("button")) row.remove();
+    await frames(2);
+    const recording = recordFrames(() => sheet(el));
+    el.open = true;
+    void el.updateComplete.then(() => el.insertAdjacentHTML("beforeend", answers(5)));
+    await expect.poll(() => el.querySelectorAll("wt-answer-row")).toHaveLength(5);
+    await frames(4);
+    expect(sheet(el).getBoundingClientRect().top).toBeGreaterThan(349);
+    expectShownOnlyAt(recording.stop(), sheet(el).getBoundingClientRect());
+  });
+
+  it("opened from its anchor's menu panel, keeps that panel's top edge from its first frame", async () => {
+    const { menu, panel, step } = await fromLowMenu();
+    const menuTop = panel.getBoundingClientRect().top;
+    const recording = recordFrames(() => sheet(step));
+    menu.hide();
+    step.insertAdjacentHTML("beforeend", answers(4));
+    step.open = true;
+    await step.updateComplete;
+    await frames(4);
+    const box = sheet(step).getBoundingClientRect();
+    expect(box.top).toBeCloseTo(menuTop, 0);
+    expect(box.bottom).toBeLessThan(792 - 40);
+    expectShownOnlyAt(recording.stop(), box);
+  });
+
+  it.each([1280, 390])(
+    "opened while its anchor's menu is still open at %i wide, closes that menu once the step is seen, the page dimmed once on every frame",
+    async (width) => {
+      const { menu, panel, step } = await fromLowMenu();
+      await page.viewport(width, 800);
+      await frames(2);
+      const menuLayer = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+      const seen: { shown: boolean; dims: number }[] = [];
+      let running = true;
+      const tick = () => {
+        if (!running) return;
+        const open = [
+          [menuLayer, panel],
+          [layer(step), sheet(step)],
+        ].filter(([each]) => each!.matches(":popover-open"));
+        seen.push({
+          shown: open.some(([, surface]) =>
+            surface!.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+          ),
+          dims: open.filter(
+            ([each]) => getComputedStyle(each!).backgroundColor !== "rgba(0, 0, 0, 0)",
+          ).length,
+        });
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+      step.insertAdjacentHTML("beforeend", answers(4));
+      step.open = true;
+      await step.updateComplete;
+      await expect.poll(() => menuLayer.matches(":popover-open")).toBe(false);
+      await frames(3);
+      running = false;
+      expect(step.hasAttribute("data-placing")).toBe(false);
+      expect(seen.filter((frame) => !frame.shown)).toEqual([]);
+      expect(seen.filter((frame) => frame.dims !== 1)).toEqual([]);
+      expect(layer(step).matches(":popover-open")).toBe(true);
+    },
+  );
+
+  it("opened from its anchor's menu panel above the anchor, keeps that panel's bottom edge", async () => {
+    await page.viewport(1280, 800);
+    const menu = (await mount(
+      `<wt-row-actions label="Dish" bottom-sheet sheet-variant="menu" align="end" style="position: fixed; top: 349px; right: 30px">${menuRows(2)}</wt-row-actions>`,
+    )) as WtRowActions;
+    const panel = menu.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await frames(3);
+    const menuBox = panel.getBoundingClientRect();
+    expect(menuBox.bottom).toBeCloseTo(341, 0);
+    const step = document.createElement("wt-step-sheet") as WtStepSheet;
+    step.heading = "Move to station";
+    step.anchor = menu;
+    step.align = "end";
+    step.innerHTML = answers(4);
+    host.append(step);
+    menu.hide();
+    step.open = true;
+    await step.updateComplete;
+    await frames(3);
+    const box = sheet(step).getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(menuBox.height + 50);
+    expect(box.bottom).toBeCloseTo(menuBox.bottom, 0);
+  });
+
+  it("Back to its anchor's menu keeps the step's top edge", async () => {
+    const { menu, panel, step } = await fromLowMenu();
+    menu.hide();
+    step.insertAdjacentHTML("beforeend", answers(4));
+    step.open = true;
+    await step.updateComplete;
+    await frames(2);
+    const stepTop = sheet(step).getBoundingClientRect().top;
+    menu.replaceChildren();
+    menu.insertAdjacentHTML("beforeend", menuRows(3));
+    const recording = recordFrames(() => panel);
+    menu.show();
+    step.open = false;
+    await step.updateComplete;
+    await frames(4);
+    const box = panel.getBoundingClientRect();
+    expect(box.top).toBeCloseTo(stepTop, 0);
+    expectShownOnlyAt(recording.stop(), box);
+  });
+
+  it("keeps inside the order column's inset and 8 px from the window's edge", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await anchoredSheet(
+      "right: 22px; top: 600px",
+      'style="--wt-row-actions-sheet-inline-inset: 860px 0px"',
+    );
+    const box = sheet(el).getBoundingClientRect();
+    expect([box.left, box.right]).toEqual([860, 1272]);
+  });
+
+  it("centres the panel when its anchor is not drawn as it opens", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await anchoredSheet("left: 600px; top: 600px; visibility: hidden");
+    const { left, right, top, bottom } = sheet(el).getBoundingClientRect();
+    expect(right - left).toBe(420);
+    expect((left + right) / 2).toBeCloseTo(640, 0);
+    expect((top + bottom) / 2).toBeCloseTo(450, 0);
+  });
+
+  it("is placed again when the window resizes, centred once its anchor has gone", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await anchoredSheet("left: 600px; top: 600px");
+    el.anchor!.remove();
+    const centre = () => {
+      const { left, right } = sheet(el).getBoundingClientRect();
+      return Math.round((left + right) / 2);
+    };
+    expect(centre()).toBe(810);
+    await page.viewport(1200, 900);
+    await expect.poll(centre).toBe(600);
+  });
+
+  it("rises from the bottom across a phone, and follows the window between the two", async () => {
+    await page.viewport(390, 844);
+    const { el } = await anchoredSheet("right: 0; top: 300px");
+    const phone = () => {
+      const box = sheet(el).getBoundingClientRect();
+      return [box.left, box.width, Math.round(box.bottom)];
+    };
+    await expect.poll(phone).toEqual([0, 390, 844]);
+    expect(el.hasAttribute("data-sheet-panel")).toBe(false);
+    await page.viewport(1280, 900);
+    await expect.poll(() => sheet(el).getBoundingClientRect().width).toBe(420);
+    await page.viewport(390, 844);
+    await expect.poll(phone).toEqual([0, 390, 844]);
+    expect(el.hasAttribute("data-sheet-panel")).toBe(false);
+  });
+});
+
 describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (theme) => {
-  it("draws the dimmed page, surface, corners, handle, heading and Back from tokens", async () => {
+  it("draws its grab handle in a colour that stands out from its ground", async () => {
+    const el = (await mountThemed(
+      '<wt-step-sheet heading="Why?"><button>Entry error</button></wt-step-sheet>',
+      theme,
+    )) as WtStepSheet;
+    el.open = true;
+    await el.updateComplete;
+    expect(getComputedStyle(sheet(el), "::before").backgroundColor).not.toBe(
+      getComputedStyle(sheet(el)).backgroundColor,
+    );
+  });
+
+  it("draws the dimmed page, the menu sheet ground, corners, handle, heading and Back from tokens", async () => {
     const el = (await mountThemed(
       '<wt-step-sheet heading="Why?" back-label="Void 1 Croquettes" message="Try again."><button>Entry error</button></wt-step-sheet>',
       theme,
@@ -269,7 +571,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
       probe.style.color = `var(${token})`;
       return getComputedStyle(probe).color;
     };
-    const surface = read("--wt-color-surface");
+    const ground = read("--wt-color-menu-sheet-ground");
     const primaryText = read("--wt-color-primary-text");
     const muted = read("--wt-color-text-muted");
     const text = read("--wt-color-text");
@@ -277,11 +579,11 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     const bold = getComputedStyle(probe).fontWeight;
 
     host.style.setProperty("--wt-color-scrim", "rgb(1, 2, 3)");
-    host.style.setProperty("--wt-color-surface-sunken", "rgb(4, 5, 6)");
+    host.style.setProperty("--wt-color-menu-sheet-handle", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-radius-lg", "19px");
     expect(getComputedStyle(layer(el)).backgroundColor).toBe("rgb(1, 2, 3)");
     const drawn = getComputedStyle(sheet(el));
-    expect(drawn.backgroundColor).toBe(surface);
+    expect(drawn.backgroundColor).toBe(ground);
     expect([drawn.borderTopLeftRadius, drawn.borderTopRightRadius]).toEqual(["19px", "19px"]);
     expect(drawn.borderBottomLeftRadius).toBe("0px");
     const handle = getComputedStyle(sheet(el), "::before");
@@ -306,6 +608,51 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     expect(back(el)!.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
     expect(getComputedStyle(back(el)!.querySelector("wt-icon")!).color).toBe(primaryText);
     expect(getComputedStyle(page.getByRole("alert").element()).color).toBe(text);
+  });
+
+  it("draws its rows in white rounded groups 12 px in from its sides, as the menu sheet does", async () => {
+    await page.viewport(390, 844);
+    try {
+      const el = (await mountThemed(
+        '<wt-step-sheet heading="Move to station"><div data-sheet-group><wt-answer-row label="Kitchen"></wt-answer-row><wt-answer-row label="Bar"></wt-answer-row></div><div data-sheet-group><wt-answer-row label="Terrace"></wt-answer-row></div></wt-step-sheet>',
+        theme,
+      )) as WtStepSheet;
+      el.open = true;
+      await el.updateComplete;
+      const probe = document.createElement("span");
+      host.append(probe);
+      probe.style.color = "var(--wt-color-surface)";
+      const surface = getComputedStyle(probe).color;
+      host.style.setProperty("--wt-radius-lg", "19px");
+      const [first, second] = [...el.querySelectorAll("[data-sheet-group]")];
+      const group = getComputedStyle(first!);
+      expect([group.backgroundColor, group.borderTopLeftRadius]).toEqual([surface, "19px"]);
+      const box = sheet(el).getBoundingClientRect();
+      const inner = first!.getBoundingClientRect();
+      expect([inner.left - box.left, box.right - inner.right]).toEqual([12, 12]);
+      expect(second!.getBoundingClientRect().top - inner.bottom).toBe(8);
+      const heading = sheet(el).querySelector("h2")!;
+      expect(parseFloat(getComputedStyle(heading).paddingLeft)).toBe(32);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
+  it("leaves 6 px between the chevron's drawn stroke and Back's label, as the frame's ‹ does", async () => {
+    const el = (await mountThemed(
+      '<wt-step-sheet heading="Why?" back-label="Void 1 Croquettes"><button>Entry error</button></wt-step-sheet>',
+      theme,
+    )) as WtStepSheet;
+    el.open = true;
+    await el.updateComplete;
+    const icon = back(el)!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      "wt-icon",
+    )!;
+    await icon.updateComplete;
+    const stroke = icon.shadowRoot!.querySelector("path")!.getBoundingClientRect();
+    const label = back(el)!.querySelector("span")!.getBoundingClientRect();
+    expect(stroke.width).toBeGreaterThan(0);
+    expect(label.left - stroke.right).toBeCloseTo(6, 0);
   });
 });
 
@@ -513,4 +860,37 @@ describe("keeping focus in the sheet", () => {
       opener.remove();
     }
   });
+});
+
+test("a Back a page puts in a menu sheet's rows starts where a step's own Back does", async () => {
+  await page.viewport(390, 844);
+  try {
+    const step = await openSheet('back-label="Sirloin"');
+    const ownChevron = back(step)!.querySelector("wt-icon")!.getBoundingClientRect().left;
+    const ownSheet = sheet(step).getBoundingClientRect().left;
+    step.open = false;
+    await step.updateComplete;
+
+    const menu = await mountInShadowRoot(
+      '<wt-row-actions label="Dish" bottom-sheet sheet-variant="menu"><button class="back"><wt-icon name="chevron-left" size="sm"></wt-icon><span>Cancel…</span></button></wt-row-actions>',
+    );
+    const sheetStyles = new CSSStyleSheet();
+    sheetStyles.replaceSync(css`
+      .back {
+        ${menuSheetSlottedBackStyles}
+      }
+      .back wt-icon {
+        ${menuSheetBackIconStyles}
+      }
+    `.cssText);
+    (menu.getRootNode() as ShadowRoot).adoptedStyleSheets = [sheetStyles];
+    applyTokens((menu.getRootNode() as ShadowRoot).host as HTMLElement);
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    const panel = menu.shadowRoot!.querySelector('[part="sheet"]')!;
+    await expect.poll(() => Math.round(panel.getBoundingClientRect().bottom)).toBe(844);
+    const chevron = menu.querySelector("wt-icon")!.getBoundingClientRect().left;
+    expect(chevron - panel.getBoundingClientRect().left).toBeCloseTo(ownChevron - ownSheet, 0);
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });

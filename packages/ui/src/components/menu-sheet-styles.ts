@@ -71,6 +71,13 @@ export const menuSheetRowsStyles = css`
   padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
 `;
 
+/** A `data-sheet-group`: related rows on one rounded surface over the menu sheet ground. */
+export const menuSheetGroupStyles = css`
+  border-radius: var(--wt-radius-lg);
+  background: var(--wt-color-surface);
+  overflow: clip;
+`;
+
 /** For the surface's `::before`. */
 export const menuSheetHandleStyles = css`
   content: "";
@@ -80,7 +87,7 @@ export const menuSheetHandleStyles = css`
   height: var(--wt-menu-sheet-handle-height);
   margin-block: var(--wt-space-2) calc(var(--wt-space-1) / 2);
   border-radius: var(--wt-radius-full);
-  background: var(--wt-color-surface-sunken);
+  background: var(--wt-color-menu-sheet-handle);
 `;
 
 export const menuSheetHeadingStyles = css`
@@ -92,6 +99,33 @@ export const menuSheetHeadingStyles = css`
   font-weight: var(--wt-font-weight-bold);
   letter-spacing: var(--wt-letter-spacing-caps);
   text-transform: uppercase;
+`;
+
+/** A step's Back button: a chevron, then what the step is about. */
+export const menuSheetBackStyles = css`
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: calc(var(--wt-space-1) * 1.5);
+  width: auto;
+  min-height: var(--wt-tap-min);
+  margin: 0;
+  padding: var(--wt-space-2) calc(var(--wt-space-3) + var(--wt-space-1) / 2) 0;
+  border: 0;
+  background: transparent;
+  color: var(--wt-color-primary-text);
+  font: inherit;
+  font-size: calc((3 * var(--wt-font-size-md) + var(--wt-font-size-lg)) / 4);
+  font-weight: var(--wt-font-weight-bold);
+  text-align: start;
+  cursor: pointer;
+`;
+
+/** For the Back button's chevron `wt-icon`. */
+export const menuSheetBackIconStyles = css`
+  /* The chevron's stroke ends at 11.6 of its 16-unit box; the gap starts there. */
+  margin-inline-end: calc(var(--wt-font-size-sm) * (11.6 / 16 - 1));
+  color: inherit;
 `;
 
 /** Inside `@media (forced-colors: active)`, where the sheet's shadow is not drawn. */
@@ -108,11 +142,11 @@ export const sheetEnterStyles = css`
   }
 `;
 
-/** A small sunken pill inside a sheet: a dish's allergen, an answer's mark. */
+/** A small pill inside a sheet: a dish's allergen, an answer's mark. */
 export const sheetPillStyles = css`
   padding: calc(var(--wt-space-1) / 2) var(--wt-space-2);
   border-radius: var(--wt-radius-full);
-  background: var(--wt-color-surface-sunken);
+  background: var(--wt-color-sheet-pill);
   color: var(--wt-color-text);
   font-size: var(--wt-font-size-sm);
   font-weight: var(--wt-font-weight-bold);
@@ -124,4 +158,11 @@ export const sheetPillForcedEdgeStyles = css`
   border: var(--wt-field-line-width) solid CanvasText;
   padding: calc(var(--wt-space-1) / 2 - var(--wt-field-line-width))
     calc(var(--wt-space-2) - var(--wt-field-line-width));
+`;
+
+/** A Back button a page slots into a menu sheet's rows: it reaches back over the rows' inline
+ * padding (`--wt-space-3` in wt-row-actions and wt-step-sheet), to start where a step's own Back does. */
+export const menuSheetSlottedBackStyles = css`
+  ${menuSheetBackStyles}
+  margin-inline-start: calc(-1 * var(--wt-space-3));
 `;

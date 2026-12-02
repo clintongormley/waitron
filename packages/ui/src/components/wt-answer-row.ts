@@ -31,12 +31,15 @@ export class WtAnswerRow extends LitElement {
         margin: 0;
         padding: var(--wt-space-2) var(--wt-menu-row-padding-start);
         border: 0;
-        border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
         background: transparent;
         color: var(--wt-color-text);
         font: inherit;
         text-align: start;
         cursor: pointer;
+      }
+      :host(:last-child) button {
+        border-block-end-color: transparent;
       }
       button:not(:disabled):is(:hover, :active) {
         background: var(--wt-color-field-fill);

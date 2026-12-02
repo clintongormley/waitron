@@ -71,13 +71,27 @@ async function serveLeft(el: Panel, li: string) {
   await userEvent.click(page.elementLocator(serves.at(-1)!));
   await el.updateComplete;
 }
-/** Opens the row, its More menu sheet, and presses Dish details there. */
+/** The row's More trigger, which opens its ⋮ sheet, the dish's details. */
+async function moreTrigger(el: Panel, li: string): Promise<HTMLElement> {
+  const more = find(el, `${li} [data-sent-more]`) as HTMLElement & {
+    updateComplete: Promise<unknown>;
+  };
+  await more.updateComplete;
+  return more.shadowRoot!.querySelector<HTMLElement>("button[part=trigger]")!;
+}
+/** Opens the row and its More sheet, which asks for the dish's details. */
 async function openDetails(el: Panel, li: string) {
   await openRow(el, li);
-  const more = find(el, `${li} [data-sent-more]`);
-  await userEvent.click(more.shadowRoot!.querySelector<HTMLElement>("button[part=trigger]")!);
-  expect(find(el, `${li} [data-sent-details]`).checkVisibility()).toBe(true);
-  await click(el, `${li} [data-sent-details]`);
+  await userEvent.click(await moreTrigger(el, li));
+  await el.updateComplete;
+  const popup = find(el, `${li} [data-sent-more]`).shadowRoot!.querySelector("[popover]")!;
+  expect(popup.matches(":popover-open")).toBe(true);
+}
+/** Closes the row's More sheet, as a tap on the dimmed page does. */
+async function closeDetails(el: Panel, li: string) {
+  (find(el, `${li} [data-sent-more]`) as HTMLElement & { hide(): void }).hide();
+  await new Promise((resolve) => setTimeout(resolve));
+  await el.updateComplete;
 }
 function collect(el: Panel, name: string) {
   const calls: unknown[] = [];
@@ -1054,9 +1068,6 @@ it("shows Spanish ready age, information and charged cancellations without a mis
   expect(find(el, "h2").textContent).toBe("Enviado");
   expect(second(el, "[data-fired-line=Bravas]")).toBe("Listo 1 min");
   await openRow(el, "[data-fired-line=Bravas]");
-  expect(
-    find(el, "[data-fired-line=Bravas] [data-sent-details] wt-menu-row").getAttribute("label"),
-  ).toBe(es["table.sent_info"]);
   expect(second(el, "[data-served-line=Cancelado]")).toBe("Cancelado, cobrado");
   expect(text(find(el, "[data-serve-all]"))).toBe(es["table.serve_group"]);
 });
@@ -1249,12 +1260,13 @@ it("opens served and held details, preserving notes, extras and no-kitchen statu
   );
   expect(second(el, "[data-fired-line=water]")).toBe("Ice · Ready 1 min");
   await openDetails(el, "[data-held-line=held]");
+  await closeDetails(el, "[data-held-line=held]");
   await openDetails(el, "[data-served-line=served]");
   expect(details).toEqual([
     { lineId: "held", workingOrderId: "b1", kind: "held" },
     { lineId: "served", workingOrderId: "b1", kind: "served" },
   ]);
-  const old = find(el, "[data-served-line=served] [data-sent-details]");
+  const old = await moreTrigger(el, "[data-served-line=served]");
   el.busy = true;
   old.click();
   el.busy = false;
@@ -1293,7 +1305,7 @@ it("does not revive stale information controls for food that changed its service
   const el = await mount(current([row("Bravas", { readyAt: at(59) })]));
   const details = collect(el, "sent-line-info");
   await openRow(el, "[data-fired-line=Bravas]");
-  const old = find(el, "[data-fired-line=Bravas] [data-sent-details]");
+  const old = await moreTrigger(el, "[data-fired-line=Bravas]");
   el.snapshot = {
     scope: "visit-1",
     billId: "b1",

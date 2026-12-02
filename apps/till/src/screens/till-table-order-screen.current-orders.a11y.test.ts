@@ -1,6 +1,6 @@
 import { afterEach, describe, it } from "vitest";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
-import { chooseSentServing, sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
+import { chooseUndoServed, sentPanelFor } from "./till-table-order-screen.sent.test-helpers.js";
 import { DraftStore } from "../state/draft-sync.js";
 import "./till-table-order-screen.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
@@ -67,15 +67,12 @@ describe.each(["light", "dark"] as const)("Sent service a11y (%s theme)", (theme
     await expectNoA11yViolations(host);
   });
 
-  it.each(["serve", "undo"])(
-    "has no violations with the how-many dialog open from %s",
-    async (attribute) => {
-      const { el, host } = await mountSent();
-      await chooseSentServing(el, "l-croq", attribute === "undo");
-      await el.updateComplete;
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      await el.updateComplete;
-      await expectNoA11yViolations(host);
-    },
-  );
+  it("has no violations with the how-many dialog open from undo", async () => {
+    const { el, host } = await mountSent();
+    await chooseUndoServed(el, "l-croq");
+    await el.updateComplete;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    await expectNoA11yViolations(host);
+  });
 });

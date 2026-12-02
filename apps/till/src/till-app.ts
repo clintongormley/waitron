@@ -544,6 +544,7 @@ import {
 } from "./widgets/held-orders.js";
 import { waitingScope, type PayWaitingOrderDetail } from "./widgets/counter-waiting.js";
 import { moveRefusalKey } from "./widgets/station-choice-dialog.js";
+import { sentDishMoveStep } from "./widgets/move-station-sheet.js";
 import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
 import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js";
 import type {
@@ -15066,6 +15067,8 @@ export class TillApp extends LitElement {
         name: string;
         stationId: string | null;
         counter?: boolean;
+        /** False once the ⋮ sheet Move to station… was tapped on has closed. */
+        asked?: () => boolean;
       }>
     ).detail;
     if (
@@ -15118,6 +15121,7 @@ export class TillApp extends LitElement {
         limit?.signal.aborted === true ||
         api !== this.api ||
         this.#moveStationOpening !== opening ||
+        detail.asked?.() === false ||
         session !== this.#operatorSession ||
         visit !== this.#orderVisit ||
         orderId !== (detail.counter === true ? this.#store.id : this.activeTabId) ||
@@ -24071,6 +24075,18 @@ export class TillApp extends LitElement {
   }
 
   #renderMoveStationDialog(open: DishMove | WaitingOrderMove) {
+    if (open.kind !== "waiting" && open.counter !== true)
+      return sentDishMoveStep(this.renderRoot, {
+        open,
+        stations: this.stations,
+        choose: (stationId) =>
+          void this.#onStationChosen(
+            new CustomEvent("station-chosen", { detail: { stationId } }),
+            open,
+          ),
+        showing: () => this.movingStation === open,
+        close: () => (this.movingStation = null),
+      });
     return html`<till-station-choice-dialog
       mode="move"
       .dishName=${open.name}
@@ -24418,7 +24434,10 @@ export class TillApp extends LitElement {
         @unsnooze-group=${(event: Event) => void this.#onUnsnoozeGroup(event)}
         @set-line-course=${(event: Event) => void this.#onSetLineCourse(event)}
         @send-lines=${(event: Event) => void this.#onSendLines(event)}
-        @move-station=${(event: Event) => void this.#onMoveStation(event)}
+        @move-station=${(event: CustomEvent<{ settled?: (opened: boolean) => void }>) =>
+          void this.#onMoveStation(event).finally(() =>
+            event.detail.settled?.(this.movingStation !== null),
+          )}
         @open-make-at=${(event: Event) => void this.#onOpenMakeAt(event)}
         @adjust=${(event: Event) => void this.#onAdjust(event)}
         @cancel-item=${(event: CustomEvent<{ lineId: string; lineIds?: string[] }>) => void this.#onCancelItem(event)}

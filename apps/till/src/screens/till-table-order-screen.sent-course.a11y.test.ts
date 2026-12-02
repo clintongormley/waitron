@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { page, userEvent } from "vitest/browser";
-import type { WtDialog } from "@waitron/ui";
+import { page } from "vitest/browser";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
-import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import {
@@ -18,7 +16,6 @@ import {
   closePartyMenu,
   openPartyMenu,
 } from "./till-table-order-screen.bill-switcher.test-helpers.js";
-import { openSentDetails } from "../../test/open-sent-row.js";
 
 afterEach(async () => {
   cleanupWidgets();
@@ -78,27 +75,6 @@ describe.each(["en", "es"] as const)("Sent course in %s", (locale) => {
         path: `__screenshots__/a773-course-drawer-${locale}-${theme}-${width}.png`,
       });
       await closePartyMenu(el);
-      const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
-      await panel.updateComplete;
-      await openSentDetails(panel, storedDish.id);
-      await el.updateComplete;
-      const dialog = el.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
-      await dialog.updateComplete;
-      const label = dialog.querySelector<HTMLElement>("[data-sent-course]")!;
-      expect(label.textContent?.trim()).toBe(name);
-      expect(label.checkVisibility()).toBe(true);
-      expect(label.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-      expect(label.getBoundingClientRect().left).toBeGreaterThanOrEqual(0);
-      await expectNoA11yViolations(host);
-      await page.screenshot({
-        element: dialog.shadowRoot!.querySelector<HTMLDialogElement>("dialog")!,
-        path: `__screenshots__/a773-sent-course-${locale}-${theme}-${width}.png`,
-      });
-      const closed = new Promise<void>((resolve) =>
-        dialog.addEventListener("wt-close", () => resolve(), { once: true }),
-      );
-      await userEvent.click(dialog.querySelector<HTMLElement>("[data-sent-line-close]")!);
-      await closed;
       el.currentOrders = null;
       await el.updateComplete;
       const fallback = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-fallback]")!;

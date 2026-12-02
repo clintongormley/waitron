@@ -5,7 +5,15 @@ import { popupIndex, popupPlacement } from "../popup-helpers.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import { tabbables } from "../tabbable.js";
 import {
+  type MenuPanelPlace,
+  menuPanelBeside,
+  menuPanelWide,
+  placeMenuPanel,
+  rememberMenuPanel,
+} from "./menu-panel-placement.js";
+import {
   menuSheetForcedEdgeStyles,
+  menuSheetGroupStyles,
   menuSheetHandleStyles,
   menuSheetHeadingStyles,
   menuSheetLayerStyles,
@@ -48,11 +56,7 @@ export const actionDividerStyles = css`
   border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
 `;
 
-export const menuSheetGroupStyles = css`
-  border-radius: var(--wt-radius-lg);
-  background: var(--wt-color-surface);
-  overflow: clip;
-`;
+export { menuSheetGroupStyles };
 
 export const menuSheetGroupDividers = css`
   [data-sheet-group] > wt-menu-row:last-child,
@@ -205,6 +209,14 @@ export class WtRowActions extends LitElement {
       :host([bottom-sheet][data-sheet-panel]) .actions::before {
         display: none;
       }
+      /* Until it is placed with its rows in, the panel is drawn but not seen. */
+      :host([data-placing]) .actions {
+        opacity: 0;
+      }
+      /* Focus that comes to the sheet itself shows on the row it reaches next, never round the sheet. */
+      :host([bottom-sheet][sheet-variant="menu"]) .actions:focus {
+        outline: none;
+      }
       :host([bottom-sheet][sheet-variant="menu"]) ::slotted([data-sheet-group]) {
         ${menuSheetGroupStyles}
       }
@@ -313,7 +325,10 @@ export class WtRowActions extends LitElement {
   #openedOn: HTMLElement | null = null;
   // The opening click carried no pointer (detail 0), as a key's click and a script's click() do.
   #fromKeys = false;
-  #openingPanelHeight?: number;
+  // The panel's place, which rows arriving later continue from.
+  #panelPlace?: MenuPanelPlace;
+  // An open step's place against this menu as it opens, which its first place continues from.
+  #carried?: MenuPanelPlace;
 
   private get menuSheet(): boolean {
     return this.bottomSheet && this.sheetVariant === "menu";
@@ -321,11 +336,20 @@ export class WtRowActions extends LitElement {
 
   // Observes the popup only while it is open.
   readonly #resize = new ResizeObserver(() => this.positionPopup());
+  // Rows a host adds after opening can outgrow the panel's side. Placing it from this callback
+  // would resize the observed panel inside it, which the browser reports as a loop.
+  readonly #panelResize = new ResizeObserver(() =>
+    requestAnimationFrame(() => {
+      if (this.popup.matches(":popover-open") && this.hasAttribute("data-sheet-panel"))
+        this.#placeMenuPanel();
+    }),
+  );
 
   override disconnectedCallback(): void {
     this.#setExpanded(false);
     this.removeAttribute("data-fallback-popover-open");
     this.#resize.disconnect();
+    this.#panelResize.disconnect();
     window.removeEventListener("resize", this.onWindowResize);
     super.disconnectedCallback();
   }
@@ -346,8 +370,10 @@ export class WtRowActions extends LitElement {
       this.popup.classList.contains(":popover-open"),
     );
     if (!this.expanded) {
+      this.removeAttribute("data-placing");
       this.#openedOn = null;
       this.#resize.unobserve(this.popup);
+      this.#panelResize.unobserve(this.actions);
       window.removeEventListener("resize", this.onWindowResize);
     }
   }
@@ -380,14 +406,21 @@ export class WtRowActions extends LitElement {
       popup.matches(":popover-open")
     )
       return;
-    this.#openingPanelHeight = undefined;
+    this.#panelPlace = undefined;
+    this.#carried = menuPanelBeside(this, this, true);
     popup.showPopover();
     // A sibling can render before the browser's queued toggle event reaches this menu.
     this.#setExpanded(popup.matches(":popover-open"));
     // A closed popup keeps where it was scrolled to.
     if (this.startsAtTop) popup.scrollTop = 0;
     this.positionPopup();
+    // A host adds rows when told the menu opened; they are all drawn by the next frame.
+    if (this.hasAttribute("data-sheet-panel")) {
+      this.toggleAttribute("data-placing", true);
+      requestAnimationFrame(() => this.#settlePanel());
+    }
     this.#resize.observe(popup);
+    this.#panelResize.observe(this.actions);
     window.addEventListener("resize", this.onWindowResize);
     const options = this.menuRows();
     const selection =
@@ -429,13 +462,10 @@ export class WtRowActions extends LitElement {
 
   private positionPopup(): void {
     if (!this.popup.matches(":popover-open")) return;
-    const breakpoint = this.menuSheet
-      ? parseFloat(getComputedStyle(this).getPropertyValue("--wt-menu-sheet-panel-breakpoint"))
-      : innerWidth;
-    const panel = innerWidth > breakpoint;
+    const panel = this.menuSheet && menuPanelWide(this);
     this.toggleAttribute("data-sheet-panel", panel);
     if (!panel) {
-      this.#openingPanelHeight = undefined;
+      this.#panelPlace = undefined;
       this.actions.removeAttribute("style");
     }
     if (this.bottomSheet) {
@@ -484,40 +514,27 @@ export class WtRowActions extends LitElement {
     if (focused !== this.#openedOn) focused?.scrollIntoView({ block: "nearest" });
   }
 
-  #placeMenuPanel(): void {
-    const { style } = this.actions;
-    const trigger = this.trigger.getBoundingClientRect();
-    if (
-      trigger.width === 0 ||
-      trigger.height === 0 ||
-      getComputedStyle(this.trigger).visibility === "hidden"
-    ) {
-      this.actions.removeAttribute("style");
-      return;
-    }
-    const frame = this.popup.getBoundingClientRect();
-    const padding = getComputedStyle(this.popup);
-    const gap = parseFloat(padding.getPropertyValue("--wt-space-2"));
-    const start = Math.max(gap, parseFloat(padding.paddingLeft));
-    const end = frame.width - Math.max(gap, parseFloat(padding.paddingRight));
-    style.maxInlineSize = `${Math.max(0, end - start)}px`;
-    const width = this.actions.offsetWidth;
-    const left =
-      this.align === "end" ? trigger.right - frame.left - width : trigger.left - frame.left;
-    style.position = "absolute";
-    style.left = `${Math.max(start, Math.min(left, end - width))}px`;
+  #settlePanel(): void {
+    if (!this.hasAttribute("data-placing")) return;
+    this.#panelPlace = undefined;
+    if (this.hasAttribute("data-sheet-panel")) this.#placeMenuPanel();
+    this.#carried = undefined;
+    this.removeAttribute("data-placing");
+  }
 
-    const top = trigger.top - frame.top - gap;
-    const bottom = trigger.bottom - frame.top + gap;
-    const above = Math.max(0, top - parseFloat(padding.paddingTop) - gap);
-    const below = Math.max(0, frame.height - parseFloat(padding.paddingBottom) - gap - bottom);
+  #placeMenuPanel(): void {
     const rows = this.actions.querySelector<HTMLElement>(".rows")!;
-    // Late rows can fill the panel's available room, but must not move its edge by the opener.
-    this.#openingPanelHeight ??= this.actions.offsetHeight + rows.scrollHeight - rows.clientHeight;
-    const opensAbove = this.#openingPanelHeight <= above || above >= below;
-    style.top = opensAbove ? "auto" : `${bottom}px`;
-    style.bottom = opensAbove ? `${frame.height - top}px` : "auto";
-    style.maxHeight = `${opensAbove ? above : below}px`;
+    const from = this.#panelPlace ?? this.#carried;
+    const place = placeMenuPanel(
+      this.popup,
+      this.actions,
+      this.trigger,
+      this.align,
+      () => this.actions.getBoundingClientRect().height + rows.scrollHeight - rows.clientHeight,
+      from && { place: from, same: from === this.#panelPlace },
+    );
+    this.#panelPlace = place;
+    if (place) rememberMenuPanel(this, this, place, () => this.popup.matches(":popover-open"));
   }
 
   /** While the popup is open, as in its `wt-row-actions-toggle` open event, how far the room under

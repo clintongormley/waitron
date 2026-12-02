@@ -114,7 +114,7 @@ guarda un cambio. Si el plato ya no está en la carta y pide una nueva elección
 Vuelve a abrir el plato y guarda un cambio para quitar el extra.
 
 Para cambiar un plato ya enviado en una mesa, tócalo entre los platos enviados, arriba
-del pedido, pulsa **Más** (⋮) al final de su fila, elige **Detalles del plato**, cámbialo y pulsa
+del pedido, pulsa **Más** (⋮) al final de su fila, elige **Cambiar…**, cámbialo y pulsa
 **Cambiar plato**. Solo se guarda ese plato, y la estación recibe el cambio. Una fila de platos iguales
 cambia entera. Para quitar uno o varios platos enviados de la cuenta, usa **Cancelar…**.
 Cuando la estación ya ha empezado un plato, o ya se ha servido parte de él, no se puede cambiar.
@@ -162,7 +162,7 @@ su nota. En el mostrador, toca **ⓘ** junto al plato. Se abre la misma pantalla
 el plato, como **Guardar · 23,50 €**. En un plato que cuenta en un menú, arriba se ve lo que añade
 a la cuenta y **Guardar** no muestra importe. **Guardar** sigue en gris hasta que cambias algo. Cerca del pie,
 **Contiene** reúne los alérgenos del plato y los de los extras elegidos. Mientras un plato enviado aún
-se puede cambiar, sus **Detalles del plato** muestran sus listas con los mismos botones.
+se puede cambiar, **Cambiar…** en su **Más** (⋮) muestra sus listas con los mismos botones.
 
 El operador lee siempre el nombre del personal. La caja es una pantalla para el personal: el texto del
 comensal es lo que imprime el ticket, y el de la estación es lo que imprime la comanda de estación.

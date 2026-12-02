@@ -1,6 +1,7 @@
 import { invoiceDeliveryShown, invoiceScreen } from "../test/invoice-screen.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { WtStepSheet } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { offer as menuOffer, unit } from "../test/allergy-app-fixture.js";
 import { productUnit } from "./widgets/product-name.js";
@@ -626,9 +627,13 @@ describe("till-app: counter station choice", () => {
     });
     read.resolve(stations);
     await flush(el);
-    const dialogs = el.shadowRoot!.querySelectorAll("till-station-choice-dialog");
-    expect(dialogs).toHaveLength(1);
-    expect(dialogs[0]!.getAttribute("mode")).toBe("move");
+    // A table's sent dish moves station in its step sheet, not the station choice window.
+    expect(el.shadowRoot!.querySelector("till-station-choice-dialog")).toBeNull();
+    const sheets = el.shadowRoot!.querySelectorAll<WtStepSheet>(
+      "wt-step-sheet[data-move-station-sheet]",
+    );
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0]!.open).toBe(true);
   });
 
   it("does not open a counter move after the basket changes during the station read", async () => {

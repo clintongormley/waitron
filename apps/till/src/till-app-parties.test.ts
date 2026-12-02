@@ -7808,7 +7808,7 @@ describe("till-app: the order's groups", () => {
               '[data-group-fire="g4"]',
             )!.disabled,
             panel.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
-              'li:has([data-sent-row="line-flan"]) [data-sent-details]',
+              'li:has([data-sent-row="line-flan"]) [data-sent-more]',
             )!.disabled,
           ];
         };
@@ -9735,14 +9735,14 @@ describe("till-app: Current orders", () => {
       );
     }
 
-    describe.each(["light", "dark"] as const)("native partial serving in %s", (theme) => {
+    describe.each(["light", "dark"] as const)("native Undo served in %s", (theme) => {
       it.each([
         ["en", 390],
         ["es", 390],
         ["en", 1280],
         ["es", 1280],
       ] as const)(
-        "confirms and undoes only the chosen quantity in %s at %i",
+        "the how-many window's buttons are touch-sized and on screen in %s at %i",
         async (locale, width) => {
           const oldWidth = innerWidth,
             oldHeight = innerHeight;
@@ -9751,31 +9751,20 @@ describe("till-app: Current orders", () => {
           state.reminder = null;
           const row = state.groups[0]!.rows[0]!;
           row.quantity = "4.000";
-          row.servedQuantity = "1.000";
-          let accept!: () => void;
-          const pending = new Promise<{ revision: number }>((resolve) => {
-            accept = () => {
-              row.servedQuantity = "3.000";
-              state.revision = 4;
-              resolve({ revision: 4 });
-            };
-          });
-          const markServed = vi.fn(() => pending);
+          row.servedQuantity = "3.000";
           const unmarkServed = vi.fn(async () => {
             row.servedQuantity = "1.000";
-            state.revision = 5;
-            return { revision: 5 };
+            state.revision = 4;
+            return { revision: 4 };
           });
           try {
             const { el, host } = await mountApp({
               getTill: vi.fn().mockResolvedValue({
                 ...till,
-                formFactor: "pos",
+                formFactor: width === 390 ? "phone-portrait" : "till",
               }),
               readCurrentOrders: vi.fn(async () => structuredClone(state)),
-              markServed,
               unmarkServed,
-              smallScreen: width === 390,
             });
             host.setAttribute("data-theme", theme);
             await toFloor(el);
@@ -9789,7 +9778,7 @@ describe("till-app: Current orders", () => {
             await openSentDetails(panel, "line-1");
             await flush(el);
             await userEvent.click(
-              order.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-serve]")!,
+              panel.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-unserve]")!,
             );
             await flush(el);
             const dialog = order.shadowRoot!.querySelector<HTMLElement>("[data-serve-dialog]")!;
@@ -9815,59 +9804,19 @@ describe("till-app: Current orders", () => {
             await flush(el);
             expect(count()).toBe("2");
             expect(control("inc").disabled).toBe(false);
-            await userEvent.click(control("inc"));
-            await flush(el);
-            expect(count()).toBe("3");
-            await userEvent.click(control("dec"));
-            await flush(el);
-            expect(count()).toBe("2");
             await expect
               .element(control("confirm"))
-              .toHaveAccessibleName(locale === "es" ? "Marcar 2 servidos" : "Mark 2 served");
+              .toHaveAccessibleName(locale === "es" ? "Deshacer 2" : "Undo 2");
             await expectNoA11yViolations(dialog);
-            await page.screenshot({
-              path: `__screenshots__/a773-partial-serve-${locale}-${theme}-${width}.png`,
-            });
             // One press: the dialog closes on it, so a second would land on whatever lies beneath.
             await userEvent.click(control("confirm"));
-            await expect.poll(() => markServed.mock.calls.length).toBe(1);
-            await flush(el);
-            expect(markServed).toHaveBeenCalledExactlyOnceWith(
+            await expect.poll(() => unmarkServed.mock.calls.length).toBe(1);
+            expect(unmarkServed).toHaveBeenCalledExactlyOnceWith(
               "v1",
               [{ lineId: "line-1", quantity: "2" }],
               { submissionId: expect.any(String), expectedPartyRevision: 3 },
             );
-            expect(order.currentOrders!.groups[0]!.rows[0]!.servedQuantity).toBe("1.000");
-            const toast = () => el.shadowRoot!.querySelector<WtToast>("[data-served-toast]")!;
-            expect(toast().open).toBe(false);
-            expect(unmarkServed).not.toHaveBeenCalled();
-            accept();
-            await expect.poll(() => toast().open).toBe(true);
-            await flush(el);
-            expect(order.currentOrders!.revision).toBe(4);
-            expect(order.currentOrders!.groups[0]!.rows[0]!.servedQuantity).toBe("3.000");
-            const undo = toast()
-              .querySelector<HTMLElement>("[data-undo-served]")!
-              .shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-            await expect.element(undo).toHaveAccessibleName(locale === "es" ? "Deshacer" : "Undo");
-            // One press: once the undo is answered the toast closes, and a second press would land
-            // on whatever lies beneath it.
-            await userEvent.click(undo);
-            await flush(el, 6);
-            expect(unmarkServed).toHaveBeenCalledExactlyOnceWith(
-              "v1",
-              [{ lineId: "line-1", quantity: "2" }],
-              { submissionId: expect.any(String), expectedPartyRevision: 4 },
-            );
-            expect(order.currentOrders!.revision).toBe(5);
-            expect(order.currentOrders!.groups[0]!.rows[0]!.servedQuantity).toBe("1.000");
-            expect(toast().open).toBe(false);
-            expect(markServed).toHaveBeenCalledOnce();
-            expect(drafts.saveDraft).not.toHaveBeenCalled();
-            expect(drafts.takeOverDraft).not.toHaveBeenCalled();
-            expect(banner(el)).toBeNull();
           } finally {
-            accept();
             cleanupWidgets();
             setLocale("en");
             await page.viewport(oldWidth, oldHeight);

@@ -230,6 +230,10 @@ and says so.
 As option C's ⋮ sheet does today, at every width: rising from the bottom. On the wide till it spans
 the window beside the menu (a listed difference in 8b), unchanged by this design.
 
+Note, 2 December 2026: on the wide till (above 480 px) the ⋮ sheet is in fact drawn as a floating
+412 px panel beside the dish's ⋮, from #4905 (A1771-1) on `main`, not from the bottom; Move to
+station and the which-part step follow it. Listed for the owner in A1762 PR 2's differences.
+
 ## Order of building
 
 This replaces the windows 9d-3 would wire to. Build it **before 9d-3, or as 9d-3's first part**, so

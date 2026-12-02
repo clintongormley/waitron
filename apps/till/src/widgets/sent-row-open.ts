@@ -5,7 +5,15 @@ import { portionLineFacts } from "../state/portion-groups.js";
 import type { SentSlice } from "../state/sent-panel.js";
 import { type SentRow, sentPortionId } from "../state/sent-sections.js";
 import { quantityText, trimQuantity } from "./dish-format.js";
-import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
+import {
+  type WtRowActions,
+  actionChoiceStyles,
+  menuSheetGroupDividers,
+} from "@waitron/ui/src/components/wt-row-actions.js";
+import {
+  menuSheetBackIconStyles,
+  menuSheetSlottedBackStyles,
+} from "@waitron/ui/src/components/menu-sheet-styles.js";
 import { OPEN_INSET, OPEN_LEAD, openRowBox } from "./row-text.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -175,7 +183,10 @@ export interface SentOpenView {
   /** A pointer going down on a Serve button, before its click. */
   press: (serve: SentServe, event: PointerEvent) => void;
   serve: (serve: SentServe, event: Event) => void;
-  details: (event: Event) => void;
+  /** More's sheet opening or closing. */
+  toggle: (open: boolean, event: Event) => void;
+  /** What More's sheet holds: the dish's facts and actions. */
+  sheet: TemplateResult | typeof nothing;
   /** With nothing to serve, the row's state, said on the box's own line before More rather than
    * More taking the end of the dish's line. */
   state?: TemplateResult | string;
@@ -187,7 +198,7 @@ const serveWords = (serve: SentServe) =>
     : t("table.row_serve_n").replace("{n}", quantityText(serve.count));
 
 /** The opened row's line under its dish: its Serve buttons, or the state it is given, then More,
- * whose menu sheet holds Dish details. With neither, More alone sits at the end of the dish's own
+ * whose menu sheet holds the dish's facts and actions. With neither, More alone sits at the end of the dish's own
  * line. */
 export function sentOpenControls(view: SentOpenView): TemplateResult {
   const { row, state } = view;
@@ -219,30 +230,64 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
       bottom-sheet
       sheet-variant="menu"
       label=${t("table.sent_more").replace("{name}", name)}
-      sheet-heading=${`${quantityText(row.quantity)} ${name}`}
+      sheet-label=${`${quantityText(row.quantity)} ${name}`}
       ?disabled=${view.busy}
       @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
         (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
+        view.toggle(event.detail.open, event);
       }}
+      >${view.sheet}</wt-row-actions
     >
-      <div data-sheet-group>
-        <button
-          type="button"
-          data-row-choice
-          data-sent-details
-          ?disabled=${view.busy}
-          @click=${view.details}
-        >
-          <wt-icon name="menu-details" size="lg" aria-hidden="true"></wt-icon>
-          <wt-menu-row label=${t("table.sent_info")}></wt-menu-row>
-        </button>
-      </div>
-    </wt-row-actions>
   </div>`;
+}
+
+/** The open row's More, when the open row in `root` is `lineId`'s. */
+export function openRowMore(root: ParentNode, lineId: string): WtRowActions | null {
+  const box = root.querySelector("li[data-open]");
+  const more = box?.querySelector<WtRowActions>("[data-sent-more]") ?? null;
+  return box?.querySelector("[data-sent-row]")?.getAttribute("data-sent-row") === lineId
+    ? more
+    : null;
+}
+
+export interface SentRowControls {
+  row: SentRow;
+  state?: TemplateResult | string;
+  groupId: string | null;
+  /** {@link sentRowDrawn} of the row as drawn. */
+  drawn: string;
+  busy: boolean;
+  /** The Serve buttons pointers went down on, by pointer, with what each offered then. */
+  presses: Map<number, { target: EventTarget; shown: string }>;
+  serve: (serve: SentServe, shown: string, event: Event) => void;
+  toggle: (open: boolean, event: Event) => void;
+  sheet: TemplateResult | typeof nothing;
+}
+
+/** {@link sentOpenControls} for a list's open row, remembering which Serve each pointer went down
+ * on and what it offered then. */
+export function sentRowControls(controls: SentRowControls): TemplateResult {
+  const { row, state, groupId, drawn, busy, presses } = controls;
+  const shown = (serve: SentServe) => JSON.stringify([serve, drawn, groupId]);
+  return sentOpenControls({
+    row,
+    state,
+    busy,
+    press: (serve, event) => {
+      if (event.button !== 0) return;
+      for (const [id, press] of presses)
+        if (press.target === event.currentTarget) presses.delete(id);
+      presses.set(event.pointerId, { target: event.currentTarget!, shown: shown(serve) });
+    },
+    serve: (serve, event) => controls.serve(serve, shown(serve), event),
+    toggle: controls.toggle,
+    sheet: controls.sheet,
+  });
 }
 
 export const sentOpenStyles = css`
   ${actionChoiceStyles}
+  ${menuSheetGroupDividers}
   .sent-row[data-open] {
     ${openRowBox}
     /* The end column loses the box's margin and border, so the price keeps the closed rows' end. */
@@ -368,11 +413,25 @@ export const sentOpenStyles = css`
   }
   /* The menu row gives up its start padding to the icon in front of it, which the row choice
      holding them no longer pads. */
-  [data-sent-details] > wt-icon {
+  [data-sent-action] > wt-icon {
     margin-inline-start: var(--wt-menu-row-padding-start);
   }
-  [data-sent-details] > wt-menu-row {
+  [data-sent-action] > wt-menu-row {
     --wt-menu-row-padding-start: 0;
+  }
+  .sent-part-back {
+    ${menuSheetSlottedBackStyles}
+  }
+  .sent-part-back > wt-icon {
+    ${menuSheetBackIconStyles}
+  }
+  /* This tree's own strong rule would otherwise win over the facts' slotted weight. */
+  [data-sent-facts] strong {
+    font-weight: var(--wt-font-weight-medium);
+  }
+  [data-sent-action][data-tone="danger"],
+  [data-sent-action][data-tone="danger"] > :is(wt-icon, wt-menu-row) {
+    color: var(--wt-color-danger);
   }
   /* A sideways phone's or an upright till's box: Serve 12 in Spanish wraps unless the buttons
      start under the quantity and keep a narrower inline padding. */

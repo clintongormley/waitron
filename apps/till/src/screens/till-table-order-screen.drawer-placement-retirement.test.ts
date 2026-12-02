@@ -7,7 +7,7 @@ import {
   orderGroup,
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
-import { openSentDish, openSentMore } from "./till-table-order-screen.sent.test-helpers.js";
+import { openSentDish } from "./till-table-order-screen.sent.test-helpers.js";
 import { storedDish } from "./till-table-order-screen.sent-fallback.test-helpers.js";
 import { mount } from "./till-table-order-screen.test-helpers.js";
 import {
@@ -59,7 +59,6 @@ it.each(["detailed", "fallback"] as const)(
       return;
     }
     await openSentDish(el, storedDish.id, "held");
-    await openSentMore(el);
     expect(direct).toEqual([]);
   },
 );

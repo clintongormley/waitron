@@ -9,7 +9,7 @@ import {
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { storedDish } from "./till-table-order-screen.sent-fallback.test-helpers.js";
-import { openSentDish, openSentMore } from "./till-table-order-screen.sent.test-helpers.js";
+import { openSentDish, sentAction } from "./till-table-order-screen.sent.test-helpers.js";
 import { mount } from "./till-table-order-screen.test-helpers.js";
 import {
   closePartyMenu,
@@ -56,13 +56,19 @@ it.each(["editable", "service-only"] as const)(
     expect(el.shadowRoot!.querySelector("[data-move-station]")).toBeNull();
     await closePartyMenu(el);
     await openSentDish(el, line.id);
-    await openSentMore(el);
-    const action = el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!;
+    const action = sentAction(el, "station")!;
     expect(action.checkVisibility()).toBe(true);
     expect(moves).toEqual([]);
     await userEvent.click(action);
     expect(moves.map((event) => event.detail)).toEqual([
-      { workingOrderId: "wo-4", lineId: line.id, name: "Recorded dish", stationId: "bar" },
+      {
+        workingOrderId: "wo-4",
+        lineId: line.id,
+        name: "Recorded dish",
+        stationId: "bar",
+        asked: expect.any(Function),
+        settled: expect.any(Function),
+      },
     ]);
     expect(moves[0]!.bubbles && moves[0]!.composed).toBe(true);
   },

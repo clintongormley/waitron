@@ -30,8 +30,14 @@ export function orderSheetInsets(pane: Element | null): OrderSheetInsets {
   };
 }
 
-export function placeOrderSheet(sheet: HTMLElement | null, { start, end }: OrderSheetInsets): void {
-  sheet?.style.setProperty("--wt-row-actions-sheet-inline-inset", `${start}px ${end}px`);
+/** The inline style that puts a bottom sheet under the order column. */
+export const orderSheetPlacement = ({ start, end }: OrderSheetInsets) => ({
+  "--wt-row-actions-sheet-inline-inset": `${start}px ${end}px`,
+});
+
+export function placeOrderSheet(sheet: HTMLElement | null, insets: OrderSheetInsets): void {
+  for (const [name, value] of Object.entries(orderSheetPlacement(insets)))
+    sheet?.style.setProperty(name, value);
 }
 
 export function placeOrderPanels(

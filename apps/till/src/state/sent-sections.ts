@@ -116,8 +116,8 @@ function portionRows(
 const byLine = (a: SentSlice, b: SentSlice) => a.row.lineNo - b.row.lineNo;
 
 /**
- * The dish window's check that `slices`, portions with something left or all served, are still
- * identical as they stand, and that `served` are served portions of the same dish.
+ * Whether `slices`, portions with something left or all served, are still identical as they
+ * stand, and `served` are served portions of the same dish.
  */
 export function formsOneSentRow(
   slices: readonly SentSlice[],

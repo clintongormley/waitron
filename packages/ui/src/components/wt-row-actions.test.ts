@@ -7,8 +7,8 @@ import "./wt-button.js";
 import "./wt-menu-row.js";
 import "./wt-toast.js";
 import { WtDataTable } from "./wt-data-table.js";
-import { cleanup, host, mount } from "../test-helpers.js";
-import { expectNoA11yViolations } from "../a11y-helpers.js";
+import { cleanup, expectShownOnlyAt, frames, host, mount, recordFrames } from "../test-helpers.js";
+import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import { actionChoiceStyles, rowActionTail, WtRowActions } from "./wt-row-actions.js";
 
@@ -71,7 +71,7 @@ test("the menu sheet and its scrim stop above the bottom bar and read their pain
       'sheet-heading="Table actions" style="--wt-menu-sheet-bottom-offset: 80px"',
     );
     host.style.setProperty("--wt-color-scrim", "rgb(1, 2, 3)");
-    host.style.setProperty("--wt-color-surface-sunken", "rgb(4, 5, 6)");
+    host.style.setProperty("--wt-color-menu-sheet-handle", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-color-surface", "rgb(10, 11, 12)");
     host.style.setProperty("--wt-radius-lg", "19px");
     const sheet = popup.querySelector(".actions")!;
@@ -102,6 +102,29 @@ test("the menu sheet and its scrim stop above the bottom bar and read their pain
   } finally {
     await page.viewport(1280, 900);
   }
+});
+
+describe.each(["light", "dark"] as const)("the menu sheet's grab handle (%s theme)", (theme) => {
+  test("stands out from the sheet's ground, and is the sunken surface in light", async () => {
+    await page.viewport(390, 844);
+    try {
+      const el = await mountThemed(
+        '<wt-row-actions label="Table 4" bottom-sheet sheet-variant="menu"><button>Edit</button></wt-row-actions>',
+        theme,
+      );
+      await userEvent.click(el.shadowRoot!.querySelector("button")!);
+      const sheet = el.shadowRoot!.querySelector(".actions")!;
+      const probe = document.createElement("span");
+      host.append(probe);
+      probe.style.color = "var(--wt-color-surface-sunken)";
+      const sunken = getComputedStyle(probe).color;
+      const handle = getComputedStyle(sheet, "::before").backgroundColor;
+      expect(handle).not.toBe(getComputedStyle(sheet).backgroundColor);
+      if (theme === "light") expect(handle).toBe(sunken);
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
 });
 
 test("the menu switches just above 480 px and puts the panel above a low trigger", async () => {
@@ -182,6 +205,172 @@ test("rows arriving stay on the opening side until the menu reopens or changes m
   } finally {
     await page.viewport(1280, 900);
   }
+});
+
+describe("a panel taller than the room on either side of its trigger", () => {
+  const group = (count: number) =>
+    `<div data-sheet-group>${Array.from(
+      { length: count },
+      (_, index) => `<wt-menu-row action label="Action ${index + 1}"></wt-menu-row>`,
+    ).join("")}</div>`;
+
+  afterEach(() => page.viewport(1280, 900));
+
+  test("is drawn whole, moved over its trigger to the screen's bottom margin", async () => {
+    await page.viewport(1280, 800);
+    const { popup, trigger } = await menuSheet(
+      group(9),
+      'style="position: fixed; top: 308px; right: 30px" align="end"',
+    );
+    const panel = popup.querySelector('[part="sheet"]')!;
+    const rows = popup.querySelector('[part="rows"]')!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    const box = panel.getBoundingClientRect();
+    const button = trigger.getBoundingClientRect();
+    expect(box.height).toBeGreaterThan(button.top - 16);
+    expect(box.height).toBeGreaterThan(800 - button.bottom - 16);
+    expect(rows.scrollHeight).toBe(rows.clientHeight);
+    expect(box.bottom).toBeCloseTo(792, 0);
+    expect(box.top).toBeLessThan(button.top);
+    expect(box.right).toBeCloseTo(button.right, 0);
+  });
+
+  test("is drawn whole from the screen's top margin when there is more room above", async () => {
+    await page.viewport(1280, 800);
+    const { popup, trigger } = await menuSheet(
+      group(9),
+      'style="position: fixed; top: 448px; left: 30px"',
+    );
+    const panel = popup.querySelector('[part="sheet"]')!;
+    const rows = popup.querySelector('[part="rows"]')!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    const box = panel.getBoundingClientRect();
+    expect(rows.scrollHeight).toBe(rows.clientHeight);
+    expect(box.top).toBeCloseTo(8, 0);
+    expect(box.bottom).toBeGreaterThan(trigger.getBoundingClientRect().bottom);
+  });
+
+  test("rows arriving after it opened move it over its trigger once they fit neither side", async () => {
+    await page.viewport(1280, 800);
+    const { el, popup, trigger } = await menuSheet(
+      "",
+      'style="position: fixed; top: 349px; right: 30px" align="end"',
+    );
+    const panel = popup.querySelector('[part="sheet"]')!;
+    const rows = popup.querySelector<HTMLElement>('[part="rows"]')!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    expect(panel.getBoundingClientRect().bottom).toBeCloseTo(
+      trigger.getBoundingClientRect().top - 8,
+      0,
+    );
+    el.insertAdjacentHTML("beforeend", group(9));
+    await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(panel.getBoundingClientRect().top).toBeLessThan(trigger.getBoundingClientRect().top);
+  });
+
+  test("rows arriving after it opened above move it below its trigger when they fit only there", async () => {
+    await page.viewport(1280, 800);
+    const { el, popup, trigger } = await menuSheet(
+      "",
+      'style="position: fixed; top: 173px; right: 30px" align="end"',
+    );
+    const panel = popup.querySelector('[part="sheet"]')!;
+    const rows = popup.querySelector<HTMLElement>('[part="rows"]')!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    const button = trigger.getBoundingClientRect();
+    expect(panel.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
+    el.insertAdjacentHTML("beforeend", group(4));
+    await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(button.bottom + 8, 0);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(panel.getBoundingClientRect().height).toBeGreaterThan(button.top - 16);
+  });
+
+  /** A ⋮ low on a 1280 × 800 till whose rows its page adds once it reports itself open, as the
+   * till's sent dish does. */
+  async function lateRows(count: number) {
+    await page.viewport(1280, 800);
+    const el = (await mount(
+      '<wt-row-actions label="Dish" bottom-sheet sheet-variant="menu" align="end" style="position: fixed; top: 349px; right: 30px"></wt-row-actions>',
+    )) as WtRowActions;
+    el.addEventListener("wt-row-actions-toggle", (event) => {
+      const { open } = (event as CustomEvent<{ open: boolean }>).detail;
+      if (open && el.childElementCount === 0)
+        queueMicrotask(() => el.insertAdjacentHTML("beforeend", group(count)));
+    });
+    const trigger = el.shadowRoot!.querySelector("button")!;
+    const panel = el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+    return { el, trigger, panel };
+  }
+
+  test("rows its page adds as it opens: the panel is first shown where it ends up", async () => {
+    const { trigger, panel } = await lateRows(9);
+    const recording = recordFrames(() => panel);
+    await userEvent.click(trigger);
+    await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    await frames(3);
+    expectShownOnlyAt(recording.stop(), panel.getBoundingClientRect());
+  });
+
+  test("rows replaced by fewer while it is open, as a step does, keep its top edge on every frame", async () => {
+    const { el, trigger, panel } = await lateRows(9);
+    await userEvent.click(trigger);
+    await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    await frames(2);
+    const before = panel.getBoundingClientRect();
+    expect(before.top).toBeLessThan(trigger.getBoundingClientRect().top);
+    const recording = recordFrames(() => panel);
+    el.replaceChildren();
+    el.insertAdjacentHTML("beforeend", group(4));
+    await expect.poll(() => panel.getBoundingClientRect().height).toBeLessThan(before.height - 100);
+    await frames(3);
+    const tops = recording
+      .stop()
+      .filter((frame) => frame.shown)
+      .map((frame) => Math.round(frame.top));
+    expect(new Set(tops)).toEqual(new Set([Math.round(before.top)]));
+    expect(panel.getBoundingClientRect().top).toBeCloseTo(before.top, 0);
+  });
+
+  test("over its trigger, rows outgrowing the window keep it over the trigger, filling the window", async () => {
+    const { el, trigger, panel } = await lateRows(9);
+    await userEvent.click(trigger);
+    await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    await frames(2);
+    el.insertAdjacentHTML("beforeend", group(20));
+    const rows = panel.querySelector<HTMLElement>('[part="rows"]')!;
+    await expect.poll(() => rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+    await frames(3);
+    const box = panel.getBoundingClientRect();
+    expect([Math.round(box.top), Math.round(box.bottom)]).toEqual([8, 792]);
+  });
+
+  test("a tap on its ⋮ while the ⋮ shows keyboard focus never rings the panel it opens", async () => {
+    const { el, trigger, panel } = await lateRows(4);
+    trigger.focus();
+    await userEvent.keyboard("{Shift}");
+    expect(trigger.matches(":focus-visible")).toBe(true);
+    await userEvent.click(trigger);
+    await expect.poll(() => el.querySelectorAll("wt-menu-row")).toHaveLength(4);
+    await frames(2);
+    expect(panel.matches(":focus")).toBe(true);
+    expect(getComputedStyle(panel).outlineStyle).toBe("none");
+  });
+
+  test("taller than the window, opens on the side with more room and scrolls", async () => {
+    await page.viewport(1280, 800);
+    const { popup, trigger } = await menuSheet(
+      group(20),
+      'style="position: fixed; top: 308px; left: 30px"',
+    );
+    const panel = popup.querySelector('[part="sheet"]')!;
+    const rows = popup.querySelector('[part="rows"]')!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    const box = panel.getBoundingClientRect();
+    expect(box.top).toBeCloseTo(trigger.getBoundingClientRect().bottom + 8, 0);
+    expect(box.bottom).toBeCloseTo(792, 0);
+    expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+  });
 });
 
 test.each(["display", "visibility"])(

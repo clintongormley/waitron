@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtRowActions } from "@waitron/ui";
+import type { WtDishFacts, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { DraftStore } from "../state/draft-sync.js";
@@ -42,6 +42,25 @@ function bill(status: PartyBill["status"]): PartyBill {
 }
 const q = (el: TillTableOrderScreen, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector)!;
+const panelOf = (el: TillTableOrderScreen) =>
+  el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
+/** In the sent rows, where the open row's More sheet is drawn. */
+const s = (el: TillTableOrderScreen, selector: string) =>
+  panelOf(el).shadowRoot!.querySelector<HTMLElement>(selector)!;
+const sheetOf = (el: TillTableOrderScreen) =>
+  s(el, "li[data-open] [data-sent-more]") as WtRowActions;
+const sheetIsOpen = (el: TillTableOrderScreen) =>
+  sheetOf(el)?.shadowRoot!.querySelector("[popover]")!.matches(":popover-open") === true;
+const sheetActions = (el: TillTableOrderScreen) =>
+  panelOf(el).shadowRoot!.querySelectorAll("li[data-open] [data-sent-more] [data-sent-action]");
+/** Closes the open row's More sheet, as a tap on the dimmed page does, and waits for its toggle. */
+async function closeSheet(el: TillTableOrderScreen) {
+  sheetOf(el).hide();
+  await new Promise((resolve) => setTimeout(resolve));
+  await el.updateComplete;
+  await panelOf(el).updateComplete;
+  expect(sheetIsOpen(el)).toBe(false);
+}
 function capture(el: TillTableOrderScreen, type: string) {
   const events: CustomEvent[] = [];
   el.addEventListener(type, (event) => events.push(event as CustomEvent));
@@ -57,14 +76,16 @@ async function openLine(kind: "held" | "served", over: Partial<TillTableOrderScr
     ? openSentDetails(panel, "l-flan")
     : openSentDetails(panel, "l-croq", "served"));
   await el.updateComplete;
+  await panel.updateComplete;
   return el;
 }
+/** The open row's More sheet, holding the dish's actions, is open. */
 async function openMore(el: TillTableOrderScreen) {
-  const more = q(el, "[data-sent-line-dialog] wt-row-actions") as WtRowActions;
+  const more = sheetOf(el);
   expect(more).not.toBeNull();
   await more.updateComplete;
-  await userEvent.click(more.shadowRoot!.querySelector<HTMLButtonElement>("button")!);
-  expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+  expect(sheetIsOpen(el)).toBe(true);
+  expect(sheetActions(el).length).toBeGreaterThan(0);
   return more;
 }
 
@@ -77,12 +98,13 @@ it("fires one paid held dish through its native More menu", async () => {
   });
   const events = capture(el, "fire-held-line");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-fire]"));
+  await userEvent.click(s(el, "[data-sent-line-fire]"));
   await el.updateComplete;
   expect(events.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
     [{ lineId: "l-flan" }, true, true],
   ]);
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+  expect(sheetIsOpen(el)).toBe(false);
 });
 
 it.each([
@@ -100,7 +122,7 @@ it.each([
   const el = await openLine("held");
   const events = capture(el, "fire-held-line");
   await openMore(el);
-  const fire = q(el, "[data-sent-line-fire]");
+  const fire = s(el, "[data-sent-line-fire]");
   expect(fire).not.toBeNull();
   if (change === "busy" || change === "groupCommandBusy") el[change] = true;
   if (change === "api") el.api = {} as TillTableOrderScreen["api"];
@@ -135,7 +157,7 @@ it("Not served is usable through the native More menu with the exact partial qua
   const el = await openLine("served", { bills: [bill("open")] });
   const events = capture(el, "unserve-lines");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-unserve]"));
+  await userEvent.click(s(el, "[data-sent-line-unserve]"));
   await el.updateComplete;
   expect(q(el, "[data-serve-count]").textContent!.trim()).toBe("2");
   await userEvent.click(q(el, "[data-serve-dec]"));
@@ -152,11 +174,11 @@ it.each(["placed", "settled"] as const)(
     const el = await openLine("served", { bills: [bill("open")] });
     const events = capture(el, "unserve-lines");
     await openMore(el);
-    const unMake = q(el, "[data-sent-line-unserve]");
+    const unMake = s(el, "[data-sent-line-unserve]");
     el.bills = [bill(status)];
     unMake.click();
     await el.updateComplete;
-    expect(q(el, "[data-sent-line-unserve]")).toBeNull();
+    expect(s(el, "[data-sent-line-unserve]")).toBeNull();
     expect(q(el, "[data-serve-dialog]").hasAttribute("open")).toBe(false);
     expect(events).toEqual([]);
   },
@@ -166,7 +188,7 @@ it("Not served cannot confirm a quantity after its bill is paid", async () => {
   const el = await openLine("served", { bills: [bill("open")] });
   const events = capture(el, "unserve-lines");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-unserve]"));
+  await userEvent.click(s(el, "[data-sent-line-unserve]"));
   await el.updateComplete;
   const confirm = q(el, "[data-serve-confirm]");
   el.bills = [bill("settled")];
@@ -204,7 +226,7 @@ function heldLine(over: Partial<TabLine> = {}): TabLine {
 it("offers no Recall for a sent dish", async () => {
   const el = await openLine("held", { lines: [heldLine()], bills: [bill("open")] });
   await openMore(el);
-  expect(q(el, "[data-sent-line-recall]")).toBeNull();
+  expect(s(el, "[data-sent-line-recall]")).toBeNull();
 });
 
 it.each([
@@ -233,12 +255,12 @@ it.each([
       draftStore: store,
     });
     await openMore(el);
-    expect(q(el, "[data-sent-line-recall]")).toBeNull();
-    expect(q(el, "[data-sent-line-fire]")!.checkVisibility()).toBe(true);
+    expect(s(el, "[data-sent-line-recall]")).toBeNull();
+    expect(s(el, "[data-sent-line-fire]")!.checkVisibility()).toBe(true);
   },
 );
 
-it("station move from More carries the sent row's original bill, dish and station", async () => {
+it("station move from More carries the sent row's original bill, dish and station, holding the sheet until the app settles", async () => {
   const orders = structuredClone(current());
   orders.groups[2]!.rows[0]!.kitchen!.stationId = "cold";
   orders.groups[2]!.rows[0]!.kitchen!.movable = true;
@@ -249,12 +271,32 @@ it("station move from More carries the sent row's original bill, dish and statio
   });
   const events = capture(el, "move-station");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-station]"));
+  await userEvent.click(s(el, "[data-sent-line-station]"));
   await el.updateComplete;
   expect(events.map((event) => event.detail)).toEqual([
-    { workingOrderId: "wo-4", lineId: "l-flan", name: "Flan", stationId: "cold" },
+    {
+      workingOrderId: "wo-4",
+      lineId: "l-flan",
+      name: "Flan",
+      stationId: "cold",
+      asked: expect.any(Function),
+      settled: expect.any(Function),
+    },
   ]);
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+  expect(sheetIsOpen(el)).toBe(true);
+  const station = () => s(el, "li[data-open] [data-sent-line-station]") as HTMLButtonElement;
+  expect(station().disabled).toBe(true);
+  expect(station().getAttribute("aria-busy")).toBe("true");
+  const detail = events[0]!.detail as { asked: () => boolean; settled: (opened: boolean) => void };
+  expect(detail.asked()).toBe(true);
+  detail.settled(false);
+  await el.updateComplete;
+  expect(sheetIsOpen(el)).toBe(true);
+  expect(station().disabled).toBe(false);
+  expect(station().hasAttribute("aria-busy")).toBe(false);
+  await closeSheet(el);
+  expect(detail.asked()).toBe(false);
 });
 
 it.each(["owner", "paid", "unmovable", "started", "row-unmovable"] as const)(
@@ -271,7 +313,7 @@ it.each(["owner", "paid", "unmovable", "started", "row-unmovable"] as const)(
     });
     const events = capture(el, "move-station");
     await openMore(el);
-    const move = q(el, "[data-sent-line-station]");
+    const move = s(el, "[data-sent-line-station]");
     expect(move).not.toBeNull();
     if (change === "owner") store.ownershipLocked = true;
     if (change === "paid") el.bills = [bill("settled")];
@@ -302,9 +344,9 @@ it.each(["open", "placed", "settled"] as const)(
     const cancellations = capture(el, "cancel-item");
     const adjustments = capture(el, "adjust");
     await openMore(el);
-    const cancel = q(el, "[data-sent-line-void]");
+    const cancel = s(el, "[data-sent-line-void]");
     expect(cancel).not.toBeNull();
-    expect(cancel.textContent).toBe("Cancel…");
+    expect(cancel.querySelector("wt-menu-row")!.getAttribute("label")).toBe("Cancel…");
     await userEvent.click(cancel);
     await el.updateComplete;
     expect(cancellations.map((event) => [event.detail, event.bubbles, event.composed])).toEqual([
@@ -312,6 +354,7 @@ it.each(["open", "placed", "settled"] as const)(
     ]);
     expect(adjustments).toEqual([]);
     expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+    expect(sheetIsOpen(el)).toBe(false);
   },
 );
 
@@ -319,7 +362,7 @@ it("Cancel on an actually served dish still opens consent for its original paren
   const el = await openLine("served", { bills: [bill("open")] });
   const cancellations = capture(el, "cancel-item");
   await openMore(el);
-  const cancel = q(el, "[data-sent-line-void]");
+  const cancel = s(el, "[data-sent-line-void]");
   expect(cancel).not.toBeNull();
   await userEvent.click(cancel);
   expect(cancellations.map((event) => event.detail)).toEqual([{ lineId: "l-croq" }]);
@@ -345,9 +388,10 @@ it("offers Cancel… on a paid bill's unserved slice only", async () => {
     return { currentOrders: orders, bills: [bill("settled")], draftStore: store };
   };
   const served = await openLine("served", paid(true));
-  expect(q(served, "[data-sent-line-dialog] wt-row-actions")).toBeNull();
-  expect(q(served, "[data-sent-line-dialog]").hasAttribute("open")).toBe(true);
-  expect(q(served, "[data-sent-line-void]")).toBeNull();
+  expect(sheetActions(served)).toHaveLength(0);
+  expect(sheetIsOpen(served)).toBe(true);
+  expect(s(served, "[data-sent-facts]")!.checkVisibility()).toBe(true);
+  expect(s(served, "[data-sent-line-void]")).toBeNull();
   cleanupWidgets();
 
   const { el } = await mount({ ...paid(), groups, now });
@@ -359,7 +403,7 @@ it("offers Cancel… on a paid bill's unserved slice only", async () => {
   await el.updateComplete;
   const cancellations = capture(el, "cancel-item");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-void]"));
+  await userEvent.click(s(el, "[data-sent-line-void]"));
   expect(cancellations.map((event) => event.detail)).toEqual([{ lineId: "l-croq" }]);
 });
 
@@ -372,9 +416,9 @@ it.each(["row", "bills"] as const)(
       currentOrders: orders,
       bills: [bill(source === "bills" ? "settled" : "open")],
     });
-    expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(true);
-    expect(q(el, "[data-sent-line-dialog] wt-row-actions")).toBeNull();
-    expect(q(el, "[data-sent-line-void]")).toBeNull();
+    expect(sheetIsOpen(el)).toBe(true);
+    expect(sheetActions(el)).toHaveLength(0);
+    expect(s(el, "[data-sent-line-void]")).toBeNull();
   },
 );
 
@@ -396,11 +440,9 @@ it.each(["owner", "loading", "sending", "abandoned", "row-abandoned", "cancelled
       bills: [bill(blocked === "abandoned" ? "abandoned" : "open")],
       draftStore: store,
     });
-    const more = q(el, "[data-sent-line-dialog] wt-row-actions");
-    if (more !== null) await openMore(el);
-    expect(q(el, "[data-sent-line-void]")).toBeNull();
-    expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(true);
-    expect(q(el, "[data-sent-line-amount]").textContent).toContain("€");
+    expect(s(el, "[data-sent-line-void]")).toBeNull();
+    expect(sheetIsOpen(el)).toBe(true);
+    expect((s(el, "[data-sent-facts]") as WtDishFacts).price).toContain("€");
   },
 );
 
@@ -425,7 +467,7 @@ it.each([
   const el = await openLine("held", { draftStore: store, bills: [bill("open")] });
   const cancellations = capture(el, "cancel-item");
   await openMore(el);
-  const cancel = q(el, "[data-sent-line-void]");
+  const cancel = s(el, "[data-sent-line-void]");
   expect(cancel).not.toBeNull();
   if (change === "owner") store.ownershipLocked = true;
   if (change === "sending") store.sending = true;
@@ -437,10 +479,7 @@ it.each([
   if (change === "bill") el.orderId = "other";
   if (change === "serviceVisit") el.serviceVisit++;
   if (change === "unread") el.currentOrdersUnread = true;
-  if (change === "closed") {
-    await userEvent.click(q(el, "[data-sent-line-close]"));
-    await el.updateComplete;
-  }
+  if (change === "closed") await closeSheet(el);
   if (change === "row-abandoned" || change === "cancelled" || change === "gone") {
     const orders = structuredClone(current());
     if (change === "row-abandoned") orders.groups[2]!.rows[0]!.billStatus = "abandoned";
@@ -465,14 +504,14 @@ it.each(["owner", "loading"] as const)("paid Cancel still refuses the %s lock", 
   });
   const events = capture(el, "cancel-item");
   await openMore(el);
-  const cancel = q(el, "[data-sent-line-void]");
+  const cancel = s(el, "[data-sent-line-void]");
   expect(cancel).not.toBeNull();
   if (lock === "owner") store.ownershipLocked = true;
   else store.lockEdits();
   cancel.click();
   await el.updateComplete;
   expect(events).toEqual([]);
-  expect(q(el, "[data-sent-line-void]")).toBeNull();
+  expect(s(el, "[data-sent-line-void]")).toBeNull();
 });
 
 it("Cancel also respects a plain order store's reload lock", async () => {
@@ -480,31 +519,31 @@ it("Cancel also respects a plain order store's reload lock", async () => {
   const el = await openLine("held", { draftStore: store });
   const events = capture(el, "cancel-item");
   await openMore(el);
-  const cancel = q(el, "[data-sent-line-void]");
+  const cancel = s(el, "[data-sent-line-void]");
   expect(cancel).not.toBeNull();
   store.lockEdits();
   cancel.click();
   await el.updateComplete;
   expect(events).toEqual([]);
-  expect(q(el, "[data-sent-line-void]")).toBeNull();
+  expect(s(el, "[data-sent-line-void]")).toBeNull();
 });
 
 it("a previous Cancel cannot consume a reopened dish window", async () => {
   const el = await openLine("held");
   const events = capture(el, "cancel-item");
   await openMore(el);
-  const previous = q(el, "[data-sent-line-void]");
-  await userEvent.click(q(el, "[data-sent-line-close]"));
-  await el.updateComplete;
+  const previous = s(el, "[data-sent-line-void]");
+  await closeSheet(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await openSentDetails(panel, "l-flan");
   await el.updateComplete;
+  await panel.updateComplete;
   previous.click();
   await el.updateComplete;
   expect(events).toEqual([]);
-  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(true);
+  expect(sheetIsOpen(el)).toBe(true);
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-void]"));
+  await userEvent.click(s(el, "[data-sent-line-void]"));
   expect(events.map((event) => event.detail)).toEqual([{ lineId: "l-flan" }]);
 });
 
@@ -519,7 +558,7 @@ it("Sent Discount opens one combined adjustment for the parent and its priced ex
   });
   const events = capture(el, "adjust");
   await openMore(el);
-  const comp = q(el, "[data-sent-line-comp]");
+  const comp = s(el, "[data-sent-line-comp]");
   expect(comp).not.toBeNull();
   await userEvent.click(comp);
   await el.updateComplete;
@@ -540,6 +579,7 @@ it("Sent Discount opens one combined adjustment for the parent and its priced ex
     ]),
   ).toEqual([["comp", "l-flan", "6.00", [["cream", "2.00", null]], true, true]]);
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+  expect(sheetIsOpen(el)).toBe(false);
 });
 it.each(["paid", "owner", "missing-line"] as const)(
   "Sent Discount is absent when %s prevents a financial edit",
@@ -555,7 +595,7 @@ it.each(["paid", "owner", "missing-line"] as const)(
       bills: [bill(refusal === "paid" ? "settled" : "open")],
     });
     await openMore(el);
-    expect(q(el, "[data-sent-line-comp]")).toBeNull();
+    expect(s(el, "[data-sent-line-comp]")).toBeNull();
   },
 );
 it.each([
@@ -577,7 +617,7 @@ it.each([
   });
   const events = capture(el, "adjust");
   await openMore(el);
-  const comp = q(el, "[data-sent-line-comp]");
+  const comp = s(el, "[data-sent-line-comp]");
   expect(comp).not.toBeNull();
   if (change === "bill") el.bills = [bill("settled")];
   if (change === "row") {
@@ -590,7 +630,7 @@ it.each([
   if (change === "api") el.api = {} as TillTableOrderScreen["api"];
   if (change === "party") el.party = { ...switcherParty, id: "other" };
   if (change === "serviceVisit") el.serviceVisit++;
-  if (change === "window") await userEvent.click(q(el, "[data-sent-line-close]"));
+  if (change === "window") await closeSheet(el);
   if (change === "gone") el.lines = [];
   comp.click();
   await el.updateComplete;
@@ -601,7 +641,7 @@ it("a retained Discount prices the latest dish and new extras before Lit paints 
   const el = await openLine("held", { lines: [heldLine()], bills: [bill("open")] });
   const events = capture(el, "adjust");
   await openMore(el);
-  const comp = q(el, "[data-sent-line-comp]");
+  const comp = s(el, "[data-sent-line-comp]");
   expect(comp).not.toBeNull();
   el.lines = [
     heldLine({ unitPriceGross: "3.00" }),
@@ -656,9 +696,9 @@ async function openCancelledCharged(
 it("a dish cancelled with its charge kept offers Discount for it and its priced extras", async () => {
   const el = await openCancelledCharged();
   const events = capture(el, "adjust");
-  expect(q(el, "[data-sent-line-dialog]").textContent).toContain("Cancelled, charged");
+  expect(s(el, "[data-sent-facts]").textContent).toContain("Cancelled, charged");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-comp]"));
+  await userEvent.click(s(el, "[data-sent-line-comp]"));
   await el.updateComplete;
   expect(
     events.map((e) => [
@@ -669,6 +709,7 @@ it("a dish cancelled with its charge kept offers Discount for it and its priced 
     ]),
   ).toEqual([["comp", "l-croq", "9.00", [["salsa", "1.00"]]]]);
   expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(false);
+  expect(sheetIsOpen(el)).toBe(false);
 });
 
 it("a dish cancelled with its charge kept offers no other action than Discount", async () => {
@@ -680,11 +721,14 @@ it("a dish cancelled with its charge kept offers no other action than Discount",
     "[data-sent-line-unserve]",
     "[data-sent-line-void]",
     "[data-sent-line-serve]",
+    "[data-sent-line-change]",
     "[data-sent-change]",
     "[data-sent-change-fields]",
-  ])
+  ]) {
     expect(q(el, action), action).toBeNull();
-  expect(q(el, "[data-sent-line-comp]")).not.toBeNull();
+    expect(s(el, action), action).toBeNull();
+  }
+  expect(s(el, "[data-sent-line-comp]")).not.toBeNull();
 });
 
 it.each(["settled", "owner", "loading", "sending"] as const)(
@@ -695,8 +739,8 @@ it.each(["settled", "owner", "loading", "sending"] as const)(
     if (refusal === "loading") store.lockEdits();
     if (refusal === "sending") store.sending = true;
     const el = await openCancelledCharged(store, refusal === "settled" ? "settled" : "open");
-    expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(true);
-    expect(q(el, "[data-sent-line-dialog] wt-row-actions")).toBeNull();
+    expect(sheetIsOpen(el)).toBe(true);
+    expect(sheetActions(el)).toHaveLength(0);
   },
 );
 
@@ -708,9 +752,9 @@ it.each([
   async (cancelled, start) => {
     const el = await openCancelledCharged(undefined, "open", { cancelled });
     const events = capture(el, "adjust");
-    expect(q(el, "[data-sent-line-dialog]").textContent).toContain("Cancelled, charged");
+    expect(s(el, "[data-sent-facts]").textContent).toContain("Cancelled, charged");
     await openMore(el);
-    await userEvent.click(q(el, "[data-sent-line-comp]"));
+    await userEvent.click(s(el, "[data-sent-line-comp]"));
     await el.updateComplete;
     expect(
       events.map((e) => [
@@ -724,8 +768,7 @@ it.each([
 
 it("Discount from the live portions of a part-cancelled dish starts at the whole dish", async () => {
   const el = await openCancelledCharged(undefined, "open", { cancelled: "1.000" });
-  await userEvent.click(q(el, "[data-sent-line-close]"));
-  await el.updateComplete;
+  await closeSheet(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   const rows = panel.shadowRoot!.querySelectorAll<HTMLElement>('[data-sent-row="l-croq"]');
   expect(rows).toHaveLength(2);
@@ -733,10 +776,11 @@ it("Discount from the live portions of a part-cancelled dish starts at the whole
   expect([...rows]).toContain(live);
   await openSentDetails(panel, "l-croq", "fired");
   await el.updateComplete;
-  expect(q(el, "[data-sent-line-dialog]").textContent).not.toContain("Cancelled, charged");
+  await panel.updateComplete;
+  expect(s(el, "[data-sent-facts]").textContent).not.toContain("Cancelled, charged");
   const events = capture(el, "adjust");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-comp]"));
+  await userEvent.click(s(el, "[data-sent-line-comp]"));
   await el.updateComplete;
   expect(events.map((e) => [e.detail.target.quantity, e.detail.target.startCount])).toEqual([
     ["4", undefined],
@@ -748,15 +792,15 @@ it("a cancelled dish with nothing left to take off offers no Discount", async ()
     dishPrice: "0.00",
     salsaPrice: "0.00",
   });
-  expect(q(el, "[data-sent-line-dialog]").hasAttribute("open")).toBe(true);
-  expect(q(el, "[data-sent-line-dialog] wt-row-actions")).toBeNull();
+  expect(sheetIsOpen(el)).toBe(true);
+  expect(sheetActions(el)).toHaveLength(0);
 });
 
 it("a cancelled dish given away whose extra still costs offers Discount for the extra", async () => {
   const el = await openCancelledCharged(undefined, "open", { dishPrice: "0.00" });
   const events = capture(el, "adjust");
   await openMore(el);
-  await userEvent.click(q(el, "[data-sent-line-comp]"));
+  await userEvent.click(s(el, "[data-sent-line-comp]"));
   await el.updateComplete;
   expect(
     events.map((e) => [
@@ -772,6 +816,6 @@ it("a sent dish already given away in full offers no Discount, while its other a
     bills: [bill("open")],
   });
   await openMore(el);
-  expect(q(el, "[data-sent-line-fire]")).not.toBeNull();
-  expect(q(el, "[data-sent-line-comp]")).toBeNull();
+  expect(s(el, "[data-sent-line-fire]")).not.toBeNull();
+  expect(s(el, "[data-sent-line-comp]")).toBeNull();
 });

@@ -10,7 +10,7 @@ import {
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import {
   openSentDish,
-  openSentMore,
+  sentAction,
   sentPanelFor,
 } from "./till-table-order-screen.sent.test-helpers.js";
 import { storedDish } from "./till-table-order-screen.sent-fallback.test-helpers.js";
@@ -54,10 +54,8 @@ it.each(["held", "fired"] as const)(
     await closePartyMenu(el);
     const shown = panel.shadowRoot!.querySelector<HTMLElement>(`[data-${state}-line="dish"]`)!;
     expect(shown.textContent).toContain("Recorded dish");
-    expect(shown.contains(await sentDetailsButton(panel, "dish", state))).toBe(true);
-    // Close the More menu sheet that showed Dish details, which covers the list while open.
-    await userEvent.keyboard("{Escape}");
-    await panel.updateComplete;
+    const trigger = await sentDetailsButton(panel, "dish", state);
+    expect(shown.contains((trigger.getRootNode() as ShadowRoot).host)).toBe(true);
     const commands: CustomEvent[] = [];
     el.addEventListener(state === "held" ? "fire-group" : "serve-lines", (event) =>
       commands.push(event as CustomEvent),
@@ -162,8 +160,7 @@ it.each(["fired", "served"] as const)(
     expect(el.shadowRoot!.querySelector("[data-comp-line], [data-discount-line]")).toBeNull();
     await closePartyMenu(el);
     await openSentDish(el, line.id, kind);
-    await openSentMore(el);
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-sent-line-comp]")!);
+    await userEvent.click(sentAction(el, "comp")!);
     await el.updateComplete;
     expect(
       commands.map((event) => ({

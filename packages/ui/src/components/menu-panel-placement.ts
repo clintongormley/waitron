@@ -1,0 +1,163 @@
+/** Reads whether a menu sheet drawn in `layer` is a wide panel: the window is wider than the
+ * `--wt-menu-sheet-panel-breakpoint` token. */
+export function menuPanelWide(layer: Element): boolean {
+  return (
+    innerWidth >
+    parseFloat(getComputedStyle(layer).getPropertyValue("--wt-menu-sheet-panel-breakpoint"))
+  );
+}
+
+/** Above or below the trigger; over it against the window's top or bottom margin; or holding an
+ * edge kept from before. */
+export type MenuPanelSide = "above" | "below" | "top" | "bottom" | "kept-top" | "kept-bottom";
+
+/** Where a wide panel was placed: its side, and its edges in the window. */
+export interface MenuPanelPlace {
+  side: MenuPanelSide;
+  top: number;
+  bottom: number;
+}
+
+/** What a placement continues: the same panel's last place, or another panel's on the same
+ * control, as a step that replaces it. */
+export interface MenuPanelFrom {
+  place: MenuPanelPlace;
+  same: boolean;
+}
+
+/** Places a wide menu panel inside its full-window `layer` beside `trigger`: lined up
+ * with the trigger's `align` edge, kept inside the layer's padding and a `--wt-space-2` gap, and as
+ * tall as `measure()` reads once its width is set.
+ *
+ * Fresh, it goes above the trigger if it fits there, else below it if it fits there; fitting
+ * neither side but the window, over the trigger against the margin on the side with more room, so it
+ * shows whole; taller than the window, on the side with more room, its height capped to that side's.
+ *
+ * Continuing `from` its own last place, it stays above or below the trigger while it fits there,
+ * and otherwise keeps its top edge (its bottom edge if it was holding that) while it fits the window
+ * from there, and grown taller than the window it fills the window. Continuing from another panel
+ * on the same control, it keeps that panel's top edge, or its bottom edge when that panel was above
+ * the trigger, else the other edge, while it fits the window from there. Otherwise it is placed
+ * fresh.
+ *
+ * A trigger that is not drawn leaves the panel to its stylesheet, and returns nothing. */
+export function placeMenuPanel(
+  layer: HTMLElement,
+  panel: HTMLElement,
+  trigger: Element,
+  align: "start" | "end",
+  measure: () => number,
+  from?: MenuPanelFrom,
+): MenuPanelPlace | undefined {
+  const { style } = panel;
+  const box = trigger.getBoundingClientRect();
+  if (box.width === 0 || box.height === 0 || getComputedStyle(trigger).visibility === "hidden") {
+    panel.removeAttribute("style");
+    return undefined;
+  }
+  const frame = layer.getBoundingClientRect();
+  const padding = getComputedStyle(layer);
+  const gap = parseFloat(padding.getPropertyValue("--wt-space-2"));
+  const start = Math.max(gap, parseFloat(padding.paddingLeft));
+  const end = frame.width - Math.max(gap, parseFloat(padding.paddingRight));
+  style.maxInlineSize = `${Math.max(0, end - start)}px`;
+  const width = panel.offsetWidth;
+  const left = align === "end" ? box.right - frame.left - width : box.left - frame.left;
+  style.position = "absolute";
+  style.left = `${Math.max(start, Math.min(left, end - width))}px`;
+
+  const top = box.top - frame.top - gap;
+  const bottom = box.bottom - frame.top + gap;
+  const height = measure();
+  const first = parseFloat(padding.paddingTop) + gap;
+  const last = frame.height - parseFloat(padding.paddingBottom) - gap;
+  const above = Math.max(0, top - first);
+  const below = Math.max(0, last - bottom);
+  const fits = height <= last - first;
+  const fresh: MenuPanelSide =
+    height <= above
+      ? "above"
+      : height <= below
+        ? "below"
+        : above >= below
+          ? fits
+            ? "top"
+            : "above"
+          : fits
+            ? "bottom"
+            : "below";
+
+  // Each edge as a distance from the layer's top.
+  let edge: { top: number } | { bottom: number } | undefined;
+  let side: MenuPanelSide = fresh;
+  const keep = (kept: "top" | "bottom", at: number): boolean => {
+    const y = at - frame.top;
+    if (kept === "top" ? y < first || y + height > last : y > last || y - height < first)
+      return false;
+    edge = kept === "top" ? { top: y } : { bottom: y };
+    side = kept === "top" ? "kept-top" : "kept-bottom";
+    return true;
+  };
+  if (from !== undefined) {
+    const { place, same } = from;
+    if (same && (place.side === "above" || place.side === "below")) {
+      if (!fits || height <= (place.side === "above" ? above : below)) side = place.side;
+    } else {
+      const order: ("top" | "bottom")[] =
+        place.side === "above" || place.side === "kept-bottom"
+          ? ["bottom", "top"]
+          : ["top", "bottom"];
+      const kept = (same ? order.slice(0, 1) : order).some((each) => keep(each, place[each]));
+      if (!kept && !fits && same) side = "top";
+    }
+  }
+
+  // Away from the trigger's sides, capped only by the window: rows that grow past the margin
+  // resize the panel, and its size watcher has it placed again.
+  const cap = side === "above" ? above : side === "below" ? below : last - first;
+  const drawn = Math.min(height, cap);
+  // Held by its top wherever it can be, so rows that shrink leave its top edge where it is.
+  edge ??=
+    side === "above"
+      ? { bottom: top }
+      : side === "below"
+        ? { top: bottom }
+        : side === "top"
+          ? { top: first }
+          : { top: last - drawn };
+  style.top = "top" in edge ? `${edge.top}px` : "auto";
+  style.bottom = "bottom" in edge ? `${frame.height - edge.bottom}px` : "auto";
+  style.maxHeight = `${cap}px`;
+  const topAt = "top" in edge ? edge.top : edge.bottom - drawn;
+  return { side, top: frame.top + topAt, bottom: frame.top + topAt + drawn };
+}
+
+interface PlacedBeside {
+  owner: Element;
+  place: MenuPanelPlace;
+  open: () => boolean;
+}
+
+const lastPlaced = new WeakMap<Element, PlacedBeside>();
+
+/** Records where `owner` last placed its wide panel against `control`, and whether it is open. */
+export function rememberMenuPanel(
+  control: Element,
+  owner: Element,
+  place: MenuPanelPlace,
+  open: () => boolean,
+): void {
+  lastPlaced.set(control, { owner, place, open });
+}
+
+/** Where another panel than `owner`'s was last placed against `control`; with `open`, only while
+ * that panel is still open. */
+export function menuPanelBeside(
+  control: Element,
+  owner: Element,
+  open: boolean,
+): MenuPanelPlace | undefined {
+  const placed = lastPlaced.get(control);
+  if (placed === undefined || placed.owner === owner || (open && !placed.open())) return undefined;
+  return placed.place;
+}

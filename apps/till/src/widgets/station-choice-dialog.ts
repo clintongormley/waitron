@@ -37,6 +37,12 @@ export function moveRefusalKey(code: string, wholeOrder: boolean): StringKey | u
   return Object.hasOwn(table, code) ? table[code] : undefined;
 }
 
+/** The move's words for a refusal: its own sentence where it has one, else the code's. */
+export function moveRefusalText(code: string, wholeOrder: boolean, stationName: string): string {
+  const key = moveRefusalKey(code, wholeOrder);
+  return key === undefined ? codeMessage(code) : sentDishRefusalText({ key, stationName });
+}
+
 const NO_STATION = "__station_choice_none__";
 
 @customElement("till-station-choice-dialog")
@@ -166,10 +172,9 @@ export class TillStationChoiceDialog extends LitElement {
 
   #refusal(): string {
     const code = this.refusal!;
-    const key = this.mode === "move" ? moveRefusalKey(code, this.wholeOrder) : undefined;
-    return key === undefined
-      ? codeMessage(code)
-      : sentDishRefusalText({ key, stationName: this.stationName });
+    return this.mode === "move"
+      ? moveRefusalText(code, this.wholeOrder, this.stationName)
+      : codeMessage(code);
   }
 
   override render() {

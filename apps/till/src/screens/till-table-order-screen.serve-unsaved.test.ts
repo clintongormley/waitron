@@ -3,7 +3,7 @@ import { userEvent } from "vitest/browser";
 import { resized } from "./till-table-order-screen.test-helpers.js";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
-import type { WtDialog, WtRowActions } from "@waitron/ui";
+import type { WtDialog } from "@waitron/ui";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -16,7 +16,7 @@ import {
   groups,
   now,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
-import { sentDetailsButton } from "../../test/open-sent-row.js";
+import { openSentDetails } from "../../test/open-sent-row.js";
 
 class ServeLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
@@ -49,39 +49,31 @@ function unload() {
   window.dispatchEvent(event);
   return event.defaultPrevented;
 }
-async function mount(undo = false) {
+async function mount() {
   const { el: app } = await mountWidget<ServeLeaveApp>("serve-leave-test-app", {});
   const screen = app.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
   await screen.updateComplete;
   screen.style.width = "1280px";
   await resized(screen);
-  await openServing(screen, undo);
+  await openServing(screen);
   const dialog = screen.shadowRoot!.querySelector<WtDialog>("[data-serve-dialog]")!;
   await dialog.updateComplete;
   return { app, screen, dialog };
 }
-async function openServing(screen: TillTableOrderScreen, undo = false) {
+/** Opens the how-many choice of Undo served from the dish's ⋮ sheet. */
+async function openServing(screen: TillTableOrderScreen) {
   const panel = screen.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await panel.updateComplete;
-  // A part-served dish is one row, marked fired, and its window holds Serve and Not served.
-  const info = await sentDetailsButton(panel, "dish", "fired");
-  expect(info.checkVisibility(), "Sent dish information is visible").toBe(true);
-  await userEvent.click(info);
+  // A part-served dish is one row, marked fired, and its ⋮ sheet holds Undo served.
+  await openSentDetails(panel, "dish", "fired");
   await screen.updateComplete;
-  if (undo) {
-    const more = screen.shadowRoot!.querySelector<WtRowActions>(
-      "[data-sent-line-dialog] wt-row-actions",
-    )!;
-    await more.updateComplete;
-    await userEvent.click(more.shadowRoot!.querySelector<HTMLButtonElement>("button")!);
-  }
-  const action = screen.shadowRoot!.querySelector<HTMLElement>(
-    `[data-sent-line-${undo ? "unserve" : "serve"}]`,
-  )!;
-  expect(action.checkVisibility(), "Sent serving action is visible").toBe(true);
+  const action = unserveIn(panel);
+  expect(action.checkVisibility(), "Undo served is visible").toBe(true);
   await userEvent.click(action);
   await screen.updateComplete;
 }
+const unserveIn = (panel: TillSentOrders) =>
+  panel.shadowRoot!.querySelector<HTMLElement>("li[data-open] [data-sent-line-unserve]")!;
 async function click(screen: TillTableOrderScreen, selector: string) {
   screen.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
   await screen.updateComplete;
@@ -95,32 +87,30 @@ async function question(app: ServeLeaveApp) {
   await q.shadowRoot!.querySelector("wt-modal")!.updateComplete;
   return q;
 }
-for (const undo of [false, true]) {
-  for (const route of ["Back", "Escape"]) {
-    it(`${undo ? "undo" : "serve"} ${route} keeps the count until local Discard without issuing a command`, async () => {
-      const { app, screen, dialog } = await mount(undo);
-      await click(screen, "[data-serve-dec]");
-      if (route === "Back") await click(screen, "[data-serve-dismiss]");
-      else await userEvent.keyboard("{Escape}");
-      const q = await question(app);
-      expect(q.open).toBe(true);
-      expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
-      expect(count(screen)).toBe("1");
-      expect(app.commands).toEqual([]);
-      q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
-      await expect.poll(() => q.open).toBe(false);
-      expect(count(screen)).toBe("1");
-      expect(unload()).toBe(true);
-      await click(screen, "[data-serve-dismiss]");
-      await question(app);
-      q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-      await expect.poll(() => dialog.open).toBe(false);
-      expect(app.commands).toEqual([]);
-      expect(unload()).toBe(false);
-      await openServing(screen, undo);
-      expect(count(screen)).toBe("2");
-    });
-  }
+for (const route of ["Back", "Escape"]) {
+  it(`undo ${route} keeps the count until local Discard without issuing a command`, async () => {
+    const { app, screen, dialog } = await mount();
+    await click(screen, "[data-serve-dec]");
+    if (route === "Back") await click(screen, "[data-serve-dismiss]");
+    else await userEvent.keyboard("{Escape}");
+    const q = await question(app);
+    expect(q.open).toBe(true);
+    expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+    expect(count(screen)).toBe("1");
+    expect(app.commands).toEqual([]);
+    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
+    await expect.poll(() => q.open).toBe(false);
+    expect(count(screen)).toBe("1");
+    expect(unload()).toBe(true);
+    await click(screen, "[data-serve-dismiss]");
+    await question(app);
+    q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+    await expect.poll(() => dialog.open).toBe(false);
+    expect(app.commands).toEqual([]);
+    expect(unload()).toBe(false);
+    await openServing(screen);
+    expect(count(screen)).toBe("2");
+  });
 }
 it("clean and reverted counts close without a question", async () => {
   const { app, screen, dialog } = await mount();
@@ -247,21 +237,25 @@ it("a clean asynchronous Back cannot dismiss a replacement serving choice", asyn
     await answer;
     return outcome;
   });
+  const panel = screen.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   const close = vi.spyOn(dialog, "requestClose");
   screen.shadowRoot!.querySelector<HTMLElement>("[data-serve-dismiss]")!.click();
   expect(close).toHaveBeenCalledExactlyOnceWith("navigation");
-  const panel = screen.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   panel.dispatchEvent(
     new CustomEvent("sent-line-info", {
-      detail: { lineId: "dish", workingOrderId: "wo-4", kind: "fired" },
+      detail: {
+        lineId: "dish",
+        workingOrderId: "wo-4",
+        kind: "fired",
+        servedLineIds: ["dish"],
+      },
       bubbles: true,
       composed: true,
     }),
   );
   await screen.updateComplete;
-  const info = screen.shadowRoot!.querySelector<WtDialog>("[data-sent-line-dialog]")!;
-  await info.updateComplete;
-  await userEvent.click(info.querySelector<HTMLElement>("[data-sent-line-serve]")!);
+  await panel.updateComplete;
+  unserveIn(panel).click();
   release();
   expect(await close.mock.results[0]!.value).toBe(false);
   await screen.updateComplete;

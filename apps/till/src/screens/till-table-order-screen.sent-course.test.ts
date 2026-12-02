@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import { setLocale } from "../i18n/t.js";
-import { en, es } from "../i18n/strings.js";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import {
   current,
@@ -12,7 +12,7 @@ import {
   row,
 } from "./till-table-order-screen.current-orders.test-helpers.js";
 import { storedDish, storedExtra } from "./till-table-order-screen.sent-fallback.test-helpers.js";
-import { openSentDish } from "./till-table-order-screen.sent.test-helpers.js";
+import { openSentDish, sentAction } from "./till-table-order-screen.sent.test-helpers.js";
 import { flan, mount } from "./till-table-order-screen.test-helpers.js";
 import { openPartyMenu, partyBill } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 
@@ -60,7 +60,7 @@ function dishLine(kind: "held" | "fired" | "served"): TabLine {
 
 describe("course information after sending", () => {
   it.each(["held", "fired", "served"] as const)(
-    "keeps a %s dish's course readable without editing it",
+    "offers no way to edit a %s dish's course from its ⋮ sheet",
     async (kind) => {
       const state = kind === "held" ? "held" : "fired";
       const { el } = await mount({
@@ -85,7 +85,13 @@ describe("course information after sending", () => {
         }),
       });
       const dialog = await openSentDish(el, "dish", kind);
-      expect(dialog.querySelector("[data-sent-course]")?.textContent?.trim()).toBe("Dessert $& $'");
+      const change = sentAction(el, "change");
+      expect(change !== null, "Change… is offered").toBe(kind !== "served");
+      if (change !== null) {
+        await userEvent.click(change);
+        await el.updateComplete;
+        await dialog.updateComplete;
+      }
       const picker = dialog.querySelector<TillModifierPicker>("till-modifier-picker");
       expect(picker !== null, "the dish's fields are offered").toBe(kind !== "served");
       await picker?.updateComplete;
@@ -93,66 +99,6 @@ describe("course information after sending", () => {
       expect(picker?.shadowRoot!.querySelector('wt-combobox[name="course"]') ?? null).toBeNull();
     },
   );
-
-  it.each(["service", "bill"] as const)(
-    "keeps a retired course from the %s read when active courses are gone",
-    async (source) => {
-      const { el } = await mount({
-        courses: [],
-        lines: source === "bill" ? [{ ...storedDish, courseId: course.id, course }] : [],
-        groups: [orderGroup("group", 1, "held")],
-        currentOrders: current({
-          retainedCourses: source === "service" ? [course] : [],
-          reminder: null,
-          ungrouped: [],
-          groups: [
-            currentGroup("group", 1, "held", [
-              row(storedDish.id, "Recorded dish", "2.000", {
-                courseId: course.id,
-                released: false,
-              }),
-            ]),
-          ],
-        }),
-      });
-      const dialog = await openSentDish(el, storedDish.id, "held");
-      expect(dialog.querySelector("[data-sent-course]")?.textContent?.trim()).toBe("Dessert $& $'");
-    },
-  );
-
-  it("uses the current service row's course identity when the bill read is older", async () => {
-    const { el } = await mount({
-      courses: [course],
-      lines: [
-        { ...storedDish, courseId: "old", course: { ...course, id: "old", name: "Older course" } },
-      ],
-      groups: [],
-      currentOrders: current({
-        groups: [],
-        reminder: null,
-        ungrouped: [row(storedDish.id, "Recorded dish", "2.000", { courseId: "retired" })],
-      }),
-    });
-    const dialog = await openSentDish(el, storedDish.id);
-    expect(dialog.querySelector("[data-sent-course]")?.textContent?.trim()).toBe("retired");
-    expect(dialog.textContent).not.toContain("Older course");
-  });
-
-  it.each(["en", "es"] as const)("shows the localized no-course label in %s", async (locale) => {
-    setLocale(locale);
-    const { el } = await mount({
-      courses: [course],
-      currentOrders: current({
-        groups: [],
-        reminder: null,
-        ungrouped: [row("dish", "Recorded dish", "1.000")],
-      }),
-    });
-    const dialog = await openSentDish(el, "dish");
-    expect(dialog.querySelector("[data-sent-course]")?.textContent?.trim()).toBe(
-      (locale === "es" ? es : en)["table.course_none"],
-    );
-  });
 
   it("keeps course information in the read-only fallback, with no separate course on extras", async () => {
     const { el } = await mount({
@@ -167,19 +113,6 @@ describe("course information after sending", () => {
     expect(fallback.querySelector("[data-sent-course]")?.textContent?.trim()).toBe("Dessert $& $'");
     expect(fallback.querySelectorAll("[data-sent-course]")).toHaveLength(1);
     expect(fallback.querySelector("wt-combobox")).toBeNull();
-  });
-
-  it("omits course information when there is no course configuration or retained label", async () => {
-    const { el } = await mount({
-      courses: [],
-      currentOrders: current({
-        groups: [],
-        reminder: null,
-        ungrouped: [row("dish", "Recorded dish", "1.000")],
-      }),
-    });
-    const dialog = await openSentDish(el, "dish");
-    expect(dialog.querySelector("[data-sent-course]")).toBeNull();
   });
 });
 

@@ -26,27 +26,27 @@ export async function openSentDish(
   return dialog;
 }
 
-export async function openSentMore(screen: TillTableOrderScreen): Promise<WtRowActions> {
-  const menu = screen.shadowRoot!.querySelector<WtRowActions>(
-    "[data-sent-line-dialog] wt-row-actions",
-  )!;
-  await menu.updateComplete;
-  await userEvent.click(menu.shadowRoot!.querySelector<HTMLButtonElement>("button")!);
-  return menu;
+/** The open ⋮ sheet's `action` choice (`[data-sent-line-<action>]`), or null when it is not offered. */
+export function sentAction(screen: TillTableOrderScreen, action: string): HTMLElement | null {
+  return screen
+    .shadowRoot!.querySelector("till-sent-orders")!
+    .shadowRoot!.querySelector<HTMLElement>(`li[data-open] [data-sent-line-${action}]`);
 }
 
-export async function chooseSentServing(
-  screen: TillTableOrderScreen,
-  lineId: string,
-  undo = false,
-) {
-  await openSentDish(screen, lineId, undo ? "served" : "fired");
-  if (undo) await openSentMore(screen);
-  await userEvent.click(
-    screen.shadowRoot!.querySelector<HTMLElement>(
-      `[data-sent-line-${undo ? "unserve" : "serve"}]`,
-    )!,
-  );
+/** Opens `lineId`'s served row's ⋮ sheet and taps its Undo served. */
+export async function chooseUndoServed(screen: TillTableOrderScreen, lineId: string) {
+  await openSentDish(screen, lineId, "served");
+  await userEvent.click(sentAction(screen, "unserve")!);
+  await screen.updateComplete;
+}
+
+/** Closes the open row's ⋮ sheet, as a tap on the dimmed page does. */
+export async function closeSentSheet(screen: TillTableOrderScreen) {
+  const more = screen
+    .shadowRoot!.querySelector("till-sent-orders")!
+    .shadowRoot!.querySelector<WtRowActions>("li[data-open] [data-sent-more]")!;
+  more.hide();
+  await new Promise((resolve) => setTimeout(resolve));
   await screen.updateComplete;
 }
 
