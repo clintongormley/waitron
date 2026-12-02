@@ -1104,7 +1104,13 @@ when you serve seated guests, and the pickup zone from **Counter** when you hand
 Drag a zone by its handle in **Departments and zones** to change the order you see on the till.
 
 When editing a zone, choose **Inherit** for any service setting you want it to follow from
-its department. The outlined button shows the department's choice.
+its department. The outlined button shows the department's choice. For pickup, choose
+**Counter service** or inherit it to set when customers pay and whether to print a numbered
+collection ticket.
+
+To change when the floor flags a table with no order or no activity, open the department's
+**Tables** tab. Set reminders for [held courses](kitchen-service.md#request-cooking) in
+**Courses** and for [late dishes](kitchen-service.md#service-lifetime) in **Prep stations**.
 
 ## Show a zone as a map or a list {#floor-view}
 

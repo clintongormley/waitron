@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { OpeningHoursApi } from "./opening-hours-client.js";
+import { clickServiceChoice } from "../testing/service-settings-fixture.js";
 import {
   cleanupZoneEditors,
   mountZoneEditor,
@@ -32,23 +33,108 @@ it("shows no season sentence, hours link or floor-plan link, and reads neither",
   expect(paths.filter((path) => path.includes("/floor-plan"))).toEqual([]);
   expect(hours).not.toHaveBeenCalled();
 });
-it.each([1280, 390])("Save's right edge lines up with the last field's at %i px", async (width) => {
-  const old = [window.innerWidth, window.innerHeight];
-  try {
-    await page.viewport(width, 900);
-    expect(window.innerWidth).toBe(width);
-    const { el } = await mountZoneEditor();
-    const fields = await zoneFields(el);
-    const choices = fields.shadowRoot!.querySelectorAll("wt-segmented-control");
-    const last = choices[choices.length - 1]!;
-    await last.updateComplete;
-    await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
-    const save = zoneSave(el).getBoundingClientRect().right;
-    expect(Math.abs(save - last.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
-  } finally {
-    await page.viewport(old[0]!, old[1]!);
-  }
+it.each([1280, 390])(
+  "Save stays below the form at %i px when Pay before sending appears",
+  async (width) => {
+    const old = [window.innerWidth, window.innerHeight];
+    try {
+      await page.viewport(width, 900);
+      expect(window.innerWidth).toBe(width);
+      const { el } = await mountZoneEditor();
+      const fields = await zoneFields(el);
+      const choices = fields.shadowRoot!.querySelectorAll("wt-segmented-control");
+      const last = choices[choices.length - 1]!;
+      await last.updateComplete;
+      await new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r())));
+      const save = zoneSave(el).getBoundingClientRect().right;
+      expect(Math.abs(save - last.getBoundingClientRect().right)).toBeLessThanOrEqual(1);
+      const top = zoneSave(el).getBoundingClientRect().top;
+      await clickServiceChoice(choices[0]!, "table");
+      await el.updateComplete;
+      expect(el.shadowRoot!.querySelector("wt-switch[name=tablePayFirst]")).not.toBeNull();
+      expect(zoneSave(el).getBoundingClientRect().top).toBeCloseTo(top, 0);
+    } finally {
+      await page.viewport(old[0]!, old[1]!);
+    }
+  },
+);
+it("keeps the counter choices through a table-service save and follows the department when Inherit is chosen", async () => {
+  const { el, writes } = await mountZoneEditor();
+  const fields = await zoneFields(el);
+  const control = (name: string) =>
+    fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      `[name=${name}]`,
+    );
+  const counterNames = () =>
+    [...fields.shadowRoot!.querySelectorAll('[name="paidWhen"], [name="collectionNumber"]')].map(
+      (field) => field.getAttribute("name"),
+    );
+  const model = structuredClone(el.model);
+  model.salePolicies.zones[0]!.paidWhen = "ticket_then_pay";
+  model.salePolicies.zones[0]!.collectionNumber = "numbered";
+  el.model = model;
+  await el.updateComplete;
+  expect(counterNames()).toEqual(["paidWhen", "collectionNumber"]);
+  await clickServiceChoice(control("orderStart")!, "");
+  expect(counterNames()).toEqual([]);
+  await clickServiceChoice(control("orderStart")!, "counter");
+  expect(control("paidWhen")!.value).toBe("ticket_then_pay");
+  expect(control("collectionNumber")!.value).toBe("numbered");
+  const refreshed = structuredClone(model);
+  refreshed.salePolicies.departments[0]!.orderStart = "counter";
+  el.model = refreshed;
+  await el.updateComplete;
+  await clickServiceChoice(control("orderStart")!, "");
+  expect(counterNames()).toEqual(["paidWhen", "collectionNumber"]);
+  await clickServiceChoice(control("paidWhen")!, "prepay");
+  await clickServiceChoice(control("collectionNumber")!, "none");
+  await clickServiceChoice(control("orderStart")!, "table");
+  expect(counterNames()).toEqual([]);
+  zoneSave(el).click();
+  await expect
+    .poll(() => writes)
+    .toEqual([
+      [
+        "/management-api/venue-service/zones/z1/settings",
+        "PUT",
+        {
+          name: "Terrace",
+          orderStart: "table",
+          paidWhen: "ticket_then_pay",
+          collectionNumber: "numbered",
+        },
+      ],
+    ]);
 });
+it.each(["zone selection", "department refresh"])(
+  "returns Save to quiet when %s hides the only edited counter choice",
+  async (change) => {
+    const { el, app } = await mountZoneEditor();
+    const model = structuredClone(el.model);
+    model.salePolicies.zones[0]!.orderStart = change === "zone selection" ? "table" : null;
+    model.salePolicies.departments[0]!.orderStart = "counter";
+    el.model = model;
+    await el.updateComplete;
+    const root = (await zoneFields(el)).shadowRoot!;
+    const start =
+      root.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>("[name=orderStart]")!;
+    if (change === "zone selection") await clickServiceChoice(start, "counter");
+    const paid =
+      root.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>("[name=paidWhen]")!;
+    await clickServiceChoice(paid, "ticket_then_pay");
+    expect(zoneSave(el).disabled).toBe(false);
+    if (change === "zone selection") await clickServiceChoice(start, "table");
+    else {
+      const refreshed = structuredClone(model);
+      refreshed.salePolicies.departments[0]!.orderStart = "table";
+      el.model = refreshed;
+      await el.updateComplete;
+    }
+    expect(root.querySelector("[name=paidWhen]")).toBeNull();
+    expect(zoneSave(el).disabled).toBe(true);
+    expect(app.leave.coordinator.isDirty()).toBe(false);
+  },
+);
 it("leaves room above and below the Zone editor on a tall desktop", async () => {
   const oldWidth = window.innerWidth;
   const oldHeight = window.innerHeight;
@@ -189,6 +275,9 @@ it("puts the counter service refusal beside Order start so it can be corrected",
 });
 it("an explicit value equal to the department remains explicit and choosing inheritance submits null", async () => {
   const { el, writes } = await mountZoneEditor();
+  const model = structuredClone(el.model);
+  model.salePolicies.zones[2]!.orderStart = "counter";
+  el.model = model;
   el.zoneId = "z3";
   await el.updateComplete;
   const fields = await zoneFields(el);
@@ -209,7 +298,7 @@ it("an explicit value equal to the department remains explicit and choosing inhe
       "PUT",
       {
         name: "Same",
-        orderStart: "table",
+        orderStart: "counter",
         paidWhen: null,
         collectionNumber: "none",
       },

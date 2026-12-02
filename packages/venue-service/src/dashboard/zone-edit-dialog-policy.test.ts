@@ -30,9 +30,11 @@ afterEach(() => {
   el?.remove();
   setLocale("en");
 });
-async function mount(zone = "z2") {
+async function mount(zone = "z2", departmentOrderStart: "table" | "counter" = "table") {
   el = document.createElement("zone-edit-dialog");
-  el.model = structuredClone(zonesModel);
+  const model = structuredClone(zonesModel);
+  model.salePolicies.departments[0]!.orderStart = departmentOrderStart;
+  el.model = model;
   el.zoneId = zone;
   applyTokens(el);
   document.body.append(el);
@@ -91,7 +93,7 @@ async function change(value: Partial<import("./service-settings-fields.js").Serv
   await el.updateComplete;
 }
 it("shows the inherited row values, clears to null and saves the service settings once", async () => {
-  await mount("z3");
+  await mount("z3", "counter");
   const writes: unknown[] = [];
   el.api = settingsApi((async (path, method, body) => {
     writes.push({ path, method, body });
@@ -116,7 +118,7 @@ it("shows the inherited row values, clears to null and saves the service setting
     combos.map((control) =>
       control.shadowRoot!.querySelector("[data-followed]")?.textContent?.trim(),
     ),
-  ).toEqual(["Table service", "Paid before preparation", "Don't print"]);
+  ).toEqual(["Counter service", "Paid before preparation", "Don't print"]);
   expect(button("save-editor").disabled).toBe(false);
   expect(button("save-editor").variant).toBe("primary");
   button("save-editor").click();
@@ -158,7 +160,7 @@ it("keeps a table-only switch out of a save that changes the draft to counter se
 });
 
 it("renders inherited Print from a refreshed department", async () => {
-  await mount();
+  await mount("z2", "counter");
   el.model!.salePolicies.departments[0]!.collectionNumber = "numbered";
   el.model = structuredClone(el.model!);
   await el.updateComplete;
@@ -183,7 +185,7 @@ it("a deleted zone is absent and has no Enable action", async () => {
   expect(el.shadowRoot!.querySelector("[data-test=enable-zone]")).toBeNull();
 });
 it("marks a field refusal, keeps retry available and shows a bottom message", async () => {
-  await mount();
+  await mount("z1");
   el.api = settingsApi((async () => {
     throw { code: "management.request_invalid", params: { field: "paidWhen" } };
   }) as DashboardRequest);
@@ -200,21 +202,21 @@ it("marks a field refusal, keeps retry available and shows a bottom message", as
   expect(fields().errors.paidWhen).toBeUndefined();
 });
 it("keeps a draft over a live refresh, but a pristine editor takes new values", async () => {
-  await mount();
-  el.model!.salePolicies.zones[1]!.paidWhen = "ticket_then_pay";
+  await mount("z1");
+  el.model!.salePolicies.zones[0]!.paidWhen = "ticket_then_pay";
   el.model = structuredClone(el.model!);
   await el.updateComplete;
   expect(fields().value.paidWhen).toBe("ticket_then_pay");
   expect(button("save-editor").disabled).toBe(true);
   await change({ paidWhen: "prepay" });
-  el.model!.salePolicies.zones[1]!.paidWhen = null;
+  el.model!.salePolicies.zones[0]!.paidWhen = null;
   el.model = structuredClone(el.model!);
   await el.updateComplete;
   expect(fields().value.paidWhen).toBe("prepay");
   expect(button("save-editor").disabled).toBe(false);
 });
 it("a refused setting focuses its native control", async () => {
-  await mount();
+  await mount("z1");
   el.api = settingsApi((async () => {
     throw { code: "management.request_invalid", params: { field: "paidWhen" } };
   }) as DashboardRequest);
@@ -275,17 +277,17 @@ it("an unshown field refusal stays at the bottom instead of marking a service fi
 });
 
 it.each([
-  ["orderStart", "counter", "paidWhen", "ticket_then_pay"],
+  ["orderStart", "", "paidWhen", "ticket_then_pay"],
   ["paidWhen", "ticket_then_pay", "collectionNumber", "numbered"],
   ["collectionNumber", "numbered", "paidWhen", "ticket_then_pay"],
 ] as const)(
   "a refused %s survives a different service edit until its own value changes",
   async (refused, corrected, other, value) => {
-    await mount();
+    await mount("z2", "counter");
     el.api = settingsApi((async () => {
       throw { code: "management.request_invalid", params: { field: refused } };
     }) as DashboardRequest);
-    await change({ orderStart: "table" });
+    await change({ orderStart: "counter" });
     button("save-editor").click();
     const message = "This value was not accepted. Change it and save again.";
     await expect.poll(() => fields().errors[refused]).toBe(message);
@@ -323,7 +325,7 @@ it.each([
 ] as const)(
   "native %s edits during Save remain dirty against the submitted zone snapshot",
   async (kind, submitted, newer) => {
-    await mount("z3");
+    await mount("z3", kind === "orderStart" ? "table" : "counter");
     el.model = {
       ...el.model!,
       salePolicies: {
@@ -449,7 +451,7 @@ it.each([
 ] as const)(
   "a refused zone %s clears back to inheritance without another write",
   async (name, changed) => {
-    await mount("z3");
+    await mount("z3", "counter");
     el.model = { ...el.model!, salePolicies: { ...el.model!.salePolicies, zones: [] } };
     await el.updateComplete;
     const writes: unknown[] = [];

@@ -19,6 +19,7 @@ import { t } from "./strings.js";
 import { format } from "./hours-view.js";
 import { effectiveOrderStart } from "../zone-order-start.js";
 import { counterZoneRefusal, refusalOf } from "./refusal.js";
+import { formFooterStyles } from "./form-footer-styles.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -34,7 +35,8 @@ const equal = (a: ZoneEditInput, b: ZoneEditInput) =>
   a.collectionNumber === b.collectionNumber &&
   a.tablePayFirst === b.tablePayFirst;
 type Field = keyof ZoneEditInput;
-const policyFields = ["orderStart", "paidWhen", "collectionNumber"] as const;
+const counterFields = ["paidWhen", "collectionNumber"] as const;
+const policyFields = ["orderStart", ...counterFields] as const;
 export const zoneSettingFields = [
   { name: "name", labelKey: "venue.zone_name" },
   { name: "orderStart", labelKey: "venue.order_start" },
@@ -58,11 +60,14 @@ export function zoneIsEditable(
 export class ZoneEditDialog extends LitElement {
   static override styles = [
     baseStyles,
+    formFooterStyles,
     css`
       .form {
         display: grid;
         gap: var(--wt-space-4);
         min-width: 0;
+      }
+      .form {
         max-inline-size: var(--wt-field-max-width);
       }
       .hint {
@@ -114,6 +119,12 @@ export class ZoneEditDialog extends LitElement {
   private get zone() {
     return this.model?.zones.find(
       (row) => row.id === this.zoneId && zoneIsEditable(this.model, row),
+    );
+  }
+
+  private departmentPolicy(departmentId: string) {
+    return this.model.salePolicies.departments.find(
+      (policy) => policy.departmentId === departmentId,
     );
   }
 
@@ -180,6 +191,17 @@ export class ZoneEditDialog extends LitElement {
       this.draft = copy(source);
       this.scope.commit(source);
     }
+    if (
+      effectiveOrderStart(
+        this.draft!.orderStart,
+        this.departmentPolicy(row.departmentId)?.orderStart,
+      ) === "table"
+    )
+      for (const field of counterFields) {
+        const saved = this.baseline![field];
+        if (this.draft![field] !== saved || this.refused[field] !== undefined)
+          this.changed(field, saved);
+      }
   }
   private current(id: string, generation: object) {
     return this.isConnected && this.zone?.id === id && this.generation === generation;
@@ -290,9 +312,7 @@ export class ZoneEditDialog extends LitElement {
     if (!zone || !this.draft) return nothing;
     const generation = this.generation,
       current = () => this.current(zone.id, generation);
-    const department = this.model.salePolicies.departments.find(
-      (policy) => policy.departmentId === zone.departmentId,
-    );
+    const department = this.departmentPolicy(zone.departmentId);
     const follows: ServiceSettingsValue = {
       orderStart: department?.orderStart ?? "counter",
       paidWhen: department?.paidWhen ?? "prepay",
@@ -378,31 +398,32 @@ export class ZoneEditDialog extends LitElement {
                 </div>`
               : nothing
           }
-          <wt-form-actions
-            .error=${bottomMessage(this.failure, Object.keys(errors).length ? t("venue.fix_fields") : "")}
-          >
-            <wt-button
-              slot="cancel"
-              variant="secondary"
-              ?disabled=${this.busy || this.refreshing}
-              @click=${() => {
-                if (current())
-                  void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
-              }}
-              >${t("venue.cancel")}</wt-button
-            >
-            <wt-button
-              data-test="save-editor"
-              .loading=${this.busy}
-              variant=${this.refreshing ? "secondary" : action.variant}
-              ?disabled=${this.busy || this.refreshing || action.unchanged || (this.feedback.attempted && Object.keys(this.errors).length > 0)}
-              @click=${() => {
-                if (current()) void this.save();
-              }}
-              >${t("venue.save")}</wt-button
-            >
-          </wt-form-actions>
         </div>
+        <wt-form-actions
+          slot="footer"
+          .error=${bottomMessage(this.failure, Object.keys(errors).length ? t("venue.fix_fields") : "")}
+        >
+          <wt-button
+            slot="cancel"
+            variant="secondary"
+            ?disabled=${this.busy || this.refreshing}
+            @click=${() => {
+              if (current())
+                void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel");
+            }}
+            >${t("venue.cancel")}</wt-button
+          >
+          <wt-button
+            data-test="save-editor"
+            .loading=${this.busy}
+            variant=${this.refreshing ? "secondary" : action.variant}
+            ?disabled=${this.busy || this.refreshing || action.unchanged || (this.feedback.attempted && Object.keys(this.errors).length > 0)}
+            @click=${() => {
+              if (current()) void this.save();
+            }}
+            >${t("venue.save")}</wt-button
+          >
+        </wt-form-actions>
       </wt-modal>`,
     );
   }

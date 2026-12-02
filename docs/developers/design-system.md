@@ -832,7 +832,7 @@ standard modal is wider, so its body holds a form at the form width beside a cla
 (`formMessageStyles`, so both the message a dialog shows in its footer and the one a
 `wt-form-actions` placed in the body shows above its buttons). `--wt-field-max-width` is `none` at
 the theme root. It narrows nothing else: a table, a preview, a `wt-disclosure`, a screen's own
-paragraphs (unless the screen applies the width to them, below) and the footer's buttons keep the modal's full width. A screen does not set its own
+paragraphs (unless the screen applies the width to them, below). By default the footer's buttons keep the modal's full width. A screen does not set its own
 form width; it chooses the modal's size.
 
 The seven field elements' label, hint and error are inside the element, so the cap holds them too.
@@ -853,8 +853,9 @@ A screen whose own layout
 makes a row of fields grow to fill the modal reads it on that row, so a button beside a field stays
 beside it: the Printers screen's `.field-row` does, for the known-address row's address, port and
 Connect. The calibration wizard's answers row, "Print width test" row and results row read it too,
-so the button ends where the answers end; the zone editor's `.form` reads it too, so Save ends where its fields
-end. The station editor (`station-editor.ts`) applies it to its minutes row, its notes and its
+so the button ends where the answers end. The zone editor's `.form` and the zone and department
+editors' shared `formFooterStyles` read it to match the footer to the modal form width. The station
+editor (`station-editor.ts`) applies it to its minutes row, its notes and its
 printers read-out, so they end where its fields end. Guards: the form-width
 cases in `packages/ui/src/components/wt-modal.test.ts` (`wt-input`, `wt-textarea`, `wt-combobox`,
 `wt-price-input`, `wt-number-stepper` and `wt-switch`, and the message at 1280px; each field and the
@@ -866,8 +867,8 @@ content and the footer row at full width; each field at the body's width at 390p
 reasons screen's two role `wt-combobox`es and the department Rename dialog's `wt-input` and
 field error); the station editor's case "at %ipx (printers managed: %s) the minutes, notes and
 read-out end where the fields end" in `packages/venue-service/src/dashboard/station-editor.test.ts`;
-and the zone editor's Save-edge cases at 1280 and 390px in
-`packages/venue-service/src/dashboard/zone-edit-dialog.test.ts`. A new field primitive that does not read
+and the Save alignment cases at 1280 and 390px in the zone editor's `zone-edit-dialog.test.ts` and
+the dashboard's `dashboard-app.receipt-tab.test.ts`. A new field primitive that does not read
 `--wt-field-max-width` is seen by none of them, and neither is a new screen-styled native control.
 
 `--wt-cell-name-max-width` is the shared sizing value for name content. Its 140px default is wider

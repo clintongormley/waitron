@@ -1091,7 +1091,8 @@ export class DepartmentSettings extends LitElement {
           <section aria-label=${t("venue.floor_warnings")}>
             <h3>${t("venue.floor_warnings")}</h3>
             <p class="hint">
-              ${t("venue.floor_warnings_hint")} <a href="/courses">${t("venue.courses_link")}</a>.
+              ${t("venue.floor_warnings_hint")} <a href="/courses">${t("venue.courses_link")}</a>;
+              ${t("venue.late_dishes_hint")} <a href="/prep-stations">${t("nav.prep_stations")}</a>.
             </p>
             ${this.warningTiming("noOrderWarnMinutes", disabled)}
             ${this.warningTiming("quietWarnMinutes", disabled)}

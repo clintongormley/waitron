@@ -148,6 +148,56 @@ async function showDepartmentTab(app: Parameters<typeof departmentForm>[0], key:
   );
   await expect.poll(() => form.tab).toBe(key);
 }
+
+it.each([1280, 390])(
+  "lines up the department Save button with the fields on every tab at %ipx",
+  async (width) => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    await page.viewport(width, 900);
+    try {
+      expect(innerWidth).toBe(width);
+      const { app, editor, modal } = await mountReceiptTab({
+        departments: [
+          { id: "bar", name: "Bar" },
+          { id: "cafe", name: "Cafe" },
+        ],
+        zones: [
+          {
+            id: "bar-tables",
+            name: "Bar tables",
+            departmentId: "bar",
+            departmentName: "Bar",
+            serviceMode: "table_tab",
+          },
+        ],
+      });
+      const fieldSelectors = {
+        details: "[name=name]",
+        service: "[slot=service]",
+        tables: "[name=noOrderWarnMinutes]",
+        receipt: "[name=email]",
+        transfers: "[name=receivingProfileId]",
+      };
+      const offsets: Record<string, number> = {};
+      for (const [tab, selector] of Object.entries(fieldSelectors)) {
+        await showDepartmentTab(app, tab);
+        const root = tab === "receipt" ? receiptRoot(editor) : departmentForm(app)!.shadowRoot!;
+        const field = () => deep(root, selector);
+        const save = () =>
+          modal.querySelector(`[data-test=${tab === "receipt" ? "save-receipt" : "save-editor"}]`);
+        await expect.poll(() => field()?.getBoundingClientRect().width ?? 0).toBeGreaterThan(0);
+        await expect.poll(() => save()?.getBoundingClientRect().width ?? 0).toBeGreaterThan(0);
+        offsets[tab] = Math.round(
+          save()!.getBoundingClientRect().right - field()!.getBoundingClientRect().right,
+        );
+      }
+      expect(offsets).toEqual({ details: 0, service: 0, tables: 0, receipt: 0, transfers: 0 });
+    } finally {
+      await page.viewport(viewport.width, viewport.height);
+    }
+  },
+);
+
 const emailRefusal = () =>
   new Response(
     JSON.stringify({
