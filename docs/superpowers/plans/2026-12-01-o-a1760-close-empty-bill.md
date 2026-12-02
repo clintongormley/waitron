@@ -64,7 +64,7 @@ in from the bill's ⋮, and any way at all for an empty bill beside other bills,
   moves the party revision on, sets `status: "abandoned"`, and calls
   `withdrawPendingDepartmentTransfers` and `bumpRevision` as merge does
   (`bill-actions.ts:205-210`). It answers `{ state: "bill_closed" }`.
-- **The route never finishes the table** (plan read, 1 Dec): when the bill is the party's last one,
+- **Superseded 2 Dec by the owner's decision (see "As built"): the till never runs Finish table here.** **The route never finishes the table** (plan read, 1 Dec): when the bill is the party's last one,
   the till calls the existing Finish table route instead (below), so the table finishes exactly as
   Finish table does, with its floor catch-up, repeat-request record, unserved-dishes check and
   attendance (`till-table-routes.ts:273-347`, `finish-party-service.ts:98-150`).
@@ -88,7 +88,7 @@ in from the bill's ⋮, and any way at all for an empty bill beside other bills,
 - The screen is at 7,249 of its 7,250-line cap (`scripts/product-file-size-limits.json:34`), so
   `#compBill` (`:2792-2810`) moves to `table-bill-controls.ts` first, making room. No cap is raised.
 - `FloorApi.closeBill` in `apps/till/src/api/floor-api.ts`. The handler in `till-app.ts` (122
-  lines of room) follows `#onMergeBills` (`:18556`). **Last bill:** when no other bill of the
+  lines of room) follows `#onMergeBills` (`:18556`). **Superseded 2 Dec by the owner's decision (see "As built"): the till never runs Finish table here.** **Last bill:** when no other bill of the
   party still owes (each is `abandoned` or paid; Finish table's own test, `billOwes`,
   `party-close.ts:187-195`), the row runs `#onFinishTable` (the existing route and its
   `#onTableClosed`) instead of `closeBill`. So with bill 1 paid and bill 2 emptied, the table
@@ -126,8 +126,7 @@ Server, `apps/server/src/bill-close.test.ts`, on `provisionAdjustmentVenue`:
 1. A bill of two emptied by Remove → 200 `bill_closed`, bill `abandoned`, party open, other bill
    untouched, and `sales`/`verifactu_records`/`invoice_series` unchanged. Fails with no route (404),
    or if closing files anything.
-2. The party's only bill → `bill_closed`, bill `abandoned`; nothing filed (the till sends this
-   case to Finish table, test 9; the route itself stays a plain close).
+2. The party's only bill → `bill_closed`, bill `abandoned`; nothing filed.
 3. A kept-charge bill → `bill.not_empty`, still `open`.
 4. A paid bill → refused (`bill.payments_received`), still `settled`/`open` as it was.
 5. Another till's unsent dish on it → `bill.unsent_dishes`.
@@ -141,7 +140,7 @@ Till:
 
 8. In `till-table-order-screen.table-menu.test.ts`: the row shows on an empty open bill, and not
    with a line, a draft, a payment, or on a `placed` bill.
-9. In `till-app-table-service.test.ts`: with another bill still owing, the row calls `closeBill`
+9. **Superseded 2 Dec by the owner's decision (see "As built"): the till never runs Finish table here.** In `till-app-table-service.test.ts`: with another bill still owing, the row calls `closeBill`
    and shows the next bill; with every other bill paid or none, it calls `finishTable` and leaves
    the table. Fails if the last-bill case calls `closeBill`.
 10. Sheet: at a short window, rows keep their height and the last row scrolls whole into view.
@@ -151,7 +150,7 @@ Till:
 
 ## Guide, backlog, size
 
-- Guide, `table-service.md`, after the ⋮ paragraph (EN `:797-800`; ES `:848-852`): "A bill with
+- **Superseded 2 Dec (see "As built" for the guide's words).** Guide, `table-service.md`, after the ⋮ paragraph (EN `:797-800`; ES `:848-852`): "A bill with
   nothing on it and nothing paid offers **Close this bill**. If it is the table's only bill, the
   table finishes." / "Una cuenta sin platos ni pagos ofrece **Cerrar esta cuenta**. Si es la única
   cuenta de la mesa, la mesa se cierra."
