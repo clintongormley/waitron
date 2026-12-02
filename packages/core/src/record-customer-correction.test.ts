@@ -57,7 +57,7 @@ class KeepsRequestsBackend extends FakeFiscalBackend {
   }
 }
 
-const ANA: Counterparty = { taxId: "12345678Z", legalName: "Ana García", countryCode: "ES" };
+const ANA: Counterparty = { taxId: "12345678Z", legalName: "Ana Garcia", countryCode: "ES" };
 const ANA_ADDRESS = "2 Main Street, 28013 Madrid, Spain";
 const DOMICILE = "8 Tax Street, 28001 Madrid";
 const SOLD = new Date("2026-03-01T13:05:00+01:00");
@@ -140,7 +140,7 @@ beforeEach(async () => {
 async function sellFull(overrides: Partial<RecordSaleInput> = {}): Promise<SaleId> {
   const { saleId } = await withTransaction(suite.db, (tx) =>
     recordSale(tx, backend, {
-      operationDescription: "Venta en establecimiento",
+      operationDescription: "Sale on premises",
       origin: deviceOrigin(deviceId),
       nodeId,
       seriesId: fullSeriesId,
@@ -183,11 +183,11 @@ function fixInput(
 ): RecordCustomerCorrectionInput {
   return {
     origin: deviceOrigin(deviceId),
-    operationDescription: "Venta en establecimiento",
+    operationDescription: "Sale on premises",
     nodeId,
     seriesId: fullRectSeriesId,
     correctsSaleId,
-    counterparty: { ...ANA, legalName: "Ana García López" },
+    counterparty: { ...ANA, legalName: "Ana Garcia Lopez" },
     recipientAddress: "4 Main Street, 28013 Madrid, Spain",
     authz: { sessionId: supervisorSessionId },
     clock: clockAt(SOLD),
@@ -206,7 +206,7 @@ function restateThreeOff(invoiceId: SaleId) {
   return withTransaction(suite.db, (tx) =>
     recordCorrection(tx, backend, {
       origin: deviceOrigin(deviceId),
-      operationDescription: "Venta en establecimiento",
+      operationDescription: "Sale on premises",
       nodeId,
       seriesId: fullRectSeriesId,
       correctsSaleId: invoiceId,
@@ -235,7 +235,7 @@ function replace(invoiceId: SaleId) {
   return withTransaction(suite.db, (tx) =>
     recordReplacement(tx, backend, {
       origin: deviceOrigin(deviceId),
-      operationDescription: "Venta en establecimiento",
+      operationDescription: "Sale on premises",
       nodeId,
       seriesId: fullRectSeriesId,
       correctsSaleId: invoiceId,
@@ -250,7 +250,7 @@ function takeOffByDifferences(invoiceId: SaleId) {
   return withTransaction(suite.db, (tx) =>
     recordCorrection(tx, backend, {
       origin: deviceOrigin(deviceId),
-      operationDescription: "Venta en establecimiento",
+      operationDescription: "Sale on premises",
       nodeId,
       seriesId: fullRectSeriesId,
       correctsSaleId: invoiceId,
@@ -323,7 +323,7 @@ describe("recordCustomerCorrection", () => {
       restatedVatBreakdown: (await stored(invoiceId)).vatBreakdown,
       supplyDay: null,
       counterpartyTaxId: "12345678Z",
-      counterpartyLegalName: "Ana García López",
+      counterpartyLegalName: "Ana Garcia Lopez",
       counterpartyCountryCode: "ES",
       counterpartyIdentifierType: null,
       counterpartyIdentifierCountryCode: null,
@@ -346,10 +346,10 @@ describe("recordCustomerCorrection", () => {
       invoiceNumber: 1,
       issuedAt: SOLD,
       offsetMinutes: 60,
-      descriptionOfOperation: "Venta en establecimiento",
+      descriptionOfOperation: "Sale on premises",
       total: decimal("0.00"),
       vatBreakdown: [],
-      counterparty: { taxId: "12345678Z", legalName: "Ana García López", countryCode: "ES" },
+      counterparty: { taxId: "12345678Z", legalName: "Ana Garcia Lopez", countryCode: "ES" },
     });
     expect(correction).toEqual({
       correctsSaleId: invoiceId,
@@ -403,7 +403,7 @@ describe("recordCustomerCorrection", () => {
         correctsSaleId: replacementId,
         restatesSaleId: replacementId,
         restatedTotal: 3630,
-        counterpartyLegalName: "Ana García López",
+        counterpartyLegalName: "Ana Garcia Lopez",
       });
       expect(backend.requests[0]!.correction).toEqual({
         correctsSaleId: replacementId,
@@ -602,7 +602,7 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
         clock: clockAt(SOLD),
         locale: "es-ES",
         invoiceLocales: ["es-ES", "ca-ES"],
-        operationDescription: "Venta en establecimiento",
+        operationDescription: "Sale on premises",
       }),
     );
     await expectRefused(creditSaleId, {
@@ -659,7 +659,7 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
         {
           lineNo: 1,
           name: "Tasting",
-          descriptions: { "es-ES": "Degustación" },
+          descriptions: { "es-ES": "Tasting menu" },
           quantity: "1",
           unitPrice: "0.00",
           vatRate: "21.00",

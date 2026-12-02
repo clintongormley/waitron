@@ -2,10 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { Counterparty } from "@waitron/fiscal";
 import { sameCustomer } from "./same-customer.js";
 
-const ANA: Counterparty = { taxId: "12345678Z", legalName: "Ana García", countryCode: "ES" };
+const ANA: Counterparty = { taxId: "12345678Z", legalName: "Ana Garcia", countryCode: "ES" };
 const PASSPORT: Counterparty = {
   taxId: "12345678Z",
-  legalName: "Ana García",
+  legalName: "Ana Garcia",
   countryCode: "FR",
   identifierType: "passport",
   identifierCountryCode: "FR",

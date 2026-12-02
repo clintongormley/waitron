@@ -17,6 +17,7 @@ import {
 } from "@waitron/db";
 import { listOutstandingSales, recordCorrection } from "@waitron/core";
 import {
+  correctiveRecipientsOf,
   correctiveRecordsOf,
   filedInvoiceOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -509,34 +510,16 @@ describe("Reopen bill on a printed full invoice", () => {
       address: "4 Quay Street, 28013 Madrid, Madrid",
       ...PRINTED(),
     });
-    const records = venue.db
-      .all<{ type: string; by: string; number: string; customer: string; names: string }>(
-        sql`select r.tipo_factura as type, r.tipo_rectificativa as by,
-                   r.num_serie_factura as number, r.destinatarios as customer,
-                   r.facturas_rectificadas as names
-            from sales s join verifactu_records r on r.sale_id = s.id
-            where s.corrects_sale_id = ${invoice.id} order by s.invoice_number`,
-      )
-      .map((row) => ({
-        type: row.type,
-        by: row.by,
-        number: row.number,
-        customer: JSON.parse(row.customer) as unknown,
-        names: (
-          JSON.parse(row.names) as { IDFacturaRectificada: { NumSerieFactura: string }[] }
-        ).IDFacturaRectificada.map((named) => named.NumSerieFactura),
-      }));
-    const corrected = {
-      IDDestinatario: [{ NombreRazon: "Harbour Foods Ltd", NIF: CUSTOMER_TAX_ID }],
-    };
+    const records = correctiveRecipientsOf(venue.db, invoice.id);
+    const corrected = [{ name: "Harbour Foods Ltd", taxId: CUSTOMER_TAX_ID }];
     expect(records).toEqual([
-      expect.objectContaining({ type: "R4", by: "S", customer: corrected }),
+      expect.objectContaining({ type: "R4", by: "replacement", customers: corrected }),
       {
         type: "R4",
-        by: "I",
+        by: "differences",
         number: expect.any(String),
-        customer: corrected,
-        names: [records[0]!.number],
+        customers: corrected,
+        corrects: [records[0]!.number],
       },
     ]);
   });
