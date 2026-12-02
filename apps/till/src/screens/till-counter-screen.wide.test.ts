@@ -8,7 +8,13 @@ import type { TillShell } from "../widgets/till-shell.js";
 import "../widgets/till-shell.js";
 import "../widgets/notice-strip.js";
 import type { TillNoticeStrip } from "../widgets/notice-strip.js";
-import { cleanupWidgets, mountWidget, resetPage, servedMenus } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  resetPage,
+  servedMenus,
+  staffNoticeIn,
+} from "../widgets/test-helpers.js";
 import "./till-counter-screen.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
 
@@ -446,6 +452,22 @@ describe("Counter on a till with the keyboard up", () => {
     expect(rect(basketCell(el)).top, "the ticket under the header").toBe(before.bottom);
   });
 
+  it.each([
+    [479, "over the header, from the shell's top"],
+    [480, "under the header"],
+  ])("at 1280 × 640 with %i px showing holds the sale %s", async (shows, where) => {
+    const covers = where.startsWith("over");
+    const { el, shell, host } = await inCounterShell(1280, 640, "till", sending);
+    const resting = rect(saleGrid(el)).top;
+    expect(resting, "the sale's top with no keyboard").toBe(rect(header(shell)!).bottom);
+    searchField(el).focus();
+    await keyboardShows(host, shows);
+    await settled(el);
+    expect(rect(saleGrid(el)).top, "the sale's top").toBe(covers ? rect(shell).top : resting);
+    expect(rect(saleGrid(el)).bottom, "the sale's bottom").toBeLessThanOrEqual(shows);
+    expect(hitsCentre(header(shell)!), "a tap on the header's centre").toBe(!covers);
+  });
+
   it("at 800 × 1280 with 950 px showing leaves the header showing", async () => {
     const { el, shell, host } = await inCounterShell(800, 1280, "till", sending);
     searchField(el).focus();
@@ -458,21 +480,8 @@ describe("Counter on a till with the keyboard up", () => {
   });
 });
 
-/** A staff notice in the shell's strip, above the Counter. */
 async function staffNoticeAbove(el: TillCounterScreen, shell: Element): Promise<TillNoticeStrip> {
-  const strip = document.createElement("till-notice-strip");
-  strip.slot = "notices";
-  strip.notices = [
-    {
-      owner: "core",
-      key: "storage.space_low",
-      code: "storage.space_low",
-      severity: "warning",
-      params: {},
-    },
-  ];
-  shell.append(strip);
-  await strip.updateComplete;
+  const strip = await staffNoticeIn(shell);
   await settled(el);
   return strip;
 }
@@ -483,24 +492,6 @@ describe.each<[string, "till" | "tablet-landscape"]>([
   ["a till", "till"],
   ["a handheld tablet", "tablet-landscape"],
 ])("Counter side by side with the keyboard up on %s", (_, formFactor) => {
-  it.each([
-    [479, "over what is above it"],
-    [480, "under what is above it"],
-  ])("at 1280 × 640 with %i px showing holds the sale %s", async (shows, where) => {
-    const covers = where.startsWith("over");
-    const { el, shell, host } = await inCounterShell(1280, 640, formFactor, sending);
-    const resting = rect(saleGrid(el)).top;
-    expect(resting, "the sale's top with no keyboard").toBeGreaterThan(0);
-    searchField(el).focus();
-    await keyboardShows(host, shows);
-    await settled(el);
-    expect(rect(saleGrid(el)).top, "the sale's top").toBe(covers ? 0 : resting);
-    expect(rect(saleGrid(el)).bottom, "the sale's bottom").toBeLessThanOrEqual(shows);
-    const head = header(shell);
-    if (formFactor === "till")
-      expect(hitsCentre(head!), "a tap on the header's centre").toBe(!covers);
-  });
-
   it("at 1280 × 640 with 256 px showing keeps a staff notice above the sale in view and tappable, and Send above the keyboard", async () => {
     const { el, shell, host } = await inCounterShell(1280, 640, formFactor, {
       ...sending,
@@ -521,36 +512,46 @@ describe.each<[string, "till" | "tablet-landscape"]>([
     expect(hitsCentre(footButton(el, "send")), "a tap on Send's centre").toBe(true);
   });
 
-  it("at 1280 × 640 with 256 px showing keeps the mode line the app draws above the sale in view", async () => {
+  // As the app draws it: a line in the page's column above the shell, which takes the rest.
+  it("at 1280 × 640 with 256 px showing keeps the mode line the app draws above the shell in view", async () => {
     const { el, shell, host } = await inCounterShell(1280, 640, formFactor, sending);
+    Object.assign(host.style, { display: "flex", flexDirection: "column" });
+    Object.assign(shell.style, { height: "auto", flex: "1", minHeight: "0" });
     const mode = Object.assign(document.createElement("p"), { textContent: "Demo" });
-    shell.insertBefore(mode, el);
+    mode.style.margin = "0";
+    host.insertBefore(mode, shell);
     await settled(el);
     searchField(el).focus();
     await keyboardShows(host, 256);
     await settled(el);
+    expect(rect(mode).height, "the mode line drawn").toBeGreaterThan(0);
     expect(rect(mode).bottom, "the mode line above the sale").toBeLessThanOrEqual(
       rect(saleGrid(el)).top + 0.5,
     );
     expect(hitsCentre(mode), "the mode line's centre").toBe(true);
     expect(rect(saleGrid(el)).bottom, "the sale's bottom").toBeLessThanOrEqual(256.5);
+    if (formFactor === "till")
+      expect(hitsCentre(header(shell)!), "a tap on the header's centre").toBe(false);
   });
 
-  it("at 1280 × 640 with 256 px showing moves the sale below a staff notice that comes while the keyboard is up, and back over the top when it goes", async () => {
+  it("at 1280 × 640 with 256 px showing moves the sale below a staff notice that comes while the keyboard is up, and back to the shell's top when it goes", async () => {
     const { el, shell, host } = await inCounterShell(1280, 640, formFactor, sending);
     searchField(el).focus();
     await keyboardShows(host, 256);
     await settled(el);
-    expect(rect(saleGrid(el)).top, "the sale's top before the notice").toBe(0);
+    const top = rect(shell).top;
+    expect(rect(saleGrid(el)).top, "the sale's top before the notice").toBe(top);
     const notice = await staffNoticeAbove(el, shell);
-    await expect.poll(() => rect(saleGrid(el)).top).toBeGreaterThan(0);
+    await expect.poll(() => rect(saleGrid(el)).top).toBeGreaterThan(top);
     expect(rect(notice).bottom, "the notice above the sale").toBeLessThanOrEqual(
       rect(saleGrid(el)).top + 0.5,
     );
     expect(hitsCentre(notice), "a tap on the notice's centre").toBe(true);
     expect(rect(saleGrid(el)).bottom, "the sale's bottom").toBeLessThanOrEqual(256.5);
     notice.remove();
-    await expect.poll(() => rect(saleGrid(el)).top).toBe(0);
+    await expect.poll(() => rect(saleGrid(el)).top).toBe(top);
+    if (formFactor === "till")
+      expect(hitsCentre(header(shell)!), "a tap on the header's centre").toBe(false);
   });
 
   it("at 1280 × 640 with 256 px showing keeps Send above the keyboard", async () => {

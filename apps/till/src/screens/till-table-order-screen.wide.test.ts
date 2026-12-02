@@ -15,7 +15,7 @@ import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import "../widgets/notice-strip.js";
 import type { TillNoticeStrip } from "../widgets/notice-strip.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, staffNoticeIn } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { OPENING_LIMIT_MS } from "./order-columns.js";
 import {
@@ -1627,19 +1627,7 @@ async function staffNoticeAbove(
   el: TillTableOrderScreen,
   shell: Element,
 ): Promise<TillNoticeStrip> {
-  const strip = document.createElement("till-notice-strip");
-  strip.slot = "notices";
-  strip.notices = [
-    {
-      owner: "core",
-      key: "storage.space_low",
-      code: "storage.space_low",
-      severity: "warning",
-      params: {},
-    },
-  ];
-  shell.append(strip);
-  await strip.updateComplete;
+  const strip = await staffNoticeIn(shell);
   await drawn(el);
   return strip;
 }

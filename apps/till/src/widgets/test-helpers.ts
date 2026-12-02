@@ -29,6 +29,7 @@ import { TEXT_130_SHEET } from "@waitron/ui/test/venue-theme-fixture.js";
 import { png } from "@waitron/ui/test/venue-logo-fixture.js";
 import indexHtml from "../../index.html?raw";
 import type { TillShell } from "./till-shell.js";
+import type { TillNoticeStrip } from "./notice-strip.js";
 
 export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone" | "time") {
   const menu = shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
@@ -153,6 +154,25 @@ function paintCanvas(host: HTMLElement): void {
 }
 
 /** Removes every host mounted since the last cleanup. Use as `afterEach(cleanupWidgets)`. */
+/** A low-disk staff notice in `shell`'s notice strip, drawn. Registering `till-notice-strip` is the
+ * caller's. */
+export async function staffNoticeIn(shell: Element): Promise<TillNoticeStrip> {
+  const strip = document.createElement("till-notice-strip");
+  strip.slot = "notices";
+  strip.notices = [
+    {
+      owner: "core",
+      key: "storage.space_low",
+      code: "storage.space_low",
+      severity: "warning",
+      params: {},
+    },
+  ];
+  shell.append(strip);
+  await strip.updateComplete;
+  return strip;
+}
+
 export function cleanupWidgets(): void {
   for (const host of mounted.splice(0)) host.remove();
   history.replaceState(originalHistoryState, "", originalUrl);

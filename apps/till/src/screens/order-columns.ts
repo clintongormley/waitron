@@ -247,9 +247,9 @@ export interface BandParts {
    * the rows while fixed, undefined where there is no head. */
   head?: { fixed: (grid: Element) => number | undefined; short?: ShortWindow };
   /** Whether, while the keyboard leaves less than {@link COVER_HEIGHT} showing, the grid is held
-   * from the top of what shows, over what is drawn there, such as the shell's header. Not while an
-   * element beside the screen in its parent, such as a staff notice or the app's mode line, is
-   * drawn above the grid: the grid is then held under it. */
+   * from the top of the screen's parent, the shell, over what the shell draws there, such as its
+   * header. Not while an element beside the screen in that parent, such as a staff notice, is drawn
+   * above the grid: the grid is then held under it. Nothing above the parent is covered. */
   coversAbove?: boolean;
 }
 
@@ -452,7 +452,8 @@ export class KeyboardBand implements ReactiveController {
       this.parts.coversAbove === true &&
       innerHeight - top - bottom < COVER_HEIGHT &&
       !drawnAbove(this.host, box.top);
-    grid.style.setProperty("--band-top", `${covers ? 0 : box.top}px`);
+    const parentTop = this.host.parentElement?.getBoundingClientRect().top ?? 0;
+    grid.style.setProperty("--band-top", `${covers ? parentTop : box.top}px`);
     grid.toggleAttribute("data-keyboard-band", true);
     this.#held = grid;
   }
