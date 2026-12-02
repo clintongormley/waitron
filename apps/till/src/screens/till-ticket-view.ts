@@ -2,18 +2,11 @@ import { outsideCardSummary } from "../widgets/outside-card.js";
 import { invoiceFallbackNote } from "../widgets/invoice-fallback-note.js";
 import { inheritEquipmentOption } from "../widgets/equipment-labels.js";
 import { equipmentTakeover } from "../widgets/equipment-dialog.js";
-import { LitElement, html, nothing, type TemplateResult } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { unsafeHTML } from "lit/directives/unsafe-html.js";
 import { live } from "lit/directives/live.js";
-import { styleMap } from "lit/directives/style-map.js";
-import { ChangeObserver, baseStyles, mediaAddress, subscribeMediaServer } from "@waitron/ui";
-import {
-  resolveSnapshotText,
-  type ReceiptIndent,
-  type ReceiptTableRow,
-  type TaxTableRow,
-} from "@waitron/shared";
+import { ChangeObserver, baseStyles, subscribeMediaServer } from "@waitron/ui";
+import { resolveSnapshotText } from "@waitron/shared";
 import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import {
@@ -23,7 +16,7 @@ import {
   invoicePrintDestination,
 } from "./ticket-delivery.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
-import { qrSvg } from "../qr.js";
+import { renderReceipt } from "./till-receipt-preview.js";
 import "../widgets/invoice-email-dialog.js";
 import "./till-receipt-full-invoice.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -33,7 +26,7 @@ import type {
   InvoiceDeliveryStatus,
   OriginalReceiptPrint,
 } from "../api/invoice-delivery-api.js";
-import type { TillSaleResult, TransactionReceipt } from "../api/payments-api.js";
+import type { TransactionReceipt } from "../api/payments-api.js";
 import type { TillReceiptFullInvoice } from "./till-receipt-full-invoice.js";
 import type { EquipmentItem, RoleEquipment } from "../api/device-session-api.js";
 
@@ -44,122 +37,6 @@ export interface TicketIssuer {
 
 export function lineName(descriptions: Record<string, string>, locale: string): string {
   return resolveSnapshotText(descriptions, locale, locale);
-}
-
-const itemColumns = ["units", "item", "price", "amount"] as const;
-const taxColumns = ["rate", "base", "tax", "total"] as const;
-
-function receiptTable<Row>(
-  keys: readonly (keyof Row)[],
-  rowHeading: keyof Row,
-  header: Row | undefined,
-  rows: readonly Row[],
-  indent: (row: Row) => number = () => 0,
-) {
-  return html`<table class="receipt-table">
-    ${
-      header
-        ? html`<thead>
-            <tr>
-              ${keys.map((key) => html`<th scope="col" ?data-label=${key === rowHeading}>${header[key]}</th>`)}
-            </tr>
-          </thead>`
-        : nothing
-    }
-    <tbody>
-      ${rows.map(
-        (row) =>
-          html`<tr>
-            ${keys.map((key) =>
-              key === rowHeading
-                ? html`<th scope="row" style=${styleMap(indentation(indent(row)))}>${row[key]}</th>`
-                : html`<td>${row[key]}</td>`,
-            )}
-          </tr>`,
-      )}
-    </tbody>
-  </table>`;
-}
-
-function indentation(indent: ReceiptIndent) {
-  const width = typeof indent === "number" ? indent : indent.after.length;
-  return {
-    "--receipt-indent": `min(${width}ch, 25%)`,
-    textIndent: typeof indent === "number" ? null : "calc(-1 * var(--receipt-indent))",
-  };
-}
-
-function renderReceipt(result: TillSaleResult, language: string) {
-  if (result.receiptPreview === undefined) return nothing;
-  let alignment: "left" | "center" = "left";
-  let itemHeader: ReceiptTableRow | undefined;
-  const logo = result.receiptTrim?.logo;
-  const lines = result.receiptPreview.map((element): TemplateResult | typeof nothing => {
-    switch (element.kind) {
-      case "align":
-        alignment = element.alignment;
-        return nothing;
-      case "rule":
-        return html`<hr />`;
-      case "logo":
-        return logo
-          ? html`<img
-              class="logo"
-              src=${mediaAddress(result.receiptTrim.logoUrl ?? `/media/${encodeURIComponent(logo)}`)}
-              alt=""
-            />`
-          : nothing;
-      case "qr":
-        return html`<div class="qr" data-align=${alignment}>
-          ${unsafeHTML(qrSvg(element.text))}
-        </div>`;
-      case "text":
-        return html`<p
-          class="receipt-line"
-          data-align=${alignment}
-          ?data-bold=${element.style?.bold}
-          ?data-double=${element.style?.double}
-          style=${styleMap(indentation(element.indent))}
-        >
-          <span>${element.text.trimStart()}</span>
-        </p>`;
-      case "amount": {
-        const { caption, indent } = element;
-        const prefix =
-          typeof indent === "object" && indent.after.startsWith(" ") ? indent.after : undefined;
-        const count = prefix?.trimStart();
-        return html`<p
-          class="receipt-line receipt-amount"
-          data-align=${alignment}
-          ?data-bold=${element.style?.bold}
-          ?data-double=${element.style?.double}
-        >
-          ${
-            prefix === undefined || count === undefined
-              ? html`<span style=${styleMap(indentation(indent))}>${caption.trimStart()}</span>`
-              : html`<span
-                  class="receipt-counted-extra"
-                  style=${styleMap(indentation(prefix.length - count.length))}
-                  ><span>${count}</span><span>${caption.slice(prefix.length)}</span></span
-                >`
-          }
-          <span>${element.amount}</span>
-        </p>`;
-      }
-      case "table":
-        itemHeader = element.table.header ?? itemHeader;
-        return receiptTable<ReceiptTableRow>(
-          element.table.withRate ? [...itemColumns, "rate"] : itemColumns,
-          "item",
-          itemHeader,
-          element.table.rows,
-          (row) => row.itemIndent ?? 0,
-        );
-      case "taxTable":
-        return receiptTable<TaxTableRow>(taxColumns, "rate", element.header, element.rows);
-    }
-  });
-  return html`<article class="ticket" lang=${language}>${lines}</article>`;
 }
 
 /** Invoice facts use the filed locale; only operator actions use the UI locale. */

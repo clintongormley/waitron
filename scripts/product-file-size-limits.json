@@ -32,7 +32,7 @@
   "apps/till/src/screens/till-floor-screen.ts": 3250,
   "apps/till/src/screens/till-station-screen.ts": 1250,
   "apps/till/src/screens/till-table-order-screen.ts": 7243,
-  "apps/till/src/screens/till-ticket-view.ts": 1250,
+  "apps/till/src/screens/till-ticket-view.ts": 1006,
   "apps/till/src/state/draft-sync.ts": 1250,
   "apps/till/src/state/working-order.ts": 1250,
   "apps/till/src/till-app.ts": 25250,
