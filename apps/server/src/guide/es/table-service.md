@@ -958,7 +958,7 @@ dispositivo imprime las facturas. Cada cuenta de la mesa se imprime por separado
 clientes de otra cuenta pueden seguir comiendo.
 
 Elige **Factura completa** antes de imprimir: una vez impresa la cuenta, su tipo de factura no puede
-cambiar.
+cambiar hasta que se reabra con **Reabrir cuenta**.
 
 Primero envía o quita los platos que aún no se han enviado. Si hay platos de la cuenta sin marcar
 como servidos, la caja abre un panel con la lista **Aún sin servir**. Elige **Atrás** para volver a
@@ -973,8 +973,9 @@ nueva**.
 
 Si después los clientes quieren pagar por separado, abre **⋮** y elige **Reabrir cuenta**. Esto
 anula el ticket y reabre la cuenta, lista para [**Mover platos**](table-service.md#move-dishes).
-Lo ya pagado cuenta para ella. En una factura completa, una factura rectificativa la anula, y cada
-cuenta nueva empieza como factura completa al mismo cliente.
+Lo ya pagado cuenta para ella. En una factura completa, una factura rectificativa la anula; la
+cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa al
+mismo cliente.
 Si **Reabrir cuenta** muestra platos sin servir, elige **Marcar como servidos** para los que
 llegaron. Cuando algo de la cuenta ya se ha servido y no se ha pagado nada, **Parar estos platos y
 reabrir** para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que

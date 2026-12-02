@@ -898,7 +898,8 @@ issued**. A full invoice set for A4, email or another receipt printer goes there
 printer was chosen on another device prints where this device prints invoices. Each bill at the
 table is printed on its own, so another bill's guests can carry on eating.
 
-Choose **Full invoice** before printing: once the bill is printed, its invoice type cannot change.
+Choose **Full invoice** before printing: once the bill is printed, its invoice type cannot change
+until it is reopened with **Reopen bill**.
 
 Send or take off any dishes not yet sent first. If dishes on the bill are not marked served,
 the till opens a panel listing them under **Not served yet**. Choose **Back** to return to the bill
@@ -912,8 +913,9 @@ A printed bill takes no more dishes. If the guests order something else, put it 
 
 If the guests then want to pay separately, open **⋮** and choose **Reopen bill**. This
 cancels the existing receipt and reopens the bill, ready for [**Move dishes**](table-service.md#move-dishes).
-Money already paid counts towards it. On a full invoice, a corrective invoice cancels it, and each
-new bill starts as a full invoice to the same customer.
+Money already paid counts towards it. On a full invoice, a corrective invoice cancels it; the
+reopened bill, and each new bill you move its dishes to, starts as a full invoice to the same
+customer.
 If **Reopen bill** lists dishes not yet served, choose **Mark served** for any that came. Once
 something on the bill has been served and nothing has been paid, **Stop these dishes and reopen**
 stops every dish still listed and leaves it off the reopened bill, except one the kitchen had

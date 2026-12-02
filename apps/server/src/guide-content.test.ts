@@ -366,6 +366,11 @@ it("the table service guide offers Nothing was served and Reopen bill on a full 
   };
   expect(text("print-bill")).toContain("offered on a printed bill that has taken no payment.");
   expect(text("print-bill")).toContain("Issue corrective receipts and invoices");
-  expect(text("print-bill")).toContain("new bill starts as a full invoice to the same customer");
+  expect(text("print-bill")).toContain(
+    "the reopened bill, and each new bill you move its dishes to, starts as a full invoice to the same customer",
+  );
+  expect(text("print-bill")).toContain(
+    "its invoice type cannot change until it is reopened with <strong>Reopen bill</strong>",
+  );
   expect(text("full-invoice")).toContain("unless it is reopened with <strong>Reopen bill</strong>");
 });
