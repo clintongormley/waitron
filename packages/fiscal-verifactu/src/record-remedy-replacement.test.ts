@@ -4,10 +4,18 @@ import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { recordCorrection, recordSale } from "@waitron/core";
-import { invoiceSeries, saleLines, sales, saleVoids, taxpayer, withTransaction } from "@waitron/db";
+import {
+  invoiceSeries,
+  saleLines,
+  sales,
+  saleVoids,
+  taxpayer,
+  withTransaction,
+  type Transaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
-import type { ModuleRouteContext } from "@waitron/module";
+import type { ModuleRouteContext, ReplacementDelivery } from "@waitron/module";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import {
   AppError,
@@ -23,7 +31,12 @@ import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
 import { appendToChain, readChainHead } from "./chain.js";
-import { openFilingCase, listFilingCases } from "./filing-cases.js";
+import {
+  caseEventByActionKey,
+  listFilingCases,
+  openFilingCase,
+  recordCaseEvent,
+} from "./filing-cases.js";
 import { readFilingOverview } from "./filing-overview.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { putRightFor } from "./put-right.js";
@@ -47,6 +60,9 @@ let correctiveId: string;
 let fullCorrectiveId: string;
 let body: Record<string, unknown>;
 let enabledRemedies: RemedyPolicy | undefined;
+/** The host's replacement email, absent unless a case gives it one. */
+let delivery: ReplacementDelivery | undefined;
+let logs: { level: string; event: string; fields: unknown }[];
 const CUSTOMER = { taxId: "B12345674", legalName: "Cliente SL", countryCode: "ES" };
 
 const backend = () =>
@@ -134,6 +150,8 @@ beforeEach(async () => {
   instant = TODAY;
   confirmed = true;
   enabledRemedies = undefined;
+  delivery = undefined;
+  logs = [];
   generation = {
     nodeId: node.nodeId,
     environment: "preproduction",
@@ -178,8 +196,8 @@ function send(value: unknown = body) {
   const app = new Hono();
   mountRecordRemedies(
     app,
-    { db: suite.db, recordGeneration: generation },
-    () => {},
+    { db: suite.db, recordGeneration: generation, replacementDelivery: delivery },
+    (level, event, fields) => logs.push({ level, event, fields }),
     enabledRemedies,
   );
   return app.request("/management-api/fiscal-records/remedy", {
@@ -976,5 +994,199 @@ describe("a receipt's credit refused 1112", () => {
     );
     expect((await caseOf(credit.id)).receiptAndInvoiceHeld).toBe(false);
     await refusesCreditReplacement(credit.id);
+  });
+});
+
+describe("the host's replacement email", () => {
+  let sendCalls: { saleId: string; replacedSaleId: string; personId: string }[];
+  let sentCalls: string[];
+  let seenInTransaction: unknown[];
+  /** Sales the fake send finished handing over, which the fake read answers from. */
+  let delivered: string[];
+
+  beforeEach(() => {
+    sendCalls = [];
+    sentCalls = [];
+    seenInTransaction = [];
+    delivered = [];
+    delivery = {
+      async sendReplacement(tx: Transaction, input) {
+        sendCalls.push(input);
+        const [record] = await tx
+          .select({ id: verifactuRecords.id, tipoFactura: verifactuRecords.tipoFactura })
+          .from(verifactuRecords)
+          .where(eq(verifactuRecords.saleId, input.saleId));
+        const event = await caseEventByActionKey(tx, "replace-1");
+        seenInTransaction.push({
+          tipoFactura: record?.tipoFactura,
+          resolvedBy: event?.kind === "resolved" ? event.remedyRegistroId : undefined,
+          recordId: record?.id,
+        });
+        delivered.push(input.saleId);
+      },
+      async replacementSent(_tx, saleId) {
+        sentCalls.push(saleId);
+        return delivered.includes(saleId) ? "email" : null;
+      },
+    };
+  });
+
+  /** A full invoice AEAT refused 1112, with its case open. */
+  const refusedFullInvoice = () => refusedOriginal(undefined, { customer: CUSTOMER });
+
+  const sendFor = (original: { registroId: string; caseRegistroId: string }) =>
+    send({ ...body, caseRegistroId: original.caseRegistroId, registroId: original.registroId });
+
+  it("hands a full invoice's replacement to the host once, with the person, and answers what the host says was sent", async () => {
+    const original = await refusedFullInvoice();
+    const res = await sendFor(original);
+    expect(res.status).toBe(200);
+    const result = (await res.json()) as { saleId: string; registroId: string; sent: unknown };
+    const [record] = await suite.db
+      .select({ tipoFactura: verifactuRecords.tipoFactura })
+      .from(verifactuRecords)
+      .where(eq(verifactuRecords.id, result.registroId));
+    expect(record).toEqual({ tipoFactura: "R4" });
+    expect(sendCalls).toEqual([
+      { saleId: result.saleId, replacedSaleId: original.saleId, personId },
+    ]);
+    expect(seenInTransaction).toEqual([
+      { tipoFactura: "R4", resolvedBy: result.registroId, recordId: result.registroId },
+    ]);
+    expect(sentCalls).toEqual([result.saleId]);
+    expect(result.sent).toBe("email");
+  });
+
+  it("answers a first request with what the host says, even when that is nothing", async () => {
+    delivery!.replacementSent = async (_tx, saleId) => {
+      sentCalls.push(saleId);
+      return null;
+    };
+    const res = await sendFor(await refusedFullInvoice());
+    expect(res.status).toBe(200);
+    const result = (await res.json()) as { saleId: string; sent: unknown };
+    expect(sendCalls).toHaveLength(1);
+    expect(sentCalls).toEqual([result.saleId]);
+    expect(result.sent).toBeNull();
+  });
+
+  it("answers a repeat from the host's record without handing the replacement over again", async () => {
+    const original = await refusedFullInvoice();
+    const first = (await (await sendFor(original)).json()) as { saleId: string };
+    let answer: "email" | null = null;
+    delivery!.replacementSent = async (_tx, saleId) => {
+      sentCalls.push(saleId);
+      return answer;
+    };
+    const replay = await sendFor(original);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual({ ...first, sent: null });
+    answer = "email";
+    expect(await (await sendFor(original)).json()).toEqual({ ...first, sent: "email" });
+    expect(sendCalls).toHaveLength(1);
+    expect(sentCalls).toEqual([first.saleId, first.saleId, first.saleId]);
+  });
+
+  it("hands a receipt's replacement to nobody and answers that nothing was sent, first time and on a repeat", async () => {
+    const first = await send();
+    expect(first.status).toBe(200);
+    const result = (await first.json()) as { sent: unknown };
+    expect(result.sent).toBeNull();
+    expect(await (await send()).json()).toEqual(result);
+    expect(sendCalls).toEqual([]);
+    expect(sentCalls).toEqual([]);
+  });
+
+  it("answers that nothing was sent when the host has no replacement email", async () => {
+    delivery = undefined;
+    const res = await sendFor(await refusedFullInvoice());
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { sent: unknown }).sent).toBeNull();
+  });
+
+  it("keeps the replacement and the case's resolution when the host's send throws, undoing only what the send wrote", async () => {
+    const original = await refusedFullInvoice();
+    delivery!.sendReplacement = async (tx, input) => {
+      sendCalls.push(input);
+      await recordCaseEvent(tx, {
+        caseRegistroId: original.caseRegistroId,
+        actionKey: "written-by-the-send",
+        kind: "note",
+        personId: input.personId,
+        action: "written before the send failed",
+        now: TODAY,
+      });
+      throw new AppError("fiscal.remedy_invalid", { registroId: original.registroId });
+    };
+    const res = await sendFor(original);
+    expect(res.status).toBe(200);
+    const result = (await res.json()) as { saleId: string; registroId: string; sent: unknown };
+    expect(result.sent).toBeNull();
+    const [record] = await suite.db
+      .select({ tipoFactura: verifactuRecords.tipoFactura })
+      .from(verifactuRecords)
+      .where(eq(verifactuRecords.id, result.registroId));
+    expect(record).toEqual({ tipoFactura: "R4" });
+    await withTransaction(suite.db, async (tx) => {
+      expect(await caseEventByActionKey(tx, "replace-1")).toMatchObject({
+        kind: "resolved",
+        remedyRegistroId: result.registroId,
+      });
+      expect(await caseEventByActionKey(tx, "written-by-the-send")).toBeUndefined();
+    });
+    expect(sendCalls).toEqual([
+      { saleId: result.saleId, replacedSaleId: original.saleId, personId },
+    ]);
+    expect(logs).toEqual([
+      {
+        level: "warn",
+        event: "fiscal.replacement_send_failed",
+        fields: { saleId: result.saleId, errorCode: "fiscal.remedy_invalid" },
+      },
+    ]);
+  });
+
+  it("answers that nothing was sent when reading how the replacement went throws, first time and on a repeat", async () => {
+    const original = await refusedFullInvoice();
+    delivery!.replacementSent = async (tx, saleId) => {
+      sentCalls.push(saleId);
+      await recordCaseEvent(tx, {
+        caseRegistroId: original.caseRegistroId,
+        actionKey: `written-by-the-read-${String(sentCalls.length)}`,
+        kind: "note",
+        personId,
+        action: "written before the read failed",
+        now: TODAY,
+      });
+      throw new Error("the host's record could not be read");
+    };
+    const first = await sendFor(original);
+    expect(first.status).toBe(200);
+    const result = (await first.json()) as { saleId: string; registroId: string; sent: unknown };
+    expect(result.sent).toBeNull();
+    const replay = await sendFor(original);
+    expect(replay.status).toBe(200);
+    expect(await replay.json()).toEqual(result);
+    await withTransaction(suite.db, async (tx) => {
+      expect(await caseEventByActionKey(tx, "replace-1")).toMatchObject({
+        kind: "resolved",
+        remedyRegistroId: result.registroId,
+      });
+      expect(await caseEventByActionKey(tx, "written-by-the-read-1")).toBeUndefined();
+      expect(await caseEventByActionKey(tx, "written-by-the-read-2")).toBeUndefined();
+    });
+    expect(sendCalls).toHaveLength(1);
+    expect(logs).toEqual([
+      {
+        level: "warn",
+        event: "fiscal.replacement_sent_unread",
+        fields: { saleId: result.saleId, errorCode: "unknown" },
+      },
+      {
+        level: "warn",
+        event: "fiscal.replacement_sent_unread",
+        fields: { saleId: result.saleId, errorCode: "unknown" },
+      },
+    ]);
   });
 });
