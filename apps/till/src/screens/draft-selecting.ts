@@ -183,7 +183,12 @@ export const draftSelectingStyles = css`
     position: relative;
   }
   .draft-course-header:has(> .draft-course-select) > wt-course-heading {
+    grid-column: 1 / -1;
     padding-inline-start: calc(var(--wt-tap-min) + var(--wt-space-4) + var(--wt-space-1));
+  }
+  .draft-course-header:has(> .draft-course-select) > [data-draft-course-grip] {
+    /* The checkbox takes the grip's place without changing the row's height. */
+    visibility: hidden;
   }
   .draft-course-select {
     position: absolute;

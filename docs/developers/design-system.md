@@ -7405,7 +7405,8 @@ column, the lead box, the split arrow and the last-added colour are not drawn, a
 `--wt-color-surface-lifted`, and a tap ticks or unticks instead of opening the row. Cancel, Escape
 (outside a window), unticking the last row, a bill switch, a lock, a phone's Menu view and the
 set-menu Bill view end it. While selecting, the course checkbox lines up above its dish checkboxes
-on the left. It draws a bar when some dishes in that course are ticked. It ticks the whole course,
+on the left, taking the place of the course grip. It draws a bar when some dishes in that course
+are ticked. It ticks the whole course,
 including the rows of an unfolded dish, or clears that course if it was fully ticked. Its tap area
 overlaps the heading's padding so the heading keeps its height when selection starts.
 

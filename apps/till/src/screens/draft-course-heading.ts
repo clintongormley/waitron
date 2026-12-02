@@ -108,7 +108,6 @@ export function draftCourseHeading(
   </div>`;
 }
 
-
 function courseCheckbox(
   store: WorkingOrderStore,
   group: LayoutGroup,
