@@ -7413,7 +7413,7 @@ marks the gap. A drop moves the heading and its dishes together, with the timing
 current value. Sent course headings keep their own Fire action.
 
 **Selecting new rows** (`apps/till/src/screens/draft-selecting.ts`, the ticks in
-`apps/till/src/state/order-selection.ts`). A 500 ms hold on a new row's button, or on an unfolded
+`apps/till/src/state/order-selection.ts`). On a table's order, a 500 ms hold on a new row's button, or on an unfolded
 dish's own row, ticks it and starts selecting, finger still down; moving after that does nothing.
 Not in a pay-first zone, in the set-menu Bill view, or while the order is locked, sending or running a group command. While selecting, `wt-selecting-header`
 takes the top bar's place (on a till, the order column's head only), each row's box takes the grip's
