@@ -1750,6 +1750,280 @@ a full invoice: the export row names FF/15 in `reissuedAs`, and FF/15's paper pr
 
 - [ ] Steps: failing tests, implement, rerun, commit.
 
+### PR 9 as expanded (2026-12-02, lane A; supersedes PR 9's rule (i) and Task 9.1's file list and tests where they differ)
+
+Status: written for the watcher's approval. **P9-1 narrows the owner's D8** (spec line 26: "Receipts that are an
+advance, that took an advance off, or that are still unpaid are refused by the first pull requests
+and built by later pull requests of the same plan"; the owner: "ok, but make sure it is part of the
+plan"), so the owner says yes to it or picks the
+alternative before an implementer is dispatched. Base `main` `f2dccfd0d8`; every line number below
+is that commit's and was read, not run, unless a run is named. PR 8 (#4989, branch
+`feat/a-full-invoice-8-advance-taken-off`, not yet on `main`) changes the same refusal list in
+`admitReissue`, the same block of till wording, question 15's sentence on unpaid tickets and this
+plan's §1 and A-D7, so **PR 9 is built after PR 8 lands**; where PR 8 moves a line I cite, its
+line on that branch is in brackets (`git show origin/feat/a-full-invoice-8-advance-taken-off:<file>`).
+FISCAL: the owner lands it; full review wave with two Codex angles.
+
+**Reader trace.** `rg -l "saleSettlements|sale_settlements|\"deferred\"|'deferred'|outstanding|unpaid|settleSale" packages apps -g '!*.test.ts' -g '!**/testing/**' -g '*.ts' -g '!**/i18n/**' -g '!*.d.ts'` listed 613 files, nearly all
+till and dashboard wording, so it was narrowed to the server and the packages:
+`rg -l "saleSettlements|sale_settlements|deferredClosures|deferred_closures|unpaidDepartures|unpaid_departures|method = 'deferred'|\"deferred\"" packages apps -g '*.ts' -g '!*.test.ts' -g '!**/testing/**' -g '!apps/till/**' -g '!apps/dashboard/**' -g '!**/schema/**'`
+(48 files). I read the matching lines of all 48, and the whole function around each match in the
+files that read a receipt's settlement, tenders or deferred closure; plus every caller that
+`rg -n "settleSale\(|settleIssuedOrder\(|issueUnpaidInvoice\(|creditWholeInvoice\(|readDeferredPayment|listOutstandingSales" packages apps -g '!*.test.ts'`
+lists, and the till files that decide where **Make it a full invoice** shows (named in P9-1). Two
+runs settle one claim each (P9-3).
+
+**What staff can do when it lands:** on Monday 30/11/2026 a driver from Acme SL takes 1 beer
+(€3.00) and 2 chips (€6.00) at the Counter, €9.00 at 10 % (€8.18 base, €0.82 VAT), and the bill
+is closed as a deferred payment. At the Counter that issues a receipt only (a Counter bill cannot
+be closed as a deferred payment with a full invoice: `refuseUnavailableFullInvoice`,
+`deferred-close.ts:166`, `working-order-invoice.ts:79-90`), FS/123, which prints «Pago aplazado.
+Pagar por transferencia bancaria a la cuenta indicada, con referencia FS/123.» and the venue's
+IBAN (`packages/country-es/src/receipt-labels.ts:114-118`). On Wednesday 02/12/2026 Acme's
+accounts office asks for an invoice in its name before it pays. Staff open FS/123 in Find a bill
+and press **Make it a full invoice**, as for any receipt (PR 6). Waitron issues the credit FS/140
+(−€9.00: −€8.18, −€0.82) and FF/15 to Acme SL (€9.00: €8.18, €0.82), both dated 30/11/2026 as the
+day of the sale. FF/15's paper says «Pago aplazado. Pagar por transferencia bancaria a la cuenta
+indicada, con referencia FF/15.» with the IBAN, and no amount owed; the credit's paper says nothing
+about payment. The accountant's deferred payments sheet for 30/11 keeps FS/123's row, €9.00, and
+names FF/15 in a new column, so the transfer is chased under FF/15's number. Nothing changes when
+the money arrives: Waitron records no payment for a deferred bill, now or later (guide
+`table-service.md:1409-1410`). **Still refused:** a receipt not yet settled, that is a table's
+printed bill waiting for payment, a bill the day's close issued, or a bill whose guests left
+without paying (P9-1). Staff take the payment, or close the bill as a deferred payment, and then
+make the receipt a full invoice; a printed table bill can also be reopened with **Reopen bill** and
+given a full invoice there (guide `table-service.md:909-910`).
+
+**How such a receipt is stored today** (read):
+- *Issued, not settled.* `issueUnpaidInvoice` (`apps/server/src/working-order-invoice.ts:349-391`)
+  records the sale with `settlement: { kind: "deferred" }` (`:380`), which writes no tender and no
+  `sale_settlements` row (`packages/core/src/record-sale.ts:94-99`). Its callers: Print the bill
+  (`meal-end.ts:157`), the day's close (`close-of-day.ts:135`), an unpaid departure
+  (`unpaid-departure.ts:123`, which also writes an `unpaid_departures` row, `:284-292`), and a
+  deferred close (`deferred-close.ts:185`, settled in the same transaction). The first three work
+  on a table's bills only (`meal-end.ts:107`, `close-of-day.ts:169`, `unpaid-departure.ts:90`). The
+  bill stays `placed`. A later payment calls `settleSale` through `settleIssuedOrder`
+  (`till-sale.ts:527-535`; `bill-payment-settlement.ts:354`), which is due the sale's total plus
+  `correctivesOf` (`packages/core/src/settle-sale.ts:46-55`, `:89-102`), and the coverage trigger
+  checks the same sum (`packages/db/triggers/core.sql:138-157`).
+- *Closed as a deferred payment.* `closeBillDeferredTx` (`deferred-close.ts:90-251`) issues the
+  invoice if the bill has none (`:182-185`), refuses a bill whose invoice was already corrected,
+  paid or voided (`:154-158`, `:303-318`), settles it with **one** tender of method `deferred` for
+  the whole total (`:193-207`), and writes a `deferred_closures` row naming the sale (`:237-249`).
+  That is the only writer of a `deferred` tender: bill payments are cash or card only
+  (`packages/db/src/schema/bill-payments.ts:23`), and `rg -n "method: \"deferred\"|method: 'deferred'"
+  apps packages -g '!*.test.ts'` finds only `deferred-close.ts:198`, types and a development script
+  (`apps/server/scripts/receipt-look.ts:596`). The receipt is settled, its bill
+  `settled`. Refund offers nothing on a `deferred` tender (pinned at
+  `apps/server/src/tender-refund-balance.test.ts:216-222`).
+
+**What the swap does with it today, and why** (read): `admitReissue` refuses both kinds with reason
+`unpaid`: no settlement row, or any tender of method `deferred`
+(`packages/core/src/record-reissue.ts:291-299` [`:284-292`]). Without it, the swap would write a
+credit and a full invoice for a receipt that is still owed. For the deferred kind nothing would go
+wrong with the money (the receipt keeps its tender and its settlement, N2), but FF/15's paper would
+say only «Pago aplazado.» with no bank details: `readDeferredPayment` follows a sale back only
+through replacements (`apps/server/src/receipt-deferred-payment.ts:20-33`), so it answers nothing
+for FF/15, and the A4 layout then falls back to the bare words (`invoice-layout.ts:462-464`) and
+the roll to the tender's own line (`receipt-document.ts:320-322`, `:358-359`); and the deferred
+sheet would not name FF/15. For the unsettled kind, see P9-1.
+
+**Decisions** (mine; the owner or the watcher may overrule):
+- **P9-1. Which unpaid receipts (owner).** A receipt closed as a deferred payment is admitted. A
+  receipt with no settlement stays refused (`unpaid`). Four reasons, each read:
+  1. *The till never offers it.* **Make it a full invoice** is drawn only on a receipt opened as a
+     past document (`apps/till/src/screens/till-ticket-view.ts:915`). The till opens one from a Find
+     a bill transaction row (`till-app.ts:7968-7976`), an open correction (`:8146-8153`), a
+     refund's original (`:8078-8085`), finish-refunds (`:19389-19400`), an advance's ticket
+     (`:22904-22914`; an advance is settled as it is issued, `bill-advances.ts:187-189`) and the
+     full invoice just made (`:860`). Find a bill lists a sale as a transaction only when it
+     corrects, names a customer, credits or is settled (`find-bill-transactions.ts:114-116`); an
+     unsettled receipt is a bill row instead (`find-bill-bills.ts:55`, `:115-119`). So, inferred
+     from those openers, no screen shows the button on an unsettled receipt today, and admitting it
+     in core alone gives staff nothing.
+  2. *The outcome is already reachable.* Take the payment and make the receipt a full invoice
+     (PR 6), or close the bill as a deferred payment and make it one (this PR); a printed table bill
+     can be reopened, whose invoice type can then change (guide `table-service.md:909-910`;
+     `billReopenRefusal` admits a printed table bill that did not leave unpaid,
+     `bill-reopen-state.ts:12-26`).
+  3. *Admitting it opens two fiscal paths N9 assumed closed.* N9 says Cancel and Reopen are refused
+     after a swap "before any invoice is read (the swap needs a paid receipt)": true while every
+     swapped receipt's bill is `settled` (`lockPlacedOrder`, `working-order-counter.ts:251-275`).
+     An unsettled receipt's bill is `placed`. Cancel would then ask `cancelPermission`, which
+     answers `sale.void` for a receipt with no payment, customer or corrective, the credit not
+     counting as one (`cancel-credit.ts:56-73`), and annul the receipt with `recordVoid`
+     (`working-order-counter.ts:208-209`) while its credit and full invoice stand, whenever no dish
+     was served (`:206`, `served-dishes.ts:39-70`). Reopen bill would credit the full invoice whole
+     at the receipt's total (`cancel-credit.ts:102`, `:115-127`) and move the dishes to a new bill.
+     Closing those needs a guard and a test each.
+  4. *The deferred kind is the one staff can meet.* A Counter bill can be closed as a deferred
+     payment only with a receipt (above), so a company paying a Counter bill later by transfer has
+     no other way to get its invoice.
+  The alternative (build the unsettled kind too) is under **Alternatives**, with its size.
+- **P9-2. What the credit and the full invoice carry.** As in every swap: the receipt's standing
+  lines and VAT split (`receiptStandingOf`, `record-reissue.ts:307`), the receipt's day, the receipt's filed description
+  (PR 7a), no tender and no settlement (`record-reissue.ts:99`, `settlement: { kind: "deferred" }`,
+  which here means "nothing taken", as for every swap). A deferred receipt stands at its own
+  figures: deferred close refuses an invoice that was already corrected (`deferred-close.ts:154-158`),
+  and Correct invoice can give nothing back on it afterwards, since no tender is refundable
+  (inferred from `readRefundableTenders` and `invoice-corrections.ts:171-186`, `money_short`).
+- **P9-3. Where the debt stays and how it is paid (N2).** On the receipt: its `deferred` tender, its
+  settlement and its `deferred_closures` row are untouched, and the sheet keys on that row
+  (`deferred-payment-export.ts:55-56`). The money arrives outside Waitron and nothing records it
+  (guide `table-service.md:1409-1410`), so no settlement path changes. For the record, and for the
+  alternative: `settleSale` and the coverage trigger already count the full invoice's correctives
+  against the receipt (Task 2.2): the trigger's third and fourth branches read `sale_reissues`
+  (`triggers/core.sql:150-155`), and `correctivesOf` has the same two (`correctives-of.ts:19-33`).
+  Runs: `pnpm --filter @waitron/core exec vitest run src/settle-sale.test.ts -t "receipt made a full
+  invoice" --reporter=default` (Tests 1 passed, 23 skipped; the case at `settle-sale.test.ts:693-735`:
+  €9.00 refused `sale.tender_shortfall` with due €6.00 after a −€3.00 R1 on the full invoice, €6.00
+  settles) and `pnpm --filter @waitron/db exec vitest run src/schema/sale-settlements.test.ts
+  --reporter=default` (Tests 12 passed; the trigger copy at `:227-290`).
+- **P9-4. The full invoice's paper prints the bank details.** `deferredTenderQuery`
+  (`receipt-deferred-payment.ts:20-33`) gains one recursive step: from a sale that is a
+  `sale_reissues.invoice_sale_id` to its `original_sale_id` (through `sale_reissues_invoice_key`).
+  So FF/15, and an R4 "S" replacing FF/15 (replacement, then full invoice, then receipt), find the
+  receipt's `deferred` tender. It never follows `credits_sale_id`: the credit took no money and asks
+  for none. The three callers then carry the account with no change of their own: the receipt roll
+  (`receipt-print.ts:319`), the A4 and email copy (`invoice-document.ts:157`) and the till's
+  on-screen receipt (`till-receipt-preview.ts:20`). The roll's and A4's instruction quotes `band.invoiceNumber`
+  (`invoice-layout.ts:467`, `receipt-document.ts:374`), the number the same band prints as the
+  document's own heading (`receipt-document.ts:170`, `invoice-layout.ts:124`), so FF/15's says FF/15. FF/15's payment lines are already the receipt's (`readSalePayments`,
+  `sale-payments.ts:70-102`, PR 5b), and a deferred document prints the instruction in place of an
+  owed amount (`receipt-document.ts:369-381`), so no "owed" line appears. Its doc comment
+  (`:5-9`) names the new step.
+- **P9-5. The deferred sheet names the full invoice.** `DeferredPaymentInvoice` gains
+  `reissuedAs: string | null` beside `replacedBy` (`deferred-payment-export.ts:27-28`): the full
+  invoice made from the row's sale (`sale_reissues.original_sale_id = deferred_closures.sale_id`),
+  its number from its series, read in the rows query (`:42-63`) by a left join. The sheet gets one
+  column after **Replaced by**: EN "Made full invoice", ES «Pasada a factura completa»
+  (`apps/server/src/i18n/deferred-payment-export.ts`). The row keeps the receipt's own type,
+  customer (none) and figures, as `replacedBy` leaves them; a refund on FF/15 already appears under
+  **Corrected by**, since that column reads `correctivesOf` (`:80`). An R4 "S" replacing FF/15 is
+  not named (it would take AEAT refusing FF/15; `correctivesOf` leaves it out,
+  `correctives-of.ts:21-25`): one line in the PR thread.
+- **P9-6. Outstanding lists and Find a bill: no change.** PR 9's rule said outstanding lists name
+  the full invoice beside the receipt. A deferred receipt is settled, so no outstanding list holds
+  it: `listOutstandingSales` reads unsettled sales only (`list-outstanding-sales.ts:53-58`) and has
+  no product caller (`rg` finds only `packages/core/src/index.ts:37`); Find a bill's bill rows are
+  open, placed or not-handed-over bills and leave deferred ones out (`find-bill-bills.ts:50-56`).
+  In Find a bill's transactions FF/15 already shows the receipt's way of paying
+  (`find-bill-transactions.ts:109-113`) and the receipt's table (PR 4a's scope).
+- **P9-7. Deferred close's `reissued` state (moved here by Task 4.4b's as-built note): not built.**
+  Deferred close cannot meet a swapped receipt: a swap still needs a settled receipt, whose bill is
+  `settled`, which deferred close refuses (`final_without_deferral`, `deferred-close.ts:122`, pinned
+  at `deferred-close-refusal.test.ts:346-354`); the credit and the full invoice have no bill
+  (`record-reissue.ts:91-102` passes no working order). That test's name says "which only a paid
+  receipt can be"; it becomes "which only a settled receipt can be" (name only).
+- **P9-8. Refusals.** `unpaid` stays, for a receipt with no settlement only. Its till wording
+  (`apps/till/src/i18n/codes.ts:1254-1257` [`:1250-1253`]) loses `NOT_YET` (`:1193-1196`, used by
+  nothing else once PR 8 lands) and says what to do: EN "This receipt is not paid yet. Take the
+  payment, or close the bill as a deferred payment, then make it a full invoice." / ES «Este ticket
+  aún no está pagado. Cobra la cuenta, o ciérrala como pago aplazado, y después pásalo a factura
+  completa.» (a self-service next step, CLAUDE.md §3; inferred unreachable from the till, P9-1.1,
+  but the route can still answer it). Every other refusal is unchanged. After the swap, Cancel and
+  Reopen bill stay refused `working_order.not_placed` (the bill is `settled`, N9), and Refund or
+  Correct invoice from FF/15 or FS/123 gives nothing back, as on FS/123 before the swap (P9-2).
+- **P9-9. Left as they are** (read; each keys on the receipt's bill, sale or tenders, or meets the
+  credit and FF/15 only where an earlier PR already decided): the daily figures' deferred total sums
+  the receipt's tender (`daily-sales-figures.ts:56-72`), which the swap does not touch; the orders
+  list and order detail key on the bill and leave both documents out or show PR 4b's block
+  (`orders-list.ts:162-178`, `orders-detail.ts:685-692`); `parties.ts:715-717`, `party-close.ts:177-181`,
+  `meal-end.ts:232-238`, `served-dishes.ts:23-70`, `order-group-reads.ts:505`,
+  `order-group-release.ts:132-138`, `working-order-table-state.ts:232`, `bill-reopen-state.ts:19-23`,
+  `owed-receipts.ts:72-82` and `unpaid-departure.ts` key on working orders or departures, which
+  neither document has; `bill-refunds.ts:154-161`, `tender-refund-balance.ts:95-97`,
+  `advance-taken-off.ts:126-131` and `invoice-corrections.ts:157-161`, `:258-262` read the
+  receipt's settlement (FF/15 maps to the receipt first, `correctionSaleOf`, `sale-payments.ts:24-30`);
+  `invoice-document.ts:67-70`, `transaction-receipt.ts:112-115` and `till-sale.ts:125`, `:240-244`
+  read the printed sale's settlement and tender block, which `readSalePayments` already routes to
+  the receipt for FF/15; `handover-return.ts:162`, `:239`, `:499-500` copies settlements and tenders
+  by sale and PR 4b's `sale_reissues` rows; `record-sale.ts`, `settle-sale.ts`, `bill-advances.ts:187`,
+  `bill-payment-settlement.ts:426` and `working-order-invoice.ts:380` are writers. The VAT return and
+  the accountant's other sheets count the pair as for any swap (N4).
+- **P9-10. Guide and adviser.** Guide: one sentence at the end of the deferred-payment section's
+  paragraph on the bank account (English after `table-service.md:1419`, Spanish after `:1520`): "If
+  the customer later asks for a full invoice, make the receipt a full invoice from **Find a bill**:
+  it asks for the transfer quoting the full invoice's number." / «Si el cliente pide después una
+  factura completa, pasa el ticket a factura completa desde **Buscar cuenta**: pide la transferencia
+  con el número de la factura completa como referencia.» It changes what staff do: without it nobody
+  would know a deferred Counter receipt can become an invoice. Adviser (question 15, English and
+  Spanish, `docs/compliance/2026-11-19-adviser-meeting.md`, as PR 8 leaves it): "a ticket still
+  unpaid is refused at first and will follow it later" becomes "a ticket closed as a deferred
+  payment follows it too (added on the day PR 9 lands); a ticket not yet paid is paid, or closed as a deferred
+  payment, first", and one sub-point gives the example above (S/ and F/ numbers, in the sheet's
+  style): the debt stays recorded against the ticket, and the full invoice asks for the transfer
+  quoting its own number. If the adviser says no, the admission goes back to refusing.
+
+**Task 9.1 (one implementer, after PR 8 lands): admit a deferred receipt, and its paper and sheet.**
+- `packages/core/src/record-reissue.ts:291-299` [`:284-292`]: drop the `deferred` tender read; refuse
+  `unpaid` only when there is no settlement row. The `tenders` import stays (the pending-refund read
+  uses it, `:262-265`).
+- `apps/server/src/receipt-deferred-payment.ts`: P9-4's step and doc comment.
+- `apps/server/src/deferred-payment-export.ts` and `apps/server/src/i18n/deferred-payment-export.ts`:
+  P9-5.
+- `apps/till/src/i18n/codes.ts`: P9-8's wording; `NOT_YET` goes.
+- Guide and adviser: P9-10. This plan: §1's "Still unavailable … receipts still unpaid" and row A-D7
+  say a deferred receipt is built by PR 9 and an unsettled one stays refused (P9-1); N9's "(the swap
+  needs a paid receipt)" says "a settled receipt"; §5's `deferred-close.ts` row points at P9-7. No backlog entry names PR 9 or unpaid receipts
+  (`rg -n -i "still unpaid|deferred.*full invoice|full invoice.*deferred|unpaid receipt" docs/backlog.md docs/backlog/`
+  found none on this topic), so the backlog does not change.
+- **Tests, failing first.** The server cases use `deferredCloseVenue`'s Counter bill closed as a
+  deferred payment for €18.00 (€16.36 base, €1.64 VAT, as `deferred-payment-export.test.ts:241-254`
+  prints it) and `reissue(venue, receiptId)` (`apps/server/src/testing/reissued-receipt.ts:157-182`):
+  - `packages/core/src/record-reissue.test.ts`: the €9.00 receipt settled by one `deferred` tender
+    (the setup at `:964-974`) is made a full invoice: credit −€9.00 (−€8.18, −€0.82), full invoice
+    €9.00 to the customer; neither has a tender or a settlement; the receipt keeps its one `deferred`
+    tender of €9.00 and its settlement. A receipt with no settlement is still refused `unpaid`
+    (`:959-962`, unchanged).
+  - `apps/server/src/receipt-deferred-payment.test.ts`: `readDeferredPayment` answers the account for
+    the full invoice made from a deferred receipt, and for an R4 "S" replacing that full invoice
+    (`insertCorrective(…, { replaces: true })`, as `:77-88` does), and nothing for its credit, nor for
+    the full invoice made from a cash receipt (control: without the new step the first assertion
+    fails, which is the case to watch fail); the existing plan check (`:104-112`) still finds tenders
+    through `tenders_sale_idx` with no `SCAN t`. On the 58 mm roll, the A4 and the email copy, the full
+    invoice prints the instruction quoting its own number and the IBAN, never paid or owed (as
+    `:183-208` asserts for a replacement); the credit prints no payment, nothing owed and no
+    `deferredPayment` (as `reissue-payments.test.ts:84-93` does for a card receipt's credit).
+  - `apps/server/src/deferred-payment-export.test.ts`: that bill closed, then its receipt made a
+    full invoice: the receipt's row
+    keeps type F2, €18.00 and no customer, and names the full invoice's number in `reissuedAs`; the
+    workbook's row carries it in the column after **Replaced by**, headed as P9-5 says in English and
+    Spanish; the credit and the full invoice get no row; a deferred receipt not made a full invoice
+    has `reissuedAs: null` and an empty cell.
+  - `apps/till/src/i18n/codes.test.ts`: P9-8's wording, both languages.
+- **Tests that pin today's refusal and change by this decision** (named in the PR's "Changed test
+  checks"): `packages/core/src/record-reissue.test.ts:964-974` (becomes the first case above);
+  `apps/till/src/i18n/codes.test.ts:1951-1954` [`:1946-1948`] and its `NOT_YET` (`:1908`).
+  **Shape only** (a new key or cell, same behaviour): `deferred-payment-export.test.ts:82-96`
+  (gains `reissuedAs: null`), `:197` (`slice(9)` gains an empty fourth cell), `:241-254` (the row
+  gains an empty last cell). **Name only:** `deferred-close-refusal.test.ts:346` (P9-7).
+  Unchanged and still passing: `full-invoice-reissue-api.test.ts:389` (`unpaid` for a sale with no
+  settlement), `codes.test.ts:2002` (no refusal sends staff to somebody else).
+- Run those files, `apps/server/src/reissue-payments.test.ts`, `apps/server/src/guide-content.test.ts`,
+  `scripts/guide-links.test.ts`, `scripts/corrective-sums.test.ts` (root project), and, unedited,
+  `packages/fiscal-verifactu/src/inmutabilidad.test.ts` and the golden huella files
+  (`sale-amount.huella.test.ts`, `correction-amount.huella.test.ts`, `money-conversion.huella.test.ts`).
+
+**Size, re-estimated:** about +25 and −12 product lines (core −6, server +20, till −4 net, guide +4),
+about +150 test lines, about +15 doc lines (adviser, plan). No schema change, no migration, no new
+error code. One task, one implementer, one pull request.
+
+**Alternatives.**
+- **Build the unsettled kind too (D8 as the owner wrote it).** Four more pieces: list a receipt
+  whose guests left unpaid among Find a bill's transactions, so the button can show
+  (`find-bill-transactions.ts:114-116`); make Cancel credit a swapped receipt's full invoice rather
+  than annul the receipt (`cancelPermission` answers `sale.rectify` for a receipt in
+  `sale_reissues`, and `creditWholeInvoice` takes `standingCredit` of the full invoice, since its
+  total can differ from the receipt's); refuse Reopen bill on a swapped printed bill, or let it
+  credit the full invoice, with its own wording; name the full invoice beside the receipt on Find a
+  bill's bill row and in its search (`find-bill-bills.ts:87`, `:262`). The payment side needs
+  nothing (P9-3). About +45 product lines (server and till), +350 test lines, one new error code in
+  English and Spanish, and N9 rewritten. It gives a company that left without paying its invoice
+  before it pays, which this PR's route reaches by closing the bill as a deferred payment first.
+- **Leave both refused (A-D7 as built).** A company that pays a Counter bill later by transfer
+  never gets a full invoice for it.
+
 ---
 
 ## Seams with plans 1 and 2
