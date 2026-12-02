@@ -1,67 +1,55 @@
 # A1771 PR 2 · Two layers in Floor More and Zones
 
-Staff see waiting work at a glance, find other actions one tap deeper and reach today’s layout
-from Zones. Lane F’s `queue.md` (A1771) asks for “(2) ☰ in two layers + the zone sheet's layout row”
-and says “PR 2 needs Lane D’s A1771-1 and includes menu decisions 3 and 5.” The owner’s approval is
-recorded in the [menu design](../specs/2026-12-01-till-floor-menu-two-layers-design.md) and
-[alternate-width design](../specs/2026-12-01-till-floor-plan-fit-swipe-design.md). The watcher set
-the order on 1 December at 17:16 and requested the plan on 2 December at 00:38 after #4905
-(`f397200ca4`). Build clearance is pending Claude’s plan review and the watcher’s decision.
+Staff see pending work first, find less-used actions one tap deeper and reach today’s layout from
+Zones. This is Lane F’s “(2) ☰ in two layers + the zone sheet's layout row” with decisions 3 and 5
+of the [owner-approved menu design](../specs/2026-12-01-till-floor-menu-two-layers-design.md).
+The watcher’s 1 December 17:16 sequence puts the universal bar in PR 3. Lane D’s shared menu rows
+and wide panel are on main (#4905, `f397200ca4`). Build clearance is pending.
 
-**Scope.** `apps/till/src/widgets/till-shell.ts:526,786,1633` chooses the Floor footer below 800 px
-shell width or on handhelds with Counter zones. `counterFooter` also uses both sheets on handheld
-Counter with Counter zones, with no Floor argument. Give it layered More and the compact picker.
-Keep the existing wide header More, Floor/Counter navigation, Pass, zone tabs, List/Map and ⋮.
-PR 3 brings the universal bar and Counter navigation. Leave other More menus, startup and map
-treatment outside this slice.
+**Scope.** Change the existing Floor footer and its reuse on handheld Counter with Counter zones
+(`till-shell.ts:526,786,1633–1641`). Keep the wide header, Floor/Counter/Pass routes, List/Map and
+zone toolbar until PR 3. The other More menus, startup and map behavior are outside this slice.
 
-1. **Start with failing browser assertions.** In `apps/till/src/widgets/till-shell.device-zones.test.ts`,
-   open each layer in the same popover with real clicks and keys. Check focus on Back, return focus
-   to its entry, Escape to the trigger, fresh first layer on reopening, and that a real destination
-   closes the sheet and fires once. Check quiet, approval-only and transfer-only states, amber counts,
-   permission gates, direct My hours without Schedule, and zero-count rows disabled with no action
-   or dialog. Move the layout assertions from More to Zones. Check All zones, denied edits and
-   Counter omit layout and that positive spare/taken-off counts and reset reach their current
-   dialogs. Keep the widening and keyboard assertions. `apps/till/src/till-app-device-zones.test.ts`
-   owns Choose zones opening and saving the
-   real dialog. Expect the new cases to fail on flat More or the missing layout entry.
-2. **Build in the existing Lit render paths.** In `apps/till/src/widgets/{till-shell,floor-bar}.ts`,
-   reuse #4905’s `wt-row-actions` menu variant, `data-sheet-group`, `wt-menu-row` and warning badges.
-   Keep person, clock, float, Help, Log out and Powered by on top. **Waiting for you** shows permitted
-   positive **Hours to approve** and **Incoming transfers**. Use spec subtitles and existing gates for
-   **Bills and cash**, **Your time** (one row opens directly) and **This phone** (Language, Theme/press
-   buzz, Equipment, Profile, Report a problem and About, without the Settings disclosure).
-   Keep layer choice local. Use `data-keep-open` on layer switches and Back, keep actual choices’
-   dismissal behavior, and reset on the sheet’s own `wt-row-actions-toggle` close
-   (`packages/ui/src/components/wt-row-actions.ts:333,587`).
-3. **Move layout into Zones.** Reuse `footerControls`/`zonePlanRows` in
-   `apps/till/src/screens/till-floor-screen.ts:2280,2315` and `planRows`/`openPlanAction` in
-   `apps/till/src/widgets/floor-zone-menu.ts:155`. Keep room/Counter/kitchen choices and badges.
-   Use regular 52 px choices, then **{zone} layout** and **Choose zones for this phone**.
-   **Until the next service** holds **Add a spare table**, **Taken off** and **Back to the {set} plan**.
-   Keep the existing plan/`canChangeToday` gate and omit reset without a named set. Use
-   `apps/till/src/i18n/strings.ts` for spec copy, including **Horas por aprobar**, **Traspasos entrantes**,
-   **Distribución de {zone}** and disabled **None** / **Ninguno** or **Ninguna**.
+1. **More.** Start with failing browser assertions in `till-shell.device-zones.test.ts`. Check quiet,
+   approval-only and transfer-only states, amber counts, permissions, and direct access for groups
+   with one row. Skip empty groups. Check each group opens in the same popup, Back returns focus to
+   its entry, Escape and reopening restore the first layer, and a destination closes and fires once.
+   Replace the inline `#floorMenu` markup with a call passing existing action fragments from
+   `apps/till/src/widgets/till-shell.ts` to a small `floor-menu-layers.ts` renderer. Keep the existing
+   `wt-row-actions` host and grouped `wt-menu-row` markup, clock, float, Help, Log out and Powered by.
+   Render the spec’s groups, subtitles and direct This phone rows. Use `data-keep-open` on layer
+   switches, focus Back on entry and clear local layer state on that sheet’s close event. Keep the
+   shell under its 1,750-line cap by removing its flat floor markup.
+2. **Zones.** Extend the same browser suite with arrow-key entry and Back, layout absent under All
+   zones, without edit permission or on Counter, and no action at zero. Keep the window behavior in
+   `floor-zone-menu.test.ts` and the real Choose zones action in `till-app-device-zones.test.ts`.
+   In `floor-bar.ts` keep the chooser’s `role="menu"`, current room/Counter/kitchen choices and badges.
+   Use 52 px choices, then **{zone} layout** and **Choose zones for this phone**. Make the new actions
+   and Back keyboard menu items. Own the layout layer in the chooser and restore its first layer on
+   dismissal or a zone/permission change. Pass layout availability and actions from `footerControls`
+   in `screens/till-floor-screen.ts`, replacing `zonePlanRows`. Add the All zones gate. Reuse
+   `floor-zone-menu.ts` counts and window actions for **Add a spare table**, **Taken off** and
+   **Back to the {set} plan**. Keep the existing named-set gate and wide toolbar.
 
-**Assumption for review.** Preserve **Transfers** in Bills and cash at zero or unknown incoming
-count when there is sent activity or a current bill to request from. Use one flag from the existing
-snapshot/current bill (`apps/till/src/till-app.ts:1105,25067`) and the existing `open-transfers`
-event. The window offers Request and Withdraw (`apps/till/src/widgets/department-transfers.ts:789–818`).
-Test this route alongside a disabled zero-count **Incoming transfers**.
+**Two proposals for watcher clearance.** In Bills and cash, keep one **Transfers** row with the
+incoming count. Use the existing action when there is incoming work, a pending outgoing request or
+an eligible saved bill on Counter. Otherwise show disabled **None**. The first layer says **Incoming
+transfers** for positive counts. In `till-app.ts` and `screens/till-hours-approval-screen.ts`,
+distinguish a permitted count that is loading or failed from a confirmed zero. Keep an unnumbered
+**Hours to approve** route outside **Waiting for you** while the count is unknown. Reserve that
+heading for positive counts. Test the outgoing-only case, a failed approvals read and a late count
+without lost focus. Give the layered labels their own EN/ES keys in `i18n/strings.ts`.
 
-**Pass checks.** Repeat `pnpm --filter @waitron/till exec vitest run till-shell.device-zones.test.ts till-app-device-zones.test.ts till-floor-screen.zone-menu.test.ts floor-zone-menu.test.ts till-app.pass-screen.test.ts`.
-Keep the toolbar and write assertions and run `pnpm --filter @waitron/till typecheck`. Update More,
-cash and transfers, layout/reset, Equipment, Profile, device zones, My hours and approval routes in
-`apps/server/src/guide/{en,es}/{table-service,staff}.md`, keeping wide paths and anchors. Run
-`pnpm --filter @waitron/server exec vitest run guide-content.test.ts` and
-`pnpm exec vitest run scripts/guide-links.test.ts`. Trim the completed menu scope in `docs/backlog.md`.
+**Pass checks.** Watch new assertions fail on the flat menus, then pass after each change. Run the
+named suites plus `till-app.hours-approval.test.ts`, `till-app.problem-report.test.ts`,
+`till-app.pass-screen.test.ts`, `till-app-boot-and-counter.test.ts` and
+`till-floor-screen.zone-menu.test.ts` via `pnpm --filter @waitron/till exec vitest run <files>`.
+Check `pnpm --filter @waitron/till typecheck` and the root `product-file-size` and `action-menu-styles`
+guards. Update `apps/server/src/guide/{en,es}/{table-service,staff,about,till-notices}.md` and
+`docs/backlog.md`. Keep guide anchors and wide routes, and run `guide-content` and `guide-links`.
 
-**Pictures.** Compare `~/waitron-campaign-shared/mockups/2026-12-01-floor-menu/floor-menu-two-layers.html`
-(`#top-busy`, `#top-quiet`, `#bills`, `#phone`, `#zone`, `#zones2`, `#wide`) at 390 and 700 px,
-plus a 1280 px handheld with Counter zones. Use `#zones2` for the layout entry. At 1280 px on a
-till also check the actual header More, toolbar ⋮ and Counter/Pass routes. Compare the full-width
-phone sheet and #4905’s ~420 px panel above the opener independently of the future bar.
-Capture light/dark and EN/ES untracked for Lane P, then the owner.
-
-**Size.** About +200/−70 product lines for markup, focus and copy, +140/−30 test lines by extending
-existing cases. Put sheet markup in `floor-bar.ts` to keep the shell and Floor screen within their caps.
+**Pictures and size.** Compare `floor-menu-two-layers.html` in the shared `2026-12-01-floor-menu`
+mockups (`#top-busy`, `#top-quiet`, `#bills`, `#phone`, `#zone`, `#zones2`, `#wide`). Check 390 px,
+700 px and a wide handheld with Counter zones, then the existing wide-till toolbar and navigation.
+Take untracked light/dark and EN/ES comparisons for Lane P and the owner. Budget about +250/−80
+product lines and +220/−55 test lines, plus the guide edits.
