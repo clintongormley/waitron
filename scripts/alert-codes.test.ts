@@ -70,6 +70,7 @@ const NOT_RECORDED = new Set([
   "sale.correction_unsupported",
   "sale.customer_different",
   "sale.customer_fix_after_difference",
+  "sale.customer_unchanged",
   "sale.not_found",
   "sale.rectify",
   "sale.replacement_not_first",

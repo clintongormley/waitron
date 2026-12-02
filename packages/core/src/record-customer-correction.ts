@@ -54,8 +54,9 @@ export interface RecordCustomerCorrectionInput {
  * add up to the latest version's figures (`sale.correction_history_unusable`); one standing at
  * zero (`sale.correction_unsupported`); another customer (`sale.customer_different`); an invoice
  * holding a correction by differences (`sale.customer_fix_after_difference`); then the series,
- * the customer, their address and the business's registered address. A failed integrity check
- * records an incident and the correction proceeds anyway.
+ * the customer, their address, details the latest version already names as the corrective would
+ * store them (`sale.customer_unchanged`) and the business's registered address. A failed
+ * integrity check records an incident and the correction proceeds anyway.
  */
 export async function recordCustomerCorrection(
   tx: Transaction,
@@ -153,6 +154,22 @@ export async function recordCustomerCorrection(
   const series = await requireCorrectiveSeries(tx, input.seriesId, input.nodeId, "full_corrective");
   const counterparty = checkedCounterparty(backend, input.counterparty);
   requireRecipientAddress(input.recipientAddress);
+  const customer = {
+    counterpartyTaxId: counterparty.taxId,
+    counterpartyLegalName: counterparty.legalName,
+    counterpartyCountryCode: counterparty.countryCode,
+    counterpartyIdentifierType: counterparty.identifierType ?? null,
+    counterpartyIdentifierCountryCode: counterparty.identifierCountryCode ?? null,
+    counterpartyAddress: input.recipientAddress,
+  };
+  // Compared as the insert below stores them, so a fix that changes nothing takes no number.
+  if (
+    (Object.keys(customer) as (keyof typeof customer)[]).every(
+      (key) => customer[key] === latest![key],
+    )
+  ) {
+    throw new AppError("sale.customer_unchanged", { saleId: targetId });
+  }
   const taxpayerDomicile = await requireTaxpayerDomicile(tx);
 
   const verification = await backend.checkIntegrity(tx, input.nodeId);
@@ -202,12 +219,7 @@ export async function recordCustomerCorrection(
     restatedTotal: decimalToCents(figures.total),
     restatedVatBreakdown: figures.vatBreakdown,
     supplyDay,
-    counterpartyTaxId: counterparty.taxId,
-    counterpartyLegalName: counterparty.legalName,
-    counterpartyCountryCode: counterparty.countryCode,
-    counterpartyIdentifierType: counterparty.identifierType ?? null,
-    counterpartyIdentifierCountryCode: counterparty.identifierCountryCode ?? null,
-    counterpartyAddress: input.recipientAddress,
+    ...customer,
     taxpayerDomicile,
     authorizedBy: authorization.authorizedBy,
   });

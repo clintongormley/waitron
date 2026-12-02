@@ -686,6 +686,30 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
     );
   });
 
+  it.each([
+    ["as recorded", ANA],
+    ["with the tax number spelled otherwise than it is stored", { ...ANA, taxId: " 12345678z " }],
+  ])("refuses the details the invoice already names, %s", async (_name, counterparty) => {
+    const invoiceId = await sellFull();
+    await expectRefused(
+      invoiceId,
+      { code: "sale.customer_unchanged", params: { saleId: invoiceId } },
+      { counterparty, recipientAddress: ANA_ADDRESS },
+    );
+  });
+
+  it("refuses a second fix naming the details the first left", async () => {
+    const invoiceId = await sellFull();
+    await fix(invoiceId);
+    // The first fix took number 1 of the full corrective series.
+    await expectRefused(
+      invoiceId,
+      { code: "sale.customer_unchanged", params: { saleId: invoiceId } },
+      {},
+      2,
+    );
+  });
+
   it("refuses a customer with no name", async () => {
     const invoiceId = await sellFull();
     await expectRefused(
