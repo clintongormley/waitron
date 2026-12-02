@@ -1041,3 +1041,125 @@ has no single colour). A code that is not a colour gets the Forms inline error.
   `input type="color"` outside the brand and page colour field (shape: builder's call).
 - Each pull request shows each changed place closed and open, light and dark, and at phone width,
   beside `option-colour-A1.png`, `option-colour-A1-phone.png` or `option-colour-D.png`.
+
+## Round 10 — tabs, switches and top bars (A1811)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-tabs-and-switches/`: `d…` are the dashboard's
+controls and `t…` the till's as drawn that day, described in `notes-dashboard.md` and
+`notes-till.md` there; `option-pickone-A.png` and `option-several-B.png` are the approved looks;
+`option-pickone-B.png`, `option-several-A.png` and `option-several-C.png` were shown and rejected;
+the HTML is in `html/`.
+
+### What the pictures showed
+
+The dashboard has one top bar (the banner, then each page's 44-tall header row) and two shared
+switches: `wt-tabs` (text tabs, the chosen one underlined in teal) on about ten pages, and
+`wt-segmented-control` (joined buttons) as both a view switch (List/Tree, Week/Month,
+Online/Print, Phone/Computer) and a pick-one field. On 2026-11-29 the owner had the segmented
+control's chosen option drawn in the text colour across the dashboard
+([appearance design §2 item 3](2026-11-29-appearance-design.md)); `apps/dashboard/src/dashboard-app.ts`
+does it by setting `--wt-segmented-selected-fill`, so the till and setup kept the teal default and
+two till dialogs asked for black through `variant="dark"`. Beside these, hand-made copies: the
+Calendar's Year/Month/Week (`calendar-navigation.ts`, with its own `segmented-styles.ts`), the
+season painter's paint and zone rows (separate boxes, the chosen one outlined in black), the till's
+own separate buttons (`segmented-control-styles.ts`, teal when chosen), and the till's language
+and theme buttons. Several things can be turned on at once in two looks: the product editor's
+allergen and diet pills (round, teal when on, light blue when switched on by another, "from
+Vegan") and the till's diet filter (a column of rectangles, teal when on). The till's top bars,
+sheet heads, choice tiles, course pill and Find a bill chips are the till redesign's approved
+frames ([till redesign §14.2](2026-11-26-till-handheld-redesign-design.md#142-pieces-used-on-every-screen)).
+
+### The owner's decisions
+
+- **Pick one of a few: the chosen option is filled with the text colour, its words in the surface
+  colour, in every app** — the till and the setup page follow the dashboard's 2026-11-29 look
+  (`option-pickone-A.png`). Rejected: the till and setup keeping teal (`option-pickone-B.png`).
+- **Things that can be turned on several at a time — a product's allergens and diets, the till's
+  diet filter — are round pills everywhere. A pill that is on is pale blue with a teal edge and a
+  ✓, as a chosen choice tile is; one switched on by another ("· from Vegan") is pale blue without
+  the edge** (`option-several-B.png`). The till's filter becomes wrapping pills in place of its
+  column of rectangles. Rejected: pills filled black when on (`option-several-A.png`); tick boxes
+  in columns (`option-several-C.png`).
+
+### Where the owner's answers are recorded
+
+The owner answered in the Claude Code session `8fdcff20-44af-4dfb-b7ba-cbc6def8f8f4` (VS Code) on
+2026-12-02, through the question picker. The pictures named in each question were opened in the same
+turn as it.
+
+- Question: "1 of 2 — Pick one of a few (the joined bar: Week/Month, Eat in/Take away,
+  Percentage/Amount): should the till and setup take the dashboard's black chosen option from 29
+  November? (A and B are the two pictures above.)" Answer: **"A: black everywhere (Recommended)"**
+- Question: "2 of 2 — Options you can turn several of on (a product's allergens and diets on the
+  dashboard; the till's diet filter): which look, everywhere? (A, B and C are the three pictures
+  above.)" Answer: **"B: pills, pale blue when on"** (my recommendation was A).
+- The calls below were listed in the message before the first question as my calls the owner could
+  change; the owner answered without changing them.
+
+### Calls stated to the owner and left unchanged (mine)
+
+- Tabs and the joined bar both stay, for two jobs: `wt-tabs` switches between parts of a page that
+  hold different things (Alerts' Open and Handled); the joined bar shows the same things another way
+  (List or Tree, Week or Month, Phone or Computer).
+- Hand-made copies move onto the shared pieces: the Calendar's Year/Month/Week, the till's own
+  separate buttons (kitchen column tabs, station picker, the demo card outcome), the till's
+  language and theme buttons and the "Other card machine" choice take the joined bar; the Calendar
+  painter's paint and zone rows become choice tiles.
+- The till keeps the till redesign's approved frames: top bars, sheet heads, choice tiles, the
+  course "sends now" pill and Find a bill's round filter chips. My schedule's own heading takes the
+  shared top bar.
+- The dashboard's removable filter tag ("Status: Current users ×", the shared table toolbar's) goes
+  to round 12 with the table toolbars.
+- On/off buttons in a toolbar (the Calendar's "Select days", Help) stay buttons; when on they take
+  the look of a pill that is on.
+- Every option's words are bold, chosen or not; the Print editor's unchosen ones are regular today.
+
+### How it looks
+
+The joined bar (`option-pickone-A.png`) is `wt-segmented-control` as the dashboard draws it today:
+buttons `--wt-tap-min` tall joined in one row, a 1px `--wt-color-border` line around each,
+`--wt-radius-md` on the outer corners only, words `--wt-font-weight-bold`. The chosen option is
+filled with `--wt-color-text`, its words in `--wt-color-surface`; the others are
+`--wt-color-surface` with `--wt-color-text` words. In the dark theme the same two tokens give a
+light option on a dark ground.
+
+A pill (`option-several-B.png`): `--wt-radius-full`, `--wt-tap-min` tall, a 1px
+`--wt-color-border` line on `--wt-color-surface`, the icon (where the place has one today) then the
+name. On: `--wt-color-surface-lifted` fill, a 2px `--wt-color-primary` edge, a `check` icon before
+the name, words in `--wt-color-primary-text`, bold. Switched on by another: the same fill with no
+edge, the `check` icon, the name in `--wt-color-text` and "· from Vegan" in
+`--wt-color-text-muted`. "Contains none of the 14" keeps its dashed line. Pills wrap, `--wt-space-2`
+apart; a pill's own kinds (Wheat, Rye…) wrap on the row under it, indented, as today.
+
+### Building it (builder's call, within the above)
+
+- The joined bar. `packages/ui/src/components/wt-segmented-control.ts`'s default chosen fill
+  becomes the text colour, so `dashboard-app.ts`'s override goes and `variant="dark"`
+  (`apps/till/src/widgets/adjustment-dialog.ts`, `invoice-details-fields.ts`) keeps only what else
+  it changes, or goes (builder's call). Till and setup users that change look:
+  `apps/till/src/widgets/dining-choice.ts`, `theme-chooser.ts`, `screens/till-hours-screen.ts`,
+  `apps/setup/src/screens/handover-screen.ts`. `packages/venue-service/src/dashboard/painter-zone-picker.ts`
+  sets its own chosen fill (`[data-zone]`): it follows the shared look unless the builder finds a
+  stated reason, and says which. The Print editor's regular-weight options
+  (`apps/dashboard/src/widgets/menu-print-editor.ts`) go bold.
+- Copies onto the joined bar: `packages/venue-service/src/dashboard/calendar-navigation.ts` (with
+  `segmented-styles.ts`, also used by `special-day-painter.ts`); `apps/till/src/widgets/segmented-control-styles.ts`
+  and its users `tender-pay.ts`, `station-queue.ts`, `screens/till-station-screen.ts`,
+  `screens/till-table-order-screen.ts`; `apps/till/src/widgets/outside-card.ts`; the language and
+  theme buttons `packages/ui/src/components/wt-language-chooser.ts` and
+  `packages/ui/src/theme-choices.ts` where they are drawn as buttons. A keyboard role changes with
+  each: `aria-pressed` buttons become the bar's radios.
+- Copies onto choice tiles: `packages/venue-service/src/dashboard/paint-row.ts` and
+  `painter-zone-picker.ts`'s zone row (the paint pots keep their colour dot and pencil).
+- The pills. One shared pill group in `@waitron/ui` (name: builder's call), landing with both users:
+  `apps/dashboard/src/widgets/product-nutrition-picker.ts` and `apps/till/src/widgets/diet-filter.ts`
+  (its column of rectangles goes; its kinds sub-list and Back stay as they are). Toolbar on/off
+  buttons take the "on" look: `packages/venue-service/src/dashboard/calendar-selection.ts`'s Select
+  days and `packages/ui/src/components/wt-help-switch.ts`.
+- My schedule (`apps/till/src/screens/till-schedule-screen.ts`) takes `wt-top-bar`.
+- `docs/developers/design-system.md` states when to use tabs and when the joined bar, and gains the
+  pill; A1795's measure-3 guard for this round refuses a new `aria-pressed` button group outside the
+  shared pieces (shape: builder's call; it says what it misses).
+- Each pull request shows each changed place light and dark, and at phone width where it changes,
+  beside `option-pickone-A.png` or `option-several-B.png`.
