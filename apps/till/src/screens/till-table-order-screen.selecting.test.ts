@@ -331,7 +331,7 @@ it("at 390×844 with nothing for the head to show, the order starts under the he
   const { el } = await open("390px");
   await showView(el, "order", { ifShown: true });
   await baskets(el);
-  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
   await holdRow(el, 0);
   scrollAreaOf(el).scrollTop = 0;
   const gap = parseFloat(getComputedStyle(q(el, ".screen")).rowGap);
@@ -341,7 +341,7 @@ it("at 390×844 with nothing for the head to show, the order starts under the he
   expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
   await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
 });
 
 it("while selecting, the bill's pay section is not drawn, on a phone, a sideways phone and a till; it is back once selecting ends", async () => {

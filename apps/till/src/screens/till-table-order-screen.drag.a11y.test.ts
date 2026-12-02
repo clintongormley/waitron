@@ -148,7 +148,7 @@ it("a real held mouse press ticks the row once, and the release click does not u
 });
 
 it.each(["light", "dark"] as const)(
-  "a real touch takes a row by its grip, and the grip and + New course stay out of the reading order, %s",
+  "a real touch takes a row by its grip, which stays out of the reading order, %s",
   async (theme) => {
     await page.viewport(390, 1800);
     const { el, host, draft } = await open(theme);
@@ -160,12 +160,10 @@ it.each(["light", "dark"] as const)(
       .closest(".entry")!;
     expect(grip.getBoundingClientRect().left).toBeCloseTo(row.getBoundingClientRect().left, 0);
     expect(grip.getBoundingClientRect().width).toBeCloseTo(36, 0);
-    for (const target of [grip, root.querySelector<HTMLElement>("[data-draft-new-course]")!]) {
-      expect(target.checkVisibility()).toBe(true);
-      expect(target.getAttribute("aria-hidden")).toBe("true");
-      expect(target.tabIndex).toBe(-1);
-      expect(target.querySelector("button, [tabindex]")).toBeNull();
-    }
+    expect(grip.checkVisibility()).toBe(true);
+    expect(grip.getAttribute("aria-hidden")).toBe("true");
+    expect(grip.tabIndex).toBe(-1);
+    expect(grip.querySelector("button, [tabindex]")).toBeNull();
     await commands.touchGesture({
       at: '[data-draft-grip="0"]',
       moveTo: '[data-draft-group="new:1"] [data-draft-group-name]',

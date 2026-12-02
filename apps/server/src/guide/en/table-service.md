@@ -687,9 +687,9 @@ Tick a dish in **New order** to see **Move**, **Remove** and **Fire** above the 
 buttons. On a wider screen, the order sits in its own column to the right of the menu.
 
 On a phone or tablet, to move a dish in **New order**, take its row by the dots at its left edge
-and drag it onto another course, onto a held course already sent, or onto **+ New course** at the
-end, then lift your finger. The course under your finger lights up. Hold the dish near the top or
-bottom of the visible list to scroll while you drag.
+and drag it onto another course, onto a held course already sent, or onto **+ New course**, which
+appears at the end as you drag. Lift your finger when the target lights up. Hold the dish near the
+top or bottom of the visible list to scroll while you drag.
 
 Hold a dish in **New order** to choose it, then tap others to add them. **Send these 2 now**, with
 the number you chose, sends just those; **Move** moves them and the bin removes them. **Cancel**

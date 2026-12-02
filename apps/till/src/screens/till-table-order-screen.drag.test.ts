@@ -255,12 +255,19 @@ it("a grip drag of an unticked row leaves the ticked row where it was", async ()
 
 it("+ New course after a join keeps its held anchor on the new group", async () => {
   const { el, draft } = await open();
+  const handle = grip(el, 0);
+  const start = point(handle);
+  pointer(handle, "pointerdown", start);
+  pointer(window, "pointermove", { x: start.x + 8, y: start.y });
+  await el.updateComplete;
   const gap = q(el, "[data-draft-new-course]");
   expect(gap).not.toBeNull();
   gap.scrollIntoView({ block: "center" });
   const { x, y } = point(gap);
   expect(gap.contains(el.shadowRoot!.elementFromPoint(x, y))).toBe(true);
-  await drop(el, grip(el, 0), gap);
+  pointer(window, "pointermove", { x, y });
+  pointer(window, "pointerup", { x, y });
+  await el.updateComplete;
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3, afterGroupId: "g3" });
 });
 

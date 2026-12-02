@@ -4464,7 +4464,7 @@ export class TillTableOrderScreen extends LitElement {
           </section>`;
         },
       )}
-      ${this.tablePayFirst || this.#selecting.active ? nothing : draftNewCourse()}
+      ${this.#drag.dragging && !this.tablePayFirst && !this.#selecting.active ? draftNewCourse() : nothing}
     </div>`;
   }
 
