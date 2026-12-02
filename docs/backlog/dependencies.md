@@ -95,13 +95,42 @@ packages are deprecated. Left behind by the esbuild upgrade (#439, 2026-09-19).
 
 ### fontkit stays on 2.0.4, 15 November 2026
 
-Dependabot's fontkit 3.0.0 bump (#3357) was closed and its major ignored. fontkit 3's
-unicode-properties 2.0.2 reads `./data.trie` beside itself at load, so every esbuild-bundled Node
-program that includes it failed with `ENOENT …/data.trie` (the relocated-bundle cases in
-`recovery-pdf-node.test.ts`, provisioning's `cli-entry.test.ts`, `backup-verification-runtime.test.mjs`).
-PDFKit 0.20.2 still embeds fonts through fontkit 2.0.4, and our PDFs rendered byte-identical on both.
-Taking 3 later needs `data.trie` shipped beside each bundle, or unicode-properties resolved to its
-browser build, plus pinned licence fallbacks for dfa 2.0.0 and brotli 2.1.0.
+Dependabot's fontkit 3.0.0 bump (#3357) was closed. fontkit 3's unicode-properties 2.0.2 reads
+`./data.trie` beside itself at load, so every esbuild-bundled Node program that includes it failed
+with `ENOENT …/data.trie` (the relocated-bundle cases in `recovery-pdf-node.test.ts`, provisioning's
+`cli-entry.test.ts`, `backup-verification-runtime.test.mjs`). PDFKit 0.20.2 still embeds fonts
+through fontkit 2.0.4, and our PDFs rendered byte-identical on both. Taking 3 later needs
+`data.trie` shipped beside each bundle, or unicode-properties resolved to its browser build, plus
+pinned licence fallbacks for dfa and brotli at the versions that resolve then (dfa 2.0.0 and brotli
+2.2.0 in #4861's run 46716389202).
+
+On 2 December 2026 (A1777), PDFKit 0.21.0 was held at 0.20.2 for the same reason:
+`npm view pdfkit@0.21.0 dependencies` lists `fontkit: '^3.0.0'` (0.20.2 lists `'^2.0.4'`), and
+Dependabot's grouped PR #4861 failed its bundle builds with `No licence notices found for:
+brotli@2.2.0, dfa@2.0.0` (run 46716389202, job test-server (12)). `.github/dependabot.yml` ignores
+`pdfkit` `>=0.21.0` until fontkit 3 is taken. GitHub's Dependabot options reference marks `ignore`
+as applying to security updates too, so no security-update pull request offers those versions either.
+
+### @napi-rs/canvas stays on 1.1.x, 2 December 2026
+
+#4861's move of @napi-rs/canvas from 1.1.1 to 1.2.1 failed 9 cases of `packages/recovery-pack/src/render-pack.test.ts`
+in run 46716389202, job test-light-b, with `Failed to execute 'fill' on 'CanvasRenderingContext2D':
+The provided value '[object Path2D]' is not a valid enum value of type CanvasFillRule`; it is that
+test's PDF rasteriser, a devDependency, not the product's PDF writing. Only the lockfile holds it:
+the manifests keep `^1.1.1`. `.github/dependabot.yml` leaves it out of the weekly grouped pull
+request, so it arrives alone; take it once `render-pack.test.ts` passes on the new version.
+
+### undici stays on 8.12.x, 2 December 2026
+
+#4861's move of undici from 8.12.4 to 8.14.0 failed the case "is refused when no client certificate
+is presented" of `packages/fiscal-verifactu/src/aeat-transport.test.ts` in run 46716389202, job
+test-fiscal-verifactu (2): the refusal's `cause` was an OpenSSL `Error` (`0A00045C`) where the test
+expects `undiciErrors.SocketError` (`aeat-transport.test.ts:199`). The product reads the same error:
+`certificate-check.ts` and `certificate-diagnosis-child.ts` treat the codes `UND_ERR_SOCKET` and
+`ECONNRESET` as a closed connection, and neither lists the new one. Both are on the AEAT filing path,
+so neither is changed without the watcher's decision. Only the lockfile holds undici: the
+manifests keep `^8.12.4`. `.github/dependabot.yml` leaves it out of the weekly grouped pull request,
+so it arrives alone; take it once that decision is made and the test passes on the new version.
 
 ### Hono router security qualification, 1 November 2026
 

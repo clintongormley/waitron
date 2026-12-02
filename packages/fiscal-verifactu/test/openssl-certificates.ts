@@ -126,8 +126,8 @@ export const RC4_CANDIDATE = {
 //   openssl pkcs12 -export -legacy -inkey direct.key -in direct.pem -certfile root.pem \
 //     -out ec-signed.p12 -passout pass:cert-pass-9
 // `openssl pkcs12 -info -legacy -nokeys` printed "PKCS7 Encrypted data: pbeWithSHA1And40BitRC2-CBC"
-// and three certificate bags for ec-chain.p12, two for ec-signed.p12. node-forge 1.4.3 leaves
-// every certificate signed with ECDSA, and the EC root itself, unparsed (`bag.cert` null).
+// and three certificate bags for ec-chain.p12, two for ec-signed.p12. node-forge 1.4.3 and 1.4.4
+// leave every certificate signed with ECDSA, and the EC root itself, unparsed (`bag.cert` null).
 
 /** The elliptic-curve root, the only authority a server trusting these files needs. */
 export const EC_ROOT_PEM =
