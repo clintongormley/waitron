@@ -1533,6 +1533,11 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
   shows a dark bar over the table while rows are ticked, the till's selecting-header look: count,
   actions (destroying ones red, last), Cancel; sticky; Escape ends it. After #4890. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-6--the-bar-while-rows-are-ticked-a1804).
+- **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Every
+  search box is the white outlined box with a magnifying glass, hint and ✕ (the till's look); a
+  closed pick-several field shows the names, "Manager, Staff +1", not "2 selected"; one shared tick
+  list for Add products and its twins. Lane item;
+  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.

@@ -636,3 +636,120 @@ as a ground in dark mode is light, so the pair inverts).
   builder's call).
 - Each pull request shows each changed screen with rows ticked, desktop and phone, light and dark,
   beside `option-selection-A.png`.
+
+## Round 7 — search boxes and pick-several lists (A1806)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-search-and-pick/`: `today-*.png` are forty-seven
+pictures of search boxes and pick-several fields as drawn that day; `option-search-A.png` is the
+approved search box, `-B` and `-C` the rejected ones; `option-pick-A.png` is the approved closed
+pick-several field, `-B` and `-C` the rejected ones; the HTML is in `html/`.
+
+### The owner's decisions
+
+- **Every search box is a white outlined box with a magnifying glass at its start, a hint inside
+  it and ✕ to clear** (`option-search-A.png`) — the till's and the menu preview's look today.
+  Rejected: the dashboard's grey form-field box with the same magnifying glass, hint and ✕; and the
+  grey box with a small label above what is typed (Staff and Orders today).
+- **A closed pick-several field shows the picked names in one line, "Manager, Staff"; names that
+  do not fit become "+1", "+2"** (`option-pick-A.png`). The field stays one line; the picks are
+  changed by opening it. Rejected: each name as a tag with ✕ inside a field that grows, and the
+  count ("2 selected") shown today.
+
+### Where the owner's answers are recorded
+
+The owner answered in the Claude Code session `d3ec538a-c295-49d9-b289-8235645c018f` (VS Code) on
+2026-12-02, through the question picker.
+
+- Question: "Round 7, question 1 of 2: which look should every search box take? The three pictures
+  just above show Products (typed), Users (empty) and the till's menu search each way. A: a white box
+  with a magnifying glass, the hint inside and ✕ to clear. The till and the menu preview already look
+  like this, and it reads as \"search\", not as a form field to fill in. B: the grey box every
+  dashboard form field uses, with the magnifying glass, hint and ✕. It is the look of most dashboard
+  search boxes today. C: the grey form-field box with a small label above what you type, as Staff and
+  Orders do today. It is taller, and the label repeats what the hint would say."
+  Answer: **"A: white with magnifier (Recommended)"**
+- Question: "Round 7, question 2 of 2: once several things are picked and the list is closed, what
+  should the field show? The three pictures just above show a person's access roles and a staffing
+  role's Places and People each way. A: the names in one line, as \"Manager, Staff\"; what doesn't
+  fit becomes \"+1\". The field stays one line like every other field, and you open it to change the
+  picks. B: each name as a small tag with ✕ to take it out without opening the list; the field grows
+  taller as more are picked. C: a count, \"2 selected\", as today, so you have to open it to see
+  which."
+  Answer: **"A: names in a line, +N (Recommended)"**
+- The calls below were listed in the messages just before each question, as my calls the owner
+  could change; the owner answered without changing them. One was corrected after the answers, and
+  the correction was told to the owner: see the last call.
+
+### Calls stated to the owner and left unchanged (mine)
+
+- One search box on every app: dashboard, till, customer menu, setup.
+- The hint says what is searched ("Search products", "Search the log"); ✕ clears as soon as
+  something is typed (the log search and Orders have none today); Escape clears too.
+- Results narrow as you type; when nothing matches, the list says so in round 2's "nothing here"
+  look.
+- Search ignores accents (already A1794's).
+- The Routes grid keeps its yellow highlight on matched words and its "3 matches" line, since its
+  matches are scattered through a grid; no other list gains either.
+- On/off pill buttons that pick several (a product's allergens and diets, the till's diet filter)
+  are round 10's, with the other switch-between-options controls.
+- The open pick-several list stays as today: tick boxes, a search line at its top when the list is
+  long, group headings ("Departments", "Prep stations").
+- The person editor's boxes with Remove buttons under Access roles go; the field shows the names.
+- "Add products" to a menu section keeps its full tick list, because picking is that pop-up's whole
+  job: one shared tick list (search, "Select all listed", ticks, the count at the foot), and the
+  other hand-made tick lists move onto it.
+- Correction, told to the owner after the second answer: the message before question 2 also named
+  the venue languages panel and the allergen "contains" list as hand-made copies to remove. Checked
+  afterwards: the venue languages panel is a list of language rows, each with its own notes and a
+  Remove or Undo, not a pick-several field, so it stays. `dashboard-allergen-picker`
+  (`apps/dashboard/src/widgets/allergen-picker.ts`) is used by no screen — only its own tests, and
+  `product-editor.test.ts:643` asserts it is absent — so it is deleted, not moved.
+
+### How it looks
+
+The search box (`option-search-A.png`) is `wt-input`'s outlined field as it draws today: ground
+`--wt-color-bg`, the border from `boxedFieldStyles`, `--wt-tap-min` high; the magnifying glass
+(`wt-icon` `menu-search`) at the inline start, `--wt-color-text-muted` until the field has focus and
+`--wt-color-text` while it does; the hint in `--wt-color-text-muted`; ✕ at the inline end once text
+is typed, the field's existing clear control. No label above the text; the hint names what is searched, and the
+accessible name says the same. Focus shows the usual focus ring. It is `wt-input`
+`variant="outlined"` with `type="search"`, as `packages/ui/src/menu-search.ts` draws it today.
+
+The closed pick-several field (`option-pick-A.png`): the shared dropdown's usual grey field and
+label; the value line lists the picked names in the list's own order, joined by the language's list
+separator ("Manager, Staff"), on one line. Names that do not fit are cut at a whole name and counted
+as "+N" in `--wt-color-text-muted`; never cut mid-word. The accessible name reads every picked name.
+Nothing picked shows the field's placeholder, as today.
+
+### Building it (builder's call, within the above)
+
+- Search boxes. `packages/ui/src/menu-search.ts` already draws the look; the builder either makes
+  it the one search box or folds it into `wt-input` (a search-box option), and says which. Starting
+  list from the 2026-12-02 pictures and a search, not complete:
+  `apps/dashboard/src/dashboard-app.ts` (the left-hand menu's page search),
+  `apps/dashboard/src/widgets/product-list-toolbar.ts`, `packages/ui/src/components/wt-data-table.ts`
+  (its own `searchable` box, used by Set menus, Devices, Printers, Modifiers, Units, Alerts and
+  others), `apps/dashboard/src/screens/staff-screen.ts`, `apps/dashboard/src/screens/orders-screen.ts`,
+  `apps/dashboard/src/screens/diagnostics-screen.ts`, `apps/dashboard/src/screens/menus-screen.ts`,
+  `apps/dashboard/src/widgets/menu-patch-dialog.ts`, `apps/dashboard/src/widgets/section-add-products.ts`,
+  `packages/venue-service/src/dashboard/routing-grid.ts`, `packages/adjustments/src/dashboard/reasons-screen.ts`,
+  `apps/till/src/screens/till-find-bill-screen.ts`, `apps/customer-menu/src/customer-menu-page.ts`.
+  The wt-combobox's own search line inside its open list stays as it is.
+- Pick-several. `packages/ui/src/components/wt-combobox.ts`'s `selectedText` (multiple choice)
+  gives names and "+N" in place of `countLabel`; every `multiple` combobox gains it at once (users
+  today include `person-edit.ts`, `person-form.ts`, `home-shortcut-picker.ts`, `staff-screen.ts`,
+  `staffing/src/dashboard/staff-role-dialog.ts`, `venue-service`'s `station-editor.ts`,
+  `period-dialog.ts` and `routing-cell-editor.ts`, `floor-plan-table-panel.ts`,
+  `floor-plan-add-joined-table.ts`, `printer-edit-form.ts`, `apps/till/src/widgets/split-joined-dialog.ts`,
+  `customer-menu-page.ts`). `countLabel` goes if nothing else needs it. `person-edit.ts`'s Remove
+  boxes go. Delete `apps/dashboard/src/widgets/allergen-picker.ts` and what only it uses.
+- The tick list. `apps/dashboard/src/widgets/section-add-products.ts`'s list becomes one shared
+  piece in `@waitron/ui`; check `add-to-menus.ts`, `set-menu-dish-choices.ts`, `menu-patch-review.ts`,
+  `equipment-profile-picker.ts` and `live-declarations-dialog.ts` and move each that is the same
+  thing onto it (builder says which are not, and why).
+- `docs/developers/design-system.md` gains the search box, the closed pick-several field and the
+  tick list; A1795's measure-3 guard for this round refuses a `type="search"` field outside the one
+  search box (shape: builder's call).
+- Each pull request shows each changed screen, empty and typed (or closed and open), light and dark,
+  beside `option-search-A.png` or `option-pick-A.png`.
