@@ -32,10 +32,10 @@ const fullInvoiceSeries = alias(invoiceSeries, "full_invoice_series");
 const reissuedFrom = alias(saleReissues, "reissued_from");
 
 /**
- * The invoice that took an advance off. `saleId` is always the sale holding the bill's money, the
- * table's receipt, even once it was made a full invoice; `invoiceNumber` is then the full
- * invoice's, whose sale is `reissuedAs`. Every money check reads `saleId`: read as one document,
- * the full invoice holds no money and a refund of the advance would give it back twice.
+ * The invoice that took an advance off. `saleId` is always the sale holding the money, the table's
+ * bill as printed; `invoiceNumber` may be the number of the full invoice it was since made, whose
+ * sale is `reissuedAs`. Money checks read `saleId`: reading the two as one document would let the
+ * payment on account be given back twice.
  */
 export interface TakenOffBy {
   saleId: string;

@@ -869,6 +869,57 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     ).toEqual([]);
   });
 
+  it("made a full invoice with the clock set back an hour before the table's invoice, opening the advance still names the full invoice, and Refund on its payment is refused", async () => {
+    const billId = await seated("Tasting menu");
+    const advanceId = await advanceOn19November(billId);
+    const finalSaleId = await paidOn19November(billId);
+    const { invoiceSaleId } = await makeFullInvoice(
+      venue().appAt(clockAtIso("2026-11-19T19:00:00.000Z")),
+      adminCookie,
+      finalSaleId,
+    );
+    const invoiceNumber = (await advanceFacts(invoiceSaleId)).invoiceNumber;
+
+    const read = await send(
+      venue().app,
+      venue().cookie,
+      "GET",
+      `/api/transactions/${advanceId}/receipt`,
+    );
+    expect(read.status, JSON.stringify(read.json)).toBe(200);
+    expect(read.json.takenOffBy).toEqual({
+      saleId: finalSaleId,
+      invoiceNumber,
+      reissuedAs: invoiceSaleId,
+    });
+
+    const [tender] = await inTx(venue(), (tx) =>
+      tx.select({ id: tenders.id }).from(tenders).where(eq(tenders.saleId, advanceId)),
+    );
+    const refused = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/transactions/${advanceId}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: tender!.id,
+        appliedAmount: "30.00",
+        tipAmount: "0.00",
+        reason: "Paid too much",
+        override: { personId: venue().adminId, pin: "1234" },
+      },
+    );
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toEqual({
+      code: "advance.taken_off_final_invoice",
+      params: { saleId: advanceId, finalSaleId, invoiceNumber, finalMoneyLeft: "90.00" },
+    });
+    expect(
+      await inTx(venue(), (tx) => tx.select().from(refunds).where(eq(refunds.saleId, advanceId))),
+    ).toEqual([]);
+  });
+
   it("€10.00 given back from the full invoice files an R1 of it whose lines are dishes only, and the Pay window still lists the advance at €30.00", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advanceOn19November(billId);
