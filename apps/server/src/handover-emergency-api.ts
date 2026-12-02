@@ -3,8 +3,7 @@ import { peerBodyLimit } from "./peer-route-limits.js";
 import { isUnset } from "./env-value.js";
 import "./errors.js";
 import { isDeepStrictEqual } from "node:util";
-import { mkdir, mkdtemp, writeFile, rm } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname } from "node:path";
 import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import {
@@ -52,7 +51,6 @@ import {
 import { inTurn } from "@waitron/provisioning";
 import { codeOf, createErrorBoundary, readJsonBody, readRawJsonBody } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
-import { SCRATCH_DIR } from "@waitron/store";
 import type { FollowProgress } from "@waitron/stream";
 import {
   askPeerStatus,
@@ -101,8 +99,6 @@ import {
   readStagedCopy,
   SELECTED_COPY_SOURCES,
 } from "./handover-copy-selection.js";
-import { readUpload } from "./setup-recovery-preparation-api.js";
-import { MAX_RESTORE_UPLOAD_BYTES } from "./setup-request-fields.js";
 import { venueTimeZoneIn } from "./venue-time-zone.js";
 
 export interface Declaration {
@@ -148,7 +144,6 @@ interface Deps {
     environment: DeploymentEnvironment;
     migrationsRoot: string | null;
     restart(): void;
-    uploadLimit?: number;
   };
   /** The box's host, asked as the server once the switch's sign-in has passed. */
   drives: DriveHost;
@@ -177,7 +172,6 @@ const STATUS = {
   "handover.source_not_established": 409,
   "handover.step_out_of_order": 409,
   "node.read_only": 409,
-  "setup.request_invalid": 400,
   "handover.copy_predates_destination": 409,
   "handover.backup_needs_master_key": 409,
   "promotion.break_glass_invalid": 422,
@@ -197,21 +191,12 @@ const STATUS = {
 
 const BACKUP_DRIVE_KEYS = new Set(["signIn", "masterKey", "file"]);
 
-type BackupBody =
-  | { kind: "drive"; payload: Record<string, unknown>; file: unknown }
-  | { kind: "upload"; payload: Record<string, unknown>; artifact: Uint8Array };
-
-async function backupFromDrive(c: Context): Promise<BackupBody> {
+async function backupFromDrive(c: Context): Promise<Record<string, unknown>> {
+  if (!isJsonRequest(c.req.raw)) refuseRequest("body");
   const payload = await readDriveJson(c.req.raw, SWITCH_DRIVE_BODY_MAX, "handover.request_invalid");
   if (!isRecord(payload) || Object.keys(payload).some((key) => !BACKUP_DRIVE_KEYS.has(key)))
     refuseRequest("body");
-  return { kind: "drive", payload, file: payload.file };
-}
-
-async function backupUpload(c: Context, uploadLimit: number): Promise<BackupBody> {
-  const { payload, artifact } = await readUpload(c, uploadLimit);
-  if (!isRecord(payload) || artifact === undefined) refuseRequest("artifact");
-  return { kind: "upload", payload, artifact };
+  return payload;
 }
 
 function isCopySource(value: unknown): value is EmergencyCopy["source"] {
@@ -448,14 +433,12 @@ export function mountHandoverEmergencyApi(
       return c.json(list);
     }),
   );
+  app.use("/api/node/handover/emergency/backup", peerBodyLimit(SWITCH_DRIVE_BODY_MAX));
   app.post("/api/node/handover/emergency/backup", (c) =>
     boundary(c, log, async () => {
       c.header("Cache-Control", "no-store");
       requireNodeOperationHttps(c);
-      const body = isJsonRequest(c.req.raw)
-        ? await backupFromDrive(c)
-        : await backupUpload(c, deps.backup.uploadLimit ?? MAX_RESTORE_UPLOAD_BYTES);
-      const { payload } = body;
+      const payload = await backupFromDrive(c);
       if (payload.masterKey !== undefined && typeof payload.masterKey !== "string")
         refuseRequest("masterKey");
       const masterKey = payload.masterKey as string | undefined;
@@ -466,36 +449,22 @@ export function mountHandoverEmergencyApi(
         if (open !== null)
           throw new AppError("handover.controlled_unresolved", { operationId: open.operationId });
         await sourceSilent(sourceNodeId, false);
-        const stage = (artifactPath: string) =>
+        const file = await resolveDriveFile(payload.file, {
+          root: deps.drives.root,
+          invalidCode: "handover.request_invalid",
+        });
+        await readingDriveFile(file.path, () =>
           stageBackupAsCopy({
             ...deps,
             ...deps.backup,
             signal: c.req.raw.signal,
-            artifactPath,
+            artifactPath: file.path,
             ...(isUnset(masterKey?.trim()) ? {} : { masterKey }),
-          });
-        if (body.kind === "drive") {
-          const file = await resolveDriveFile(body.file, {
-            root: deps.drives.root,
-            invalidCode: "handover.request_invalid",
-          });
-          await readingDriveFile(file.path, () => stage(file.path));
-          log("info", "handover.backup_from_drive", { personId });
-          return;
-        }
-        const parent = join(deps.stateDir, SCRATCH_DIR);
-        await mkdir(parent, { recursive: true, mode: 0o700 });
-        const folder = await mkdtemp(join(parent, "handover-upload-"));
-        try {
-          const artifactPath = join(folder, "archive.enc");
-          await writeFile(artifactPath, body.artifact, { mode: 0o600 });
-          await stage(artifactPath);
-        } finally {
-          await rm(folder, { recursive: true, force: true });
-        }
+          }),
+        );
+        log("info", "handover.backup_from_drive", { personId });
       });
-      if (body.kind === "drive")
-        await releaseDrives({ host: deps.drives.requests, places: deps.drives.places, log });
+      await releaseDrives({ host: deps.drives.requests, places: deps.drives.places, log });
       const response = c.json({ restarting: true });
       setTimeout(deps.backup.restart, 0);
       return response;

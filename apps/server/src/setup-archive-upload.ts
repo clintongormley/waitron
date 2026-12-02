@@ -23,7 +23,7 @@ export interface ArchiveUploadOptions {
   maxBytes?: number;
   oversizeIsInvalid?: boolean;
   reserveBytes?: number;
-  /** The route takes a JSON body naming a file on a USB drive in place of an upload. */
+  /** The route takes a JSON body naming a file on a USB drive; without it the body is the file. */
   drive?: boolean;
   /** The route moves its file away, so a file on a drive is copied onto the box's own disk. */
   moves?: boolean;

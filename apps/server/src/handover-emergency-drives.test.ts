@@ -146,7 +146,6 @@ function service(options: {
         environment: "preproduction",
         migrationsRoot: null,
         restart: options.restart ?? vi.fn(),
-        uploadLimit: 1,
       },
       drives: {
         requests: host,
@@ -278,23 +277,30 @@ it.each([
   expect(resolveDriveFile).not.toHaveBeenCalled();
 });
 
-it.each(["application/json-seq", "application/jsonl"])(
-  "the backup route takes a %s body as an upload, never as a drive request",
-  async (type) => {
-    const { drivesRoot, name } = await backupOnDrive();
-    const s = service({ drivesRoot });
-    const answer = await s.post(
-      "backup",
-      { signIn: SIGN_IN, file: { drive: "sda1", path: `backups/${name}` } },
-      true,
-      type,
-    );
-    expect(answer.status).toBe(400);
-    expect(answer.body).toMatchObject({ error: { code: "setup.request_invalid" } });
-    expect(resolveDriveFile).not.toHaveBeenCalled();
-    expect(stageBackupAsCopy).not.toHaveBeenCalled();
-  },
-);
+it.each([
+  "multipart/form-data; boundary=form",
+  "application/octet-stream",
+  "application/json-seq",
+  "application/jsonl",
+])("the backup route refuses a %s body as body, before the sign-in", async (type) => {
+  const { drivesRoot, name } = await backupOnDrive();
+  const s = service({ drivesRoot });
+  const answer = await s.post(
+    "backup",
+    {
+      signIn: { ...SIGN_IN, password: "wrong-password" },
+      file: { drive: "sda1", path: `backups/${name}` },
+    },
+    true,
+    type,
+  );
+  expect([answer.status, answer.body]).toEqual([
+    400,
+    { error: { code: "handover.request_invalid", params: { field: "body" } } },
+  ]);
+  expect(resolveDriveFile).not.toHaveBeenCalled();
+  expect(stageBackupAsCopy).not.toHaveBeenCalled();
+});
 
 it("a drive path outside the drive is refused after the sign-in", async () => {
   const { drivesRoot } = await backupOnDrive();

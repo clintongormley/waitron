@@ -79,67 +79,8 @@ function preparation(value: unknown): RecoveryPreparationRequest {
     proposal: input.proposal,
   };
 }
-async function readMultipart(c: Context, limit: number): Promise<FormData> {
-  const reader = c.req.raw.body?.getReader();
-  if (reader === undefined) invalid("body");
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    for (;;) {
-      const next = await reader.read();
-      if (next.done) break;
-      length += next.value.byteLength;
-      if (length > limit) {
-        await reader.cancel();
-        invalid("artifact");
-      }
-      chunks.push(next.value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  const bytes = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.length;
-  }
-  try {
-    return await new Response(bytes, {
-      headers: { "content-type": c.req.header("Content-Type")! },
-    }).formData();
-  } catch {
-    return invalid("body");
-  }
-}
-
 export function assertOwnerTransport(c: Context): void {
   if (!isSecure(c) || !sentFromThisOrigin(c)) throw new AppError("setup.owner_required", {});
-}
-export async function readUpload(
-  c: Context,
-  uploadLimit: number,
-): Promise<{ payload: unknown; artifact: Uint8Array | undefined }> {
-  const declared = Number(c.req.header("Content-Length"));
-  if (Number.isFinite(declared) && declared > uploadLimit + 262144) invalid("artifact");
-  const form = await readMultipart(c, uploadLimit + 262144);
-  if (
-    [...form.keys()].some((key) => !["request", "artifact"].includes(key)) ||
-    form.getAll("request").length !== 1 ||
-    form.getAll("artifact").length > 1
-  )
-    invalid("body");
-  const raw = text(form.get("request"), "body", 131072);
-  let payload: unknown;
-  try {
-    payload = JSON.parse(raw) as unknown;
-  } catch {
-    invalid("body");
-  }
-  const file = form.get("artifact");
-  if (file === null) return { payload, artifact: undefined };
-  if (!(file instanceof Blob) || file.size === 0 || file.size > uploadLimit) invalid("artifact");
-  return { payload, artifact: new Uint8Array(await file.arrayBuffer()) };
 }
 function stagedId(value: unknown): string {
   if (typeof value !== "string" || !isUuid(value)) invalid("stagedId");

@@ -314,8 +314,8 @@ export interface DriveArchiveDeps {
   freeBytes?: (dir: string) => Promise<number | null>;
 }
 
-/** A setup route's JSON body, answered as an upload would be: `file` becomes `artifactPath` and
- * each other named key a field, an object as its JSON text. No byte limit applies to the file. */
+/** A setup route's JSON body naming a drive file: `file` becomes `artifactPath` and each other
+ * named key a field, an object as its JSON text. No byte limit applies to the file. */
 export async function receiveDriveArchive(
   request: Request,
   options: ArchiveUploadOptions,
@@ -358,7 +358,7 @@ export async function receiveDriveArchive(
 }
 
 /** Setup's receiver: a route that takes a drive file reads its body as JSON naming one, so the
- * route's own content-type check is the only one; any other route takes an upload. */
+ * route's own content-type check is the only one; configuration import takes the file itself. */
 export function receiveRestoreArchive(stagingDir: string, root?: string): ReceiveArchive {
   return (request, options = {}) =>
     options.drive
