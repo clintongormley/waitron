@@ -248,6 +248,11 @@ export class TillShell extends LitElement {
         visibility: hidden;
       }
 
+      .head[data-logo-header]:not(:has(> .counter-logo[data-room])) {
+        padding-block: 0;
+        border-block-end: 0;
+      }
+
       .brand {
         flex: none;
         font-size: var(--wt-font-size-lg);
@@ -958,11 +963,15 @@ export class TillShell extends LitElement {
     const strip = head?.querySelector<HTMLElement>(".till-strip");
     const session = head?.querySelector<HTMLElement>(".session");
     const box = head?.querySelector<HTMLElement>(":scope > wt-venue-logo.counter-logo");
+    const logoWidth = box?.getBoundingClientRect().width ?? 0;
+    if (head?.hasAttribute("data-logo-header")) {
+      this.counterLogoRoom = logoWidth > 0;
+      return;
+    }
     if (!head || !strip || !session || !box) {
       this.counterLogoRoom = false;
       return;
     }
-    const logoWidth = box.getBoundingClientRect().width;
     const style = getComputedStyle(head);
     const gap = parseFloat(style.columnGap) || 0;
     const rects = [...head.querySelectorAll(counterStripItems)].map((child) =>
@@ -1038,7 +1047,7 @@ export class TillShell extends LitElement {
     >`;
   }
 
-  #counterLogo(hasOwnHeader = false): TemplateResult | typeof nothing {
+  #counterLogo(): TemplateResult | typeof nothing {
     const state = this.#venueLogo.state;
     if (state.kind !== "logo") return nothing;
     const { logo } = state;
@@ -1048,7 +1057,7 @@ export class TillShell extends LitElement {
       light=${logo.light}
       dark=${logo.dark ?? nothing}
       alt=${this.legalName}
-      ?data-room=${hasOwnHeader || this.counterLogoRoom}
+      ?data-room=${this.counterLogoRoom}
       @wt-logo-error=${() => reportVenueLogoFailure(logo)}
       @wt-logo-load=${() => reportVenueLogoLoaded(logo)}
     ></wt-venue-logo>`;
@@ -1637,17 +1646,20 @@ export class TillShell extends LitElement {
               !this.isNarrowFloor || current || !bottomFloor.coversDraft(tableId),
           )
         : [];
-    const brand =
-      counterFooter && this.formFactor === "till"
-        ? this.#counterLogo(true)
-        : bottomFloor !== null && !this.narrowFloor
-          ? this.#brandMark()
-          : nothing;
+    const till = this.formFactor === "till";
+    const wideFloor = bottomFloor !== null && !this.narrowFloor;
+    const brand = till
+      ? counterFooter || wideFloor
+        ? this.#counterLogo()
+        : nothing
+      : wideFloor
+        ? this.#brandMark()
+        : nothing;
     return html`
       <div class="shell">
         ${
           brand !== nothing || shortcuts.length
-            ? html`<header class="head">
+            ? html`<header class="head" ?data-logo-header=${till}>
                 ${brand}
                 ${shortcuts.length ? this.#primaryTabs([], undefined, false, "", shortcuts) : nothing}
               </header>`
