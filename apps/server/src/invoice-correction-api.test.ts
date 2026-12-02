@@ -682,6 +682,104 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
     expect(counts()).toEqual(after);
   });
 
+  it("requires a fresh PIN for cash against a selected card and finishes the same correction", async () => {
+    const saleId = await sold(["3.00", { reader: "7.00" }]);
+    const id = await opened(saleId);
+    const tenders = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
+    const card = tenders.find((tender) => tender.method === "card")!.tenderId;
+    expect(await giveCash(id, cashBody({ amount: "2.00" }))).toMatchObject({
+      status: 200,
+      json: { correction: { id, moneyBack: "2.00", left: "3.00" } },
+    });
+    const ask = cashBody({ amount: "3.00", tenderId: card });
+    const before = counts();
+    const admin = await inTx(venue, (tx) =>
+      loginWithPin(tx, { deviceId: venue.deviceId, ...supervisor() }),
+    );
+    const deviceProof = venue.cookie
+      .split("; ")
+      .find((part) => part.startsWith(`${DEVICE_COOKIE}=`));
+    const adminCookie = `${SESSION_COOKIE}=${admin.token}; ${deviceProof}`;
+    expect(await giveCash(id, { ...ask, override: undefined }, adminCookie)).toMatchObject({
+      status: 403,
+      json: {
+        code: "authorization.not_permitted",
+        params: { permission: "sale.refund" },
+      },
+    });
+    expect(counts()).toEqual(before);
+    const paid = await giveCash(id, ask);
+    expect(paid).toMatchObject({
+      status: 200,
+      json: {
+        replayed: false,
+        correction: { id, state: "filed", moneyBack: "5.00" },
+        refunds: [{ tenderId: card, appliedAmount: "3.00", state: "completed" }],
+      },
+    });
+    expect(
+      venue.db.all(sql`select tender_id, method, manual from refunds where tender_id = ${card}`),
+    ).toEqual([{ tender_id: card, method: "cash", manual: 0 }]);
+    const after = {
+      ...before,
+      invoices: before.invoices + 1,
+      refunds: before.refunds + 1,
+      drawers: before.drawers + 1,
+    };
+    expect(counts()).toEqual(after);
+    expect(await giveCash(id, ask)).toEqual({
+      status: 200,
+      json: { ...paid.json, replayed: true },
+    });
+    expect(await giveCash(id, { ...ask, tenderId: undefined })).toMatchObject({
+      status: 409,
+      json: { code: "submission.id_reused" },
+    });
+    expect(counts()).toEqual(after);
+  });
+
+  it("leaves the correction open when cash for the selected card has no assigned drawer", async () => {
+    const saleId = await sold([{ reader: "10.00" }]);
+    const id = await opened(saleId);
+    const [card] = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
+    const device = eq(devices.id, venue.deviceId);
+    const [row] = await venue.db.select().from(devices).where(device);
+    await venue.db.update(devices).set({ cashDrawerPrinterId: null }).where(device);
+    onTestFinished(async () => {
+      await venue.db
+        .update(devices)
+        .set({ cashDrawerPrinterId: row!.cashDrawerPrinterId })
+        .where(device);
+    });
+    const before = counts();
+    expect(await giveCash(id, cashBody({ tenderId: card!.tenderId }))).toEqual({
+      status: 400,
+      json: { code: "drawer.no_printer", params: { deviceId: venue.deviceId } },
+    });
+    expect(counts()).toEqual(before);
+    expect(await read(id)).toMatchObject({
+      status: 200,
+      json: { state: "open", moneyBack: "0.00" },
+    });
+  });
+
+  it("undoes the cash payout against a card if filing the correction is refused", async () => {
+    const saleId = await sold([{ reader: "10.00" }]);
+    const id = await opened(saleId);
+    const [card] = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
+    const before = counts();
+    admittingNot("voided");
+    expect(await giveCash(id, cashBody({ tenderId: card!.tenderId }))).toEqual({
+      status: 409,
+      json: { code: "sale.correction_not_admitted", params: { reason: "voided" } },
+    });
+    expect(counts()).toEqual(before);
+    expect(await read(id)).toMatchObject({
+      status: 200,
+      json: { state: "open", moneyBack: "0.00" },
+    });
+  });
+
   it("answers a repeat of the last cash leg after every cash payment has been given back", async () => {
     const saleId = await sold(["10.00"]);
     const expectedSplit = await previewedSplit(venue, saleId, { gross: "10.00" });
@@ -699,6 +797,11 @@ describe("POST /api/invoice-corrections/:id/cash", () => {
     expect(await giveCash(id, ask)).toEqual({
       status: 200,
       json: { ...first.json, replayed: true },
+    });
+    const tenderId = (first.json as { refunds: { tenderId: string }[] }).refunds[0]!.tenderId;
+    expect(await giveCash(id, { ...ask, tenderId })).toMatchObject({
+      status: 409,
+      json: { code: "submission.id_reused" },
     });
     expect(counts()).toEqual(after);
   });

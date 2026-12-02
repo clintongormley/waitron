@@ -46,7 +46,7 @@ import { readRefundableTenders } from "./tender-refund-balance.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { canonicaliseUuid } from "./till-session.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
-import type { TenderRefundRequest } from "./tender-refund-types.js";
+import type { TenderRefundReservationRequest } from "./tender-refund-types.js";
 import "./errors.js";
 
 export function moneyCents(value: unknown, field: string): number {
@@ -126,6 +126,7 @@ function refundPrint(fields: {
   tipAmount: number;
   reason: string;
   manualConfirmed: boolean;
+  cashInstead?: true;
   cancellationIds?: readonly string[];
   invoiceCorrectionId?: string;
 }): string {
@@ -136,6 +137,7 @@ function refundPrint(fields: {
     tipAmount: centsToDecimal(fields.tipAmount),
     reason: fields.reason,
     manualConfirmed: fields.manualConfirmed,
+    ...(fields.cashInstead ? { cashInstead: true } : {}),
     ...(fields.cancellationIds === undefined
       ? {}
       : { cancellationIds: [...fields.cancellationIds].sort() }),
@@ -306,7 +308,7 @@ export async function reserveTenderRefund(
   tx: Transaction,
   cfg: DeviceRequestConfig,
   saleId: string,
-  request: TenderRefundRequest,
+  request: TenderRefundReservationRequest,
   actor: RefundActor,
   createdAt: string,
   fiscal: RefundFiscal,
@@ -353,6 +355,7 @@ export async function reserveTenderRefund(
     tipAmount,
     reason,
     manualConfirmed: request.manualConfirmed === true,
+    ...(request.cashInstead ? { cashInstead: true } : {}),
     ...(cancellationIds === undefined ? {} : { cancellationIds }),
     ...(correctionLink === undefined ? {} : { invoiceCorrectionId: correctionLink.id }),
   });
@@ -392,7 +395,11 @@ export async function reserveTenderRefund(
       tip: refundable.tipRemaining,
     });
   }
-  if (refundable.manual && request.manualConfirmed !== true) throw invalid("manualConfirmed");
+  if (request.cashInstead && (refundable.method !== "card" || request.manualConfirmed === true))
+    throw invalid("cashInstead");
+  const method = request.cashInstead ? "cash" : refundable.method;
+  const manual = refundable.manual && !request.cashInstead;
+  if (manual && request.manualConfirmed !== true) throw invalid("manualConfirmed");
 
   let provider: string | null = null;
   let providerPaymentRef: string | null = null;
@@ -424,25 +431,27 @@ export async function reserveTenderRefund(
       if (pending !== undefined) throw new AppError("tender.refund_in_progress", { tenderId });
     }
     if (!refundable.manual) {
-      provider = capture.provider;
-      providerPaymentRef = capture.paymentRef;
       const [pending] = await tx
         .select({ id: refunds.id })
         .from(refunds)
         .where(
           and(
-            eq(refunds.provider, provider),
-            eq(refunds.providerPaymentRef, providerPaymentRef),
+            eq(refunds.provider, capture.provider),
+            eq(refunds.providerPaymentRef, capture.paymentRef),
             eq(refunds.state, "pending"),
           ),
         );
       if (pending !== undefined) throw new AppError("tender.refund_in_progress", { tenderId });
       await assertReversible(tx, {
-        provider,
-        paymentRef: providerPaymentRef,
+        provider: capture.provider,
+        paymentRef: capture.paymentRef,
         kind: "refund",
         amount: centsToDecimal(appliedAmount + tipAmount),
       });
+      if (!request.cashInstead) {
+        provider = capture.provider;
+        providerPaymentRef = capture.paymentRef;
+      }
     }
   }
   const correction =
@@ -454,7 +463,7 @@ export async function reserveTenderRefund(
           saleId,
           correctionLink,
           {
-            method: refundable.method as "cash" | "card",
+            method: method as "cash" | "card",
             appliedCents: appliedAmount,
             tipCents: tipAmount,
             cancellationIds,
@@ -512,8 +521,8 @@ export async function reserveTenderRefund(
     reason: correction?.reason ?? reason,
     requestedBy: actor.requestedBy,
     authorizedBy,
-    method: refundable.method as "cash" | "card",
-    manual: refundable.manual,
+    method: method as "cash" | "card",
+    manual,
     provider,
     providerPaymentRef,
     createdAt,

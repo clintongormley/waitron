@@ -17,6 +17,10 @@ export interface TenderRefundRequest {
   invoiceCorrection?: { id: string; requestId: string; cashRoute?: true };
 }
 
+export interface TenderRefundReservationRequest extends TenderRefundRequest {
+  cashInstead?: true;
+}
+
 export interface RefundableTender {
   tenderId: string;
   method: TenderMethod;

@@ -1,13 +1,14 @@
-import { inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   adjustmentRefunds,
   findAdjustmentReason,
   listAdjustmentReasons,
 } from "@waitron/adjustments";
-import type { Transaction } from "@waitron/db";
+import { tenders, type Transaction } from "@waitron/db";
 import type { TrustedReading } from "@waitron/fiscal";
 import {
   authorize,
+  authorizeApproval,
   holds,
   type Authorization,
   type Override,
@@ -49,11 +50,14 @@ import {
 import { giveBackOnReader, type PartAuthority } from "./give-back-reader.js";
 import { giveCorrectionCash } from "./invoice-correction-cash.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
-import { confirmManualRefundAuthority } from "./tender-refund-authorization.js";
+import {
+  authorizeCashForCard,
+  confirmManualRefundAuthority,
+} from "./tender-refund-authorization.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { carryNewTenderRefund } from "./tender-refund-completion.js";
 import { authorizeStoredTenderRefund, reserveTenderRefund } from "./tender-refund-reservation.js";
-import type { RefundableTender } from "./tender-refund-types.js";
+import type { RefundableTender, TenderRefundReservationRequest } from "./tender-refund-types.js";
 import { captureFor, type TenderRefundDeps } from "./tender-refunds.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -164,13 +168,7 @@ async function checkResend(
   )
     throw reused();
   const { way, fromCancel } = ask.request;
-  if (
-    ask.expected.some((part) => part.way !== way.toLowerCase()) ||
-    [...stored.refund, ...stored.extra, ...legs].some((row) =>
-      way === "cash" ? row.method !== "cash" : row.tenderId !== way.toLowerCase(),
-    )
-  )
-    throw reused();
+  if (ask.expected.some((part) => part.way !== way)) throw reused();
   if (fromCancel !== undefined && stored.refund.length > 0) {
     const links = await tx
       .select({ adjustmentId: adjustmentRefunds.adjustmentId })
@@ -225,6 +223,7 @@ async function checkResend(
           tipAmount: centsToDecimal(row.tipAmount),
           reason,
           ...(row.manual ? { manualConfirmed: true } : {}),
+          ...(ask.request.cashInstead ? { cashInstead: true } : {}),
           ...(part.cancellationIds === null ? {} : { cancellationIds: part.cancellationIds }),
         },
         { requestedBy: personId, authorizedBy: row.authorizedBy },
@@ -232,6 +231,26 @@ async function checkResend(
         { backend: deps.backend, reading },
       );
   }
+}
+
+async function matchesPayout(
+  tx: Transaction,
+  saleId: SaleId,
+  { way, cashInstead }: GiveBackWrite["request"],
+  rows: readonly RefundRow[],
+): Promise<boolean> {
+  if (way !== "cash")
+    return (
+      (!cashInstead || rows.length > 0) &&
+      rows.every((row) => row.tenderId === way && row.method === (cashInstead ? "cash" : "card"))
+    );
+  if (rows.some((row) => row.method !== "cash")) return false;
+  if (rows.length === 0) return true;
+  const originals = await tx
+    .select({ id: tenders.id })
+    .from(tenders)
+    .where(and(eq(tenders.saleId, saleId), eq(tenders.method, "cash")));
+  return rows.every((row) => originals.some(({ id }) => id === row.tenderId));
 }
 
 /** Fills `amount` cents from `payments` in order, each up to what `left` says it holds. */
@@ -303,6 +322,25 @@ async function authorizeRights(
   return granted;
 }
 
+async function authorizeCashPayout(
+  tx: Transaction,
+  who: GiveBackActor,
+  rights: readonly GiveBackRight[],
+): Promise<{ refund: Authorization; rectify?: Authorization }> {
+  const refund = await authorizeCashForCard(tx, who, who.override);
+  if (!rights.includes("sale.rectify")) return { refund };
+  const rectify = holds(who.authority, "sale.rectify")
+    ? { authorizedBy: who.personId, permission: "sale.rectify", viaOverride: false }
+    : {
+        ...(await authorizeApproval(tx, {
+          personId: refund.authorizedBy,
+          permission: "sale.rectify",
+        })),
+        viaOverride: true,
+      };
+  return { refund, rectify };
+}
+
 /** The authority a plain refund the cancel's approval covers is recorded under, as Refund a payment
  * records it: the person, when they hold `sale.refund`, else the cancel's approver. */
 function coveredRefundActor(who: GiveBackActor) {
@@ -336,7 +374,8 @@ async function resendRights(
     refund.cancellationIds !== null &&
     sameIds(ask.request.fromCancel, refund.cancellationIds) &&
     cents(ask.request.extra) === 0 &&
-    !manual;
+    !manual &&
+    !ask.request.cashInstead;
   for (const row of refundCovered ? stored.refund : [])
     await authorizeStoredTenderRefund(tx, row, async (cancelledBy) => {
       if (cancelledBy === undefined) refundCovered = false;
@@ -376,10 +415,14 @@ export async function giveBack(
     if (!ask.manualConfirmed) throw invalid("manualConfirmed");
     return { tenderId: ask.request.way };
   };
+  const { cashInstead } = ask.request;
   const earlier = await readStoredGiveBack(tx, saleId, ask.ids);
   if (earlier !== undefined) {
     const legs = await legsOf(tx, earlier, ask);
-    const manual = [...earlier.refund, ...earlier.extra, ...legs].some((row) => row.manual);
+    const rows = [...earlier.refund, ...earlier.extra, ...legs];
+    if (!(await matchesPayout(tx, saleId, ask.request, rows)))
+      throw new AppError("submission.id_reused", { submissionId: ask.ids.refund });
+    const manual = rows.some((row) => row.manual);
     const rights = await resendRights(tx, ask, earlier, legs, manual);
     await authorizeRights(tx, who, rights, manualFor(manual));
     await checkResend(tx, deps, cfg, reading, saleId, ask, earlier, legs, who.personId);
@@ -412,7 +455,9 @@ export async function giveBack(
     throw new AppError("give_back.changed", { saleId });
   const manual = manualFor(plan.manual);
   const reason = await reasonTextOf(tx, ask);
-  const granted = await authorizeRights(tx, who, rights, manual);
+  const granted = cashInstead
+    ? await authorizeCashPayout(tx, who, rights)
+    : await authorizeRights(tx, who, rights, manual);
   const correction = plan.parts.find((part) => part.kind === "correction");
   const leg = correction === undefined ? 0 : cents(correction.amount) - cents(plan.leftUnderWay);
 
@@ -434,10 +479,11 @@ export async function giveBack(
         tipAmount: centsToDecimal(isExtra ? share.cents : 0),
         reason,
         ...(manual === null ? {} : { manualConfirmed: true }),
+        ...(cashInstead ? { cashInstead: true } : {}),
         ...(part.kind === "refund" && part.cancellationIds !== undefined
           ? { cancellationIds: part.cancellationIds }
           : {}),
-      } satisfies TenderRefundRequest,
+      } satisfies TenderRefundReservationRequest,
     }));
   });
   const refundActor =
@@ -464,7 +510,7 @@ export async function giveBack(
       authorization: rectify,
     });
 
-  if (!plan.manual && ask.request.way !== "cash")
+  if (!cashInstead && !plan.manual && ask.request.way !== "cash")
     return {
       onReader: (refundDeps) =>
         giveBackOnReader(refundDeps, cfg, saleId, ask, {
@@ -543,9 +589,10 @@ export async function giveBack(
                   who.personId,
                   {
                     authorizedBy: done.authorizedBy,
-                    viaOverride: done.authorizedBy !== who.personId,
+                    viaOverride: cashInstead === true || done.authorizedBy !== who.personId,
                   },
                   printers,
+                  cashInstead,
                 ),
             }
           : {},
@@ -574,6 +621,7 @@ export async function giveBack(
         {
           submissionId: ask.ids.leg,
           amount: centsToDecimal(leg),
+          ...(cashInstead ? { tenderId: ask.request.way } : {}),
         },
         {
           personId: who.personId,
