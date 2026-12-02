@@ -267,6 +267,9 @@ Receipts moved on 2026-11-24 are in [conventions-ui](docs/developers/conventions
   A hint is the placeholder; short explanations are hints, not “?” buttons (owner, 2026-10-03; unguarded,
   A237). Inputs have semantic `name`s, never widget ids. Other dated decisions and the sign-in exception:
   [conventions-ui.md](docs/developers/conventions-ui.md).
+- **A screen uses the shared piece for anything in the [shared UI catalogue](docs/developers/shared-pieces.md).
+  A new shared piece lands with its first users.** Guard: `scripts/shared-ui-users.test.ts`, weaker
+  than its name. [Limits](docs/developers/conventions-ui.md#shared-ui-pieces-land-with-their-first-users).
 - **A screen does not draw its own form field**: a `<select>`, a `<textarea>`, or a text or file
   `<input>` comes from a field primitive; where none fits, add to one or add one (owner,
   2026-10-01). Guard: `scripts/native-form-fields.test.ts`, weaker than its name.

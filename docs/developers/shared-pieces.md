@@ -1,0 +1,95 @@
+# Shared UI pieces
+
+Use this list to find the shared control for your screen. The workbench shows the examples in
+light and dark. Run `pnpm --filter @waitron/ui dev` and open the address it prints. A source
+link stands in for a workbench example where there is none. For the component inputs and events,
+see [Primitives](design-system.md#primitives).
+
+## Actions and choices
+
+- `wt-button` draws a text action with optional icon and busy state. See **Pay**, **Void** and **Searching…**.
+- `wt-icon-button` draws an icon-only action with an accessible label. See **Add** and **Select basket** beside the button examples.
+- `wt-icon` draws a registered icon. See the cart beside **Basket**.
+- `wt-choice-row` offers a choice with a heading and explanation. See **Demo**, **Prepare your restaurant** and **Live**.
+- `wt-choice-tile` marks a selected option in a group of large buttons or pills. [Source](../../packages/ui/src/components/wt-choice-tile.ts)
+- `wt-segmented-control` offers a short, visible list of mutually exclusive choices. See **Anyone**, **Staff only** and **Nobody**.
+- `wt-row-actions` opens actions attached to a row or a trigger. See **Table 4** and **Team actions**.
+- `wt-menu-row` lays out a menu action, its value and its trailing indicator. Open **Table 4** and look for **Allergies**.
+- `wt-answer-row` offers an answer with optional detail and amount. See **Started**, **Kitchen** and **Not made** below **2 Croquettes**.
+- `wt-help-switch` toggles help mode for the screen. See the Help switch in **Team**.
+- `wt-help-tooltip` adds a short explanation and guide link. Turn on Help in **Team** and open the bubble beside **Selling unit**.
+- `wt-language-chooser` offers the available interface languages. See the language selector beside the theme selector near the bottom.
+- `wt-theme-chooser` offers the display themes. See the theme selector beside the language selector near the bottom.
+
+## Fields and forms
+
+- `wt-input` takes a single line of text. See **Weight (kg)** in **Ticket**.
+- `wt-textarea` takes several lines of text. See **Description** and **Kitchen note** below **Kitchen**.
+- `wt-price-input` takes a price using the locale's decimal separator. See **Price (comma decimal)** and **Price by weight**.
+- `wt-number-stepper` takes an editable number with step buttons and optional bounds. See **Minimum**, **Maximum** and **Quantity**.
+- `wt-stepper` adjusts a quantity in place. See **Burger** and **Guests** below the number fields.
+- `wt-count-row` lays out an inline count with step buttons. See **How many** below **2 Croquettes**.
+- `wt-combobox` lets someone choose one or more options, with search where needed. See **Favourite tag** and **Dietary tags**.
+- `wt-switch` changes a setting between on and off. See **Training mode** and **Enabled** in **Ticket**.
+- `wt-slider` adjusts a value along a bounded range. See **Columns** in **Ticket**.
+- `wt-file-input` picks one or more files. See **Photo** and **Photos** above the **Team** tab.
+- `wt-address-lookup` suggests addresses from a provider while accepting street text. See **Street address** in **Ticket**.
+- `wt-colour-chooser` picks a colour from a palette. See **Colour** in **Ticket**.
+- `wt-master-key-input` accepts a master key for a restore or recovery. See the master key field below **Unpaired**.
+- `wt-master-key-box` shows the saved master key when someone reveals it. See the key box below **Unpaired**.
+- `wt-qr-scanner` reads QR codes from a camera. Select **Show the framed camera** in **Ticket**.
+- `wt-form-actions` aligns the form's Save and Cancel controls. Select **Open form modal**.
+- `wt-form-error-summary` draws a summary of a form’s validation errors. In **Team actions**, choose **Add team member** and select **Save** with the name blank. Use inline errors and the shared bottom message for new forms. [Forms](design-system.md#forms)
+
+## Layout and navigation
+
+- `wt-card` groups related content on one surface. See **Ticket**.
+- `wt-disclosure` expands a group of related fields with a visible summary. See **Kitchen** and **Descriptors**.
+- `wt-tabs` switches between views without leaving the screen. See **Status**, **Team** and **Menu**.
+- `wt-data-table` arranges records in columns with optional search, sorting and filters. Select **Team** or **Menu**.
+- `wt-full-screen-panel` keeps the header and footer in view while the body scrolls. [Source](../../packages/ui/src/components/wt-full-screen-panel.ts)
+- `wt-top-bar` gives a screen its title, back or close action and a trailing action. [Source](../../packages/ui/src/components/wt-top-bar.ts)
+- `wt-foot-button-bar` lays out the primary actions and secondary link at the foot of a panel. [Source](../../packages/ui/src/components/wt-foot-button-bar.ts)
+- `wt-selecting-header` shows a selection count and a way to leave selection mode. See **3 selected** below the course headings.
+- `wt-dialog` opens a modal with a heading, body and footer. Select **Open dialog** to see **Void sale**.
+- `wt-modal` sizes a dialog for a form. Select **Open form modal** to see **Add printer**.
+- `wt-sheet` gives a sheet its heading, handle and content area. See **Tables** below **Table 4** and **Till menu**.
+- `wt-step-sheet` gives a sheet a heading and a back action for a step. Select **Step sheet** to see **Why?**.
+- `wt-floor-plan-canvas` edits the position and shape of tables on a floor plan. See the upper floor preview with **T1**, **T2** and **Bar 1**.
+- `wt-floor-map` shows tables and their service state. See the lower floor preview with **Terrace 6** and **Terrace 7**.
+- `wt-table-token` draws one table and its service indicators. [Source](../../packages/ui/src/components/wt-table-token.ts)
+
+## Status, identity and order details
+
+- `wt-banner` shows a message across a page with space for an action. See **Waitron was updated.** with **Reload**.
+- `wt-demo-bar` shows the current mode and navigation in the dashboard's practice environment. [Source](../../packages/ui/src/components/wt-demo-bar.ts)
+- `wt-notice` displays a short message near the affected content. See **Unpaired**.
+- `wt-toast` announces a short, dismissible message. See **2 new alerts**.
+- `wt-spinner` shows that work is in progress. See the spinners beside **Searching…**.
+- `wt-placeholder` reserves space for content while its first read is pending. See the grey shape beside the spinners.
+- `wt-count-badge` shows a count in a small badge with an optional status colour. See **3**, **12**, **120** and **5** below the spinners.
+- `wt-lozenge` labels a status or category with a short pill. [Source](../../packages/ui/src/components/wt-lozenge.ts)
+- `wt-relative-time` shows a time relative to now. See **Updated** and **Closes** above **Ticket**.
+- `wt-initials` shows a person's initials in place of a photo. See the two initials badges beside the counts.
+- `wt-venue-logo` draws a venue logo at the size needed for a banner, bar or sign-in page. See the paired logos near the bottom.
+- `wt-waitron-lockup` shows the Waitron mark and wordmark. See the Waitron logo above **Powered by**.
+- `wt-powered-by` shows the platform credit with the Waitron wordmark. See **Powered by** at the bottom.
+- `wt-amount-block` shows a formatted amount with a label and optional breakdown. [Source](../../packages/ui/src/components/wt-amount-block.ts)
+- `wt-share-list` shows the payment state and amount of each share of a bill. See **Shares** above **Photo**.
+- `wt-course-heading` shows a course name, its service state and an optional action. See **Drinks · fired 12 min ago** and **Mains · held**.
+- `wt-dish-facts` groups a dish's name, price and other recorded details. See **2 Croquettes**.
+- `wt-dish-pick-row` draws a dish row that a person can select. [Source](../../packages/ui/src/components/wt-dish-pick-row.ts)
+
+## Confirmations and recovery
+
+- `wt-delete-dialog` explains what deleting an item affects before someone confirms. [Source](../../packages/ui/src/components/wt-delete-dialog.ts)
+- `wt-unsaved-changes` presents the leave or stay choice for an edited draft through `LeaveController`. [Source](../../packages/ui/src/leave-controller.ts)
+- `wt-stop-screen` covers the screen when a condition blocks work. Select **Show disk warning**.
+- `wt-report-dialog` collects a description and offers a downloadable report. Select **Report a problem**.
+
+## Helpers
+
+- `DocumentPrinterForm` manages a document's printer choice, submission and recovery. [Source](../../packages/ui/src/document-printer-form.ts)
+- `Gestures` handles pointer gestures such as drag and long press. Try dragging a table on the upper floor preview.
+- `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.
+- `TickingClock` refreshes a view that displays changing times on a timer. [Source](../../packages/ui/src/ticking-clock.ts)
