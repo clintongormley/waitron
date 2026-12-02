@@ -204,6 +204,7 @@ import { orderLayoutStyles } from "./table-order-layout.js";
 import {
   AllergyTabStop,
   DraftBarFocus,
+  KeyboardBand,
   OrderOpeningPlace,
   orderColumnStyles,
   ShortWindow,
@@ -1294,7 +1295,6 @@ export class TillTableOrderScreen extends LitElement {
   @property({ type: Boolean }) takesPayment = true;
   /** This device may print receipts; `false` hides what would need one. */
   @property({ type: Boolean }) canPrintReceipt = true;
-  /** See the tender card's `takesCash`. */
   @property({ type: Boolean }) takesCash = true;
   /** Mounted inside a card host, which supplies the header. */
   @property({ type: Boolean }) embedded = false;
@@ -1398,7 +1398,6 @@ export class TillTableOrderScreen extends LitElement {
     this.renderRoot
       .querySelector<TillModifierPicker>("[data-sent-change-fields]")
       ?.requestLeave(reason) ?? Promise.resolve(true);
-  /** The screen is at least {@link DRAFT_SIDE_BY_SIDE_MIN_WIDTH} wide. */
   @property({ type: Boolean, reflect: true }) wide = false;
   get orderPaneInset(): number {
     return this.orderSheetInsets.start;
@@ -1406,6 +1405,7 @@ export class TillTableOrderScreen extends LitElement {
   get orderSheetInsets() {
     return orderSheetInsets(this.wide ? this.renderRoot.querySelector("[data-draft-pane]") : null);
   }
+  readonly #readOrderSheetInsets = () => this.orderSheetInsets;
   /** Below that width, which of browsing and the order is shown. */
   @state() private view: "menu" | "order" = "menu";
   #resizing?: ResizeObserver;
@@ -2177,14 +2177,13 @@ export class TillTableOrderScreen extends LitElement {
     new DraftBarFocus(this);
     new TickedRowKept(this);
     new AllergyTabStop(this);
+    this.#band = new KeyboardBand(this, () => this.#draftStore, this.#short);
   }
 
+  readonly #band: KeyboardBand;
+
   readonly #short = new ShortWindow(this);
-  readonly #opening = new OrderOpeningPlace(
-    this,
-    () => this.#draftStore,
-    () => this.#short.matches,
-  );
+  readonly #opening = new OrderOpeningPlace(this, () => this.#draftStore, this.#short);
 
   #kitchenNoteVisit = 0;
 
@@ -2832,6 +2831,7 @@ export class TillTableOrderScreen extends LitElement {
       )}
       .store=${store}
       .inOrder=${this.#inOrder(store.lines)}
+      .readOrderSheetInsets=${this.#readOrderSheetInsets}
       weighs
     >
       ${hasMenuBox ? menuSwitcher(this.menus, menu?.id ?? "", this.service, true) : nothing}
@@ -2873,7 +2873,7 @@ export class TillTableOrderScreen extends LitElement {
       >
         ${this.embedded ? nothing : html`<h1 class="order-screen-heading">${t("table.title")}</h1>`}
         ${this.#orderTopBar(sheetUp, columns)}
-        ${columns && this.#short.matches ? nothing : this.#head(sheetUp, columns)}
+        ${columns && this.#band.headScrolls ? nothing : this.#head(sheetUp, columns)}
         <div class="layout">
           ${
             draft === null
@@ -2894,8 +2894,8 @@ export class TillTableOrderScreen extends LitElement {
     `;
   }
 
-  /** One element wherever it is drawn: above the order, or side by side in a window under 500 px
-   * tall inside the order's pane, where it scrolls with the rows. */
+  /** One element wherever it is drawn: above the order, or inside the order's pane, where it
+   * scrolls with the rows. */
   readonly #headBox = Object.assign(document.createElement("div"), { className: "screen-head" });
 
   #head(sheetUp: boolean, columns: boolean): HTMLElement {
@@ -2973,7 +2973,7 @@ export class TillTableOrderScreen extends LitElement {
         aria-labelledby="draft-title"
         ?hidden=${separate && !onOrder}
       >
-        ${separate || !this.#short.matches ? nothing : this.#head(false, true)}
+        ${separate || !this.#band.headScrolls ? nothing : this.#head(false, true)}
         ${separate ? nothing : this.#scrollingHead()} ${this.#kitchenNoteEditor(draft)}
         ${this.#setMenuViewSwitch()} ${keyed(this.#showingSetMenuBill, this.#setMenuRows(draft))}
         <div class="set-menu-courses" ?hidden=${this.#showingSetMenuBill}>
@@ -4382,6 +4382,7 @@ export class TillTableOrderScreen extends LitElement {
                   >
                     <till-basket
                       .hideKitchenNote=${true}
+                      .readOrderSheetInsets=${this.#readOrderSheetInsets}
                       .lineDetails=${true}
                       .compactRows=${true}
                       .draftParent=${this}

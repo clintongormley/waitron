@@ -21,6 +21,7 @@ import "../widgets/till-shell.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
+import { doneness } from "../../test/dish-options.js";
 
 const originalLocale = currentLocale();
 const originalContentLanguages = currentContentLanguages();
@@ -615,6 +616,40 @@ it.each([
     }
   },
 );
+
+it("centres a menu tile's dish options over the order on a 1920 × 1080 Counter, following it when the window narrows to 1280", async () => {
+  await pageAt(1920, 1080);
+  const steak = { ...croquettesDish, offeredModifiers: [doneness] };
+  const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
+    store: new WorkingOrderStore(),
+    products: [coffee, steak],
+    menus,
+    selectedMenuId: "drinks",
+    makeAtStations: stations,
+  });
+  const browser = inShadow(el, "till-menu-browser");
+  await userEvent.click(
+    [...browser.shadowRoot!.querySelectorAll<HTMLElement>('[data-kind="product"]')].find((tile) =>
+      tile.textContent!.includes("Croquetas"),
+    )!,
+  );
+  await expect.poll(() => browser.shadowRoot!.querySelector("till-modifier-picker")).not.toBeNull();
+  const panel = inShadow(inShadow(browser, "till-modifier-picker"), "wt-full-screen-panel");
+  const order = inShadow(el, ".basket-cell").getBoundingClientRect();
+  expect(order.right).toBeLessThan(1920);
+  await expect.poll(() => panel.getBoundingClientRect().width).toBe(576);
+  const box = panel.getBoundingClientRect();
+  expect(box.left + box.width / 2).toBeCloseTo((order.left + order.right) / 2, 0);
+  await page.viewport(1280, 1080);
+  const orderNow = () => inShadow(el, ".basket-cell").getBoundingClientRect();
+  await expect.poll(() => orderNow().right).toBeLessThan(1280);
+  await expect
+    .poll(() => {
+      const sheet = panel.getBoundingClientRect();
+      return sheet.left + sheet.width / 2 - (orderNow().left + orderNow().right) / 2;
+    })
+    .toBeCloseTo(0, 0);
+});
 
 it("keeps a short dish name in one line in the upright 800 px Counter ticket", async () => {
   const el = (await mountCounter(800, 1280, "5")) as TillCounterScreen;

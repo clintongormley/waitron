@@ -673,7 +673,12 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   page now moves to the top of the visible part, with room below the page to scroll into. That was
   checked only by setting the keyboard's measurements by hand in a desktop browser, which draws no
   keyboard. The owner opens the bill name window, the Counter's search and Find a bill's search on
-  the tablet in landscape. Safari is untested: there is no Apple device.
+  the tablet in landscape, and a search on a table's order at till width, where the dish added shows
+  above Pay and Send (where too little room is left, the bill controls scroll up with the rows)
+  and the menu goes back when the keyboard closes, even if they scrolled it, unless another menu,
+  section or set menu is open by then (till redesign 12b holds the two columns to the part the
+  keyboard leaves). Safari is untested: there is
+  no Apple device.
 
 - **A1569. Dish information and sold-out wording on the till.** Nothing on an available dish's tile
   shows that holding it opens the window. Staff see **Sold out** on the till and **Unavailable** on

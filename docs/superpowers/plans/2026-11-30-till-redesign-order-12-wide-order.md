@@ -124,6 +124,22 @@ search rows (§5 and §8 say tiles).
 
 **12b. Above the keyboard, and dish options in the column** (needs 12a).
 
+As built (2026-12-01, after `finish-branch`'s review): no `keyboard-up` mark; a field in the held grid
+goes to the top of its column as the keyboard opens, then `nearest`; the guides gained no sentence.
+Step 8 (dish options in the column) was built, then dropped when rebasing onto A1763 (#4886): the
+watcher chose main's sheet for dish options (2026-12-01 18:33). The table order then passes its
+order column's edges to its menu, its weighing keypad and its New order rows, and Counter to its
+menu, so that sheet rises over the order column on a wide screen. After lane P's first
+picture review, while the keyboard holds the grid the order shows the dish added last (`lastDish`)
+whole above the dock, the order's head scrolling with the rows where the room under it cannot hold
+that row whole, a row too tall even then showing from its top, and the menu's scroll is put back
+when the keyboard goes, even after the person scrolled it, if the same menu, section and set menu
+are open (watcher, 2026-12-01). Rebased onto A1707 (#4829, 2026-12-01), which gave the order its
+own top bar and took the shell's header off it: the bar stays fixed and is counted in that room,
+the head is the table's warning band (A1771-H), the bill controls, a printing problem and a recorded allergy, and the columns stay
+under a staff notice, the one thing the shell still draws above the order, whatever shows (Q3's
+covering went with the shell's header).
+
 7. **Keyboard.** `watchKeyboardInsets` also sends a `wt-keyboard` event on `window` whenever the
    keyboard comes or goes, about 3 lines. The screen listens and marks itself `keyboard-up`. While it
    is marked, the grid is `position: fixed` to the part the keyboard leaves (top

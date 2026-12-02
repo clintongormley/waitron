@@ -3,7 +3,8 @@ import { firstMenuRead, firstReadNoticeStyles } from "./first-read-notice.js";
 import { needsModifierPicker } from "../state/order-line.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import { orderableMenus, EMPTY_MENU_FILTERS, type MenuFilters } from "../menu-filter.js";
-import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
+import { menuBrowserStyles } from "./menu-browser-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   ContentLanguageController,
@@ -17,7 +18,6 @@ import {
   menuSearch,
   menuSearchStyles,
   menuTileStyles,
-  visuallyHiddenStyles,
   Gestures,
 } from "@waitron/ui";
 import "./product-info.js";
@@ -38,6 +38,7 @@ import type { DocumentMember, DocumentTile } from "@waitron/shared";
 import "./modifier-picker.js";
 import "./tender-pay.js";
 import type { ModifierConfirmDetail } from "./modifier-picker.js";
+import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import type { LineSelection, WorkingOrderStore } from "../state/working-order.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -86,6 +87,7 @@ export class TillMenuBrowser extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    window.addEventListener("resize", this.#placeOrderPanels);
     this.#gestures = new Gestures(this, {
       holdStart: (at) => {
         if (at.target === this.#pressedTarget) this.#suppressClick = true;
@@ -101,6 +103,7 @@ export class TillMenuBrowser extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    window.removeEventListener("resize", this.#placeOrderPanels);
     this.#gestures?.disconnect();
     this.#pressedProduct = undefined;
     this.infoProduct = undefined;
@@ -122,113 +125,7 @@ export class TillMenuBrowser extends LitElement {
     compactDishNameStyles,
     menuPathStyles,
     menuSearchStyles,
-    css`
-      :host {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--wt-space-4);
-        align-content: start;
-      }
-
-      /* The menu sheet's own side margin takes a count's overhang, so it sets this to 0px. */
-      .grid {
-        padding-inline-end: var(
-          --menu-grid-end-room,
-          calc(var(--count-outside) + var(--count-ring))
-        );
-      }
-
-      :host([pinned-head]) [data-menu-head] {
-        position: sticky;
-        top: 0;
-        z-index: 3;
-        background: var(--wt-color-bg);
-      }
-
-      /* The picker takes a line of its own, but a wrapping row still sums the two for its natural
-         width, so a screen sizing the menu from that width gives it room for both side by side. */
-      .menu-tools {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-      }
-
-      ::slotted([slot="menu-picker"]) {
-        flex: 1 0 100%;
-      }
-
-      [data-region="search"] {
-        display: flex;
-        flex: 1 1 auto;
-        gap: var(--wt-space-2);
-        align-items: center;
-        min-inline-size: 0;
-      }
-
-      [data-menu-content] {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--wt-space-4);
-      }
-
-      [data-region="search"][inert],
-      [data-menu-content][inert] {
-        opacity: var(--wt-opacity-disabled);
-      }
-
-      [data-region="search"] wt-input {
-        flex: 1;
-        min-width: 0;
-        max-width: none;
-      }
-
-      section {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr);
-        gap: var(--wt-space-2);
-      }
-
-      [data-region="results"] h2 {
-        ${visuallyHiddenStyles}
-      }
-
-      [data-region="results"] h3 {
-        margin: 0;
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      section[data-menu] + section[data-menu] {
-        padding-block-start: var(--wt-space-2);
-        border-block-start: 1px solid var(--wt-color-border);
-      }
-
-      .empty {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-
-      .empty {
-        margin: 0;
-      }
-
-      .notice {
-        margin: 0;
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-raised);
-        color: var(--wt-color-text);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .weigh {
-        position: sticky;
-        bottom: 0;
-        z-index: 2;
-        background: var(--wt-color-bg);
-      }
-    `,
+    menuBrowserStyles,
   ];
 
   /** The menu as a zone-offers body serves it: its structure and its Device Home Page. Nothing
@@ -268,6 +165,14 @@ export class TillMenuBrowser extends LitElement {
 
   /** Uses the shared amount keypad when this screen takes payment elsewhere. */
   @property({ type: Boolean }) weighs = false;
+  @property({ attribute: false }) readOrderSheetInsets?: () => OrderSheetInsets;
+
+  readonly #placeOrderPanels = () => {
+    const dish = this.renderRoot.querySelector("till-modifier-picker");
+    if (dish === null) return;
+    const insets = this.readOrderSheetInsets?.();
+    if (insets) dish.orderSheetInsets = insets;
+  };
 
   #waitingForMenu(): boolean {
     return this.hasMenuBox && this.menu === undefined;
@@ -290,6 +195,11 @@ export class TillMenuBrowser extends LitElement {
   /** Draws {@link customItemTile} last on Home; a tap emits `custom-item-open`. */
   @property({ type: Boolean }) customItem = false;
   @state() private setMenuFolder?: { id?: string; held: boolean };
+
+  /** Which menu, section and set menu are open; the search is not part of it. */
+  get shownAt(): string {
+    return JSON.stringify([this.menu?.id, this.path, this.setMenuFolder ?? null]);
+  }
 
   #indexed?: { menu: TillZoneMenu; products: TillProduct[]; index: MenuIndex };
 
@@ -965,6 +875,7 @@ export class TillMenuBrowser extends LitElement {
               .store=${this.store}
               .products=${this.unfilteredServedProducts ?? this.servedProducts}
               .filters=${this.filters}
+              .readOrderSheetInsets=${this.readOrderSheetInsets}
             ></till-tender-pay>`
           : nothing
       }
@@ -974,6 +885,7 @@ export class TillMenuBrowser extends LitElement {
               .product=${this.pickerProduct}
               .filters=${this.filters}
               .setMenuDish=${this.#pickerSetMenu !== undefined}
+              .orderSheetInsets=${this.readOrderSheetInsets?.()}
               @wt-modifier-confirm=${(event: CustomEvent<ModifierConfirmDetail>) =>
                 this.#onModifierConfirm(event.detail)}
               @wt-modifier-cancel=${() => {

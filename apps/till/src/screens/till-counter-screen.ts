@@ -433,6 +433,7 @@ export class TillCounterScreen extends LitElement {
       .locked=${this.stage === "collect"}
       .weighs=${this.#phone.matches && this.stage === "order"}
       .inOrder=${this.#inOrder(this.store.lines)}
+      .readOrderSheetInsets=${this.#readOrderSheetInsets}
       countWords="items"
       .customItem=${this.#takesCustomItems()}
       mergeUnitDishes
@@ -492,6 +493,7 @@ export class TillCounterScreen extends LitElement {
   get orderSheetInsets() {
     return orderSheetInsets(this.#orderPane());
   }
+  readonly #readOrderSheetInsets = () => this.orderSheetInsets;
   #orderPane(): Element | null {
     return this.clientWidth < DRAFT_SIDE_BY_SIDE_MIN_WIDTH
       ? null
@@ -800,7 +802,7 @@ export class TillCounterScreen extends LitElement {
             counterTicket
             .counterBack=${this.counterFloor ? this.#backToCounter : undefined}
             .store=${this.store}
-            .readOrderSheetInsets=${() => this.orderSheetInsets}
+            .readOrderSheetInsets=${this.#readOrderSheetInsets}
             .placedPrice=${placedPrice}
             .ungroupedSetMenuPrice=${ungroupedPrice}
             .lineDetails=${true}
