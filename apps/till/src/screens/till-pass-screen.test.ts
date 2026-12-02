@@ -1587,8 +1587,8 @@ describe("A773 pass screen", () => {
     it.each([
       ["en-GB", "expo.back", "Back to counter"],
       ["es-ES", "expo.back", "Volver al mostrador"],
-      ["en-GB", "action.back", "Back"],
-      ["es-ES", "action.back", "Atrás"],
+      ["en-GB", "action.back_to_floor", "Back to the floor"],
+      ["es-ES", "action.back_to_floor", "Volver a la sala"],
     ] as const)("in %s, the Back given %s reads %s", async (language, backKey, words) => {
       const previous = currentLocale();
       try {

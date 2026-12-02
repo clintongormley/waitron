@@ -183,7 +183,7 @@ The display offers **Log in** when its profile admits staff.
 
 On the narrow floor, tap the zone name at the bottom. Under **Kitchen screens**, choose your
 station. Its name appears at the top. Tap another station above the board to switch, or tap
-**Back** to return to the same zone.
+**Floor** to return to the same zone.
 
 The station screen shows a card for each group of dishes a table sent, and one for each counter
 order. A card names its table by the table's short name; a counter order with no table reads
@@ -259,7 +259,7 @@ as **Goes with Grill and Pastry**
 
 On the narrow floor, open the zone chooser and pick **Pass** or **Pass display** under
 **Kitchen screens**. Scroll down to see the columns, or tap **Columns** to change which ones you
-see. Tap **Back** to return to the floor.
+see. Tap **Floor** to return to the floor.
 
 The pass shows a card for each group of dishes a table sends, across all of its bills, and one for
 each counter order. At first it shows the columns **To fire**, **In progress** and **Ready**, and a

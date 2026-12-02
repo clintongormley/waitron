@@ -1,16 +1,8 @@
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
-import {
-  LitElement,
-  type PropertyValues,
-  type TemplateResult,
-  css,
-  html,
-  nothing,
-  unsafeCSS,
-} from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { segmentedOptionStyles } from "../widgets/segmented-control-styles.js";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
 import { helpBadge, kitchenHelpStyles } from "../widgets/help-badge.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { UrlStateController, baseStyles } from "@waitron/ui";
@@ -110,24 +102,9 @@ export class TillStationScreen extends LitElement {
     baseStyles,
     segmentedOptionStyles,
     unavailableStyles,
+    kitchenScreenLayout,
     kitchenHelpStyles,
     css`
-      :host {
-        display: block;
-      }
-
-      .screen {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-4);
-        padding: var(--wt-space-4);
-      }
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        .screen {
-          padding-inline: 0;
-        }
-      }
-
       /* Leave room for the localized Counter label when the station name fills the middle. */
       wt-top-bar[data-counter-back]::part(heading) {
         max-inline-size: calc(
@@ -227,7 +204,7 @@ export class TillStationScreen extends LitElement {
   @property({ attribute: false }) serverOrigin?: string;
   /** Mounted inside a card host, which supplies the header; the out-of-date banner stays. */
   @property({ type: Boolean }) embedded = false;
-  @property({ attribute: false }) backKey: "station.back" | "action.back" = "station.back";
+  @property({ attribute: false }) backKey: "station.back" | "action.back_to_floor" = "station.back";
   @property({ type: Boolean }) canMoveStation = false;
 
   @state() private stations: Station[] = [];
@@ -1093,7 +1070,7 @@ export class TillStationScreen extends LitElement {
                   wrap-heading
                   ?data-counter-back=${this.backKey === "station.back"}
                   .heading=${this.#activeStation?.name ?? t("station.title")}
-                  .backLabel=${t(this.backKey === "station.back" ? "tab.counter" : "action.back")}
+                  .backLabel=${t(this.backKey === "station.back" ? "tab.counter" : "tab.floor")}
                   .backAccessibleLabel=${t(this.backKey)}
                   @wt-back=${() => this.#back()}
                 ></wt-top-bar>`

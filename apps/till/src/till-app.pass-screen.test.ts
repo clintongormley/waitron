@@ -279,7 +279,9 @@ describe("A773 pass screen: app", () => {
       ).toEqual(rows);
       expect(more.querySelector(".station, .expo")).toBeNull();
       if (rows.length === 0) return;
+      let screenTag = "till-pass-screen";
       if (kind === "station") {
+        screenTag = "till-station-screen";
         await kitchen.getByRole("menuitem", { name: "Cold", exact: true }).click();
         await vi.waitFor(() => {
           const screen = el.shadowRoot!.querySelector("till-station-screen");
@@ -297,7 +299,18 @@ describe("A773 pass screen: app", () => {
       }
       expect(shell.shadowRoot!.querySelector(".head")).toBeNull();
       if (checkTimeOnPass) await expect.element(checkTime).toBeVisible();
-      await page.getByRole("button", { name: "Atrás", exact: true }).click();
+      const boardScreen = el.shadowRoot!.querySelector(screenTag)!;
+      const bar = boardScreen.shadowRoot!.querySelector("wt-top-bar")!;
+      const content = bar.nextElementSibling!.getBoundingClientRect();
+      const header = bar.getBoundingClientRect();
+      const screen = boardScreen.getBoundingClientRect();
+      expect.soft(header.top - screen.top).toBe(0);
+      expect.soft([header.left, header.right]).toEqual([screen.left, screen.right]);
+      expect.soft([content.left - screen.left, screen.right - content.right]).toEqual([16, 16]);
+      expect.soft(bar.shadowRoot!.querySelector('[part="back-label"]')?.textContent).toBe("Sala");
+      const back = panelBackButton(bar);
+      expect.soft(back).toHaveAttribute("aria-label", "Volver a la sala");
+      await userEvent.click(back);
       await vi.waitFor(() => expect(trigger()?.matches(":focus")).toBe(true));
       expect(location.pathname).not.toContain("/view/");
       expect(chooser()?.getAttribute("label")).toBe(checkTimeOnPass ? "Terrace" : "Room");

@@ -23996,7 +23996,7 @@ export class TillApp extends LitElement {
           slot="drill"
           .live=${this.#live}
           .api=${this.api}
-          .backKey=${!this.drill.fromFloorChooser && this.#homeScreen() === "counter" ? "station.back" : "action.back"}
+          .backKey=${!this.drill.fromFloorChooser && this.#homeScreen() === "counter" ? "station.back" : "action.back_to_floor"}
           .canMoveStation=${this.capabilities.includes("take-orders")}
           .canEditKitchenNote=${this.capabilities.includes("take-orders")}
           .deviceMode=${this.deviceMode}
@@ -24009,7 +24009,7 @@ export class TillApp extends LitElement {
           slot="drill"
           .live=${this.#live}
           .api=${this.api}
-          .backKey=${!this.drill.fromFloorChooser && this.#homeScreen() === "counter" ? "expo.back" : "action.back"}
+          .backKey=${!this.drill.fromFloorChooser && this.#homeScreen() === "counter" ? "expo.back" : "action.back_to_floor"}
           .runsPass=${this.capabilities.includes("run-the-pass")}
           .deviceId=${this.deviceId}
           .serverOrigin=${this.#serverOrigin()}

@@ -311,7 +311,7 @@ describe("till-station-screen", () => {
       const bar = el.shadowRoot!.querySelector("wt-top-bar")!;
       const heading = bar.shadowRoot!.querySelector("h2")!;
       const counterHeadingWidth = heading.getBoundingClientRect().width;
-      el.backKey = "action.back";
+      el.backKey = "action.back_to_floor";
       await el.updateComplete;
       await bar.updateComplete;
       expect(heading.getBoundingClientRect().width).toBeGreaterThan(counterHeadingWidth);
@@ -632,8 +632,8 @@ describe("till-station-screen", () => {
   it.each([
     ["en-GB", "station.back", "Back to counter"],
     ["es-ES", "station.back", "Volver al mostrador"],
-    ["en-GB", "action.back", "Back"],
-    ["es-ES", "action.back", "Atrás"],
+    ["en-GB", "action.back_to_floor", "Back to the floor"],
+    ["es-ES", "action.back_to_floor", "Volver a la sala"],
   ] as const)("in %s, the Back given %s reads %s", async (language, backKey, words) => {
     setLocale(language);
     try {

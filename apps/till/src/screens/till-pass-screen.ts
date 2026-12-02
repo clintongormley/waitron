@@ -3,17 +3,9 @@ import { queuedLiveRefresh } from "../state/live-gate.js";
 import { ContentLanguageController, TickingClock, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
-import {
-  LitElement,
-  type PropertyValues,
-  type TemplateResult,
-  css,
-  html,
-  nothing,
-  unsafeCSS,
-} from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { kitchenScreenLayout } from "./kitchen-screen-layout.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import {
@@ -121,24 +113,8 @@ export class TillPassScreen extends LitElement {
   static override styles = [
     baseStyles,
     unavailableStyles,
+    kitchenScreenLayout,
     css`
-      :host {
-        display: block;
-      }
-
-      .screen {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-4);
-        padding: var(--wt-space-4);
-      }
-
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        .screen {
-          padding-inline: 0;
-        }
-      }
-
       .stale {
         margin: 0;
       }
@@ -195,7 +171,7 @@ export class TillPassScreen extends LitElement {
   @property({ attribute: false }) reducedMotion?: boolean;
   /** Mounted inside a card host, which supplies the header. */
   @property({ type: Boolean }) embedded = false;
-  @property({ attribute: false }) backKey: "expo.back" | "action.back" = "expo.back";
+  @property({ attribute: false }) backKey: "expo.back" | "action.back_to_floor" = "expo.back";
   @property({ type: Boolean }) deviceMode = false;
   @property({ type: Boolean }) monitor = false;
   @property({ type: Boolean }) runsPass = false;
@@ -674,7 +650,7 @@ export class TillPassScreen extends LitElement {
             : html`<wt-top-bar
                 wrap-heading
                 .heading=${this.#title()}
-                .backLabel=${t(this.backKey === "expo.back" ? "tab.counter" : "action.back")}
+                .backLabel=${t(this.backKey === "expo.back" ? "tab.counter" : "tab.floor")}
                 .backAccessibleLabel=${t(this.backKey)}
                 @wt-back=${() => this.#back()}
               ></wt-top-bar>`
