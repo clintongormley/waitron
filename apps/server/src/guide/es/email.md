@@ -114,6 +114,14 @@ Con **Gestionar permisos del personal**, abre **Sistema → Correo** y consulta 
 mientras el correo de pago de Cloud esté activado. Para los fallos de entrega de los últimos 31 días,
 verás la dirección, el mensaje, la fecha y la hora en la zona horaria de tu dispositivo, y el motivo.
 
+Si una dirección ya funciona, elige **Reintentar envío** en la factura, el informe diario de ventas
+o el aviso del servidor que no se pudo entregar. Escribe la dirección completa que se muestra y
+pulsa **Enviar de nuevo**. Cloud te indica si ha puesto el correo en cola, si la dirección sigue
+bloqueada o si tienes que esperar para volver a intentarlo. Cloud puede levantar el bloqueo de una
+dirección en el local una vez cada 30 días. Si Cloud no puede confirmar el reintento, pulsa
+**Comprobar de nuevo**. Si el resultado sigue sin confirmarse, espera a que aparezca otro fallo de
+entrega antes de volver a enviar el correo.
+
 ## Comprueba el resultado de la prueba {#test-results}
 
 Una prueba aceptada significa que el servidor de correo ha recibido el mensaje. Revisa tu bandeja,

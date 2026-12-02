@@ -36,9 +36,16 @@ export interface EmailFailures {
       "invoice" | "daily_report" | "attendance_question" | "monthly_hours_reminder" | "box_alert";
     failedAt: string;
     reason: "hard_bounce" | "complaint" | "provider_suppressed";
+    retry?: "available" | "unknown" | "queued";
   }[];
   olderCount: number;
 }
+
+export type EmailRetryResult =
+  | {
+      status: "queued" | "refused" | "blocked" | "unknown" | "rate_limited" | "allowance_exhausted";
+    }
+  | { status: "cooldown"; retryAfterSeconds: number | null };
 
 export interface EmailSettingsDraft {
   server: string;
@@ -129,6 +136,17 @@ export class EmailThemeApi extends TranslationsApi {
   }
   getEmailFailures(): Promise<EmailFailures | null> {
     return this.#request("/management-api/email/failures", "GET");
+  }
+  retryEmailFailure(id: string, recipient: string): Promise<EmailRetryResult> {
+    return this.#request(`/management-api/email/failures/${encodeURIComponent(id)}/retry`, "POST", {
+      recipient,
+    });
+  }
+  checkEmailRetry(id: string): Promise<EmailRetryResult> {
+    return this.#request(
+      `/management-api/email/failures/${encodeURIComponent(id)}/retry/check`,
+      "POST",
+    );
   }
   getEmailSettings(): Promise<EmailSettingsView> {
     return this.#request<EmailSettingsView>("/management-api/email/settings", "GET");

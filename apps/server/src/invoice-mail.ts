@@ -18,7 +18,7 @@ import {
   type InvoiceDelivery,
 } from "./invoice-delivery.js";
 import { composeInvoiceEmail, invoiceOutcome, type InvoiceEmailPrivacy } from "./invoice-email.js";
-import type { MailKindOwner } from "./mail-sender.js";
+import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 
 async function invoicePrintDeadline(db: Transaction, now: Date) {
@@ -41,12 +41,28 @@ export function invoiceMail(deps: {
   readDocument(tx: Transaction, delivery: InvoiceDelivery): Promise<ReceiptDocumentInput>;
   readPrivacy?(tx: Transaction, delivery: InvoiceDelivery): Promise<InvoiceEmailPrivacy>;
   render?: typeof composeInvoiceEmail;
-}): MailKindOwner<InvoiceDelivery> {
+}): MailKindOwner<InvoiceDelivery> & {
+  readRetry(
+    tx: Transaction,
+    mail: ClaimedMail,
+  ): Promise<{ recipient: string; prepared: InvoiceDelivery } | null>;
+} {
   return {
     kind: "invoice",
     deliveryRule: "invoice",
     retryDelaysMs: [],
     longestWaitMs: LONGEST_RETRY_WAIT_MS,
+    async readRetry(tx, mail) {
+      if (mail.subjectId === null) return null;
+      const [delivery] = await tx
+        .select()
+        .from(invoiceDeliveries)
+        .where(
+          and(eq(invoiceDeliveries.id, mail.subjectId), eq(invoiceDeliveries.medium, "email")),
+        );
+      if (!delivery?.recipient) return null;
+      return { recipient: delivery.recipient, prepared: { ...delivery, designation: "duplicate" } };
+    },
     async claim(tx, mail) {
       if (mail.subjectId === null) return null;
       const delivery = await startInvoiceEmail(tx, mail.subjectId);

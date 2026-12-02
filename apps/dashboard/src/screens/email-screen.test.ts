@@ -209,6 +209,61 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
 });
 
 it.each([
+  ["queued", "Cloud queued the email."],
+  ["blocked", "This address is still blocked."],
+  ["cooldown", "Try again in 2 days."],
+  ["unknown", "Cloud could not confirm whether it queued this email."],
+] as const)("shows the %s typed retry reply", async (status, wording) => {
+  const messageId = "e9c7d27b-0fb1-4566-a400-9f3a5b88af45";
+  const address = "buyer@example.test";
+  const client = api({ mode: "unconfigured", count: 0, messages: [] });
+  vi.mocked(client.getEmailFailures).mockResolvedValue({
+    entries: [
+      {
+        messageId,
+        recipient: address,
+        class: "invoice",
+        failedAt: "2026-12-01T10:15:00.000Z",
+        reason: "hard_bounce",
+        retry: "available",
+      },
+    ],
+    olderCount: 0,
+  });
+  const send = vi.fn().mockResolvedValue({ status, retryAfterSeconds: 100000 });
+  const check = vi.fn().mockResolvedValue({ status: "refused" });
+  Object.assign(client, { retryEmailFailure: send, checkEmailRetry: check });
+  const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+    api: client,
+    canReadCaptured: true,
+  });
+  const retry = page.getByRole("button", { name: "Retry email" });
+  await expect.element(retry).toBeVisible();
+  await retry.click();
+  const input = el.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+  expect(input.value).toBe("");
+  expect(input.autocomplete).toBe("off");
+  expect(
+    input.dispatchEvent(
+      new ClipboardEvent("paste", { bubbles: true, composed: true, cancelable: true }),
+    ),
+  ).toBe(false);
+  expect(
+    input.dispatchEvent(new DragEvent("drop", { bubbles: true, composed: true, cancelable: true })),
+  ).toBe(false);
+  await page.getByRole("textbox", { name: /Type the full email address/ }).fill(address);
+  await page.getByRole("button", { name: "Send retry" }).click();
+  await expect.element(page.getByText(wording, { exact: true })).toBeVisible();
+  expect(send).toHaveBeenCalledExactlyOnceWith(messageId, address);
+  if (status === "unknown") {
+    await page.getByRole("button", { name: "Check again" }).click();
+    await expect.element(retry).toBeVisible();
+    expect(check).toHaveBeenCalledExactlyOnceWith(messageId);
+    expect(send).toHaveBeenCalledTimes(1);
+  }
+});
+
+it.each([
   { outcome: "off", feed: null, wording: "" },
   {
     outcome: "empty",

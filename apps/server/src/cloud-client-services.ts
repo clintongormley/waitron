@@ -4,6 +4,7 @@ import { registeredAddressLookup } from "./cloud-address-lookup.js";
 import { fetchBillingDisplay, type BillingDisplay, type BillingRefusal } from "./cloud-billing.js";
 import type { CloudConnectionOptions, SavedCloudState } from "./cloud-client-types.js";
 import {
+  checkCloudMailRetry,
   fetchCloudEmailGrant,
   fetchPaidMailFailures,
   fetchStaffEmailApproval,
@@ -11,7 +12,7 @@ import {
   sendCloudEmail,
   type CloudEmail,
   type CloudEmailGrant,
-  type PaidMailFailures,
+  type PaidMailRetryOutcome,
 } from "./cloud-email.js";
 import { hasLiveLease, installationClient, markRevoked } from "./cloud-installation.js";
 import { fetchOwnerRecovery, ownerRecoveryBinding } from "./cloud-owner-recovery.js";
@@ -106,7 +107,7 @@ export function createCloudClientServices({
   let billingRead:
     { registration: string; notBefore: number; outcome: Promise<BillingDisplay> } | undefined;
   let failuresRead:
-    | { registration: string; notBefore: number; outcome: Promise<PaidMailFailures | null> }
+    | { registration: string; notBefore: number; outcome: ReturnType<typeof fetchPaidMailFailures> }
     | undefined;
   async function staffEmailPairing() {
     const state = await read();
@@ -156,6 +157,33 @@ export function createCloudClientServices({
       if (error instanceof AppError) throw error;
       throw new AppError("cloud.unavailable", {});
     }
+  }
+  async function paidFailureConfiguration() {
+    const pairing = await staffEmailPairing();
+    const registration = registrationOf(pairing);
+    if (!registration || pairing?.paidEmailRelayEnabled !== true) {
+      failuresRead = undefined;
+      return null;
+    }
+    if (
+      !failuresRead ||
+      failuresRead.registration !== registration ||
+      Date.now() >= failuresRead.notBefore
+    ) {
+      const outcome = staffEmailAction((state) => {
+        requireSamePairing(state, pairing);
+        return fetchPaidMailFailures(state, recordRefusal);
+      }).then(({ result }) => result);
+      const entry = { registration, notBefore: Infinity, outcome };
+      failuresRead = entry;
+      const settle = () => {
+        entry.notBefore = Date.now() + 60_000;
+      };
+      void outcome.then(settle, settle);
+    }
+    const result = await failuresRead.outcome;
+    requireSamePairing(await staffEmailPairing(), pairing);
+    return result && { ...result, pairing };
   }
   return {
     leaseState,
@@ -209,32 +237,34 @@ export function createCloudClientServices({
       return grant;
     },
     async paidMailFailures() {
-      const pairing = await staffEmailPairing();
-      const registration = registrationOf(pairing);
-      if (!registration || pairing?.paidEmailRelayEnabled !== true) {
-        failuresRead = undefined;
-        return null;
+      return (await paidFailureConfiguration())?.feed ?? null;
+    },
+    async openPaidMailRetry(sourceId: string) {
+      const configuration = await paidFailureConfiguration();
+      const grant = configuration?.grant;
+      if (!configuration?.feed.typedRetry || !grant?.enabled || grant.paid !== true) return null;
+      const entry = configuration.feed.entries.find(({ messageId }) => messageId === sourceId);
+      if (!entry) return null;
+      return {
+        entry,
+        async send(messageId: string, message: CloudEmail): Promise<PaidMailRetryOutcome> {
+          let state: SavedCloudState;
+          try {
+            state = await leaseState();
+            requireSamePairing(state, configuration.pairing);
+          } catch {
+            return { status: "refused" };
+          }
+          return sendCloudEmail(state, grant, messageId, message, undefined, true);
+        },
+      };
+    },
+    async checkPaidMailRetry(messageId: string): Promise<PaidMailRetryOutcome> {
+      try {
+        return (await staffEmailAction((state) => checkCloudMailRetry(state, messageId))).result;
+      } catch {
+        return { status: "unknown" };
       }
-      if (
-        !failuresRead ||
-        failuresRead.registration !== registration ||
-        Date.now() >= failuresRead.notBefore
-      ) {
-        const outcome = staffEmailAction((state) => {
-          if (registrationOf(state) !== registration) throw new AppError("cloud.unavailable", {});
-          return fetchPaidMailFailures(state, recordRefusal);
-        }).then(({ result }) => result);
-        const entry = { registration, notBefore: Infinity, outcome };
-        failuresRead = entry;
-        const settle = () => {
-          entry.notBefore = Date.now() + 60_000;
-        };
-        void outcome.then(settle, settle);
-      }
-      const result = await failuresRead.outcome;
-      if (registrationOf(await staffEmailPairing()) !== registration)
-        throw new AppError("cloud.unavailable", {});
-      return result;
     },
     async sendEmail(grant: CloudEmailGrant, id: string, message: CloudEmail, signal?: AbortSignal) {
       let state: SavedCloudState;

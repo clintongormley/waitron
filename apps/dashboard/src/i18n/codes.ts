@@ -815,6 +815,14 @@ export const CODE_MESSAGES: Readonly<Record<string, { en: string; es: string }>>
     en: "That email is no longer in the test inbox",
     es: "Ese correo ya no está en el buzón de prueba",
   },
+  "email.retry_address_mismatch": {
+    en: "Type the same address shown on this delivery failure.",
+    es: "Escribe la misma dirección que aparece en este fallo de entrega.",
+  },
+  "email.retry_unavailable": {
+    en: "This email is no longer available to retry.",
+    es: "Este correo ya no se puede volver a enviar.",
+  },
   "management.request_invalid": {
     en: "Check the form and try again",
     es: "Revisa el formulario e inténtalo de nuevo",

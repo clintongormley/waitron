@@ -207,6 +207,8 @@ declare module "@waitron/shared" {
     "email.test_inbox_unavailable": Record<string, never>;
     /** The local capture inbox holds no message with the requested id. */
     "email.message_not_found": Record<string, never>;
+    "email.retry_unavailable": Record<string, never>;
+    "email.retry_address_mismatch": { field: "recipient" };
     "email.settings_not_allowed": Record<string, never>;
     /** A test message was asked for by someone whose own account has no email address to send to. */
     "email.test_recipient_missing": Record<string, never>;

@@ -101,6 +101,12 @@ With **Manage staff permissions**, open **System → Email** and look under **Co
 while paid Cloud email is on. For delivery failures in the last 31 days, you'll see the address,
 message, date and time in your device's time zone, and reason.
 
+If an address now works, choose **Retry email** on the failed invoice, daily sales report or box
+alert, type the full address shown and choose **Send retry**. Cloud tells you if it queued the email,
+the address is still blocked or you need to wait before trying again. Cloud can lift the venue’s
+block for an address once every 30 days. If Cloud cannot confirm the retry, choose **Check again**.
+If the result still shows as unknown, wait for a new delivery failure before sending again.
+
 ## Check the test result {#test-results}
 
 An accepted test means the mail server took the message. Check your inbox, including junk mail.
