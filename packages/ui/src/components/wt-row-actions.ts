@@ -110,8 +110,8 @@ export const actionChoiceStyles = css`
     flex: none;
     color: var(--wt-color-text-muted);
   }
-  [data-row-choice] > [data-row-check] {
-    color: var(--wt-color-text);
+  [data-row-choice] > [data-row-check][name="choice-check"] {
+    color: var(--wt-color-primary);
   }
   [aria-checked="false"] > [data-row-check] {
     visibility: hidden;

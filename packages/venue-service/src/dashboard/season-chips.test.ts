@@ -155,6 +155,9 @@ it("offers the season actions in order and closes on Escape", async () => {
   const { menu, trigger } = await openMenu(3);
   expect(trigger.getAttribute("aria-label")).toBe("Winter · 1 Dec – 29 Feb, options");
   expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
+  const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(chips()[3]!);
+  expect(outlineStyle).toBe("solid");
+  expect(parseFloat(outlineWidth) + parseFloat(outlineOffset)).toBeLessThanOrEqual(0);
   expect([...menu.querySelectorAll("button")].map((button) => button.textContent!.trim())).toEqual([
     "Set hours",
     "Edit name, colour and dates",

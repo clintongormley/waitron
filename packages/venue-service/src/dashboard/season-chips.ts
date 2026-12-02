@@ -97,6 +97,9 @@ export class SeasonChips extends LitElement {
         outline: var(--wt-field-line-width-active) solid var(--season-tint-line);
         outline-offset: var(--wt-field-line-width-active);
       }
+      .chip:has(wt-row-actions[data-open]) {
+        outline-offset: calc(-1 * var(--wt-focus-offset));
+      }
       .add {
         min-inline-size: var(--wt-tap-min);
         border-style: dashed;

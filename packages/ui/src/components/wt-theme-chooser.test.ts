@@ -290,11 +290,12 @@ describe("wt-theme-chooser", () => {
     expect(menu.bottom).toBeLessThanOrEqual(window.innerHeight);
   });
 
-  it("paints its menu from the surface, text and border tokens", async () => {
+  it("paints its menu and chosen tick from the theme tokens", async () => {
     const el = await mountChooser({ active: "dark" });
     host.style.setProperty("--wt-color-surface", "rgb(1, 2, 3)");
     host.style.setProperty("--wt-color-text", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-color-border", "rgb(7, 8, 9)");
+    host.style.setProperty("--wt-color-primary", "rgb(10, 11, 12)");
     await open(el);
     const menu = getComputedStyle(popupOf(el));
     expect(menu.backgroundColor).toBe("rgb(1, 2, 3)");
@@ -302,6 +303,8 @@ describe("wt-theme-chooser", () => {
     expect(menu.borderTopColor).toBe("rgb(7, 8, 9)");
     expect(getComputedStyle(optionOf(el, "dark")!).borderTopColor).toBe("rgb(7, 8, 9)");
     expect(getComputedStyle(optionOf(el, "dark")!).borderTopWidth).toBe("1px");
+    const tick = optionOf(el, "dark")!.querySelector('wt-icon[name="choice-check"]')!;
+    expect(getComputedStyle(tick).color).toBe("rgb(10, 11, 12)");
   });
 
   it("lays each option's icon beside its label", async () => {

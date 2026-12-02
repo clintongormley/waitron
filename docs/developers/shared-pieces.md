@@ -14,6 +14,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-choice-tile` marks a selected option in a group of large buttons or pills. [Source](../../packages/ui/src/components/wt-choice-tile.ts)
 - `wt-segmented-control` offers a short, visible list of mutually exclusive choices. See **Anyone**, **Staff only** and **Nobody**.
 - `wt-row-actions` opens actions attached to a row or a trigger. See **Table 4** and **Team actions**.
+- `actionChoiceCheck()` and `actionChoiceStyles` mark the checked menu choice with a tick and keep the labels aligned. See the language and theme choosers. [Source](../../packages/ui/src/components/wt-row-actions.ts)
 - `wt-menu-row` lays out a menu action, its value and its trailing indicator. Open **Table 4** and look for **Allergies**.
 - `wt-answer-row` offers an answer with optional detail and amount. See **Started**, **Kitchen** and **Not made** below **2 Croquettes**.
 - `wt-help-switch` toggles help mode for the screen. See the Help switch in **Team**.

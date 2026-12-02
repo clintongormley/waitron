@@ -127,9 +127,6 @@ export class TillMenuSwitcher extends LitElement {
         border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
         border-radius: 0;
       }
-      [role="menu"] [data-row-check] {
-        color: var(--wt-color-primary);
-      }
       [data-menu-row-name] {
         display: block;
         font-size: calc(var(--wt-font-size-lg) - var(--wt-field-line-width));
