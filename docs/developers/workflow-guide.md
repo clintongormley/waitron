@@ -188,9 +188,11 @@ What still needs a person:
   PR.** Its security-update job fails with `security_update_not_possible`, as the `qs` one did on
   2026-09-27: `typed-rest-client` 2.3.1 pins `qs` 6.15.1 exactly, and `@stryker-mutator/core`
   allows only `typed-rest-client` `~2.3.0`, while `typed-rest-client` 3.1.2 declares `qs`
-  `^6.16.0`. Fix it with a root `pnpm.overrides` entry scoped to that parent (`parent>child`), after
-  running the parent's code that uses the child on both versions, as the 2026-09-28 security-alert
-  fix did; receipts: _The receipt for the two overrides_, below. The same failure also came when
+  `^6.16.0`. Fix it with a root `pnpm.overrides` entry scoped to that parent (`parent>child`), or
+  to a version range (`child@<range>`) when several parents ask for affected versions; pnpm matches
+  the range against what each parent asks for, so end it just below the first fixed version. Run
+  each parent's code that uses the child on both versions first, as the 2026-09-28 security-alert
+  fix did; receipts: _The receipts for the overrides_, below. The same failure also came when
   the parent's range already allowed the fix: on 2026-11-11 Dependabot's run 43045775511 reported
   `fast-xml-parser` 5.11.1 as the latest it could reach, although `@waitron/verifactu` 0.2.1 asks
   for `^5.11.1`. Its log shows it ran `pnpm update fast-xml-parser@5.12.0 --lockfile-only --no-save
@@ -198,7 +200,8 @@ What still needs a person:
   5.12.0 in the lockfile alone (A1504). Read the parent's range first; an override is for a range
   that leaves the fix out.
 
-  **The receipt for the two overrides** (A107, PR #796, 2026-09-28): four alerted packages were
+  **The receipts for the overrides.** `typed-rest-client>qs` and `@esbuild-kit/core-utils>esbuild`
+  (A107, PR #796, 2026-09-28): four alerted packages were
   moved inside the ranges their parents already declare, and two are forced by root
   `pnpm.overrides` entries — `typed-rest-client>qs` to `^6.16.0` (6.16.0), and
   `@esbuild-kit/core-utils>esbuild` to `^0.25.0` (the 0.25.12 already in the tree). What was run for
@@ -214,6 +217,9 @@ What still needs a person:
   timestamps aside); and the loader itself still runs a TypeScript file on esbuild 0.25.12. A full
   Stryker run over `packages/shared` gave the same 990 mutants with the same results on the old and
   new lockfile.
+
+  `archiver-utils>glob` (PR #2348) and `minimatch@>=7 <11.0.8` (PR #2659), both raised by A1777:
+  what was run for each is in those PRs' descriptions and in A1777's commit message.
 
 **Do not merge a PR automatically — wait for the user's approval.** Invoking `/land-branch` is that
 approval; nothing else is.
@@ -610,7 +616,7 @@ and `packages/provisioning` go on resolving the published release — so it look
 changing nothing that matters. (This was proven by the extraction branch's run-it reviewer.)
 
 Keep that entry out of the commit (the other `pnpm.overrides` entries are committed security fixes;
-see _The receipt for the two overrides_ under _Commits, pull requests and merging_): the manifests
+see _The receipts for the overrides_ under _Commits, pull requests and merging_): the manifests
 that land always reference the published version, and CI installs that version, so an override left
 in a diff would make CI and the box build a version they cannot fetch.
 
