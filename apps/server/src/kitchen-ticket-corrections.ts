@@ -69,7 +69,7 @@ export interface CorrectionItem {
 }
 /** What a correction slip says happened; the slip's header and its sign follow from it. */
 type CorrectionChange =
-  | { kind: "VOID" | "RECALLED" }
+  | { kind: CorrectionSlipKind }
   | { kind: "TO STATION"; toStation: string }
   | { kind: "EXTRA CANCELLED"; held: boolean; cancelledExtra: string }
   | { kind: "ALLERGY"; blocks: ReadonlyMap<string, KitchenAllergyBlock | null> }
@@ -378,11 +378,11 @@ async function withoutMadeHere<T extends { workingOrderLineId: string }>(
   const excluded = new Set(madeHere.map((item) => item.lineId));
   return items.filter((item) => !excluded.has(item.workingOrderLineId));
 }
+export type CorrectionSlipKind = "VOID" | "RECALLED";
 /**
  * A void must call this before deleting the line: the delete cascades its ticket item away, and both
  * the notice and the slip re-read the line from `working_order_lines`.
  */
-export type CorrectionSlipKind = "VOID" | "RECALLED";
 export async function enqueueCorrectionSlips(
   tx: Transaction,
   cfg: TradingContext,

@@ -253,6 +253,7 @@ export async function removePortions(
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
 ): Promise<number> {
+  const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
   const ids = targets.map(({ id }) => id);
   const work = await dishKitchenItems(tx, ids);
   const childrenOf = (target: VoidTarget) =>
@@ -299,12 +300,7 @@ export async function removePortions(
     tabId,
     ids,
     operatorId ?? null,
-    new Map(
-      targets.map(({ id, quantity }) => [
-        id,
-        { voidedQuantity: quantity, ...(slipKind === "RECALLED" ? { recalled: true } : {}) },
-      ]),
-    ),
+    new Map(targets.map(({ id, quantity }) => [id, { voidedQuantity: quantity, ...recalled }])),
   );
   await tx
     .delete(workingOrderLines)
