@@ -262,9 +262,9 @@ export interface TillSaleResult extends ReceiptPresentation {
   lines: TillSaleLine[];
   /** Discounts on the whole bill, shown after the goods; absent when there are none. */
   billAdjustments?: ReceiptAdjustment[];
-  /** A restatement's corrected bill: by rate, what its versions gave back naming no line; absent
-   * when there is none. */
-  reductions?: { rate: string; gross: string }[];
+  /** A restatement's corrected bill: by rate, what its versions gave back naming no line, with its
+   * base and VAT; absent when there is none. */
+  reductions?: { rate: string; gross: string; base: string; tax: string }[];
   /** The FIRST payment only when the bill was paid in parts; `payments` then lists them all. */
   tender: TenderBlock;
   /** Every bill payment the sale was paid with, or, while it is unpaid, received so far. */

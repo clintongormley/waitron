@@ -18,6 +18,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   decimal,
   negateDecimal,
+  subtractDecimal,
   sumDecimals,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
@@ -168,15 +169,22 @@ async function giveBackInCash(saleId: SaleId, gross: string, lineIds: string[]):
   return brandSaleId(given.correction.correctiveSaleId!);
 }
 
-/** A restatement of `saleId` whose lines name no invoice line: goodwill, as no flow files it. */
+/** A restatement of `saleId` filing `lines` as given, its VAT split derived from them, through
+ * core's writer, as no flow files it yet: goodwill when they name no invoice line. */
 async function goodwill(saleId: SaleId, total: string, lines: RecordSaleLine[]): Promise<SaleId> {
   return withTransaction(v.db, async (tx) => {
     const session = await signedIn(tx);
+    const [invoice] = await tx
+      .select({ customer: sales.counterpartyTaxId })
+      .from(sales)
+      .where(eq(sales.id, saleId));
+    const full = invoice!.customer !== null;
     const { saleId: corrective } = await recordCorrection(tx, v.backend, {
       operationDescription: "Restaurant service",
       origin: v.cfg.origin,
       nodeId: v.cfg.nodeId,
-      seriesId: await correctiveSeries(tx),
+      seriesId: await correctiveSeries(tx, full),
+      ...(full && { fullInvoice: true as const }),
       correctsSaleId: saleId,
       total,
       lines,
@@ -388,7 +396,7 @@ describe("readRestatedInvoice", () => {
           setMenuPartTaken: "0.00",
         },
       ],
-      reductions: [{ rate: "10.00", gross: "2.00" }],
+      reductions: [{ rate: "10.00", gross: "2.00", base: "1.82", tax: "0.18" }],
       total: "7.00",
       vatBreakdown: [{ rate: "10.00", base: "6.36", tax: "0.64" }],
     });
@@ -427,8 +435,8 @@ describe("readRestatedInvoice", () => {
         },
       ],
       reductions: [
-        { rate: "10.00", gross: "2.00" },
-        { rate: "21.00", gross: "1.21" },
+        { rate: "10.00", gross: "2.00", base: "1.82", tax: "0.18" },
+        { rate: "21.00", gross: "1.21", base: "1.00", tax: "0.21" },
       ],
       total: "10.42",
       vatBreakdown: [
@@ -796,8 +804,8 @@ describe("readTransactionReceipt of a restatement", () => {
         { name: "Takeaway drink", quantity: "1", gross: "3.63" },
       ],
       reductions: [
-        { rate: "10.00", gross: "2.00" },
-        { rate: "21.00", gross: "1.21" },
+        { rate: "10.00", gross: "2.00", base: "1.82", tax: "0.18" },
+        { rate: "21.00", gross: "1.21", base: "1.00", tax: "0.21" },
       ],
       total: "10.42",
       vatBreakdown: [
@@ -965,6 +973,27 @@ describe("readTransactionReceipt of a restatement", () => {
     ]);
     // The printed amounts come to the restated base, as an invoice's do to its own.
     expect(sumDecimals(filedRows(result).map((row) => decimal(row.amountExVat!)))).toBe("7.27");
+  });
+
+  it("on a full invoice, states goodwill naming no line by its base and VAT, so the rows less the reductions come to the split", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00", true);
+    const [beer] = await linesOf(invoice);
+    await giveBack(invoice, "1.00", [beer!.id]);
+    const restated = await goodwill(invoice, "-1.00", [
+      line(1, "Goodwill", "-1", "0.91", "10.00", "-0.91", "-1.00"),
+    ]);
+    const result = await withTransaction(v.db, (tx) =>
+      readTransactionReceipt(v.backend, tx, v.cfg, restated),
+    );
+    expect(result.reductions).toEqual([
+      { rate: "10.00", gross: "1.00", base: "0.91", tax: "0.09" },
+    ]);
+    expect(result.vatBreakdown).toEqual([{ rate: "10.00", base: "6.36", tax: "0.64" }]);
+    const rowsBase = sumDecimals(result.lines.map((row) => decimal(row.net!.base)));
+    const rowsTax = sumDecimals(result.lines.map((row) => decimal(row.net!.tax!)));
+    const reduction = result.reductions![0]!;
+    expect(subtractDecimal(rowsBase, decimal(reduction.base))).toBe("6.36");
+    expect(subtractDecimal(rowsTax, decimal(reduction.tax))).toBe("0.64");
   });
 
   it("on a full invoice, prints a set menu's dish given back in full, its share included, as a full discount off its filed figures", async () => {

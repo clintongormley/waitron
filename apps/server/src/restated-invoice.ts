@@ -22,8 +22,9 @@ export interface RestatedInvoice {
    * prints with the set menu. `baseTaken` is the base the versions' rows naming it took off, so
    * its filed base after them is its own less this. */
   rows: { line: StoredLine; discount: Decimal; setMenuPartTaken: Decimal; baseTaken: Decimal }[];
-  /** By rate, what the versions gave back naming no line. */
-  reductions: { rate: Decimal; gross: Decimal }[];
+  /** By rate, what the versions gave back naming no line, and its base and VAT as their rows filed
+   * them. */
+  reductions: { rate: Decimal; gross: Decimal; base: Decimal; tax: Decimal }[];
   total: Decimal;
   vatBreakdown: VatBreakdownLine[];
 }
@@ -97,14 +98,15 @@ export async function readRestatedInvoice(
           .orderBy(saleLines.saleId, saleLines.lineNo);
 
   const taken = new Map<string, { sold: number; part: number; base: number }>();
-  const reduced = new Map<number, number>();
+  const reduced = new Map<number, { gross: number; base: number }>();
   for (const corrective of counted) {
     const own = countedLines.filter((row) => row.saleId === corrective.id);
     const grosses = receiptGrosses(own, corrective.vatBreakdown);
     for (const row of own) {
       const gross = decimalToCents(grosses.get(row.id)!);
       if (row.correctsLineId === null) {
-        reduced.set(row.vatRate, (reduced.get(row.vatRate) ?? 0) - gross);
+        const was = reduced.get(row.vatRate) ?? { gross: 0, base: 0 };
+        reduced.set(row.vatRate, { gross: was.gross - gross, base: was.base - row.lineTotal });
       } else if (grossOf.has(row.correctsLineId)) {
         // A give-back on a divided set menu's dish takes the share first and stores what it took.
         const part = -(row.setMenuPart ?? 0);
@@ -139,11 +141,16 @@ export async function readRestatedInvoice(
     };
   });
   const reductions = [...reduced]
-    .filter(([, cents]) => cents !== 0)
+    .filter(([, { gross, base }]) => gross !== 0 || base !== 0)
     .sort(([a], [b]) => a - b)
-    .map(([rate, cents]) => {
-      remaining -= cents;
-      return { rate: basisPointsToDecimal(rate), gross: centsToDecimal(cents) };
+    .map(([rate, { gross, base }]) => {
+      remaining -= gross;
+      return {
+        rate: basisPointsToDecimal(rate),
+        gross: centsToDecimal(gross),
+        base: centsToDecimal(base),
+        tax: centsToDecimal(gross - base),
+      };
     });
   if (remaining !== sale.restatedTotal) unusable();
   return {
