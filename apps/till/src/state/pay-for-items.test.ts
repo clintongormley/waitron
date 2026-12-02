@@ -19,13 +19,17 @@ import {
   itemsChoiceOf,
   itemsRefusal,
   itemsBarredReason,
+  itemsInvoiceChosen,
   itemsRequestOf,
+  payItemsInvoiceOf,
   previewEdit,
   previewPayment,
   takePayment,
   withItems,
   type ItemsPart,
 } from "./pay-for-items.js";
+import type { ItemsInvoice } from "../api/item-payment-types.js";
+import { partyBillOf } from "../widgets/test-helpers.js";
 
 afterEach(() => setLocale("en"));
 
@@ -666,5 +670,151 @@ describe("billPaymentsBannerOutstanding", () => {
     ["no balance read", banner, undefined],
   ])("leaves the banner alone for %s", (_, said, read) => {
     expect(billPaymentsBannerOutstanding(said, read, "wo-4")).toBeUndefined();
+  });
+});
+
+describe("Pay for items on a printed full invoice", () => {
+  const recipient = {
+    taxId: "B12345674",
+    legalName: "Example Trading SL",
+    address: "Calle Mayor 1, 28001 Madrid",
+    countryCode: "ES",
+  };
+  const printed = partyBillOf("v1", "wo-4", 1, {
+    status: "placed",
+    invoiceType: "F1",
+    recipient,
+    invoiceDelivery: { medium: "email", recipient: "accounts@example.com" },
+  });
+  const reopened = partyBillOf("v1", "wo-5", 2, {
+    invoiceType: "F1",
+    recipient,
+    invoiceDelivery: { medium: "email", recipient: "accounts@example.com" },
+    reopenedFrom: "wo-4",
+  });
+  const other: ItemsInvoice = {
+    invoiceType: "F1",
+    recipient: { ...recipient, taxId: "B76543213", legalName: "Other Trading SL" },
+  };
+  const emailed = { by: "email", address: "accounts@example.com" } as const;
+
+  it("shows the printed full invoice's customer with Change and Receipt instead, sending nothing by default", () => {
+    for (const bill of [printed, reopened])
+      expect(payItemsInvoiceOf(bill, [printed, reopened], undefined, null)).toEqual({
+        line: { name: "Example Trading SL", delivery: emailed, receiptAllowed: true },
+      });
+  });
+
+  it("shows no line on any other bill", () => {
+    const receipt = { ...printed, invoiceType: "F2" as const, recipient: null };
+    const cases = [
+      undefined,
+      { ...printed, status: "open" as const },
+      receipt,
+      { ...reopened, invoiceType: "F2" as const, recipient: null },
+      { ...printed, status: "settled" as const },
+    ];
+    for (const bill of cases) expect(payItemsInvoiceOf(bill, [], undefined, null)).toBeNull();
+    // A bill reopened from a printed receipt and set to a full invoice afterwards.
+    expect(
+      payItemsInvoiceOf(reopened, [{ ...receipt, status: "abandoned" }], undefined, null),
+    ).toBeNull();
+  });
+
+  it("shows the choice made for this payment and carries it", () => {
+    expect(payItemsInvoiceOf(printed, [], { invoiceType: "F2" }, null)).toEqual({
+      line: null,
+      invoice: { invoiceType: "F2" },
+    });
+    expect(payItemsInvoiceOf(printed, [], other, null)).toEqual({
+      line: { name: "Other Trading SL", delivery: null, receiptAllowed: true },
+      invoice: other,
+    });
+  });
+
+  it("keeps a choice only when it differs from the bill's, whatever order its values come in", () => {
+    const same: ItemsInvoice = {
+      invoiceType: "F1",
+      recipient: {
+        countryCode: "ES",
+        address: "Calle Mayor 1, 28001 Madrid",
+        legalName: "Example Trading SL",
+        taxId: "B12345674",
+      },
+      delivery: { recipient: "accounts@example.com", medium: "email" },
+    };
+    expect(itemsInvoiceChosen(printed, same)).toBeUndefined();
+    expect(itemsInvoiceChosen(printed, { ...same, delivery: undefined })).toEqual({
+      ...same,
+      delivery: undefined,
+    });
+    expect(itemsInvoiceChosen(printed, other)).toBe(other);
+    expect(itemsInvoiceChosen(printed, { invoiceType: "F2" })).toEqual({ invoiceType: "F2" });
+  });
+
+  const chosen: PayRequest = {
+    ...itemsAsked,
+    choice: { ...itemsAsked.choice, invoice: { invoiceType: "F2" } } as PayRequest["choice"],
+  };
+
+  it("itemsChoiceOf carries the payment's invoice on an items choice, never on the whole bill", () => {
+    const one = new Map([[1, 1]]);
+    expect(itemsChoiceOf(lines, one, { invoiceType: "F2" })).toEqual({
+      kind: "items",
+      picks: [{ lineNo: 1, lineId: "line-1" }],
+      invoice: { invoiceType: "F2" },
+    });
+    expect(itemsChoiceOf(lines, one, undefined)).toEqual({
+      kind: "items",
+      picks: [{ lineNo: 1, lineId: "line-1" }],
+    });
+    const all = new Map([
+      [1, 1],
+      [2, 3],
+      [3, 1],
+    ]);
+    expect(itemsChoiceOf(lines, all, { invoiceType: "F2" })).toEqual({ kind: "whole" });
+  });
+
+  it("the preview and the payment both carry Receipt instead's choice", async () => {
+    const api = apiStub();
+    await previewPayment(api as unknown as TillApi, "wo-4", chosen, edit);
+    expect(api.previewItemPayment).toHaveBeenCalledWith(
+      "wo-4",
+      {
+        picks: [{ lineId: "line-2", quantity: "1" }],
+        method: "card",
+        invoice: { invoiceType: "F2" },
+      },
+      { signal: expect.any(AbortSignal) },
+    );
+    const confirmation = withItems(itemsConfirmation(chosen), chosen, edit, revisions);
+    expect(confirmation.items?.invoice).toEqual({ invoiceType: "F2" });
+    const request = { ...confirmation, submissionId: "s", shownInvoice: null } as Confirmation & {
+      submissionId: string;
+      items: ItemsPart;
+      shownInvoice: null;
+    };
+    await takePayment(api as unknown as TillApi, "wo-4", chosen.choice, request, {
+      signal: undefined,
+    });
+    expect(api.payForItems.mock.calls[0]![1]).toMatchObject({ invoice: { invoiceType: "F2" } });
+  });
+
+  it("the preview and the payment carry another customer's full invoice", async () => {
+    const asked: PayRequest = {
+      ...itemsAsked,
+      choice: { ...itemsAsked.choice, invoice: other } as PayRequest["choice"],
+    };
+    expect(itemsAsk(asked).invoice).toBe(other);
+    const confirmation = withItems(itemsConfirmation(asked), asked, edit, revisions);
+    expect(
+      itemsRequestOf({
+        ...confirmation,
+        submissionId: "s",
+        items: confirmation.items!,
+        shownInvoice: null,
+      }).invoice,
+    ).toBe(other);
   });
 });

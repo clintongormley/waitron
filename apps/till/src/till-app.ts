@@ -403,6 +403,7 @@ import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
 import { payOrderPanePlacement } from "./screens/table-action-panel-placement.js";
 import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
 import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
+import { PayItemsInvoiceFlow } from "./screens/pay-items-invoice.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
 import type { DeadEndsDecision } from "./widgets/dead-ends-dialog.js";
@@ -868,6 +869,23 @@ export class TillApp extends LitElement {
       session: this.#operatorSession,
       api: this.api,
     }),
+  });
+
+  readonly #payItems = new PayItemsInvoiceFlow({
+    host: this,
+    paying: () => this.billPaying,
+    setPaying: (open) => (this.billPaying = open),
+    bills: () => this.partyBills,
+    equipment: () => this.deviceEquipment,
+    printsReceipts: () => this.#mayPrintReceipt,
+    readOptions: (orderId) => this.#readInvoiceDeliveryOptions(orderId),
+    lookupAddress: this.#lookupInvoiceAddress,
+    handheld: () => this.handheldMode,
+    deviceId: () => this.deviceId,
+    panelInset: (open) => this.#payOrderPanePlacement(open).start,
+    billName: (open) =>
+      billLabel(this.partyBills.find((row) => row.workingOrderId === open.billId)!),
+    focusPay: () => this.#focusPay(),
   });
 
   @property({ attribute: false }) router?: ServerRouter;
@@ -10945,6 +10963,9 @@ export class TillApp extends LitElement {
         .receiptLanguage=${this.#payReceiptLanguage(open)}
         @pay-choose-receipt-language=${() => this.#onPayChooseReceiptLanguage(open)}
         @pay-receipt-instead=${() => void this.#onPayReceiptInstead(open)}
+        .itemsInvoice=${this.#payItems.lineFor(open)}
+        @pay-items-choose-invoice=${() => void this.#payItems.change(open)}
+        @pay-items-receipt-instead=${() => this.#payItems.receiptInstead(open)}
         .itemsBarred=${this.#itemsBarredFor(open)}
         .sentWithoutReceipt=${open.surface === "counter" && open.printed !== true}
         .counter=${open.surface === "counter"}
@@ -20970,6 +20991,7 @@ export class TillApp extends LitElement {
     this.#cancelFindBillRead();
     this.historicalReceipt = null;
     this.#fullInvoice.close();
+    this.#payItems.close();
     this.findingBill = false;
     this.equipmentOpen = false;
     this.equipmentTaken = null;
@@ -24798,7 +24820,7 @@ export class TillApp extends LitElement {
         ${this.makingAt === null ? nothing : this.#renderMakeAtDialog(this.makingAt)}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
         ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
-        ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()}
+        ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()} ${this.#payItems.render()}
         ${
           this.deadEndsQuestion === null
             ? nothing

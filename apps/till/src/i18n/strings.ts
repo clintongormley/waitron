@@ -2689,6 +2689,7 @@ export const en = {
     "Because of a discount, {dishNames} can only be paid for with the set menu. Choose the set menu too, or leave {dishNames} on this bill.",
   "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
   "bill_pay.items_own_receipt": "These items get a receipt of their own.",
+  "bill_pay.items_invoice_save": "Use for this payment",
   "bill_pay.card_declined": "The card was declined.",
   "bill_pay.card_unreachable":
     "The card reader could not reach the card network, so nothing was taken. Try again, or go back and take cash.",
@@ -5782,6 +5783,7 @@ export const es: Record<StringKey, string> = {
     "Por un descuento, hay que pagar {dishNames} junto con el menú. Elige también el menú o deja {dishNames} en esta cuenta.",
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
   "bill_pay.items_own_receipt": "Estos artículos llevan un ticket propio.",
+  "bill_pay.items_invoice_save": "Usar en este cobro",
   "bill_pay.card_declined": "La tarjeta se ha rechazado.",
   "bill_pay.card_unreachable":
     "El lector no ha podido conectar con la red de pagos, así que no se ha cobrado nada. Vuelve a intentarlo, o vuelve atrás y cobra en efectivo.",

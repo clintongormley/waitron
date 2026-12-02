@@ -1,5 +1,6 @@
 import type { TillApi } from "../api/client.js";
-import type { BillRevisions } from "../api/floor-api.js";
+import type { BillRevisions, PartyBill } from "../api/floor-api.js";
+import type { DeviceEquipment } from "../api/device-session-api.js";
 import type {
   AllocationPreview,
   BillBalance,
@@ -9,6 +10,7 @@ import type {
 import type { BillEditExpected } from "../api/order-types.js";
 import type { ReadOptions } from "../api/till-request.js";
 import type {
+  ItemsInvoice,
   ItemPaymentAsk,
   ItemPaymentPreview,
   ItemPaymentRequest,
@@ -18,9 +20,11 @@ import { listDishNames } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { PayLine, PayRefusal, PayRequest } from "../widgets/bill-pay-dialog.js";
+import type { PayInvoice } from "../widgets/pay-invoice-line.js";
 import { counterBillEdit } from "./bill-edit.js";
 import { moneyPlus, paymentAsk, type Confirmation, type PayChoice } from "./bill-payment.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
+import { payInvoiceOf } from "./pay-invoice-choice.js";
 
 /** What Pay for items sends beyond a bill payment's confirmation, fixed when the waiter confirms:
  * the server's retry fingerprint reads all of it, so a resend after no answer sends the same. */
@@ -29,6 +33,7 @@ export type ItemsPart = {
   expectedEdits: BillEditExpected[];
   expectedPartyRevision?: number;
   partyId?: string;
+  invoice?: ItemsInvoice;
 };
 
 type ItemsChoice = Extract<PayChoice, { kind: "items" }>;
@@ -38,10 +43,11 @@ function wholeLine(line: PayLine, units: number): boolean {
 }
 
 /** The choice for `picks` (units by line number): every line of the bill picked whole is the whole
- * bill, paid as today. */
+ * bill, paid as today, with the bill's own invoice; otherwise the items carry `invoice`. */
 export function itemsChoiceOf(
   lines: readonly PayLine[],
   picks: ReadonlyMap<number, number>,
+  invoice?: ItemsInvoice,
 ): PayChoice {
   const everyLine = lines.every((line) => {
     const units = picks.get(line.lineNo);
@@ -56,7 +62,80 @@ export function itemsChoiceOf(
       const pick = { lineNo: line.lineNo, lineId: line.lineId };
       return [wholeLine(line, units) ? pick : { ...pick, units }];
     }),
+    ...(invoice === undefined ? {} : { invoice }),
   };
+}
+
+/** Pay for items' invoice line: `line` is what it shows (null for a receipt) and `invoice` what the
+ * payment carries, absent while it is the bill's own choice. */
+export interface PayItemsInvoice {
+  line: PayInvoice | null;
+  invoice?: ItemsInvoice;
+}
+
+/** The full invoice the box gives the items by default, as Pay for items' line reads it: a printed
+ * full invoice, or an open bill reopened from one, keeping its customer; null on any other bill. */
+function defaultItemsInvoice(
+  bill: PartyBill | undefined,
+  bills: readonly PartyBill[],
+): (ItemsInvoice & { invoiceType: "F1" }) | null {
+  if (bill?.invoiceType !== "F1" || bill.recipient === null) return null;
+  if (bill.status === "open") {
+    if (bill.reopenedFrom === undefined) return null;
+    const from = bills.find((row) => row.workingOrderId === bill.reopenedFrom);
+    if (from !== undefined && (from.invoiceType !== "F1" || from.recipient === null)) return null;
+  } else if (bill.status !== "placed") return null;
+  return { invoiceType: "F1", recipient: bill.recipient, delivery: bill.invoiceDelivery };
+}
+
+/** Receipt instead is always offered: the items' total is known only to the preview, which the
+ * box refuses over the simplified-invoice limit. */
+export function payItemsInvoiceOf(
+  bill: PartyBill | undefined,
+  bills: readonly PartyBill[],
+  chosen: ItemsInvoice | undefined,
+  equipment: DeviceEquipment | null,
+  printsReceipts = true,
+): PayItemsInvoice | null {
+  const fallback = defaultItemsInvoice(bill, bills);
+  if (fallback === null) return null;
+  const shown = chosen ?? fallback;
+  const line =
+    shown.invoiceType === "F2"
+      ? null
+      : {
+          ...payInvoiceOf(
+            { legalName: shown.recipient.legalName, delivery: shown.delivery },
+            equipment,
+            null,
+            null,
+            printsReceipts,
+          )!,
+          receiptAllowed: true,
+        };
+  return chosen === undefined ? { line } : { line, invoice: chosen };
+}
+
+function sameValues(a: object | undefined, b: object | undefined): boolean {
+  const entries = (value: object | undefined) =>
+    Object.entries(value ?? {})
+      .filter(([, each]) => each !== undefined)
+      .sort(([x], [y]) => (x < y ? -1 : 1));
+  return JSON.stringify(entries(a)) === JSON.stringify(entries(b));
+}
+
+/** `chosen`, or undefined when it is the full invoice the box gives the items of `bill` anyway. */
+export function itemsInvoiceChosen(
+  bill: PartyBill | undefined,
+  chosen: ItemsInvoice,
+): ItemsInvoice | undefined {
+  const fallback = defaultItemsInvoice(bill, []);
+  return fallback !== null &&
+    chosen.invoiceType === "F1" &&
+    sameValues(chosen.recipient, fallback.recipient) &&
+    sameValues(chosen.delivery, fallback.delivery)
+    ? undefined
+    : chosen;
 }
 
 function itemsOf(asked: PayRequest): ItemsChoice {
@@ -77,6 +156,8 @@ export function itemsAsk(asked: PayRequest): ItemPaymentAsk {
   if (asked.pay.method === "cash") ask.tendered = asked.pay.tendered;
   if (asked.pay.addedTip !== undefined) ask.addedTip = asked.pay.addedTip;
   if (asked.pay.method === "card" && asked.card?.entry === "reader") ask.entry = "reader";
+  const { invoice } = itemsOf(asked);
+  if (invoice !== undefined) ask.invoice = invoice;
   return ask;
 }
 
@@ -164,6 +245,7 @@ export function withItems(
         ? {}
         : { expectedPartyRevision: revisions.expectedPartyRevision }),
       ...(revisions.partyId === undefined ? {} : { partyId: revisions.partyId }),
+      ...(asked.choice.invoice === undefined ? {} : { invoice: asked.choice.invoice }),
     },
   };
 }
@@ -183,6 +265,7 @@ export function itemsRequestOf(
       ? {}
       : { expectedPartyRevision: items.expectedPartyRevision }),
     ...(items.partyId === undefined ? {} : { partyId: items.partyId }),
+    ...(items.invoice === undefined ? {} : { invoice: items.invoice }),
     method: request.method,
     applied: request.applied,
     tip: request.tip,

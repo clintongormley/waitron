@@ -1,6 +1,7 @@
 import type { TillApi } from "../api/client.js";
 import type { BillRevisions } from "../api/floor-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
+import type { ItemsInvoice } from "../api/item-payment-types.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type { StoredInvoice } from "./held-invoice.js";
 import type * as PayDialog from "../widgets/bill-pay-dialog.js";
@@ -36,6 +37,8 @@ export interface BillPaying extends PayingOrder {
   taken: PayDialog.PayTaken | null;
   refunded: PayDialog.RefundNotice | null;
   refundExcess?: true;
+  /** Pay for items' invoice on a printed full invoice, for this window's payment only. */
+  itemsInvoice?: ItemsInvoice;
   /** The printed bill this window paid from was credited and reopened as the bill it is now on. */
   credited?: BillNotice;
   busy: boolean;
