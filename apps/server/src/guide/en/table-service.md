@@ -118,8 +118,8 @@ to the floor or choose **Clock out** to finish your shift.
 
 Take the card payment on the separate machine first. In **Pay**, choose **Card** or **Other card
 machine**, whichever appears.
-If your venue has connected SumUp, **This SumUp account** starts selected. Choose **Paid outside
-Waitron** if the machine uses another account or provider. Without a SumUp connection, Waitron
+If your venue has connected SumUp, **Card taken on** starts on **This SumUp account**. Choose
+**Paid outside Waitron** if the machine uses another account or provider. Without a SumUp connection, Waitron
 records the payment as **Paid outside Waitron**. You can also enter the operation number and
 machine name to help match the payment later.
 

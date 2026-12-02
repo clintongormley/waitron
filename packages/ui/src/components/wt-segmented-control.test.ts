@@ -86,7 +86,6 @@ test("names the followed choice alongside the hint and error until a choice is f
 
 test.each([false, true])("paints contrast mode, inherit=%s", async (inherits) => {
   const el = await (inherits ? setupInheritance() : setup());
-  el.variant = inherits ? "default" : "dark";
   host.style.padding = "10px";
   try {
     await emulateForcedColours("active");
@@ -257,8 +256,9 @@ test("shows the current hint and describes an invalid group with its error", asy
   expect(el.shadowRoot!.querySelector("[data-error]")).toBeNull();
 });
 
-test("the selection, neutral options, border and hint paint from tokens", async () => {
+test.each(["light", "dark"] as const)("paints selected and plain choices in %s", async (theme) => {
   const el = await setup();
+  host.dataset.theme = theme;
   expect(buttons(el)).toHaveLength(3);
   host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
   host.style.setProperty("--wt-color-on-primary", "rgb(4, 5, 6)");
@@ -266,75 +266,40 @@ test("the selection, neutral options, border and hint paint from tokens", async 
   host.style.setProperty("--wt-color-text", "rgb(10, 11, 12)");
   host.style.setProperty("--wt-color-border", "rgb(13, 14, 15)");
   const [selected, neutral] = buttons(el).map((button) => getComputedStyle(button));
-  expect([selected!.backgroundColor, selected!.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
-  expect([neutral!.backgroundColor, neutral!.color, neutral!.borderTopColor]).toEqual([
-    "rgb(7, 8, 9)",
-    "rgb(10, 11, 12)",
-    "rgb(13, 14, 15)",
-  ]);
-});
-
-test("inherits a selected colour pair in the default variant", async () => {
-  const el = await setup(true);
-  const host = (el.getRootNode() as ShadowRoot).host as HTMLElement;
-  host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
-  host.style.setProperty("--wt-color-on-primary", "rgb(4, 5, 6)");
-  host.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
-  host.style.setProperty("--wt-color-surface", "rgb(10, 11, 12)");
-  const selected = getComputedStyle(buttons(el)[0]!);
-  expect([selected.backgroundColor, selected.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
-  host.style.setProperty("--wt-segmented-selected-fill", "rgb(13, 14, 15)");
-  host.style.setProperty("--wt-segmented-selected-ink", "rgb(16, 17, 18)");
-  expect([selected.backgroundColor, selected.color]).toEqual([
-    "rgb(13, 14, 15)",
-    "rgb(16, 17, 18)",
-  ]);
-  el.variant = "dark";
-  await el.updateComplete;
-  expect([selected.backgroundColor, selected.color]).toEqual(["rgb(7, 8, 9)", "rgb(10, 11, 12)"]);
-});
-
-test("the dark variant fills the selection with the text colour and leaves the default variant alone", async () => {
-  const el = await setup();
-  host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
-  host.style.setProperty("--wt-color-on-primary", "rgb(4, 5, 6)");
-  host.style.setProperty("--wt-color-surface", "rgb(7, 8, 9)");
-  host.style.setProperty("--wt-color-text", "rgb(10, 11, 12)");
-  host.style.setProperty("--wt-color-border", "rgb(13, 14, 15)");
-  expect(el.variant).toBe("default");
-  el.variant = "dark";
-  await el.updateComplete;
-  expect(el.getAttribute("variant")).toBe("dark");
-  const [selected, neutral] = buttons(el).map((button) => getComputedStyle(button));
   expect([selected!.backgroundColor, selected!.color]).toEqual(["rgb(10, 11, 12)", "rgb(7, 8, 9)"]);
   expect([neutral!.backgroundColor, neutral!.color, neutral!.borderTopColor]).toEqual([
     "rgb(7, 8, 9)",
     "rgb(10, 11, 12)",
     "rgb(13, 14, 15)",
   ]);
-  el.variant = "default";
-  await el.updateComplete;
-  expect([selected!.backgroundColor, selected!.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
+  delete host.dataset.theme;
 });
 
-test("the dark variant draws its words at the medium size and keeps the tap height", async () => {
+test("inherits a selected colour pair across a shadow root", async () => {
+  const el = await setup(true);
+  const host = (el.getRootNode() as ShadowRoot).host as HTMLElement;
+  host.style.setProperty("--wt-segmented-selected-fill", "rgb(13, 14, 15)");
+  host.style.setProperty("--wt-segmented-selected-ink", "rgb(16, 17, 18)");
+  const selected = getComputedStyle(buttons(el)[0]!);
+  expect([selected.backgroundColor, selected.color]).toEqual([
+    "rgb(13, 14, 15)",
+    "rgb(16, 17, 18)",
+  ]);
+});
+
+test("draws every choice in bold with at least the tap height", async () => {
   const el = await setup();
   host.style.setProperty("--wt-font-size-sm", "11px");
-  host.style.setProperty("--wt-font-size-md", "17px");
   host.style.setProperty("--wt-tap-min", "40px");
-  const sizes = () =>
-    buttons(el).map((button) => [
-      getComputedStyle(button).fontSize,
-      getComputedStyle(button).fontWeight,
-      button.getBoundingClientRect().height,
-    ]);
-  expect(sizes()[0]).toEqual(["11px", "600", 40]);
-  el.variant = "dark";
-  await el.updateComplete;
-  expect(sizes()).toEqual([
-    ["17px", "600", 40],
-    ["17px", "600", 40],
-    ["17px", "600", 40],
+  const sizes = buttons(el).map((button) => [
+    getComputedStyle(button).fontSize,
+    getComputedStyle(button).fontWeight,
+    button.getBoundingClientRect().height,
+  ]);
+  expect(sizes).toEqual([
+    ["11px", "600", 40],
+    ["11px", "600", 40],
+    ["11px", "600", 40],
   ]);
 });
 

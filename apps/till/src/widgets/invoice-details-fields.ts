@@ -167,6 +167,10 @@ export const invoiceDetailsFieldsStyles = css`
     grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(var(--wt-tap-min) * 5)), 1fr));
   }
 
+  till-invoice-details-fields wt-segmented-control::part(button) {
+    font-size: var(--wt-font-size-md);
+  }
+
   till-invoice-details-fields .send-heading {
     margin: var(--wt-space-2) 0 0;
     padding-inline: calc(var(--wt-space-4) - var(--wt-space-3));
@@ -738,7 +742,6 @@ export class TillInvoiceDetailsFields extends LitElement {
               name="delivery"
               equal-width
               hide-label
-              variant="dark"
               .label=${t("invoice.send_heading")}
               .options=${[
                 { value: "print", label: t("invoice.send_print") },

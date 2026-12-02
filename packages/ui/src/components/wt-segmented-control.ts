@@ -95,15 +95,8 @@ export class WtSegmentedControl extends LitElement {
         border-end-end-radius: var(--wt-radius-md);
       }
       button[aria-checked="true"] {
-        background: var(--wt-segmented-selected-fill, var(--wt-color-primary));
-        color: var(--wt-segmented-selected-ink, var(--wt-color-on-primary));
-      }
-      :host([variant="dark"]) button {
-        font-size: var(--wt-font-size-md);
-      }
-      :host([variant="dark"]) button[aria-checked="true"] {
-        background: var(--wt-color-text);
-        color: var(--wt-color-surface);
+        background: var(--wt-segmented-selected-fill, var(--wt-color-text));
+        color: var(--wt-segmented-selected-ink, var(--wt-color-surface));
       }
       button:disabled {
         ${disabledStyles}
@@ -137,8 +130,7 @@ export class WtSegmentedControl extends LitElement {
         outline-offset: var(--wt-focus-offset);
       }
       @media (forced-colors: active) {
-        button[aria-checked="true"],
-        :host([variant="dark"]) button[aria-checked="true"] {
+        button[aria-checked="true"] {
           background: Highlight;
           color: HighlightText;
         }
@@ -158,8 +150,6 @@ export class WtSegmentedControl extends LitElement {
   @property() value = "";
   @property({ type: Boolean }) reselect = false;
   @property({ type: Boolean, attribute: "equal-width", reflect: true }) equalWidth = false;
-  /** `dark` fills the chosen option with the text colour instead of the brand colour. */
-  @property({ reflect: true }) variant: "default" | "dark" = "default";
   @property({ attribute: false }) options: readonly SegmentedOption[] = [];
   @property({ attribute: false }) inheritedValue?: string;
   @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";

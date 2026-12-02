@@ -431,12 +431,14 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
       const paid = capture<PresentedPayDetail>(el, "presented-pay");
       await pick(el, "manual");
 
-      const choices = root(el).querySelectorAll<HTMLInputElement>(
-        'input[name="external-provider"]',
-      );
-      expect(choices).toHaveLength(count);
+      const sources = page
+        .elementLocator(el)
+        .getByRole("radiogroup", { name: t("tender.outside_source") });
+      expect(sources.getByRole("radio").elements()).toHaveLength(count);
       if (sumUpConnected)
-        expect(Array.from(choices).find((choice) => choice.checked)?.value).toBe(source);
+        await expect
+          .element(sources.getByRole("radio", { name: t("tender.outside_sumup") }))
+          .toBeChecked();
       await take(el);
       expect(paid).toEqual([{ method: "manual", externalProvider: source }]);
     },
@@ -461,11 +463,10 @@ describe("till-presented-pay-dialog: in cash and on another machine", () => {
     expect(row(el)).not.toBeNull();
     await take(el);
     await type(el, "externalRef", " 4821 ");
-    const source = root(el).querySelector<HTMLInputElement>(
-      'input[name="external-provider"][value="other"]',
-    );
-    expect(source).not.toBeNull();
-    source!.click();
+    await page
+      .elementLocator(el)
+      .getByRole("radio", { name: t("tender.outside_other") })
+      .click();
     await el.updateComplete;
     await type(el, "externalMachine", "Bank counter");
     await take(el);

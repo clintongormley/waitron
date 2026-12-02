@@ -403,9 +403,15 @@ it("tracks the separate machine and source as a draft, ignoring blank machine te
   expect(unload()).toBe(true);
   await fill(form, 'wt-input[name="externalMachine"]', "   ");
   expect(unload()).toBe(false);
-  await click(form, 'input[name="external-provider"][value="other"]');
+  await page
+    .elementLocator(form)
+    .getByRole("radio", { name: t("tender.outside_other") })
+    .click();
   expect(unload()).toBe(true);
-  await click(form, 'input[name="external-provider"][value="connected_account"]');
+  await page
+    .elementLocator(form)
+    .getByRole("radio", { name: t("tender.outside_sumup") })
+    .click();
   expect(unload()).toBe(false);
 });
 

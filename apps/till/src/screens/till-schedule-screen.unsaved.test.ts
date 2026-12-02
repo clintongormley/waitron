@@ -78,6 +78,12 @@ async function change(screen: Screen, name: string, value: string) {
 function click(screen: Screen, selector: string) {
   screen.shadowRoot!.querySelector<HTMLElement>(selector)!.click();
 }
+function backButton(screen: Screen) {
+  return screen
+    .shadowRoot!.querySelector("wt-top-bar")!
+    .shadowRoot!.querySelector("wt-button")!
+    .shadowRoot!.querySelector("button")!;
+}
 function unload() {
   const event = new Event("beforeunload", { cancelable: true });
   window.dispatchEvent(event);
@@ -127,12 +133,12 @@ it("Back keeps both requests, then discards their local values before leaving on
   const { app, screen, api } = await mount();
   await cover(screen);
   await absence(screen);
-  click(screen, ".back");
+  backButton(screen).click();
   expect(app.backs).toBe(0);
   await choose(app, "keep");
   expect(field(screen, "cover-shift").value).toBe("shift-1");
   expect(field(screen, "abs-note").value).toBe("Family visit");
-  click(screen, ".back");
+  backButton(screen).click();
   await choose(app, "discard");
   await expect.poll(() => app.backs).toBe(1);
   for (const name of ["cover-shift", "cover-colleague", "abs-from", "abs-to", "abs-note"])
@@ -143,7 +149,7 @@ it("Back keeps both requests, then discards their local values before leaving on
 });
 it("clean Back stays direct", async () => {
   const { app, screen } = await mount();
-  click(screen, ".back");
+  backButton(screen).click();
   await expect.poll(() => app.backs).toBe(1);
   expect((await question(app)).open).toBe(false);
 });
@@ -166,7 +172,7 @@ for (const saved of ["cover", "absence"]) {
     );
     expect(field(screen, saved === "cover" ? "cover-shift" : "abs-note").value).toBe("");
     expect(unload()).toBe(true);
-    click(screen, ".back");
+    backButton(screen).click();
     await choose(app, "discard");
     await expect.poll(() => app.backs).toBe(1);
     expect(field(screen, saved === "cover" ? "cover-shift" : "abs-note").value).toBe("");
@@ -228,7 +234,7 @@ for (const saved of ["cover", "absence"]) {
       )
       .toBe(codeMessage("absence.overlaps"));
     expect(unload()).toBe(true);
-    click(screen, ".back");
+    backButton(screen).click();
     await choose(app, "keep");
     expect(field(screen, saved === "cover" ? "cover-shift" : "abs-note").value).toBe(
       saved === "cover" ? "shift-1" : "Family visit",
@@ -238,7 +244,7 @@ for (const saved of ["cover", "absence"]) {
 it("disconnect aborts a question and clears the departed request inputs", async () => {
   const { app, screen } = await mount();
   await absence(screen);
-  click(screen, ".back");
+  backButton(screen).click();
   const q = await question(app);
   expect(q.open).toBe(true);
   const staleDiscard = q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!;
@@ -297,7 +303,7 @@ it("a lone successful time-off request becomes clean without resetting the chose
     endsOn: "2026-10-12",
     note: "Family visit",
   });
-  click(screen, ".back");
+  backButton(screen).click();
   await expect.poll(() => app.backs).toBe(1);
   expect((await question(app)).open).toBe(false);
 });
@@ -308,7 +314,7 @@ it("a lone successful cover request becomes clean", async () => {
   await expect.poll(() => field(screen, "cover-shift").value).toBe("");
   expect(field(screen, "cover-colleague").value).toBe("");
   expect(unload()).toBe(false);
-  click(screen, ".back");
+  backButton(screen).click();
   await expect.poll(() => app.backs).toBe(1);
   expect((await question(app)).open).toBe(false);
 });
@@ -320,14 +326,14 @@ it("Back during a pending submission cannot leave or ask; completion leaves the 
   const { app, screen } = await mount({ requestAbsence: () => pending });
   await absence(screen);
   click(screen, ".abs-submit");
-  click(screen, ".back");
+  backButton(screen).click();
   expect(app.backs).toBe(0);
   expect((await question(app)).open).toBe(false);
   expect(unload()).toBe(true);
   resolve({ absenceId: "accepted" });
   await expect.poll(() => field(screen, "abs-note").value).toBe("");
   await screen.updateComplete;
-  click(screen, ".back");
+  backButton(screen).click();
   await expect.poll(() => app.backs).toBe(1);
   expect(unload()).toBe(false);
 });
@@ -336,7 +342,7 @@ it("departed schedule controls cannot request a write, leave or edit a reconnect
   await absence(screen);
   const note = field(screen, "abs-note");
   const button = screen.shadowRoot!.querySelector<HTMLElement>(".abs-submit")!;
-  const back = screen.shadowRoot!.querySelector<HTMLElement>(".back")!;
+  const back = backButton(screen);
   screen.remove();
   note.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "Detached" }, bubbles: true, composed: true }),
@@ -393,9 +399,7 @@ for (const locale of ["en-GB", "es-ES"])
         await (input as HTMLElementTagNameMap["wt-input"]).updateComplete;
         const native = input.shadowRoot!.querySelector("input")!;
         await userEvent.fill(native, "Family visit");
-        const back = screen
-          .shadowRoot!.querySelector("wt-button.back")!
-          .shadowRoot!.querySelector("button")!;
+        const back = backButton(screen);
         await userEvent.click(back);
         const q = await question(app);
         expect(q.open).toBe(true);

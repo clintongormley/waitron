@@ -6,7 +6,7 @@ import { blurAll, cleanupWidgets, mountWidget, textFieldsIn } from "./test-helpe
 import { TillTenderPay, type CardOutcome } from "./tender-pay.js";
 import type { OrderFlow } from "../api/orders-api.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { dialogOpenUnder } from "./track-dialog.js";
 
 const coffee: TillProduct = {
@@ -1350,7 +1350,10 @@ describe("till-tender-pay", () => {
       el.addEventListener("collect-card", (event) => collect((event as CustomEvent).detail));
 
       expect(el.shadowRoot!.textContent).toContain("No card will be charged");
-      click(el, "[data-test=simulation-declined]");
+      const choices = page
+        .elementLocator(el)
+        .getByRole("radiogroup", { name: t("card.simulation_result") });
+      await choices.getByRole("radio", { name: t("card.simulation_declined") }).click();
       await el.updateComplete;
       click(el, ".pay-card");
       expect(collect).toHaveBeenCalledWith({ simulationOutcome: "declined" });
@@ -1365,9 +1368,10 @@ describe("till-tender-pay", () => {
       });
       const collect = vi.fn();
       el.addEventListener("collect-card", (event) => collect((event as CustomEvent).detail));
-      const choice = el.shadowRoot!.querySelector<HTMLElement>("[data-test=simulation-attempting]");
-      expect(choice).not.toBeNull();
-      choice!.click();
+      await page
+        .elementLocator(el)
+        .getByRole("radio", { name: t("card.simulation_attempting") })
+        .click();
       await el.updateComplete;
       click(el, ".pay-card");
       expect(collect).toHaveBeenCalledWith({ simulationOutcome: "attempting" });
@@ -2512,9 +2516,16 @@ it("records a separate-machine card with its details while an integrated reader 
   expect(other).not.toBeNull();
   other!.click();
   await el.updateComplete;
-  const source = query(el, 'input[name="external-provider"][value="other"]') as HTMLInputElement;
-  expect(source).not.toBeNull();
-  source.click();
+  const sources = page
+    .elementLocator(el)
+    .getByRole("radiogroup", { name: t("tender.outside_source") });
+  const connected = sources.getByRole("radio", { name: t("tender.outside_sumup") });
+  const outside = sources.getByRole("radio", { name: t("tender.outside_other") });
+  await expect.element(connected).toBeChecked();
+  expect(getComputedStyle(connected.element()).backgroundColor).toBe(
+    getComputedStyle(outside.element()).color,
+  );
+  await outside.click();
   await el.updateComplete;
   await typeInput(el, 'wt-input[name="externalMachine"]', "Bank counter");
   await typeRef(el, " OP-73 ");
