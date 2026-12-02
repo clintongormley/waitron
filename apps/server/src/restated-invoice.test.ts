@@ -22,6 +22,7 @@ import {
 } from "@waitron/shared";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
 import { readRestatedInvoice } from "./restated-invoice.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
 import { provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import { giveBackCash } from "./testing/invoice-correction.js";
 
@@ -630,6 +631,188 @@ describe("readRestatedInvoice", () => {
     ]);
     await expect(read(elsewhere)).rejects.toMatchObject({
       code: "sale.correction_history_unusable",
+    });
+  });
+});
+
+/** What a receipt shows of each line, and its figures below the lines. */
+async function receipt(saleId: SaleId) {
+  const result = await withTransaction(v.db, (tx) =>
+    readTransactionReceipt(v.backend, tx, v.cfg, saleId),
+  );
+  return {
+    lines: result.lines.map((row) => ({
+      name: row.descriptions["en-GB"],
+      quantity: row.quantity,
+      gross: row.gross,
+      ...(row.listGross === undefined ? {} : { listGross: row.listGross }),
+      ...(row.setMenuPart === undefined ? {} : { setMenuPart: row.setMenuPart }),
+      ...(row.adjustments === undefined ? {} : { adjustments: row.adjustments }),
+    })),
+    ...(result.reductions === undefined ? {} : { reductions: result.reductions }),
+    total: result.total,
+    vatBreakdown: result.vatBreakdown,
+  };
+}
+
+/** Lunch to go divided over a burger (8.00 of the set menu's price and `ownBurger` of its own) and
+ * a drink (3.63). */
+function lunchToGo(burgerGross: string, burgerUnit: string): RecordSaleLine[] {
+  return [
+    line(1, "Lunch to go", "1", "0.00", "10.00", "0.00", "0.00", {
+      setMenuRole: "set_menu",
+      setMenuPart: decimal("-11.63"),
+    }),
+    line(2, "Burger", "1", burgerUnit, "10.00", burgerUnit, burgerGross, {
+      setMenuRole: "dish",
+      setMenuPart: decimal("8.00"),
+    }),
+    line(3, "Drink", "1", "3.00", "21.00", "3.00", "3.63", {
+      setMenuRole: "dish",
+      setMenuPart: decimal("3.63"),
+    }),
+  ];
+}
+
+describe("readTransactionReceipt of a restatement", () => {
+  it("prints a served beer given back in full at its price with a full discount, the chips as sold", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const [beer] = await linesOf(invoice);
+    const first = await giveBack(invoice, "3.00", [beer!.id]);
+    expect(await receipt(first)).toEqual({
+      lines: [
+        {
+          name: "Beer",
+          quantity: "1",
+          gross: "0.00",
+          listGross: "3.00",
+          adjustments: [{ kind: "comp", amount: "3.00" }],
+        },
+        { name: "Chips", quantity: "2", gross: "6.00" },
+      ],
+      total: "6.00",
+      vatBreakdown: [{ rate: "10.00", base: "5.45", tax: "0.55" }],
+    });
+  });
+
+  it("then one chips' money given back prints both chips with that money as a discount", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const [beer, chips] = await linesOf(invoice);
+    await giveBack(invoice, "3.00", [beer!.id]);
+    const second = await giveBack(invoice, "3.00", [chips!.id]);
+    expect(await receipt(second)).toEqual({
+      lines: [
+        {
+          name: "Beer",
+          quantity: "1",
+          gross: "0.00",
+          listGross: "3.00",
+          adjustments: [{ kind: "comp", amount: "3.00" }],
+        },
+        {
+          name: "Chips",
+          quantity: "2",
+          gross: "3.00",
+          listGross: "6.00",
+          adjustments: [{ kind: "discount", amount: "3.00" }],
+        },
+      ],
+      total: "3.00",
+      vatBreakdown: [{ rate: "10.00", base: "2.73", tax: "0.27" }],
+    });
+  });
+
+  it("prints goodwill over two rates as one reduction per rate, every line as sold", async () => {
+    const invoice = await issue(
+      [
+        line(1, "Meal", "1", "9.09", "10.00", "9.09", "10.00"),
+        line(2, "Takeaway drink", "1", "3.00", "21.00", "3.00", "3.63"),
+      ],
+      "13.63",
+    );
+    const restated = await goodwill(invoice, "-3.21", [
+      line(1, "Goodwill", "-1", "1.00", "21.00", "-1.00", "-1.21"),
+      line(2, "Goodwill", "-1", "1.82", "10.00", "-1.82", "-2.00"),
+    ]);
+    expect(await receipt(restated)).toEqual({
+      lines: [
+        { name: "Meal", quantity: "1", gross: "10.00" },
+        { name: "Takeaway drink", quantity: "1", gross: "3.63" },
+      ],
+      reductions: [
+        { rate: "10.00", gross: "2.00" },
+        { rate: "21.00", gross: "1.21" },
+      ],
+      total: "10.42",
+      vatBreakdown: [
+        { rate: "10.00", base: "7.27", tax: "0.73" },
+        { rate: "21.00", base: "2.00", tax: "0.42" },
+      ],
+    });
+  });
+
+  it("prints money back on a covered dish of a divided set menu as a discount on its set menu", async () => {
+    const invoice = await issue(lunchToGo("8.00", "7.27"), "11.63");
+    const [, burger] = await linesOf(invoice);
+    const restated = await giveBack(invoice, "2.00", [burger!.id]);
+    expect(await receipt(restated)).toEqual({
+      lines: [
+        {
+          name: "Lunch to go",
+          quantity: "1",
+          gross: "-2.00",
+          listGross: "11.63",
+          setMenuPart: "-11.63",
+          adjustments: [{ kind: "discount", amount: "2.00" }],
+        },
+        { name: "Burger", quantity: "1", gross: "8.00", setMenuPart: "8.00" },
+        { name: "Drink", quantity: "1", gross: "3.63", setMenuPart: "3.63" },
+      ],
+      total: "9.63",
+      vatBreakdown: [
+        { rate: "10.00", base: "5.45", tax: "0.55" },
+        { rate: "21.00", base: "3.00", tax: "0.63" },
+      ],
+    });
+  });
+
+  it("prints a set menu's dish given back in full with its own price as a full discount and its share on the set menu", async () => {
+    const invoice = await issue(lunchToGo("9.00", "8.18"), "12.63");
+    const [, burger] = await linesOf(invoice);
+    const restated = await giveBack(invoice, "9.00", [burger!.id]);
+    expect(await receipt(restated)).toEqual({
+      lines: [
+        {
+          name: "Lunch to go",
+          quantity: "1",
+          gross: "-8.00",
+          listGross: "11.63",
+          setMenuPart: "-11.63",
+          adjustments: [{ kind: "discount", amount: "8.00" }],
+        },
+        {
+          name: "Burger",
+          quantity: "1",
+          gross: "8.00",
+          listGross: "1.00",
+          setMenuPart: "8.00",
+          adjustments: [{ kind: "comp", amount: "1.00" }],
+        },
+        { name: "Drink", quantity: "1", gross: "3.63", setMenuPart: "3.63" },
+      ],
+      total: "3.63",
+      vatBreakdown: [{ rate: "21.00", base: "3.00", tax: "0.63" }],
+    });
+  });
+
+  it("prints a correction by differences' own rows, as before", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00");
+    const [beer] = await linesOf(invoice);
+    const byDifferences = await giveBackInCash(invoice, "3.00", [beer!.id]);
+    expect(await receipt(byDifferences)).toEqual({
+      lines: [{ name: "Beer", quantity: "-1", gross: "-3.00" }],
+      total: "-3.00",
+      vatBreakdown: [{ rate: "10.00", base: "-2.73", tax: "-0.27" }],
     });
   });
 });

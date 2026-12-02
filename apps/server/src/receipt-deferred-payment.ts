@@ -3,9 +3,9 @@ import { sales, tenders, type BankAccount, type Transaction } from "@waitron/db"
 import { readBankAccount } from "@waitron/provisioning";
 
 /**
- * Defined when `saleId`, or a sale it replaces (followed back through replacements, never
- * corrections by differences), was closed as a deferred payment; carries the venue's bank account
- * as it is now.
+ * Defined when `saleId`, or a sale it replaces or restates (followed back through replacements
+ * and restatements, never corrections by differences), was closed as a deferred payment; carries
+ * the venue's bank account as it is now.
  */
 export async function readDeferredPayment(
   tx: Transaction,
@@ -26,7 +26,8 @@ export function deferredTenderQuery(saleId: string): SQL {
       select ${saleId}
       union
       select s.corrects_sale_id from ${sales} s join replaced r on s.id = r.id
-        where s.replaces_original = 1 and s.corrects_sale_id is not null
+        where (s.replaces_original = 1 or s.restates_sale_id is not null)
+          and s.corrects_sale_id is not null
     )
     select 1 from replaced r cross join ${tenders} t on t.sale_id = r.id
     where t.method = 'deferred' limit 1

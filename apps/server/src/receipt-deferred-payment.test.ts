@@ -87,6 +87,19 @@ describe("readDeferredPayment", () => {
     }
   });
 
+  it("follows a restatement, and a restatement of it, to the deferred sale", async () => {
+    const sale = await deferredSale();
+    const first = await inTx(t.venue, (tx) =>
+      insertCorrective(tx, sale.id, { total: "-2.00", restates: sale.id, restatedTotal: "16.00" }),
+    );
+    const second = await inTx(t.venue, (tx) =>
+      insertCorrective(tx, sale.id, { total: "-2.00", restates: first, restatedTotal: "14.00" }),
+    );
+    for (const id of [first, second]) {
+      expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, id))).toBeDefined();
+    }
+  });
+
   it("does not follow a correction by differences, nor answer a cash or unpaid sale", async () => {
     const sale = await deferredSale();
     const correction = await inTx(t.venue, (tx) =>

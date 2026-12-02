@@ -30,6 +30,8 @@ import { readReceiptIssuer } from "./receipt-issuer.js";
 import { readInvoiceTyping } from "./invoice-typing.js";
 import { readReceiptOrder } from "./receipt-order.js";
 import { readReceiptPresentation } from "./receipt-presentation.js";
+import { readRestatedInvoice } from "./restated-invoice.js";
+import { withRestatedDiscounts } from "./restated-receipt-lines.js";
 import { readSalePayments } from "./sale-payments.js";
 import { receiptQr, type TillSaleResult } from "./till-sale.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
@@ -101,23 +103,14 @@ function freeItemShares(
     : null;
 }
 
-export async function readTransactionReceipt(
-  backend: FiscalBackend,
-  tx: Transaction,
-  cfg: TradingContext,
-  saleId: string,
-): Promise<TillSaleResult> {
-  const scope = await resolveTransactionScope(tx, saleId);
-  const [issued] = await tx
-    .select({ sale: sales, code: invoiceSeries.code, settlementId: saleSettlements.id })
-    .from(sales)
-    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-    .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
-    .where(eq(sales.id, saleId));
-  if (issued === undefined) throw new AppError("sale.not_found", { saleId });
-  const { sale } = issued;
+/** The lines `sale`'s receipt prints of its own filed rows, and the rows that are not advances. */
+async function printedLines(tx: Transaction, sale: typeof sales.$inferSelect) {
   const rows = withPrintedParts(
-    await tx.select().from(saleLines).where(eq(saleLines.saleId, saleId)).orderBy(saleLines.lineNo),
+    await tx
+      .select()
+      .from(saleLines)
+      .where(eq(saleLines.saleId, sale.id))
+      .orderBy(saleLines.lineNo),
   );
   const byId = new Map(rows.map((row) => [row.id, row.lineNo]));
   const filedGrosses = receiptGrosses(rows, sale.vatBreakdown);
@@ -160,26 +153,60 @@ export async function readTransactionReceipt(
           ? null
           : centsToDecimal(row.listUnitPriceGross),
     })),
-    saleId,
+    sale.id,
     bill.stored,
   );
   // `receiptLines` answers one row per entry of `dishes`, in order, then the advances.
-  const lines = {
-    ...billAdjustments,
-    lines: await markGivenBackInPart(
-      tx,
-      sale,
-      dishes,
-      receiptRows.map((line, i) =>
-        sale.correctsSaleId !== null &&
-        dishes[i]?.setMenuRole === "dish" &&
-        dishes[i].listGross !== null &&
-        line.listGross === undefined
-          ? { ...line, correctsPricedDish: true as const }
-          : line,
+  return {
+    dishes,
+    lines: {
+      ...billAdjustments,
+      lines: await markGivenBackInPart(
+        tx,
+        sale,
+        dishes,
+        receiptRows.map((line, i) =>
+          sale.correctsSaleId !== null &&
+          dishes[i]?.setMenuRole === "dish" &&
+          dishes[i].listGross !== null &&
+          line.listGross === undefined
+            ? { ...line, correctsPricedDish: true as const }
+            : line,
+        ),
       ),
-    ),
+    },
   };
+}
+
+export async function readTransactionReceipt(
+  backend: FiscalBackend,
+  tx: Transaction,
+  cfg: TradingContext,
+  saleId: string,
+): Promise<TillSaleResult> {
+  const scope = await resolveTransactionScope(tx, saleId);
+  const [issued] = await tx
+    .select({ sale: sales, code: invoiceSeries.code, settlementId: saleSettlements.id })
+    .from(sales)
+    .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+    .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
+    .where(eq(sales.id, saleId));
+  if (issued === undefined) throw new AppError("sale.not_found", { saleId });
+  const { sale } = issued;
+  const restated = await readRestatedInvoice(tx, sale);
+  let lines;
+  if (restated === null) {
+    ({ lines } = await printedLines(tx, sale));
+  } else {
+    // A restatement prints the invoice's lines with what its versions gave back taken off them.
+    const [invoice] = await tx.select().from(sales).where(eq(sales.id, sale.correctsSaleId!));
+    const printed = await printedLines(tx, invoice!);
+    lines = {
+      ...printed.lines,
+      lines: withRestatedDiscounts(printed.lines.lines, printed.dishes, restated),
+      ...(restated.reductions.length === 0 ? {} : { reductions: restated.reductions }),
+    };
+  }
   const filed = await backend.filedReceiptFor(tx, brandSaleId(saleId));
   const issuer = await readReceiptIssuer(backend, tx, brandSaleId(saleId), sale);
   const taxpayer = issuer.issuer === undefined ? await readTaxpayer(tx) : null;
@@ -208,8 +235,8 @@ export async function readTransactionReceipt(
     namesLocale: sale.invoiceLocales[0]!,
     invoiceNumber: formatInvoiceNumber(issued.code, sale.invoiceNumber),
     issuedAt: new Date(sale.issuedAt).toISOString(),
-    total: centsToDecimal(sale.total),
-    vatBreakdown: sale.vatBreakdown,
+    total: restated?.total ?? centsToDecimal(sale.total),
+    vatBreakdown: restated?.vatBreakdown ?? sale.vatBreakdown,
     ...lines,
     ...(await readSalePayments(tx, sale, issued.settlementId !== null)),
     ...receiptQr(backend, filed?.verificationUrl),

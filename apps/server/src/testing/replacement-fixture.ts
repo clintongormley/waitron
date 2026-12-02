@@ -9,12 +9,15 @@ import type { SaleId } from "@waitron/shared";
  * series — `full_corrective` when the corrected sale names a customer, else `corrective` — made
  * when the node has none: a replacement repeating the corrected sale's total and
  * customer (with `supplyDay`, the real day of the sale), or, with `total`, an ordinary corrective
- * such as a refund of a replacement.
+ * such as a refund of a replacement; with `restates` as well, a restatement of that sale coming to
+ * `restatedTotal`.
  */
 export async function insertCorrective(
   tx: Transaction,
   correctsSaleId: string,
-  change: { replaces: true; supplyDay?: string } | { total: string },
+  change:
+    | { replaces: true; supplyDay?: string }
+    | { total: string; restates?: string; restatedTotal?: string },
 ): Promise<SaleId> {
   const [corrected] = await tx.select().from(sales).where(eq(sales.id, correctsSaleId));
   const full = corrected!.counterpartyTaxId !== null;
@@ -61,6 +64,13 @@ export async function insertCorrective(
             counterpartyIdentifierType: corrected!.counterpartyIdentifierType,
             counterpartyIdentifierCountryCode: corrected!.counterpartyIdentifierCountryCode,
             counterpartyAddress: corrected!.counterpartyAddress,
+          }
+        : {}),
+      ...("restates" in change && change.restates !== undefined
+        ? {
+            restatesSaleId: change.restates,
+            restatedTotal: stringToCents(change.restatedTotal!),
+            restatedVatBreakdown: [],
           }
         : {}),
     })
