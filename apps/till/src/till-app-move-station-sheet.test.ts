@@ -155,7 +155,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
     },
   );
 
-  it("shows all four stations unscrolled on a 1280 × 800 till with the dish low, first shown at the ⋮ sheet's top edge", async () => {
+  it("shows all four stations unscrolled on a 1280 × 800 till with the dish low, keeping the ⋮ sheet's bottom edge", async () => {
     await page.viewport(1280, 800);
     const four = [
       ...stations,
@@ -175,7 +175,8 @@ describe("a table's sent dish moves station in a step sheet", () => {
     const menu = more.shadowRoot!.querySelector<HTMLElement>("[part='sheet']")!;
     await expect.poll(() => more.querySelector("[data-sent-line-station]") !== null).toBe(true);
     await frames(2);
-    const menuTop = menu.getBoundingClientRect().top;
+    const menuBottom = menu.getBoundingClientRect().bottom;
+    expect(menuBottom).toBeLessThan(trigger.top);
     const panel = () =>
       stationSheet(el)?.shadowRoot?.querySelector<HTMLElement>("[part='sheet']") ?? null;
     const recording = recordFrames(panel);
@@ -192,7 +193,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
     const box = panel()!.getBoundingClientRect();
     expect(box.top).toBeGreaterThanOrEqual(8);
     expect(box.bottom).toBeLessThanOrEqual(792);
-    expect(box.top).toBeCloseTo(menuTop, 0);
+    expect(box.bottom).toBeCloseTo(menuBottom, 0);
     expectShownOnlyAt(recording.stop(), box);
   });
 
