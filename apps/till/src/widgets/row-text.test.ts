@@ -25,36 +25,47 @@ const frames = async (count: number) => {
   for (let n = 0; n < count; n++) await new Promise((resolve) => requestAnimationFrame(resolve));
 };
 
-it("reveals the row again when its scroll ends, after what is above it grew during the scroll", async () => {
+it("puts the newest dish in view before a later tap can land on a moving row", () => {
+  const { area, row } = rows();
+  expect(row.getBoundingClientRect().bottom).toBeGreaterThan(area.getBoundingClientRect().bottom);
+  revealAddedRow(row, () => true);
+  expect(row.getBoundingClientRect().bottom).toBeCloseTo(area.getBoundingClientRect().bottom, 0);
+});
+
+it("reveals the row again if the scroll area shrinks before scrollend", async () => {
   const { area, row } = rows();
   const end = ended(area);
   revealAddedRow(row, () => true);
-  await expect.poll(() => area.scrollTop, { interval: 1 }).toBeGreaterThan(100);
-  area.firstElementChild!.setAttribute("style", "height: 110px");
+  area.style.height = "70px";
+  expect(row.getBoundingClientRect().bottom).toBeGreaterThan(area.getBoundingClientRect().bottom);
   await end;
   await expect
     .poll(() => area.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom)
     .toBeCloseTo(0, 0);
 });
 
-it("leaves the area where a person put it when they touch it while the reveal scrolls", async () => {
-  const { area, row } = rows();
-  revealAddedRow(row, () => true);
-  await expect.poll(() => area.scrollTop, { interval: 1 }).toBeGreaterThan(0);
-  await frames(3);
-  area.dispatchEvent(new PointerEvent("pointerdown"));
-  const end = ended(area);
-  area.scrollTop = 0;
-  await end;
-  await frames(10);
-  expect(area.scrollTop).toBe(0);
-});
+it.each(["pointerdown", "touchstart"])(
+  "%s leaves the area where the person puts it when content later grows",
+  async (type) => {
+    const { area, row } = rows();
+    area.style.overflowAnchor = "none";
+    const shown = ended(area);
+    revealAddedRow(row, () => true);
+    await shown;
+    area.dispatchEvent(new Event(type));
+    const moved = ended(area);
+    area.scrollTop = 0;
+    await moved;
+    area.firstElementChild!.setAttribute("style", "height: 110px");
+    await frames(10);
+    expect(area.scrollTop).toBe(0);
+  },
+);
 
 it("does not reveal the row again once it is no longer the dish to show", async () => {
   const { area, row } = rows();
   let current = true;
   revealAddedRow(row, () => current);
-  await expect.poll(() => area.scrollTop, { interval: 1 }).toBeGreaterThan(0);
   await frames(3);
   current = false;
   const end = ended(area);
