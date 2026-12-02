@@ -389,13 +389,27 @@ async function keyIn(el: TillApp, person: typeof ANA, pin: string): Promise<void
   lock().querySelector<HTMLElement>(".submit")!.click();
 }
 
-async function signIn(el: TillApp, person: typeof ANA, pin: string): Promise<void> {
+async function signIn(
+  el: TillApp,
+  server: TillServer,
+  person: typeof ANA,
+  pin: string,
+): Promise<void> {
+  const signInIndex = server.sentTo("POST /api/session").length;
   await keyIn(el, person, pin);
-  await vi.waitFor(() => expect(shellOf(el)).not.toBeNull());
+  // The shell appears during the offers read. Equipment is requested after that read settles.
+  await vi.waitFor(() => {
+    expect(
+      afterSignIn(server, signInIndex).some(
+        (request) => request.method === "GET" && request.path === "/api/device/equipment",
+      ),
+    ).toBe(true);
+    expect(shellOf(el)).not.toBeNull();
+  });
+  await el.updateComplete;
 }
 
-/** Ana taps her name, keys her PIN and presses Log in on the real lock screen. */
-const signInAsAna = (el: TillApp) => signIn(el, ANA, PIN);
+const signInAsAna = (el: TillApp, server: TillServer) => signIn(el, server, ANA, PIN);
 
 /** The sign-out the shell offers, with no table open. */
 async function signOut(el: TillApp): Promise<void> {
@@ -440,17 +454,7 @@ function chooseLocale(el: TillApp): void {
 }
 
 /** From the shell, Ana opens table 4, the table holding her unsent draft. */
-async function openAnasTable(el: TillApp, server: TillServer): Promise<TillTableOrderScreen> {
-  const signInIndex = server.sentTo("POST /api/session").length - 1;
-  // Floor navigation needs the signed-in session. Its equipment read starts after the early shell.
-  await vi.waitFor(() =>
-    expect(
-      afterSignIn(server, signInIndex).some(
-        (request) => request.method === "GET" && request.path === "/api/device/equipment",
-      ),
-    ).toBe(true),
-  );
-  await el.updateComplete;
+async function openAnasTable(el: TillApp): Promise<TillTableOrderScreen> {
   emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "floor" });
   const floor = () => el.shadowRoot!.querySelector<TillFloorScreen>("till-floor-screen");
   await vi.waitFor(() => {
@@ -486,10 +490,11 @@ describe("the till through its real client", () => {
     const { el } = await mountTill(server);
 
     const offersRead = server.hold("GET /api/default-service-zone/offers");
-    await signInAsAna(el);
+    const signingIn = signInAsAna(el, server);
     await offersRead.sent;
     offersRead.answer();
-    await openAnasTable(el, server);
+    await signingIn;
+    await openAnasTable(el);
 
     expect(server.sentTo("POST /api/session").map((request) => request.body)).toEqual([
       { personId: ANA.personId, pin: PIN },
@@ -502,8 +507,8 @@ describe("the till through its real client", () => {
     const { el } = await mountTill(server);
     await vi.waitFor(() => expect(server.sentTo("GET /api/staff").length).toBeGreaterThan(0));
 
-    await signInAsAna(el);
-    await openAnasTable(el, server);
+    await signInAsAna(el, server);
+    await openAnasTable(el);
     emit(el.shadowRoot!.querySelector("till-table-order-screen")!, "logout");
     await vi.waitFor(() => expect(server.sentTo("DELETE /api/session")).toHaveLength(1));
     const luisSignIn = server.hold("POST /api/session");
@@ -535,8 +540,8 @@ describe("the till through its real client", () => {
   it("names Ana on her sign-out held back behind a save while Luis's sign-in is under way", async () => {
     const server = tillServer();
     const { el } = await mountTill(server);
-    await signInAsAna(el);
-    const order = await openAnasTable(el, server);
+    await signInAsAna(el, server);
+    const order = await openAnasTable(el);
     const save = server.hold("PUT /api/parties/v1/drafts");
     order.draftStore!.setLineExtras(0, { note: "No sugar" });
     await save.sent;
@@ -568,9 +573,9 @@ describe("the till through its real client", () => {
       return { personId, permissions: [], locale: personId === ANA.personId ? "es-ES" : null };
     });
     const { el, api } = await mountTill(server);
-    await signInAsAna(el);
+    await signInAsAna(el, server);
     expect(currentLocale()).toBe("es-ES");
-    const order = await openAnasTable(el, server);
+    const order = await openAnasTable(el);
     const save = server.hold("PUT /api/parties/v1/drafts");
     order.draftStore!.setLineExtras(0, { note: "No sugar" });
     await save.sent;
@@ -599,7 +604,7 @@ describe("the till through its real client", () => {
       const server = tillServer();
       const { el, api } = await mountTill(server);
       const settled = settledLocaleSaves(api);
-      await signInAsAna(el);
+      await signInAsAna(el, server);
       server.refuse("PUT /api/session/locale", status, SESSION_PERSON_REFUSAL);
 
       chooseLocale(el);
@@ -632,15 +637,15 @@ describe("the till through its real client", () => {
     expect(lockScreen(el)).not.toBeNull();
     expect(server.sentTo("DELETE /api/session")).toEqual([]);
     expect(server.sentTo("GET /api/device/equipment")).toEqual([]);
-    await signInAsAna(el);
-    await openAnasTable(el, server);
+    await signInAsAna(el, server);
+    await openAnasTable(el);
     expect(server.sentTo("DELETE /api/session")).toEqual([]);
   });
 
   it("still shows a boot's failure on the lock a person refusal left", async () => {
     const server = tillServer();
     const { el } = await mountTill(server);
-    await signInAsAna(el);
+    await signInAsAna(el, server);
     server.refuse("PUT /api/session/locale", 409, SESSION_PERSON_REFUSAL);
     chooseLocale(el);
     await vi.waitFor(() => expect(lockScreen(el)).not.toBeNull());
@@ -656,12 +661,12 @@ describe("the till through its real client", () => {
   it("does nothing when a refusal for a request from Ana's earlier sign-in lands after she signs in again", async () => {
     const server = tillServer();
     const { el } = await mountTill(server);
-    await signInAsAna(el);
+    await signInAsAna(el, server);
     const earlier = server.hold("PUT /api/session/locale");
     chooseLocale(el);
     await earlier.sent;
     await signOut(el);
-    await signInAsAna(el);
+    await signInAsAna(el, server);
     const signOuts = server.sentTo("DELETE /api/session").length;
 
     earlier.refuse(409, SESSION_PERSON_REFUSAL);
@@ -677,7 +682,7 @@ describe("the till through its real client", () => {
   it("does nothing when a refusal comes back through a client the app no longer holds", async () => {
     const server = tillServer();
     const { el } = await mountTill(server);
-    await signInAsAna(el);
+    await signInAsAna(el, server);
     const earlier = server.hold("PUT /api/session/locale");
     chooseLocale(el);
     await earlier.sent;
@@ -697,7 +702,7 @@ describe("the till through its real client", () => {
   it("names nobody on the server the till switches to, until someone signs in there", async () => {
     const server = tillServer();
     const { el, router } = await mountRoutedTill(server);
-    await signInAsAna(el);
+    await signInAsAna(el, server);
     const switchedAt = server.requests.length;
 
     switchServer(router);
@@ -722,7 +727,7 @@ describe("the till through its real client", () => {
   it("still says the server switched on the lock a person refusal left", async () => {
     const server = tillServer();
     const { el, router } = await mountRoutedTill(server);
-    await signInAsAna(el);
+    await signInAsAna(el, server);
     server.refuse("PUT /api/session/locale", 409, SESSION_PERSON_REFUSAL);
     chooseLocale(el);
     await vi.waitFor(() => expect(lockScreen(el)).not.toBeNull());
@@ -751,7 +756,7 @@ describe("the till through its real client", () => {
     server.serve("POST /api/device/active-profile", () => ({ activeProfileId: "pr-bar" }));
     const { el, api } = await mountTill(server);
     const settled = settledLocaleSaves(api);
-    await signInAsAna(el);
+    await signInAsAna(el, server);
     const before = server.hold("PUT /api/session/locale");
     chooseLocale(el);
     await before.sent;
@@ -780,7 +785,7 @@ describe("the till through its real client", () => {
     server.serve("GET /api/device/zones", () => zones);
     const { el, api } = await mountTill(server);
     const settled = settledLocaleSaves(api);
-    await signInAsAna(el);
+    await signInAsAna(el, server);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("[data-retry-device-zones]")).not.toBeNull(),
     );
@@ -820,8 +825,8 @@ describe("the till through its real client", () => {
         server.fetch(input, init).then(resolve, reject);
       });
     const { el } = await mountTill({ ...server, fetch: fetchUntilAborted });
-    await signInAsAna(el);
-    const order = await openAnasTable(el, server);
+    await signInAsAna(el, server);
+    const order = await openAnasTable(el);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     try {
       const save = server.hold("PUT /api/parties/v1/drafts");
@@ -854,7 +859,7 @@ describe("the till through its real client", () => {
     async (locale) => {
       const server = tillServer();
       const { el } = await mountTill(server);
-      await signInAsAna(el);
+      await signInAsAna(el, server);
       setLocale(locale);
       server.refuse("PUT /api/session/locale", 409, SESSION_PERSON_REFUSAL);
 
@@ -873,7 +878,7 @@ describe("the till through its real client", () => {
   it("says nothing of somebody else on the lock after an ordinary sign-out", async () => {
     const server = tillServer();
     const { el } = await mountTill(server);
-    await signInAsAna(el);
+    await signInAsAna(el, server);
 
     await signOut(el);
     await el.updateComplete;
@@ -885,13 +890,13 @@ describe("the till through its real client", () => {
   it("drops the line once someone signs in again, and leaves it off their ordinary sign-out", async () => {
     const server = tillServer();
     const { el } = await mountTill(server);
-    await signInAsAna(el);
+    await signInAsAna(el, server);
     server.refuse("PUT /api/session/locale", 409, SESSION_PERSON_REFUSAL);
     chooseLocale(el);
     await vi.waitFor(() => expect(loggedOutLine(el)).not.toBeNull());
     server.allow("PUT /api/session/locale");
 
-    await signIn(el, LUIS, LUIS_PIN);
+    await signIn(el, server, LUIS, LUIS_PIN);
     await signOut(el);
     await el.updateComplete;
     await lockScreen(el)!.updateComplete;
