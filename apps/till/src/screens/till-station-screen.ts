@@ -127,13 +127,11 @@ export class TillStationScreen extends LitElement {
         .screen {
           padding-inline: 0;
         }
-      }
 
-      .head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
+        wt-top-bar::part(back-label) {
+          overflow-wrap: anywhere;
+          text-wrap: wrap;
+        }
       }
 
       .title {
@@ -1096,7 +1094,7 @@ export class TillStationScreen extends LitElement {
                   .backLabel=${t(this.backKey)}
                   @wt-back=${() => this.#back()}
                 ></wt-top-bar>`
-              : html`<header class="head"><h1 class="title">${t("station.title")}</h1></header>`
+              : html`<header><h1 class="title">${t("station.title")}</h1></header>`
         }
         <div class="actions">
           ${opts.showMerge === true ? this.#mergeToggle() : nothing}

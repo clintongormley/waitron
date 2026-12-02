@@ -341,6 +341,9 @@ describe("A773 pass screen: app", () => {
   });
 
   it("the till's configured Pass drill uses its profile board, and Back returns to the counter", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(390, 844);
     const api = stubApi({
       getDeviceIdentity: vi.fn().mockResolvedValue({
         deviceId: "till-dev",
@@ -357,7 +360,7 @@ describe("A773 pass screen: app", () => {
       permissions: [],
     });
     await flush(el);
-    emit(el.shadowRoot!.querySelector("till-shell")!, "show-expo");
+    await page.getByRole("button", { name: "Pase", exact: true }).click();
     await flush(el);
     const screen = passScreen(el);
     expect(screen).not.toBeNull();
@@ -366,7 +369,11 @@ describe("A773 pass screen: app", () => {
     expect(screen!.serverOrigin).toBe(location.origin);
     expect(api.getDevicePassBoard).toHaveBeenCalled();
     expect(boardOf(el)).not.toBeNull();
-    await userEvent.click(panelBackButton(screen!.shadowRoot!.querySelector("wt-top-bar")!));
+    const bar = screen!.shadowRoot!.querySelector("wt-top-bar")!;
+    const label = bar.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+    expect(label.textContent).toBe("Volver al mostrador");
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+    await userEvent.click(panelBackButton(bar));
     await flush(el);
     expect(passScreen(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull();

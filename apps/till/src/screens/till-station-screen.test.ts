@@ -292,6 +292,20 @@ describe("till-station-screen", () => {
     await expect.element(page.getByRole("heading", { name: "Barra", exact: true })).toBeVisible();
   });
 
+  it("keeps the full Back label beside a long station name on a phone", async () => {
+    await pageAt(390, 844);
+    const longStation = { ...stations[0], name: "Parrilla y platos calientes de la casa" };
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", {
+      api: stubApi({ listStations: vi.fn().mockResolvedValue([longStation, stations[1]]) }),
+    });
+    await flush(el);
+    const label = el
+      .shadowRoot!.querySelector("wt-top-bar")!
+      .shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+    expect(label.textContent).toBe("Back to counter");
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+  });
+
   it("hands the widget each station's orders with their own bump mode", async () => {
     const ticketQueue = kitchenQueue.map((group) => ({ ...group, bumpMode: "ticket" as const }));
     const api = stubApi({
@@ -778,7 +792,7 @@ describe("till-station-screen", () => {
       embedded: true,
     });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("header.head")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".screen > header")).toBeNull();
     expect(el.shadowRoot!.querySelector("wt-top-bar")).toBeNull();
     expect(
       page.getByRole("button", { name: t("station.back"), exact: true }).elements(),
@@ -822,7 +836,7 @@ describe("till-station-screen", () => {
       embedded: true,
     });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("header.head")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".screen > header")).toBeNull();
   });
 });
 

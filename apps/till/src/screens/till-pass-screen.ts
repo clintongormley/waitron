@@ -137,6 +137,11 @@ export class TillPassScreen extends LitElement {
         .screen {
           padding-inline: 0;
         }
+
+        wt-top-bar::part(back-label) {
+          overflow-wrap: anywhere;
+          text-wrap: wrap;
+        }
       }
 
       .stale {
