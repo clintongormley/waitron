@@ -147,18 +147,23 @@ describe("email-screen", () => {
 });
 
 it("shows paid Cloud delivery failures on a phone even without a configured mail server", async () => {
+  vi.setSystemTime(new Date(2026, 11, 2, 12));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
   await page.viewport(390, 844);
   const liveData = new LiveData();
   const recipient = "restaurantaccountsdepartmentfortheinvoicereturns@example.test";
+  const failedAt = new Date(2026, 11, 1, 10, 15).toISOString();
   const client = api({ mode: "unconfigured", count: 0, messages: [] });
   const passive = vi.fn().mockResolvedValue({
     entries: [
       {
         messageId: "e9c7d27b-0fb1-4566-a400-9f3a5b88af45",
         class: "invoice",
-        failedAt: "2026-12-01T10:15:00.000Z",
+        failedAt,
         reason: "hard_bounce",
         recipient,
       },
@@ -180,10 +185,15 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
   });
   const entry = page.getByRole("listitem").element();
   expect(entry.textContent).toContain("Invoice");
-  expect(entry.textContent).toContain("1 Dec 2026, 10:15");
+  expect(q(el, "time")?.textContent).toBe("Yesterday 10:15");
+  expect(q(el, "time")?.getAttribute("datetime")).toBe(failedAt);
   expect(entry.scrollWidth).toBeLessThanOrEqual(entry.clientWidth);
   expect(el.shadowRoot!.textContent).toContain("2 more in the last 31 days.");
   expect(client.getEmailFailures).not.toHaveBeenCalled();
+
+  setLocale("es-ES");
+  await vi.waitFor(() => expect(q(el, "time")?.textContent).toBe("Ayer 10:15"));
+  setLocale("en-GB");
 
   passive.mockRejectedValueOnce({ code: "cloud.unavailable" });
   liveData.refresh();

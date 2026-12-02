@@ -111,8 +111,8 @@ envía otra prueba antes de solicitar un enlace o código nuevo.
 ## Consulta los fallos de entrega {#delivery-failures}
 
 Con **Gestionar permisos del personal**, abre **Sistema → Correo** y consulta **No se pudo entregar**
-mientras el correo de pago de Cloud esté activado. La lista muestra la dirección,
-el mensaje, la fecha y el motivo de los fallos de entrega de los últimos 31 días.
+mientras el correo de pago de Cloud esté activado. Para los fallos de entrega de los últimos 31 días,
+verás la dirección, el mensaje, la fecha y la hora en la zona horaria de tu dispositivo, y el motivo.
 
 ## Comprueba el resultado de la prueba {#test-results}
 

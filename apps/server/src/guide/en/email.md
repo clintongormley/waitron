@@ -98,8 +98,8 @@ the settings and send another test before requesting a fresh link or code.
 ## Check delivery failures {#delivery-failures}
 
 With **Manage staff permissions**, open **System → Email** and look under **Couldn't deliver**
-while paid Cloud email is on. The list shows the address, message, time and reason
-for delivery failures in the last 31 days.
+while paid Cloud email is on. For delivery failures in the last 31 days, you'll see the address,
+message, date and time in your device's time zone, and reason.
 
 ## Check the test result {#test-results}
 

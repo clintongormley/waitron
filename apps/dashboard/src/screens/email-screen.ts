@@ -11,6 +11,7 @@ import type {
   TestEmail,
   TestEmailAddress,
 } from "../api/email-theme-api.js";
+import { formatRecentMinute } from "../date-utils.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
@@ -250,10 +251,6 @@ export class EmailScreen extends LitElement {
     const failed = this.failureError;
     const feed = failed ? null : this.failures;
     if (!failed && !feed) return nothing;
-    const date = new Intl.DateTimeFormat(currentLocale(), {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
     return html`<section>
       <h2>${t("email.failures.title")}</h2>
       ${failed ? html`<p class="error" role="status">${codeMessage(failed)}</p>` : nothing}
@@ -266,7 +263,7 @@ export class EmailScreen extends LitElement {
                     <strong>${row.recipient ?? t("email.failures.no_address")}</strong>
                     <span>
                       ${t(`email.failures.${row.class}`)} ·
-                      <time datetime=${row.failedAt}>${date.format(new Date(row.failedAt))}</time>
+                      <time datetime=${row.failedAt}>${formatRecentMinute(row.failedAt)}</time>
                     </span>
                     <span>${t(`email.failures.${row.reason}`)}</span>
                   </li>`,
