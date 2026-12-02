@@ -105,8 +105,11 @@ export class EmailScreen extends LitElement {
       .retry-form {
         display: grid;
         gap: var(--wt-space-2);
-        width: 100%;
+        inline-size: min(100%, var(--wt-form-max-width));
         --wt-form-actions-surface: var(--wt-color-surface);
+      }
+      .retry-success {
+        color: var(--wt-color-success);
       }
     `,
   ];
@@ -136,7 +139,10 @@ export class EmailScreen extends LitElement {
   @state() private retryDraft?: { id: string; recipient: string };
   @state() private retryBusy?: string;
   @state() private retryError?: { id: string; code: string };
-  readonly #retryResults = new Map<string, EmailRetryResult>();
+  readonly #retryResults = new Map<
+    string,
+    { status: EmailRetryResult["status"]; retryAt?: number }
+  >();
   readonly #retryFeedback = new FormFeedback(this);
   @state() private inbox?: EmailInbox;
   @state() private message?: TestEmail;
@@ -196,27 +202,25 @@ export class EmailScreen extends LitElement {
     this.renderRoot.querySelector<HTMLElement>(".retry-form wt-input")?.focus();
   }
 
-  async #retry(id: string, check: boolean): Promise<void> {
+  async #retry(id: string): Promise<void> {
     if (this.retryBusy || !this.canReadCaptured) return;
     const recipient = this.retryDraft?.id === id ? this.retryDraft.recipient : "";
     this.retryError = undefined;
-    if (!check) {
-      this.#retryFeedback.press();
-      if (!isValidEmail(recipient)) {
-        await this.#retryFeedback.focus(this.renderRoot);
-        return;
-      }
+    this.#retryFeedback.press();
+    if (!isValidEmail(recipient)) {
+      await this.#retryFeedback.focus(this.renderRoot);
+      return;
     }
     const api = this.api;
     this.retryBusy = id;
     const current = () =>
       this.isConnected && this.canReadCaptured && this.api === api && this.retryBusy === id;
     try {
-      const result = check
-        ? await api.checkEmailRetry(id)
-        : await api.retryEmailFailure(id, recipient);
+      const result = await api.retryEmailFailure(id, recipient);
       if (!current()) return;
-      this.#retryResults.set(id, result);
+      const retryAt =
+        result.status === "cooldown" ? Date.now() + result.retryAfterSeconds * 1000 : undefined;
+      this.#retryResults.set(id, { status: result.status, retryAt });
       this.retryDraft = undefined;
     } catch (error) {
       if (!current()) return;
@@ -228,21 +232,19 @@ export class EmailScreen extends LitElement {
     }
   }
 
-  #retryWords(result: EmailRetryResult): string {
-    if (result.status !== "cooldown") return t(`email.retry.${result.status}`);
-    if (result.retryAfterSeconds === null) return t("email.retry.cooldown");
-    const days = Math.ceil(result.retryAfterSeconds / 86_400);
-    return days === 1
-      ? t("email.retry.cooldown_one_day")
-      : fill("email.retry.cooldown_days", {
-          count: new Intl.NumberFormat(currentLocale()).format(days),
-        });
-  }
-
-  #renderRetry({ messageId: id, retry }: EmailFailures["entries"][number]) {
+  #renderRetry(row: EmailFailures["entries"][number], date: Intl.DateTimeFormat) {
+    const { messageId: id, retry } = row;
     if (retry === undefined) return nothing;
-    const result =
-      this.#retryResults.get(id) ?? (retry === "available" ? undefined : { status: retry });
+    const saved = this.#retryResults.get(id);
+    const retryAt = saved?.retryAt;
+    const status = saved && (retryAt ?? Infinity) > Date.now() ? saved.status : retry;
+    const queued = status === "queued" || status === "already_queued";
+    const words =
+      status === "cooldown" && retryAt !== undefined
+        ? fill("email.retry.cooldown_until", { date: date.format(retryAt) })
+        : status === "available" || status === "cooldown"
+          ? nothing
+          : t(`email.retry.${status}`);
     const error = this.retryError?.id === id ? this.retryError.code : undefined;
     const busy = this.retryBusy === id;
     const draft = this.retryDraft?.id === id ? this.retryDraft : undefined;
@@ -279,7 +281,7 @@ export class EmailScreen extends LitElement {
                 @keydown=${(event: KeyboardEvent) => {
                   if (event.key === "Enter" && !event.isComposing) {
                     event.preventDefault();
-                    void this.#retry(id, false);
+                    void this.#retry(id);
                   }
                 }}
               ></wt-input>
@@ -305,30 +307,23 @@ export class EmailScreen extends LitElement {
                   .variant=${valid ? "primary" : "secondary"}
                   .disabled=${!valid}
                   .loading=${busy}
-                  @click=${() => void this.#retry(id, false)}
+                  @click=${() => void this.#retry(id)}
                   >${t(busy ? "email.retry.sending" : "email.retry.send")}</wt-button
                 >
               </wt-form-actions>
             </div>`
           : html`
-              <wt-notice duration="0"
-                >${error ? codeMessage(error) : result ? this.#retryWords(result) : nothing}</wt-notice
+              <wt-notice duration="0" class=${queued ? "retry-success" : "error"}
+                >${error ? codeMessage(error) : words}</wt-notice
               >
               ${
-                result?.status === "queued"
+                queued
                   ? nothing
-                  : result?.status === "unknown"
-                    ? html`<wt-button
-                        .loading=${busy}
-                        .disabled=${!!this.retryBusy && !busy}
-                        @click=${() => void this.#retry(id, true)}
-                        >${t(busy ? "email.retry.checking" : "email.retry.check")}</wt-button
-                      >`
-                    : html`<wt-button
-                        .disabled=${!!this.retryBusy}
-                        @click=${() => void this.#openRetry(id)}
-                        >${t("email.retry.open")}</wt-button
-                      >`
+                  : html`<wt-button
+                      .disabled=${!!this.retryBusy || status === "cooldown" || status === "allowance_exhausted"}
+                      @click=${() => void this.#openRetry(id)}
+                      >${t("email.retry.open")}</wt-button
+                    >`
               }
             `
       }
@@ -439,7 +434,7 @@ export class EmailScreen extends LitElement {
                       <time datetime=${row.failedAt}>${formatRecentMinute(row.failedAt)}</time>
                     </span>
                     <span>${t(`email.failures.${row.reason}`)}</span>
-                    ${this.#renderRetry(row)}
+                    ${this.#renderRetry(row, date)}
                   </li>`,
               )}
             </ol>`

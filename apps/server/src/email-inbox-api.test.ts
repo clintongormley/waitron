@@ -139,111 +139,131 @@ const get = (app: Hono, path: string, cookie?: string) =>
   app.request(path, { headers: cookie === undefined ? {} : { cookie } });
 
 describe("mountEmailInboxApi", () => {
-  it("keeps an uncertain retry across reload and checks that attempt before offering another send", async () => {
-    const venue = await setupVenue();
-    const sourceId = "e9c7d27b-0fb1-4566-a400-9f3a5b88af45";
-    const address = "buyer@example.test";
-    const old = "2026-07-01T10:00:00.000Z";
-    const now = new Date("2026-12-02T10:00:00.000Z");
-    await withTransaction(suite.db, (tx) =>
-      tx.insert(outgoingMail).values({
-        seq: 1,
-        kind: "invoice",
-        dedupeKey: "test-invoice",
-        recipient: address,
-        claimToken: sourceId,
-        queuedAt: old,
-        claimedAt: old,
-        nextAttemptAt: old,
-        notAfter: "2026-07-02T10:00:00.000Z",
-        status: "sent",
-        finishedAt: old,
-      }),
-    );
-    const entry = {
-      messageId: sourceId,
-      class: "invoice",
-      reason: "hard_bounce",
-      failedAt: old,
-    } as const;
-    const send = vi
-      .fn()
-      .mockResolvedValueOnce({ status: "unknown" })
-      .mockResolvedValueOnce({ status: "queued" });
-    const check = vi.fn().mockResolvedValue({ status: "refused" });
-    const open = vi.fn().mockResolvedValue({ entry, send });
-    const { app } = mount(
-      "unconfigured",
-      inbox(),
-      vi.fn().mockResolvedValue({
-        entries: [entry],
-        olderCount: 0,
-        typedRetry: true,
-      }),
-      {
-        open,
-        check,
-        now: () => now,
-        assertPrimary: async () => {},
-        allowed: async () => true,
-        prepare: async (_db, row) => ({
-          class: "invoice",
+  it.each(["refused", "queued", "unknown"] as const)(
+    "checks an uncertain attempt before a new send when Cloud replies %s",
+    async (status) => {
+      const venue = await setupVenue();
+      const sourceId = "e9c7d27b-0fb1-4566-a400-9f3a5b88af45";
+      const address = "buyer@example.test";
+      const old = "2026-07-01T10:00:00.000Z";
+      let now = new Date("2026-12-02T10:00:00.000Z");
+      await withTransaction(suite.db, (tx) =>
+        tx.insert(outgoingMail).values({
+          seq: 1,
+          kind: "invoice",
+          dedupeKey: "test-invoice",
           recipient: address,
-          displayName: "Bistro",
-          locale: "en-GB",
-          timeZone: "Europe/Madrid",
-          expiresAt: row.notAfter,
-          facts: { invoiceNumber: "F/1", invoiceType: "F1", total: "12.00", duplicate: true },
-          pdf: { filename: "F-1.pdf", bytes: Buffer.from("%PDF-1.7") },
+          claimToken: sourceId,
+          queuedAt: old,
+          claimedAt: old,
+          nextAttemptAt: old,
+          notAfter: "2026-07-02T10:00:00.000Z",
+          status: "sent",
+          finishedAt: old,
         }),
-      },
-    );
-    const feed = "/management-api/email/failures";
-    const retry = `${feed}/${sourceId}/retry`;
-    const post = (url: string, body?: unknown, cookie = venue.admin) =>
-      app.request(url, {
-        method: "POST",
-        headers: { cookie, "content-type": "application/json" },
-        body: JSON.stringify(body),
+      );
+      const entry = {
+        messageId: sourceId,
+        class: "invoice",
+        reason: "hard_bounce",
+        failedAt: old,
+      } as const;
+      const send = vi
+        .fn()
+        .mockResolvedValueOnce({ status: "unknown" })
+        .mockResolvedValueOnce({ status: "queued" });
+      const check = vi.fn().mockResolvedValue({ status });
+      const open = vi.fn().mockResolvedValue({ entry, send });
+      const { app } = mount(
+        "unconfigured",
+        inbox(),
+        vi.fn().mockResolvedValue({
+          entries: [entry],
+          olderCount: 0,
+          typedRetry: true,
+        }),
+        {
+          open,
+          check,
+          now: () => now,
+          assertPrimary: async () => {},
+          allowed: async () => true,
+          prepare: async (_db, row) => ({
+            class: "invoice",
+            recipient: address,
+            displayName: "Bistro",
+            locale: "en-GB",
+            timeZone: "Europe/Madrid",
+            expiresAt: row.notAfter,
+            facts: { invoiceNumber: "F/1", invoiceType: "F1", total: "12.00", duplicate: true },
+            pdf: { filename: "F-1.pdf", bytes: Buffer.from("%PDF-1.7") },
+          }),
+        },
+      );
+      const feed = "/management-api/email/failures";
+      const retry = `${feed}/${sourceId}/retry`;
+      const post = (url: string, body?: unknown, cookie = venue.admin) =>
+        app.request(url, {
+          method: "POST",
+          headers: { cookie, "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      const denied = await post(retry, { recipient: address }, venue.staff);
+      expect(denied.status).toBe(403);
+      expect(await denied.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
+      expect(open).not.toHaveBeenCalled();
+      const mismatch = await post(retry, { recipient: "another@example.test" });
+      expect(await mismatch.json()).toMatchObject({
+        error: { code: "email.retry_address_mismatch" },
       });
-    const denied = await post(retry, { recipient: address }, venue.staff);
-    expect(denied.status).toBe(403);
-    expect(await denied.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
-    expect(open).not.toHaveBeenCalled();
-    const mismatch = await post(retry, { recipient: "another@example.test" });
-    expect(await mismatch.json()).toMatchObject({
-      error: { code: "email.retry_address_mismatch" },
-    });
-    expect(send).not.toHaveBeenCalled();
-    expect(await (await post(retry, { recipient: "BUYER@example.test" })).json()).toEqual({
-      status: "unknown",
-    });
-    const [attempt] = await suite.db
-      .select()
-      .from(outgoingMail)
-      .where(eq(outgoingMail.status, "unknown"));
-    expect(attempt).toMatchObject({
-      recipient: address,
-      finishedAt: now.toISOString(),
-      status: "unknown",
-    });
-    expect(await (await get(app, feed, venue.admin)).json()).toMatchObject({
-      entries: [{ retry: "unknown" }],
-    });
-    expect(await (await post(retry, { recipient: address })).json()).toEqual({ status: "unknown" });
-    expect(send).toHaveBeenCalledTimes(1);
-    expect(await (await post(`${retry}/check`)).json()).toEqual({ status: "refused" });
-    expect(check).toHaveBeenCalledExactlyOnceWith(attempt!.claimToken);
-    expect(await (await post(retry, { recipient: address })).json()).toEqual({ status: "queued" });
-    const [original] = await suite.db
-      .select()
-      .from(outgoingMail)
-      .where(eq(outgoingMail.claimToken, sourceId));
-    expect(original).toMatchObject({ status: "sent", finishedAt: old });
-    expect(await (await get(app, feed, venue.admin)).json()).toMatchObject({
-      entries: [{ retry: "queued" }],
-    });
-  });
+      expect(send).not.toHaveBeenCalled();
+      expect(await (await post(retry, { recipient: "BUYER@example.test" })).json()).toEqual({
+        status: "unknown",
+      });
+      const [attempt] = await suite.db
+        .select()
+        .from(outgoingMail)
+        .where(eq(outgoingMail.status, "unknown"));
+      expect(attempt).toMatchObject({
+        recipient: address,
+        finishedAt: now.toISOString(),
+        status: "unknown",
+      });
+      expect(await (await get(app, feed, venue.admin)).json()).toMatchObject({
+        entries: [{ retry: "unknown" }],
+      });
+      expect(check).not.toHaveBeenCalled();
+      if (status === "unknown") {
+        now = new Date("2026-12-03T09:59:59.999Z");
+        expect(await (await post(retry, { recipient: address })).json()).toEqual({
+          status: "unknown",
+        });
+        expect(send).toHaveBeenCalledTimes(1);
+        now = new Date("2026-12-03T10:00:00.000Z");
+        check.mockClear();
+      }
+      expect(await (await post(retry, { recipient: address })).json()).toEqual({
+        status: status === "queued" ? "already_queued" : "queued",
+      });
+      expect(check).toHaveBeenCalledExactlyOnceWith(attempt!.claimToken);
+      expect(send).toHaveBeenCalledTimes(status === "queued" ? 1 : 2);
+      if (status === "unknown") {
+        const [previous] = await suite.db
+          .select()
+          .from(outgoingMail)
+          .where(eq(outgoingMail.id, attempt!.id));
+        expect(previous).toMatchObject({ status: "unknown", failureCode: "mail.relay_unknown" });
+      }
+      const [original] = await suite.db
+        .select()
+        .from(outgoingMail)
+        .where(eq(outgoingMail.claimToken, sourceId));
+      expect(original).toMatchObject({ status: "sent", finishedAt: old });
+      expect(await (await get(app, feed, venue.admin)).json()).toMatchObject({
+        entries: [{ retry: "queued" }],
+      });
+    },
+  );
 
   it("joins Cloud failures to the original recipient even when the claim is older than the failure window", async () => {
     const venue = await setupVenue();

@@ -10,6 +10,7 @@ import {
   fetchStaffEmailApproval,
   fetchStaffEmailStatus,
   sendCloudEmail,
+  sendCloudMailRetry,
   type CloudEmail,
   type CloudEmailGrant,
   type PaidMailRetryOutcome,
@@ -183,7 +184,7 @@ export function createCloudClientServices({
     }
     const result = await failuresRead.outcome;
     requireSamePairing(await staffEmailPairing(), pairing);
-    return result && { ...result, pairing };
+    return result;
   }
   return {
     leaseState,
@@ -251,11 +252,10 @@ export function createCloudClientServices({
           let state: SavedCloudState;
           try {
             state = await leaseState();
-            requireSamePairing(state, configuration.pairing);
           } catch {
             return { status: "refused" };
           }
-          return sendCloudEmail(state, grant, messageId, message, undefined, true);
+          return sendCloudMailRetry(state, grant, messageId, message);
         },
       };
     },

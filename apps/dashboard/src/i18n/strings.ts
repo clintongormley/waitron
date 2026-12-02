@@ -1657,18 +1657,18 @@ export const en = {
   "email.retry.address": "Type the full email address",
   "email.retry.send": "Send retry",
   "email.retry.sending": "Sending…",
-  "email.retry.check": "Check again",
-  "email.retry.checking": "Checking…",
   "email.retry.invalid": "Enter the full email address.",
-  "email.retry.queued": "Cloud queued the email.",
-  "email.retry.refused": "Cloud did not queue the email. You can try again.",
-  "email.retry.blocked": "This address is still blocked.",
-  "email.retry.unknown": "Cloud could not confirm whether it queued this email.",
-  "email.retry.rate_limited": "Cloud is receiving too many requests. Try again shortly.",
-  "email.retry.allowance_exhausted": "This venue has used its Cloud email allowance.",
-  "email.retry.cooldown": "Wait before retrying this address again.",
-  "email.retry.cooldown_one_day": "Try again in 1 day.",
-  "email.retry.cooldown_days": "Try again in {count} days.",
+  "email.retry.queued": "Waitron Cloud queued the email.",
+  "email.retry.already_queued": "Waitron Cloud already queued the email.",
+  "email.retry.refused": "Waitron Cloud did not queue the email. You can try again.",
+  "email.retry.blocked":
+    "Waitron Cloud kept this address blocked. Ask the recipient to check their address before trying again. This attempt did not use a 30-day lift.",
+  "email.retry.unknown":
+    "Waitron Cloud could not confirm whether it queued this email. Use Retry email to check the previous attempt. If Cloud still cannot confirm it, Waitron waits 24 hours from the previous attempt before it can send another copy.",
+  "email.retry.allowance_exhausted":
+    "This venue has used its Cloud email allowance. Reload this page when your allowance renews. If you see Set up mail server, you can use it to send venue email through your own server.",
+  "email.retry.cooldown_until":
+    "Waitron Cloud can lift a block on an address once every 30 days. Try again after {date}.",
   "email.refresh": "Refresh inbox",
   "email.from": "From",
   "email.to": "To",
@@ -6910,19 +6910,19 @@ export const es: Record<StringKey, string> = {
   "email.retry.address": "Escribe la dirección de correo completa",
   "email.retry.send": "Enviar de nuevo",
   "email.retry.sending": "Enviando…",
-  "email.retry.check": "Comprobar de nuevo",
-  "email.retry.checking": "Comprobando…",
   "email.retry.invalid": "Introduce la dirección de correo completa.",
-  "email.retry.queued": "Cloud ha puesto el correo en cola.",
-  "email.retry.refused": "Cloud no ha puesto el correo en cola. Puedes volver a intentarlo.",
-  "email.retry.blocked": "Esta dirección sigue bloqueada.",
-  "email.retry.unknown": "Cloud no ha podido confirmar si ha puesto este correo en cola.",
-  "email.retry.rate_limited":
-    "Cloud está recibiendo demasiadas solicitudes. Vuelve a intentarlo en unos minutos.",
-  "email.retry.allowance_exhausted": "Este local ha agotado su cupo de correos de Cloud.",
-  "email.retry.cooldown": "Espera antes de reintentar el envío a esta dirección.",
-  "email.retry.cooldown_one_day": "Vuelve a intentarlo dentro de 1 día.",
-  "email.retry.cooldown_days": "Vuelve a intentarlo dentro de {count} días.",
+  "email.retry.queued": "Waitron Cloud ha puesto el correo en cola.",
+  "email.retry.already_queued": "Waitron Cloud ya había puesto el correo en cola.",
+  "email.retry.refused":
+    "Waitron Cloud no ha puesto el correo en cola. Puedes volver a intentarlo.",
+  "email.retry.blocked":
+    "Waitron Cloud mantiene bloqueada esta dirección. Pide al destinatario que compruebe su dirección antes de volver a intentarlo. Este intento no ha consumido el desbloqueo de 30 días.",
+  "email.retry.unknown":
+    "Waitron Cloud no ha podido confirmar si puso este correo en cola. Pulsa Reintentar envío para consultar el intento anterior. Si Cloud sigue sin confirmarlo, Waitron espera 24 horas desde el intento anterior antes de poder enviar otra copia.",
+  "email.retry.allowance_exhausted":
+    "Este local ha agotado su cupo de correos de Cloud. Vuelve a cargar esta página cuando se renueve el cupo. Si ves Configurar servidor de correo, puedes usarlo para enviar correos del local desde tu propio servidor.",
+  "email.retry.cooldown_until":
+    "Waitron Cloud puede levantar el bloqueo de una dirección una vez cada 30 días. Vuelve a intentarlo después del {date}.",
   "email.refresh": "Actualizar bandeja",
   "email.from": "De",
   "email.to": "Para",

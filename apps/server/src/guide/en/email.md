@@ -103,9 +103,10 @@ message, date and time in your device's time zone, and reason.
 
 If an address now works, choose **Retry email** on the failed invoice, daily sales report or box
 alert, type the full address shown and choose **Send retry**. Cloud tells you if it queued the email,
-the address is still blocked or you need to wait before trying again. Cloud can lift the venue’s
-block for an address once every 30 days. If Cloud cannot confirm the retry, choose **Check again**.
-If the result still shows as unknown, wait for a new delivery failure before sending again.
+the address is still blocked or you need to wait. If Cloud asks you to wait, try again after the date
+shown. If Cloud cannot confirm the retry, choose **Retry email** again and type the address. Waitron
+checks the previous attempt first. If it still cannot confirm what happened, it can send another copy
+only after 24 hours from the previous attempt.
 
 ## Check the test result {#test-results}
 

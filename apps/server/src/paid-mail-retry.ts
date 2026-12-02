@@ -15,10 +15,8 @@ import type { CloudConnection } from "./cloud-client.js";
 import type { CloudEmail, PaidMailRetryOutcome } from "./cloud-email.js";
 import "./errors.js";
 
-const kinds = ["invoice", "daily_report", "box_alert"] as const;
-export type PaidMailRetryKind = (typeof kinds)[number];
-export const supportsPaidMailRetry = (kind: string): kind is PaidMailRetryKind =>
-  kinds.some((known) => known === kind);
+const kinds: readonly string[] = ["invoice", "daily_report", "box_alert"];
+export const supportsPaidMailRetry = (kind: string) => kinds.includes(kind);
 export const paidMailRetryKey = (sourceId: string) => `typed-retry:${sourceId}`;
 
 export interface PaidMailRetryDeps {
@@ -38,7 +36,7 @@ export async function retryPaidMail(
   sourceId: string,
   recipient: string,
   actorId: string,
-): Promise<PaidMailRetryOutcome> {
+): Promise<PaidMailRetryOutcome | { status: "already_queued" }> {
   await deps.assertPrimary();
   if (!(await deps.allowed(db))) throw unavailable();
   const [source] = await db
@@ -50,17 +48,19 @@ export async function retryPaidMail(
     throw new AppError("email.retry_address_mismatch", { field: "recipient" });
   const key = paidMailRetryKey(sourceId);
   const existing = await readMail(db, key);
-  if (existing) return { status: existing.status === "sent" ? "queued" : "unknown" };
+  if (existing?.status === "sent") return { status: "already_queued" };
+  if (existing?.claimToken) {
+    const checked = await deps.check(existing.claimToken);
+    if (checked.status === "unknown" && Date.parse(existing.notAfter) > deps.now().getTime())
+      return checked;
+    const outcome = await settleRetry(db, existing.id, checked, true);
+    if (outcome.status === "queued") return { status: "already_queued" };
+  }
   const opened = await deps.open(sourceId);
   if (!opened || opened.entry.class !== source.kind) throw unavailable();
   const now = deps.now();
   const notAfter = new Date(now.getTime() + 86_400_000);
-  const queuedAt =
-    typeof source.params.originalQueuedAt === "string" &&
-    source.dedupeKey.startsWith("typed-retry:")
-      ? source.params.originalQueuedAt
-      : source.queuedAt;
-  const message = await deps.prepare(db, { ...source, queuedAt, notAfter: notAfter.toISOString() });
+  const message = await deps.prepare(db, { ...source, notAfter: notAfter.toISOString() });
   if (!message || normalizeEmail(message.recipient) !== normalizeEmail(source.recipient))
     throw unavailable();
   const messageId = randomUUID();
@@ -75,7 +75,7 @@ export async function retryPaidMail(
       dedupeKey: key,
       notAfter,
       now,
-      params: { ...source.params, originalQueuedAt: queuedAt },
+      params: source.params,
     });
     if (row.queued) {
       // The worker never sees this row as pending, even if the request ends before Cloud answers.
@@ -94,27 +94,19 @@ export async function retryPaidMail(
     }
     return row;
   });
-  if (!reservation.queued) {
-    return { status: (await readMail(db, key))?.status === "sent" ? "queued" : "unknown" };
-  }
+  if (!reservation.queued)
+    return { status: (await readMail(db, key))?.status === "sent" ? "already_queued" : "unknown" };
   const outcome = await opened.send(messageId, { ...message, recipient: source.recipient });
   return settleRetry(db, reservation.id, outcome);
-}
-
-export async function checkPaidMailRetry(db: Database, deps: PaidMailRetryDeps, sourceId: string) {
-  await deps.assertPrimary();
-  const row = await readMail(db, paidMailRetryKey(sourceId));
-  if (!row?.claimToken) throw unavailable();
-  if (row.status === "sent") return { status: "queued" as const };
-  return settleRetry(db, row.id, await deps.check(row.claimToken));
 }
 
 async function settleRetry(
   db: Database,
   id: string,
   outcome: PaidMailRetryOutcome,
+  releaseUnknown = false,
 ): Promise<PaidMailRetryOutcome> {
-  if (outcome.status === "unknown") return outcome;
+  if (outcome.status === "unknown" && !releaseUnknown) return outcome;
   return withTransaction(db, async (tx) => {
     const queued = outcome.status === "queued";
     const [updated] = await tx
@@ -122,11 +114,13 @@ async function settleRetry(
       .set(
         queued
           ? { status: "sent", failureCode: null }
-          : {
-              status: "rejected",
-              failureCode: "mail.relay_refused",
-              dedupeKey: `typed-retry-refused:${id}`,
-            },
+          : outcome.status === "unknown"
+            ? { dedupeKey: `typed-retry-expired:${id}` }
+            : {
+                status: "rejected",
+                failureCode: "mail.relay_refused",
+                dedupeKey: `typed-retry-refused:${id}`,
+              },
       )
       .where(and(eq(outgoingMail.id, id), eq(outgoingMail.status, "unknown")))
       .returning({ id: outgoingMail.id });

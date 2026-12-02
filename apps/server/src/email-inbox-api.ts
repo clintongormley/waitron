@@ -8,7 +8,6 @@ import { createErrorBoundary, readJsonBody, requireManagementSession } from "@wa
 import type { Logger } from "./logger.js";
 import type { MailpitClient } from "./mailpit-client.js";
 import {
-  checkPaidMailRetry,
   paidMailRetryKey,
   retryPaidMail,
   supportsPaidMailRetry,
@@ -122,15 +121,6 @@ export function mountEmailInboxApi(app: Hono, deps: EmailInboxApiDeps, log: Logg
       return c.json(
         await retryPaidMail(deps.db, deps.retry, messageId, recipient, actor.authorizedBy),
       );
-    }),
-  );
-
-  app.post("/management-api/email/failures/:messageId/retry/check", (c) =>
-    run(c, log, async () => {
-      await authorize(c, "person.admin");
-      const messageId = c.req.param("messageId");
-      if (!deps.retry || !isUuid(messageId)) throw new AppError("email.retry_unavailable", {});
-      return c.json(await checkPaidMailRetry(deps.db, deps.retry, messageId));
     }),
   );
 
