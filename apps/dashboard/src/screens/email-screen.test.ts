@@ -150,6 +150,8 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
   await page.viewport(390, 844);
+  const liveData = new LiveData();
+  const recipient = "restaurantaccountsdepartmentfortheinvoicereturns@example.test";
   const client = api({ mode: "unconfigured", count: 0, messages: [] });
   const passive = vi.fn().mockResolvedValue({
     entries: [
@@ -158,25 +160,37 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
         class: "invoice",
         failedAt: "2026-12-01T10:15:00.000Z",
         reason: "hard_bounce",
-        recipient: "buyer@example.test",
+        recipient,
       },
     ],
     olderCount: 2,
   });
   const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
-    api: Object.assign(client, { background: { getEmailFailures: passive } }),
+    api: Object.assign(client, { liveData, background: { ...client, getEmailFailures: passive } }),
     canReadCaptured: true,
   });
   el.style.maxWidth = "358px";
   await vi.waitFor(() => {
     const table = el.shadowRoot!.querySelector("wt-data-table");
     const scroll = table?.shadowRoot?.querySelector(".scroll");
-    expect(scroll?.textContent).toContain("buyer@example.test");
+    expect(scroll?.textContent).toContain(recipient);
     expect(scroll?.textContent).toContain("The recipient's mail server rejected the address");
     expect(scroll!.scrollWidth).toBeLessThanOrEqual(scroll!.clientWidth);
   });
   expect(el.shadowRoot!.textContent).toContain("2 more in the last 31 days.");
   expect(client.getEmailFailures).not.toHaveBeenCalled();
+
+  passive.mockRejectedValueOnce({ code: "cloud.unavailable" });
+  liveData.refresh();
+  await vi.waitFor(() => {
+    expect(q(el, "[role=status]")?.textContent).toBe(
+      "Waitron could not reach Cloud or verify its reply. Try again.",
+    );
+    expect(q(el, "wt-data-table")).toBeNull();
+  });
+  liveData.refresh();
+  await vi.waitFor(() => expect(q(el, "wt-data-table")).not.toBeNull());
+  expect(q(el, "[role=status]")).toBeNull();
 });
 
 it.each([
@@ -186,29 +200,18 @@ it.each([
     feed: { entries: [], olderCount: 0 },
     wording: "Couldn't deliver No delivery failures in the last 31 days.",
   },
-  {
-    outcome: "unavailable",
-    feed: null,
-    wording: "Couldn't deliver Waitron could not reach Cloud or verify its reply. Try again.",
-  },
-])(
-  "keeps the captured inbox when the failure list is $outcome",
-  async ({ outcome, feed, wording }) => {
-    const client = api();
-    client.getEmailFailures =
-      outcome === "unavailable"
-        ? vi.fn().mockRejectedValue({ code: "cloud.unavailable" })
-        : vi.fn().mockResolvedValue(feed);
-    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
-      api: client,
-      canReadCaptured: true,
-    });
-    await vi.waitFor(() => {
-      expect(q(el, "[data-test=message-mail-1]")).not.toBeNull();
-      expect(q(el, "section")?.textContent?.trim().replace(/\s+/gu, " ") ?? "").toBe(wording);
-    });
-  },
-);
+])("keeps the captured inbox when the failure list is $outcome", async ({ feed, wording }) => {
+  const client = api();
+  vi.mocked(client.getEmailFailures).mockResolvedValue(feed);
+  const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+    api: client,
+    canReadCaptured: true,
+  });
+  await vi.waitFor(() => {
+    expect(q(el, "[data-test=message-mail-1]")).not.toBeNull();
+    expect(q(el, "section")?.textContent?.trim().replace(/\s+/gu, " ") ?? "").toBe(wording);
+  });
+});
 
 it("refreshes the inbox without a screen action", async () => {
   const liveData = new LiveData();
