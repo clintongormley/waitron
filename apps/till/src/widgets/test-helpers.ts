@@ -153,7 +153,6 @@ function paintCanvas(host: HTMLElement): void {
   document.documentElement.style.background = bg;
 }
 
-/** Removes every host mounted since the last cleanup. Use as `afterEach(cleanupWidgets)`. */
 /** A low-disk staff notice in `shell`'s notice strip, drawn. Registering `till-notice-strip` is the
  * caller's. */
 export async function staffNoticeIn(shell: Element): Promise<TillNoticeStrip> {
@@ -173,6 +172,7 @@ export async function staffNoticeIn(shell: Element): Promise<TillNoticeStrip> {
   return strip;
 }
 
+/** Removes every host mounted since the last cleanup. Use as `afterEach(cleanupWidgets)`. */
 export function cleanupWidgets(): void {
   for (const host of mounted.splice(0)) host.remove();
   history.replaceState(originalHistoryState, "", originalUrl);
