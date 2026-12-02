@@ -1,0 +1,17 @@
+# Read Cloud’s paid email settings on the box
+
+A Connected test venue can send an invoice through Cloud from the address shown in Email settings. When its owner turns paid sending off, the box stops sending paid messages through Cloud and the same panel explains their availability. A saved mail server takes priority.
+
+## Read and use the configuration
+
+- Use Cloud’s [paid mail contract in #1549](https://github.com/waitron-io/waitron-cloud/pull/1549), commit `a3fd617fc1c2c101160546738b0de761bef378fa`, and section 3 of its paid email plan. Copy the `emailRelay` reply from Cloud’s `packages/registration/test/installations.test.ts` as a named fixture in `apps/server/src/cloud-email.test.ts`.
+- Start with failing assertions in `cloud-email.test.ts`. Cover explicit consent and an enabled paid grant with a sender, consent withdrawn, consent still saved with the relay stopped, and an omitted consent field. Exercise both configuration refresh and the lookup before a send. Check that restart and confirmed revocation read the saved answer correctly and that free staff mail keeps its existing authority.
+- In `cloud-email.ts`, read `consent` and validate `sender` (`address`, `name`, nullable `replyTo`) alongside the grant. Use one decision for fresh submission and the saved availability read. Require explicit consent, an enabled paid grant and a usable sender. On a successful reply without paid authority, clear the old sender. Use the existing Cloud connection file and save path in `cloud-client-types.ts`, `cloud-client.ts` and `cloud-client-services.ts`. Keep the request body as shipped. Cloud checks its authority and chooses the actual headers at handoff. Keep the 1 MiB decoded PDF and 1.5 MiB request ceilings.
+- Keep `paid-email-routing.ts` as the box’s routing gate, including saved SMTP priority and the Demo and development rules. In `boot.box-emails.test.ts`, check that enabled paid mail can use a Connected pairing, that withdrawn consent disables that route, and that saving SMTP gives the box its own route. Keep the existing missing-time reminder class. Unusable clock and full disk stay with A1679 slice 1b. Delivery failures and retries stay with A1782 and A1785.
+
+## Show the result and prove delivery
+
+- Add an optional paid-mail status to the existing Email settings response in `email-settings-api.ts` and its wiring in `boot.ts`. The status read uses the saved Cloud answer and only applies to paired test venues without a saved server or local capture. Check the response in `email-settings-api.test.ts`. Use `email-theme-api.ts`, `email-settings-panel.ts` and dashboard `strings.ts` for an English and Spanish status line showing the advertised From or that paid Cloud email is unavailable. Test both lines in `email-settings-panel.test.ts`. Update the matched English and Spanish `guide/*/email.md` sections.
+- Run the named server and dashboard files first red, then green. Reuse Cloud’s disposable Connected venue and Mailpit setup from `packages/account-http/test/relay-paid-capture.test.ts` for a joint run with Waitron’s signed configuration and invoice sender. Match From and the PDF in Mailpit. Turn consent off and show the settings response and zero new submissions after one completed mail pass. Keep the run’s small receipts with Lane D.
+
+Allow about 95–135 product lines and 90–140 test lines, plus the two guide edits. Cloud provider activation and shared Test Cloud capacity are separate work.
