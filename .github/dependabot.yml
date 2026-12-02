@@ -17,8 +17,8 @@ updates:
       - dependency-name: pdfkit
         versions: [">=0.21.0"]
     groups:
-      # No update-types, so once the ignore above goes a major moves vitest and @vitest/* together:
-      # @vitest/browser-playwright 5 fails at startup beside vitest 4 (#766).
+      # No update-types, so once the Vitest ignore above goes a major moves vitest and @vitest/*
+      # together: @vitest/browser-playwright 5 fails at startup beside vitest 4 (#766).
       # Must precede npm-minor-and-patch, since a dependency joins the first group it matches.
       vitest:
         applies-to: version-updates
@@ -26,6 +26,9 @@ updates:
       npm-minor-and-patch:
         applies-to: version-updates
         update-types: [minor, patch]
+        # Held back, so they arrive alone instead of failing the group: docs/backlog/dependencies.md
+        # → undici stays on 8.12.x and @napi-rs/canvas stays on 1.1.x.
+        exclude-patterns: [undici, "@napi-rs/canvas"]
 
   - package-ecosystem: github-actions
     directory: /
