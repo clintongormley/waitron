@@ -292,12 +292,6 @@ Open:
   `#retakePartyFromFloor()` takes, and `#followDraft` → `#rememberOrderParty()` after a send with
   no answer takes too, putting the floor's older amount back (`apps/till/src/till-app.ts`). Traced
   in the code, not reproduced.
-- **Cancelling the last dish of a held group leaves another bill's New order unable to send (left
-  open by A1762 PR 3a).** A New order on one bill of a party can join or be placed beside a held
-  group on another bill. When Cancel item removes that group's last dish, the group ends, and Send
-  on the other bill answers `group.not_found` (run through the real routes during A1762 PR 3a's
-  review). The recall route repairs those drafts (`placeOf` and `savePlaces` in
-  `apps/server/src/line-recall.ts`); Cancel does not.
 
 ## Printer identity at enrolment
 

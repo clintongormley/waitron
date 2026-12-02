@@ -1,5 +1,4 @@
-import { and, eq } from "drizzle-orm";
-import { nowIso, orderDraftLines, orderDrafts, orderGroups, type Transaction } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
 import {
   AppError,
   decimalToCents,
@@ -10,7 +9,7 @@ import {
 } from "@waitron/shared";
 import { requireBodyUuid } from "@waitron/server-kit";
 import { invalid } from "./bill-allocation.js";
-import { parseBillEditExpected, requireBillEditor } from "./bill-editing.js";
+import { parseBillEditExpected, readBillEditState, requireBillEditor } from "./bill-editing.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { readStationChanges, refuseChangesAfterSending } from "./changes-after-sending.js";
 import { isStarted } from "./kitchen-ticket-state.js";
@@ -19,9 +18,7 @@ import {
   readDrafts,
   saveDraft,
   type BillDraftSnapshot,
-  type Draft,
   type BillEditExpected,
-  type DraftLine,
 } from "./order-drafts.js";
 import { canonicalJson, partyRevision, requireBillOfParty, runServiceCommand } from "./parties.js";
 import type { TradingContext } from "./trading-context.js";
@@ -128,26 +125,16 @@ async function recall(
   const guestId = await guestOfRow(tx, partyId, dishes);
 
   const first = dishes[0]!;
-  const group =
-    first.groupId === null || first.groupState !== "held"
-      ? undefined
-      : (await tx.select().from(orderGroups).where(eq(orderGroups.id, first.groupId)))[0];
   const at =
     attendance === undefined
       ? undefined
       : { recorder: attendance.recorder, at: attendance.clock.now().instant.toISOString() };
-  const targets = dishes.map(voidTargetOf);
-  if (targets.length === 1)
-    await removeFromLine(tx, cfg, billId, targets[0]!, null, operatorId, at, false, "RECALLED");
-  else await removePortions(tx, cfg, billId, targets, operatorId, at, false, "RECALLED");
-
   const drafts = await readDrafts(tx, partyId);
   const kept = drafts.find((open) => open.id === expectedEdit.draftId)?.lines ?? [];
-  const elsewhere = drafts.filter((open) => open.billId !== billId);
-  const { place, lines: moved, others } = await placeOf(tx, partyId, group, kept, elsewhere);
-  await savePlaces(tx, others);
   const quantity = dishes.reduce((sum, dish) => sum + decimalToThousandths(dish.quantity), 0);
   const { menuItemId, variantId, options, extras, note } = ask.line;
+  // Saved before the dish leaves the bill, joined to its held group: if that empties the group,
+  // the group's removal places this New order again, the dish standing where the group stood.
   const saved = await saveDraft(
     tx,
     partyId,
@@ -158,7 +145,7 @@ async function recall(
       draftId: expectedEdit.draftId,
       revision: expectedEdit.draftRevision ?? 0,
       lines: [
-        ...moved,
+        ...kept,
         {
           menuItemId,
           variantId,
@@ -170,22 +157,30 @@ async function recall(
           courseId: first.courseId,
           makeAt: first.makeAtStationId,
           noMerge: true,
-          ...place,
+          slot: 0,
+          joinGroupId: first.groupState === "held" ? first.groupId : null,
+          afterGroupId: null,
         },
       ],
     },
     attendance?.recorder,
   );
-  const billRevision = await readOrderRevision(tx, billId);
-  await captureOrderEdit(tx, attendance, billId, operatorId, billRevision, "line", at?.at);
+  const draftId = saved.draft!.id;
   const keptIds = new Set(kept.map(({ id }) => id));
   const recalledLineId = saved.draft!.lines.find(({ id }) => !keptIds.has(id))!.id;
+  const targets = dishes.map(voidTargetOf);
+  if (targets.length === 1)
+    await removeFromLine(tx, cfg, billId, targets[0]!, null, operatorId, at, false, "RECALLED");
+  else await removePortions(tx, cfg, billId, targets, operatorId, at, false, "RECALLED");
+  const billRevision = await readOrderRevision(tx, billId);
+  await captureOrderEdit(tx, attendance, billId, operatorId, billRevision, "line", at?.at);
   if (guestId !== null)
     await VENUE_SERVICE.setAllergyLineTicks(tx, partyId, [
       { guestId, draftLineId: recalledLineId },
     ]);
   return {
-    ...saved,
+    draft: (await readDrafts(tx, partyId)).find(({ id }) => id === draftId)!,
+    edit: await readBillEditState(tx, billId),
     revision: billRevision,
     partyRevision: await partyRevision(tx, partyId),
     recalledLineId,
@@ -331,107 +326,4 @@ function voidTargetOf(dish: EditableParent): VoidTarget {
     state: dish.ticket?.state ?? null,
     firedQuantity: dish.ticket?.firedQuantity ?? 0,
   };
-}
-
-type Place = Pick<DraftLine, "slot" | "joinGroupId" | "afterGroupId" | "beforeGroupId">;
-
-/**
- * Where the dish goes in New order so a held dish stays held: back into its held group while the
- * group has dishes; else a new held group in the emptied group's place among the party's held
- * groups. Then every New order of the party that named the emptied group names the neighbour
- * instead, its dishes joined to the emptied group making a new held group in that place too, or it
- * could not be sent. A fired or ungrouped dish sends now (slot 0).
- */
-async function placeOf(
-  tx: Transaction,
-  partyId: string,
-  group: typeof orderGroups.$inferSelect | undefined,
-  kept: readonly DraftLine[],
-  others: readonly Draft[],
-): Promise<{ place: Place; lines: readonly DraftLine[]; others: readonly Draft[] }> {
-  const sendNow = { slot: 0, joinGroupId: null, afterGroupId: null };
-  if (group === undefined) return { place: sendNow, lines: kept, others: [] };
-  const held = await tx
-    .select({ id: orderGroups.id, position: orderGroups.position })
-    .from(orderGroups)
-    .where(and(eq(orderGroups.partyId, partyId), eq(orderGroups.state, "held")))
-    .orderBy(orderGroups.position);
-  if (held.some(({ id }) => id === group.id))
-    return { place: { ...sendNow, joinGroupId: group.id }, lines: kept, others: [] };
-  const before = held.filter(({ position }) => position < group.position).at(-1);
-  const after = held.find(({ position }) => position > group.position);
-  const anchor: Pick<Place, "afterGroupId" | "beforeGroupId"> =
-    before !== undefined
-      ? { afterGroupId: before.id }
-      : { afterGroupId: null, ...(after === undefined ? {} : { beforeGroupId: after.id }) };
-  const groupIds = new Set([...held.map(({ id }) => id), group.id]);
-  const inOrder = [...held, group].sort((a, b) => a.position - b.position);
-  const regroup = (lines: readonly DraftLine[], standsInPlace: boolean) => {
-    // Slots are renumbered in the order the till lays the new groups out (`draft-place.ts`'s
-    // `placeAmongGroups`), the new group standing where the emptied one stood, so moving the
-    // anchors of what named the emptied group to its neighbour keeps every group's order.
-    const slotsWhere = (test: (line: DraftLine) => boolean) =>
-      [
-        ...new Set(lines.filter((line) => line.slot > 0 && test(line)).map(({ slot }) => slot)),
-      ].sort((a, b) => a - b);
-    const emptied = -1;
-    const order = [
-      ...inOrder.flatMap(({ id }) => [
-        ...slotsWhere((line) => line.beforeGroupId === id),
-        ...(id === group.id && standsInPlace ? [emptied] : []),
-        ...slotsWhere((line) => line.beforeGroupId === undefined && line.afterGroupId === id),
-      ]),
-      ...slotsWhere((line) => !groupIds.has(line.beforeGroupId ?? line.afterGroupId ?? "")),
-    ];
-    const slotOf = (slot: number) => order.indexOf(slot) + 1;
-    const moved = (line: DraftLine, slot: number): DraftLine => {
-      const next: DraftLine = { ...line, slot, joinGroupId: null, ...anchor };
-      if (anchor.beforeGroupId === undefined) delete next.beforeGroupId;
-      return next;
-    };
-    return {
-      slot: slotOf(emptied),
-      lines: lines.map((line) => {
-        if (line.joinGroupId === group.id) return moved(line, slotOf(emptied));
-        if (line.slot === 0) return line;
-        if ((line.beforeGroupId ?? line.afterGroupId) === group.id)
-          return moved(line, slotOf(line.slot));
-        return { ...line, slot: slotOf(line.slot) };
-      }),
-    };
-  };
-  const own = regroup(kept, true);
-  return {
-    place: { slot: own.slot, joinGroupId: null, ...anchor },
-    lines: own.lines,
-    others: others
-      .filter(({ lines }) =>
-        lines.some((line) =>
-          [line.joinGroupId, line.afterGroupId, line.beforeGroupId].includes(group.id),
-        ),
-      )
-      .map((draft) => ({
-        ...draft,
-        lines: regroup(
-          draft.lines,
-          draft.lines.some((line) => line.joinGroupId === group.id),
-        ).lines,
-      })),
-  };
-}
-
-/** Writes each draft's lines' new places, moving the draft's revision on so a till holding the
- * old one is refused. */
-async function savePlaces(tx: Transaction, drafts: readonly Draft[]): Promise<void> {
-  for (const draft of drafts) {
-    await tx
-      .update(orderDrafts)
-      .set({ revision: draft.revision + 1, updatedAt: nowIso() })
-      .where(eq(orderDrafts.id, draft.id));
-    for (const { id, slot, joinGroupId, afterGroupId, beforeGroupId } of draft.lines)
-      await tx
-        .update(orderDraftLines)
-        .set({ slot, joinGroupId, afterGroupId, beforeGroupId: beforeGroupId ?? null })
-        .where(eq(orderDraftLines.id, id));
-  }
 }

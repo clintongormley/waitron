@@ -13,6 +13,7 @@ import type { AllergyPatch } from "@waitron/module";
 import { AppError, partyTablesName } from "@waitron/shared";
 import { and, eq, sql, gte, ne, inArray, notExists, isNull, or } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
+import { replaceRemovedGroupsInDrafts } from "./emptied-group-drafts.js";
 import { readPartyTables } from "./orders-list.js";
 
 export type GroupRelease = "fire" | "hold";
@@ -103,7 +104,8 @@ export async function startGroupBeside(
 }
 /**
  * Mark `removed`, with a `removed` event naming the operator, each of these groups that is held and
- * has no line left on any bill. A fired group stays as it is.
+ * has no line left on any bill, and place again every open New order that named one. A fired group
+ * stays as it is.
  */
 export async function removeEmptiedHeldGroups(
   tx: Transaction,
@@ -151,6 +153,7 @@ export async function removeEmptiedHeldGroups(
       attendance,
     );
   }
+  await replaceRemovedGroupsInDrafts(tx, partyId, emptied);
 }
 /** The operator a group write names, else `management.request_invalid`: an event needs one. */
 export function requireOperator(operatorId: string | undefined): string {
