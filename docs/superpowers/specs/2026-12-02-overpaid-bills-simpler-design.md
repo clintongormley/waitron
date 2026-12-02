@@ -32,6 +32,11 @@ simpler, more consistent, and can apply anywhere". Their words, in the order the
   separate entry on the list" (section 10 has both choices).
 - Asked whether the rule covers Counter orders too: "Include it" (section 5a).
 - Asked whether PR 4c (#4998) lands first or is set aside: "Set it aside" (section 11).
+- Shown the drawn screens (section 12), 2 December, late: "All looks good except sales and takings
+  where it is one alert for one bill, but there could be several bills like that. It should just be
+  part of a report, maybe with one alert saying (n) overpaid bills or the like" (section 6).
+- Shown the two notes on Sales & takings, explained with an example, and asked whether to use the
+  clearer wording in section 9: "Yes, use these".
 
 Still true from earlier decisions: English says **Refund** and Spanish **Devolver**, never "give
 back" (owner, 26 November). Cash back for a card payment uses the **Refund payments** permission and
@@ -221,17 +226,22 @@ a tip goes into that day's tips. The sale and its receipt do not change.
 
 **On the dashboard:**
 
-- **The alert** keeps the owner's wording of 1 December: "Table 7's bill "Bill 1" was overpaid by
-  €10.00. Its receipt was issued when the day closed." Proposed addition, for the owner to accept:
-  "Settle it in Find a bill on a till." / "Resuélvelo en Buscar cuenta en una caja." It goes away
-  when the entry is settled.
-- **Sales & takings** gets two lines, in place of PR 4c's "Held to give back" and "Cash given back for
-  card payments":
-  - **Overpaid, not yet settled** / **Pagado de más, sin resolver**: the entries from the chosen days
-    still waiting for a decision.
-  - **Cash refunds for card payments** / **Devoluciones en efectivo de pagos con tarjeta**.
-  Each line says, in a short note under it, whether its money is already inside the cash and card
-  amounts above it, so a manager counting the drawer can reconcile.
+- **One alert, however many entries are waiting** (owner, 2 December, late: "one alert saying (n)
+  overpaid bills"). It counts every entry not yet settled, whatever its day, and replaces the
+  one-alert-per-bill wording of 1 December. It goes away when the last entry is settled. Words in
+  section 9.
+- **Sales & takings** gets, in place of PR 4c's "Held to give back" and "Cash given back for card
+  payments":
+  - a line **Cash refunds for card payments** / **Devoluciones en efectivo de pagos con tarjeta**,
+    with a note under it;
+  - a section of the report, **Overpaid, not yet settled** / **Pagado de más, sin resolver**: a table
+    with one row per entry from the chosen days still waiting for a decision (the bill, its day, the
+    amount), a Total row, and a note under the table. It is left out when there are none.
+
+  The notes (section 9) tell a manager counting the drawer whether that money is already inside the
+  Cash and Card rows above. As read on `main` (`packages/reporting/src/cash-up.ts`,
+  `cashMovements`): a cash refund of a card payment is recorded under the cash method, so the Cash
+  row is already lower by it. Money moved to `held` (section 11) must stay in the rows until refunded.
 
 ## 7. Money paid with its own receipt (advances)
 
@@ -306,7 +316,17 @@ One name for the money, one for each action. English and Spanish:
 | Find a bill group and row | Overpaid bills · Table 7 · Bill 1 · Tue 1 Dec · Overpaid €10.00 | Cuentas pagadas de más · Mesa 7 · Cuenta 1 · mar 1 dic · Pagado de más 10,00 € |
 | The same row for a Counter order | Counter · Ana's order · Tue 1 Dec · Overpaid €10.00 | Mostrador · Pedido de Ana · mar 1 dic · Pagado de más 10,00 € |
 | Handed over, overpaid | This order is overpaid by €10.00. Refund it or keep it as a tip to hand it over. | En este pedido se han pagado 10,00 € de más. Devuélvelos o déjalos de propina para entregarlo. |
-| Sales lines | Overpaid, not yet settled · Cash refunds for card payments | Pagado de más, sin resolver · Devoluciones en efectivo de pagos con tarjeta |
+| Sales line and section | Cash refunds for card payments · Overpaid, not yet settled | Devoluciones en efectivo de pagos con tarjeta · Pagado de más, sin resolver |
+| Under the cash refunds line | Cash from the drawer used to refund card payments. The Cash row above is already €7.00 lower because of it. | Efectivo del cajón usado para devolver pagos con tarjeta. La fila de Efectivo de arriba ya es 7,00 € más baja por ello. |
+| Under the overpaid table | This money was paid, so it is included in the Cash and Card rows above. If it is refunded later, it comes off the takings of the day it is refunded. | Este dinero se cobró, así que está incluido en las filas de Efectivo y Tarjeta de arriba. Si se devuelve más tarde, se descuenta de los cobros del día en que se devuelve. |
+| Overpaid table's columns | Bill · Day · Overpaid · Total | Cuenta · Día · Pagado de más · Total |
+| The alert (2 or more) | 2 bills were overpaid and are not settled yet. Their receipts were issued when the day closed. Settle them in Find a bill on a till. | 2 cuentas se pagaron de más y aún no se han resuelto. Sus tickets se emitieron al cerrar el día. Resuélvelas en Buscar cuenta en una caja. |
+| The alert (1) | 1 bill was overpaid and is not settled yet. Its receipt was issued when the day closed. Settle it in Find a bill on a till. | 1 cuenta se pagó de más y aún no se ha resuelto. Su ticket se emitió al cerrar el día. Resuélvela en Buscar cuenta en una caja. |
+| Cancel window, above the choices | Bill 1 is already paid. Cancelling leaves €22.00 overpaid. | La Cuenta 1 ya está pagada. Al cancelar quedan 22,00 € pagados de más. |
+| Under "Cancel, keep it on the bill" | It counts towards anything they order next. | Vale para lo que pidan después. |
+| Settle view, under the buttons | Needs Refund payments permission, or a PIN from someone who has it. | Hace falta permiso para devolver pagos, o el PIN de alguien que lo tenga. |
+| Settle view, under its title | Tue 1 Dec · receipt A/1043 issued when the day closed | mar 1 dic · ticket A/1043 emitido al cerrar el día |
+| Finish window title, Handed over title | Finish Table 7 · Hand over Ana's order | Cerrar la Mesa 7 · Entregar el pedido de Ana |
 
 Words that go everywhere they appear for this money: "over" on its own, "the extra", "more than this
 bill comes to", "Paid over the total", "holds money", "Held to give back", "money to return", "give
@@ -334,7 +354,7 @@ paid over its total").
 
 ## 11. For the builder
 
-**This touches fiscal invariants, and it changes what landed in five pull requests on `main`**
+**This touches fiscal invariants, and it changes what landed in six pull requests on `main`**
 (#4845, #4855, #4914, #4922, #4952, #4982). It takes the full review, and the owner lands it. Nothing
 is live, so there is no data to carry forward (CLAUDE.md, "No backwards-compatibility … until Waitron
 is in production"). A schema change rebuilds the set's starting migration.
@@ -359,8 +379,9 @@ which bucket they take from.
   changed so the bill counted as closed on the day the extra went back): date it by the day close.
 - Cash-up and takings (`packages/reporting/src/cash-up.ts`): money moved to `held` stays in expected
   cash and card takings until refunded; a tip from `held` counts in tips on the day it is kept.
-- The two Sales lines and their notes; the alert (`overpaidBillAlertSource`, `alert-sources.ts`, and
-  its words in `apps/dashboard/src/i18n/alert-messages.ts`) reads entries instead of open bills.
+- The Sales line, the Overpaid section and their notes; the alert (`overpaidBillAlertSource`,
+  `alert-sources.ts`, and its words in `apps/dashboard/src/i18n/alert-messages.ts`) becomes one alert
+  that counts the entries still waiting, instead of one per open bill.
 - Remove the refusals: `refuseMoveLeavingMoney` (`bill-actions.ts`), `refuseBelowAdvances` on edits,
   Finish's overpaid refusal, Print's refusal while overpaid (replaced by the question).
 - Advances: the automatic correction at settlement (section 7), reusing the advance-refund route's
@@ -389,10 +410,90 @@ several-payments chooser shows before scrolling.
 
 **Effect on work in flight.** PR 4c (#4998, lane F) builds on the old model. The owner chose to set
 it aside (2 December: "Set it aside"): it is closed without landing, and this design is built from
-`main`. Its capture setup and tests may be reused. The watcher relays this to lane F. Lane F's queue entry for OVERPAID-BILLS and the backlog entry
-(`docs/backlog.md`, "Overpaid open bills") need updating once the owner approves this.
+`main`. Its capture setup and tests may be reused. The watcher relays this to lane F. The backlog entry (`docs/backlog.md`, "Overpaid open bills")
+points here; the watcher replaces lane F's OVERPAID-BILLS queue entry with the build of this design.
 
 The 24 November design gets a dated pointer to this one. Its sections 3, 4 (Keep as tip and the
 open-bill windows), 6, 7, 8 and 11 are replaced; its section 9 (cash back for a card) and section 10
 (what is filed) stand, except that a correction to an advance (section 7 here) is now filed when the
 money is settled.
+
+## 12. How it looks
+
+The owner approved these drawings on 2 December, late (section 0). They are web pages in
+`~/waitron-campaign-shared/mockups/2026-12-02-overpaid-bills-simpler/html/`, with pictures beside
+them at 1024 and 390 pixels wide in English and Spanish (`<page>-<en|es>-<width>.png`). They are
+not committed. The pages use the design system's own colour and size tokens, so a built screen
+should match them by eye. Every pull request that builds a screen shows it beside its drawing,
+light and dark, at 390 and 1024 pixels, and passes a design review against the drawing before it
+lands. Where the drawings and this text disagree, the text wins; where the text is silent, follow the
+drawing.
+
+**Everywhere.** The two answers are always a pair of equal-width secondary buttons (white fill,
+1-pixel border, bold text, at least 44 pixels tall), Refund first, then Keep as tip. They sit side by
+side when both labels fit and stack full-width on a phone. Neither is the primary colour: neither
+answer is the expected one. Every button label carries its amount. Amounts never wrap onto a
+second line. No icons are added beyond those named here.
+
+**1. The bill's totals** (`1-bill`). At the bottom of the bill's scrolling list, after New order,
+separated from it by a 1-pixel border: rows **Total** and **Paid**, each with the label in muted
+bold on the left and the amount in bold on the right. Then another 1-pixel border, and **Overpaid**:
+its label in ordinary text colour, bold, and its amount one size larger than Total's (the
+extra-large font size token). Under it, in muted text, "Counts towards anything they order next."
+Then the button pair. Under the buttons, centred, in small muted text: "Either one closes Bill 1 at
+€50.00." The old box between the order and the totals is gone. The bill picker reads **Bill 1** in
+bold, then "· €10.00 overpaid" in muted text. The footer has Send only; no Pay while overpaid. Not
+overpaid but part-paid: Total, Paid, then **Still to pay** in the place of Overpaid, with no line,
+buttons or note under it.
+
+**2. The refund window** (`2-refund`). A centred dialog over the dimmed till (a sheet from the
+bottom on a phone). Title: "Refund €10.00 overpaid on Bill 1", with the close cross. First, the
+payment Waitron chose, as a card-shaped row: a card or cash outline icon on the left, the payment's
+name in bold ("Card ending 0817") with "Paid €25.00 · 21:04" under it in small muted text, and a
+filled primary-colour circle with a white tick on the right. The row has a 2-pixel primary-colour
+border. Under it, small muted bold text "Refund a different payment instead", then the other
+payments in one bordered list, each row the same shape with a chevron (›) on the right instead of
+the tick. A tap on one makes it the chosen row and moves the old one into the list. With only one
+payment, the heading and list are not shown. Then the amount field, filled in with the overpaid
+amount and required. Then **How it goes back** as radios (Back to the card, chosen; In cash
+instead, with the hint "Needs a PIN with Refund payments permission."), shown only for a card
+payment on a till that can pay out cash. Then a plain line "Reason: Overpaid" (muted label), not a
+field. Footer: Cancel (secondary) and "Refund €10.00" (primary), at the right.
+
+**3. The cancel window** (`3-cancel`). Today's cancel window, with the dish name and price in bold
+at the top, then "Has preparation started?" as two joined buttons (Yes, No), then "What happens to
+the charge?" with, under the question, a muted line "Bill 1 is already paid. Cancelling leaves
+€22.00 overpaid." The two radios: "Cancel and refund €22.00" (chosen when the dialog opens) and
+"Cancel, keep it on the bill" with the muted hint "It counts towards anything they order next."
+under its label. Then the reason field. Footer: Back, and a primary button that repeats the chosen
+radio's label.
+
+**4. Moving the last dish** (`4-move-last-dish`). In the move window, after the dish list and
+"Move them to", pressing Move shows a block in the warning tint (no border), with one bold sentence,
+"Bill 1 will have nothing left on it, and €20.00 paid.", and two buttons: "Move the whole bill
+instead" (primary, first) and "Move the dish anyway" (secondary). It takes the place of the Move
+button; Back stays in the footer.
+
+**5. Finish and Handed over** (`5a-finish`, `5b-handed-over`). Finish's window lists the table's
+bills: a settled bill is one row, its name and total on the left and "Paid ✓" in muted text on the
+right. Each overpaid bill is a bordered block on a white fill with the sentence from section 9 and
+the button pair. "Finish table" stays disabled until every block is answered; an answered block
+becomes a settled row. Handed over shows the same block on its own, under the title "Hand over Ana's
+order", with Back in the footer.
+
+**6. Find a bill** (`6a-find-bill`, `6b-settle`). Under the search field, a group heading
+"OVERPAID BILLS" in the existing small, muted, capitals style, then the entries in one bordered,
+rounded list. Each row: the bill in bold ("Table 7 · Bill 1", or "Counter · Ana's order"), the day
+under it in small muted text; on the right "Overpaid" in small muted text above the amount in bold;
+then a chevron. The usual "Newest first" list follows. The group is not shown when it is empty.
+Opening a row shows a dialog titled with the bill, its day and receipt under the title in muted
+text, then Total, Paid and Overpaid exactly as on the bill (item 1), then the bill's payments as a
+plain list (icon, name, time, amount on the right; no ticks or chevrons), then the button pair, then
+a centred muted line saying who may do it (section 9). Footer: Close.
+
+**7. Sales & takings** (`7-sales`). The alert sits at the top of the page in the warning tint with
+the round warning mark, its last sentence in bold. Under the Tender by device table: the "Cash
+refunds for card payments" line, label left and amount right in bold, with its note in small muted
+text under it. Then a section headed "Overpaid, not yet settled" in the report's existing section
+heading style, a table in the report's existing table style with columns Bill, Day and Overpaid
+(amounts right-aligned) and a bold Total row, and its note under the table in small muted text.
