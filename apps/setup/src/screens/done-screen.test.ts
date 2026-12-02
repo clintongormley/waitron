@@ -1284,6 +1284,7 @@ describe("setup-done-screen", () => {
     );
     expect(steps).toContain("/setup/trust");
     expect(steps).toContain("puerto 9110");
+    expect(steps).toContain("cambia la dirección del servidor en la página del agente");
     expect(steps).not.toContain("Box address");
   });
 

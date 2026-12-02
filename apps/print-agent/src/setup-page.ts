@@ -12,7 +12,7 @@ import type { BluetoothAvailability } from "./bluetooth-availability.js";
 import { addressLabels } from "./i18n/address-label.js";
 
 const addressLanguage = languageDetector({
-  supportedLanguages: Object.keys(addressLabels),
+  supportedLanguages: ["en", "es"],
   order: ["header"],
   caches: [],
 });

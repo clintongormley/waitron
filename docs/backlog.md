@@ -962,7 +962,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   the kitchen notice display contract for regional labels with its first reader,
   `apps/till/src/widgets/kitchen-allergy-block.ts`. The [Catalan and Valencian rollout plan](superpowers/plans/2026-12-01-c125-4a-regional-staff.md) stages copy and guide checks before the language choices appear. The Setup completion download and dashboard Print still need to pass the selected language to the recovery pack. When staging the dashboard’s Servers wording, match its page, status and actions to the setup instructions as listed in the rollout plan. Check the setup problem report’s recorded language with the staff report and export work. Before release, the emergency-switch declaration also needs to record the language of the statements the administrator confirms. [Detail](backlog/languages.md#bundle-regional-languages)
   The [C125 spec](superpowers/specs/2026-11-30-c125-regional-languages.md) records the owner’s
-  release order and the receipt wording evidence.
+  release order and the receipt wording evidence. Enable the staged print-agent address labels
+  when Catalan and Valencian go live.
 
 
 ### Alerts, logging and diagnostics

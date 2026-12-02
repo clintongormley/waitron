@@ -73,7 +73,7 @@ export const finishEn = {
   "done.devices.ip":
     "Any that were opened at an IP address (for example by scanning a QR code) must be opened again: go to /setup/trust on this box, scan its QR code, and set the device up again.",
   "done.devices.print_agent":
-    "A print agent on this box reconnects by itself. One on another computer that was given an IP address needs its ‘Box address’ changed on its own page, at port 9110 on that computer.",
+    "A print agent on this box reconnects by itself. If you gave an agent on another computer an IP address, change the box address on the agent’s page at port 9110 on that computer.",
   "done.pack.heading": "Recovery pack",
   "done.pack.lead":
     "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
@@ -194,7 +194,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.devices.ip":
     "Los que se abrieron en una dirección IP (por ejemplo, escaneando un código QR) hay que volver a abrirlos: ve a /setup/trust en este servidor, escanea su código QR y vuelve a configurar el dispositivo.",
   "done.devices.print_agent":
-    "Un agente de impresión en este servidor se vuelve a conectar solo. Si está en otro ordenador y se le dio una dirección IP, cambia «Dirección del servidor» en la página del agente, en el puerto 9110 de ese ordenador.",
+    "Un agente de impresión en este servidor se vuelve a conectar solo. Si está en otro ordenador y se le dio una dirección IP, cambia la dirección del servidor en la página del agente, en el puerto 9110 de ese ordenador.",
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead":
     "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",
@@ -318,7 +318,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.devices.ip":
     "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a /setup/trust en aquest servidor, escaneja el codi QR i torna a configurar el dispositiu.",
   "done.devices.print_agent":
-    "L’agent d’impressió d’aquest servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia «Adreça del servidor» a la pàgina de l’agent, al port 9110 d’aquell ordinador.",
+    "L’agent d’impressió d’aquest servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor a la pàgina de l’agent, al port 9110 d’aquell ordinador.",
   "done.pack.heading": "Paquet de recuperació",
   "done.pack.lead":
     "Descarrega, imprimeix o copia la clau mestra i guarda-la en un lloc segur, lluny d’aquest servidor.",
@@ -412,7 +412,7 @@ export const finishValencia = {
   "done.devices.ip":
     "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a /setup/trust en este servidor, escaneja el codi QR i torna a configurar el dispositiu.",
   "done.devices.print_agent":
-    "L’agent d’impressió d’este servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia «Adreça del servidor» en la pàgina de l’agent, en el port 9110 d’aquell ordinador.",
+    "L’agent d’impressió d’este servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor en la pàgina de l’agent, en el port 9110 d’aquell ordinador.",
   "done.pack.lead":
     "Descarrega, imprimix o copia la clau mestra i guarda-la en un lloc segur, lluny d’este servidor.",
   "done.pack.warning": "La clau mestra només es mostra esta vegada.",

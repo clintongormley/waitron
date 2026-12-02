@@ -19,8 +19,8 @@ const app = createSetupApp({
 it.each([
   ["en-GB,es;q=0.5", "en", "Box address"],
   ["es-ES", "es", "Dirección del servidor"],
-  ["ca-ES", "ca", "Adreça del servidor"],
-  ["ca-ES-valencia", "ca-ES-valencia", "Adreça del servidor"],
+  ["ca-ES,ca;q=0.9,es;q=0.8", "es", "Dirección del servidor"],
+  ["ca-ES-valencia,ca-ES;q=0.9", "en", "Box address"],
   ["es;q=0,fr", "en", "Box address"],
 ])("shows the box address label for %s", async (preferences, language, label) => {
   const response = await app.request("/", { headers: { "Accept-Language": preferences } });
