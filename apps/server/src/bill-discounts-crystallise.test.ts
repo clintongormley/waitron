@@ -524,7 +524,7 @@ describe("crystalliseBillDiscounts", () => {
     ["0.01% off a beer at 3.35", 335, 1],
     ["10% off a line costing one cent", 1, 1000],
   ])(
-    "writes no record of %s, which takes nothing, deleting its held row and moving no price",
+    "records %s, which takes nothing, once, with nothing off and no price moved",
     async (_, unit, percentBp) => {
       const billId = await groupedBill([{ name: "Draught beer" }], unit);
       const beer = await lineIdOf(venue, billId, 1);
@@ -543,7 +543,9 @@ describe("crystalliseBillDiscounts", () => {
         taken: await recordedTakes(tx, billId),
       }));
       expect(after.pending).toEqual([]);
-      expect(after.written).toEqual([]);
+      expect(after.written).toMatchObject([
+        { lineId: beer, action: "discount_percent", reduction: 0 },
+      ]);
       expect(after.taken).toEqual({ records: 0, lines: 0 });
       expect(after.lines).toEqual(before);
     },
@@ -765,7 +767,7 @@ describe("refuseDiscountsNotHolding", () => {
     expect(await inTx(venue, (tx) => pendingOn(tx, billId))).toHaveLength(1);
   });
 
-  it("passes, and writes no record of, an amount the invoice's filed rows take nothing of, on a bill nobody split", async () => {
+  it("passes, and writes, an amount the invoice's filed rows take nothing of, on a bill nobody split", async () => {
     // Two bound pizzas at 1.00 (listed at 1.01) and 1.01, each with 0.125 of olives at 10.03,
     // file apart: 1.00 + 1.25 + 1.01 + 1.25. A share of 0.01 off the second brings both to 1.00,
     // so they file as one row, and their olives as one row of 2.51: the invoice loses nothing.
@@ -789,7 +791,9 @@ describe("refuseDiscountsNotHolding", () => {
       await crystalliseBillDiscounts(tx, venue.cfg, billId, { asked: true });
       expect(decimalToCents((await priceStoredOrder(tx, billId)).total)).toBe(before);
       expect(await pendingOn(tx, billId)).toEqual([]);
-      expect(await adjustmentsOn(tx, billId)).toEqual([]);
+      expect(await adjustmentsOn(tx, billId)).toMatchObject([
+        { lineId: second, action: "discount_amount", reduction: 0 },
+      ]);
     });
   });
 

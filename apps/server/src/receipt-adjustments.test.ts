@@ -40,7 +40,7 @@ import { readSettledTicket } from "./till-sale.js";
 import { paySavedBillInCash } from "./testing/bill-payment-fixture.js";
 import { openTillSession } from "./testing/session-device.js";
 import { readStoredOrder, storedOrderTotal } from "./stored-order-lines.js";
-import { crystallised } from "./testing/bill-discounts.js";
+import { crystallised, discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { ReceiptAdjustment } from "./till-sale.js";
 import { closeZeroBill } from "./bill-payments.js";
@@ -147,6 +147,11 @@ function shown(receipt: Awaited<ReturnType<typeof receiptOf>>) {
 
 /** Files the bill as a full invoice to a business, paid by card, and returns the invoice's lines. */
 async function invoiceOf(billId: string) {
+  return (await fullInvoiceOf(billId)).lines;
+}
+
+/** Files the bill as a full invoice to a business, paid by card, and returns the invoice. */
+async function fullInvoiceOf(billId: string) {
   const [taxpayerRow] = await inTx(venue, (tx) => tx.select().from(taxpayer));
   try {
     await inTx(venue, (tx) =>
@@ -192,7 +197,7 @@ async function invoiceOf(billId: string) {
           payment!.id,
           new Date(),
         )
-      ).invoice!.lines;
+      ).invoice!;
     });
   } finally {
     await inTx(venue, (tx) =>
@@ -799,7 +804,7 @@ describe("receiptLines", () => {
       return rows.map(({ action, percentBp, reduction }) => [action, percentBp, reduction]);
     }
 
-    it("prints Free on a Burger already holding 10% and nothing for the 10%, which Free leaves nothing to take, recording only the Free", async () => {
+    it("prints Free on a Burger already holding 10% and nothing for the 10%, which Free leaves nothing to take and is recorded with nothing off", async () => {
       const billId = await bill([{ name: "Burger" }, { name: "Bread" }]);
       const burger = await todayLine(venue, billId, 1);
       await adjust(billId, { ...burger, action: "discount_percent", percentBp: 1000 });
@@ -812,7 +817,10 @@ describe("receiptLines", () => {
         at80("  Descuento 100%", "-12,00"),
         at80("1  Country bread", "2,50"),
       ]);
-      expect(await recordsOf(billId)).toEqual([["comp", null, 1200]]);
+      expect(await recordsOf(billId)).toEqual([
+        ["comp", null, 1200],
+        ["discount_percent", 1000, 0],
+      ]);
     });
 
     it("prints and records 10% on a Burger beside Free on the Bread, as the 10% takes 1.20", async () => {
@@ -838,7 +846,7 @@ describe("receiptLines", () => {
       ]);
     });
 
-    it("prints nothing for 10% on the whole bill once Free on its one Burger leaves nothing to take, recording only the Free", async () => {
+    it("prints nothing for 10% on the whole bill once Free on its one Burger leaves nothing to take, recording it with nothing off", async () => {
       const billId = await bill([{ name: "Burger" }]);
       await adjust(billId, { action: "discount_percent", percentBp: 1000 });
       await adjust(billId, { ...(await todayLine(venue, billId, 1)), action: "comp" });
@@ -847,7 +855,10 @@ describe("receiptLines", () => {
 
       expect(result.billAdjustments).toBeUndefined();
       expect(goods).toEqual([at80("1  Beef burger", "12,00"), at80("  Descuento 100%", "-12,00")]);
-      expect(await recordsOf(billId)).toEqual([["comp", null, 1200]]);
+      expect(await recordsOf(billId)).toEqual([
+        ["comp", null, 1200],
+        ["discount_percent", 1000, 0],
+      ]);
     });
 
     it("prints an amount on the whole bill as Descuento 100% only when it left the bill at zero", async () => {
@@ -1075,6 +1086,44 @@ describe("receiptLines", () => {
       ["Marinated olives", "2", 0],
       ["Margherita pizza", "1", 0],
       ["Marinated olives", "1", 0],
+    ]);
+  });
+
+  it("keeps a dish family when Free on the portion a discount carved off leaves the discount nothing, printing only the Free", async () => {
+    const billId = await bill([{ name: "Pizza", quantity: "3", olives: 1 }]);
+    await adjust(billId, {
+      ...(await todayLine(venue, billId, 1)),
+      action: "discount_percent",
+      percentBp: 1000,
+      quantity: "1",
+    });
+    const [held] = await inTx(venue, (tx) => discountRowsHeldOn(tx, billId));
+    await adjust(billId, { lineId: held!.lineId!, action: "comp" });
+
+    const invoice = await fullInvoiceOf(billId);
+    const printed = printedLines(
+      formatReceipt({
+        result: invoice,
+        issuer: { venueName: "Ajustes SL", nif: "62000003K" },
+        receipt: {},
+        invoiceLocale: "es-ES",
+        printer: { paperWidth: "80mm", resolution: "180dpi" },
+      }),
+    );
+    expect(printed.filter((line) => line.includes("Descuento"))).toEqual([
+      "      Descuento 100%                 -9,54",
+    ]);
+    expect(families(invoice.lines)).toEqual([
+      ["Margherita pizza", "2", 0],
+      ["Marinated olives", "2", 0],
+      ["Margherita pizza", "1", 0],
+      ["Marinated olives", "1", 0],
+    ]);
+    expect(invoice.lines.map((line) => line.adjustments)).toEqual([
+      undefined,
+      undefined,
+      [{ kind: "comp", amount: "10.50" }],
+      undefined,
     ]);
   });
 

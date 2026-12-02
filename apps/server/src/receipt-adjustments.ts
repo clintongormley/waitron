@@ -269,6 +269,9 @@ async function dishLines(
   let placed = true;
   let takenOff = decimal("0.00");
   for (const record of records) {
+    // A record that took nothing, as a 10% after Free on its dish, prints nothing; `withFamilies`
+    // still reads its splits.
+    if (isZeroDecimal(record.reduction)) continue;
     takenOff = addDecimal(takenOff, record.reduction);
     const entry: ReceiptAdjustment = {
       kind: record.full ? "comp" : "discount",
