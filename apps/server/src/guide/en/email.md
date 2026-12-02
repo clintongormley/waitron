@@ -98,9 +98,8 @@ the settings and send another test before requesting a fresh link or code.
 ## Check delivery failures {#delivery-failures}
 
 With **Manage staff permissions**, open **System → Email** and look under **Couldn't deliver**
-while paid Cloud email is on. The list shows messages Waitron Cloud could not deliver in the last 31 days. Use the address,
-message type, time and reason to check what happened. If the address is unavailable,
-look up the recipient in the original invoice or report before contacting them.
+while paid Cloud email is on. The list shows the address, message, time and reason
+for delivery failures in the last 31 days.
 
 ## Check the test result {#test-results}
 

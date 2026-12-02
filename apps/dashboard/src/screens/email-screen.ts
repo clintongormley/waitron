@@ -87,6 +87,12 @@ export class EmailScreen extends LitElement {
       .error {
         color: var(--wt-color-danger);
       }
+      wt-data-table {
+        --wt-table-cell-padding-inline: var(--wt-space-2);
+      }
+      wt-data-table::part(failure-cell) {
+        overflow-wrap: anywhere;
+      }
     `,
   ];
 
@@ -106,8 +112,11 @@ export class EmailScreen extends LitElement {
   readonly #failureQueries = new DashboardQueries(
     this,
     () => this.api,
-    () => {},
+    (error) => {
+      this.failureError = codeOf(error);
+    },
   );
+  @state() private failureError?: string;
   @state() private failures: EmailFailures | null = null;
   @state() private inbox?: EmailInbox;
   @state() private message?: TestEmail;
@@ -140,6 +149,7 @@ export class EmailScreen extends LitElement {
   #watchFailures(): void {
     this.#failureQueries.release("getEmailFailures");
     this.failures = null;
+    this.failureError = undefined;
     if (!this.canReadCaptured) return;
     void this.#failureQueries
       .watch(
@@ -147,6 +157,7 @@ export class EmailScreen extends LitElement {
         [],
         (value) => {
           this.failures = value;
+          this.failureError = undefined;
         },
         { passive: true },
       )
@@ -239,8 +250,8 @@ export class EmailScreen extends LitElement {
 
   #renderFailures() {
     if (!this.canReadCaptured) return nothing;
-    const failed = this.#failureQueries.failing("getEmailFailures");
-    const feed = this.failures;
+    const failed = this.failureError;
+    const feed = failed ? null : this.failures;
     if (!failed && !feed) return nothing;
     const date = new Intl.DateTimeFormat(currentLocale(), {
       dateStyle: "medium",
@@ -270,17 +281,18 @@ export class EmailScreen extends LitElement {
     ];
     return html`<section>
       <h2>${t("email.failures.title")}</h2>
-      ${failed ? html`<p class="error" role="status">${t("email.failures.load_error")}</p>` : nothing}
+      ${failed ? html`<p class="error" role="status">${codeMessage(failed)}</p>` : nothing}
       ${
         feed?.entries.length
           ? html`<wt-data-table
               wrap-to-fit
               aria-label=${t("email.failures.title")}
               .rows=${feed.entries}
+              .rowCellParts=${() => "failure-cell"}
               .columns=${columns}
               .rowKey=${(row: DeliveryFailure) => row.messageId}
             ></wt-data-table>`
-          : feed && !failed
+          : feed
             ? html`<p class="empty">${t("email.failures.empty")}</p>`
             : nothing
       }

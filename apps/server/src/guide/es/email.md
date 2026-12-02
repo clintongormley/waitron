@@ -111,9 +111,8 @@ envía otra prueba antes de solicitar un enlace o código nuevo.
 ## Consulta los fallos de entrega {#delivery-failures}
 
 Con **Gestionar permisos del personal**, abre **Sistema → Correo** y consulta **No se pudo entregar**
-mientras el correo de pago de Cloud esté activado. La lista muestra los mensajes que Waitron Cloud no pudo entregar en los últimos 31 días. Revisa
-la dirección, el tipo de mensaje, la fecha y el motivo. Si la dirección no está disponible,
-busca el destinatario en la factura o el informe original antes de contactar con él.
+mientras el correo de pago de Cloud esté activado. La lista muestra la dirección,
+el mensaje, la fecha y el motivo de los fallos de entrega de los últimos 31 días.
 
 ## Comprueba el resultado de la prueba {#test-results}
 

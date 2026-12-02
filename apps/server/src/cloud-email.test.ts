@@ -73,6 +73,15 @@ it("shares the signed paid failure read across callers for one minute", async ()
     expect(await read()).toEqual({ entries, olderCount: 3 });
     vi.setSystemTime(began + 60_001);
     expect(await read()).toBeNull();
+    f.patch({
+      emailRelay: {
+        version: 1,
+        grant: null,
+        paidFailures: { entries: [{ ...entries[0], messageId: "not-an-id" }], olderCount: 0 },
+      },
+    });
+    vi.setSystemTime(began + 120_002);
+    await expect(read()).rejects.toMatchObject({ code: "cloud.unavailable" });
   } finally {
     vi.useRealTimers();
     await f.close();

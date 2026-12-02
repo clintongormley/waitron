@@ -195,6 +195,15 @@ describe("mountEmailInboxApi", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it("reports an unavailable Cloud separately from an empty list", async () => {
+    const venue = await setupVenue();
+    const read = vi.fn().mockRejectedValue(new AppError("cloud.unavailable", {}));
+    const { app } = mount("unconfigured", inbox(), read);
+    const response = await get(app, "/management-api/email/failures", venue.admin);
+    expect(response.status).toBe(503);
+    expect(await response.json()).toMatchObject({ error: { code: "cloud.unavailable" } });
+  });
+
   it("refuses unauthenticated inbox access before calling Mailpit", async () => {
     const { app, mailpit } = mount("local_capture");
 
