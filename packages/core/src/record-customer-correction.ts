@@ -11,9 +11,9 @@ import { insertSale } from "./insert-sale.js";
 import { recordIncident } from "./incidents.js";
 import type { IncidentSeverity } from "./incidents.js";
 import { requireCorrectiveSeries } from "./corrective-series.js";
-import { requireTaxpayerDomicile } from "./correction-eligibility.js";
+import { refuseCorrectiveTarget, requireTaxpayerDomicile } from "./correction-eligibility.js";
 import { readCorrectionAdmission } from "./correction-history.js";
-import { latestVersionOf, replacementOrSelf } from "./correction-target.js";
+import { correctionTargetFor, latestVersionOf } from "./correction-target.js";
 import { figuresOfVersion } from "./restatement-figures.js";
 import {
   checkedCounterparty,
@@ -29,7 +29,7 @@ export interface RecordCustomerCorrectionInput {
   nodeId: NodeId;
   /** This node's live `full_corrective` series. */
   seriesId: SeriesId;
-  /** The full invoice whose customer's details are corrected. */
+  /** The full invoice whose customer's details are corrected, read as `correctionTargetFor` reads it. */
   correctsSaleId: SaleId;
   /** The customer with corrected details; `sameCustomer` with the one the latest version names. */
   counterparty: Counterparty;
@@ -45,9 +45,10 @@ export interface RecordCustomerCorrectionInput {
  * `full_corrective` sale changing nothing (total zero, no lines, no VAT split) that names the
  * customer as corrected and files the latest version's figures as both replaced and restated.
  *
- * Refused before a number is allocated, in this order: an unknown sale (`sale.not_found`); an
- * invoice naming nobody (`sale.correction_unsupported`); a corrective, or an invoice a replacement
- * took the place of (`sale.correction_not_admitted`, `not_simplified`); a voided invoice
+ * The invoice corrected is `correctionTargetFor`'s: a replaced invoice's replacement, as for every
+ * other corrective. Refused before a number is allocated, in this order: an unknown sale
+ * (`sale.not_found`); an invoice naming nobody (`sale.correction_unsupported`); a corrective other
+ * than a replacement (`sale.correction_not_admitted`, `not_simplified`); a voided invoice
  * (`sale.voided`); one the regime does not admit a correction of, as it answers for an F3
  * (`sale.correction_not_admitted` with its reason); one standing at zero
  * (`sale.correction_unsupported`); another customer (`sale.customer_different`); an invoice
@@ -60,13 +61,14 @@ export async function recordCustomerCorrection(
   backend: FiscalBackend,
   input: RecordCustomerCorrectionInput,
 ): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
-  const targetId = input.correctsSaleId;
+  const targetId = await correctionTargetFor(tx, input.correctsSaleId);
   const [target] = await tx
     .select({
       locale: sales.locale,
       invoiceLocales: sales.invoiceLocales,
       counterpartyTaxId: sales.counterpartyTaxId,
       correctsSaleId: sales.correctsSaleId,
+      replacesOriginal: sales.replacesOriginal,
       supplyDay: sales.supplyDay,
       issuedAt: sales.issuedAt,
       issuedOffsetMinutes: sales.issuedOffsetMinutes,
@@ -79,9 +81,7 @@ export async function recordCustomerCorrection(
   if (target.counterpartyTaxId === null) {
     throw new AppError("sale.correction_unsupported", { saleId: targetId });
   }
-  if (target.correctsSaleId !== null || (await replacementOrSelf(tx, targetId)) !== targetId) {
-    throw new AppError("sale.correction_not_admitted", { reason: "not_simplified" });
-  }
+  refuseCorrectiveTarget(target);
   const [voided] = await tx
     .select({ saleId: saleVoids.saleId })
     .from(saleVoids)
@@ -119,7 +119,11 @@ export async function recordCustomerCorrection(
     .from(sales)
     .where(
       and(
-        correctivesOf(sql`${sales}`, sql`${targetId}`),
+        // A replacement's own correctives and those of the invoice it replaced.
+        correctivesOf(
+          sql`${sales}`,
+          sql`${target.replacesOriginal ? target.correctsSaleId : targetId}`,
+        ),
         eq(sales.replacesOriginal, false),
         isNull(sales.restatesSaleId),
       ),

@@ -70,7 +70,8 @@ declare module "@waitron/shared" {
      * a customer. With `fullInvoice`, the invoice names nobody, is not an F1 or the replacement
      * of one, or a whole-invoice credit states no `reason`. With or without it, a `reason` that is
      * neither "article_80" nor "other", or "other" on anything but a whole credit of a full
-     * invoice. */
+     * invoice. From `recordCustomerCorrection`, the invoice names nobody or its latest version
+     * stands at zero. */
     "sale.correction_unsupported": { saleId: string };
     /** Thrown by `recordReplacement` when the invoice already has a replacement. Refused before a
      * number is allocated. */

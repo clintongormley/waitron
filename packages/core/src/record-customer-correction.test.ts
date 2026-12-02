@@ -229,6 +229,49 @@ function restateThreeOff(invoiceId: SaleId) {
   );
 }
 
+/** Replaces the F1 with an R4 "S" by replacement, as Veri*Factu's 1112 remedy does. */
+function replace(invoiceId: SaleId) {
+  return withTransaction(suite.db, (tx) =>
+    recordReplacement(tx, backend, {
+      origin: deviceOrigin(deviceId),
+      operationDescription: "Venta en establecimiento",
+      nodeId,
+      seriesId: fullRectSeriesId,
+      correctsSaleId: invoiceId,
+      authz: { sessionId: supervisorSessionId },
+      clock: clockAt(SOLD),
+    }),
+  );
+}
+
+/** A correction by differences of 1.21 off the F1's 21% rate. */
+function takeOffByDifferences(invoiceId: SaleId) {
+  return withTransaction(suite.db, (tx) =>
+    recordCorrection(tx, backend, {
+      origin: deviceOrigin(deviceId),
+      operationDescription: "Venta en establecimiento",
+      nodeId,
+      seriesId: fullRectSeriesId,
+      correctsSaleId: invoiceId,
+      fullInvoice: true,
+      total: "-1.21",
+      lines: [
+        {
+          lineNo: 1,
+          name: "Discount",
+          descriptions: { "es-ES": "Descuento" },
+          quantity: "-1",
+          unitPrice: "1.00",
+          vatRate: "21.00",
+          lineTotal: "-1.00",
+        },
+      ],
+      authz: { sessionId: supervisorSessionId },
+      clock: clockAt(SOLD),
+    }),
+  );
+}
+
 async function stored(saleId: SaleId) {
   const [row] = await suite.db.select().from(sales).where(eq(sales.id, saleId));
   return row!;
@@ -315,6 +358,73 @@ describe("recordCustomerCorrection", () => {
       customerChange: true,
     });
     expect(fiscal.recordId).toBeDefined();
+  });
+
+  it("changing only the address files a restatement storing the new address", async () => {
+    const invoiceId = await sellFull();
+
+    const { saleId } = await fix(invoiceId, {
+      counterparty: ANA,
+      recipientAddress: "6 Other Street, 28014 Madrid, Spain",
+    });
+
+    expect(await stored(saleId)).toMatchObject({
+      restatesSaleId: invoiceId,
+      replacesOriginal: false,
+      correctionReason: "other",
+      counterpartyTaxId: ANA.taxId,
+      counterpartyLegalName: ANA.legalName,
+      counterpartyAddress: "6 Other Street, 28014 Madrid, Spain",
+    });
+    expect(backend.requests[0]!.sale.counterparty).toEqual(ANA);
+    expect(backend.requests[0]!.correction).toMatchObject({
+      reason: "other",
+      rectifiesSaleId: invoiceId,
+      restatement: { replaced: THIRTY_SIX_THIRTY, restated: THIRTY_SIX_THIRTY },
+      customerChange: true,
+    });
+  });
+
+  it.each([
+    ["the replaced F1", "invoice"],
+    ["the replacement", "replacement"],
+  ] as const)(
+    "on a replaced F1, given %s, corrects and restates the replacement",
+    async (_name, given) => {
+      const invoiceId = await sellFull();
+      const { saleId: replacementId } = await replace(invoiceId);
+      backend.requests.length = 0;
+
+      const { saleId } = await fix(given === "invoice" ? invoiceId : replacementId);
+
+      expect(await stored(saleId)).toMatchObject({
+        invoiceNumber: 2,
+        correctsSaleId: replacementId,
+        restatesSaleId: replacementId,
+        restatedTotal: 3630,
+        counterpartyLegalName: "Ana García López",
+      });
+      expect(backend.requests[0]!.correction).toEqual({
+        correctsSaleId: replacementId,
+        reason: "other",
+        rectifiesSaleId: replacementId,
+        restatement: { replaced: THIRTY_SIX_THIRTY, restated: THIRTY_SIX_THIRTY },
+        customerChange: true,
+      });
+    },
+  );
+
+  it("a second fix of a replaced F1 names the first", async () => {
+    const invoiceId = await sellFull();
+    const { saleId: replacementId } = await replace(invoiceId);
+    const { saleId: firstId } = await fix(invoiceId);
+
+    const { saleId } = await fix(invoiceId, { counterparty: { ...ANA, legalName: "Ana" } });
+
+    expect(await stored(saleId)).toMatchObject({
+      correctsSaleId: replacementId,
+      restatesSaleId: firstId,
+    });
   });
 
   it("stores and files the customer as the country pack writes it", async () => {
@@ -470,28 +580,6 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
     );
   });
 
-  it("refuses a replacement, and the invoice it replaced", async () => {
-    const invoiceId = await sellFull();
-    const { saleId: replacementId } = await withTransaction(suite.db, (tx) =>
-      recordReplacement(tx, backend, {
-        origin: deviceOrigin(deviceId),
-        operationDescription: "Venta en establecimiento",
-        nodeId,
-        seriesId: fullRectSeriesId,
-        correctsSaleId: invoiceId,
-        authz: { sessionId: supervisorSessionId },
-        clock: clockAt(SOLD),
-      }),
-    );
-    const notAdmitted = {
-      code: "sale.correction_not_admitted",
-      params: { reason: "not_simplified" },
-    };
-    // The replacement took number 1 of the full corrective series.
-    await expectRefused(replacementId, notAdmitted, {}, 2);
-    await expectRefused(invoiceId, notAdmitted, {}, 2);
-  });
-
   it("refuses an invoice the regime does not admit, as it answers for an F3", async () => {
     const invoiceId = await sellFull();
     backend.setCorrectionAdmission({ eligible: false, reason: "not_simplified" });
@@ -547,36 +635,26 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
 
   it("refuses an invoice already holding a correction by differences", async () => {
     const invoiceId = await sellFull();
-    await withTransaction(suite.db, (tx) =>
-      recordCorrection(tx, backend, {
-        origin: deviceOrigin(deviceId),
-        operationDescription: "Venta en establecimiento",
-        nodeId,
-        seriesId: fullRectSeriesId,
-        correctsSaleId: invoiceId,
-        fullInvoice: true,
-        total: "-1.21",
-        lines: [
-          {
-            lineNo: 1,
-            name: "Discount",
-            descriptions: { "es-ES": "Descuento" },
-            quantity: "-1",
-            unitPrice: "1.00",
-            vatRate: "21.00",
-            lineTotal: "-1.00",
-          },
-        ],
-        authz: { sessionId: supervisorSessionId },
-        clock: clockAt(SOLD),
-      }),
-    );
+    await takeOffByDifferences(invoiceId);
     // The correction by differences took number 1 of the full corrective series.
     await expectRefused(
       invoiceId,
       { code: "sale.customer_fix_after_difference", params: { saleId: invoiceId } },
       {},
       2,
+    );
+  });
+
+  it("refuses a replacement whose replaced F1 holds a correction by differences", async () => {
+    const invoiceId = await sellFull();
+    await takeOffByDifferences(invoiceId);
+    const { saleId: replacementId } = await replace(invoiceId);
+    // The correction and the replacement took numbers 1 and 2.
+    await expectRefused(
+      invoiceId,
+      { code: "sale.customer_fix_after_difference", params: { saleId: replacementId } },
+      {},
+      3,
     );
   });
 
