@@ -73,11 +73,6 @@ export const GRAPHIC_USES: readonly GraphicUse[] = [
     draws: "the card-waiting spinner's ring",
   },
   {
-    file: "apps/till/src/widgets/menu-switcher.ts",
-    selector: '[role="menu"] [data-row-check]',
-    draws: "the menu box's tick beside the chosen menu",
-  },
-  {
     file: "apps/till/src/widgets/notice-strip.ts",
     selector: '.line[data-notice-tone="notice"] wt-icon',
     draws: "a blue staff notice's icon",
@@ -111,6 +106,11 @@ export const GRAPHIC_USES: readonly GraphicUse[] = [
     file: "packages/ui/src/components/wt-price-input.ts",
     selector: "button.unit wt-icon",
     draws: "the unit link's chevron",
+  },
+  {
+    file: "packages/ui/src/components/wt-row-actions.ts",
+    selector: '[data-row-choice] > [data-row-check][name="choice-check"]',
+    draws: "the shared tick beside the chosen menu option",
   },
   {
     file: "packages/ui/src/components/wt-share-list.ts",
