@@ -1555,8 +1555,9 @@ in the pane, and which the arriving bar would cover, is brought back `--wt-space
 hangs on the top trailing corner of the foot's Send instead, inside the column's end; a tick moves
 it to Fire. When the bar goes while one of its
 buttons has focus, focus goes to the New order's heading (`DraftBarFocus`). A table opened side by
-side starts with the New order's heading at the top of the pane when every new row fits under it;
-otherwise it shows the row of the dish added last `--wt-space-2` above the dock
+side starts with the New order's heading at the top of the pane when every new row fits under it.
+If the pane reaches the end first, it stops there with every new row visible. When the rows do not
+all fit under the heading, it shows the row of the dish added last `--wt-space-2` above the dock
 (`OrderOpeningPlace`; once, within two seconds of the order first being drawn side by side, and
 not after the order was scrolled or touched): the line the store
 last added or grew, or, when the store holds no such line, the order's last line. The New order draws its
