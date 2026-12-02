@@ -36,7 +36,8 @@
 > **2026-12-02, A1323 PR 4e-2:** the box no longer takes an uploaded backup file. Setup's review,
 > recovery stage and restore, and the emergency switch's backup step, refuse any body that is not
 > JSON (`setup.request_invalid`, or `handover.request_invalid` on the switch, field `body`). The
-> multipart archive form described below no longer works.
+> multipart archive form described below no longer works: send the drive file to
+> `/setup-api/recovery/stage`, then prepare with `source: {kind: "staged", stagedId}`.
 
 > **2026-11-24, A1323 PR 2c:** the node recovery pack (Backups → Create pack) and the custodian's
 > `sign-register` command, whose output only that pack read, were removed.

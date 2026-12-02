@@ -2135,7 +2135,7 @@ declare module "@waitron/shared" {
     /** The disk filled while the copy was being downloaded from the bucket. */
     "restore.stream_disk_full": Record<string, never>;
     /** A restore's clock request names a staged backup copy this box no longer holds. The page
-     * uploads the backup again under the same restore event. A copy another upload replaced since
+     * stages the backup file again under the same restore event. A copy a later stage replaced since
      * the server started, among the last 64 replaced, is refused as `setup.request_invalid`
      * instead. */
     "restore.staged_copy_missing": Record<string, never>;

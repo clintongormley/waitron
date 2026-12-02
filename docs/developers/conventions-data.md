@@ -5812,8 +5812,7 @@ Box-side Cloud capture, the verifier's wire parser and approved Cloud recovery a
 up to 2 GiB. Capture and verification allow up to 4 GiB before compression. The buffer-only upload
 helper retains its 512 MiB limit. Recovery checks the start reserve before downloading ciphertext to
 a private file under `scratch/restore`. The browser's preview, recovery stage and restore routes
-take only a JSON body naming a file on a USB drive, and refuse any other body as `body` before
-reading it. Preview and stage read the file where it lies; restore copies it into its own
+take only a JSON body naming a file on a USB drive, and refuse any other body without reading it. Preview and stage read the file where it lies; restore copies it into its own
 `drive-<uuid>` folder under `scratch/restore` after a free-space check of the file plus the start's
 reserve, with no size ceiling.
 They share the provisioning latch through receipt and validation; a restore keeps it until restart.
@@ -5824,7 +5823,8 @@ received within 300 seconds of the secure connection or the last response finish
 The other listeners keep Node's original receiving limits. A completed body stops the receive
 check; an early response with an incomplete body does not. The emergency switch's backup route
 also takes only a JSON body naming a drive file, and reads the file where it lies.
-`setup-archive-upload.test.ts` exercises a real Node receiving timeout;
+`setup-archive-upload.test.ts` exercises a real Node receiving timeout on configuration import's
+receiver;
 `restore-full-disk.e2e.test.ts` exercises refusal and cleanup on its small filesystem.
 Capture reservations still use uncompressed estimates; a nearly full box may refuse a backup
 or prune older ones even when its compressed copy would fit.

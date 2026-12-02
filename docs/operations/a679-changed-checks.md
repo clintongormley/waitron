@@ -1,5 +1,9 @@
 # A679 changed test checks
 
+_2026-12-02, A1323 PR 4e-2: the server no longer takes an uploaded backup file, so the cases for
+multipart archive transport, malformed multipart input and an oversized stream without
+`Content-Length` are removed. The sections below that describe them record the earlier tree._
+
 _2026-11-27, A1323 PR 4b-2: `restore --from-archive` is removed, with its case "the archive-pack
 command uses the downloaded exact archive and the pack password". The sections below that describe
 the archive-pack command record the earlier tree._
