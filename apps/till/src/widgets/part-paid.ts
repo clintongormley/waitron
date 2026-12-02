@@ -88,7 +88,8 @@ export const partPaidStyles = css`
     margin: 0 var(--wt-space-3);
     padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2) var(--wt-space-3);
     border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
+    border-radius: calc(var(--wt-radius-md) + var(--wt-space-1) / 2);
+    background: var(--wt-color-surface);
     font-size: var(--wt-font-size-md);
   }
 
@@ -97,7 +98,7 @@ export const partPaidStyles = css`
     justify-content: space-between;
     align-items: baseline;
     gap: var(--wt-space-2);
-    padding-block: var(--wt-space-1);
+    padding-block: calc(var(--wt-space-1) + var(--wt-space-1) / 4);
   }
 
   .part-paid-box dd {
@@ -113,8 +114,8 @@ export const partPaidStyles = css`
   .part-paid-box .part-paid-left {
     border-block-start: 1px solid var(--wt-color-border);
     margin-block-start: var(--wt-space-1);
-    padding-block: var(--wt-space-2) 0;
-    font-size: var(--wt-font-size-lg);
+    padding-block-start: var(--wt-space-2);
+    font-size: calc(var(--wt-font-size-md) + var(--wt-space-1) / 2);
     font-weight: var(--wt-font-weight-bold);
   }
 `;
