@@ -52,9 +52,8 @@ export const counterScreenStyles = [
 
     .sale-grid {
       display: grid;
-      grid-template-columns: minmax(0, 2fr) minmax(calc(7 * var(--wt-tap-min)), 1fr);
+      grid-template-columns: minmax(0, 1fr) var(--order-column-width);
       grid-template-rows: minmax(0, 1fr) auto auto;
-      column-gap: var(--wt-space-3);
       flex: 1;
       min-height: 0;
     }
@@ -145,12 +144,6 @@ export const counterScreenStyles = [
       font-weight: var(--wt-font-weight-bold);
     }
 
-    @media (orientation: portrait) {
-      .sale-grid {
-        grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
-      }
-    }
-
     .width-probe {
       height: 0;
     }
@@ -159,8 +152,6 @@ export const counterScreenStyles = [
       padding: 0;
     }
     :host([wide]) .sale-grid {
-      grid-template-columns: minmax(0, 1fr) var(--order-column-width);
-      column-gap: 0;
       margin-inline-end: calc(-1 * var(--wt-screen-edge, 0px));
       margin-block-end: calc(-1 * var(--wt-screen-edge-block-end, 0px));
     }
@@ -181,10 +172,6 @@ export const counterScreenStyles = [
     @media ${unsafeCSS(LANDSCAPE_PHONE)} {
       .body.grid-body {
         padding-block: 0;
-      }
-      .sale-grid {
-        column-gap: var(--wt-space-2);
-        row-gap: 0;
       }
     }
 
