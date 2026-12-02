@@ -16,7 +16,7 @@ describe("A803 refund wording", () => {
     ],
     [
       "bill.received_exceeds_total_excess",
-      "Moving these items would leave this bill owing {amount} less than has already been paid on it. Refund {amount} first, or move fewer items.",
+      "This bill has been paid {amount}. Leave at least one dish on it, or refund the money first.",
     ],
     [
       "bill.received_exceeds_total_send_excess",

@@ -529,7 +529,7 @@ describe("till-table-order-screen: Finish table", () => {
       const asked = capture(el, "refund-excess");
       const refusal = shadow(el).querySelector<HTMLElement>("[data-finish-refusal]")!;
       expect(refusal.textContent).toContain(
-        fill(t("table.finish_overpaid_give_back"), { bill: "Bill 2", amount: money("5.00") }),
+        "Bill 2 was paid €5.00 more than it comes to. Refund it, then finish the table.",
       );
       refusal.querySelector<HTMLElement>("[data-give-back]")!.click();
       expect(asked).toEqual([{ billId: "wo-check", excess: "5.00" }]);
@@ -557,10 +557,15 @@ describe("till-table-order-screen: Finish table", () => {
 
       const refusal = shadow(el).querySelector<HTMLElement>("[data-finish-refusal]")!;
       const asked = capture(el, "refund-excess");
+      expect(refusal.textContent).toContain(
+        "Bill 2 was paid €5.00 more than it comes to. Refund it or keep it as a tip, then finish the table.",
+      );
       refusal.querySelector<HTMLElement>("[data-give-back]")!.click();
       expect(asked).toEqual([{ excess: "5.00" }]);
       expect(refusal.querySelector("[data-keep-as-tip]")).not.toBeNull();
       expect(shadow(el).querySelectorAll("[data-give-back]")).toHaveLength(1);
+      expect(shadow(el).querySelector("[data-overpaid-total]")?.textContent).toContain("€10.00");
+      expect(shadow(el).querySelector("[data-party-outstanding]")?.textContent).toContain("€0.00");
     });
 
     it("names the overpaid bill, not an empty bill beside it that Finish does not wait for", async () => {

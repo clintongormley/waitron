@@ -24,6 +24,8 @@ export interface PayingOrder {
   found?: { expectedEdit: BillEditExpected | null | undefined; invoice?: StoredInvoice };
 }
 
+export type RefundChoice = "excess" | { advanceAmount: string };
+
 export interface BillPaying extends PayingOrder {
   id: number;
   way: PayDialog.PayWay;
@@ -37,8 +39,7 @@ export interface BillPaying extends PayingOrder {
   refusal: PayDialog.PayRefusal | null;
   taken: PayDialog.PayTaken | null;
   refunded: PayDialog.RefundNotice | null;
-  refundExcess?: true;
-  advanceRefundOnly?: true;
+  refundChoice?: RefundChoice;
   /** The printed bill this window paid from was credited and reopened as the bill it is now on. */
   credited?: BillNotice;
   busy: boolean;

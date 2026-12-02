@@ -2014,6 +2014,32 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect(asked).toEqual([{ paymentId: "pay-2" }]);
   });
 
+  it("keeps the existing advance refund available in an ordinary day-close payment list", async () => {
+    const el = await mount({
+      balance: balanceOf({
+        status: "placed",
+        dayClosed: true,
+        payments: [paymentOf({ hasTicket: true })],
+      }),
+    });
+    expect(root(el).querySelector('[data-payment-refund="pay-1"]')).not.toBeNull();
+  });
+
+  it("says when an advance refund has to wait for the card company", async () => {
+    const el = await mount({
+      refundChoice: { advanceAmount: "4.00" },
+      balance: balanceOf({
+        payments: [
+          paymentOf({ hasTicket: true, method: "card", refunds: [refundOf("4.00", "pending")] }),
+        ],
+      }),
+    });
+    expect(root(el).querySelector("[data-pay-payments] [role=status]")?.textContent).toBe(
+      codeMessage("bill.refund_in_progress"),
+    );
+    expect(root(el).querySelector("[data-payment-refund]")).toBeNull();
+  });
+
   it("offers no refund once the bill is paid, nor while the dialog is busy", async () => {
     const closed = await mount({ balance: balanceOf({ status: "settled", payments: [cashPaid] }) });
     expect(root(closed).querySelector("[data-payment-refund]")).toBeNull();

@@ -1024,6 +1024,35 @@ describe("till-app: a refused adjustment", () => {
     );
   });
 
+  it("repeats the amount when several advance receipts can be refunded", async () => {
+    const { el } = await mountApp({
+      previewAdjustment: vi.fn().mockRejectedValue({
+        code: "bill.below_advances",
+        workingOrderId: "wo-4",
+        advances: "15.00",
+        excess: "4.00",
+      }),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          payments: [
+            paymentOf({ id: "plain" }),
+            paymentOf({ id: "a1", hasTicket: true, saleId: "sale-1" }),
+            paymentOf({ id: "a2", hasTicket: true, saleId: "sale-2" }),
+          ],
+        }),
+      ),
+    });
+    await previewComp(el, await openTable4(el));
+    await press(el, banner(el)!.querySelector<HTMLElement>("[data-refund-advance]")!);
+    const pay = el.shadowRoot!.querySelector("till-bill-pay-dialog")!.shadowRoot!;
+    expect(pay.querySelector("[data-refund-excess-guidance]")?.textContent).toContain("€4.00");
+    expect(
+      [...pay.querySelectorAll("[data-payment-refund]")].map((row) =>
+        row.getAttribute("data-payment-refund"),
+      ),
+    ).toEqual(["a1", "a2"]);
+  });
+
   it("shows a refusal that names no field above the action, and the action stays usable", async () => {
     const { el } = await mountApp({
       applyAdjustment: vi

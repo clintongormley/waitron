@@ -110,8 +110,8 @@ export function errorText(
           data-refund-advance
           @click=${(event: Event) =>
             event.currentTarget!.dispatchEvent(
-              new CustomEvent("refund-advance", {
-                detail: error.belowAdvances,
+              new CustomEvent("refund-excess", {
+                detail: { ...error.belowAdvances, advance: true },
                 bubbles: true,
                 composed: true,
               }),

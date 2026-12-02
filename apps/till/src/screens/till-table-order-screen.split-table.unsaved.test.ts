@@ -1,3 +1,4 @@
+import { errorText } from "../widgets/counter-error-message.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -869,6 +870,32 @@ describe("Split a table's panel reopened by a refusal", () => {
     expect(app.commands).toEqual([]);
     expect(panelOpen(screen)).toBe(true);
     expect(whole(screen).sort()).toEqual(["main", "other"]);
+  });
+
+  it("asks before taking an advance refund from the split panel to a different bill", async () => {
+    const { app, screen } = await mount();
+    await reopen(screen, {
+      selection: { wholeBillIds: ["other"], loose: [] },
+      field: undefined,
+      message: errorText(
+        { belowAdvances: { billId: "other", advances: "15.00", excess: "4.00" } },
+        [],
+        [],
+        undefined,
+        false,
+        "panel",
+      ),
+    });
+    q(screen, "[data-refund-advance]")!.click();
+    await settled(screen);
+    expect((await question(app)).open).toBe(true);
+    await answer(app, "discard");
+    await expect
+      .poll(() => app.commands.at(-1))
+      .toEqual({
+        type: "refund-excess",
+        detail: { billId: "other", advances: "15.00", excess: "4.00", advance: true },
+      });
   });
 
   describe("Refund for a bill not on screen", () => {

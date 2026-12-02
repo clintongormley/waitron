@@ -1,4 +1,5 @@
 import { sentMenuDishes, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
+import type { RefundExcessDetail } from "../state/counter-error.js";
 import {
   billDiscountsViews,
   discountFoot,
@@ -3217,20 +3218,25 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  /** A device that cannot take payment shows, without Pay, the amount Pay would show. */
   #billAmount(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
-    if (this.canSettle || !this.#chargeable() || overpaidOf(this.#balanceShown()) !== null)
-      return nothing;
-    const pay = this.#payAmount(draft);
-    return html`<div class="total-row" data-order-summary>
-      <span class="label">${t("bill_pay.quiet_amount")}</span>
+    const balance = this.#balanceShown();
+    const overpaid = overpaidOf(balance) !== null;
+    if (!overpaid && (this.canSettle || !this.#chargeable())) return nothing;
+    const pay = overpaid ? balance!.total : this.#payAmount(draft);
+    return html`<div class="total-row" data-order-summary ?data-overpaid-total=${overpaid}>
+      <span class="label">${t(overpaid ? "label.total" : "bill_pay.quiet_amount")}</span>
       <span class="amount" data-order-amount>${pay === null ? nothing : this.#money(pay)}</span>
     </div>`;
   }
 
   #stillToPay(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
     const estimate = this.#payEstimate(draft);
-    if (this.party === null || !stillToPayShows(this.bills, this.orderId, estimate)) return nothing;
+    if (
+      this.party === null ||
+      (overpaidOf(this.#balanceShown()) === null &&
+        !stillToPayShows(this.bills, this.orderId, estimate))
+    )
+      return nothing;
     const owed = this.#tableOwes(draft);
     return html`<div class="total-row" data-order-summary data-party-outstanding-row>
       <span class="label">${t("table.still_to_pay")}</span>
@@ -6199,7 +6205,7 @@ export class TillTableOrderScreen extends LitElement {
               class="form-message"
               role="alert"
               data-split-refusal
-              @refund-excess=${(event: CustomEvent<{ billId?: string; bill?: string }>) =>
+              @refund-excess=${(event: CustomEvent<RefundExcessDetail>) =>
                 this.#refundFromSplit(event)}
             >
               ${message}
@@ -6267,10 +6273,10 @@ export class TillTableOrderScreen extends LitElement {
     </div>`;
   }
 
-  /** Refund for another bill leaves the panel, so it asks first, as any bill switch does. */
-  #refundFromSplit(event: CustomEvent<{ billId?: string; bill?: string }>): void {
-    const { billId, bill } = event.detail;
-    if (billId === undefined || billId === this.orderId) return;
+  /** Refunds that leave the panel use the same leave confirmation as a bill switch. */
+  #refundFromSplit(event: CustomEvent<RefundExcessDetail>): void {
+    const { billId, bill, advance } = event.detail;
+    if (billId === undefined || (billId === this.orderId && !advance)) return;
     event.stopPropagation();
     if (!this.#actionControlCurrent(event)) return;
     const sources = this.#splitSources();

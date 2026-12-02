@@ -1,6 +1,8 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
+import type { RefundChoice } from "../state/table-pay-quote.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { PAYMENT_STATES, moneyPlus, refundOffered, refundableOf } from "../state/bill-payment.js";
@@ -10,7 +12,7 @@ import { outsideCardSummary } from "./outside-card.js";
 export interface PaymentsListHost {
   readonly balance: BillBalance | null;
   readonly busy: boolean;
-  readonly advanceRefundOnly?: boolean;
+  readonly refundChoice?: RefundChoice;
   /** The sheet shows a card at the reader itself, so its row does not say where it waits. */
   readonly pendingShown: boolean;
   emit(type: string, detail: unknown): void;
@@ -40,15 +42,34 @@ function advanceTicket(ticket: AdvanceTicket): string {
 /** The bill's payments, oldest first, each with a Refund while it has money to give back. */
 export function paymentsList(host: PaymentsListHost): TemplateResult | typeof nothing {
   const balance = host.balance;
-  if (balance === null || balance.payments.length === 0) return nothing;
+  if (balance === null) return nothing;
+  const advance = typeof host.refundChoice === "object" ? host.refundChoice.advanceAmount : null;
+  if (advance === null && balance.payments.length === 0) return nothing;
+  const issuedExcess = host.refundChoice === "excess" && balance.dayClosed;
   const canRefund = (payment: BillPaymentView) =>
-    (!host.advanceRefundOnly || payment.hasTicket === true) &&
-    refundOffered(payment, balance.status, balance.dayClosed);
-  const choosingRefund =
-    overpaidOf(balance) !== null && balance.payments.filter(canRefund).length > 1;
+    (advance === null || payment.hasTicket === true) &&
+    (!issuedExcess || !payment.hasTicket) &&
+    refundOffered(payment, balance.status);
+  const offers = balance.payments.filter(canRefund).length;
+  const choosingRefund = (advance !== null || overpaidOf(balance) !== null) && offers > 1;
+  const guidance =
+    advance === null
+      ? t("bill_pay.choose_refund_payment")
+      : fill(t("bill_pay.choose_advance_refund"), { amount: money(advance) });
+  const advanceRefusal =
+    advance === null || offers !== 0
+      ? null
+      : codeMessage(
+          balance.payments.some((payment) =>
+            payment.refunds.some((refund) => refund.state === "pending"),
+          )
+            ? "bill.refund_in_progress"
+            : "tender.refund_unavailable",
+        );
   return html`<section class="payments" data-pay-payments aria-labelledby="payments-heading">
     <h3 id="payments-heading">${t("bill_pay.payments")}</h3>
-    ${choosingRefund ? html`<p class="muted" data-refund-excess-guidance>${t("bill_pay.choose_refund_payment")}</p>` : nothing}
+    ${choosingRefund ? html`<p class="muted" data-refund-excess-guidance>${guidance}</p>` : nothing}
+    ${advanceRefusal === null ? nothing : html`<p role="status">${advanceRefusal}</p>`}
     <ol>
       ${balance.payments.map((payment, index) =>
         paymentRow(host, payment, index + 1, canRefund(payment), choosingRefund),

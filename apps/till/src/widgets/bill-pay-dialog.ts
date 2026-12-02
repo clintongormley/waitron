@@ -78,7 +78,7 @@ import type { PayNotice } from "./pay-equipment.js";
 import { trackDialog } from "./track-dialog.js";
 import { nextShareLabel } from "./next-share-label.js";
 import { SplitOpening, splitEquallyScreen } from "./split-equally-pay.js";
-import { paymentsList } from "./bill-payments-list.js";
+import { paymentsList, type PaymentsListHost } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
 import { sharePaidScreen, sharePaidStyles, type PaidContinuation } from "./share-paid.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -238,7 +238,7 @@ export class TillBillPayDialog extends LitElement {
 
   /** The bill's total, received, reserved and outstanding; null while it is being read. */
   @property({ attribute: false }) balance: BillBalance | null = null;
-  @property({ type: Boolean }) advanceRefundOnly = false;
+  @property({ attribute: false }) refundChoice?: PaymentsListHost["refundChoice"];
   /** The box offers this till "Check the time": a clock refusal points at it. */
   @property({ attribute: false }) checkTimeOffered = false;
   /** The bill's dishes. */
@@ -1703,7 +1703,7 @@ export class TillBillPayDialog extends LitElement {
     return paymentsList({
       balance: this.balance,
       busy: this.busy,
-      advanceRefundOnly: this.advanceRefundOnly,
+      refundChoice: this.refundChoice,
       pendingShown: this.handheld && this.taken?.pending !== undefined,
       emit: (type, detail) => this.#emit(type, detail),
     });

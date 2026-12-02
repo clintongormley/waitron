@@ -238,6 +238,19 @@ describe("dashboard-sales-screen", () => {
     expect(root.querySelector('[data-test="tender-total"]')?.textContent).toBe("€176.00");
   });
 
+  it("names the tender methods in Spanish on Sales", async () => {
+    setLocale("es-ES");
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api: stubApi() });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.querySelector('[data-test="tender-row-device-1-cash"]')?.textContent).toContain(
+      "Efectivo",
+    );
+    expect(root.querySelector('[data-test="tender-row-device-1-card"]')?.textContent).toContain(
+      "Tarjeta",
+    );
+  });
+
   it("opens on Overview's business day when it differs from the UTC date", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-27T01:00:00Z"));
@@ -428,7 +441,7 @@ describe("dashboard-sales-screen", () => {
       );
     expect(cells("[data-test=tender-row-device-1-cash]")).toEqual([
       "Bar 1",
-      "cash",
+      "Cash",
       "€80.00",
       "€5.00",
     ]);

@@ -2431,15 +2431,15 @@ export const en = {
   "table.overpaid": "Paid {amount} more than this bill comes to",
   "table.overpaid_next": "It counts towards anything they order next.",
   "table.overpaid_day_closed":
-    "The day closed and its receipt was issued. Give the money back to finish the table.",
+    "The day closed and its receipt was issued. Refund the extra to finish the table.",
   "table.overpaid_day_closed_invoice":
-    "The day closed and its receipt {invoice} was issued. Give the money back to finish the table.",
+    "The day closed and its receipt {invoice} was issued. Refund the extra to finish the table.",
   "table.give_back": "Refund {amount}",
   "table.keep_as_tip": "Keep {amount} as tip",
   "table.finish_overpaid":
-    "{bill} was paid {amount} more than it comes to. Refund the extra, or keep it as a tip, on that bill before finishing the table",
+    "{bill} was paid {amount} more than it comes to. Refund it or keep it as a tip, then finish the table.",
   "table.finish_overpaid_give_back":
-    "{bill} was paid {amount} more than it comes to. Refund the extra on that bill before finishing the table",
+    "{bill} was paid {amount} more than it comes to. Refund it, then finish the table.",
   "table.go_to_bill": "Go to {bill}",
   "table.bill_overpaid": "{amount} over",
   "table.finish": "Finish table",
@@ -2465,6 +2465,7 @@ export const en = {
     "This bill has been paid {amount}. Leave at least one dish on it, or refund the money first.",
   "bill.edit_below_advances":
     "{advances} of this bill was paid with its own receipt, so the bill cannot come to less than that. First refund {excess} on that receipt.",
+  "bill_pay.choose_advance_refund": "Choose an advance receipt to refund {amount}.",
   "bill.received_exceeds_total_line_excess":
     "This change would leave this bill owing {amount} less than has already been paid on it. Change less, or refund {amount} first.",
   "bill.received_exceeds_total_send_excess":
@@ -5537,9 +5538,9 @@ export const es: Record<StringKey, string> = {
   "table.give_back": "Devolver {amount}",
   "table.keep_as_tip": "Dejar {amount} de propina",
   "table.finish_overpaid":
-    "En la {bill} se han pagado {amount} más de lo que suma. Devuelve lo que sobra, o déjalo de propina, en esa cuenta antes de cerrar la mesa",
+    "En la {bill} se han pagado {amount} de más. Devuélvelos o déjalos de propina y después cierra la mesa.",
   "table.finish_overpaid_give_back":
-    "En la {bill} se han pagado {amount} más de lo que suma. Devuelve lo que sobra en esa cuenta antes de cerrar la mesa",
+    "En la {bill} se han pagado {amount} de más. Devuélvelos y después cierra la mesa.",
   "table.go_to_bill": "Ir a la {bill}",
   "table.bill_overpaid": "{amount} de más",
   "table.finish": "Cerrar mesa",
@@ -5565,6 +5566,7 @@ export const es: Record<StringKey, string> = {
     "Esta cuenta tiene {amount} pagados. Deja al menos un plato o devuelve antes el dinero.",
   "bill.edit_below_advances":
     "{advances} de esta cuenta se pagaron con su propio ticket, así que la cuenta no puede quedar por menos. Primero devuelve {excess} en ese ticket.",
+  "bill_pay.choose_advance_refund": "Elige un ticket de anticipo para devolver {amount}.",
   "bill.received_exceeds_total_line_excess":
     "Con este cambio, la cuenta quedaría {amount} por debajo de lo que ya se ha pagado en ella. Cambia menos o devuelve antes {amount}.",
   "bill.received_exceeds_total_send_excess":

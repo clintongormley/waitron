@@ -88,7 +88,7 @@ describe("bill money notices", () => {
     };
     const asked = overpaid({ balance: issued });
     expect(text(host.querySelector("[data-overpaid] p + p"))).toBe(
-      "The day closed and its receipt A/1043 was issued. Give the money back to finish the table.",
+      "The day closed and its receipt A/1043 was issued. Refund the extra to finish the table.",
     );
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
     host.querySelector<HTMLElement>("[data-give-back]")!.click();

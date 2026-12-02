@@ -13,6 +13,14 @@ export interface BelowAdvanceEditRefusal {
 /** A banner's string key, a refusal shown through its code's own message, a save refused because
  * someone took the draft over (naming them), or a change that failed after its order left the
  * screen, with a second message when something else failed since. */
+export interface RefundExcessDetail {
+  excess: string;
+  billId?: string;
+  bill?: string;
+  split?: true;
+  advance?: true;
+}
+
 export type CounterError =
   | StringKey
   | BelowAdvanceEditRefusal

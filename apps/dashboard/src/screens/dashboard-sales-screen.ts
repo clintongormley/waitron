@@ -866,7 +866,9 @@ export class SalesScreen extends LitElement {
                     data-test=${`tender-row-${origin.deviceId ?? origin.source}-${line.method}`}
                   >
                     <th scope="row">${sourceLabel(origin)}</th>
-                    <td>${line.method}</td>
+                    <td>
+                      ${line.method === "card" || line.method === "cash" ? t(`reports.${line.method}`) : line.method}
+                    </td>
                     <td class="num">${money(line.amount)}</td>
                     <td class="num">${money(line.tip)}</td>
                   </tr>`,

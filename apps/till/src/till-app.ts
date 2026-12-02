@@ -43,7 +43,7 @@ import type { BillEditExpected, BillEditState } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
 import { afterLeaving, type LeftBill } from "./state/foot-amounts.js";
 import { refusedSplitSide, selectedBills } from "./state/split-selection.js";
-import type { CounterError } from "./state/counter-error.js";
+import type { CounterError, RefundExcessDetail } from "./state/counter-error.js";
 import {
   belowAdvanceEditRefusal,
   billWriteError,
@@ -10900,7 +10900,7 @@ export class TillApp extends LitElement {
         .sumUpConnected=${this.sumUpConnected}
         .checkTimeOffered=${this.checkTimeOffered}
         .balance=${open.balance}
-        .advanceRefundOnly=${open.advanceRefundOnly === true}
+        .refundChoice=${open.refundChoice}
         .lines=${open.lines}
         .way=${open.way}
         .amount=${open.amount}
@@ -21358,10 +21358,9 @@ export class TillApp extends LitElement {
     await this.#openBillPaying(way, lines, amount);
   }
 
-  async #onRefundExcess(event: Event, advance = false): Promise<void> {
-    const { excess, billId, bill, split } = (
-      event as CustomEvent<{ excess: string; billId?: string; bill?: string; split?: true }>
-    ).detail;
+  async #onRefundExcess(event: Event): Promise<void> {
+    const { excess, billId, bill, split, advance } = (event as CustomEvent<RefundExcessDetail>)
+      .detail;
     if (advance && billId === this.#store.id && this.#activeTab() === "counter") {
       await this.#openRefund(
         excess,
@@ -21483,11 +21482,11 @@ export class TillApp extends LitElement {
     const offered = balance.payments.filter(
       (payment) =>
         (!advance || payment.hasTicket === true) &&
-        refundOffered(payment, balance.status, balance.dayClosed),
+        (!balance.dayClosed || !payment.hasTicket) &&
+        refundOffered(payment, balance.status),
     );
+    this.billPaying = { ...now, refundChoice: advance ? { advanceAmount: excess } : "excess" };
     if (offered.length === 1) this.#refundPayment(now, offered[0]!, advance ? null : excess);
-    else if (advance) this.billPaying = { ...now, advanceRefundOnly: true };
-    else this.billPaying = { ...now, refundExcess: true };
   }
 
   /** Persist the Counter basket before the payment window allocates its stored dishes. */
@@ -22873,7 +22872,7 @@ export class TillApp extends LitElement {
     this.#refundPayment(
       open,
       open.balance!.payments.find((row) => row.id === paymentId)!,
-      open.refundExcess ? overpaidOf(open.balance) : null,
+      open.refundChoice === "excess" ? overpaidOf(open.balance) : null,
     );
   }
 
@@ -24492,7 +24491,6 @@ export class TillApp extends LitElement {
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}
         @choose-bill-invoice=${(event: Event) => this.#onChooseBillInvoice(event)}
         @refund-excess=${(event: Event) => void this.#onRefundExcess(event)}
-        @refund-advance=${(event: Event) => void this.#onRefundExcess(event, true)}
         @keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onKeepAsTip(event.detail.overpaid)}
         @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#onDiningChange(event)}
