@@ -589,8 +589,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   The waiting screen gives way to the payment result.
   The Floor zone chooser opens selected Counter zones on tills and handhelds, and opens the
   device's kitchen boards. Counter shows the zone’s ready, sent and parked orders beside
-  **New order**. After paying at a Counter, press **Done** to return to that Counter's overview.
-  A handheld keeps the shared zone chooser and urgent cue on Counter.
+  **New order**. After paying at a Counter opened from the zone chooser, press **Done** to return
+  to its overview. A handheld keeps the shared zone chooser and urgent cue on Counter.
   Counter orders use the table ticket's dish rows and action bar.
   Demo bar seats have their own table zone and the dashboard offers floor plans for table zones.
   In a table zone set to pay first, **Pay and send** saves the round and sends it to the kitchen

@@ -1127,7 +1127,7 @@ async function sentWaitingOrder(
   tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
   await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
   await flush(el);
-  return { el, api, orderId: () => id };
+  return { el, api };
 }
 
 it("shows the full Counter zone name on the shared Back button at phone width", async () => {
@@ -1327,11 +1327,11 @@ it("paying Items on a sent Counter order lists Waiting again, with what is left 
 it.each(["waiting", "new"] as const)(
   "returns to the selected Counter after paying from %s",
   async (entry) => {
-    const zones = deviceZonesFixture(["bar-de-abajo", "terrace"], ["z1"], null);
+    const zones = deviceZonesFixture(["bar-de-abajo"], ["z1"], null);
     zones.zones[0]!.name = "Downstairs bar";
     zones.startingZoneId = "z1";
     let settled = false;
-    const { el, orderId } = await sentWaitingOrder(
+    const { el, api } = await sentWaitingOrder(
       () => (settled ? "whole" : "no"),
       {
         getDeviceZones: vi.fn().mockResolvedValue(zones),
@@ -1340,22 +1340,32 @@ it.each(["waiting", "new"] as const)(
           context: { ...offers.context, zoneId },
         })),
         previewBillPayment: vi.fn().mockResolvedValue(cash("35.00", "15.00")),
-        takeBillPayment: vi.fn(async () => {
+        takeBillPayment: vi.fn(async (id: string) => {
           settled = true;
           return takenOf(
             { applied: "35.00", tendered: "50.00", change: "15.00" },
-            { workingOrderId: orderId(), status: "settled", total: "35.00", outstanding: "0.00" },
+            {
+              workingOrderId: id,
+              status: "settled",
+              total: "35.00",
+              received: "35.00",
+              outstanding: "0.00",
+            },
             invoiceOf("35.00"),
           );
         }),
       },
       entry,
     );
+    if (entry === "waiting") expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
     await enterCash(el, "50");
     await press(el, "[data-pay-continue]");
     await press(el, "[data-pay-confirm]");
     const documents = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
     await expect.poll(documents).not.toBeNull();
+    expect(api.takeBillPayment).toHaveBeenCalledOnce();
+    if (entry === "waiting")
+      await expect.poll(() => waitingShown(el)).toEqual([[7, "settled", "35.00"]]);
     await userEvent.click(
       documents()!.shadowRoot!.querySelector<HTMLElement>("[data-settlement-done]")!,
     );
@@ -1367,36 +1377,6 @@ it.each(["waiting", "new"] as const)(
     expect(counter!.shadowRoot!.querySelector("till-counter-floor")?.zoneId).toBe("bar-de-abajo");
   },
 );
-
-it("paying the whole of a sent Counter order from its Pay window lists Waiting again, settled", async () => {
-  let paid: "no" | "whole" = "no";
-  const id = "placed-order";
-  const { el, api } = await sentWaitingOrder(() => paid, {
-    previewBillPayment: vi.fn().mockResolvedValue(cash("35.00", "15.00")),
-    takeBillPayment: vi.fn(async () => {
-      paid = "whole";
-      return takenOf(
-        { applied: "35.00", tendered: "50.00", change: "15.00" },
-        {
-          workingOrderId: id,
-          status: "settled",
-          total: "35.00",
-          received: "35.00",
-          outstanding: "0.00",
-        },
-        invoiceOf("35.00"),
-      );
-    }),
-  });
-  expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
-  await enterCash(el, "50");
-  await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
-  await flush(el, 8);
-
-  expect(api.takeBillPayment).toHaveBeenCalledOnce();
-  expect(waitingShown(el)).toEqual([[7, "settled", "35.00"]]);
-});
 
 it.each([
   ["sent to the kitchen first", true],
