@@ -1520,7 +1520,8 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
 - **A1801. One of each, round 3: how dates and times read** (owner, 2026-12-02). "Today 13:09",
   "Yesterday 23:59", "3 Nov 13:09" on every app; "Fired 12 min ago", "1 h 15 min ago" past an hour;
   24-hour clock always. Lane item;
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-3--how-dates-and-times-read-a1801).
+  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-3--how-dates-and-times-read-a1801),
+  [plan](superpowers/plans/2026-12-02-a1801-date-time.md).
 - **A1802. One of each, round 4: status badges** (owner, 2026-12-02). One badge, a soft tint with
   coloured text and no border, in five meanings; count badges unchanged. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-4--status-badges-a1802).

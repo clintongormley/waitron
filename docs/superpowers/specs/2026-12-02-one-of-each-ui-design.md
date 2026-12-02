@@ -381,6 +381,8 @@ Each question below is quoted as the owner saw it, then the answer the owner pic
   `drawer-close-history.ts`, `backup-audit.ts`, `apps/till/src/widgets/bill-payments-list.ts`,
   `department-transfers.ts`, `attendance-history.ts`, `till-refund-acknowledgment.ts`,
   `packages/media/src/dashboard/image-library.ts`.
+- Both clock-check screens show the full date and year, for example "2 Dec 2026 13:09". That
+  keeps both dates visible when the clock being checked would give a misleading "Today".
 - "How long ago": the till's copies of `Math.floor((now - since) / 60_000)` (`widgets/fired-ago.ts`,
   `station-queue.ts`, `counter-waiting.ts`, `pass-board.ts`, `sent-row.ts`, `state/floor-look.ts`,
   `state/floor-jobs.ts`, `state/table-signals.ts`, `state/release-reminder.ts`,
@@ -390,6 +392,7 @@ Each question below is quoted as the owner saw it, then the answer the owner pic
   `table.group_fired_ago`, `server.last_contact_minutes` are reworded in English and Spanish. A
   label the till shows where space is tight (a floor table's chip) is checked at 390px with the
   longer wording.
+- From 24 hours, ordinary ages keep the whole-day wording, for example "3 days ago".
 - A1795's measure-3 guard for this round refuses `toLocaleString`, `toLocaleDateString`,
   `toLocaleTimeString` and `Intl.DateTimeFormat` outside the date module, for moments shown to a
   person (the guard names what it misses).
