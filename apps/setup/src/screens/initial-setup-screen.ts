@@ -13,7 +13,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { FirstSetupSession } from "../first-setup-session.js";
-import { initialSetupStrings } from "./initial-setup-strings.js";
+import { initialSetupWords } from "./initial-setup-strings.js";
 
 @customElement("setup-initial-setup-screen")
 export class InitialSetupScreen extends LitElement {
@@ -44,7 +44,7 @@ export class InitialSetupScreen extends LitElement {
   @property({ attribute: false }) session!: FirstSetupSession;
   @property({ attribute: false }) contributions: readonly SetupContribution[] = [];
   @property({ attribute: false }) offerings: readonly { module: string; version: string }[] = [];
-  @property() locale: "en" | "es" = "en";
+  @property() locale = "en-GB";
   @state() private moduleScreens: HTMLElement[] = [];
   @state() private unavailable = true;
   @state() private proof?: "block-use" | "activation" | "node-key-reissue";
@@ -222,7 +222,7 @@ export class InitialSetupScreen extends LitElement {
     resolve?.(password);
   }
   override render() {
-    const t = initialSetupStrings[this.locale];
+    const t = initialSetupWords(this.locale);
     const canContinue =
       !this.unavailable &&
       !this.recovery &&
@@ -261,7 +261,7 @@ export class InitialSetupScreen extends LitElement {
                 data-test="owner-password"
                 name="setup-administrator-password"
                 type="password"
-                .passwordVisibility=${passwordVisibility(this.locale === "es" ? "es-ES" : "en-GB")}
+                .passwordVisibility=${passwordVisibility(this.locale === "es" ? "es-ES" : this.locale)}
                 autocomplete="current-password"
                 label=${t.password}
                 required

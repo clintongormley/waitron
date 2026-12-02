@@ -1,3 +1,4 @@
+import type { RenderPackInput } from "@waitron/recovery-pack";
 import { loadRecoveryPackFonts } from "./recovery-pdf.js";
 import { renderSetupRecoveryPack } from "./setup-recovery-pack.js";
 import { parseRecoveryDocument, type RecoveryDocument } from "./recovery-document.js";
@@ -26,7 +27,7 @@ function publicBytes(value: RecoveryDocument): Uint8Array<ArrayBuffer> {
 export function createRecoveryDelivery<T>(
   document: RecoveryDocument,
   made: { masterKey: string; masterKeyName: string },
-  locale: "en" | "es",
+  locale: RenderPackInput["locale"],
   confirmKept: (binding: RecoveryDeliveryBinding) => Promise<T>,
   timeZone: string,
 ) {

@@ -48,7 +48,7 @@ export interface SetupContribution {
     masterKey?: string;
   }): ModuleRecoveryEntry;
   createPromotion?(context: ModulePromotionContext): ModulePromotionEntry;
-  create(context: { locale: "en" | "es"; request: unknown; api: InitialSetupActions }): HTMLElement;
+  create(context: { locale: string; request: unknown; api: InitialSetupActions }): HTMLElement;
 }
 
 export interface RecoveryKeySelection {

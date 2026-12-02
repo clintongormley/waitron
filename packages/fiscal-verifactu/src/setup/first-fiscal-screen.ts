@@ -24,7 +24,7 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-file-input.js";
 import { fileInputCopy } from "../file-input-copy.js";
-import { fiscalSetupStrings, seriesPurposeLabel } from "./strings.js";
+import { fiscalSetupLocale, fiscalSetupStrings, seriesPurposeLabel } from "./strings.js";
 
 type Context = {
   status: string;
@@ -129,7 +129,7 @@ export class FirstFiscalScreen extends LitElement {
   ];
   @property({ attribute: false }) context!: Context;
   @property({ attribute: false }) api!: InitialSetupActions;
-  @property({ attribute: "lang" }) locale: "en" | "es" = "en";
+  @property({ attribute: "lang" }) locale = "en";
   @state() private draft: Draft = {
     serials: "",
     fingerprint: "",
@@ -339,14 +339,15 @@ export class FirstFiscalScreen extends LitElement {
     setTimeout(() => URL.revokeObjectURL(url), 0);
   }
   #file(test: "allocation-file" | "key-file", label: string, field: "allocationFile" | "keyFile") {
+    const locale = fiscalSetupLocale(this.locale) === "es" ? "es" : "en";
     return html`<wt-file-input
       accept="application/json,.json"
       name=${field === "allocationFile" ? "fiscal-public-allocation" : "custodian-public-key"}
       data-test=${test}
       required
       label=${label}
-      .locale=${this.locale}
-      .copy=${fileInputCopy[this.locale]}
+      .locale=${locale}
+      .copy=${fileInputCopy[locale]}
       .files=${this.draft[field] ? [this.draft[field]] : []}
       ?disabled=${this.busy}
       @wt-change=${(event: CustomEvent<{ files: File[] }>) => {
@@ -360,13 +361,14 @@ export class FirstFiscalScreen extends LitElement {
     ></wt-file-input>`;
   }
   override render() {
+    const locale = fiscalSetupLocale(this.locale);
     if (this.api?.preparation)
       return html`<vf-first-setup-hour
         .context=${this.context}
         .api=${this.api}
-        .locale=${this.locale}
+        .locale=${locale}
       ></vf-first-setup-hour>`;
-    const t = fiscalSetupStrings[this.locale];
+    const t = fiscalSetupStrings[locale === "es" ? "es" : "en"];
     const serialInvalid = this.serialAttempted && !this.#serials();
     const fingerprintInvalid =
       this.fingerprintAttempted && !/^[a-f0-9]{64}$/.test(this.draft.fingerprint);
@@ -451,7 +453,7 @@ export class FirstFiscalScreen extends LitElement {
                 <dd>${this.imported.allocation.installationIdentity}</dd>
                 <dt>${t.series}</dt>
                 <dd data-test="review-series">
-                  ${this.imported.allocation.series.map((series) => html`<div>${series.code} · ${seriesPurposeLabel(series.purpose, this.locale)}</div>`)}
+                  ${this.imported.allocation.series.map((series) => html`<div>${series.code} · ${seriesPurposeLabel(series.purpose, locale)}</div>`)}
                 </dd>
                 <dt>${t.software}</dt>
                 <dd>${this.request?.softwareId}</dd>
@@ -568,7 +570,7 @@ export const FISCAL_SETUP: SetupContribution = {
   },
   create({ locale, request, api }) {
     const element = document.createElement("vf-first-fiscal-screen");
-    element.locale = locale;
+    element.lang = locale;
     element.context = request as Context;
     element.api = api;
     return element;

@@ -86,6 +86,34 @@ it("claims the frozen Live identity before certificate/readiness and mounts its 
   expect(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)).not.toContain(venue.admin.password);
 });
 
+it("keeps the mounted fiscal setup in the language selected in the wizard", async () => {
+  const { app } = await mount();
+  const previous = currentLocale();
+  try {
+    await liveVenue(app);
+    await screen(app, "cert");
+    emit(app, "setup-patch", {
+      patch: { aeatCert: { pfxBase64: "public-test-cert", passphrase: "pw" } },
+    });
+    setLocale("ca-ES");
+    emit(app, "setup-goto", { screen: "review" });
+    const allocation = await screen(app, "first-setup");
+    const fiscal = allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")!;
+    const fiscalHeading = () =>
+      fiscal.shadowRoot?.querySelector("vf-first-setup-hour")?.shadowRoot?.querySelector("h2")
+        ?.textContent;
+    await expect.poll(fiscalHeading).toBe("Comprova aquest local");
+    expect(allocation.shadowRoot!.querySelector("h1")?.textContent).toBe("Configuració fiscal");
+
+    setLocale("ca-ES-valencia");
+    await expect.poll(fiscalHeading).toBe("Comprova este local");
+    expect(fiscal.lang).toBe("ca-ES-valencia");
+    expect(allocation.shadowRoot!.querySelector("vf-first-fiscal-screen")).toBe(fiscal);
+  } finally {
+    setLocale(previous);
+  }
+});
+
 it.each([
   ["en", "English"],
   ["ca-ES-valencia", "Valencian"],

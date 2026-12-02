@@ -9,7 +9,21 @@ import {
   initialOwnerValencia,
   initialOwnerWords,
 } from "../apps/setup/src/screens/initial-owner-strings.js";
+import {
+  initialSetupCa,
+  initialSetupStrings,
+  initialSetupValencia,
+} from "../apps/setup/src/screens/initial-setup-strings.js";
 import { en as tillEnglish, es as tillSpanish } from "../apps/till/src/i18n/strings.js";
+import {
+  firstHourStrings,
+  firstHourValencia,
+} from "../packages/fiscal-verifactu/src/setup/first-hour.js";
+import {
+  seriesPurposes,
+  seriesPurposeCa,
+  fiscalSetupStrings,
+} from "../packages/fiscal-verifactu/src/setup/strings.js";
 import { PACK_WORDS } from "../packages/recovery-pack/src/i18n/pack-words.js";
 
 type Strings = Readonly<Record<string, string>>;
@@ -27,6 +41,23 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     english: initialOwnerStrings.en,
     base: initialOwnerWords("ca-ES"),
     overrides: initialOwnerValencia,
+  },
+  {
+    name: "Catalan and Valencian fiscal setup prompts",
+    english: initialSetupStrings.en,
+    base: initialSetupCa,
+    overrides: initialSetupValencia,
+  },
+  {
+    name: "Catalan and Valencian fiscal clock and recovery-pack steps",
+    english: firstHourStrings.en,
+    base: firstHourStrings["ca-ES"],
+    overrides: firstHourValencia,
+  },
+  {
+    name: "Catalan and Valencian fiscal series labels",
+    english: Object.fromEntries(seriesPurposes.map((key) => [key, fiscalSetupStrings.en[key]])),
+    base: seriesPurposeCa,
   },
   {
     name: "Catalan recovery pack",

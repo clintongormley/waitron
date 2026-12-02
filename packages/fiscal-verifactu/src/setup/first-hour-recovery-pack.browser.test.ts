@@ -3,12 +3,14 @@ import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement } from "lit";
 import { applyTokens } from "@waitron/ui";
+import { PDFDocument } from "pdf-lib";
 import type {
   InitialSetupActions,
   InitialSetupNodeKey,
 } from "@waitron/module/src/setup-contract.js";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { FISCAL_SETUP } from "./first-fiscal-screen.js";
+import type { FiscalSetupLocale } from "./strings.js";
 
 const KEY = "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5";
 const hosts: HTMLElement[] = [];
@@ -80,7 +82,7 @@ const staged = (masterKey = KEY): InitialSetupNodeKey => ({
 const NEW_KEY = "2SZ5 ZYJ9 UN95 RXKV NF7B N8VU GYU4";
 
 async function mount(
-  locale: "en" | "es" = "en",
+  locale: FiscalSetupLocale = "en",
   stage: () => Promise<InitialSetupNodeKey> = async () => staged(),
 ) {
   const kept: unknown[] = [];
@@ -182,6 +184,23 @@ it("a Live setup ends with the Recovery pack step: after the password, the key b
     new Uint8Array(await (await fetch(downloads[0]!.href)).arrayBuffer()),
   );
   expect(file.masterKey).toBe(KEY);
+});
+
+it.each([
+  ["ca-ES", "Imprimeix"],
+  ["ca-ES-valencia", "Imprimix"],
+] as const)("draws the recovery step and its downloaded pack in %s", async (locale, print) => {
+  const { downloads } = captureHandovers();
+  const { el } = await mount(locale);
+  expect(text(el, "selected-hour")).toContain("FF-0CSQW — Factures completes");
+  expect(text(el, "pack-heading")).toBe("Paquet de recuperació");
+  await showKey(el);
+  expect(text(el, "print")).toBe(print);
+  await userEvent.click(control(el, "download")!);
+  expect(downloads).toHaveLength(1);
+  const bytes = new Uint8Array(await (await fetch(downloads[0]!.href)).arrayBuffer());
+  expect((await PDFDocument.load(bytes)).getTitle()).toBe("Paquet de recuperació de Waitron");
+  expect((await readRecoveryPackPdf(bytes)).masterKey).toBe(KEY);
 });
 
 it.each(["download", "print"])(

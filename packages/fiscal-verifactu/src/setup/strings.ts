@@ -1,11 +1,25 @@
 export const seriesPurposes = ["standard", "full", "corrective", "full_corrective"] as const;
 
-export function seriesPurposeLabel(
-  purpose: string,
-  locale: keyof typeof fiscalSetupStrings,
-): string {
+export type FiscalSetupLocale = "en" | "es" | "ca-ES" | "ca-ES-valencia";
+
+export function fiscalSetupLocale(locale: string): FiscalSetupLocale {
+  if (locale === "ca-ES" || locale === "ca-ES-valencia") return locale;
+  return locale.startsWith("es") ? "es" : "en";
+}
+
+export const seriesPurposeCa: Record<(typeof seriesPurposes)[number], string> = {
+  standard: "Factures simplificades (tiquets)",
+  full: "Factures completes",
+  corrective: "Tiquets rectificatius",
+  full_corrective: "Factures rectificatives",
+};
+
+export function seriesPurposeLabel(purpose: string, locale: FiscalSetupLocale): string {
   const known = seriesPurposes.find((item) => item === purpose);
-  return known === undefined ? purpose : fiscalSetupStrings[locale][known];
+  if (known === undefined) return purpose;
+  return locale === "en" || locale === "es"
+    ? fiscalSetupStrings[locale][known]
+    : seriesPurposeCa[known];
 }
 
 export const fiscalSetupStrings = {
