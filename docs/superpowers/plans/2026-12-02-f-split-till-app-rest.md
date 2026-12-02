@@ -1,5 +1,7 @@
 # Split the remaining large till files (Lane F)
 
+The Station Queue styles and receipt preview moves from this plan have landed. Use the [follow-on plan](2026-12-02-f-split-till-app-core.md) for the next four moves. The watcher’s 2 December 2026 clearance groups them into two pull requests.
+
 Split the till by screen, one move per pull request, and keep the existing tests and assertions unchanged.
 Trial #4261 moved 95 app lines in about 81 minutes. Cut and paste whole blocks so reviewers can compare the old and new text directly.
 
