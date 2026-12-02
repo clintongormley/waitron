@@ -89,9 +89,10 @@ no está disponible, pulsa **Configurar servidor de correo**. Si la página ofre
 
 Tu servidor de correo guardado envía las invitaciones, los enlaces para restablecer contraseñas y
 los códigos de cambio de correo. Si dejas el servidor en blanco y activas el correo de Cloud de
-prueba, Cloud envía esos mensajes. En Demostración fuera de desarrollo, activa el correo de Cloud
-para enviar al buzón real del destinatario. Si no lo activas, abre la **Bandeja de correo** de
-Demostración.
+prueba, Cloud envía esos mensajes. Consulta **Sistema → Correo** para ver si Cloud envía tus
+invitaciones y enlaces para restablecer contraseñas. En Demostración fuera de desarrollo, activa
+el correo de Cloud para enviar al buzón real del destinatario. Si no lo activas, abre la **Bandeja
+de correo** de Demostración.
 
 En un servidor configurado para enviar registros fiscales de prueba, los encargados con correo
 electrónico pueden recibir recordatorios de caducidad del certificado a través de Cloud de prueba

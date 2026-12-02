@@ -2509,7 +2509,7 @@ async function bootServer(
             (await cloudConnection.emailRelayEnabled().catch(() => false))),
       }),
   };
-  const boxNoticeRelayAllowed = async (tx: Transaction) =>
+  const cloudRelayWithoutSmtp = async (tx: Transaction) =>
     (await cloudConnection?.emailRelayEnabled()) === true && !(await hasSavedSmtp(tx));
   const assertAccountMailPrimary = async () => {
     if (holders.singletonRole.current !== "primary") throw new AppError("node.read_only", {});
@@ -3327,7 +3327,12 @@ async function bootServer(
     app,
     {
       db,
-      resolveMode: async () => (await resolveAccountEmail()).mode,
+      resolveMode: async () => {
+        // Demo and development still need access to previously captured messages.
+        if (!captureAccountEmail && (await cloudRelayWithoutSmtp(db).catch(() => false)))
+          return "cloud";
+        return (await resolveAccountEmail()).mode;
+      },
       mailpit: createMailpitClient("http://127.0.0.1:8025"),
     },
     log,
@@ -3845,7 +3850,7 @@ async function bootServer(
         captureOnly,
         venueLanguage: venueLocale === "es-ES" ? "es" : "en",
       }),
-    cloudRelayEnabled: async () => !captureAccountEmail && boxNoticeRelayAllowed(db),
+    cloudRelayEnabled: async () => !captureAccountEmail && cloudRelayWithoutSmtp(db),
     paidCloudRelayEnabled: () => paidMail.paidRelayAllowed(db),
     send: createTextEmailSender(),
     isPrimary: () => holders.singletonRole.current === "primary",

@@ -7,7 +7,7 @@ import type { Logger } from "./logger.js";
 import type { MailpitClient } from "./mailpit-client.js";
 import "./errors.js";
 
-export type EmailDeliveryMode = "local_capture" | "smtp" | "unconfigured";
+export type EmailDeliveryMode = "local_capture" | "smtp" | "cloud" | "unconfigured";
 
 export interface EmailInboxApiDeps {
   db: Database;

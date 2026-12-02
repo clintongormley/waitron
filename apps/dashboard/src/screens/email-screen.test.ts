@@ -64,6 +64,12 @@ describe("email-screen", () => {
     setLocale("es");
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe("Correo"));
   });
+  it("shows when Waitron Cloud sends account email", async () => {
+    const { el } = await mount({ mode: "cloud", count: 0, messages: [] });
+    expect(q(el, "[data-test=cloud]")?.textContent?.trim()).toBe(
+      "Waitron Cloud sends invitations and password-reset links.",
+    );
+  });
   it("shows managers the delivery mode without captured headers, snippets, links or a misleading empty inbox", async () => {
     const client = api();
     const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {

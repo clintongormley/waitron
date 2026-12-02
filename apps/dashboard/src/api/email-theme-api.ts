@@ -23,7 +23,7 @@ export interface TestEmail extends Omit<TestEmailSummary, "snippet" | "createdAt
 }
 
 export interface EmailInbox {
-  mode: "local_capture" | "smtp" | "unconfigured";
+  mode: "local_capture" | "smtp" | "cloud" | "unconfigured";
   count: number;
   messages: TestEmailSummary[];
 }
