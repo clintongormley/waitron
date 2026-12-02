@@ -210,8 +210,6 @@ export const en = {
   "problem_report.refused": "Could not send the report. Download it to keep a copy.",
   "problem_report.description_refused":
     "Could not send the report. Clear the description to try sending just the diagnostics, or download a copy.",
-  "time.today_at": "Today {time}",
-  "time.yesterday_at": "Yesterday {time}",
   "zone_repair.sign_in": "Sign in as a manager",
   "zone_repair.sign_in_explanation":
     "To confirm the time zone, sign in with an account that can configure the venue. This signs you out and opens sign-in.",
@@ -1277,8 +1275,10 @@ export const en = {
   "printers.preview_previous": "Previous print job",
   "printers.preview_next": "Next print job",
   "printers.preview_loading": "Loading printout…",
+  "printers.preview_queued_at": "Queued · {time}",
+  "printers.preview_delivered_at": "Delivered · {time}",
   "printers.preview_reprint_refused":
-    "The reprint for the job queued at {time} could not be sent. {reason}",
+    "Could not send the reprint for the original job ({time}). {reason}",
   "printers.preview_invoice_paper": "Invoice paper",
   "printers.preview_invoice_page": "Invoice page {page}",
   "printers.reprint_destination_unavailable":
@@ -5421,8 +5421,6 @@ export const es: Record<StringKey, string> = {
   "problem_report.refused": "No se ha podido enviar el informe. Descárgalo para guardar una copia.",
   "problem_report.description_refused":
     "No se ha podido enviar el informe. Borra la descripción para intentar enviar solo los datos de diagnóstico o descarga una copia.",
-  "time.today_at": "Hoy {time}",
-  "time.yesterday_at": "Ayer {time}",
   "zone_repair.sign_in": "Iniciar sesión como responsable",
   "zone_repair.sign_in_explanation":
     "Para confirmar la zona horaria, inicia sesión con una cuenta que pueda configurar el local. Esto cierra tu sesión y abre el inicio de sesión.",
@@ -6516,8 +6514,10 @@ export const es: Record<StringKey, string> = {
   "printers.preview_previous": "Trabajo anterior",
   "printers.preview_next": "Trabajo siguiente",
   "printers.preview_loading": "Cargando impresión…",
+  "printers.preview_queued_at": "En cola · {time}",
+  "printers.preview_delivered_at": "Entregado · {time}",
   "printers.preview_reprint_refused":
-    "No se pudo enviar la reimpresión del trabajo en cola desde {time}. {reason}",
+    "No se pudo enviar la reimpresión del trabajo original ({time}). {reason}",
   "printers.preview_invoice_paper": "Papel de la factura",
   "printers.preview_invoice_page": "Página {page} de la factura",
   "printers.reprint_destination_unavailable":

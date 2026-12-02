@@ -104,7 +104,8 @@ conexión puede aparecer junto al último error de impresión comunicado.
 
 Si la impresora tarda varios segundos en empezar a imprimir por Bluetooth, apágala y vuelve a encenderla.
 
-Elige **Ver impresión** para consultar el trabajo y su estado. Usa las flechas de abajo o las
+Elige **Ver impresión** para consultar el trabajo y su estado. Comprueba la hora debajo del
+nombre de la impresora para confirmar que abriste la impresión correcta. Usa las flechas de abajo o las
 teclas de flecha izquierda y derecha para recorrer las impresiones de esa página de la cola. En una
 pantalla pequeña, desplázate de lado para ver una página ancha. Elige **Reimprimir** desde la
 vista previa o la cola cuando esté disponible.

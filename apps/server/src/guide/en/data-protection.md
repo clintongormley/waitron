@@ -489,7 +489,8 @@ your decision, made with your adviser. This page gives you the questions, not th
 To answer those questions you need facts: what was exposed, whose it was, and since when. This is
 what the dashboard can show you.
 
-- **Devices** shows each device's **Last seen**, the last time the box heard from it. A deleted
+- In **Devices**, copy the date and time in **Last seen** when you need to record the last time
+  the box heard from a device. Write out the date if the screen says **Today** or **Yesterday**. A deleted
   device leaves that list, which takes its **Last seen** off the screen, so note it before you
   delete the device.
 - No screen lists who signed in on which device. Each person's copy of their data does: an admin
@@ -524,9 +525,10 @@ for the last person who signed in on it, the list of dishes to make now with any
 them, and unfinished refunds with the reason typed for each. Deleting the device clears
 nothing on it. The till app deletes a person's unfinished refunds when that person signs out or the
 till locks itself, but keeps the other two. Refunds left when the till was closed, reloaded or
-refused by the box, as it is once deleted, stay on the device. Note its **Last seen** on
-**Devices**, then choose **Delete** in its row: it ends every staff sign-in on the device and stops
-it connecting. Waitron refuses Delete while a payment is in progress on it. Find who used it from
+refused by the box, as it is once deleted, stay on the device. [Record the date and time in
+**Last seen**](data-protection.md#breach-records) on **Devices**, then choose **Delete** in its row.
+That ends every staff sign-in on the device and stops it connecting. Waitron refuses Delete while
+a payment is in progress on it. Find who used it from
 the copies of each person's data. A deleted device can still ask to come back and appear under
 **Devices asking to join**. Never add a device you lost back to the venue.
 
