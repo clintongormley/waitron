@@ -10,6 +10,7 @@ export interface CorrectionSplitLine {
 export interface InvoiceCorrectionCashRequest {
   submissionId: string;
   amount: string;
+  tenderId?: string;
   override?: { personId: string; pin: string };
 }
 

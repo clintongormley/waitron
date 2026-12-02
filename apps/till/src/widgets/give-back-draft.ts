@@ -3,6 +3,7 @@ import type {
   CorrectiveDelivery,
   GiveBackLine,
   GiveBackPurpose,
+  GiveBackRequest,
   GiveBackView,
   GiveBackWay,
 } from "../api/give-back-types.js";
@@ -15,6 +16,7 @@ export type Draft = {
   amount: string;
   extraOn: boolean;
   way: string;
+  cashInstead: boolean;
   reasonId: string;
   note: string;
   /** Where staff chose to send the corrective full invoice; null for the way it goes anyway. */
@@ -34,6 +36,7 @@ export const blank = (): Draft => ({
   amount: "",
   extraOn: false,
   way: "",
+  cashInstead: false,
   reasonId: "",
   note: "",
   corrective: null,
@@ -47,6 +50,8 @@ export const AMOUNT_REFUSALS = new Set([
 ]);
 /** A payment this device's profile does not take is held, as the preview refuses it. */
 export const usable = (way: GiveBackWay) => way.reason === null && way.allowedHere;
+export const payoutAvailable = (way: GiveBackWay) =>
+  usable(way) || way.cashInstead?.available === true;
 export const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
 /** What ticking `line` starts the amount at: a cancel's money still owed, otherwise what is left. */
 export function startOf(line: GiveBackLine, count?: number): string {
@@ -81,7 +86,7 @@ export function refundLimit(
   if (purpose === "extra") {
     const amount = details
       ? view.ways
-          .filter(usable)
+          .filter(payoutAvailable)
           .reduce(
             (largest, payment) =>
               compareDecimal(decimal(payment.extraLeft), decimal(largest)) > 0
@@ -109,6 +114,7 @@ export function comparable(value: Draft) {
     amount: typedMoney(value.amount) ?? value.amount,
     extraOn: value.extraOn,
     way: value.way,
+    cashInstead: value.cashInstead,
     reasonId: value.reasonId,
     note: value.note.trim(),
     corrective: value.corrective,
@@ -133,4 +139,34 @@ export function tickDish(
   const change = { lineIds, portionCounts };
   if (amountTyped) return change;
   return { ...change, amount: lineIds.length === 0 ? "" : pickedTotal(lines, change) };
+}
+
+export function refundRequest(
+  purpose: GiveBackPurpose,
+  draft: Draft,
+  extra: string,
+  fill: GiveBackFill | null,
+  filledLines: readonly string[],
+): GiveBackRequest {
+  const fromCancel =
+    purpose === "dishes" &&
+    fill !== null &&
+    fill.cancellationIds.length > 0 &&
+    filledLines.length > 0 &&
+    draft.lineIds.length === filledLines.length &&
+    draft.lineIds.every((id) => filledLines.includes(id))
+      ? [...fill.cancellationIds]
+      : undefined;
+  return {
+    purpose,
+    ...(purpose === "dishes" ? { lineIds: [...draft.lineIds] } : {}),
+    ...(Object.keys(draft.portionCounts).length === 0
+      ? {}
+      : { portionCounts: { ...draft.portionCounts } }),
+    amount: typedMoney(draft.amount)!,
+    extra,
+    way: draft.way,
+    ...(draft.cashInstead && { cashInstead: true }),
+    ...(fromCancel === undefined ? {} : { fromCancel }),
+  };
 }

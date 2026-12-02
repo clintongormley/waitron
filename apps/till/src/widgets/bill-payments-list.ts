@@ -96,9 +96,11 @@ function paymentRow(
       ${payment.refunds.map(
         (refund) =>
           html`<p class="muted" data-payment-refunded>
-              ${t(REFUNDS[refund.state]).replace("{amount}", () =>
-                money(moneyPlus(refund.appliedAmount, refund.tipAmount)),
-              )}
+              ${t(
+                refund.state === "completed" && refund.method === "cash"
+                  ? "refund_payout.given"
+                  : REFUNDS[refund.state],
+              ).replace("{amount}", () => money(moneyPlus(refund.appliedAmount, refund.tipAmount)))}
             </p>
             ${
               refund.state === "completed"

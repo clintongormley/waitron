@@ -4938,10 +4938,11 @@ describe("till-app: a change refused on a bill that holds money", () => {
     expect(inDialog(el, "wt-form-actions")!.error).toBe(t("bill_pay.read_failed"));
   });
 
-  it("offers the bill's payments to choose from when more than one can give the excess back", async () => {
+  it("lets staff choose who gets the excess and fills only that amount", async () => {
     const two = balanceOf({
       received: "50.00",
-      outstanding: "70.00",
+      outstanding: "0.00",
+      overpaid: "20.00",
       payments: [paymentOf({ applied: "25.00" }), paymentOf({ id: "pay-2", applied: "25.00" })],
     });
     const { el, order } = await openHolding({
@@ -4961,6 +4962,11 @@ describe("till-app: a change refused on a bill that holds money", () => {
     expect(dialog(el)).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-bill-refund-dialog")).toBeNull();
     expect(inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
+    inDialog(el, '[data-payment-refund="pay-2"]')!.click();
+    await flush(el);
+    const refund = el.shadowRoot!.querySelector<TillBillRefundDialog>("till-bill-refund-dialog")!;
+    expect(refund.payment.id).toBe("pay-2");
+    expect(refund.shadowRoot!.querySelector("wt-input[name=amount]")?.value).toBe("20.00");
   });
 });
 
@@ -7975,7 +7981,11 @@ describe("till-app: giving back a bill payment", () => {
     await chooseRefundReason(el, reason);
   }
 
-  async function chooseRefundReason(el: TillApp, reason: string): Promise<void> {
+  async function chooseRefundReason(
+    el: TillApp,
+    reason: string,
+    beforeSubmit?: () => void,
+  ): Promise<void> {
     const combo = inRefund(
       el,
       'wt-combobox[name="reason"]',
@@ -7990,6 +8000,8 @@ describe("till-app: giving back a bill payment", () => {
         composed: true,
       }),
     );
+    await flush(el);
+    beforeSubmit?.();
     await flush(el);
     inRefund(el, "[data-refund-continue]")!.click();
     await flush(el);
@@ -8407,6 +8419,59 @@ describe("till-app: giving back a bill payment", () => {
     expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
       `${t("bill_refund.failed").replace("{amount}", money("50.00"))} The card provider cannot refund this yet. You can start a new refund later.`,
     );
+  });
+
+  it("asks for a fresh PIN before sending cash for a keyed card and shows the drawer refusal", async () => {
+    const refundBillPayment = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "drawer.no_printer", status: 409 })
+      .mockResolvedValueOnce(givenBack(keyedCard, refundOf({ method: "cash" })));
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([partly]),
+      getBillBalance: vi.fn().mockResolvedValue(holding(keyedCard)),
+      listRefundAuthorizers: vi.fn().mockResolvedValue(manager),
+      ...refundReasons(),
+      getTill: vi
+        .fn()
+        .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-cash"] }),
+      refundBillPayment,
+    });
+    await openTable(el);
+    await openDialog(el, "rest");
+    await press(el, '[data-payment-refund="pay-1"]');
+    await chooseRefundReason(el, "Charged twice", () => {
+      const cash = inRefund(el, 'input[name="refundPayout"][value="cash"]');
+      expect(cash).not.toBeNull();
+      cash!.click();
+    });
+    expect(approval(el)).not.toBeNull();
+    expect(inRefund(el, "[data-refund-terminal]")).toBeNull();
+    expect(refunds()).toEqual([]);
+    await pinPad(el, "1234");
+    expect(inRefund(el, "wt-form-actions")!.error).toBe(
+      "This till has no cash drawer assigned. Use a till with a cash drawer.",
+    );
+    expect(refunds()[0]).toEqual({
+      billId: "wo-4",
+      paymentId: "pay-1",
+      request: {
+        submissionId: expect.any(String),
+        appliedAmount: "50.00",
+        tipAmount: "0.00",
+        reason: "Charged twice",
+        cashInstead: true,
+        override: { personId: "m-1", pin: "1234" },
+      },
+    });
+
+    inRefund(el, "[data-refund-continue]")!.click();
+    await flush(el);
+    expect(refunds()).toHaveLength(1);
+    await pinPad(el, "1234");
+    expect(text(inDialog(el, "[data-pay-refunded]"))).toBe(
+      t("bill_refund.done_cash").replace("{amount}", money("50.00")),
+    );
+    expect(text(inDialog(el, "[data-payment-refunded]"))).toContain("Given back in cash");
   });
 
   it("gives back a hand-keyed card on its terminal first, then records it with one manager's PIN", async () => {

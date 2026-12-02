@@ -45,6 +45,7 @@ export interface GiveBackWay {
   extraLeft: string;
   pending: boolean;
   allowedHere: boolean;
+  cashInstead?: GiveBackAvailability;
   reason: GiveBackWaitReason | null;
 }
 
@@ -67,6 +68,7 @@ export interface GiveBackRequest {
   /** The extra given back beside dishes or goodwill; "0.00" for `extra`. */
   extra: string;
   way: string;
+  cashInstead?: true;
   /** The cancels the window was opened filled in with. */
   fromCancel?: string[];
   /** Where the corrective full invoice goes. */

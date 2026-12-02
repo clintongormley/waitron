@@ -384,7 +384,8 @@ export async function readFacts(
   {
     includeDishDetails = false,
     cashInstead = false,
-  }: { includeDishDetails?: boolean; cashInstead?: boolean } = {},
+    eitherPayout = false,
+  }: { includeDishDetails?: boolean; cashInstead?: boolean; eitherPayout?: boolean } = {},
 ): Promise<GiveBackFacts> {
   await refuseCreditCorrection(tx, saleId);
   const correctable = await readCorrectableNow(tx, deps.backend, cfg, reading, saleId, () => false);
@@ -428,7 +429,12 @@ export async function readFacts(
   // What this device can give back: a way it cannot use counts as held, with the preview's code.
   const usableHere = waysHere.map(({ way, here }) => ({
     ...way,
-    reason: cashInstead && way.cashInstead !== undefined ? way.cashInstead.reason : here,
+    reason:
+      cashInstead && way.cashInstead !== undefined
+        ? way.cashInstead.reason
+        : eitherPayout && way.cashInstead?.available
+          ? null
+          : here,
   }));
   const money = moneyAvailability(usableHere);
   const invoice = await correctionTargetLines(tx, saleId, includeDishDetails);
@@ -551,6 +557,10 @@ export async function readGiveBack(
   saleId: SaleId,
   device: DeviceBinding | null,
 ): Promise<GiveBackView> {
-  return (await readFacts(tx, deps, cfg, reading, saleId, device, { includeDishDetails: true }))
-    .view;
+  return (
+    await readFacts(tx, deps, cfg, reading, saleId, device, {
+      includeDishDetails: true,
+      eitherPayout: true,
+    })
+  ).view;
 }

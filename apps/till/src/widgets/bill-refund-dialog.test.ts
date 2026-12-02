@@ -120,6 +120,31 @@ function capture<T>(el: TillBillRefundDialog, type: string): T[] {
   return seen;
 }
 
+it("shows the amount going back in cash and asks for a refund PIN even within the excess", async () => {
+  const el = await mount({
+    payment: { ...cardWithTip, entry: "manual" },
+    takesCash: true,
+    suggested: "10.00",
+    pinFreeUpTo: "15.00",
+  });
+  const cash = root(el).querySelector<HTMLInputElement>('input[name="refundPayout"][value="cash"]');
+  expect(cash, "a cash-capable till offers cash on a card payment").not.toBeNull();
+  cash!.click();
+  await el.updateComplete;
+  expect(text(root(el).querySelector("[data-cash-payout-note]"))).toContain(
+    "€10.00 goes back in cash. The cash drawer opens. The day's report names it as cash given back for a card payment.",
+  );
+  expect(text(root(el).querySelector("[data-refund-next]"))).toBe(
+    "Enter a PIN with Refund payments permission",
+  );
+  await choose(el, "twice");
+  const asks = capture<RefundAsk>(el, "bill-refund-continue");
+  await click(el, "[data-refund-continue]");
+  expect(asks).toEqual([
+    { appliedAmount: "10.00", tipAmount: "0.00", reason: "Charged twice", cashInstead: true },
+  ]);
+});
+
 describe.each(["en", "es"] as const)("A803 refund wording (%s)", (locale) => {
   it("names the refund and its amount on the rendered controls", async () => {
     setLocale(locale);

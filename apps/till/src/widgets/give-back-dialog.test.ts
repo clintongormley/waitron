@@ -1018,6 +1018,66 @@ describe("How it goes back", () => {
     },
   );
 
+  it("opens a cash-only card payment and sends it with a refund PIN", async () => {
+    const api = withView({
+      ways: [
+        {
+          ...CARD,
+          allowedHere: false,
+          cashInstead: { available: true, reason: null },
+        },
+        { ...CARD, way: "card-2", last4: "1928" },
+      ],
+    });
+    api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
+      ...previewFor(request),
+      needs: ["sale.refund"],
+    }));
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "5");
+    await openRefundMethod(el);
+    expect(way(el, "card-1")!.disabled).toBe(false);
+    const cash = root(el).querySelector('input[name="refundPayout"][value="cash"]:checked');
+    expect(cash).not.toBeNull();
+    expect(cash!.getBoundingClientRect().bottom).toBeLessThan(
+      way(el, "card-2")!.getBoundingClientRect().top,
+    );
+    await vi.waitFor(() => expect(submit(el).disabled).toBe(false));
+    submit(el).click();
+    await vi.waitFor(() =>
+      expect(root(el).querySelector("till-supervisor-override-dialog")).not.toBeNull(),
+    );
+    expect(api.giveBack).not.toHaveBeenCalled();
+    root(el)
+      .querySelector("till-supervisor-override-dialog")!
+      .dispatchEvent(
+        new CustomEvent("override-confirm", {
+          detail: { personId: "boss", pin: "1234" },
+          bubbles: true,
+        }),
+      );
+    await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
+    const expected = {
+      purpose: "goodwill",
+      amount: "5.00",
+      extra: "0.00",
+      way: "card-1",
+      cashInstead: true,
+    };
+    expect(api.previewGiveBack.mock.lastCall![1]).toEqual(expected);
+    expect(api.giveBack.mock.lastCall![1]).toMatchObject({
+      request: expected,
+      override: { personId: "boss", pin: "1234" },
+    });
+    await vi.waitFor(() =>
+      expect(text(root(el).querySelector("[data-outcome]"))).toContain(
+        t("give_back.done_cash").replace("{amount}", "€5.00"),
+      ),
+    );
+  });
+
   it("offers each payment up to what it holds, and shows a held one unavailable with its line", async () => {
     const held = { code: "tender.refund_in_progress" };
     const { el } = await mount(
@@ -3397,6 +3457,50 @@ describe("opened filled in after a cancel (D9)", () => {
 });
 
 describe("a give-back still under way", () => {
+  it("sends an open correction's cash payout against the card after approval", async () => {
+    const api = withView({ underWay: UNDER_WAY });
+    api.getRefundableTenders.mockResolvedValue([
+      {
+        tenderId: "card-1",
+        method: "card",
+        last4: "4242",
+        appliedRemaining: "17.00",
+        tipRemaining: "0.00",
+        pendingRefundId: null,
+        manual: false,
+      },
+    ]);
+    api.giveInvoiceCorrectionCash.mockResolvedValue({
+      correction: { ...UNDER_WAY, moneyBack: "6.00", left: "0.00" },
+      refunds: [],
+      replayed: false,
+    });
+    const { el } = await mount(api);
+    el.corrections = new InvoiceCorrectionSession(SCOPE, api);
+    const under = underWay(el)!.shadowRoot!;
+    const cash = () => under.querySelector<HTMLElement>('[data-choice="cash-for-card"]');
+    await vi.waitFor(() => expect(cash()).not.toBeNull());
+    cash()!.click();
+    await vi.waitFor(() =>
+      expect(under.querySelector("till-supervisor-override-dialog")).not.toBeNull(),
+    );
+    expect(api.giveInvoiceCorrectionCash).not.toHaveBeenCalled();
+    under.querySelector("till-supervisor-override-dialog")!.dispatchEvent(
+      new CustomEvent("override-confirm", {
+        detail: { personId: "boss", pin: "1234" },
+        bubbles: true,
+      }),
+    );
+    await vi.waitFor(() =>
+      expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledWith("correction-1", {
+        submissionId: expect.any(String),
+        tenderId: "card-1",
+        amount: "4.00",
+        override: { personId: "boss", pin: "1234" },
+      }),
+    );
+  });
+
   it("restores the Refund backdrop when the under-way approval is cancelled", async () => {
     const api = withView({ underWay: UNDER_WAY });
     api.giveInvoiceCorrectionCash.mockRejectedValueOnce({

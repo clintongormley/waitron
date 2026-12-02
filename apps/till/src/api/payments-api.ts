@@ -335,6 +335,7 @@ export interface AllocationPreview {
 }
 
 export interface BillRefundView {
+  method?: "cash";
   refusalReason?: "provider_balance_unavailable";
   id: string;
   paymentId: string;
@@ -436,6 +437,7 @@ export interface BillRefundRequest {
   reason: string;
   override?: { personId: string; pin: string };
   manualConfirmed?: boolean;
+  cashInstead?: true;
 }
 
 export interface BillRefundResult {

@@ -35,6 +35,9 @@ export const giveBackStyles = css`
     color: var(--wt-color-danger);
     font-size: var(--wt-font-size-sm);
   }
+  .payout-method {
+    padding-inline-start: var(--wt-space-4);
+  }
   .body-step {
     display: flex;
     flex-direction: column;

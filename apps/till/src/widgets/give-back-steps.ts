@@ -38,6 +38,8 @@ import {
   type TenderRefundSession,
 } from "../state/tender-refund.js";
 
+import { cashPayoutRefusal } from "./refund-payout.js";
+
 export type Override = OverrideConfirmDetail;
 /** One send: the rights an approver must hold before it goes, the rights to ask for if the write
  * then wants an approver, and the payment the outcome names. A `check` is a Check again: with no
@@ -70,6 +72,7 @@ export async function readApprovers(
 /** Why a choice, a dish or a payment must wait, on a full invoice when `fullInvoice`. */
 export const waitReasonText = (reason: GiveBackWaitReason, fullInvoice = false): string =>
   recoveryText(reason) ??
+  cashPayoutRefusal(reason.code) ??
   giveBackReasonMessage(reason.code, currentLocale(), {
     ...reason.params,
     ...(fullInvoice && { fullInvoice }),
@@ -77,6 +80,7 @@ export const waitReasonText = (reason: GiveBackWaitReason, fullInvoice = false):
 /** A refusal's words, on a full invoice as Give money back words its waits when `fullInvoice`. */
 export const refusalWords = (refusal: ReturnType<typeof refusalOf>, fullInvoice: boolean): string =>
   recoveryText(refusal) ??
+  cashPayoutRefusal(refusal.code) ??
   (fullInvoice
     ? giveBackReasonMessage(refusal.code, currentLocale(), { ...refusal, fullInvoice })
     : codeMessage(refusal.code, currentLocale(), refusal));
@@ -119,6 +123,7 @@ export type Step =
   | {
       kind: "lost";
       way: string;
+      cashInstead?: true;
       needs: GiveBackRight[];
       /** What the server answered last, when it answered. */
       refusal: { code: string; params: Record<string, unknown> } | null;
@@ -560,7 +565,8 @@ export async function checkReceipt(
 /** The lost step for a press saved earlier, with what the server answered it last. */
 export const lostFor = (sent: GiveBackSent): Extract<Step, { kind: "lost" }> => ({
   kind: "lost",
-  way: sent.request.way,
+  way: sent.request.cashInstead ? "cash" : sent.request.way,
+  ...(sent.request.cashInstead && { cashInstead: true }),
   needs: sent.needs,
   refusal: sent.refusal,
   ids: sent.submissionIds,

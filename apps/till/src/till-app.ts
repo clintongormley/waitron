@@ -11840,11 +11840,13 @@ export class TillApp extends LitElement {
   #renderBillRefunding(): TemplateResult | typeof nothing {
     const open = this.billRefunding;
     if (open === null) return nothing;
+    const paying = this.#billPayingNow(open.payId);
     return html`<till-bill-refund-dialog
         .panelInset=${this.#payOrderPanePlacement(this.billPaying).start}
         .payment=${open.payment}
         .suggested=${open.suggested}
-        .pinFreeUpTo=${overpaidOf(this.#billPayingNow(open.payId)?.balance ?? null)}
+        .pinFreeUpTo=${paying?.printed ? null : overpaidOf(paying?.balance ?? null)}
+        .takesCash=${this.#takesCash()}
         .terminal=${open.terminal}
         .refusal=${open.refusal}
         .busy=${open.busy}
@@ -11862,6 +11864,7 @@ export class TillApp extends LitElement {
           ? nothing
           : html`<till-supervisor-override-dialog
               data-refund-approval
+              .reason=${open.asked?.cashInstead ? t("refund_payout.pin") : undefined}
               .authorizers=${this.refundApprovers}
               .error=${this.refundApproverError}
               @override-confirm=${(event: Event) => void this.#onRefundApproverConfirm(event)}
@@ -22877,7 +22880,7 @@ export class TillApp extends LitElement {
     this.#refundPayment(
       open,
       open.balance!.payments.find((row) => row.id === paymentId)!,
-      null,
+      overpaidOf(open.balance),
     );
   }
 
@@ -22966,14 +22969,16 @@ export class TillApp extends LitElement {
     // The dialog's events come only while it is open. A press while a request is out is dropped.
     const open = this.billRefunding!;
     if (open.busy) return;
-    if (open.payment.entry === "manual" && asked.manualConfirmed !== true) {
+    if (open.payment.entry === "manual" && !asked.cashInstead && asked.manualConfirmed !== true) {
       this.billRefunding = { ...open, asked, terminal: true, refusal: null };
       return;
     }
     const sending: BillRefunding = { ...open, asked, refusal: null, busy: true };
     this.billRefunding = sending;
-    const pinFree = givesBackOverpaid(this.#billPayingNow(open.payId)?.balance ?? null, asked);
-    if (asked.manualConfirmed === true && !pinFree) await this.#askRefundApprover(open.id);
+    const paying = this.#billPayingNow(open.payId);
+    const pinFree = !paying?.printed && givesBackOverpaid(paying?.balance ?? null, asked);
+    if (asked.cashInstead || (asked.manualConfirmed === true && !pinFree))
+      await this.#askRefundApprover(open.id);
     else await this.#sendRefund(sending);
   }
 
@@ -23092,7 +23097,7 @@ export class TillApp extends LitElement {
           ? { refusalReason: result.refund.refusalReason }
           : {}),
         amount: moneyPlus(result.refund.appliedAmount, result.refund.tipAmount),
-        method: open.payment.method,
+        method: result.refund.method ?? open.payment.method,
         terminal: open.asked!.manualConfirmed === true,
       },
     };

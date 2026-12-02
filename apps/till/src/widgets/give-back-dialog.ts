@@ -13,6 +13,7 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { trackDialog } from "./track-dialog.js";
+import { choiceStackStyles } from "./choice-styles.js";
 import { giveBackDialogStyles } from "./give-back-styles.js";
 import { helpAnchorStyles } from "./help-badge.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -31,7 +32,7 @@ import type {
   GiveBackWaitReason,
   GiveBackWay,
 } from "../api/give-back-types.js";
-import { choiceRow, focusFirstControl, wayLines } from "./give-back-lines.js";
+import { choiceRow, focusFirstControl } from "./give-back-lines.js";
 import {
   refundDetails,
   refundDetailsActions,
@@ -39,6 +40,7 @@ import {
   refundPanel,
   refundPanelHeadings,
   refundTip,
+  refundWays,
 } from "./give-back-form.js";
 import {
   AMOUNT_REFUSALS,
@@ -48,6 +50,8 @@ import {
   copyDraft,
   pickedTotal,
   refundLimit,
+  refundRequest,
+  payoutAvailable,
   positive,
   tickDish,
   usable,
@@ -114,7 +118,7 @@ export type GiveBackCloseDetail = { destination: "find-bill" };
 
 @customElement("till-give-back-dialog")
 export class TillGiveBackDialog extends LitElement {
-  static override styles = [baseStyles, giveBackDialogStyles, helpAnchorStyles];
+  static override styles = [baseStyles, giveBackDialogStyles, helpAnchorStyles, choiceStackStyles];
   @query("wt-dialog") private refundDialog?: WtDialog;
   @property({ attribute: false }) api!: GiveBackApi;
   @property({ attribute: false }) session!: GiveBackSession;
@@ -255,7 +259,11 @@ export class TillGiveBackDialog extends LitElement {
     );
   }
   #way(): GiveBackWay | undefined {
-    return this.view!.ways.find((way) => way.way === this.draft.way && usable(way));
+    return this.view!.ways.find(
+      (way) =>
+        way.way === this.draft.way &&
+        (this.draft.cashInstead ? way.cashInstead?.available : usable(way)),
+    );
   }
   #extraPaid(): string {
     return sumDecimals(this.view!.ways.map((way) => decimal(way.extraLeft)));
@@ -292,7 +300,7 @@ export class TillGiveBackDialog extends LitElement {
     });
   }
   #choose(purpose: GiveBackPurpose, filled: Partial<Draft> = {}): void {
-    const way = this.#offered(purpose).find(usable);
+    const way = this.#offered(purpose).find(payoutAvailable);
     this.purpose = purpose;
     this.choosingWay = false;
     this.pendingStatus = "";
@@ -302,6 +310,7 @@ export class TillGiveBackDialog extends LitElement {
     this.draft = {
       ...blank(),
       way: way?.way ?? "",
+      cashInstead: way !== undefined && !usable(way),
       amount: purpose === "extra" && way !== undefined ? way.extraLeft : "",
       ...filled,
     };
@@ -343,7 +352,7 @@ export class TillGiveBackDialog extends LitElement {
     });
   }
   #chooseWay(way: GiveBackWay): void {
-    const change: Partial<Draft> = { way: way.way };
+    const change: Partial<Draft> = { way: way.way, cashInstead: !usable(way) };
     if (this.purpose === "extra" && !this.amountTyped) change.amount = way.extraLeft;
     if (!positive(way.extraLeft)) change.extraOn = false;
     this.#set(change);
@@ -374,28 +383,7 @@ export class TillGiveBackDialog extends LitElement {
   }
   #request(): GiveBackRequest | null {
     if (this.purpose === null || !this.#chosen() || this.#errors().has("amount")) return null;
-    return {
-      purpose: this.purpose,
-      ...(this.purpose === "dishes" ? { lineIds: [...this.draft.lineIds] } : {}),
-      ...(Object.keys(this.draft.portionCounts).length === 0
-        ? {}
-        : { portionCounts: { ...this.draft.portionCounts } }),
-      amount: typedMoney(this.draft.amount)!,
-      extra: this.#extra(),
-      way: this.draft.way,
-      ...(this.#fromFill() ? { fromCancel: [...this.fill!.cancellationIds] } : {}),
-    };
-  }
-  #fromFill(): boolean {
-    const ticked = this.draft.lineIds;
-    return (
-      this.purpose === "dishes" &&
-      this.fill !== null &&
-      this.fill.cancellationIds.length > 0 &&
-      this.#filledLines.length > 0 &&
-      ticked.length === this.#filledLines.length &&
-      ticked.every((id) => this.#filledLines.includes(id))
-    );
+    return refundRequest(this.purpose, this.draft, this.#extra(), this.fill, this.#filledLines);
   }
   async #preview(): Promise<void> {
     const request = this.#request();
@@ -496,7 +484,7 @@ export class TillGiveBackDialog extends LitElement {
   #submitting(ask: GiveBackAsk, needs: GiveBackRight[]): Sending {
     return this.#pressing(
       (override) => this.session.submit(this.saleId, ask, override, needs),
-      ask.request.way,
+      ask.request.cashInstead ? "cash" : ask.request.way,
       needs,
     );
   }
@@ -785,12 +773,19 @@ export class TillGiveBackDialog extends LitElement {
               ? ""
               : t("form.fix_fields");
     return {
-      body: html`${wayLines(this.#offered(purpose), {
-        purpose,
-        chosen: this.draft.way,
-        onChoose: (way) => this.#chooseWay(way),
-        reasonText: this.#waitText,
-      })}
+      body: html`${refundWays(
+        this.#offered(purpose),
+        {
+          purpose,
+          chosen: this.draft.way,
+          onChoose: (way) => this.#chooseWay(way),
+          reasonText: this.#waitText,
+        },
+        this.draft.cashInstead,
+        total,
+        (cashInstead) => this.#set({ cashInstead }),
+        this.confirming || this.sending,
+      )}
       ${refundTip(purpose, this.#way(), this.draft.extraOn, (extraOn) => this.#set({ extraOn }))}
       ${correctiveLine(
         answer?.corrective,
@@ -967,7 +962,7 @@ export class TillGiveBackDialog extends LitElement {
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
-              .sheet=${{ heading: t("give_back.approval_title"), prompt: t("give_back.approval_prompt") }}
+              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(this.draft.cashInstead || this.#lost()?.cashInstead ? "refund_payout.pin" : "give_back.approval_prompt") }}
               .authorizers=${this.approvers}
               .error=${this.pinError}
               .coverUnderlay=${this.#coverRefund}
