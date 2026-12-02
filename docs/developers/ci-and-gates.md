@@ -3429,12 +3429,14 @@ If it repeatedly takes most of a shard's budget, check which cases account for t
 before splitting it. [Triggering shard](https://github.com/clintongormley/waitron/actions/runs/44240361296/job/134586881982),
 [passing shard](https://github.com/clintongormley/waitron/actions/runs/44241139118/job/134589297275).
 
-**2 December 2026, A1789.** The refresh takes per-file medians from 144 passing ordinary Server
-shards with coverage on. The longest checkout steps in the six runs were 10, 9, 9, 9, 10 and
-10 seconds, in the order linked below. The shard logs showed no download HTTP 5xx, and no
-relevant GitHub incident overlapped the runs. Use the same rebuild above with base
-`7301f35676bca1621e12d8052d0c0177d555b5b5` and attempt 1 of each linked run. Every retained
-weight had a fresh measurement. Vitest listed 1,672 files with the ordinary Server CI
+**2 December 2026, A1789.** The refresh uses six recent full `main` runs in which all 24
+ordinary Server shards passed with coverage on and the slowest checkout took at most 10
+seconds. The longest checkout steps were 10, 9, 9, 9, 10 and 10 seconds, in the order linked
+below. The shard logs showed no download HTTP 5xx, and no relevant GitHub incident overlapped
+the runs. Collect all 144 ordinary Server shard logs from attempt 1 of the linked runs
+(41 GitHub-hosted and 103 self-hosted) and run the rebuild above with base
+`7301f35676bca1621e12d8052d0c0177d555b5b5`. No row from the earlier table was kept without a
+fresh measurement. Vitest listed 1,672 files at that base with the ordinary Server CI
 exclusions. The number using the fallback dropped from 372 to 50.
 [28 Nov manual](https://github.com/clintongormley/waitron/actions/runs/46170332175/attempts/1),
 [28 Nov nightly](https://github.com/clintongormley/waitron/actions/runs/46097337535/attempts/1),
