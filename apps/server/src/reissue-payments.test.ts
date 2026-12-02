@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -247,9 +248,11 @@ it("prints a completed sale's cash payout on the full invoice made later", async
       element.kind === "text" ? [element.text.replace(/\s+/g, " ")] : [],
     ),
   );
-  expect(printed).toContain("Pagado · Tarjeta 9,00 €");
-  expect(printed).toContain("Devolución (Efectivo) -3,00 €");
-  expect(await printedText(invoiceSaleId)).toContain("Devolución (Efectivo)");
+  const labels = receiptLabelsFor(venue.cfg.locale);
+  const cashPayout = `${labels.refund} (${labels.cash})`;
+  expect(printed).toContain(`${labels.paid} · ${labels.card} 9,00 €`);
+  expect(printed).toContain(`${cashPayout} -3,00 €`);
+  expect(await printedText(invoiceSaleId)).toContain(cashPayout);
 });
 
 /** A card receipt for three beers, one given back to the card before the swap: the receipt, its

@@ -831,9 +831,9 @@ describe("layoutA4Invoice", () => {
       },
     ];
     const elements = lastPage(layoutA4Invoice(input));
-    named(elements, `Pagado · Tarjeta ${money("15.00")}`);
-    named(elements, `Devolución (Efectivo) ${money("-5.00")}`);
-    named(elements, `Devolución ${money("-1.00")}`);
+    named(elements, `${labels.paid} · ${labels.card} ${money("15.00")}`);
+    named(elements, `${labels.refund} (${labels.cash}) ${money("-5.00")}`);
+    named(elements, `${labels.refund} ${money("-1.00")}`);
   });
 
   it("describes a card tender, with what was charged when it carried a tip", () => {
