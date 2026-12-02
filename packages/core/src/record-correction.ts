@@ -397,14 +397,24 @@ export async function recordCorrection(
   if (restating) {
     refuseRestatementPastLines(
       {
-        rows: await tx.select().from(saleLines).where(eq(saleLines.saleId, correctsSaleId)),
+        rows: await tx
+          .select()
+          .from(saleLines)
+          .where(eq(saleLines.saleId, correctsSaleId))
+          .orderBy(saleLines.lineNo),
         vatBreakdown: original.vatBreakdown,
       },
       earlier.corrections.map((row) => ({
         rows: earlier.lines.filter((line) => line.saleId === row.id),
         vatBreakdown: row.vatBreakdown,
       })),
-      { rows: saleLineRows("", input.lines, { corrective: true }), vatBreakdown },
+      // In line order, as stored rows are read back: a rate's rounding cent goes to its last row.
+      {
+        rows: saleLineRows("", input.lines, { corrective: true }).sort(
+          (a, b) => a.lineNo - b.lineNo,
+        ),
+        vatBreakdown,
+      },
     );
   }
   const restatement = restating

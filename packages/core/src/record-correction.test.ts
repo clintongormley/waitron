@@ -3002,6 +3002,54 @@ describe("recordCorrection — a restatement, asked for with byRestatement", () 
     expect(backend.requests).toHaveLength(0);
   });
 
+  it("counts the restatement's own rows with no stored gross in line order, as the corrected bill does", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const item = (lineNo: number, base: string, gross: string) => ({
+      lineNo,
+      name: `Tapa ${lineNo}`,
+      descriptions: { "es-ES": `Tapa ${lineNo}` },
+      quantity: "1",
+      unitPrice: base,
+      vatRate: "21.00",
+      lineTotal: base,
+      lineGross: gross,
+    });
+    const { saleId: receiptId } = await sell(
+      backend,
+      nineEuroReceipt({
+        total: "4.24",
+        lines: [item(1, "1.02", "1.24"), item(2, "2.48", "3.00")],
+        settlement: {
+          kind: "immediate",
+          tenders: [{ method: "card", amount: "4.24", tipAmount: "0.00", settledAt: BASE }],
+        },
+      }),
+    );
+    const [first, second] = await lineIdsOf(receiptId);
+    const back = (lineNo: number, lineId: string) => ({
+      lineNo,
+      name: `Tapa ${lineNo}`,
+      descriptions: { "es-ES": `Tapa ${lineNo}` },
+      quantity: "-1",
+      unitPrice: "1.03",
+      vatRate: "21.00",
+      lineTotal: "-1.03",
+      correctsLineId: lineId,
+    });
+    const nextBefore = await rectSeriesNext();
+
+    // Two 1.03 rows with no gross, given line 2 first: 1.25 each on its own, the band 2.49, so the
+    // row last in line order is worth 1.24 and line 1's, 1.25, is more than its 1.24.
+    expect(
+      await refusalOf(backend, receiptId, {
+        total: "-2.49",
+        lines: [back(2, second!), back(1, first!)],
+        byRestatement: true,
+      }),
+    ).toMatchObject({ code: "sale.correction_amount_invalid" });
+    expect(await rectSeriesNext()).toBe(nextBefore);
+  });
+
   it("files a restatement taking exactly what the versions left of a line", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, beerAndChips());
