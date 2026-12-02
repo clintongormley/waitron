@@ -307,6 +307,24 @@ describe("runSpareSettings", () => {
     expect(requests.filter((url) => url.endsWith("/backup-settings"))).toHaveLength(2);
   });
 
+  it("a promoted box relays its settings while it waits for a root matching the venue's key", async () => {
+    await saveDiskRoot(mainDir, makeMasterKey());
+    const current = makeMasterKey();
+    await mintMasterKey(mainBox.db, { bytes: current });
+    await mintMasterKey(spareBox.db, { bytes: current });
+    await link("streaming");
+    await start();
+
+    expect(await digestIn(spareDir)).toBe(await digestIn(mainDir));
+    expect(requests).toEqual([`${SPARE_URL}/api/node/backup-settings`]);
+
+    await saveDiskRoot(mainDir, current);
+    await tick(CHECK_MS);
+    expect(await readFile(join(spareDir, DISK_ROOT_DIR, diskKeyId(current)))).toEqual(
+      diskRoot(current),
+    );
+  });
+
   it("sends the settings once the pair link is streaming, and the spare then holds the same digest", async () => {
     await link("streaming");
     await start();
