@@ -507,10 +507,13 @@ function report(outDir: string) {
     }
     for (const { label, from, to } of phases)
       for (const measure of ["sales", "pictures"] as const) {
-        const q = ms(quiet[measure]);
+        // Till pictures draw fresh early in every window and come from memory later.
+        const q = ms(
+          inPhase(quiet[measure], quiet.from + (from - loud.from), quiet.from + (to - loud.from)),
+        );
         const f = ms(inPhase(loud[measure], from, to));
-        const what = `${measure === "sales" ? "Sale" : "Till picture"}, ${loud.name} ${label} vs ${quiet.name}`;
-        if (q.length === 0) empty.push(`${quiet.name} ${measure}`);
+        const what = `${measure === "sales" ? "Sale" : "Till picture"}, ${loud.name} ${label} vs ${quiet.name} same span`;
+        if (q.length === 0) empty.push(`${quiet.name} ${label} ${measure}`);
         if (f.length === 0) empty.push(`${loud.name} ${label} ${measure}`);
         const [q95, q50, f95, f50] = [
           percentile(q, 0.95),
@@ -524,13 +527,13 @@ function report(outDir: string) {
         rows.push({
           measure: `${what}: p95 over ${f.length} (ms)`,
           value: round(f95),
-          limit: `≤ ${round(limit95)} (quiet p95 ${round(q95)} over ${q.length})`,
+          limit: `≤ ${round(limit95)} (${quiet.name} same span p95 ${round(q95)} over ${q.length})`,
           result: judge(f95 <= limit95),
         });
         rows.push({
           measure: `${what}: p50 (ms)`,
           value: round(f50),
-          limit: `≤ ${round(q50 + 10)} (quiet p50 ${round(q50)})`,
+          limit: `≤ ${round(q50 + 10)} (${quiet.name} same span p50 ${round(q50)})`,
           result: judge(f50 <= q50 + 10),
         });
       }
@@ -669,9 +672,10 @@ function report(outDir: string) {
     "",
     ...table(info),
     "",
-    "A flood value over its limit, computed from the whole quiet window before it, shows FAIL; any FAIL",
-    "makes the run FAIL, and any INVALID row makes it INVALID whatever the rows show. Till picture",
-    "failures and the flood's counts are information only.",
+    "A flood value over its limit, computed from the same span of the quiet window before it (timed",
+    "from each window's start, after the same warm-up), shows FAIL; any FAIL makes the run FAIL, and",
+    "any INVALID row makes it INVALID whatever the rows show. Till picture failures and the flood's",
+    "counts are information only.",
     "",
   ].join("\n");
   writeFileSync(
