@@ -1,12 +1,12 @@
+import { setMenuPartsLeft } from "@waitron/core";
 import type { saleLines } from "@waitron/db";
 import {
   addDecimal,
   centsToDecimal,
   decimal,
+  decimalToCents,
   isZeroDecimal,
-  shareByWeight,
   subtractDecimal,
-  sumDecimals,
   type Decimal,
 } from "@waitron/shared";
 import { soldGross } from "./receipt-lines.js";
@@ -19,8 +19,8 @@ type InvoiceRow = Pick<typeof saleLines.$inferSelect, "id" | "setMenuRole" | "se
  * The invoice's receipt `lines`, one per entry of `dishes` in order and then the advances, as the
  * corrected bill `restated` shows them: each line keeps its quantity and prints what was given back
  * off it as a discount beneath it, a full one when nothing is left of its price. What was given
- * back off divided set menus' shares prints on the set menus' own rows; as a dish names no set
- * menu, it is shared over them by their price, as core's `setMenuPartsLeft` shares it. A full
+ * back off divided set menus' shares prints on the set menus' own rows, shared over them by
+ * core's `setMenuPartsLeft`. A full
  * invoice's lines state filed figures instead (`filedAfter`).
  */
 export function withRestatedDiscounts(
@@ -29,24 +29,20 @@ export function withRestatedDiscounts(
   restated: RestatedInvoice,
 ): TillSaleLine[] {
   const rows = new Map(restated.rows.map((row) => [row.line.id, row]));
-  const shares = new Map<string, Decimal>();
-  const menus = dishes.filter(
-    (row) => row.setMenuRole === "set_menu" && row.setMenuPart !== null && row.setMenuPart < 0,
+  const partsLeft = setMenuPartsLeft(
+    dishes,
+    new Map(restated.rows.map((row) => [row.line.id, decimalToCents(row.setMenuPartTaken)])),
   );
-  const sharesTaken = sumDecimals(restated.rows.map((row) => row.setMenuPartTaken));
-  if (menus.length > 0 && !isZeroDecimal(sharesTaken)) {
-    const weights = shareByWeight(
-      sharesTaken,
-      menus.map((row) => centsToDecimal(-row.setMenuPart!)),
-    );
-    menus.forEach((row, i) => shares.set(row.id, weights[i]!));
-  }
+  const shareTaken = (dish: InvoiceRow): Decimal =>
+    dish.setMenuRole === "set_menu" && dish.setMenuPart !== null && dish.setMenuPart < 0
+      ? centsToDecimal(partsLeft.get(dish.id)! - dish.setMenuPart)
+      : ZERO;
   return lines.map((line, i) => {
     const dish = dishes[i];
     if (dish === undefined) return line;
     const row = rows.get(dish.id);
     if (line.net !== undefined) return row === undefined ? line : filedAfter(line, line.net, row);
-    const off = addDecimal(row?.discount ?? ZERO, shares.get(dish.id) ?? ZERO);
+    const off = addDecimal(row?.discount ?? ZERO, shareTaken(dish));
     if (isZeroDecimal(off)) return line;
     const sold = soldGross(line);
     const left = subtractDecimal(sold, off);
