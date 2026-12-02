@@ -1260,6 +1260,13 @@ declare module "@waitron/shared" {
      * served line.
      */
     "ticket.already_served": { workingOrderId: string; lineId: string };
+    /** Taking a sent dish back into New order (`recallLine`) named one New order cannot hold as it
+     * stands: a discount or price cut on it or an extra, a custom item, part of it cancelled, or a
+     * set menu's dish. `lineId` is the line that carries it. */
+    "line_recall.discounted": { workingOrderId: string; lineId: string };
+    "line_recall.custom_item": { workingOrderId: string; lineId: string };
+    "line_recall.cancelled_part": { workingOrderId: string; lineId: string };
+    "line_recall.set_menu_dish": { workingOrderId: string; lineId: string };
     /**
      * A whole-order save (`updateHeldOrder`) would leave out or lower a dish stamped sent that has
      * no kitchen record, such as a drink handed over at the bar. `lineId` is the sent line.

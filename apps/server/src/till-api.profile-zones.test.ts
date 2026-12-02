@@ -200,6 +200,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET /api/make-now/cancellations | retained line's bill or the void event's source bill, current profile inside the transaction | line-cancel-api.test.ts: "returns only visible full voids for Make now" |
  * | POST /api/parties/:id/drafts/:did/discard | party | own refusing row below; allowed: draft-discard.test.ts |
  * | POST /api/parties/:id/drafts/:did/take-over, /submit, /split | party                  | refuses POST /api/parties/:id/drafts/:did/<verb>     |
+ * | POST /api/parties/:id/bills/:billId/recall              | party                  | refuses POST /api/parties/:id/bills/:billId/recall   |
  * | POST /api/parties/:id/unpaid-departure                  | party                  | refuses POST /api/parties/:id/unpaid-departure       |
  * | POST /api/parties/:id/end-meal                          | party                  | refuses POST /api/parties/:id/end-meal               |
  * | POST /api/dead-ends/draft                               | body party             | refuses POST /api/dead-ends/draft                    |
@@ -1124,6 +1125,20 @@ const ROUTES: readonly Row[] = [
     "POST",
     (x) => `/api/parties/${x.deliParty}/bills/${x.deliTab}/draft-preview`,
     () => ({ lines: [{ id: randomUUID(), menuItemId: "not an id", quantity: "0" }] }),
+    deliTableZone,
+  ],
+  [
+    "POST /api/parties/:id/bills/:billId/recall",
+    "POST",
+    (x) => `/api/parties/${x.deliParty}/bills/${x.deliTab}/recall`,
+    (x) => ({
+      submissionId: randomUUID(),
+      lineIds: [id],
+      expectedBillRevision: 0,
+      expectedPartyRevision: 0,
+      expectedEdit: { billId: x.deliTab, editorVersion: 0, draftId: null, draftRevision: null },
+      line: { menuItemId: id, variantId: null, options: [], extras: [], note: null },
+    }),
     deliTableZone,
   ],
   ...(["take-over", "submit", "split"] as const).map((verb): Row => [

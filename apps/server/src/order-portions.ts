@@ -273,7 +273,7 @@ export async function readWholePortionLines(
   return new Set(rows.map((row) => row.id));
 }
 
-type VoidQuantity = { voidedQuantity: number; quantityBeforeVoid?: number };
+type VoidQuantity = { voidedQuantity: number; quantityBeforeVoid?: number; recalled?: true };
 
 export type PortionEvent =
   | { kind: "dish.moved"; fromOrderId: string; toOrderId: string; actorId: string | null }

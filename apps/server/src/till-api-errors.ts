@@ -127,6 +127,10 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "ticket.item_held": 409,
   "ticket.already_started": 409,
   "ticket.already_served": 409,
+  "line_recall.discounted": 409,
+  "line_recall.custom_item": 409,
+  "line_recall.cancelled_part": 409,
+  "line_recall.set_menu_dish": 409,
   "ticket.already_sent": 409,
   "course.not_found": 404,
   "station.no_default": 409,
@@ -301,6 +305,14 @@ export const runMoveStation = runBodyIds("tab.line_not_found", "station.not_foun
 export const runSubmitGroups = runBodyIds("group.not_found", "course.not_found");
 
 export const runSaveDraft = runBodyIds("group.not_found", "draft.not_found", "course.not_found");
+
+/** {@link runSaveDraft}, and the recalled dish's own line. */
+export const runRecallLine = runBodyIds(
+  "tab.line_not_found",
+  "group.not_found",
+  "draft.not_found",
+  "course.not_found",
+);
 
 export const runDeadEndsDraft = runBodyIds("draft.not_found");
 
