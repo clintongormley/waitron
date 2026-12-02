@@ -21,7 +21,8 @@ Press − from 2 to 1 and then to an empty box to remove the item's limit. The �
 that empty value. The list's **Maximum choices** still limits the total picks when you set one.
 For a product sold in any unit except Each, also enter the **Portion** that one pick adds, in the
 product's own unit. A product counted as Each always adds one. Type a price to set it for this
-portion, or leave it blank to use the amount shown from the product's price. In **Number of choices**,
+portion, or leave it blank to use the amount shown from the product's price. If a number is
+highlighted when you leave it, correct it before you save. In **Number of choices**,
 leave **Minimum choices** blank to make the list optional. Leave **Maximum choices** blank for
 **No limit**. Use − and + or type a number. Press − on 1 to clear a choice limit.
 To move an extra, drag the handle to the left of its name and release it at the dashed box.

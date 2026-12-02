@@ -225,6 +225,10 @@ export class WtInput extends LitElement {
     return this.decimalLocale;
   }
 
+  protected formatInputValue(value: string): string {
+    return formatDecimalInput(value, this.inputLocale);
+  }
+
   protected get fieldDecoration(): InputFieldDecoration | undefined {
     return undefined;
   }
@@ -328,7 +332,7 @@ export class WtInput extends LitElement {
         id=${inputId}
         part=${decoration?.inputPart ?? "native"}
         name=${this.name || nothing}
-        .value=${locale ? live(formatDecimalInput(this.value, locale)) : this.value}
+        .value=${locale ? live(this.formatInputValue(this.value)) : this.value}
         type=${locale || revealed ? "text" : this.type}
         inputmode=${locale ? "decimal" : nothing}
         autocomplete=${decoration?.autocomplete ?? (this.autocomplete || DEFAULT_AUTOCOMPLETE[this.type] || nothing)}

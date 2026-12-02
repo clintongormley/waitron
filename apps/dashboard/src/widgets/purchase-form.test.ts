@@ -2,7 +2,7 @@ import { useLocale } from "../testing/locale-setup.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption, formMessageOf, typedTextBox } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { regimeName, vatKindName } from "../i18n/domain.js";
@@ -698,6 +698,23 @@ describe("purchase-form keyboard submit", () => {
   });
 });
 
+it("shows the purchase amount error on leaving a total with three decimals", async () => {
+  setLocale("en-GB");
+  const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", { open: true });
+  const price =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>("[data-test=total]")!;
+  const input = price.shadowRoot!.querySelector("input")!;
+  input.focus();
+  input.value = "20.501";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(price.error).toBe("");
+  input.blur();
+  await el.updateComplete;
+  expect(price.error).toBe(t("purchase.amount_invalid"));
+  expect(input.value).toBe("20.501");
+});
+
 describe("purchase-form — money fields", () => {
   afterEach(() => setLocale("es-ES"));
 
@@ -730,13 +747,18 @@ describe("purchase-form — money fields", () => {
         expect(field.value, id).toBe(value);
         const sign = field.shadowRoot!.querySelector("[part=currency]");
         expect(sign?.textContent, id).toBe("€");
-        const amount = field.shadowRoot!.querySelector("[part=amount]")!.getBoundingClientRect();
-        const signLeft = sign!.getBoundingClientRect().left;
-        expect(signLeft < amount.left + amount.width / 2 ? "before" : "after", id).toBe(side);
+        const amount = field.shadowRoot!.querySelector<HTMLInputElement>("[part=amount]")!;
+        const box = typedTextBox(amount);
+        const signBox = sign!.getBoundingClientRect();
+        const gap = side === "before" ? box.left - signBox.right : signBox.left - box.right;
+        expect(gap, id).toBeGreaterThanOrEqual(-1);
+        expect(gap, id).toBeLessThan(12);
         expect(field.shadowRoot!.querySelector("button"), `${id} has no unit button`).toBeNull();
       }
       for (const id of ["line-rate-0", "deductible-proportion"]) {
-        expect(el.shadowRoot!.querySelector(`[data-test=${id}]`)!.tagName, id).toBe("WT-INPUT");
+        const rate = el.shadowRoot!.querySelector(`[data-test=${id}]`)!;
+        expect(rate.shadowRoot!.querySelector("[part=unit]")?.textContent, id).toBe("%");
+        expect(rate.shadowRoot!.querySelector("[part=currency]"), id).toBeNull();
       }
     },
   );

@@ -24,7 +24,8 @@ siguen limitando el total de selecciones cuando fijas un valor. Para un producto
 cualquier unidad que no sea Unidad, introduce también la **Porción** que añade cada selección, en la
 unidad del propio producto. Un producto que se cuenta por unidades añade siempre una. Escribe un
 precio para fijarlo para esta porción o deja el campo en blanco para usar el importe que se muestra
-según el precio del producto. En **Número de selecciones**, deja **Selecciones mínimas** en blanco
+según el precio del producto. Si se resalta un número al salir de su campo, corrígelo antes de
+guardar. En **Número de selecciones**, deja **Selecciones mínimas** en blanco
 para que la lista sea opcional. Deja **Selecciones máximas** en blanco para que aparezca **Sin
 límite**. Usa − y + o escribe un número. Pulsa − en 1 para borrar un límite.
 Para mover un extra, arrástralo por el asa a la izquierda de su nombre y suéltalo en el recuadro

@@ -4,7 +4,7 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
-import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { formMessageOf, typedTextBox } from "@waitron/ui/src/test-helpers.js";
 // Value import (not `import type`): pulls the module in for its `@customElement` side effect, so
 // `mountWidget` can create `dashboard-extra-list-form`.
 import { ExtraListForm } from "./extra-list-form.js";
@@ -497,6 +497,22 @@ it("refuses a maximum quantity that is not a whole number of at least 1", async 
     t("extras.quantity_invalid"),
   );
   expect(await bottomOf(el)).toBe(t("form.fix_fields"));
+});
+
+it("shows the extras price error when an invalid edit loses focus", async () => {
+  const { el } = await mount({ value: addons });
+  const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
+  const input = price.shadowRoot!.querySelector("input")!;
+  input.focus();
+  input.value = "1.505";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(price.error).toBe("");
+  input.blur();
+  await el.updateComplete;
+  expect(price.error).toBe(t("extras.price_invalid"));
+  await price.updateComplete;
+  expect(input.getAttribute("aria-invalid")).toBe("true");
 });
 
 it("refuses a price the product-price rule does not accept", async () => {
@@ -1805,6 +1821,26 @@ it("requires a weighed extra portion and hints the price for that portion", asyn
   expect(submitted[0]!.items[0]!.portion).toBe("0.050");
 });
 
+it("shows a measured portion without trailing zeroes and keeps the entered precision on Save", async () => {
+  const { el, host } = await mount({
+    value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.250" }] },
+    products: [product({ unitId: KG.id, unit: KG })],
+  });
+  const submitted = record(host);
+  const portion = field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion");
+  const input = portion.shadowRoot!.querySelector("input")!;
+  expect(input.value).toBe("0.25");
+  await userEvent.fill(input, "0.500");
+  await el.updateComplete;
+  expect(input.value).toBe("0.500");
+  input.blur();
+  await el.updateComplete;
+  await portion.updateComplete;
+  expect(input.value).toBe("0.5");
+  await click(el, "save");
+  expect(submitted[0]!.items[0]!.portion).toBe("0.500");
+});
+
 it("keeps an unchanged saved portion after its unit loses precision", async () => {
   const { el, host } = await mount({
     value: {
@@ -2174,9 +2210,11 @@ it("draws the euro sign in each item's price where the language writes it, on a 
         // Inside the amount box, on its side, and never over the typed amount.
         expect(signBox.left, at).toBeGreaterThanOrEqual(box.left);
         expect(signBox.right, at).toBeLessThanOrEqual(box.right);
-        const middle = (box.left + box.right) / 2;
-        if (side === "before") expect(signBox.right, at).toBeLessThan(middle);
-        else expect(signBox.left, at).toBeGreaterThan(middle);
+        const amount = typedTextBox(input);
+        const gap = side === "before" ? amount.left - signBox.right : signBox.left - amount.right;
+        expect(getComputedStyle(input).textAlign, at).toBe("end");
+        expect(gap, at).toBeGreaterThanOrEqual(-1);
+        expect(gap, at).toBeLessThan(12);
         expect(input.scrollWidth, `${at}: the amount is cut off`).toBeLessThanOrEqual(
           input.clientWidth,
         );
@@ -2765,7 +2803,7 @@ it("holds a mixed list's two kinds of row apart", async () => {
   });
   const submitted = record(host);
 
-  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion").value).toBe("250.000");
+  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion").value).toBe("250");
   expect(portionCell(el, 1).textContent!.trim()).toBe("1");
   expect(field(el, "item-1-portion")).toBeNull();
   expectSaveQuiet(el);
@@ -2834,7 +2872,7 @@ it("shows the same Portion cells before a save and after the list is reopened wi
   expect(before).toEqual(["1", "250"]);
   expect(portionCell(el, 0).textContent!.trim()).toBe("1");
   expect(field(el, "item-0-portion")).toBeNull();
-  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-1-portion").value).toBe("250.000");
+  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-1-portion").value).toBe("250");
 
   expectSaveQuiet(el);
   await type(el, "kitchen-name", "XTR");

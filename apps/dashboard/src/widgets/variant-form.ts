@@ -2,7 +2,13 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import { comparablePrice, sameValue } from "./product-editor-model.js";
-import { baseStyles, submitOnEnter, draftScopeFor, saveActionState } from "@waitron/ui";
+import {
+  baseStyles,
+  FormFeedback,
+  submitOnEnter,
+  draftScopeFor,
+  saveActionState,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -53,8 +59,7 @@ export class VariantForm extends LitElement {
   /** The product's photo, which a variant with no photo of its own shows. */
   @property({ attribute: false }) inheritedImage: string | null = null;
   @property({ attribute: false }) api?: ImageUploader;
-  /** Set by the first press of Save; from then on the window re-checks itself on every change. */
-  @state() private attempted = false;
+  readonly #feedback = new FormFeedback(this);
   @state() private name = "";
   @state() private unitPrice = "";
   @state() private available = true;
@@ -106,7 +111,7 @@ export class VariantForm extends LitElement {
       this.kitchenName = value?.kitchenName ?? "";
       this.customerName = { ...value?.customerName };
       this.image = value?.image ?? null;
-      this.attempted = false;
+      this.#feedback.reset();
       this.#focusField = null;
       this.#scope?.dispose();
       this.#scope = undefined;
@@ -152,9 +157,10 @@ export class VariantForm extends LitElement {
     return errors;
   }
 
-  #fields(errors: Record<string, string>): FieldContext {
+  #fields(errors: Partial<Record<string, string>>): FieldContext {
     return {
       fallbackAsInherited: true,
+      numberFeedback: this.#feedback,
       busy: this.busy,
       locales: this.locales,
       error: (key) => errors[key] ?? "",
@@ -177,7 +183,7 @@ export class VariantForm extends LitElement {
     event.stopPropagation();
     if (this.busy) return;
     if (saveActionState(this.#scope).unchanged) return;
-    this.attempted = true;
+    this.#feedback.press();
     const errors = this.#validate();
     // A refused submit leaves every field as it was, so one bad value is corrected on its own rather
     // than retyped with the rest — and focus MOVES to the first one reported, in render order,
@@ -244,7 +250,7 @@ export class VariantForm extends LitElement {
   }
 
   override render() {
-    const errors = this.attempted ? this.#validate() : {};
+    const errors = this.#feedback.validation(this.#validate());
     const invalid = Object.keys(errors).length > 0;
     const fields = this.#fields(errors);
     const saveAction = saveActionState(this.#scope);

@@ -1054,7 +1054,7 @@ export class AdjustmentReasonsScreen extends LitElement {
   }
 
   #limitForm() {
-    const own = this.#limitFeedback.attempted ? this.#limitCheck() : {};
+    const own = this.#limitFeedback.validation(this.#limitCheck());
     const refused = this.#limitFeedback.remaining(
       this.limitRefused ? { [this.limitRefused]: t(LIMIT_MESSAGES[this.limitRefused]) } : {},
     );
@@ -1068,14 +1068,17 @@ export class AdjustmentReasonsScreen extends LitElement {
         <wt-price-input
           name="maxBillComp"
           fixed-unit
+          format-money
           locale=${currentLocale()}
           label=${t("adjustments.limit.field")}
           placeholder=${t("adjustments.no_limit")}
           .value=${value.amount}
           .error=${errors.maxBillComp ?? ""}
           .disabled=${this.limitSaving}
+          @focusout=${() => this.#limitFeedback.leaveNumber("maxBillComp")}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
+            this.#limitFeedback.editNumber("maxBillComp");
             this.#limitEdit({ amount: event.detail.value }, "maxBillComp");
           }}
           @keydown=${(event: KeyboardEvent) =>
@@ -1170,6 +1173,7 @@ export class AdjustmentReasonsScreen extends LitElement {
       error: errors[field] ?? "",
       change: (event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
+        this.#reasonFeedback.editNumber(field);
         this.#edit({ [field]: event.detail.value }, editor);
       },
     });
@@ -1245,6 +1249,7 @@ export class AdjustmentReasonsScreen extends LitElement {
                   .value=${percent.value}
                   .error=${percent.error}
                   .disabled=${this.busy}
+                  @focusout=${() => this.#reasonFeedback.leaveNumber("maxPercent")}
                   @wt-change=${percent.change}
                   ><wt-help-tooltip
                     slot="help"
@@ -1257,12 +1262,14 @@ export class AdjustmentReasonsScreen extends LitElement {
                 <wt-price-input
                   name="maxAmount"
                   fixed-unit
+                  format-money
                   locale=${currentLocale()}
                   label=${t("adjustments.field.max_amount")}
                   placeholder=${t("adjustments.no_limit")}
                   .value=${money.value}
                   .error=${money.error}
                   .disabled=${this.busy}
+                  @focusout=${() => this.#reasonFeedback.leaveNumber("maxAmount")}
                   @wt-change=${money.change}
                   ><wt-help-tooltip
                     slot="help"
@@ -1365,7 +1372,7 @@ export class AdjustmentReasonsScreen extends LitElement {
     if (editor === undefined) return nothing;
     const kind = this.draft!.kind;
     const heading = t(`adjustments.${editor.reason ? "edit" : "add"}.${kind}`);
-    const checked = this.#reasonFeedback.attempted ? this.#check() : {};
+    const checked = this.#reasonFeedback.validation(this.#check());
     const errors = { ...this.#reasonFeedback.remaining(this.refusedFields), ...checked };
     const invalid = Object.keys(checked).length > 0;
     const bottom = bottomMessage(

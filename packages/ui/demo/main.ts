@@ -277,7 +277,8 @@ const panel = (theme: "light" | "dark") => `
         class="demo-price"
         label="Price (comma decimal)"
         name="price-comma"
-        value="1,80"
+        format-money
+        value="1,8"
         unit="ea"
         locale="es-ES"
       >
@@ -286,7 +287,8 @@ const panel = (theme: "light" | "dark") => `
         class="demo-price"
         label="Price"
         name="price"
-        placeholder="1.80"
+        format-money
+        placeholder="1.8"
         unit="ea"
         locale="en-GB"
       >
@@ -298,6 +300,8 @@ const panel = (theme: "light" | "dark") => `
         unit="kg"
         error="Enter a price."
       >
+      </wt-price-input>
+      <wt-price-input label="VAT rate" name="vat-rate" fixed-unit unit="%" value="21">
       </wt-price-input>
     </div>
     <div class="row" style="margin-top:16px">

@@ -241,6 +241,22 @@ it.each([
   expect(location.pathname).toContain(`/${name}/`);
 });
 
+it("shows a negative amount to two decimals after leaving without issuing another read", async () => {
+  history.replaceState(null, "", "/invoices/from/2026-11-01/to/2026-11-30");
+  const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
+  const el = await mount({ listTaxOfficeInvoices });
+  await vi.waitFor(() => expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1));
+  const amount = field(el, "amount");
+  const input = amount.shadowRoot!.querySelector("input")!;
+  await userEvent.type(input, "-4.5");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() => expect(lastQuery(listTaxOfficeInvoices).amount).toBe("-4.5"));
+  input.blur();
+  await (amount as HTMLElementTagNameMap["wt-price-input"]).updateComplete;
+  expect(input.value).toBe("-4.50");
+  expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(2);
+});
+
 it("sends the issue range, the operation range and the kind as their query parameters", async () => {
   history.replaceState(null, "", "/invoices/from/2026-11-01/to/2026-11-30");
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));

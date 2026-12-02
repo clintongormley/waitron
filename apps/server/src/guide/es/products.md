@@ -89,7 +89,8 @@ después tus unidades, ordenadas en el idioma de tu panel. **Añadir unidad** cr
 sin salir del producto.
 
 Cuando eliges una unidad, el precio es por una de esa unidad, y la etiqueta del campo lo indica, por
-ejemplo **Precio por kg**. Elige **Se vende por peso o volumen** para una unidad
+ejemplo **Precio por kg**. Introduce el precio con hasta dos decimales. Si aparece un mensaje al
+salir del campo, corrige el precio antes de guardar. Elige **Se vende por peso o volumen** para una unidad
 que vendes por medida. La caja pide la cantidad cuando tocas el producto. También la pide para
 las unidades de peso y las que admiten fracciones en **Decimales**. Escribe la cantidad en el
 campo del producto o usa el teclado de la caja. Si la unidad no admite decimales, escribe las

@@ -429,3 +429,29 @@ export function expectShownOnlyAt(recorded: readonly DrawnFrame[], final: DOMRec
     ).toBe(true);
   }
 }
+
+/** The input's content box, where it lays out the typed text. */
+export function inputContentBox(input: HTMLInputElement) {
+  const box = input.getBoundingClientRect();
+  const s = getComputedStyle(input);
+  const px = (v: string) => Number.parseFloat(v);
+  return {
+    left: box.left + px(s.borderLeftWidth) + px(s.paddingLeft),
+    right: box.right - px(s.borderRightWidth) - px(s.paddingRight),
+    top: box.top,
+    bottom: box.bottom,
+  };
+}
+
+/** The typed value's box: the text's measured width, placed where the input aligns it. */
+export function typedTextBox(input: HTMLInputElement, text = input.value) {
+  const s = getComputedStyle(input);
+  const ctx = document.createElement("canvas").getContext("2d")!;
+  ctx.font = s.font;
+  const width = ctx.measureText(text).width;
+  const content = inputContentBox(input);
+  const alignedEnd = s.textAlign === "end" || s.textAlign === "right";
+  return alignedEnd
+    ? { left: content.right - width, right: content.right }
+    : { left: content.left, right: content.left + width };
+}

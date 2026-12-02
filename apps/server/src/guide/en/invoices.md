@@ -13,7 +13,7 @@ narrow the list by:
 
 - **Search**: the invoice number, the customer's name or their tax ID
 - **Amount**: an invoice's total, base or VAT
-- **VAT rate (%)**
+- **VAT rate**
 - **Kind**
 - **Operation from** and **Operation to**
 

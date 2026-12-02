@@ -134,7 +134,7 @@ export class SetMenuDishes extends LitElement {
   }
 
   #priceError(id: string): string {
-    if (this.#feedback.attempted && this.#invalidPrice(this.prices.get(id)?.trim() ?? null))
+    if (this.#feedback.checksNumber(id) && this.#invalidPrice(this.prices.get(id)?.trim() ?? null))
       return codeMessage("set_menu.invalid", undefined, { field: "surcharge" });
     const refusal = this.refusals.get(id);
     return refusal?.namesField ? refusal.message : "";
@@ -290,15 +290,20 @@ export class SetMenuDishes extends LitElement {
       data-item=${id}
       hide-label
       fixed-unit
+      format-money
+      align-amount-end
       locale=${currentLocale()}
       label=${fill("menus.set_menu_surcharge_for", { name: dish.name })}
       placeholder=${t("menus.set_menu_included")}
       .value=${live(this.prices.get(id) ?? dish.surcharge ?? "")}
       .error=${this.#priceError(id)}
       ?readonly=${this.savingPrices}
+      @focusout=${() => this.#feedback.leaveNumber(id)}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
-        if (!this.savingPrices) this.#updatePrice(id, event.detail.value);
+        if (this.savingPrices) return;
+        this.#feedback.editNumber(id);
+        this.#updatePrice(id, event.detail.value);
       }}
       @keydown=${(event: KeyboardEvent) => {
         if (this.savingPrices) return;
@@ -400,8 +405,10 @@ export class SetMenuDishes extends LitElement {
     const courses = [...this.details.courses, { id: null, name: t("menus.set_menu_no_course") }];
     const columns = this.#columns();
     const action = saveActionState(this.#scope);
-    const invalid =
-      this.#feedback.attempted && this.#changes().some(({ price }) => this.#invalidPrice(price));
+    const invalid = this.#changes().some(
+      ({ dish, price }) =>
+        this.#feedback.checksNumber(dish.menuItemId) && this.#invalidPrice(price),
+    );
     return html`
       <h2>${t("menus.set_menu_dishes")}</h2>
       <div class="add-actions">

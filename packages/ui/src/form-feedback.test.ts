@@ -8,6 +8,7 @@ class FeedbackHost extends LitElement {
   feedback?: ui.FormFeedback;
   @property({ attribute: false }) errors: Record<string, string> = {};
   @property({ type: Boolean }) showInvalid = false;
+  @property({ attribute: false }) validationErrors: Record<string, string> = {};
 
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("errors")) this.feedback?.newRefusal();
@@ -16,7 +17,12 @@ class FeedbackHost extends LitElement {
   override render() {
     return html`<output>${this.feedback?.attempted ? "attempted" : "quiet"}</output>
       <p>${Object.values(this.feedback?.remaining(this.errors) ?? this.errors).join(" | ")}</p>
-      ${this.showInvalid ? html`<input aria-invalid="true" />` : nothing}`;
+      ${this.showInvalid ? html`<input aria-invalid="true" />` : nothing}
+      <button
+        ?disabled=${Object.keys(this.feedback?.validation(this.validationErrors) ?? {}).length > 0}
+      >
+        Save
+      </button>`;
   }
 }
 customElements.define("test-form-feedback", FeedbackHost);
@@ -163,4 +169,43 @@ it("answers whether a key is shown, through dismissal, pressing and renewal", as
   expect(feedback.shows("refusal")).toBe(false);
   feedback.reset();
   expect(feedback.shows("refusal")).toBe(true);
+});
+
+it("disables Save for an edited numeric error on leaving until the value is repaired", async () => {
+  const host = await mountFeedback();
+  const feedback = host.feedback;
+  const save = host.shadowRoot!.querySelector("button")!;
+  const errors = {
+    price: "Enter a valid price.",
+    rate: "Enter a valid rate.",
+    name: "Enter a name.",
+  };
+  host.validationErrors = errors;
+  feedback.leaveNumber("rate");
+  feedback.editNumber("price");
+  await host.updateComplete;
+  expect(save.disabled).toBe(false);
+  expect(feedback.validation(errors)).toEqual({});
+  feedback.leaveNumber("price");
+  await host.updateComplete;
+  expect(save.disabled).toBe(true);
+  expect(feedback.validation(errors)).toEqual({ price: "Enter a valid price." });
+  host.validationErrors = { rate: errors.rate, name: errors.name };
+  await host.updateComplete;
+  expect(save.disabled).toBe(false);
+  feedback.reset();
+  expect(feedback.validation(errors)).toEqual({});
+  feedback.press();
+  expect(feedback.validation(errors)).toEqual(errors);
+});
+
+it("keeps numeric feedback with the edited row until that row is forgotten", async () => {
+  const { feedback } = await mountFeedback();
+  feedback.editNumber("row-b");
+  feedback.leaveNumber("row-b");
+  const order = ["row-b", "row-a"];
+  const errors = { "0": "Price for B", "1": "Price for A" };
+  expect(feedback.validation(errors, (row) => order[Number(row)]!)).toEqual({ "0": "Price for B" });
+  feedback.forgetNumber("row-b");
+  expect(feedback.checksNumber("row-b")).toBe(false);
 });

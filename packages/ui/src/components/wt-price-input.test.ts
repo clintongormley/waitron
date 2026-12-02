@@ -2,7 +2,14 @@ import { expect, test, afterEach, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { stringToCents } from "@waitron/shared";
 import { WtInput } from "@waitron/ui-core/components/wt-input";
-import { cleanup, host, mount, mountInShadowRoot } from "../test-helpers.js";
+import {
+  cleanup,
+  host,
+  inputContentBox as contentBox,
+  mount,
+  mountInShadowRoot,
+  typedTextBox,
+} from "../test-helpers.js";
 import { applyTokens } from "../tokens/index.js";
 import "./wt-price-input.js";
 import type { WtPriceInput } from "./wt-price-input.js";
@@ -69,6 +76,85 @@ test("reflects the initial value into the native input", async () => {
   const el = await mount('<wt-price-input value="1.25"></wt-price-input>');
   const input = el.shadowRoot!.querySelector("input") as HTMLInputElement;
   expect(input.value).toBe("1.25");
+});
+
+test.each([
+  ["en-GB", "3.5", "3.50"],
+  ["es-ES", "3,5", "3,50"],
+])(
+  "shows two money decimals in %s after leaving the field without changing the draft",
+  async (locale, typed, shown) => {
+    const { el, input } = await mountPrice(
+      `<wt-price-input locale="${locale}" fixed-unit format-money value="2"></wt-price-input>`,
+    );
+    expect(input.value).toBe(locale === "es-ES" ? "2,00" : "2.00");
+    const values: string[] = [];
+    el.addEventListener("wt-change", (event) =>
+      values.push((event as CustomEvent<{ value: string }>).detail.value),
+    );
+    input.focus();
+    input.value = typed;
+    input.setSelectionRange(1, 1);
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(input.value).toBe(typed);
+    expect(input.selectionStart).toBe(1);
+    input.blur();
+    await el.updateComplete;
+    expect(input.value).toBe(shown);
+    expect(el.value).toBe("3.5");
+    expect(values).toEqual(["3.5"]);
+    input.focus();
+    input.select();
+    await el.updateComplete;
+    expect(input.value).toBe(shown);
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(shown.length);
+  },
+);
+
+test("formats an inherited price without turning it into an override or hiding invalid precision", async () => {
+  const { el, input } = await mountPrice(
+    '<wt-price-input locale="es-ES" fixed-unit format-money></wt-price-input>',
+  );
+  el.inherited = { value: "3.5" };
+  await el.updateComplete;
+  expect(input.placeholder).toBe("3,50");
+  expect(input.value).toBe("");
+  input.focus();
+  input.value = "3,501";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  input.blur();
+  await el.updateComplete;
+  expect(input.value).toBe("3,501");
+  expect(el.value).toBe("3.501");
+});
+
+test.each(["", 'unit="each"'])(
+  "keeps the currency next to an end-aligned English amount %s",
+  async (unit) => {
+    const { el, input, currency } = await mountPrice(
+      `<wt-price-input locale="en-GB" fixed-unit format-money align-amount-end value="12.50" ${unit} style="width: 350px"></wt-price-input>`,
+    );
+    const amount = typedTextBox(input, input.value);
+    const sign = currency!.getBoundingClientRect();
+    const end =
+      el.shadowRoot!.querySelector('[part="unit"]')?.getBoundingClientRect().left ??
+      el.getBoundingClientRect().right;
+    expect(getComputedStyle(input).textAlign).toBe("end");
+    expect(amount.left - sign.right).toBeGreaterThanOrEqual(0);
+    expect(amount.left - sign.right).toBeLessThan(12);
+    expect(end - amount.right).toBeLessThan(16);
+  },
+);
+
+test("starts a Spanish amount alongside its currency in a form", async () => {
+  const { input, currency } = await mountPrice(
+    '<wt-price-input label="Price" locale="es-ES" fixed-unit format-money value="12.50" style="width: 350px"></wt-price-input>',
+  );
+  const amount = typedTextBox(input, input.value);
+  expect(amount.left - input.getBoundingClientRect().left).toBeLessThan(24);
+  expect(currency!.getBoundingClientRect().left - amount.right).toBeLessThan(12);
 });
 
 test("the browser offers no remembered amounts in the amount input", async () => {
@@ -387,32 +473,6 @@ async function mountPrice(html: string) {
   const input = el.shadowRoot!.querySelector("input")!;
   const currency = el.shadowRoot!.querySelector<HTMLElement>('[part~="currency"]');
   return { el, input, currency };
-}
-
-/** The input's content box, where it lays out the typed text. */
-function contentBox(input: HTMLInputElement) {
-  const box = input.getBoundingClientRect();
-  const s = getComputedStyle(input);
-  const px = (v: string) => Number.parseFloat(v);
-  return {
-    left: box.left + px(s.borderLeftWidth) + px(s.paddingLeft),
-    right: box.right - px(s.borderRightWidth) - px(s.paddingRight),
-    top: box.top,
-    bottom: box.bottom,
-  };
-}
-
-/** The typed value's box: the text's measured width, placed where the input aligns it. */
-function typedTextBox(input: HTMLInputElement, text = input.value) {
-  const s = getComputedStyle(input);
-  const ctx = document.createElement("canvas").getContext("2d")!;
-  ctx.font = s.font;
-  const width = ctx.measureText(text).width;
-  const content = contentBox(input);
-  const alignedEnd = s.textAlign === "end" || s.textAlign === "right";
-  return alignedEnd
-    ? { left: content.right - width, right: content.right }
-    : { left: content.left, right: content.left + width };
 }
 
 test.each(["en-GB", "es-ES"])(

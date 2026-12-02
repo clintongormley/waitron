@@ -1907,12 +1907,27 @@ it("the estimated margin shows the saved value in the screen's decimal mark, aft
   const native = margin.shadowRoot!.querySelector<HTMLInputElement>("input")!;
   expect(native.value).toBe("30,50");
   expect(native.placeholder).toBe(VENUE_SERVICE_STRINGS.es["venue.estimated_margin_hint"]);
-  const names = [...el.shadowRoot!.querySelectorAll("[slot=details] wt-input")].map((input) =>
-    input.getAttribute("name"),
-  );
+  expect(margin.shadowRoot!.querySelector("[part=unit]")?.textContent).toBe("%");
+  const names = [
+    ...el.shadowRoot!.querySelectorAll("[slot=details] :is(wt-input, wt-price-input)"),
+  ].map((input) => input.getAttribute("name"));
   expect(names.slice(0, 3)).toEqual(["name", "tradingName", "estimatedMargin"]);
   expect(save(el).disabled).toBe(true);
   expect(save(el).variant).toBe("secondary");
+});
+
+it("shows the margin error when an out-of-range percentage loses focus", async () => {
+  const { el } = await mount();
+  const margin = field(el, "estimatedMargin");
+  const input = margin.shadowRoot!.querySelector("input")!;
+  input.focus();
+  input.value = "101";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(margin.error).toBe("");
+  input.blur();
+  await el.updateComplete;
+  expect(margin.error).toBe(VENUE_SERVICE_STRINGS.en["venue.estimated_margin_invalid"]);
 });
 
 it("a margin typed with a comma saves its dot-decimal form and clearing it saves none", async () => {

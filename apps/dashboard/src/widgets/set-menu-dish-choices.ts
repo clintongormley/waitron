@@ -288,6 +288,7 @@ export class SetMenuDishChoices extends LitElement {
           <wt-price-input
             name="surcharge"
             fixed-unit
+            format-money
             locale=${currentLocale()}
             label=${fill("menus.set_menu_surcharge_for", { name: variant.name })}
             placeholder=${dish.surcharge === null ? t("menus.set_menu_included") : ""}

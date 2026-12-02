@@ -226,12 +226,13 @@ export class SetMenuTermsForm extends LitElement {
   }
 
   override render() {
-    const validation = this.#feedback.attempted ? this.#validate() : {};
+    const validation = this.#feedback.validation(this.#validate());
     const errors = { ...this.#feedback.remaining(this.refusal), ...validation };
     const context = {
       busy: this.saving,
       locales: this.languages.languages,
       fallbackAsInherited: true,
+      numberFeedback: this.#feedback,
       error: (key: string) => errors[key] ?? "",
     };
     const fieldKeys = new Set(

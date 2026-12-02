@@ -2306,6 +2306,7 @@ export class MenusScreen extends LitElement {
                   new Map(this.menus.map(({ id, name }) => [id, name])),
                 ),
                 errors: this.#structureSave.priceErrors,
+                leavePrice: (key: string) => this.#structureSave.leavePrice(key),
               }
             : undefined
         }

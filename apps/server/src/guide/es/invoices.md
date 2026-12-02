@@ -12,7 +12,7 @@ La lista se abre con el mes actual. Para encontrar una factura, cambia **Emitida
 
 - **Buscar**: el número de factura, el nombre del cliente o su NIF
 - **Importe**: el total, la base o la cuota de IVA de una factura
-- **Tipo de IVA (%)**
+- **Tipo de IVA**
 - **Tipo de factura**
 - **Operación desde** y **Operación hasta**
 

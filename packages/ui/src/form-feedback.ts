@@ -8,6 +8,8 @@ export const bottomMessage = (...parts: (string | null)[]): string =>
 export class FormFeedback {
   attempted = false;
   #dismissed = new Set<string>();
+  readonly #editedNumbers = new Set<string>();
+  readonly #leftNumbers = new Set<string>();
   readonly #host: ReactiveControllerHost;
 
   constructor(host: ReactiveControllerHost) {
@@ -16,6 +18,8 @@ export class FormFeedback {
 
   reset(): void {
     this.attempted = false;
+    this.#editedNumbers.clear();
+    this.#leftNumbers.clear();
     this.newRefusal();
   }
 
@@ -41,6 +45,45 @@ export class FormFeedback {
   press(...keys: string[]): void {
     this.attempted = true;
     this.dismiss(...keys);
+  }
+
+  editNumber(key: string): void {
+    this.#editedNumbers.add(key);
+  }
+
+  leaveNumber(key: string): void {
+    if (!this.#editedNumbers.delete(key) || this.#leftNumbers.has(key)) return;
+    this.#leftNumbers.add(key);
+    this.#host.requestUpdate();
+  }
+
+  forgetNumber(key: string): void {
+    this.#editedNumbers.delete(key);
+    this.#leftNumbers.delete(key);
+  }
+
+  checksNumber(key: string): boolean {
+    return this.attempted || this.#leftNumbers.has(key);
+  }
+
+  validation(
+    errors: Record<string, string>,
+    numberKey?: (field: string) => string,
+  ): Record<string, string>;
+  validation<T extends string>(
+    errors: Partial<Record<T, string>>,
+    numberKey?: (field: T) => string,
+  ): Partial<Record<T, string>>;
+  validation<T extends string>(
+    errors: Partial<Record<T, string>>,
+    numberKey: (field: T) => string = (field) => field,
+  ): Partial<Record<T, string>> {
+    if (this.attempted) return errors;
+    return Object.fromEntries(
+      (Object.keys(errors) as T[])
+        .filter((key) => this.#leftNumbers.has(numberKey(key)))
+        .map((key) => [key, errors[key]]),
+    ) as Partial<Record<T, string>>;
   }
 
   remaining<T>(errors: Record<string, T>): Record<string, T> {

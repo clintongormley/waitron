@@ -3622,7 +3622,12 @@ separators to editable values. A single comma or point is a decimal mark. Multip
 inside the number are refused beside the field, with a localized message, rather than interpreted
 as grouping. Keep the field's existing limits on sign, precision and range.
 
-Use `wt-price-input` with `locale` for money. For a decimal without a currency sign, give
+Use `wt-price-input` with `locale` for money. Dashboard money fields take `format-money` so a
+valid price shows two decimals after you leave it and while it is inherited. Add
+`align-amount-end` in table columns. The display leaves the draft string alone and keeps invalid
+precision visible for correction. For a percentage, use `wt-price-input` with `fixed-unit`,
+`unit="%"` and `decimal-locale=${currentLocale()}`. Keep the percent sign out of the label.
+For another decimal without a currency sign, give
 `wt-input` or `wt-price-input` `decimal-locale=${currentLocale()}`. The controls forward a valid
 entry as an exact dot-decimal string in `wt-change.detail.value`; invalid text stays available to
 your form's checks. Decimal mode uses a text control with a decimal keyboard. Preserve the native
@@ -3633,7 +3638,11 @@ Server code that prints a quantity imports `formatDecimalInput` from `@waitron/u
 which loads no component.
 
 A form says nothing about errors until the operator first presses its primary action (owner rule,
-2026-09-28). A device profile whose department has no active allowed zone left shows its
+2026-09-28). A dashboard number field also shows its own error when someone edits it and leaves
+it with an invalid value (A1807). Give `FormFeedback` the field's edit and focus-out events. Use its
+filtered validation messages both beside fields and to hold Save until the edited number is valid.
+The screen supplies its existing validator and resets the visited fields when the editor resets.
+A device profile whose department has no active allowed zone left shows its
 zones error on open, with the bottom correction message (owner, 2026-10-08, A396). It also shows
 its starting-zone error, unless the department has no active zone at all: then the zones error says
 so and points to Departments and zones, and no starting zone is asked for (owner, 2026-10-16, A752). Its unchanged Save stays quiet and disabled; an edit stays blocked until its scope is fixed. There is no error summary at the top of a form: it makes the page jump when it clears.

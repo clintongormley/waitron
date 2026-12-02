@@ -138,6 +138,10 @@ export function purchaseRefusalErrors(error: unknown): PurchaseFormErrors {
  */
 const DECIMAL = /^(?:0|[1-9]\d*)(?:\.\d+)?$/;
 
+function validAmount(value: string): boolean {
+  return inRange(value, 0, Infinity) && (value.split(".")[1]?.length ?? 0) <= 2;
+}
+
 function inRange(value: string, min: number, max: number): boolean {
   if (!DECIMAL.test(value)) return false;
   const n = Number(value);
@@ -185,7 +189,7 @@ export class PurchaseForm extends LitElement {
       }
       /* A money field's amount box never shrinks below its amount and sign, and the VAT type never
          below the name it shows, so a narrow line wraps them rather than overlapping or cutting. */
-      wt-price-input.line-field {
+      wt-price-input.line-field:not([unit]) {
         min-width: min-content;
       }
       wt-combobox.line-field {
@@ -350,6 +354,8 @@ export class PurchaseForm extends LitElement {
     event.stopPropagation();
     if (this.busy) return;
     this[field] = event.detail.value;
+    if (field === "total" || field === "deductibleProportion")
+      this.#feedback.editNumber(HEADER_KEYS[field]);
     const pair = ["supplier-tax-id", "supplier-invoice-number"];
     this.#dismiss(
       ...(pair.includes(HEADER_KEYS[field]) && pair.every((key) => this.fieldErrors[key])
@@ -376,6 +382,7 @@ export class PurchaseForm extends LitElement {
     this.lines = this.lines.map((line, i) =>
       i === index ? { ...line, [field]: event.detail.value } : line,
     );
+    this.#feedback.editNumber(`line-${field}-${index}`);
     this.#scope?.changed();
   }
 
@@ -396,6 +403,9 @@ export class PurchaseForm extends LitElement {
 
   #removeLine(index: number): void {
     if (this.busy) return;
+    for (let i = index; i < this.lines.length; i++)
+      for (const field of ["rate", "base", "tax"])
+        this.#feedback.forgetNumber(`line-${field}-${i}`);
     this.lines = this.lines.filter((_, i) => i !== index);
     this.#scope?.changed();
   }
@@ -418,13 +428,13 @@ export class PurchaseForm extends LitElement {
       if (value.trim() === "") errors[field] = t(message);
     const amount = t("purchase.amount_invalid");
     const percentage = t("purchase.percentage_invalid");
-    if (!inRange(this.total, 0, Infinity)) errors.total = amount;
+    if (!validAmount(this.total)) errors.total = amount;
     if (!inRange(this.deductibleProportion, 0, 100)) errors["deductible-proportion"] = percentage;
     if (this.lines.length === 0) errors.lines = codeMessage("purchase.lines_required");
     this.lines.forEach((line, index) => {
       if (!inRange(line.rate, 0, 100)) errors[`line-rate-${index}`] = percentage;
-      if (!inRange(line.base, 0, Infinity)) errors[`line-base-${index}`] = amount;
-      if (!inRange(line.tax, 0, Infinity)) errors[`line-tax-${index}`] = amount;
+      if (!validAmount(line.base)) errors[`line-base-${index}`] = amount;
+      if (!validAmount(line.tax)) errors[`line-tax-${index}`] = amount;
     });
     return errors;
   }
@@ -495,29 +505,34 @@ export class PurchaseForm extends LitElement {
 
   #renderLine(line: LineDraft, index: number, errors: Record<string, string>) {
     return html`<div class="line" data-test=${`line-${index}`}>
-      <wt-input
+      <wt-price-input
         class="line-field"
         ?disabled=${this.busy}
         name=${`line-${index}-rate`}
+        fixed-unit
+        unit="%"
         decimal-locale=${currentLocale()}
         data-test=${`line-rate-${index}`}
         label=${t("purchase.line_rate")}
         required
         error=${errors[`line-rate-${index}`] ?? ""}
         .value=${line.rate}
+        @focusout=${() => this.#feedback.leaveNumber(`line-rate-${index}`)}
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onLineFieldChange(e, index, "rate")}
-      ></wt-input>
+      ></wt-price-input>
       <wt-price-input
         class="line-field"
         ?disabled=${this.busy}
         fixed-unit
         locale=${currentLocale()}
+        format-money
         name=${`line-${index}-base`}
         data-test=${`line-base-${index}`}
         label=${t("purchase.line_base")}
         required
         error=${errors[`line-base-${index}`] ?? ""}
         .value=${line.base}
+        @focusout=${() => this.#feedback.leaveNumber(`line-base-${index}`)}
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onLineFieldChange(e, index, "base")}
       ></wt-price-input>
       <wt-price-input
@@ -525,12 +540,14 @@ export class PurchaseForm extends LitElement {
         ?disabled=${this.busy}
         fixed-unit
         locale=${currentLocale()}
+        format-money
         name=${`line-${index}-tax`}
         data-test=${`line-tax-${index}`}
         label=${t("purchase.line_tax")}
         required
         error=${errors[`line-tax-${index}`] ?? ""}
         .value=${line.tax}
+        @focusout=${() => this.#feedback.leaveNumber(`line-tax-${index}`)}
         @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onLineFieldChange(e, index, "tax")}
       ></wt-price-input>
       <wt-combobox
@@ -577,7 +594,7 @@ export class PurchaseForm extends LitElement {
   }
 
   override render() {
-    const validation = this.#feedback.attempted ? this.#validate() : {};
+    const validation = this.#feedback.validation(this.#validate());
     const s = saveActionState(this.#scope);
     const errors = this.#errors(validation);
     const bottom = this.#feedback.message(
@@ -665,12 +682,14 @@ export class PurchaseForm extends LitElement {
           ?disabled=${this.busy}
           fixed-unit
           locale=${currentLocale()}
+          format-money
           name="total"
           data-test="total"
           required
           error=${errors["total"] ?? ""}
           label=${t("purchase.total")}
           .value=${this.total}
+          @focusout=${() => this.#feedback.leaveNumber("total")}
           @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "total")}
         ></wt-price-input>
         <wt-combobox
@@ -686,19 +705,22 @@ export class PurchaseForm extends LitElement {
           .value=${this.regime}
           @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onRegimeChange(e)}
         ></wt-combobox>
-        <wt-input
+        <wt-price-input
           class="field"
           ?disabled=${this.busy}
           name="deductible-proportion"
+          fixed-unit
+          unit="%"
           decimal-locale=${currentLocale()}
           data-test="deductible-proportion"
           required
           error=${errors["deductible-proportion"] ?? ""}
           label=${t("purchase.deductible_proportion")}
           .value=${this.deductibleProportion}
+          @focusout=${() => this.#feedback.leaveNumber("deductible-proportion")}
           @wt-change=${(e: CustomEvent<{ value: string }>) =>
             this.#onFieldChange(e, "deductibleProportion")}
-        ></wt-input>
+        ></wt-price-input>
         <wt-input
           class="field"
           ?disabled=${this.busy}

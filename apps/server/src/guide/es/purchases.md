@@ -6,6 +6,7 @@ Registra la factura de un proveedor en **Compras** para incluir su desglose de I
 
 Elige **Añadir factura** y copia el NIF, el nombre, el número y la fecha de expedición de la factura
 del proveedor. Introduce la fecha de recepción, el total y cada línea del desglose de IVA.
+Usa hasta dos decimales en cada importe. Corrige los números resaltados antes de guardar.
 Elige **Guardar** para registrarla. Para corregir una factura registrada, abre su acción de edición.
 
 ## Números de factura {#invoice-numbers}
