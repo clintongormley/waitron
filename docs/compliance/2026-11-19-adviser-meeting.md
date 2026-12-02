@@ -359,6 +359,8 @@ Every example starts from one ticket, S/101 of 20 March: 1 beer at €3.00 and 2
     2. FR/3, R1 "I", 20 March, to Acme SL: −€9.00 (base −€8.18, VAT −€0.82). Names F/12.
 
   *Is R4 right for a split, and R1 for a cancellation? May the new bills be tickets, or must they stay full invoices to the same customer?*
+
+  > **2026-12-02:** both are built as described here (A1643 PR 2): **Nothing was served** files the R1 and **Reopen bill** the R4. Paying for some items straight from a printed full invoice is still refused until a later change.
 - **Changing a full invoice's customer (our best guesses).** If the customer's details were wrong, such as a misspelt company name or the wrong address for the same company, Waitron issues an R4 by substitution with the same amounts and the corrected details. The tax agency's R4 covers the case «Cuando se haya consignado erróneamente algún dato no monetario de la factura». If the details and the amounts both change, Waitron issues one R1 by substitution carrying both. If the meal is to be invoiced to a different customer altogether, Waitron issues an R4 by differences that takes the invoice to zero, naming the old customer, and then a new full invoice to the new customer. For example, the meal was invoiced on 20 March, and the change is made on 5 April:
   - The name was misspelt "Acne SL", under Acme SL's own tax number:
     1. F/12, F1, 20 March, to Acne SL (NIF B12345674): €9.00 (base €8.18, VAT €0.82).

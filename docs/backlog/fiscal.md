@@ -808,6 +808,9 @@ _2026-11-26 (CANCEL-UNSERVED PR 3): when the departed bill never held a payment 
 was served, the cancel files a cancellation of its receipt under `sale.void` instead; when anything
 was served it is refused (`bill.served_dishes`), and when AEAT refused its receipt and nothing replaced
 it, it is refused (`fiscal.original_refused`)._
+_2026-12-02 (A1643 PR 2): on a full invoice naming a customer, the cancel files an R1 to zero in the
+full invoices' corrective series and sends it; an invoice already corrected is credited for what it
+stands at._
 
 - **C126 (cancelling an order whose invoice was issued credits it; owner, 2026-10-02, option b,
   decided without the asesor) — landed as #1030.** `POST /api/working-orders/:id/cancel` (`cancelPlacedOrder`,
@@ -862,7 +865,7 @@ it, it is refused (`fiscal.original_refused`)._
     "Task 2, as written" for the dropped mark; its Task 1 voided-bill case still lists
     `invoiceNotCredited: false` with no pointer to the drop; and #1034 did not write its planned
     test that a cancelled bill with an invoice shows its credit note.
-  - **The credit note is not printed** for the customer (asesor Q32 (b)).
+  - **A receipt's credit note is not printed** for the customer (asesor Q32 (b)).
 
 ## Uncertain receipt delivery
 
