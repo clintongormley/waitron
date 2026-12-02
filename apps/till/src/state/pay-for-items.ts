@@ -77,13 +77,10 @@ export interface PayItemsInvoice {
  * full invoice, or an open bill reopened from one, keeping its customer; null on any other bill. */
 function defaultItemsInvoice(
   bill: PartyBill | undefined,
-  bills: readonly PartyBill[],
 ): (ItemsInvoice & { invoiceType: "F1" }) | null {
   if (bill?.invoiceType !== "F1" || bill.recipient === null) return null;
   if (bill.status === "open") {
-    if (bill.reopenedFrom === undefined) return null;
-    const from = bills.find((row) => row.workingOrderId === bill.reopenedFrom);
-    if (from !== undefined && (from.invoiceType !== "F1" || from.recipient === null)) return null;
+    if (bill.reopenedFromFullInvoice !== true) return null;
   } else if (bill.status !== "placed") return null;
   return { invoiceType: "F1", recipient: bill.recipient, delivery: bill.invoiceDelivery };
 }
@@ -92,12 +89,11 @@ function defaultItemsInvoice(
  * box refuses over the simplified-invoice limit. */
 export function payItemsInvoiceOf(
   bill: PartyBill | undefined,
-  bills: readonly PartyBill[],
   chosen: ItemsInvoice | undefined,
   equipment: DeviceEquipment | null,
   printsReceipts = true,
 ): PayItemsInvoice | null {
-  const fallback = defaultItemsInvoice(bill, bills);
+  const fallback = defaultItemsInvoice(bill);
   if (fallback === null) return null;
   const shown = chosen ?? fallback;
   const line =
@@ -116,6 +112,13 @@ export function payItemsInvoiceOf(
   return chosen === undefined ? { line } : { line, invoice: chosen };
 }
 
+/** `open` without its items' invoice: a choice is for one payment, never the next guest's. */
+export function withoutItemsInvoice<T extends { itemsInvoice?: ItemsInvoice }>(open: T): T {
+  const next = { ...open };
+  delete next.itemsInvoice;
+  return next;
+}
+
 function sameValues(a: object | undefined, b: object | undefined): boolean {
   const entries = (value: object | undefined) =>
     Object.entries(value ?? {})
@@ -129,7 +132,7 @@ export function itemsInvoiceChosen(
   bill: PartyBill | undefined,
   chosen: ItemsInvoice,
 ): ItemsInvoice | undefined {
-  const fallback = defaultItemsInvoice(bill, []);
+  const fallback = defaultItemsInvoice(bill);
   return fallback !== null &&
     chosen.invoiceType === "F1" &&
     sameValues(chosen.recipient, fallback.recipient) &&
@@ -208,9 +211,12 @@ export function itemsAllocatedFrom(preview: AllocationPreview): AllocationPrevie
   return { ...preview, total: preview.applied };
 }
 
-/** The Pay window's words for a set-menu dish that leaves only with its set menu. */
-export function itemsRefusal(refusal: PayRefusal): PayRefusal {
+/** The Pay window's words for a set-menu dish that leaves only with its set menu, and, on Pay for
+ * items, for customer details refused: the code's own words serve screens without its Change. */
+export function itemsRefusal(refusal: PayRefusal, choice?: PayChoice): PayRefusal {
   const { dishNames = [] } = refusal;
+  if (refusal.code === "invoice.recipient_invalid" && choice?.kind === "items")
+    return { ...refusal, text: t("bill_pay.items_recipient_invalid") };
   if (refusal.code === "set_menu.move_adjusted" && dishNames.length > 0)
     return {
       ...refusal,

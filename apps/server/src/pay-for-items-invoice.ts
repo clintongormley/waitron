@@ -44,6 +44,12 @@ export type CheckedItemsInvoice = Pick<
   | "recipientIdentifierCountryCode"
 >;
 
+/** Whether the printed bill `printedId` was issued as a full invoice. */
+export async function printedFullInvoice(tx: Transaction, printedId: string): Promise<boolean> {
+  const invoice = await readOrderInvoice(tx, printedId);
+  return invoice !== undefined && (await invoicedCustomer(tx, invoice.id)).recipient !== null;
+}
+
 /** Whether `billId` is a printed full invoice, or open and reopened from one. */
 async function fromFullInvoice(tx: Transaction, billId: string): Promise<boolean> {
   const [bill] = await tx
@@ -53,8 +59,7 @@ async function fromFullInvoice(tx: Transaction, billId: string): Promise<boolean
   const printedId =
     bill?.status === "placed" ? billId : bill?.status === "open" ? bill.reopenedFrom : null;
   if (printedId === null || printedId === undefined) return false;
-  const invoice = await readOrderInvoice(tx, printedId);
-  return invoice !== undefined && (await invoicedCustomer(tx, invoice.id)).recipient !== null;
+  return printedFullInvoice(tx, printedId);
 }
 
 /**

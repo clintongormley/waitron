@@ -49,6 +49,7 @@ import { seatMergeMembers } from "./floor-today-merges.js";
 import { ensureToday } from "./floor-today-store.js";
 import { refuseTakenOff } from "./floor-today-table.js";
 import { readCorrectiveNumbers } from "./orders-list.js";
+import { printedFullInvoice } from "./pay-for-items-invoice.js";
 import { readIssuedSales } from "./sale-due.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
 import { discountNoticesOf, readBillsDiscountNotices } from "./discount-notices.js";
@@ -162,6 +163,8 @@ export interface PartyBill {
   deferred?: true;
   /** The printed bill this one was reopened from, by Reopen bill or by Pay for items on a printed bill; absent on any other bill. */
   reopenedFrom?: string;
+  /** {@link reopenedFrom} was issued as a full invoice; that bill may be on another party's list. */
+  reopenedFromFullInvoice?: true;
   /** The bill's own way of selling, whatever its department now says. */
   dining: Dining;
   diningChoice: DiningChoice;
@@ -623,6 +626,10 @@ export async function readPartyBills(
             ),
           );
   const choiceByBill = new Map(choices.map((choice) => [choice.id, choice]));
+  const fromFullInvoice = new Set<string>();
+  for (const { reopenedFrom } of choices)
+    if (reopenedFrom !== null && (await printedFullInvoice(tx, reopenedFrom)))
+      fromFullInvoice.add(reopenedFrom);
   const filedSales = await tx
     .select({
       id: sales.id,
@@ -699,6 +706,9 @@ export async function readPartyBills(
           }),
       ...(bill.deferred === undefined ? {} : { deferred: bill.deferred }),
       ...(choice.reopenedFrom === null ? {} : { reopenedFrom: choice.reopenedFrom }),
+      ...(choice.reopenedFrom !== null && fromFullInvoice.has(choice.reopenedFrom)
+        ? { reopenedFromFullInvoice: true as const }
+        : {}),
       ...dinings.get(bill.workingOrderId)!,
       ...discountNoticesOf(notices, bill.workingOrderId),
       discounts: off.discountsOf(bill.workingOrderId),

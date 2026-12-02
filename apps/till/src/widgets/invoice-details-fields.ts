@@ -211,8 +211,9 @@ export class TillInvoiceDetailsFields extends LitElement {
   send?: InvoiceSend;
   /** The Email field's starting text when {@link send} is not an email. */
   @property({ attribute: false }) emailAddress = "";
-  /** The saved choice is no longer offered, so opening on {@link send} already counts as a change. */
-  @property({ attribute: false }) sendReplaced = false;
+  /** Opening already counts as a change: the saved delivery is no longer offered, or what is shown
+   * is not the choice the opener holds. */
+  @property({ attribute: false }) openedChanged = false;
   @property({ attribute: false }) recipient?: InvoiceRecipient | null;
   /** Fills the address fields in place of splitting {@link recipient}'s address, when its line is
    * that address. */
@@ -448,8 +449,8 @@ export class TillInvoiceDetailsFields extends LitElement {
             : recipientAddressFields(saved.address, saved.countryCode),
         );
       }
-      // "" equals no option, so opening on a replaced saved choice is already a change.
-      this.#baseline = { ...this.#value(), medium: this.sendReplaced ? "" : this.medium };
+      // "" equals no option, so opening is already a change.
+      this.#baseline = { ...this.#value(), medium: this.openedChanged ? "" : this.medium };
     }
     const { coordinator, scope } = draftScopeFor<RecipientDraft>(this, {
       id: this,

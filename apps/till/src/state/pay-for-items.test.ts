@@ -235,6 +235,18 @@ describe("itemsRefusal", () => {
     );
   });
 
+  it("customer details refused for Pay for items' invoice point at Change, where they are", () => {
+    const items = { kind: "items" as const, picks: [{ lineNo: 1, lineId: "line-1" }] };
+    const refusal = refusalOf({ code: "invoice.recipient_invalid" });
+
+    expect(refusalText(itemsRefusal(refusal, items))).toBe(
+      "Check the customer's details for this full invoice: press Change to correct them, then try again.",
+    );
+    setLocale("es");
+    expect(refusalText(itemsRefusal(refusal, items))).toBe(t("bill_pay.items_recipient_invalid"));
+    expect(itemsRefusal(refusal, { kind: "whole" })).toEqual(refusal);
+  });
+
   it("keeps the general words for a comped or discounted dish the refusal does not name", () => {
     const refusal = refusalOf({ code: "set_menu.move_adjusted", dishNames: [] });
 
@@ -692,6 +704,7 @@ describe("Pay for items on a printed full invoice", () => {
     invoiceDelivery: { medium: "email", recipient: "accounts@example.com" },
     reopenedFrom: "wo-4",
   });
+  const reopenedFromFull = { ...reopened, reopenedFromFullInvoice: true as const };
   const other: ItemsInvoice = {
     invoiceType: "F1",
     recipient: { ...recipient, taxId: "B76543213", legalName: "Other Trading SL" },
@@ -699,8 +712,8 @@ describe("Pay for items on a printed full invoice", () => {
   const emailed = { by: "email", address: "accounts@example.com" } as const;
 
   it("shows the printed full invoice's customer with Change and Receipt instead, sending nothing by default", () => {
-    for (const bill of [printed, reopened])
-      expect(payItemsInvoiceOf(bill, [printed, reopened], undefined, null)).toEqual({
+    for (const bill of [printed, reopenedFromFull])
+      expect(payItemsInvoiceOf(bill, undefined, null)).toEqual({
         line: { name: "Example Trading SL", delivery: emailed, receiptAllowed: true },
       });
   });
@@ -714,19 +727,25 @@ describe("Pay for items on a printed full invoice", () => {
       { ...reopened, invoiceType: "F2" as const, recipient: null },
       { ...printed, status: "settled" as const },
     ];
-    for (const bill of cases) expect(payItemsInvoiceOf(bill, [], undefined, null)).toBeNull();
+    for (const bill of cases) expect(payItemsInvoiceOf(bill, undefined, null)).toBeNull();
     // A bill reopened from a printed receipt and set to a full invoice afterwards.
-    expect(
-      payItemsInvoiceOf(reopened, [{ ...receipt, status: "abandoned" }], undefined, null),
-    ).toBeNull();
+    expect(payItemsInvoiceOf(reopened, undefined, null)).toBeNull();
+  });
+
+  it("decides a reopened bill by what the bills read says of the bill it was reopened from, which another table may hold", () => {
+    expect(payItemsInvoiceOf(reopenedFromFull, undefined, null)).toEqual({
+      line: { name: "Example Trading SL", delivery: emailed, receiptAllowed: true },
+    });
+    // Reopened from a printed receipt, set to a full invoice afterwards, then moved to another table.
+    expect(payItemsInvoiceOf(reopened, undefined, null)).toBeNull();
   });
 
   it("shows the choice made for this payment and carries it", () => {
-    expect(payItemsInvoiceOf(printed, [], { invoiceType: "F2" }, null)).toEqual({
+    expect(payItemsInvoiceOf(printed, { invoiceType: "F2" }, null)).toEqual({
       line: null,
       invoice: { invoiceType: "F2" },
     });
-    expect(payItemsInvoiceOf(printed, [], other, null)).toEqual({
+    expect(payItemsInvoiceOf(printed, other, null)).toEqual({
       line: { name: "Other Trading SL", delivery: null, receiptAllowed: true },
       invoice: other,
     });

@@ -53,16 +53,26 @@ export function keptOnOwnBill(
 }
 
 /** The Pay window `open` moved to the bill `balance` names. That bill has no receipt, and the edit
- * state of the bill it came from would be refused there, so the next preview reads its own. */
+ * state of the bill it came from would be refused there, so the next preview reads its own; an
+ * invoice chosen for items paid from the old bill is not the next guest's. */
 export function movedToBill<
   T extends {
     billId: string;
     printed?: boolean;
     balance: BillBalance | null;
     expectedEdit: BillEditExpected | null;
+    itemsInvoice?: unknown;
   },
 >(open: T, balance: BillBalance): T {
-  return { ...open, billId: balance.workingOrderId, printed: false, balance, expectedEdit: null };
+  const moved = {
+    ...open,
+    billId: balance.workingOrderId,
+    printed: false,
+    balance,
+    expectedEdit: null,
+  };
+  delete moved.itemsInvoice;
+  return moved;
 }
 
 type BillRef = Pick<PartyBill, "billNumber" | "billName">;

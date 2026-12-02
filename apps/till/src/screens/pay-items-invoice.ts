@@ -59,7 +59,6 @@ export class PayItemsInvoiceFlow {
   lineFor(open: BillPaying): PayItemsInvoice | null {
     return payItemsInvoiceOf(
       this.#bill(open),
-      this.#deps.bills(),
       open.itemsInvoice,
       this.#deps.equipment(),
       this.#deps.printsReceipts(),
@@ -115,16 +114,13 @@ export class PayItemsInvoiceFlow {
     if (open === null || paying?.id !== open.payId) return nothing;
     const shown = this.#bill(paying);
     const chosen = paying.itemsInvoice;
-    const current =
-      chosen ??
-      (shown?.recipient == null
-        ? undefined
-        : {
-            invoiceType: "F1" as const,
-            recipient: shown.recipient,
-            delivery: shown.invoiceDelivery,
-          });
-    const full = current?.invoiceType === "F1" ? current : undefined;
+    const full =
+      chosen?.invoiceType === "F1"
+        ? chosen
+        : shown?.recipient == null
+          ? undefined
+          : { recipient: shown.recipient, delivery: shown.invoiceDelivery };
+    const receipt = chosen?.invoiceType === "F2";
     return renderInvoiceDetails({
       backLabel: t("bill_pay.title"),
       billName: open.billName,
@@ -134,11 +130,12 @@ export class PayItemsInvoiceFlow {
       savedDelivery: full?.delivery,
       staged: full !== undefined,
       savedRecipient: full?.recipient,
+      openedChanged: receipt,
       rememberedAddress: undefined,
       lookupAddress: this.#deps.lookupAddress,
       refusal: "",
       refusalField: "",
-      offerSimplified: full !== undefined,
+      offerSimplified: full !== undefined && !receipt,
       handheld: this.#deps.handheld(),
       deviceId: this.#deps.deviceId(),
       saveLabel: t("bill_pay.items_invoice_save"),

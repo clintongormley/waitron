@@ -122,7 +122,7 @@ function quoteReader(
         refusal: null,
       };
     } catch (error) {
-      const refusal = itemsRefusal(refusalOf(error));
+      const refusal = itemsRefusal(refusalOf(error), asked.choice);
       const unread = refusal.code === "network" || refusal.code === "server.internal";
       return { preview: null, refusal: unread ? { code: "unread" } : refusal, error };
     }

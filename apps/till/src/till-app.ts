@@ -481,6 +481,7 @@ import {
   previewPayment,
   takePayment,
   withItems,
+  withoutItemsInvoice,
 } from "./state/pay-for-items.js";
 import {
   readCashQuote,
@@ -22597,7 +22598,7 @@ export class TillApp extends LitElement {
                 }),
           };
     this.billPaying = {
-      ...now,
+      ...withoutItemsInvoice(now),
       ...shown,
       asked: null,
       preview: null,
@@ -22731,7 +22732,7 @@ export class TillApp extends LitElement {
         ...now,
         asked: null,
         preview: null,
-        refusal: readerLost ? null : itemsRefusal(refusal),
+        refusal: readerLost ? null : itemsRefusal(refusal, asked.choice),
         busy: false,
       };
     }

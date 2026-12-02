@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { taxpayer, workingOrders } from "@waitron/db";
+import { taxpayer, withTransaction, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
@@ -16,6 +16,7 @@ import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-ve
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { createTable } from "./testing/live-table.js";
 import "./errors.js";
 
 let venue: OrderVenue;
@@ -172,6 +173,62 @@ describe("Pay for items on a printed full invoice", () => {
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     expect(await ticketOf(paid.json.billId as string)).toEqual({ taxId: null, kind: "F2" });
+  });
+
+  it("the table's bills say which bill was reopened from a printed full invoice, after it moves to another table too", async () => {
+    const fromFull = await printedFull("Tarta", "House salad");
+    const fromReceipt = await seatedWith(venue, "Tarta", "House salad");
+    await fixture.printed(venue, fromReceipt);
+    const reopenedOf = async (party: Party) => {
+      const reopened = await fixture.split(venue, party.tabId, venue.cookie);
+      expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+      return reopened.json.billId as string;
+    };
+    const full = await reopenedOf(fromFull);
+    const receipt = await reopenedOf(fromReceipt);
+    await chooseFullInvoice(venue, receipt);
+    const listed = async (billId: string) => {
+      const [row] = venue.db.all<{ party_id: string }>(
+        sql`select party_id from working_orders where id = ${billId}`,
+      );
+      const bills = await send(
+        venue.app,
+        venue.cookie,
+        "GET",
+        `/api/parties/${row!.party_id}/bills`,
+      );
+      const all = bills.json as unknown as { workingOrderId: string }[];
+      return {
+        ids: all.map((bill) => bill.workingOrderId),
+        bill: all.find((bill) => bill.workingOrderId === billId),
+      };
+    };
+
+    expect((await listed(full)).bill).toMatchObject({ reopenedFromFullInvoice: true });
+    expect((await listed(receipt)).bill).not.toHaveProperty("reopenedFromFullInvoice");
+    expect((await listed(fromFull.tabId)).bill).not.toHaveProperty("reopenedFromFullInvoice");
+
+    for (const [billId, from] of [
+      [full, fromFull],
+      [receipt, fromReceipt],
+    ] as const) {
+      const { id: tableId } = await withTransaction(venue.db, (tx) =>
+        createTable(tx, { label: `Table ${randomUUID().slice(0, 8)}`, zoneId: venue.zoneId }),
+      );
+      const moved = await send(venue.app, venue.cookie, "POST", `/api/bills/${billId}/move`, {
+        to: { tableId },
+        expectedPartyRevision: fixture.revisionOf(venue, from.partyId),
+        expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, billId))],
+      });
+      expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    }
+    const movedFull = await listed(full);
+    expect(movedFull.ids).toEqual([full]);
+    expect(movedFull.bill).toMatchObject({ reopenedFromFullInvoice: true });
+    const movedReceipt = await listed(receipt);
+    expect(movedReceipt.ids).toEqual([receipt]);
+    expect(movedReceipt.bill).toMatchObject({ invoiceType: "F1", reopenedFrom: fromReceipt.tabId });
+    expect(movedReceipt.bill).not.toHaveProperty("reopenedFromFullInvoice");
   });
 
   it("refuses a choice on an ordinary open bill, even one set for a full invoice", async () => {
