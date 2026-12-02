@@ -1709,7 +1709,7 @@ export class TillShell extends LitElement {
         }
         ${!this.#barless() ? this.#transferStatus() : nothing}
         ${this.#barless() ? nothing : html`<slot name="notices"></slot>`}
-        <div class="region">
+        <div class="region" ?data-bar-below=${bottomFloor || counterFooter || startingFooter}>
           <main class="body" ?inert=${hasDrill} @floor-footer-update=${() => this.requestUpdate()}>
             <slot @slotchange=${() => this.requestUpdate()}></slot>
           </main>

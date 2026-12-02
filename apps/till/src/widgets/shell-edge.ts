@@ -13,24 +13,22 @@ export const shellEdgeStyles = css`
     scroll-padding-block-start: calc(var(--wt-tap-min) + var(--wt-space-3));
   }
 
-  :host([data-order-edge="body"]) .body {
-    margin: 0 calc(-1 * var(--wt-page-padding, 0px)) calc(-1 * var(--wt-page-padding, 0px));
-    --wt-screen-edge: var(--wt-page-padding, 0px);
-  }
-
   :host([data-order-edge="drill"]) .drill {
     padding: 0;
     --wt-screen-edge: var(--wt-page-padding, 0px);
   }
 
-  /* The Counter keeps the shell's header, so only the body's sides reach the window, and its bottom
-     too where no bar is drawn under it; the Counter pads itself back by both edges. */
+  /* The Counter keeps the shell's header, so only the body's sides and bottom reach the window;
+     it pads itself back by both edges. */
+  :host([data-order-edge="body"]) .body,
   :host([data-order-edge="counter"]) .body {
     margin-inline: calc(-1 * var(--wt-page-padding, 0px));
     --wt-screen-edge: var(--wt-page-padding, 0px);
   }
 
-  :host([data-order-edge="counter"]) .region:last-child > .body {
+  /* The shell marks the region when it draws a bar under it, which keeps the page's padding. */
+  :host([data-order-edge="body"]) .region:not([data-bar-below]) > .body,
+  :host([data-order-edge="counter"]) .region:not([data-bar-below]) > .body {
     margin-block-end: calc(-1 * var(--wt-page-padding, 0px));
     --wt-screen-edge-block-end: var(--wt-page-padding, 0px);
   }
