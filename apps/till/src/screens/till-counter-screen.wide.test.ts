@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import type { FormFactor } from "../layout.js";
 import { WorkingOrderStore } from "../state/working-order.js";
+import { watchKeyboardInsets, type VisibleArea } from "../state/keyboard-inset.js";
 import type { TillShell } from "../widgets/till-shell.js";
 import "../widgets/till-shell.js";
 import { cleanupWidgets, mountWidget, resetPage, servedMenus } from "../widgets/test-helpers.js";
@@ -11,7 +12,12 @@ import type { TillCounterScreen } from "./till-counter-screen.js";
 
 const PAGE_PADDING = 24;
 
+/** Stops the keyboard a case started with `keyboard`. */
+let stopKeyboard: (() => void) | undefined;
+
 afterEach(async () => {
+  stopKeyboard?.();
+  stopKeyboard = undefined;
   cleanupWidgets();
   await resetPage();
 });
@@ -50,7 +56,7 @@ async function inCounterShell(
   height: number,
   formFactor: FormFactor = "till",
   screen: Partial<TillCounterScreen> = {},
-): Promise<{ el: TillCounterScreen; shell: TillShell }> {
+): Promise<{ el: TillCounterScreen; shell: TillShell; host: HTMLElement }> {
   await page.viewport(width, height);
   const { el: shell, host } = await mountWidget<TillShell>("till-shell", {
     formFactor,
@@ -81,7 +87,7 @@ async function inCounterShell(
   shell.append(el);
   await shell.updateComplete;
   await settled(el);
-  return { el, shell };
+  return { el, shell, host };
 }
 
 async function settled(el: TillCounterScreen): Promise<void> {
@@ -281,5 +287,142 @@ describe("Counter under the till's header", () => {
       right,
       rect(header(shell)!).bottom,
     ]);
+  });
+});
+
+class FakeViewport extends EventTarget implements VisibleArea {
+  height = innerHeight;
+  offsetTop = 0;
+  scale = 1;
+}
+
+/** The device's keyboard reported through the real watcher onto `root`, the mounted theme root,
+ * leaving `height` of the page showing above it. */
+async function keyboardShows(root: HTMLElement, height: number): Promise<void> {
+  const viewport = new FakeViewport();
+  stopKeyboard = watchKeyboardInsets({ visualViewport: viewport, innerHeight }, root);
+  viewport.height = height;
+  viewport.dispatchEvent(new Event("resize"));
+  await frames();
+}
+
+/** The boxes holding `el`, the page included, that have been scrolled from their start. */
+function scrolledAround(el: Element): string[] {
+  const moved: string[] = [];
+  for (let node: Node | null = el; node !== null;) {
+    if (node instanceof Element && (node.scrollTop !== 0 || node.scrollLeft !== 0))
+      moved.push(`${node.tagName}.${node.className}`);
+    node = node instanceof ShadowRoot ? node.host : (node.parentNode ?? null);
+  }
+  return moved;
+}
+
+const dishes = Array.from({ length: 12 }, (_, index) =>
+  product(`d${index + 1}`, `Dish ${index + 1}`, "5.00"),
+);
+const dishMenus: TillZoneMenu[] = servedMenus(
+  [{ id: "drinks", name: "Drinks", isDefault: true, versionId: "drinks-v1" }],
+  dishes.map((each) => ({ id: each.menuItemId!, menuId: "drinks", productId: each.id })),
+);
+const searchField = (el: TillCounterScreen) =>
+  inShadow(
+    inShadow(el, "till-menu-browser")!,
+    '[data-region="search"] wt-input',
+  )!.shadowRoot!.querySelector("input")!;
+const entryOf = (el: TillCounterScreen, name: string) =>
+  [
+    ...inShadow(el, "till-basket")!.shadowRoot!.querySelectorAll<HTMLElement>('[part~="entry"]'),
+  ].find((entry) => entry.textContent!.includes(name))!;
+
+/** Whether the point at the centre of `target` is drawn by it, across shadow roots. */
+function hitsCentre(target: Element): boolean {
+  const box = rect(target);
+  let hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+  while (hit?.shadowRoot) {
+    const inner = hit.shadowRoot.elementFromPoint(
+      box.left + box.width / 2,
+      box.top + box.height / 2,
+    );
+    if (inner === null || inner === hit) break;
+    hit = inner;
+  }
+  for (let node: Node | null = hit; node;) {
+    if (node === target) return true;
+    node =
+      node instanceof ShadowRoot
+        ? node.host
+        : ((node as Element).assignedSlot ?? node.parentNode ?? null);
+  }
+  return false;
+}
+
+/** Waits for `box`'s scroll to stop moving. */
+async function scrollStill(box: Element): Promise<void> {
+  let still = 0;
+  let last = box.scrollTop;
+  for (let frame = 0; frame < 90 && still < 3; frame++) {
+    await frames();
+    still = box.scrollTop === last ? still + 1 : 0;
+    last = box.scrollTop;
+  }
+}
+
+/** Showing above the keyboard where the ticket under its sticky bar can hold a row whole: at 256 a
+ * till's header leaves the ticket 84 px, 56 of them its bar, against a 52 px row and its space. */
+const ROW_FITS = { till: 300, "tablet-landscape": 256 } as const;
+
+describe.each<[string, "till" | "tablet-landscape"]>([
+  ["a till", "till"],
+  ["a handheld tablet", "tablet-landscape"],
+])("Counter side by side with the keyboard up on %s", (_, formFactor) => {
+  it("at 1280 × 640 with 256 px showing keeps Send above the keyboard without moving the page", async () => {
+    const { el, host } = await inCounterShell(1280, 640, formFactor, {
+      ...sending,
+      products: dishes,
+      menus: dishMenus,
+    });
+    const field = searchField(el);
+    field.focus();
+    await keyboardShows(host, 256);
+    await userEvent.type(field, "dish");
+    await settled(el);
+    const send = rect(footButton(el, "send"));
+    expect(send.bottom, `Send ${send.top}–${send.bottom}`).toBeLessThanOrEqual(256);
+    expect(hitsCentre(footButton(el, "send")), "a tap on Send's centre").toBe(true);
+    expect(scrolledAround(el)).toEqual([]);
+  });
+
+  it(`at 1280 × 640 with ${ROW_FITS[formFactor]} px showing shows the dish added last whole above the foot, from the Counter's rows`, async () => {
+    const shows = ROW_FITS[formFactor];
+    const store = new WorkingOrderStore();
+    for (const dish of dishes) store.addMerging(dish, "1");
+    // Dish 2 grows its row, high up the ticket: not the last row.
+    store.addMerging(dishes[1]!, "1");
+    const { el, host } = await inCounterShell(1280, 640, formFactor, {
+      ...sending,
+      products: dishes,
+      menus: dishMenus,
+      store,
+    });
+    basketCell(el).scrollTop = basketCell(el).scrollHeight;
+    expect(rect(entryOf(el, "Dish 2")).bottom, "Dish 2 scrolled away").toBeLessThan(
+      rect(basketCell(el)).top,
+    );
+    searchField(el).focus();
+    await keyboardShows(host, shows);
+    await settled(el);
+    await scrollStill(basketCell(el));
+    const row = rect(entryOf(el, "Dish 2"));
+    const cell = rect(basketCell(el));
+    const bar = rect(inShadow(el, "till-basket")!.shadowRoot!.querySelector("wt-top-bar")!);
+    expect(rect(inShadow(el, ".payment-cell")!).bottom, "the foot's bottom").toBeLessThanOrEqual(
+      shows,
+    );
+    expect(row.top, "Dish 2's top, under the ticket's bar").toBeGreaterThanOrEqual(
+      bar.bottom - 0.5,
+    );
+    const space = parseFloat(getComputedStyle(basketCell(el)).getPropertyValue("--wt-space-2"));
+    expect(cell.bottom - row.bottom, "Dish 2's space above the foot").toBeCloseTo(space, 0);
+    expect(hitsCentre(entryOf(el, "Dish 2")), "a tap on Dish 2's centre").toBe(true);
   });
 });

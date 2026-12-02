@@ -215,6 +215,7 @@ import {
   AllergyTabStop,
   DraftBarFocus,
   KeyboardBand,
+  lastDish,
   OrderOpeningPlace,
   orderColumnStyles,
   ShortWindow,
@@ -2222,7 +2223,14 @@ export class TillTableOrderScreen extends LitElement {
     new DraftBarFocus(this);
     new TickedRowKept(this);
     new AllergyTabStop(this);
-    this.#band = new KeyboardBand(this, () => this.#draftStore, this.#short);
+    this.#band = new KeyboardBand(this, () => this.#draftStore, {
+      grid: ".screen.columns",
+      menu: "[data-browsing]:not([hidden])",
+      pane: "[data-draft-pane]",
+      foot: "[data-order-dock]",
+      lastDish: (store) => lastDish(this.renderRoot, store),
+      head: { selector: ".screen-head", short: this.#short },
+    });
   }
 
   readonly #band: KeyboardBand;

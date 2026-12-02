@@ -15,7 +15,11 @@ export const counterScreenStyles = [
   tableMenuSheetStyles,
   menuTileStyles,
   customItemTileStyles,
-  orderColumnShared(":host([wide]) .sale-grid", ":host([wide]) till-tender-pay::part(order-foot)"),
+  orderColumnShared(
+    ":host([wide]) .sale-grid",
+    ":host([wide]) till-tender-pay::part(order-foot)",
+    ":host([wide]) .sale-grid",
+  ),
   css`
     /* The shell's body reaches the window's sides, and its bottom where no bar is under it
        (shell-edge.ts); all but a wide sale's order side keeps the page's padding from them. */

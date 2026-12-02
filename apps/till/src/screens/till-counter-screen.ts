@@ -38,6 +38,7 @@ import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
+import { KeyboardBand, lastAddedRow } from "./order-columns.js";
 import "../widgets/last-added.js";
 import "../widgets/total.js";
 import { opensCounterPay } from "../widgets/tender-pay.js";
@@ -85,6 +86,22 @@ export class TillCounterScreen extends LitElement {
     new StoreChangeController(this, () => this.store);
     this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
     new MenuCover(this);
+    // Its top bar is sticky inside the ticket, so it has no head to move.
+    new KeyboardBand(this, () => this.store, {
+      grid: ".sale-grid",
+      menu: ".menu-cell",
+      pane: ".basket-cell",
+      foot: ".payment-cell",
+      lastDish: (store) =>
+        lastAddedRow(
+          [
+            ...(this.renderRoot
+              .querySelector("till-basket")
+              ?.shadowRoot?.querySelectorAll("[part~=entry]") ?? []),
+          ],
+          store,
+        ),
+    });
   }
 
   static override styles = counterScreenStyles;

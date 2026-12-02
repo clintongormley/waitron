@@ -118,7 +118,7 @@ function product(key: string, name: string): TillProduct {
   };
 }
 
-it("the Counter's product search moves to the top of what the keyboard leaves, with a result below it", async () => {
+it("the Counter's product search stays in what the keyboard leaves, with a result below it, without moving the page", async () => {
   await pageAt(PAGE.width, PAGE.height);
   const products = [product("coffee", "Coffee"), product("chips", "Chips")];
   const { el } = await mountWidget<TillCounterScreen>("till-counter-screen", {
@@ -142,5 +142,12 @@ it("the Counter's product search moves to the top of what the keyboard leaves, w
   });
   field.focus();
   await openKeyboard();
-  expectFieldAtTopWithRowBelow(field, result);
+  // Side by side the Counter is held to the part the keyboard leaves, so the page stays put.
+  const fieldTop = field.getBoundingClientRect().top;
+  const rowBox = result.getBoundingClientRect();
+  const seen = `field top ${fieldTop}, row ${rowBox.top}–${rowBox.bottom}, scrollY ${scrollY}`;
+  expect(scrollY, seen).toBe(0);
+  expect(fieldTop, seen).toBeGreaterThanOrEqual(0);
+  expect(rowBox.top, seen).toBeGreaterThanOrEqual(fieldTop);
+  expect(rowBox.bottom, seen).toBeLessThanOrEqual(VISIBLE);
 });
