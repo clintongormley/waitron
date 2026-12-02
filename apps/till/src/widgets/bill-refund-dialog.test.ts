@@ -120,6 +120,13 @@ function capture<T>(el: TillBillRefundDialog, type: string): T[] {
   return seen;
 }
 
+it("shows the drawer notice when one cash payment can refund the excess", async () => {
+  const el = await mount({ suggested: "10.00", pinFreeUpTo: "10.00" });
+  expect(text(root(el).querySelector("[data-cash-payout-note]"))).toBe(
+    "€10.00 will be refunded in cash. The cash drawer opens.",
+  );
+});
+
 it("shows the amount going back in cash and asks for a refund PIN even within the excess", async () => {
   const el = await mount({
     payment: { ...cardWithTip, entry: "manual" },

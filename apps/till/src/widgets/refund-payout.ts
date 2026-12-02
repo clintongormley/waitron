@@ -38,12 +38,12 @@ export function cashPayoutAmountText(amount: string) {
   return fill(t("refund_payout.amount"), { amount: formatMoney(amount, currentLocale()) });
 }
 
-export function cashPayoutNote(amount: string | null) {
+export function cashPayoutNote(amount: string | null, forCard = true) {
   return amount === null
     ? nothing
     : html`<p data-cash-payout-note>
         <strong>${cashPayoutAmountText(amount)}</strong>
-        ${t("refund_payout.drawer")}
+        ${t(forCard ? "refund_payout.drawer" : "refund_payout.cash_drawer")}
       </p>`;
 }
 

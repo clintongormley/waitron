@@ -2817,6 +2817,9 @@ export const en = {
   "split.credited_elsewhere_full": "This bill's invoice was already cancelled on another device.",
   "refund_payout.no_drawer":
     "This till has no cash drawer assigned. Use a till with a cash drawer.",
+  "bill_pay.choose_refund_payment":
+    "Ask the guests who gets it. One payment at a time: anything left over still shows on the bill.",
+  "refund_payout.cash_drawer": "The cash drawer opens.",
   "refund_payout.for_card": "For this card",
   "refund_payout.cash": "In cash instead",
   "refund_payout.card": "Back to the card",
@@ -5880,6 +5883,9 @@ export const es: Record<StringKey, string> = {
   "split.credited_elsewhere": "El ticket de esta cuenta ya se anuló en otro dispositivo.",
   "split.credited_elsewhere_full": "La factura de esta cuenta ya se anuló en otro dispositivo.",
   "refund_payout.no_drawer": "Este terminal no tiene un cajón asignado. Usa un terminal con cajón.",
+  "bill_pay.choose_refund_payment":
+    "Pregunta a los clientes quién recibe la devolución. Devuelve un pago cada vez. Si sobra algo, seguirá apareciendo en la cuenta.",
+  "refund_payout.cash_drawer": "Se abre el cajón.",
   "refund_payout.for_card": "Para esta tarjeta",
   "refund_payout.cash": "En efectivo",
   "refund_payout.card": "A la tarjeta",

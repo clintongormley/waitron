@@ -4962,6 +4962,10 @@ describe("till-app: a change refused on a bill that holds money", () => {
     expect(dialog(el)).not.toBeNull();
     expect(el.shadowRoot!.querySelector("till-bill-refund-dialog")).toBeNull();
     expect(inDialog(el, '[data-payment-refund="pay-2"]')).not.toBeNull();
+    expect(text(inDialog(el, "[data-refund-excess-guidance]"))).toBe(
+      "Ask the guests who gets it. One payment at a time: anything left over still shows on the bill.",
+    );
+    expect(text(inDialog(el, '[data-payment="pay-2"] [data-refund-limit]'))).toBe("up to €25.00");
     inDialog(el, '[data-payment-refund="pay-2"]')!.click();
     await flush(el);
     const refund = el.shadowRoot!.querySelector<TillBillRefundDialog>("till-bill-refund-dialog")!;

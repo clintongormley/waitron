@@ -491,7 +491,14 @@ export class TillBillRefundDialog extends LitElement {
             )
           : nothing
       }
-      ${this.#cashPayout() ? cashPayoutNote(giving) : nothing} ${this.#nextStep()}
+      ${
+        this.#cashPayout()
+          ? cashPayoutNote(giving)
+          : this.payment.method === "cash" && this.suggested !== null
+            ? cashPayoutNote(giving, false)
+            : nothing
+      }
+      ${this.#nextStep()}
       <wt-form-actions .error=${this.#bottomMessage(errors)}
         >${recoveryLink(this.shownRefusal)} ${this.#cancelButton()}
         <wt-button
