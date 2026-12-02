@@ -536,15 +536,12 @@ describe("the box pages' form style", () => {
               fill: s.backgroundColor,
             };
           });
-        const lefts = () =>
-          Promise.all(
-            ["h2", "form"].map((selector) =>
-              page
-                .locator(selector)
-                .first()
-                .evaluate((el) => el.getBoundingClientRect().left),
-            ),
-          );
+        const left = (selector: string) =>
+          page
+            .locator(selector)
+            .first()
+            .evaluate((el) => el.getBoundingClientRect().left);
+        const lefts = () => Promise.all(["h2", "form"].map(left));
         await page.setContent(download);
         const expected = await column();
         const desktop = width === 1280;
@@ -560,6 +557,8 @@ describe("the box pages' form style", () => {
           fill: desktop ? "rgb(255, 255, 255)" : "rgb(25, 28, 34)",
         });
         const expectedLefts = await lefts();
+        const headingLeft = await left("h1");
+        expect.soft(expectedLefts, `${width} download section`).toEqual([headingLeft, headingLeft]);
         await page.setContent(renderWaitingPage("the other box", "en-GB", section));
         expect(
           await page.getByRole("img", { name: "Waitron", exact: true }).count(),
@@ -569,6 +568,14 @@ describe("the box pages' form style", () => {
         const shown = await column();
         expect(shown, `${width}`).toEqual(expected);
         expect(await lefts(), `${width} heading and form`).toEqual(expectedLefts);
+        expect
+          .soft(
+            await page
+              .getByRole("img", { name: "Waitron", exact: true })
+              .evaluate((el) => el.getBoundingClientRect().width),
+            `${width} logo width`,
+          )
+          .toBe(224);
         expect(
           await page.locator("form").evaluate((el) => el.getBoundingClientRect().right),
           `${width}`,
@@ -579,6 +586,7 @@ describe("the box pages' form style", () => {
         expect(await page.locator("main > header .logo svg").isVisible(), `${width} guide`).toBe(
           true,
         );
+        expect.soft(await left("section h2"), `${width} guide section`).toBe(await left("h1"));
         await page.close();
       }
     } finally {
@@ -696,6 +704,7 @@ describe("the box pages' form style", () => {
 <p><label><input type="checkbox" id="f-tick" name="tick"> I agree <span class="required">*</span></label></p>
 <p id="f-message" role="alert">Correct the highlighted fields to continue.</p>
 <p><button type="submit">Go</button><button type="button" disabled>Off</button></p>
+<p><button class="secondary" type="button">Stop</button></p>
 </form>`;
     const expected = {
       light: {
@@ -746,6 +755,12 @@ describe("the box pages' form style", () => {
         );
         expect(await style('button[type="submit"]', "color"), scheme).toBe(colours.onPrimary);
         expect(await style("button[disabled]", "background-color"), scheme).toBe(colours.disabled);
+        const outlineButton = page.getByRole("button", { name: "Stop" });
+        const cardFill = await style("main", "background-color");
+        expect.soft(await style("button.secondary", "background-color"), scheme).toBe(cardFill);
+        await outlineButton.hover();
+        expect.soft(await style("button.secondary", "background-color"), scheme).toBe(cardFill);
+        expect(await style("button.secondary", "border-top-color"), scheme).toBe(colours.primary);
         // A keyboard-focused invalid field keeps its red line and adds the focus ring, so focus
         // stays visible on it; unfocused, it has no ring.
         expect(await style("#f-email", "outline-style"), scheme).toBe("none");

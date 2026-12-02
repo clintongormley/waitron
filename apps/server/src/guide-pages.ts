@@ -78,18 +78,19 @@ padding-block-end: var(--wt-space-4);
 border-block-end: 1px solid var(--wt-color-border);
 }
 .logo svg { display: block; }
-.box-page-header svg { max-inline-size: 100%; block-size: auto; }
+.box-page-header svg { inline-size: 224px; max-inline-size: 100%; block-size: auto; }
 h1 { font-size: var(--wt-font-size-xl); margin: var(--wt-space-2) 0 var(--wt-space-4); }
 h2 { font-size: var(--wt-font-size-lg); margin: 0 0 var(--wt-space-2); }
 p, li { overflow-wrap: anywhere; }
 .trail, .notice { color: var(--wt-color-text-muted); margin: 0 0 var(--wt-space-2); }
 section {
 margin: var(--wt-space-4) 0;
-padding: var(--wt-space-2) var(--wt-space-3);
+padding-block: var(--wt-space-2);
 border-radius: var(--wt-radius-md);
 }
 section:target {
 scroll-margin-top: var(--wt-space-4);
+margin-inline-start: calc(-1 * var(--wt-space-1));
 background: var(--wt-color-highlight);
 color: var(--wt-color-on-highlight);
 border-inline-start: var(--wt-space-1) solid var(--wt-color-primary);
@@ -200,7 +201,7 @@ font: inherit;
 font-weight: var(--wt-font-weight-bold);
 cursor: pointer;
 }
-.box-form button:hover:enabled { background: var(--wt-color-primary-hover); }
+.box-form button:not(.secondary):hover:enabled { background: var(--wt-color-primary-hover); }
 .box-form button:disabled {
 background: var(--wt-color-primary-disabled);
 color: var(--wt-color-on-primary-disabled);
@@ -208,17 +209,11 @@ cursor: not-allowed;
 }
 .box-form button.secondary {
 border: var(--wt-field-line-width) solid var(--wt-color-border);
-background: var(--wt-color-bg);
+background: var(--wt-color-surface);
 color: var(--wt-color-text);
 }
-.box-form button.secondary:hover:enabled {
-border-color: var(--wt-color-primary);
-background: var(--wt-color-bg);
-}
-.box-form button.secondary:disabled {
-background: var(--wt-color-bg);
-color: var(--wt-color-text-muted);
-}
+.box-form button.secondary:hover:enabled { border-color: var(--wt-color-primary); }
+.box-form button.secondary:disabled { color: var(--wt-color-text-muted); }
 .box-form button.danger:enabled { background: var(--wt-color-danger); color: var(--wt-color-on-danger); }
 .box-form button.danger:hover:enabled { background: var(--wt-color-danger-hover); }
 @media (forced-colors: active) {
