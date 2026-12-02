@@ -135,3 +135,91 @@ decisions. Most visible, and most built-upon, first.
    (interaction, display, forms, containers), reporting only copies new since the last sweep.
 
 Measures 2 and 4 land first, as one PR; 3 lands piece by piece with its rounds; 5 is the watcher's.
+
+## Round 1 — pop-ups and sheets (A1798)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-popups-and-sheets/`: `today-*.png` are every kind as
+it looked that day, with the measurements below taken from the live pages; `option-sheet-B.png` is
+the approved sheet; `option-sheet-A.png` and `option-sheet-P.png` were rejected. The HTML they
+were drawn from is in `html/`.
+
+### The owner's decisions
+
+1. **Every bottom sheet is white with its rows running edge to edge**, separated by lines (picture
+   `option-sheet-B.png`, chosen over the pale grey sheet with rows in white rounded blocks). This
+   replaces the "Menu sheets" grouping in `docs/developers/design-system.md`
+   (`data-sheet-group`, `--wt-color-menu-sheet-ground`).
+2. **Sheets are the till's only.** The dashboard, and every module's dashboard screens, keep
+   anchored pop-ups at every width, phones included. The rota's phone sheet
+   (`packages/staffing/src/dashboard/rota-popup.ts`, its `[sheet]` mode) goes back to a pop-up.
+3. **A panel opened from a bottom bar is continuous with the bar** (owner, about #4932, relayed by
+   the watcher): "these popup menus are supposed to be continuous with the lower bar and have square
+   corners at the bottom and only rounded corners at the top. isn't there a standard menu design
+   that you can reuse?"
+
+### Calls stated to the owner and left unchanged (mine, not the owner's)
+
+- **One pop-up look**: today's shared one — `--wt-radius-md` corners, `--wt-shadow-2`, a 1px
+  `--wt-color-border` line, `--wt-color-surface`, no scrim. The product appearance panel
+  (`apps/dashboard/src/widgets/product-appearance.ts`: 16px corners, 16px padding, 8px gap) takes it.
+- **One way to place a pop-up**: `popupPlacement` (`packages/ui/src/popup-helpers.ts`). Onto it move
+  `placePopover` (`packages/venue-service/src/dashboard/paint-grid-parts.ts`, used by
+  `calendar-day-box.ts`, `paint-grid-add-hours.ts` and `rota-popup.ts`, whose `#anchorInView` copy
+  goes too), and the hand-written placement in `product-appearance.ts`, `wt-help-tooltip.ts` and
+  `wt-relative-time.ts`. One gap between a pop-up and what opened it (today 0, 4 or 8px; builder's
+  call which token). `MenuPopover` (`packages/ui/src/menu-popover.ts`, the language and theme
+  choosers) and `wt-row-actions` become one menu (builder's call which survives).
+- **A pop-up follows what opened it when the page scrolls.** Today only the calendar day box does;
+  the row menu and the combobox list stay put and drift away.
+- **Focus**: a menu or list puts it on its first choice, a panel with fields on its first field; a
+  help bubble or a time's tooltip leaves it where it was.
+- **One sheet** for every till sheet: `apps/till/src/widgets/bottom-sheet.ts`, `wt-row-actions`'
+  `bottom-sheet` menu variant and `wt-step-sheet` become one piece (builder's call which survives;
+  `wt-step-sheet`'s steps with their back link are kept). It closes with a swipe down, a tap on the
+  scrim or Escape; one holding unsaved changes asks first, as dialogs do. Its swipe goes through
+  `packages/ui/src/gestures.ts` (the part A1794 left for this round).
+- **The till's menu browser** (`apps/till/src/screens/table-menu-sheet.ts`, `menu-cover.ts`) stays a
+  work surface that closes only from its Order bar, and takes the sheet's top, grab bar, shadow and
+  white ground (today off-white).
+- **The floor-plan editor's `wt-sheet`** is a panel inside the editor, not a sheet, and is left
+  alone.
+
+### How it looks
+
+**A pop-up** (dashboard at every width; till above 480px where it is not a sheet): a
+`--wt-color-surface` panel with `--wt-radius-md` corners on all four sides, a 1px solid
+`--wt-color-border` line, `--wt-shadow-2`, no scrim behind it. It sits beside what opened it, the
+gap one token, flipping to the side with room. Rows in a menu are as `wt-row-actions` draws them
+today: icon at the start, then the word; a dangerous choice (Delete) in `--wt-color-danger` text and
+icon; a 1px `--wt-color-border` line between rows.
+
+**A sheet** (till, up to 480px; picture `option-sheet-B.png`):
+
+- The ground is `--wt-color-surface` (white in light, the dark surface in dark), top corners
+  `--wt-radius-lg`, bottom corners square, flush with the bottom of the screen and its safe area.
+- A grab bar is centred at the top: 40 × 5px, fully rounded, `--wt-color-border`, `--wt-space-3`
+  from the top edge.
+- A heading, when there is one, sits under the grab bar, start-aligned: small, uppercase, letter-spaced,
+  `--wt-color-text-muted`, as `data-sheet-heading` draws it today.
+- Rows run the full width of the sheet, with no rounded block around them: each at least
+  `--wt-tap-min` tall, the label at the start in the body size, a chevron (`›`, `--wt-color-text-muted`)
+  at the end when the row opens a further step, an icon before the label only where the menu already
+  has one. A 1px `--wt-color-border` line under every row, the last included.
+- A sheet holding a message and buttons (picture: "Check the discount") puts its title, text and
+  full-width buttons straight on the white ground with `--wt-space-4` side padding: no card around
+  them.
+- Behind it, `--wt-color-scrim`. Its shadow is the upward `--wt-menu-sheet-shadow`.
+- Opened from a bottom bar, the panel joins the bar: rounded top corners, square bottom corners, no
+  gap (decision 3). Above 480px the till's existing wide panel stays (420px, above its trigger, as
+  design-system.md says), drawn on the same white ground with rows edge to edge.
+
+### Building it (builder's call, within the above)
+
+- `docs/developers/design-system.md`'s "Menu sheets" is rewritten for the white sheet;
+  `DESIGN.md`'s shadow and scrim lines checked against what lands.
+- The pieces this round adopts or removes come off A1795's unused-piece allowlist
+  (`wt-step-sheet`), and its measure-3 guard for this round refuses pop-up placement written outside
+  `popup-helpers.ts` (shape: builder's call).
+- Each pull request shows each changed pop-up and sheet open, light and dark, at 390px for the till
+  and at desktop width for the dashboard, beside `option-sheet-B.png` or the matching `today-*.png`.

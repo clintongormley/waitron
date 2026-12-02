@@ -1506,6 +1506,10 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
   with it are listed in the
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#the-design-rounds-in-order);
   each round adds its own item when its look is agreed.
+- **A1798. One of each, round 1: pop-ups and sheets** (owner, 2026-12-02). Every till sheet white with
+  rows edge to edge; sheets on the till only, the dashboard keeps pop-ups on phones; one pop-up look,
+  one placement helper, pop-ups follow what opened them. Lane item;
+  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-1--pop-ups-and-sheets-a1798).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.
