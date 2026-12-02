@@ -4972,41 +4972,6 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
       ).toHaveLength(1);
     });
 
-    it("when another till paid the other bill meanwhile, finishes the table at the party's new revision", async () => {
-      const closed = () => vi.mocked(api.closeBill).mock.calls.length > 0;
-      const el = await closeEmpty([], {
-        getPartyBills: vi.fn(async () => [
-          bill("wo-7", 1, closed() ? { status: "settled", outstanding: "0.00" } : {}),
-          empty("wo-8", 2, closed() ? { status: "abandoned" } : {}),
-        ]),
-        getTablesState: vi.fn(async () => [
-          closed() ? { ...openTable, party: { ...openTable.party!, revision: 4 } } : openTable,
-        ]),
-      });
-
-      expect(api.closeBill).toHaveBeenCalledOnce();
-      expect(api.finishTable).toHaveBeenCalledWith("v-2", 4, expect.any(Array));
-      expect(tableOrder(el)).toBeNull();
-    });
-
-    it("when the other bill was paid meanwhile but the floor cannot be read, does not finish the table and says so", async () => {
-      const closed = () => vi.mocked(api.closeBill).mock.calls.length > 0;
-      const el = await closeEmpty([], {
-        getPartyBills: vi.fn(async () => [
-          bill("wo-7", 1, closed() ? { status: "settled", outstanding: "0.00" } : {}),
-          empty("wo-8", 2, closed() ? { status: "abandoned" } : {}),
-        ]),
-        getTablesState: vi.fn(async () => {
-          if (closed()) throw new Error("offline");
-          return [openTable];
-        }),
-      });
-
-      expect(api.closeBill).toHaveBeenCalledOnce();
-      expect(api.finishTable).not.toHaveBeenCalled();
-      expect(banner(el)?.textContent?.trim()).toBe(t("table.reread_failed"));
-    });
-
     it("a copied bill nobody has answered asks Has this table paid? of it", async () => {
       const el = await closeEmpty([], {
         getPartyBills: vi
@@ -5027,16 +4992,55 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
     });
 
     it.each([
-      ["no other bill", []],
-      ["a paid bill", [bill("wo-7", 1, { status: "settled", outstanding: "0.00" })]],
-      ["a bill its guests left unpaid", [bill("wo-7", 1, { leftUnpaid: true })]],
-      ["a bill already closed", [empty("wo-7", 1, { status: "abandoned" })]],
-    ])("as the last bill beside %s, finishes the table through Finish table", async (_, others) => {
-      const el = await closeEmpty(others);
+      ["no other bill", [], undefined],
+      ["a paid bill", [bill("wo-7", 1, { status: "settled", outstanding: "0.00" })], "wo-7"],
+      ["a bill its guests left unpaid", [bill("wo-7", 1, { leftUnpaid: true })], "wo-7"],
+      ["a bill already closed", [empty("wo-7", 1, { status: "abandoned" })], undefined],
+    ])(
+      "as the last bill beside %s, closes the bill and leaves the table seated",
+      async (_, others, shown) => {
+        const el = await closeEmpty(others, {
+          getTablesState: vi.fn(async () => [
+            { ...openTable, party: { ...openTable.party!, openingBillId: shown ?? "wo-8" } },
+          ]),
+        });
 
-      expect(api.closeBill).not.toHaveBeenCalled();
+        expect(api.closeBill).toHaveBeenCalledWith("wo-8", {
+          expectedPartyRevision: 3,
+          partyId: "v-2",
+          expectedEdits: [expect.objectContaining({ billId: "wo-8" })],
+        });
+        expect(api.finishTable).not.toHaveBeenCalled();
+        expect(banner(el)).toBeNull();
+        expect(tableOrder(el)).not.toBeNull();
+        expect(tableOrder(el)!.billGone).toBeNull();
+        expect(tableOrder(el)!.party?.id).toBe("v-2");
+        expect(tableOrder(el)!.orderId).toBe(shown);
+        expect(switcher(el).querySelector("[data-new-bill]")).not.toBeNull();
+        expect(rows(el)).toEqual(shown === undefined ? [] : [shown]);
+        const [closing] = vi.mocked(api.closeBill).mock.invocationCallOrder;
+        expect(
+          vi
+            .mocked(api.getTablesState)
+            .mock.invocationCallOrder.filter((order) => order > closing!),
+        ).not.toHaveLength(0);
+      },
+    );
+
+    it("after the only bill closes, Finish table still finishes the table", async () => {
+      const el = await closeEmpty([], {
+        getTablesState: vi.fn(async () => [
+          { ...openTable, party: { ...openTable.party!, openingBillId: "wo-8" } },
+        ]),
+      });
+      expect(api.finishTable).not.toHaveBeenCalled();
+
+      emit(tableOrder(el)!, "finish-table", {});
+      await flush(el);
+      await flush(el);
+
+      expect(banner(el)).toBeNull();
       expect(api.finishTable).toHaveBeenCalledWith("v-2", 3, expect.any(Array));
-      expect(tableOrder(el)).toBeNull();
     });
 
     it.each(["en-GB", "es-ES"])(

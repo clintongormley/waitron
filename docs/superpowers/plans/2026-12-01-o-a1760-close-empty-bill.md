@@ -168,10 +168,9 @@ for a picture only if the cut comes back.
 
 ## As built (2 Dec)
 
-- **Last bill:** the till uses `finishWaitsOn` (`apps/till/src/state/bill-state.ts`), the test
-  `finishBlocker` uses, not `billOwes`: a bill left unpaid by its guests does not hold the table,
-  and a bill holding only a free dish does (the watcher's change 1). After a plain close the till
-  looks again at the bills it reads back, and runs Finish table if none is left that it waits on.
+- **Last bill:** the owner's decision of 2 Dec, 09:04: closing a bill never frees the table, the
+  party's last bill included; only Finish table does, and there is no per-venue setting. The till
+  always closes through `POST /api/bills/:id/close`; `finishWaitsOn` is gone.
 - **Refusals:** a fully paid bill is refused as `bill.paid`, an open bill holding a payment as
   `bill.payments_received` (the watcher's change 2), a bill outside a party as `bill.other_party`,
   and a copied bill still waiting for "Has this table paid?" as `copied_bill.unanswered`, as merge
@@ -180,5 +179,4 @@ for a picture only if the cut comes back.
   does; `requireUntouched`, left with no caller, is deleted.
 - **Sheet:** measured with six rows at 1024×768 (the watcher's change 3); they fit, and the heading
   stays fixed while rows scroll on a short window.
-- **Guide:** "If it is the table's only bill, or the others are paid, the table finishes." The
-  Spanish says the same.
+- **Guide:** "The table stays seated until you choose **Finish table**." The Spanish says the same.

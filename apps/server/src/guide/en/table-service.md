@@ -797,8 +797,8 @@ Tap **⋮** beside the bill switcher to open the action sheet for the bill you a
 the bill name and balance at the top. Choose **Full invoice** before **Print the bill** if you need
 to enter invoice details. **Merge bills** and **Move this bill** fill the screen on a phone and
 open over the order on a wide till. Choose **Back** at the top to return.
-A bill with nothing on it and nothing paid offers **Close this bill**. If it is the table's only
-bill, or the others are paid, the table finishes.
+A bill with nothing on it and nothing paid offers **Close this bill**. The table stays seated until
+you choose **Finish table**.
 
 Joining a table, or moving guests onto one, keeps every bill: the bills that arrive take the
 receiving party's next numbers. To put two bills together, open the bill that should receive the

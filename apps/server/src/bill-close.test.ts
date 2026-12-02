@@ -141,6 +141,46 @@ describe("POST /api/bills/:id/close", () => {
     expect(fiscalRows()).toEqual(filedBefore);
   });
 
+  it("leaves the party seated on the floor after its only bill closes: a new bill can be opened, and Finish table frees the table", async () => {
+    const p = await emptiedBill();
+    await close(p.billId, await closeBody(p));
+    const seatedRow = async () => {
+      const floor = await send(venue.app, venue.cookie.staff, "GET", "/api/tables/state");
+      expect(floor.status).toBe(200);
+      return (floor.json as { party: { id: string; openingBillId: string | null } | null }[]).find(
+        (row) => row.party?.id === p.partyId,
+      );
+    };
+
+    expect((await seatedRow())?.party?.openingBillId).toBeNull();
+    const opened = await send(
+      venue.app,
+      venue.cookie.staff,
+      "POST",
+      `/api/parties/${p.partyId}/bills`,
+      { expectedPartyRevision: (await partyOf(p.partyId)).revision },
+    );
+    expect(opened.status, JSON.stringify(opened.json)).toBe(200);
+    const { billId } = opened.json as { billId: string };
+    expect((await seatedRow())?.party?.openingBillId).toBe(billId);
+
+    const finished = await send(
+      venue.app,
+      venue.cookie.staff,
+      "POST",
+      `/api/parties/${p.partyId}/finish`,
+      {
+        expectedPartyRevision: (await partyOf(p.partyId)).revision,
+        expectedEdits: [
+          await inTx(venue, (tx) => readBillEditState(tx, p.billId)),
+          await inTx(venue, (tx) => readBillEditState(tx, billId)),
+        ],
+      },
+    );
+    expect(finished.status, JSON.stringify(finished.json)).toBe(200);
+    expect(await seatedRow()).toBeUndefined();
+  });
+
   it("refuses a bill that still holds a dish", async () => {
     const p = await billWith(venue, [{ name: "Water" }]);
 
