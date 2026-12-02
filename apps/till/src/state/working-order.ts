@@ -10,6 +10,7 @@
 import { addDecimal, compareDecimal, decimal, newRowId, sumDecimals } from "@waitron/shared";
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import type { Decimal, Dining, OptionSelection, OptionSnapshot } from "@waitron/shared";
+import { canMoveToGap, courseMoveIndexes, gapAnchor, type LayoutGroup } from "./draft-layout.js";
 import { lineGross, takesExtras } from "./order-line.js";
 import { editedOrderTotal, savedOrderTotal } from "./bill-total.js";
 import { deriveOptionSelections } from "./held-options.js";
@@ -903,22 +904,46 @@ export class WorkingOrderStore {
     return next;
   }
 
-  moveSlot(from: number, to: number): void {
-    if (this.#refusesEdits || from === to) return;
-    if (!this.#lines.some((line) => line.place?.kind === "new" && line.place.slot === from)) return;
-    const destination = this.#lines.find(
-      (line) => line.place?.kind === "new" && line.place.slot === to,
-    )?.place;
-    for (const line of this.#lines) {
-      const place = line.place;
-      if (place?.kind !== "new") continue;
-      const slot = place.slot;
-      if (slot === from) {
-        line.place = { ...(destination?.kind === "new" ? destination : place), slot: to };
-      } else if (from < to && slot > from && slot <= to) line.place = { ...place, slot: slot - 1 };
-      else if (from > to && slot >= to && slot < from) line.place = { ...place, slot: slot + 1 };
+  moveSlot(layout: readonly LayoutGroup[], key: string, next: number): number | undefined {
+    const from = layout.findIndex((group) => group.key === key);
+    const moved = layout[from];
+    if (
+      this.#refusesEdits ||
+      moved === undefined ||
+      moved.kind === "join" ||
+      moved.invalidTarget ||
+      !canMoveToGap(layout, from, next)
+    )
+      return;
+    if (courseMoveIndexes(moved).length === 0) return;
+    const front = layout[0]?.kind === "fire" ? layout[0] : undefined;
+    const crossesFront = next === 0 && front !== undefined;
+    const frontAnchor = gapAnchor(this.#lines, layout[1]);
+    const destination = crossesFront
+      ? frontAnchor
+      : gapAnchor(this.#lines, layout[next], layout[next - 1]);
+    const order = layout.filter((group) => group !== moved);
+    order.splice(next > from ? next - 1 : next, 0, moved);
+    let slot = 0;
+    let movedSlot: number | undefined;
+    for (const group of order) {
+      if (group.kind === "join" || (group.kind === "fire" && group !== moved && !crossesFront))
+        continue;
+      const existing = this.#lines[group.sections[0]!.indexes[0]!]!.place;
+      const place: Place =
+        group === moved || group.kind === "fire"
+          ? {
+              kind: "new",
+              slot: ++slot,
+              ...(group === moved ? destination : frontAnchor),
+              releaseOverride: group.release,
+            }
+          : { ...existing, kind: "new", slot: ++slot };
+      for (const index of courseMoveIndexes(group)) this.#lines[index]!.place = { ...place };
+      if (group === moved) movedSlot = slot;
     }
     this.#changedLines();
+    return movedSlot;
   }
 
   #shiftSlots(from: number): void {

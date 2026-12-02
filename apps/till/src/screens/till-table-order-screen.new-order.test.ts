@@ -16,6 +16,7 @@ import {
   store,
   tap,
 } from "./till-table-order-screen.test-helpers.js";
+import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
 import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
 
 const held = (id: string, position: number, displayNumber: number): OrderGroup => ({
@@ -89,7 +90,7 @@ describe("New order: stored placement and selection", () => {
       expect(root(el).querySelectorAll('[data-draft-select][aria-checked="true"]')).toHaveLength(1);
     },
   );
-  it("names fire, new and join groups by their courses, sorting only inside their stored places", async () => {
+  it("names courses in firing order and sorts dishes inside their stored places", async () => {
     const { el } = await mount({ courses, groups: [held("held", 1, 7)] });
     const draft = store(el);
     draft.addProduct(dish("Zebra", "mains"), "1");
@@ -105,12 +106,12 @@ describe("New order: stored placement and selection", () => {
       [...root(el).querySelectorAll("[data-draft-group]")].map((part) =>
         part.getAttribute("data-draft-group"),
       ),
-    ).toEqual(["fire", "new:2", "join:held"]);
+    ).toEqual(["fire", "join:held", "new:2"]);
     expect(
       [...root(el).querySelectorAll("[data-draft-group-name]")].map((name) =>
         name.textContent!.trim(),
       ),
-    ).toEqual(["No course", "Mains", "No course · Joins Group 7"]);
+    ).toEqual(["No course", "No course · Joins Group 7", "Mains"]);
     expect(
       [...group(el, "new:2")!.querySelectorAll("[data-draft-select]")].map((row) =>
         row.getAttribute("data-draft-select"),
@@ -271,7 +272,7 @@ describe("New order: stored placement and selection", () => {
     ]);
   });
 
-  it("anchors a new course after the last join, as the end gap does, even though joins are displayed after all new groups", async () => {
+  it("puts a new course at the end of firing order when an unanchored course follows the joins", async () => {
     const { el } = await mount({ groups: [held("first", 1, 7), held("later", 2, 8)] });
     const draft = store(el);
     for (const name of ["A", "B", "C"]) draft.addProduct(dish(name), "1");
@@ -284,8 +285,8 @@ describe("New order: stored placement and selection", () => {
     await tickGroup(el, "join:first");
     await chooseMove(el, "new");
     expect(draft.lines.map((line) => line.place)).toEqual([
-      { kind: "new", slot: 5, afterGroupId: "first" },
-      { kind: "new", slot: 5, afterGroupId: "first" },
+      { kind: "new", slot: 5 },
+      { kind: "new", slot: 5 },
       { kind: "new", slot: 4 },
     ]);
   });
@@ -856,6 +857,66 @@ describe("New order: course headings", () => {
     expect(draft.lines[2]!.place?.kind ?? "fire").toBe("fire");
     expect(heading(el, "fire").shadowRoot!.querySelector("button")).toBeNull();
     expect(heading(el, "new:1").shadowRoot!.activeElement).toBe(timing("new:1"));
+    draft.removeLine(0);
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-draft-course-grip]")).toBeNull();
+  });
+
+  it("moves the whole split course above automatic Mains without changing timing until tapped", async () => {
+    const drinks = {
+      id: "drinks",
+      name: "Drinks",
+      displayOrder: 3,
+      fireNowZoneIds: [],
+      fireAnyTime: true,
+    };
+    const { el } = await mount({ courses: [...courses, drinks] });
+    const draft = store(el);
+    for (const [name, course] of [
+      ["Steak", "mains"],
+      ["Baked cod", "mains"],
+      ["Beer", "drinks"],
+      ["Rice", "mains"],
+    ] as const)
+      draft.addProduct(dish(name, course), "1");
+    draft.setLinePlaces([1, 3], { kind: "new", slot: 1 });
+    const submissions: SubmitDraftDetail[] = [];
+    el.addEventListener("submit-draft", (event) =>
+      submissions.push((event as CustomEvent<SubmitDraftDetail>).detail),
+    );
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true, scripted: true });
+
+    const grip = group(el, "new:1")!.querySelector<HTMLButtonElement>("[data-draft-course-grip]")!;
+    const gripBox = grip.getBoundingClientRect();
+    expect(Math.min(gripBox.width, gripBox.height)).toBeGreaterThanOrEqual(44);
+    expect(point(grip).x).toBeLessThan(heading(el, "new:1").getBoundingClientRect().left);
+    for (const x of [gripBox.left + 1, gripBox.right - 1]) {
+      expect(root(el).elementFromPoint(x, point(grip).y)).toBe(grip);
+    }
+    const first = heading(el, "fire").getBoundingClientRect();
+    const at = { x: first.x + first.width / 2, y: first.y + 2 };
+    pointer(grip!, "pointerdown", point(grip!));
+    pointer(window, "pointermove", at);
+    expect(group(el, "fire")!.dataset.draftCourseDrop).toBe("before");
+    pointer(window, "pointerup", at);
+    await el.updateComplete;
+    expect(rowTicks(el, "new:1").map((row) => row.dataset.draftSelect)).toEqual(["1", "3"]);
+    expect(pills(el).map(([, mark]) => mark)).toEqual(["now", "held", "now"]);
+
+    for (const key of ["new:1", "new:2"])
+      await userEvent.click(heading(el, key).shadowRoot!.querySelector("button[part=mark]")!);
+    await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-action="send-all"]')!);
+    expect(submissions[0]!.lines.map(({ menuItemId }) => menuItemId)).toEqual([
+      "offer-Beer",
+      "offer-Baked cod",
+      "offer-Rice",
+      "offer-Steak",
+    ]);
+    expect(submissions[0]!.groups).toEqual([
+      { release: "fire", lineIndexes: [0, 1, 2] },
+      { release: "hold", lineIndexes: [3] },
+    ]);
   });
 
   it.each(["new", "join"] as const)(

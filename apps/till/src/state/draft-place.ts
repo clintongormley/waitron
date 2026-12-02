@@ -29,6 +29,29 @@ export function placeRelease(place: Place): GroupRelease {
       : "hold";
 }
 
+export function draftGroupKey(place: Place): string {
+  if (place.kind === "fire") return "fire";
+  return place.kind === "new" ? `new:${place.slot}` : `join:${place.groupId}`;
+}
+
+export function heldOrder(
+  slots: readonly Extract<Place, { kind: "new" }>[],
+  held: readonly { id: string; position: number }[],
+): GroupPlace[] {
+  const orderedSlots = [...slots].sort((a, b) => a.slot - b.slot);
+  const anchors = new Set(held.map(({ id }) => id));
+  return [...held]
+    .sort((a, b) => a.position - b.position)
+    .flatMap<GroupPlace>(({ id }) => [
+      ...orderedSlots.filter((place) => place.beforeGroupId === id),
+      { kind: "join", groupId: id },
+      ...orderedSlots.filter((place) => place.afterGroupId === id),
+    ])
+    .concat(
+      orderedSlots.filter((place) => !anchors.has(place.beforeGroupId ?? place.afterGroupId ?? "")),
+    );
+}
+
 export interface HeldGroupView {
   id: string;
   position: number;
@@ -93,32 +116,24 @@ function placeAmongGroups(
   joinImmediate = false,
 ): ReturnType<typeof placeFor> {
   const groups = new Map<string, { place: GroupPlace; courseIds: Set<string | null> }>();
-  const keyOf = (place: GroupPlace) =>
-    place.kind === "new" ? `slot:${place.slot}` : place.groupId;
-  const held = [...ctx.held].sort((a, b) => a.position - b.position);
-  for (const { id, courseIds } of held)
-    groups.set(id, { place: { kind: "join", groupId: id }, courseIds: new Set(courseIds) });
+  for (const { id, courseIds } of ctx.held) {
+    const place = { kind: "join", groupId: id } as const;
+    groups.set(draftGroupKey(place), { place, courseIds: new Set(courseIds) });
+  }
   for (const { courseId: id, place } of ctx.placed) {
     if (place.kind === "fire") continue;
-    const key = keyOf(place);
+    const key = draftGroupKey(place);
     const group = groups.get(key) ?? { place, courseIds: new Set<string | null>() };
     group.courseIds.add(id);
     groups.set(key, group);
   }
-  const newPlaces = [...groups.values()]
-    .flatMap(({ place }) => (place.kind === "new" ? [place] : []))
-    .sort((a, b) => a.slot - b.slot);
-  const firingOrder: GroupPlace[] = held.flatMap(({ id }) => [
-    ...newPlaces.filter((place) => place.beforeGroupId === id),
-    { kind: "join", groupId: id },
-    ...newPlaces.filter((place) => place.afterGroupId === id),
-  ]);
-  const anchors = new Set(held.map(({ id }) => id));
-  firingOrder.push(
-    ...newPlaces.filter((place) => !anchors.has(place.beforeGroupId ?? place.afterGroupId ?? "")),
+  const newPlaces = [...groups.values()].flatMap(({ place }) =>
+    place.kind === "new" ? [place] : [],
   );
+  const firingOrder = heldOrder(newPlaces, ctx.held);
 
-  const matchesCourse = (place: GroupPlace) => groups.get(keyOf(place))!.courseIds.has(courseId);
+  const matchesCourse = (place: GroupPlace) =>
+    groups.get(draftGroupKey(place))!.courseIds.has(courseId);
   const matches =
     firingOrder.find((place) => placeRelease(place) === "hold" && matchesCourse(place)) ??
     (joinImmediate ? firingOrder.find(matchesCourse) : undefined);
@@ -127,7 +142,7 @@ function placeAmongGroups(
 
   const courseRank = rank(ctx.courses, courseId);
   const laterIndex = firingOrder.findIndex((place) => {
-    const { courseIds } = groups.get(keyOf(place))!;
+    const { courseIds } = groups.get(draftGroupKey(place))!;
     return [...courseIds].some((id) => {
       const existingRank = rank(ctx.courses, id);
       return existingRank > courseRank && (place.kind === "new" || Number.isFinite(existingRank));
@@ -146,7 +161,7 @@ function placeAmongGroups(
   return {
     place: {
       kind: "new",
-      slot: nextSlot ?? (newPlaces.at(-1)?.slot ?? 0) + 1,
+      slot: nextSlot ?? Math.max(0, ...newPlaces.map(({ slot }) => slot)) + 1,
       ...(later === undefined ? {} : { beforeGroupId: later.groupId }),
     },
     ...(nextSlot === undefined ? {} : { shift: { from: nextSlot } }),

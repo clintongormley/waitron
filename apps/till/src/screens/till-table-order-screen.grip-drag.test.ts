@@ -533,7 +533,7 @@ it("+ New course lights only under the dragged dish and disappears on cancellati
   expect(next.contains(el.shadowRoot!.elementFromPoint(at.x, at.y))).toBe(true);
   expect(next.hasAttribute("dropping")).toBe(true);
   await release(el, at);
-  expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3, afterGroupId: "g3" });
+  expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3 });
   await baskets(el);
   expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
 });

@@ -55,14 +55,14 @@ it("The foot's Send keeps two new groups of the same course separate and preserv
   el.groups = [held];
   await el.updateComplete;
   const detail = await send(el);
-  expect(detail.sent).toEqual([draft.lines[1], draft.lines[0]]);
+  expect(detail.sent).toEqual([draft.lines[0], draft.lines[1]]);
   expect(detail.lines).toEqual([
-    { menuItemId: "offer-flan", quantity: "1" },
     { menuItemId: "offer-beer", quantity: "2" },
+    { menuItemId: "offer-flan", quantity: "1" },
   ]);
   expect(detail.groups).toEqual([
-    { release: "hold", lineIndexes: [0] },
-    { release: "hold", lineIndexes: [1], afterGroupId: "held" },
+    { release: "hold", lineIndexes: [0], afterGroupId: "held" },
+    { release: "hold", lineIndexes: [1] },
   ]);
 });
 
@@ -99,11 +99,11 @@ it("The foot's Send keeps Fire now, new and joined destinations even when their 
   el.groups = [held];
   await el.updateComplete;
   const detail = await send(el);
-  expect(detail.sent).toEqual([draft.lines[1], draft.lines[2], draft.lines[0]]);
+  expect(detail.sent).toEqual([draft.lines[1], draft.lines[0], draft.lines[2]]);
   expect(detail.groups).toEqual([
     { release: "fire", lineIndexes: [0] },
-    { release: "hold", lineIndexes: [1] },
-    { release: "hold", lineIndexes: [2], joinGroupId: "held" },
+    { release: "hold", lineIndexes: [1], joinGroupId: "held" },
+    { release: "hold", lineIndexes: [2] },
   ]);
   expect(detail.joinGroupId).toBeUndefined();
 });

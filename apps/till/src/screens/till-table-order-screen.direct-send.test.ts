@@ -59,16 +59,16 @@ it("The foot's Send immediately submits this bill's displayed arrangement, inclu
   await userEvent.click(action(el, "send-all"));
   await el.updateComplete;
   expect(submissions).toHaveLength(1);
-  expect(submissions[0]!.sent).toEqual([...draft.lines]);
+  expect(submissions[0]!.sent).toEqual([draft.lines[0], draft.lines[2], draft.lines[1]]);
   expect(submissions[0]!.lines).toEqual([
     { menuItemId: "offer-beer", quantity: "2" },
-    { menuItemId: "offer-flan", quantity: "1" },
     { menuItemId: "offer-water", quantity: "3" },
+    { menuItemId: "offer-flan", quantity: "1" },
   ]);
   expect(submissions[0]!.groups).toEqual([
     { release: "fire", lineIndexes: [0] },
-    { release: "hold", lineIndexes: [1], afterGroupId: "held" },
-    { release: "hold", lineIndexes: [2], joinGroupId: "held" },
+    { release: "hold", lineIndexes: [1], joinGroupId: "held" },
+    { release: "hold", lineIndexes: [2], afterGroupId: "held" },
   ]);
   expect(submissions[0]!.billId).toBeUndefined();
   expect(submissions[0]!.joinGroupId).toBeUndefined();
@@ -89,7 +89,7 @@ it("Fire sends only ticked dishes immediately and keeps the foot's Send availabl
   expect(action(el, "fire-selected").textContent!.trim()).toBe("Fire");
   await userEvent.click(action(el, "fire-selected"));
   expect(submissions).toHaveLength(1);
-  expect(submissions[0]!.sent).toEqual([draft.lines[1], draft.lines[2]]);
+  expect(submissions[0]!.sent).toEqual([draft.lines[2], draft.lines[1]]);
   expect(submissions[0]!.groups).toEqual([{ release: "fire", lineIndexes: [0, 1] }]);
   expect(draft.lines.map((line) => [line.quantity, line.place])).toEqual([
     ["2", { kind: "fire" }],
@@ -194,7 +194,7 @@ it("The foot's Send still sends every eligible row when only one row is ticked",
   await userEvent.click(root(el).querySelector<HTMLElement>('[data-draft-select="1"]')!);
   await userEvent.click(action(el, "send-all"));
   expect(submissions).toHaveLength(1);
-  expect(submissions[0]!.sent).toEqual([...draft.lines]);
+  expect(submissions[0]!.sent).toEqual([draft.lines[0], draft.lines[2], draft.lines[1]]);
   expect(submissions[0]!.groups).toHaveLength(3);
 });
 

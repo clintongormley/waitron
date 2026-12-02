@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { WorkingOrderStore } from "./working-order.js";
+import { draftLayout } from "./draft-layout.js";
 import { DraftStore } from "./draft-sync.js";
 import { lineGross, productAsVariant, toWireProductIdentity } from "./order-line.js";
 import { toDraftLineInput } from "./draft-lines.js";
@@ -30,6 +31,18 @@ const ham: TillProduct = {
   category: "charcutería",
   allergens: null,
 };
+
+function moveSlot(store: WorkingOrderStore, from: number, to: number) {
+  const groups = ["g1", "g3"].map((id, position) => ({
+    id,
+    position,
+    state: "held" as const,
+    displayNumber: position + 1,
+  }));
+  const layout = draftLayout({ lines: store.lines, courses: [], groups, locale: "en" });
+  const destination = layout.findIndex((group) => group.slot === to);
+  store.moveSlot(layout, `new:${from}`, destination + (from < to ? 1 : 0));
+}
 
 describe("WorkingOrderStore", () => {
   it.each<[(store: DraftStore) => void, string[]]>([
@@ -118,7 +131,7 @@ describe("WorkingOrderStore", () => {
       let changes = 0;
       store.subscribe(() => changes++);
       if (action === "placement") store.setLinePlaces([3], { kind: "new", slot: 2 }, { from: 1 });
-      if (action === "slot") store.moveSlot(3, 1);
+      if (action === "slot") moveSlot(store, 3, 1);
       if (action === "station") store.setLineMakeAt(3, "bar");
       if (action === "adoption") store.adoptLines(new Map([[3, { ...line, quantity: "9" }]]));
       expect(store.lines).toHaveLength(1);
@@ -307,12 +320,13 @@ describe("WorkingOrderStore", () => {
     );
     let changes = 0;
     store.subscribe(() => changes++);
-    store.moveSlot(from as number, to as number);
+    moveSlot(store, from as number, to as number);
     expect(store.lines.map((line) => line.place)).toEqual(
       (slots as number[]).map((slot) => ({
         kind: "new",
         slot,
         afterGroupId: "g3",
+        ...(slot === to ? { releaseOverride: "hold" } : {}),
       })),
     );
     expect(store.lines.map((line) => line.quantity)).toEqual(["1", "1", "1"]);
@@ -348,7 +362,7 @@ describe("WorkingOrderStore", () => {
       1,
       2,
       [
-        { kind: "new", slot: 2, afterGroupId: "g3" },
+        { kind: "new", slot: 2, afterGroupId: "g3", releaseOverride: "hold" },
         { kind: "new", slot: 1, afterGroupId: "g3" },
       ],
     ],
@@ -357,7 +371,7 @@ describe("WorkingOrderStore", () => {
       1,
       [
         { kind: "new", slot: 2, afterGroupId: "g1" },
-        { kind: "new", slot: 1, afterGroupId: "g1" },
+        { kind: "new", slot: 1, afterGroupId: "g1", releaseOverride: "hold" },
       ],
     ],
   ])("moves slot %s to %s at the destination's held-group anchor", (from, to, places) => {
@@ -366,19 +380,22 @@ describe("WorkingOrderStore", () => {
       { product: coffee, quantity: "1", place: { kind: "new", slot: 1, afterGroupId: "g1" } },
       { product: coffee, quantity: "1", place: { kind: "new", slot: 2, afterGroupId: "g3" } },
     ]);
-    store.moveSlot(from as number, to as number);
+    moveSlot(store, from as number, to as number);
     expect(store.lines.map((line) => line.place)).toEqual(places);
   });
 
   it("keeps placement edits out while sending", () => {
     const store = new WorkingOrderStore();
-    store.loadFrom("draft", [{ product: coffee, quantity: "1", place: { kind: "new", slot: 1 } }]);
+    store.loadFrom(
+      "draft",
+      [1, 2].map((slot) => ({ product: coffee, quantity: "1", place: { kind: "new", slot } })),
+    );
     store.sending = true;
     let changes = 0;
     store.subscribe(() => changes++);
     store.setLinePlaces([0], { kind: "fire" });
     store.insertSlotAfter(null);
-    store.moveSlot(1, 2);
+    moveSlot(store, 1, 2);
     expect(store.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
     expect(store.dirty).toBe(false);
     expect(changes).toBe(0);
@@ -390,11 +407,24 @@ describe("WorkingOrderStore", () => {
       { product: coffee, quantity: "1", place: { kind: "new", slot: 1, afterGroupId: "g1" } },
       { product: coffee, quantity: "1", place: { kind: "new", slot: 2 } },
     ]);
-    store.moveSlot(1, 2);
+    moveSlot(store, 1, 2);
     expect(store.lines.map((line) => line.place)).toEqual([
-      { kind: "new", slot: 2 },
+      { kind: "new", slot: 2, releaseOverride: "hold" },
       { kind: "new", slot: 1 },
     ]);
+  });
+
+  it("leaves a course in place when asked to move past a join whose course fired", () => {
+    const store = new WorkingOrderStore();
+    store.loadFrom("draft", [
+      { product: coffee, quantity: "1", place: { kind: "new", slot: 1 } },
+      { product: coffee, quantity: "1", place: { kind: "join", groupId: "fired" } },
+    ]);
+    const groups = [{ id: "fired", state: "fired" as const, position: 1, displayNumber: 1 }];
+    const layout = draftLayout({ lines: store.lines, courses: [], groups, locale: "en" });
+    expect(store.moveSlot(layout, "new:1", 2)).toBeUndefined();
+    expect(store.dirty).toBe(false);
+    expect(store.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
   });
 
   it.each(["addProduct", "addMerging"] as const)(

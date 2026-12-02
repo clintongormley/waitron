@@ -1,13 +1,15 @@
-import { html, type LitElement, type TemplateResult } from "lit";
+import { preventTouchContextMenu } from "@waitron/ui";
+import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-course-heading.js";
-import { t } from "../i18n/t.js";
-import type { LayoutGroup } from "../state/draft-layout.js";
+import { fill, t } from "../i18n/t.js";
+import { courseMoveIndexes, gapAnchor, type LayoutGroup } from "../state/draft-layout.js";
 import {
   fireGroupNames,
   type FireGroupName,
   type HeldGroupLabel,
 } from "../state/fire-group-name.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
+import { GRIP_WIDTH } from "../widgets/draft-row.js";
 
 export function draftNames(
   store: WorkingOrderStore,
@@ -22,16 +24,16 @@ export function draftCourseHeading(
   screen: LitElement,
   store: WorkingOrderStore,
   group: LayoutGroup,
-  next: LayoutGroup | undefined,
+  layout: readonly LayoutGroup[],
   { name, mark, markLabel }: FireGroupName,
   canEdit: () => boolean,
 ): TemplateResult {
-  // The slot-zero basket can mix food with dishes that always go straight to their station.
-  const indexes = group.sections.flatMap(({ course, indexes }) =>
-    group.kind === "fire" && course?.fireAnyTime ? [] : indexes,
-  );
+  const indexes = courseMoveIndexes(group);
   const lines = indexes.map((index) => store.lines[index]!);
   const actionable = group.kind !== "join" && indexes.length !== 0;
+  const canMove = layout.some(
+    (other) => other !== group && !other.invalidTarget && courseMoveIndexes(other).length !== 0,
+  );
   const switchTiming = async (event: Event) => {
     if (
       !actionable ||
@@ -50,11 +52,7 @@ export function draftCourseHeading(
     }
     const root = screen.renderRoot as ShadowRoot;
     const hadFocus = root.activeElement === event.currentTarget;
-    const following =
-      next === undefined || next.invalidTarget
-        ? undefined
-        : store.lines[next.sections[0]!.indexes[0]!]?.place;
-    const position = following?.kind === "join" ? { beforeGroupId: following.groupId } : following;
+    const position = gapAnchor(store.lines, layout[1]);
     store.setLinePlaces(
       indexes,
       { ...position, kind: "new", slot: 1, releaseOverride: "hold" },
@@ -70,15 +68,81 @@ export function draftCourseHeading(
     if (root.activeElement === null) heading.focusMark();
   };
 
-  return html`<wt-course-heading
-    level="3"
-    mark=${mark}
-    mark-label=${markLabel}
-    mark-hint=${t("table.group_change_timing")}
-    ?mark-action=${actionable}
-    ?mark-disabled=${group.invalidTarget || !canEdit()}
-    data-draft-group-name
-    @wt-mark-action=${switchTiming}
-    >${name}</wt-course-heading
-  >`;
+  return html`<div class="draft-course-header">
+    ${
+      canMove && actionable && !group.invalidTarget
+        ? html`<button
+            type="button"
+            class="draft-grip"
+            data-draft-course-grip=${group.key}
+            aria-label=${fill(t("table.group_reorder"), { name })}
+            aria-keyshortcuts="ArrowUp ArrowDown"
+            ?disabled=${!canEdit()}
+            @contextmenu=${preventTouchContextMenu}
+          >
+            <wt-icon name="column-grip" size="lg" aria-hidden="true"></wt-icon>
+          </button>`
+        : nothing
+    }
+    <wt-course-heading
+      level="3"
+      mark=${mark}
+      mark-label=${markLabel}
+      mark-hint=${t("table.group_change_timing")}
+      ?mark-action=${actionable}
+      ?mark-disabled=${group.invalidTarget || !canEdit()}
+      data-draft-group-name
+      @wt-mark-action=${switchTiming}
+      >${name}</wt-course-heading
+    >
+  </div>`;
 }
+
+export const draftCourseHeadingStyles = css`
+  .draft-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-2);
+  }
+
+  .draft-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-2);
+  }
+
+  .draft-group-rows {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .draft-course-header {
+    display: grid;
+    grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr);
+    align-items: center;
+    background: var(--wt-color-bg);
+  }
+
+  .draft-course-header wt-course-heading {
+    grid-area: 1 / 2;
+  }
+
+  button[data-draft-course-grip] {
+    position: relative;
+    z-index: 1;
+    grid-area: 1 / 1;
+    justify-self: center;
+    min-inline-size: var(--wt-tap-min);
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  [data-draft-course-drop="before"] {
+    box-shadow: 0 calc(-2 * var(--wt-field-line-width-active)) var(--wt-color-primary);
+  }
+
+  [data-draft-course-drop="after"] {
+    box-shadow: 0 calc(2 * var(--wt-field-line-width-active)) var(--wt-color-primary);
+  }
+`;
