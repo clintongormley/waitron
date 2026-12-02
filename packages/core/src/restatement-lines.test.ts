@@ -56,9 +56,12 @@ describe("refuseRestatementPastLines", () => {
   });
 
   it("refuses earlier versions already past a limit as unusable history, whatever the new one takes", () => {
-    expect(refusal([taking(900, 900), taking(0, null)])).toMatchObject({
-      code: "sale.correction_history_unusable",
-    });
+    // The new one taking nothing, giving 0.50 more back, or putting back what took the line past.
+    for (const change of [taking(0, null), taking(50, null), taking(-100, -100)]) {
+      expect(refusal([taking(900, 900), change])).toMatchObject({
+        code: "sale.correction_history_unusable",
+      });
+    }
   });
 
   it("refuses taking more than its own price off it", () => {
