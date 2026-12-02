@@ -1552,6 +1552,14 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   hand-made report tables move onto `wt-data-table`. On a list with Filters each chosen filter
   shows as a tag with ✕ and Clear all. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-12--report-tables-a1815).
+- **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). Every plain page
+  the box serves uses one shell, drawn as a white card with the logo in its header (the recovery
+  page, trust and connection pages, the till's offline page and the print agent's page included).
+  Hours (My hours, Fix my hours, Check your times, To approve, the day editor) become one shared
+  set the till and dashboard both use. On the till a dish's allergens are icons only, with a
+  chevron that lists them one per line. One invoice-email dialog, and one tax-number field pair
+  with the till's full check. Lane item;
+  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-13--features-built-twice-a1817).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.

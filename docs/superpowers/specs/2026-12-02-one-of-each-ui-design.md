@@ -1423,3 +1423,196 @@ last when two or more show. Removing a tag clears that filter as choosing its "A
   calendar grids are not report tables and stay, named in its allowlist; it says what it misses).
 - Each pull request shows each changed report and list light and dark, and at phone width, beside
   `option-report-A.png` or `option-filters-A.png`.
+
+## Round 13 — features built twice (A1817)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-built-twice/`: `p…` the box's plain pages, rendered
+from their own render functions (`notes-plain-pages.md`); `h…` hours on the till and the dashboard
+with one made-up week on both (`notes-hours.md`); `d…` a dish's details and `i…` the invoice
+dialogs (`notes-dish-and-invoice.md`). The approved looks are `pB-recovery-1280.png` and
+`pB-recovery-390.png` (plain pages), `hX-dash-my-hours-1440.png` (hours) and
+`dD-chevron-pair.png` (dish facts). `pA-recovery-*.png`, `dA-tap-pair.png`, `dB-expand-pair.png`
+and `dC-key-pair.png` were shown and not chosen. The HTML is in `html/`.
+
+### What the pictures showed
+
+**The box's plain pages.** Twelve pages already share one shell, `renderBoxPage` /
+`renderLogoBoxPage` with `BOX_FORM_STYLE` in `apps/server/src/guide-pages.ts`: the waiting pages,
+restricted, spare, standing-down, removed-spare, the carry-on answers, the guides and the
+declaration. Its tokens are a copy in `apps/server/src/html-page-tokens.ts` that
+`scripts/guide-page-tokens.test.ts` compares with `packages/ui-core`. It is flat on the grey page,
+with no panel. Four pages roll their own style: the trust page (`trust-page.ts`), the connection
+page (`connection-bootstrap-page.ts`), the till's offline page (`apps/till/src/offline-worker.ts`)
+and the print agent's setup page (`apps/print-agent/src/setup-page.ts`). The token test checks none of
+them. In the browser's default Times font, with grey native buttons: the recovery page
+(`recovery-surface.ts`, "Waitron did not start"), the pages drawn through `renderDocument` in
+`html-page.ts` (the restore's clock wait in `start-clock-waiting.ts`, the recovery answer pages in
+`recovery-start-again.ts`, `recovery-restore.ts` and `recovery-bookings.ts`), the main-box-back page
+(`spare-read-gate.ts`), the Cloud sign-in return (`cloud-sign-in-callback.ts`), the setup
+placeholder (`setup-api.ts`) and the customer-menu list (`customer-menu-public.ts`). None of these
+pages can load the apps' files. Each shell page's content policy allows inline style only. The trust
+and connection pages are served over plain HTTP before a device trusts the box. The recovery page
+runs when the main server has failed. The offline page is drawn by the till's service worker. The
+print agent is a separate program.
+
+**Hours.** The till's My hours, a day, Fix my hours, Check your times, To approve and the day editor
+are the owner's design of 2026-11-27 (till spec §7.14–7.15, built by A1627, #4600). The dashboard's
+copy (`widgets/my-hours-panel.ts`, `hours-record.ts`, `attendance-proposal-dialog.ts`,
+`screens/attendance-corrections-screen.ts`, `attendance-finished-days.ts`,
+`attendance-day-editor.ts`) is about 2,950 lines beside the till's 3,760. On a worker's own hours
+it has no approval state, no labels such as Not approved yet, and no rota total. Its Fix my hours
+puts a button beside every time, its button says "Save" rather than "Ask a manager", and it lets a
+second request go on a day that already has one waiting. Its questions sit near the bottom of the
+page. Its To approve cards carry only Details, and it prints raw timestamps. Its finished days show
+no worked time and cannot be opened. A manager has no side-menu link to their own hours. Neither app
+approves hours with a PIN any more.
+
+**A dish's details.** The till shows the same facts three ways: holding a menu tile opens a window
+with one allergen per line with icons (`apps/till/src/widgets/product-info.ts`, through
+`dish-facts.ts`); an opened new dish shows icon and name wrapping across the row
+(`draft-row-open.ts`); the sent dish's ⋮ sheet shows grey pills with no icons (`sent-dish-sheet.ts`
+through `wt-dish-facts`). The guest's dish page (`apps/customer-menu/src/customer-menu-page.ts`) has
+a photo, the venue's colours and every variant with its price. The names of allergens and diets
+are kept twice: `apps/till/src/i18n/allergen-names.ts` with `dietLabel` in
+`apps/till/src/widgets/nutrition-icons.ts`, and `packages/shared/src/i18n/guest-menu.ts`, read by the
+customer menu through `customer-menu-dish.ts`.
+
+**Invoices.** The two invoice-email dialogs (`apps/till/src/widgets/invoice-email-dialog.ts`,
+`apps/dashboard/src/widgets/invoice-email-dialog.ts`) have the same English words, the same address
+check and one server function behind both (`requestEmailDelivery`). They differ in who sends, where
+the buttons sit, and whether the address is trimmed. The till's full-invoice step (who an invoice
+is made out to: `invoice-details-fields.ts`, `invoice-details-screen.ts`) and the dashboard's "Find
+an invoice customer" (`widgets/invoice-customer-dialog.ts`, a search of past invoices to download a
+customer's data) are different jobs. They share only the identifier type and tax number fields,
+which they ask in a different order. The till runs the full Spanish check
+(`recipientIdentifierResult`). The dashboard checks only letters and digits
+(`widgets/invoice-tax-id.ts`, a copy of `apps/server/src/invoice-customer-tax-id.ts`). Both were run
+on the same values: "B12345678" (wrong check letter) and "1234X" pass the dashboard and are refused
+by the till.
+
+### The owner's decisions
+
+- **Every plain page the box serves has one look: a white card on the grey page, the logo in its
+  header, like the setup app** (`pB-recovery-1280.png`, `pB-recovery-390.png`). Not chosen: the
+  flat look the twelve shell pages have today (`pA-recovery-1280.png`).
+- **Hours become one shared set**: the till's My hours, a day, Fix my hours, Check your times, To
+  approve and the day editor are shared pieces both apps use, laid out wider on the dashboard
+  (`hX-dash-my-hours-1440.png`). Not chosen: two copies made alike.
+- **On the till a dish's allergens and diet labels are icons only, in all three places** (holding a
+  menu tile, an opened new dish, the sent dish's sheet). **A chevron with no words opens them; open,
+  they list one per line, icon then name, not wrapping** (`dD-chevron-pair.png`). Shown first and
+  not chosen as asked: icon and name wrapping, grey pills, one per line always; then, as the owner
+  asked to see, tap an icon for its name (`dA-tap-pair.png`), a "Show names" link
+  (`dB-expand-pair.png`) and a key of every icon (`dC-key-pair.png`).
+
+### Where the owner's answers are recorded
+
+The owner answered in the Claude Code session `46be7f2f-421f-4f66-a281-a5980bf71496` (VS Code) on
+2026-12-02, through the question picker. The pictures named in each question were opened in the same
+turn as it.
+
+- Question: "Round 13, question 1 of about 5. The box's plain pages (waiting, did not start,
+  certificate, connection repair, print agent setup…) all get one look. Which look?" Answer:
+  **"Card, like setup (Recommended)"**
+- Question: "Round 13, question 2 of about 5. Hours (My hours, Fix my hours, a day, the manager's To
+  approve list and day editor) exist twice, and the till's copy is your 27 Nov design. What happens
+  to the dashboard's copy?" Answer: **"One shared set (Recommended)"**
+- Question: "Round 13, question 3 of 4. On the till, a dish's allergens and diet labels look three
+  different ways (info window, opened new dish, sent dish sheet). Which one look should all three
+  use?" Answer, typed: **"Just icons, but icons are either (a) clickable to show the names (b)
+  expandable or (c) come with a key eg at the bottom of a printed menu. Show me mockups"**
+- Question: "Round 13, question 3 of 4 (again). The till shows a dish's allergens and diet labels
+  as icons only, in all three places. How does someone find out what an icon means?" Answer, typed:
+  **"A chevron (like show names) but without "show names". Then when they expand, show one per
+  line, not wrapping"**
+- On the drawing of that answer (`dD-chevron-pair.png`) and the invoice calls below, the owner
+  wrote: **"looks good"**.
+- The calls below were listed in the messages before each question, or after the last, as my
+  calls the owner could change; the owner answered without changing them.
+
+### Calls stated to the owner and left unchanged (mine)
+
+- **Plain pages.** Every plain page uses the one shell, the Times pages and the four with their own
+  style included. The print agent, a separate program, carries a copy of the shell's style that a
+  test compares with the original. No wording changes: the recovery page's words are fixed by
+  error code (CLAUDE.md). Details read as label and value rows, the label above on a phone. Logs
+  sit in a grey box. The English / Español links stay only on the pages that have them today. The
+  mock-up shows them on the recovery page only to mark where they would sit.
+- **Hours.** The dashboard keeps what only it has: export, the manager's Hours page for any person
+  (pay periods, the full history of every recorded time), and Planned vs actual. A manager gets a
+  side-menu link to their own hours. The mock-up names it "My hours"; whether that is a new entry
+  or the My schedule entry staff have today is the builder's call. On the dashboard, open questions
+  about one's times sit at the top of My hours with "Check your times".
+- **Dish details.** The guest's dish page keeps its own look: it is the venue's customer-facing
+  menu, styled from the dashboard, with the photo and the variants. It and the till share one list
+  of allergen and diet names and the icons. "Allergens not yet reviewed" stays on the till. The
+  guest page keeps leaving that section out and showing its fixed allergy notice.
+- **Invoices.** The two email dialogs become one shared dialog, drawn as each app's pop-up or sheet
+  (round 1); the address is always trimmed before it is sent. The till's invoice-customer step and
+  the dashboard's customer search stay separate jobs, sharing one identifier type and tax number
+  pair: the same order, the same label, and the till's full check (`recipientIdentifierResult`),
+  so the dashboard stops searching numbers that cannot exist.
+
+### How it looks
+
+**A plain page** (`pB-recovery-*.png`): the page `--wt-color-bg`. A card at most 720px wide,
+centred, `--wt-space-5` from the top, on `--wt-color-surface` with a 1px `--wt-color-border` line,
+`--wt-radius-lg` corners, and `--wt-space-5` / `--wt-space-6` inside. Its header holds the logo at
+the start and, where a page has them, the language links at the end, over a 1px
+`--wt-color-border` line. Below it come the h1 (`--wt-font-size-xl`), then text at
+`--wt-font-size-md`. Buttons and fields are the shell's today (`BOX_FORM_STYLE`). Details are a
+two-column grid, the label in `--wt-color-text-muted`. A log or stack sits in a grey box:
+`--wt-color-surface-sunken`-like fill (builder's call between existing tokens), 1px border,
+`--wt-radius-md`, 12px monospace, scrolling sideways. Under 480px wide the card's margin and inside
+shrink to `--wt-space-2` / `--wt-space-4`, corners `--wt-radius-md`, and label and value stack.
+Light and dark as the shell is today.
+
+**Hours on the dashboard** (`hX-dash-my-hours-1440.png`): the till's pieces in the dashboard's
+content column, at most about 760px wide. They are the Week | Month control and the ‹ period ›
+stepper on one line, the light-blue total panel, the day rows in a white bordered card with
+`--wt-radius-lg` corners, and the payroll padlock line. A questions strip above them carries
+"Check your times", and Export sits at the heading's end. The till's own sizes and tokens are
+§7.15's.
+
+**A dish's facts on the till** (`dD-chevron-pair.png`): one row of round icon chips, 40px, on
+`--wt-color-surface` with a 1px `--wt-color-border` line. The allergens come first, then a thin
+divider, then the diet labels. A thin chevron sits at the row's far end, and the whole row opens it
+(round 5). Each chip's accessible name is its allergen's name. Open, a "Contains" and a "Dietary"
+small bold heading each head one line per item: the icon, 22px, then its name with any kind
+("Cereals containing gluten (Wheat)"). "Allergens not yet reviewed" shows in place of the icons
+when it applies.
+
+### Building it (builder's call, within the above)
+
+- **Plain pages.** `renderBoxPage` draws the card (with the surface and radius tokens added to
+  `html-page-tokens.ts`). Onto it: `recovery-surface.ts` and the recovery answer pages,
+  `renderDocument`'s users (then `renderDocument` goes), `trust-page.ts`,
+  `connection-bootstrap-page.ts`, `spare-read-gate.ts`'s main-back page,
+  `cloud-sign-in-callback.ts`, `setup-api.ts`'s placeholder and `customer-menu-public.ts`'s list.
+  Each keeps its own content policy and its way of being served. The till's offline page and
+  `apps/print-agent/src/setup-page.ts` take a copy of the shell's style (built in, as the offline
+  page's seven tokens are today; the print agent imports no other Waitron package).
+  `scripts/guide-page-tokens.test.ts` grows to compare every copy. A1795's measure-3 guard for
+  this round refuses a whole HTML document string outside the shell and the two named copies (it
+  says what it misses). Each PR shows every page it moves at laptop and phone width, light and
+  dark, beside `pB-recovery-*.png`.
+- **Hours.** The till's screens and their state move into one shared home both apps can import:
+  a browser folder in `@waitron/workforce`, or a package of its own. They take the API through a
+  seat, because the till's routes (`/api/attendance/…`) and the dashboard's
+  (`/management-api/attendance/…`, `/management-api/me/attendance/…`) differ. Each app keeps its
+  frame. The dashboard copies listed above go, with their 61 duplicated text keys merged. The
+  dashboard keeps export (`attendance-export-dialog.ts`), the Hours page for a chosen person and
+  Planned vs actual, and gains the manager's own link. `docs/developers/design-system.md` and
+  both apps' guides change with it.
+- **Dish details.** One facts block in `@waitron/ui`: `wt-dish-facts` grows the icon row, the
+  chevron and the one-per-line list, or a piece beside it. It is used by `product-info.ts`,
+  `draft-row-open.ts` and `sent-dish-sheet.ts`; `apps/till/src/widgets/dish-facts.ts` goes. The
+  names come from one list in `@waitron/shared` (the guest wording's file or a neighbour), read by
+  the till, the kitchen and pass boards, and the customer menu. The till's
+  `allergen-names.ts` and `dietLabel` go.
+- **Invoices.** One email dialog in `@waitron/ui` (or `@waitron/dashboard-kit` if the till can
+  reach it), taking a send seat, so the till's app and the dashboard's API each send their own way.
+  One identifier type and tax number field pair beside it, checking with
+  `recipientIdentifierResult`. `apps/dashboard/src/widgets/invoice-tax-id.ts` goes, and the
+  server's search refuses the same numbers the field does (`invoice-customer-tax-id.ts`).
