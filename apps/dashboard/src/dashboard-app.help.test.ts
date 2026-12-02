@@ -455,10 +455,14 @@ const languageTrigger = (el: DashboardApp) =>
   languageChooser(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=lang-trigger]")!;
 const languageMenu = (el: DashboardApp) =>
   languageChooser(el)!.shadowRoot!.querySelector<HTMLElement>("[role=menu]");
+const languagePopup = (el: DashboardApp) =>
+  languageChooser(el)!
+    .shadowRoot!.querySelector("wt-row-actions")!
+    .shadowRoot!.querySelector<HTMLElement>("[popover]")!;
 async function openLanguageList(el: DashboardApp) {
   expect(languageTrigger(el)).not.toBeNull();
   await userEvent.click(languageTrigger(el));
-  await vi.waitFor(() => expect(languageMenu(el)?.matches(":popover-open")).toBe(true));
+  await vi.waitFor(() => expect(languagePopup(el).matches(":popover-open")).toBe(true));
 }
 
 const languageChoice = (el: DashboardApp, code: string) =>
@@ -580,7 +584,7 @@ it.each([
     expect(name.getBoundingClientRect().width).toBeGreaterThan(0);
     expect(code.getBoundingClientRect().width).toBe(0);
     await openLanguageList(el);
-    const menu = languageMenu(el)!;
+    const menu = languagePopup(el);
     expect(menu.getBoundingClientRect().top).toBeGreaterThan(
       languageTrigger(el).getBoundingClientRect().bottom,
     );
@@ -623,6 +627,7 @@ it("a language picked in the account menu changes the language, and closes the m
     await openLanguageList(el);
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(languageMenu(el)).toBeNull());
+    expect(languagePopup(el).matches(":popover-open")).toBe(false);
     expect(menuPopup(el).matches(":popover-open")).toBe(true);
     expect(languageChooser(el)!.shadowRoot!.activeElement).toBe(languageTrigger(el));
     await openLanguageList(el);
@@ -631,6 +636,7 @@ it("a language picked in the account menu changes the language, and closes the m
     expect(api.putLocale).toHaveBeenCalledExactlyOnceWith("es-ES");
     await flush(el);
     expect(menuPopup(el).matches(":popover-open")).toBe(false);
+    expect(languagePopup(el).matches(":popover-open")).toBe(false);
     expect(languageMenu(el)).toBeNull();
     expect(accountMenu(el).shadowRoot!.activeElement).toBe(
       accountMenu(el).shadowRoot!.querySelector("button"),
