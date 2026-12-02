@@ -87,6 +87,11 @@ const REFUSALS: Record<string, StringKey> = {
   "authorization.not_permitted": "cancel_credit.refused_not_permitted",
 };
 
+/** A refusal's wording on a full invoice, where it says receipt on a receipt. */
+const FULL_INVOICE: Partial<Record<StringKey, StringKey>> = {
+  "cancel_credit.refused_payments": "cancel_credit.refused_payments_full",
+};
+
 const TEXT = {
   cancel: {
     title: "cancel_credit.title",
@@ -230,9 +235,9 @@ export class TillCancelCreditDialog extends LitElement {
     const recovery = recoveryRefusalText(refusal);
     if (recovery !== null) return recovery;
     const refusals: Record<string, StringKey> = TEXT[this.mode].refusals;
-    return Object.hasOwn(refusals, refusal.code)
-      ? t(refusals[refusal.code]!)
-      : codeMessage(refusal.code);
+    if (!Object.hasOwn(refusals, refusal.code)) return codeMessage(refusal.code);
+    const key = refusals[refusal.code]!;
+    return t(this.customer === null ? key : (FULL_INVOICE[key] ?? key));
   }
 
   #bottomMessage(fieldError: string | null): string {
@@ -334,8 +339,9 @@ export class TillCancelCreditDialog extends LitElement {
   }
 
   #servedBody(dishes: readonly ServedDish[]) {
+    const words = this.customer === null ? "cancel_credit.served" : "cancel_credit.served_full";
     return html`<div class="unserved" role="alert" data-cancel-credit-served>
-      <span>${t("cancel_credit.served")}</span>
+      <span>${t(words)}</span>
       <ul>
         ${dishes.map((dish) => html`<li data-served-dish>${unservedDishText(dish)}</li>`)}
       </ul>

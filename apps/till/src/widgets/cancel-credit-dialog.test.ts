@@ -846,6 +846,42 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
     expect(done(split)).toBe("La factura de esta cuenta ya se anuló en otro dispositivo.");
   });
 
+  it("Nothing was served says invoice, not receipt, when it lists served dishes or refuses a paid bill", async () => {
+    const served = await mount({
+      customer: "Acme SL",
+      refusal: {
+        code: "bill.served_dishes",
+        served: [{ lineId: "l-1", dishName: "Steak", quantity: "1" }],
+      },
+    });
+    expect(text(root(served).querySelector("[data-cancel-credit-served] span"))).toBe(
+      "These dishes were served or charged, so the invoice can't be cancelled. Take payment, or use Reopen bill where it is offered.",
+    );
+    const paid = await mount({ customer: "Acme SL", refusal: { code: "bill.payments_received" } });
+    expect(actions(paid).error).toBe(
+      "This bill holds a payment, so its invoice cannot be cancelled.",
+    );
+
+    setLocale("es");
+    const servedEs = await mount({
+      customer: "Acme SL",
+      refusal: {
+        code: "bill.served_dishes",
+        served: [{ lineId: "l-1", dishName: "Steak", quantity: "1" }],
+      },
+    });
+    expect(text(root(servedEs).querySelector("[data-cancel-credit-served] span"))).toBe(
+      "Estos platos se sirvieron o se cobran, así que la factura no se puede anular. Cobra la cuenta o, si se ofrece, usa Reabrir cuenta.",
+    );
+    const paidEs = await mount({
+      customer: "Acme SL",
+      refusal: { code: "bill.payments_received" },
+    });
+    expect(actions(paidEs).error).toBe(
+      "Esta cuenta tiene un pago, así que no se puede anular su factura.",
+    );
+  });
+
   it("a customer name holding $& is shown as typed", async () => {
     const el = await mount({
       customer: "A$&B SL",
@@ -865,5 +901,17 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
     split.done = { filed: "corrective", corrective: "R/3" };
     await split.updateComplete;
     expect(done(split)).toBe(t("split.done"));
+    const served = await mount({
+      customer: null,
+      refusal: {
+        code: "bill.served_dishes",
+        served: [{ lineId: "l-1", dishName: "Steak", quantity: "1" }],
+      },
+    });
+    expect(text(root(served).querySelector("[data-cancel-credit-served] span"))).toBe(
+      t("cancel_credit.served"),
+    );
+    const paid = await mount({ customer: null, refusal: { code: "bill.payments_received" } });
+    expect(actions(paid).error).toBe(t("cancel_credit.refused_payments"));
   });
 });

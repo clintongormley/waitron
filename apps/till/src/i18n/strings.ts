@@ -2769,6 +2769,10 @@ export const en = {
     "Corrective invoice {number} for {customer} issued. The bill is cancelled.",
   "cancel_credit.done_full_unnumbered":
     "A corrective invoice for {customer} was issued. The bill is cancelled.",
+  "cancel_credit.refused_payments_full":
+    "This bill holds a payment, so its invoice cannot be cancelled.",
+  "cancel_credit.served_full":
+    "These dishes were served or charged, so the invoice can't be cancelled. Take payment, or use Reopen bill where it is offered.",
   // Reopen bill: a printed receipt is credited in full and its dishes go onto a new open bill
   "split.action": "Reopen bill",
   "split.title": "Reopen bill",
@@ -5810,6 +5814,10 @@ export const es: Record<StringKey, string> = {
     "Factura rectificativa {number} para {customer} emitida. La cuenta está anulada.",
   "cancel_credit.done_full_unnumbered":
     "Se emitió una factura rectificativa para {customer}. La cuenta está anulada.",
+  "cancel_credit.refused_payments_full":
+    "Esta cuenta tiene un pago, así que no se puede anular su factura.",
+  "cancel_credit.served_full":
+    "Estos platos se sirvieron o se cobran, así que la factura no se puede anular. Cobra la cuenta o, si se ofrece, usa Reabrir cuenta.",
   "split.action": "Reabrir cuenta",
   "split.title": "Reabrir cuenta",
   "split.scope": "Esto anula el ticket y reabre la cuenta.",
