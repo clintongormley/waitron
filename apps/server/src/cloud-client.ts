@@ -513,6 +513,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     returnSignIn: signIn.returnSignIn,
     emailRelayEnabled: services.emailRelayEnabled,
     paidEmailRelayEnabled: services.paidEmailRelayEnabled,
+    paidMailFailures: services.paidMailFailures,
     emailRelay: services.emailRelay,
     staffEmailStatus: services.staffEmailStatus,
     startStaffEmailApproval: services.startStaffEmailApproval,

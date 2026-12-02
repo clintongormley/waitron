@@ -3305,6 +3305,7 @@ async function bootServer(
       resolveMode: async () =>
         captureAccountEmail ? (await resolveAccountEmail()).mode : accountMailMode(db, "status"),
       mailpit: createMailpitClient("http://127.0.0.1:8025"),
+      paidMailFailures: () => cloudConnection?.paidMailFailures() ?? Promise.resolve(null),
     },
     log,
   );

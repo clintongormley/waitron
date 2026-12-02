@@ -108,6 +108,13 @@ de correo guardados no funcionan, las invitaciones, los enlaces para restablecer
 los códigos de cambio de correo que ya están en cola quedan pendientes. Corrige los ajustes y
 envía otra prueba antes de solicitar un enlace o código nuevo.
 
+## Consulta los fallos de entrega {#delivery-failures}
+
+Con **Gestionar permisos del personal**, abre **Sistema → Correo** y consulta **No se pudo entregar**
+mientras el correo de pago de Cloud esté activado. La lista muestra los mensajes que Waitron Cloud no pudo entregar en los últimos 31 días. Revisa
+la dirección, el tipo de mensaje, la fecha y el motivo. Si la dirección no está disponible,
+busca el destinatario en la factura o el informe original antes de contactar con él.
+
 ## Comprueba el resultado de la prueba {#test-results}
 
 Una prueba aceptada significa que el servidor de correo ha recibido el mensaje. Revisa tu bandeja,

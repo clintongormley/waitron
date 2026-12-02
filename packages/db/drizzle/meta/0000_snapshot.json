@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f845757a-83ec-4c78-aaef-9a31efc4cbc6",
+  "id": "c48a243a-76e0-4ab8-9ac2-a7e00f574c3f",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -19925,6 +19925,13 @@
             "seq"
           ],
           "isUnique": true
+        },
+        "outgoing_mail_claim_token_idx": {
+          "name": "outgoing_mail_claim_token_idx",
+          "columns": [
+            "claim_token"
+          ],
+          "isUnique": false
         },
         "outgoing_mail_due_idx": {
           "name": "outgoing_mail_due_idx",

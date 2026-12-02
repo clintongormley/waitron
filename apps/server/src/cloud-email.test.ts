@@ -15,6 +15,70 @@ const grant = () => ({
   enabled: true,
 });
 
+it("does not ask Cloud for delivery failures while paid mail is off", async () => {
+  const f = await installationFixture(undefined, {
+    emailConfiguration: true,
+    paidMailFailures: true,
+  });
+  try {
+    f.patch({ emailRelay: { version: 1, grant: grant() } });
+    await f.client.refresh();
+    const before = f.requests.length;
+    expect(await f.client.paidMailFailures()).toBeNull();
+    expect(f.requests).toHaveLength(before);
+  } finally {
+    await f.close();
+  }
+});
+
+it("shares the signed paid failure read across callers for one minute", async () => {
+  const f = await installationFixture(undefined, {
+    emailConfiguration: true,
+    paidMailFailures: true,
+  });
+  f.patch({ emailRelay: { version: 1, grant: { ...grant(), paid: true } } });
+  await f.client.refresh();
+  const began = Date.now();
+  vi.setSystemTime(began);
+  try {
+    // Reply shape from Cloud's installations.test.ts at fa5946ef97.
+    const entries = [
+      {
+        messageId: randomUUID(),
+        class: "invoice",
+        failedAt: new Date(began - 120_000).toISOString(),
+        reason: "complaint",
+      },
+      {
+        messageId: randomUUID(),
+        class: "invoice",
+        failedAt: new Date(began - 180_000).toISOString(),
+        reason: "hard_bounce",
+      },
+    ];
+    f.patch({ emailRelay: { version: 1, grant: null, paidFailures: { entries, olderCount: 3 } } });
+    const read = () => f.client.paidMailFailures();
+    const before = f.requests.length;
+    expect(await Promise.all([read(), read()])).toEqual([
+      { entries, olderCount: 3 },
+      { entries, olderCount: 3 },
+    ]);
+    expect(
+      f.requests
+        .slice(before)
+        .filter((request) => request[2] === "configuration")
+        .map((request) => request[7]),
+    ).toEqual(['{"servicesVersion":2,"paidMailFailures":true}']);
+    f.patch({ emailRelay: { version: 1, grant: null } });
+    expect(await read()).toEqual({ entries, olderCount: 3 });
+    vi.setSystemTime(began + 60_001);
+    expect(await read()).toBeNull();
+  } finally {
+    vi.useRealTimers();
+    await f.close();
+  }
+});
+
 it("hands the signed configuration request to the paired Cloud approval page", async () => {
   const managementOrigin = "https://waitron.local:3000";
   const f = await installationFixture(undefined, { emailConfiguration: true, managementOrigin });

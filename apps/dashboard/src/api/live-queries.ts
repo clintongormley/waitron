@@ -448,6 +448,7 @@ export const QUERY_DEPENDENCIES = {
   getLocales: ["taxpayer"],
   getGoogleConfig: ["google_config", "settings.venue"],
   getEmailInbox: ["email_inbox"],
+  getEmailFailures: [],
   listReturnedInvoices: ["nodes", "settings.venue", "settings.business_day", "day_cutover_changes"],
   // `removable` reads whether the machine has a `nodes` row here, so a new row moves it too.
   // `box_joins`: a new box's join request is held in memory, so the store announces it.

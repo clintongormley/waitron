@@ -81,6 +81,7 @@ export const outgoingMail = table(
   (t) => [
     uniqueIndex("outgoing_mail_key_uq").on(t.dedupeKey),
     uniqueIndex("outgoing_mail_seq_uq").on(t.seq),
+    index("outgoing_mail_claim_token_idx").on(t.claimToken),
     index("outgoing_mail_due_idx").on(t.status, t.nextAttemptAt, t.queuedAt, t.seq),
     check("outgoing_mail_kind_ck", enumCheck(t.kind)),
     check("outgoing_mail_status_ck", enumCheck(t.status)),

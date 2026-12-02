@@ -1,5 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { EmailInbox } from "../api/email-theme-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -31,6 +32,7 @@ const LOCAL: EmailInbox = {
 function api(inbox: EmailInbox = LOCAL): DashboardApi {
   return {
     getEmailInbox: vi.fn().mockResolvedValue(inbox),
+    getEmailFailures: vi.fn().mockResolvedValue(null),
     getTestEmail: vi.fn().mockResolvedValue({
       id: "mail-1",
       from: LOCAL.messages[0]!.from,
@@ -82,6 +84,7 @@ describe("email-screen", () => {
     expect(el.shadowRoot!.textContent).not.toContain("Set up your account");
     expect(el.shadowRoot!.textContent).not.toContain("Open the link");
     expect(client.getTestEmail).not.toHaveBeenCalled();
+    expect(client.getEmailFailures).not.toHaveBeenCalled();
   });
 
   it("ignores a captured-message click after the permission is removed", async () => {
@@ -141,6 +144,50 @@ describe("email-screen", () => {
     expect(q(el, "[role=alert]")).not.toBeNull();
     expect(q(el, "[role=alert]")?.textContent).not.toContain("server.internal");
   });
+});
+
+it("shows paid Cloud delivery failures on a phone even without a configured mail server", async () => {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(390, 844);
+  const client = api({ mode: "unconfigured", count: 0, messages: [] });
+  const passive = vi.fn().mockResolvedValue({
+    entries: [
+      {
+        messageId: "e9c7d27b-0fb1-4566-a400-9f3a5b88af45",
+        class: "invoice",
+        failedAt: "2026-12-01T10:15:00.000Z",
+        reason: "hard_bounce",
+        recipient: "buyer@example.test",
+      },
+    ],
+    olderCount: 2,
+  });
+  const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+    api: Object.assign(client, { background: { getEmailFailures: passive } }),
+    canReadCaptured: true,
+  });
+  await vi.waitFor(() => {
+    const table = el.shadowRoot!.querySelector("wt-data-table");
+    const scroll = table?.shadowRoot?.querySelector(".scroll");
+    expect(scroll?.textContent).toContain("buyer@example.test");
+    expect(scroll?.textContent).toContain("The recipient's mail server rejected the address");
+    expect(scroll!.scrollWidth).toBeLessThanOrEqual(scroll!.clientWidth);
+  });
+  expect(client.getEmailFailures).not.toHaveBeenCalled();
+});
+
+it("keeps the captured inbox visible when the delivery failures cannot be loaded", async () => {
+  const client = api();
+  client.getEmailFailures = vi.fn().mockRejectedValue({ code: "cloud.unavailable" });
+  const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+    api: client,
+    canReadCaptured: true,
+  });
+  await vi.waitFor(() =>
+    expect(q(el, "[role=status]")?.textContent).toContain("Couldn't load delivery failures"),
+  );
+  expect(q(el, "[data-test=message-mail-1]")).not.toBeNull();
 });
 
 it("refreshes the inbox without a screen action", async () => {

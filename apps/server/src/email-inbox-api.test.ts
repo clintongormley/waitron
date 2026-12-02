@@ -5,7 +5,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
-import { roles, withTransaction } from "@waitron/db";
+import { outgoingMail, roles, withTransaction } from "@waitron/db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { persons, startManagementSession } from "@waitron/identity";
@@ -117,6 +117,7 @@ function inbox(): MailpitClient {
 function mount(
   delivery: "local_capture" | "smtp" | "unconfigured",
   mailpit = inbox(),
+  paidMailFailures = vi.fn().mockResolvedValue(null),
 ): { app: Hono; mailpit: MailpitClient } {
   const app = new Hono();
   mountEmailInboxApi(
@@ -125,6 +126,7 @@ function mount(
       db: suite.db,
       resolveMode: () => Promise.resolve(delivery),
       mailpit,
+      paidMailFailures,
     },
     noopLog,
   );
@@ -135,6 +137,64 @@ const get = (app: Hono, path: string, cookie?: string) =>
   app.request(path, { headers: cookie === undefined ? {} : { cookie } });
 
 describe("mountEmailInboxApi", () => {
+  it("joins Cloud failures to the original recipient even when the claim is older than the failure window", async () => {
+    const venue = await setupVenue();
+    const messageId = "e9c7d27b-0fb1-4566-a400-9f3a5b88af45";
+    await withTransaction(suite.db, (tx) =>
+      tx.insert(outgoingMail).values({
+        seq: 1,
+        kind: "invoice",
+        dedupeKey: "test-invoice",
+        recipient: "buyer@example.test",
+        claimToken: messageId,
+        queuedAt: "2026-07-01T10:00:00.000Z",
+        claimedAt: "2026-07-01T10:00:01.000Z",
+        nextAttemptAt: "2026-07-01T10:00:00.000Z",
+        notAfter: "2026-07-02T10:00:00.000Z",
+        status: "sent",
+        finishedAt: "2026-07-01T10:00:02.000Z",
+      }),
+    );
+    const failedAt = "2026-12-01T10:15:00.000Z";
+    const entries = [
+      { messageId, class: "invoice", failedAt, reason: "hard_bounce" },
+      {
+        messageId: "5bea3320-9721-43ab-a92c-82f2dbbd7340",
+        class: "daily_report",
+        failedAt,
+        reason: "provider_suppressed",
+      },
+    ];
+    const { app } = mount(
+      "unconfigured",
+      inbox(),
+      vi.fn().mockResolvedValue({ entries, olderCount: 2 }),
+    );
+    const response = await get(app, "/management-api/email/failures", venue.admin);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      entries: [
+        { ...entries[0], recipient: "buyer@example.test" },
+        { ...entries[1], recipient: null },
+      ],
+      olderCount: 2,
+    });
+  });
+
+  it("refuses the failure feed before asking Cloud for a manager without person.admin", async () => {
+    const venue = await setupVenue();
+    await suite.db
+      .update(roles)
+      .set({ permissions: ["person.manage"] })
+      .where(eq(roles.builtInKey, "manager"));
+    const read = vi.fn().mockResolvedValue(null);
+    const { app } = mount("smtp", inbox(), read);
+    const response = await get(app, "/management-api/email/failures", venue.manager);
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it("refuses unauthenticated inbox access before calling Mailpit", async () => {
     const { app, mailpit } = mount("local_capture");
 

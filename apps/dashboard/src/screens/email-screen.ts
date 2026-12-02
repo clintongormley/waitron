@@ -1,18 +1,26 @@
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-data-table.js";
 import "./email-settings-panel.js";
 import type { DashboardApi } from "../api/client.js";
-import type { EmailInbox, TestEmail, TestEmailAddress } from "../api/email-theme-api.js";
+import type {
+  EmailFailures,
+  EmailInbox,
+  TestEmail,
+  TestEmailAddress,
+} from "../api/email-theme-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { guideHref } from "../help-guide.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 
 const displayAddress = (address: TestEmailAddress): string =>
   address.name === "" ? address.address : `${address.name} <${address.address}>`;
+
+type DeliveryFailure = EmailFailures["entries"][number];
 
 @customElement("dashboard-email-screen")
 export class EmailScreen extends LitElement {
@@ -95,6 +103,12 @@ export class EmailScreen extends LitElement {
       this.errorKey = codeOf(error);
     },
   );
+  readonly #failureQueries = new DashboardQueries(
+    this,
+    () => this.api,
+    () => {},
+  );
+  @state() private failures: EmailFailures | null = null;
   @state() private inbox?: EmailInbox;
   @state() private message?: TestEmail;
   @state() private errorKey: string | null = null;
@@ -107,6 +121,7 @@ export class EmailScreen extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#load();
+    this.#watchFailures();
   }
 
   override disconnectedCallback(): void {
@@ -118,7 +133,24 @@ export class EmailScreen extends LitElement {
     if (changed.has("canReadCaptured") || changed.has("api")) {
       ++this.#messageGeneration;
       this.message = undefined;
+      if (this.hasUpdated) this.#watchFailures();
     }
+  }
+
+  #watchFailures(): void {
+    this.#failureQueries.release("getEmailFailures");
+    this.failures = null;
+    if (!this.canReadCaptured) return;
+    void this.#failureQueries
+      .watch(
+        "getEmailFailures",
+        [],
+        (value) => {
+          this.failures = value;
+        },
+        { passive: true },
+      )
+      .catch(() => undefined);
   }
 
   async #load(): Promise<void> {
@@ -205,6 +237,57 @@ export class EmailScreen extends LitElement {
     </article>`;
   }
 
+  #renderFailures() {
+    if (!this.canReadCaptured) return nothing;
+    const failed = this.#failureQueries.failing("getEmailFailures");
+    const feed = this.failures;
+    if (!failed && !feed) return nothing;
+    const date = new Intl.DateTimeFormat(currentLocale(), {
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+    const columns: DataTableColumn<DeliveryFailure>[] = [
+      {
+        key: "recipient",
+        label: t("email.to"),
+        cell: (row) => row.recipient ?? t("email.failures.no_address"),
+      },
+      {
+        key: "class",
+        label: t("email.failures.message"),
+        cell: (row) => t(`email.failures.${row.class}`),
+      },
+      {
+        key: "failedAt",
+        label: t("email.failures.when"),
+        cell: (row) => date.format(new Date(row.failedAt)),
+      },
+      {
+        key: "reason",
+        label: t("email.failures.reason"),
+        cell: (row) => t(`email.failures.${row.reason}`),
+      },
+    ];
+    return html`<section>
+      <h2>${t("email.failures.title")}</h2>
+      ${failed ? html`<p class="error" role="status">${t("email.failures.load_error")}</p>` : nothing}
+      ${
+        feed?.entries.length
+          ? html`<wt-data-table
+              wrap-to-fit
+              aria-label=${t("email.failures.title")}
+              .rows=${feed.entries}
+              .columns=${columns}
+              .rowKey=${(row: DeliveryFailure) => row.messageId}
+            ></wt-data-table>`
+          : feed && !failed
+            ? html`<p class="empty">${t("email.failures.empty")}</p>`
+            : nothing
+      }
+      ${feed?.olderCount ? html`<p>${fill("email.failures.more", { count: new Intl.NumberFormat(currentLocale()).format(feed.olderCount) })}</p>` : nothing}
+    </section>`;
+  }
+
   override render(): TemplateResult {
     return html`
       <h1>${t("email.title")}</h1>
@@ -221,6 +304,7 @@ export class EmailScreen extends LitElement {
               </p>`
             : nothing
       }
+      ${this.#renderFailures()}
       ${
         this.errorKey
           ? html`<p class="error" role="alert">${codeMessage(this.errorKey)}</p>`

@@ -3051,6 +3051,7 @@ CREATE TABLE `outgoing_mail` (
 --> statement-breakpoint
 CREATE UNIQUE INDEX `outgoing_mail_key_uq` ON `outgoing_mail` (`dedupe_key`);--> statement-breakpoint
 CREATE UNIQUE INDEX `outgoing_mail_seq_uq` ON `outgoing_mail` (`seq`);--> statement-breakpoint
+CREATE INDEX `outgoing_mail_claim_token_idx` ON `outgoing_mail` (`claim_token`);--> statement-breakpoint
 CREATE INDEX `outgoing_mail_due_idx` ON `outgoing_mail` (`status`,`next_attempt_at`,`queued_at`,`seq`);
 --> statement-breakpoint
 CREATE TRIGGER activity_log_refuse_update
