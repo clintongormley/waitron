@@ -606,7 +606,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   saying whether Send sends it now or holds it. Courses set to Hold wait for earlier dishes to be
   served in every round. Courses set to **Fire now, any time**, such as Drinks in the Spanish demo,
   go straight to their station and do not delay held courses or their reminders. Tap a new course’s
-  pill to choose when it sends. Dragging a new course by its heading remains open (A1759 PR 2).
+  pill to choose when it sends, or drag its heading to change the order for firing the held courses.
   **Move** offers **+ New course**. A new dish is
   dragged to another course by its grip, or onto the Remove area that replaces the foot while
   dragging. The order scrolls near the visible edges, and **+ New course** appears at the end of

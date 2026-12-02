@@ -680,8 +680,10 @@ at any point. Once you mark the sharing plates served, tap **Fire** for the held
 can then send now. To change when a new course goes to the kitchen, tap its **sends now** or
 **held · fire later** pill. If you hold the automatic course, Drinks still go straight to their
 station. To send one dish before the other mains, tick it, tap **Move**, choose **+ New course**,
-then tap the timing pill on each course to choose which waits. After you send
-everything, a handheld stays on the table until you tap **Floor**.
+then drag the dots on its heading above the other mains. You can also focus the dots and press the
+Up or Down arrow. The order you see is the order for firing held courses. Tap the timing pill on
+each course to choose which waits. After you send everything, a handheld stays on the table until
+you tap **Floor**.
 
 Tick a dish in **New order** to see **Move**, **Remove** and **Fire** above the order's bottom
 buttons. On a wider screen, the order sits in its own column to the right of the menu.

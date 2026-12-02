@@ -7,7 +7,7 @@ import {
 } from "@waitron/ui/src/reorder-table.js";
 import type { LitElement, ReactiveController } from "lit";
 import type { TillApi } from "../api/client.js";
-import type { LayoutGroup } from "../state/draft-layout.js";
+import { courseMoveIndexes, gapAnchor, type LayoutGroup } from "../state/draft-layout.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
@@ -40,9 +40,11 @@ export interface DraftPress {
   groups: string;
   /** A press on the row's grip, which drags after SLOP_PX with no hold. */
   grip?: { pointerId: number; x: number; y: number };
+  course?: string;
 }
 
 type DropTarget =
+  | { kind: "course"; next: number; edge: "before" | "after"; marker: Element | null }
   | { kind: "end"; box: Element }
   | { kind: "bin"; bin: Element }
   | { kind: "group"; group: LayoutGroup; heading: Element | null }
@@ -71,7 +73,7 @@ export class DraftDrag implements ReactiveController {
   }
 
   get dragging(): boolean {
-    return this.#dragging;
+    return this.#dragging && this.#press?.course === undefined;
   }
 
   get press(): DraftPress | undefined {
@@ -104,6 +106,7 @@ export class DraftDrag implements ReactiveController {
   }
 
   readonly #pressDraft = (event: PointerEvent): void => {
+    if (this.#press?.grip && this.#press.grip.pointerId !== event.pointerId) return;
     this.end();
     this.#suppressClick = false;
     if (event.button !== 0) return;
@@ -113,13 +116,23 @@ export class DraftDrag implements ReactiveController {
     const control = path.find(
       (node): node is HTMLElement =>
         node instanceof HTMLElement &&
-        (node.hasAttribute("data-draft-grip") ||
+        (node.hasAttribute("data-draft-course-grip") ||
+          node.hasAttribute("data-draft-grip") ||
           node.hasAttribute("data-draft-select") ||
           node.hasAttribute("data-draft-row")),
     );
     if (control === undefined) return;
-    const { draftGrip, draftSelect, draftRow } = control.dataset;
-    const index = Number(draftGrip ?? draftSelect ?? draftRow);
+    const { draftGrip, draftSelect, draftRow, draftCourseGrip: course } = control.dataset;
+    const group =
+      course === undefined
+        ? undefined
+        : this.#screen.layout(store).find(({ key }) => key === course);
+    const index =
+      group === undefined
+        ? Number(draftGrip ?? draftSelect ?? draftRow)
+        : courseMoveIndexes(group)[0]!;
+    const grip = draftGrip !== undefined || course !== undefined;
+    if (control instanceof HTMLButtonElement && control.disabled) return;
     const line = store.lines[index];
     if (line === undefined) return;
     const chosen = this.#screen.selected(line)
@@ -135,11 +148,10 @@ export class DraftDrag implements ReactiveController {
       api: this.#screen.api(),
       scope: this.#screen.scope(),
       groups: this.#screen.groups(),
-      ...(draftGrip === undefined
-        ? {}
-        : { grip: { pointerId: event.pointerId, x: event.clientX, y: event.clientY } }),
+      grip: grip ? { pointerId: event.pointerId, x: event.clientX, y: event.clientY } : undefined,
+      course,
     };
-    if (draftGrip === undefined) return;
+    if (!grip) return;
     try {
       // The host outlives the row turning into the slot.
       this.#host.setPointerCapture(event.pointerId);
@@ -199,6 +211,19 @@ export class DraftDrag implements ReactiveController {
   readonly #draftKey = (event: KeyboardEvent): void => {
     this.#suppressClick = false;
     if (event.key === "Escape") this.end();
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const [control] = event.composedPath();
+    const store = this.#screen.store();
+    if (!(control instanceof HTMLButtonElement) || store === null || !this.#screen.canDrag(store))
+      return;
+    const key = control.dataset.draftCourseGrip;
+    if (key === undefined) return;
+    event.preventDefault();
+    const layout = this.#screen.layout(store);
+    const from = layout.findIndex((group) => group.key === key);
+    const next = event.key === "ArrowUp" ? from - 1 : from + 2;
+    if (from >= 0 && next >= 0 && next <= layout.length)
+      void this.#moveCourse(store, key, next, control);
   };
 
   end(): void {
@@ -224,7 +249,7 @@ export class DraftDrag implements ReactiveController {
       .find((basket) => basket.lineIndexes?.includes(press.index))
       ?.shadowRoot?.querySelector(`[data-draft-row="${press.index}"]`)
       ?.closest(".entry");
-    if (row) this.#lift.show(this.#host.renderRoot, row, at);
+    if (row && press.course === undefined) this.#lift.show(this.#host.renderRoot, row, at);
     holdPageCursor();
     this.#cursorHeld = true;
     this.#at = at;
@@ -259,20 +284,25 @@ export class DraftDrag implements ReactiveController {
 
   /** Lights the course the row would join, + New course or the Remove area, not where it cannot go. */
   #light(target: DropTarget | undefined): void {
-    this.#lift.over(target?.kind === "bin" ? target.bin : undefined);
     const lit =
-      target?.kind === "end"
-        ? target.box
-        : target?.kind === "bin"
-          ? target.bin
-          : target?.kind === "held" || (target?.kind === "group" && !target.group.invalidTarget)
-            ? target.heading
-            : undefined;
-    if (lit === this.#dropping) return;
+      target?.kind === "course"
+        ? target.marker
+        : target?.kind === "end"
+          ? target.box
+          : target?.kind === "bin"
+            ? target.bin
+            : target?.kind === "held" || (target?.kind === "group" && !target.group.invalidTarget)
+              ? target.heading
+              : undefined;
+    this.#lift.over(target?.kind === "bin" ? target.bin : undefined, lit ?? undefined);
+    if (lit === this.#dropping && target?.kind !== "course") return;
+    this.#dropping?.removeAttribute("data-draft-course-drop");
     this.#dropping?.removeAttribute("dropping");
     this.#dropping?.removeAttribute("hot");
     this.#dropping = lit ?? undefined;
-    this.#dropping?.setAttribute(target?.kind === "bin" ? "hot" : "dropping", "");
+    if (target?.kind === "course")
+      this.#dropping?.setAttribute("data-draft-course-drop", target.edge);
+    else this.#dropping?.setAttribute(target?.kind === "bin" ? "hot" : "dropping", "");
   }
 
   /** Where a drop at this point would move or remove the rows; their own course is nowhere, and so is
@@ -281,6 +311,7 @@ export class DraftDrag implements ReactiveController {
     const press = this.#press;
     if (press === undefined) return undefined;
     const target = this.#under(at, press);
+    if (press.course !== undefined) return this.#courseTarget(target, at.y, press);
     const indexes = press.chosen.map((line) => press.store.lines.indexOf(line));
     const holds = (group: LayoutGroup) =>
       indexes.every((index) => group.sections.some((section) => section.indexes.includes(index)));
@@ -297,6 +328,49 @@ export class DraftDrag implements ReactiveController {
       if (last?.kind === "new" && size === indexes.length && holds(last)) return undefined;
     }
     return target;
+  }
+
+  #courseTarget(
+    target: DropTarget | undefined,
+    y: number,
+    press: DraftPress,
+  ): DropTarget | undefined {
+    if (target?.kind !== "group" && target?.kind !== "end") return;
+    const layout = this.#screen.layout(press.store);
+    const from = layout.findIndex((group) => group.key === press.course);
+    const box = target.kind === "group" ? target.heading?.getBoundingClientRect() : undefined;
+    const before = box !== undefined && y < box.top + box.height / 2;
+    const next =
+      target.kind === "end"
+        ? layout.length
+        : layout.findIndex(({ key }) => key === target.group.key) + (before ? 0 : 1);
+    if (
+      next === from ||
+      next === from + 1 ||
+      (next === 0 && courseMoveIndexes(layout[0]!).length === 0)
+    )
+      return;
+    return {
+      kind: "course",
+      next,
+      edge: before || target.kind === "end" ? "before" : "after",
+      marker: target.kind === "end" ? target.box : (target.heading?.parentElement ?? null),
+    };
+  }
+
+  async #moveCourse(
+    store: WorkingOrderStore,
+    key: string,
+    next: number,
+    control: HTMLElement,
+  ): Promise<void> {
+    const root = this.#host.renderRoot as ShadowRoot;
+    const hadFocus = root.activeElement === control;
+    const slot = store.moveSlot(this.#screen.layout(store), key, next);
+    if (slot === undefined || !hadFocus) return;
+    await this.#host.updateComplete;
+    if (root.activeElement === control || root.activeElement === null)
+      root.querySelector<HTMLElement>(`[data-draft-course-grip="new:${slot}"]`)?.focus();
   }
 
   #under({ x, y }: { x: number; y: number }, press: DraftPress): DropTarget | undefined {
@@ -349,7 +423,9 @@ export class DraftDrag implements ReactiveController {
     }
     const target = this.#target({ x, y });
     const indexes = press.chosen.map((line) => press.store.lines.indexOf(line));
-    if (target?.kind === "bin") {
+    if (target?.kind === "course" && press.course !== undefined) {
+      void this.#moveCourse(press.store, press.course, target.next, press.control);
+    } else if (target?.kind === "bin") {
       this.#screen.remove(press.store, press.chosen);
     } else if (target?.kind === "end") {
       const layout = this.#screen.layout(press.store);
@@ -371,40 +447,7 @@ export function placeInGap(
   next: number,
   indexes: number[],
 ): void {
-  const previous = layout[next - 1];
-  const first = layout[next];
-  const sourcePlace =
-    previous === undefined ? undefined : store.lines[previous.sections[0]!.indexes[0]!]!.place;
-
-  const slot =
-    previous?.kind === "new"
-      ? previous.slot! + 1
-      : previous?.kind === "join"
-        ? Math.max(0, ...layout.map((group) => group.slot ?? 0)) + 1
-        : first?.kind === "new"
-          ? first.slot!
-          : 1;
-  const nextPlace =
-    first?.kind === "new" ? store.lines[first.sections[0]!.indexes[0]!]!.place : undefined;
-  const beforeGroupId =
-    previous?.kind !== "join" && nextPlace?.kind === "new" ? nextPlace.beforeGroupId : undefined;
-  const place =
-    sourcePlace?.kind === "new"
-      ? {
-          kind: "new" as const,
-          slot,
-          ...(sourcePlace.afterGroupId === undefined
-            ? {}
-            : { afterGroupId: sourcePlace.afterGroupId }),
-          ...(sourcePlace.beforeGroupId === undefined
-            ? {}
-            : { beforeGroupId: sourcePlace.beforeGroupId }),
-        }
-      : {
-          kind: "new" as const,
-          slot,
-          ...(previous?.kind === "join" ? { afterGroupId: previous.groupId! } : {}),
-          ...(beforeGroupId === undefined ? {} : { beforeGroupId }),
-        };
-  store.setLinePlaces(indexes, place, { from: slot });
+  const slot = layout[next]?.slot ?? Math.max(0, ...layout.map((group) => group.slot ?? 0)) + 1;
+  const anchor = gapAnchor(store.lines, layout[next], layout[next - 1]);
+  store.setLinePlaces(indexes, { kind: "new", slot, ...anchor }, { from: slot });
 }

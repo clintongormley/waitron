@@ -40,9 +40,11 @@ const LIFT_STYLES = css`
 export class DraftLift {
   #element?: HTMLElement;
   #below = 0;
+  #copyInset = 0;
   #aboveBin = 0;
   #at = { x: 0, y: 0 };
   #bin?: Element;
+  #target?: Element;
 
   show(parent: Node, row: Element, at: { x: number; y: number }): void {
     this.hide();
@@ -84,6 +86,7 @@ export class DraftLift {
     lines.style.marginInline = "auto";
     this.#element = element;
     parent.appendChild(element);
+    this.#copyInset = copy.getBoundingClientRect().top - element.getBoundingClientRect().top;
     this.move(at);
   }
 
@@ -92,8 +95,9 @@ export class DraftLift {
     this.#place();
   }
 
-  over(bin: Element | undefined): void {
+  over(bin: Element | undefined, target: Element | undefined): void {
     this.#bin = bin;
+    this.#target = target;
     this.#element?.toggleAttribute("over", bin !== undefined);
     this.#place();
   }
@@ -102,6 +106,7 @@ export class DraftLift {
     this.#element?.remove();
     this.#element = undefined;
     this.#bin = undefined;
+    this.#target = undefined;
   }
 
   #place(): void {
@@ -109,9 +114,14 @@ export class DraftLift {
     if (element === undefined) return;
     const bin = this.#bin?.getBoundingClientRect();
     const x = bin === undefined ? this.#at.x : bin.left + bin.width / 2;
+    const box = this.#target?.getBoundingClientRect();
+    const overHeading = box !== undefined && this.#at.y >= box.top && this.#at.y <= box.bottom;
     const top =
       bin === undefined
-        ? this.#at.y + this.#below
+        ? Math.max(
+            this.#at.y + this.#below,
+            overHeading ? box.bottom - this.#copyInset + this.#aboveBin : 0,
+          )
         : bin.top - this.#aboveBin - element.offsetHeight;
     element.style.left = `${x - element.offsetWidth / 2}px`;
     element.style.top = `${top}px`;

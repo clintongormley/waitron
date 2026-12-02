@@ -186,3 +186,16 @@ it.each(["light", "dark"] as const)(
     await expectNoA11yViolations(host);
   },
 );
+
+it("moves a draft course with the keyboard and keeps focus on its grip", async () => {
+  const { el, draft, host } = await open("light");
+  const grip = (slot: number) =>
+    el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-draft-course-grip="new:${slot}"]`);
+  expect(grip(2)).not.toBeNull();
+  grip(2)!.focus();
+  await userEvent.keyboard("{ArrowUp}");
+  await el.updateComplete;
+  expect(draft.lines[2]!.place).toEqual({ kind: "new", slot: 1, releaseOverride: "hold" });
+  expect(el.shadowRoot!.activeElement).toBe(grip(1));
+  await expectNoA11yViolations(host);
+});

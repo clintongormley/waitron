@@ -60,12 +60,12 @@ const context = (lines: OrderLine[], groups: CurrentOrderGroup[] = []) => ({
 
 describe("New order layout (A773)", () => {
   it("shows Fire now, new slots and joins in firing order, never the group's sent rows", () => {
-    const groups = [group("later", 9, 3), group("early", 2, 7)];
+    const groups = [group("later", 9, 3), group("early", 2, 7), group("middle", 5, 8)];
     const lines = [
       line("new later", { kind: "new", slot: 4 }),
       line("join later", { kind: "join", groupId: "later" }),
       line("fire", { kind: "fire" }),
-      line("new first", { kind: "new", slot: 2 }),
+      line("new first", { kind: "new", slot: 2, beforeGroupId: "middle" }),
       line("join first", { kind: "join", groupId: "early" }),
     ];
     const layout = draftLayout(context(lines, groups));
@@ -80,8 +80,6 @@ describe("New order layout (A773)", () => {
       })),
     ).toEqual([
       { key: "fire", kind: "fire", slot: null, groupId: null, displayNumber: null, indexes: [2] },
-      { key: "new:2", kind: "new", slot: 2, groupId: null, displayNumber: null, indexes: [3] },
-      { key: "new:4", kind: "new", slot: 4, groupId: null, displayNumber: null, indexes: [0] },
       {
         key: "join:early",
         kind: "join",
@@ -90,6 +88,7 @@ describe("New order layout (A773)", () => {
         displayNumber: 7,
         indexes: [4],
       },
+      { key: "new:2", kind: "new", slot: 2, groupId: null, displayNumber: null, indexes: [3] },
       {
         key: "join:later",
         kind: "join",
@@ -98,6 +97,7 @@ describe("New order layout (A773)", () => {
         displayNumber: 3,
         indexes: [1],
       },
+      { key: "new:4", kind: "new", slot: 4, groupId: null, displayNumber: null, indexes: [0] },
     ]);
     expect(groups[0]!.rows).toEqual([]);
   });
@@ -233,8 +233,8 @@ describe("New order submissions (A773)", () => {
   it("sends only permitted indexes in the arrangement and preserves held anchors", () => {
     expect(sendAllGroups(lines, groups, sendable)).toEqual([
       { release: "fire", indexes: [0] },
-      { release: "hold", indexes: [1, 3], afterGroupId: "g" },
       { release: "hold", indexes: [2], joinGroupId: "g" },
+      { release: "hold", indexes: [1, 3], afterGroupId: "g" },
     ]);
   });
   it("combines the sends-now courses and leaves the held courses in order", () => {
@@ -248,8 +248,8 @@ describe("New order submissions (A773)", () => {
     ];
     expect(draftLayout(context(data, groups)).map((group) => group.key)).toEqual([
       "fire",
-      "new:1",
       "new:2",
+      "new:1",
       "new:3",
       "new:4",
     ]);

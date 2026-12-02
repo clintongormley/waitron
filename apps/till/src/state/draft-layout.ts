@@ -3,7 +3,7 @@ import { lineGross } from "./order-line.js";
 import type { GroupRelease } from "../api/kitchen-api.js";
 import type { TillCourse } from "../api/device-session-api.js";
 import { lineProductName } from "../widgets/product-name.js";
-import { placeRelease, type Place } from "./draft-place.js";
+import { draftGroupKey, heldOrder, placeRelease, type Place } from "./draft-place.js";
 import type { OrderLine } from "./working-order.js";
 
 interface LayoutHeldGroup {
@@ -48,32 +48,28 @@ function placedGroups(
   const parts = new Map<string, PlacedGroup>();
   lines.forEach((line, index) => {
     const place = line.place ?? { kind: "fire" };
-    const key =
-      place.kind === "fire"
-        ? "fire"
-        : place.kind === "new"
-          ? `new:${place.slot}`
-          : `join:${place.groupId}`;
+    const key = draftGroupKey(place);
     const group = parts.get(key) ?? { key, place, indexes: [] };
     group.indexes.push(index);
     parts.set(key, group);
   });
-  const rank = { fire: 0, new: 1, join: 2 };
-  return [...parts.values()].sort((a, b) => {
-    const kind = rank[a.place.kind] - rank[b.place.kind];
-    if (kind !== 0) return kind;
-    if (a.place.kind === "new" && b.place.kind === "new") return a.place.slot - b.place.slot;
-    if (a.place.kind === "join" && b.place.kind === "join") {
-      const aId = a.place.groupId;
-      const bId = b.place.groupId;
-      return (
-        (held.find((group) => group.id === aId)?.position ?? Number.POSITIVE_INFINITY) -
-          (held.find((group) => group.id === bId)?.position ?? Number.POSITIVE_INFINITY) ||
-        aId.localeCompare(bId)
-      );
-    }
-    return 0;
+  const slots = [...parts.values()].flatMap(({ place }) => (place.kind === "new" ? [place] : []));
+  const active = held.filter(({ state }) => state === "held");
+  const ordered = [{ kind: "fire" } as const, ...heldOrder(slots, active)].flatMap((place) => {
+    const key = draftGroupKey(place);
+    const part = parts.get(key);
+    parts.delete(key);
+    return part === undefined ? [] : [part];
   });
+  const position = (place: Place) =>
+    place.kind === "join"
+      ? (held.find(({ id }) => id === place.groupId)?.position ?? Infinity)
+      : Infinity;
+  return ordered.concat(
+    [...parts.values()].sort(
+      (a, b) => position(a.place) - position(b.place) || a.key.localeCompare(b.key),
+    ),
+  );
 }
 
 export function draftLayout({ lines, courses, groups, locale }: LayoutInput): LayoutGroup[] {
@@ -133,6 +129,29 @@ export function draftLayout({ lines, courses, groups, locale }: LayoutInput): La
       sections,
     };
   });
+}
+
+export function courseMoveIndexes(group: LayoutGroup): number[] {
+  return group.sections.flatMap(({ course, indexes }) =>
+    group.kind === "fire" && course?.fireAnyTime ? [] : indexes,
+  );
+}
+
+export function gapAnchor(
+  lines: readonly OrderLine[],
+  following?: LayoutGroup,
+  previous?: LayoutGroup,
+) {
+  const next = following?.invalidTarget ? undefined : following;
+  const group = next ?? (previous?.invalidTarget ? undefined : previous);
+  if (group?.kind === "join")
+    return next === undefined
+      ? { afterGroupId: group.groupId! }
+      : { beforeGroupId: group.groupId! };
+  const place = group === undefined ? undefined : lines[group.sections[0]!.indexes[0]!]?.place;
+  return place?.kind === "new"
+    ? { beforeGroupId: place.beforeGroupId, afterGroupId: place.afterGroupId }
+    : {};
 }
 
 export function sendAllGroups(

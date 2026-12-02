@@ -1,7 +1,7 @@
-import { html, type LitElement, type TemplateResult } from "lit";
+import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-course-heading.js";
-import { t } from "../i18n/t.js";
-import type { LayoutGroup } from "../state/draft-layout.js";
+import { fill, t } from "../i18n/t.js";
+import { courseMoveIndexes, gapAnchor, type LayoutGroup } from "../state/draft-layout.js";
 import {
   fireGroupNames,
   type FireGroupName,
@@ -25,11 +25,9 @@ export function draftCourseHeading(
   next: LayoutGroup | undefined,
   { name, mark, markLabel }: FireGroupName,
   canEdit: () => boolean,
+  canMove: boolean,
 ): TemplateResult {
-  // The slot-zero basket can mix food with dishes that always go straight to their station.
-  const indexes = group.sections.flatMap(({ course, indexes }) =>
-    group.kind === "fire" && course?.fireAnyTime ? [] : indexes,
-  );
+  const indexes = courseMoveIndexes(group);
   const lines = indexes.map((index) => store.lines[index]!);
   const actionable = group.kind !== "join" && indexes.length !== 0;
   const switchTiming = async (event: Event) => {
@@ -50,11 +48,7 @@ export function draftCourseHeading(
     }
     const root = screen.renderRoot as ShadowRoot;
     const hadFocus = root.activeElement === event.currentTarget;
-    const following =
-      next === undefined || next.invalidTarget
-        ? undefined
-        : store.lines[next.sections[0]!.indexes[0]!]?.place;
-    const position = following?.kind === "join" ? { beforeGroupId: following.groupId } : following;
+    const position = gapAnchor(store.lines, next);
     store.setLinePlaces(
       indexes,
       { ...position, kind: "new", slot: 1, releaseOverride: "hold" },
@@ -79,6 +73,54 @@ export function draftCourseHeading(
     ?mark-disabled=${group.invalidTarget || !canEdit()}
     data-draft-group-name
     @wt-mark-action=${switchTiming}
-    >${name}</wt-course-heading
+    >${name}${
+      canMove && actionable && !group.invalidTarget
+        ? html`<button
+            type="button"
+            slot="end"
+            class="draft-grip"
+            data-draft-course-grip=${group.key}
+            aria-label=${fill(t("table.group_reorder"), { name })}
+            aria-keyshortcuts="ArrowUp ArrowDown"
+            ?disabled=${!canEdit()}
+          >
+            <wt-icon name="column-grip" size="lg" aria-hidden="true"></wt-icon>
+          </button>`
+        : nothing
+    }</wt-course-heading
   >`;
 }
+
+export const draftCourseHeadingStyles = css`
+  .draft-section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-2);
+  }
+
+  .draft-group {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-2);
+  }
+
+  .draft-group-rows {
+    display: flex;
+    flex-direction: column;
+  }
+
+  button[data-draft-course-grip] {
+    min-inline-size: var(--wt-tap-min);
+    border: 0;
+    padding: 0;
+    background: transparent;
+  }
+
+  [data-draft-course-drop="before"] {
+    box-shadow: 0 calc(-1 * var(--wt-field-line-width-active)) var(--wt-color-primary);
+  }
+
+  [data-draft-course-drop="after"] {
+    box-shadow: 0 var(--wt-field-line-width-active) var(--wt-color-primary);
+  }
+`;

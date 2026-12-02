@@ -39,7 +39,7 @@ async function drop(el: TillTableOrderScreen, target: HTMLElement, destination: 
   await el.updateComplete;
 }
 
-it("Move creates a group after its joined held group beyond existing new slots", async () => {
+it("Move puts a new group at the end of firing order after the last unanchored slot", async () => {
   const { el, draft } = await open();
   const before = [...draft.lines];
   await userEvent.click(lead(el, 3));
@@ -52,7 +52,7 @@ it("Move creates a group after its joined held group beyond existing new slots",
     { kind: "fire" },
     { kind: "new", slot: 1 },
     { kind: "new", slot: 2 },
-    { kind: "new", slot: 3, afterGroupId: "g3" },
+    { kind: "new", slot: 3 },
   ]);
   expect(draft.lines.every((line, index) => line === before[index])).toBe(true);
   expect(draft.lines.map((line) => [line.product.name, line.quantity])).toEqual([
@@ -115,8 +115,8 @@ it("Move to + New course by keyboard moves an entire group to the end with no ch
   choice.shadowRoot!.querySelector<HTMLButtonElement>("button")!.focus();
   await userEvent.keyboard("{Enter}");
   expect(places(draft)).toEqual([
-    { kind: "new", slot: 3, afterGroupId: "g3" },
-    { kind: "new", slot: 3, afterGroupId: "g3" },
+    { kind: "new", slot: 3 },
+    { kind: "new", slot: 3 },
     { kind: "new", slot: 2 },
     { kind: "join", groupId: "g3" },
   ]);
@@ -150,7 +150,7 @@ it("an identical service refresh leaves an open Move to usable", async () => {
   await el.updateComplete;
   expect(choice.isConnected).toBe(true);
   await userEvent.click(choice);
-  expect(draft.lines[2]!.place).toEqual({ kind: "new", slot: 3, afterGroupId: "g3" });
+  expect(draft.lines[2]!.place).toEqual({ kind: "new", slot: 3 });
 });
 
 it("a row can be dropped back into Fire now", async () => {
@@ -255,6 +255,9 @@ it("a grip drag of an unticked row leaves the ticked row where it was", async ()
 
 it("+ New course after a join keeps its held anchor on the new group", async () => {
   const { el, draft } = await open();
+  draft.setLinePlaces([1], { kind: "new", slot: 1, beforeGroupId: "g3" });
+  draft.setLinePlaces([2], { kind: "new", slot: 2, beforeGroupId: "g3" });
+  await el.updateComplete;
   const handle = grip(el, 0);
   const start = point(handle);
   pointer(handle, "pointerdown", start);

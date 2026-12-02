@@ -249,7 +249,11 @@ import { heldGroupIds } from "../state/held-groups.js";
 import type { DraftGroup } from "../state/draft-groups.js";
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
 import { segmentedOptionStyles } from "../widgets/segmented-control-styles.js";
-import { draftCourseHeading, draftNames } from "./draft-course-heading.js";
+import {
+  draftCourseHeading,
+  draftCourseHeadingStyles,
+  draftNames,
+} from "./draft-course-heading.js";
 import {
   draftLayout,
   fireGroups,
@@ -706,6 +710,7 @@ export class TillTableOrderScreen extends LitElement {
     floorChipStyles,
     draftSlotStyles,
     draftNewCourseStyles,
+    draftCourseHeadingStyles,
     css`
       .split-lines {
         display: flex;
@@ -1026,23 +1031,6 @@ export class TillTableOrderScreen extends LitElement {
         gap: var(--wt-space-3);
         padding-top: var(--wt-space-3);
         border-top: 1px solid var(--wt-color-border);
-      }
-
-      .draft-section {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-      }
-
-      .draft-group {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-2);
-      }
-
-      .draft-group-rows {
-        display: flex;
-        flex-direction: column;
       }
 
       .draft-row-select {
@@ -4425,8 +4413,14 @@ export class TillTableOrderScreen extends LitElement {
             ${
               this.tablePayFirst
                 ? nothing
-                : draftCourseHeading(this, store, group, layout[1], heading, () =>
-                    this.#canDragDraft(store),
+                : draftCourseHeading(
+                    this,
+                    store,
+                    group,
+                    layout[1],
+                    heading,
+                    () => this.#canDragDraft(store),
+                    layout.length > 1,
                   )
             }
             <div class="draft-group-rows">
