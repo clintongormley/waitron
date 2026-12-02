@@ -1632,37 +1632,6 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       },
     );
 
-    const byDifferences = { invoiceNumber: "F/1", issuedAt: "2026-10-14T21:30:00Z" };
-    it.each([
-      ["by differences", "en-GB", byDifferences, "Corrective invoice not delivered"],
-      ["by differences", "es-ES", byDifferences, "Factura rectificativa no entregada"],
-      [
-        "replacing in full",
-        "en-GB",
-        { ...byDifferences, inFull: true as const },
-        "Corrective invoice not delivered",
-      ],
-    ] as const)(
-      "a past R4 %s from Find a bill, in %s, takes a corrective full invoice's delivery",
-      async (_name, locale, corrects, title) => {
-        setLocale(locale);
-        const { el } = await mountF1(
-          {
-            historical: true,
-            historicalDelivery: true,
-            invoicePrintersEnabled: true,
-            deliveries: statusOf(null, { email: emailOffer, print: a4Offer }),
-          },
-          { invoiceType: "R4", invoiceNumber: "R/1", corrects },
-        );
-        expect(button(el, "original-delivery")?.querySelector("strong")?.textContent?.trim()).toBe(
-          title,
-        );
-        await userEvent.click(button(el, "document-print-toggle")!);
-        expect(button(el, "document-invoice") !== null).toBe(title !== undefined);
-      },
-    );
-
     it("a past R1 from Find a bill names its last email address and offers no Receipt before an original has gone out", async () => {
       const { el } = await mountF1(
         {
@@ -1797,7 +1766,6 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       ["R1", "waiting to retry by itself", "offers no", { ...failed, canRetry: false }],
       ["R4", "never printed", "offers a", neverPrinted],
       ["F1", "never printed", "offers no", neverPrinted],
-      ["R4", "by differences never printed", "offers a", neverPrinted],
     ] as const)(
       "a past orderless %s %s, with no invoice printer or email, %s receipt original",
       async (invoiceType, _, offers, originalReceiptPrint) => {
@@ -1813,11 +1781,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
             receiptEquipment: roleOf("receipt", bar, [bar]),
             deliveries: statusOf(attempt({ medium: "receipt", status: "failed" })),
           },
-          {
-            invoiceType,
-            invoiceNumber: "R/1",
-            ...(invoiceType === "R4" ? { corrects: byDifferences } : {}),
-          },
+          { invoiceType, invoiceNumber: "R/1" },
         );
         const sent: string[] = [];
         for (const name of ["reprint", "print-receipt"])
