@@ -141,7 +141,7 @@ import {
 import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
 import { DraftDrag } from "./draft-drag.js";
-import { DraftSelecting, selectingHeaderStyles } from "./draft-selecting.js";
+import { DraftSelecting, draftSelectingStyles } from "./draft-selecting.js";
 import { DraftMove } from "./draft-move.js";
 import { renderSelectionFoot } from "../widgets/selection-foot.js";
 import { OrderSelection } from "../state/order-selection.js";
@@ -1203,7 +1203,7 @@ export class TillTableOrderScreen extends LitElement {
     `,
     segmentedOptionStyles,
     orderColumnStyles,
-    selectingHeaderStyles,
+    draftSelectingStyles,
   ];
 
   /** The APP owns and reloads them. */
@@ -4418,8 +4418,22 @@ export class TillTableOrderScreen extends LitElement {
             ${
               this.tablePayFirst
                 ? nothing
-                : draftCourseHeading(this, store, group, layout, heading, () =>
-                    this.#canDragDraft(store),
+                : draftCourseHeading(
+                    this,
+                    store,
+                    group,
+                    layout,
+                    heading,
+                    () => this.#canDragDraft(store),
+                    this.#selecting.active
+                      ? {
+                          selected: this.#selected,
+                          disabled: this.#tickOff(store),
+                          toggle: (lines) => {
+                            if (!this.#tickOff(store)) this.#selecting.toggleCourse(lines);
+                          },
+                        }
+                      : undefined,
                   )
             }
             <div class="draft-group-rows">

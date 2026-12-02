@@ -38,6 +38,10 @@ const header = (el: TillTableOrderScreen) => q(el, "wt-selecting-header") as WtS
 const status = (el: TillTableOrderScreen) =>
   header(el).shadowRoot!.querySelector('[role="status"]')!.textContent!.trim();
 const box = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-select="${index}"]`);
+const courseBox = (el: TillTableOrderScreen, group: string) =>
+  el.shadowRoot!.querySelector<HTMLInputElement>(
+    `[data-draft-group="${group}"] .draft-course-select input[type="checkbox"]`,
+  );
 const ticked = (el: TillTableOrderScreen) =>
   [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-draft-select][aria-checked="true"]')]
     .map((control) => Number(control.dataset.draftSelect))
@@ -226,6 +230,109 @@ it("ticking an unfolded dish's own row ticks each of its single rows", async () 
   expect(draft.lines).toHaveLength(4);
 });
 
+it("selects an entire fire group across courses and unfolded rows, without changing another group", async () => {
+  const { el } = await mount({
+    courses: [
+      { id: "drinks", name: "Drinks", displayOrder: 1, fireNowZoneIds: [] },
+      { id: "starters", name: "Starters", displayOrder: 2, fireNowZoneIds: [] },
+    ],
+  });
+  const draft = el.draftStore!;
+  draft.addProduct(flan, "1");
+  draft.addProduct({ ...beer, courseId: "drinks" }, "3");
+  draft.addProduct(
+    { ...flan, id: "bread", menuItemId: "offer-bread", name: "Bread", courseId: "starters" },
+    "1",
+  );
+  draft.setLinePlaces([0], { kind: "new", slot: 1 });
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  q(el, '[data-split-draft-line="1"]').click();
+  await el.updateComplete;
+  await baskets(el);
+
+  expect(courseBox(el, "fire")).toBeNull();
+  await holdRow(el, 1);
+  expect(ticked(el)).toEqual([1]);
+  expect(courseBox(el, "fire")?.indeterminate).toBe(true);
+  expect(courseBox(el, "new:1")?.checked).toBe(false);
+
+  await userEvent.click(courseBox(el, "new:1")!);
+  courseBox(el, "fire")!.focus();
+  await userEvent.keyboard(" ");
+  await el.updateComplete;
+  expect(ticked(el)).toEqual([0, 1, 2, 3, 4]);
+  expect(status(el)).toBe("5 selected");
+  expect(courseBox(el, "fire")?.indeterminate).toBe(false);
+  expect(courseBox(el, "fire")?.checked).toBe(true);
+
+  await userEvent.click(courseBox(el, "fire")!);
+  await el.updateComplete;
+  expect(ticked(el)).toEqual([0]);
+  expect(status(el)).toBe("1 selected");
+  expect(courseBox(el, "fire")?.checked).toBe(false);
+  expect(courseBox(el, "new:1")?.checked).toBe(true);
+});
+
+it.each([390, 1280])(
+  "at %i px, the course title keeps its resting inset and the boxes line up while selecting",
+  async (width) => {
+    await page.viewport(width, 844);
+    const { el } = await open(`${width}px`);
+    await showView(el, "order", { ifShown: true });
+    await baskets(el);
+    const courseHeading = q(el, '[data-draft-group="fire"] wt-course-heading');
+    const title = courseHeading.shadowRoot!.querySelector('[role="heading"]')!;
+    const titleInset = () =>
+      title.getBoundingClientRect().left - courseHeading.getBoundingClientRect().left;
+    const restingInset = parseFloat(
+      getComputedStyle(courseHeading).getPropertyValue("--wt-space-4"),
+    );
+    const headerHeight = () => courseHeading.parentElement!.getBoundingClientRect().height;
+    const height = headerHeight();
+    const grip = () => el.shadowRoot!.querySelector('[data-draft-course-grip="fire"]');
+    const gripVisible = () => grip()?.checkVisibility({ visibilityProperty: true }) ?? false;
+    const titleFromHeader = () =>
+      title.getBoundingClientRect().left -
+      courseHeading.parentElement!.getBoundingClientRect().left;
+    const before = titleFromHeader();
+    const selectedInset = ["--wt-tap-min", "--wt-space-4", "--wt-space-1"].reduce(
+      (total, token) => total + parseFloat(getComputedStyle(courseHeading).getPropertyValue(token)),
+      0,
+    );
+    expect.soft(gripVisible()).toBe(true);
+    expect.soft(titleInset()).toBe(restingInset);
+
+    await holdRow(el, 0);
+    expect.soft(gripVisible()).toBe(false);
+    const courseInput = courseBox(el, "fire")!;
+    const courseMark =
+      courseInput.closest("label")!.querySelector(".draft-select-box") ?? courseInput;
+    const dishMark = box(el, 0).querySelector(".draft-select-box")!;
+    expect.soft(headerHeight()).toBe(height);
+    expect
+      .soft(courseMark.getBoundingClientRect().left)
+      .toBe(dishMark.getBoundingClientRect().left);
+    expect.soft(titleFromHeader()).toBe(selectedInset);
+
+    await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
+    await el.updateComplete;
+    expect(gripVisible()).toBe(true);
+    expect(titleFromHeader()).toBe(before);
+  },
+);
+
+it("returns keyboard focus to the first dish when clearing a course ends selection", async () => {
+  const { el } = await open();
+  await holdRow(el, 1);
+  courseBox(el, "new:1")!.focus();
+  await userEvent.keyboard(" ");
+  await el.updateComplete;
+  expect(courseBox(el, "new:1")).toBeNull();
+  expect(header(el).open).toBe(false);
+  await expect.poll(() => rowButton(el, 1).matches(":focus")).toBe(true);
+});
+
 it("an unfolded dish's own row, where a hold starts selecting, opens no touch menu and selects no text but lets a swipe scroll, at rest or while selecting", async () => {
   const { el } = await mount();
   const draft = el.draftStore!;
@@ -270,13 +377,18 @@ it("during a group command, tapping an unfolded dish's own row changes no ticks,
   await holdRow(el, 1);
   expect(ticked(el)).toEqual([1]);
   const family = q(el, "[data-fold-draft-family]") as HTMLButtonElement;
-  // The click lands before the screen has drawn the command's greyed state.
+  const course = courseBox(el, "fire")!;
+  // The clicks land before the screen has drawn the command's greyed state.
   el.groupCommandBusy = true;
   family.click();
+  course.click();
   await el.updateComplete;
   await baskets(el);
   expect(ticked(el)).toEqual([1]);
   expect(family.disabled).toBe(true);
+  expect(course.disabled).toBe(true);
+  expect(course.checked).toBe(false);
+  expect(course.indeterminate).toBe(true);
   expect((box(el, 2) as HTMLButtonElement).disabled).toBe(true);
   family.click();
   await el.updateComplete;

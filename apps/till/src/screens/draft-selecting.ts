@@ -71,6 +71,13 @@ export class DraftSelecting implements ReactiveController {
     else this.#host.requestUpdate();
   }
 
+  toggleCourse(lines: readonly OrderLine[]): void {
+    this.toggle(lines);
+    const first = lines[0];
+    const store = this.#screen.store();
+    if (!this.#active && first !== undefined && store !== null) void this.#focusRow(store, first);
+  }
+
   /** Ends selecting and clears every tick. */
   end(): void {
     this.#press = undefined;
@@ -171,8 +178,51 @@ export class DraftSelecting implements ReactiveController {
   }
 }
 
-/** For the screen's styles: the header in the top bar's place, out of the page's flow while closed. */
-export const selectingHeaderStyles = css`
+export const draftSelectingStyles = css`
+  .draft-course-header {
+    position: relative;
+  }
+  .draft-course-header:has(> .draft-course-select) > wt-course-heading {
+    grid-column: 1 / -1;
+    padding-inline-start: calc(var(--wt-tap-min) + var(--wt-space-4) + var(--wt-space-1));
+  }
+  .draft-course-header:has(> .draft-course-select) > [data-draft-course-grip] {
+    /* The checkbox takes the grip's place without changing the row's height. */
+    visibility: hidden;
+  }
+  .draft-course-select {
+    position: absolute;
+    z-index: 1;
+    inset-inline-start: 0;
+    inset-block-start: 50%;
+    transform: translateY(-50%);
+    display: grid;
+    align-items: center;
+    box-sizing: border-box;
+    padding-inline-start: var(--wt-space-2);
+    inline-size: var(--wt-tap-min);
+    block-size: var(--wt-tap-min);
+    cursor: pointer;
+  }
+  .draft-course-select:has(input:disabled) {
+    cursor: default;
+  }
+  .draft-course-select input {
+    position: absolute;
+    inset: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: inherit;
+  }
+  .draft-course-select .draft-select-box {
+    pointer-events: none;
+  }
+  .draft-course-select:has(input:focus-visible) .draft-select-box {
+    outline: var(--wt-focus-ring);
+    outline-offset: var(--wt-focus-offset);
+  }
   wt-selecting-header:not([open]) {
     position: absolute;
   }

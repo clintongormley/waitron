@@ -1,5 +1,6 @@
 import { preventTouchContextMenu } from "@waitron/ui";
 import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
 import "@waitron/ui/src/components/wt-course-heading.js";
 import { fill, t } from "../i18n/t.js";
 import { courseMoveIndexes, gapAnchor, type LayoutGroup } from "../state/draft-layout.js";
@@ -8,8 +9,15 @@ import {
   type FireGroupName,
   type HeldGroupLabel,
 } from "../state/fire-group-name.js";
-import type { WorkingOrderStore } from "../state/working-order.js";
-import { GRIP_WIDTH } from "../widgets/draft-row.js";
+import type { OrderSelection } from "../state/order-selection.js";
+import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
+import { draftSelectBox, GRIP_WIDTH } from "../widgets/draft-row.js";
+
+interface CourseSelection {
+  selected: OrderSelection;
+  disabled: boolean;
+  toggle: (lines: readonly OrderLine[]) => void;
+}
 
 export function draftNames(
   store: WorkingOrderStore,
@@ -27,6 +35,7 @@ export function draftCourseHeading(
   layout: readonly LayoutGroup[],
   { name, mark, markLabel }: FireGroupName,
   canEdit: () => boolean,
+  selection?: CourseSelection,
 ): TemplateResult {
   const indexes = courseMoveIndexes(group);
   const lines = indexes.map((index) => store.lines[index]!);
@@ -84,6 +93,7 @@ export function draftCourseHeading(
           </button>`
         : nothing
     }
+    ${selection === undefined ? nothing : courseCheckbox(store, group, name, selection)}
     <wt-course-heading
       level="3"
       mark=${mark}
@@ -96,6 +106,32 @@ export function draftCourseHeading(
       >${name}</wt-course-heading
     >
   </div>`;
+}
+
+function courseCheckbox(
+  store: WorkingOrderStore,
+  group: LayoutGroup,
+  name: string,
+  { selected, disabled, toggle }: CourseSelection,
+): TemplateResult {
+  const lines = group.sections.flatMap(({ indexes }) =>
+    indexes.map((index) => store.lines[index]!),
+  );
+  const count = selected.ticked(lines).length;
+  const checked = count === lines.length;
+  const mixed = count > 0 && !checked;
+  return html`<label class="draft-course-select">
+    <input
+      type="checkbox"
+      name="select-course"
+      aria-label=${fill(t("table.select_course"), { name })}
+      .checked=${live(checked)}
+      .indeterminate=${live(mixed)}
+      ?disabled=${disabled}
+      @change=${() => toggle(lines)}
+    />
+    ${draftSelectBox(mixed ? "mixed" : checked)}
+  </label>`;
 }
 
 export const draftCourseHeadingStyles = css`
