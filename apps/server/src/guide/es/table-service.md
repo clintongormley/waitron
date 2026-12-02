@@ -743,7 +743,7 @@ ilumine el destino. Mantén el plato cerca del borde superior o inferior de la l
 desplazarla mientras lo arrastras.
 
 Mantén pulsado un plato de **Nuevo pedido** para elegirlo y toca otros para añadirlos. Toca la
-casilla junto al encabezado de un orden del plato para elegir todos sus platos. Si ya están todos
+casilla a la izquierda del nombre de un orden del plato para elegir todos sus platos. Si ya están todos
 marcados, tócala para desmarcarlos. **Enviar estos 2 ya**, con el número que has elegido, envía
 solo esos; **Mover** los mueve y la papelera
 los quita. **Cancelar** deja de elegir.

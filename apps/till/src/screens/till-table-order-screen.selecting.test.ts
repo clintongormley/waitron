@@ -40,7 +40,7 @@ const status = (el: TillTableOrderScreen) =>
 const box = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-select="${index}"]`);
 const courseBox = (el: TillTableOrderScreen, group: string) =>
   el.shadowRoot!.querySelector<HTMLInputElement>(
-    `[data-draft-group="${group}"] wt-course-heading input[type="checkbox"]`,
+    `[data-draft-group="${group}"] .draft-course-select input[type="checkbox"]`,
   );
 const ticked = (el: TillTableOrderScreen) =>
   [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-draft-select][aria-checked="true"]')]
@@ -272,6 +272,23 @@ it("selects an entire fire group across courses and unfolded rows, without chang
   expect(status(el)).toBe("1 selected");
   expect(courseBox(el, "fire")?.checked).toBe(false);
   expect(courseBox(el, "new:1")?.checked).toBe(true);
+});
+
+it("aligns the course and dish boxes without growing the heading when selection starts", async () => {
+  await page.viewport(390, 844);
+  const { el } = await open("390px");
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  const courseHeading = q(el, '[data-draft-group="fire"] wt-course-heading');
+  const height = courseHeading.getBoundingClientRect().height;
+
+  await holdRow(el, 0);
+  const courseInput = courseBox(el, "fire")!;
+  const courseMark =
+    courseInput.closest("label")!.querySelector(".draft-select-box") ?? courseInput;
+  const dishMark = box(el, 0).querySelector(".draft-select-box")!;
+  expect.soft(courseHeading.getBoundingClientRect().height).toBe(height);
+  expect.soft(courseMark.getBoundingClientRect().left).toBe(dishMark.getBoundingClientRect().left);
 });
 
 it("returns keyboard focus to the first dish when clearing a course ends selection", async () => {

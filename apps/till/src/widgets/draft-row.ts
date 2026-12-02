@@ -423,9 +423,13 @@ export function draftGrip(index: number): TemplateResult {
 }
 
 /** The selection box's drawing, for the button the screen puts in `lead-<n>`. */
-export function draftSelectBox(selected: boolean): TemplateResult {
-  return html`<span class="draft-select-box" aria-hidden="true" ?data-ticked=${selected}
-    >${selected ? html`<wt-icon name="check"></wt-icon>` : nothing}</span
+export function draftSelectBox(selected: boolean | "mixed"): TemplateResult {
+  return html`<span
+    class="draft-select-box"
+    aria-hidden="true"
+    ?data-ticked=${Boolean(selected)}
+    ?data-mixed=${selected === "mixed"}
+    >${selected === true ? html`<wt-icon name="check"></wt-icon>` : nothing}</span
   >`;
 }
 
@@ -478,7 +482,8 @@ export const draftRowSlotStyles = css`
     justify-items: start;
     padding-inline-start: var(--wt-space-2);
   }
-  .draft-row-select[slot^="grip-"] .draft-select-box:not([data-ticked]) {
+  .draft-row-select[slot^="grip-"] .draft-select-box:not([data-ticked]),
+  .draft-course-select .draft-select-box:not([data-ticked]) {
     border-color: var(--wt-color-border);
   }
   .draft-row-split {
@@ -505,6 +510,18 @@ export const draftRowSlotStyles = css`
   }
   .draft-select-box wt-icon {
     color: var(--wt-color-on-primary);
+  }
+  .draft-select-box[data-mixed]::before {
+    content: "";
+    inline-size: var(--wt-space-3);
+    block-size: var(--wt-field-line-width-active);
+    border-radius: var(--wt-radius-full);
+    background: var(--wt-color-on-primary);
+  }
+  @media (forced-colors: active) {
+    .draft-select-box[data-mixed]::before {
+      background: CanvasText;
+    }
   }
   .draft-row-split wt-icon {
     color: var(--wt-color-text-muted);

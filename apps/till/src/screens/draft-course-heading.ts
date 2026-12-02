@@ -11,7 +11,7 @@ import {
 } from "../state/fire-group-name.js";
 import type { OrderSelection } from "../state/order-selection.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { GRIP_WIDTH } from "../widgets/draft-row.js";
+import { draftSelectBox, GRIP_WIDTH } from "../widgets/draft-row.js";
 
 interface CourseSelection {
   selected: OrderSelection;
@@ -93,6 +93,7 @@ export function draftCourseHeading(
           </button>`
         : nothing
     }
+    ${selection === undefined ? nothing : courseCheckbox(store, group, name, selection)}
     <wt-course-heading
       level="3"
       mark=${mark}
@@ -102,7 +103,7 @@ export function draftCourseHeading(
       ?mark-disabled=${group.invalidTarget || !canEdit()}
       data-draft-group-name
       @wt-mark-action=${switchTiming}
-      >${name}${selection === undefined ? nothing : courseCheckbox(store, group, name, selection)}</wt-course-heading
+      >${name}</wt-course-heading
     >
   </div>`;
 }
@@ -118,16 +119,19 @@ function courseCheckbox(
     indexes.map((index) => store.lines[index]!),
   );
   const count = selected.ticked(lines).length;
-  return html`<label class="draft-course-select" slot="end">
+  const checked = count === lines.length;
+  const mixed = count > 0 && !checked;
+  return html`<label class="draft-course-select">
     <input
       type="checkbox"
       name="select-course"
       aria-label=${fill(t("table.select_course"), { name })}
-      .checked=${live(count === lines.length)}
-      .indeterminate=${live(count > 0 && count < lines.length)}
+      .checked=${live(checked)}
+      .indeterminate=${live(mixed)}
       ?disabled=${disabled}
       @change=${() => toggle(lines)}
     />
+    ${draftSelectBox(mixed ? "mixed" : checked)}
   </label>`;
 }
 

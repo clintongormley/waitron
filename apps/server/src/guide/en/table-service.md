@@ -691,8 +691,9 @@ and drag it onto another course, onto a held course already sent, or onto **+ Ne
 appears at the end as you drag. Lift your finger when the target lights up. Hold the dish near the
 top or bottom of the visible list to scroll while you drag.
 
-Hold a dish in **New order** to choose it, then tap others to add them. Tap the box beside a course
-heading to choose all its dishes. Tap a fully ticked course box to clear that course. **Send these 2 now**, with
+Hold a dish in **New order** to choose it, then tap others to add them. Tap the box to the left of
+a course name to choose all its dishes. Tap a fully ticked course box to clear that course.
+**Send these 2 now**, with
 the number you chose, sends just those; **Move** moves them and the bin removes them. **Cancel**
 stops choosing.
 
