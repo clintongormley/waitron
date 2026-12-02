@@ -9,6 +9,7 @@ import {
   type HeldGroupLabel,
 } from "../state/fire-group-name.js";
 import type { WorkingOrderStore } from "../state/working-order.js";
+import { GRIP_WIDTH } from "../widgets/draft-row.js";
 
 export function draftNames(
   store: WorkingOrderStore,
@@ -117,7 +118,7 @@ export const draftCourseHeadingStyles = css`
 
   .draft-course-header {
     display: grid;
-    grid-template-columns: calc(var(--wt-space-6) + var(--wt-space-1)) minmax(0, 1fr);
+    grid-template-columns: ${GRIP_WIDTH} minmax(0, 1fr);
     align-items: center;
     background: var(--wt-color-bg);
   }
@@ -127,6 +128,8 @@ export const draftCourseHeadingStyles = css`
   }
 
   button[data-draft-course-grip] {
+    position: relative;
+    z-index: 1;
     grid-area: 1 / 1;
     justify-self: center;
     min-inline-size: var(--wt-tap-min);

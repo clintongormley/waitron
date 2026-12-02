@@ -233,7 +233,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
 }
 
 const LEAD_WIDTH = css`var(--wt-tap-min)`;
-const GRIP_WIDTH = css`calc(var(--wt-space-6) + var(--wt-space-1))`;
+export const GRIP_WIDTH = css`calc(var(--wt-space-6) + var(--wt-space-1))`;
 export const DRAFT_GRIP_MIN_WIDTH = css`315px`;
 
 /** Last in the basket's styles; each rule matches the specificity of the line-details grid it overrides. */

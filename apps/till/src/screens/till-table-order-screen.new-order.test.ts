@@ -891,6 +891,9 @@ describe("New order: course headings", () => {
     const gripBox = grip.getBoundingClientRect();
     expect(Math.min(gripBox.width, gripBox.height)).toBeGreaterThanOrEqual(44);
     expect(point(grip).x).toBeLessThan(heading(el, "new:1").getBoundingClientRect().left);
+    for (const x of [gripBox.left + 1, gripBox.right - 1]) {
+      expect(root(el).elementFromPoint(x, point(grip).y)).toBe(grip);
+    }
     const first = heading(el, "fire").getBoundingClientRect();
     const at = { x: first.x + first.width / 2, y: first.y + 2 };
     pointer(grip!, "pointerdown", point(grip!));
