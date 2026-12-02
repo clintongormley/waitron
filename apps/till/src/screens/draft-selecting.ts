@@ -182,8 +182,7 @@ export const draftSelectingStyles = css`
   .draft-course-header {
     position: relative;
   }
-  /* Keep the same title width across selection so a wrapped course name keeps its height. */
-  .draft-course-header > wt-course-heading {
+  .draft-course-header:has(> .draft-course-select) > wt-course-heading {
     padding-inline-start: calc(var(--wt-tap-min) + var(--wt-space-4) + var(--wt-space-1));
   }
   .draft-course-select {

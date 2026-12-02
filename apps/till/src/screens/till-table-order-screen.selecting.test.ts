@@ -274,22 +274,39 @@ it("selects an entire fire group across courses and unfolded rows, without chang
   expect(courseBox(el, "new:1")?.checked).toBe(true);
 });
 
-it("aligns the course and dish boxes without growing the heading when selection starts", async () => {
-  await page.viewport(390, 844);
-  const { el } = await open("390px");
-  await showView(el, "order", { ifShown: true });
-  await baskets(el);
-  const courseHeading = q(el, '[data-draft-group="fire"] wt-course-heading');
-  const height = courseHeading.getBoundingClientRect().height;
+it.each([390, 1280])(
+  "at %i px, the course title keeps its resting inset and the boxes line up while selecting",
+  async (width) => {
+    await page.viewport(width, 844);
+    const { el } = await open(`${width}px`);
+    await showView(el, "order", { ifShown: true });
+    await baskets(el);
+    const courseHeading = q(el, '[data-draft-group="fire"] wt-course-heading');
+    const title = courseHeading.shadowRoot!.querySelector('[role="heading"]')!;
+    const titleInset = () =>
+      title.getBoundingClientRect().left - courseHeading.getBoundingClientRect().left;
+    const restingInset = parseFloat(
+      getComputedStyle(courseHeading).getPropertyValue("--wt-space-4"),
+    );
+    const height = courseHeading.getBoundingClientRect().height;
+    expect.soft(titleInset()).toBe(restingInset);
 
-  await holdRow(el, 0);
-  const courseInput = courseBox(el, "fire")!;
-  const courseMark =
-    courseInput.closest("label")!.querySelector(".draft-select-box") ?? courseInput;
-  const dishMark = box(el, 0).querySelector(".draft-select-box")!;
-  expect.soft(courseHeading.getBoundingClientRect().height).toBe(height);
-  expect.soft(courseMark.getBoundingClientRect().left).toBe(dishMark.getBoundingClientRect().left);
-});
+    await holdRow(el, 0);
+    const courseInput = courseBox(el, "fire")!;
+    const courseMark =
+      courseInput.closest("label")!.querySelector(".draft-select-box") ?? courseInput;
+    const dishMark = box(el, 0).querySelector(".draft-select-box")!;
+    expect.soft(courseHeading.getBoundingClientRect().height).toBe(height);
+    expect
+      .soft(courseMark.getBoundingClientRect().left)
+      .toBe(dishMark.getBoundingClientRect().left);
+    expect.soft(titleInset()).toBeGreaterThan(restingInset);
+
+    await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
+    await el.updateComplete;
+    expect(titleInset()).toBe(restingInset);
+  },
+);
 
 it("returns keyboard focus to the first dish when clearing a course ends selection", async () => {
   const { el } = await open();
