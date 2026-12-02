@@ -809,6 +809,10 @@ it("shows the active language in the joined floor menu choice and gives Log out 
       .toBeVisible();
     const theme = page.getByRole("radiogroup", { name: "Theme", exact: true });
     await expect.element(theme, { timeout: 1_000 }).toBeVisible();
+    for (const choice of theme.getByRole("radio").elements()) {
+      const style = getComputedStyle(choice);
+      expect(style.fontWeight).toBe(style.getPropertyValue("--wt-font-weight-bold").trim());
+    }
     const themeSelected = vi.fn();
     el.addEventListener("wt-theme-selected", themeSelected);
     await theme.getByRole("radio", { name: "Dark", exact: true }).click();

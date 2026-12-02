@@ -91,8 +91,17 @@ export class TillScheduleScreen extends LitElement {
         display: block;
       }
 
+      .screen {
+        padding-block-start: 0;
+        padding-inline: var(--wt-space-4);
+      }
+
       wt-top-bar {
         margin-block-end: var(--wt-space-4);
+        margin-inline: calc(-1 * var(--wt-space-4));
+        border-start-start-radius: inherit;
+        border-start-end-radius: inherit;
+        overflow: clip;
       }
 
       .notice {

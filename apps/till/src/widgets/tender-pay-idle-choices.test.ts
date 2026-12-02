@@ -44,6 +44,13 @@ it("sends the captured simulator outcome once the operator switches back from de
     .getByRole("radiogroup", { name: t("card.simulation_result") });
   const declined = picker.getByRole("radio", { name: t("card.simulation_declined") });
   const captured = picker.getByRole("radio", { name: t("card.simulation_captured") });
+  const group = picker.element().getBoundingClientRect();
+  const help = query(el, ".simulation-options p")!.getBoundingClientRect();
+  expect([group.left, group.right]).toEqual([help.left, help.right]);
+  expect(captured.element().getBoundingClientRect().width).toBeCloseTo(
+    declined.element().getBoundingClientRect().width,
+    0,
+  );
   await declined.click();
   await captured.click();
   await expect.element(captured).toBeChecked();

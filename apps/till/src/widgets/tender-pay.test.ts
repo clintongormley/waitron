@@ -2521,6 +2521,13 @@ it("records a separate-machine card with its details while an integrated reader 
     .getByRole("radiogroup", { name: t("tender.outside_source") });
   const connected = sources.getByRole("radio", { name: t("tender.outside_sumup") });
   const outside = sources.getByRole("radio", { name: t("tender.outside_other") });
+  const group = sources.element().getBoundingClientRect();
+  const field = query(el, 'wt-input[name="externalMachine"]')!.getBoundingClientRect();
+  expect([group.left, group.right]).toEqual([field.left, field.right]);
+  expect(connected.element().getBoundingClientRect().width).toBeCloseTo(
+    outside.element().getBoundingClientRect().width,
+    0,
+  );
   await expect.element(connected).toBeChecked();
   expect(getComputedStyle(connected.element()).backgroundColor).toBe(
     getComputedStyle(outside.element()).color,

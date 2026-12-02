@@ -36,6 +36,7 @@ export function outsideCardFields(
       sumUpConnected
         ? html`<wt-segmented-control
             name="external-provider"
+            equal-width
             .label=${t("tender.outside_source")}
             .options=${[
               { value: "connected_account", label: t("tender.outside_sumup") },

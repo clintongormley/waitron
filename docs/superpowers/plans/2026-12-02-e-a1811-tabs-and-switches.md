@@ -7,6 +7,8 @@ The owner’s final pill answer is “change the pick several to black” (`f536
 
 ### PR 1a — Shared colours, card choices and My schedule
 
+The estimate cleared for PR 1a and 1b together was +215/−205 product lines and +155/−55 test lines.
+
 - Set `wt-segmented-control.ts` defaults to text fill and surface ink. Remove the dashboard shell
   override and `dark` variant. Keep larger type via `::part(button)` in `adjustment-dialog.ts`
   and `invoice-details-fields.ts`. Keep the fill and ink hooks, and mirror the defaults in
@@ -17,7 +19,7 @@ The owner’s final pill answer is “change the pick several to black” (`f536
   The branch review dropped the repeat notification because the draft already holds the chosen outcome.
   Use `wt-top-bar` in `till-schedule-screen.ts` and pass `wt-back` through the existing leave check.
 - Check the shared colours, paper option weights, card details, draft tracking, and the schedule’s
-  centred title, Back and leave question. Estimated 210 product lines and 240 test lines changed.
+  centred title, Back and leave question.
 
 ### PR 1b — Station picker and kitchen tabs
 
@@ -30,7 +32,7 @@ The owner’s final pill answer is “change the pick several to black” (`f536
   its dead `till-table-order-screen.ts` import.
 - Check arrow focus without selection once in `wt-segmented-control.test.ts`; station tests check
   manual activation is enabled and one choice updates history and loads its queue. Check counts
-  and focus across layouts in `station-queue.test.ts`. Estimated 210 product and 120 test lines changed.
+  and focus across layouts in `station-queue.test.ts`.
 
 ### PR 2 — Calendar and painter
 
