@@ -331,8 +331,7 @@ export function quietTipBreakdown({
   expanded: boolean;
   edit: () => void;
   remove?: boolean;
-}): TemplateResult | typeof nothing {
-  if (remove && tip === undefined) return nothing;
+}): TemplateResult {
   return html`<div slot="breakdown" data-quiet-pay-breakdown>
     ${tip === undefined ? nothing : html`<span>${fill(t(wording), { amount, tip })}</span>`}
     <wt-button

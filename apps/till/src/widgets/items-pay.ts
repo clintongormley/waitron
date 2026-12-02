@@ -19,13 +19,30 @@ const money = (value: string): string => formatMoney(value, currentLocale());
 
 export const itemsPayStyles = css`
   .items-question {
-    padding-block: var(--wt-space-3);
+    margin: 0;
+    padding-block-end: var(--wt-space-2);
+    padding-inline: var(--wt-space-1);
     color: var(--wt-color-text-muted);
+  }
+
+  .choice[data-items-quiet] {
+    margin-inline: calc(-1 * var(--wt-space-3));
+  }
+
+  .choice[data-items-quiet] :is(legend, .field-error) {
+    margin-inline: var(--wt-space-4);
   }
 
   [data-items-review] legend {
     color: var(--wt-color-text-muted);
-    font-weight: var(--wt-font-weight-normal);
+  }
+
+  [data-items-review] wt-dish-pick-row::part(row) {
+    grid-template-columns: minmax(var(--wt-space-5), auto) minmax(0, 1fr) auto;
+  }
+
+  [data-items-review] wt-dish-pick-row::part(mark) {
+    display: none;
   }
 `;
 
@@ -33,6 +50,10 @@ export function itemsTitle(count: number): string {
   return fill(t(count === 1 ? "bill_pay.items_one" : "bill_pay.items_many"), {
     count: String(count),
   });
+}
+
+export function pickedDishCount(picks: ReadonlyMap<number, number>): number {
+  return [...picks.values()].reduce((count, units) => count + units, 0);
 }
 
 export function itemsContinue(
@@ -83,6 +104,7 @@ export function itemsField(field: ItemsField): TemplateResult {
   return html`<fieldset
     class="choice"
     data-pay-lines
+    ?data-items-quiet=${field.wholeFirst}
     ?data-items-review=${review}
     ?data-unpriced=${unpriced}
     ?disabled=${busy}

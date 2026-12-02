@@ -1255,6 +1255,7 @@ to show. The name and optional `description` use that space. Use the `details` s
 under the name. Set `checked` for a whole-row pick or `indeterminate` for a partial pick.
 Set `disabled` when the dish cannot be picked
 and `display-only` when it needs no checkbox. The row covers the checkbox's tap area.
+Pay's read-only list uses the `row` and `mark` parts to start each row with its quantity.
 Listen for `wt-change` carrying `{ checked: boolean }`. For a part of one row, supply
 `portion-label`, `portion-amount` and a stepper in the `stepper` slot. The `portion-amount` part
 lets the parent mute the amount while it is being checked.

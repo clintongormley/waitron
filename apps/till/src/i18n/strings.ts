@@ -5600,7 +5600,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_select": "Elige los platos",
   "bill_pay.items_one": "Pagar 1 plato",
   "bill_pay.items_many": "Pagar {count} platos",
-  "bill_pay.items_review": "Se paga por",
+  "bill_pay.items_review": "Platos que paga",
   "bill_pay.items_breakdown": "Platos {amount} + propina {tip}",
   "bill_pay.items_none": "No hay nada que elegir en esta cuenta.",
   "bill_pay.items_barred_moved_to_table":
@@ -5612,7 +5612,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_barred_found":
     "Desde Buscar cuenta, una cuenta de mesa impresa se paga con Una cantidad, Dividir a partes iguales o Toda la cuenta.",
   "bill_pay.items_required": "Elige al menos un artículo",
-  "bill_pay.paying_portions": "A pagar",
+  "bill_pay.paying_portions": "Paga",
   "bill_pay.amount": "Importe",
   "bill_pay.amount_invalid": "Introduce un importe mayor que cero, como 20 o 20,50",
   "bill_pay.people": "Personas que faltan por pagar",
@@ -5751,7 +5751,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
   "bill_pay.items_own_bill_printed_full":
     "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta.",
-  "bill_pay.items_own_receipt": "Estos platos pasan a una cuenta con su propio ticket.",
+  "bill_pay.items_own_receipt": "Estos platos pasan a una cuenta aparte, con su propio ticket.",
   "bill_pay.items_rest_stays": "El resto se queda en {bill}.",
   "bill_pay.items_invoice_save": "Usar en este cobro",
   "bill_pay.items_recipient_invalid":
