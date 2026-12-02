@@ -234,19 +234,21 @@ Phone and computer, from 360 px up (mock 18 for the phone, 16 and 19 for a compu
   flooding the customer listener's pages and 400 photo sizes. Each 5-minute window follows a restart
   and a minute of the till alone (pictures are drawn once, then served from memory), and each flood
   window is compared with the same span of the quiet window before it. The windows ran on an earlier
-  version of this script; the merged one, run over the saved windows, gives the same figures.
+  version of this script; this pull request's version, run with `flood-measure.ts report` over the
+  saved windows, gives the same timing rows and verdicts.
   **Result: FAIL, on till pictures only, while the customer photos are first drawn.**
 
   | ms, both pairs: median / worst 5%           | Quiet             | Flood             |
   | ------------------------------------------- | ----------------- | ----------------- |
   | Sale, first 80–92 s (photos being drawn)    | 86–89 / 97–99     | 79–81 / 114–120   |
-  | Sale, rest of the window                    | 82–86 / 95–102    | 78 / 100–103      |
+  | Sale, rest of the window                    | 82–86 / 95–102    | 78–79 / 100–103   |
   | Till picture, first 80–92 s (all new draws) | 346–349 / 364–365 | 368–379 / 422–461 |
   | Till picture, rest of the window            | 78–81 / 353–358   | 72–78 / 378–408   |
 
   Every sale succeeded (1,200). The menu answered about 91 pages and photos a second and turned away
   about 40% of requests as over its limits. A till picture that has to be drawn takes about 20–30 ms
-  longer at the median while the box draws the customer photos (the first 80–92 s of each flood, which
+  longer at the median, and its worst 5% 58–96 ms longer (over the limit in the first pair, within it
+  in the second), while the box draws the customer photos (the first 80–92 s of each flood, which
   began about a minute after its restart). Everything else stayed within the limits: a sale's median
   did not slow, though its worst 5% was 17–21 ms slower while the photos were drawn, and the later
   till pictures' worst 5%, whose slowest are pictures still drawn for the first time, was 20–55 ms

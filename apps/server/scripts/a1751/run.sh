@@ -42,6 +42,7 @@ any_alive() {
 TREE=""
 collect_tree() {
   local child
+  command -v pgrep >/dev/null || return 0
   for child in $(pgrep -P "$1"); do
     TREE="$TREE $child"
     collect_tree "$child"
