@@ -4780,7 +4780,7 @@ export const es: Record<StringKey, string> = {
   "table.group_held_later": "en espera",
   "table.group_sends_now": "sale ya",
   "table.group_change_timing": "Cambiar cuándo se envía este orden del plato",
-  "table.group_reorder": "Mover {name}",
+  "table.group_reorder": "Cambiar el orden de {name}",
   "table.group_fired": "Marchado",
   "table.at_the_pass": "En el pase",
   "table.group_fired_ago": "Marchado\u00a0hace\u00a0{n}\u00a0min",

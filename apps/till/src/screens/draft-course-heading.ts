@@ -67,20 +67,11 @@ export function draftCourseHeading(
     if (root.activeElement === null) heading.focusMark();
   };
 
-  return html`<wt-course-heading
-    level="3"
-    mark=${mark}
-    mark-label=${markLabel}
-    mark-hint=${t("table.group_change_timing")}
-    ?mark-action=${actionable}
-    ?mark-disabled=${group.invalidTarget || !canEdit()}
-    data-draft-group-name
-    @wt-mark-action=${switchTiming}
-    >${name}${
+  return html`<div class="draft-course-header">
+    ${
       canMove && actionable && !group.invalidTarget
         ? html`<button
             type="button"
-            slot="end"
             class="draft-grip"
             data-draft-course-grip=${group.key}
             aria-label=${fill(t("table.group_reorder"), { name })}
@@ -91,8 +82,19 @@ export function draftCourseHeading(
             <wt-icon name="column-grip" size="lg" aria-hidden="true"></wt-icon>
           </button>`
         : nothing
-    }</wt-course-heading
-  >`;
+    }
+    <wt-course-heading
+      level="3"
+      mark=${mark}
+      mark-label=${markLabel}
+      mark-hint=${t("table.group_change_timing")}
+      ?mark-action=${actionable}
+      ?mark-disabled=${group.invalidTarget || !canEdit()}
+      data-draft-group-name
+      @wt-mark-action=${switchTiming}
+      >${name}</wt-course-heading
+    >
+  </div>`;
 }
 
 export const draftCourseHeadingStyles = css`
@@ -113,7 +115,20 @@ export const draftCourseHeadingStyles = css`
     flex-direction: column;
   }
 
+  .draft-course-header {
+    display: grid;
+    grid-template-columns: calc(var(--wt-space-6) + var(--wt-space-1)) minmax(0, 1fr);
+    align-items: center;
+    background: var(--wt-color-bg);
+  }
+
+  .draft-course-header wt-course-heading {
+    grid-area: 1 / 2;
+  }
+
   button[data-draft-course-grip] {
+    grid-area: 1 / 1;
+    justify-self: center;
     min-inline-size: var(--wt-tap-min);
     border: 0;
     padding: 0;
@@ -121,10 +136,10 @@ export const draftCourseHeadingStyles = css`
   }
 
   [data-draft-course-drop="before"] {
-    box-shadow: 0 calc(-1 * var(--wt-field-line-width-active)) var(--wt-color-primary);
+    box-shadow: 0 calc(-2 * var(--wt-field-line-width-active)) var(--wt-color-primary);
   }
 
   [data-draft-course-drop="after"] {
-    box-shadow: 0 var(--wt-field-line-width-active) var(--wt-color-primary);
+    box-shadow: 0 calc(2 * var(--wt-field-line-width-active)) var(--wt-color-primary);
   }
 `;

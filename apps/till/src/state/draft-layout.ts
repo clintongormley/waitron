@@ -137,6 +137,17 @@ export function courseMoveIndexes(group: LayoutGroup): number[] {
   );
 }
 
+export function canMoveToGap(layout: readonly LayoutGroup[], from: number, next: number): boolean {
+  const first = layout[0];
+  const previous = layout[next - 1];
+  return (
+    next !== from &&
+    next !== from + 1 &&
+    !(next === 0 && first?.kind === "fire" && courseMoveIndexes(first).length === 0) &&
+    !(previous?.kind === "join" && previous.invalidTarget)
+  );
+}
+
 export function gapAnchor(
   lines: readonly OrderLine[],
   following?: LayoutGroup,

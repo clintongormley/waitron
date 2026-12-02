@@ -7,7 +7,12 @@ import {
 } from "@waitron/ui/src/reorder-table.js";
 import type { LitElement, ReactiveController } from "lit";
 import type { TillApi } from "../api/client.js";
-import { courseMoveIndexes, gapAnchor, type LayoutGroup } from "../state/draft-layout.js";
+import {
+  canMoveToGap,
+  courseMoveIndexes,
+  gapAnchor,
+  type LayoutGroup,
+} from "../state/draft-layout.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { scrollAreaOf } from "../widgets/row-text.js";
@@ -94,6 +99,10 @@ export class DraftDrag implements ReactiveController {
       pan: ({ dy }) => this.#panDraft(dy),
       cancel: () => this.end(),
     });
+  }
+
+  hostUpdated(): void {
+    if (this.dragging) this.#light(this.#target(this.#at));
   }
 
   hostDisconnected(): void {
@@ -343,17 +352,15 @@ export class DraftDrag implements ReactiveController {
       target.kind === "end"
         ? layout.length
         : layout.findIndex(({ key }) => key === target.group.key) + (before ? 0 : 1);
-    if (
-      next === from ||
-      next === from + 1 ||
-      (next === 0 && courseMoveIndexes(layout[0]!).length === 0)
-    )
-      return;
+    if (!canMoveToGap(layout, from, next)) return;
     return {
       kind: "course",
       next,
       edge: before || target.kind === "end" ? "before" : "after",
-      marker: target.kind === "end" ? target.box : (target.heading?.parentElement ?? null),
+      marker:
+        target.kind === "end"
+          ? target.box
+          : (target.heading?.closest("[data-draft-group]") ?? null),
     };
   }
 

@@ -10,7 +10,7 @@
 import { addDecimal, compareDecimal, decimal, newRowId, sumDecimals } from "@waitron/shared";
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import type { Decimal, Dining, OptionSelection, OptionSnapshot } from "@waitron/shared";
-import { courseMoveIndexes, gapAnchor, type LayoutGroup } from "./draft-layout.js";
+import { canMoveToGap, courseMoveIndexes, gapAnchor, type LayoutGroup } from "./draft-layout.js";
 import { lineGross, takesExtras } from "./order-line.js";
 import { editedOrderTotal, savedOrderTotal } from "./bill-total.js";
 import { deriveOptionSelections } from "./held-options.js";
@@ -912,14 +912,12 @@ export class WorkingOrderStore {
       moved === undefined ||
       moved.kind === "join" ||
       moved.invalidTarget ||
-      next === from ||
-      next === from + 1
+      !canMoveToGap(layout, from, next)
     )
       return;
     if (courseMoveIndexes(moved).length === 0) return;
     const front = layout[0]?.kind === "fire" ? layout[0] : undefined;
     const crossesFront = next === 0 && front !== undefined;
-    if (crossesFront && courseMoveIndexes(front).length === 0) return;
     const frontAnchor = gapAnchor(this.#lines, layout[1]);
     const destination = crossesFront
       ? frontAnchor

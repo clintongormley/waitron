@@ -414,6 +414,19 @@ describe("WorkingOrderStore", () => {
     ]);
   });
 
+  it("leaves a course in place when asked to move past a join whose course fired", () => {
+    const store = new WorkingOrderStore();
+    store.loadFrom("draft", [
+      { product: coffee, quantity: "1", place: { kind: "new", slot: 1 } },
+      { product: coffee, quantity: "1", place: { kind: "join", groupId: "fired" } },
+    ]);
+    const groups = [{ id: "fired", state: "fired" as const, position: 1, displayNumber: 1 }];
+    const layout = draftLayout({ lines: store.lines, courses: [], groups, locale: "en" });
+    expect(store.moveSlot(layout, "new:1", 2)).toBeUndefined();
+    expect(store.dirty).toBe(false);
+    expect(store.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
+  });
+
   it.each(["addProduct", "addMerging"] as const)(
     "period selection refuses %s after the picker opened",
     (method) => {

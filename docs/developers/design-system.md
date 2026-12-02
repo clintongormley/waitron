@@ -7352,8 +7352,8 @@ where Remove would refuse, − is disabled at 1 instead), then
 `--wt-radius-md` and bold `md` text: Options opens the dish's details, and Note opens them with the
 note field focused. A press on the grip that moves `SLOP_PX` drags the row at once; the grip is the
 only drag. While a row is dragged (`apps/till/src/screens/draft-drag.ts`), a copy of it follows
-the finger, centred across it with its top `--wt-space-6` below it, so a course heading under the
-finger reads in full above the copy, nothing in it focusable
+the finger, centred across it with its top normally `--wt-space-6` lower. Over a heading, the copy
+sits low enough for the full heading to read above it. The copy takes no focus
 (`apps/till/src/screens/draft-lift.ts`: on `--wt-color-surface` even when it is the newest dish, a `--wt-field-line-width-active` `--wt-color-primary` outline, `--wt-radius-md`, `--wt-shadow-2`, turned −1.5°, `--wt-space-1` × 2.5
 in from each side, laid out at the basket's width so it shows the grip exactly when the row does,
 with no selection box: the quantity follows the grip);
@@ -7374,6 +7374,14 @@ while a drop there would make a new course, its edge turns `--wt-color-primary` 
 a `checkbox` named by the dish, its quantity, its guest and its second line, with each answer after
 its question (“Doneness: Medium”), so rows of one dish that differ in any of those read differently.
 Spec: §4 and §14.4 of `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.
+
+In New order, a course you can move has a `column-grip` in the dish grips’ leading column.
+The touch area is at least `--wt-tap-min` in both directions. A fixed heading leaves the column
+empty, so the titles and timing pills line up. The grip is named “Reorder {name}” in English and
+“Cambiar el orden de {name}” in Spanish. Up and Down move the course and keep focus on its grip.
+During a course drag, a `--wt-color-primary` insertion line twice `--wt-field-line-width-active`
+marks the gap. A drop moves the heading and its dishes together, with the timing pill keeping its
+current value. Sent course headings keep their own Fire action.
 
 **Selecting new rows** (`apps/till/src/screens/draft-selecting.ts`, the ticks in
 `apps/till/src/state/order-selection.ts`). A 500 ms hold on a new row's button, or on an unfolded

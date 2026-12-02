@@ -887,12 +887,15 @@ describe("New order: course headings", () => {
     await el.updateComplete;
     await showView(el, "order", { ifShown: true, scripted: true });
 
-    const grip = heading(el, "new:1").querySelector<HTMLButtonElement>("[data-draft-course-grip]");
-    expect(grip).not.toBeNull();
+    const grip = group(el, "new:1")!.querySelector<HTMLButtonElement>("[data-draft-course-grip]")!;
+    const gripBox = grip.getBoundingClientRect();
+    expect(Math.min(gripBox.width, gripBox.height)).toBeGreaterThanOrEqual(44);
+    expect(point(grip).x).toBeLessThan(heading(el, "new:1").getBoundingClientRect().left);
     const first = heading(el, "fire").getBoundingClientRect();
     const at = { x: first.x + first.width / 2, y: first.y + 2 };
     pointer(grip!, "pointerdown", point(grip!));
     pointer(window, "pointermove", at);
+    expect(group(el, "fire")!.dataset.draftCourseDrop).toBe("before");
     pointer(window, "pointerup", at);
     await el.updateComplete;
     expect(rowTicks(el, "new:1").map((row) => row.dataset.draftSelect)).toEqual(["1", "3"]);

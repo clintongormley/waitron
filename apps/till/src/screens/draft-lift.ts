@@ -42,6 +42,7 @@ export class DraftLift {
   #below = 0;
   #copyInset = 0;
   #aboveBin = 0;
+  #headingGap = 0;
   #at = { x: 0, y: 0 };
   #bin?: Element;
   #target?: Element;
@@ -76,10 +77,11 @@ export class DraftLift {
     // The basket's styles make the lift their size container too, so it takes the basket's width
     // and the copy sits inset inside it: the copy's rows then lay out as the basket's do.
     const tokens = getComputedStyle(row);
-    const inset = Number.parseFloat(tokens.getPropertyValue("--wt-space-1")) * 2.5;
+    this.#headingGap = Number.parseFloat(tokens.getPropertyValue("--wt-space-1"));
+    const inset = this.#headingGap * 2.5;
     // Clears half a one-line course heading and the copy's tilt.
     this.#below = Number.parseFloat(tokens.getPropertyValue("--wt-space-6"));
-    this.#aboveBin = Number.parseFloat(tokens.getPropertyValue("--wt-space-1")) * 2.5;
+    this.#aboveBin = inset;
     element.style.width = `${containerWidth(basketRoot.host)}px`;
     element.style.height = `${box.height}px`;
     lines.style.width = `${box.width - 2 * inset}px`;
@@ -120,7 +122,7 @@ export class DraftLift {
       bin === undefined
         ? Math.max(
             this.#at.y + this.#below,
-            overHeading ? box.bottom - this.#copyInset + this.#aboveBin : 0,
+            overHeading ? box.bottom - this.#copyInset + this.#headingGap : 0,
           )
         : bin.top - this.#aboveBin - element.offsetHeight;
     element.style.left = `${x - element.offsetWidth / 2}px`;
