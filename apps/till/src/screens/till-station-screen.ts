@@ -14,6 +14,7 @@ import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { helpBadge, kitchenHelpStyles } from "../widgets/help-badge.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { UrlStateController, baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import { tillPath } from "../navigation.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -1088,21 +1089,14 @@ export class TillStationScreen extends LitElement {
         ${
           this.embedded
             ? nothing
-            : html`<header class="head">
-                <h1 class="title">${t("station.title")}</h1>
-                ${
-                  opts.showBack
-                    ? html`<wt-button
-                        class="back"
-                        data-back
-                        variant="secondary"
-                        @click=${() => this.#back()}
-                      >
-                        ${t(this.backKey)}
-                      </wt-button>`
-                    : nothing
-                }
-              </header>`
+            : opts.showBack
+              ? html`<wt-top-bar
+                  wrap-heading
+                  .heading=${this.#activeStation?.name ?? t("station.title")}
+                  .backLabel=${t(this.backKey)}
+                  @wt-back=${() => this.#back()}
+                ></wt-top-bar>`
+              : html`<header class="head"><h1 class="title">${t("station.title")}</h1></header>`
         }
         <div class="actions">
           ${opts.showMerge === true ? this.#mergeToggle() : nothing}
@@ -1147,8 +1141,12 @@ export class TillStationScreen extends LitElement {
     return html`<p class="empty">${t("station.no_stations")}</p>`;
   }
 
+  get #activeStation(): Station | undefined {
+    return this.stations.find((station) => station.id === this.activeStationId);
+  }
+
   #body(): TemplateResult {
-    const active = this.stations.find((station) => station.id === this.activeStationId);
+    const active = this.#activeStation;
     return html`
       <nav class="picker" aria-label=${t("station.pick")}>
         ${this.stations.map((station) => this.#pick(station))}

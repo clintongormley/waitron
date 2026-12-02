@@ -598,8 +598,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   In a table zone set to pay first, **Pay and send** saves the round and sends it to the kitchen
   when it is paid. **+ New bill** starts another round at the same seat.
   **Kitchen-entry counts** still need board
-  data for dishes to send out and dishes cooking. The kitchen boards need
-  station titles, upright-phone controls and the shared Back treatment.
+  data for dishes to send out and dishes cooking.
   On the narrow Floor, List groups the room's collection jobs by station, names dishes and offers
   Collected for all fully ready dishes at the table, with Undo. All zones brings those jobs from
   the device’s table zones into one list. A single room shows the most urgent job elsewhere.

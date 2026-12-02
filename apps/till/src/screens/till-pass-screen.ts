@@ -1,6 +1,7 @@
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
 import { ContentLanguageController, TickingClock, baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import {
   LitElement,
@@ -630,20 +631,9 @@ export class TillPassScreen extends LitElement {
 
   #lead(slot?: "lead"): TemplateResult | typeof nothing {
     if (this.#onDevice())
-      return html`<h1 class="title" slot=${slot ?? nothing}>${this.deviceName ?? ""}</h1>
+      return html`<h1 class="title" slot=${slot ?? nothing}>${this.#title()}</h1>
         ${this.#covers(slot)}`;
-    if (this.embedded) return nothing;
-    return html`<h1 class="title" slot=${slot ?? nothing}>${t("expo.title")}</h1>
-      ${this.#covers(slot)}
-      <wt-button
-        class="back"
-        slot=${slot ?? nothing}
-        data-back
-        variant="secondary"
-        @click=${() => this.#back()}
-      >
-        ${t(this.backKey)}
-      </wt-button>`;
+    return this.embedded ? nothing : this.#covers(slot);
   }
 
   #unavailable(slot?: "status"): TemplateResult[] {
@@ -678,6 +668,16 @@ export class TillPassScreen extends LitElement {
   override render() {
     const boardId = this.#boardId();
     return html`<section class="screen" aria-label=${t("expo.title")}>
+        ${
+          this.#onDevice() || this.embedded
+            ? nothing
+            : html`<wt-top-bar
+                wrap-heading
+                .heading=${this.#title()}
+                .backLabel=${t(this.backKey)}
+                @wt-back=${() => this.#back()}
+              ></wt-top-bar>`
+        }
         ${
           boardId === null || !this.#shows()
             ? html`${this.#lead()}${this.#unavailable()}${

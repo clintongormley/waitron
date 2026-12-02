@@ -1,6 +1,11 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { cleanupWidgets, mountWidget, servedMenus } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  panelBackButton,
+  servedMenus,
+} from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
@@ -361,7 +366,7 @@ describe("A773 pass screen: app", () => {
     expect(screen!.serverOrigin).toBe(location.origin);
     expect(api.getDevicePassBoard).toHaveBeenCalled();
     expect(boardOf(el)).not.toBeNull();
-    screen!.shadowRoot!.querySelector<HTMLElement>("[data-back]")!.click();
+    await userEvent.click(panelBackButton(screen!.shadowRoot!.querySelector("wt-top-bar")!));
     await flush(el);
     expect(passScreen(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("till-counter-screen")).not.toBeNull();
