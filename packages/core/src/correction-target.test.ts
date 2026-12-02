@@ -1,5 +1,6 @@
+import { DatabaseSync } from "node:sqlite";
 import { eq } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { decimal, deviceOrigin } from "@waitron/shared";
 import type { DeviceId, NodeId, SaleId, SeriesId } from "@waitron/shared";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
@@ -11,7 +12,7 @@ import { seedDevice } from "@waitron/db/testing/seed.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { previewCorrectionAmounts } from "./correction-history.js";
-import { correctionTargetFor, latestVersionOf } from "./correction-target.js";
+import { correctionTargetFor, correctionTargetsFor, latestVersionOf } from "./correction-target.js";
 import { recordCorrection } from "./record-correction.js";
 import { figuresOfVersion } from "./restatement-figures.js";
 import { recordReplacement } from "./record-replacement.js";
@@ -165,6 +166,75 @@ describe("correctionTargetFor", () => {
     const plain = await sale({ total: "4.00" });
     expect(await targetOf(receipt)).toBe(replacement);
     expect(await targetOf(plain)).toBe(plain);
+  });
+});
+
+describe("correctionTargetsFor", () => {
+  /** One sale of each shape, and the target `correctionTargetFor` answers for it. */
+  async function shapes(): Promise<[SaleId, SaleId][]> {
+    const plain = await sale({ total: "4.00" });
+    const { receipt, invoice, credit } = await reissued();
+    const replacedReceipt = await sale({ total: "9.00" });
+    const receiptReplacement = await sale({
+      total: "9.00",
+      correctsSaleId: replacedReceipt,
+      replacesOriginal: true,
+    });
+    const reissuedReplacement = await sale({
+      total: "9.00",
+      correctsSaleId: receipt,
+      replacesOriginal: true,
+    });
+    const replaced = await reissued();
+    const r4 = await sale({
+      total: "6.00",
+      correctsSaleId: replaced.invoice,
+      replacesOriginal: true,
+      counterpartyTaxId: "B99999999",
+    });
+    return [
+      [plain, plain],
+      [receipt, invoice],
+      [invoice, invoice],
+      [credit, credit],
+      [replacedReceipt, receiptReplacement],
+      [reissuedReplacement, invoice],
+      [replaced.receipt, r4],
+      [replaced.invoice, r4],
+    ];
+  }
+
+  async function targetsOf(saleIds: SaleId[]) {
+    const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+    try {
+      const targets = await withTransaction(suite.db, (tx) => correctionTargetsFor(tx, saleIds));
+      return { targets, statements: prepare.mock.calls.length };
+    } finally {
+      prepare.mockRestore();
+    }
+  }
+
+  it("answers every sale's target as correctionTargetFor does, in the same statements for three of each shape as for one", async () => {
+    const one = await shapes();
+    const three = [...one, ...(await shapes()), ...(await shapes())];
+
+    const ofOne = await targetsOf(one.map(([saleId]) => saleId));
+    const ofThree = await targetsOf(three.map(([saleId]) => saleId));
+
+    expect(ofThree.targets).toEqual(new Map(three));
+    expect(ofOne.targets).toEqual(new Map(one));
+    for (const [saleId, target] of one) expect(await targetOf(saleId)).toBe(target);
+    expect(ofThree.statements).toBe(ofOne.statements);
+  });
+
+  it("answers an empty map for no sales, reading nothing", async () => {
+    const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+    try {
+      expect(await correctionTargetsFor(suite.db, [])).toEqual(new Map());
+      expect(prepare).not.toHaveBeenCalled();
+    } finally {
+      prepare.mockRestore();
+    }
   });
 });
 

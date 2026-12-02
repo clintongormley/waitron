@@ -81,9 +81,10 @@ import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
 import {
   applyItemsInvoice,
   checkItemsInvoice,
+  itemsInvoiceDelivery,
   type ItemsInvoiceChoice,
-  type ItemsInvoiceContext,
 } from "./pay-for-items-invoice.js";
+import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-delivery.js";
 import "./errors.js";
 
 /** A dish chosen to pay for: the whole line, or `quantity` of it. */
@@ -465,7 +466,7 @@ async function itemsMove(
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
   holdSourceInvoice: boolean,
-  invoice: { choice?: ItemsInvoiceChoice; context: ItemsInvoiceContext },
+  invoice: { choice?: ItemsInvoiceChoice; emailAvailable: boolean },
   read?: BillRead,
 ): Promise<{ sourceId: string; move: () => Promise<{ billId: string }> }> {
   // As `PUT /invoice-choice` does, on an open bill as on a printed one.
@@ -474,7 +475,7 @@ async function itemsMove(
     invoice.choice &&
     (await checkItemsInvoice(tx, deps.backend, cfg, sent.fromBillId, invoice.choice, {
       personId: operator.personId,
-      emailAvailable: invoice.context.emailAvailable,
+      emailAvailable: invoice.emailAvailable,
     }));
   const source = await reopenIfPrinted(tx, deps, cfg, sent, operator, device, read);
   return {
@@ -515,11 +516,16 @@ export async function payForItems(
   req: PayForItemsRequest,
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
-  invoiceContext: ItemsInvoiceContext = { emailAvailable: false },
+  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>,
 ): Promise<{ billId: string; payment: BillPaymentResult; sourceBalance: BillBalance }> {
   if (req.entry === "reader" && !("provider" in deps)) throw invalid("entry");
   if (req.method === "cash" ? req.tendered === undefined : req.tendered !== undefined)
     throw invalid("tendered");
+  // Read before the payment's transaction, and not for a resend, which answers as the first did.
+  const emailAvailable =
+    isEmailDelivery(itemsInvoiceDelivery(req.invoice)) &&
+    (await earlierItemsBill(deps.db, fromBillId, req.submissionId)) === undefined &&
+    (await invoiceEmailAvailable?.(deps.db)) === true;
   const print = retryPrintOf(req);
   const payment = (expectedEdit: BillEditExpected | null): BillPaymentRequest => ({
     submissionId: req.submissionId,
@@ -562,7 +568,7 @@ export async function payForItems(
       operator,
       device,
       holdSourceInvoice,
-      { choice: req.invoice, context: invoiceContext },
+      { choice: req.invoice, emailAvailable },
     );
     const { billId } = await move();
     return { billId, sourceId, request: payment(await readBillEditState(tx, billId)) };
@@ -677,19 +683,24 @@ export async function previewPayForItems(
   ask: PayForItemsAsk,
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
-  invoiceContext: ItemsInvoiceContext = { emailAvailable: false },
+  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>,
 ): Promise<ItemsPreview> {
   if (ask.method === "cash" ? ask.tendered === undefined : ask.tendered !== undefined)
     throw invalid("tendered");
   const pending = diskFullBeforePayment(deps);
   const preRead = pending !== false && (await pending);
   const diskFull = () => preRead || (deps.disk?.noted() ?? false);
+  const emailAvailable = await invoiceEmailAvailableFor(
+    deps.db,
+    itemsInvoiceDelivery(ask.invoice),
+    invoiceEmailAvailable,
+  );
   let answer: ItemsPreview | undefined;
   try {
     await withTransaction(deps.db, async (tx) => {
       answer = await previewIn(tx, deps, cfg, fromBillId, ask, operator, device, {
         diskFull,
-        invoiceContext,
+        emailAvailable,
       });
       throw new PreviewUndone();
     });
@@ -707,7 +718,7 @@ async function previewIn(
   ask: PayForItemsAsk,
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
-  { diskFull, invoiceContext }: { diskFull: () => boolean; invoiceContext: ItemsInvoiceContext },
+  { diskFull, emailAvailable }: { diskFull: () => boolean; emailAvailable: boolean },
 ): Promise<ItemsPreview> {
   const [bill] = await tx
     .select({
@@ -735,7 +746,7 @@ async function previewIn(
     operator,
     device,
     ask.entry === "reader",
-    { choice: ask.invoice, context: invoiceContext },
+    { choice: ask.invoice, emailAvailable },
     bill,
   );
   const { meal, preview } = await namingDiscountsAsBefore(tx, sourceId, fromBillId, async () => {

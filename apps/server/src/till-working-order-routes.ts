@@ -1,4 +1,3 @@
-import type { RecipientIdentifierType } from "@waitron/country-packs";
 import { type Transaction, withTransaction, workingOrders } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import {
@@ -23,7 +22,7 @@ import {
   parseCustomItemApproval,
 } from "./custom-item-approval.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
-import { isEmailDelivery } from "./invoice-choice-delivery.js";
+import { invoiceEmailAvailableFor } from "./invoice-choice-delivery.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
@@ -48,7 +47,11 @@ import {
   setWorkingOrderLabel,
   abandonHeldOrder,
 } from "./working-order-held-write.js";
-import { setOrderInvoiceChoice, setOrderReceiptLanguage } from "./working-order-invoice.js";
+import {
+  setOrderInvoiceChoice,
+  setOrderReceiptLanguage,
+  type InvoiceChoiceRequest,
+} from "./working-order-invoice.js";
 import { parkOrder } from "./working-order-open.js";
 import { parseParkInvoiceChoice } from "./park-invoice-choice.js";
 import type { LineExtras } from "./working-order-pricing.js";
@@ -326,19 +329,14 @@ export function mountTillWorkingOrderRoutes(
         invoiceType: "F1" | "F2";
         expectedEdit: BillEditExpected | null;
         delivery?: unknown;
-        recipient: {
-          identifierType?: RecipientIdentifierType;
-          identifierCountryCode?: string;
-          taxId: string;
-          legalName: string;
-          address: string;
-          countryCode: string;
-        } | null;
+        recipient: InvoiceChoiceRequest["recipient"];
       }>(c);
       const delivery = body.delivery;
-      const emailAvailable = isEmailDelivery(delivery)
-        ? (await withTransaction(deps.db, async (tx) => deps.invoiceEmailAvailable?.(tx))) === true
-        : false;
+      const emailAvailable = await invoiceEmailAvailableFor(
+        deps.db,
+        delivery,
+        deps.invoiceEmailAvailable,
+      );
       const revision = await setOrderInvoiceChoice(
         deps.db,
         deps.backend,

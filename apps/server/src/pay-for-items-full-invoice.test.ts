@@ -4,12 +4,14 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { taxpayer, withTransaction, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   correctiveRecordsOf,
   filedInvoiceOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { centsToDecimal, decimal } from "@waitron/shared";
+import { departments } from "@waitron/venue-service";
 import type { Hono } from "hono";
 import { readBillEditState } from "./bill-editing.js";
 import { readPartyBills } from "./parties.js";
@@ -32,6 +34,12 @@ useVenueDb({
     await inTx(venue, async (tx) => {
       await offerProducts(tx, { zone: "tables" });
       await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      // An invoice email needs the department's contact address as well as working mail.
+      for (const department of await tx.select().from(departments))
+        await seedDepartmentReceipt(tx, department.id, {
+          operationDescription: "Restaurante",
+          email: "dining@example.test",
+        });
     });
     db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
       where name = 'Counter till'`);
@@ -188,8 +196,7 @@ async function listedBill(billId: string): Promise<Record<string, unknown>> {
   return all.find((bill) => bill.workingOrderId === billId)!;
 }
 
-// What the box issued with no choice, run before the mark and the choice were tied to it:
-// a full invoice exactly on the four bills marked true.
+// What the box issues with no choice: a full invoice exactly on the bills marked true.
 const STARTS_FULL: Record<keyof typeof SOURCES, boolean> = {
   "a printed full invoice": true,
   "a printed receipt": false,
@@ -405,6 +412,32 @@ describe("Pay for items on a printed full invoice", () => {
     expect(three.count).toBe(one.count);
   });
 
+  it("the table's bills ask nothing more about sales when every bill is open", async () => {
+    /** The statements reading the bills of `partyId` that ask which full invoice a sale was
+     * reissued as, as working out a correction target does. */
+    const reissueReads = async (partyId: string) => {
+      const prepare = vi.spyOn(DatabaseSync.prototype, "prepare");
+      try {
+        await inTx(venue, (tx) => readPartyBills(tx, partyId));
+        return prepare.mock.calls.filter(([text]) =>
+          String(text).includes(`"sale_reissues"."original_sale_id" = case when`),
+        ).length;
+      } finally {
+        prepare.mockRestore();
+      }
+    };
+    const open = await seatedWith(venue, "Tarta", "House salad");
+    const reopened = await printedFull("Tarta", "House salad");
+    await chooseFullInvoice(venue, await reopenedOf(reopened));
+    const printed = await printedFull("Tarta", "House salad");
+
+    expect({
+      open: await reissueReads(open.partyId),
+      reopened: await reissueReads(reopened.partyId),
+      printed: await reissueReads(printed.partyId),
+    }).toEqual({ open: 0, reopened: 0, printed: 1 });
+  });
+
   it("refuses a choice on an ordinary open bill, even one set for a full invoice", async () => {
     const party = await seatedWith(venue, "Tarta", "House salad");
     await chooseFullInvoice(venue, party.tabId);
@@ -481,6 +514,63 @@ describe("Pay for items on a printed full invoice", () => {
         .from(workingOrders)
         .where(eq(workingOrders.reopenedFrom, party.tabId)),
     ).toEqual([]);
+    collect.mockRestore();
+  });
+
+  it("a resend of a submission that emailed its full invoice answers as the first did, though the mail settings can no longer be read", async () => {
+    const party = await printedFull("Tarta", "House salad");
+    const body = await itemBody(party, party.tabId, "House salad", {
+      invoice: {
+        invoiceType: "F1",
+        recipient: OTHER,
+        delivery: { medium: "email", recipient: "accounts@lighthouse.example" },
+      },
+    });
+    const first = await payItems(
+      party.tabId,
+      body,
+      venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) }),
+    );
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    const unreadable = vi.fn(() => Promise.reject(new Error("mail settings unreadable")));
+
+    const again = await payItems(
+      party.tabId,
+      body,
+      venue.appWith({ invoiceEmailAvailable: unreadable }),
+    );
+
+    expect({ status: again.status, json: again.json }).toEqual({
+      status: first.status,
+      json: first.json,
+    });
+    expect(unreadable).not.toHaveBeenCalled();
+  });
+
+  it("an emailed full invoice with no working mail moves nothing and asks the reader for no card", async () => {
+    const party = await printedFull("Tarta", "House salad");
+    const collect = vi.spyOn(venue.card, "collect");
+
+    await fixture.expectRefused(
+      venue,
+      party.tabId,
+      async () =>
+        payItems(
+          party.tabId,
+          await itemBody(party, party.tabId, "House salad", {
+            method: "card",
+            entry: "reader",
+            tendered: undefined,
+            invoice: {
+              invoiceType: "F1",
+              recipient: OTHER,
+              delivery: { medium: "email", recipient: "accounts@lighthouse.example" },
+            },
+          }),
+        ),
+      { status: 409, code: "invoice_delivery.email_unavailable" },
+    );
+    expect(collect).not.toHaveBeenCalled();
     collect.mockRestore();
   });
 

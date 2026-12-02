@@ -34,6 +34,7 @@ import {
 } from "./invoice-choice-delivery.js";
 import {
   checkedInvoiceRecipient,
+  type InvoiceRecipient,
   type OrderInvoiceChoice,
   readOrderInvoiceChoice,
   selectOrderInvoice,
@@ -74,6 +75,50 @@ export interface InvoiceChoiceRequest extends OrderEditAuthority {
     address: string;
     countryCode: string;
   } | null;
+}
+
+/** The columns of `working_orders` an invoice choice sets. */
+export type InvoiceChoiceColumns = Pick<
+  typeof workingOrders.$inferInsert,
+  | "invoiceType"
+  | "invoiceDelivery"
+  | "recipientTaxId"
+  | "recipientLegalName"
+  | "recipientAddress"
+  | "recipientCountryCode"
+  | "recipientIdentifierType"
+  | "recipientIdentifierCountryCode"
+>;
+
+/** {@link InvoiceChoiceColumns} for an invoice choice on `orderId` whose recipient is already
+ * checked; its delivery is checked here, against the printers `cfg`'s device may choose. */
+export async function invoiceChoiceColumns(
+  tx: Transaction,
+  cfg: Partial<Pick<OriginConfig, "origin">>,
+  orderId: string,
+  choice: { invoiceType: "F1" | "F2"; recipient: InvoiceRecipient | null; delivery: unknown },
+  context: InvoiceChoiceDeliveryContext | undefined,
+): Promise<InvoiceChoiceColumns> {
+  const invoiceDelivery = await checkedInvoiceChoiceDelivery(tx, {
+    delivery: choice.delivery,
+    invoiceType: choice.invoiceType,
+    source: { kind: "order", orderId },
+    context,
+    printers: async () =>
+      cfg.origin === undefined ? [] : readInvoicePrinterChoices(tx, cfg.origin),
+    deviceId: cfg.origin?.deviceId,
+  });
+  const recipient = choice.recipient;
+  return {
+    invoiceDelivery,
+    invoiceType: choice.invoiceType,
+    recipientTaxId: recipient?.taxId ?? null,
+    recipientLegalName: recipient?.legalName ?? null,
+    recipientAddress: recipient?.address ?? null,
+    recipientCountryCode: recipient?.countryCode ?? null,
+    recipientIdentifierType: recipient?.identifierType ?? null,
+    recipientIdentifierCountryCode: recipient?.identifierCountryCode ?? null,
+  };
 }
 
 export async function refuseUnavailableFullInvoice(
@@ -148,7 +193,7 @@ export async function setOrderInvoiceChoice(
     throw new AppError("management.request_invalid", { field: "invoiceType" });
   }
   const recipient = request.recipient;
-  let normalizedRecipient: InvoiceChoiceRequest["recipient"] = null;
+  let normalizedRecipient: InvoiceRecipient | null = null;
   if (request.invoiceType === "F1") {
     normalizedRecipient = checkedInvoiceRecipient(backend, recipient);
   }
@@ -174,29 +219,21 @@ export async function setOrderInvoiceChoice(
         .limit(1);
       if (paid !== undefined) throw new AppError("invoice.choice_locked", {});
     }
-    const invoiceDelivery = await checkedInvoiceChoiceDelivery(tx, {
-      delivery: request.delivery,
-      invoiceType: request.invoiceType,
-      source: { kind: "order", orderId },
-      context: deliveryContext,
-      printers: async () =>
-        cfg.origin === undefined ? [] : readInvoicePrinterChoices(tx, cfg.origin),
-      deviceId: cfg.origin?.deviceId,
-    });
+    const columns = await invoiceChoiceColumns(
+      tx,
+      cfg,
+      orderId,
+      {
+        invoiceType: request.invoiceType,
+        recipient: normalizedRecipient,
+        delivery: request.delivery,
+      },
+      deliveryContext,
+    );
     const revision = order.revision + 1;
     await tx
       .update(workingOrders)
-      .set({
-        invoiceDelivery,
-        invoiceType: request.invoiceType,
-        recipientTaxId: normalizedRecipient?.taxId ?? null,
-        recipientLegalName: normalizedRecipient?.legalName ?? null,
-        recipientAddress: normalizedRecipient?.address ?? null,
-        recipientCountryCode: normalizedRecipient?.countryCode ?? null,
-        recipientIdentifierType: normalizedRecipient?.identifierType ?? null,
-        recipientIdentifierCountryCode: normalizedRecipient?.identifierCountryCode ?? null,
-        revision,
-      })
+      .set({ ...columns, revision })
       .where(eq(workingOrders.id, orderId));
     await captureOrderEdit(
       tx,

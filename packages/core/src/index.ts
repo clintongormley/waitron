@@ -11,6 +11,7 @@ export type { RecordCorrectionInput } from "./record-correction.js";
 export { recordReplacement } from "./record-replacement.js";
 export {
   correctionTargetFor,
+  correctionTargetsFor,
   earlierCorrectionsOf,
   replacementOrSelf,
 } from "./correction-target.js";

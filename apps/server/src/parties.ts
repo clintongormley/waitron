@@ -627,10 +627,6 @@ export async function readPartyBills(
             ),
           );
   const choiceByBill = new Map(choices.map((choice) => [choice.id, choice]));
-  const startFull = await itemsStartAsFullInvoice(
-    tx,
-    bills.map((bill) => bill.workingOrderId),
-  );
   const filedSales = await tx
     .select({
       id: sales.id,
@@ -648,6 +644,19 @@ export async function readPartyBills(
       ),
     );
   const filed = new Map(filedSales.map((sale) => [sale.workingOrderId, sale]));
+  const startFull = await itemsStartAsFullInvoice(
+    tx,
+    bills.map(({ workingOrderId, status }) => {
+      const choice = choiceByBill.get(workingOrderId)!;
+      return {
+        id: workingOrderId,
+        status,
+        reopenedFrom: choice.reopenedFrom,
+        invoiceType: choice.invoiceType,
+        saleId: filed.get(workingOrderId)?.id ?? null,
+      };
+    }),
+  );
   const correctives = await readCorrectiveNumbers(
     tx,
     filedSales.map((sale) => sale.id),
