@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "ebaf1265-eeba-45d9-9169-3df876319882",
+  "id": "cb02d70d-01af-421f-88c7-3be3d98e4a37",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -16584,6 +16584,13 @@
           "name": "adjustments_approved_by_idx",
           "columns": [
             "approved_by"
+          ],
+          "isUnique": false
+        },
+        "adjustments_reapplies_idx": {
+          "name": "adjustments_reapplies_idx",
+          "columns": [
+            "reapplies_adjustment_id"
           ],
           "isUnique": false
         }

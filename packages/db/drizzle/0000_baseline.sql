@@ -2543,6 +2543,7 @@ CREATE TABLE `adjustments` (
 CREATE INDEX `adjustments_order_reason_idx` ON `adjustments` (`working_order_id`,`reason_id`);--> statement-breakpoint
 CREATE INDEX `adjustments_requested_by_idx` ON `adjustments` (`requested_by`);--> statement-breakpoint
 CREATE INDEX `adjustments_approved_by_idx` ON `adjustments` (`approved_by`);--> statement-breakpoint
+CREATE INDEX `adjustments_reapplies_idx` ON `adjustments` (`reapplies_adjustment_id`);--> statement-breakpoint
 CREATE TABLE `adjustment_refunds` (
 	`id` text PRIMARY KEY NOT NULL,
 	`adjustment_id` text NOT NULL,

@@ -665,18 +665,41 @@ describe("Pay for items of set menus on a printed bill, whose dishes the payment
     ]);
   });
 
-  it("refuses a dish reduced inside its set menu, chosen without it, and reopens nothing", async () => {
-    const bill = await seatedBill("Soup", "Sirloin");
-    const sirloin = await specLineId(spec, bill.tabId, "Sirloin");
-    await inTx(venue, (tx) => freezeBillLine(tx, sirloin));
-    await serveSpecBill(spec, bill.partyId, bill.tabId);
-    await printSpecBill(spec, bill.partyId, bill.tabId);
+  it("takes a dish its Daily's discount reduced, chosen without it, as on the same bill never printed", async () => {
+    /** Soup and Sirloin in a Daily holding 10% off, served; printed when `print` says so. */
+    async function dailyTenPercentOff(print: boolean) {
+      const bill = await seatedBill("Soup", "Sirloin");
+      const complaint = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
+      const daily = await specLineId(spec, bill.tabId, "Daily menu");
+      await inTx(venue, (tx) =>
+        holdDiscount(
+          tx,
+          { reasonId: { complaint }, staffId: venue.operator.personId },
+          {
+            workingOrderId: bill.tabId,
+            setMenuId: spec.daily.menuId,
+            setMenuName: spec.daily.name,
+            setMenuLineId: daily,
+          },
+        ),
+      );
+      await serveSpecBill(spec, bill.partyId, bill.tabId);
+      if (print) await printSpecBill(spec, bill.partyId, bill.tabId);
+      return { bill, picks: [{ lineId: await specLineId(spec, bill.tabId, "Sirloin") }] };
+    }
+    const open = await dailyTenPercentOff(false);
+    const openPreview = await preview(open.bill, open.picks);
+    const openPaid = await pay(open.bill, open.picks, openPreview);
+    const printedBill = await dailyTenPercentOff(true);
 
-    await refusesBoth(bill, [{ lineId: sirloin }], {
-      code: "set_menu.move_adjusted",
-      params: { dishNames: ["Sirloin"] },
+    const printedPreview = await preview(printedBill.bill, printedBill.picks);
+    const printedPaid = await pay(printedBill.bill, printedBill.picks, printedPreview);
+
+    expect({ preview: printedPreview, paid: await totalOf(printedPaid) }).toEqual({
+      preview: openPreview,
+      paid: await totalOf(openPaid),
     });
-    expect(await reopenedFrom(bill.tabId)).toEqual([]);
+    expect(await reopenedFrom(printedBill.bill.tabId)).toHaveLength(1);
   });
 
   it("refuses a dish whose cancel kept its charge, without its set menu, and reopens nothing", async () => {

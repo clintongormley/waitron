@@ -1630,6 +1630,11 @@ touching reopened bills; golden huella; `inmutabilidad`.
 
 **Tasks.** 8.1 copying and giving again; 8.2 counting once.
 
+2026-12-03, while building: the plan said PR 8 changes no schema, but a held row had no way to
+carry the record it gives again, so `bill_discounts` gained `reapplies_adjustment_id` (a foreign
+key to `adjustments`; venues reset). The report's check for a later record in the chain reads
+`adjustments` by `reapplies_adjustment_id`, so that column gained an index too.
+
 ---
 
 ## PR 9 — The old repair code goes (`feat/a1621-9-cleanup`)

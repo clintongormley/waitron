@@ -17,6 +17,7 @@ describe("adjustments declarations", () => {
       ["adjustments_order_reason_idx", false],
       ["adjustments_requested_by_idx", false],
       ["adjustments_approved_by_idx", false],
+      ["adjustments_reapplies_idx", false],
     ]);
     expect(config.checks.map((check) => check.name).sort()).toEqual([
       "adjustments_action_ck",

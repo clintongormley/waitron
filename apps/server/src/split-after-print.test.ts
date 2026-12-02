@@ -1086,14 +1086,14 @@ describe("Nothing was served on a printed table bill", () => {
 });
 
 describe("the Given free sheet for a printed bill", () => {
-  async function freeOn(billId: string) {
+  async function freeOn(...billIds: string[]) {
     const ids = new Set(
       (
         await inTx(venue, (tx) =>
           tx
             .select({ id: adjustments.id })
             .from(adjustments)
-            .where(eq(adjustments.workingOrderId, billId)),
+            .where(inArray(adjustments.workingOrderId, billIds)),
         )
       ).map(({ id }) => id),
     );
@@ -1152,11 +1152,33 @@ describe("the Given free sheet for a printed bill", () => {
         .from(invoiceSeries)
         .where(eq(invoiceSeries.id, copy.seriesId)),
     );
-    expect(await freeOn(party.tabId)).toEqual([
+    expect(await freeOn(party.tabId)).toEqual([]);
+    expect(await freeOn(newBill)).toEqual([
       {
         item: "Red wine bottle",
         quantity: "1.000",
         invoice: `${series!.code}/${copy.invoiceNumber}`,
+        menuPrice: "30.00",
+        amountTakenOff: "30.00",
+      },
+    ]);
+  });
+
+  it("lists a comped dish once when its bill is reopened twice, under the last invoice", async () => {
+    const party = await seat("Red wine bottle", "Tarta");
+    const second = await splitWithWineComped(party);
+    expect((await printBill(party, second)).status).toBe(200);
+    const answer = await split(second);
+    expect(answer.status).toBe(200);
+    const third = answer.json.billId as string;
+    expect((await printBill(party, third)).status).toBe(200);
+    const last = await invoiceOf(third);
+
+    expect(await freeOn(party.tabId, second, third)).toEqual([
+      {
+        item: "Red wine bottle",
+        quantity: "1.000",
+        invoice: expect.stringMatching(new RegExp(`/${last.invoiceNumber}$`)),
         menuPrice: "30.00",
         amountTakenOff: "30.00",
       },
@@ -1170,7 +1192,8 @@ describe("the Given free sheet for a printed bill", () => {
     await removeFrom(newBill, 1);
 
     expect((await dishesOf(newBill)).map((line) => line.name)).toEqual(["Tarta"]);
-    expect(await freeOn(party.tabId)).toEqual([]);
+    expect((await printBill(party, newBill)).status).toBe(200);
+    expect(await freeOn(party.tabId, newBill)).toEqual([]);
   });
 
   it("leaves out a comped dish on a printed bill that was cancelled", async () => {

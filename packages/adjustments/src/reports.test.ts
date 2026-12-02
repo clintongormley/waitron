@@ -158,6 +158,8 @@ interface Ask {
   byGuest?: boolean;
   chargeKept?: boolean;
   preparationStarted?: boolean | null;
+  /** The record this one gives again. */
+  reapplies?: string;
   /** When the row is written, which is its `created_at`. */
   at: string;
 }
@@ -199,6 +201,7 @@ async function adjust(ask: Ask): Promise<string> {
         byGuest: ask.byGuest ?? false,
         chargeKept: ask.chargeKept ?? false,
         preparationStarted: ask.preparationStarted ?? null,
+        reappliesAdjustmentId: ask.reapplies ?? null,
       }),
     );
   } finally {
@@ -1852,6 +1855,54 @@ describe("a comp or discount that came off (plan D55)", () => {
     expect((await report()).overall).toMatchObject(NONE);
   });
 
+  it("still counts what stands of a Daily's 50% given again through its notice, beside the record that gives it again", async () => {
+    const alex = await person("Alex");
+    const regular = await seedReason(db);
+    const one = await bill();
+    const rows = {
+      soup: await dailyRow(one.id, "Soup", 382, 382),
+      hake: await dailyRow(one.id, "Hake", 1018, 1018),
+    };
+    const half = await dailyDiscount(
+      one.id,
+      rows,
+      { reason: regular, by: alex, percentBp: 5000, at: "2026-09-15T18:03:00.000Z" },
+      { soup: 191, hake: 509 },
+    );
+    await withTransaction(db, (tx) =>
+      endAdjustment(tx, {
+        adjustmentId: half,
+        workingOrderId: one.id,
+        why: "extras_changed",
+        dishName: "Soup",
+        lineId: rows.soup,
+        lineIds: [rows.soup],
+      }),
+    );
+    const again = await adjust({
+      bill: one.id,
+      reason: regular,
+      reasonName: "Regular",
+      action: "discount_percent",
+      line: { name: "Daily", list: "3.82", creditedTo: alex, stage: "served" },
+      percentBp: 5000,
+      before: "3.82",
+      after: "1.91",
+      nominal: "3.82",
+      by: alex,
+      reapplies: half,
+      at: "2026-09-15T18:05:00.000Z",
+    });
+
+    const read = await report();
+
+    expect(read.overall.byAction.discount_percent).toEqual(tally(2, "7.00", "0.00"));
+    expect((await entries()).map(({ id, reduction }) => ({ id, reduction }))).toEqual([
+      { id: again, reduction: "1.91" },
+      { id: half, reduction: "7.00" },
+    ]);
+  });
+
   it("still lists all four entries in the drill-down", async () => {
     const day = await twoBills();
 
@@ -1885,5 +1936,75 @@ describe("a comp or discount that came off (plan D55)", () => {
         workingOrderId: day.first.id,
       },
     ]);
+  });
+});
+
+describe("a discount given again on a reopened bill (plan D17)", () => {
+  /** A 10% off a 40.00 bill, the record each invoice of the reopened bill writes naming the one
+   * before it; answers the records, oldest first. */
+  async function reopened(times: number, by: string, reason: AdjustmentReason) {
+    const ids: string[] = [];
+    for (let i = 0; i <= times; i += 1) {
+      const visit = await bill();
+      ids.push(
+        await adjust({
+          bill: visit.id,
+          reason,
+          reasonName: "Regular",
+          action: "discount_percent",
+          percentBp: 1000,
+          before: "40.00",
+          after: "36.00",
+          nominal: "40.00",
+          by,
+          ...(i === 0 ? {} : { reapplies: ids[i - 1]! }),
+          at: `2026-09-15T18:0${i}:00.000Z`,
+        }),
+      );
+    }
+    return ids;
+  }
+
+  it("counts a 10% given again once, as the reopened bill's record, beside a comp on a bill never reopened", async () => {
+    const alex = await person("Alex");
+    const regular = await seedReason(db);
+    const [, again] = await reopened(1, alex, regular);
+    const other = await bill();
+    const comp = await adjust({
+      bill: other.id,
+      reason: regular,
+      reasonName: "Regular",
+      action: "comp",
+      line: { name: "Steak", list: "25.00", creditedTo: alex, stage: "served" },
+      before: "25.00",
+      after: "0.00",
+      nominal: "25.00",
+      by: alex,
+      at: "2026-09-15T19:00:00.000Z",
+    });
+
+    const read = await report();
+
+    expect(read.overall).toMatchObject(tally(2, "29.00", "0.00"));
+    expect(read.overall.byAction.discount_percent).toEqual(tally(1, "4.00", "0.00"));
+    expect(read.overall.byStage).toEqual({
+      beforeFiring: NONE,
+      afterFiring: NONE,
+      afterServing: tally(1, "25.00", "0.00"),
+      billDiscount: tally(1, "4.00", "0.00"),
+    });
+    expect((await entries()).map(({ id }) => id)).toEqual([comp, again]);
+  });
+
+  it("counts a 10% given again on a bill reopened twice once, as the last record", async () => {
+    const alex = await person("Alex");
+    const regular = await seedReason(db);
+    const [, , last] = await reopened(2, alex, regular);
+
+    const read = await report();
+
+    expect(read.overall).toMatchObject(tally(1, "4.00", "0.00"));
+    expect(personRow(read, alex).byAction.discount_percent).toEqual(tally(1, "4.00", "0.00"));
+    expect((await entries()).map(({ id }) => id)).toEqual([last]);
   });
 });

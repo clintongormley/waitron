@@ -144,9 +144,8 @@ export async function listFreeItems(
   if (entries.length === 0) return [];
   entries.reverse();
 
-  // A split after printing abandons the bill and copies its rows, with what each adjustment took
-  // off them, to a new one; cancelling a placed bill abandons it too. Neither leaves its rows on a
-  // bill.
+  // A split after printing abandons the bill, and so does cancelling a placed bill: neither leaves
+  // its rows on a bill.
   const reduced = await tx
     .select({
       lineId: workingOrderLines.id,
