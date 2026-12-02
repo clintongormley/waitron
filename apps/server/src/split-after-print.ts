@@ -117,10 +117,14 @@ export async function reopenToSplitIn(
   const { partyId, invoice, unserved } = await refuseReopen(tx, deps, cfg, id, read, stopUnserved);
   const opened = await openSplitBill(tx, cfg, id, partyId);
   const started = await stopHeldDishes(tx, cfg, id, unserved);
-  const correctiveId = await creditWholeInvoice(tx, deps, cfg, invoice, {
-    reopenedBillId: opened.billId,
-    tillSessionId: operator.sessionId,
-  });
+  const correctiveId = await creditWholeInvoice(
+    tx,
+    deps,
+    cfg,
+    invoice,
+    { reopenedBillId: opened.billId, tillSessionId: operator.sessionId },
+    { reason: "other", personId: operator.personId },
+  );
   await abandonPlacedOrder(tx, cfg, id);
   await carryReceivedPayments(tx, id, opened.billId);
   await takeOffCopies(tx, cfg, opened, unserved, started, operator.personId);

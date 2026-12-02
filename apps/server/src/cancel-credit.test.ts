@@ -142,6 +142,7 @@ function creditInvoice(billId: string): Promise<SaleId> {
       { ...venue.cfg, origin: { source: "device", deviceId: brandDeviceId(venue.deviceId) } },
       (await readOrderInvoice(tx, billId))!,
       { sessionId: cv.supervisorSessionId },
+      { reason: "article_80", personId: supervisorId },
     ),
   );
 }

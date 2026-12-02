@@ -272,6 +272,7 @@ it("unpaid issuance files the department description and correction uses its ret
       venue.cfg,
       invoice!,
       { sessionId: session.id },
+      { reason: "article_80", personId: session.personId },
     );
   });
   expect(records(id)).toEqual([
@@ -296,9 +297,16 @@ it("a department with no description files the fiscal seat's default, for the sa
   );
   await withTransaction(venue.db, async (tx) => {
     const invoice = await readOrderInvoice(tx, id);
-    await creditWholeInvoice(tx, { ...deps(), admission: testTradingAdmission() }, cfg, invoice!, {
-      sessionId: session.id,
-    });
+    await creditWholeInvoice(
+      tx,
+      { ...deps(), admission: testTradingAdmission() },
+      cfg,
+      invoice!,
+      {
+        sessionId: session.id,
+      },
+      { reason: "article_80", personId: session.personId },
+    );
   });
   expect(records(id)).toEqual([{ description: "Seat default" }, { description: "Seat default" }]);
 });
@@ -326,6 +334,7 @@ it("a correction refuses a missing retained-department description without a new
         {
           sessionId: session.id,
         },
+        { reason: "article_80", personId: session.personId },
       ),
     ),
   ).rejects.toMatchObject({ code: "department.operation_description_required" });

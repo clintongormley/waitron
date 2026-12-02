@@ -192,9 +192,16 @@ async function creditedSpecSale() {
   await printSpecBill(spec, partyId, tabId);
   const lines = await specSaleLines(spec, tabId);
   const creditId = await inTx(venue, async (tx) =>
-    creditWholeInvoice(tx, specDeps(spec), venue.cfg, (await readOrderInvoice(tx, tabId))!, {
-      sessionId: venue.operator.sessionId,
-    }),
+    creditWholeInvoice(
+      tx,
+      specDeps(spec),
+      venue.cfg,
+      (await readOrderInvoice(tx, tabId))!,
+      {
+        sessionId: venue.operator.sessionId,
+      },
+      { reason: "article_80", personId: venue.operator.personId },
+    ),
   );
   return { creditId, lines };
 }

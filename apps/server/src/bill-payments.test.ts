@@ -962,6 +962,7 @@ describe("the invoice at full payment", () => {
           venue.cfg,
           invoice,
           { sessionId: session.id },
+          { reason: "article_80", personId: session.personId },
         ),
       ),
     ).rejects.toMatchObject({ code: "sale.correction_unsupported" });

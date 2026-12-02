@@ -273,9 +273,16 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
     const bill = await lunchBill(spec, lunch);
     await printSpecBill(spec, bill.partyId, bill.tabId);
     const creditId = await inTx(venue, async (tx) =>
-      creditWholeInvoice(tx, specDeps(spec), venue.cfg, (await readOrderInvoice(tx, bill.tabId))!, {
-        sessionId: venue.operator.sessionId,
-      }),
+      creditWholeInvoice(
+        tx,
+        specDeps(spec),
+        venue.cfg,
+        (await readOrderInvoice(tx, bill.tabId))!,
+        {
+          sessionId: venue.operator.sessionId,
+        },
+        { reason: "article_80", personId: venue.operator.personId },
+      ),
     );
     const credit = await printed(
       await inTx(venue, (tx) => readTransactionReceipt(venue.backend, tx, venue.cfg, creditId)),
@@ -355,9 +362,16 @@ describe("a takeaway set menu divided between 10% and 21%", () => {
     expect(itemsAndVat(settled)).toEqual(itemsAndVat(original));
     expect(itemsAndVat(bySaleId)).toEqual(itemsAndVat(original));
     const creditId = await inTx(venue, async (tx) =>
-      creditWholeInvoice(tx, specDeps(spec), venue.cfg, (await readOrderInvoice(tx, bill.tabId))!, {
-        sessionId: venue.operator.sessionId,
-      }),
+      creditWholeInvoice(
+        tx,
+        specDeps(spec),
+        venue.cfg,
+        (await readOrderInvoice(tx, bill.tabId))!,
+        {
+          sessionId: venue.operator.sessionId,
+        },
+        { reason: "article_80", personId: venue.operator.personId },
+      ),
     );
     const credit = await printed(
       await inTx(venue, (tx) => readTransactionReceipt(venue.backend, tx, venue.cfg, creditId)),
