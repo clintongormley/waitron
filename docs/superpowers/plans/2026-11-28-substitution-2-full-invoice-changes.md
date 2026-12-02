@@ -588,6 +588,13 @@ incident); tests `same-customer.test.ts`, `record-customer-correction.test.ts`.
   `restated_vat_breakdown` = `figuresOfVersion(latest)`. Calls the backend with `rectifiesSaleId` the
   latest version, `restatement: { replaced: figures, restated: figures }` and `customerChange: true`.
 
+  _2026-12-02, as built in PR 4 after its review: the series and the `sale.rectify` authorization
+  come before the checks that read the invoice's customer or figures, as in `recordCorrection`; it
+  also refuses a credit (`sale.correction_not_admitted`, `credit`), a history that does not add up
+  (`sale.correction_history_unusable`, through `latestVersionFigures`) and details that change
+  nothing (`sale.customer_unchanged`), which PR 5a words for the till. The order as built is the doc
+  comment on `recordCustomerCorrection`._
+
 - [ ] **Step 1: failing tests**: the same NIF with spaces or lower case is the same; another NIF, a
   passport of the same number, another issuing country are not. An F1 of 36.30 € (two rates) gives one
   row as above, the fake backend seeing replaced = restated = 36.30; after plan 1's R1 "S" it names
