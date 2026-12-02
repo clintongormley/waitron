@@ -7562,9 +7562,11 @@ sub-heads only when the card has more than one course), and each bill's "Also on
 Collect and Reprint where they apply, each naming its bill's number when the card merges bills (`#card`, `apps/till/src/widgets/station-queue.ts`). Its age band
 is a top border one `--wt-space-1` thick: `--wt-color-success` fresh, `--wt-color-warning` warm,
 and for overdue and forgotten the whole border in `--wt-color-danger`; a forgotten card pulses
-unless reduced motion is asked for (the `flash` class and the `@media` rule in `station-queue-styles.ts`), and a card with no
-fired dish is dashed in `--wt-color-field-line`, with no band and no minutes (`station-queue.ts`). A dish tap in "One item at a
-time" moves that dish; in "Whole ticket at once" it moves the card's fired dishes at the tapped
+unless reduced motion is asked for (the `flash` class and the `@media` rule in
+`station-queue-styles.ts`), and a card with no fired dish is dashed in `--wt-color-field-line`
+(`station-queue-styles.ts`), with no band and no minutes (`station-queue.ts`).
+A dish tap in "One item at a time" moves that dish; in "Whole ticket at once" it moves the card's
+fired dishes at the tapped
 dish's stage; the heading is a `<button>` only while the card has a fired dish not Ready, and its
 tap moves the card's fired dishes at the least advanced such stage, never a dish further on
 (`headingStage`, `dishesAt`, `kitchen-cards.ts`); the screen sends each dish's own advance in turn, in the order the card draws them
