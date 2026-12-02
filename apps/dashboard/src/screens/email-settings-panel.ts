@@ -197,6 +197,16 @@ export class EmailSettingsPanel extends LitElement {
   }
   override render(): TemplateResult {
     const view = this.view;
+    const emailSummary =
+      view?.mode === "smtp"
+        ? "email.settings.gateway"
+        : view?.mode === "local_capture"
+          ? "email.settings.captured"
+          : view?.settings
+            ? "email.settings.invalid_sender"
+            : view?.paidCloudEmail
+              ? "email.settings.cloud_invoices"
+              : "email.settings.unavailable";
     const needsAdmin = this.cloudMessage === "email.cloud.unsupported" && view?.editable === false;
     const cloudStatus = needsAdmin
       ? "email.cloud.unsupported_admin"
@@ -206,13 +216,7 @@ export class EmailSettingsPanel extends LitElement {
       ${
         view
           ? html`<div class="summary" data-test="summary">
-              ${
-                this.modeKnown
-                  ? html`<p>
-                      ${t(view.mode === "smtp" ? "email.settings.gateway" : view.mode === "local_capture" ? "email.settings.captured" : view.settings !== null ? "email.settings.invalid_sender" : "email.settings.unavailable")}
-                    </p>`
-                  : nothing
-              }
+              ${this.modeKnown ? html`<p>${t(emailSummary)}</p>` : nothing}
               ${this.intent === "prepare" && view.editable && !view.settings ? html`<p>${t("email.settings.prepare_save")}</p>` : nothing}
               ${
                 view.settings

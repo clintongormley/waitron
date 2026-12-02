@@ -187,9 +187,27 @@ it.each([
   ["es-ES", "No se pueden enviar facturas por correo hasta que configures un servidor de correo."],
 ])("explains missing live invoice email in %s and offers setup", async (locale, message) => {
   setLocale(locale);
-  const { el } = await mount({ mode: "unconfigured", editable: true, settings: null });
+  const { el } = await mount({
+    mode: "unconfigured",
+    editable: true,
+    settings: null,
+    paidCloudEmail: false,
+  });
   expect(q(el, "[data-test=summary]")!.textContent).toContain(message);
   expect(q(el, "[data-test=change]")).not.toBeNull();
+});
+it.each([
+  ["en-GB", "Waitron Cloud is configured to send invoices."],
+  ["es-ES", "Waitron Cloud está configurado para enviar facturas."],
+])("shows paid Cloud invoice email in %s", async (locale, message) => {
+  setLocale(locale);
+  const { el } = await mount({
+    mode: "unconfigured",
+    editable: true,
+    settings: null,
+    paidCloudEmail: true,
+  });
+  expect(q(el, "[data-test=summary]")!.textContent?.trim()).toBe(message);
 });
 it.each(["local_capture", "smtp"] as const)(
   "offers no editor for a non-live %s venue",

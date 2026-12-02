@@ -28,6 +28,7 @@ import { ALL_MODULES } from "./modules.js";
 import { readSavedSmtp, resolveInvoiceEmailDelivery } from "./email-delivery.js";
 import { mountEmailInboxApi } from "./email-inbox-api.js";
 import { mountEmailSettingsApi } from "./email-settings-api.js";
+import { paidEmailRouting } from "./paid-email-routing.js";
 import { sendSmtpTestMessage } from "./smtp-test-message.js";
 import { smtpRig, smtpTestTls } from "./testing/smtp-settings-fixture.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
@@ -134,6 +135,29 @@ const request = (app: Hono, cookie: string | undefined, body?: unknown) =>
     headers: { ...(cookie === undefined ? {} : { cookie }), "Content-Type": "application/json" },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
+
+it("reports whether Cloud can send invoices on a Live box without a mail server", async () => {
+  const { manager } = await setupVenue();
+  const app = new Hono();
+  const config = { onboardingIntent: "live", devMode: false } as const;
+  let paid = true;
+  const routing = paidEmailRouting(suite.db, ring, config, {
+    paidEmailRelayEnabled: async () => paid,
+  });
+  mountEmailSettingsApi(
+    app,
+    { db: suite.db, ring, config, paidCloudEmail: () => routing.paidRelayAllowed(suite.db) },
+    () => {},
+  );
+  for (const expected of [true, false]) {
+    paid = expected;
+    const response = await request(app, manager);
+    expect(response.status).toBe(200);
+    const view = await response.json();
+    expect(view).toMatchObject({ paidCloudEmail: expected, settings: null });
+    expect(view).not.toHaveProperty("cloudStaffEmail");
+  }
+});
 
 describe("Cloud staff email settings", () => {
   const approval = "https://cloud.example.test/account/staff-email#payload=test&signature=test";

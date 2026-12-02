@@ -49,6 +49,7 @@ export interface DailyReportSettingsView extends DailyReportSettingsDraft {
 
 export interface EmailSettingsView {
   cloudStaffEmail?: boolean;
+  paidCloudEmail?: boolean;
   mode: "smtp" | "local_capture" | "unconfigured";
   editable: boolean;
   settings: (Omit<EmailSettingsDraft, "user" | "password"> & { hasAuthentication: boolean }) | null;

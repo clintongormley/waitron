@@ -1,6 +1,6 @@
 # Email
 
-Before relying on email, send a test using your mail provider's settings. In the dashboard,
+Before relying on your mail server, send a test using your mail provider's settings. In the dashboard,
 the test goes to your own account address. During setup, it goes to the administrator address
 you entered.
 
@@ -23,8 +23,10 @@ address. Setup tests only a mail server that offers a username-and-password logi
 without a login, use one that has a login during setup, then switch to yours in **System → Email**,
 where **Use authentication** can stay off. You can skip the mail server in development or when you
 [choose Cloud for staff email during test setup](email.md#cloud-staff-email). If you use your own mail server, saving it
-sends invitations and password-reset links to real inboxes. This page shows invoice email status:
-development boxes keep invoice email locally even when account email uses a saved mail server or Cloud.
+sends invitations and password-reset links to real inboxes. Check **System → Email** to see how
+invoices are sent. On a test box, Cloud sends invoices if you have enabled paid email in Waitron
+Cloud and left the mail server blank. Your own mail server takes priority when you save one. Development boxes
+keep invoice email locally.
 
 In Demo, use the **Email inbox** link in the top bar. Sign in as a Manager or Admin to open captured messages.
 
@@ -64,9 +66,10 @@ If you choose Cloud and leave the mail server blank, Cloud also sends account se
 role change notices and the warning to a staff member's previous address when someone else
 changes it in **Users**. Managers with an email address can also receive box alerts about low
 space, deleted backups, backup runs that stopped, rolled-back upgrades and clock corrections.
-If you add your own mail server, Waitron uses it for those messages. To email customers, send the
-daily report, get monthly Hours reminders or receive other box alerts by email, add a mail server
-in **System → Email**.
+If you add your own mail server, Waitron uses it for those messages. For invoice email, check the
+**Mail server** section in **System → Email**. It shows when Cloud is configured to send invoices.
+You can also set up a mail server there for the daily report, monthly Hours reminders or other
+box alerts by email.
 
 If you have already set up a paired Prepare test box, open **System → Email** and choose
 **Enable Cloud staff email**. Sign in and approve in Cloud, then return to the box and choose

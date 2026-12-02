@@ -3293,6 +3293,7 @@ async function bootServer(
       db,
       ring,
       config,
+      paidCloudEmail: () => paidMail.paidRelayAllowed(db),
       ...(cloudConnection && {
         cloud: cloudConnection,
         refreshCloudMail: () => cloudConnection.emailRelay(),

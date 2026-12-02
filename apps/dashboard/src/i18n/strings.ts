@@ -1682,6 +1682,7 @@ export const en = {
     "Remove the saved mail server? Account email cannot be sent and invoices cannot be emailed until you set up another mail server. Trading continues. Stop keeps the mail server settings.",
   "email.settings.change": "Change mail server",
   "email.settings.set_up": "Set up mail server",
+  "email.settings.cloud_invoices": "Waitron Cloud is configured to send invoices.",
   "email.settings.unavailable": "Invoices cannot be emailed until you set up a mail server.",
   "email.settings.invalid_sender":
     "The saved sender address for invoices is not valid. Change it below.",
@@ -6912,6 +6913,7 @@ export const es: Record<StringKey, string> = {
     "¿Quitar el servidor de correo guardado? No se pueden enviar correos de cuentas ni facturas hasta que configures otro servidor de correo. Las ventas continúan. Parar conserva la configuración.",
   "email.settings.change": "Cambiar servidor de correo",
   "email.settings.set_up": "Configurar servidor de correo",
+  "email.settings.cloud_invoices": "Waitron Cloud está configurado para enviar facturas.",
   "email.settings.unavailable":
     "No se pueden enviar facturas por correo hasta que configures un servidor de correo.",
   "email.settings.invalid_sender":

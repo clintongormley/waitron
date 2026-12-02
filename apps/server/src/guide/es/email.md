@@ -26,9 +26,10 @@ iniciar sesión, usa durante la configuración uno que lo ofrezca y cámbialo de
 autenticación** puede quedar desactivado. Puedes omitir el servidor en desarrollo o si
 [eliges Cloud para el correo del personal durante la configuración de prueba](email.md#cloud-staff-email).
 Si usas tu propio servidor, al guardarlo las invitaciones y los enlaces para restablecer
-contraseñas llegan a buzones reales. Esta página muestra el estado del correo de facturas:
-los servidores de desarrollo guardan las facturas localmente aunque el correo de cuentas use
-un servidor guardado o Cloud.
+contraseñas llegan a buzones reales. Consulta **Sistema → Correo** para ver cómo se envían las
+facturas. En un servidor de pruebas, Cloud envía las facturas si has activado el correo de pago
+en Waitron Cloud y has dejado en blanco el servidor de correo. Si guardas tu propio servidor de correo, tiene prioridad. Los
+servidores de desarrollo guardan las facturas localmente.
 
 En Demostración, usa **Bandeja de correo** en la barra superior. Inicia sesión como encargado o administrador
 para abrir los mensajes guardados.
@@ -73,9 +74,10 @@ cambios de seguridad de la cuenta y de roles, y el aviso a la dirección anterio
 persona cambia el correo de un miembro del personal en **Usuarios**. Los encargados con correo
 electrónico también pueden recibir alertas por falta de espacio, copias de seguridad eliminadas o
 detenidas, actualizaciones revertidas y correcciones del reloj. Si añades tu propio servidor de
-correo, Waitron lo usa para esos mensajes. Añade un servidor en **Sistema → Correo** para enviar
-correos a clientes o el informe diario, o para recibir recordatorios mensuales de Horas u otras
-alertas del servidor por correo.
+correo, Waitron lo usa para esos mensajes. Para el correo de facturas, consulta la sección
+**Servidor de correo** en **Sistema → Correo**. Allí verás si Cloud está configurado para enviarlas.
+También puedes configurar un servidor de correo para enviar el informe diario, los recordatorios
+mensuales de Horas u otras alertas del servidor.
 
 Si ya has configurado y vinculado un servidor de pruebas en Preparación, abre **Sistema → Correo**
 y pulsa **Activar el correo del personal en Cloud**. Inicia sesión y aprueba el correo en Cloud.
