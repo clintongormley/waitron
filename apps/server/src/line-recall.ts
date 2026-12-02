@@ -1,0 +1,272 @@
+import { and, eq } from "drizzle-orm";
+import { orderGroups, type Transaction } from "@waitron/db";
+import {
+  AppError,
+  decimalToCents,
+  decimalToThousandths,
+  thousandthsToDecimal,
+  type ExtraSelection,
+  type OptionSelection,
+} from "@waitron/shared";
+import { invalid } from "./bill-allocation.js";
+import { parseBillEditExpected, requireBillEditor } from "./bill-editing.js";
+import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { readStationChanges, refuseChangesAfterSending } from "./changes-after-sending.js";
+import { isStarted } from "./kitchen-ticket-state.js";
+import {
+  readDrafts,
+  saveDraft,
+  type BillDraftSnapshot,
+  type BillEditExpected,
+  type DraftLine,
+} from "./order-drafts.js";
+import { partyRevision, requireBillOfParty } from "./parties.js";
+import type { TradingContext } from "./trading-context.js";
+import {
+  captureOrderEdit,
+  readOrderRevision,
+  type OrderAttendance,
+} from "./working-order-context.js";
+import {
+  kitchenStateOf,
+  readEditableOrder,
+  refusePaymentInFlight,
+  requireEditableOrder,
+  type EditableParent,
+} from "./working-order-edit-state.js";
+import { removeFromLine, removePortions, type VoidTarget } from "./working-order-removal.js";
+import "./errors.js";
+
+export interface RecallAsk {
+  /** Every dish line of the row the till shows as one. */
+  lineIds: string[];
+  expectedBillRevision: number;
+  expectedPartyRevision: number;
+  expectedEdit: BillEditExpected;
+  /** The dish as New order will hold it, read by the till from the stored dish. */
+  line: {
+    menuItemId: string;
+    variantId: string | null;
+    options: OptionSelection[];
+    extras: ExtraSelection[];
+    note: string | null;
+  };
+  /** The kitchen agreed to change a dish it has started; lifts `ticket.already_started` only. */
+  kitchenAgreed?: boolean;
+}
+
+export type RecallAnswer = BillDraftSnapshot & {
+  revision: number;
+  partyRevision: number;
+  recalledLineId: string;
+};
+
+/**
+ * Take a sent dish off the bill, as Cancel's not-started removal does but with a RECALLED slip, and
+ * put it into the bill's New order, in the caller's transaction: a refusal anywhere, the draft
+ * save's included, leaves the dish on the bill.
+ */
+export async function recallLine(
+  tx: Transaction,
+  cfg: TradingContext,
+  partyId: string,
+  billId: string,
+  ask: RecallAsk,
+  operatorId: string,
+  attendance?: OrderAttendance,
+): Promise<RecallAnswer> {
+  const lineIds = parseLineIds(ask.lineIds);
+  if (ask.kitchenAgreed !== undefined && typeof ask.kitchenAgreed !== "boolean")
+    throw invalid("kitchenAgreed");
+  const expectedEdit = parseBillEditExpected(ask.expectedEdit);
+  await requireBillOfParty(tx, partyId, billId);
+  await requireEditableOrder(tx, billId, ask.expectedBillRevision);
+  const revision = await partyRevision(tx, partyId);
+  if (revision !== ask.expectedPartyRevision)
+    throw new AppError("party.out_of_date", { partyId, revision });
+  await refusePaymentInFlight(tx, [billId]);
+  await refuseBillHoldingMoney(tx, [billId]);
+  await requireBillEditor(tx, billId, operatorId, expectedEdit);
+
+  const dishes = await readRow(tx, billId, lineIds, ask.line);
+  await refuseUnrecallable(tx, billId, dishes, ask.kitchenAgreed === true);
+
+  const first = dishes[0]!;
+  const group =
+    first.groupId === null || first.groupState !== "held"
+      ? undefined
+      : (await tx.select().from(orderGroups).where(eq(orderGroups.id, first.groupId)))[0];
+  const at =
+    attendance === undefined
+      ? undefined
+      : { recorder: attendance.recorder, at: attendance.clock.now().instant.toISOString() };
+  const targets = dishes.map(voidTargetOf);
+  if (targets.length === 1)
+    await removeFromLine(tx, cfg, billId, targets[0]!, null, operatorId, at, false, "RECALLED");
+  else await removePortions(tx, cfg, billId, targets, operatorId, at, false, "RECALLED");
+
+  const draft = (await readDrafts(tx, partyId)).find((open) => open.id === expectedEdit.draftId);
+  const kept = draft?.lines ?? [];
+  const quantity = dishes.reduce((sum, dish) => sum + decimalToThousandths(dish.quantity), 0);
+  const saved = await saveDraft(
+    tx,
+    partyId,
+    operatorId,
+    {
+      expectedEdit,
+      billId,
+      draftId: expectedEdit.draftId,
+      revision: expectedEdit.draftRevision ?? 0,
+      lines: [
+        ...kept,
+        {
+          ...ask.line,
+          menuVersionId: null,
+          quantity: thousandthsToDecimal(quantity),
+          courseId: first.courseId,
+          makeAt: first.makeAtStationId,
+          noMerge: true,
+          ...(await placeOf(tx, partyId, group, kept)),
+        },
+      ],
+    },
+    attendance?.recorder,
+  );
+  const billRevision = await readOrderRevision(tx, billId);
+  await captureOrderEdit(tx, attendance, billId, operatorId, billRevision, "line", at?.at);
+  const keptIds = new Set(kept.map(({ id }) => id));
+  return {
+    ...saved,
+    revision: billRevision,
+    partyRevision: await partyRevision(tx, partyId),
+    recalledLineId: saved.draft!.lines.find(({ id }) => !keptIds.has(id))!.id,
+  };
+}
+
+function parseLineIds(value: unknown): string[] {
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    value.some((id) => typeof id !== "string") ||
+    new Set(value).size !== value.length
+  )
+    throw invalid("lineIds");
+  return value as string[];
+}
+
+/** The sent dishes `lineIds` names on the bill: one dish and variant, which `line` names too. */
+async function readRow(
+  tx: Transaction,
+  billId: string,
+  lineIds: readonly string[],
+  line: RecallAsk["line"],
+): Promise<EditableParent[]> {
+  const order = await readEditableOrder(tx, billId);
+  const dishes = lineIds.map((lineId) => {
+    if (!order.lines.some(({ id }) => id === lineId))
+      throw new AppError("tab.line_not_found", { tabId: billId, lineId });
+    const dish = order.parents.find(({ id }) => id === lineId);
+    if (dish === undefined || kitchenStateOf(dish) === "none") throw invalid("lineIds");
+    return dish;
+  });
+  const first = dishes[0]!;
+  if (
+    dishes.some(
+      (dish) => dish.menuItemId !== first.menuItemId || dish.productId !== first.productId,
+    )
+  )
+    throw invalid("lineIds");
+  const variantId = first.parentProductId === null ? null : first.productId;
+  if (line?.menuItemId !== first.menuItemId || line.variantId !== variantId)
+    throw invalid("line.menuItemId");
+  return dishes;
+}
+
+/** Refuses a dish, or an extra of it, that New order cannot take back as it stands. */
+async function refuseUnrecallable(
+  tx: Transaction,
+  billId: string,
+  dishes: readonly EditableParent[],
+  kitchenAgreed: boolean,
+): Promise<void> {
+  const parts = dishes.flatMap((dish) => [dish, ...dish.children]);
+  const records = parts.flatMap(({ ticket }) => (ticket === null ? [] : [ticket]));
+  const stations = await readStationChanges(
+    tx,
+    records.map(({ stationId }) => stationId),
+  );
+  const started = records.find(({ state }) => isStarted(state));
+  if (started !== undefined && !kitchenAgreed)
+    throw new AppError("ticket.already_started", {
+      ticketItemId: started.id,
+      stationName: stations.get(started.stationId)!.name,
+    });
+  refuseChangesAfterSending(billId, records, stations);
+  const refusal = (
+    code:
+      | "ticket.already_served"
+      | "line_recall.cancelled_part"
+      | "line_recall.set_menu_dish"
+      | "line_recall.custom_item"
+      | "line_recall.discounted",
+    test: (part: (typeof parts)[number]) => boolean,
+  ) => {
+    const part = parts.find(test);
+    if (part !== undefined) throw new AppError(code, { workingOrderId: billId, lineId: part.id });
+  };
+  refusal("ticket.already_served", (part) => part.servedQuantity > 0);
+  refusal("line_recall.cancelled_part", (part) => part.cancelledQuantity > 0);
+  refusal(
+    "line_recall.set_menu_dish",
+    (part) => part.setMenuRole !== null || part.setMenuId !== null,
+  );
+  refusal("line_recall.custom_item", (part) => part.custom);
+  refusal("line_recall.discounted", (part) => part.adjusted);
+}
+
+function voidTargetOf(dish: EditableParent): VoidTarget {
+  return {
+    id: dish.id,
+    parentLineId: null,
+    groupId: dish.groupId,
+    quantity: decimalToThousandths(dish.quantity),
+    unitPrecision: dish.unitPrecision,
+    unitPriceGross: decimalToCents(dish.unitPriceGross),
+    ticketItemId: dish.ticket?.id ?? null,
+    firedAt: dish.ticket?.firedAt ?? null,
+    stationId: dish.ticket?.stationId ?? null,
+    state: dish.ticket?.state ?? null,
+    firedQuantity: dish.ticket?.firedQuantity ?? 0,
+  };
+}
+
+/**
+ * Where the dish goes in New order so a held dish stays held: back into its held group while the
+ * group has dishes; else a new held group in the emptied group's place among the party's held
+ * groups. A fired or ungrouped dish sends now (slot 0).
+ */
+async function placeOf(
+  tx: Transaction,
+  partyId: string,
+  group: typeof orderGroups.$inferSelect | undefined,
+  kept: readonly DraftLine[],
+): Promise<Pick<DraftLine, "slot" | "joinGroupId" | "afterGroupId" | "beforeGroupId">> {
+  const sendNow = { slot: 0, joinGroupId: null, afterGroupId: null };
+  if (group === undefined) return sendNow;
+  const held = await tx
+    .select({ id: orderGroups.id, position: orderGroups.position })
+    .from(orderGroups)
+    .where(and(eq(orderGroups.partyId, partyId), eq(orderGroups.state, "held")))
+    .orderBy(orderGroups.position);
+  if (held.some(({ id }) => id === group.id)) return { ...sendNow, joinGroupId: group.id };
+  const slot = Math.max(0, ...kept.map((line) => line.slot)) + 1;
+  const before = held.filter(({ position }) => position < group.position).at(-1);
+  if (before !== undefined) return { slot, joinGroupId: null, afterGroupId: before.id };
+  const after = held.find(({ position }) => position > group.position);
+  return {
+    slot,
+    joinGroupId: null,
+    afterGroupId: null,
+    ...(after === undefined ? {} : { beforeGroupId: after.id }),
+  };
+}

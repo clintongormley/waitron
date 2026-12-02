@@ -1,0 +1,429 @@
+import { randomUUID } from "node:crypto";
+import { asc, eq, sql } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import {
+  invoiceSeries,
+  kitchenCourses,
+  kitchenStations,
+  lineServiceCancellations,
+  orderEvents,
+  orderGroups,
+  parties,
+  printJobs,
+  sales,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
+import { verifactuRecords } from "@waitron/fiscal-verifactu";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { readBillEditState } from "./bill-editing.js";
+import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
+import { createCourse } from "./kitchen.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { recallLine, type RecallAsk } from "./line-recall.js";
+import { printHoldTickets } from "./order-group-hold-paper.js";
+import { placeGroups } from "./order-group-submission.js";
+import { readDrafts } from "./order-drafts.js";
+import { advanceTicketItem } from "./working-order-kitchen-service.js";
+import { markServed } from "./working-order-serving.js";
+import { cashPayment } from "./testing/bill-venue.js";
+import { printedLines } from "./testing/decode-ticket.js";
+import { setStationPrinting } from "./testing/station-printing.js";
+import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
+import {
+  billWith,
+  inTx,
+  provisionAdjustmentVenue,
+  type AdjustmentVenue,
+  type RoundLine,
+} from "./testing/adjustment-venue.js";
+
+let venue: AdjustmentVenue;
+let courseId: string;
+const words = kitchenTicketWords("es");
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionAdjustmentVenue(db);
+    courseId = (await inTx(venue, (tx) => createCourse(tx, { name: "Mains" }))).id;
+  },
+});
+
+type Line = typeof workingOrderLines.$inferSelect;
+
+/** The bill's dish lines (no extras), in line order. */
+async function dishesOf(billId: string): Promise<Line[]> {
+  const rows = await inTx(venue, (tx) =>
+    tx
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, billId))
+      .orderBy(asc(workingOrderLines.lineNo)),
+  );
+  return rows.filter((row) => row.parentLineId === null);
+}
+
+async function order(lines: RoundLine[], release: "fire" | "hold" = "fire") {
+  const placed = await billWith(venue, lines, { release });
+  return { ...placed, dishes: await dishesOf(placed.billId) };
+}
+
+/** What the till sends to recall `dishes`, read from the stored state now. */
+async function askFor(
+  bill: { partyId: string; billId: string },
+  dishes: Line[],
+  extras: RecallAsk["line"]["extras"] = [],
+): Promise<RecallAsk> {
+  return inTx(venue, async (tx) => {
+    const [party] = await tx.select().from(parties).where(eq(parties.id, bill.partyId));
+    const [row] = await tx.select().from(workingOrders).where(eq(workingOrders.id, bill.billId));
+    const contexts = await VENUE_SERVICE.listLineContexts(tx, bill.billId);
+    const menuItemId = contexts.find(
+      (line) => line.workingOrderLineId === dishes[0]!.id,
+    )!.menuItemId;
+    return {
+      lineIds: dishes.map((dish) => dish.id),
+      expectedBillRevision: row!.revision,
+      expectedPartyRevision: party!.revision,
+      expectedEdit: await readBillEditState(tx, bill.billId),
+      line: {
+        menuItemId,
+        variantId: null,
+        options: [],
+        extras,
+        note: dishes[0]!.note,
+      },
+    };
+  });
+}
+
+function recall(bill: { partyId: string; billId: string }, ask: RecallAsk) {
+  return inTx(venue, (tx) =>
+    recallLine(tx, venue.cfg, bill.partyId, bill.billId, ask, venue.staffId),
+  );
+}
+
+async function snapshot(billId: string, partyId: string) {
+  return inTx(venue, async (tx) => ({
+    lines: await tx
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, billId))
+      .orderBy(asc(workingOrderLines.lineNo)),
+    tickets: await ticketItemsWithBill(tx).where(eq(workingOrderLines.workingOrderId, billId)),
+    jobs: await tx.select({ id: printJobs.id }).from(printJobs),
+    drafts: await readDrafts(tx, partyId),
+    bill: await tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
+  }));
+}
+
+async function newJobs(before: { id: string }[]) {
+  const known = new Set(before.map(({ id }) => id));
+  const jobs = await inTx(venue, (tx) => tx.select().from(printJobs));
+  return jobs.filter((job) => !known.has(job.id)).map((job) => printedLines(job.payload));
+}
+
+async function fiscalCounts() {
+  return inTx(venue, async (tx) => ({
+    sales: (await tx.select({ id: sales.id }).from(sales)).length,
+    records: (await tx.select({ id: verifactuRecords.id }).from(verifactuRecords)).length,
+    numbers: await tx
+      .select({
+        seriesId: invoiceSeries.id,
+        last: sql<
+          number | null
+        >`(select max(${sales.invoiceNumber}) from ${sales} where ${sales.seriesId} = ${invoiceSeries.id})`,
+      })
+      .from(invoiceSeries)
+      .orderBy(invoiceSeries.id),
+  }));
+}
+
+async function expectRefused(
+  bill: { partyId: string; billId: string },
+  ask: RecallAsk,
+  code: string,
+) {
+  const before = await snapshot(bill.billId, bill.partyId);
+  await expect(recall(bill, ask)).rejects.toMatchObject({ code });
+  expect(await snapshot(bill.billId, bill.partyId)).toEqual(before);
+}
+
+describe("recallLine", () => {
+  it("takes a fired, unstarted dish off the bill into New order with one RECALLED slip", async () => {
+    const bill = await order([{ name: "Pizza", olives: 2 }]);
+    const dish = bill.dishes[0]!;
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrderLines)
+        .set({ courseId, makeAtStationId: venue.stationId, note: "No basil" })
+        .where(eq(workingOrderLines.id, dish.id)),
+    );
+    const stored = (await dishesOf(bill.billId))[0]!;
+    const extras = [
+      { listId: venue.pizzaExtras, picks: [{ productId: venue.olivesId, quantity: 2 }] },
+    ];
+    const ask = await askFor(bill, [stored], extras);
+    expect(ask.expectedEdit.draftId).toBeNull();
+    const before = await snapshot(bill.billId, bill.partyId);
+    const fiscal = await fiscalCounts();
+
+    const answer = await recall(bill, ask);
+
+    expect(await dishesOf(bill.billId)).toEqual([]);
+    const slips = await newJobs(before.jobs);
+    expect(slips).toHaveLength(1);
+    expect(slips[0]![0]).toBe(`*** ${words.recalled} ***`);
+    expect(answer.draft!.lines).toHaveLength(1);
+    expect(answer.draft!.lines[0]).toMatchObject({
+      id: answer.recalledLineId,
+      menuItemId: ask.line.menuItemId,
+      variantId: null,
+      menuVersionId: null,
+      options: [],
+      extras,
+      note: "No basil",
+      quantity: "1.000",
+      courseId,
+      makeAt: venue.stationId,
+      noMerge: true,
+      slot: 0,
+      joinGroupId: null,
+    });
+    expect(answer.revision).toBeGreaterThan(ask.expectedBillRevision);
+    expect(answer.partyRevision).toBeGreaterThan(ask.expectedPartyRevision);
+    expect(answer.edit.draftId).toBe(answer.draft!.id);
+    const events = await inTx(venue, (tx) =>
+      tx
+        .select({ kind: orderEvents.kind, detail: orderEvents.detail })
+        .from(orderEvents)
+        .where(eq(orderEvents.lineId, dish.id)),
+    );
+    expect(events).toContainEqual({
+      kind: "dish.cancelled",
+      detail: expect.objectContaining({ recalled: true }),
+    });
+    // Nothing reaches the tax side.
+    expect(await fiscalCounts()).toEqual(fiscal);
+  });
+
+  it("counts a settling cash payment in the tax-side check it uses", async () => {
+    const bill = await order([{ name: "Burger" }]);
+    const fiscal = await fiscalCounts();
+    const paid = await cashPayment(venue, venue.cookie.staff, bill.billId, "12.00");
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(await fiscalCounts()).not.toEqual(fiscal);
+  });
+
+  it("takes a row of two identical lines back as one draft line of two, in one correction", async () => {
+    const bill = await order([{ name: "Burger", quantity: "2" }]);
+    expect(bill.dishes).toHaveLength(2);
+    const before = await snapshot(bill.billId, bill.partyId);
+    const answer = await recall(bill, await askFor(bill, bill.dishes));
+    expect(await dishesOf(bill.billId)).toEqual([]);
+    const slips = await newJobs(before.jobs);
+    expect(slips).toHaveLength(1);
+    expect(slips[0]![0]).toBe(`*** ${words.recalled} ***`);
+    expect(slips[0]!.join("\n")).toContain("2 x BURG");
+    expect(answer.draft!.lines).toHaveLength(1);
+    expect(answer.draft!.lines[0]).toMatchObject({ quantity: "2.000", noMerge: true });
+  });
+
+  describe("held dishes", () => {
+    it("rejoins its held group, correcting printed HOLD paper", async () => {
+      await inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: true }));
+      try {
+        const bill = await order([{ name: "Burger" }, { name: "Steak" }], "hold");
+        const groupId = bill.dishes[0]!.groupId!;
+        const [group] = await inTx(venue, (tx) =>
+          tx.select().from(orderGroups).where(eq(orderGroups.id, groupId)),
+        );
+        if (group!.holdPrintedAt === null)
+          await inTx(venue, (tx) => printHoldTickets(tx, venue.cfg, [groupId]));
+        const before = await snapshot(bill.billId, bill.partyId);
+        const answer = await recall(bill, await askFor(bill, [bill.dishes[0]!]));
+        const slips = await newJobs(before.jobs);
+        expect(slips).toHaveLength(1);
+        expect(slips[0]![0]).toBe(`*** ${words.holdCancelled} ***`);
+        expect(answer.draft!.lines[0]).toMatchObject({ slot: 0, joinGroupId: groupId });
+      } finally {
+        await inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: false }));
+      }
+    });
+
+    it("as its group's only dish, becomes a new held group in the same place", async () => {
+      const bill = await billWith(venue, []);
+      await inTx(venue, async (tx) =>
+        placeGroups(tx, venue.cfg, bill.partyId, {
+          expectedEdit: await readBillEditState(tx, bill.billId),
+          groups: [
+            { lines: [{ menuItemId: venue.item("Burger"), quantity: "1" }], release: "hold" },
+            { lines: [{ menuItemId: venue.item("Steak"), quantity: "1" }], release: "hold" },
+          ],
+          operatorId: venue.staffId,
+          billId: bill.billId,
+        }),
+      );
+      const dishes = await dishesOf(bill.billId);
+      const [burger, steak] = dishes;
+      expect(burger!.groupId).not.toBe(steak!.groupId);
+      const answer = await recall(bill, await askFor(bill, [steak!]));
+      const groups = await inTx(venue, (tx) =>
+        tx.select().from(orderGroups).where(eq(orderGroups.partyId, bill.partyId)),
+      );
+      expect(groups.filter((group) => group.state === "held").map((group) => group.id)).toEqual([
+        burger!.groupId,
+      ]);
+      expect(answer.draft!.lines[0]).toMatchObject({
+        slot: 1,
+        joinGroupId: null,
+        afterGroupId: burger!.groupId,
+      });
+      expect(answer.draft!.lines[0]!.beforeGroupId).toBeUndefined();
+    });
+
+    it("as the only held group, with no neighbour, goes at the end", async () => {
+      const bill = await order([{ name: "Burger" }], "hold");
+      const answer = await recall(bill, await askFor(bill, bill.dishes));
+      expect(answer.draft!.lines[0]).toMatchObject({
+        slot: 1,
+        joinGroupId: null,
+        afterGroupId: null,
+      });
+      expect(answer.draft!.lines[0]!.beforeGroupId).toBeUndefined();
+    });
+
+    it("a fired dish goes at slot 0", async () => {
+      const bill = await order([{ name: "Burger" }]);
+      const answer = await recall(bill, await askFor(bill, bill.dishes));
+      expect(answer.draft!.lines[0]).toMatchObject({
+        slot: 0,
+        joinGroupId: null,
+        afterGroupId: null,
+      });
+    });
+  });
+
+  describe("the kitchen", () => {
+    async function started() {
+      const bill = await order([{ name: "Burger" }]);
+      const tickets = await inTx(venue, (tx) =>
+        ticketItemsWithBill(tx).where(eq(workingOrderLines.workingOrderId, bill.billId)),
+      );
+      await inTx(venue, (tx) => advanceTicketItem(tx, tickets[0]!.id, "preparing"));
+      return bill;
+    }
+
+    it("refuses a started dish without the kitchen's agreement", async () => {
+      const bill = await started();
+      await expectRefused(bill, await askFor(bill, bill.dishes), "ticket.already_started");
+    });
+
+    it("recalls a started dish the kitchen agreed to change", async () => {
+      const bill = await started();
+      const before = await snapshot(bill.billId, bill.partyId);
+      const answer = await recall(bill, {
+        ...(await askFor(bill, bill.dishes)),
+        kitchenAgreed: true,
+      });
+      expect(await dishesOf(bill.billId)).toEqual([]);
+      const slips = await newJobs(before.jobs);
+      expect(slips.map((lines) => lines[0])).toEqual([`*** ${words.recalled} ***`]);
+      expect(answer.draft!.lines).toHaveLength(1);
+    });
+
+    it("refuses a station that allows no change after sending, even with the kitchen's agreement", async () => {
+      const bill = await order([{ name: "Burger" }]);
+      await inTx(venue, (tx) =>
+        tx
+          .update(kitchenStations)
+          .set({ changesAfterSending: "never" })
+          .where(eq(kitchenStations.id, venue.stationId)),
+      );
+      try {
+        const ask = await askFor(bill, bill.dishes);
+        await expectRefused(bill, ask, "ticket.already_fired");
+        await expectRefused(bill, { ...ask, kitchenAgreed: true }, "ticket.already_fired");
+      } finally {
+        await inTx(venue, (tx) =>
+          tx
+            .update(kitchenStations)
+            .set({ changesAfterSending: "held-or-waiting" })
+            .where(eq(kitchenStations.id, venue.stationId)),
+        );
+      }
+    });
+
+    it("refuses a served dish even with the kitchen's agreement", async () => {
+      const bill = await order([{ name: "Burger" }]);
+      await inTx(venue, async (tx) => {
+        const [party] = await tx.select().from(parties).where(eq(parties.id, bill.partyId));
+        await markServed(
+          tx,
+          venue.cfg,
+          bill.partyId,
+          [{ lineId: bill.dishes[0]!.id, quantity: "1" }],
+          {
+            expectedPartyRevision: party!.revision,
+            submissionId: randomUUID(),
+            operatorId: venue.staffId,
+          },
+        );
+      });
+      await expectRefused(
+        bill,
+        { ...(await askFor(bill, bill.dishes)), kitchenAgreed: true },
+        "ticket.already_served",
+      );
+    });
+  });
+
+  describe("dishes New order cannot hold", () => {
+    it("refuses a discounted dish", async () => {
+      const bill = await order([{ name: "Burger" }]);
+      await inTx(venue, (tx) =>
+        tx
+          .update(workingOrderLines)
+          .set({ listUnitPriceGross: 1500 })
+          .where(eq(workingOrderLines.id, bill.dishes[0]!.id)),
+      );
+      await expectRefused(bill, await askFor(bill, bill.dishes), "line_recall.discounted");
+    });
+
+    it("refuses a partly cancelled dish", async () => {
+      const grouped = await billWith(venue, [{ name: "Burger", quantity: "2" }], {
+        shape: "grouped",
+      });
+      const dish = (await dishesOf(grouped.billId))[0]!;
+      await inTx(venue, (tx) =>
+        tx.insert(lineServiceCancellations).values({
+          lineId: dish.id,
+          quantity: 1000,
+          wasStarted: true,
+          actorId: venue.staffId,
+          cancelledAt: new Date().toISOString(),
+        } as typeof lineServiceCancellations.$inferInsert),
+      );
+      await expectRefused(grouped, await askFor(grouped, [dish]), "line_recall.cancelled_part");
+    });
+  });
+
+  it("writes nothing when the draft save refuses after the removal (one transaction)", async () => {
+    const bill = await order([{ name: "Burger" }]);
+    const dish = bill.dishes[0]!;
+    const gone = (await inTx(venue, (tx) => createCourse(tx, { name: `Gone ${randomUUID()}` }))).id;
+    await inTx(venue, async (tx) => {
+      await tx
+        .update(workingOrderLines)
+        .set({ courseId: gone })
+        .where(eq(workingOrderLines.id, dish.id));
+      await tx.update(kitchenCourses).set({ active: false }).where(eq(kitchenCourses.id, gone));
+    });
+    await expectRefused(bill, await askFor(bill, bill.dishes), "course.not_found");
+    expect(await dishesOf(bill.billId)).toHaveLength(1);
+  });
+});

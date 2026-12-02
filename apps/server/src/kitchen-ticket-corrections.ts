@@ -382,12 +382,13 @@ async function withoutMadeHere<T extends { workingOrderLineId: string }>(
  * A void must call this before deleting the line: the delete cascades its ticket item away, and both
  * the notice and the slip re-read the line from `working_order_lines`.
  */
+export type CorrectionSlipKind = "VOID" | "RECALLED";
 export async function enqueueCorrectionSlips(
   tx: Transaction,
   cfg: TradingContext,
   orderId: string,
   items: CorrectionItem[],
-  kind: "VOID" | "RECALLED",
+  kind: CorrectionSlipKind,
   stationGrouping = false,
 ): Promise<void> {
   items = await withoutMadeHere(tx, items);

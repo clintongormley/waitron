@@ -33,6 +33,7 @@ import {
   enqueueCorrectionSlips,
   type CancelledExtra,
   type CorrectionItem,
+  type CorrectionSlipKind,
   enqueueExtraCancelled,
 } from "./kitchen-ticket-corrections.js";
 import { isStarted } from "./kitchen-ticket-state.js";
@@ -117,7 +118,9 @@ export async function removeFromLine(
   operatorId: string | undefined,
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
+  slipKind: CorrectionSlipKind = "VOID",
 ): Promise<number> {
+  const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
   const wasStarted = preparationStarted || isStarted(target.state);
   const extra =
     target.parentLineId === null ? null : await readCancelledExtra(tx, target.id, cfg.locale);
@@ -160,7 +163,7 @@ export async function removeFromLine(
       })),
   );
   // Before the delete or the reduction: the notice and the slip re-read the line.
-  await enqueueCorrectionSlips(tx, cfg, tabId, voided, "VOID");
+  await enqueueCorrectionSlips(tx, cfg, tabId, voided, slipKind);
   const holdPaper = await holdPaperFor(tx, target.groupId === null ? [] : [target.groupId]);
   const own = work.find((item) => item.workingOrderLineId === target.id);
   await correctHoldTickets(
@@ -184,7 +187,7 @@ export async function removeFromLine(
         tabId,
         [target.id],
         operatorId ?? null,
-        new Map([[target.id, { voidedQuantity: target.quantity }]]),
+        new Map([[target.id, { voidedQuantity: target.quantity, ...recalled }]]),
       );
     // Takes the line's child modifier lines in the same statement: the parent alone would be
     // refused by the self-referencing foreign key.
@@ -215,7 +218,9 @@ export async function removeFromLine(
       tabId,
       [target.id],
       operatorId ?? null,
-      new Map([[target.id, { voidedQuantity: removed, quantityBeforeVoid: target.quantity }]]),
+      new Map([
+        [target.id, { voidedQuantity: removed, quantityBeforeVoid: target.quantity, ...recalled }],
+      ]),
     );
   await reduceLine(tx, target, removed, keptExtrasOf(children, target.quantity));
   const regrouped = await regroupAfterRemoval(tx, tabId);
@@ -246,6 +251,7 @@ export async function removePortions(
   operatorId: string | undefined,
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
+  slipKind: CorrectionSlipKind = "VOID",
 ): Promise<number> {
   const ids = targets.map(({ id }) => id);
   const work = await dishKitchenItems(tx, ids);
@@ -272,7 +278,7 @@ export async function removePortions(
       })),
   ]);
   // Before the delete: the notice and the slip re-read the lines.
-  await enqueueCorrectionSlips(tx, cfg, tabId, voided, "VOID");
+  await enqueueCorrectionSlips(tx, cfg, tabId, voided, slipKind);
   const groupIds = [...new Set(targets.flatMap(({ groupId }) => groupId ?? []))];
   const holdPaper = await holdPaperFor(tx, groupIds);
   const held = targets.flatMap((target) =>
@@ -293,7 +299,12 @@ export async function removePortions(
     tabId,
     ids,
     operatorId ?? null,
-    new Map(targets.map(({ id, quantity }) => [id, { voidedQuantity: quantity }])),
+    new Map(
+      targets.map(({ id, quantity }) => [
+        id,
+        { voidedQuantity: quantity, ...(slipKind === "RECALLED" ? { recalled: true } : {}) },
+      ]),
+    ),
   );
   await tx
     .delete(workingOrderLines)
