@@ -42,6 +42,7 @@ import {
   setProfileServiceAccess,
 } from "@waitron/venue-service";
 import { DEVICE_COOKIE } from "./device-session.js";
+import { describeDepartmentOf, filedDescriptions } from "./testing/department-description.js";
 import { createTable } from "./testing/live-table.js";
 import { openPartyTab } from "./testing/serve-line.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
@@ -199,26 +200,6 @@ function jobsFor(...saleIds: string[]) {
           )}) order by rowid`,
     )
     .map((job) => ({ saleId: job.saleId, printerId: job.printerId }));
-}
-
-/** The description of each invoice record filed for `saleId`. */
-const filedDescriptions = (saleId: string) =>
-  filedInvoicesOf(venue.db, saleId, venue.clock.now().instant).map((record) => record.description);
-
-/** Sets the operation description of `saleId`'s receipt department until the test ends. */
-function describeDepartmentOf(saleId: string, text: string): void {
-  const department = sql`(select receipt_department_id from sales where id = ${saleId})`;
-  const [{ was }] = venue.db.all<{ was: string | null }>(
-    sql`select operation_description as was from departments where id = ${department}`,
-  ) as [{ was: string | null }];
-  venue.db.run(
-    sql`update departments set operation_description = ${text} where id = ${department}`,
-  );
-  onTestFinished(() => {
-    venue.db.run(
-      sql`update departments set operation_description = ${was} where id = ${department}`,
-    );
-  });
 }
 
 const receiptPrinterId = () =>
@@ -608,42 +589,42 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
 
   it("files the credit and the full invoice with the description the receipt was filed with, not the department's current one", async () => {
     const { saleId } = await receipt();
-    const [filed] = filedDescriptions(saleId);
+    const [filed] = filedDescriptions(venue, saleId);
     expect(filed).toBeTruthy();
-    describeDepartmentOf(saleId, "Changed wording");
+    describeDepartmentOf(venue, saleId, "Changed wording");
 
     const answer = await write(saleId, request());
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
-    expect(filedDescriptions(creditSaleId!)).toEqual([filed]);
-    expect(filedDescriptions(invoiceSaleId!)).toEqual([filed]);
+    expect(filedDescriptions(venue, creditSaleId!)).toEqual([filed]);
+    expect(filedDescriptions(venue, invoiceSaleId!)).toEqual([filed]);
   });
 
   it("files a receipt whose department has since lost its description, without reading the department", async () => {
     const { saleId } = await receipt();
-    const [filed] = filedDescriptions(saleId);
+    const [filed] = filedDescriptions(venue, saleId);
     expect(filed).toBeTruthy();
     expect(venue.cfg.operationDescriptionDefault).toBeUndefined();
-    describeDepartmentOf(saleId, "");
+    describeDepartmentOf(venue, saleId, "");
 
     const answer = await write(saleId, request());
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
-    expect(filedDescriptions(creditSaleId!)).toEqual([filed]);
-    expect(filedDescriptions(invoiceSaleId!)).toEqual([filed]);
+    expect(filedDescriptions(venue, creditSaleId!)).toEqual([filed]);
+    expect(filedDescriptions(venue, invoiceSaleId!)).toEqual([filed]);
   });
 
   it("reads the department's current description where the seat answers none", async () => {
     const { saleId } = await receipt();
     const none = vi.spyOn(venue.backend, "filedOperationDescription").mockResolvedValue(undefined);
     onTestFinished(() => none.mockRestore());
-    describeDepartmentOf(saleId, "Changed wording");
+    describeDepartmentOf(venue, saleId, "Changed wording");
 
     const answer = await write(saleId, request());
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
-    expect(filedDescriptions(creditSaleId!)).toEqual(["Changed wording"]);
-    expect(filedDescriptions(invoiceSaleId!)).toEqual(["Changed wording"]);
+    expect(filedDescriptions(venue, creditSaleId!)).toEqual(["Changed wording"]);
+    expect(filedDescriptions(venue, invoiceSaleId!)).toEqual(["Changed wording"]);
   });
 
   it("files the credit and the full invoice with the description the receipt's replacement was filed with", async () => {
@@ -672,15 +653,15 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
         record.description,
       ]),
     ).toEqual([["R5", "Replacement wording"]]);
-    expect(filedDescriptions(saleId)).not.toContain("Replacement wording");
-    expect(filedDescriptions(saleId)).not.toContain("Changed wording");
-    describeDepartmentOf(saleId, "Changed wording");
+    expect(filedDescriptions(venue, saleId)).not.toContain("Replacement wording");
+    expect(filedDescriptions(venue, saleId)).not.toContain("Changed wording");
+    describeDepartmentOf(venue, saleId, "Changed wording");
 
     const answer = await write(saleId, request());
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
-    expect(filedDescriptions(creditSaleId!)).toEqual(["Replacement wording"]);
-    expect(filedDescriptions(invoiceSaleId!)).toEqual(["Replacement wording"]);
+    expect(filedDescriptions(venue, creditSaleId!)).toEqual(["Replacement wording"]);
+    expect(filedDescriptions(venue, invoiceSaleId!)).toEqual(["Replacement wording"]);
   });
 
   it("files the credit and the full invoice of a payment on account with the advance's own description, not the department's", async () => {
@@ -701,14 +682,14 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
       "{table}",
       tableLabel,
     );
-    expect(filedDescriptions(advance!.advanceSaleId)).toEqual([advanceWords]);
-    describeDepartmentOf(advance!.advanceSaleId, "Changed wording");
+    expect(filedDescriptions(venue, advance!.advanceSaleId)).toEqual([advanceWords]);
+    describeDepartmentOf(venue, advance!.advanceSaleId, "Changed wording");
 
     const answer = await write(advance!.advanceSaleId, request());
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
-    expect(filedDescriptions(creditSaleId!)).toEqual([advanceWords]);
-    expect(filedDescriptions(invoiceSaleId!)).toEqual([advanceWords]);
+    expect(filedDescriptions(venue, creditSaleId!)).toEqual([advanceWords]);
+    expect(filedDescriptions(venue, invoiceSaleId!)).toEqual([advanceWords]);
   });
 
   it("refuses an A4 printer the till's profile does not list, writing nothing", async () => {
