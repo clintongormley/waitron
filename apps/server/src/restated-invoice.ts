@@ -6,6 +6,7 @@ import {
   basisPointsToDecimal,
   centsToDecimal,
   decimal,
+  decimalToBasisPoints,
   decimalToCents,
   type Decimal,
 } from "@waitron/shared";
@@ -22,8 +23,8 @@ export interface RestatedInvoice {
    * prints with the set menu. `baseTaken` is the base the versions' rows naming it took off, so
    * its filed base after them is its own less this. */
   rows: { line: StoredLine; discount: Decimal; setMenuPartTaken: Decimal; baseTaken: Decimal }[];
-  /** By rate, what the versions gave back naming no line, and its base and VAT as their rows filed
-   * them. */
+  /** By rate, what the versions gave back naming no line: what each filed at that rate, base and
+   * VAT, less what its rows naming a line took there. */
   reductions: { rate: Decimal; gross: Decimal; base: Decimal; tax: Decimal }[];
   total: Decimal;
   vatBreakdown: VatBreakdownLine[];
@@ -101,12 +102,25 @@ export async function readRestatedInvoice(
   for (const corrective of counted) {
     const own = countedLines.filter((row) => row.saleId === corrective.id);
     const grosses = receiptGrosses(own, corrective.vatBreakdown);
+    // What a version gave back naming no line, at a rate, is what it filed at that rate less what
+    // its rows naming a line took: a rate's VAT is filed rounded once, not row by row.
+    const reduce = (rate: number, gross: number, base: number) => {
+      const was = reduced.get(rate) ?? { gross: 0, base: 0 };
+      reduced.set(rate, { gross: was.gross + gross, base: was.base + base });
+    };
+    for (const band of corrective.vatBreakdown) {
+      const base = decimalToCents(decimal(band.base));
+      reduce(
+        decimalToBasisPoints(decimal(band.rate)),
+        -base - decimalToCents(decimal(band.tax)),
+        -base,
+      );
+    }
     for (const row of own) {
       const gross = decimalToCents(grosses.get(row.id)!);
-      if (row.correctsLineId === null) {
-        const was = reduced.get(row.vatRate) ?? { gross: 0, base: 0 };
-        reduced.set(row.vatRate, { gross: was.gross - gross, base: was.base - row.lineTotal });
-      } else if (grossOf.has(row.correctsLineId)) {
+      if (row.correctsLineId === null) continue;
+      reduce(row.vatRate, gross, row.lineTotal);
+      if (grossOf.has(row.correctsLineId)) {
         // A give-back on a divided set menu's dish takes the share first and stores what it took.
         const part = -(row.setMenuPart ?? 0);
         const was = taken.get(row.correctsLineId) ?? { sold: 0, part: 0, base: 0 };

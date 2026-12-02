@@ -16,6 +16,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
+  compareDecimal,
   decimal,
   negateDecimal,
   subtractDecimal,
@@ -197,7 +198,7 @@ async function goodwill(saleId: SaleId, total: string, lines: RecordSaleLine[]):
 }
 
 /**
- * A restatement of `invoice` stored directly, as no flow would file it: 3.00 back, claiming 6.00,
+ * A restatement of `invoice` stored directly, as no flow would file it: 3.00 back, claiming 5.00,
  * with `lines` (copies of other sales' lines) as its own.
  */
 async function storedRestatement(
@@ -226,8 +227,8 @@ async function storedRestatement(
         correctsSaleId: invoice,
         correctionReason: "article_80",
         restatesSaleId: invoice,
-        restatedTotal: 600,
-        restatedVatBreakdown: [{ rate: "10.00", base: "5.45", tax: "0.55" }],
+        restatedTotal: 500,
+        restatedVatBreakdown: [{ rate: "10.00", base: "4.55", tax: "0.45" }],
       })
       .returning({ id: sales.id });
     if (lines.length > 0) {
@@ -651,7 +652,7 @@ describe("readRestatedInvoice", () => {
 
   it("refuses sale.correction_history_unusable when the stored history does not come to the version's restated total", async () => {
     const invoice = await issue(BEER_AND_CHIPS, "9.00");
-    // A restatement claiming 6.00 with no line taking anything off the 9.00 invoice.
+    // A restatement filing 3.00 back off the 9.00 invoice, claiming it comes to 5.00.
     const broken = await storedRestatement(invoice);
     await expect(read(broken)).rejects.toMatchObject({
       code: "sale.correction_history_unusable",
@@ -699,6 +700,26 @@ async function receipt(saleId: SaleId) {
     total: result.total,
     vatBreakdown: result.vatBreakdown,
   };
+}
+
+/** By rate, in the split's order, the full invoice's rows' base and VAT less its reductions'. */
+function rowsLessReductions(result: TillSaleResult) {
+  return result.vatBreakdown.map(({ rate }) => {
+    const same = (other: string) => compareDecimal(decimal(other), decimal(rate)) === 0;
+    const rows = result.lines.filter((row) => same(row.net!.rate));
+    const off = (result.reductions ?? []).filter((reduction) => same(reduction.rate));
+    return {
+      rate,
+      base: subtractDecimal(
+        sumDecimals(rows.map((row) => decimal(row.net!.base))),
+        sumDecimals(off.map((reduction) => decimal(reduction.base))),
+      ),
+      tax: subtractDecimal(
+        sumDecimals(rows.map((row) => decimal(row.net!.tax!))),
+        sumDecimals(off.map((reduction) => decimal(reduction.tax))),
+      ),
+    };
+  });
 }
 
 /** The rows a full invoice's table prints before VAT, as `receiptFigures` lays them out. */
@@ -989,11 +1010,38 @@ describe("readTransactionReceipt of a restatement", () => {
       { rate: "10.00", gross: "1.00", base: "0.91", tax: "0.09" },
     ]);
     expect(result.vatBreakdown).toEqual([{ rate: "10.00", base: "6.36", tax: "0.64" }]);
-    const rowsBase = sumDecimals(result.lines.map((row) => decimal(row.net!.base)));
-    const rowsTax = sumDecimals(result.lines.map((row) => decimal(row.net!.tax!)));
-    const reduction = result.reductions![0]!;
-    expect(subtractDecimal(rowsBase, decimal(reduction.base))).toBe("6.36");
-    expect(subtractDecimal(rowsTax, decimal(reduction.tax))).toBe("0.64");
+    expect(rowsLessReductions(result)).toEqual(result.vatBreakdown);
+  });
+
+  it("on a full invoice, states goodwill filed over several rows at its rate's filed base and VAT, so the rows less the reductions come to the split at each rate", async () => {
+    const invoice = await issue(
+      [
+        line(1, "Meal", "1", "9.09", "10.00", "9.09", "10.00"),
+        line(2, "Drink", "1", "3.00", "21.00", "3.00", "3.63"),
+      ],
+      "13.63",
+      true,
+    );
+    // Each row's own rounding differs from its rate's, which the split rounds once: 0.01 VAT at
+    // 10% and 0.07 at 21%, where the rows' own come to 0.02 and 0.06.
+    const restated = await goodwill(invoice, "-0.52", [
+      line(1, "Goodwill", "-1", "0.05", "10.00", "-0.05", "-0.06"),
+      line(2, "Goodwill", "-1", "0.05", "10.00", "-0.05", "-0.06"),
+      line(3, "Goodwill", "-1", "0.17", "21.00", "-0.17", "-0.20"),
+      line(4, "Goodwill", "-1", "0.17", "21.00", "-0.17", "-0.20"),
+    ]);
+    const result = await withTransaction(v.db, (tx) =>
+      readTransactionReceipt(v.backend, tx, v.cfg, restated),
+    );
+    expect(result.reductions).toEqual([
+      { rate: "10.00", gross: "0.11", base: "0.10", tax: "0.01" },
+      { rate: "21.00", gross: "0.41", base: "0.34", tax: "0.07" },
+    ]);
+    expect(result.vatBreakdown).toEqual([
+      { rate: "10.00", base: "8.99", tax: "0.90" },
+      { rate: "21.00", base: "2.66", tax: "0.56" },
+    ]);
+    expect(rowsLessReductions(result)).toEqual(result.vatBreakdown);
   });
 
   it("on a full invoice, prints a set menu's dish given back in full, its share included, as a full discount off its filed figures", async () => {
