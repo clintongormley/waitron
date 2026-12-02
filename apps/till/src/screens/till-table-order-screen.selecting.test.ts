@@ -291,11 +291,20 @@ it.each([390, 1280])(
     const headerHeight = () => courseHeading.parentElement!.getBoundingClientRect().height;
     const height = headerHeight();
     const grip = () => el.shadowRoot!.querySelector('[data-draft-course-grip="fire"]');
-    expect.soft(grip()).not.toBeNull();
+    const gripVisible = () => grip()?.checkVisibility({ visibilityProperty: true }) ?? false;
+    const titleFromHeader = () =>
+      title.getBoundingClientRect().left -
+      courseHeading.parentElement!.getBoundingClientRect().left;
+    const before = titleFromHeader();
+    const selectedInset = ["--wt-tap-min", "--wt-space-4", "--wt-space-1"].reduce(
+      (total, token) => total + parseFloat(getComputedStyle(courseHeading).getPropertyValue(token)),
+      0,
+    );
+    expect.soft(gripVisible()).toBe(true);
     expect.soft(titleInset()).toBe(restingInset);
 
     await holdRow(el, 0);
-    expect.soft(getComputedStyle(grip()!).visibility).toBe("hidden");
+    expect.soft(gripVisible()).toBe(false);
     const courseInput = courseBox(el, "fire")!;
     const courseMark =
       courseInput.closest("label")!.querySelector(".draft-select-box") ?? courseInput;
@@ -304,12 +313,12 @@ it.each([390, 1280])(
     expect
       .soft(courseMark.getBoundingClientRect().left)
       .toBe(dishMark.getBoundingClientRect().left);
-    expect.soft(titleInset()).toBeGreaterThan(restingInset);
+    expect.soft(titleFromHeader()).toBe(selectedInset);
 
     await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
     await el.updateComplete;
-    expect(getComputedStyle(grip()!).visibility).toBe("visible");
-    expect(titleInset()).toBe(restingInset);
+    expect(gripVisible()).toBe(true);
+    expect(titleFromHeader()).toBe(before);
   },
 );
 
