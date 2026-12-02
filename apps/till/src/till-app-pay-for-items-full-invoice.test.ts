@@ -27,6 +27,7 @@ import {
   payInvoiceLine,
   useFullInvoice,
 } from "../test/invoice-choice-requests-app.js";
+import { takeCash } from "../test/cash-pay.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { fill as fillIn, setLocale, t } from "./i18n/t.js";
@@ -183,19 +184,13 @@ const lineText = (el: TillApp) =>
     .innerText.replace(/\s+/g, " ")
     .trim();
 
-async function payCash(el: TillApp) {
-  await type(el, "tendered", "50");
-  await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
-}
-
 describe("till-app: Pay for items on a printed full invoice", () => {
   it("shows the invoice's customer and, by default, sends no invoice with the preview or the payment", async () => {
     const { el, api } = await payForTarta();
     await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeTruthy());
     expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
     expect(inDialog(el, "[data-pay-items-receipt]")).toBeNull();
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![1]).not.toHaveProperty("invoice");
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).not.toHaveProperty("invoice");
   });
@@ -219,7 +214,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(lineText(el)).toMatch(/^Full invoice · Example Guest/));
 
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     const invoice = {
       invoiceType: "F1",
       recipient: expect.objectContaining({ taxId: "12345678Z", legalName: "Example Guest" }),
@@ -238,7 +233,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     expect(
       payInvoiceLine(el)!.shadowRoot!.querySelector("[data-full-invoice-instead]"),
     ).not.toBeNull();
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![1]).toMatchObject({
       invoice: { invoiceType: "F2" },
     });
@@ -264,7 +259,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     await flush(el);
     expect(invoiceScreen(el)).toBeNull();
     await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeNull());
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
       invoice: { invoiceType: "F2" },
     });
@@ -295,7 +290,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     await useFullInvoice(el, form);
     await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
     await vi.waitFor(() => expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/));
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).not.toHaveProperty("invoice");
   });
 
@@ -324,7 +319,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     await flush(el);
     await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
     expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).not.toHaveProperty("invoice");
   });
 
@@ -333,13 +328,13 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeTruthy());
     payInvoiceLine(el)!.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!.click();
     await flush(el);
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
       invoice: { invoiceType: "F2" },
     });
 
     await pressPayDish(el, 3);
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![1]).not.toHaveProperty("invoice");
     expect(vi.mocked(api.payForItems).mock.calls[1]![1]).not.toHaveProperty("invoice");
   });
@@ -457,7 +452,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     );
     await pressChange(el);
     expect(vi.mocked(api.getInvoiceDeliveryOptions).mock.calls.at(-1)![0]).toBe("wo-4");
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     await flush(el, 6);
     expect(tableOrder(el).orderId).toBe("wo-5");
     held.release();
@@ -471,7 +466,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       getInvoiceDeliveryOptions: held.getInvoiceDeliveryOptions,
     });
     await pressChange(el);
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     await flush(el, 6);
     expect(api.payForItems).toHaveBeenCalledOnce();
     expect(tableOrder(el).orderId).toBe("wo-4");
@@ -492,7 +487,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     held.release();
     await flush(el, 6);
     expect(invoiceScreen(el)).toBeNull();
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
       invoice: { invoiceType: "F2" },
     });
@@ -520,7 +515,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     await fill(form, { email: "guest@example.org" });
     await useFullInvoice(el, form);
     await vi.waitFor(() => expect(invoiceScreen(el)).toBeNull());
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
       invoice: {
         invoiceType: "F1",
@@ -531,9 +526,9 @@ describe("till-app: Pay for items on a printed full invoice", () => {
   });
 
   it.each(["en", "es"] as const)(
-    "the Items review, Cash and its confirmation say in %s that a corrective invoice cancels the printed full invoice",
+    "the Items review and the Cash screen say in %s, before the payment is taken, that a corrective invoice cancels the printed full invoice",
     async (locale) => {
-      const { el } = await payForTarta();
+      const { el, api } = await payForTarta();
       await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeTruthy());
       setLocale(locale);
       await flush(el);
@@ -548,9 +543,8 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(warning);
       await choosePayMethod(el, "cash");
       await type(el, "tendered", "50");
-      expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(warning);
-      await press(el, "[data-pay-continue]");
-      expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(warning);
+      expect(text(inDialog(el, "[data-cash-pay] [data-pay-own-bill]"))).toBe(warning);
+      expect(api.payForItems).not.toHaveBeenCalled();
     },
   );
 
@@ -571,7 +565,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
     payInvoiceLine(el)!.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!.click();
     await flush(el);
     await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeNull());
-    await payCash(el);
+    await takeCash(el, { tendered: "50" });
     expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
       invoice: { invoiceType: "F2" },
     });
