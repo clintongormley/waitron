@@ -91,6 +91,12 @@ async function openStationSheet(el: TillApp) {
 
 afterEach(() => page.viewport(1280, 900));
 
+function deepActive(): Element | null {
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) active = active.shadowRoot.activeElement;
+  return active;
+}
+
 const box = (sheet: Element) => {
   const { left, right, width } = sheet.getBoundingClientRect();
   return { left, right, width };
@@ -199,6 +205,31 @@ describe("a table's sent dish moves station in a step sheet", () => {
     await flush(el);
     expect(stationSheet(el)).toBeNull();
     expect(moveDishStation).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["Escape", 390],
+    ["Escape", 1280],
+    ["a tap on the dimmed page", 390],
+    ["a tap on the dimmed page", 1280],
+  ] as const)("gives focus back to the dish's ⋮ after %s at %i wide", async (how, width) => {
+    await page.viewport(width, 800);
+    const { el } = await tableWithSentWine({}, width);
+    const step = await openStationSheet(el);
+    const bar = stationRow(el, "bar").shadowRoot!.querySelector("button")!;
+    bar.focus();
+    expect(deepActive()).toBe(bar);
+    const trigger = panelOf(el)
+      .shadowRoot!.querySelector("li[data-open] [data-sent-more]")!
+      .shadowRoot!.querySelector("button")!;
+    if (how === "Escape") await userEvent.keyboard("{Escape}");
+    else
+      await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>("[part='layer']")!, {
+        position: { x: 4, y: 4 },
+      });
+    await flush(el);
+    expect(stationSheet(el)).toBeNull();
+    expect(deepActive()).toBe(trigger);
   });
 
   it.each(["light", "dark"] as const)("is accessible in the %s theme", async (theme) => {

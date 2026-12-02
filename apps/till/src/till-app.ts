@@ -24109,8 +24109,11 @@ export class TillApp extends LitElement {
           this.movingStation = null;
           sentOrders()?.openMore(open.lineId)?.show();
         },
+        // Taken off the page rather than closed, the step cannot give focus back itself.
         dismiss: () => {
-          if (this.movingStation === open) this.movingStation = null;
+          if (this.movingStation !== open) return;
+          this.movingStation = null;
+          sentOrders()?.openMore(open.lineId)?.focus();
         },
         insets: this.renderRoot.querySelector("till-table-order-screen")?.orderSheetInsets ?? {
           start: 0,
