@@ -25,6 +25,7 @@ export function refundPanel(
   busy: boolean,
   back: () => void,
   onKeyDown: (event: KeyboardEvent) => void,
+  wrapBack: boolean,
 ) {
   return html`<wt-full-screen-panel .bodyLabel=${heading} @keydown=${onKeyDown}>
     <wt-top-bar
@@ -32,6 +33,7 @@ export function refundPanel(
       .heading=${heading}
       .subtitle=${subtitle}
       wrap-heading
+      ?data-wrap-back=${wrapBack}
       .backLabel=${backLabel}
       .backDisabled=${busy}
       @wt-back=${(event: Event) => {

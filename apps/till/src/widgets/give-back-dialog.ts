@@ -961,6 +961,7 @@ export class TillGiveBackDialog extends LitElement {
               event,
               this.shadowRoot!.querySelector<HTMLElement>("[data-next], [data-submit]"),
             ),
+          this.choosingWay,
         )} </wt-dialog
       >${
         this.approvers === null

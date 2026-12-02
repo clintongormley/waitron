@@ -59,7 +59,8 @@ export const giveBackDialogStyles = css`
   ${giveBackStyles}
   ${cashPayoutStyles}
 
-  wt-top-bar::part(back-label) {
+  wt-top-bar[data-wrap-back]::part(back-label) {
+    overflow-wrap: anywhere;
     text-wrap: wrap;
   }
 

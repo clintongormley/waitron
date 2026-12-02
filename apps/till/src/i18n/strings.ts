@@ -2823,7 +2823,7 @@ export const en = {
   "refund_payout.pin": "Enter a PIN with Refund payments permission",
   "refund_payout.amount": "{amount} will be refunded in cash.",
   "refund_payout.drawer":
-    "The cash drawer opens. The day's report shows it as a cash refund for a card payment.",
+    "The cash drawer opens. The day's totals count it as a cash refund for a card payment.",
   "refund_payout.given": "Refunded in cash: {amount}",
   "bill_refund.done_cash": "Refunded: {amount}. Hand it over in cash.",
   "bill_refund.done_card": "Refunded: {amount} to the card.",
@@ -5886,7 +5886,7 @@ export const es: Record<StringKey, string> = {
   "refund_payout.pin": "Introduce un PIN con permiso para devolver pagos",
   "refund_payout.amount": "Se devuelven {amount} en efectivo.",
   "refund_payout.drawer":
-    "Se abre el cajón. El informe del día lo muestra como efectivo devuelto por un pago con tarjeta.",
+    "Se abre el cajón. Los totales del día lo cuentan como efectivo devuelto por un pago con tarjeta.",
   "refund_payout.given": "Devuelto en efectivo: {amount}",
   "bill_refund.done_cash": "Devuelto: {amount}. Entrégalo en efectivo.",
   "bill_refund.done_card": "Devuelto: {amount} a la tarjeta.",

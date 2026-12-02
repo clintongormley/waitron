@@ -5,6 +5,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 export const cashPayoutStyles = css`
   [data-cash-payout-note] {
     background: var(--wt-color-notice-info-tint);
+    color: var(--wt-color-notice-text);
     padding: var(--wt-space-3);
     border-radius: var(--wt-radius-md);
   }

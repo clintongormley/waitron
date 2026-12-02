@@ -133,7 +133,7 @@ it("shows the amount going back in cash and asks for a refund PIN even within th
   await el.updateComplete;
   const note = root(el).querySelector("[data-cash-payout-note]")!;
   expect(text(note)).toContain(
-    "€10.00 will be refunded in cash. The cash drawer opens. The day's report shows it as a cash refund for a card payment.",
+    "€10.00 will be refunded in cash. The cash drawer opens. The day's totals count it as a cash refund for a card payment.",
   );
   expect(getComputedStyle(note).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   expect(text(root(el).querySelector("[data-refund-next]"))).toBe(
