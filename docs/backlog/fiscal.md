@@ -1451,8 +1451,8 @@ _2026-12-01 (A1407): AEAT's test service accepted an R4 "S" replacing a refused 
 and R5 "S" are the right documents._
 _2026-12-01 (A1770): the owner chose to deliver the R4 "S" like the full invoice it replaces
 ("Email it like a full invoice"); since A1770 PR 1 the till offers it on the office printer and
-by email, and since PR 2 Put this right emails it by itself when the refused invoice went by
-email._
+by email, and since PR 2 **Send the replacement** (under the case's **Fix** heading) emails it by
+itself when the refused invoice went by email._
 
 ### A1425 part 1: after a takeover (owner, 2026-11-08)
 
