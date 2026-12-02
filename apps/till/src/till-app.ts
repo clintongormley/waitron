@@ -251,6 +251,7 @@ import {
   limited,
   pause,
   resendUnanswered,
+  settledWithin,
   type AnsweredAllergy,
   type DraftFollowUp,
   type DraftReadBounds,
@@ -815,12 +816,6 @@ const PENDING_REREAD_MS = 5_000;
  * which would refuse the request if it arrived first. */
 export const OWED_RECEIPT_WAIT_MS = 3_000;
 export const SIGN_OUT_ANSWER_WAIT_MS = 3_000;
-
-async function settledWithin(work: Promise<unknown>, ms: number): Promise<void> {
-  const limit = limited(ms);
-  await Promise.race([work, pause(limit.signal)]);
-  limit.done();
-}
 
 registerIcons({
   ...NUTRITION_ICONS,
