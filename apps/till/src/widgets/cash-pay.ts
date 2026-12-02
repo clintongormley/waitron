@@ -190,6 +190,15 @@ export const cashPayStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  /* In the cash column, as the short-cash message is; an empty set takes no room. */
+  .cash-notices > * {
+    margin: 0 var(--wt-space-3) var(--wt-space-2);
+  }
+
+  .cash-notices > :is(.own-bill, .credited, .muted) {
+    font-size: var(--wt-font-size-sm);
+  }
+
   .cash-pay-footer {
     background: var(--wt-color-surface);
   }
@@ -227,6 +236,12 @@ export const cashPayStyles = css`
 
     .cash-tiles {
       grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding-block: var(--wt-space-1);
+    }
+
+    /* With a typed amount and a message above the foot, the change still ends above the foot. */
+    .cash-change {
+      padding-block: var(--wt-space-2);
     }
 
     .cash-pay-figures wt-amount-block {
@@ -356,7 +371,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
               : html`<strong>${money(screen.change)}</strong>`
           }
         </div>
-        ${screen.notices}
+        <div class="cash-notices">${screen.notices}</div>
       </div>
       <till-numeric-pad
         ascending

@@ -4,7 +4,6 @@ import { LitElement, html, nothing } from "lit";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { codeMessage } from "../i18n/codes.js";
 import "./bill-pay-dialog.js";
 import { cashPay, cashPayStyles } from "./cash-pay.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -285,6 +284,31 @@ it("keeps the change whole above the foot on a phone on its side", async () => {
   expect(find(el, "[data-cash-typed]")).not.toBeNull();
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("19.48")}`);
   expect(changeAboveFoot()).toBe(true);
+});
+
+it("keeps the change whole above the foot on a phone on its side while it says the bill changed under a typed amount", async () => {
+  await page.viewport(844, 390);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount({ tipsEnabled: false });
+  const seen = reads(el);
+  await openCash(el, seen);
+  await pressKeys(el, ["9", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
+
+  const changed = cashFigure("85.00", "5.00");
+  el.checkedQuote = { ...el.checkedQuote!, preview: changed, cash: changed };
+  el.refusal = { code: "bill.allocation_changed" };
+  await el.updateComplete;
+
+  expect(find(el, "[data-cash-typed]")).not.toBeNull();
+  expect(
+    find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error,
+  ).not.toBe("");
+  const footTop = find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+  expect(find(el, "[data-cash-change]")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    footTop,
+  );
 });
 
 it("shows the new amount to pay when the bill grew under the chosen cash", async () => {
@@ -753,8 +777,9 @@ it("shows the box's new figures on the Cash screen when the bill changed, and ta
   expect(find(el, "[data-cash-pay]")).not.toBeNull();
   expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("85.00"));
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("5.00")}`);
+  // There is no confirmation to give again: the next step is the foot.
   expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
-    codeMessage("bill.allocation_changed"),
+    "The bill changed. Check the new amounts",
   );
   expect(text(foot(el))).toBe(`Took ${money("90.00")} · give ${money("5.00")}`);
   foot(el).click();

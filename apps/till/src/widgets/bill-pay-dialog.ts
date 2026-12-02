@@ -929,17 +929,19 @@ export class TillBillPayDialog extends LitElement {
   }
 
   /** The one message above the action: the generic one while a field is marked, then a refusal
-   * that names no field, in its own words. */
-  #bottomMessage(fieldErrors: ReadonlyMap<Field, string>): string {
+   * that names no field, in its own words, or on the Cash screen (`onCash`) in that screen's. */
+  #bottomMessage(fieldErrors: ReadonlyMap<Field, string>, onCash = false): string {
     const refusal = this.#shownRefusal;
     return bottomMessage(
       this.#feedback.message({}, new Set(fieldErrors.keys()), t("form.fix_fields")),
       this.#feedback.message(
         {
           refusal:
-            refusal !== null && this.#refusalField() === null
-              ? refusalText(refusal, { checkTime: this.checkTimeOffered, billPayment: true })
-              : undefined,
+            refusal === null || this.#refusalField() !== null
+              ? undefined
+              : onCash && refusal.code === "bill.allocation_changed"
+                ? t("bill_pay.cash_bill_changed")
+                : refusalText(refusal, { checkTime: this.checkTimeOffered, billPayment: true }),
         },
         new Set(),
         t("form.fix_fields"),
@@ -1519,7 +1521,7 @@ export class TillBillPayDialog extends LitElement {
       typed: this.cashTyped,
       change: quote?.preview?.change ?? null,
       error,
-      bottom: this.#bottomMessage(short ? new Map([...errors, ["tendered", error]]) : errors),
+      bottom: this.#bottomMessage(short ? new Map([...errors, ["tendered", error]]) : errors, true),
       recovery: recoveryLink(this.#shownRefusal),
       notices: this.#notices(
         html`${this.#heldNotices()}

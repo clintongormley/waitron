@@ -2672,7 +2672,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
 
     await expect
       .poll(() => inDialog(el, "[data-cash-pay] wt-form-actions")?.error)
-      .toBe(codeMessage("bill.allocation_changed"));
+      .toBe(t("bill_pay.cash_bill_changed"));
     expect(previewBillPayment.mock.calls.length).toBe(checks + 1);
     expect(takeBillPayment).not.toHaveBeenCalled();
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
@@ -2712,7 +2712,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
 
     await expect
       .poll(() => inDialog(el, "[data-cash-pay] wt-form-actions")?.error)
-      .toBe(codeMessage("bill.allocation_changed"));
+      .toBe(t("bill_pay.cash_bill_changed"));
     expect(takeBillPayment).toHaveBeenCalledOnce();
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
     expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("100.00"));

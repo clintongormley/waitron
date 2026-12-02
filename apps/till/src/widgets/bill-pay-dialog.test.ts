@@ -4294,8 +4294,12 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
       const foot = button(el, "[data-cash-pay] [data-pay-continue]");
       expect(foot.disabled).toBe(false);
       const notice = root(el).querySelector("[data-cash-pay] [data-pay-own-bill]");
-      if (warning) expect(text(notice)).toBe(warning);
-      else expect(notice).toBeNull();
+      if (!warning) return expect(notice).toBeNull();
+      expect(text(notice)).toBe(warning);
+      // Inside the cash column, from the change panel's leading edge to its trailing one.
+      const box = notice!.getBoundingClientRect();
+      const change = root(el).querySelector("[data-cash-change]")!.getBoundingClientRect();
+      expect([box.left, box.right]).toEqual([change.left, change.right]);
     },
   );
 
