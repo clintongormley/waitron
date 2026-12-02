@@ -36,6 +36,18 @@ export const floorMenuLayerStyles = css`
   .floor-menu till-floor-menu-layers > [data-sheet-group]:has(> .logout) {
     margin-block-start: var(--wt-space-5);
   }
+  @media (max-height: 680px) {
+    .floor-menu[data-sheet-panel] till-floor-menu-layers > section + [data-sheet-group],
+    .floor-menu[data-sheet-panel]
+      [data-floor-waiting]
+      + [data-sheet-group]:not([data-floor-waiting]),
+    .floor-menu[data-sheet-panel] till-floor-menu-layers > [data-sheet-group]:has(> .logout) {
+      margin-block-start: var(--wt-space-4);
+    }
+    .floor-menu[data-sheet-panel] [data-sheet-heading] {
+      padding-block-start: var(--wt-space-1);
+    }
+  }
   [data-floor-layer-link] {
     min-block-size: var(--wt-menu-row-height);
     padding-inline: var(--wt-menu-row-padding-start) var(--wt-space-4);
@@ -94,6 +106,8 @@ class TillFloorMenuLayers extends LitElement {
   @property({ type: Boolean }) menu = false;
   @state() private layer = "";
   #popup: WtRowActions | null = null;
+  #rows: HTMLElement | null = null;
+  readonly #scrollResize = new ResizeObserver(() => this.#updateScrollHints());
 
   override createRenderRoot() {
     return this;
@@ -102,19 +116,48 @@ class TillFloorMenuLayers extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.#popup = this.closest("wt-row-actions");
-    this.#popup?.addEventListener("wt-row-actions-toggle", this.#resetOnClose);
+    this.#popup?.addEventListener("wt-row-actions-toggle", this.#onToggle);
   }
 
   override disconnectedCallback(): void {
-    this.#popup?.removeEventListener("wt-row-actions-toggle", this.#resetOnClose);
+    this.#popup?.removeEventListener("wt-row-actions-toggle", this.#onToggle);
+    this.#stopScrollHints();
     this.layer = "";
     super.disconnectedCallback();
   }
 
-  #resetOnClose = (event: Event) => {
-    if (event.target === this.#popup && !(event as CustomEvent<{ open: boolean }>).detail.open)
+  #onToggle = (event: Event) => {
+    if (event.target !== this.#popup) return;
+    if (!(event as CustomEvent<{ open: boolean }>).detail.open) {
+      this.#stopScrollHints();
       this.layer = "";
+      return;
+    }
+    if (this.menu) return;
+    const rows = this.assignedSlot?.parentElement;
+    if (!rows) return;
+    this.#rows = rows;
+    rows.addEventListener("scroll", this.#updateScrollHints, { passive: true });
+    this.#scrollResize.observe(rows);
+    this.#scrollResize.observe(this);
   };
+
+  #updateScrollHints = () => {
+    if (!this.#rows) return;
+    // Measure the content itself so spare padding does not suggest a hidden action.
+    const content = this.getBoundingClientRect();
+    const visible = this.#rows.getBoundingClientRect();
+    this.#popup?.toggleAttribute("data-more-above", content.top < visible.top - 1);
+    this.#popup?.toggleAttribute("data-more-below", content.bottom > visible.bottom + 1);
+  };
+
+  #stopScrollHints(): void {
+    this.#scrollResize.disconnect();
+    this.#rows?.removeEventListener("scroll", this.#updateScrollHints);
+    this.#rows = null;
+    this.#popup?.removeAttribute("data-more-above");
+    this.#popup?.removeAttribute("data-more-below");
+  }
 
   async #show(key: string, focus: string): Promise<void> {
     this.layer = key;

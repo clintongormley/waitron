@@ -6,6 +6,8 @@ import {
   declareTouchScreen,
   mountWidget,
   expectNoA11yViolations,
+  loadPhoneFont,
+  PHONE_FONT,
 } from "./test-helpers.js";
 import type { TillClockState } from "../api/attendance-api.js";
 import type { ShellAffordance, TillShell } from "./till-shell.js";
@@ -1031,5 +1033,107 @@ it("puts the break actions in You and keeps End break above the floor bar", asyn
     clock.mockRestore();
     vi.useRealTimers();
     await page.viewport(1280, 900);
+  }
+});
+
+async function mountShortCounterMore() {
+  const { el } = await mountWidget<TillShell>("till-shell", {
+    activeScreen: "counter",
+    operatorName: "Ana Martin",
+    formFactor: "tablet-landscape",
+    counterZones: [
+      { id: "bar", name: "Bar" },
+      { id: "shop", name: "Shop" },
+    ],
+    selectedCounterZoneId: "bar",
+    clockAvailable: true,
+    affordances: ["schedule", "find-bill"],
+    transferAvailable: true,
+    transferCount: 2,
+    hoursApprovalCount: 3,
+  });
+  Object.assign(el.style, { position: "fixed", inset: "0", height: "auto" });
+  const menu = await vi.waitFor(() => {
+    const menu = el.shadowRoot!.querySelector("[data-floor-bar] wt-row-actions.floor-menu");
+    expect(menu).not.toBeNull();
+    return menu!;
+  });
+  return { el, menu, rows: menu.shadowRoot!.querySelector<HTMLElement>('[part="rows"]')! };
+}
+
+it("opens Counter More with space above it and the Log out card whole at 1024 × 640", async () => {
+  const { innerWidth: width, innerHeight: height } = window;
+  const font = await loadPhoneFont();
+  try {
+    await page.viewport(1024, 640);
+    const { el, menu, rows } = await mountShortCounterMore();
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    const sheet = menu.shadowRoot!.querySelector('[part="sheet"]')!;
+    const logout = menu.querySelector<HTMLElement>(".logout")!;
+    expect.soft(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(8);
+    expect(logout.parentElement!.getBoundingClientRect().bottom + 4).toBeLessThanOrEqual(
+      rows.getBoundingClientRect().bottom,
+    );
+    const loggedOut = vi.fn();
+    el.addEventListener("logout", loggedOut);
+    await userEvent.click(logout);
+    expect(loggedOut).toHaveBeenCalledOnce();
+  } finally {
+    document.fonts.delete(font);
+    await page.viewport(width, height);
+  }
+});
+
+it("shows which way Counter More can scroll when an open cash float arrives", async () => {
+  const { innerWidth: width, innerHeight: height } = window;
+  await page.viewport(1024, 640);
+  try {
+    const { el, menu, rows } = await mountShortCounterMore();
+    let answer!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    el.waiterFloat = {
+      api: {
+        readWaiterFloat: async () => {
+          await pending;
+          return {
+            float: {
+              floatId: "float",
+              paymentCount: 0,
+              taken: "10.00",
+              guestCash: "0.00",
+              expected: "10.00",
+              canAdd: true,
+              additions: [],
+            },
+          };
+        },
+      },
+      session: 1,
+      canMove: true,
+    };
+    await el.updateComplete;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    const mask = () => getComputedStyle(rows).maskImage;
+    expect(mask()).toBe("none");
+
+    answer();
+    await expect.poll(() => rows.scrollHeight - rows.clientHeight).toBeGreaterThan(100);
+    await expect.poll(mask).toContain("calc(100% - 24px)");
+    const logout = menu.querySelector<HTMLElement>(".logout")!;
+    await userEvent.wheel(rows, { delta: { y: 1200 } });
+    await expect
+      .poll(() => logout.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(rows.getBoundingClientRect().bottom);
+    expect(mask()).toContain("24px");
+    await expect.poll(mask).not.toContain("calc(100% - 24px)");
+    const loggedOut = vi.fn();
+    el.addEventListener("logout", loggedOut);
+    await userEvent.click(logout);
+    expect(loggedOut).toHaveBeenCalledOnce();
+  } finally {
+    await page.viewport(width, height);
   }
 });

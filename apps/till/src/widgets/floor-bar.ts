@@ -196,6 +196,31 @@ export const floorBarStyles = css`
   .floor-bar wt-row-actions::part(rows) {
     padding-inline: var(--wt-space-4);
   }
+  .floor-bar .floor-menu[data-sheet-panel]::part(popup) {
+    /* The floating sheet is raised above the bar after placement. Reserve that space at the top. */
+    padding-block-start: calc(var(--wt-keyboard-top) + var(--wt-space-2));
+  }
+  .floor-menu[data-more-above] {
+    --fade-top: var(--wt-space-5);
+  }
+  .floor-menu[data-more-below] {
+    --fade-bottom: var(--wt-space-5);
+  }
+  .floor-menu[data-sheet-panel]:is([data-more-above], [data-more-below])::part(rows) {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      var(--wt-color-menu-sheet-ground) var(--fade-top, 0px),
+      var(--wt-color-menu-sheet-ground) calc(100% - var(--fade-bottom, 0px)),
+      transparent
+    );
+    scroll-padding-block: var(--fade-top, 0px) var(--fade-bottom, 0px);
+  }
+  @media (max-height: 680px) {
+    .floor-bar .floor-menu[data-sheet-panel]::part(rows) {
+      padding-block-start: var(--wt-space-2);
+    }
+  }
   .floor-bar > [data-view-toggle]::part(button) {
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-1));
     min-inline-size: calc(var(--wt-tap-min) * 1.5);

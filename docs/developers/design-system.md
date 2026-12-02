@@ -1191,6 +1191,9 @@ Wrap related rows in a direct child with `data-sheet-group`. It draws a rounded 
 `--wt-color-menu-sheet-ground`. Use dividers between rows. A `data-sheet-heading` before the group
 draws a small muted heading. The wide panel leaves `--wt-space-4` above its first block. In a panel
 without `sheet-heading`, the gap scrolls with the rows so they can reach the rounded top edge.
+The wide More panel from the Floor or Counter bottom bar leaves at least 8 px above it.
+At window heights up to 680 px it tightens vertical spacing so shorter windows can show
+more of the panel when it opens. The edges of its rows fade where more content is out of view.
 The sheet leaves `--wt-space-5` under its last row, plus the phone's bottom safe area.
 A sheet taller than the room scrolls only its rows: the grab handle and heading stay at its top
 (`wt-row-actions.test.ts`, "a long menu sheet scrolls only its rows"). That space under the last
