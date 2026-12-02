@@ -1032,7 +1032,7 @@ describe("till-lock-screen", () => {
     });
     await flushFake(el);
     const cover = el.shadowRoot!.querySelector("wt-stop-screen")!;
-    const dialog = cover?.shadowRoot?.querySelector("dialog:modal")!;
+    const dialog = cover.shadowRoot!.querySelector("dialog:modal")!;
     expect(dialog).toBeTruthy();
     expect(cover.textContent).toContain("Checking again in 10 s");
     await vi.advanceTimersByTimeAsync(1_000);
