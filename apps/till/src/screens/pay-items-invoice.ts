@@ -107,7 +107,7 @@ export class PayItemsInvoiceFlow {
     const options = await this.#deps.readOptions(open.billId);
     const now = this.#still(asked);
     const bill = now === null ? undefined : this.#bill(now);
-    if (this.#asking !== asked || now?.busy !== false || bill === undefined) return;
+    if (this.#asking !== asked || bill === undefined) return;
     this.#asking = null;
     this.#open = { ...asked, billName: billLabel(bill), options };
     this.#deps.host.requestUpdate();

@@ -8074,7 +8074,9 @@ whole bill and shows the bill's line as Whole bill does. Where the box marks the
 instead; Receipt instead is always offered there, because only the preview knows the items' total.
 The line's events are `pay-items-choose-invoice` and `pay-items-receipt-instead`. Change opens the
 full invoice screen with its save reading "Use for this payment", and the choice is held on the Pay
-window for that one payment, never saved to the bill. The bill's
+window for one attempt, never saved to the bill: a payment taken, a card answer that charged
+nothing, or Pay moving to another bill drops it; a payment the till must send again unchanged keeps
+it. The bill's
 Full invoice button and its ⋮ menu still open the same screen. Back uses the payment draft's leave check.
 
 On a table, Split equally opens its own full-screen panel (`till-split-equally`): a top bar whose

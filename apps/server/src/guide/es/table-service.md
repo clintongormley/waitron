@@ -1389,7 +1389,7 @@ Para una factura completa, elige **Factura completa en su lugar** debajo de la e
 Los artículos cobrados aparte con **Artículos** llevan un ticket propio, salvo que Cobrar muestre
 **Factura completa** y el cliente, como en una factura completa impresa: entonces llevan una factura
 completa para ese cliente. Elige **Cambiar** para indicar otro cliente o **Ticket en su lugar** para
-un ticket; cualquiera de las dos opciones vale solo para este cobro, y la cuenta conserva la suya.
+un ticket; cualquiera de las dos opciones vale solo para este cobro, y la cuenta conserva la suya. Si la tarjeta se rechaza o no se cobra nada, vuelve a elegir antes de intentarlo de nuevo.
 Si hay más de un idioma del ticket, Cobrar indica en cuál se imprimirá el ticket o la factura; elige
 **Cambiar** a su lado para usar otro.
 

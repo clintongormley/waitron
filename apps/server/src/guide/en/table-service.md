@@ -1298,7 +1298,8 @@ For a full invoice, choose **Full invoice instead** below the choice of what thi
 Items paid on their own with **Items** get a receipt of their own, unless Pay shows **Full invoice**
 and the customer, as it does on a printed full invoice: then they get a full invoice for that
 customer. Choose **Change** to name another customer, or **Receipt instead** for a receipt; either
-choice is for this payment only, and the bill keeps its own.
+choice is for this payment only, and the bill keeps its own. If the card is declined or no payment
+is taken, choose again before you try the card again.
 When there is more than one receipt language, Pay names the one the receipt or invoice will print
 in; choose **Change** beside it to pick another.
 
