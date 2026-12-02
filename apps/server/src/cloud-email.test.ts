@@ -127,6 +127,10 @@ it.each([
     f.patch({
       emailRelay: { version: 1, grant: { ...authority, enabled }, consent, sender: null },
     });
+    if (!consent) {
+      await restarted.refresh();
+      expect(await restarted.paidEmailRelayEnabled()).toBe(false);
+    }
     expect(await restarted.emailRelay()).toEqual(enabled ? authority : null);
     expect(await restarted.paidEmailRelayEnabled()).toBe(false);
     expect(await restarted.emailRelayEnabled()).toBe(enabled);

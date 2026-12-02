@@ -49,7 +49,7 @@ organización. Por ejemplo, una política que solo permite llaves de seguridad p
 
 En **Sistema → Correo**, activa **Enviar el informe diario por correo**, elige los destinatarios
 y guarda. Cada destinatario necesita una dirección de correo en su cuenta y acceso a **Ventas y
-cobros**. Configura un servidor de correo en la misma página para que Waitron pueda enviar el informe.
+cobros**. Revisa los ajustes de correo en la misma página.
 Para obtener las cifras del día, abre **Ventas y cobros** y selecciona la fecha. Elige una
 impresora y pulsa **Imprimir ventas por categoría**, o pulsa **Descargar para tu gestor (XLSX)**
 si puedes exportar informes.
@@ -76,8 +76,6 @@ electrónico también pueden recibir alertas por falta de espacio, copias de seg
 detenidas, actualizaciones revertidas y correcciones del reloj. Si añades tu propio servidor de
 correo, Waitron lo usa para esos mensajes. Para el correo de facturas, consulta la sección
 **Servidor de correo** en **Sistema → Correo**. Allí verás si Cloud está configurado para enviarlas.
-También puedes configurar un servidor de correo para enviar el informe diario, los recordatorios
-mensuales de Horas u otras alertas del servidor.
 
 Si ya has configurado y vinculado un servidor de pruebas en Preparación, abre **Sistema → Correo**
 y pulsa **Activar el correo del personal en Cloud**. Inicia sesión y aprueba el correo en Cloud.
@@ -134,8 +132,8 @@ Con **Gestionar servidores** (Admin de forma predeterminada), elige **Quitar ser
 los ajustes. Al quitar el servidor también se borran sus datos de acceso; introdúcelos de nuevo
 si lo configuras más adelante.
 
-Fuera de desarrollo, conserva un servidor de correo para enviar recibos, el informe diario,
-recordatorios mensuales de Horas y otros avisos que Cloud no gestiona. Si has activado el correo de
+Si usas tu propio servidor de correo para enviar recibos o informes, elige **Cambiar servidor de
+correo** para sustituirlo. Si has activado el correo de
 Cloud de prueba, Cloud puede enviar el [correo de cuentas](email.md#cloud-account-email). Las ventas
 continúan. En un servidor de desarrollo sin correo de Cloud, consulta el buzón de prueba. Si los
 ajustes no se cargan tras quitar el servidor, vuelve a cargarlos. El servidor ya se ha quitado.
