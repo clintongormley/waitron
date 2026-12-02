@@ -4995,7 +4995,7 @@ describe("A803 new bill: the switcher's + New bill and switching bills", () => {
       ["a paid bill", bill("wo-7", 1, { status: "settled", outstanding: "0.00" })],
       ["a bill its guests left unpaid", bill("wo-7", 1, { leftUnpaid: true })],
     ])(
-      "as the last bill beside %s, closes the bill and leaves the table seated",
+      "beside %s, which owes nothing, closes the bill and leaves the table seated",
       async (_, beside) => {
         const el = await closeEmpty([beside]);
 

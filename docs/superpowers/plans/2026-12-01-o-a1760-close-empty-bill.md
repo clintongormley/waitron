@@ -159,10 +159,9 @@ Till:
 
 ## Open question for the watcher
 
-**Resolved: the owner saw the 1024 pictures on 2 Dec.** The owner's cut row at 1024×768 did not reproduce: five rows fit with room to spare. Was the
-till's window shorter than its screen (browser bars), or was a notice lying over the sheet's
-bottom? **Default:** ship the scroller fix above, which is right at any height, and ask the owner
-for a picture only if the cut comes back.
+**Resolved: the owner saw the 1024 pictures on 2 Dec.** The owner's cut row at 1024×768 did not
+reproduce: five rows fit with room to spare. The till's inner scroller was removed on main by
+A1771-1; this branch adds only the short-window test.
 
 ## As built (2 Dec)
 
@@ -178,8 +177,10 @@ for a picture only if the cut comes back.
   `closeEmptyBill` checks the bill with `refuseClosedBill` and `refuseBillWithPayments`, as merge
   does; `requireUntouched`, left with no caller, is deleted.
 - **Server refuses the last bill** (finish-branch review, 2 Dec): a close that would leave the
-  party with no bill other than closed ones is refused as `bill.last_bill`, so two tills each
-  closing one of two empty bills cannot leave a seated table with no bill. The till words it and
+  party showing no other bill is refused as `bill.last_bill`; every bill counts except one closed
+  by Close this bill or merged away, so paid and left-unpaid bills count, and so do bills of parties
+  joined into it. Two tills each closing one of two empty bills therefore cannot leave a seated
+  table with no bill. The till words it and
   reads the bills again. Test 2 now expects that refusal.
 - **Sheet:** measured with six rows at 1024×768 (the watcher's change 3); they fit, and the heading
   stays fixed while rows scroll on a short window.

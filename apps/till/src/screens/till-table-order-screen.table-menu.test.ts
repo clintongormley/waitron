@@ -1602,6 +1602,7 @@ describe("A1760: Close this bill on an empty bill", () => {
   });
 
   it("asks to close the bill on screen with no confirming step, and reads Cerrar esta cuenta in Spanish", async () => {
+    await page.viewport(1280, 900);
     const el = await mountScreen({ bills: [other, empty], lines: [] });
     const closes = capture(el, "close-bill");
 
