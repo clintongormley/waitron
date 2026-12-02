@@ -325,9 +325,13 @@ it("Back during a pending submission cannot leave or ask; completion leaves the 
   });
   const { app, screen } = await mount({ requestAbsence: () => pending });
   await absence(screen);
+  const back = backButton(screen);
+  expect(back.disabled).toBe(false);
   click(screen, ".abs-submit");
-  backButton(screen).click();
+  back.click();
   expect(app.backs).toBe(0);
+  await screen.updateComplete;
+  await expect.element(page.elementLocator(back)).toBeDisabled();
   expect((await question(app)).open).toBe(false);
   expect(unload()).toBe(true);
   resolve({ absenceId: "accepted" });

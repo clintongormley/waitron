@@ -155,6 +155,21 @@ describe("till-adjustment-dialog: the reasons it offers", () => {
     ).toBe(false);
   });
 
+  it("keeps the larger type for discount choices in the full-screen panel", async () => {
+    const el = await mount({ kind: "discount", target: wholeBill, panelInset: 0 });
+    const control = root(el).querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      'wt-segmented-control[name="discountKind"]',
+    )!;
+    control.style.setProperty("--wt-font-size-md", "19px");
+    await control.updateComplete;
+    const buttons = [...control.shadowRoot!.querySelectorAll('[role="radio"]')];
+    expect(buttons.map((button) => getComputedStyle(button).fontSize)).toEqual([
+      "19px",
+      "19px",
+      "19px",
+    ]);
+  });
+
   it("offers only the kinds of discount some reason allows", async () => {
     const el = await mount({ kind: "discount", target: wholeBill, reasons: [staffMeal] });
     expect(root(el).querySelector('input[name="discountKind"]')).toBeNull();

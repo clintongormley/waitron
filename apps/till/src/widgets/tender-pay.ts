@@ -1309,7 +1309,6 @@ export class TillTenderPay extends LitElement {
                 <wt-segmented-control
                   name="simulationOutcome"
                   hide-label
-                  reselect
                   .label=${t("card.simulation_result")}
                   .options=${[
                     { value: "captured", label: t("card.simulation_captured") },

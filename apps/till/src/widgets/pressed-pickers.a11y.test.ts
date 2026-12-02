@@ -103,7 +103,7 @@ for (const locale of ["en", "es"]) {
           });
         });
 
-        it(`simulation picker exposes pressed state on the interactive button at ${width}`, async () => {
+        it(`simulation picker exposes the selected radio at ${width}`, async () => {
           setLocale(locale);
           await page.viewport(width, 900);
           expect(window.innerWidth).toBe(width);

@@ -371,7 +371,9 @@ it("draws the selected and unselected paper choices in bold", async () => {
   const paper = page.getByRole("radiogroup", { name: t("customer_menu.print_paper") });
   const selected = paper.getByRole("radio", { checked: true }).element();
   const unselected = paper.getByRole("radio", { name: "A5" }).element();
-  expect(getComputedStyle(unselected).fontWeight).toBe(getComputedStyle(selected).fontWeight);
+  const selectedStyle = getComputedStyle(selected);
+  const bold = selectedStyle.getPropertyValue("--wt-font-weight-bold").trim();
+  expect([selectedStyle.fontWeight, getComputedStyle(unselected).fontWeight]).toEqual([bold, bold]);
 });
 
 it.each(["en", "es"] as const)(
