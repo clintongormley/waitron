@@ -1,0 +1,9 @@
+# Stabilise the sideways Counter check (A1816)
+
+The 844 × 390 browser check should consistently tell us whether the sticky heading, an opened ticket row and Pay stay in reach. The watcher assigned the intermittent heading overlap to Lane H in `queue.md` on 2 December at 20:59.
+
+1. Keep the existing Counter fixture in `apps/till/src/screens/till-counter-screen.layout.test.ts` and all of its layout assertions. In the repeated local diagnostic, the five fixture additions scheduled the basket's automatic scroll to the newest dish. A controlled tap while that scroll was active opened the first row but ended at the pre-opening scroll target, 237 px down the list. The original assertion reported 203 px of heading overlap and zero options overflow, as in PR #4996. The tap order in the diagnostic is scripted. It does not establish that staff hit the same timing on a device.
+2. Let the fixture's automatic reveal finish before the test checks the sticky heading and returns to the first row. Keep the same unsaved ticket, five extra dishes, real tap, viewport and tolerances. Reuse the browser's `scrollend` signal for the basket with the listener in place before the additions, and let the event's handlers run before the scroller is moved again. The fixture leaves the last dish below the fold when it is added. Only the test changes. There is no new helper or timing configuration.
+3. Run `pnpm --filter @waitron/till exec vitest run src/screens/till-counter-screen.layout.test.ts --reporter=default`. Repeat the controlled scroll ordering before and after the fixture change. In a disposable copy, suppress the opened row's reveal and confirm that the original geometry assertions still expose the break. Run the queue's unedited fiscal and published-sale checks, then one Claude run-it review and normal PR CI. Land on green.
+
+Expected size is zero production lines and fewer than 15 test lines changed.
