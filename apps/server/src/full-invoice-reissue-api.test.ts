@@ -8,6 +8,7 @@ import {
   recordSale,
 } from "@waitron/core";
 import {
+  billAdvances,
   devices,
   floorZones,
   invoiceCorrections,
@@ -18,6 +19,7 @@ import {
   tenders,
   withTransaction,
 } from "@waitron/db";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
@@ -40,6 +42,8 @@ import {
   setProfileServiceAccess,
 } from "@waitron/venue-service";
 import { DEVICE_COOKIE } from "./device-session.js";
+import { createTable } from "./testing/live-table.js";
+import { openPartyTab } from "./testing/serve-line.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
@@ -677,6 +681,34 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
     expect(filedDescriptions(creditSaleId!)).toEqual(["Replacement wording"]);
     expect(filedDescriptions(invoiceSaleId!)).toEqual(["Replacement wording"]);
+  });
+
+  it("files the credit and the full invoice of a payment on account with the advance's own description, not the department's", async () => {
+    const tableLabel = `T-${randomUUID().slice(0, 8)}`;
+    const billId = await inTx(venue, async (tx) => {
+      const table = await createTable(tx, { label: tableLabel, zoneId: venue.zoneId });
+      const { tabId } = await openPartyTab(tx, venue.cfg, {
+        tableId: table.id,
+        lines: [{ menuItemId: venue.offerFor("Small beer"), quantity: "3" }],
+      });
+      return tabId;
+    });
+    await fixture.payPart(venue, billId, { cash: "3.00" }, { ownReceipt: true });
+    const [advance] = await inTx(venue, (tx) =>
+      tx.select().from(billAdvances).where(eq(billAdvances.workingOrderId, billId)),
+    );
+    const advanceWords = receiptLabelsFor("es-ES").paymentOnAccountAtTable.replace(
+      "{table}",
+      tableLabel,
+    );
+    expect(filedDescriptions(advance!.advanceSaleId)).toEqual([advanceWords]);
+    describeDepartmentOf(advance!.advanceSaleId, "Changed wording");
+
+    const answer = await write(advance!.advanceSaleId, request());
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
+    expect(filedDescriptions(creditSaleId!)).toEqual([advanceWords]);
+    expect(filedDescriptions(invoiceSaleId!)).toEqual([advanceWords]);
   });
 
   it("refuses an A4 printer the till's profile does not list, writing nothing", async () => {
