@@ -143,18 +143,7 @@ const panel = (theme: "light" | "dark") => `
     <wt-card raised>
       <span slot="header">Ticket</span>
       <wt-input label="Weight (kg)" value="1.25"></wt-input>
-      <wt-input
-        name="demo-password"
-        label="Password"
-        type="password"
-        autocomplete="off"
-        .passwordVisibility=${{
-          show: "Show password",
-          hide: "Hide password",
-          shown: "Password shown",
-          hidden: "Password hidden",
-        }}
-      ></wt-input>
+      <wt-input name="demo-password" label="Password" type="password" autocomplete="off"></wt-input>
       <div class="row" style="margin-top:16px">
         <wt-switch label="Training mode"></wt-switch>
         <wt-switch label="Enabled" checked></wt-switch>
@@ -433,6 +422,15 @@ app.innerHTML = `<div class="panels">${panel("light")}${panel("dark")}</div>`;
 
 for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
   applyTokens(el);
+  const password = el.querySelector<HTMLElementTagNameMap["wt-input"]>(
+    'wt-input[name="demo-password"]',
+  )!;
+  password.passwordVisibility = {
+    show: "Show password",
+    hide: "Hide password",
+    shown: "Password shown",
+    hidden: "Password hidden",
+  };
   const plan = el.querySelector("wt-floor-plan-canvas")!;
   const stepSheet = el.querySelector("wt-step-sheet")!;
   el.querySelector(".open-step-sheet")!.addEventListener("click", () => (stepSheet.open = true));

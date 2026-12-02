@@ -731,7 +731,6 @@ export class BackupScreen extends LitElement {
       this.api.liveData.invalidate([{ type: "backup_status" }]);
       this.turnOffArmed = false;
       this.editSettings = false;
-      this.#maskArchiveSecret();
       await this.#openStoredOff(true);
     } catch (error) {
       if (generation !== this.#generation) return;
@@ -812,7 +811,6 @@ export class BackupScreen extends LitElement {
     this.cloudRefused = null;
     this.customRefused = null;
     this.formRefusal = null;
-    this.#maskArchiveSecret();
     if (this.status) this.#prefillFromStatus(this.status);
     this.editSettings = true;
   }
@@ -848,7 +846,6 @@ export class BackupScreen extends LitElement {
   async #leaveSettings(reason: "cancel" | "navigation"): Promise<void> {
     const proceed = () => {
       this.editSettings = false;
-      this.#maskArchiveSecret();
       this.errorKey = null;
       this.formRefusal = null;
     };

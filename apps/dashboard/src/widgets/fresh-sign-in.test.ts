@@ -206,6 +206,20 @@ describe("the sign-in body", () => {
     expect(reveal.getAttribute("aria-label")).toBe(t("login.hide_password"));
   });
 
+  it("masks an empty password when the sign-in form is cleared", async () => {
+    const { el, root } = await mount(profile());
+    const password = field(root, "current-password")!;
+    const native = password.shadowRoot!.querySelector("input")!;
+    password.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+    await password.updateComplete;
+    expect(native.type).toBe("text");
+
+    el.clear();
+    await password.updateComplete;
+    expect(native.value).toBe("");
+    expect(native.type).toBe("password");
+  });
+
   it("forgets the password and the code when cleared", async () => {
     const { el, root } = await mount(profile({ hasTotp: true }));
     type(root, "current-password", "hunter2-hunter2");
