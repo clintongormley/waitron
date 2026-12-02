@@ -1,5 +1,7 @@
+import { correctionTargetFor } from "@waitron/core";
 import type { Transaction } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import type { FiscalBackend } from "@waitron/fiscal";
+import { AppError, type SaleId } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
 import { offeredOperationDescriptionDefault } from "./operation-description-default.js";
 import "./errors.js";
@@ -47,4 +49,20 @@ export async function readSaleOperationDescription(
     throw new AppError("department.operation_description_required", { departmentId });
   }
   return receipt.operationDescription;
+}
+
+/** The description `target` (by default the invoice a correction of `saleId` is filed against) was
+ * filed with; `saleId`'s department is read only where the seat keeps none. */
+export async function filedOrCurrentOperationDescription(
+  tx: Transaction,
+  backend: FiscalBackend,
+  cfg: Parameters<typeof readSaleOperationDescription>[1],
+  saleId: SaleId,
+  target?: SaleId,
+): Promise<string> {
+  const filed = await backend.filedOperationDescription?.(
+    tx,
+    target ?? (await correctionTargetFor(tx, saleId)),
+  );
+  return filed ?? readSaleOperationDescription(tx, cfg, { kind: "sale", saleId });
 }

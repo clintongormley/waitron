@@ -14,7 +14,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { withTransaction, floorZones } from "@waitron/db";
@@ -243,7 +243,7 @@ it("recovery files the current department description without charging the card 
   expect(facts()).toEqual(before);
 });
 
-it("unpaid issuance files the department description and correction uses its retained department", async () => {
+it("a whole credit repeats the description its invoice was filed with, after the wording and the zone's department change", async () => {
   const id = await open();
   await issueOrderInvoice(
     { ...deps(), admission: testTradingAdmission() },
@@ -275,13 +275,10 @@ it("unpaid issuance files the department description and correction uses its ret
       { reason: "article_80", personId: session.personId },
     );
   });
-  expect(records(id)).toEqual([
-    { description: "Dining meals" },
-    { description: "Corrected dining service" },
-  ]);
+  expect(records(id)).toEqual([{ description: "Dining meals" }, { description: "Dining meals" }]);
 });
 
-it("a department with no description files the fiscal seat's default, for the sale and its correction", async () => {
+it("a department with no description files the fiscal seat's default for the sale, and its correction repeats it", async () => {
   await authored();
   const cfg = { ...venue.cfg, operationDescriptionDefault: "Seat default" };
   const id = await open();
@@ -292,6 +289,7 @@ it("a department with no description files the fiscal seat's default, for the sa
     venue.operatorId,
   );
   expect(records(id)).toEqual([{ description: "Seat default" }]);
+  await authored("Department wording added later");
   const session = await withTransaction(venue.db, (tx) =>
     loginWithPin(tx, { deviceId: venue.deviceId, personId: venue.adminId, pin: "1234" }),
   );
@@ -311,7 +309,9 @@ it("a department with no description files the fiscal seat's default, for the sa
   expect(records(id)).toEqual([{ description: "Seat default" }, { description: "Seat default" }]);
 });
 
-it("a correction refuses a missing retained-department description without a new record", async () => {
+it("where the seat keeps no filed description, a correction refuses a missing retained-department description without a new record", async () => {
+  const none = vi.spyOn(venue.backend, "filedOperationDescription").mockResolvedValue(undefined);
+  onTestFinished(() => none.mockRestore());
   const id = await open();
   await issueOrderInvoice(
     { ...deps(), admission: testTradingAdmission() },

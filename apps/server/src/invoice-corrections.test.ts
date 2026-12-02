@@ -72,6 +72,7 @@ import {
 import { systemClock } from "./till-backend.js";
 import { overridePinAttempts } from "./till-request-fields.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { describeDepartmentOf, filedDescriptions } from "./testing/department-description.js";
 
 /** The starter Comp reason Complaint, by its English or Spanish name. */
 const isComplaint = (reason: { name: string }) => ["Complaint", "Queja"].includes(reason.name);
@@ -761,6 +762,54 @@ describe("fileCorrectionIn", () => {
     const [corrective] = await venue.db.select().from(sales).where(eq(sales.id, correctiveSaleId));
     expect(corrective).toMatchObject({ total: -100 });
   });
+
+  it("files the R5 with the description the ticket was filed with, not the department's current one", async () => {
+    const saleId = await soldForCash("Rib steak", ["12.10"]);
+    const [filed] = filedDescriptions(venue, saleId);
+    expect(filed).toBeTruthy();
+    describeDepartmentOf(venue, saleId, "Changed wording");
+    const { correction } = await open(saleId, { submissionId: randomUUID(), gross: "6.05" });
+    await giveBack(saleId, "6.05", correction.id);
+
+    const correctiveSaleId = await fileAll(correction.id);
+
+    expect(filedDescriptions(venue, correctiveSaleId)).toEqual([filed]);
+  });
+
+  it("files the R5 of a ticket whose department has since lost its description", async () => {
+    const saleId = await soldForCash("Rib steak", ["12.10"]);
+    const [filed] = filedDescriptions(venue, saleId);
+    expect(filed).toBeTruthy();
+    expect(venue.cfg.operationDescriptionDefault).toBeUndefined();
+    describeDepartmentOf(venue, saleId, "");
+    const { correction } = await open(saleId, { submissionId: randomUUID(), gross: "6.05" });
+    await giveBack(saleId, "6.05", correction.id);
+
+    const correctiveSaleId = await fileAll(correction.id);
+
+    expect(filedDescriptions(venue, correctiveSaleId)).toEqual([filed]);
+    expect(await correctionRow(correction.id)).toMatchObject({ state: "filed" });
+  });
+
+  it.each([
+    ["answers none", async () => undefined],
+    ["has no lookup", undefined],
+  ])(
+    "files the R5 with the department's current description where the seat %s",
+    async (_, lookup) => {
+      const saleId = await soldForCash("Rib steak", ["12.10"]);
+      const seat = Object.create(venue.backend, {
+        filedOperationDescription: { value: lookup },
+      }) as typeof venue.backend;
+      describeDepartmentOf(venue, saleId, "Changed wording");
+      const { correction } = await open(saleId, { submissionId: randomUUID(), gross: "6.05" });
+      await giveBack(saleId, "6.05", correction.id);
+
+      const correctiveSaleId = await fileAll(correction.id, seat);
+
+      expect(filedDescriptions(venue, correctiveSaleId)).toEqual(["Changed wording"]);
+    },
+  );
 });
 
 describe("readCorrectableNow", () => {

@@ -1,7 +1,7 @@
 import { workingOrders } from "@waitron/db";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CORE_MIGRATIONS, invoiceSeries, sales, withTransaction, floorZones } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -12,7 +12,12 @@ import {
   seedDepartmentReceipt,
 } from "@waitron/db/testing/seed.js";
 import { departments } from "@waitron/venue-service";
-import { readSaleOperationDescription } from "./sale-operation-description.js";
+import type { FiscalBackend } from "@waitron/fiscal";
+import { saleId as brandSaleId } from "@waitron/shared";
+import {
+  filedOrCurrentOperationDescription,
+  readSaleOperationDescription,
+} from "./sale-operation-description.js";
 
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS],
@@ -135,7 +140,7 @@ describe("department operation description", () => {
       expect(await read({}, source)).toBe("Deli meals");
     },
   );
-  it("fresh issuance follows the zone's current department, while corrections retain the sale's", async () => {
+  it("fresh issuance follows the zone's current department, while a sale reads its retained department", async () => {
     const f = await fixture();
     await authored(f.primary, { operationDescription: "Deli meals" });
     await authored(f.fallback, { operationDescription: "Terrace drinks" });
@@ -146,7 +151,7 @@ describe("department operation description", () => {
     expect(await read({}, { kind: "order", orderId: f.orderId })).toBe("Terrace drinks");
     expect(await read({}, { kind: "sale", saleId: f.saleId })).toBe("Deli meals");
   });
-  it("reads a retained deleted department for a correction", async () => {
+  it("reads a retained deleted department for a sale's fallback", async () => {
     const f = await fixture();
     await authored(f.primary, { operationDescription: "Retained meals" });
     await suite.db.update(departments).set({ active: false }).where(eq(departments.id, f.primary));
@@ -269,5 +274,57 @@ describe("department operation description", () => {
         params: {},
       }),
     );
+  });
+});
+
+describe("filedOrCurrentOperationDescription", () => {
+  const seat = (answer: string | undefined) => {
+    const filedOperationDescription = vi.fn(async () => answer);
+    return {
+      backend: { filedOperationDescription } as unknown as FiscalBackend,
+      filedOperationDescription,
+    };
+  };
+  const describeColumn = (departmentId: string, text: string) =>
+    suite.db.execute(
+      sql`update departments set operation_description = ${text} where id = ${departmentId}`,
+    );
+  const filedOrCurrent = (backend: FiscalBackend, saleId: string, target?: string) =>
+    withTransaction(suite.db, (tx) =>
+      filedOrCurrentOperationDescription(
+        tx,
+        backend,
+        {},
+        brandSaleId(saleId),
+        target === undefined ? undefined : brandSaleId(target),
+      ),
+    );
+
+  it("repeats the seat's filed words without reading the department", async () => {
+    const f = await fixture();
+    // A blank description with no default refuses when the department is read.
+    await describeColumn(f.primary, "");
+    const { backend, filedOperationDescription } = seat("Filed words");
+    expect(await filedOrCurrent(backend, f.saleId)).toBe("Filed words");
+    expect(filedOperationDescription).toHaveBeenCalledWith(expect.anything(), f.saleId);
+  });
+  it("asks the seat about the target it is given", async () => {
+    const f = await fixture();
+    const target = randomUUID();
+    const { backend, filedOperationDescription } = seat("Filed words");
+    expect(await filedOrCurrent(backend, f.saleId, target)).toBe("Filed words");
+    expect(filedOperationDescription).toHaveBeenCalledWith(expect.anything(), target);
+  });
+  it("reads the department's current words when the seat has none filed", async () => {
+    const f = await fixture();
+    await describeColumn(f.primary, "Column meals");
+    const { backend, filedOperationDescription } = seat(undefined);
+    expect(await filedOrCurrent(backend, f.saleId)).toBe("Column meals");
+    expect(filedOperationDescription).toHaveBeenCalledOnce();
+  });
+  it("reads the department's current words when the backend keeps no filed description", async () => {
+    const f = await fixture();
+    await describeColumn(f.primary, "Column meals");
+    expect(await filedOrCurrent({} as FiscalBackend, f.saleId)).toBe("Column meals");
   });
 });

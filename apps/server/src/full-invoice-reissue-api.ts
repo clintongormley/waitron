@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { and, eq } from "drizzle-orm";
-import { correctionTargetFor, previewReissue, recordReissue } from "@waitron/core";
+import { previewReissue, recordReissue } from "@waitron/core";
 import {
   invoiceDeliveries,
   outgoingMail,
@@ -30,7 +30,7 @@ import type { Logger } from "./logger.js";
 import { optionalDocument } from "./optional-document.js";
 import { deviceMayPrintReceipts, enqueueOriginalReceipt } from "./receipt-print.js";
 import { requestCfg } from "./request-config.js";
-import { readSaleOperationDescription } from "./sale-operation-description.js";
+import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
 import { pathId } from "./tender-refund-api.js";
 import { STATUS } from "./till-api-errors.js";
@@ -138,7 +138,7 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
           // resolveTransactionScope refused a sale that does not exist.
           locale: receipt!.locale,
           invoiceLocales: receipt!.invoiceLocales,
-          operationDescription: await operationDescriptionOf(tx, deps, cfg, id),
+          operationDescription: await filedOrCurrentOperationDescription(tx, deps.backend, cfg, id),
         });
         const sent = await deliver(tx, deps, cfg, session.personId, {
           creditSaleId,
@@ -157,21 +157,6 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       return c.json(result);
     }),
   );
-}
-
-/** The description the receipt (or its replacement) was filed with, so the credit and the full
- * invoice repeat it; read afresh only where the seat keeps none. */
-async function operationDescriptionOf(
-  tx: Transaction,
-  deps: Pick<TillApiDeps, "backend">,
-  cfg: DeviceRequestConfig,
-  receiptSaleId: SaleId,
-): Promise<string> {
-  const filed = await deps.backend.filedOperationDescription?.(
-    tx,
-    await correctionTargetFor(tx, receiptSaleId),
-  );
-  return filed ?? readSaleOperationDescription(tx, cfg, { kind: "sale", saleId: receiptSaleId });
 }
 
 /**

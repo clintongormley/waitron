@@ -20,6 +20,7 @@ import type { GiveBackView } from "./give-back-read.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { receiptFigures } from "./receipt-facts.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { describeDepartmentOf, filedDescriptions } from "./testing/department-description.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, type Part } from "./testing/full-invoice-give-back.js";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
@@ -174,6 +175,22 @@ describe("a refund after the swap", () => {
     ]);
     const left = (await giveBackView(saleId)).lines.map((line) => line.left);
     expect(left).toEqual(["3.00"]);
+  });
+
+  it("files the R1 with the description FF/12 was filed with, not FS/123's or the department's current one", async () => {
+    const { saleId } = await receipt({ cash: "9.00" });
+    const [receiptWords] = filedDescriptions(venue, saleId);
+    expect(receiptWords).toBeTruthy();
+    const { invoiceSaleId } = await reissue(venue, saleId, "Older full invoice wording");
+    expect(filedDescriptions(venue, invoiceSaleId)).toEqual(["Older full invoice wording"]);
+    expect(receiptWords).not.toBe("Older full invoice wording");
+    describeDepartmentOf(venue, saleId, "Changed wording");
+
+    await givenBack(saleId, ask("goodwill", "3.00"));
+
+    const [corrective] = correctivesNaming(invoiceSaleId);
+    expect(corrective).toMatchObject({ kind: "R1" });
+    expect(filedDescriptions(venue, corrective!.id)).toEqual(["Older full invoice wording"]);
   });
 });
 

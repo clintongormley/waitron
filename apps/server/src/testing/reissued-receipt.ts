@@ -152,9 +152,9 @@ export async function seedReissuedReceipt(
   }));
 }
 
-/** Core's `recordReissue` of the paid receipt `receiptId`, naming {@link REISSUE_CUSTOMER}, after
- * giving the taxpayer a domicile if it has none. */
-export function reissue(venue: BillVenue, receiptId: SaleId) {
+/** Core's `recordReissue` of the paid receipt `receiptId`, naming {@link REISSUE_CUSTOMER} and
+ * filed with `operationDescription`, after giving the taxpayer a domicile if it has none. */
+export function reissue(venue: BillVenue, receiptId: SaleId, operationDescription = "Restaurante") {
   return inTx(venue, async (tx) => {
     await tx
       .update(taxpayer)
@@ -176,7 +176,7 @@ export function reissue(venue: BillVenue, receiptId: SaleId) {
       clock: venue.clock,
       locale: venue.cfg.locale,
       invoiceLocales: [venue.cfg.locale],
-      operationDescription: "Restaurante",
+      operationDescription,
     });
   });
 }

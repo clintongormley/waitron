@@ -320,7 +320,13 @@ that string from the department's `operation_description` column through
 `apps/server/src/sale-operation-description.ts`, or, when the department has no usable
 description, the installed fiscal module's default (`venueFields.defaults.operationDescription`,
 Veri\*Factu's “Venta en establecimiento”); with neither, the sale is refused with
-`department.operation_description_required`. Core passes a supplied
+`department.operation_description_required`. A corrective filed from a correction
+(`fileCorrectionIn`), a whole-bill credit (`creditWholeInvoice`), and the credit and full invoice
+that make a receipt a full invoice (`apps/server/src/full-invoice-reissue-api.ts`) instead repeat
+the description filed for the invoice they stand against: a receipt's full invoice once it has
+one, and an invoice's replacement once it has one, as the fiscal module keeps it
+(`filedOrCurrentOperationDescription`); the department is read only where the module keeps none.
+Core passes a supplied
 `operationDescription` to the fiscal backend as `descriptionOfOperation`. Sales, corrections
 and replacements require that input; an explicit empty string stays empty. The
 supplied cases are exercised by the core record suites;
