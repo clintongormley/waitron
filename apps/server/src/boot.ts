@@ -113,6 +113,7 @@ import { startStoreListener } from "./spare-pipe.js";
 import { startSpareFollow } from "./spare-follow.js";
 import { startSpareJoin } from "./spare-join.js";
 import { runSpareSettings } from "./spare-settings.js";
+import { spareDiskSlotJob } from "./spare-disk-slot.js";
 import { finishPromotedRole } from "./promoted-role.js";
 import {
   recordSupersededAtStart,
@@ -2976,7 +2977,23 @@ async function bootServer(
   // The backup routes write `backup.env` in these turns too: two writes side by side would share its
   // staging name.
   const backupTurns = createTurns();
-  mountSpareSettingsApi(app, { ...peerDeps, stateDir: config.stateDir, turns: backupTurns }, log);
+  const diskTurn = createTurns();
+  mountSpareSettingsApi(
+    app,
+    { ...peerDeps, stateDir: config.stateDir, turns: backupTurns, diskTurns: diskTurn },
+    log,
+  );
+  if (isMirror && !fenced && localHost.writeDiskMasterSlot !== undefined) {
+    jobRunner.add(
+      spareDiskSlotJob({
+        ...peerDeps,
+        stateDir: config.stateDir,
+        isMirror: () => holders.mode.current === "mirror",
+        writeSlot: localHost.writeDiskMasterSlot,
+        diskTurn,
+      }),
+    );
+  }
   mountNodeMembershipApi(
     app,
     {

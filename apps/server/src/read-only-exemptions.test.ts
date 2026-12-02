@@ -86,6 +86,7 @@ describe("the read-only exemption list", () => {
       ["POST", "/api/node/handover/emergency/declare", ["mirror"]],
       ["POST", "/api/node/handover/emergency/preview", ["mirror"]],
       ["POST", "/api/node/backup-settings", ["mirror"]],
+      ["POST", "/api/node/disk-root", ["mirror"]],
       ["POST", "/api/node/enrol-self", ["mirror"]],
       ["POST", "/api/node/handover/emergency/backup", ["mirror"]],
       ["POST", "/api/node/handover/emergency/drives", ["mirror"]],

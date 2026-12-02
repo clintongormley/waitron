@@ -1,6 +1,7 @@
 import { readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { diskRoot, masterKeyId, sealingPublicKey } from "@waitron/credentials";
+import { readCurrentMasterKey, type Database } from "@waitron/db";
 import type { Logger } from "@waitron/server-kit";
 import { AppError, isAppError } from "@waitron/shared";
 import { DISK_ROOT_DIR, openBackupQuery, RESTORE_DISK_ROOT_FILE } from "@waitron/store";
@@ -10,6 +11,23 @@ import "./errors.js";
 
 export const diskKeyId = (masterKey: Uint8Array) =>
   masterKeyId(sealingPublicKey(masterKey)).toString("hex");
+
+export async function currentDiskKeyId(db: Database): Promise<string | undefined> {
+  const current = await readCurrentMasterKey(db);
+  return current === null ? undefined : masterKeyId(current.publicKey).toString("hex");
+}
+
+export async function readDiskRoot(stateDir: string, keyId: string): Promise<Buffer | undefined> {
+  try {
+    const root = await readFile(join(stateDir, DISK_ROOT_DIR, keyId));
+    if (root.length === 32) return root;
+    root.fill(0);
+    return undefined;
+  } catch (error) {
+    if (errnoOf(error) !== "ENOENT") throw error;
+    return undefined;
+  }
+}
 
 export async function writeDiskRoot(stateDir: string, keyId: string, root: Buffer): Promise<void> {
   const folder = join(stateDir, DISK_ROOT_DIR);

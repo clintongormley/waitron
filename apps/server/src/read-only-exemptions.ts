@@ -103,6 +103,13 @@ export const READ_ONLY_EXEMPTIONS: readonly ReadOnlyExemption[] = [
   },
   {
     method: "POST",
+    path: "/api/node/disk-root",
+    boxes: ["mirror"],
+    authenticates:
+      "HTTPS and a `disk-root` envelope from the held chart's serving primary, naming this spare and the streamed current master key; answers its key ID after writing the root",
+  },
+  {
+    method: "POST",
     path: "/api/node/enrol-self",
     boxes: ["mirror"],
     authenticates:

@@ -1,6 +1,8 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -11,7 +13,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedVenue } from "@waitron/db/testing/seed.js";
-import { loadKeyRing, type KeyRing } from "@waitron/credentials";
+import { loadKeyRing, makeMasterKey, type KeyRing } from "@waitron/credentials";
 import { signEnvelope, type HandoverKind } from "@waitron/handover";
 import {
   endorseKey,
@@ -21,12 +23,15 @@ import {
   type MembershipDocumentBody,
 } from "@waitron/membership";
 import { NODE_MIGRATIONS, setNodeMode } from "@waitron/node-db";
+import { DISK_ROOT_DIR } from "@waitron/store";
 import { replaceBackupSettings } from "./backup-env-writer.js";
 import { createTurns, type Turns } from "./backup-turns.js";
+import { diskKeyId } from "./disk-root.js";
 import { readOfferSettings } from "./handover-manifest.js";
 import { createLogger, type Logger } from "./logger.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { mountSpareSettingsApi } from "./spare-settings-api.js";
+import { mintMasterKey } from "./testing/master-key.js";
 import { pinMainBoxKey } from "./testing/pinned-main-box.js";
 
 const RING: KeyRing = loadKeyRing({
@@ -129,6 +134,40 @@ async function backupEnv(): Promise<string | null> {
 async function holdOwnSettings(): Promise<void> {
   await writeFile(join(stateDir, "backup.env"), SPARES_OWN, { mode: 0o600 });
 }
+
+describe("POST /api/node/disk-root", () => {
+  it("rejects unrelated envelopes and a former primary after takeover", async () => {
+    const master = makeMasterKey();
+    await mintMasterKey(suite.db, { bytes: master });
+    const keyId = diskKeyId(master);
+    const body = { toNodeId: self, keyId, root: "ab".repeat(32) };
+    const app = appFor();
+    const socket = new TLSSocket(new Socket());
+    const request = (raw: unknown, secure = true) =>
+      app.request(
+        "/api/node/disk-root",
+        { method: "POST", body: JSON.stringify(raw) },
+        secure ? { incoming: { socket } } : undefined,
+      );
+    try {
+      expect((await request(envelopeOf(body, MAIN, "backup-settings"))).status).toBe(400);
+      const signed = envelopeOf(body, MAIN, "disk-root");
+      expect((await request(signed, false)).status).toBe(400);
+      expect((await request(envelopeOf(body, STANDBY, "disk-root"))).status).toBe(403);
+      expect(
+        (await request(envelopeOf({ ...body, toNodeId: STANDBY.nodeId }, MAIN, "disk-root")))
+          .status,
+      ).toBe(400);
+      await setNodeMode({ venue: suite.db, node: suite.node }, self, "primary", "promote");
+      expect((await request(signed)).status).toBe(409);
+      await expect(readFile(join(stateDir, DISK_ROOT_DIR, keyId))).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+    } finally {
+      socket.destroy();
+    }
+  });
+});
 
 describe("POST /api/node/backup-settings", () => {
   it("a mirror writes the settings its main box signed, and answers their digest", async () => {

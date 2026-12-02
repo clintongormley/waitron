@@ -4,10 +4,12 @@ import { join } from "node:path";
 import type { KeyRing } from "@waitron/credentials";
 import { readNodeMembership, type Database, type NodeDatabase } from "@waitron/db";
 import { readPairLink } from "@waitron/node-db";
+import { servingPrimaryNodeId } from "@waitron/membership";
 import { codeOf } from "@waitron/server-kit";
 import { BACKUP_ENV_FILE } from "@waitron/store";
 import { backupSettingsDigestOf, readBackupSettings } from "./backup-env-writer.js";
 import { boxRefusal, isRecord, postToBox, type AskPeerStatusDeps } from "./boot-peer-check.js";
+import { currentDiskKeyId, readDiskRoot } from "./disk-root.js";
 import { signAsThisBox } from "./handover-signing.js";
 import type { Logger } from "./logger.js";
 import { sleep } from "./spare-join.js";
@@ -138,6 +140,8 @@ export function runSpareSettings(deps: SpareSettingsDeps): { stop(): Promise<voi
   let stopped = false;
   let delivered: { peerNodeId: string; digest: string | null; at: number } | undefined;
   let failed: { peerNodeId: string; at: number } | undefined;
+  let diskAttempt:
+    { peerNodeId: string; keyId: string; at: number; acknowledged: boolean } | undefined;
   const reached = new Set<string>();
 
   function failure(peerNodeId: string, reason: string): void {
@@ -151,13 +155,7 @@ export function runSpareSettings(deps: SpareSettingsDeps): { stop(): Promise<voi
     failed = { peerNodeId, at: monotonicNow() };
   }
 
-  async function pass(): Promise<void> {
-    const link = await readPairLink(deps.node, deps.nodeId);
-    if (link?.role !== "streams" || link.state !== "streaming") return;
-    const { peerNodeId } = link;
-    const held = await readNodeMembership(deps.db);
-    const contactUrl = held?.body.nodes.find((n) => n.nodeId === peerNodeId)?.contactUrl;
-    if (contactUrl === undefined || contactUrl === "") return;
+  async function passBackupSettings(peerNodeId: string, contactUrl: string): Promise<void> {
     const digest = await readBackupSettings(deps.stateDir).then(backupSettingsDigestOf, () => {});
     if (
       delivered?.peerNodeId === peerNodeId &&
@@ -179,6 +177,57 @@ export function runSpareSettings(deps: SpareSettingsDeps): { stop(): Promise<voi
     failed = undefined;
     reached.add(peerNodeId);
     if (changed) deps.log("info", "spare-settings.sent", { peerNodeId });
+  }
+
+  async function passDiskRoot(peerNodeId: string, contactUrl: string): Promise<void> {
+    const base = contactUrl.replace(/\/+$/, "");
+    if (URL.parse(base)?.protocol !== "https:") return;
+    const keyId = await currentDiskKeyId(deps.db);
+    if (keyId === undefined || stopped) return;
+    const previous =
+      diskAttempt?.peerNodeId === peerNodeId && diskAttempt.keyId === keyId
+        ? diskAttempt
+        : undefined;
+    if (previous && monotonicNow() - previous.at < (previous.acknowledged ? reconfirmMs : retryMs))
+      return;
+    const root = await readDiskRoot(deps.stateDir, keyId);
+    if (root === undefined) return;
+    let acknowledged = false;
+    try {
+      const envelope = await signAsThisBox(deps, "disk-root", {
+        toNodeId: peerNodeId,
+        keyId,
+        root: root.toString("hex"),
+      });
+      if ((await currentDiskKeyId(deps.db)) !== keyId || stopped) return;
+      const answer = await postToBox(
+        deps.exchange,
+        peerNodeId,
+        `${base}/api/node/disk-root`,
+        JSON.stringify(envelope),
+      );
+      const body: unknown = answer.status === 200 ? JSON.parse(answer.text) : null;
+      acknowledged = isRecord(body) && body.keyId === keyId;
+    } catch {
+      // The reply may be lost after the write. The next send is safe to repeat.
+    } finally {
+      root.fill(0);
+    }
+    diskAttempt = { peerNodeId, keyId, at: monotonicNow(), acknowledged };
+    if (!acknowledged && (previous === undefined || previous.acknowledged))
+      deps.log("info", "spare-settings.disk_root_unacknowledged", { peerNodeId });
+  }
+
+  async function pass(): Promise<void> {
+    const link = await readPairLink(deps.node, deps.nodeId);
+    if (link?.role !== "streams" || link.state !== "streaming") return;
+    const { peerNodeId } = link;
+    const held = await readNodeMembership(deps.db);
+    const peer = held?.body.nodes.find((n) => n.nodeId === peerNodeId);
+    if (peer?.contactUrl === undefined || peer.contactUrl === "") return;
+    await passBackupSettings(peerNodeId, peer.contactUrl);
+    if (peer.standing === "serving-secondary" && held && servingPrimaryNodeId(held) === deps.nodeId)
+      await passDiskRoot(peerNodeId, peer.contactUrl);
   }
 
   const running = (async () => {

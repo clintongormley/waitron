@@ -10,13 +10,15 @@ import { sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { invoiceSeries, nodes, stampDeployment, taxpayer, withNodeTransaction } from "@waitron/db";
-import { loadKeyRing, sealNodeSigningKeyTx } from "@waitron/credentials";
+import { diskKey, loadKeyRing, makeMasterKey, sealNodeSigningKeyTx } from "@waitron/credentials";
 import { generateNodeKeyPair } from "@waitron/membership";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { setNodeMode, writeMirrorLink } from "@waitron/node-db";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { StartedServer, StartServerSeams } from "./boot.js";
+import { boxHostRequests, type BoxHostRequests } from "./box-host-client.js";
+import { diskKeyId, saveDiskRoot } from "./disk-root.js";
 import {
   copyMigrationsRoot,
   TRADING_BOOT_KEY_ENV as KEY_ENV,
@@ -31,6 +33,7 @@ import { mintSelfSignedServerCert, reissueServerLeaf } from "./self-signed-cert.
 import { CONNECTION_TEXT } from "./connection-bootstrap-strings.js";
 import { leafHostnamesFor } from "./box-name.js";
 import { resetObserver } from "./testing/connection-reset.js";
+import { mintMasterKey } from "./testing/master-key.js";
 import { startSpareFollow } from "./spare-follow.js";
 import { beginHandover } from "./handover-store.js";
 
@@ -88,6 +91,15 @@ afterAll(async () => {
 });
 
 type Start = "mirror" | "mirror-zone-repair" | "latch" | "primary" | "primary-zone-repair";
+type BootOptions = {
+  landing?: boolean;
+  fromBox?: { current: boolean };
+  silentMain?: boolean;
+  installedDisk?: {
+    master: Uint8Array;
+    write: NonNullable<BoxHostRequests["diskMasterSlot"]>;
+  };
+};
 
 const LATCH: PendingAdoption = {
   originNodeId: ORIGIN,
@@ -113,7 +125,7 @@ async function seedVenue(): Promise<void> {
  * from in place of the connection's address. */
 async function boot(
   start: Start,
-  options: { landing?: boolean; fromBox?: { current: boolean }; silentMain?: boolean },
+  options: BootOptions,
 ): Promise<{ server: StartedServer; app: Hono; stateDir: string }> {
   await seedVenue();
   if (options.silentMain === true)
@@ -166,13 +178,17 @@ async function boot(
         sql`update settings set doc = json_set(doc, '$.timeZone', 'Invalid/Zone') where module = 'business_day'`,
       );
   }
+  if (options.installedDisk) {
+    await mintMasterKey(suite.db, { bytes: options.installedDisk.master });
+    await saveDiskRoot(stateDir, options.installedDisk.master);
+  }
   return { ...(await startOn(stateDir, options)), stateDir };
 }
 
 /** Starts the server on the venue already seeded and on `stateDir`, as a restart of the box does. */
 async function startOn(
   stateDir: string,
-  options: { landing?: boolean; fromBox?: { current: boolean }; silentMain?: boolean },
+  options: BootOptions,
 ): Promise<{ server: StartedServer; app: Hono }> {
   const setupApp = join(stateDir, "setup");
   const trading = tradingBootEnv(suite.db, stateDir, NODE, migrationsRoot);
@@ -180,6 +196,14 @@ async function startOn(
   const mdns = fakeMdnsSocket();
   const seams: StartServerSeams = {
     observeApp: (observed) => (app = observed),
+    ...(options.installedDisk === undefined
+      ? {}
+      : {
+          boxHostRequests: {
+            ...boxHostRequests({ socketPath: join(stateDir, "unused-host.sock") }),
+            diskMasterSlot: options.installedDisk.write,
+          },
+        }),
     ...(options.fromBox === undefined
       ? {}
       : {
@@ -206,6 +230,7 @@ async function startOn(
       WAITRON_HTTP_PORT: String(HTTP_PORT),
       WAITRON_HTTP_LANDING_PORT: options.landing === true ? String(LANDING_PORT) : "0",
       WAITRON_SETUP_APP_DIR: setupApp,
+      ...(options.installedDisk === undefined ? {} : { WAITRON_INSTALLATION_ORIGIN: "usb" }),
     },
     {},
     seams,
@@ -301,6 +326,7 @@ const MIRROR_WRITES: Record<string, Answer> = {
   "/api/node/handover/emergency/declare": { status: 403, code: "node.operation_page_required" },
   "/api/node/handover/emergency/preview": { status: 403, code: "node.operation_page_required" },
   "/api/node/backup-settings": { status: 400, code: "spare.settings_invalid" },
+  "/api/node/disk-root": { status: 400, code: "spare.settings_invalid" },
   "/api/node/enrol-self": { status: 403, code: "node.enrol_not_local" },
   "/api/node/handover/emergency/backup": { status: 403, code: "node.operation_page_required" },
   "/api/node/handover/emergency/drives": { status: 403, code: "node.operation_page_required" },
@@ -391,6 +417,40 @@ async function repair(app: Hono): Promise<Answer> {
 }
 
 describe("a spare's network surface", () => {
+  it("retries enrolment on restart after a disk refusal and retires only after verification", async () => {
+    const master = makeMasterKey();
+    const write = vi.fn<NonNullable<BoxHostRequests["diskMasterSlot"]>>();
+    write.mockResolvedValueOnce({ available: false, reason: "refused", refusal: "busy" });
+    write.mockResolvedValue({ available: true });
+    const options = { installedDisk: { master, write } };
+    const { server, stateDir } = await boot("mirror", options);
+    let restarted: StartedServer | undefined;
+    try {
+      await vi.waitFor(() =>
+        expect(server.health.readJobs?.()["spare.disk_slot"]?.lastErrorCode).toBe("box_host.busy"),
+      );
+      const request = {
+        boxId: NODE,
+        masterKeyId: diskKeyId(master),
+        diskKey: diskKey(master, NODE).toString("hex"),
+        currentMasterKeyId: null,
+      };
+      expect(write.mock.calls).toEqual([[{ ...request, retire: false }]]);
+      await server.close();
+
+      restarted = (await startOn(stateDir, options)).server;
+      await vi.waitFor(() => expect(write).toHaveBeenCalledTimes(3));
+      expect(write.mock.calls.slice(1)).toEqual([
+        [{ ...request, retire: false }],
+        [{ ...request, retire: true }],
+      ]);
+    } finally {
+      await restarted?.close();
+      await server.close();
+      await rm(stateDir, { recursive: true, force: true });
+    }
+  });
+
   it("starts the mirror follower and awaits its stop on shutdown", async () => {
     const { server, stateDir } = await boot("mirror", {});
     try {
