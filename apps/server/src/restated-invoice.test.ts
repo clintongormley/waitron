@@ -805,6 +805,58 @@ describe("readTransactionReceipt of a restatement", () => {
     });
   });
 
+  it("shares a set-menu part given back over every divided set menu by price, as core's standing does", async () => {
+    const invoice = await issue(
+      [
+        ...lunchToGo("8.00", "7.27"),
+        line(4, "Lunch B", "1", "0.00", "10.00", "0.00", "0.00", {
+          setMenuRole: "set_menu",
+          setMenuPart: decimal("-5.50"),
+        }),
+        line(5, "Sandwich", "1", "3.18", "10.00", "3.18", "3.50", {
+          setMenuRole: "dish",
+          setMenuPart: decimal("3.50"),
+        }),
+        line(6, "Juice", "1", "1.65", "21.00", "1.65", "2.00", {
+          setMenuRole: "dish",
+          setMenuPart: decimal("2.00"),
+        }),
+      ],
+      "17.13",
+    );
+    const [, burger] = await linesOf(invoice);
+    const restated = await giveBack(invoice, "1.00", [burger!.id]);
+    expect(await receipt(restated)).toEqual({
+      lines: [
+        {
+          name: "Lunch to go",
+          quantity: "1",
+          gross: "-0.68",
+          listGross: "11.63",
+          setMenuPart: "-11.63",
+          adjustments: [{ kind: "discount", amount: "0.68" }],
+        },
+        { name: "Burger", quantity: "1", gross: "8.00", setMenuPart: "8.00" },
+        { name: "Drink", quantity: "1", gross: "3.63", setMenuPart: "3.63" },
+        {
+          name: "Lunch B",
+          quantity: "1",
+          gross: "-0.32",
+          listGross: "5.50",
+          setMenuPart: "-5.50",
+          adjustments: [{ kind: "discount", amount: "0.32" }],
+        },
+        { name: "Sandwich", quantity: "1", gross: "3.50", setMenuPart: "3.50" },
+        { name: "Juice", quantity: "1", gross: "2.00", setMenuPart: "2.00" },
+      ],
+      total: "16.13",
+      vatBreakdown: [
+        { rate: "10.00", base: "9.54", tax: "0.96" },
+        { rate: "21.00", base: "4.65", tax: "0.98" },
+      ],
+    });
+  });
+
   it("prints a correction by differences' own rows, as before", async () => {
     const invoice = await issue(BEER_AND_CHIPS, "9.00");
     const [beer] = await linesOf(invoice);
