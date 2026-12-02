@@ -132,7 +132,7 @@ export const menuTileStyles: CSSResult = css`
   }
 
   /* A set leading, not the font's own, which is taller in some fonts (Noto Sans's is 1.36 of the
-     size): a section the diet filter emptied stacks its icon, name and a two-line notice in the
+     size): a section the menu filter emptied stacks its icon, name and a two-line notice in the
      fixed tile height. */
   .price,
   .kind,
@@ -156,8 +156,8 @@ export const menuTileStyles: CSSResult = css`
     color: var(--wt-color-text-muted);
   }
 
-  /* An emptied section also stacks a two-line notice, which leaves no room in the tile's fixed
-     height for the full-size folder. */
+  /* A filtered-out tile also stacks a notice, which leaves no room in the tile's fixed height for
+     the full-size folder. */
   .tile[data-filtered] wt-icon {
     width: var(--wt-font-size-md);
     height: var(--wt-font-size-md);

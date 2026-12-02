@@ -76,7 +76,7 @@ function coursesLeft(
     .map((size) => offer.variantCountsAs[size.id] ?? null);
 }
 
-/** False when the filter leaves a line that had a choice to pick with none. */
+/** False when the filter leaves a line that something on sale could fill with nothing that can. */
 export function setMenuAllowed({ copy, versionId }: OrderingCopy, filters: MenuFilters): boolean {
   if (activeFilterCount(filters) === 0) return true;
   const portions = copy.offers.filter((offer) => !offer.unit.measure);
