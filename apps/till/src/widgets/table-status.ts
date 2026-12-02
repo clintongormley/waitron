@@ -243,6 +243,7 @@ export class TillTableStatus extends LitElement {
   #partyRows: TableState[] = [];
   #message = "";
   #guard?: ReturnType<typeof setTimeout>;
+  #kept: WtToast | null = null;
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -251,22 +252,28 @@ export class TillTableStatus extends LitElement {
 
   override disconnectedCallback(): void {
     this.#judgedPartyId = null;
-    clearTimeout(this.#guard);
+    this.#releaseSpot();
     super.disconnectedCallback();
   }
 
-  /** Runs before the toast redraws, so it still measures the open notice. */
-  readonly #keepSpot = (event: Event): void => {
-    const notice = event.currentTarget as WtToast;
+  /** Called before the toast redraws closed, so it still measures the open notice. */
+  #keepSpot(notice: WtToast): void {
+    this.#releaseSpot();
     const { width, height } = notice.getBoundingClientRect();
     notice.style.minInlineSize = `${width}px`;
     notice.style.minBlockSize = `${height}px`;
+    this.#kept = notice;
+    this.#guard = setTimeout(() => this.#releaseSpot(), CLOSED_NOTICE_GUARD_MS);
+  }
+
+  #releaseSpot(): void {
     clearTimeout(this.#guard);
-    this.#guard = setTimeout(() => {
-      notice.style.removeProperty("min-inline-size");
-      notice.style.removeProperty("min-block-size");
-    }, CLOSED_NOTICE_GUARD_MS);
-  };
+    this.#kept?.style.removeProperty("min-inline-size");
+    this.#kept?.style.removeProperty("min-block-size");
+    this.#kept = null;
+  }
+
+  readonly #onNoticeClose = (event: Event): void => this.#keepSpot(event.currentTarget as WtToast);
 
   override willUpdate(): void {
     const party = this.party;
@@ -277,7 +284,10 @@ export class TillTableStatus extends LitElement {
   override updated(): void {
     const notice = this.renderRoot.querySelector<WtToast>("wt-toast[data-flash-notice]");
     if (notice === null) return;
-    if (this.#message === "") notice.open = false;
+    if (this.#message === "" && notice.open) {
+      this.#keepSpot(notice);
+      notice.open = false;
+    }
     const partyId = this.party!.id;
     if (partyId === this.#judgedPartyId) return;
     this.#judgedPartyId = partyId;
@@ -295,7 +305,7 @@ export class TillTableStatus extends LitElement {
       .duration=${4000}
       .message=${this.#message}
       close-label=${t("table.flash_close")}
-      @wt-close=${this.#keepSpot}
+      @wt-close=${this.#onNoticeClose}
     ></wt-toast>`;
   }
 }
