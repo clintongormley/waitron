@@ -6976,9 +6976,10 @@ Opening a table adds `/table/<id>/bill/<id>` to its Floor or Counter address. Af
 link opens the bill if the device can access the table and the bill is still open or placed.
 An unavailable bill returns to Floor or the device's home in the same history entry. Changing
 bills replaces the address. On a phone, the menu adds `/pane/menu` as a separate step, so Back
-can return to Order for the same bill. An automatic return to Order uses the preceding step
-when it already holds the same bill on Order. The table's Floor or Counter button returns to the
-screen that opened it. After a reload or direct link, that button replaces the current entry.
+can return to Order for the same bill. An automatic return to Order uses the preceding step when
+it already holds the same bill on Order and no edits are waiting. The table's Floor or Counter
+button returns to the screen that opened it. After a reload or direct link, that button replaces
+the current entry.
 The [till navigation design](../superpowers/specs/2026-12-01-till-browser-back-design.md) also
 covers payment and dialogs. Draft edits leave the address alone. Menu choices belong to the
 device and zone within one service-period occurrence. For example, choosing Drinks during Lunch

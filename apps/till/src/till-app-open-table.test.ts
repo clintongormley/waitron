@@ -2685,6 +2685,39 @@ describe("A797 the view a handheld opens a table on", () => {
     }
   });
 
+  it("at 390 px, opening a recently added dish keeps a refused party name without a question", async () => {
+    const priorViewport = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mountApp({
+        smallScreen: true,
+        setPartyName: vi
+          .fn()
+          .mockRejectedValue({ code: "management.request_invalid", field: "name" }),
+      });
+      const order = await openTable(el);
+      await resized(order);
+      await showView(order, "order");
+      emit(order, "name-party", { name: "Ana" });
+      await expect.poll(() => order.nameRefusal?.name).toBe("Ana");
+      order
+        .shadowRoot!.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]')!
+        .click();
+      await flush(el);
+      await tapMenuDish(order, "Beer");
+      const details = order
+        .shadowRoot!.querySelector("till-last-added")!
+        .shadowRoot!.querySelector<HTMLButtonElement>("[data-last-added-detail]")!;
+      details.click();
+      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+      expect(shownView(order)).toBe("order");
+      expect(order.nameRefusal?.name).toBe("Ana");
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    } finally {
+      await page.viewport(...priorViewport);
+    }
+  });
+
   it("a handheld opens a table with only served dishes on Order, and a newly seated one on Menu", async () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue(till("pos")),

@@ -53,18 +53,18 @@ interface TillNavigationScreen {
 
 export class TillNavigation {
   #writingUrl = false;
-  #writingPane = false;
+  #writingWithinTable = false;
   readonly #steps = new Map<number, Step>();
   readonly #url: UrlStateController;
 
   constructor(
     private readonly host: ReactiveControllerHost & HTMLElement,
     private readonly screen: TillNavigationScreen,
-    leave: NavigationLeave,
+    private readonly leave: NavigationLeave,
   ) {
     this.#url = new UrlStateController(host, () => this.onHistory(), {
       ...tillPath,
-      leave: { ...leave, isDirty: () => !this.#writingPane && leave.isDirty() },
+      leave: { ...leave, isDirty: () => !this.#writingWithinTable && leave.isDirty() },
     });
   }
 
@@ -186,6 +186,7 @@ export class TillNavigation {
         parent &&
         parent.epoch === step.epoch &&
         parent.route === this.#route(pane) &&
+        !this.leave.isDirty() &&
         this.back()
       )
         return;
@@ -211,22 +212,19 @@ export class TillNavigation {
       },
       replace,
       opening,
+      replace && this.tableAddress()?.tableId === tableId,
     );
     if (!replace && pane === "menu") this.setPane("menu", false);
   }
 
   private setPane(pane: TablePane, replace: boolean): void {
     if (this.tableAddress() === undefined) return;
-    this.#writingPane = true;
-    try {
-      this.#writeStep(
-        { "till-pane": pane === "menu" ? "menu" : null },
-        replace,
-        this.#step()?.opening,
-      );
-    } finally {
-      this.#writingPane = false;
-    }
+    this.#writeStep(
+      { "till-pane": pane === "menu" ? "menu" : null },
+      replace,
+      this.#step()?.opening,
+      true,
+    );
   }
 
   back(toOpening = false): boolean {
@@ -256,10 +254,20 @@ export class TillNavigation {
     return step?.epoch === position.epoch && step.route === this.#route() ? step : undefined;
   }
 
-  #writeStep(changes: Record<string, string | null>, replace: boolean, opening?: number): void {
+  #writeStep(
+    changes: Record<string, string | null>,
+    replace: boolean,
+    opening?: number,
+    withinTable = false,
+  ): void {
     const before = this.#position();
     const step = this.#step();
-    this.writeUrl(changes, replace);
+    this.#writingWithinTable = withinTable;
+    try {
+      this.writeUrl(changes, replace);
+    } finally {
+      this.#writingWithinTable = false;
+    }
     const after = this.#position();
     if (!before || !after || before.epoch !== after.epoch) return;
     if (after.index > before.index) {

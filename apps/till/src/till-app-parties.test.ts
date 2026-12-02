@@ -4033,6 +4033,28 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
     expect(savesSince(before).at(-1)).toEqual(["wo-4", ["flan"]]);
   });
 
+  it("follows a merge while keeping a refused party name on the same table", async () => {
+    const bills = vi.fn().mockResolvedValue([tabBill, checkBill]);
+    const el = await onBillTwo(bills, {
+      setPartyName: vi
+        .fn()
+        .mockRejectedValue({ code: "management.request_invalid", field: "name" }),
+      setPartyGuestCount: vi.fn().mockRejectedValue({ code: "party.out_of_date", partyId: "v1" }),
+    });
+    const order = tableOrder(el)!;
+    emit(order, "name-party", { name: "Ana" });
+    await expect.poll(() => order.nameRefusal?.name).toBe("Ana");
+    expect(location.pathname).toContain("/bill/wo-check");
+    bills.mockResolvedValue([tabBill, { ...checkBill, status: "abandoned", outstanding: "0.00" }]);
+
+    emit(order, "guests-party", { guestCount: 4 });
+
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
+    await expect.poll(() => location.pathname).toContain("/bill/wo-4");
+    expect(tableOrder(el)?.nameRefusal?.name).toBe("Ana");
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+  });
+
   it("another till moved the bill on screen to another table: the screen shows the paid Bill 1, and New order refuses it as paid", async () => {
     const bills = vi.fn().mockResolvedValue([tabBill, checkBill]);
     const el = await onBillTwo(bills);
