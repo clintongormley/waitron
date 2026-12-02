@@ -1574,7 +1574,7 @@ between the top of the column and the scroll area. `.layout` and
 `.ordering` draw no box of their own, so the menu and the order stay the same elements when the
 width crosses. The Counter (till redesign 12c) switches at the same 768 px window and shares the
 order column (`orderColumnShared`): its width, its reach to the window's right and bottom edges (on
-a handheld, to the top of the bottom bar), the 56 px Pay and Send and `KeyboardBand`; it keeps its
+a handheld, to the top of the bottom bar), the 56 px Pay and Send with 16 px words and `KeyboardBand`; it keeps its
 own cells and the till's header. While the keyboard leaves less than 480 px showing
 (`COVER_HEIGHT` in `order-columns.ts`), its held grid starts at the shell's top, over the header,
 unless something else in the shell, such as a staff notice, is drawn above the Counter: the grid is
@@ -7333,7 +7333,7 @@ alone (`printMovedSlips`, `apps/server/src/kitchen-ticket-moves.ts`).
 ### The order's new rows (till)
 
 On a table's order, a dish not yet sent is one compact row (`apps/till/src/widgets/draft-row.ts`,
-drawn by `till-basket` with `compactRows`, which only the table order screen sets): a grip at the
+drawn by `till-basket` with `compactRows`, which the table order screen and the Counter set): a grip at the
 left (`column-grip`, `lg`, in `--wt-color-text-muted`, in a column `--wt-space-6` + `--wt-space-1` wide,
 hidden from assistive technology and not focusable; none while the order is locked, and not drawn
 while the basket is under 315px wide, as on a phone that narrow (a 320px phone keeps its grip, and so does
@@ -7342,7 +7342,13 @@ in a `--wt-tap-min` square (drawn 24 square, radius 6, a 2px `--wt-color-text-mu
 border; ticked, the brand colour with a white `check`), then one button holding the quantity (`lg`,
 bold), the name (`lg`, medium), a muted `sm` second line of extras, each option's answer without its
 question (“Medium”), and the note, and the price (`md`) at the right, then the split control as a
-muted `chevron-down` on a row of more than one. The price is `draftLinePrice`
+muted `chevron-down` on a row of more than one. On the second line an extra's own allergen and diet
+labels follow the extra, and a line the second line wraps onto starts where its first line does.
+On the Counter the row is `plain`: it draws neither the grip nor the selection box and keeps no room
+for them; the quantity starts `--wt-space-3` in, in line with the receipt printer's line above the
+rows, closed and opened; and a vertical swipe over the row scrolls the order. The Counter also draws
+its sent rows, other than a custom item's or a set menu's, as this row once its order is placed and the basket is read-only (`stage` `collect`).
+The price is `draftLinePrice`
 (`apps/till/src/state/draft-layout.ts`), the same per-line rule the order total adds. The row added
 last is `--wt-color-surface-lifted`; on it an extra's diet badge keeps its `--wt-color-success`
 border but its text reads `--wt-color-text`, since the green text measures 4.13:1 on that surface in
@@ -8050,10 +8056,10 @@ existing line, reveals that line in the order scroller; unrelated updates preser
 quantity stepper is drawn only for a whole-unit dish outside a set menu, and at 1 its bin removes
 the line. Its label and name open the line's dish options panel, and a held press does the same. On a narrow table screen, opening it shows Order.
 
-An unsent Counter row shows the name and nutrition marks, quantity steps, amount, information and
-removal actions. Extras and a note sit on their own indented lines. Amounts share a right edge;
-a note has no invented quantity or charge. Information, a held press, a mouse double click or the
-note opens the same dish options panel. Quantity, variant, extras and note are staged there together.
+An unsent Counter row, other than a custom item's or a set menu's, is the shared compact row
+([The order's new rows](#the-orders-new-rows-till)), drawn plain. A tap opens it in place; there
+Options and Note open the dish options panel, and a dish with no count stepper has a bin of its own.
+Quantity, variant, extras and note are staged in that panel together.
 An unchanged Save stays quiet and disabled; the ×, Escape and leaving keep the shared draft
 protection. Sent lines are read-only. A sent, unpaid Counter dish can offer Move to station in that
 panel using its separately checked movement facts. Table draft, group, course and sending controls
