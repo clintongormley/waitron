@@ -254,6 +254,7 @@ describe("isolated certificate work", () => {
     ["ECONNREFUSED", "connection-refused"],
     ["ECONNRESET", "connection-closed"],
     ["UND_ERR_SOCKET", "connection-closed"],
+    ["ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED", "connection-closed"],
     ["EPROTO", "tls-protocol-failed"],
     ["ERR_SSL_WRONG_VERSION_NUMBER", "tls-protocol-failed"],
     ["CERT_HAS_EXPIRED", "tls-protocol-failed"],

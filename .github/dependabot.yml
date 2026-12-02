@@ -26,9 +26,9 @@ updates:
       npm-minor-and-patch:
         applies-to: version-updates
         update-types: [minor, patch]
-        # Held back, so they arrive alone instead of failing the group: docs/backlog/dependencies.md
-        # → undici stays on 8.12.x and @napi-rs/canvas stays on 1.1.x.
-        exclude-patterns: [undici, "@napi-rs/canvas"]
+        # Held back, so it arrives alone instead of failing the group: docs/backlog/dependencies.md
+        # → @napi-rs/canvas stays on 1.1.x.
+        exclude-patterns: ["@napi-rs/canvas"]
 
   - package-ecosystem: github-actions
     directory: /

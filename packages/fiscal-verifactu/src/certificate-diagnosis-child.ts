@@ -9,6 +9,7 @@ import { normaliseTaxId, openCertificateFile } from "./certificate-file.js";
 import { openOrRewrite, type RewrittenResult } from "./certificate-open-answer.js";
 import type { CertificateDiagnosisResult } from "./certificate-diagnosis-contract.js";
 import { CERTIFICATE_MAX_BYTES } from "./certificate-limits.js";
+import { CLOSED_CONNECTION_CODES } from "./certificate-closed-codes.js";
 import {
   diagnosticTransport,
   type DiagnosticTransportObservation,
@@ -53,7 +54,6 @@ const TLS_CODES = new Set([
   "ERR_TLS_CERT_ALTNAME_INVALID",
 ]);
 const NAME_CODES = new Set(["ENOTFOUND", "EAI_AGAIN"]);
-const CLOSED_CODES = new Set(["UND_ERR_SOCKET", "ECONNRESET"]);
 
 function categoryFor(
   error: unknown,
@@ -75,13 +75,13 @@ function categoryFor(
     (value) =>
       TLS_CODES.has(value) ||
       NAME_CODES.has(value) ||
-      CLOSED_CODES.has(value) ||
+      CLOSED_CONNECTION_CODES.has(value) ||
       value === "ECONNREFUSED",
   );
   if (code !== null) {
     if (TLS_CODES.has(code)) return "tls-protocol-failed";
     if (NAME_CODES.has(code)) return "name-lookup-failed";
-    if (CLOSED_CODES.has(code)) return "connection-closed";
+    if (CLOSED_CONNECTION_CODES.has(code)) return "connection-closed";
     return "connection-refused";
   }
   return observed.stage === "parse" ? "reply-unparseable" : "unknown";

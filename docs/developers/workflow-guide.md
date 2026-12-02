@@ -120,8 +120,8 @@ version updates for npm (the pnpm workspace at the root), GitHub Actions, the ba
 updates arrive like this: minor and patch bumps grouped, one PR per ecosystem, except that `vitest`
 and `@vitest/*` minor and patch bumps get their own `vitest` group PR, and their majors are ignored
 until the Vitest 5 retry below; any other major bump comes alone. pdfkit 0.21.0 and later is ignored
-until fontkit 3 is taken, and undici and `@napi-rs/canvas` are left out of the npm group, so each
-comes alone ([decisions](../backlog/dependencies.md#decisions-and-deliberate-limits)). The compose
+until fontkit 3 is taken, and `@napi-rs/canvas` is left out of the npm group, so it comes alone
+([decisions](../backlog/dependencies.md#decisions-and-deliberate-limits)). The compose
 entry lists two directories, and its first run still opened ONE pull request for both (#764, _"Bump the
 compose-minor-and-patch group across 2 directories with 1 update"_). Security-fix PRs are switched
 on in the repository settings.
