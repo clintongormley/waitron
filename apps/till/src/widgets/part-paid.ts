@@ -12,12 +12,13 @@ import { focusOnArrival, receiptLine, type PaidContinuation } from "./share-paid
 interface PartPaid extends PaidContinuation {
   readonly payment: BillPaymentView;
   readonly printer?: PayPrinter;
+  readonly reader?: string;
 }
 
 const money = (amount: string) => formatMoney(amount, currentLocale());
 
 export function partPaidScreen(paid: PartPaid): TemplateResult | null {
-  const payment = paidPayment(paid.payment);
+  const payment = paidPayment(paid.payment, paid.reader);
   if (payment === null) return null;
   const amount = money(paid.balance.outstanding);
   return html`<till-paid-screen
@@ -25,9 +26,16 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
     .backLabel=${paid.place}
     .heading=${t("paid.title")}
     .subtitle=${fill(t("split_equally.subtitle_left"), { bill: paid.billName, amount })}
-    .sentence=${fill(t(payment.method === "card" ? "paid.by_card" : "paid.in_cash"), {
-      amount: money(payment.amount),
-    })}
+    .sentence=${fill(
+      t(
+        payment.reader !== undefined
+          ? "bill_pay.taken_on_reader"
+          : payment.method === "card"
+            ? "paid.by_card"
+            : "paid.in_cash",
+      ),
+      { amount: money(payment.amount), reader: payment.reader ?? "" },
+    )}
     .receiptLine=${receiptLine(
       { ownReceipt: paid.payment.hasTicket, printer: paid.printer, state: "received" },
       paid.fullInvoice,

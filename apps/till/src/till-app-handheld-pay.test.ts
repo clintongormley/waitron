@@ -546,6 +546,13 @@ describe("till-app: paying a table from a handheld", () => {
   });
 
   it("a practice phone pays through the instant simulator without seeded hardware", async () => {
+    const payment = paymentOf({
+      method: "card",
+      entry: "reader",
+      applied: "40.00",
+      tendered: null,
+      change: null,
+    });
     const { el } = await mountApp(
       onPhone(
         {
@@ -553,14 +560,13 @@ describe("till-app: paying a table from a handheld", () => {
           previewBillPayment: vi
             .fn()
             .mockResolvedValue({ ...wholeCard, applied: "40.00", charged: "40.00" }),
-          takeBillPayment: vi
-            .fn()
-            .mockResolvedValue(
-              takenOf(
-                { method: "card", entry: "reader", applied: "40.00", tip: "0.00", change: null },
-                { received: "40.00", outstanding: "80.00" },
-              ),
-            ),
+          takeBillPayment: vi.fn().mockResolvedValue(
+            takenOf(payment, {
+              received: "40.00",
+              outstanding: "80.00",
+              payments: [payment],
+            }),
+          ),
         },
         {
           cardProvider: "simulator",
@@ -583,7 +589,7 @@ describe("till-app: paying a table from a handheld", () => {
       simulationOutcome: "captured",
     });
     expect(sent()[0]).not.toHaveProperty("readerId");
-    expect(text(inDialog(el, "[data-pay-taken-reader]"))).toBe(
+    expect(paidScreen(el)?.sentence).toBe(
       t("bill_pay.taken_on_reader")
         .replace("{amount}", money("40.00"))
         .replace("{reader}", t("card.instant_simulator")),
@@ -3194,15 +3200,17 @@ describe("till-app: a sticker's notice inside the sheet", () => {
     await vi.waitFor(() =>
       expect(text(inDialog(el, "[data-pay-notice]"))).toBe(pickedUp("Lector 3")),
     );
-    answer(
-      takenOf(
-        { method: "card", entry: "reader", applied: "40.00", tip: "0.00", change: null },
-        { received: "40.00", outstanding: "80.00" },
-      ),
-    );
+    const payment = paymentOf({
+      method: "card",
+      entry: "reader",
+      applied: "40.00",
+      tendered: null,
+      change: null,
+    });
+    answer(takenOf(payment, { received: "40.00", outstanding: "80.00", payments: [payment] }));
 
     await vi.waitFor(() =>
-      expect(text(inDialog(el, "[data-pay-taken-reader]"))).toBe(
+      expect(paidScreen(el)?.sentence).toBe(
         t("bill_pay.taken_on_reader")
           .replace("{amount}", money("40.00"))
           .replace("{reader}", "Lector 2"),

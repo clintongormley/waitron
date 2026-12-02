@@ -105,6 +105,7 @@ import {
   payRowWantsOpen,
   readyPayReader,
   type FixedReader,
+  type PayPrinter,
 } from "../state/pay-equipment.js";
 import type { CardProvider } from "./tender-pay.js";
 import { refusalText, type PayRefusal } from "./pay-refusal.js";
@@ -374,6 +375,7 @@ export class TillBillPayDialog extends LitElement {
   #leftTaken = false;
   /** The payment last taken paid for items, which wait for its card on a bill of their own. */
   #takenForItems = false;
+  #receiptPrinterForTaken?: PayPrinter;
 
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<PaymentDraft>;
@@ -606,6 +608,7 @@ export class TillBillPayDialog extends LitElement {
     if (changed.has("taken") && this.taken !== null) {
       const asked = (changed.has("asked") ? changed.get("asked") : this.asked) as PayRequest | null;
       this.#takenForItems = asked?.choice.kind === "items";
+      this.#receiptPrinterForTaken = this.#printer() ?? undefined;
       this.#accept(this.taken);
     }
     if (changed.has("refunded") && this.refunded !== null) {
@@ -1433,7 +1436,8 @@ export class TillBillPayDialog extends LitElement {
       return partPaidScreen({
         ...paid,
         payment: part,
-        printer: this.#printer() ?? undefined,
+        printer: this.#receiptPrinterForTaken,
+        reader: taken?.reader,
         next: () => this.#takeNext("whole"),
       });
     return sharePaidScreen({

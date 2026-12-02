@@ -176,7 +176,8 @@ async function started(phone: boolean, over: Partial<TillBillPayDialog> = {}) {
 async function takeAmount(
   el: TillBillPayDialog,
   quotes: TablePayQuoteRequest[],
-  paymentId: string | undefined = "p1",
+  paymentId = "p1",
+  facts: Partial<BillPaymentView> = {},
 ): Promise<void> {
   await choose(el, "contribution");
   const input = root(el)
@@ -192,7 +193,7 @@ async function takeAmount(
     {
       received: "20.00",
       outstanding: "53.30",
-      payments: [payment("p1", "20.00", { kind: "contribution", shareOf: null })],
+      payments: [payment("p1", "20.00", { kind: "contribution", shareOf: null, ...facts })],
     },
     { change: null, paymentId },
   );
@@ -228,6 +229,19 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
     inPaid(el, "[data-pay-close]")!.click();
     await closed;
     expect(el.balance?.outstanding).toBe("53.30");
+  });
+
+  it("keeps the original own-receipt printer after the device's equipment changes", async () => {
+    const { el, quotes } = await started(false, {
+      equipment: { roles: [roleOf("receipt", equipmentItem("printer-1", "Bar"), [])] },
+    });
+    await takeAmount(el, quotes, "p1", { hasTicket: true });
+    expect(paid(el)?.receiptLine).toBe("Own receipt sent to Bar");
+
+    el.equipment = { roles: [roleOf("receipt", equipmentItem("printer-2", "Kitchen"), [])] };
+    await settle(el);
+
+    expect(paid(el)?.receiptLine).toBe("Own receipt sent to Bar");
   });
 
   it("keeps the existing result when the answer points to a different payment", async () => {
