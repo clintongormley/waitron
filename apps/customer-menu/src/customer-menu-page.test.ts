@@ -770,6 +770,10 @@ describe("Customer menu page", () => {
       .element(page.getByRole("link", { name: "From the garden" }))
       .not.toBeInTheDocument();
     expect((search.element().getRootNode() as ShadowRoot).activeElement).toBe(search.element());
+    await search.fill("roas");
+    await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
+    await search.fill("roas ");
+    await expect.element(page.getByText(noResults, { exact: true })).toBeVisible();
     await search.fill("courses");
     await expect.element(page.getByText("Two courses", { exact: true })).toBeVisible();
     await expect

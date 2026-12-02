@@ -4,8 +4,9 @@ import { expect, it } from "vitest";
 
 const root = join(import.meta.dirname, "..");
 
-// Text scan of direct calls. Misses indexOf, startsWith, nested arguments and expressions split
-// across statements, such as folding into a variable before calling includes on it.
+// Text scan of direct calls in non-test .ts files under apps and packages. Misses indexOf,
+// startsWith, nested arguments and expressions split across statements, such as folding into a
+// variable before calling includes on it.
 const substringSearch =
   /\b(?:to(?:Locale)?LowerCase|foldForSearch)\s*\([^()]*\)\s*\.\s*includes\s*\(/;
 

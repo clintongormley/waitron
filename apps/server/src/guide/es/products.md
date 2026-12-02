@@ -513,8 +513,9 @@ revisar la lista. En el móvil, desplaza la vista **Ordenador** hacia los
 lados para ver todo el ancho de la carta. En **Idioma** puedes revisar el texto en cada idioma
 que ofreces. **Buscar platos** encuentra platos y menús por las palabras de sus nombres, en
 cualquier orden. Los acentos y las mayúsculas no cuentan, así que **cafe** encuentra
-**Café con leche**. Elige una sección para ir a ella. Abre **Alergias y dietas** para excluir
-alérgenos o elegir una dieta.
+**Café con leche**. En cuanto escribes un espacio tras una palabra, solo coincide esa palabra
+entera. Elige una sección para ir a ella. Abre **Alergias y dietas** para excluir alérgenos o
+elegir una dieta.
 Abre un plato o menú para ver las opciones marcadas. Debajo de los platos verás la leyenda de
 alérgenos.
 Abre un plato para comprobar sus variantes, opciones y extras.
