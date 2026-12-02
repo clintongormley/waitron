@@ -269,10 +269,15 @@ it("scrolls at inset edges when overlays cover the scroll box", async () => {
   const start = edge.top + 70;
   const end = edge.bottom - 70;
   const x = edge.left + 20;
+  const steps: number[] = [];
+  let previous = box.scrollTop;
   scroll.start(
     row,
     { x, y: end + 5 },
-    () => {},
+    () => {
+      steps.push(box.scrollTop - previous);
+      previous = box.scrollTop;
+    },
     "y",
     (element) => (element === box ? { start, end } : undefined),
   );
@@ -280,6 +285,8 @@ it("scrolls at inset edges when overlays cover the scroll box", async () => {
   const from = box.scrollTop;
   scroll.update({ x, y: start - 5 });
   await expect.poll(() => box.scrollTop).toBeLessThan(from - 40);
+  expect(Math.max(...steps)).toBeLessThanOrEqual(16);
+  expect(Math.min(...steps)).toBeGreaterThanOrEqual(-16);
 });
 
 it("scrolls from the very first and last pixels of the box's edges", async () => {

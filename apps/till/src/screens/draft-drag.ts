@@ -21,7 +21,6 @@ export interface DraftDragScreen {
   api(): TillApi | undefined;
   /** Whether the screen lets the waiter arrange this order's new dishes now. */
   canDrag(store: WorkingOrderStore): boolean;
-  wide(): boolean;
   scope(): string;
   groups(): string;
   heldGroup(id: string): boolean;
@@ -236,7 +235,7 @@ export class DraftDrag implements ReactiveController {
       () => this.#light(this.#target(this.#at)),
       "y",
       (element) => {
-        if (element !== scroller || this.#screen.wide()) return undefined;
+        if (element !== scroller) return undefined;
         const root = this.#host.renderRoot;
         return {
           start: root.querySelector("[data-order-top-bar]")?.getBoundingClientRect().bottom,

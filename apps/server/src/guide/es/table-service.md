@@ -683,10 +683,6 @@ plato. Vuelve a tocarlo para cerrarlo. Un plato al peso, o de un menú, no tiene
 casillas y toca **Quitar** en la barra bajo el pedido, o arrastra un plato a la zona roja **Quitar**
 del pie. Toca **Deshacer** antes de 5 segundos para recuperarlos.
 
-Para llegar a un pase que queda fuera de la vista, mantén el plato que arrastras cerca del borde
-superior o inferior de la lista para desplazarla. Suéltalo al final, en **+ Nuevo orden del plato**,
-para crear un pase solo para ese plato.
-
 Usa **Nota para la cocina** en las opciones del plato para dar indicaciones como «Salsa aparte».
 Para leer la nota en el pedido, busca el icono de mensaje debajo de las opciones del plato.
 
@@ -741,7 +737,8 @@ columna a la derecha de la carta.
 En un móvil o una tableta, para mover un plato de **Nuevo pedido**, coge su fila por los puntos
 de su borde izquierdo y arrástrala a otro orden del plato, a un orden del plato en espera ya
 enviado o a **+ Nuevo orden del plato**, al final, y levanta el dedo. El orden del plato que tienes
-bajo el dedo se ilumina.
+bajo el dedo se ilumina. Mantén el plato cerca del borde superior o inferior de la lista visible
+para desplazarla mientras lo arrastras.
 
 Mantén pulsado un plato de **Nuevo pedido** para elegirlo y toca otros para añadirlos. **Enviar
 estos 2 ya**, con el número que has elegido, envía solo esos; **Mover** los mueve y la papelera

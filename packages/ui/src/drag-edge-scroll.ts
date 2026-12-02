@@ -109,7 +109,7 @@ export class DragEdgeScroll {
       end = Math.min(end, visible?.end ?? end);
       if (end <= start) continue;
       const edgeBand = Math.min(band, (end - start) / 2);
-      // The overlays move the scroll bands inward. A pointer over them can still scroll.
+      // Cap the speed when the pointer is over an overlay beyond the visible edge.
       const at = Math.max(start, Math.min(point, end));
       const delta =
         at < start + edgeBand

@@ -638,9 +638,6 @@ Tap it again to close it. A weighed dish, or one in a set menu, has no − and +
 take dishes off, tick their boxes and tap **Remove** in the bar under the order, or drag a dish onto
 the red **Remove** area at the foot. Tap **Undo** within 5 seconds to put the dishes back.
 
-To reach a course outside the visible order, hold the dish you’re dragging near the top or bottom
-of the list to scroll. Drop it on **+ New course** at the end to start a course of its own.
-
 Use **Note for the kitchen** in the dish’s options for instructions such as “Sauce on the side”.
 Look for the speech bubble below the dish’s options to read its note on the order.
 
@@ -691,7 +688,8 @@ buttons. On a wider screen, the order sits in its own column to the right of the
 
 On a phone or tablet, to move a dish in **New order**, take its row by the dots at its left edge
 and drag it onto another course, onto a held course already sent, or onto **+ New course** at the
-end, then lift your finger. The course under your finger lights up.
+end, then lift your finger. The course under your finger lights up. Hold the dish near the top or
+bottom of the visible list to scroll while you drag.
 
 Hold a dish in **New order** to choose it, then tap others to add them. **Send these 2 now**, with
 the number you chose, sends just those; **Move** moves them and the bin removes them. **Cancel**
