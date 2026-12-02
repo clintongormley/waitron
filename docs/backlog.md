@@ -1488,6 +1488,8 @@ _Formerly parts of B9 and Track C._ Open work:
 
 _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._ Detail: [backlog/architecture.md](backlog/architecture.md).
 
+The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1795--keeping-it-one-of-each) to the watcher.
+
 - **A1794. One of each: the consolidations with no look to decide** (owner, 2026-12-02, "go").
   `wt-input`'s own show-password eye on every secret field, one initials rule, one QR maker, one
   download helper in `@waitron/ui`, one problem-report screen, one passkey routine, and the

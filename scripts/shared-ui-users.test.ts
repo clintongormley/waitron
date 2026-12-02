@@ -124,8 +124,7 @@ function usedHelpers(files: string[]): Set<string> {
         const module = HELPERS[name as keyof typeof HELPERS];
         const from = statement.moduleSpecifier.text;
         if (specifier.isTypeOnly || !module) continue;
-        const fromBarrel = from === "@waitron/ui" && name !== "popupPlacement";
-        if (!fromBarrel && from !== `@waitron/ui/src/${module}.js`) continue;
+        if (from !== "@waitron/ui" && from !== `@waitron/ui/src/${module}.js`) continue;
         const binding = checker.getSymbolAtLocation(specifier.name);
         if (binding) imports.set(binding, name);
       }
