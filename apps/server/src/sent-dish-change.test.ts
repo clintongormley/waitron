@@ -14,10 +14,13 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import { readBillEditState } from "./bill-editing.js";
+import { readCancellationContext } from "./line-cancel-context.js";
 import { readDrafts, saveDraft } from "./order-drafts.js";
 import { attachPrinterToStation } from "./station-printers.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
-import { fireAll } from "./testing/serve-line.js";
+import { fireAll, serveLine } from "./testing/serve-line.js";
+import { setChangesAfterSending } from "./testing/changes-after-sending.js";
+import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import {
   inTx,
   provisionBillVenue,
@@ -66,6 +69,9 @@ async function kitchenItemOf(billId: string, lineNo: number) {
       stationId: ticketItems.stationId,
       firedAt: ticketItems.firedAt,
       note: ticketItems.note,
+      state: ticketItems.state,
+      preparingAt: ticketItems.preparingAt,
+      readyAt: ticketItems.readyAt,
     })
     .from(ticketItems)
     .innerJoin(workingOrderLines, eq(workingOrderLines.id, ticketItems.workingOrderLineId))
@@ -238,6 +244,201 @@ describe("changing a sent dish while a New order waits on the bill", () => {
     expect(answer.json).toMatchObject({
       code: "draft.taken_over",
       params: { billId: bill.billId, draftId: owned.edit.draftId, ownerId: venue.adminId },
+    });
+    expect(frozen()).toEqual(before);
+  });
+});
+
+describe("changing a started dish the kitchen agreed to change", () => {
+  async function startedDish(quantity = "1") {
+    const bill = await billWithSentDish(quantity);
+    await inTx(venue, (tx) => advanceTicketItem(tx, bill.dish.id, "preparing"));
+    return bill;
+  }
+  const change = async (bill: Bill, body: Record<string, unknown>) =>
+    send(venue.app, venue.cookie, "PUT", `/api/working-orders/${bill.billId}/lines/1`, {
+      revision: await revisionOf(bill.billId),
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, bill.billId)),
+      portionLineNos: [],
+      ...body,
+    });
+  const startedNotices = (billId: string) =>
+    venue.db
+      .select({ kind: kitchenNotices.kind, wasStarted: kitchenNotices.wasStarted })
+      .from(kitchenNotices)
+      .where(eq(kitchenNotices.workingOrderId, billId));
+
+  it("changes the dish in place, telling the kitchen it was being made", async () => {
+    const bill = await startedDish();
+
+    const answer = await change(bill, { note: "no onions", kitchenAgreed: true });
+
+    expect(answer.status).toBe(200);
+    expect(await startedNotices(bill.billId)).toEqual([{ kind: "recalled", wasStarted: true }]);
+    const recalledSlips = (await slipsAt(bill.printerId)).filter((slip) =>
+      slip.includes("*** RETIRADO ***"),
+    );
+    expect(recalledSlips).toHaveLength(1);
+    const fresh = await kitchenItemOf(bill.billId, 1);
+    expect(fresh).toMatchObject({ note: "no onions" });
+    expect(fresh!.id).not.toBe(bill.dish.id);
+    expect(fresh!.firedAt).not.toBeNull();
+  });
+
+  const cancelStage = (bill: Bill) =>
+    inTx(venue, async (tx) => {
+      const [dish] = await tx
+        .select({ id: workingOrderLines.id })
+        .from(workingOrderLines)
+        .where(
+          and(eq(workingOrderLines.workingOrderId, bill.billId), eq(workingOrderLines.lineNo, 1)),
+        );
+      return (await readCancellationContext(tx, bill.partyId, dish!.id)).stage;
+    });
+
+  it("keeps the replacement started, so Cancel still asks whether to charge", async () => {
+    const bill = await startedDish();
+    const { preparingAt } = (await kitchenItemOf(bill.billId, 1))!;
+    expect(preparingAt).not.toBeNull();
+
+    expect((await change(bill, { note: "no onions", kitchenAgreed: true })).status).toBe(200);
+
+    expect(await kitchenItemOf(bill.billId, 1)).toMatchObject({
+      note: "no onions",
+      state: "preparing",
+      preparingAt,
+      readyAt: null,
+    });
+    expect(await cancelStage(bill)).toBe("started");
+  });
+
+  it("sends a ready dish back to preparing, keeping when the kitchen started it", async () => {
+    const bill = await startedDish();
+    await inTx(venue, (tx) => advanceTicketItem(tx, bill.dish.id, "ready"));
+    const { preparingAt } = (await kitchenItemOf(bill.billId, 1))!;
+
+    expect((await change(bill, { note: "no onions", kitchenAgreed: true })).status).toBe(200);
+
+    expect(await kitchenItemOf(bill.billId, 1)).toMatchObject({
+      state: "preparing",
+      preparingAt,
+      readyAt: null,
+    });
+  });
+
+  it("treats a dish the box shows queued as started once the kitchen agreed", async () => {
+    const bill = await billWithSentDish();
+    expect(await cancelStage(bill)).toBe("not_started");
+
+    expect((await change(bill, { note: "no onions", kitchenAgreed: true })).status).toBe(200);
+
+    expect(await startedNotices(bill.billId)).toEqual([{ kind: "recalled", wasStarted: true }]);
+    const fresh = await kitchenItemOf(bill.billId, 1);
+    expect(fresh).toMatchObject({ state: "preparing", preparingAt: expect.any(String) });
+    expect(await cancelStage(bill)).toBe("started");
+  });
+
+  it("leaves an ordinary change of a dish not started queued", async () => {
+    const bill = await billWithSentDish();
+
+    expect((await change(bill, { note: "no onions" })).status).toBe(200);
+
+    expect(await startedNotices(bill.billId)).toEqual([{ kind: "recalled", wasStarted: false }]);
+    expect(await kitchenItemOf(bill.billId, 1)).toMatchObject({
+      state: "queued",
+      preparingAt: null,
+    });
+    expect(await cancelStage(bill)).toBe("not_started");
+  });
+
+  it("refuses the change without the kitchen's agreement, changing nothing", async () => {
+    const bill = await startedDish();
+    const before = frozen();
+
+    expect(await change(bill, { note: "no onions" })).toMatchObject({
+      status: 409,
+      json: { code: "ticket.already_started", params: { ticketItemId: bill.dish.id } },
+    });
+    expect(frozen()).toEqual(before);
+  });
+
+  it.each(["never", "held"] as const)(
+    "refuses a station set to %s, even with the kitchen's agreement",
+    async (setting) => {
+      const bill = await startedDish();
+      await inTx(venue, (tx) => setChangesAfterSending(tx, setting, [bill.dish.stationId!]));
+      try {
+        const before = frozen();
+        expect(await change(bill, { note: "no onions", kitchenAgreed: true })).toMatchObject({
+          status: 409,
+          json: { code: "ticket.already_fired", params: { workingOrderId: bill.billId } },
+        });
+        expect(frozen()).toEqual(before);
+      } finally {
+        await inTx(venue, (tx) =>
+          setChangesAfterSending(tx, "held-or-waiting", [bill.dish.stationId!]),
+        );
+      }
+    },
+  );
+
+  it("refuses a lower count, even with the kitchen's agreement", async () => {
+    const bill = await startedDish("2");
+    const before = frozen();
+
+    expect(await change(bill, { quantity: "1", kitchenAgreed: true })).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "quantity" } },
+    });
+    expect(frozen()).toEqual(before);
+  });
+
+  it("refuses a served dish, even with the kitchen's agreement", async () => {
+    const bill = await startedDish();
+    await inTx(venue, (tx) => serveLine(tx, venue.cfg, bill.billId, 1));
+    const before = frozen();
+
+    expect(await change(bill, { note: "no onions", kitchenAgreed: true })).toMatchObject({
+      status: 409,
+      json: { code: "ticket.already_served", params: { workingOrderId: bill.billId } },
+    });
+    expect(frozen()).toEqual(before);
+  });
+
+  it("refuses an agreement that is not true or false", async () => {
+    const bill = await startedDish();
+    const before = frozen();
+
+    expect(await change(bill, { note: "no onions", kitchenAgreed: "yes" })).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "kitchenAgreed" } },
+    });
+    expect(frozen()).toEqual(before);
+  });
+
+  it("refuses the agreement on a bill holding money", async () => {
+    const bill = await startedDish();
+    const paid = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${bill.billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "1.00",
+        method: "cash",
+        tendered: "1.00",
+        applied: "1.00",
+        tip: "0.00",
+      },
+    );
+    expect(paid.status).toBe(200);
+    const before = frozen();
+
+    expect(await change(bill, { note: "no onions", kitchenAgreed: true })).toMatchObject({
+      status: 409,
+      json: { code: "bill.payments_received", params: { workingOrderId: bill.billId } },
     });
     expect(frozen()).toEqual(before);
   });

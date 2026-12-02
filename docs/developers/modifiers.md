@@ -304,7 +304,9 @@ stations' Changes after sending refuse it (`ticket.already_started`, `ticket.alr
 `ticket.already_fired`), pinned by "saves a different answer picked for a fired, not-started dish by
 recalling and resending it", "refuses a different answer picked for a started dish when $renamed
 was renamed" and "still recalls and resends a fired dish whose options answer one dish's change
-replaces". An EXTRAS list is different: its children are compared by the list's and the picked
+replaces". Through `updateOrderLine` only, a request saying the kitchen agreed
+(`kitchenAgreed: true`) lifts the started refusal for that kitchen's station; see
+`docs/backlog/kitchen.md`, "2026-12-02 (A1762…)". An EXTRAS list is different: its children are compared by the list's and the picked
 product's ids, so renaming the list — or the product — disturbs nothing and the line is preserved.
 
 On a whole-order save, `editUnsentLineOptions` keeps a recorded answer when its list was

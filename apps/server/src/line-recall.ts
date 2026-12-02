@@ -65,8 +65,6 @@ export interface RecallAsk {
     extras: ExtraSelection[];
     note: string | null;
   };
-  /** The kitchen agreed to change a dish it has started; lifts `ticket.already_started` only. */
-  kitchenAgreed?: boolean;
 }
 
 export type RecallAnswer = BillDraftSnapshot & {
@@ -91,8 +89,6 @@ export async function recallLine(
   attendance?: OrderAttendance,
 ): Promise<RecallAnswer> {
   const lineIds = parseLineIds(ask.lineIds);
-  if (ask.kitchenAgreed !== undefined && typeof ask.kitchenAgreed !== "boolean")
-    throw invalid("kitchenAgreed");
   const expectedEdit = parseBillEditExpected(ask.expectedEdit);
   return runServiceCommand(
     tx,
@@ -104,7 +100,6 @@ export async function recallLine(
       billId,
       lineIds,
       line: ask.line,
-      kitchenAgreed: ask.kitchenAgreed,
       expectedEdit,
       operatorId,
     },
@@ -134,7 +129,7 @@ async function recall(
   await requireBillEditor(tx, billId, operatorId, expectedEdit);
 
   const dishes = await readRow(tx, billId, lineIds, ask.line);
-  await refuseUnrecallable(tx, billId, dishes, ask.kitchenAgreed === true);
+  await refuseUnrecallable(tx, billId, dishes);
   const first = dishes[0]!;
   const { options, extras } = await requireDishSelection(tx, cfg, partyId, first, ask.line);
   const guestId = await guestOfRow(tx, partyId, dishes);
@@ -342,7 +337,6 @@ async function refuseUnrecallable(
   tx: Transaction,
   billId: string,
   dishes: readonly EditableParent[],
-  kitchenAgreed: boolean,
 ): Promise<void> {
   const parts = dishes.flatMap((dish) => [dish, ...dish.children]);
   const records = parts.flatMap(({ ticket }) => (ticket === null ? [] : [ticket]));
@@ -351,7 +345,7 @@ async function refuseUnrecallable(
     records.map(({ stationId }) => stationId),
   );
   const started = records.find(({ state }) => isStarted(state));
-  if (started !== undefined && !kitchenAgreed)
+  if (started !== undefined)
     throw new AppError("ticket.already_started", {
       ticketItemId: started.id,
       stationName: stations.get(started.stationId)!.name,

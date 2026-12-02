@@ -76,6 +76,7 @@ export async function updateOrderLine(
   revision: number,
   operatorId?: string,
   attendance?: OrderAttendance,
+  kitchenAgreed?: boolean,
 ) {
   const observed = await authority(tx, id, operatorId);
   if (observed.operatorId !== undefined) await ensureOperator(tx, observed.operatorId);
@@ -88,6 +89,10 @@ export async function updateOrderLine(
     revision,
     { ...observed, admission: testTradingAdmission() },
     attendance,
+    undefined,
+    undefined,
+    undefined,
+    kitchenAgreed,
   );
 }
 export function updateHeldOrder(

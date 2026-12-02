@@ -1,4 +1,5 @@
 import "./errors.js";
+import { isStarted } from "./kitchen-ticket-state.js";
 import { refuseChangedDishRemovalsPastLimits } from "./bill-discounts-remove-limits.js";
 import {
   carryChangedDishDiscounts,
@@ -91,21 +92,22 @@ async function correctKitchenBeforeLineEdits(
   orderId: string,
   changes: PreparedLineEdit[],
   removed: LineEditPlan["removed"],
+  keepsStarted: (ticket: NonNullable<EditableLine["ticket"]>) => boolean,
 ) {
   // Before any line changes: a notice and a slip copy the line as it stands.
   const held = await planHeldCorrections(tx, orderId, changes, removed);
-  const correctionFor = (part: EditableLine, quantity: number): CorrectionItem => ({
+  const correctionFor = (part: EditableLine, quantity: number, agreed = false): CorrectionItem => ({
     workingOrderLineId: part.id,
     stationId: part.ticket!.stationId,
     quantity,
-    wasStarted: false,
+    wasStarted: agreed ? keepsStarted(part.ticket!) : isStarted(part.ticket!.state),
   });
   const recalled = changes
     .filter(({ action }) => action === "change")
     .flatMap(({ parent, kept }) =>
       [parent, ...kept.map(({ child }) => child)]
         .filter((part) => part.ticket?.firedAt != null)
-        .map((part) => correctionFor(part, part.ticket!.firedQuantity)),
+        .map((part) => correctionFor(part, part.ticket!.firedQuantity, true)),
     );
   const removedExtras = changes
     .flatMap(({ removedChildren }) => removedChildren)
@@ -214,6 +216,8 @@ export async function applyLineEdits(
     pricedAs,
     extrasChangedIds,
     chargesUnchanged: preparedChargesUnchanged,
+    agreedStation,
+    agreedStarted,
   } = await prepareLineEdits(
     tx,
     cfg,
@@ -312,7 +316,17 @@ export async function applyLineEdits(
     }
   }
 
-  const held = await correctKitchenBeforeLineEdits(tx, cfg, orderId, changes, plan.removed);
+  // The waiter's word counts as a start at the agreed station only when the box shows none there.
+  const keepsStarted = (ticket: NonNullable<EditableLine["ticket"]>) =>
+    isStarted(ticket.state) || (ticket.stationId === agreedStation && !agreedStarted);
+  const held = await correctKitchenBeforeLineEdits(
+    tx,
+    cfg,
+    orderId,
+    changes,
+    plan.removed,
+    keepsStarted,
+  );
 
   let nextLineNo = order.maxLineNo;
   const inserted: WorkingOrderLineInsert[] = [];
@@ -324,6 +338,7 @@ export async function applyLineEdits(
   const keepStations = new Map<string, string>();
   const keepReleased = new Set<string>();
   const keepRequestedAt = new Map<string, string>();
+  const keepStarted = new Map<string, { stationId: string; preparingAt: string }>();
   const keepSentNumber = new Map<number, string[]>();
   const copiedContexts: { from: string; to: string }[] = [];
   const copiedDishes: { from: string; to: string }[] = [];
@@ -405,6 +420,13 @@ export async function applyLineEdits(
         if (sent !== null) keepSentNumber.set(sent, [...(keepSentNumber.get(sent) ?? []), line.id]);
         if (ticket.firedAt !== null) keepReleased.add(line.id);
         else if (ticket.requestedAt !== null) keepRequestedAt.set(line.id, ticket.requestedAt);
+        // The agreed kitchen is redoing this work: its replacement is started, so Cancel asks the
+        // money question and Recall refuses it.
+        if (ticket.firedAt !== null && ticket.stationId === agreedStation && keepsStarted(ticket))
+          keepStarted.set(line.id, {
+            stationId: ticket.stationId,
+            preparingAt: ticket.preparingAt ?? routing.at.toISOString(),
+          });
       }
       if (parent.ticket !== null) {
         await tx.delete(ticketItems).where(eq(ticketItems.id, parent.ticket.id));
@@ -698,6 +720,7 @@ export async function applyLineEdits(
     keepAllergies,
     keepReleased,
     keepRequestedAt,
+    keepStarted,
     routing,
   });
   for (const [sent, lineIds] of keepSentNumber)

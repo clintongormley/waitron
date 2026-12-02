@@ -193,7 +193,9 @@ a dish the kitchen started while the sheet was open is refused with today's
 
 **2026-12-02:** the owner's later answer on a started dish (`docs/backlog/kitchen.md`, "2026-12-02
 (A1762…)") replaces "offered only while the kitchen has not started the dish" and the Cancel-only
-lowering above.
+lowering above. It also adds `kitchenAgreed` to the sent-dish change's request
+(`PUT /api/working-orders/:id/lines/:lineNo`; A1762 PR 3b, watcher 2026-12-02 12:35), so "no other
+request body" under Non-goals and "no request changes" under Risk no longer hold for that route.
 
 ### 5. Move to station (owner approved phone 5)
 

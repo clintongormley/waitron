@@ -200,11 +200,24 @@ interface DishKitchenPlace {
    *  held group. */
   initiated: boolean;
 }
-/** A reissued item stays released if it already was, or keeps its first request time while requested. */
+/** A reissued item stays released if it already was, or keeps its first request time while
+ *  requested. */
 interface KeptKitchenState {
   keepMadeHere?: ReadonlyMap<string, { madeHere: boolean; stationId: string }>;
   keepReleased?: ReadonlySet<string>;
   keepRequestedAt?: ReadonlyMap<string, string>;
+  keepStarted?: ReadonlyMap<string, { stationId: string; preparingAt: string }>;
+}
+/** An item the agreed kitchen redoes is reissued `preparing` there; one made here stays ready. */
+function keptStarted(
+  keep: KeptKitchenState,
+  lineId: string,
+  item: { stationId: string; madeHere: boolean },
+): { state: "preparing"; preparingAt: string } | Record<string, never> {
+  const started = keep.keepStarted?.get(lineId);
+  return started === undefined || item.madeHere || started.stationId !== item.stationId
+    ? {}
+    : { state: "preparing", preparingAt: started.preparingAt };
 }
 function keptStamps(
   keep: KeptKitchenState,
@@ -336,6 +349,7 @@ export async function insertSplitExtras(
         madeHere: here,
         state: here ? ("ready" as const) : ("queued" as const),
         readyAt: here ? stamps.firedAt : null,
+        ...keptStarted(keep, extra.id, { stationId: decision.stationId, madeHere: here }),
       },
     ];
   });
@@ -678,6 +692,7 @@ export async function fireLines(
       madeHere: value.madeHere,
       waits: waiting.has(value.stationId),
     }),
+    ...keptStarted(options, value.workingOrderLineId, value),
     queuedAt: firedAt,
   }));
   if (values.length > 0) {

@@ -9,9 +9,10 @@ import {
   updateOrderLine,
 } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
+  kitchenNotices,
   printJobs,
   ticketItems,
   withTransaction,
@@ -29,6 +30,7 @@ import { setChangesAfterSending } from "./testing/changes-after-sending.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { fireGroup } from "./order-group-release.js";
+import { moveDishesToStation } from "./station-move.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { placeGrouped } from "./testing/adjustment-venue.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -473,6 +475,287 @@ describe("editing split-off extras", () => {
         code: "ticket.already_fired",
         params: { workingOrderId: venue.party.tabId, stationName: "Fryer" },
       });
+    });
+  });
+
+  it("refuses changing a burger whose chips started at another station, even with the kitchen's agreement", async () => {
+    const venue = await setupSplitExtrasVenue();
+    const id = venue.party.tabId;
+    await withTransaction(db, async (tx) => {
+      await addTabRound(tx, venue.cfg, id, [line(venue, "burger", "1", 1)]);
+      const { items } = await state(tx, id);
+      const burger = items.find((item) => item.stationId === venue.stations.grill)!;
+      const chips = items.find((item) => item.stationId === venue.stations.fryer)!;
+      await tx
+        .update(ticketItems)
+        .set({ state: "preparing" })
+        .where(inArray(ticketItems.id, [burger.id, chips.id]));
+      await expect(
+        updateOrderLine(
+          tx,
+          venue.cfg,
+          id,
+          1,
+          { portionLineNos: [], note: "No salt" },
+          await revision(tx, id),
+          OPERATOR,
+          undefined,
+          true,
+        ),
+      ).rejects.toMatchObject({
+        code: "ticket.already_started",
+        params: { ticketItemId: chips.id, stationName: "Fryer" },
+      });
+      expect((await state(tx, id)).lines.find((row) => row.parentLineId === null)?.note).toBeNull();
+    });
+  });
+
+  async function startAll(tx: Transaction, id: string) {
+    const ids = (await state(tx, id)).items.map((item) => item.id);
+    await tx.update(ticketItems).set({ state: "preparing" }).where(inArray(ticketItems.id, ids));
+  }
+  async function agreedEdit(tx: Transaction, venue: Venue) {
+    const id = venue.party.tabId;
+    return updateOrderLine(
+      tx,
+      venue.cfg,
+      id,
+      1,
+      { portionLineNos: [], note: "Cold" },
+      await revision(tx, id),
+      OPERATOR,
+      undefined,
+      true,
+    );
+  }
+
+  it("changes a water whose chips started in place when the Fryer agrees", async () => {
+    const venue = await setupSplitExtrasVenue();
+    const id = venue.party.tabId;
+    await withTransaction(db, async (tx) => {
+      await addTabRound(tx, venue.cfg, id, [line(venue, "water", "1", 1)]);
+      await startAll(tx, id);
+      const [chips] = (await state(tx, id)).items;
+      await agreedEdit(tx, venue);
+      expect((await state(tx, id)).lines.find((row) => row.parentLineId === null)?.note).toBe(
+        "Cold",
+      );
+      expect((await state(tx, id)).items).toEqual([
+        expect.objectContaining({ lineId: chips!.lineId, state: "preparing" }),
+      ]);
+      expect(
+        await tx
+          .select({ kind: kitchenNotices.kind, wasStarted: kitchenNotices.wasStarted })
+          .from(kitchenNotices)
+          .where(eq(kitchenNotices.workingOrderId, id)),
+      ).toEqual([{ kind: "recalled", wasStarted: true }]);
+    });
+  });
+
+  it("refuses changing a water whose started extras are at two stations, even with an agreement", async () => {
+    const venue = await setupSplitExtrasVenue();
+    const id = venue.party.tabId;
+    await withTransaction(db, async (tx) => {
+      await setRoutingCell(
+        tx,
+        { row: { kind: "category", categoryId: venue.folders.toppings }, zoneId: null },
+        { kind: "station", stationId: venue.stations.grill },
+      );
+      await addTabRound(tx, venue.cfg, id, [
+        {
+          ...line(venue, "water"),
+          extras: [
+            {
+              listId: venue.lists.water,
+              picks: [
+                { productId: venue.products.chips, quantity: 1 },
+                { productId: venue.products.cheese, quantity: 1 },
+              ],
+            },
+          ],
+        },
+      ]);
+      const { items } = await state(tx, id);
+      expect(items.map((item) => item.stationId).sort()).toEqual(
+        [venue.stations.fryer, venue.stations.grill].sort(),
+      );
+      await startAll(tx, id);
+      await expect(agreedEdit(tx, venue)).rejects.toMatchObject({
+        code: "ticket.already_started",
+      });
+      expect((await state(tx, id)).lines.find((row) => row.parentLineId === null)?.note).toBeNull();
+    });
+  });
+
+  it("leaves a burger made here ready after an agreed change", async () => {
+    const venue = await setupSplitExtrasVenue();
+    const id = venue.party.tabId;
+    const cfg = { ...venue.cfg, sendingDeviceId: venue.cfg.origin.deviceId };
+    await withTransaction(db, async (tx) => {
+      await setMadeHere(tx, venue.cfg.origin.deviceId, [venue.stations.grill]);
+      await addTabRound(tx, cfg, id, [line(venue, "burger")]);
+      const [made] = (await state(tx, id)).items;
+      expect(made).toMatchObject({ stationId: venue.stations.grill, state: "ready" });
+      await agreedEdit(tx, { ...venue, cfg });
+      expect((await state(tx, id)).items).toEqual([
+        expect.objectContaining({ stationId: venue.stations.grill, state: "ready" }),
+      ]);
+      expect((await state(tx, id)).items[0]!.id).not.toBe(made!.id);
+    });
+  });
+
+  async function noticesOf(tx: Transaction, id: string) {
+    return tx
+      .select({ kind: kitchenNotices.kind, wasStarted: kitchenNotices.wasStarted })
+      .from(kitchenNotices)
+      .where(eq(kitchenNotices.workingOrderId, id));
+  }
+
+  it("keeps a row's queued burger queued when the Grill agrees to change its started one", async () => {
+    const venue = await setupSplitExtrasVenue();
+    const id = venue.party.tabId;
+    await withTransaction(db, async (tx) => {
+      await addTabRound(tx, venue.cfg, id, [line(venue, "burger", "2")]);
+      const dishes = (await state(tx, id)).lines.filter((row) => row.parentLineId === null);
+      const first = dishes.find((dish) => dish.lineNo === 1)!;
+      const second = dishes.find((dish) => dish.lineNo === 2)!;
+      const old = (await state(tx, id)).items;
+      const firstTicket = old.find((item) => item.lineId === first.id)!;
+      const secondTicket = old.find((item) => item.lineId === second.id)!;
+      expect([firstTicket.stationId, secondTicket.stationId]).toEqual([
+        venue.stations.grill,
+        venue.stations.grill,
+      ]);
+      const preparingAt = "2026-12-02T12:00:00.000Z";
+      await tx
+        .update(ticketItems)
+        .set({ state: "preparing", preparingAt })
+        .where(eq(ticketItems.id, firstTicket.id));
+
+      await updateOrderLine(
+        tx,
+        venue.cfg,
+        id,
+        1,
+        { portionLineNos: [2], note: "No salt" },
+        await revision(tx, id),
+        OPERATOR,
+        undefined,
+        true,
+      );
+
+      const fresh = await tx
+        .select({
+          lineId: ticketItems.workingOrderLineId,
+          state: ticketItems.state,
+          preparingAt: ticketItems.preparingAt,
+        })
+        .from(ticketItems)
+        .where(inArray(ticketItems.workingOrderLineId, [first.id, second.id]));
+      expect(fresh.find((item) => item.lineId === first.id)).toEqual({
+        lineId: first.id,
+        state: "preparing",
+        preparingAt,
+      });
+      expect(fresh.find((item) => item.lineId === second.id)).toEqual({
+        lineId: second.id,
+        state: "queued",
+        preparingAt: null,
+      });
+      // Nothing on a notice tells the two portions apart: one of the two RECALLED is started.
+      expect((await noticesOf(tx, id)).map(({ wasStarted }) => wasStarted).sort()).toEqual([
+        false,
+        true,
+      ]);
+    });
+  });
+
+  it("voids a queued extra removed in an agreed change as not started", async () => {
+    const venue = await setupSplitExtrasVenue();
+    const id = venue.party.tabId;
+    await withTransaction(db, async (tx) => {
+      await addTabRound(tx, venue.cfg, id, [line(venue, "burger", "1", 1)]);
+      const burger = (await state(tx, id)).lines.find((row) => row.parentLineId === null)!;
+      await moveDishesToStation(
+        tx,
+        venue.cfg,
+        id,
+        { submissionId: randomUUID(), lineIds: [burger.id], stationId: venue.stations.fryer },
+        { kind: "kitchen", deviceId: null, personId: OPERATOR },
+      );
+      expect((await state(tx, id)).items).toEqual([
+        expect.objectContaining({ stationId: venue.stations.fryer, state: "queued" }),
+        expect.objectContaining({ stationId: venue.stations.fryer, state: "queued" }),
+      ]);
+
+      await updateOrderLine(
+        tx,
+        venue.cfg,
+        id,
+        1,
+        { portionLineNos: [], note: "Cold", extras: [] },
+        await revision(tx, id),
+        OPERATOR,
+        undefined,
+        true,
+      );
+
+      expect(
+        (await noticesOf(tx, id))
+          .filter(({ kind }) => kind !== "rerouted")
+          .sort((a, b) => a.kind.localeCompare(b.kind)),
+      ).toEqual([
+        { kind: "recalled", wasStarted: true },
+        { kind: "void", wasStarted: false },
+      ]);
+    });
+  });
+
+  it("refuses one agreement for two burgers of a row started at Grill and at Fryer, writing nothing", async () => {
+    const venue = await setupSplitExtrasVenue();
+    const id = venue.party.tabId;
+    await withTransaction(db, async (tx) => {
+      await addTabRound(tx, venue.cfg, id, [line(venue, "burger", "2")]);
+      const dishes = (await state(tx, id)).lines.filter((row) => row.parentLineId === null);
+      expect(dishes.map((dish) => dish.lineNo).sort()).toEqual([1, 2]);
+      const second = dishes.find((dish) => dish.lineNo === 2)!;
+      await tx
+        .update(ticketItems)
+        .set({ stationId: venue.stations.fryer })
+        .where(eq(ticketItems.workingOrderLineId, second.id));
+      await startAll(tx, id);
+      const fryerTicket = (await state(tx, id)).items.find((item) => item.lineId === second.id)!;
+      const notices = () =>
+        tx.select().from(kitchenNotices).where(eq(kitchenNotices.workingOrderId, id));
+      const before = {
+        ...(await state(tx, id)),
+        revision: await revision(tx, id),
+        notices: await notices(),
+        jobs: await tx.select({ id: printJobs.id }).from(printJobs),
+      };
+
+      await expect(
+        updateOrderLine(
+          tx,
+          venue.cfg,
+          id,
+          1,
+          { portionLineNos: [2], note: "No salt" },
+          before.revision,
+          OPERATOR,
+          undefined,
+          true,
+        ),
+      ).rejects.toMatchObject({
+        code: "ticket.already_started",
+        params: { ticketItemId: fryerTicket.id, stationName: "Fryer" },
+      });
+      expect({
+        ...(await state(tx, id)),
+        revision: await revision(tx, id),
+        notices: await notices(),
+        jobs: await tx.select({ id: printJobs.id }).from(printJobs),
+      }).toEqual(before);
     });
   });
 

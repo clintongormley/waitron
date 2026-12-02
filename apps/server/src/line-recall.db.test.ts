@@ -31,6 +31,7 @@ import { readDrafts, saveDraft } from "./order-drafts.js";
 import { createPartyBill } from "./parties.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
+import { updateOrderLine } from "./testing/order-writer-fixture.js";
 import { cashPayment } from "./testing/bill-venue.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { setStationPrinting } from "./testing/station-printing.js";
@@ -586,25 +587,47 @@ describe("recallLine", () => {
       return bill;
     }
 
-    it("refuses a started dish without the kitchen's agreement", async () => {
+    it("refuses a started dish", async () => {
       const bill = await started();
       await expectRefused(bill, await askFor(bill, bill.dishes), "ticket.already_started");
     });
 
-    it("recalls a started dish the kitchen agreed to change", async () => {
+    it("refuses a started dish even when the request says the kitchen agreed", async () => {
       const bill = await started();
-      const before = await snapshot(bill.billId, bill.partyId);
-      const answer = await recall(bill, {
+      const ask: RecallAsk & { kitchenAgreed: boolean } = {
         ...(await askFor(bill, bill.dishes)),
         kitchenAgreed: true,
+      };
+      await expectRefused(bill, ask, "ticket.already_started", {
+        ticketItemId: (await snapshot(bill.billId, bill.partyId)).tickets[0]!.id,
       });
-      expect(await dishesOf(bill.billId)).toEqual([]);
-      const slips = await newJobs(before.jobs);
-      expect(slips.map((lines) => lines[0])).toEqual([`*** ${words.recalled} ***`]);
-      expect(answer.draft!.lines).toHaveLength(1);
     });
 
-    it("refuses a station that allows no change after sending, even with the kitchen's agreement", async () => {
+    it("still refuses a started dish after the kitchen agreed to change it", async () => {
+      const bill = await started();
+      await inTx(venue, async (tx) => {
+        const [row] = await tx
+          .select()
+          .from(workingOrders)
+          .where(eq(workingOrders.id, bill.billId));
+        await updateOrderLine(
+          tx,
+          venue.cfg,
+          bill.billId,
+          bill.dishes[0]!.lineNo,
+          { note: "No pickles", portionLineNos: [] },
+          row!.revision,
+          venue.staffId,
+          undefined,
+          true,
+        );
+      });
+      const changed = await dishesOf(bill.billId);
+      expect(changed[0]!.note).toBe("No pickles");
+      await expectRefused(bill, await askFor(bill, changed), "ticket.already_started");
+    });
+
+    it("refuses a station that allows no change after sending", async () => {
       const bill = await order([{ name: "Burger" }]);
       await inTx(venue, (tx) =>
         tx
@@ -613,9 +636,7 @@ describe("recallLine", () => {
           .where(eq(kitchenStations.id, venue.stationId)),
       );
       try {
-        const ask = await askFor(bill, bill.dishes);
-        await expectRefused(bill, ask, "ticket.already_fired");
-        await expectRefused(bill, { ...ask, kitchenAgreed: true }, "ticket.already_fired");
+        await expectRefused(bill, await askFor(bill, bill.dishes), "ticket.already_fired");
       } finally {
         await inTx(venue, (tx) =>
           tx
@@ -626,7 +647,7 @@ describe("recallLine", () => {
       }
     });
 
-    it("refuses a started dish at a station that allows no change after sending, even with the kitchen's agreement", async () => {
+    it("refuses a started dish at a station that allows no change after sending with ticket.already_started", async () => {
       const bill = await started();
       await inTx(venue, (tx) =>
         tx
@@ -635,11 +656,7 @@ describe("recallLine", () => {
           .where(eq(kitchenStations.id, venue.stationId)),
       );
       try {
-        await expectRefused(
-          bill,
-          { ...(await askFor(bill, bill.dishes)), kitchenAgreed: true },
-          "ticket.already_fired",
-        );
+        await expectRefused(bill, await askFor(bill, bill.dishes), "ticket.already_started");
       } finally {
         await inTx(venue, (tx) =>
           tx
@@ -650,7 +667,7 @@ describe("recallLine", () => {
       }
     });
 
-    it("refuses a served dish even with the kitchen's agreement", async () => {
+    it("refuses a served dish", async () => {
       const bill = await order([{ name: "Burger" }]);
       await inTx(venue, async (tx) => {
         const [party] = await tx.select().from(parties).where(eq(parties.id, bill.partyId));
@@ -666,11 +683,7 @@ describe("recallLine", () => {
           },
         );
       });
-      await expectRefused(
-        bill,
-        { ...(await askFor(bill, bill.dishes)), kitchenAgreed: true },
-        "ticket.already_served",
-      );
+      await expectRefused(bill, await askFor(bill, bill.dishes), "ticket.already_served");
     });
   });
 

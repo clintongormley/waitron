@@ -263,8 +263,9 @@ export async function saveHeldOrderIn(
  * {@link applyLineEdits} states; an absent optional field of `patch` keeps the line's own.
  * The same change goes to every dish of the observed Sent row, and a raised total
  * is added to the line itself. A line number the order does not hold is `tab.line_not_found`, and
- * an extras line, which follows its dish, `management.request_invalid`. Answers the order's
- * revision after the edit.
+ * an extras line, which follows its dish, `management.request_invalid`. With `kitchenAgreed`, a
+ * bill holding money is refused `bill.payments_received` before the line is read. Answers the
+ * order's revision after the edit.
  */
 export async function updateOrderLine(
   tx: Transaction,
@@ -279,11 +280,15 @@ export async function updateOrderLine(
   lateSend?: LateSendConfirmation,
   zoneConfirmation?: ClosedZoneConfirmation,
   changedDishes?: ChangedDishSettlement,
+  /** The kitchen agreed to change the dish it has started; see `LineEditPlan.kitchenAgreed`. */
+  kitchenAgreed = false,
 ): Promise<number> {
   // Admission follows the writing node.
   await requireEconomicWrite(tx, { nodeId: cfg.nodeId }, authority.admission);
   await requireEditableOrder(tx, orderId, revision);
   await requireOrderBillEditor(tx, orderId, authority);
+  // So an agreed change of a started dish can never issue an invoice.
+  if (kitchenAgreed) await refuseBillHoldingMoney(tx, [orderId]);
   const operatorId = authority.operatorId;
   const order = await readEditableOrder(tx, orderId);
   const line = order.lines.find((candidate) => candidate.lineNo === lineNo);
@@ -316,6 +321,7 @@ export async function updateOrderLine(
       removed: [],
       fresh: [],
       changedDishes,
+      ...(kitchenAgreed ? { kitchenAgreed: true as const } : {}),
     },
     operatorId,
     attendance,
