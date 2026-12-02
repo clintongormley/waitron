@@ -482,8 +482,8 @@ import {
   readCashQuote,
   readTablePayQuote,
   unreadQuote,
-  replaceCardAllocation,
-  sameCardAllocation,
+  replaceAllocation,
+  sameAllocation,
   tablePayContext,
   type BillPaying,
   type PayingOrder,
@@ -22256,10 +22256,10 @@ export class TillApp extends LitElement {
         (quote !== undefined && quote.request.context !== this.#billPayQuoteContext(now))
       )
         this.billPaying = { ...now, busy: false };
-      else if (quote !== undefined && !sameCardAllocation(quote.preview, preview))
+      else if (quote !== undefined && !sameAllocation(quote, preview))
         this.billPaying = {
           ...now,
-          quote: replaceCardAllocation(quote, preview),
+          quote: replaceAllocation(quote, preview),
           refusal: { code: "bill.allocation_changed" },
           busy: false,
         };
@@ -22669,7 +22669,7 @@ export class TillApp extends LitElement {
         ...now,
         asked: quote === undefined ? asked : null,
         preview: quote === undefined ? fresh : null,
-        quote: quote === undefined ? now.quote : replaceCardAllocation(quote, fresh),
+        quote: quote === undefined ? now.quote : replaceAllocation(quote, fresh),
         refusal: { code: refusal.code },
         busy: false,
       };

@@ -109,7 +109,9 @@ import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import {
   cashPay,
   cashPayStyles,
+  cashRows,
   cashTipChoice,
+  offersTipFromChange,
   changeAndTip,
   tipAmountError,
   withCashTip,
@@ -329,6 +331,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private tendered = "";
   @state() private cashTyped = false;
   #cashDue: string | null = null;
+  #cashPressed = false;
   #methodBeforeCash: Method = "cash";
   #keyRead = false;
   @state() private cardTip = "";
@@ -615,7 +618,7 @@ export class TillBillPayDialog extends LitElement {
     const wanted = this.#rowWantsOpen();
     if (wanted && !this.#rowWanted) this.openEquipmentRow();
     this.#rowWanted = wanted;
-    if (changed.has("busy") && !this.busy) this.#sent = null;
+    if (changed.has("busy") && !this.busy) [this.#sent, this.#cashPressed] = [null, false];
     if (changed.has("readerPaymentInFlight") && this.readerPaymentInFlight && this.#sent !== null)
       this.#sent.at = Date.now();
     if (changed.has("busy") && this.busy) {
@@ -991,7 +994,8 @@ export class TillBillPayDialog extends LitElement {
   #send(): void {
     this.askingSecondCard = false;
     this.#noTip();
-    if (this.#opening && !this.quietEntry) {
+    this.#cashPressed = this.#opening && this.#cashTakes();
+    if (this.#opening && (!this.quietEntry || this.#cashPressed)) {
       const quote = this.#openingQuote();
       if (quote?.preview != null) void this.#take(quote.request.asked, quote.preview, null, quote);
       return;
@@ -1044,6 +1048,14 @@ export class TillBillPayDialog extends LitElement {
 
   get #cashScreen(): boolean {
     return this.quietEntry && this.method === "cash";
+  }
+
+  /** One press checks and takes the cash shown, unless a tip from the change or a newly needed
+   * own-receipt question needs the window first. The Cash screen stays up while it is out. */
+  #cashTakes(): boolean {
+    const shown = this.#cashScreen ? this.#openingQuote()?.preview : null;
+    if (shown == null || offersTipFromChange(shown, this.tipsEnabled)) return false;
+    return !(this.#ownReceiptAsked(shown) && this.ownReceipt === null);
   }
 
   #quoteRequest(): TablePayQuoteRequest | null {
@@ -1125,7 +1137,7 @@ export class TillBillPayDialog extends LitElement {
 
   override render() {
     const panel = this.#splitScreen() ?? this.#paidScreen() ?? this.#cardWaiting();
-    const opening = this.#opening || panel !== null;
+    const opening = this.#opening || panel !== null || (this.#cashPressed && this.busy);
     const view = opening
       ? undefined
       : this.showsRefundAcknowledgment
@@ -2389,18 +2401,7 @@ export class TillBillPayDialog extends LitElement {
           <dt>${t("bill_pay.applied")}</dt>
           ${amount(preview.applied)}
         </div>
-        ${
-          cash === null
-            ? nothing
-            : html`<div data-pay-tendered>
-                  <dt>${t("bill_pay.tendered")}</dt>
-                  ${amount(cash.pay.tendered)}
-                </div>
-                <div class="headline" data-pay-change>
-                  <dt>${t("bill_pay.change")}</dt>
-                  ${amount(cash.preview.change)}
-                </div>`
-        }
+        ${cash === null ? nothing : cashRows(cash)}
         ${
           this.tipsEnabled
             ? html`<div data-pay-tip>
@@ -2420,9 +2421,7 @@ export class TillBillPayDialog extends LitElement {
       </dl>
       ${this.#equipmentRow(onReader)}
       ${
-        this.tipsEnabled &&
-        cash !== null &&
-        compareDecimal(changeAndTip(cash.preview), decimal("0")) > 0
+        cash !== null && offersTipFromChange(preview, this.tipsEnabled)
           ? this.#tipChoice(asked, cash, errors.get("tipAmount"))
           : nothing
       }

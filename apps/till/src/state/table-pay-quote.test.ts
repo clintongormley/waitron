@@ -1,7 +1,14 @@
 import { expect, it, vi } from "vitest";
 import { billRow } from "../../test/find-bill-fixtures.js";
 import { TillApi } from "../api/client.js";
-import { readCashQuote, readTablePayQuote, type TablePayQuoteRequest } from "./table-pay-quote.js";
+import {
+  readCashQuote,
+  readTablePayQuote,
+  replaceAllocation,
+  sameAllocation,
+  unreadQuote,
+  type TablePayQuoteRequest,
+} from "./table-pay-quote.js";
 
 const billId = "counter-bill";
 const whole: TablePayQuoteRequest = {
@@ -252,4 +259,30 @@ it("hands on any refusal of the cash other than short, with nothing in the quote
   expect(read).toHaveBeenCalledOnce();
   expect(quote).toMatchObject({ preview: null, cash: null, refusal: null });
   expect(error).toBe(lost);
+});
+
+it("compares a cash quote's cash figure with the check, its change included", () => {
+  const cash: TablePayQuoteRequest = {
+    ...whole,
+    asked: { choice: { kind: "whole" }, pay: { method: "cash", tendered: "90.00" } },
+    card: false,
+  };
+  const shown = { ...allocated, applied: "80.52", change: "9.48", charged: null };
+  const quote = { ...unreadQuote(cash), preview: allocated, cash: shown };
+
+  expect(sameAllocation(quote, { ...shown })).toBe(true);
+  expect(sameAllocation(quote, { ...shown, change: "4.48" })).toBe(false);
+  expect(sameAllocation(quote, { ...shown, applied: "85.52", change: "4.48" })).toBe(false);
+  expect(sameAllocation(quote, { ...shown, tip: "1.00", change: "8.48" })).toBe(false);
+  expect(sameAllocation({ ...quote, cash: null }, shown)).toBe(false);
+  const moved = { ...shown, applied: "85.52", change: "4.48" };
+  expect(replaceAllocation(quote, moved)).toEqual({ ...quote, preview: moved, cash: moved });
+});
+
+it("compares a card quote's card figure with the check, as before", () => {
+  const quote = { ...unreadQuote(whole), preview: allocated, cash: { ...allocated, tip: "5.00" } };
+
+  expect(sameAllocation(quote, { ...allocated })).toBe(true);
+  expect(sameAllocation(quote, { ...allocated, charged: "13.00", tip: "1.00" })).toBe(false);
+  expect(replaceAllocation({ ...quote, cash: null }, allocated)).toMatchObject({ cash: null });
 });

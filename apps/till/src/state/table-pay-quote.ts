@@ -200,13 +200,15 @@ export async function readCashQuote(
     : unread(again.error);
 }
 
-export function sameCardAllocation(a: AllocationPreview | null, b: AllocationPreview): boolean {
-  return a?.applied === b.applied && a.tip === b.tip && a.charged === b.charged;
+/** The check answered the figures `quote` shows for its way to pay, the cash figure for cash:
+ * amount, tip, charge and change. */
+export function sameAllocation(quote: TablePayQuote, b: AllocationPreview): boolean {
+  const a = quote.request.asked.pay.method === "cash" ? quote.cash : quote.preview;
+  return (
+    a?.applied === b.applied && a.tip === b.tip && a.charged === b.charged && a.change === b.change
+  );
 }
 
-export function replaceCardAllocation(
-  quote: TablePayQuote,
-  preview: AllocationPreview,
-): TablePayQuote {
+export function replaceAllocation(quote: TablePayQuote, preview: AllocationPreview): TablePayQuote {
   return { ...quote, preview, cash: quote.cash === null ? null : preview };
 }

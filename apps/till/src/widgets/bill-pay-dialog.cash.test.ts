@@ -4,6 +4,7 @@ import { LitElement, html, nothing } from "lit";
 import { formatMoney } from "@waitron/shared";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { codeMessage } from "../i18n/codes.js";
 import "./bill-pay-dialog.js";
 import { cashPay, cashPayStyles } from "./cash-pay.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -139,7 +140,7 @@ it("opens Cash from Pay at the bill's amount, with nothing chosen", async () => 
   expect(find(el, "[data-cash-typed]")).toBeNull();
   expect(giveBack(el)).toBe(`${t("bill_pay.change")} –`);
   expect(foot(el).disabled).toBe(true);
-  expect(text(foot(el))).toBe(t("bill_pay.continue"));
+  expect(text(foot(el))).toBe(t("bill_pay.take"));
 });
 
 it("leaves a tip typed for the card on Pay out of Cash", async () => {
@@ -486,26 +487,6 @@ it("warns on a handheld, as Pay does, of the card still in progress", async () =
   expect(find(el, "[data-cash-pay] [data-pay-uncertain]")).not.toBeNull();
 });
 
-it("presses Continue on Enter only once it is enabled", async () => {
-  const el = await mount();
-  const seen = reads(el);
-  const previews: PayRequest[] = [];
-  el.addEventListener("bill-pay-preview", (event) =>
-    previews.push((event as CustomEvent<PayRequest>).detail),
-  );
-  await openCash(el, seen);
-  await userEvent.keyboard("90{Enter}");
-  await el.updateComplete;
-  expect(previews).toEqual([]);
-
-  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90" });
-  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
-  await userEvent.keyboard("{Enter}");
-  await el.updateComplete;
-
-  expect(previews.map((asked) => asked.pay)).toEqual([{ method: "cash", tendered: "90" }]);
-});
-
 it("ties what it says about the cash to the amount typed, or to the tiles", async () => {
   const el = await mount();
   const seen = reads(el);
@@ -662,4 +643,184 @@ it("draws the tiles, the change and Continue as frame ah 3 does", async () => {
   expect(getComputedStyle(change.querySelector("strong")!).fontWeight).toBe("700");
   const label = part(foot(el), "button");
   expect(getComputedStyle(label).fontSize).toBe("16px");
+});
+
+function confirms(el: TillBillPayDialog): { quote?: unknown; ownReceipt?: true }[] {
+  const seen: { quote?: unknown }[] = [];
+  el.addEventListener("bill-pay-confirm", (event) =>
+    seen.push((event as CustomEvent<{ quote?: unknown }>).detail),
+  );
+  return seen;
+}
+
+/** Cash with `tendered` chosen from its tile and the box's figure for it in. */
+async function chooseCash(
+  el: TillBillPayDialog,
+  seen: TablePayQuoteRequest[],
+  label: string,
+  figure: AllocationPreview,
+) {
+  const before = seen.length;
+  tile(el, label)!.click();
+  await expect.poll(() => seen.length).toBe(before + 1);
+  await answer(el, seen.at(-1)!, { preview: figure });
+}
+
+it("says on the foot what was taken and the change, or that there is none", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  expect(text(foot(el))).toBe(t("bill_pay.take"));
+
+  await chooseCash(el, seen, "€90", cashFigure("80.52", "9.48"));
+  expect(text(foot(el))).toBe(`Took ${money("90.00")} · give ${money("9.48")}`);
+
+  await chooseCash(el, seen, t("bill_pay.cash_exact"), cashFigure("80.52", "0.00"));
+  expect(text(foot(el))).toBe(`Took ${money("80.52")} · no change`);
+});
+
+it("takes the cash on one press, keeping the Cash screen up while the box checks and takes it", async () => {
+  const el = await mount({ tipsEnabled: false });
+  const seen = reads(el);
+  const previews: PayRequest[] = [];
+  el.addEventListener("bill-pay-preview", (event) =>
+    previews.push((event as CustomEvent<PayRequest>).detail),
+  );
+  const taken = confirms(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€90", cashFigure("80.52", "9.48"));
+  const quote = el.checkedQuote;
+
+  foot(el).click();
+  await el.updateComplete;
+  expect(taken).toEqual([{ quote }]);
+  expect(previews).toEqual([]);
+
+  // As the app does: busy while it checks, then the check's answer while it takes.
+  el.busy = true;
+  await el.updateComplete;
+  el.asked = quote!.request.asked;
+  el.preview = cashFigure("80.52", "9.48");
+  await el.updateComplete;
+  expect(find(el, "[data-cash-pay]")).not.toBeNull();
+  expect(find(el, "[data-pay-confirm]")).toBeNull();
+  expect(foot(el).disabled).toBe(true);
+});
+
+it("shows the box's new figures on the Cash screen when the bill changed, and takes them on the next press", async () => {
+  const el = await mount({ tipsEnabled: false });
+  const seen = reads(el);
+  const taken = confirms(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€90", cashFigure("80.52", "9.48"));
+  foot(el).click();
+  el.busy = true;
+  await el.updateComplete;
+
+  // As the app answers a check or a take with other figures: the quote's figure replaced, the
+  // refusal named, nothing taken.
+  const changed = cashFigure("85.00", "5.00");
+  el.checkedQuote = { ...el.checkedQuote!, preview: changed, cash: changed };
+  el.refusal = { code: "bill.allocation_changed" };
+  el.busy = false;
+  await el.updateComplete;
+
+  expect(find(el, "[data-cash-pay]")).not.toBeNull();
+  expect(text(find(el, "[data-quiet-pay-amount]"))).toBe(money("85.00"));
+  expect(giveBack(el)).toBe(`${t("bill_pay.change")} ${money("5.00")}`);
+  expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
+    codeMessage("bill.allocation_changed"),
+  );
+  expect(text(foot(el))).toBe(`Took ${money("90.00")} · give ${money("5.00")}`);
+  foot(el).click();
+  await el.updateComplete;
+  expect(taken).toHaveLength(2);
+  expect(taken[1]!.quote).toBe(el.checkedQuote);
+});
+
+it("takes on Enter only once the foot is enabled, and once for a held Enter", async () => {
+  const el = await mount({ tipsEnabled: false });
+  const seen = reads(el);
+  const taken = confirms(el);
+  await openCash(el, seen);
+  await userEvent.keyboard("90{Enter}");
+  await el.updateComplete;
+  expect(taken).toEqual([]);
+
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "9.48") });
+  await userEvent.keyboard("{Enter>3/}");
+  await el.updateComplete;
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  expect(taken).toEqual([{ quote: el.checkedQuote }]);
+});
+
+it("asks a newly needed own-receipt question in the window and takes nothing until it is answered", async () => {
+  const el = await mount({
+    way: "contribution",
+    amount: "80.52",
+    ownReceiptOffered: true,
+    tipsEnabled: false,
+  });
+  const seen = reads(el);
+  const taken = confirms(el);
+  const previews: PayRequest[] = [];
+  el.addEventListener("bill-pay-preview", (event) =>
+    previews.push((event as CustomEvent<PayRequest>).detail),
+  );
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€90", cashFigure("80.52", "9.48"));
+  // A dish added since Pay: the cash now pays part of the bill.
+  el.balance = { ...el.balance!, total: "95.00", outstanding: "95.00" };
+  await el.updateComplete;
+
+  foot(el).click();
+  await el.updateComplete;
+  expect(taken).toEqual([]);
+  expect(previews.map((asked) => asked.pay)).toEqual([{ method: "cash", tendered: "90.00" }]);
+  el.asked = previews[0]!;
+  el.preview = cashFigure("80.52", "9.48");
+  await el.updateComplete;
+
+  expect(find(el, "[data-pay-own-receipt]")).not.toBeNull();
+  const take = find<HTMLElement & { disabled: boolean }>(el, "[data-pay-confirm]")!;
+  expect(take.disabled).toBe(true);
+  take.click();
+  await el.updateComplete;
+  expect(taken).toEqual([]);
+});
+
+it("opens the window for a tip from the change, with tips on and change left", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  const taken = confirms(el);
+  const previews: PayRequest[] = [];
+  el.addEventListener("bill-pay-preview", (event) =>
+    previews.push((event as CustomEvent<PayRequest>).detail),
+  );
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€90", cashFigure("80.52", "9.48"));
+
+  foot(el).click();
+  await el.updateComplete;
+  expect(taken).toEqual([]);
+  expect(previews.map((asked) => asked.pay)).toEqual([{ method: "cash", tendered: "90.00" }]);
+  el.asked = previews[0]!;
+  el.preview = cashFigure("80.52", "9.48");
+  await el.updateComplete;
+  expect(find(el, "[data-cash-pay]")).toBeNull();
+  expect(find(el, "[data-leave-tip]")).not.toBeNull();
+});
+
+it("takes exact cash on one press with tips on, there being no change to leave", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  const taken = confirms(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, t("bill_pay.cash_exact"), cashFigure("80.52", "0.00"));
+
+  foot(el).click();
+  await el.updateComplete;
+  expect(taken).toEqual([{ quote: el.checkedQuote }]);
 });

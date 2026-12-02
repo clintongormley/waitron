@@ -59,6 +59,35 @@ export function withCashTip<T extends { pay: PayMethod }>(
   return { ...asked, pay: addedTip === undefined ? pay : { ...pay, addedTip } };
 }
 
+/** The confirmation's cash handed over and change. */
+export function cashRows(cash: Cash): TemplateResult {
+  return html`<div data-pay-tendered>
+      <dt>${t("bill_pay.tendered")}</dt>
+      <dd>${money(cash.pay.tendered)}</dd>
+    </div>
+    <div class="headline" data-pay-change>
+      <dt>${t("bill_pay.change")}</dt>
+      <dd>${money(cash.preview.change)}</dd>
+    </div>`;
+}
+
+/** With tips on, change left over offers a tip from it, which the window asks before taking. */
+export function offersTipFromChange(preview: AllocationPreview, tipsEnabled: boolean): boolean {
+  return (
+    tipsEnabled &&
+    compareDecimal(changeAndTip({ ...preview, change: preview.change ?? "0" }), decimal("0")) > 0
+  );
+}
+
+/** What one press does, once the box's change for the cash chosen is in. */
+function footLabel({ ready, tendered, change }: CashScreen): string {
+  if (!ready || change === null) return t("bill_pay.take");
+  const none = compareDecimal(decimal(change), decimal("0")) === 0;
+  return t(none ? "bill_pay.cash_took_exact" : "bill_pay.cash_took")
+    .replace("{tendered}", () => money(typedAmount(tendered) ?? tendered))
+    .replace("{change}", () => money(change));
+}
+
 export function cashTipChoice({
   mode,
   disabled,
@@ -348,7 +377,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
           .loading=${screen.busy}
           .disabled=${!screen.ready || screen.busy}
           @click=${screen.proceed}
-          >${t("bill_pay.continue")}</wt-button
+          >${footLabel(screen)}</wt-button
         >
       </wt-foot-button-bar>
     </div>
