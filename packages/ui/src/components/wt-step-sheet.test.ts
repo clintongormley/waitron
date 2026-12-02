@@ -84,14 +84,22 @@ describe("opening and closing", () => {
   });
 
   it("keeps focus on a different control when the page closes the sheet", async () => {
-    const el = await openSheet();
-    host.insertAdjacentHTML("afterbegin", '<button id="continue">Continue editing</button>');
-    const next = host.querySelector<HTMLButtonElement>("#continue")!;
-    next.focus();
-    el.open = false;
-    await el.updateComplete;
-    expect(layer(el).matches(":popover-open")).toBe(false);
-    expect(document.activeElement).toBe(next);
+    const opener = document.createElement("button");
+    opener.textContent = "Open";
+    document.body.append(opener);
+    try {
+      opener.focus();
+      const el = await openSheet();
+      host.insertAdjacentHTML("afterbegin", '<button id="continue">Continue editing</button>');
+      const next = host.querySelector<HTMLButtonElement>("#continue")!;
+      next.focus();
+      el.open = false;
+      await el.updateComplete;
+      expect(layer(el).matches(":popover-open")).toBe(false);
+      expect(document.activeElement).toBe(next);
+    } finally {
+      opener.remove();
+    }
   });
 });
 
@@ -107,8 +115,8 @@ describe("events", () => {
     const events: CustomEvent[] = [];
     for (const type of ["wt-step-sheet-dismiss", "wt-step-sheet-back"])
       outside.addEventListener(type, (event) => events.push(event as CustomEvent));
-    const clicks: Event[] = [];
-    el.parentNode!.addEventListener("click", (event) => clicks.push(event));
+    const clicks: EventTarget[] = [];
+    el.parentNode!.addEventListener("click", (event) => clicks.push(event.composedPath()[0]!));
     return { el, events, clicks };
   }
 
@@ -157,13 +165,14 @@ describe("events", () => {
 
   it("sends wt-step-sheet-dismiss for a tap on the dimmed page, and nothing for a tap on the sheet", async () => {
     const { el, events, clicks } = await openInShadow();
-    await userEvent.click(sheet(el), { position: { x: 40, y: 20 } });
+    const heading = sheet(el).querySelector("h2")!;
+    await userEvent.click(heading);
     expect(events).toEqual([]);
     await userEvent.click(layer(el), { position: { x: 10, y: 10 } });
     expect(events.map((event) => [event.type, event.detail])).toEqual([
       ["wt-step-sheet-dismiss", { reason: "backdrop" }],
     ]);
-    expect(clicks).toHaveLength(1);
+    expect(clicks).toEqual([heading]);
   });
 
   it.each(["claimed by a row", "used for text composition"])(

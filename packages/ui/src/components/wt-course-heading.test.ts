@@ -224,7 +224,7 @@ it("paints the timing button with the venue font and the pill’s typography", a
   ]);
 });
 
-it("returns focus to the timing action and tells the surrounding order which timing was chosen", async () => {
+it("focuses the timing action on request and tells the surrounding order which timing was chosen", async () => {
   const el = (await mountInShadowRoot(
     '<wt-course-heading mark="held" mark-label="Held" mark-action>Mains</wt-course-heading>',
   )) as WtCourseHeading;
@@ -235,7 +235,7 @@ it("returns focus to the timing action and tells the surrounding order which tim
   order.addEventListener("click", (event) => clicks.push(event));
   const action = page.getByRole("button", { name: "Held Mains" });
   await expect.element(action).toBeVisible();
-  await expect.element(action).not.toHaveAttribute("aria-describedby");
+  expect(action.element().hasAttribute("aria-describedby")).toBe(false);
   expect(el.shadowRoot!.querySelector("#mark-hint")).toBeNull();
   await expect.element(page.getByRole("heading", { name: "Mains", exact: true })).toBeVisible();
   el.focusMark();
