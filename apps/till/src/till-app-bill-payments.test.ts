@@ -1420,17 +1420,17 @@ describe("till-app: the three ways to pay part of a bill", () => {
   });
 
   it("prints the confirmed part payer's slip before the next payment", async () => {
+    const payment = paymentOf({ id: "cash-part", applied: "40.00", change: "10.00" });
     const printer = equipmentItem("slips", "Slips");
     const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
     const { el } = await mountApp({
-      takeBillPayment: vi
-        .fn()
-        .mockResolvedValue(
-          takenOf(
-            { id: "cash-part", applied: "40.00", change: "10.00" },
-            { received: "40.00", outstanding: "80.00" },
-          ),
-        ),
+      takeBillPayment: vi.fn().mockResolvedValue(
+        takenOf(payment, {
+          received: "40.00",
+          outstanding: "80.00",
+          payments: [payment],
+        }),
+      ),
       getDeviceEquipment: vi.fn().mockResolvedValue({
         roles: [roleOf("payment_slip", printer, [printer])],
       }),
@@ -1443,9 +1443,13 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await press(el, "[data-pay-continue]");
     expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
     await press(el, "[data-pay-confirm]");
+    expect(paidScreen(el)?.heading).toBe(t("paid.title"));
     expect(printPaymentSlip).not.toHaveBeenCalled();
     await press(el, "[data-print-payment-slip]");
     expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-4", "cash-part");
+    expect(inDialog(el, "[data-paid-slip-printed]")).not.toBeNull();
+    await press(el, "[data-pay-next]");
+    await choosePayWay(el, "contribution");
     await type(el, "amount", "20");
     expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
   });

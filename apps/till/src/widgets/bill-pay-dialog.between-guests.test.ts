@@ -173,6 +173,71 @@ async function started(phone: boolean, over: Partial<TillBillPayDialog> = {}) {
   return { el, quotes };
 }
 
+async function takeAmount(
+  el: TillBillPayDialog,
+  quotes: TablePayQuoteRequest[],
+  paymentId: string | undefined = "p1",
+): Promise<void> {
+  await choose(el, "contribution");
+  const input = root(el)
+    .querySelector('wt-input[name="amount"]')!
+    .shadowRoot!.querySelector("input")!;
+  input.value = "20.00";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await settle(el);
+  await pay(
+    el,
+    quotes,
+    "20.00",
+    {
+      received: "20.00",
+      outstanding: "53.30",
+      payments: [payment("p1", "20.00", { kind: "contribution", shareOf: null })],
+    },
+    { change: null, paymentId },
+  );
+}
+
+describe("till-bill-pay-dialog: Paid after An amount", () => {
+  it.each([true, false])(
+    "opens Whole bill on the same bill when staff choose Pay the rest (phone %s)",
+    async (phone) => {
+      const { el, quotes } = await started(phone);
+      await takeAmount(el, quotes);
+      expect(paid(el)?.heading).toBe("Paid");
+      expect(text(inPaid(el, "[data-pay-next]"))).toBe(`Pay the rest · ${money("53.30")}`);
+
+      const charges = capture(el, "bill-pay-confirm");
+      await next(el, quotes);
+
+      expect(paid(el)).toBeNull();
+      expect(el.balance?.workingOrderId).toBe("wo-4");
+      expect(quotes.at(-1)?.asked.choice).toEqual({ kind: "whole" });
+      expect(charges).toHaveLength(0);
+    },
+  );
+
+  it("takes Back to Table through the ordinary close path", async () => {
+    const { el, quotes } = await started(true);
+    await takeAmount(el, quotes);
+    expect(paid(el)?.heading).toBe("Paid");
+    expect(text(inPaid(el, "[data-pay-close]"))).toBe("Back to Table 4");
+    const closed = new Promise((resolve) =>
+      el.addEventListener("bill-pay-close", resolve, { once: true }),
+    );
+    inPaid(el, "[data-pay-close]")!.click();
+    await closed;
+    expect(el.balance?.outstanding).toBe("53.30");
+  });
+
+  it("keeps the existing result when the answer points to a different payment", async () => {
+    const { el, quotes } = await started(true);
+    await takeAmount(el, quotes, "other-payment");
+    expect(paid(el)).toBeNull();
+    expect(root(el).querySelector("[data-pay-taken]")).not.toBeNull();
+  });
+});
+
 describe("till-bill-pay-dialog: between guests of Split equally", () => {
   it("on a till, Paid follows Guest 1's share and Next opens Guest 2 with the split kept", async () => {
     const { el, quotes } = await started(false);

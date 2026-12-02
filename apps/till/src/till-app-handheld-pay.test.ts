@@ -3786,6 +3786,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await tick(el);
 
     expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
+    expect(dialog(el)!.taken?.paymentId).toBe(own.id);
     expect(paidScreen(el)!.sentence).toBe(t("paid.by_card").replace("{amount}", money("40.00")));
     expect(text(inDialog(el, "[data-pay-next]"))).toBe(
       t("split_equally.next_guest")

@@ -1,0 +1,56 @@
+import { html, nothing, type TemplateResult } from "lit";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import type { PayTaken } from "./bill-pay-dialog.js";
+import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
+
+const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
+
+/** On a handheld, a payment taken shows as a block, naming the reader a card was charged on. */
+export function paymentTaken(
+  taken: PayTaken | null,
+  handheld: boolean,
+  paymentSlip: PaymentSlipAction | undefined,
+  itemsWaiting: boolean,
+): TemplateResult | typeof nothing {
+  if (taken === null) return nothing;
+  if (handheld && taken.pending !== undefined) return uncertainPayment(taken.pending);
+  const line = html`<p class="taken" role="status" data-pay-taken>
+    ${takenText(taken, itemsWaiting)}
+  </p>`;
+  const slip = paymentSlipButton(paymentSlip);
+  if (!handheld) return html`${line} ${slip}`;
+  return html`<div class="taken-block">
+    ${line}
+    ${
+      taken.reader === undefined || taken.charged === undefined
+        ? nothing
+        : html`<p data-pay-taken-reader>
+            ${t("bill_pay.taken_on_reader")
+              .replace("{amount}", () => money(taken.charged!))
+              .replace("{reader}", () => taken.reader!)}
+          </p>`
+    }
+    ${slip}
+  </div>`;
+}
+
+export function uncertainPayment(pending: string, announced = true): TemplateResult {
+  return html`<div class="tone" role=${announced ? "status" : nothing} data-pay-uncertain>
+    <p class="tone-title" data-pay-uncertain-title>${t("bill_pay.uncertain_title")}</p>
+    <p class="tone-body" data-pay-taken>
+      ${t("bill_pay.uncertain").replace("{amount}", () => money(pending))}
+    </p>
+    <p class="tone-body" data-pay-pending-manager>${t("bill_pay.pending_where")}</p>
+  </div>`;
+}
+
+function takenText(taken: PayTaken, itemsWaiting: boolean): string {
+  if (taken.pending !== undefined && itemsWaiting)
+    return fill(t("bill_pay.card_pending_items"), { amount: money(taken.pending) });
+  if (taken.pending !== undefined)
+    return t("bill_pay.card_pending").replace("{amount}", () => money(taken.pending!));
+  return taken.change === null || compareDecimal(decimal(taken.change), decimal("0")) === 0
+    ? t("bill_pay.taken")
+    : t("bill_pay.taken_change").replace("{amount}", () => money(taken.change!));
+}

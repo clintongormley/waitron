@@ -1,7 +1,9 @@
 import { billPayDialogStyles } from "./bill-pay-dialog-styles.js";
 import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
-import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
+import type { PaymentSlipAction } from "./pay-equipment.js";
+import { partPaidScreen, partPaidStyles } from "./part-paid.js";
+import { paymentTaken, uncertainPayment } from "./payment-taken.js";
 import {
   outsideCardFields,
   outsideCardValues,
@@ -78,7 +80,7 @@ import { nextShareLabel } from "./next-share-label.js";
 import { SplitOpening, splitEquallyScreen } from "./split-equally-pay.js";
 import { paymentsList } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
-import { sharePaidScreen, sharePaidStyles } from "./share-paid.js";
+import { sharePaidScreen, sharePaidStyles, type PaidContinuation } from "./share-paid.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CapabilityFlag } from "../layout.js";
@@ -225,6 +227,7 @@ export class TillBillPayDialog extends LitElement {
     billPayDialogStyles,
     dockedPayPanelStyles,
     sharePaidStyles,
+    partPaidStyles,
     cashPayStyles,
   ];
 
@@ -1392,34 +1395,58 @@ export class TillBillPayDialog extends LitElement {
     );
   }
 
-  /** After a guest of Split equally pays, while the split has guests left. */
   #paidScreen(): TemplateResult | null {
     const balance = this.balance;
     const shareLeft = this.#splitsOnScreen && this.chosenWay === "share" && this.#run.left > 0;
-    if (!this.nextOffered || !shareLeft || balance === null || this.#screensHidden) return null;
+    if (balance === null || this.#screensHidden) return null;
+    const taken = this.taken;
+    const part =
+      this.#splitsOnScreen &&
+      this.chosenWay === "contribution" &&
+      this.showsTaken &&
+      !this.#takenForItems &&
+      taken?.paymentId !== undefined &&
+      taken.pending === undefined &&
+      taken.slipBillId === undefined &&
+      this.#owing()
+        ? balance.payments.find(
+            ({ id, kind, state }) =>
+              id === taken.paymentId && kind === "contribution" && state === "received",
+          )
+        : undefined;
+    if (part === undefined && !(this.nextOffered && shareLeft)) return null;
     // A slip that failed to print is said once, under Print payment slip when it is offered.
     const slip = this.paymentSlip ?? null;
     const slipFailed = slip !== null && this.#shownRefusal?.code === "payment_slip.capture_failed";
     const message = slipFailed ? "" : this.#bottomMessage(new Map());
-    return sharePaidScreen({
-      run: this.#run,
+    const paid: Omit<PaidContinuation, "next"> = {
       balance,
       billName: this.billName,
       place: this.openingBack || this.tableName || t("action.back"),
       slip: slipFailed ? { ...slip, state: slip.state ?? "failed" } : slip,
       fullInvoice: this.invoice !== null,
-      change: this.taken?.change ?? null,
-      result:
-        this.taken?.pending === undefined ? nothing : this.#uncertain(this.taken.pending, false),
       notices: this.#notices(),
-      payments: this.#payments(),
       refusal: message === "" ? nothing : html`${message} ${recoveryLink(this.#shownRefusal)}`,
+      close: () => this.#requestClose(),
+    };
+    if (part !== undefined)
+      return partPaidScreen({
+        ...paid,
+        payment: part,
+        printer: this.#printer() ?? undefined,
+        next: () => this.#takeNext("whole"),
+      });
+    return sharePaidScreen({
+      ...paid,
+      run: this.#run,
+      change: taken?.change ?? null,
+      result: taken?.pending === undefined ? nothing : uncertainPayment(taken.pending, false),
+      payments: this.#payments(),
       next: () => this.#takeNext(),
       changeCount: () => {
         this.#takeNext();
         this.#openSplit();
       },
-      close: () => this.#requestClose(),
     });
   }
 
@@ -1467,7 +1494,7 @@ export class TillBillPayDialog extends LitElement {
   /** A handheld's card still in progress, and money the bill holds for cards in progress. */
   #heldNotices(): TemplateResult {
     const reserved = this.balance?.reserved;
-    return html`${this.handheld && this.taken?.pending !== undefined ? this.#uncertain(this.taken.pending) : nothing}
+    return html`${this.handheld && this.taken?.pending !== undefined ? uncertainPayment(this.taken.pending) : nothing}
     ${
       reserved === undefined || compareDecimal(decimal(reserved), decimal("0")) === 0
         ? nothing
@@ -1560,8 +1587,14 @@ export class TillBillPayDialog extends LitElement {
 
   #body(): SheetView {
     const step = this.nextOffered ? this.#nextActions() : this.#step();
-    const body = html`${this.#balance()} ${this.#captureWarning()} ${this.#taken()}
-    ${this.#refundNotice()} ${this.#payments()} ${step.body}`;
+    const taken = paymentTaken(
+      this.taken,
+      this.handheld,
+      this.showsTaken ? this.paymentSlip : undefined,
+      this.#takenForItems && this.balance?.beingPaidOn !== undefined,
+    );
+    const body = html`${this.#balance()} ${this.#captureWarning()} ${taken} ${this.#refundNotice()}
+    ${this.#payments()} ${step.body}`;
     return { body, actions: step.actions };
   }
 
@@ -1582,39 +1615,6 @@ export class TillBillPayDialog extends LitElement {
       : html`<p class="taken" role="status" data-pay-refunded>
           ${this.#refundedText(this.refunded)}
         </p>`;
-  }
-
-  /** On a handheld, a payment taken shows as a block, naming the reader a card was charged on. */
-  #taken(): TemplateResult | typeof nothing {
-    const taken = this.taken;
-    if (taken === null) return nothing;
-    if (this.handheld && taken.pending !== undefined) return this.#uncertain(taken.pending);
-    const line = html`<p class="taken" role="status" data-pay-taken>${this.#takenText(taken)}</p>`;
-    const slip = this.showsTaken ? paymentSlipButton(this.paymentSlip) : nothing;
-    if (!this.handheld) return html`${line} ${slip}`;
-    return html`<div class="taken-block">
-      ${line}
-      ${
-        taken.reader === undefined || taken.charged === undefined
-          ? nothing
-          : html`<p data-pay-taken-reader>
-              ${t("bill_pay.taken_on_reader")
-                .replace("{amount}", () => this.#money(taken.charged!))
-                .replace("{reader}", () => taken.reader!)}
-            </p>`
-      }
-      ${slip}
-    </div>`;
-  }
-
-  #uncertain(pending: string, announced = true): TemplateResult {
-    return html`<div class="tone" role=${announced ? "status" : nothing} data-pay-uncertain>
-      <p class="tone-title" data-pay-uncertain-title>${t("bill_pay.uncertain_title")}</p>
-      <p class="tone-body" data-pay-taken>
-        ${t("bill_pay.uncertain").replace("{amount}", () => this.#money(pending))}
-      </p>
-      <p class="tone-body" data-pay-pending-manager>${t("bill_pay.pending_where")}</p>
-    </div>`;
   }
 
   #nextActions(): SheetView {
@@ -1644,8 +1644,13 @@ export class TillBillPayDialog extends LitElement {
     return { body: this.#notice(), actions };
   }
 
-  #takeNext(): void {
+  #takeNext(way?: PayWay): void {
     if (!this.isConnected || !this.#active || this.busy) return;
+    if (way !== undefined) {
+      this.chosenWay = way;
+      this.#entryBaseline = this.#draft();
+      this.#entry?.commit(this.#entryBaseline);
+    }
     this.nextOffered = false;
     this.quietEntry = false;
     this.#leftTaken = true;
@@ -1654,16 +1659,6 @@ export class TillBillPayDialog extends LitElement {
 
   async #focusInvalid(): Promise<void> {
     await this.#feedback.focus(this.shadowRoot!);
-  }
-
-  #takenText(taken: PayTaken): string {
-    if (taken.pending !== undefined && this.#takenForItems && this.balance?.beingPaidOn)
-      return fill(t("bill_pay.card_pending_items"), { amount: this.#money(taken.pending) });
-    if (taken.pending !== undefined)
-      return t("bill_pay.card_pending").replace("{amount}", () => this.#money(taken.pending!));
-    return taken.change === null || compareDecimal(decimal(taken.change), decimal("0")) === 0
-      ? t("bill_pay.taken")
-      : t("bill_pay.taken_change").replace("{amount}", () => this.#money(taken.change!));
   }
 
   #refundedText(refunded: RefundNotice): string {

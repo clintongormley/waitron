@@ -15,36 +15,42 @@ import { guest, holdsOtherPayments, shareList } from "./share-pay.js";
 const money = (amount: string): string => formatMoney(decimal(amount), currentLocale());
 
 /** Called once for each Paid screen drawn, so focus moves to it as it replaces what was there. */
-const focusOnArrival = (element?: Element) =>
+export const focusOnArrival = (element?: Element) =>
   void (element as TillPaidScreen | undefined)?.focusBack();
 
-export interface SharePaid {
-  readonly run: ShareRun;
+export interface PaidContinuation {
   readonly balance: BillBalance;
   readonly billName: string;
   /** The place Pay was opened from, which the top bar's back and Back to it name. */
   readonly place: string;
   readonly slip: PaymentSlipAction | null;
   readonly fullInvoice: boolean;
+  /** Above the list: warnings and notices that stay whatever the screen. */
+  readonly notices: TemplateResult;
+  /** A refusal other than the slip's, which the screen's link shows itself. */
+  readonly refusal: TemplateResult | typeof nothing;
+  readonly next: () => void;
+  readonly close: () => void;
+}
+
+export interface SharePaid extends PaidContinuation {
+  readonly run: ShareRun;
   /** The change to give from the answer, for cash. */
   readonly change: string | null;
   /** A card still at the reader: in the tick and sentence's place, and the screen is titled Split equally. */
   readonly result: TemplateResult | typeof nothing;
-  /** Above the list: warnings and notices that stay whatever the screen. */
-  readonly notices: TemplateResult;
   /** The bill's payments, shown only while the bill holds one that is not the split's. */
   readonly payments: TemplateResult | typeof nothing;
-  /** A refusal other than the slip's, which the screen's link shows itself. */
-  readonly refusal: TemplateResult | typeof nothing;
-  readonly next: () => void;
   readonly changeCount: () => void;
-  readonly close: () => void;
 }
 
 /** Only what the till knows: the server issues an own receipt once the card is received, and
  * queues it on the device's receipt printer only if that printer is switched on then. If the
  * device's equipment was not read when the payment was received, it says nothing. */
-function receiptLine(share: PaidShare, fullInvoice: boolean): string {
+export function receiptLine(
+  share: Pick<PaidShare, "ownReceipt" | "printer" | "state">,
+  fullInvoice: boolean,
+): string {
   if (share.ownReceipt !== true)
     return t(fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
   const printer = share.printer;
