@@ -7714,6 +7714,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     row: BillRow,
     device: Record<string, unknown>,
     overrides: Record<string, unknown> = {},
+    fromCounter?: string,
   ) {
     const { el } = await mountApp({
       ...device,
@@ -7735,6 +7736,14 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
     await flush(el);
     expect(stage(el)).toBe("order");
+    if (fromCounter !== undefined) {
+      expect(floor(el).checkVisibility()).toBe(true);
+      emit(shell(el), "counter-zone-selected", { zoneId: fromCounter, counterFloor: true });
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("till-counter-screen")?.selectedServiceZoneId).toBe(
+        fromCounter,
+      );
+    }
     emit(shell(el), "find-bill");
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
@@ -7747,10 +7756,19 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     ["a till with no counter zones", noCounterTill],
   ] as const;
 
-  it.each(devices)(
+  const wideFloorHome = { getDeviceZones: onFloorWithCounter().getDeviceZones };
+  it.each([
+    ...devices.map(([label, device]) => [label, device, undefined] as const),
+    ["a handheld opening Find a bill from Counter with Floor home", onFloorWithCounter(), "z1"],
+    ["a wide till opening Find a bill from Counter with Floor home", wideFloorHome, "z1"],
+  ] as const)(
     "on %s, it opens Find a bill's collecting dialog on what it owes, reads no order into the basket, and cash collects it once",
-    async (_, device) => {
-      const el = await openRow(presentedCounter, device);
+    async (_, device, fromCounter) => {
+      const row =
+        device === wideFloorHome
+          ? { ...presentedCounter, collectionStatus: "waiting_for_payment" as const }
+          : presentedCounter;
+      const el = await openRow(row, device, {}, fromCounter);
       await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
       expect(text(findDialog(el)!.shadowRoot!.querySelector("strong"))).toContain(money("9.90"));
       expect(el.shadowRoot!.querySelector("till-find-bill-screen")!.checkVisibility()).toBe(true);
@@ -7770,6 +7788,9 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       expect(api.retrievePlacedOrder).not.toHaveBeenCalled();
       expect(api.getTabLines).not.toHaveBeenCalled();
       expect(stage(el)).toBe("order");
+      await closeDocuments(el);
+      await expect.poll(() => documentChoice(el)).toBeNull();
+      expect(floor(el)?.checkVisibility()).toBe(true);
     },
   );
 

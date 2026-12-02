@@ -10,6 +10,7 @@ import "./order-kitchen-note.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type { SaveKitchenNoteDetail } from "./order-kitchen-note.js";
 import { billNoteMenu } from "./bill-note-menu.js";
+import { quantityText } from "./dish-format.js";
 import { basketStyles } from "./basket-styles.js";
 import { placeOrderSheet, type OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import type { ModifierConfirmDetail, StagedRemoval } from "./modifier-picker.js";
@@ -17,7 +18,6 @@ import type { ProductAllergens } from "@waitron/shared";
 import {
   ContentLanguageController,
   currentContentLanguages,
-  formatDecimalInput,
   Gestures,
   preventTouchContextMenu,
 } from "@waitron/ui";
@@ -804,7 +804,7 @@ export class TillBasket extends LitElement {
                         <span class="name"
                           >${extra.name}${this.lineDetails ? nothing : pickQuantityBadge(extra.quantity)}</span
                         >
-                        ${this.lineDetails ? html`<span class="qty">${formatDecimalInput(multiplyDecimal(decimal(line.quantity), decimal(String(extra.quantity))), currentLocale())}</span>` : nothing}
+                        ${this.lineDetails ? html`<span class="qty">${quantityText(multiplyDecimal(decimal(line.quantity), decimal(String(extra.quantity))))}</span>` : nothing}
                         ${extraTotal(line, extra, listedExtra)}
                         ${
                           this.lineDetails && this.allowPickRemoval && !this.#lineReadOnly(line)

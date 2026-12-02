@@ -399,7 +399,7 @@ describe("the design review's measurements", () => {
 describe("a sent row's read-only panel", () => {
   const readOnly = {
     product: sirloin,
-    quantity: "1",
+    quantity: "1.000",
     lineDetails: true,
     withNote: true,
     readOnly: true,

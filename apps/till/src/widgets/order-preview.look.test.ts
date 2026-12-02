@@ -100,8 +100,8 @@ describe.each(["en-GB", "es-ES"])("A738 native previews %s", (locale) => {
             ),
           ).toEqual(
             locale === "es-ES"
-              ? ["0,375 ×", "0,750 ×", "2,000 ×", "1,000 ×"]
-              : ["0.375 ×", "0.750 ×", "2.000 ×", "1.000 ×"],
+              ? ["0,375 ×", "0,75 ×", "2 ×", "1 ×"]
+              : ["0.375 ×", "0.75 ×", "2 ×", "1 ×"],
           );
           const box = summary.getBoundingClientRect();
           expect(box.height).toBeGreaterThanOrEqual(

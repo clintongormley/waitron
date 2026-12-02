@@ -3,7 +3,8 @@ import { orderPreview, orderPreviewStyles } from "./order-preview.js";
 import { LitElement, css, html, nothing, type TemplateResult, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles, formatDecimalInput } from "@waitron/ui";
+import { baseStyles } from "@waitron/ui";
+import { quantityText } from "./dish-format.js";
 import { formatMoney } from "@waitron/shared";
 import { countText, currentLocale, t } from "../i18n/t.js";
 import { counterFloorRowStyles } from "./counter-floor-row-styles.js";
@@ -215,7 +216,7 @@ export class TillCounterWaiting extends LitElement {
               ? order.items.length === 0
                 ? nothing
                 : html`<span class="state"
-                    >${order.items.map(({ quantity, name }) => `${formatDecimalInput(quantity, currentLocale())} ${name}`).join(" · ")}</span
+                    >${order.items.map(({ quantity, name }) => `${quantityText(quantity)} ${name}`).join(" · ")}</span
                   >`
               : html` <span class="state" data-waiting-state
                     >${this.floor ? `${countText(order.counts.ordered, "order_counts.items", "order_counts.items_one")} · ` : nothing}${t(this.#state(order))}${readyCount}</span

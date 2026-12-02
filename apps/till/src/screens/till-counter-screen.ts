@@ -897,12 +897,12 @@ export class TillCounterScreen extends LitElement {
     </div>`;
   }
 
+  returnToOverview(): void {
+    this.floorBasket = false;
+  }
+
   readonly #backToCounter = () =>
-    this.#emit("new-sale", {
-      returnToCounter: () => {
-        this.floorBasket = false;
-      },
-    });
+    this.#emit("new-sale", { returnToCounter: () => this.returnToOverview() });
 
   override render() {
     if (

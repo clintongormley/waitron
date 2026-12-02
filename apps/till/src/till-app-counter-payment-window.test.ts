@@ -1,6 +1,6 @@
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { TillApp } from "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
@@ -23,6 +23,7 @@ import {
   lock,
   press,
   resetBillPayDrafts,
+  shell,
   stubApi,
   takenOf,
   invoiceOf,
@@ -1012,13 +1013,23 @@ it("a Counter order sent after another order was parked lists its own dishes in 
 async function sentWaitingOrder(
   paid: () => "no" | "items" | "whole",
   overrides: Record<string, unknown> = {},
+  entry?: "waiting" | "new",
 ) {
-  const id = "placed-order";
+  let id = "placed-order";
+  const zoneId = entry === undefined ? null : "bar-de-abajo";
+  const beerProduct = {
+    ...product,
+    id: "beer",
+    menuItemId: "offer-beer",
+    name: "Beer",
+    unitPrice: "5.00",
+  };
   const lunch = line({ id: "dish-1", lineNo: 1, name: "Lunch", unitPriceGross: "30.00" });
   const beer = line({ id: "dish-2", lineNo: 2, name: "Beer", unitPriceGross: "5.00" });
   const row = (over: Record<string, unknown>) => ({
     id,
     items: [],
+    zoneId,
     orderNumber: 7,
     label: null,
     status: "placed",
@@ -1056,8 +1067,12 @@ async function sentWaitingOrder(
       edit: { editorVersion: 2, draftId: null, draftRevision: null, billId: id },
     })),
     listCounterWaiting: vi.fn(async () => waiting()),
+    parkOrder: vi.fn(async (request: { id: string }) => {
+      id = request.id;
+      return { id, orderNumber: 7 };
+    }),
     retrievePlacedOrder: vi.fn(async () => ({
-      zoneId: null,
+      zoneId,
       serviceMode: "ticket_then_pay",
       id,
       orderNumber: 7,
@@ -1069,7 +1084,12 @@ async function sentWaitingOrder(
         ? []
         : [{ workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product }]
       ).concat([
-        { workingOrderLineId: "dish-2", menuItemId: "offer-meal", quantity: "1.000", product },
+        {
+          workingOrderLineId: "dish-2",
+          menuItemId: entry === "new" ? beerProduct.menuItemId : product.menuItemId,
+          quantity: "1.000",
+          product: entry === "new" ? beerProduct : product,
+        },
       ]),
     })),
     getTabLines: vi.fn(async () => ({
@@ -1083,12 +1103,23 @@ async function sentWaitingOrder(
     ),
     ...overrides,
   });
+  if (entry === "new") api.retrieveWorkingOrder = api.retrievePlacedOrder;
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await flush(el);
   emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
   await flush(el);
+  if (entry !== undefined) {
+    expect(el.shadowRoot!.querySelector("till-floor-screen")?.checkVisibility()).toBe(true);
+    emit(shell(el), "counter-zone-selected", { zoneId: "bar-de-abajo", counterFloor: true });
+    await flush(el);
+  }
   let counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
-  emit(counter, "pay-waiting-order", { id });
+  if (entry === "new") {
+    const overview = counter.shadowRoot!.querySelector("till-counter-floor")!;
+    await userEvent.click(overview.shadowRoot!.querySelector<HTMLElement>(".new-order wt-button")!);
+    counter.store.addProduct(product, "1");
+    counter.store.addProduct(beerProduct, "1");
+  } else emit(counter, "pay-waiting-order", { id });
   await flush(el, 6);
   counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen")!;
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
@@ -1293,35 +1324,58 @@ it("paying Items on a sent Counter order lists Waiting again, with what is left 
   ]);
 });
 
-it("paying the whole of a sent Counter order from its Pay window lists Waiting again, settled", async () => {
-  let paid: "no" | "whole" = "no";
-  const id = "placed-order";
-  const { el, api } = await sentWaitingOrder(() => paid, {
-    previewBillPayment: vi.fn().mockResolvedValue(cash("35.00", "15.00")),
-    takeBillPayment: vi.fn(async () => {
-      paid = "whole";
-      return takenOf(
-        { applied: "35.00", tendered: "50.00", change: "15.00" },
-        {
-          workingOrderId: id,
-          status: "settled",
-          total: "35.00",
-          received: "35.00",
-          outstanding: "0.00",
-        },
-        invoiceOf("35.00"),
-      );
-    }),
-  });
-  expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
-  await enterCash(el, "50");
-  await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
-  await flush(el, 8);
+it.each(["waiting", "new"] as const)(
+  "returns to the selected Counter after paying from %s",
+  async (entry) => {
+    const zones = deviceZonesFixture(["terrace", "bar-de-abajo"], ["z1"], null);
+    zones.zones[1]!.name = "Downstairs bar";
+    let settled = false;
+    const { el, api } = await sentWaitingOrder(
+      () => (settled ? "whole" : "no"),
+      {
+        getDeviceZones: vi.fn().mockResolvedValue({ ...zones, startingZoneId: "z1" }),
+        listZoneOffers: vi.fn(async (zoneId: string) => ({
+          ...offers,
+          context: { ...offers.context, zoneId },
+        })),
+        previewBillPayment: vi.fn().mockResolvedValue(cash("35.00", "15.00")),
+        takeBillPayment: vi.fn(async (id: string) => {
+          settled = true;
+          return takenOf(
+            { applied: "35.00", tendered: "50.00", change: "15.00" },
+            {
+              workingOrderId: id,
+              status: "settled",
+              total: "35.00",
+              received: "35.00",
+              outstanding: "0.00",
+            },
+            invoiceOf("35.00"),
+          );
+        }),
+      },
+      entry,
+    );
+    if (entry === "waiting") expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
+    await enterCash(el, "50");
+    await press(el, "[data-pay-continue]");
+    await press(el, "[data-pay-confirm]");
+    const documents = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
+    await expect.poll(documents).not.toBeNull();
+    expect(api.takeBillPayment).toHaveBeenCalledOnce();
+    if (entry === "waiting")
+      await expect.poll(() => waitingShown(el)).toEqual([[7, "settled", "35.00"]]);
+    await userEvent.click(
+      documents()!.shadowRoot!.querySelector<HTMLElement>("[data-settlement-done]")!,
+    );
+    await expect.poll(documents).toBeNull();
 
-  expect(api.takeBillPayment).toHaveBeenCalledOnce();
-  expect(waitingShown(el)).toEqual([[7, "settled", "35.00"]]);
-});
+    const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen");
+    expect(counter?.zoneName).toBe("Downstairs bar");
+    expect(counter!.store.lineCount).toBe(0);
+    expect(counter!.shadowRoot!.querySelector("till-counter-floor")?.zoneId).toBe("bar-de-abajo");
+  },
+);
 
 it.each([
   ["sent to the kitchen first", true],

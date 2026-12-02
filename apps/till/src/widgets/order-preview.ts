@@ -1,6 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { formatDecimalInput } from "@waitron/ui";
-import { currentLocale } from "../i18n/t.js";
+import { quantityText } from "./dish-format.js";
 import type { OrderPreviewItem } from "../api/orders-api.js";
 
 export const orderPreviewStyles = css`
@@ -49,14 +48,12 @@ export function orderPreview(items: readonly OrderPreviewItem[]): TemplateResult
     ${items.map(
       (item) =>
         html`<li data-preview-dish>
-          <span class="preview-quantity"
-            >${formatDecimalInput(item.quantity, currentLocale())} × </span
-          >${item.name}
+          <span class="preview-quantity">${quantityText(item.quantity)} × </span>${item.name}
           ${
             item.extras.length === 0
               ? nothing
               : html`<ul>
-                  ${item.extras.map((extra) => html`<li data-preview-extra><span class="preview-quantity">${formatDecimalInput(extra.quantity, currentLocale())} × </span>${extra.name}</li>`)}
+                  ${item.extras.map((extra) => html`<li data-preview-extra><span class="preview-quantity">${quantityText(extra.quantity)} × </span>${extra.name}</li>`)}
                 </ul>`
           }
           ${item.note === null || item.note === "" ? nothing : html`<div class="preview-note">${item.note}</div>`}
