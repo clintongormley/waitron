@@ -17,7 +17,8 @@ export class WtStopScreen extends WtDialog {
   override connectedCallback(): void {
     super.connectedCallback();
     this.#stopWatchingModals = onModalChange(() => {
-      if (this.open && topModal() !== this) this.raiseModal();
+      // Raising a stop screen reannounces it, so two stop screens must not raise over each other.
+      if (this.open && !(topModal() instanceof WtStopScreen)) this.raiseModal();
     });
   }
 

@@ -18370,10 +18370,11 @@ describe("till-app follows a server move", () => {
     await vi.waitFor(() => expect(root.querySelector(".roster")?.textContent).toContain("Ana"));
   });
 
-  it("shows one stop screen at sign-in while a disk-full notice is still cached", async () => {
+  it("switches between a cached disk-full notice and the outage cover without a dialog error", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     onTestFinished(() => void vi.useRealTimers());
-    const { el, root, round } = await mountLock(probeFetch(), {
+    const answers: Record<string, object> = {};
+    const { el, root, round } = await mountLock(answeringFetch(answers), {
       getDeviceEquipment: vi.fn().mockResolvedValue(diskStopEquipment),
     });
     const disk = () => el.shadowRoot!.querySelector("wt-stop-screen");
@@ -18387,6 +18388,11 @@ describe("till-app follows a server move", () => {
       t("server.cover.unreachable.heading"),
     );
     expect(disk()).toBeNull();
+
+    answers[BOX] = { acceptingSales: true, term: 1 };
+    await round();
+    expect(disk()?.shadowRoot?.querySelector("dialog:modal")).toBeTruthy();
+    expect(root.querySelector("wt-stop-screen")).toBeNull();
   });
 
   it("leaves PIN entry available when a selling box waits for someone to confirm its time", async () => {
@@ -18420,14 +18426,17 @@ describe("till-app follows a server move", () => {
   });
 
   it("keeps the kitchen display's own screen through two failed probes", async () => {
-    const { router, root, round } = await mountLock(probeFetch(), {
+    const { el, router, root, round } = await mountLock(probeFetch(), {
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "kds" }),
     });
     await round();
     await round();
     expect(router.salesWait?.reason).toBe("unreachable");
+    el.requestUpdate();
+    await flush(el);
     expect(root.querySelector("wt-stop-screen")).toBeNull();
     expect(root.querySelector("[data-kitchen-retry]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("till-problem-report")?.triggerVisible).toBe(true);
   });
 
   it("draws no cover on a two-box till whose main box takes sales", async () => {
