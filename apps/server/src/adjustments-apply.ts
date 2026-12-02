@@ -982,7 +982,10 @@ export async function applyAdjustment(
         );
       }
       const invoice = await complete?.();
-      return { adjustmentIds: [id], revision, ...(invoice == null ? {} : { invoice }) };
+      // Issuing writes the bill's held discounts onto its lines, moving the revision on again.
+      return invoice == null
+        ? { adjustmentIds: [id], revision }
+        : { adjustmentIds: [id], revision: await readOrderRevision(tx, args.orderId), invoice };
     },
     cfg.madeHereSink,
   );

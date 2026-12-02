@@ -614,5 +614,8 @@ export async function giveHeldDiscount(
     );
   }
   const invoice = await opts.complete?.();
-  return { adjustmentIds: [], revision, ...(invoice == null ? {} : { invoice }) };
+  // Issuing writes the held discounts onto the lines, moving the revision on again.
+  return invoice == null
+    ? { adjustmentIds: [], revision }
+    : { adjustmentIds: [], revision: await readOrderRevision(tx, orderId), invoice };
 }

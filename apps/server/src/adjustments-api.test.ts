@@ -1247,18 +1247,77 @@ describe("the route's own rules", () => {
     expect(answer.status).toBe(200);
     expect(answer.json).toEqual({
       adjustmentIds: [],
-      revision: revision + 1,
+      revision: revision + 2,
       party: null,
       invoice: expect.objectContaining({ total: "0.00", tender: { method: "unpaid" } }),
     });
     expect(await recordedOn(orderId)).toMatchObject([
       { action: "comp", lineId: rows[0]!.id, reduction: 1200 },
     ]);
-    // The invoice writes the held Free onto the line after the answer's revision was read.
-    expect(await revisionOf(orderId)).toBe(revision + 2);
+    expect(await revisionOf(orderId)).toBe(answer.json.revision);
     expect((await rowsOf(venue, orderId)).map((row) => [row.name, row.lineTotal])).toEqual([
       ["Burger", "0.00"],
     ]);
+  });
+
+  it("answers the saved revision when 100% off a dish closes a counter order holding Free on another", async () => {
+    const orderId = randomUUID();
+    await parkOrder({ db: venue.db }, venue.cfg, {
+      id: orderId,
+      lines: [
+        { menuItemId: venue.item("Burger"), quantity: "1" },
+        { menuItemId: venue.item("Bread"), quantity: "1" },
+      ],
+      zoneId: venue.tables.zoneId,
+      operatorId: venue.staffId,
+    });
+    const rows = await rowsOf(venue, orderId);
+    expect((await post(orderId, { lineId: rows[1]!.id, action: "comp" })).status).toBe(200);
+
+    const answer = await post(orderId, {
+      lineId: rows[0]!.id,
+      action: "discount_percent",
+      percentBp: 10000,
+    });
+
+    expect(answer.status).toBe(200);
+    expect(answer.json).toMatchObject({
+      invoice: expect.objectContaining({ total: "0.00" }),
+    });
+    expect(await revisionOf(orderId)).toBe(answer.json.revision);
+  });
+
+  it("answers the saved revision when cancelling an extra leaves a bill holding 10% off paid", async () => {
+    const { billId } = await billWith(venue, [{ name: "Pizza", olives: 1 }]);
+    const [, extra] = await rowsOf(venue, billId);
+    expect((await post(billId, { action: "discount_percent", percentBp: 1000 })).status).toBe(200);
+    // 10% off the €9.00 pizza once its €1.50 olives are cancelled.
+    const paid = await send(
+      venue.app,
+      venue.cookie.staff,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        method: "cash",
+        amount: "8.10",
+        applied: "8.10",
+        tip: "0.00",
+        tendered: "8.10",
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      },
+    );
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(paid.json).not.toHaveProperty("invoice");
+
+    const answer = await post(billId, { action: "cancel", lineId: extra!.id });
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      invoice: expect.objectContaining({ total: "8.10" }),
+    });
+    expect(await revisionOf(billId)).toBe(answer.json.revision);
   });
 
   it("maps weighed_partial to 409, a deleted reason to 400, and a comp past the reason's cap to 403", async () => {
