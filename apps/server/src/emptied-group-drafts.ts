@@ -22,17 +22,16 @@ type PlacedLine = {
  * just been removed for being empty, so it can still be sent: its dishes joined to a removed group
  * become a new held group where that group stood, and its groups placed before or after one are
  * placed after the held group before it, else before the held group after it, else at the end.
- * Each such New order's revision moves on.
+ * Each such New order's revision moves on once.
  */
 export async function replaceRemovedGroupsInDrafts(
   tx: Transaction,
   partyId: string,
   removedIds: Iterable<string>,
 ): Promise<void> {
-  for (const groupId of removedIds) await replaceInDrafts(tx, partyId, groupId);
-}
-
-async function replaceInDrafts(tx: Transaction, partyId: string, groupId: string): Promise<void> {
+  const removed = new Set(removedIds);
+  if (removed.size === 0) return;
+  const named = [...removed];
   const naming = await tx
     .selectDistinct({ id: orderDraftLines.draftId })
     .from(orderDraftLines)
@@ -42,9 +41,9 @@ async function replaceInDrafts(tx: Transaction, partyId: string, groupId: string
         eq(orderDrafts.partyId, partyId),
         eq(orderDrafts.state, "open"),
         or(
-          eq(orderDraftLines.joinGroupId, groupId),
-          eq(orderDraftLines.afterGroupId, groupId),
-          eq(orderDraftLines.beforeGroupId, groupId),
+          inArray(orderDraftLines.joinGroupId, named),
+          inArray(orderDraftLines.afterGroupId, named),
+          inArray(orderDraftLines.beforeGroupId, named),
         ),
       ),
     );
@@ -56,7 +55,7 @@ async function replaceInDrafts(tx: Transaction, partyId: string, groupId: string
     .where(
       and(
         eq(orderGroups.partyId, partyId),
-        or(eq(orderGroups.state, "held"), eq(orderGroups.id, groupId)),
+        or(eq(orderGroups.state, "held"), inArray(orderGroups.id, named)),
       ),
     )
     .orderBy(orderGroups.position);
@@ -74,7 +73,7 @@ async function replaceInDrafts(tx: Transaction, partyId: string, groupId: string
   const changed = draftIds.flatMap((draftId) =>
     placeAgain(
       groups,
-      groupId,
+      removed,
       lines.filter((line) => line.draftId === draftId),
     ),
   );
@@ -100,46 +99,56 @@ async function replaceInDrafts(tx: Transaction, partyId: string, groupId: string
 
 /**
  * One draft's lines whose place changes. Slots are renumbered in the order the till lays new groups
- * out (`placeAmongGroups` in the till's `draft-place.ts`), the new group standing where the removed
- * one stood, so moving what named the removed group to its neighbour keeps every group's order.
+ * out (`placeAmongGroups` in the till's `draft-place.ts`), each removed group's dishes standing
+ * where that group stood.
  */
 function placeAgain(
   groups: readonly { id: string; position: number }[],
-  removedId: string,
+  removed: ReadonlySet<string>,
   lines: readonly PlacedLine[],
 ): PlacedLine[] {
-  const removed = groups.find(({ id }) => id === removedId)!;
-  const held = groups.filter(({ id }) => id !== removedId);
-  const before = held.filter(({ position }) => position < removed.position).at(-1);
-  const after = held.find(({ position }) => position > removed.position);
-  const anchor =
-    before !== undefined
-      ? { afterGroupId: before.id, beforeGroupId: null }
-      : { afterGroupId: null, beforeGroupId: after?.id ?? null };
-  const anchors = new Set(groups.map(({ id }) => id));
+  const held = groups.filter(({ id }) => !removed.has(id));
+  const anchors = new Map(
+    groups
+      .filter(({ id }) => removed.has(id))
+      .map(({ id, position }) => {
+        const before = held.filter((group) => group.position < position).at(-1);
+        const after = held.find((group) => group.position > position);
+        const anchor =
+          before !== undefined
+            ? { afterGroupId: before.id, beforeGroupId: null }
+            : { afterGroupId: null, beforeGroupId: after?.id ?? null };
+        return [id, anchor] as const;
+      }),
+  );
+  const known = new Set(groups.map(({ id }) => id));
   const slotsWhere = (test: (line: PlacedLine) => boolean) =>
     [...new Set(lines.filter((line) => line.slot > 0 && test(line)).map(({ slot }) => slot))].sort(
       (a, b) => a - b,
     );
-  const standsInPlace = -1;
-  const joined = lines.some((line) => line.joinGroupId === removedId);
-  const order = [
+  const order: (number | string)[] = [
     ...groups.flatMap(({ id }) => [
       ...slotsWhere((line) => line.beforeGroupId === id),
-      ...(id === removedId && joined ? [standsInPlace] : []),
+      ...(anchors.has(id) && lines.some((line) => line.joinGroupId === id) ? [id] : []),
       ...slotsWhere((line) => line.beforeGroupId === null && line.afterGroupId === id),
     ]),
-    ...slotsWhere((line) => !anchors.has(line.beforeGroupId ?? line.afterGroupId ?? "")),
+    ...slotsWhere((line) => !known.has(line.beforeGroupId ?? line.afterGroupId ?? "")),
   ];
-  const slotOf = (slot: number) => order.indexOf(slot) + 1;
+  const slotOf = (place: number | string) => order.indexOf(place) + 1;
   return lines.flatMap((line) => {
+    const named = line.beforeGroupId ?? line.afterGroupId;
     const next =
-      line.joinGroupId === removedId
-        ? { ...line, slot: slotOf(standsInPlace), joinGroupId: null, ...anchor }
+      line.joinGroupId !== null && anchors.has(line.joinGroupId)
+        ? {
+            ...line,
+            slot: slotOf(line.joinGroupId),
+            joinGroupId: null,
+            ...anchors.get(line.joinGroupId)!,
+          }
         : line.slot === 0
           ? line
-          : (line.beforeGroupId ?? line.afterGroupId) === removedId
-            ? { ...line, slot: slotOf(line.slot), joinGroupId: null, ...anchor }
+          : named !== null && anchors.has(named)
+            ? { ...line, slot: slotOf(line.slot), joinGroupId: null, ...anchors.get(named)! }
             : { ...line, slot: slotOf(line.slot) };
     const same =
       next.slot === line.slot &&
