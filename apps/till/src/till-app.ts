@@ -535,7 +535,13 @@ import type { ReprintLanguageDetail } from "./widgets/reprint-language-dialog.js
 import { dialogOpenUnder } from "./widgets/track-dialog.js";
 import "./widgets/till-shell.js";
 import "./screens/till-hours-approval-screen.js";
-import { floorKitchenRows, floorToastStyles, restoreFloorZoneFocus } from "./widgets/floor-bar.js";
+import {
+  counterFloorContext,
+  floorKitchenRows,
+  floorToastStyles,
+  restoreFloorZoneFocus,
+  restoreTillMoreFocus,
+} from "./widgets/floor-bar.js";
 import "./screens/till-drawer-close.js";
 import "./screens/till-drawer-cash.js";
 import "./screens/till-waiter-float.js";
@@ -23186,16 +23192,9 @@ export class TillApp extends LitElement {
         restoreFloorZoneFocus(this.shadowRoot!.querySelector("till-shell")),
       );
     else if (fromFindBill)
-      void this.updateComplete.then(async () => {
-        const shell = this.shadowRoot?.querySelector("till-shell");
-        await shell?.updateComplete;
-        const more =
-          shell?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-            "[data-test=more-menu]",
-          );
-        await more?.updateComplete;
-        more?.focus();
-      });
+      void this.updateComplete.then(() =>
+        restoreTillMoreFocus(this.shadowRoot?.querySelector("till-shell")),
+      );
   }
 
   readonly #floorDraftSaves = new Map<string, { session: number; done: Promise<boolean> }>();
@@ -24942,24 +24941,7 @@ export class TillApp extends LitElement {
                           .showCounter=${counters.length > 0}
                           .showFloor=${openingScreen === "floor" || this.formFactor !== "till" || (navigation?.floorZoneIds.length ?? 0) > 0}
                           .testingKitchen=${this.#testingKitchen()}
-                          .counterFloorContext=${
-                            !signingIn && this.activeTabKey === "counter"
-                              ? {
-                                  zones: (this.deviceZoneSelection?.zones ?? [])
-                                    .filter(({ id }) => navigation?.floorZoneIds.includes(id))
-                                    .map(({ id, name }, displayOrder) => ({
-                                      id,
-                                      name,
-                                      displayOrder,
-                                      closed: this.zones.some(
-                                        (zone) => zone.id === id && zone.closed,
-                                      ),
-                                    })),
-                                  tables: this.tables,
-                                  ready: counterReadyZones(counters, this.counterWaiting),
-                                }
-                              : undefined
-                          }
+                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterReadyZones(counters, this.counterWaiting)) : undefined}
                           @select-floor-zone=${(event: CustomEvent<string | null>) => {
                             const zone = event.detail;
                             if (

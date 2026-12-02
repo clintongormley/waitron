@@ -507,6 +507,27 @@ export interface CounterFloorContext {
   ready: readonly CounterReadyZone[];
 }
 
+export function counterFloorContext(
+  configuredZones: readonly Pick<FloorZone, "id" | "name">[],
+  floorZoneIds: readonly string[] | undefined,
+  liveZones: readonly FloorZone[],
+  tables: readonly TableState[],
+  ready: readonly CounterReadyZone[],
+): CounterFloorContext {
+  return {
+    zones: configuredZones
+      .filter(({ id }) => floorZoneIds?.includes(id))
+      .map(({ id, name }, displayOrder) => ({
+        id,
+        name,
+        displayOrder,
+        closed: liveZones.some((zone) => zone.id === id && zone.closed),
+      })),
+    tables,
+    ready,
+  };
+}
+
 export function floorControls(
   shell: TillShell,
   floor: TillFloorScreen | undefined,
@@ -618,6 +639,13 @@ export async function restoreFloorZoneFocus(shell: TillShell | null): Promise<vo
     await floor?.updateComplete;
     floor?.focusZoneToolbar();
   }
+}
+
+export async function restoreTillMoreFocus(shell: TillShell | null | undefined): Promise<void> {
+  await shell?.updateComplete;
+  const more = shell?.shadowRoot?.querySelector<WtRowActions>("[data-test=more-menu]");
+  await more?.updateComplete;
+  more?.focus();
 }
 
 export function floorZoneControls(
