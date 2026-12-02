@@ -107,7 +107,11 @@ issuing that invoice is refused, as while the box waits for its time (`clock.unc
 the close of the business day answers the bill as it answers a payment still moving (`money_moving`)
 and issues nothing.
 
-To build: an advance as a full invoice (the advances plan's piece 1b), and an advance paid before the
+Since TILL-REDESIGN-FISCAL PR 7b, an advance's ticket that no table's invoice has taken off can be
+made a full invoice with **Make it a full invoice** in Find a bill (`admitReissue`,
+`packages/core/src/record-reissue.ts`).
+
+To build: an advance issued as a full invoice when it is paid (the advances plan's piece 1b), and an advance paid before the
 day, such as a company's €1,000 for its staff dinner, where staff record the transfer against the
 booking, or the booking takes the payment, and Waitron issues the company a full invoice for the
 advance and deducts it on the night (piece 4). Where the company can pay afterwards instead, the dinner can
