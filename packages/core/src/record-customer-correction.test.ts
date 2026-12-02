@@ -815,4 +815,37 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
       { authz: { sessionId: staffSessionId }, counterparty: { ...ANA, taxId: "87654321X" } },
     );
   });
+
+  it("refuses a session without sale.rectify before saying the invoice names nobody", async () => {
+    const receiptId = await sellFull({
+      seriesId: receiptSeriesId,
+      counterparty: null,
+      recipientAddress: null,
+    });
+    await expectRefused(
+      receiptId,
+      { code: "authorization.not_permitted" },
+      { authz: { sessionId: staffSessionId } },
+    );
+  });
+
+  it("refuses a session without sale.rectify before saying the invoice is a corrective", async () => {
+    const invoiceId = await sellFull();
+    const { saleId: restatementId } = await restateThreeOff(invoiceId);
+    await expectRefused(
+      restatementId,
+      { code: "authorization.not_permitted" },
+      { authz: { sessionId: staffSessionId } },
+      2,
+    );
+  });
+
+  it("reports a wrong series as such to a session without sale.rectify", async () => {
+    const invoiceId = await sellFull();
+    await expectRefused(
+      invoiceId,
+      { code: "sale.series_wrong_purpose", params: { expected: "full_corrective" } },
+      { authz: { sessionId: staffSessionId }, seriesId: rectSeriesId },
+    );
+  });
 });

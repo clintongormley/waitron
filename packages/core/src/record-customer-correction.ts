@@ -14,6 +14,7 @@ import { requireCorrectiveSeries } from "./corrective-series.js";
 import {
   refuseCorrectiveTarget,
   refuseCreditCorrection,
+  requireFullInvoiceCorrection,
   requireTaxpayerDomicile,
 } from "./correction-eligibility.js";
 import { readCorrectionAdmission } from "./correction-history.js";
@@ -51,16 +52,16 @@ export interface RecordCustomerCorrectionInput {
  *
  * The invoice corrected is `correctionTargetFor`'s: a replaced invoice's replacement, as for every
  * other corrective. Refused before a number is allocated, in this order: a credit or a credit's
- * replacement (`sale.correction_not_admitted`, `credit`); an unknown sale (`sale.not_found`); an
- * invoice naming nobody (`sale.correction_unsupported`); a corrective other than a replacement
- * (`sale.correction_not_admitted`, `not_simplified`); a voided invoice (`sale.voided`); one the
- * regime does not admit a correction of, as it answers for an F3 (`sale.correction_not_admitted`
- * with its reason); the authorization; corrections that do not add up to the latest version's
- * figures (`sale.correction_history_unusable`); one standing at zero
+ * replacement (`sale.correction_not_admitted`, `credit`); an unknown sale (`sale.not_found`); a
+ * voided invoice (`sale.voided`); one the regime does not admit a correction of, as it answers for
+ * an F3 (`sale.correction_not_admitted` with its reason); the series; the authorization; an invoice
+ * naming nobody (`sale.correction_unsupported`); a corrective other than a replacement
+ * (`sale.correction_not_admitted`, `not_simplified`); corrections that do not add up to the latest
+ * version's figures (`sale.correction_history_unusable`); one standing at zero
  * (`sale.correction_unsupported`); another customer (`sale.customer_different`); an invoice
- * holding a correction by differences (`sale.customer_fix_after_difference`); then the series,
- * the customer, their address, details the latest version already names as the corrective would
- * store them (`sale.customer_unchanged`) and the business's registered address. A failed
+ * holding a correction by differences (`sale.customer_fix_after_difference`); then the customer,
+ * their address, details the latest version already names as the corrective would store them
+ * (`sale.customer_unchanged`) and the business's registered address. A failed
  * integrity check records an incident and the correction proceeds anyway.
  */
 export async function recordCustomerCorrection(
@@ -88,10 +89,6 @@ export async function recordCustomerCorrection(
   if (target === undefined) {
     throw new AppError("sale.not_found", { saleId: targetId });
   }
-  if (target.counterpartyTaxId === null) {
-    throw new AppError("sale.correction_unsupported", { saleId: targetId });
-  }
-  refuseCorrectiveTarget(target);
   const [voided] = await tx
     .select({ saleId: saleVoids.saleId })
     .from(saleVoids)
@@ -103,8 +100,9 @@ export async function recordCustomerCorrection(
   if (!admission.eligible) {
     throw new AppError("sale.correction_not_admitted", { reason: admission.reason });
   }
-  // Before anything is read about the invoice's figures or customer, so a session that may not
-  // correct cannot learn whether a tax number it names is the invoice's customer's.
+  const series = await requireCorrectiveSeries(tx, input.seriesId, input.nodeId, "full_corrective");
+  // Before the invoice's customer or figures are checked, so a session that may not correct cannot
+  // learn whether the invoice names a customer, or whether a tax number is its customer's.
   const authorization =
     "managementSessionId" in input.authz
       ? await authorizeManager(tx, {
@@ -116,6 +114,8 @@ export async function recordCustomerCorrection(
           permission: "sale.rectify",
           override: input.authz.override,
         });
+  requireFullInvoiceCorrection(target.counterpartyTaxId, targetId);
+  refuseCorrectiveTarget(target);
 
   const latestId = await latestVersionOf(tx, targetId);
   const earlier = await earlierCorrectionsOf(tx, targetId);
@@ -157,7 +157,6 @@ export async function recordCustomerCorrection(
     throw new AppError("sale.customer_fix_after_difference", { saleId: targetId });
   }
 
-  const series = await requireCorrectiveSeries(tx, input.seriesId, input.nodeId, "full_corrective");
   const counterparty = checkedCounterparty(backend, input.counterparty);
   requireRecipientAddress(input.recipientAddress);
   const customer = {
