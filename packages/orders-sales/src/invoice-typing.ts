@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { invoiceSeries, saleReissues, sales, type Transaction } from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
 import { localCalendarDate } from "@waitron/shared";
@@ -57,6 +57,14 @@ export function correctsWithoutReplacing(
   return (
     (typing.invoiceType === "R1" || typing.invoiceType === "R4") && typing.corrects?.inFull !== true
   );
+}
+
+/** Whether a typed document is delivered as a full invoice: an F1, or a corrective that does not
+ * replace one in full. The typed form of `deliversAsFullInvoice` in `invoice-selection.ts`. */
+export function deliversTypedAsFullInvoice(
+  typing: Pick<InvoiceTyping, "invoiceType" | "corrects">,
+): boolean {
+  return typing.invoiceType === "F1" || correctsWithoutReplacing(typing);
 }
 
 function storedRecipient(sale: TypedSale): Pick<InvoiceTyping, "recipient"> {
@@ -152,6 +160,20 @@ async function reissueLinks(
   return reissue === undefined
     ? {}
     : { replaces: await standingAtReissue(tx, reissue.originalSaleId, reissue.creditSaleId) };
+}
+
+/** {@link readInvoiceTyping}'s `invoiceType` as an SQL expression over `table`, `sales` or an
+ * alias of it. */
+export function invoiceTypeSql(
+  table: Record<"correctsSaleId" | "counterpartyTaxId" | "correctionReason", SQLWrapper> = sales,
+): SQL<NonNullable<InvoiceTyping["invoiceType"]>> {
+  return sql`case
+    when ${table.correctsSaleId} is not null then case
+      when ${table.counterpartyTaxId} is null then 'R5'
+      when ${table.correctionReason} = 'article_80' then 'R1'
+      else 'R4' end
+    when ${table.counterpartyTaxId} is not null then 'F1'
+    else 'F2' end`;
 }
 
 /**

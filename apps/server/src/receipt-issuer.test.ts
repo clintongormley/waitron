@@ -12,15 +12,17 @@ import {
   invoiceSeries,
   printers,
   printJobs,
+  readLiveSeriesIdTx,
   saleLines,
   sales,
   taxpayer,
   withTransaction,
 } from "@waitron/db";
-import { seriesId as brandSeriesId } from "@waitron/shared";
+import { centsToDecimal, saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { recordSale } from "@waitron/core";
+import { recordCorrection, recordSale } from "@waitron/core";
+import { loginWithPin } from "@waitron/identity";
 import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitron/fiscal";
 import { provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import { readReceiptIssuer } from "./receipt-issuer.js";
@@ -29,6 +31,7 @@ import { enqueueOriginalReceipt, enqueueReceiptCopy } from "./receipt-print.js";
 import { printedCommands } from "./testing/decode-ticket.js";
 import { previewPrintJob } from "./print-job-preview.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
+import { reversedLines } from "./cancel-credit.js";
 import { deliversAsFullInvoice, deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import { readInvoiceTyping } from "./invoice-typing.js";
 
@@ -306,47 +309,39 @@ describe("the invoice a corrective names", () => {
 });
 
 describe("a full invoice's credit to zero", () => {
-  /** Credits the whole of `originalId` by differences for `reason`, naming its customer, as a whole
-   * credit stores it: minus its total and breakdown, each line reversed. */
+  /** Credits the whole of `originalId` for `reason` through `recordCorrection`, as a whole credit
+   * of a full invoice is recorded: its lines reversed, naming its customer. */
   async function creditToZero(originalId: string, reason: "article_80" | "other") {
     return withTransaction(v.db, async (tx) => {
-      const [original] = await tx.select().from(sales).where(eq(sales.id, originalId));
-      const [series] = await tx
-        .insert(invoiceSeries)
-        .values({ nodeId: original!.nodeId, code: "RF", purpose: "full_corrective" })
-        .returning({ id: invoiceSeries.id });
-      const negate = (value: string) => (value.startsWith("-") ? value.slice(1) : `-${value}`);
-      const [credit] = await tx
-        .insert(sales)
-        .values({
-          ...original!,
-          id: undefined,
-          seriesId: series!.id,
-          invoiceNumber: 1,
-          total: -original!.total,
-          vatBreakdown: original!.vatBreakdown.map(({ rate, base, tax }) => ({
-            rate,
-            base: negate(base),
-            tax: negate(tax),
-          })),
-          supplyDay: null,
-          correctsSaleId: originalId,
-          correctionReason: reason,
-        })
-        .returning({ id: sales.id });
-      const lines = await tx.select().from(saleLines).where(eq(saleLines.saleId, originalId));
-      await tx.insert(saleLines).values(
-        lines.map((line) => ({
-          ...line,
-          id: undefined,
-          saleId: credit!.id,
-          quantity: -line.quantity,
-          lineTotal: -line.lineTotal,
-          lineGross: line.lineGross === null ? null : -line.lineGross,
-          correctsLineId: line.id,
-        })),
-      );
-      return credit!.id;
+      const [original] = await tx
+        .select({ total: sales.total })
+        .from(sales)
+        .where(eq(sales.id, originalId));
+      const lines = await tx
+        .select()
+        .from(saleLines)
+        .where(eq(saleLines.saleId, originalId))
+        .orderBy(saleLines.lineNo);
+      const session = await loginWithPin(tx, {
+        deviceId: v.deviceId,
+        personId: v.adminId,
+        pin: "1234",
+      });
+      const { saleId } = await recordCorrection(tx, v.backend, {
+        operationDescription: "Restaurant service",
+        origin: v.cfg.origin,
+        nodeId: v.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, v.cfg.nodeId, "full_corrective")),
+        correctsSaleId: brandSaleId(originalId),
+        total: centsToDecimal(-original!.total),
+        lines: reversedLines(lines),
+        wholeInvoice: true,
+        fullInvoice: true,
+        reason,
+        authz: { sessionId: session.id },
+        clock: v.clock,
+      });
+      return saleId;
     });
   }
 

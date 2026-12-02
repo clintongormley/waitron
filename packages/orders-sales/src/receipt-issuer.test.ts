@@ -11,10 +11,13 @@ import type { FiledReceipt, FiscalBackend } from "@waitron/fiscal";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId } from "@waitron/shared";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { expect, it, vi } from "vitest";
 import {
   correctsWithoutReplacing,
+  deliversTypedAsFullInvoice,
+  invoiceTypeSql,
   printsAsFullInvoice,
   readInvoiceTyping,
 } from "./invoice-typing.js";
@@ -516,3 +519,56 @@ it.each([
     expect(correctsWithoutReplacing(typing)).toBe(expected);
   },
 );
+
+it.each([
+  ["an F1", { invoiceType: "F1" }, true],
+  ["an F2", { invoiceType: "F2" }, false],
+  ["an R1", { invoiceType: "R1", corrects: dated }, true],
+  ["an R4 by differences", { invoiceType: "R4", corrects: dated }, true],
+  ["an R4 replacing in full", { invoiceType: "R4", corrects: { ...dated, inFull: true } }, false],
+  ["an R5", { invoiceType: "R5", corrects: dated }, false],
+  ["no type", {}, false],
+] as const)("says whether %s is delivered as a full invoice", (_name, typing, expected) => {
+  expect(deliversTypedAsFullInvoice(typing)).toBe(expected);
+});
+
+it("types every kind of sale in SQL as readInvoiceTyping does, on the table or an alias of it", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { invoice, ticket, replacement, refund } = await insertSales(tx);
+    const [series] = await tx
+      .insert(invoiceSeries)
+      .values({ nodeId: invoice.nodeId, code: "RF", purpose: "full_corrective" })
+      .returning();
+    const credit = {
+      ...invoice,
+      id: undefined,
+      seriesId: series!.id,
+      supplyDay: null,
+      total: -invoice.total,
+      correctsSaleId: invoice.id,
+    };
+    const [other, article80] = await tx
+      .insert(sales)
+      .values([
+        { ...credit, invoiceNumber: 1, correctionReason: "other" },
+        { ...credit, invoiceNumber: 2, correctionReason: "article_80" },
+      ])
+      .returning();
+    const all = [invoice, ticket, replacement, refund, other!, article80!];
+    const typed = new Map<string, string | undefined>();
+    for (const sale of all) typed.set(sale.id, (await readInvoiceTyping(tx, sale)).invoiceType);
+    expect(all.map(({ id }) => typed.get(id))).toEqual(["F1", "F2", "R4", "R5", "R4", "R1"]);
+    const ids = all.map(({ id }) => id);
+    const s = alias(sales, "s");
+    for (const [table, kind] of [
+      [sales, invoiceTypeSql()],
+      [s, invoiceTypeSql(s)],
+    ] as const) {
+      const rows = await tx
+        .select({ id: table.id, kind: kind.mapWith(String) })
+        .from(table)
+        .where(inArray(table.id, ids));
+      expect(new Map(rows.map(({ id, kind }) => [id, kind]))).toEqual(typed);
+    }
+  });
+});
