@@ -426,7 +426,9 @@ it("explains an interrupted staging request and clears the message after retry",
   const { el, prepare } = await mounted((attempt) =>
     attempt === 0 ? new Response("Request Timeout", { status: 408 }) : undefined,
   );
-  await expect(prepare()(request())).rejects.toMatchObject({ code: "restore.connection_interrupted" });
+  await expect(prepare()(request())).rejects.toMatchObject({
+    code: "restore.connection_interrupted",
+  });
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent).toContain(
     t("shell.restore.connection_interrupted"),
