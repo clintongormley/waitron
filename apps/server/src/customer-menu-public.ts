@@ -29,7 +29,7 @@ const MAX_REPLY_BYTES = 2 * 1024 * 1024;
 const MAX_ACTIVE = 8;
 const MAX_PER_SECOND = 120;
 const REQUEST_MS = 4000;
-const PREVIEW_MIN_WIDTH = 300;
+const PREVIEW_CHOICE_MIN_WIDTH = 300;
 type PublicView = Pick<ReturnType<typeof createPublicMenuView>, "read" | "readPhoto" | "readFont">;
 
 function previewTags(
@@ -198,9 +198,9 @@ export function createCustomerMenuApp(
       };
       const previewPhoto = dish
         ? (previewOf(dish) ?? logo)
-        : logo && logo.width >= PREVIEW_MIN_WIDTH
+        : logo && logo.width >= PREVIEW_CHOICE_MIN_WIDTH
           ? logo
-          : (firstDish(PREVIEW_MIN_WIDTH) ?? logo ?? firstDish(0));
+          : (firstDish(PREVIEW_CHOICE_MIN_WIDTH) ?? logo ?? firstDish(0));
       const title = dish?.name ?? menu.name;
       const tags = previewTags(
         title,

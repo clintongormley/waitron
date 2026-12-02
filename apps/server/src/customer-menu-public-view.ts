@@ -100,7 +100,7 @@ async function buildView(db: Database, venueLocale: string) {
         await readPresentationsWithPreview(db, chunk),
       )) {
         const preview = admitPhoto(presentation.preview, photos);
-        if (preview) previews.set(ref, { path: preview, width: presentation.width });
+        if (preview) previews.set(ref, { path: preview, width: presentation.storedWidth });
         if (ref === appearance?.logoImage) logoUrl = admitPhoto(presentation.display, photos);
         if (dishes.has(ref)) {
           const list = admitPhoto(presentation.square, photos);

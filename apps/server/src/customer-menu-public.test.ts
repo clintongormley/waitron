@@ -470,10 +470,10 @@ it("serves the link preview enlarged to at least 600 wide, and keeps it out of t
   expect(width).toBeGreaterThanOrEqual(600);
 });
 
-it("previews the menu with a dish photo over a logo narrower than 300, but not over a wider one", async () => {
+it("previews the menu with a dish photo over a logo whose stored copy is narrower than 300, but not over a wider one", async () => {
   const { ask, photo } = await httpsFixture(undefined, 400);
-  const useLogo = async (width: number) => {
-    const logo = await samplePreparedImage({ width });
+  const useLogo = async (width: number, height?: number) => {
+    const logo = await samplePreparedImage({ width, height });
     return withTransaction(suite.db, async (tx) => {
       const { image } = await uploadImage(tx, { image: logo, names: { en: "Logo" } });
       await tx
@@ -486,6 +486,8 @@ it("previews the menu with a dish photo over a logo narrower than 300, but not o
   const image = (filename: string) =>
     `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${filename}/preview/5000-5000-100.webp">`;
   await useLogo(299);
+  expect((await ask("/lunch/en")).body).toContain(image(photo!.filename));
+  await useLogo(300, 4000);
   expect((await ask("/lunch/en")).body).toContain(image(photo!.filename));
   const wide = await useLogo(300);
   expect((await ask("/lunch/en")).body).toContain(image(wide));

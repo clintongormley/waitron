@@ -4,6 +4,7 @@ import { AppError, MEDIA_FILENAME } from "@waitron/shared";
 import { IMAGE_LIST_COLUMNS } from "./image-page-query.js";
 import { mediaImages } from "@waitron/db";
 import { validateFraming, type ImageFraming } from "./framing.js";
+import { STORED_LONG_EDGE } from "./prepare.js";
 import type { RenditionShape } from "./renditions.js";
 import "./errors.js";
 
@@ -81,7 +82,9 @@ export async function readPresentationsWithPreview(tx: Transaction, references: 
       {
         ...presentation,
         preview: renditionUrl(row.sourceFilename, "preview", row.framing),
-        width: row.width,
+        storedWidth: Math.round(
+          row.width * Math.min(1, STORED_LONG_EDGE / Math.max(row.width, row.height)),
+        ),
       },
     ]),
   );
