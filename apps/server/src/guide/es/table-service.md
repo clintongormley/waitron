@@ -1157,7 +1157,7 @@ Arrastra una zona por su asa en **Departamentos y zonas** para cambiar el orden 
 
 Al editar una zona, elige **Heredar** en cada ajuste de servicio que quieras seguir del
 departamento. El botón con borde indica la opción del departamento. Para la recogida, elige
-**Servicio en mostrador** o herédalo para indicar cuándo se cobra y si se imprime un comprobante
+**Servicio en mostrador** o herédalo para indicar cuándo se cobra y si se imprime un tique
 de recogida numerado.
 
 Para cambiar cuándo se avisa de una mesa sin pedido o sin actividad, abre la pestaña **Mesas**
