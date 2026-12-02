@@ -15,9 +15,18 @@ const cases: [
   ["an R4 by differences", { invoiceType: "R4", corrects }, true, false],
   [
     "an R4 replacing in full",
-    { invoiceType: "R4", corrects: { ...corrects, inFull: true } },
+    {
+      invoiceType: "R4",
+      corrects: { ...corrects, inFull: true, rectificationAmount: "0.00", replacement: true },
+    },
     true,
     true,
+  ],
+  [
+    "an R4 restating in full",
+    { invoiceType: "R4", corrects: { ...corrects, inFull: true, rectificationAmount: "-3.00" } },
+    true,
+    false,
   ],
   ["an R5", { invoiceType: "R5", corrects }, false, false],
   ["no ticket", undefined, false, false],
