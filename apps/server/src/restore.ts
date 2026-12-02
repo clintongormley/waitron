@@ -490,15 +490,8 @@ async function placeValidated(
   }
   await staged.publish();
   await staged.finish();
-  // Printing a recovery pack can recreate the root after a local storage failure.
   if (diskRoot !== undefined)
-    await publishRestoreDiskRoot(deps.stateDir, restoredDiskKey?.keyId, diskRoot).catch(
-      (error: unknown) => {
-        log("warn", "restore.disk_root_write_failed", {
-          errorCode: isAppError(error) ? error.code : (errnoOf(error) ?? "unknown"),
-        });
-      },
-    );
+    await publishRestoreDiskRoot(deps.stateDir, restoredDiskKey?.keyId, diskRoot, log);
   if (restoredDiskKey === undefined || deps.retireRestoreDiskKey === undefined) return;
   const { boxId, keyId } = restoredDiskKey;
   try {

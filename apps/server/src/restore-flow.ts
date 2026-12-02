@@ -55,7 +55,7 @@ export async function publishRestoreFlow(
   record: RestoreFlowRecord,
   attach: (dir: string) => Promise<void>,
 ): Promise<void> {
-  const staged = join(stateDir, SCRATCH_DIR, `${RESTORE_FLOW_STAGING_PREFIX}${randomUUID()}`);
+  const staged = join(stateDir, `${RESTORE_FLOW_STAGING_PREFIX}${randomUUID()}`);
   await mkdirDurable(staged, 0o700);
   try {
     // Attachment writers flush their files before the record can publish them.
@@ -93,11 +93,7 @@ export async function dropAttachments(stateDir: string): Promise<void> {
 export async function endRestoreFlow(stateDir: string): Promise<void> {
   await mkdirDurable(join(stateDir, SCRATCH_DIR), 0o700);
   const flow = join(stateDir, RESTORE_FLOW_DIR);
-  const discarded = join(
-    stateDir,
-    SCRATCH_DIR,
-    `${RESTORE_FLOW_STAGING_PREFIX}ended-${randomUUID()}`,
-  );
+  const discarded = join(stateDir, `${RESTORE_FLOW_STAGING_PREFIX}ended-${randomUUID()}`);
   try {
     await rename(flow, discarded);
   } catch (error) {

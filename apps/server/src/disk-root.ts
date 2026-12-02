@@ -1,7 +1,8 @@
 import { readFile, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { diskRoot, masterKeyId, sealingPublicKey } from "@waitron/credentials";
-import { AppError } from "@waitron/shared";
+import type { Logger } from "@waitron/server-kit";
+import { AppError, isAppError } from "@waitron/shared";
 import { DISK_ROOT_DIR, openBackupQuery, RESTORE_DISK_ROOT_FILE } from "@waitron/store";
 import { errnoOf } from "./errno.js";
 import { mkdirDurable, syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
@@ -82,9 +83,17 @@ export async function publishRestoreDiskRoot(
   stateDir: string,
   keyId: string | undefined,
   staged: Buffer,
+  log: Logger,
 ): Promise<void> {
-  // The flow's key ID binds the staged root to the database being placed.
-  if (keyId === undefined || !matchesRestoreKey(staged, keyId))
-    throw new AppError("restore.flow_unreadable", {});
-  await writeDiskRoot(stateDir, keyId, staged.subarray(8));
+  try {
+    // The flow's key ID binds the staged root to the database being placed.
+    if (keyId === undefined || !matchesRestoreKey(staged, keyId))
+      throw new AppError("restore.flow_unreadable", {});
+    await writeDiskRoot(stateDir, keyId, staged.subarray(8));
+  } catch (error) {
+    // Printing a recovery pack can recreate the root after a local storage failure.
+    log("warn", "restore.disk_root_write_failed", {
+      errorCode: isAppError(error) ? error.code : (errnoOf(error) ?? "unknown"),
+    });
+  }
 }

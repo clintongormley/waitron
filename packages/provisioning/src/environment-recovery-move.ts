@@ -1,5 +1,5 @@
 import * as fs from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   STATE_LAYOUT,
@@ -142,8 +142,9 @@ async function discardDiskRoots(stateDir: string): Promise<void> {
   );
   const staged = scratchIsDirectory ? await fs.readdir(scratch, { withFileTypes: true }) : [];
   const roots = [join(stateDir, DISK_ROOT_DIR), join(stateDir, RESTORE_DISK_ROOT_FILE)];
+  const stagingPrefix = basename(RESTORE_FLOW_STAGING_PREFIX);
   for (const entry of staged) {
-    if (!entry.isDirectory() || !entry.name.startsWith(RESTORE_FLOW_STAGING_PREFIX)) continue;
+    if (!entry.isDirectory() || !entry.name.startsWith(stagingPrefix)) continue;
     const root = join(scratch, entry.name, DISK_ROOT_DIR);
     roots.push(root, stagedPath(root));
   }
