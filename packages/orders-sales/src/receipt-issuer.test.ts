@@ -14,16 +14,9 @@ import { saleId } from "@waitron/shared";
 import { eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { expect, it, vi } from "vitest";
-import {
-  correctsWithoutReplacing,
-  deliversTypedAsFullInvoice,
-  invoiceTypeSql,
-  printsAsFullInvoice,
-  readInvoiceTyping,
-} from "./invoice-typing.js";
+import { invoiceTypeSql, printsAsFullInvoice, readInvoiceTyping } from "./invoice-typing.js";
 import { readReceiptIssuer } from "./receipt-issuer.js";
 
-const dated = { invoiceNumber: "F/3", issuedAt: "2026-10-16T23:30:00.000Z" };
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const filed = {
   verificationUrl: "https://fiscal-receipt.example/sale",
@@ -500,36 +493,8 @@ it("types a full invoice's credit to zero R4 for another cause and R1 for articl
       const typing = await readInvoiceTyping(tx, credited);
       expect(typing.corrects).toEqual(corrects);
       expect(printsAsFullInvoice(typing.invoiceType)).toBe(true);
-      expect(correctsWithoutReplacing(typing)).toBe(true);
     }
   });
-});
-
-it.each([
-  ["an F1", { invoiceType: "F1" }, false],
-  ["an F2", { invoiceType: "F2" }, false],
-  ["an R1", { invoiceType: "R1", corrects: dated }, true],
-  ["an R4 by differences", { invoiceType: "R4", corrects: dated }, true],
-  ["an R4 replacing in full", { invoiceType: "R4", corrects: { ...dated, inFull: true } }, false],
-  ["an R5", { invoiceType: "R5", corrects: dated }, false],
-  ["no type", {}, false],
-] as const)(
-  "says whether %s corrects a full invoice without replacing it",
-  (_name, typing, expected) => {
-    expect(correctsWithoutReplacing(typing)).toBe(expected);
-  },
-);
-
-it.each([
-  ["an F1", { invoiceType: "F1" }, true],
-  ["an F2", { invoiceType: "F2" }, false],
-  ["an R1", { invoiceType: "R1", corrects: dated }, true],
-  ["an R4 by differences", { invoiceType: "R4", corrects: dated }, true],
-  ["an R4 replacing in full", { invoiceType: "R4", corrects: { ...dated, inFull: true } }, false],
-  ["an R5", { invoiceType: "R5", corrects: dated }, false],
-  ["no type", {}, false],
-] as const)("says whether %s is delivered as a full invoice", (_name, typing, expected) => {
-  expect(deliversTypedAsFullInvoice(typing)).toBe(expected);
 });
 
 it("types every kind of sale in SQL as readInvoiceTyping does, on the table or an alias of it", async () => {

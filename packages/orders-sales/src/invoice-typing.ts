@@ -49,24 +49,6 @@ export function printsAsFullInvoice(invoiceType: InvoiceTyping["invoiceType"]): 
   return invoiceType === "F1" || invoiceType === "R1" || invoiceType === "R4";
 }
 
-/** Whether a document corrects a full invoice without replacing it whole: an R1, or an R4 by
- * differences or restatement. */
-export function correctsWithoutReplacing(
-  typing: Pick<InvoiceTyping, "invoiceType" | "corrects">,
-): boolean {
-  return (
-    (typing.invoiceType === "R1" || typing.invoiceType === "R4") && typing.corrects?.inFull !== true
-  );
-}
-
-/** Whether a typed document is delivered as a full invoice: an F1, or a corrective that does not
- * replace one in full. The typed form of `deliversAsFullInvoice` in `invoice-selection.ts`. */
-export function deliversTypedAsFullInvoice(
-  typing: Pick<InvoiceTyping, "invoiceType" | "corrects">,
-): boolean {
-  return typing.invoiceType === "F1" || correctsWithoutReplacing(typing);
-}
-
 function storedRecipient(sale: TypedSale): Pick<InvoiceTyping, "recipient"> {
   const { counterpartyTaxId: taxId, counterpartyLegalName: legalName } = sale;
   const { counterpartyCountryCode: countryCode, counterpartyAddress: address } = sale;

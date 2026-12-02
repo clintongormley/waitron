@@ -1636,9 +1636,14 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     it.each([
       ["by differences", "en-GB", byDifferences, "Corrective invoice not delivered"],
       ["by differences", "es-ES", byDifferences, "Factura rectificativa no entregada"],
-      ["replacing in full", "en-GB", { ...byDifferences, inFull: true as const }, undefined],
+      [
+        "replacing in full",
+        "en-GB",
+        { ...byDifferences, inFull: true as const },
+        "Corrective invoice not delivered",
+      ],
     ] as const)(
-      "a past R4 %s from Find a bill, in %s, takes a corrective full invoice's delivery only by differences",
+      "a past R4 %s from Find a bill, in %s, takes a corrective full invoice's delivery",
       async (_name, locale, corrects, title) => {
         setLocale(locale);
         const { el } = await mountF1(
