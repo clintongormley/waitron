@@ -3360,8 +3360,8 @@ leave in the brand colour. The shared controls use these marks:
   activator still reaches across its other cells.
 
 Combobox and table hover fills gain no outline because it would imitate keyboard focus. The
-table's filter-count badge keeps its number because the thicker filtered-heading line already
-marks that state.
+table's filter-count badge keeps its number without a new border because the thicker
+filtered-heading line already marks that state (watcher clearance, 2026-11-16).
 
 The shared floor rings also serve till cards and table tokens. A thick solid ring marks overdue
 and a thinner one marks waiting. Forgotten uses dots and time to fire uses dashes. The map
