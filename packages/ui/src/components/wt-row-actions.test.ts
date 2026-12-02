@@ -227,6 +227,42 @@ describe("a panel taller than the room on either side of its trigger", () => {
     expect(box.bottom).toBeGreaterThan(trigger.getBoundingClientRect().bottom);
   });
 
+  test("rows arriving after it opened move it over its trigger once they fit neither side", async () => {
+    await page.viewport(1280, 800);
+    const { el, popup, trigger } = await menuSheet(
+      "",
+      'style="position: fixed; top: 349px; right: 30px" align="end"',
+    );
+    const panel = popup.querySelector('[part="sheet"]')!;
+    const rows = popup.querySelector<HTMLElement>('[part="rows"]')!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    expect(panel.getBoundingClientRect().bottom).toBeCloseTo(
+      trigger.getBoundingClientRect().top - 8,
+      0,
+    );
+    el.insertAdjacentHTML("beforeend", group(9));
+    await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(panel.getBoundingClientRect().top).toBeLessThan(trigger.getBoundingClientRect().top);
+  });
+
+  test("rows arriving after it opened above move it below its trigger when they fit only there", async () => {
+    await page.viewport(1280, 800);
+    const { el, popup, trigger } = await menuSheet(
+      "",
+      'style="position: fixed; top: 173px; right: 30px" align="end"',
+    );
+    const panel = popup.querySelector('[part="sheet"]')!;
+    const rows = popup.querySelector<HTMLElement>('[part="rows"]')!;
+    await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+    const button = trigger.getBoundingClientRect();
+    expect(panel.getBoundingClientRect().bottom).toBeCloseTo(button.top - 8, 0);
+    el.insertAdjacentHTML("beforeend", group(4));
+    await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(button.bottom + 8, 0);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(panel.getBoundingClientRect().height).toBeGreaterThan(button.top - 16);
+  });
+
   test("taller than the window, opens on the side with more room and scrolls", async () => {
     await page.viewport(1280, 800);
     const { popup, trigger } = await menuSheet(

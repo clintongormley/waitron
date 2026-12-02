@@ -318,6 +318,23 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(box.top).toBeLessThan(308);
   });
 
+  it("is placed again, whole over its anchor, when rows arriving after it opened fit neither side", async () => {
+    await page.viewport(1280, 800);
+    const { el, opener } = await anchoredSheet("right: 30px; top: 349px", 'align="end"');
+    for (const row of el.querySelectorAll("button")) row.remove();
+    el.insertAdjacentHTML(
+      "beforeend",
+      Array.from(
+        { length: 8 },
+        (_, index) => `<wt-answer-row label="Station ${index + 1}"></wt-answer-row>`,
+      ).join(""),
+    );
+    const rows = sheet(el).querySelector<HTMLElement>('[part="rows"]')!;
+    await expect.poll(() => sheet(el).getBoundingClientRect().bottom).toBeCloseTo(792, 0);
+    expect(rows.scrollHeight).toBeLessThanOrEqual(rows.clientHeight + 1);
+    expect(sheet(el).getBoundingClientRect().top).toBeLessThan(opener.top);
+  });
+
   it("keeps inside the order column's inset and 8 px from the window's edge", async () => {
     await page.viewport(1280, 900);
     const { el } = await anchoredSheet(

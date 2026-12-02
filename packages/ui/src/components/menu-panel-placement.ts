@@ -9,17 +9,18 @@ export function menuPanelWide(layer: Element): boolean {
 
 /** Places a wide menu panel inside its full-window `layer` beside `trigger`: lined up with the
  * trigger's `align` edge, kept inside the layer's padding and a `--wt-space-2` gap, and above the
- * trigger when `openingHeight()`, read once the panel's width is set, fits there, below it when it
- * fits there. Fitting neither side but the window, it is moved over the trigger against the margin
- * on the side with more room, so it shows whole. Taller than the window, it takes the side with
- * more room, its height capped to that side's. A trigger that is not drawn leaves the panel to its
- * stylesheet. */
+ * trigger when the `opening` height from `heights()`, read once the panel's width is set, fits
+ * there, below it when it fits there. Fitting neither side but the window, it is moved over the
+ * trigger against the margin on the side with more room, so it shows whole. Taller than the window,
+ * it takes the side with more room, its height capped to that side's. A panel whose height `now`
+ * has outgrown its side, but fits the window, is placed again by the same rule. A trigger that is
+ * not drawn leaves the panel to its stylesheet. */
 export function placeMenuPanel(
   layer: HTMLElement,
   panel: HTMLElement,
   trigger: Element,
   align: "start" | "end",
-  openingHeight: () => number,
+  heights: () => { opening: number; now: number },
 ): void {
   const { style } = panel;
   const box = trigger.getBoundingClientRect();
@@ -44,20 +45,23 @@ export function placeMenuPanel(
   const last = frame.height - parseFloat(padding.paddingBottom) - gap;
   const above = Math.max(0, top - first);
   const below = Math.max(0, last - bottom);
-  const height = openingHeight();
-  const fits = height <= last - first;
-  const side =
+  const { opening, now } = heights();
+  const fits = (height: number) => height <= last - first;
+  const sideFor = (height: number) =>
     height <= above
       ? "above"
       : height <= below
         ? "below"
         : above >= below
-          ? fits
+          ? fits(height)
             ? "top"
             : "above"
-          : fits
+          : fits(height)
             ? "bottom"
             : "below";
+  const opened = sideFor(opening);
+  const outgrown = (opened === "above" && now > above) || (opened === "below" && now > below);
+  const side = outgrown && fits(now) ? sideFor(now) : opened;
   style.top = side === "below" ? `${bottom}px` : side === "top" ? `${first}px` : "auto";
   style.bottom =
     side === "above"

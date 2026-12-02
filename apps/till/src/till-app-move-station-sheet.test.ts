@@ -154,6 +154,33 @@ describe("a table's sent dish moves station in a step sheet", () => {
     },
   );
 
+  it("shows all four stations unscrolled on a 1280 × 800 till with the dish low", async () => {
+    await page.viewport(1280, 800);
+    const four = [
+      ...stations,
+      station("prep", "Downstairs bar prep", false),
+      station("pastry", "Pastry", false),
+    ];
+    const { el, screen } = await tableWithSentWine({
+      listStations: vi.fn().mockResolvedValue(four),
+    });
+    screen.style.marginTop = "76px";
+    await flush(el);
+    const sheet = await openStationSheet(el);
+    const trigger = panelOf(el)
+      .shadowRoot!.querySelector("li[data-open] [data-sent-more]")!
+      .shadowRoot!.querySelector("button")!
+      .getBoundingClientRect();
+    expect(trigger.top).toBeGreaterThan(340);
+    const panel = sheet.shadowRoot!.querySelector<HTMLElement>("[part='sheet']")!;
+    const rows = panel.querySelector<HTMLElement>("[part='rows']")!;
+    await expect.poll(() => rows.scrollHeight <= rows.clientHeight + 1).toBe(true);
+    expect(sheet.querySelectorAll("wt-answer-row")).toHaveLength(4);
+    const box = panel.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(8);
+    expect(box.bottom).toBeLessThanOrEqual(792);
+  });
+
   it("lists the stations, the current one marked as making it now, under the step's heading", async () => {
     const { el } = await tableWithSentWine();
     const sheet = await openStationSheet(el);

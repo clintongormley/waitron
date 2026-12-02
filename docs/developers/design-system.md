@@ -1184,7 +1184,9 @@ At up to 480 px it rises from the bottom. Above that width it draws a rounded 42
 keeps the scrim. The panel opens above a visible trigger if it fits there, else below it if it
 fits there. A panel that fits neither side but fits the window moves over its trigger to the
 window's margin on the side with more room, so it shows whole. Only a panel taller than the
-window opens on the side with more room, capped to it, and scrolls its rows. A hidden trigger opens
+window opens on the side with more room, capped to it, and scrolls its rows. Rows added after
+the panel opens keep it on its side while they fit there; once they do not, and the panel fits
+the window, it is placed again by the same rule (`wt-step-sheet`'s anchored steps too). A hidden trigger opens
 the panel centred in its available pane. A wide panel opened from the Floor bottom bar has
 rounded top corners and square bottom corners. The breakpoint and width read the shared
 `--wt-menu-sheet-panel-breakpoint` and `--wt-menu-sheet-panel-width` tokens.

@@ -144,6 +144,13 @@ export class WtStepSheet extends LitElement {
   #opener: HTMLElement | null = null;
   #focusing: Promise<void> = Promise.resolve();
   #openingHeight?: number;
+  // Rows added after opening can outgrow the panel's side. Placing it from this callback would
+  // resize the observed sheet inside it, which the browser reports as a loop.
+  readonly #sheetResize = new ResizeObserver(() =>
+    requestAnimationFrame(() => {
+      if (this.#isShown() && this.hasAttribute("data-sheet-panel")) this.#place();
+    }),
+  );
   // A step replaces its rows while `open` stays true; the removed row took focus with it.
   readonly #rowsWatch = new MutationObserver(() => {
     if (this.#isShown() && !this.#holdsFocus()) this.#focusStart(true);
@@ -159,6 +166,7 @@ export class WtStepSheet extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#rowsWatch.disconnect();
+    this.#sheetResize.disconnect();
     window.removeEventListener("resize", this.#place);
   }
 
@@ -188,6 +196,7 @@ export class WtStepSheet extends LitElement {
     this.layer.showPopover();
     this.#openingHeight = undefined;
     this.#place();
+    this.#sheetResize.observe(this.sheet);
     window.addEventListener("resize", this.#place);
     this.#focusStart();
   }
@@ -201,11 +210,11 @@ export class WtStepSheet extends LitElement {
       return;
     }
     // Kept from when it became a panel, as the menu's is: a message or rows added since do not
-    // move it to the anchor's other side when the window resizes.
+    // move it to the anchor's other side, unless they no longer fit there.
     placeMenuPanel(this.layer, this.sheet, this.anchor!, this.align, () => {
-      this.#openingHeight ??=
-        this.sheet.offsetHeight + this.rows.scrollHeight - this.rows.clientHeight;
-      return this.#openingHeight;
+      const now = this.sheet.offsetHeight + this.rows.scrollHeight - this.rows.clientHeight;
+      this.#openingHeight ??= now;
+      return { opening: this.#openingHeight, now };
     });
   };
 
@@ -225,6 +234,7 @@ export class WtStepSheet extends LitElement {
 
   #hide(): void {
     window.removeEventListener("resize", this.#place);
+    this.#sheetResize.disconnect();
     const focusInside = this.#holdsFocus();
     if (this.layer.matches(":popover-open")) this.layer.hidePopover();
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtAnswerRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
@@ -346,7 +346,11 @@ it("A803 portion grouping: a served row whose portions became ready at different
 
 /** Three identical steaks drawn as one row, s-1 (and s-2 when `served` is 2) served and the rest
  * not, with its window open. */
-async function openPartServed(over: Partial<TillTableOrderScreen> = {}, served = 1) {
+async function openPartServed(
+  over: Partial<TillTableOrderScreen> = {},
+  served = 1,
+  place = (el: TillTableOrderScreen) => void (el.style.width = "1280px"),
+) {
   const kindOf = (lineNo: number): Kind => (lineNo <= served ? "served" : "fired");
   const numbers = [3, 2, 1];
   const orders = current({
@@ -369,7 +373,7 @@ async function openPartServed(over: Partial<TillTableOrderScreen> = {}, served =
     lines: numbers.flatMap((lineNo) => steakLines(`s-${lineNo}`, lineNo, kindOf(lineNo))),
     ...over,
   });
-  el.style.width = "1280px";
+  place(el);
   await resized(el);
   const panel = el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!;
   await panel.updateComplete;
@@ -808,3 +812,34 @@ it.each([
     await expect.poll(() => choice.matches(":focus")).toBe(true);
   },
 );
+
+it("on a 1280 × 800 till with the dish low, its ⋮ sheet and which-part step show every row unscrolled", async () => {
+  await page.viewport(1280, 800);
+  try {
+    const el = await openPartServed({}, 1, (screen) => {
+      screen.style.cssText = "display: block; width: 1280px; height: 624px; margin-top: 176px";
+    });
+    const more = el
+      .shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!
+      .shadowRoot!.querySelector<WtRowActions>("li[data-open] [data-sent-more]")!;
+    const trigger = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
+    expect(trigger.top).toBeGreaterThan(340);
+    const sheet = more.shadowRoot!.querySelector<HTMLElement>("[part='sheet']")!;
+    const rows = sheet.querySelector<HTMLElement>("[part='rows']")!;
+    const whole = () => {
+      const box = sheet.getBoundingClientRect();
+      return rows.scrollHeight <= rows.clientHeight + 1 && box.top >= 8 && box.bottom <= 792;
+    };
+    await expect.poll(whole).toBe(true);
+    const last = [...more.querySelectorAll("[data-sent-action]")].at(-1)!;
+    expect(last.getBoundingClientRect().bottom).toBeLessThan(sheet.getBoundingClientRect().bottom);
+    await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
+    await expect.poll(() => parts(el)).toHaveLength(2);
+    await expect.poll(whole).toBe(true);
+    expect(inSheet(el, '[data-sent-part="served"]')!.getBoundingClientRect().bottom).toBeLessThan(
+      sheet.getBoundingClientRect().bottom,
+    );
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});

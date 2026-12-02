@@ -319,11 +319,20 @@ export class WtRowActions extends LitElement {
 
   // Observes the popup only while it is open.
   readonly #resize = new ResizeObserver(() => this.positionPopup());
+  // Rows a host adds after opening can outgrow the panel's side. Placing it from this callback
+  // would resize the observed panel inside it, which the browser reports as a loop.
+  readonly #panelResize = new ResizeObserver(() =>
+    requestAnimationFrame(() => {
+      if (this.popup.matches(":popover-open") && this.hasAttribute("data-sheet-panel"))
+        this.#placeMenuPanel();
+    }),
+  );
 
   override disconnectedCallback(): void {
     this.#setExpanded(false);
     this.removeAttribute("data-fallback-popover-open");
     this.#resize.disconnect();
+    this.#panelResize.disconnect();
     window.removeEventListener("resize", this.onWindowResize);
     super.disconnectedCallback();
   }
@@ -346,6 +355,7 @@ export class WtRowActions extends LitElement {
     if (!this.expanded) {
       this.#openedOn = null;
       this.#resize.unobserve(this.popup);
+      this.#panelResize.unobserve(this.actions);
       window.removeEventListener("resize", this.onWindowResize);
     }
   }
@@ -386,6 +396,7 @@ export class WtRowActions extends LitElement {
     if (this.startsAtTop) popup.scrollTop = 0;
     this.positionPopup();
     this.#resize.observe(popup);
+    this.#panelResize.observe(this.actions);
     window.addEventListener("resize", this.onWindowResize);
     const options = this.menuRows();
     const selection =
@@ -481,11 +492,12 @@ export class WtRowActions extends LitElement {
 
   #placeMenuPanel(): void {
     const rows = this.actions.querySelector<HTMLElement>(".rows")!;
-    // Late rows can fill the panel's available room, but must not move its edge by the opener.
+    // Late rows can fill the panel's available room, but must not move its edge by the opener
+    // unless they no longer fit there.
     placeMenuPanel(this.popup, this.actions, this.trigger, this.align, () => {
-      this.#openingPanelHeight ??=
-        this.actions.offsetHeight + rows.scrollHeight - rows.clientHeight;
-      return this.#openingPanelHeight;
+      const now = this.actions.offsetHeight + rows.scrollHeight - rows.clientHeight;
+      this.#openingPanelHeight ??= now;
+      return { opening: this.#openingPanelHeight, now };
     });
   }
 
