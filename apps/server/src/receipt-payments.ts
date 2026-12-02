@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { billPayments, tenders, type Transaction } from "@waitron/db";
-import type { BillTenderLine } from "@waitron/orders-sales/receipt-sale-types.js";
+import type { BillTenderLine, BillTenderRefund } from "@waitron/orders-sales/receipt-sale-types.js";
 import { payments } from "@waitron/payments";
 import { centsToDecimal, compareDecimal, type Decimal, type SaleId } from "@waitron/shared";
 import { cashChange, money, ZERO } from "./bill-allocation.js";
@@ -54,7 +54,7 @@ interface BillTenderRow extends StoredCard {
 
 type GivenRefund = Pick<
   Awaited<ReturnType<typeof completedRefundsOf>>[number],
-  "appliedAmount" | "tipAmount"
+  "method" | "appliedAmount" | "tipAmount"
 >;
 
 /** A completed refund given back from a sale's tender after the sale settled, in cents. */
@@ -62,13 +62,18 @@ export interface TenderRefund extends GivenRefund {
   tenderId: string | null;
 }
 
+export function receiptRefundOf(refund: GivenRefund): BillTenderRefund {
+  return {
+    method: refund.method,
+    amount: centsToDecimal(refund.appliedAmount),
+    tip: centsToDecimal(refund.tipAmount),
+  };
+}
+
 function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): BillTenderLine {
   const amount = centsToDecimal(row.amount);
   const tip = centsToDecimal(row.tip);
-  const given = refunds.map((refund) => ({
-    amount: centsToDecimal(refund.appliedAmount),
-    tip: centsToDecimal(refund.tipAmount),
-  }));
+  const given = refunds.map(receiptRefundOf);
   if (row.method === "cash") {
     return {
       method: "cash",

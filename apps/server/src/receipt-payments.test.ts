@@ -272,7 +272,7 @@ it("a refunded part payment counts net", async () => {
         amount: "20.00",
         tip: "0.00",
         reference: null,
-        refunds: [{ amount: "10.00", tip: "1.00" }],
+        refunds: [{ method: "card", amount: "10.00", tip: "1.00" }],
       },
     ],
     owed: "40.00",

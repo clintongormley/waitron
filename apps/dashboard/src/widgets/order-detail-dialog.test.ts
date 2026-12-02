@@ -73,6 +73,7 @@ const detail: OrderDetailDto = {
       createdAt: "2026-09-30T12:15:00Z",
       refunds: [
         {
+          method: "card",
           applied: "2.00",
           tip: "0.00",
           state: "received",
@@ -492,6 +493,7 @@ it.each([
         tip: "0.50",
         refunds: [
           {
+            method: "card",
             applied: "5.00",
             tip: "0.50",
             state: "completed",
@@ -518,6 +520,34 @@ it.each([
     item.textContent!.includes("Dish never served"),
   )!;
   expect(line.textContent!.replace(/\s+/g, " ")).toMatch(refund);
+});
+
+it.each([
+  ["en-GB", /Card\s€15\.00/, /Refund \(Cash\)\s€5\.00/],
+  ["es-ES", /Tarjeta\s15,00\s€/, /Devolución \(Efectivo\)\s5,00\s€/],
+])("shows the cash payout under the card charge in %s", async (locale, charge, payout) => {
+  setLocale(locale);
+  const payment = {
+    ...detail.payments[0]!,
+    applied: "15.00",
+    refunds: [
+      { ...detail.payments[0]!.refunds[0]!, method: "cash", applied: "5.00", state: "completed" },
+    ],
+  };
+  const api = {
+    getOrder: vi.fn().mockResolvedValue({ ...detail, tenders: [], payments: [payment] }),
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Wrong card"));
+  const line = [...el.shadowRoot!.querySelectorAll("li")].find((item) =>
+    item.textContent!.includes("Wrong card"),
+  )!;
+  expect(line.textContent).toMatch(charge);
+  expect(line.querySelector("div")!.textContent).toMatch(payout);
 });
 
 it("explains when a bill outside the session's scope cannot be opened", async () => {

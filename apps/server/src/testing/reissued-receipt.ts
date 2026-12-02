@@ -7,6 +7,7 @@ import {
   sales,
   taxpayer,
   tenders,
+  workingOrders,
   withTransaction,
   type Transaction,
 } from "@waitron/db";
@@ -101,9 +102,17 @@ async function numbered(tx: Transaction, saleId: string): Promise<IssuedDocument
 export async function seedReissuedReceipt(
   venue: BillVenue,
   billId: string,
-  options: { refundBeer?: boolean; cardProvider?: string } = {},
+  options: {
+    refundBeer?: boolean;
+    cardProvider?: string;
+    beforeReissue?: (receiptId: SaleId) => Promise<void>;
+  } = {},
 ): Promise<ReissuedReceipt> {
   const receiptId = await inTx(venue, async (tx) => {
+    const [order] = await tx
+      .select({ departmentId: workingOrders.departmentId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, billId));
     const { saleId } = await recordSale(tx, venue.backend, {
       operationDescription: "Restaurante",
       origin: venue.cfg.origin,
@@ -120,6 +129,12 @@ export async function seedReissuedReceipt(
         tenders: [{ method: "card", amount: "9.00", tipAmount: "0.00", settledAt: new Date() }],
       },
       operatorId: venue.operatorId,
+      receipt: {
+        departmentId: order!.departmentId,
+        guestCount: null,
+        tradingName: "",
+        printsTradingName: false,
+      },
     });
     await tx.insert(payments).values({
       workingOrderId: billId,
@@ -143,6 +158,7 @@ export async function seedReissuedReceipt(
   const beerRefund =
     options.refundBeer === true ? await refundBeer(venue, receiptId, billId) : undefined;
 
+  await options.beforeReissue?.(receiptId);
   const { creditSaleId, invoiceSaleId } = await reissue(venue, receiptId);
   return inTx(venue, async (tx) => ({
     receipt: await numbered(tx, receiptId),

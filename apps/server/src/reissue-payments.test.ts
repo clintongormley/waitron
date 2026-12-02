@@ -23,6 +23,7 @@ import { openPartyTab } from "./testing/serve-line.js";
 import { reissue, seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
+import { readOrderDetail } from "./orders-detail.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -187,7 +188,7 @@ it("a full invoice made from a receipt with a refunded payment prints the refund
   const receiptId = await giveBack.saleOf(venue, billId);
   const receipt = paymentsOf(await paper(receiptId));
   expect(receipt.payments).toMatchObject([
-    { method: "cash", amount: "20.00", refunds: [{ amount: "5.00", tip: "0.00" }] },
+    { method: "cash", amount: "20.00", refunds: [{ method: "cash", amount: "5.00", tip: "0.00" }] },
     { method: "card", amount: "15.00", refunds: [] },
   ]);
   expect(receipt.owed).toBeUndefined();
@@ -205,10 +206,28 @@ async function givenBack(saleId: string, request: GiveBackRequest): Promise<void
     adminCookie,
     "POST",
     `/api/transactions/${saleId}/give-back`,
-    body,
+    request.cashInstead ? { ...body, override: { personId: venue.adminId, pin: "1234" } } : body,
   );
   expect(given.status, JSON.stringify(given.json)).toBe(200);
 }
+
+it("keeps cash given back against an original card tender visible after reissue", async () => {
+  const { tabId } = await seatedWith(venue, "Small beer");
+  const { fullInvoice } = await seedReissuedReceipt(venue, tabId, {
+    beforeReissue: async (saleId) => {
+      const way = giveBack.tenderOf(venue, saleId, "card");
+      await givenBack(saleId, giveBack.ask("goodwill", "3.00", { way, cashInstead: true }));
+    },
+  });
+  const detail = await inTx(venue, (tx) => readOrderDetail(tx, tabId, "all", false));
+  expect({
+    tenders: detail.tenders,
+    invoice: (await a4(fullInvoice.saleId)).result.payments,
+  }).toMatchObject({
+    tenders: [{ method: "card", amount: "9.00", refunds: [{ method: "cash", applied: "3.00" }] }],
+    invoice: [{ method: "card", amount: "6.00", refunds: [{ method: "cash", amount: "3.00" }] }],
+  });
+});
 
 /** A bill of three Small beers (9.00) paid by `parts`, then settled; its receipt, the beer
  * the give-back view lists first, and the card tender's id when a card paid. */
@@ -248,7 +267,7 @@ async function beerGivenBackThenSwapped() {
       {
         ...(receipt.payments as object[])[0],
         amount: "6.00",
-        refunds: [{ amount: "3.00", tip: "0.00" }],
+        refunds: [{ method: "card", amount: "3.00", tip: "0.00" }],
       },
     ],
   };

@@ -86,6 +86,16 @@ export interface OrderTender {
   method: string;
   amount: Decimal;
   tip: Decimal;
+  refunds?: OrderRefund[];
+}
+
+interface OrderRefund {
+  method: "cash" | "card";
+  applied: Decimal;
+  tip: Decimal;
+  state: string;
+  reason: string;
+  createdAt: string;
 }
 
 export interface OrderBillPayment {
@@ -94,7 +104,7 @@ export interface OrderBillPayment {
   applied: Decimal;
   tip: Decimal;
   createdAt: string;
-  refunds: { applied: Decimal; tip: Decimal; state: string; reason: string; createdAt: string }[];
+  refunds: OrderRefund[];
 }
 
 export interface OrderParty {
@@ -547,15 +557,52 @@ async function readReissue(tx: Transaction, saleId: string): Promise<OrderReissu
 
 async function readTenders(tx: Transaction, saleId: string): Promise<OrderTender[]> {
   const rows = await tx
-    .select({ method: tenders.method, amount: tenders.amount, tip: tenders.tipAmount })
+    .select({
+      id: tenders.id,
+      method: tenders.method,
+      amount: tenders.amount,
+      tip: tenders.tipAmount,
+    })
     .from(tenders)
     .where(eq(tenders.saleId, saleId))
     .orderBy(tenders.settledAt, sql`${tenders}.rowid`);
-  return rows.map((tender) => ({
-    method: tender.method,
-    amount: centsToDecimal(tender.amount),
-    tip: centsToDecimal(tender.tip),
-  }));
+  if (rows.length === 0) return [];
+  const refunds = await tx
+    .select({ tenderId: refundRows.tenderId, ...ORDER_REFUND_COLUMNS })
+    .from(refundRows)
+    .where(eq(refundRows.saleId, saleId))
+    .orderBy(refundRows.createdAt, sql`${refundRows}.rowid`);
+  return rows.map((tender) => {
+    const own = refunds.filter((refund) => refund.tenderId === tender.id).map(orderRefundOf);
+    return {
+      method: tender.method,
+      amount: centsToDecimal(tender.amount),
+      tip: centsToDecimal(tender.tip),
+      ...(own.length === 0 ? {} : { refunds: own }),
+    };
+  });
+}
+
+const ORDER_REFUND_COLUMNS = {
+  method: refundRows.method,
+  applied: refundRows.appliedAmount,
+  tip: refundRows.tipAmount,
+  state: refundRows.state,
+  reason: refundRows.reason,
+  createdAt: refundRows.createdAt,
+};
+
+function orderRefundOf(
+  row: Omit<OrderRefund, "applied" | "tip"> & { applied: number; tip: number },
+): OrderRefund {
+  return {
+    method: row.method,
+    applied: centsToDecimal(row.applied),
+    tip: centsToDecimal(row.tip),
+    state: row.state,
+    reason: row.reason,
+    createdAt: row.createdAt,
+  };
 }
 
 async function readBillPayments(tx: Transaction, billId: string): Promise<OrderBillPayment[]> {
@@ -575,11 +622,7 @@ async function readBillPayments(tx: Transaction, billId: string): Promise<OrderB
   const refunds = await tx
     .select({
       billPaymentId: refundRows.billPaymentId,
-      applied: refundRows.appliedAmount,
-      tip: refundRows.tipAmount,
-      state: refundRows.state,
-      reason: refundRows.reason,
-      createdAt: refundRows.createdAt,
+      ...ORDER_REFUND_COLUMNS,
     })
     .from(refundRows)
     .where(
@@ -595,15 +638,7 @@ async function readBillPayments(tx: Transaction, billId: string): Promise<OrderB
     applied: centsToDecimal(payment.applied),
     tip: centsToDecimal(payment.tip),
     createdAt: payment.createdAt,
-    refunds: refunds
-      .filter((refund) => refund.billPaymentId === payment.id)
-      .map((refund) => ({
-        applied: centsToDecimal(refund.applied),
-        tip: centsToDecimal(refund.tip),
-        state: refund.state,
-        reason: refund.reason,
-        createdAt: refund.createdAt,
-      })),
+    refunds: refunds.filter((refund) => refund.billPaymentId === payment.id).map(orderRefundOf),
   }));
 }
 

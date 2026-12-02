@@ -32,7 +32,7 @@ import {
   type FigureSection,
   type ReceiptFacts,
 } from "./receipt-facts.js";
-import { formatMoney, formatVatRate } from "./receipt-money.js";
+import { formatMoney, formatVatRate, receiptRefundLabel } from "./receipt-money.js";
 
 const MARGIN = 36;
 const RIGHT = INVOICE_PAGE_WIDTH - MARGIN;
@@ -489,9 +489,10 @@ function paymentLines(facts: ReceiptFacts): Line[] {
   const refunds: string[] = [];
   const paid: string[][] = [];
   for (const payment of payments) {
-    const given = payment.refunds.map((refund) =>
-      addDecimal(decimal(refund.amount), decimal(refund.tip)),
-    );
+    const given = payment.refunds.map((refund) => ({
+      amount: addDecimal(decimal(refund.amount), decimal(refund.tip)),
+      label: receiptRefundLabel(labels, payment.method, refund.method),
+    }));
     if (payment.method === "cash") {
       paid.push([
         `${labels.cash} ${money(payment.tendered)}`,
@@ -499,14 +500,17 @@ function paymentLines(facts: ReceiptFacts): Line[] {
         ...amountPart(labels.tip, payment.tip),
       ]);
     } else {
-      const charged = given.reduce(addDecimal, decimal(payment.amount));
+      const charged = given.reduce(
+        (sum, refund) => addDecimal(sum, refund.amount),
+        decimal(payment.amount),
+      );
       paid.push([
         ...cardParts(payment.card, charged),
         ...(payment.reference === null ? [] : [`${labels.reference} ${payment.reference}`]),
         ...amountPart(labels.tip, payment.tip),
       ]);
     }
-    for (const amount of given) refunds.push(`${labels.refund} ${money(negateDecimal(amount))}`);
+    for (const { amount, label } of given) refunds.push(`${label} ${money(negateDecimal(amount))}`);
   }
   if (payments.length === 0 && tender.method === "cash") {
     paid.push([

@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
@@ -7,11 +7,12 @@ import {
   saleReissues,
   saleSettlements,
   sales,
+  tenders,
   type Transaction,
 } from "@waitron/db";
-import type { TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
-import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
-import { readReceiptPayments, type TenderRefund } from "./receipt-payments.js";
+import type { BillTenderLine, TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js";
+import { centsToDecimal, saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { readReceiptPayments, receiptRefundOf, type TenderRefund } from "./receipt-payments.js";
 import { readTenderBlock } from "./till-sale.js";
 
 type PaidSale = Pick<
@@ -40,6 +41,7 @@ async function refundsBeforeReissue(tx: Transaction, receiptId: SaleId): Promise
   return tx
     .select({
       tenderId: refunds.tenderId,
+      method: refunds.method,
       appliedAmount: refunds.appliedAmount,
       tipAmount: refunds.tipAmount,
     })
@@ -58,6 +60,47 @@ async function refundsBeforeReissue(tx: Transaction, receiptId: SaleId): Promise
       ),
     )
     .orderBy(refunds.completedAt, sql`${refunds}.rowid`);
+}
+
+async function directCardLines(
+  tx: Transaction,
+  saleId: SaleId,
+  workingOrderId: string | null,
+  givenBack: readonly TenderRefund[],
+): Promise<BillTenderLine[]> {
+  const cashReturns = givenBack.flatMap((refund) =>
+    refund.method === "cash" && refund.tenderId !== null ? [refund.tenderId] : [],
+  );
+  if (cashReturns.length === 0) return [];
+  const rows = await tx
+    .select({ id: tenders.id, amount: tenders.amount, tip: tenders.tipAmount })
+    .from(tenders)
+    .where(
+      and(
+        eq(tenders.saleId, saleId),
+        eq(tenders.method, "card"),
+        isNull(tenders.billPaymentId),
+        inArray(tenders.id, cashReturns),
+      ),
+    )
+    .orderBy(tenders.settledAt, sql`${tenders}.rowid`);
+  const lines: BillTenderLine[] = [];
+  for (const row of rows) {
+    const own = givenBack.filter((refund) => refund.tenderId === row.id);
+    const amount =
+      row.amount - own.reduce((sum, refund) => sum + refund.appliedAmount + refund.tipAmount, 0);
+    if (amount <= 0) continue;
+    const tender = await readTenderBlock(tx, saleId, workingOrderId, row.id);
+    if (tender.method !== "card") continue;
+    const { charged: _charged, ...card } = tender;
+    lines.push({
+      ...card,
+      amount: centsToDecimal(amount),
+      tip: centsToDecimal(row.tip - own.reduce((sum, refund) => sum + refund.tipAmount, 0)),
+      refunds: own.map(receiptRefundOf),
+    });
+  }
+  return lines;
 }
 
 /**
@@ -87,14 +130,19 @@ export async function readSalePayments(
     .from(sales)
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
     .where(eq(sales.id, receiptId));
+  const tender = await readTenderBlock(tx, receiptId, receipt!.workingOrderId);
+  const givenBack = await refundsBeforeReissue(tx, receiptId);
+  const bill = await readReceiptPayments(
+    tx,
+    receiptId,
+    receipt!.workingOrderId,
+    receipt!.settlementId !== null,
+    givenBack,
+  );
+  const direct = await directCardLines(tx, receiptId, receipt!.workingOrderId, givenBack);
   return {
-    tender: await readTenderBlock(tx, receiptId, receipt!.workingOrderId),
-    ...(await readReceiptPayments(
-      tx,
-      receiptId,
-      receipt!.workingOrderId,
-      receipt!.settlementId !== null,
-      await refundsBeforeReissue(tx, receiptId),
-    )),
+    tender,
+    ...bill,
+    ...(direct.length === 0 ? {} : { payments: [...(bill.payments ?? []), ...direct] }),
   };
 }
