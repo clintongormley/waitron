@@ -730,10 +730,11 @@ describe("till-app: Pay's device sheet on a till at 1280 × 800", () => {
     await pickReader(el, "Lector 3");
     await vi.waitFor(() => expect(setDeviceEquipment).toHaveBeenCalledOnce());
     await press(el, "[data-quiet-pay-cash]");
-    await typeCash(el, "120", false);
+    // The first Cash screen's quote cannot satisfy the wait for a different amount.
+    await typeCash(el, "121", false);
     await expect
       .poll(() => dialog(el)!.checkedQuote?.request.asked.pay)
-      .toEqual({ method: "cash", tendered: "120" });
+      .toEqual({ method: "cash", tendered: "121" });
     await flush(el);
     expect(proceed().disabled).toBe(true);
 
