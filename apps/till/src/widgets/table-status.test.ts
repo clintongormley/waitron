@@ -3,7 +3,7 @@ import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { noOrderWarning } from "../../test/table-warning.js";
 import { setLocale } from "../i18n/t.js";
 import { en } from "../i18n/strings.js";
-import "./table-status.js";
+import { CLOSED_NOTICE_GUARD_MS } from "./table-status.js";
 import type { TillTableStatus, TillTableWarningBand } from "./table-status.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { WtToast } from "@waitron/ui";
@@ -77,6 +77,8 @@ const toast = (el: TillTableStatus) =>
   el.shadowRoot!.querySelector<WtToast>("wt-toast[data-flash-notice]");
 const toastMessage = (el: TillTableStatus) =>
   toast(el)!.shadowRoot!.querySelector<HTMLButtonElement>("button.message");
+const closeButton = (el: TillTableStatus) =>
+  toast(el)!.shadowRoot!.querySelector<HTMLButtonElement>("button.close");
 
 async function settled(el: TillTableStatus): Promise<void> {
   await el.updateComplete;
@@ -287,7 +289,7 @@ describe("till-table-status", () => {
     expect(toast(el)!.open).toBe(false);
   });
 
-  it("the notice blocks nothing", async () => {
+  it("the open notice blocks nothing outside itself", async () => {
     const p = party();
     const { el, host } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
     const beside = document.createElement("button");
@@ -301,6 +303,65 @@ describe("till-table-status", () => {
     expect(el.shadowRoot!.querySelector("dialog[open]")).toBeNull();
     const box = beside.getBoundingClientRect();
     expect(document.elementFromPoint(box.left + 2, box.top + 2)).toBe(beside);
+  });
+
+  it.each([
+    ["goes on its own", () => vi.advanceTimersByTime(4_000)],
+    ["goes with a tap on its close", (el: TillTableStatus) => closeButton(el)!.click()],
+    [
+      "is cleared by a re-read",
+      (el: TillTableStatus) => (el.tables = [row(el.party!, { pendingToServe: 2 })]),
+    ],
+  ])("a notice that %s keeps its open size for a moment, then lets it go", async (_, close) => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const p = party();
+    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    await settled(el);
+    const open = toast(el)!.getBoundingClientRect();
+    expect(open.height).toBeGreaterThan(0);
+
+    close(el);
+    await settled(el);
+    expect(toast(el)!.open).toBe(false);
+    const kept = toast(el)!.getBoundingClientRect();
+    expect([kept.width, kept.height]).toEqual([open.width, open.height]);
+
+    vi.advanceTimersByTime(CLOSED_NOTICE_GUARD_MS);
+    expect(toast(el)!.getBoundingClientRect().height).toBe(0);
+  });
+
+  it("a re-read just after the notice closes keeps the closed notice's size", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const p = party();
+    const { el } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    await settled(el);
+    const open = toast(el)!.getBoundingClientRect();
+    closeButton(el)!.click();
+    await settled(el);
+
+    el.tables = [row(p, { pendingToServe: 2 })];
+    await settled(el);
+    const kept = toast(el)!.getBoundingClientRect();
+    expect([kept.width, kept.height]).toEqual([open.width, open.height]);
+  });
+
+  it("a notice taken off the page while it keeps its size keeps none once put back", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const p = party();
+    const { el, host } = await mount({ party: p, tables: [row(p, { readyToServe: 2 })] });
+    await settled(el);
+    closeButton(el)!.click();
+    await settled(el);
+    expect(toast(el)!.getBoundingClientRect().height).toBeGreaterThan(0);
+
+    el.remove();
+    el.tables = [row(p, { pendingToServe: 2 })];
+    host.appendChild(el);
+    await settled(el);
+    expect(toast(el)!.open).toBe(false);
+    expect(toast(el)!.getBoundingClientRect().height).toBe(0);
+    vi.advanceTimersByTime(CLOSED_NOTICE_GUARD_MS);
+    expect(toast(el)!.getBoundingClientRect().height).toBe(0);
   });
 
   it("does not flash again for the same party, and does for another", async () => {
