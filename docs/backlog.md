@@ -1532,6 +1532,11 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   percentage; every dashboard count is the − number + box; times stay the browser's time box; every
   amount typed on the till uses the till's keypad, 1 2 3 on top. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807).
+- **A1809. One of each, round 9: colour pickers** (owner, 2026-12-02). Things marked apart (menu
+  categories, sections, product tiles, staff roles, stations, periods, seasons) pick from the 16
+  named theme colours in one chooser, a borderless two-column list saying what uses each; no custom
+  colours, so the menu stores names. Brand and page colours take one square-plus-code field. Lane
+  item; [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.

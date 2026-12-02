@@ -911,3 +911,133 @@ today; the dialog's buttons below the pad. The PIN pad keeps its dots.
   shared fields and `ascending` on the pad (shape: builder's call).
 - Each pull request shows each changed field at rest, typed and with a wrong value, light and dark,
   beside the matching `option-*.png`.
+
+## Round 9 — colour pickers (A1809)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-colour-pickers/`: `01-…` to `14-…` are the colour
+controls as drawn that day, described in `notes.md` there; `option-colour-A1.png` and
+`option-colour-A1-phone.png` are the approved panel, `option-colour-D.png` the approved brand and
+page colour field; `-A`, `-A2`, `-A3`, `-B`, `-C` and `-E` were shown and rejected; the HTML is in
+`html/`.
+
+### What the pictures showed
+
+Five looks and two colour lists. The menu (categories, sections, product tiles, an included menu
+shown as a folder) drew a grid of 24 colour squares always on show, plus Black, a "none" button
+("Inherit" or "No colour") and Custom, which opens the browser's colour window; it stores a
+`#rrggbb` code. The theme's brand colour drew the same grid without Black and with a code box. The
+customer menu's style and the theme's advanced colours drew a small colour square beside a code
+box. Staff roles, prep stations and seasons drew `wt-colour-chooser`: a field showing the colour
+and its name that opens 16 named tiles, each saying what already uses it; periods drew the same
+chooser shrunk to a square button. The 16 names are theme tokens (`--wt-color-palette-*`, each with
+an `--wt-color-on-palette-*` text colour), so they follow dark mode; the menu's codes do not.
+
+### The owner's decisions
+
+- **Colours that mark things apart — menu categories, sections and product tiles, staff roles,
+  prep stations, periods, seasons — use one chooser: the field showing the colour and its name,
+  opening the 16 named colours.** The owner liked each colour saying what already uses it, but
+  called the tile panel "pretty ugly. the lines aren't aligned, too many borders"; of three redrawn
+  panels the owner chose **a list in two columns: the colour, its name, and what uses it lined up
+  at the row's end, no borders, the chosen row tinted with a tick** (`option-colour-A1.png`); on a
+  phone, one column scrolling inside the dialog (`option-colour-A1-phone.png`). Rejected: the
+  bordered tiles (`-A`); large swatches with names under (`-A2`); swatches with a list of only the
+  used ones (`-A3`); the menu's grid everywhere (`-B`).
+- **No custom colours: the 16 named colours everywhere, the menu included.** Rejected: a
+  "Custom…" row in the menu's places (`-C`).
+- **Brand and page colours — the theme's brand colour, the customer menu's page, text and heading
+  colours, the theme's advanced colours — use one field: a square showing the colour, which opens
+  the colour window, a box for its code, ✕ to go back to the default, and, when blank, the box
+  naming the default that applies** ("Default · Waitron's #007392") (`option-colour-D.png`).
+  Rejected: the same with the 24 suggested squares under the brand colour (`-E`).
+
+### Where the owner's answers are recorded
+
+The owner answered in the Claude Code session `8028fd33-2eb4-479e-b7a3-d475f0a9df04` (VS Code) on
+2026-12-02, through the question picker. The pictures named in each question were opened in the same
+turn as it.
+
+- Question, first asking: "1 of 2 — Colours that mark things apart (menu categories, sections and
+  product tiles; staff roles, prep stations, periods, seasons): which one chooser? (A, B and C are
+  the three pictures just above.) A's and C's 16 colours each have a matching readable text colour
+  and follow dark mode; B's are fixed colour codes." with "A: named tiles, no custom
+  (Recommended)", "C: named tiles, menu adds Custom…", "B: the menu's grid everywhere". The owner
+  answered in "Other": **"i like in these situations that it says what uses it already, but think
+  the layout of A is pretty ugly. the lines aren't aligned, too many borders. have another go at
+  making it pretty"**. I drew A1, A2 and A3 and split the custom question out.
+- Question: "1 of 3 — Which look for the open colour panel (the same 16 named colours, each showing
+  what already uses it)? (A1, A2 and A3 are the three pictures above.)" The owner answered in
+  "Other": **"A1 - what does it look like on a phone"**. I recorded A1, showed
+  `option-colour-A1-phone.png` (closed; open as one column scrolling inside the dialog, the last
+  row fading; scrolled), said A1 was recorded and that "Stop here" was there to change the phone
+  version; the owner went on to the next question.
+- Question: "2 of 3 — Should the menu's places (categories, sections, product tiles) also offer a
+  Custom colour, beyond the 16 named ones? Today they offer any colour through Custom; staff roles,
+  stations, periods and seasons never have." Answer: **"No custom colours (Recommended)"**
+- Question: "3 of 3 — Brand and page colours (the theme's brand colour; the customer menu's page,
+  text and heading colours; the theme's advanced colours): which field? (D and E are the two
+  pictures just above.)" Answer: **"D: square + code, default named (Recommended)"**
+- The calls below were listed in the message before the first asking, and the last one before
+  question 3, as my calls the owner could change; the owner answered without changing them.
+
+### Calls stated to the owner and left unchanged (mine)
+
+- Two jobs, two pieces: marking things apart (the named colours) and brand and page colours (any
+  colour).
+- Periods lose their square button and seasons their larger square: both take the same full
+  field.
+- A menu place with nothing chosen follows its parent's colour, shown with the inherited cue (the
+  value in muted ink with the small arrow, design-system.md → Inherited values); where there is no
+  parent, "No colour" is the list's first row.
+- Category colour waits for Save, as every other dialog does; today it saves on the click.
+- On a phone the list scrolls inside its dialog; today the tile panel runs past the dialog's foot.
+- The theme's advanced colours take the brand and page field: blank means "worked out", and the
+  worked-out colour shows in the box in muted ink.
+
+### How it looks
+
+The closed field is `wt-colour-chooser`'s today: the filled field box, label, a 20px rounded square
+of the colour and its name, chevron at the end. The open list (`option-colour-A1.png`): a panel on
+`--wt-color-surface` with `--wt-radius-lg` corners and `--wt-shadow-1`, no border on any row; two
+columns of rows, each `--wt-tap-min` high: a 22px square of the colour with a hairline inner edge,
+the name, then what already uses it in `--wt-color-text-muted` at `--wt-font-size-sm` lined up at
+the row's end (cut with an ellipsis, its whole text in the row's accessible name), then a tick
+column. The chosen row is tinted (the primary's light tint the dropdown uses for a chosen row,
+builder's call of token), its name bold, a `check` icon in `--wt-color-primary` at the end. Colours
+run down the first column then the second, in the palette's order. Below the dashboard's phone
+width it is one column scrolling inside the dialog, its last visible row fading.
+
+The brand and page colour field (`option-colour-D.png`): a 56px square showing the colour (a
+`<button>` that opens the browser's colour window), then the filled field box holding its code;
+✕ at the box's end clears to the default; blank, the box shows "Default · <name or code>" in
+`--wt-color-text-muted`, and the square shows the default colour (a hatched square when the default
+has no single colour). A code that is not a colour gets the Forms inline error.
+
+### Building it (builder's call, within the above)
+
+- One chooser. `packages/ui/src/components/wt-colour-chooser.ts` gains the two-column list in place
+  of its bordered tiles, a "No colour" row and the inherited cue where the place allows them, and
+  the phone layout. Its users today: `packages/staffing/src/dashboard/staff-role-dialog.ts`,
+  `packages/venue-service/src/dashboard/period-dialog.ts` (its square-button form goes),
+  `seasons-window.ts` (its larger square goes), `station-editor.ts`.
+- The menu moves onto it. `apps/dashboard/src/widgets/color-field.ts`'s grid goes, with
+  `CATEGORY_PALETTE` (`packages/ui/src/category-color.ts`) once nothing uses it. Its users:
+  `category-color-form.ts`, `category-create-form.ts`, `include-folder-form.ts`,
+  `section-details-form.ts`, `product-editor.ts`. The menu's stored colours become palette names, as
+  staff roles' and stations' are: `categories.color`, `products.color` (`packages/db/src/schema/menus.ts`)
+  and `sections.color` (`packages/db/src/schema/menu/sections.ts`) hold a `CalendarColour` or null,
+  by the schema rule (change the TypeScript schema, rebuild the starting migration; pre-live, so
+  the demo venue and starter content, `packages/menu/src/provisioning.ts`, are written with names,
+  and nothing converts old codes). Every reader that paints a menu colour paints the palette token
+  pair instead: the till's `apps/till/src/widgets/menu-tiles.ts` and `apps/till/src/api/menu-api.ts`,
+  the dashboard's menu lists (`swatch-styles.ts`, `menu-structure-*`, `product-list-*`,
+  `menu-tree-presentation.ts`), and the customer menu where it paints a section colour; builder
+  lists the rest from a grep and says which it changed.
+- Brand and page colours. One field for `theme-advanced.ts`'s brand colour (its grid goes),
+  `look-card.ts`, `menu-customer-style-dialog.ts`'s page, text and heading colours, and the
+  theme's advanced colours; `color-field.ts`'s `colourValueField` is the starting point.
+- `docs/developers/design-system.md` gains both; A1795's measure-3 guard for this round refuses an
+  `input type="color"` outside the brand and page colour field (shape: builder's call).
+- Each pull request shows each changed place closed and open, light and dark, and at phone width,
+  beside `option-colour-A1.png`, `option-colour-A1-phone.png` or `option-colour-D.png`.
