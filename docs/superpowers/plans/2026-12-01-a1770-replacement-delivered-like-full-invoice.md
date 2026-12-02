@@ -1,5 +1,7 @@
 # A1770: a full invoice's replacement goes out like a full invoice
 
+_2026-12-02: the owner renamed the English heading from "Put this right" to **Fix** ("Fix, instead of put this right"; lane L `questions.md`, "WATCHER 2026-12-02 00:30 — #4912"). Read "Put this right" below as the Fiscal filing case dialog's **Fix**; its button is **Send the replacement**._
+
 **Item.** A1770, follow-up to A1407 (Put this right for a full invoice AEAT refused as dated in
 the future, which files a replacement corrective invoice, an "R4 S", naming the same customer;
 switched on in #4882, 11a515efd3). Branch `feat/a1770-replacement-delivery`, worktree

@@ -1448,6 +1448,9 @@ _2026-12-01 (A1407): AEAT's test service accepted an R4 "S" replacing a refused 
 (Recommended)"; lane L `questions.md`, "WATCHER 2026-12-01 10:11"). Question 17 of the
 [19 November sheet](../compliance/2026-11-19-adviser-meeting.md) asks the adviser whether the R4 "S"
 and R5 "S" are the right documents._
+_2026-12-01 (A1770): the owner chose to deliver the R4 "S" like the full invoice it replaces
+("Email it like a full invoice"); since A1770 PR 1 the till offers it on the office printer and
+by email._
 
 ### A1425 part 1: after a takeover (owner, 2026-11-08)
 

@@ -15,17 +15,14 @@ import {
   saveVenueFields,
   taxpayer,
 } from "@waitron/db";
-import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
-import { loginWithPin, startManagementSession } from "@waitron/identity";
+import { loginWithPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
-import { AppError, saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
+import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { readUndeliveredInvoices } from "./alert-sources.js";
-import { readDocumentOffers, type RoutingDeps } from "./document-printer-offers.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
-import { readInvoiceDeliveries } from "./invoice-delivery-status.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
 import { reprintJobOn } from "./print-job-reprint.js";
@@ -45,8 +42,6 @@ let venue: BillVenue;
 let reasonId: string;
 /** The administrator, holding every right, signed in on the first till. */
 let adminCookie: string;
-let managementSessionId: string;
-let officeId: string;
 
 useVenueDb({
   resetPerTest: false,
@@ -58,10 +53,6 @@ useVenueDb({
       await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
       reasonId = (await listAdjustmentReasons(tx))[0]!.id;
       adminCookie = await fixture.adminTillCookie(tx, venue);
-      managementSessionId = (
-        await startManagementSession(tx, { method: "password", personId: venue.adminId })
-      ).token;
-      officeId = await insertA4Printer(tx, { name: "Office", host: "10.0.0.9" });
     });
   },
 });
@@ -195,110 +186,55 @@ async function tillReprint(saleId: string, body: { language?: string } = {}) {
   }
 }
 
-async function refusal(promise: Promise<unknown>): Promise<string> {
-  const error = await promise.then(
-    () => null,
-    (caught: unknown) => caught,
-  );
-  expect(error).toBeInstanceOf(AppError);
-  return (error as AppError).code;
-}
-
-const reserveA4 = (saleId: string) =>
-  inTx(venue, (tx) =>
-    reserveInvoiceDelivery(tx, saleId, {
-      requestKey: randomUUID(),
-      personId: venue.adminId,
-      medium: "a4",
-      pagePrinterId: officeId,
-    }),
-  );
-
-describe("a corrective full invoice (R1) is delivered as a full invoice; a replacement (R4) is not", () => {
-  it("reserves an A4 delivery for an R1, and refuses one for an R4", async () => {
+describe("a corrective full invoice (R1) and a replacement (R4) are delivered as full invoices", () => {
+  it("lays out an R1's A4 document", async () => {
     const r1 = await filedR1();
-    const r4 = await filedR4();
-    await expect(reserveA4(r1)).resolves.toMatchObject({ medium: "a4", designation: "original" });
-    expect(await refusal(reserveA4(r4))).toBe("invoice_delivery.full_invoice_required");
-    expect(await deliveriesOf(r4)).toEqual([]);
+    await expect(
+      inTx(venue, (tx) => readInvoiceDocument(venue.backend, tx, venue.cfg, r1)),
+    ).resolves.toMatchObject({ result: { invoiceType: "R1" } });
   });
 
-  it("reads an R1's delivery status, and none for an R4", async () => {
+  it("tracks an R1's resent original receipt as its delivery", async () => {
     const r1 = await filedR1();
-    const r4 = await filedR4();
-    const read = (saleId: string) =>
-      inTx(venue, (tx) => readInvoiceDeliveries(tx, saleId, { emailAvailable: false }));
-    expect(await read(r1)).not.toBeNull();
-    expect(await read(r4)).toBeNull();
-  });
-
-  it("lays out an R1's A4 document, and refuses an R4's", async () => {
-    const r1 = await filedR1();
-    const r4 = await filedR4();
-    const read = (saleId: string) =>
-      inTx(venue, (tx) => readInvoiceDocument(venue.backend, tx, venue.cfg, saleId));
-    await expect(read(r1)).resolves.toMatchObject({ result: { invoiceType: "R1" } });
-    expect(await refusal(read(r4))).toBe("invoice_delivery.full_invoice_required");
-  });
-
-  it("offers the invoice document on an R1, and only the receipt on an R4", async () => {
-    const r1 = await filedR1();
-    const r4 = await filedR4();
-    const deps: RoutingDeps = {
-      backend: venue.backend,
-      cfg: { ...venue.cfg, locale: "en" },
-      emailAvailable: true,
-      originSource: {
-        current: () => ({
-          applianceId: venue.cfg.nodeId,
-          nodeId: venue.cfg.nodeId,
-          recoveryEpoch: "aaaaaaaa-bbbb-cccc-dddd-000000000001",
-        }),
-      },
-    };
-    const offers = (saleId: string, document: "receipt" | "invoice") =>
-      inTx(venue, (tx) =>
-        readDocumentOffers(
-          tx,
-          deps,
-          { surface: "dashboard", managementSessionId, deviceProof: null },
-          saleId,
-          document,
-        ),
-      );
-    await expect(offers(r1, "invoice")).resolves.toMatchObject({
-      documents: ["receipt", "invoice"],
-    });
-    await expect(offers(r4, "receipt")).resolves.toMatchObject({ documents: ["receipt"] });
-    expect(await refusal(offers(r4, "invoice"))).toBe("management.request_invalid");
-  });
-
-  it("tracks an R1's resent original receipt as its delivery, and leaves an R4's untracked", async () => {
-    const r1 = await filedR1();
-    const r4 = await filedR4();
-    const jobs = [await printedOriginal(r1), await printedOriginal(r4)];
-    for (const jobId of jobs)
-      await venue.db
-        .update(printJobs)
-        .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
-        .where(eq(printJobs.id, jobId));
-    for (const jobId of jobs)
-      await inTx(venue, (tx) =>
-        resendInvoicePrintJob(
-          tx,
-          saleReceiptLayout(venue.backend, venue.cfg),
-          jobId,
-          venue.adminId,
-        ),
-      );
+    const jobId = await printedOriginal(r1);
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.id, jobId));
+    await inTx(venue, (tx) =>
+      resendInvoicePrintJob(tx, saleReceiptLayout(venue.backend, venue.cfg), jobId, venue.adminId),
+    );
     expect(await deliveriesOf(r1)).toEqual([
       UNSENT_WHEN_FILED,
       { medium: "receipt", designation: "original", status: "queued" },
     ]);
-    expect(await deliveriesOf(r4)).toEqual([]);
   });
 
-  it("alerts an R1 whose original receipt failed for good, and not an R4", async () => {
+  it("reprints a printed R1 as its duplicate delivery", async () => {
+    const r1 = await filedR1();
+    const jobId = await printedOriginal(r1);
+    await venue.db
+      .update(printJobs)
+      .set({ status: "done", deliveredAt: new Date().toISOString() })
+      .where(eq(printJobs.id, jobId));
+    await inTx(venue, (tx) =>
+      reprintJobOn(
+        tx,
+        saleReceiptLayout(venue.backend, venue.cfg),
+        jobId,
+        undefined,
+        venue.adminId,
+        new Date(),
+        { seen: () => true },
+      ),
+    );
+    expect(await deliveriesOf(r1)).toEqual([
+      UNSENT_WHEN_FILED,
+      { medium: "receipt", designation: "duplicate", status: "queued" },
+    ]);
+  });
+
+  it("alerts an R1 and an R4 whose original receipt failed for good", async () => {
     const r1 = await filedR1();
     const r4 = await filedR4();
     for (const jobId of [await printedOriginal(r1), await printedOriginal(r4)])
@@ -310,45 +246,10 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
       readUndeliveredInvoices(tx, new Date(), { holdOn: () => null }),
     );
     const ids = undelivered.map(({ sale }) => sale.id);
-    expect(ids).toContain(r1);
-    expect(ids).not.toContain(r4);
+    expect(ids.filter((id) => id === r1 || id === r4).sort()).toEqual([r1, r4].sort());
   });
 
-  it("reprints a printed R1 as its duplicate delivery, and an R4 as an untracked copy", async () => {
-    const r1 = await filedR1();
-    const r4 = await filedR4();
-    const jobs = [await printedOriginal(r1), await printedOriginal(r4)];
-    for (const jobId of jobs)
-      await venue.db
-        .update(printJobs)
-        .set({ status: "done", deliveredAt: new Date().toISOString() })
-        .where(eq(printJobs.id, jobId));
-    for (const jobId of jobs)
-      await inTx(venue, (tx) =>
-        reprintJobOn(
-          tx,
-          saleReceiptLayout(venue.backend, venue.cfg),
-          jobId,
-          undefined,
-          venue.adminId,
-          new Date(),
-          { seen: () => true },
-        ),
-      );
-    expect(await deliveriesOf(r1)).toEqual([
-      UNSENT_WHEN_FILED,
-      { medium: "receipt", designation: "duplicate", status: "queued" },
-    ]);
-    expect(await deliveriesOf(r4)).toEqual([]);
-    expect(
-      await venue.db
-        .select({ receiptCopy: printJobs.receiptCopy })
-        .from(printJobs)
-        .where(eq(printJobs.saleId, r4)),
-    ).toContainEqual({ receiptCopy: true });
-  });
-
-  it("tracks a copy a person asks for of a printed R1 as its delivery, and not an R4's", async () => {
+  it("tracks a copy a person asks for of a printed R1 and of a printed R4 as its delivery", async () => {
     const r1 = await filedR1();
     const r4 = await filedR4();
     for (const jobId of [await printedOriginal(r1), await printedOriginal(r4)])
@@ -373,7 +274,9 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
       UNSENT_WHEN_FILED,
       { medium: "receipt", designation: "duplicate", status: "queued" },
     ]);
-    expect(await deliveriesOf(r4)).toEqual([]);
+    expect(await deliveriesOf(r4)).toEqual([
+      { medium: "receipt", designation: "duplicate", status: "queued" },
+    ]);
   });
 
   it("prints an R1 already emailed as a copy, tracked as its duplicate delivery", async () => {
@@ -463,6 +366,24 @@ describe("a corrective full invoice (R1) is delivered as a full invoice; a repla
       { medium: "receipt", designation: "original", status: "queued" },
     ]);
     expect(await reprintsOf(r1)).toEqual([]);
+  });
+
+  it("prints a new original of an R4 whose original failed for good from the reprint route, tracked as its delivery", async () => {
+    const r4 = await filedR4();
+    const failed = await printedOriginal(r4);
+    await venue.db
+      .update(printJobs)
+      .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+      .where(eq(printJobs.id, failed));
+    const answer = await tillReprint(r4);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect((await printsOf(r4)).filter((job) => job.id !== failed)).toEqual([
+      { id: expect.any(String), receiptCopy: false, status: "queued" },
+    ]);
+    expect(await deliveriesOf(r4)).toEqual([
+      { medium: "receipt", designation: "original", status: "queued" },
+    ]);
+    expect(await reprintsOf(r4)).toEqual([]);
   });
 
   it("prints a printed R1 as a copy from the reprint route, tracked as its duplicate and recorded as a reprint", async () => {

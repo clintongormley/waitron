@@ -18,6 +18,7 @@ import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import {
   deliversAsFullInvoice,
+  isCorrectiveFullInvoice,
   deliveryWords,
   invoicePrintDestination,
 } from "./ticket-delivery.js";
@@ -283,7 +284,7 @@ export class TillTicketView extends LitElement {
     )
       return null;
     if (status === "done" || this.deliveries?.originalCompleted) return "duplicate";
-    if (this.receiptCopiesOnly && this.result.invoiceType === "R1") {
+    if (this.receiptCopiesOnly && isCorrectiveFullInvoice(this.result)) {
       const print = this.originalReceiptPrint;
       const retryGone =
         print?.status === "failed" &&
@@ -893,7 +894,7 @@ export class TillTicketView extends LitElement {
                 deliversAsFullInvoice(this.result) && !lineSaysIt
                   ? html`<p role="status">
                       <strong
-                        >${this.#handoverConfirmed ? t("invoice.handover_confirmed") : t(`invoice.${this.result?.invoiceType === "R1" ? "corrective_" : ""}${delivered ? "delivered" : uncertain ? "may_not_be_delivered" : "not_delivered"}`)}</strong
+                        >${this.#handoverConfirmed ? t("invoice.handover_confirmed") : t(`invoice.${isCorrectiveFullInvoice(this.result) ? "corrective_" : ""}${delivered ? "delivered" : uncertain ? "may_not_be_delivered" : "not_delivered"}`)}</strong
                       >
                     </p>`
                   : nothing

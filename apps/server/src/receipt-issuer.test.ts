@@ -371,7 +371,7 @@ describe("deliversAsFullInvoice", () => {
       })
       .from(sales);
     expect(rows).toHaveLength(6);
-    expect(rows.filter((row) => row.inSql === 1)).toHaveLength(1);
+    expect(rows.filter((row) => row.inSql === 1)).toHaveLength(2);
     for (const row of rows) expect(deliversAsFullInvoice(row)).toBe(row.inSql === 1);
   });
 });

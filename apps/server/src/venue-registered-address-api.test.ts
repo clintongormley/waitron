@@ -20,7 +20,7 @@ import { setupVenue, type Venue } from "./testing/venue-fixtures.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { inTx } from "./testing/bill-venue.js";
 import { parked, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
-import { readCustomerInvoiceDocument } from "./invoice-document.js";
+import { readInvoiceDocument } from "./invoice-document.js";
 import { readVenueDetails } from "./venue-details.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -311,8 +311,7 @@ describe("the registered address on full invoices", () => {
   const printed = (saleId: string) =>
     inTx(
       venue,
-      async (tx) =>
-        (await readCustomerInvoiceDocument(venue.backend, tx, venue.cfg, saleId)).issuer,
+      async (tx) => (await readInvoiceDocument(venue.backend, tx, venue.cfg, saleId)).issuer,
     );
 
   it("prints the new address on invoices issued after the change and the old one on those before", async () => {

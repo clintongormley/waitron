@@ -270,8 +270,8 @@ const en = {
   "fiscal_filing.put_right.send": "Send the correction",
   "fiscal_filing.put_right.sending": "Sending…",
   "fiscal_filing.put_right.stop": "Stop",
-  "fiscal_filing.put_right.sign_in": "Sign in as an administrator to put this right",
-  "fiscal_filing.put_right.replace.heading": "Put this right",
+  "fiscal_filing.put_right.sign_in": "Sign in as an administrator to fix this",
+  "fiscal_filing.put_right.replace.heading": "Fix",
   "fiscal_filing.put_right.replace.intro":
     "AEAT refused this simplified invoice because its date was in the future. Give the day the sale really happened, and Waitron issues a replacement corrective receipt for it.",
   "fiscal_filing.put_right.replace.intro_full":
@@ -295,9 +295,9 @@ const en = {
   "fiscal_filing.put_right.replace.send": "Send the replacement",
   "fiscal_filing.put_right.replace.send_full": "Send the replacement",
   "fiscal_filing.put_right.replace.issued":
-    "Replacement issued. To print its original, open it on a till in Find a bill and choose Reprint. Later prints are copies.",
+    "Replacement issued. To print its original, open it on a till in Find a bill. Later prints are copies.",
   "fiscal_filing.put_right.replace.issued_full":
-    "Replacement issued. To print its original, open it on a till in Find a bill and choose Reprint. Later prints are copies.",
+    "Replacement issued. To print it or email it, open it on a till in Find a bill.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitron cannot put this one right yet. The case stays open.",
   "fiscal_filing.put_right.none.full-invoice":
@@ -314,7 +314,7 @@ const en = {
     "The tax agency refused full invoice {invoice}, made from receipt {receipt}. Waitron cannot put it right; your tax adviser decides what to issue.",
   "fiscal_filing.refused.signed_out": "You are signed out. Sign in again, then send again.",
   "fiscal_filing.refused.admin":
-    "Only an administrator can put this right. Sign in as one with the button below.",
+    "Only an administrator can fix this. Sign in as one with the button below.",
   "fiscal_filing.refused.fresh_sign_in":
     "Waitron needs you to sign in again before sending this. Send again to be asked.",
   "fiscal_filing.refused.clock_unconfirmed":
@@ -713,9 +713,9 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.send": "Enviar el rectificativo",
   "fiscal_filing.put_right.replace.send_full": "Enviar la factura rectificativa",
   "fiscal_filing.put_right.replace.issued":
-    "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
+    "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta. Las impresiones siguientes son copias.",
   "fiscal_filing.put_right.replace.issued_full":
-    "Factura rectificativa emitida. Para imprimir su original, ábrela en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
+    "Factura rectificativa emitida. Para imprimirla o enviarla por correo, ábrela en una caja en Buscar cuenta.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitron todavía no puede corregir este caso. El caso sigue abierto.",
   "fiscal_filing.put_right.none.full-invoice":

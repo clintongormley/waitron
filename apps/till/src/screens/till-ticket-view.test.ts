@@ -1610,6 +1610,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
 
     it.each([
       ["R1", true],
+      ["R4", true],
       ["R5", false],
     ] as const)(
       "a past %s from Find a bill takes a full invoice's delivery: %s",
@@ -1763,6 +1764,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
         { ...failed, canRetry: false, failureCode: "printer.deleted" },
       ],
       ["R1", "waiting to retry by itself", "offers no", { ...failed, canRetry: false }],
+      ["R4", "never printed", "offers a", neverPrinted],
       ["F1", "never printed", "offers no", neverPrinted],
     ] as const)(
       "a past orderless %s %s, with no invoice printer or email, %s receipt original",
@@ -2581,45 +2583,6 @@ describe("A790 recorded document then printer", () => {
     expect(changes).toEqual([
       { role: "receipt", selection: { id: "belt" }, via: "list", takeOver: true },
     ]);
-  });
-});
-
-describe("a corrective invoice", () => {
-  const replacementOfFull = { invoiceType: "R4" as const, invoiceNumber: "R/4" };
-
-  it("offers no full-invoice (A4) choice on a replacement of a full invoice", async () => {
-    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
-      result: { ...result, ...replacementOfFull },
-      originalReceiptPrint: { status: "not_queued" },
-      invoicePrintersEnabled: true,
-    });
-    const toggle = el.shadowRoot!.querySelector<HTMLElement>("[data-test=document-print-toggle]")!;
-    await userEvent.click(toggle);
-    expect(el.shadowRoot!.querySelector("[data-test=document-invoice]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=email-invoice]")).toBeNull();
-    // The toggle goes straight to the receipt: no document menu is offered.
-    expect(el.shadowRoot!.querySelector("[data-test=document-receipt]")).toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=print-receipt]")).not.toBeNull();
-    // The menu is never reached for an R4 through the screen; opened directly, it still has no A4.
-    (el as unknown as { printDocument: null }).printDocument = null;
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-test=document-receipt]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-test=document-invoice]")).toBeNull();
-  });
-
-  it("treats a replacement of a full invoice's receipt as a receipt's original, not a full invoice's", async () => {
-    // With no print status read yet, a full invoice offers no receipt print; a receipt offers its
-    // original while the till still holds it.
-    const { el } = await mountWidget<TillTicketView>("till-ticket-view", {
-      result: { ...result, ...replacementOfFull },
-      originalReceiptAvailable: true,
-      invoicePrintersEnabled: true,
-    });
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=document-print-toggle]")!,
-    );
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-test=print-receipt]")).not.toBeNull();
   });
 });
 

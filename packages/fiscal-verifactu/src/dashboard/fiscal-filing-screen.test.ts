@@ -1112,7 +1112,7 @@ describe("putting a case right", () => {
     const request = server(refusedCase(1100, NAMES_DESCRIPTION));
     const { screen } = await mount(request, value);
     const details = await openDetails(screen);
-    expect(flat(action(details))).toBe("Sign in as an administrator to put this right");
+    expect(flat(action(details))).toBe("Sign in as an administrator to fix this");
     expect(action(details).disabled).toBe(false);
     action(details).click();
     await vi.waitFor(() => expect(signIn).toHaveBeenCalledOnce());
@@ -1455,7 +1455,7 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
       continuation(["fiscal.remedy"]).value,
     );
     const details = await openDetails(screen);
-    expect(flat(details.querySelector("[data-test=put-right-heading]"))).toBe("Put this right");
+    expect(flat(details.querySelector("[data-test=put-right-heading]"))).toBe("Fix");
     expect(dateField(details)).not.toBeNull();
     expect(dateField(details).getAttribute("type")).toBe("date");
     expect(dateField(details).required).toBe(true);
@@ -1601,11 +1601,11 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     for (const [language, words] of [
       [
         "en",
-        "Replacement issued. To print its original, open it on a till in Find a bill and choose Reprint. Later prints are copies.",
+        "Replacement issued. To print its original, open it on a till in Find a bill. Later prints are copies.",
       ],
       [
         "es",
-        "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
+        "Rectificativo emitido. Para imprimir su original, ábrelo en una caja en Buscar cuenta. Las impresiones siguientes son copias.",
       ],
     ] as const) {
       setLocale(language);
@@ -1762,11 +1762,11 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
   const mountFull = (request: ReturnType<typeof vi.fn>) =>
     mount(request, continuation(["fiscal.remedy"]).value);
 
-  it("offers Put this right with the full-invoice intro, and sends the record and the day, no customer and no amount", async () => {
+  it("offers Fix with the full-invoice intro, and sends the record and the day, no customer and no amount", async () => {
     const request = replacementServer(fullInvoiceCase());
     const { screen } = await mountFull(request);
     const details = await openDetails(screen);
-    expect(flat(details.querySelector("[data-test=put-right-heading]"))).toBe("Put this right");
+    expect(flat(details.querySelector("[data-test=put-right-heading]"))).toBe("Fix");
     expect(flat(details.querySelector("[data-test=put-right-intro]"))).toBe(
       "AEAT refused this full invoice because its date was in the future. Give the day the sale really happened, and Waitron issues a replacement corrective invoice for it, naming the same customer.",
     );
@@ -1823,7 +1823,7 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
     await vi.waitFor(() => expect(details).toHaveProperty("open", false));
     await vi.waitFor(() =>
       expect(text(screen, "[data-test=replacement-issued]")).toBe(
-        "Factura rectificativa emitida. Para imprimir su original, ábrela en una caja en Buscar cuenta y elige Reimprimir. Las impresiones siguientes son copias.",
+        "Factura rectificativa emitida. Para imprimirla o enviarla por correo, ábrela en una caja en Buscar cuenta.",
       ),
     );
   });
