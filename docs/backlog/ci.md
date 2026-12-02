@@ -989,9 +989,9 @@ case/hook events, Playwright API calls, any `[file-progress] stack:` lines and t
 process state to identify a blocked operation or slow cases. The parties file ran
 long; the line-detail and refund-unsaved files started within 13 seconds of the
 deadline. The till shards trace cases and hooks in both parties files, line-detail, the wide order
-screen and refund-unsaved. Playwright API logging stays on. The GitHub-hosted shard with the wide
-order-screen file also logs Vitest's viewport requests and replies. Remove the wide-file tracing
-and viewport logging in the fix PR. The blocked operation is still unknown.
+screen and refund-unsaved. Playwright API logging stays on. When the shard with the wide file runs
+on GitHub's hosted runners, it also logs Vitest's viewport requests and replies. Remove the
+wide-file tracing and viewport logging in the fix PR. The blocked operation is still unknown.
 Keep the venue-service startup investigation and A419's dashboard stall separate.
 
 **Recurrence, 1 December 2026 (lane N, PR #4865 at `f87530ae5d`).** Run `46632977566` attempt 1,
