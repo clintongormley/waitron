@@ -1,0 +1,56 @@
+import { html, nothing } from "lit";
+import { MAIN_SILENT_MS, type ServerRouter } from "../api/server-router.js";
+import { serverConnectionNotice } from "./server-connection-notice.js";
+import "./main-server-strip.js";
+
+interface MainServerStrip {
+  spareAnswering: boolean;
+}
+
+export function mainServerStripFor(
+  router: ServerRouter | undefined,
+  showCloud: boolean,
+): MainServerStrip | undefined {
+  const since = router?.mainSilentSince ?? null;
+  const spare = router?.spare;
+  if (since === null || (spare === undefined && !showCloud) || Date.now() - since < MAIN_SILENT_MS)
+    return undefined;
+  return { spareAnswering: spare?.answering ?? false };
+}
+
+interface ServerNoticeControls {
+  fullScreen: boolean;
+  switchBusy: boolean;
+  refused: boolean;
+  showCloud: boolean;
+  cloudBusy: boolean;
+  cloudRefused: boolean;
+  switchToSpare: () => void;
+  startInCloud: () => void;
+}
+
+export function renderShellServerNotice(
+  router: ServerRouter | undefined,
+  strip: MainServerStrip | undefined,
+  controls: ServerNoticeControls,
+) {
+  if (strip !== undefined)
+    return html`<till-main-server-strip
+      .panel=${controls.fullScreen}
+      .modal=${controls.fullScreen}
+      .switchBusy=${controls.switchBusy}
+      .noBoxAnswering=${router?.noBoxAnswering ?? false}
+      .spareAnswering=${strip.spareAnswering}
+      .showSwitch=${controls.fullScreen}
+      .refused=${controls.refused}
+      .showCloud=${controls.showCloud}
+      .cloudBusy=${controls.cloudBusy}
+      .cloudRefused=${controls.cloudRefused}
+      .silentSince=${router?.mainSilentSince ?? null}
+      .lastAnsweredAt=${router?.mainLastAnsweredAt ?? null}
+      @switch-to-spare=${controls.switchToSpare}
+      @start-in-cloud=${controls.startInCloud}
+    ></till-main-server-strip>`;
+  if (!router?.waiting) return nothing;
+  return serverConnectionNotice(router.noBoxAnswering, router.waitingFor);
+}

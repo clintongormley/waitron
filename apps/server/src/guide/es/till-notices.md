@@ -10,17 +10,17 @@ Si Waitron no puede verificar este dispositivo para una acción, recarga o vuelv
 
 ## Cuando la caja no puede conectar con el servidor {#cannot-open}
 
-Si ves **No se puede conectar con el servidor**, comprueba que este móvil está en el WiFi del local.
-Deja la página abierta. La caja se abre sola cuando el servidor está listo.
+Si ves **No se puede conectar con el servidor**, **Ningún servidor acepta ventas** o **El
+servidor se está iniciando** en lugar del inicio de sesión, deja la página abierta. La caja vuelve
+a comprobar la conexión cuando termina la cuenta atrás. Para comprobarla al momento, toca la
+flecha circular. Puedes iniciar sesión en cuanto un servidor acepte ventas.
 
-Si ya estás en la red WiFi del local, comprueba que el servidor esté encendido. Si lo está, puede
-que tengas que [volver a instalar su certificado](table-service.md#certificate-trust).
+Si ves **No se puede conectar con el servidor**, comprueba que este dispositivo esté en la red
+WiFi del local y que el servidor esté encendido. Si lo está, puede que tengas que
+[volver a instalar su certificado](table-service.md#certificate-trust).
 
-Si la caja ya está abierta y dice **No se puede conectar con el servidor**, comprueba que este
-dispositivo esté conectado a la red WiFi del local. Deja la pantalla abierta mientras la caja
-vuelve a comprobar la conexión. En la pantalla del PIN, desplaza el aviso que está encima del
-teclado si hace falta y pulsa **Comprobar de nuevo** para comprobarla al momento.
-En **Comprueba tus horas**, pulsa **Reintentar** si no se pudieron cargar.
+Si ya has iniciado sesión, deja la caja abierta mientras vuelve a comprobar la conexión. En
+**Comprueba tus horas**, pulsa **Reintentar** si no se pudieron cargar.
 
 ## Lee la línea de avisos {#notice-line}
 
@@ -165,16 +165,14 @@ antes el importe ahí.
 
 Si la caja dice **El servidor está comprobando su copia de seguridad antes de aceptar ventas**
 o **Ningún servidor acepta ventas ahora mismo**, déjala abierta. La caja continúa en cuanto un
-servidor vuelve a aceptar ventas. En la pantalla de inicio de sesión, pulsa **Comprobar de nuevo**
-para comprobarlo al momento. En **Comprueba tus horas**, pulsa **Reintentar** cuando el
-servidor esté listo.
+servidor vuelve a aceptar ventas.
 
 ## Guarda un informe sobre un problema {#problem-report}
 
 Si la caja se comporta de forma inesperada, elige **Informar de un problema** en **☰**. Abre primero
-**Este móvil** si **☰** está en la barra inferior. Antes de
-iniciar sesión o mientras se muestra la página de fichaje o de asistencia, usa el botón situado
-encima de la página. Abre la caja por HTTPS si no aparece el botón.
+**Este móvil** si **☰** está en la barra inferior. En la página de inicio de sesión, de fichaje o
+de asistencia, usa el botón encima de la página cuando aparezca. Abre la caja por HTTPS para ver
+el botón.
 
 Si aparece **Enviar a Waitron Cloud**, revisa el informe adjunto antes de enviarlo. Incluye los
 códigos de error, la versión de Waitron y datos básicos de la instalación. El servidor te avisa

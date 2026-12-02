@@ -9,27 +9,32 @@ import type { WtStopScreen } from "./wt-stop-screen.js";
 
 afterEach(cleanup);
 
-test.each(["light", "dark"] as const)(
-  "covers the viewport in danger colors (%s)",
-  async (theme) => {
-    const stop = await mountThemed(
-      '<wt-stop-screen open heading="Disk full"><p>Tell a manager.</p></wt-stop-screen>',
-      theme,
-    );
-    const modal = () => stop.shadowRoot?.querySelector<HTMLDialogElement>("dialog:modal");
-    await vi.waitFor(() => expect(modal()).toBeTruthy());
-    const dialog = modal()!;
-    const danger = getComputedStyle(dialog).getPropertyValue("--wt-color-danger").trim();
-    const control = document.createElement("div");
-    control.style.backgroundColor = danger;
-    stop.append(control);
-    expect(getComputedStyle(dialog).backgroundColor).toBe(
-      getComputedStyle(control).backgroundColor,
-    );
-    const box = dialog.getBoundingClientRect();
-    expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, innerWidth, innerHeight]);
-  },
-);
+test.each([
+  ["light", "danger", "--wt-color-danger", "--wt-color-on-danger"],
+  ["dark", "danger", "--wt-color-danger", "--wt-color-on-danger"],
+  ["light", "neutral", "--wt-color-bg", "--wt-color-text"],
+  ["dark", "neutral", "--wt-color-bg", "--wt-color-text"],
+] as const)("covers the viewport in %s theme with %s colors", async (theme, tone, bg, text) => {
+  const stop = await mountThemed(
+    `<wt-stop-screen open ${tone === "neutral" ? 'tone="neutral"' : ""} heading="Waiting"><wt-button variant="primary">Check now</wt-button></wt-stop-screen>`,
+    theme,
+  );
+  const modal = () => stop.shadowRoot?.querySelector<HTMLDialogElement>("dialog:modal");
+  await vi.waitFor(() => expect(modal()).toBeTruthy());
+  const dialog = modal()!;
+  const control = document.createElement("div");
+  control.style.backgroundColor = `var(${bg})`;
+  control.style.color = `var(${text})`;
+  stop.append(control);
+  expect(getComputedStyle(dialog).backgroundColor).toBe(getComputedStyle(control).backgroundColor);
+  expect(getComputedStyle(dialog).color).toBe(getComputedStyle(control).color);
+  const action = stop.querySelector("wt-button")!;
+  const paint = getComputedStyle(action).getPropertyValue("--wt-action-background").trim();
+  const onDanger = getComputedStyle(dialog).getPropertyValue("--wt-color-on-danger").trim();
+  expect(paint === onDanger).toBe(tone === "danger");
+  const box = dialog.getBoundingClientRect();
+  expect([box.x, box.y, box.width, box.height]).toEqual([0, 0, innerWidth, innerHeight]);
+});
 
 async function stopAndDialog() {
   const host = await mount(
@@ -45,6 +50,27 @@ async function stopAndDialog() {
 }
 
 const nativeOf = (el: HTMLElement) => el.shadowRoot!.querySelector("dialog")!;
+
+test("puts a second stop screen above the first until it closes", async () => {
+  const host = await mount(
+    '<div><wt-stop-screen id="offline" heading="Connection lost"></wt-stop-screen><wt-stop-screen id="disk" heading="Disk full"></wt-stop-screen></div>',
+  );
+  const first = host.querySelector<WtStopScreen>("#offline")!;
+  const second = host.querySelector<WtStopScreen>("#disk")!;
+  first.open = true;
+  await first.updateComplete;
+  second.open = true;
+  await second.updateComplete;
+  expect(nativeOf(first).matches(":modal")).toBe(true);
+  expect(nativeOf(second).matches(":modal")).toBe(true);
+  expect(underModal(first)).toBe(true);
+  expect(underModal(second)).toBe(false);
+
+  second.open = false;
+  await second.updateComplete;
+  expect(nativeOf(first).matches(":modal")).toBe(true);
+  expect(underModal(first)).toBe(false);
+});
 
 test("Escape leaves the stop screen open", async () => {
   const { stop } = await stopAndDialog();

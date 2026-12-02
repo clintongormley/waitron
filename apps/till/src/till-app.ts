@@ -103,7 +103,7 @@ import { firstFloorRead, firstReadNoticeStyles } from "./widgets/first-read-noti
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import "./widgets/device-zones-dialog.js";
 import "./widgets/notice-strip.js";
-import "./widgets/main-server-strip.js";
+import { mainServerStripFor, renderShellServerNotice } from "./widgets/main-server-notice.js";
 import {
   attendanceConnectionRefusal,
   serverConnectionNotice,
@@ -1188,6 +1188,15 @@ export class TillApp extends LitElement {
     this.#decideReload();
   };
 
+  readonly #onSalesWait = (): void => {
+    if (this.screen !== "lock" || this.formFactor === "kds") return;
+    if (!this.router?.waiting && !this.#venueLocaleReady && this.errorKey === "boot.error") {
+      this.errorKey = undefined;
+      void this.#boot();
+    }
+    this.requestUpdate();
+  };
+
   @property({ attribute: false }) navigate: (url: string) => void = (url) => location.assign(url);
 
   @state() private mainServerRefused = false;
@@ -1204,16 +1213,8 @@ export class TillApp extends LitElement {
     this.spareSwitchBusy = false;
   }
 
-  #mainServerStrip(): { spareAnswering: boolean } | undefined {
-    const since = this.router?.mainSilentSince ?? null;
-    const spare = this.router?.spare;
-    if (
-      since === null ||
-      (spare === undefined && this.cloudEmergency === undefined) ||
-      Date.now() - since < MAIN_SILENT_MS
-    )
-      return undefined;
-    return { spareAnswering: spare?.answering ?? false };
+  #mainServerStrip() {
+    return mainServerStripFor(this.router, this.cloudEmergency !== undefined);
   }
 
   #watchMainSilence(): void {
@@ -1279,6 +1280,7 @@ export class TillApp extends LitElement {
     this.#detach();
     this.router?.addEventListener("server-changed", this.#onServerChanged);
     this.router?.addEventListener("state-changed", this.#onServerState);
+    this.router?.addEventListener("sales-wait-changed", this.#onSalesWait);
     this.#subscribedRouter = this.router;
     this.#watchMainSilence();
   }
@@ -1290,6 +1292,7 @@ export class TillApp extends LitElement {
     this.#mainSilentTimer = undefined;
     this.#subscribedRouter?.removeEventListener("server-changed", this.#onServerChanged);
     this.#subscribedRouter?.removeEventListener("state-changed", this.#onServerState);
+    this.#subscribedRouter?.removeEventListener("sales-wait-changed", this.#onSalesWait);
     this.#subscribedRouter = undefined;
   }
 
@@ -23145,29 +23148,6 @@ export class TillApp extends LitElement {
     this.screen = screen;
   }
 
-  #renderServerNotice() {
-    const strip = this.#mainServerStrip();
-    if (strip !== undefined)
-      return html`<till-main-server-strip
-        .panel=${!this.deviceMode}
-        .modal=${!this.deviceMode}
-        .switchBusy=${this.spareSwitchBusy}
-        .noBoxAnswering=${this.router?.noBoxAnswering ?? false}
-        .spareAnswering=${strip.spareAnswering}
-        .showSwitch=${!this.deviceMode}
-        .refused=${this.mainServerRefused}
-        .showCloud=${this.cloudEmergency !== undefined}
-        .cloudBusy=${this.cloudEmergencyBusy}
-        .cloudRefused=${this.cloudEmergencyRefused}
-        .silentSince=${this.router?.mainSilentSince ?? null}
-        .lastAnsweredAt=${this.router?.mainLastAnsweredAt ?? null}
-        @switch-to-spare=${() => void this.#onSwitchToSpare()}
-        @start-in-cloud=${() => void this.#onStartInCloud()}
-      ></till-main-server-strip>`;
-    if (!this.router?.waiting) return nothing;
-    return serverConnectionNotice(this.router.noBoxAnswering, this.router.waitingFor);
-  }
-
   #inShell(): boolean {
     return this.formFactor !== undefined && this.#shellActive();
   }
@@ -24134,8 +24114,9 @@ export class TillApp extends LitElement {
     });
   }
 
-  #renderDiskStop() {
+  #renderDiskStop(coveringSignIn: boolean) {
     if (
+      coveringSignIn ||
       this.deviceMode ||
       this.formFactor === "kds" ||
       this.clockPage ||
@@ -24226,6 +24207,17 @@ export class TillApp extends LitElement {
       this.deviceZoneSelection?.zones.filter(({ id }) => navigation?.counterZoneIds.includes(id)) ??
       [];
     const noBoxAnswering = this.router?.noBoxAnswering ?? false;
+    const mainServerStrip = this.#mainServerStrip();
+    const salesWait =
+      this.screen === "lock" &&
+      shellFormFactor === undefined &&
+      this.formFactor !== "kds" &&
+      this.frontDoor === undefined &&
+      !this.attendancePage &&
+      !this.clockPage
+        ? this.router?.salesWait
+        : undefined;
+    const coveringSignIn = salesWait !== undefined && mainServerStrip === undefined;
     const attendanceMessage = this.attendancePage ? this.#attendanceMessage(true) : "";
     const { lateSendWindow, lateSendApproval } = this;
     const served = this.#currentServedCommand();
@@ -24275,7 +24267,7 @@ export class TillApp extends LitElement {
             )
           : nothing
       }
-      ${this.#renderPaymentsPaused()} ${this.#renderDiskStop()}
+      ${this.#renderPaymentsPaused()} ${this.#renderDiskStop(coveringSignIn)}
       <div
         class="app"
         @open-problem-report=${(event: CustomEvent<{ opener: HTMLElement }>) => {
@@ -24719,7 +24711,20 @@ export class TillApp extends LitElement {
             : nothing
         }
         ${this.#renderRefreshNotice("held")} ${this.#renderRefreshNotice("waiting")}
-        ${shellFormFactor !== undefined ? this.#renderServerNotice() : nothing}
+        ${
+          shellFormFactor === undefined
+            ? nothing
+            : renderShellServerNotice(this.router, mainServerStrip, {
+                fullScreen: !this.deviceMode,
+                switchBusy: this.spareSwitchBusy,
+                refused: this.mainServerRefused,
+                showCloud: this.cloudEmergency !== undefined,
+                cloudBusy: this.cloudEmergencyBusy,
+                cloudRefused: this.cloudEmergencyRefused,
+                switchToSpare: () => void this.#onSwitchToSpare(),
+                startInCloud: () => void this.#onStartInCloud(),
+              })
+        }
         ${
           this.cloudEmergencyOpen && this.cloudEmergency !== undefined
             ? html`<till-cloud-emergency-dialog
@@ -24868,7 +24873,7 @@ export class TillApp extends LitElement {
             : nothing
         }
         <till-problem-report
-          .triggerVisible=${shellFormFactor === undefined}
+          .triggerVisible=${shellFormFactor === undefined && !coveringSignIn}
           .api=${this.operatorName !== "" ? this.api : undefined}
         ></till-problem-report>
         ${
@@ -25104,10 +25109,10 @@ export class TillApp extends LitElement {
                           .deviceId=${this.deviceId}
                           .canChooseDevice=${this.devTab || this.devDevices !== undefined}
                           .serverWaiting=${this.router?.waiting ?? false}
-                          .serverWaitingFor=${this.router?.waitingFor}
+                          .salesWait=${salesWait}
                           .noBoxAnswering=${noBoxAnswering}
-                          .mainServerSilent=${this.#mainServerStrip() !== undefined}
-                          .spareAnswering=${this.#mainServerStrip()?.spareAnswering ?? false}
+                          .mainServerSilent=${mainServerStrip !== undefined}
+                          .spareAnswering=${mainServerStrip?.spareAnswering ?? false}
                           .mainSilentSince=${this.router?.mainSilentSince ?? null}
                           .mainLastAnsweredAt=${this.router?.mainLastAnsweredAt ?? null}
                           .mainServerRefused=${this.mainServerRefused}
@@ -25120,7 +25125,7 @@ export class TillApp extends LitElement {
                           .loggedOutByOther=${this.#lockedForRefusedPerson}
                           .clockNotice=${this.pinClockNotice}
                           .notices=${this.pinNotices}
-                          @check-again=${() => void this.router?.probeNow()}
+                          @check-again=${() => void this.router?.checkNow()}
                         ></till-lock-screen>`,
                       )
         }

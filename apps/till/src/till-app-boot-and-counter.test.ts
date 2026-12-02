@@ -1773,34 +1773,15 @@ describe("till-app session activity", () => {
         await userEvent.keyboard("1234");
         await screen.updateComplete;
         expect(top()).toBe(restingTop);
-        screen.serverWaiting = true;
         screen.loggedOutByOther = true;
         await screen.updateComplete;
         const notices = root.querySelector<HTMLElement>('[role="region"][tabindex="0"]')!;
-        const retry = notices.querySelector<HTMLElement>("[data-check-again]")!;
         expect(notices.clientHeight).toBeGreaterThan(0);
-        notices.scrollTop = retry.offsetTop;
-        expect(retry.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-          notices.getBoundingClientRect().bottom + 1,
-        );
+        expect(notices.querySelector("[data-logged-out-by-other]")).not.toBeNull();
         expect.soft(top()).toBe(restingTop);
         screen.loggedOutByOther = false;
-        screen.noBoxAnswering = true;
         await screen.updateComplete;
         expect(top()).toBe(restingTop);
-        const offlineBanner = notices.querySelector("[data-server-status]")!;
-        expect(offlineBanner.textContent).toContain(t("server.none_answering"));
-        const offlineRetry = offlineBanner.querySelector<HTMLElement>("[data-check-again]")!;
-        notices.scrollTop = offlineRetry.offsetTop;
-        expect(offlineRetry.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-          notices.getBoundingClientRect().bottom + 1,
-        );
-        screen.noBoxAnswering = false;
-        await screen.updateComplete;
-        expect(top()).toBe(restingTop);
-        expect(notices.querySelector("[data-server-status]")?.textContent).toContain(
-          t("server.waiting_sales"),
-        );
         submit.click();
         await flush(el);
         expect(login).toHaveBeenCalledExactlyOnceWith("p1", "1234");

@@ -9,7 +9,9 @@ import {
   reportVenueLogoLoaded,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-language-chooser.js";
+import "@waitron/ui/src/components/wt-icon-button.js";
 import "@waitron/ui/src/components/wt-powered-by.js";
+import "@waitron/ui/src/components/wt-stop-screen.js";
 import "@waitron/ui/src/components/wt-venue-logo.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -22,14 +24,10 @@ import { chooserStyles } from "../widgets/chooser-styles.js";
 import { themeChooser } from "../widgets/theme-chooser.js";
 import "../widgets/about-button.js";
 import "../widgets/main-server-strip.js";
-import {
-  serverConnectionNotice,
-  serverConnectionNoticeStyles,
-  serverWaitingText,
-} from "../widgets/server-connection-notice.js";
+import { trackDialog } from "../widgets/track-dialog.js";
 import { noticeLine, noticeLineStyles } from "../widgets/notice-strip.js";
 import type { TillApi } from "../api/client.js";
-import type { ServerWaitingFor } from "../api/server-router.js";
+import type { SalesWait } from "../api/server-router.js";
 import type { StaffMember, StaffNotice } from "../api/device-session-api.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "../state/live-gate.js";
@@ -72,7 +70,6 @@ export class TillLockScreen extends LitElement {
     baseStyles,
     chooserStyles,
     noticeLineStyles,
-    serverConnectionNoticeStyles,
     css`
       :host {
         display: block;
@@ -197,13 +194,47 @@ export class TillLockScreen extends LitElement {
         margin-block-end: 0;
       }
 
-      .servers,
       .clock {
         margin-top: var(--wt-space-4);
       }
 
-      .servers wt-button {
-        margin-left: var(--wt-space-2);
+      .box-check {
+        display: grid;
+        grid-template-columns: minmax(0, max-content) auto;
+        align-items: center;
+        gap: var(--wt-space-2);
+        max-inline-size: 100%;
+        margin-block-start: var(--wt-space-4);
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+      }
+
+      .box-check > span,
+      .box-check::before {
+        grid-area: 1 / 1;
+      }
+
+      .box-check::before {
+        /* The retry tops out at 30 seconds. Reserve two digits so the button stays in place. */
+        content: attr(data-width-text);
+        visibility: hidden;
+      }
+
+      .box-check wt-icon-button {
+        grid-area: 1 / 2;
+        color: inherit;
+      }
+
+      .box-check wt-icon-button::part(button) {
+        --wt-font-size-md: var(--wt-font-size-xl);
+        border-radius: var(--wt-radius-full);
+        border-color: currentColor;
+        background: transparent;
+        color: inherit;
+      }
+
+      .box-check wt-icon-button::part(button):focus-visible {
+        outline-color: currentColor;
       }
 
       till-main-server-strip .servers {
@@ -317,7 +348,7 @@ export class TillLockScreen extends LitElement {
   @property({ type: Boolean }) canChooseDevice = false;
 
   @property({ type: Boolean }) serverWaiting = false;
-  @property({ attribute: false }) serverWaitingFor?: ServerWaitingFor;
+  @property({ attribute: false }) salesWait?: SalesWait;
   @property({ type: Boolean }) noBoxAnswering = false;
 
   @property({ type: Boolean }) mainServerSilent = false;
@@ -346,6 +377,7 @@ export class TillLockScreen extends LitElement {
   readonly #venueLogo = new VenueLogoController(this);
   /** A `pin.throttled` back-off. */
   readonly #throttle = new CountdownController(this);
+  readonly #boxCheck = new CountdownController(this);
   #connection = 0;
   /** Advanced by Cancel and by leaving the page, so a sign-in still waiting to be sent is dropped. */
   #submission = 0;
@@ -355,6 +387,29 @@ export class TillLockScreen extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     if (!this.live?.up) this.#initialStaffRead = this.#loadStaff();
+  }
+
+  override willUpdate(changed: PropertyValues): void {
+    if (
+      changed.get("salesWait") !== undefined &&
+      this.salesWait === undefined &&
+      this.errorKey === "login.load_failed"
+    ) {
+      this.staff = undefined;
+      this.errorKey = undefined;
+      this.#initialStaffRead = this.#loadStaff();
+    }
+
+    if (
+      changed.has("salesWait") ||
+      changed.has("mainServerSilent") ||
+      changed.has("compact") ||
+      changed.has("kitchenUnavailable")
+    ) {
+      const deadline = this.#visibleSalesWait()?.nextCheckAt;
+      if (deadline === undefined) this.#boxCheck.stop();
+      else this.#boxCheck.start((deadline - performance.now()) / 1000);
+    }
   }
 
   override updated(changed: PropertyValues): void {
@@ -514,6 +569,8 @@ export class TillLockScreen extends LitElement {
   override render() {
     if (this.compact) return this.#renderCompact();
     if (this.mainServerSilent) return this.#renderMainServer();
+    const salesWait = this.#visibleSalesWait();
+    if (salesWait !== undefined) return this.#renderSalesWait(salesWait);
     const pinScreen = this.selected !== undefined && !this.kitchenUnavailable;
     return html`
       <div class="language-corner">
@@ -524,7 +581,6 @@ export class TillLockScreen extends LitElement {
           .loadLocales=${() => this.api.getLocales().then((r) => r.locales)}
         ></wt-language-chooser>
       </div>
-      ${!pinScreen && this.noBoxAnswering ? this.#renderServers() : nothing}
       <div class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}>
         ${this.#renderLogo()}
         ${
@@ -556,7 +612,6 @@ export class TillLockScreen extends LitElement {
         }
         ${this.#renderPoweredBy()}
       </div>
-      ${pinScreen || this.noBoxAnswering ? nothing : this.#renderServers()}
     `;
   }
 
@@ -672,25 +727,52 @@ export class TillLockScreen extends LitElement {
       .cloudRefused=${this.cloudEmergencyRefused}
       .silentSince=${this.mainSilentSince}
       .lastAnsweredAt=${this.mainLastAnsweredAt}
-      >${this.#renderServers()}</till-main-server-strip
+      >${
+        this.serverWaiting
+          ? html`<p class="servers status" role="status" data-server-status>
+              <wt-button variant="secondary" size="lg" data-check-again @click=${this.#checkAgain}
+                >${t("server.check_again")}</wt-button
+              >
+            </p>`
+          : nothing
+      }</till-main-server-strip
     >`;
   }
 
-  #renderServers() {
-    if (!this.serverWaiting) return nothing;
-    const checkAgain = html`<wt-button
-      variant="secondary"
-      size=${this.mainServerSilent ? "lg" : "md"}
-      data-check-again
-      @click=${() =>
-        this.dispatchEvent(new CustomEvent("check-again", { bubbles: true, composed: true }))}
-      >${t("server.check_again")}</wt-button
-    >`;
-    if (this.noBoxAnswering && !this.mainServerSilent)
-      return serverConnectionNotice(true, undefined, checkAgain);
-    return html`<p class="servers status" role="status" data-server-status>
-      ${this.mainServerSilent ? nothing : serverWaitingText(this.serverWaitingFor)} ${checkAgain}
-    </p>`;
+  #visibleSalesWait(): SalesWait | undefined {
+    return this.compact || this.mainServerSilent || this.kitchenUnavailable
+      ? undefined
+      : this.salesWait;
+  }
+
+  readonly #checkAgain = (): void => {
+    this.dispatchEvent(new CustomEvent("check-again", { bubbles: true, composed: true }));
+  };
+
+  #renderSalesWait({ reason, checking, nextCheckAt }: SalesWait) {
+    const countdown = t("server.cover.countdown");
+    return html`<wt-stop-screen
+      ${trackDialog()}
+      open
+      tone=${reason === "bucket" ? "neutral" : "danger"}
+      heading=${t(`server.cover.${reason}.heading`)}
+      description=${t(`server.cover.${reason}.description`)}
+    >
+      <div class="box-check" data-width-text=${countdown.replace("{n}", "00")}>
+        <span
+          >${
+            checking || nextCheckAt === undefined
+              ? t("server.cover.checking")
+              : countdown.replace("{n}", String(this.#boxCheck.remaining))
+          }</span
+        >
+        <wt-icon-button
+          icon="menu-retry"
+          label=${t("server.cover.check_now")}
+          @click=${this.#checkAgain}
+        ></wt-icon-button>
+      </div>
+    </wt-stop-screen>`;
   }
 
   #renderHeading(fallback: StringKey) {
@@ -738,10 +820,7 @@ export class TillLockScreen extends LitElement {
     const throttled = this.#throttle.remaining > 0;
     const error = this.errorKey;
     const hasNotices =
-      this.serverWaiting ||
-      this.notices.length > 0 ||
-      this.loggedOutByOther ||
-      this.clockNotice !== undefined;
+      this.notices.length > 0 || this.loggedOutByOther || this.clockNotice !== undefined;
     let status = "";
     if (throttled) status = t("pin.throttled");
     else if (this.signingIn) status = t("login.signing_in");
@@ -766,7 +845,7 @@ export class TillLockScreen extends LitElement {
               aria-label=${hasNotices ? t("staff_notice.list") : nothing}
               tabindex=${hasNotices ? 0 : nothing}
             >
-              ${this.#renderServers()}${this.#renderNotices()}
+              ${this.#renderNotices()}
             </div>`
       }
       <div class="pad-wrap" ?inert=${throttled}>

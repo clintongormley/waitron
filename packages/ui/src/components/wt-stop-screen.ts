@@ -1,10 +1,12 @@
 import { css } from "lit";
-import { customElement } from "lit/decorators.js";
+import { customElement, property } from "lit/decorators.js";
 import { onModalChange, topModal } from "../modal-layer.js";
 import { WtDialog } from "./wt-dialog.js";
 
 @customElement("wt-stop-screen")
 export class WtStopScreen extends WtDialog {
+  @property({ reflect: true }) tone: "danger" | "neutral" = "danger";
+
   constructor() {
     super();
     this.dismissible = false;
@@ -15,7 +17,8 @@ export class WtStopScreen extends WtDialog {
   override connectedCallback(): void {
     super.connectedCallback();
     this.#stopWatchingModals = onModalChange(() => {
-      if (this.open && topModal() !== this) this.raiseModal();
+      // Raising a stop screen reannounces it, so two stop screens must not raise over each other.
+      if (this.open && !(topModal() instanceof WtStopScreen)) this.raiseModal();
     });
   }
 
@@ -39,6 +42,11 @@ export class WtStopScreen extends WtDialog {
         border-radius: 0;
         background: var(--wt-color-danger);
         color: var(--wt-color-on-danger);
+      }
+
+      :host([tone="neutral"]) dialog {
+        background: var(--wt-color-bg);
+        color: var(--wt-color-text);
       }
 
       .body {
@@ -68,11 +76,14 @@ export class WtStopScreen extends WtDialog {
       ::slotted(wt-button) {
         width: 100%;
         max-width: var(--wt-till-form-column-width);
+        margin-block-start: var(--wt-space-2);
+      }
+
+      :host(:not([tone="neutral"])) ::slotted(wt-button) {
         --wt-action-background: var(--wt-color-on-danger);
         --wt-action-hover: var(--wt-color-on-danger);
         --wt-action-text: var(--wt-color-danger);
         --wt-action-border-color: var(--wt-color-on-danger);
-        margin-block-start: var(--wt-space-2);
       }
 
       ::slotted(p) {

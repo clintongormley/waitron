@@ -1,4 +1,4 @@
-import { css, html, nothing, type TemplateResult } from "lit";
+import { css, html } from "lit";
 import type { ServerRouter, ServerWaitingFor } from "../api/server-router.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
@@ -13,32 +13,15 @@ export const serverConnectionNoticeStyles = css`
     color: var(--wt-color-text-muted);
     text-align: center;
   }
-
-  .banner-with-action {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: var(--wt-space-2);
-  }
 `;
 
-export function serverWaitingText(waitingFor: ServerWaitingFor | undefined): string {
+function serverWaitingText(waitingFor: ServerWaitingFor | undefined): string {
   return t(waitingFor === "bucket" ? "server.checking_backup" : "server.waiting_sales");
 }
 
-export function serverConnectionNotice(
-  noBoxAnswering: boolean,
-  waitingFor?: ServerWaitingFor,
-  action?: TemplateResult,
-) {
-  return html`<div
-    class=${action ? "banner banner-with-action" : "banner"}
-    role="status"
-    data-server-status=${action ? "" : nothing}
-  >
+export function serverConnectionNotice(noBoxAnswering: boolean, waitingFor?: ServerWaitingFor) {
+  return html`<div class="banner" role="status">
     <span>${noBoxAnswering ? t("server.none_answering") : serverWaitingText(waitingFor)}</span>
-    ${action}
   </div>`;
 }
 

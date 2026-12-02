@@ -1,6 +1,12 @@
 export type ServerWaitingFor = "bucket";
 export type ServerState = "unknown" | "unreachable" | "standby" | "primary";
 export type ServerStanding = "serving-primary" | "serving-secondary" | "sell-only";
+export interface SalesWait {
+  readonly reason: "unreachable" | "waiting" | ServerWaitingFor;
+  readonly checking: boolean;
+  readonly nextCheckAt: number | undefined;
+}
+
 export interface ServerEntry {
   nodeId?: string;
   url: string;
@@ -52,6 +58,7 @@ interface Tracked {
   term: number | null;
   /** Whether the latest probe got any HTTP answer; `null` before the first. */
   answered: boolean | null;
+  answerStanding?: unknown;
   waitingFor?: ServerWaitingFor;
   /** The first unanswered probe since the latest answered one. */
   silentSince: number | null;
@@ -82,7 +89,11 @@ export class ServerRouter extends EventTarget {
   readonly #chartSent = new Set<string>();
   #inFlight = 0;
   #round: Promise<void> | undefined;
-  #timer: ReturnType<typeof setInterval> | undefined;
+  #timer: ReturnType<typeof setTimeout> | undefined;
+  #nextCheckAt: number | undefined;
+  #answerSignature = "";
+  #retryStep = 0;
+  #roundsWithoutSales = 0;
   #started = false;
   #live = false;
   readonly #origin: string;
@@ -120,6 +131,15 @@ export class ServerRouter extends EventTarget {
 
   get noBoxAnswering(): boolean {
     return this.#noBoxAnswering;
+  }
+
+  get salesWait(): SalesWait | undefined {
+    if (this.#roundsWithoutSales < 2) return undefined;
+    return {
+      reason: this.#noBoxAnswering ? "unreachable" : (this.waitingFor ?? "waiting"),
+      checking: this.#round !== undefined,
+      nextCheckAt: this.#nextCheckAt,
+    };
   }
 
   /** The box requests go to did not answer its latest probe, and either no box took sales in the
@@ -264,13 +284,21 @@ export class ServerRouter extends EventTarget {
   }
 
   #syncTimer(): void {
-    if (!this.#started || (this.#live && !this.#waiting && this.#shown().length === 1)) {
-      clearInterval(this.#timer);
-      this.#timer = undefined;
-    } else if (this.#timer === undefined) {
-      this.#timer = setInterval(() => void this.probeNow(), this.#intervalMs);
+    if (!this.#shouldPoll()) {
+      this.#clearTimer();
+    } else if (this.#timer === undefined && this.#round === undefined) {
       void this.probeNow();
     }
+  }
+
+  #shouldPoll(): boolean {
+    return this.#started && (!this.#live || this.#waiting || this.#shown().length > 1);
+  }
+
+  #clearTimer(): void {
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
+    this.#nextCheckAt = undefined;
   }
 
   beginRequest(): void {
@@ -284,11 +312,29 @@ export class ServerRouter extends EventTarget {
    * let an older round resolving last undo a newer round's move. */
   probeNow(): Promise<void> {
     if (this.#round === undefined) {
+      const hadSalesWait = this.salesWait !== undefined;
+      const startedAt = Date.now();
+      this.#clearTimer();
       this.#round = this.#runRound().finally(() => {
         this.#round = undefined;
+        if (this.#shouldPoll()) {
+          const delay = this.#waiting
+            ? this.#intervalMs * Math.min(2 ** this.#retryStep, 6)
+            : Math.max(0, this.#intervalMs - (Date.now() - startedAt));
+          this.#nextCheckAt = performance.now() + delay;
+          this.#timer = setTimeout(() => void this.probeNow(), delay);
+        }
+        if (hadSalesWait || this.salesWait !== undefined)
+          this.dispatchEvent(new Event("sales-wait-changed"));
       });
+      if (hadSalesWait) this.dispatchEvent(new Event("sales-wait-changed"));
     }
     return this.#round;
+  }
+
+  checkNow(): Promise<void> {
+    this.#answerSignature = "";
+    return this.probeNow();
   }
 
   async #runRound(): Promise<void> {
@@ -315,13 +361,30 @@ export class ServerRouter extends EventTarget {
     const yes = shown.filter((s) => s.state === "primary");
     this.#waiting = yes.length === 0;
     this.#noBoxAnswering = shown.every((s) => s.answered === false);
+    this.#recordAnswers(shown);
     this.#moveHeld = false;
     if (yes.length > 0) {
       const best = yes.reduce((a, b) => ((b.term ?? -1) > (a.term ?? -1) ? b : a));
       if (best.url !== this.#current) this.#move(best.url);
     }
-    this.#syncTimer();
     this.#emitStateChanged();
+  }
+
+  #recordAnswers(shown: Tracked[]): void {
+    const signature = JSON.stringify(
+      shown.map(({ url, answered, state, term, answerStanding, waitingFor }) => [
+        url,
+        answered,
+        state,
+        term,
+        answerStanding,
+        waitingFor,
+      ]),
+    );
+    this.#retryStep =
+      this.#waiting && signature === this.#answerSignature ? Math.min(3, this.#retryStep + 1) : 0;
+    this.#answerSignature = signature;
+    this.#roundsWithoutSales = this.#waiting ? Math.min(2, this.#roundsWithoutSales + 1) : 0;
   }
 
   #shown(): Tracked[] {
@@ -362,6 +425,7 @@ export class ServerRouter extends EventTarget {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), this.#timeoutMs);
     let answered = false;
+    s.answerStanding = undefined;
     try {
       // Call the injected fetch as a plain function. `this.#fetch(...)` would bind `this` to the router;
       // Chromium's native window.fetch rejects that receiver before sending the request.
@@ -395,6 +459,7 @@ export class ServerRouter extends EventTarget {
       }
       s.state = body.acceptingSales === true ? "primary" : "standby";
       s.term = typeof body.term === "number" ? body.term : null;
+      s.answerStanding = STANDINGS.includes(body.standing) ? body.standing : undefined;
       s.waitingFor =
         s.state === "standby" && body.standing === "serving-primary" && body.waitingFor === "bucket"
           ? "bucket"
