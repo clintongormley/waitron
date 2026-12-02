@@ -3,7 +3,13 @@ import { customElement, property, query } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 import { drawnElements, isTabbable, tabbables } from "../tabbable.js";
 import "./wt-icon.js";
-import { menuPanelWide, placeMenuPanel } from "./menu-panel-placement.js";
+import {
+  type MenuPanelPlace,
+  menuPanelBeside,
+  menuPanelWide,
+  placeMenuPanel,
+  rememberMenuPanel,
+} from "./menu-panel-placement.js";
 import {
   menuSheetBackIconStyles,
   menuSheetBackStyles,
@@ -77,6 +83,10 @@ export class WtStepSheet extends LitElement {
       :host([data-sheet-panel]) .sheet::before {
         display: none;
       }
+      /* Until it is placed with its rows in, the panel is drawn but not seen. */
+      :host([data-placing]) .sheet {
+        opacity: 0;
+      }
       h2 {
         ${menuSheetHeadingStyles}
         padding-inline: calc(var(--wt-space-3) + var(--wt-menu-row-padding-start));
@@ -143,7 +153,10 @@ export class WtStepSheet extends LitElement {
   @query(".rows") private rows!: HTMLElement;
   #opener: HTMLElement | null = null;
   #focusing: Promise<void> = Promise.resolve();
-  #openingHeight?: number;
+  // The panel's place, which rows arriving later continue from.
+  #panelPlace?: MenuPanelPlace;
+  // The anchor's menu panel's place as this step opens, which its first place continues from.
+  #carried?: MenuPanelPlace;
   // Rows added after opening can outgrow the panel's side. Placing it from this callback would
   // resize the observed sheet inside it, which the browser reports as a loop.
   readonly #sheetResize = new ResizeObserver(() =>
@@ -194,28 +207,47 @@ export class WtStepSheet extends LitElement {
     if (!this.isConnected || this.layer.matches(":popover-open")) return;
     this.#opener = deepActiveElement();
     this.layer.showPopover();
-    this.#openingHeight = undefined;
+    this.#panelPlace = undefined;
+    this.#carried = this.anchor === null ? undefined : menuPanelBeside(this.anchor, this, false);
     this.#place();
+    // A page adds rows as the step opens; they are all drawn by the next frame.
+    if (this.hasAttribute("data-sheet-panel")) {
+      this.toggleAttribute("data-placing", true);
+      requestAnimationFrame(() => this.#settle());
+    }
     this.#sheetResize.observe(this.sheet);
     window.addEventListener("resize", this.#place);
     this.#focusStart();
+  }
+
+  #settle(): void {
+    if (!this.hasAttribute("data-placing")) return;
+    this.#panelPlace = undefined;
+    if (this.#isShown()) this.#place();
+    this.#carried = undefined;
+    this.removeAttribute("data-placing");
   }
 
   readonly #place = (): void => {
     const panel = this.anchor !== null && menuPanelWide(this.layer);
     this.toggleAttribute("data-sheet-panel", panel);
     if (!panel) {
-      this.#openingHeight = undefined;
+      this.#panelPlace = undefined;
       this.sheet.removeAttribute("style");
       return;
     }
-    // Kept from when it became a panel, as the menu's is: a message or rows added since do not
-    // move it to the anchor's other side, unless they no longer fit there.
-    placeMenuPanel(this.layer, this.sheet, this.anchor!, this.align, () => {
-      const now = this.sheet.offsetHeight + this.rows.scrollHeight - this.rows.clientHeight;
-      this.#openingHeight ??= now;
-      return { opening: this.#openingHeight, now };
-    });
+    const from = this.#panelPlace ?? this.#carried;
+    const anchor = this.anchor!;
+    this.#panelPlace = placeMenuPanel(
+      this.layer,
+      this.sheet,
+      anchor,
+      this.align,
+      () =>
+        this.sheet.getBoundingClientRect().height + this.rows.scrollHeight - this.rows.clientHeight,
+      from && { place: from, same: from === this.#panelPlace },
+    );
+    if (this.#panelPlace) rememberMenuPanel(anchor, this, this.#panelPlace, () => this.#isShown());
   };
 
   /** Focuses the first enabled row control, else Back, else the sheet, once the slotted elements
@@ -233,6 +265,7 @@ export class WtStepSheet extends LitElement {
   }
 
   #hide(): void {
+    this.removeAttribute("data-placing");
     window.removeEventListener("resize", this.#place);
     this.#sheetResize.disconnect();
     const focusInside = this.#holdsFocus();

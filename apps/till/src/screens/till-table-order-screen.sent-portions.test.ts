@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { expectShownOnlyAt, frames, recordFrames } from "@waitron/ui/src/test-helpers.js";
 import type { WtAnswerRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
@@ -813,7 +814,7 @@ it.each([
   },
 );
 
-it("on a 1280 × 800 till with the dish low, its ⋮ sheet and which-part step show every row unscrolled", async () => {
+it("on a 1280 × 800 till with the dish low, its ⋮ sheet is first shown where it ends up, and its which-part step keeps its top edge, every row unscrolled", async () => {
   await page.viewport(1280, 800);
   try {
     const el = await openPartServed({}, 1, (screen) => {
@@ -831,11 +832,27 @@ it("on a 1280 × 800 till with the dish low, its ⋮ sheet and which-part step s
       return rows.scrollHeight <= rows.clientHeight + 1 && box.top >= 8 && box.bottom <= 792;
     };
     await expect.poll(whole).toBe(true);
+    more.hide();
+    await frames(2);
+    const opening = recordFrames(() => sheet);
+    await userEvent.click(more.shadowRoot!.querySelector("button")!);
+    await expect.poll(() => more.querySelectorAll("[data-sent-action]").length).toBeGreaterThan(0);
+    await expect.poll(whole).toBe(true);
+    await frames(3);
+    expectShownOnlyAt(opening.stop(), sheet.getBoundingClientRect());
+    const top = sheet.getBoundingClientRect().top;
     const last = [...more.querySelectorAll("[data-sent-action]")].at(-1)!;
     expect(last.getBoundingClientRect().bottom).toBeLessThan(sheet.getBoundingClientRect().bottom);
+    const step = recordFrames(() => sheet);
     await userEvent.click(inSheet(el, "[data-sent-line-void]")!);
     await expect.poll(() => parts(el)).toHaveLength(2);
     await expect.poll(whole).toBe(true);
+    await frames(3);
+    const tops = step
+      .stop()
+      .filter((frame) => frame.shown)
+      .map((frame) => Math.round(frame.top));
+    expect(new Set(tops)).toEqual(new Set([Math.round(top)]));
     expect(inSheet(el, '[data-sent-part="served"]')!.getBoundingClientRect().bottom).toBeLessThan(
       sheet.getBoundingClientRect().bottom,
     );

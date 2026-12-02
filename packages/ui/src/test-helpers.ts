@@ -365,3 +365,67 @@ export async function loadPhoneFont(): Promise<FontFace> {
   document.fonts.add(await face.load());
   return face;
 }
+
+export interface DrawnFrame {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+  /** Drawn where a person could see it: open, not hidden, not transparent, not empty. */
+  shown: boolean;
+}
+
+/**
+ * Records, at the start of every frame until `stop()`, the box `element()` was left at by the frame
+ * before and whether it could be seen there. Start it before the tap that opens what it watches.
+ */
+export function recordFrames(element: () => Element | null | undefined): {
+  stop: () => DrawnFrame[];
+} {
+  const frames: DrawnFrame[] = [];
+  let running = true;
+  const tick = () => {
+    if (!running) return;
+    const watched = element();
+    if (watched) {
+      const { top, bottom, left, right, width, height } = watched.getBoundingClientRect();
+      const visible = watched.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      frames.push({ top, bottom, left, right, shown: visible && width > 0 && height > 0 });
+    }
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+  return {
+    stop: () => {
+      running = false;
+      return frames;
+    },
+  };
+}
+
+/** Resolves after `count` frames have been drawn. */
+export async function frames(count: number): Promise<void> {
+  for (let drawn = 0; drawn < count; drawn += 1)
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+/** Holds that every frame in `recorded` that showed the element showed it at `final`, within 1 px,
+ * and that at least one did. */
+export function expectShownOnlyAt(recorded: readonly DrawnFrame[], final: DOMRect): void {
+  const shown = recorded.filter((frame) => frame.shown);
+  expect(shown.length, "frames that showed it").toBeGreaterThan(0);
+  const edges = ({
+    top,
+    bottom,
+    left,
+    right,
+  }: Pick<DrawnFrame, "top" | "bottom" | "left" | "right">) => [top, bottom, left, right];
+  const want = edges(final);
+  for (const frame of shown) {
+    const got = edges(frame);
+    expect(
+      got.every((edge, index) => Math.abs(edge - want[index]!) <= 1),
+      `a frame showed it at ${got.join(", ")}, not ${want.join(", ")} (top, bottom, left, right)`,
+    ).toBe(true);
+  }
+}

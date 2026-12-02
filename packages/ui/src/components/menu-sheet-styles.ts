@@ -87,7 +87,7 @@ export const menuSheetHandleStyles = css`
   height: var(--wt-menu-sheet-handle-height);
   margin-block: var(--wt-space-2) calc(var(--wt-space-1) / 2);
   border-radius: var(--wt-radius-full);
-  background: var(--wt-color-surface-sunken);
+  background: var(--wt-color-menu-sheet-handle);
 `;
 
 export const menuSheetHeadingStyles = css`
@@ -158,4 +158,11 @@ export const sheetPillForcedEdgeStyles = css`
   border: var(--wt-field-line-width) solid CanvasText;
   padding: calc(var(--wt-space-1) / 2 - var(--wt-field-line-width))
     calc(var(--wt-space-2) - var(--wt-field-line-width));
+`;
+
+/** A Back button a page slots into a menu sheet's rows: it reaches back over the rows' inline
+ * padding (`--wt-space-3` in wt-row-actions and wt-step-sheet), to start where a step's own Back does. */
+export const menuSheetSlottedBackStyles = css`
+  ${menuSheetBackStyles}
+  margin-inline-start: calc(-1 * var(--wt-space-3));
 `;

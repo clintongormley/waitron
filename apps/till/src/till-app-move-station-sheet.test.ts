@@ -4,6 +4,7 @@ import type { WtAnswerRow, WtStepSheet } from "@waitron/ui";
 import { flush, mountApp, openPartyTable, tabLine } from "../test/party-app-fixture.js";
 import { openSentDetails } from "../test/open-sent-row.js";
 import { expectNoA11yViolations } from "./widgets/test-helpers.js";
+import { expectShownOnlyAt, frames, recordFrames } from "@waitron/ui/src/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import type { Station } from "./api/kitchen-api.js";
@@ -154,7 +155,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
     },
   );
 
-  it("shows all four stations unscrolled on a 1280 × 800 till with the dish low", async () => {
+  it("shows all four stations unscrolled on a 1280 × 800 till with the dish low, first shown at the ⋮ sheet's top edge", async () => {
     await page.viewport(1280, 800);
     const four = [
       ...stations,
@@ -166,19 +167,33 @@ describe("a table's sent dish moves station in a step sheet", () => {
     });
     screen.style.marginTop = "76px";
     await flush(el);
-    const sheet = await openStationSheet(el);
-    const trigger = panelOf(el)
-      .shadowRoot!.querySelector("li[data-open] [data-sent-more]")!
-      .shadowRoot!.querySelector("button")!
-      .getBoundingClientRect();
+    await openSentDetails(panelOf(el), "line-1");
+    await flush(el);
+    const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]")!;
+    const trigger = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
     expect(trigger.top).toBeGreaterThan(340);
-    const panel = sheet.shadowRoot!.querySelector<HTMLElement>("[part='sheet']")!;
-    const rows = panel.querySelector<HTMLElement>("[part='rows']")!;
+    const menu = more.shadowRoot!.querySelector<HTMLElement>("[part='sheet']")!;
+    await expect.poll(() => more.querySelector("[data-sent-line-station]") !== null).toBe(true);
+    await frames(2);
+    const menuTop = menu.getBoundingClientRect().top;
+    const panel = () =>
+      stationSheet(el)?.shadowRoot?.querySelector<HTMLElement>("[part='sheet']") ?? null;
+    const recording = recordFrames(panel);
+    await userEvent.click(
+      panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
+    );
+    await expect.poll(() => stationSheet(el)?.open).toBe(true);
+    const sheet = stationSheet(el)!;
+    await sheet.updateComplete;
+    const rows = panel()!.querySelector<HTMLElement>("[part='rows']")!;
     await expect.poll(() => rows.scrollHeight <= rows.clientHeight + 1).toBe(true);
     expect(sheet.querySelectorAll("wt-answer-row")).toHaveLength(4);
-    const box = panel.getBoundingClientRect();
+    await frames(3);
+    const box = panel()!.getBoundingClientRect();
     expect(box.top).toBeGreaterThanOrEqual(8);
     expect(box.bottom).toBeLessThanOrEqual(792);
+    expect(box.top).toBeCloseTo(menuTop, 0);
+    expectShownOnlyAt(recording.stop(), box);
   });
 
   it("lists the stations, the current one marked as making it now, under the step's heading", async () => {

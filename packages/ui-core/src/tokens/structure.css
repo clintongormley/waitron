@@ -57,6 +57,8 @@
   --wt-color-sheet-pill: light-dark(var(--wt-color-surface-sunken), var(--wt-color-surface-raised));
   --wt-row-actions-bottom-offset: 0px;
   --wt-row-actions-offset: 0px;
+  /* Stands out from the menu sheet ground in both themes. */
+  --wt-color-menu-sheet-handle: light-dark(var(--wt-color-surface-sunken), var(--wt-color-track));
   --wt-menu-sheet-handle-width: 40px;
   --wt-menu-sheet-handle-height: 5px;
   --wt-menu-sheet-heading-padding-top: 10px;

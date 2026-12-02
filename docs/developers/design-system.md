@@ -1184,12 +1184,24 @@ At up to 480 px it rises from the bottom. Above that width it draws a rounded 42
 keeps the scrim. The panel opens above a visible trigger if it fits there, else below it if it
 fits there. A panel that fits neither side but fits the window moves over its trigger to the
 window's margin on the side with more room, so it shows whole. Only a panel taller than the
-window opens on the side with more room, capped to it, and scrolls its rows. Rows added after
-the panel opens keep it on its side while they fit there; once they do not, and the panel fits
-the window, it is placed again by the same rule (`wt-step-sheet`'s anchored steps too). A hidden trigger opens
+window opens on the side with more room, capped to it, and scrolls its rows. The panel is not
+seen until the frame after it opens, when the rows its page adds on opening have drawn and it has
+been placed with them, so it never shows in one place and then jumps to another. Rows added after
+that keep it above or below its trigger while they fit there; over the trigger, it keeps its top
+edge while it fits the window from there. Once they do not fit, and the panel fits the window, it
+is placed again by the same rule (`wt-step-sheet`'s anchored steps too). A `wt-step-sheet` opened
+from a menu's panel, and the menu reopened from an open step (Back), keep the other panel's top
+edge (its bottom edge when that panel was above the trigger), or else its other edge, while the
+new one fits the window from there. A hidden trigger opens
 the panel centred in its available pane. A wide panel opened from the Floor bottom bar has
 rounded top corners and square bottom corners. The breakpoint and width read the shared
 `--wt-menu-sheet-panel-breakpoint` and `--wt-menu-sheet-panel-width` tokens.
+
+The grab handle is painted in `--wt-color-menu-sheet-handle`, which stands out from the
+sheet's ground in both themes. Focus that the sheet itself takes on opening draws no ring round
+the sheet; a row reached by keys draws its own. A Back button a page puts in the rows, such as a
+which-part step's, uses `menuSheetSlottedBackStyles`, so it starts where a `wt-step-sheet`'s own
+Back does.
 
 Wrap related rows in a direct child with `data-sheet-group`. It draws a rounded surface on
 `--wt-color-menu-sheet-ground`. Use dividers between rows. A `data-sheet-heading` before the group
