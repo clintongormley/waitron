@@ -67,6 +67,38 @@ it("keeps a served dish's option answers and note in its ⋮ sheet, read as staf
   expect(said()).toContain("Dish note");
 });
 
+it.each([
+  ["en", "Note: Dish note", "Note for the kitchen"],
+  ["es", "Nota: Dish note", "Nota para la cocina"],
+] as const)(
+  "labels the dish's note in its ⋮ sheet's facts with the short word (%s)",
+  async (locale, said, long) => {
+    setLocale(locale);
+    const { el } = await mount({
+      lines: [{ ...dish, servedAt: "2026-09-28T20:05:00Z" }],
+      currentOrders: current({
+        groups: [],
+        reminder: null,
+        ungrouped: [
+          {
+            ...recorded,
+            sentAt: "2026-09-28T20:00:00Z",
+            note: "Dish note",
+            servedAt: "2026-09-28T20:05:00Z",
+            servedQuantity: "2.000",
+          },
+        ],
+      }),
+    });
+    await openSentDish(el, "dish", "served");
+    const panel = await sentPanelFor(el);
+    const facts = sentFacts(panel);
+    const text = facts.textContent!.replace(/\s+/g, " ");
+    expect(text).toContain(said);
+    expect(text).not.toContain(long);
+  },
+);
+
 it("shows each extra's own note beside it and its recorded allergens among the ⋮ sheet's pills", async () => {
   setLocale("en");
   const { el } = await mount({
@@ -96,7 +128,7 @@ it("shows each extra's own note beside it and its recorded allergens among the �
   const panel = await sentPanelFor(el);
   const facts = sentFacts(panel);
   expect(facts.textContent!.replace(/\s+/g, " ")).toContain(
-    "Recorded olives ×2 (Note for the kitchen: Extra note)",
+    "Recorded olives ×2 (Note: Extra note)",
   );
   expect(
     [...facts.querySelectorAll("[data-sent-allergen]")].map((pill) => pill.textContent),
@@ -126,9 +158,7 @@ it("shows an extra's own option answers beside it, before its note, read as staf
   await openSentDish(el, "dish", "served");
   const panel = await sentPanelFor(el);
   const said = () => sentFacts(panel).textContent!.replace(/\s+/g, " ");
-  expect(said()).toContain(
-    "Recorded olives ×2 (Staff cut: Staff sliced · Note for the kitchen: Extra note)",
-  );
+  expect(said()).toContain("Recorded olives ×2 (Staff cut: Staff sliced · Note: Extra note)");
   expect(said()).not.toContain("Customer sliced");
   expect(said()).not.toContain("Kitchen sliced");
   el.lines = el.lines.map((line) => (line.id === extra.id ? { ...line, note: null } : line));

@@ -113,7 +113,7 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
           expect(getComputedStyle(cancel.querySelector("wt-icon")!).color).toBe(danger);
           if (kind === "held") {
             const label = facts.querySelector("strong")!;
-            expect(label.textContent).toBe(t("line.note.kitchen") + ":");
+            expect(label.textContent).toBe(t("table.sent_note") + ":");
             expect(getComputedStyle(label).fontWeight).toBe(
               token("font-weight: var(--wt-font-weight-medium)").weight,
             );

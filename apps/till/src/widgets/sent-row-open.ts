@@ -12,7 +12,7 @@ import {
 } from "@waitron/ui/src/components/wt-row-actions.js";
 import {
   menuSheetBackIconStyles,
-  menuSheetBackStyles,
+  menuSheetSlottedBackStyles,
 } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import { OPEN_INSET, OPEN_LEAD, openRowBox } from "./row-text.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -420,7 +420,7 @@ export const sentOpenStyles = css`
     --wt-menu-row-padding-start: 0;
   }
   .sent-part-back {
-    ${menuSheetBackStyles}
+    ${menuSheetSlottedBackStyles}
   }
   .sent-part-back > wt-icon {
     ${menuSheetBackIconStyles}

@@ -375,12 +375,13 @@ it("shows the note only in its field while the dish can be changed", async () =>
   const el = await openRow({ currentOrders: orders, lines: [line()] });
   const dialog = q(el, "[data-sent-line-dialog]")!;
   expect(dialog.textContent).not.toContain(`${t("line.note.kitchen")}: warm`);
+  expect(dialog.textContent).not.toContain(`${t("table.sent_note")}: warm`);
   cleanupWidgets();
   const readOnly = await openRow({
     currentOrders: orders,
     lines: [line({ changesAfterSending: "never" })],
   });
-  expect(facts(readOnly).textContent).toContain(`${t("line.note.kitchen")}: warm`);
+  expect(facts(readOnly).textContent).toContain(`${t("table.sent_note")}: warm`);
 });
 
 it("opens a fresh, unchanged window for another row", async () => {

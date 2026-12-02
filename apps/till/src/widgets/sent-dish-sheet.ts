@@ -80,7 +80,9 @@ const ORDER: readonly SentSheetAction[] = ["fire", "unserve", "change", "comp", 
 
 function facts(view: SentDishSheetView): TemplateResult {
   const { row, line } = view;
-  const caption = [view.group && sentByText(view.group), view.station].filter(Boolean).join(" · ");
+  const caption = [view.group && sentByText(view.group), view.station]
+    .filter(Boolean)
+    .join(" ·\u00a0");
   const picks: (string | TemplateResult)[] = [
     ...(line === undefined ? [] : optionAnswers(line.optionSnapshots, { reads: "staff" })),
     ...row.extras.map((extra) => {
@@ -93,7 +95,7 @@ function facts(view: SentDishSheetView): TemplateResult {
         ...optionAnswers(line?.optionSnapshots, { reads: "staff" }),
         ...(line?.note == null
           ? []
-          : [html`<strong>${t("line.note.kitchen")}:</strong> ${line.note}`]),
+          : [html`<strong>${t("table.sent_note")}:</strong> ${line.note}`]),
       ];
       return said.length === 0
         ? name
@@ -104,7 +106,7 @@ function facts(view: SentDishSheetView): TemplateResult {
   const note =
     row.note === null
       ? nothing
-      : html`${before}<strong>${t("line.note.kitchen")}:</strong> ${row.note}`;
+      : html`${before}<strong>${t("table.sent_note")}:</strong> ${row.note}`;
   const nutrition = row.nutrition;
   const allergens = row.extras.reduce(
     (merged, extra) => mergeAllergenMaps(merged, view.extraLine(extra)?.nutrition?.allergens ?? {}),
