@@ -39,7 +39,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-master-key-box` shows the saved master key when someone reveals it. See the key box below **Unpaired**.
 - `wt-qr-scanner` reads QR codes from a camera. Select **Show the framed camera** in **Ticket**.
 - `wt-form-actions` aligns the form's Save and Cancel controls. Select **Open form modal**.
-- `wt-form-error-summary` keeps the older summary available for the published UI package. In **Team actions**, choose **Add team member** and select **Save** with the name blank. Use inline errors and the shared bottom message for new forms. [Forms](design-system.md#forms)
+- `wt-form-error-summary` shows validation errors together in older forms. In **Team actions**, choose **Add team member** and select **Save** with the name blank. Use inline errors and the shared bottom message for new forms. [Forms](design-system.md#forms)
 
 ## Layout and navigation
 

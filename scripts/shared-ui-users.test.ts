@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import ts from "typescript";
 import { expect, test } from "vitest";
@@ -88,7 +88,15 @@ function scan(file: ts.SourceFile, tags: Set<string>, definitions: Set<string>):
 
 function insideType(node: ts.Node): boolean {
   for (let parent = node.parent; parent; parent = parent.parent) {
-    if (ts.isTypeNode(parent)) return true;
+    if (ts.isTypeNode(parent)) {
+      const clause = parent.parent;
+      return !(
+        ts.isExpressionWithTypeArguments(parent) &&
+        ts.isHeritageClause(clause) &&
+        clause.token === ts.SyntaxKind.ExtendsKeyword &&
+        ts.isClassLike(clause.parent)
+      );
+    }
     if (ts.isStatement(parent)) return false;
   }
   return false;
@@ -116,7 +124,8 @@ function usedHelpers(files: string[]): Set<string> {
         const module = HELPERS[name as keyof typeof HELPERS];
         const from = statement.moduleSpecifier.text;
         if (specifier.isTypeOnly || !module) continue;
-        if (from !== "@waitron/ui" && from !== `@waitron/ui/src/${module}.js`) continue;
+        const fromBarrel = from === "@waitron/ui" && name !== "popupPlacement";
+        if (!fromBarrel && from !== `@waitron/ui/src/${module}.js`) continue;
         const binding = checker.getSymbolAtLocation(specifier.name);
         if (binding) imports.set(binding, name);
       }
@@ -167,6 +176,23 @@ const used = usedHelpers(helperFiles);
 for (const [file, tags] of uses) {
   for (const tag of tags) if (definitions.get(tag) !== sharedPackage(file)) used.add(tag);
 }
+
+test("listed shared helpers still have a source export", () => {
+  const missing = Object.entries(HELPERS).flatMap(([name, module]) => {
+    const sourcePath = `${UI}/src/${module}.ts`;
+    const path = join(ROOT, sourcePath);
+    if (!existsSync(path)) return [`${name} in ${sourcePath}`];
+    const file = ts.createSourceFile(path, readFileSync(path, "utf8"), ts.ScriptTarget.Latest);
+    const exported = file.statements.some(
+      (statement) =>
+        (ts.isClassDeclaration(statement) || ts.isFunctionDeclaration(statement)) &&
+        statement.name?.text === name &&
+        statement.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword),
+    );
+    return exported ? [] : [`${name} in ${sourcePath}`];
+  });
+  expect(missing).toEqual([]);
+});
 
 test("shared UI pieces have product users", () => {
   const unused = [...definitions.keys()].filter((name) => !used.has(name));
