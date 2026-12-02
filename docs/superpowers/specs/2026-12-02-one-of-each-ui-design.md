@@ -753,3 +753,160 @@ Nothing picked shows the field's placeholder, as today.
   search box (shape: builder's call).
 - Each pull request shows each changed screen, empty and typed (or closed and open), light and dark,
   beside `option-search-A.png` or `option-pick-A.png`.
+
+## Round 8 — number, money, percentage and time-of-day entry (A1807)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-number-entry/`: `01-…` to `84-…` and `today-60…66`
+are fields as drawn that day (at rest, typed, and with a wrong value), described in `notes.md` there;
+`option-money-A/B/C.png`, `option-counts-A/B.png`, `option-time-A/B.png` and
+`option-keypad-A/B/C.png` are the options shown; the HTML is in `html/`.
+
+### What the pictures showed
+
+Money had four looks (the full-size price field, the compact one in table rows, the till's keypad
+entry, and a plain box with no € sign in the till's Pay dialog); percentages three (% after the
+number, no % at all with "(%)" in the label, and the till's plain discount box); whole numbers five
+(the dashboard's − number + box, the browser's number box with tiny arrows, a box showing "1.000",
+the till's button-only stepper, and a plain box for "People still to pay"). Times were the browser's
+time box everywhere they are typed. The till's one keypad piece (`till-numeric-pad`) was used in two
+key orders. No number field anywhere showed a message on leaving it with a wrong value; checks
+waited for Save or Continue.
+
+### The owner's decisions
+
+- **Money always shows two decimals once you leave the field (3.5 reads 3.50). In a form the amount
+  sits on the left after €, under its label; in a table column (extras, variants, set-menu
+  surcharges) it sits on the right, so amounts line up as in the read-only tables**
+  (`option-money-B.png`'s product form with `option-money-C.png`'s extras column). Rejected: as
+  typed (today); always on the left; always on the right.
+- **Every count on the dashboard is the − number + box, and the number can still be typed**
+  (`option-counts-A.png`). Rejected: a plain box with no buttons.
+- **A time of day is the browser's own time box inside the usual field**: --:-- when empty, a
+  clock button, the phone's own time wheel (`option-time-A.png`). Rejected: a Waitron box that
+  reads "930" as 09:30.
+- **Every amount typed on the till uses the till's on-screen keypad under the value** — Pay
+  (cash handed over, an amount, a tip), discounts and refunds included; the tablet's own keyboard
+  never opens for a number (`option-keypad-A.png`). Rejected: the keypad only where it is today.
+- **The keypad has 1 2 3 on its top row, everywhere** (`option-keypad-C.png`, left). Rejected:
+  7 8 9 on top, which the Deli weight and a typed price use today.
+
+### Where the owner's answers are recorded
+
+The owner answered in the Claude Code session `8028fd33-2eb4-479e-b7a3-d475f0a9df04` (VS Code) on
+2026-12-02, through the question picker. The pictures named in each question were opened in the same
+turn as it.
+
+- Question, first asking: "1 of 4 — How should a typed amount of money read once you move on from
+  the field? Today it stays exactly as typed, so the extras list shows €2.5 right under €1.50. (A, B
+  and C are the three pictures just above.)" with "B: two decimals (Recommended)", "C: two decimals,
+  on the right", "A: as today". The owner replied in "Other": **"why do you recommend b over c?"** I
+  answered that B suits forms, C suits columns, and that the read-only tables already put amounts on
+  the right, and offered D. Question, second asking: "1 of 4 — How should a typed amount of money
+  read once you move on from the field? All options except A tidy 3.5 to 3.50. D = B's product form
+  (amount on the left) plus C's extras column (amounts on the right, as read-only tables already
+  show them)." Answer: **"D: left in forms, right in columns (Recommended)"**
+- Question: "2 of 4 — How should a count (seats, dishes in a set menu, backups kept) look on the
+  dashboard? (A and B are the two pictures just above.) Most counts are small numbers people nudge
+  by one or two, often on a tablet." Answer: **"A: − number + box (Recommended)"**
+- Question: "3 of 4 — How should a time of day (shift From/To, a booking's time, when the backup
+  runs) be typed on the dashboard? (A and B are the two pictures just above.)" Answer: **"A: the
+  browser's time box (Recommended)"**. Before it I told the owner that headless Chromium showed
+  21:30 under en-GB, en-US and es-ES, and that Safari on an iPad was not tried.
+- Question: "4 of 5 — On the till, when someone types an amount (cash handed over, an amount to pay,
+  a tip, a discount, a refund), what should they type it on? Today the table Pay, discount and
+  refund boxes open the tablet's own keyboard, while cash at the counter, weights, the float and the
+  drawer count use the till's big on-screen keypad. (A and B are the two pictures just above.)"
+  Answer: **"A: till keypad everywhere (Recommended)"**
+- Question: "5 of 5 — Which order should the till's one keypad use, everywhere (PIN, cash, weight,
+  discount, float, drawer)? (Both orders are in the picture just above, on the Deli weight.)"
+  Answer: **"1 2 3 on top (Recommended)"**
+- The calls below were listed in the messages before question 1 (dashboard), after question 3
+  (durations and the port) and before question 4 (till), as my calls the owner could change; the
+  owner answered without changing them.
+
+### Calls stated to the owner and left unchanged (mine)
+
+- Every percentage shows "%" after the number, as money shows € before it; "(%)" leaves labels
+  ("Estimated margin (%)" becomes "Estimated margin").
+- One money field for every amount and one percentage field for every percentage; the browser's
+  tiny up/down arrows go from every number box.
+- A number field holding a value it cannot use (letters, a negative price, three decimals on money,
+  over a limit) gets the Forms contract's inline error when it is left, and the save stays disabled
+  until it is fixed (design-system.md → Forms). Today none does.
+- Phones are asked for the decimal keyboard for money, percentages and weights, and the digits
+  keyboard for counts.
+- A portion reads 0.5 or 1, never 0.500 or 1.000.
+- Durations are counts: a prep station's "Late after" minutes and the attendance close-grace days
+  take the − number + box with the unit after the number ("15 min").
+- A printer's network port stays a plain box asking for digits only: it names something, nobody
+  nudges it.
+- On the till, the value above the keypad is the usual field look with the amount on the right,
+  as a calculator writes it, € before it and % or kg after it.
+- On the till, counts (a dish's quantity, "People still to pay") use the till's − number + buttons
+  (`wt-stepper`), not the keypad; seating guests keeps its quick number tiles, with the keypad for
+  more. The PIN keeps hiding its digits as dots.
+- Not changed by this round: opening hours, which are painted on the Calendar's quarter-hour grid
+  and added from a list of quarter-hour times; dates (round 11's from/to date filters).
+
+### How it looks
+
+The money field (`wt-price-input`) as drawn today: the 56px filled field with `wt-input`'s ground
+and bottom line, label above, € in `--wt-color-text-muted` before the amount.
+On leaving the field a number it can read is rewritten with two decimals in the venue's decimal
+separator; what was typed is kept while the field has focus. In a table row (the compact 44px field
+without a label, with the coloured line down its start edge) the amount and € sit at the inline
+end, before any unit ("ea", "srv"), and the unit stays at the end. A percentage is the same field
+with a fixed "%" unit after the number and no €.
+
+The count field is `wt-number-stepper` as drawn today: − and + as `--wt-color-primary` icons at
+the two ends of the filled field, the number centred and typable, 56px with a label or 44px without
+one in table rows; a unit, when it has one, follows the number in `--wt-color-text-muted`.
+
+The time field is `wt-input` `type="time"`: the browser's own hours:minutes box and clock button
+inside the filled field, 24-hour as the browser draws it for the venue's language.
+
+The till's number entry: the field (label, value at the inline end, € before or % / kg after)
+directly above `till-numeric-pad`, keys 1 2 3 / 4 5 6 / 7 8 9 / decimal mark, 0, ⌫ (the decimal key shows the language's
+decimal mark, as today; the pad's whole-number mode, `mode="pin"`, used today by the PIN and
+seating guests, has Clear in that place), large white keys with the `--wt-color-border` outline as the pad draws them
+today; the dialog's buttons below the pad. The PIN pad keeps its dots.
+
+### Building it (builder's call, within the above)
+
+- Money and percentages. `packages/ui/src/components/wt-price-input.ts` gains the two-decimal
+  rewrite on leaving and an end-aligned look for table rows (an attribute or a part; builder's
+  call), and an inline error for a value it cannot read. Users today: `apps/dashboard/src/widgets/`
+  `extra-list-form.ts`, `form-fields.ts`, `menu-structure-price-cell.ts`, `product-editor.ts`,
+  `purchase-form.ts`, `set-menu-dish-choices.ts`, `set-menu-dishes.ts`;
+  `packages/adjustments/src/dashboard/reasons-screen.ts`; the till's `till-drawer-close.ts`,
+  `adjustment-dialog.ts`, `changed-dish-dialog.ts`, `custom-item-dialog.ts`, `find-bill-dialog.ts`,
+  `give-back-form.ts`, `tender-pay.ts`. Plain boxes holding money or a percentage move onto it:
+  `packages/venue-service/src/dashboard/department-settings.ts` (estimated margin),
+  `apps/till/src/widgets/adjustment-dialog.ts` (percentage off), `bill-pay-dialog.ts` (cash handed
+  over, an amount, a tip). Starting list, not complete: grep for `inputmode="decimal"` and for
+  money or percent words in `wt-input` labels.
+- Counts. Every `wt-input type="number"` that holds a count becomes `wt-number-stepper`:
+  `apps/dashboard/src/widgets/set-menu-lines-form.ts`, `packages/bookings/src/dashboard/booking-form.ts`
+  (party size), `packages/venue-service/src/dashboard/station-editor-timings.ts`,
+  `apps/dashboard/src/screens/attendance-corrections-screen.ts`. `printers-screen.ts`'s port stays a
+  plain `wt-input` with `inputmode="numeric"`, without `type="number"`. The extras portion field
+  (`extra-list-form.ts`) drops trailing zeros. `wt-number-stepper` gains a unit after the number if
+  it has none.
+- Times. The `type="time"` users stay on `wt-input` (`backup-screen.ts`,
+  `attendance-proposal-dialog.ts`, `menu-publications.ts`, the till's
+  `attendance-correction-dialog.ts`, `booking-form.ts`, `staffing/src/dashboard/shift-edit-dialog.ts`);
+  check each draws inside the usual filled field.
+- The till. `apps/till/src/widgets/numeric-pad.ts` puts 1 2 3 on top for every mode (its
+  `ascending` option goes); its users (`tender-pay.ts`, `custom-item-dialog.ts`, `cash-pay.ts`,
+  `seat-dialog.ts`, `supervisor-override-dialog.ts`, `till-lock-screen.ts`, `till-drawer-close.ts`,
+  `till-drawer-cash.ts`, `till-waiter-float.ts`) follow. The till's amount fields that open the
+  tablet's keyboard today gain the pad and stop opening the keyboard: `bill-pay-dialog.ts`,
+  `adjustment-dialog.ts`, `give-back-form.ts`, `find-bill-dialog.ts`, `changed-dish-dialog.ts`
+  (builder lists any further one, and says if a screen has no room for the pad and what it did).
+  "People still to pay" (`split-equally.ts`) becomes `wt-stepper`.
+- `docs/developers/design-system.md` gains the money, percentage, count and time fields and the
+  till's number entry; A1795's measure-3 guard for this round refuses `type="number"` outside the
+  shared fields and `ascending` on the pad (shape: builder's call).
+- Each pull request shows each changed field at rest, typed and with a wrong value, light and dark,
+  beside the matching `option-*.png`.
