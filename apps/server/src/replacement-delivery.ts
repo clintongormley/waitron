@@ -48,9 +48,7 @@ export async function sendFiledReplacement(
     recordUnsentInvoiceDelivery(tx, saleId, {
       requestKey,
       personId,
-      ...(outcome === "invoice_delivery.email_unavailable"
-        ? { failureCode: "transport_failed" as const }
-        : { failureCode: null }),
+      failureCode: outcome === "invoice_delivery.email_unavailable" ? "transport_failed" : null,
       // A receipt attempt names no destination, so it stands for a way never read.
       ...(recipient === null
         ? { medium: "receipt" as const }
