@@ -6,7 +6,13 @@ export interface ReplacementDelivery {
    * in a savepoint: a throw undoes only what it wrote. */
   sendReplacement(
     tx: Transaction,
-    input: { saleId: string; replacedSaleId: string; personId: string },
+    input: {
+      saleId: string;
+      /** The sale of the invoice `saleId` replaces: the caller passes the one `recordReplacement`
+       * was given as `correctsSaleId`. */
+      replacedSaleId: string;
+      personId: string;
+    },
   ): Promise<void>;
   /** How the replacement was sent, read from the host's own record of it. */
   replacementSent(tx: Transaction, saleId: string): Promise<"email" | null>;
