@@ -848,6 +848,10 @@ export const ALERT_WORDS: Readonly<
         en: "saving the box's locked keys with its data",
         es: "el guardado de las claves cifradas del servidor con sus datos",
       },
+      "spare.disk_slot": {
+        en: "updating the spare box's disk recovery key",
+        es: "la actualización de la clave de recuperación del disco del servidor de reserva",
+      },
       stream: { en: "the bucket copy", es: "la copia en el bucket" },
       "cloud.connection": {
         en: "the connection to Waitron Cloud",
