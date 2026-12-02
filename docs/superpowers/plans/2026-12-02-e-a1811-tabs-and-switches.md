@@ -14,6 +14,7 @@ The owner’s final pill answer is “change the pick several to black” (`f536
   Remove the regular-weight override in the Print editor's `menu-online-save.ts`.
 - Move the simulator in `tender-pay.ts` and the provider picker in `outside-card.ts` onto the bar.
   Keep the simulator result and draft flags, and `outsideCardValues` for the provider default.
+  The branch review dropped the repeat notification because the draft already holds the chosen outcome.
   Use `wt-top-bar` in `till-schedule-screen.ts` and pass `wt-back` through the existing leave check.
 - Check the shared colours, paper option weights, card details, draft tracking, and the schedule’s
   centred title, Back and leave question. Estimated 210 product lines and 240 test lines changed.

@@ -339,7 +339,9 @@ it("outside-card details alone protect the draft and normalized reverts are clea
   expect(unload()).toBe(true);
   await fill(form, "externalMachine", "   ");
   expect(unload()).toBe(false);
-  const providers = page.getByRole("radiogroup", { name: t("tender.outside_source") });
+  const providers = page
+    .elementLocator(form)
+    .getByRole("radiogroup", { name: t("tender.outside_source") });
   await providers.getByRole("radio", { name: t("tender.outside_other") }).click();
   await form.updateComplete;
   expect(unload()).toBe(true);

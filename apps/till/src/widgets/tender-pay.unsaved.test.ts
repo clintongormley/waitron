@@ -406,8 +406,6 @@ it("protects a changed simulator result until it is set back to Approve", async 
   expect(unload()).toBe(false);
   await decline.click();
   expect(unload()).toBe(true);
-  await decline.click();
-  expect(unload()).toBe(true);
   await approve.click();
   expect(unload()).toBe(false);
 });
@@ -421,7 +419,9 @@ it("tracks the separate machine and source as a draft, ignoring blank machine te
   expect(unload()).toBe(true);
   await fill(form, 'wt-input[name="externalMachine"]', "   ");
   expect(unload()).toBe(false);
-  const providers = page.getByRole("radiogroup", { name: t("tender.outside_source") });
+  const providers = page
+    .elementLocator(form)
+    .getByRole("radiogroup", { name: t("tender.outside_source") });
   await providers.getByRole("radio", { name: t("tender.outside_other") }).click();
   expect(unload()).toBe(true);
   await providers.getByRole("radio", { name: t("tender.outside_sumup") }).click();
