@@ -275,8 +275,10 @@ box…" notice appears over the shapes as the till draws it today: light blue
 (`--wt-color-surface-lifted`) ground, grey text, the spinner at its start, `role="status"`.
 
 **Couldn't load** (`option-F.png`, A): a box where the content would be, full width of the content
-column: a pale red ground and a 1px pale red line (the tokens `wt-notice`'s alert look uses on Floor
-plans today), `--wt-radius-lg` corners, `--wt-space-3` × `--wt-space-4` padding. At its start the
+column: a `--wt-color-notice-danger-tint` ground and a 1px `--wt-color-danger-pulse-dim` line,
+`--wt-radius-lg` corners, `--wt-space-3` × `--wt-space-4` padding, as Floor plans' `.read-notice`
+draws it today (`packages/venue-service/src/dashboard/floor-plans-screen.ts`; the till's failure
+notice uses `--wt-color-tab-danger-tint`, which one survives is the builder's call). At its start the
 warning-triangle icon in `--wt-color-danger`; then the message in `--wt-color-text` body size; at its
 end a secondary **Try again** button. `role="alert"`. On the till the same box floats over the
 loading area as the first-read notice does today, with the till's own icon for a box it cannot reach.
