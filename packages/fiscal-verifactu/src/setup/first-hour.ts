@@ -136,7 +136,7 @@ export const firstHourCa: Record<keyof typeof shippedFirstHourStrings.en, string
     "La configuració continuarà automàticament quan el servidor ajusti el rellotge per internet, o al mòbil si continues des d’allà.",
   next: "Paquet de recuperació",
   packLead:
-    "Descarrega, imprimeix o copia la clau mestra i guarda-la en un lloc segur, lluny d’aquest servidor.",
+    "Descarrega, imprimeix o copia la clau mestra i guarda‑la en un lloc segur, lluny d’aquest servidor.",
   packWarning: "La clau mestra només es mostra aquesta vegada.",
   showKey: "Mostra la clau mestra",
   masterKey: "Clau mestra",
@@ -160,7 +160,7 @@ export const firstHourValencia = {
   secondClockEnds:
     "La configuració continuarà automàticament quan el servidor ajuste el rellotge per internet, o al mòbil si continues des d’allí.",
   packLead:
-    "Descarrega, imprimix o copia la clau mestra i guarda-la en un lloc segur, lluny d’este servidor.",
+    "Descarrega, imprimix o copia la clau mestra i guarda‑la en un lloc segur, lluny d’este servidor.",
   packWarning: "La clau mestra només es mostra esta vegada.",
   print: "Imprimix",
   copyFailed: "No s’ha pogut copiar la clau. Tria Descarrega o Imprimix.",

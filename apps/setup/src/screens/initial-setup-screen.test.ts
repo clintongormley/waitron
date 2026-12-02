@@ -199,35 +199,42 @@ it("retires the review action when a confirmed module draft changes", async () =
   expect(el.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(true);
 });
 
-it("keeps an empty proof local, marks its field and lets cancellation retire the pending action", async () => {
-  let actions: import("@waitron/module/src/setup-contract.js").InitialSetupActions | undefined;
-  const { el, requests } = await mount();
-  el.offerings = [{ module: "example-module", version: "1" }];
-  el.contributions = [
-    {
-      module: "example-module",
-      create(context) {
-        actions = context.api;
-        return document.createElement("test-example-initial-setup");
+it.each([
+  ["en-GB", "Enter your password."],
+  ["ca-ES-valencia", "Introduïx la contrasenya."],
+])(
+  "keeps an empty proof local in %s, marks its field and lets cancellation retire the pending action",
+  async (locale, words) => {
+    let actions: import("@waitron/module/src/setup-contract.js").InitialSetupActions | undefined;
+    const { el, requests } = await mount();
+    el.locale = locale;
+    el.offerings = [{ module: "example-module", version: "1" }];
+    el.contributions = [
+      {
+        module: "example-module",
+        create(context) {
+          actions = context.api;
+          return document.createElement("test-example-initial-setup");
+        },
       },
-    },
-  ];
-  await el.updateComplete;
-  const pending = actions!.confirm({ current: "statement" });
-  const rejected = expect(pending).rejects.toMatchObject({ code: "setup.attempt_conflict" });
-  await el.updateComplete;
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=reconfirm]")!);
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=owner-password]")!.hasAttribute("invalid")).toBe(
-    true,
-  );
-  expect(requests).toHaveLength(1);
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('wt-button[slot="cancel"]')!);
-  await rejected;
-  await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-test=owner-password]")).toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(true);
-});
+    ];
+    await el.updateComplete;
+    const pending = actions!.confirm({ current: "statement" });
+    const rejected = expect(pending).rejects.toMatchObject({ code: "setup.attempt_conflict" });
+    await el.updateComplete;
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=reconfirm]")!);
+    await el.updateComplete;
+    const password = el.shadowRoot!.querySelector("[data-test=owner-password]")!;
+    expect(password.hasAttribute("invalid")).toBe(true);
+    expect(password.getAttribute("error")).toBe(words);
+    expect(requests).toHaveLength(1);
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('wt-button[slot="cancel"]')!);
+    await rejected;
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-test=owner-password]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=next]")!.hasAttribute("disabled")).toBe(true);
+  },
+);
 it("shows reconnect after a refused public write and never marks the module ready", async () => {
   let actions: import("@waitron/module/src/setup-contract.js").InitialSetupActions | undefined;
   const { el } = await mount(() =>
