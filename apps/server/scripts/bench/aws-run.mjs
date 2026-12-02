@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Rents one Amazon machine, builds and measures a bench venue there inside node:26-slim, copies
-// the result files back and deletes the machine. Guide: docs/developers/testing-guide.md, "Where".
+// the result files back and deletes the machine. Guide: docs/developers/testing-guide.md,
+// "Running it on Amazon".
 import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -23,8 +24,9 @@ const USAGE = `Usage: node apps/server/scripts/bench/aws-run.mjs --profile <aws 
     --days <n> --bills-per-day <n> --seed <n> --max-hours <hours> --results <dir> [--measures <n>]
   Rents one ${INSTANCE_TYPE} in ${REGION}, runs \`pnpm bench build\` then \`pnpm bench measure\` (--measures
   times, default 1; with 2 or more it also compares the first two), copies the results into
-  <dir>/<date>-<short commit>-<days>d/ and deletes the machine. The machine switches itself off,
-  and so deletes itself, after --max-hours whatever happens to this command.`;
+  a new folder <dir>/<UTC start>-<first 10 characters of the commit>-<days>d/ and deletes the
+  machine. The machine switches itself off, and so deletes itself, after --max-hours (0.25 to 24)
+  whatever happens to this command.`;
 
 function parse(argv) {
   if (argv.includes("--help")) {
@@ -34,22 +36,23 @@ function parse(argv) {
   const names = "--profile --commit --days --bills-per-day --seed --max-hours --results --measures";
   const found = new Map();
   for (let i = 0; i < argv.length; i += 2) {
-    if (!names.split(" ").includes(argv[i]) || argv[i + 1] === undefined || found.has(argv[i]))
-      refuse(`unexpected argument: ${argv[i]}`);
+    if (!names.split(" ").includes(argv[i]) || !argv[i + 1] || found.has(argv[i]))
+      refuse(`unexpected, repeated or empty argument: ${argv[i]}`);
     found.set(argv[i], argv[i + 1]);
   }
   for (const name of names.split(" ").slice(0, -1))
     if (!found.has(name)) refuse(`${name} is required`);
   const whole = (name) => {
     const value = found.get(name);
-    if (!/^[1-9]\d*$/.test(value)) refuse(`${name} must be a whole number above 0: ${value}`);
+    if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)))
+      refuse(`${name} must be a whole number above 0: ${value}`);
     return Number(value);
   };
   const commit = found.get("--commit");
   if (!/^[0-9a-f]{40}$/.test(commit)) refuse(`--commit must be a full 40-character sha: ${commit}`);
   const maxHours = Number(found.get("--max-hours"));
-  if (!(maxHours > 0 && maxHours <= 24))
-    refuse(`--max-hours must be above 0 and at most 24: ${found.get("--max-hours")}`);
+  if (!(maxHours >= 0.25 && maxHours <= 24))
+    refuse(`--max-hours must be at least 0.25 and at most 24: ${found.get("--max-hours")}`);
   return {
     profile: found.get("--profile"),
     commit,
@@ -71,13 +74,10 @@ const options = parse(process.argv.slice(2));
 const runId = `${new Date().toISOString().replace(/[-:]/g, "").slice(0, 15)}-${options.commit.slice(0, 10)}`;
 const scratch = mkdtempSync("/tmp/wb.");
 const key = join(scratch, "key");
-const resultDir = join(
-  options.results,
-  `${new Date().toISOString().slice(0, 10)}-${options.commit.slice(0, 10)}-${options.days}d`,
-);
+const resultDir = join(options.results, `${runId}-${options.days}d`);
 const record = { runId, commit: options.commit, region: REGION, instanceType: INSTANCE_TYPE };
 Object.assign(record, { imageId: IMAGE_ID, start: new Date().toISOString() });
-const state = { launching: false, resultDir: false };
+const state = {};
 
 /** `words` is split on spaces; `values` are passed whole. */
 async function aws(words, ...values) {
@@ -123,7 +123,8 @@ async function ssh(command, input) {
 }
 
 async function callerAddress() {
-  const answer = await globalThis.fetch("https://checkip.amazonaws.com");
+  const signal = globalThis.AbortSignal.timeout(10000);
+  const answer = await globalThis.fetch("https://checkip.amazonaws.com", { signal });
   const text = (await answer.text()).trim();
   if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(text))
     throw new Error(`checkip.amazonaws.com answered: ${text}`);
@@ -133,46 +134,43 @@ async function callerAddress() {
 const port22 = (cidr) =>
   JSON.stringify([{ IpProtocol: "tcp", FromPort: 22, ToPort: 22, IpRanges: [{ CidrIp: cidr }] }]);
 
+const ingress = (verb, rules) =>
+  aws(`ec2 ${verb}-security-group-ingress --group-id`, state.groupId, "--ip-permissions", rules);
+
 async function openPort() {
+  if (cleaning) throw new Error("stopping: SSH stays closed");
   const cidr = await callerAddress();
   if (cidr === state.cidr) return;
   await revokePort();
-  await aws(
-    "ec2 authorize-security-group-ingress --group-id",
-    state.groupId,
-    "--ip-permissions",
-    port22(cidr),
-  );
+  await ingress("authorize", port22(cidr));
   state.cidr = cidr;
 }
 
 async function revokePort() {
   if (state.cidr === undefined) return;
-  await aws(
-    "ec2 revoke-security-group-ingress --group-id",
-    state.groupId,
-    "--ip-permissions",
-    port22(state.cidr),
-  );
+  await ingress("revoke", port22(state.cidr));
   state.cidr = undefined;
 }
 
 const tags = (type) =>
   `ResourceType=${type},Tags=[{Key=${TAG},Value=${runId}},{Key=Name,Value=${GROUP_NAME}}]`;
 
-async function refuseSecondRunAndTidy() {
+/** Any bench machine but this run's own, in any state but terminated, stops this run. */
+async function refuseOtherMachines(why) {
   const live = await aws(
     `ec2 describe-instances --filters Name=tag-key,Values=${TAG}`,
     "Name=instance-state-name,Values=pending,running,shutting-down,stopping,stopped",
   );
-  const instances = live.Reservations.flatMap((reservation) => reservation.Instances);
-  if (instances.length > 0) {
-    for (const instance of instances)
-      console.error(`bench machine already exists: ${instance.InstanceId} ${instance.State.Name}`);
-    throw Object.assign(new Error("another bench run is under way; refusing a second"), {
-      exitCode: 1,
-    });
-  }
+  const others = live.Reservations.flatMap((reservation) => reservation.Instances).filter(
+    (instance) => instance.InstanceId !== state.instanceId,
+  );
+  for (const other of others)
+    console.error(`bench machine already exists: ${other.InstanceId} ${other.State.Name}`);
+  if (others.length > 0) throw new Error(why);
+}
+
+async function refuseSecondRunAndTidy() {
+  await refuseOtherMachines("another bench run is under way; refusing a second");
   const keys = await aws(`ec2 describe-key-pairs --filters Name=tag-key,Values=${TAG}`);
   for (const pair of keys.KeyPairs) await aws("ec2 delete-key-pair --key-pair-id", pair.KeyPairId);
   const vpcs = await aws("ec2 describe-vpcs --filters Name=is-default,Values=true");
@@ -189,12 +187,7 @@ async function refuseSecondRunAndTidy() {
     const group = groups.SecurityGroups[0];
     state.groupId = group.GroupId;
     if (group.IpPermissions.length > 0)
-      await aws(
-        "ec2 revoke-security-group-ingress --group-id",
-        group.GroupId,
-        "--ip-permissions",
-        JSON.stringify(group.IpPermissions),
-      );
+      await ingress("revoke", JSON.stringify(group.IpPermissions));
   } else {
     const made = await aws(
       `ec2 create-security-group --group-name ${GROUP_NAME} --vpc-id`,
@@ -207,6 +200,11 @@ async function refuseSecondRunAndTidy() {
     state.groupId = made.GroupId;
   }
 }
+
+// Amazon refusals that mean no machine started. Any other failure, throttling and cut-off calls
+// included, may follow a CLI retry of an attempt that did launch one, so cleanup looks for it.
+const NOTHING_LAUNCHED =
+  /An error occurred \((UnauthorizedOperation|MissingParameter|InsufficientInstanceCapacity|VcpuLimitExceeded|InstanceLimitExceeded|(InvalidParameter|InvalidAMIID|InvalidKeyPair|InvalidGroup|Unsupported)[\w.]*)\) when calling the RunInstances operation/;
 
 async function rent() {
   state.keyName = `waitron-bench-${runId}`;
@@ -221,9 +219,10 @@ async function rent() {
     .Images[0];
   if (image === undefined)
     throw new Error(`image ${IMAGE_ID} from owner ${IMAGE_OWNER} is not readable in ${REGION}`);
-  const minutes = Math.max(1, Math.round(options.maxHours * 60));
+  const minutes = Math.round(options.maxHours * 60);
   writeFileSync(join(scratch, "user-data"), `#!/bin/sh\nshutdown -h +${minutes}\n`);
-  state.launching = true;
+  if (cleaning) throw new Error("stopping: no machine launched");
+  state.launching = state.inFlight = true;
   const launched = await aws(
     `ec2 run-instances --image-id ${IMAGE_ID} --instance-type ${INSTANCE_TYPE} --count 1`,
     ...["--key-name", state.keyName, "--security-group-ids", state.groupId],
@@ -239,37 +238,49 @@ async function rent() {
     tags("volume"),
     "--user-data",
     `file://${join(scratch, "user-data")}`,
-  );
+  )
+    .catch((error) => {
+      if (NOTHING_LAUNCHED.test(error.message)) state.launching = false;
+      throw error;
+    })
+    .finally(() => (state.inFlight = false));
   state.instanceId = launched.Instances[0].InstanceId;
   record.instanceId = state.instanceId;
-  record.deadline = new Date(Date.now() + minutes * 60 * 1000).toISOString();
-  console.log(
-    `rented ${state.instanceId}; it switches itself off at ${record.deadline}; waiting for its status checks`,
-  );
+  console.log(`rented ${state.instanceId}; waiting for its status checks`);
   await aws("ec2 wait instance-status-ok --instance-ids", state.instanceId);
+  // After the wait, so that a machine another run launched at the same moment is listed by now.
+  await refuseOtherMachines("another bench run started at the same moment; this one gives way");
   const described = await aws("ec2 describe-instances --instance-ids", state.instanceId);
   state.address = described.Reservations[0].Instances[0].PublicIpAddress;
   if (!state.address) throw new Error(`${state.instanceId} has no public address`);
   const scheduled = await ssh("cat /run/systemd/shutdown/scheduled 2>/dev/null || echo MISSING");
-  if (!scheduled.includes("USEC="))
+  // systemd's shutdown -h writes MODE=poweroff and USEC=<microseconds since 1970> here.
+  const usec = /^USEC=(\d+)$/m.exec(scheduled)?.[1];
+  if (usec === undefined || !/^MODE=poweroff$/m.test(scheduled))
     throw new Error(
-      `${state.instanceId} has no shutdown scheduled, so it would not delete itself: ${scheduled.trim()}`,
+      `${state.instanceId} has no power-off scheduled, so it would not delete itself: ${scheduled.trim()}`,
     );
-  console.log(`connected to ${state.address}; shutdown scheduled`);
+  record.deadline = new Date(Number(usec) / 1000).toISOString();
+  console.log(`connected to ${state.address}; it switches itself off at ${record.deadline}`);
 }
+
+const RETRY = 'retry() { for try in 1 2 3; do "$@" && return; sleep 20; done; return 1; }';
 
 function hostScript() {
   const venue = `/bench/${options.commit}`;
   const inner = [
     "set -euo pipefail",
     "export DEBIAN_FRONTEND=noninteractive",
-    "apt-get update -qq && apt-get install -y -qq git >/dev/null",
+    RETRY,
+    "retry timeout 600 apt-get update -qq",
+    "retry timeout 900 apt-get install -y -qq git >/dev/null",
     "git config --global --add safe.directory /src",
     'npm install -g --silent pnpm@$(node -p \'require("/src/package.json").packageManager.split("@")[1]\')',
     "cd /src",
     "if ! pnpm install --frozen-lockfile; then",
     "  echo 'bench: pnpm install failed without a compiler; installing python3, make and g++ and trying again'",
-    "  apt-get install -y -qq python3 make g++ >/dev/null && pnpm install --frozen-lockfile",
+    "  retry timeout 900 apt-get install -y -qq python3 make g++ >/dev/null",
+    "  pnpm install --frozen-lockfile",
     "fi",
     "cd apps/server",
     `pnpm bench build --out ${venue} --days ${options.days} --bills-per-day ${options.billsPerDay} --seed ${options.seed} 2>&1 | tee /bench/out/build.log`,
@@ -285,8 +296,9 @@ function hostScript() {
     "mkdir -p /bench/out",
     "trap 'echo $? > /bench/out/exit-code' EXIT",
     "exec > /bench/out/setup.log 2>&1",
-    "for try in 1 2 3; do timeout 600 apt-get update -qq && timeout 900 apt-get install -y -qq docker.io git && break; sleep 20; done",
-    "command -v docker",
+    RETRY,
+    "retry timeout 600 apt-get update -qq",
+    "retry timeout 900 apt-get install -y -qq docker.io git",
     `git init -q /src && git -C /src fetch -q --depth 1 ${REPOSITORY} ${options.commit} && git -C /src checkout -q FETCH_HEAD`,
     "docker pull -q node:26-slim",
     "docker image inspect --format '{{index .RepoDigests 0}}' node:26-slim > /bench/out/image-digest",
@@ -327,28 +339,53 @@ async function copyBack() {
   console.log(`copied the results into ${resultDir}`);
 }
 
+/** Deletes every machine this run may have started. A launch that may have started one unseen is
+ * looked for by tag until two minutes after the call ended; a failed look still deletes a known id. */
+async function deleteMachines() {
+  if (!state.launching) return;
+  let ids;
+  for (let until = Date.now() + 120000; ; await sleep(10000)) {
+    if (state.inFlight) until = Date.now() + 120000;
+    let tagged = [];
+    try {
+      const mine = await aws(`ec2 describe-instances --filters Name=tag:${TAG},Values=${runId}`);
+      tagged = mine.Reservations.flatMap((each) => each.Instances.map((i) => i.InstanceId));
+    } catch (error) {
+      if (!state.instanceId && Date.now() >= until) throw error;
+      console.error(`cleanup: ${error.message}`);
+    }
+    ids = [...new Set([state.instanceId, ...tagged])].filter(Boolean);
+    if (ids.length > 0 || Date.now() >= until) break;
+    console.error("cleanup: no machine found yet; looking again, in case the launch is under way");
+  }
+  if (ids.length === 0) return;
+  state.deleting = ids;
+  await aws("ec2 terminate-instances --instance-ids", ...ids);
+  await aws("ec2 wait instance-terminated --instance-ids", ...ids);
+  record.terminated = await aws("ec2 describe-instances --instance-ids", ...ids);
+  console.log(`deleted ${ids.join(", ")}`);
+}
+
 let cleaning;
+/** Resolves false when this run's machine may still be running. */
 function cleanUp() {
   cleaning ??= (async () => {
     const step = async (name, work) => {
       try {
         await work();
+        return true;
       } catch (error) {
         console.error(`cleanup: ${name}: ${error.message}`);
+        return false;
       }
     };
     const closeSsh = ["ssh", [...sshOptions(), "-O", "exit", `admin@${state.address}`]];
     if (state.address) await run(...closeSsh).catch(() => {});
-    await step("terminate", async () => {
-      if (!state.launching) return;
-      const mine = await aws(`ec2 describe-instances --filters Name=tag:${TAG},Values=${runId}`);
-      const ids = mine.Reservations.flatMap((each) => each.Instances.map((i) => i.InstanceId));
-      if (ids.length === 0) return;
-      await aws("ec2 terminate-instances --instance-ids", ...ids);
-      await aws("ec2 wait instance-terminated --instance-ids", ...ids);
-      record.terminated = await aws("ec2 describe-instances --instance-ids", ...ids);
-      console.log(`deleted ${ids.join(", ")}`);
-    });
+    const deleted = await step("delete the machine", deleteMachines);
+    if (!deleted)
+      console.error(
+        `NOT DELETED: ${state.deleting ?? state.instanceId ?? `a machine tagged ${TAG}=${runId}`} may still be running and costing money; it should switch itself off at ${record.deadline ?? "its --max-hours limit, if its first-boot shutdown was scheduled"}, or delete it in the console (EC2 → Instances)`,
+      );
     if (state.keyName)
       await step("delete key pair", () => aws("ec2 delete-key-pair --key-name", state.keyName));
     await step("close port 22", revokePort);
@@ -357,6 +394,7 @@ function cleanUp() {
     if (state.resultDir)
       await step("write run.json", async () => writeFileSync(join(resultDir, "run.json"), runJson));
     rmSync(scratch, { recursive: true, force: true });
+    return deleted;
   })();
   return cleaning;
 }
@@ -371,7 +409,8 @@ for (const [signal, code] of Object.entries(signals))
 let exitCode = 0;
 try {
   await refuseSecondRunAndTidy();
-  mkdirSync(resultDir, { recursive: true });
+  mkdirSync(options.results, { recursive: true });
+  mkdirSync(resultDir);
   state.resultDir = true;
   await rent();
   await buildAndMeasure();
@@ -379,7 +418,7 @@ try {
   if (record.exitCode !== 0) exitCode = 1;
 } catch (error) {
   console.error(error.message);
-  exitCode = error.exitCode ?? 1;
+  exitCode = 1;
 }
-await cleanUp();
+if (!(await cleanUp())) exitCode = 1;
 process.exit(exitCode);
