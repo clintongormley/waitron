@@ -665,7 +665,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   keyboard's measurements by hand in a desktop browser, which draws no keyboard. The owner opens the
   bill name window and Find a bill's search on the tablet in landscape, and a search on a table's
   order or the Counter at till width (till redesign 12c holds the Counter as 12b holds a table's
-  order), where the dish added shows
+  order, and while less than 480 px shows the Counter covers the till's header until the keyboard
+  closes, unless a staff notice shows), where the dish added shows
   above Pay and Send (where too little room is left, a table's bill controls, or the Counter's
   ticket bar and total, scroll up with the rows)
   and the menu goes back when the keyboard closes, even if they scrolled it, unless another menu,

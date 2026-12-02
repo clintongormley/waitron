@@ -104,7 +104,6 @@ export class TillCounterScreen extends LitElement {
         },
       },
       lastDish: (store) => lastAddedRow(newRows(this.renderRoot, "till-basket"), store),
-      // A till's header, kept over the Counter, would leave a short band's ticket no room.
       coversAbove: true,
     });
   }

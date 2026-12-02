@@ -10,7 +10,7 @@ import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { KEYBOARD_EVENT, type KeyboardInsets } from "../state/keyboard-inset.js";
-import { SHORT_HEIGHT, SHORT_WINDOW } from "../widgets/chooser-styles.js";
+import { SHORT_WINDOW } from "../widgets/chooser-styles.js";
 import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH } from "./table-action-panel-placement.js";
 
 /** Whether the window is under 500 px tall, where the side-by-side order draws its head inside the
@@ -246,17 +246,31 @@ export interface BandParts {
    * the rows too little room, and always where `short` matches. `fixed` is the room it takes from
    * the rows while fixed, undefined where there is no head. */
   head?: { fixed: (grid: Element) => number | undefined; short?: ShortWindow };
-  /** Whether, while the keyboard leaves less than {@link SHORT_HEIGHT} showing, the grid is held
-   * from the top of what shows, over what the shell draws above the screen. */
+  /** Whether, while the keyboard leaves less than {@link COVER_HEIGHT} showing, the grid is held
+   * from the top of what shows, over what is drawn there, such as the shell's header. Not while an
+   * element beside the screen in its parent, such as a staff notice or the app's mode line, is
+   * drawn above the grid: the grid is then held under it. */
   coversAbove?: boolean;
 }
 
+/** The height showing above the keyboard under which {@link BandParts.coversAbove} applies. */
+const COVER_HEIGHT = 480;
+
+/** Whether an element beside `screen` in its parent is drawn above `top`. */
+function drawnAbove(screen: Element, top: number): boolean {
+  return [...(screen.parentElement?.children ?? [])].some((each) => {
+    const box = each.getBoundingClientRect();
+    return each !== screen && box.height > 0 && box.bottom <= top + 0.5;
+  });
+}
+
 /** While the device's keyboard is up, the side-by-side grid is held to the part of the window the
- * keyboard leaves, below anything the shell draws above the screen. The grid is marked
- * `data-keyboard-band`, which `watchKeyboardInsets` reads to keep a field focused in it in view as
- * the band changes height. Its sides and resting top are measured with the grid released, again
- * whenever the keyboard changes height or the screen's box its size, as when the shell draws a
- * staff notice above it; its top and bottom follow the visible part as the person pans it.
+ * keyboard leaves, below anything drawn above the screen, except as {@link BandParts.coversAbove}
+ * says. The grid is marked `data-keyboard-band`, which `watchKeyboardInsets` reads to keep a field
+ * focused in it in view as the band changes height. Its sides and resting top are measured with the
+ * grid released, again whenever the keyboard changes height or the screen's box its size, as when
+ * the shell draws a staff notice above it; its top and bottom follow the visible part as the person
+ * pans it.
  *
  * While held, the order shows the row of the dish added last ({@link BandParts.lastDish}) whole at its foot
  * as the keyboard comes or changes height and after each dish added. Where the rows' room under any
@@ -434,7 +448,10 @@ export class KeyboardBand implements ReactiveController {
     const box = grid.getBoundingClientRect();
     grid.style.setProperty("--band-left", `${box.left}px`);
     grid.style.setProperty("--band-width", `${box.width}px`);
-    const covers = this.parts.coversAbove && innerHeight - top - bottom < SHORT_HEIGHT;
+    const covers =
+      this.parts.coversAbove === true &&
+      innerHeight - top - bottom < COVER_HEIGHT &&
+      !drawnAbove(this.host, box.top);
     grid.style.setProperty("--band-top", `${covers ? 0 : box.top}px`);
     grid.toggleAttribute("data-keyboard-band", true);
     this.#held = grid;

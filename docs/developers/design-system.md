@@ -1576,10 +1576,16 @@ width crosses. The Counter (till redesign 12c) switches at the same 768 px windo
 order column (`orderColumnShared`): its width, its reach to the window's right and bottom edges (on
 a handheld, to the top of the bottom bar), the 56 px Pay and Send and `KeyboardBand`; it keeps its
 own cells and the till's header, which its held grid covers while the keyboard leaves less than
-500 px showing (`SHORT_HEIGHT`, the height the table order moves its head under). Its head under `KeyboardBand` is the ticket's bar and the total's
-own line, which scroll with the rows while the keyboard leaves them too little room (guard:
-`till-counter-screen.wide.test.ts`, weaker than the sentence: of `KeyboardBand` it checks only Pay
-and Send above the keyboard and the dish added shown whole). Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
+480 px showing (`COVER_HEIGHT` in `order-columns.ts`), unless something the app puts beside the
+Counter in the shell, such as a staff notice or the mode line, is drawn above it: the grid is then
+held under it, as the table order's is. Its head under `KeyboardBand` is the ticket's bar and the
+total's own line, which scroll with the rows while the keyboard leaves them too little room (guard:
+`till-counter-screen.wide.test.ts`, weaker than the sentence: of `KeyboardBand` it checks, at
+1280 × 640 on a till and a tablet in landscape, Pay and Send above the keyboard, the dish added
+shown whole, the grid over what is above it with 479 px showing and under it with 480 (on the till,
+the header tappable only at 480), and, with 256 px showing, a staff notice and a line put before the
+Counter kept in view above the grid, the notice tappable, also when it comes and goes while the
+keyboard is up). Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
 the real `till-shell` on a till and on a tablet in landscape, and checks the column's width and
 edges at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the bar staying in place with the
 order scrolled, the bar and bill line at 1280 × 800 in English and Spanish (with the line under them, at most 126 px,

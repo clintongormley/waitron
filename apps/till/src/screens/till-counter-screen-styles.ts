@@ -158,7 +158,7 @@ export const counterScreenStyles = [
     :host([wide]) .menu-cell {
       padding-inline: var(--wt-space-4);
     }
-    /* Held over the till's header, which must not show through the menu. */
+    /* What the held grid covers must not show through the menu. */
     :host([wide]) .sale-grid[data-keyboard-band] {
       background: var(--wt-color-bg);
     }
