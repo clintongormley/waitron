@@ -50,16 +50,16 @@ so the lane lands it.**
 Finish table already closes the owner's Table 3 today: it was the party's only bill, and Finish
 table (table name → bottom of the sheet) answered `closed` in the probe. What was missing is a way
 in from the bill's ⋮, and any way at all for an empty bill beside other bills, except merging it.
+**Superseded 2 Dec (watcher, option 2): the ⋮ of a party's only bill still offers no Close this
+bill; Finish table, on the table menu, frees that table.**
 
 ## Server
 
-- New `apps/server/src/bill-close.ts`, `closeEmptyBill(tx, cfg, billId, command)`. **The bill's
+- **Superseded in part (see "As built" for the checks the code makes).** New `apps/server/src/bill-close.ts`, `closeEmptyBill(tx, cfg, billId, command)`. **The bill's
   own checks come first, on every path:** `requireEconomicWrite`; `guardPathParty` with
   `bump: false` (party revision checked, `bill-actions.ts:100-113`); `requireUntouched` (only
   `open`, no pending or received payment, `bill-payment-rows.ts:162,261-273`;
-  `bill-actions.ts:79-86`); a line count of 0, or the new `bill.not_empty { workingOrderId }`
-  (sending a dish does not move the party revision, so another till's dish sent at the same moment
-  reaches this check); and other tills' drafts, through `requireBillEditors` and
+  `bill-actions.ts:79-86`); a line count of 0, or the new `bill.not_empty { workingOrderId }`; and other tills' drafts, through `requireBillEditors` and
   `assertBillHasNoUnsent`, as `requirePartyClosingEdits` does (`party-close.ts:115-117`). Then it
   moves the party revision on, sets `status: "abandoned"`, and calls
   `withdrawPendingDepartmentTransfers` and `bumpRevision` as merge does
@@ -80,7 +80,7 @@ in from the bill's ⋮, and any way at all for an empty bill beside other bills,
 
 ## Till
 
-- Row **Close this bill** / **Cerrar esta cuenta** (`table.action_close_bill`) at the end of the
+- **Superseded 2 Dec (see "As built"): the row also needs a zero total and another bill the party shows.** Row **Close this bill** / **Cerrar esta cuenta** (`table.action_close_bill`) at the end of the
   bill's ⋮ (`#billActions`, `apps/till/src/screens/till-table-order-screen.ts:6677`). It appears
   only when the shown bill is `open`, has `hasPayments` false, no sent line
   (`this.lines.length === 0`) and an empty draft. No confirming step: Finish table has none.
@@ -115,9 +115,8 @@ of its own (`.bill-menu [data-table-menu-bill]`, `table-bill-controls.ts:365-370
 - With the inner scroller switched off in the same run, rows kept 52 px, the shared list
   scrolled, and the last row came whole into view above the gap (224–276 of 300).
 
-**Fix (in the till, not the shared sheet, which already scrolls):** drop `overflow-y` and
-`overscroll-behavior` from `.bill-menu [data-table-menu-bill]`, so the shared sheet's list does
-the scrolling.
+**Superseded:** main's A1771-1 (#4905, f397200ca4) removed the till's inner scroller before this
+branch's base; this branch adds only the short-window test.
 
 ## Tests (TDD; what fails if the behaviour is deleted)
 
@@ -126,7 +125,7 @@ Server, `apps/server/src/bill-close.test.ts`, on `provisionAdjustmentVenue`:
 1. A bill of two emptied by Remove → 200 `bill_closed`, bill `abandoned`, party open, other bill
    untouched, and `sales`/`verifactu_records`/`invoice_series` unchanged. Fails with no route (404),
    or if closing files anything.
-2. The party's only bill → `bill_closed`, bill `abandoned`; nothing filed.
+2. The party's only bill → `bill.last_bill`, bill still `open`; nothing filed.
 3. A kept-charge bill → `bill.not_empty`, still `open`.
 4. A paid bill → refused (`bill.payments_received`), still `settled`/`open` as it was.
 5. Another till's unsent dish on it → `bill.unsent_dishes`.
@@ -138,7 +137,7 @@ Server, `apps/server/src/bill-close.test.ts`, on `provisionAdjustmentVenue`:
 
 Till:
 
-8. In `till-table-order-screen.table-menu.test.ts`: the row shows on an empty open bill, and not
+8. **Superseded 2 Dec (see "As built"): the row also needs a zero total and another bill the party shows.** In `till-table-order-screen.table-menu.test.ts`: the row shows on an empty open bill, and not
    with a line, a draft, a payment, or on a `placed` bill.
 9. **Superseded 2 Dec by the owner's decision (see "As built"): the till never runs Finish table here.** In `till-app-table-service.test.ts`: with another bill still owing, the row calls `closeBill`
    and shows the next bill; with every other bill paid or none, it calls `finishTable` and leaves
@@ -160,7 +159,7 @@ Till:
 
 ## Open question for the watcher
 
-The owner's cut row at 1024×768 did not reproduce: five rows fit with room to spare. Was the
+**Resolved: the owner saw the 1024 pictures on 2 Dec.** The owner's cut row at 1024×768 did not reproduce: five rows fit with room to spare. Was the
 till's window shorter than its screen (browser bars), or was a notice lying over the sheet's
 bottom? **Default:** ship the scroller fix above, which is right at any height, and ask the owner
 for a picture only if the cut comes back.
@@ -178,6 +177,10 @@ for a picture only if the cut comes back.
   refuses it. The till words a payment refusal with its own `table.close_bill_paid`.
   `closeEmptyBill` checks the bill with `refuseClosedBill` and `refuseBillWithPayments`, as merge
   does; `requireUntouched`, left with no caller, is deleted.
+- **Server refuses the last bill** (finish-branch review, 2 Dec): a close that would leave the
+  party with no bill other than closed ones is refused as `bill.last_bill`, so two tills each
+  closing one of two empty bills cannot leave a seated table with no bill. The till words it and
+  reads the bills again. Test 2 now expects that refusal.
 - **Sheet:** measured with six rows at 1024×768 (the watcher's change 3); they fit, and the heading
   stays fixed while rows scroll on a short window.
 - **Guide:** "… offers **Close this bill** when the table has another bill. The table stays seated
