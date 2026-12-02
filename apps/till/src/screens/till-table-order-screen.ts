@@ -182,7 +182,6 @@ import {
   shownBills,
   stillOwed,
 } from "../state/bill-state.js";
-import { receiptLanguageLabel, shownReceiptLanguage } from "../widgets/receipt-language.js";
 import { helpBadge } from "../widgets/help-badge.js";
 import {
   billGross,
@@ -647,32 +646,22 @@ export class TillTableOrderScreen extends LitElement {
     return this.allergyView?.partyId === this.party?.id ? this.allergyView : null;
   }
 
-  #allergyRecorded(): boolean {
-    return this.#allergy()?.snapshot.answer === "allergies";
-  }
-
   #allergyHeading(): TemplateResult | typeof nothing {
     const view = this.#allergy();
-    if (!view || view.snapshot.answer === null) return nothing;
-    const allergic = view.snapshot.answer === "allergies";
+    if (view?.snapshot.answer !== "allergies") return nothing;
     return html`<section
       class="allergy-heading"
       data-allergy-heading
-      ?data-has-allergies=${allergic}
       aria-label=${t("allergy.title")}
     >
       <span class="allergy-summary"
-        >${t(allergic ? "allergy.banner" : "allergy.none")}${
-          allergic
-            ? view.snapshot.guests.map(
-                (guest) =>
-                  html` · ${guest.who}:
-                  ${Object.entries(guest.allergens)
-                    .map(([code, entry]) => allergenLabel(code, entry, currentLocale()))
-                    .join(", ")}${guest.note ? html` — ${guest.note}` : nothing}`,
-              )
-            : nothing
-        }</span
+        >${t("allergy.banner")}${view.snapshot.guests.map(
+          (guest) =>
+            html` · ${guest.who}:
+            ${Object.entries(guest.allergens)
+              .map(([code, entry]) => allergenLabel(code, entry, currentLocale()))
+              .join(", ")}${guest.note ? html` — ${guest.note}` : nothing}`,
+        )}</span
       >
       <wt-button
         data-allergy-change
@@ -763,9 +752,6 @@ export class TillTableOrderScreen extends LitElement {
       .allergy-summary {
         flex: 1;
         overflow-wrap: anywhere;
-        color: var(--wt-color-text-muted);
-      }
-      [data-has-allergies] .allergy-summary {
         color: var(--wt-color-danger);
       }
       .modifier-answer,
@@ -796,8 +782,7 @@ export class TillTableOrderScreen extends LitElement {
         height: 0;
       }
 
-      .screen-head,
-      .allergy-line {
+      .screen-head {
         display: contents;
       }
 
@@ -930,19 +915,6 @@ export class TillTableOrderScreen extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-3);
         border: 1px solid var(--wt-color-danger);
         border-radius: var(--wt-radius-md);
-      }
-
-      .bill-choices {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-2);
-        margin-top: var(--wt-space-2);
-      }
-
-      .bill-invoice {
-        margin: var(--wt-space-1) 0 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
 
       .empty {
@@ -1347,8 +1319,6 @@ export class TillTableOrderScreen extends LitElement {
   @property({ attribute: false }) diningChoice: DiningChoice | UnreadDiningChoice | null = null;
   /** How the table's zone sells; null where the region has no distinction. */
   @property({ attribute: false }) diningStart: ZoneDining | null = null;
-  /** The receipt languages staff may choose for a bill; the choice shows only when there are several. */
-  @property({ attribute: false }) receiptLanguages: string[] = [];
   @property({ type: Boolean }) fullInvoices = false;
   /** The payments of the bill on screen, when it holds any; a balance of another bill is ignored. */
   @property({ attribute: false }) billBalance: BillBalance | null = null;
@@ -2942,7 +2912,7 @@ export class TillTableOrderScreen extends LitElement {
           ${columns ? nothing : this.#headControls()}
         </div>
         ${sheetUp ? nothing : columns ? this.#printProblem() : this.#notices()}
-        ${columns && !this.#allergyRecorded() ? nothing : this.#allergyLine()}`,
+        ${this.#allergyHeading()}`,
       this.#headBox,
       { host: this },
     );
@@ -2977,18 +2947,7 @@ export class TillTableOrderScreen extends LitElement {
    * scrolls with them. */
   #scrollingHead(): TemplateResult {
     return html`<div class="order-lead">${this.#headControls()}</div>
-      ${this.#notices(false)} ${this.#allergyRecorded() ? nothing : this.#allergyLine()}`;
-  }
-
-  /** One element wherever it is drawn, so a Change that opened the allergy editor is still there to
-   * take focus back after the window crosses 768 px. */
-  readonly #allergyBox = Object.assign(document.createElement("div"), {
-    className: "allergy-line",
-  });
-
-  #allergyLine(): HTMLElement {
-    render(this.#allergyHeading(), this.#allergyBox, { host: this });
-    return this.#allergyBox;
+      ${this.#notices(false)}`;
   }
 
   /** Browsing and the order: side by side when the screen is wide enough, otherwise one at a time.
@@ -3046,8 +3005,8 @@ export class TillTableOrderScreen extends LitElement {
       <div data-bill-actions>${this.#payOffered() ? this.#paySection(docked) : nothing}</div>`;
   }
 
-  /** At the order's foot, held at the window's foot while the order shows: the draft bar while the
-   * New order has a dish, the sentence a quiet Pay shows, and the foot, which give way to the bin
+  /** At the order's foot, held at the window's foot while the order shows: the draft bar while a
+   * new dish is selected, the sentence a quiet Pay shows, and the foot, which give way to the bin
    * while a new dish is dragged. The set-menu Bill view hides
    * the rows the draft bar acts on, so it has no bar. */
   #orderDock(draft: WorkingOrderStore | null): TemplateResult | typeof nothing {
@@ -3056,7 +3015,7 @@ export class TillTableOrderScreen extends LitElement {
     const barDue =
       draft !== null && !this.tablePayFirst && !this.#showingSetMenuBill && draft.lineCount > 0;
     const bar =
-      barDue && (!this.wide || draft.lines.some((line) => this.#selected.has(line)))
+      barDue && draft.lines.some((line) => this.#selected.has(line))
         ? this.#draftBar(draft)
         : nothing;
     return html`<div
@@ -3093,7 +3052,7 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  /** `sendHelp` while the bar that carries Send's help is not drawn (side by side, nothing ticked). */
+  /** `sendHelp` while the bar that carries Send's help is not drawn. */
   #foot(store: WorkingOrderStore | null, pays: boolean, sendHelp: boolean): TemplateResult {
     const payAndSend = this.tablePayFirst && store !== null && store.lineCount > 0;
     const selecting =
@@ -4270,13 +4229,7 @@ export class TillTableOrderScreen extends LitElement {
     return html`${
         draft.sending
           ? html`<p class="round-sending" role="status" data-round-sending>
-              ${
-                this.takeOverSent !== null
-                  ? t("table.taking_over")
-                  : draft.busyAction === "cancel"
-                    ? t("adjust.cancel_title")
-                    : t("table.round_sending")
-              }
+              ${this.takeOverSent !== null ? t("table.taking_over") : t("table.round_sending")}
             </p>`
           : nothing
       }
@@ -4294,13 +4247,6 @@ export class TillTableOrderScreen extends LitElement {
               : this.#draftSections(draft),
           )}
           ${this.#draftMoveDialog(draft)}
-          <wt-button
-            data-discard-draft
-            variant="secondary"
-            ?disabled=${draft.lineCount === 0 || draft.sending || draft.editsLocked || this.groupCommandBusy}
-            @click=${() => this.dispatchEvent(new CustomEvent("discard-draft", { bubbles: true, composed: true }))}
-            >${t("held.discard")}</wt-button
-          >
         </div>
       </div>`;
   }
@@ -4718,7 +4664,7 @@ export class TillTableOrderScreen extends LitElement {
         };
         this.draftMoveStore = store;
       }}
-      >${t("table.move_line")}</wt-button
+      >${t("table.move_selected")}</wt-button
     >`;
   }
 
@@ -4950,7 +4896,7 @@ export class TillTableOrderScreen extends LitElement {
 
   /** What the pay section holds besides the foot's Pay; the quiet-Pay sentence is drawn in the
    * dock when there is one. */
-  #paySection(docked: boolean): TemplateResult {
+  #paySection(docked: boolean): TemplateResult | typeof nothing {
     const shown = this.#shownBill;
     const partlyPaid =
       this.paymentConfirmation === undefined &&
@@ -4970,7 +4916,6 @@ export class TillTableOrderScreen extends LitElement {
           this.#payQuietTap("tender");
         }}
       >
-        <h2>${t("table.pay_title")}</h2>
         <till-tender-pay
           .store=${this.#payStore}
           .sendingTender=${this.sendingTender}
@@ -4982,17 +4927,11 @@ export class TillTableOrderScreen extends LitElement {
           .payQuiet=${this.#payQuiet("tender")}
           .confirmation=${this.paymentConfirmation}
         ></till-tender-pay>
-        ${this.paymentConfirmation === undefined ? html`${this.#billChoices(shown)}` : nothing}
         ${unsent}
       </section>`;
-    if (partlyPaid === undefined)
-      return html`<section class="pay">
-        <h2>${t("table.pay_title")}</h2>
-        ${this.paymentConfirmation === undefined ? this.#billChoices(shown) : nothing} ${unsent}
-      </section>`;
+    if (partlyPaid === undefined) return unsent;
     const received = this.#balanceShown()?.received;
     return html`<section class="pay" data-bill-payments>
-      <h2>${t("table.pay_title")}</h2>
       <p class="amount">
         ${t("table.bill_to_pay").replace("{amount}", () => this.#money(partlyPaid.outstanding))}
       </p>
@@ -5016,7 +4955,7 @@ export class TillTableOrderScreen extends LitElement {
               ${t("bill.pay_with_bill_payments")}
             </wt-button>`
       }
-      ${this.#billChoices(shown)} ${unsent}
+      ${unsent}
     </section>`;
   }
 
@@ -5046,47 +4985,6 @@ export class TillTableOrderScreen extends LitElement {
     if (shown?.status === "placed" && shown.invoiceNumber === undefined)
       this.#dispatch("pay-presented", { workingOrderId: shown.workingOrderId });
     else this.#payPart("whole");
-  }
-
-  /** For a bill still owing: Full invoice while full invoices are on and no sale is filed, with the
-   * saved full-invoice customer under it, and the receipt's language when several are offered. */
-  #billChoices(bill: PartyBill | undefined): TemplateResult | typeof nothing {
-    if (bill === undefined || !owing(bill)) return nothing;
-    const invoice = this.fullInvoices && bill.invoiceNumber === undefined;
-    if (!invoice && this.receiptLanguages.length < 2) return nothing;
-    const target = { workingOrderId: bill.workingOrderId, revision: bill.revision };
-    return html`<div class="bill-choices">
-        ${
-          invoice
-            ? html`<wt-button
-                variant="secondary"
-                data-choose-bill-invoice
-                .disabled=${this.busy}
-                @click=${() => this.#dispatch("choose-bill-invoice", target)}
-                >${t("invoice.full")}</wt-button
-              >`
-            : nothing
-        }${
-          this.receiptLanguages.length < 2
-            ? nothing
-            : html`<wt-button
-                variant="secondary"
-                data-choose-bill-language
-                .disabled=${this.busy}
-                @click=${() => this.#dispatch("choose-bill-receipt-language", target)}
-                >${receiptLanguageLabel(
-                  shownReceiptLanguage(bill.receiptLanguage, this.receiptLanguages),
-                )}</wt-button
-              >`
-        }
-      </div>
-      ${
-        invoice && bill.invoiceType === "F1" && bill.recipient !== null
-          ? html`<p class="bill-invoice" data-invoice-choice>
-              ${bill.recipient.legalName} · ${bill.recipient.taxId}
-            </p>`
-          : nothing
-      }`;
   }
 
   /** The balance read, when it is the bill on screen's. */

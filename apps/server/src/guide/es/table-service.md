@@ -717,13 +717,13 @@ estación y puedes servirlas en cualquier momento. Cuando marques el Pica pica c
 **Marchar** para enviar los principales en espera. Los principales que añadas después pueden salir ya.
 Para cambiar cuándo va a cocina un orden del plato nuevo, toca su etiqueta **sale ya** o **en espera**.
 Si pones en espera el orden automático, las bebidas siguen yendo directamente a su estación.
-Para enviar un plato antes que los demás principales, márcalo, pulsa **Mover a…**, elige
+Para enviar un plato antes que los demás principales, márcalo, pulsa **Mover**, elige
 **+ Nuevo orden del plato** y toca la etiqueta de cada orden para elegir cuál espera.
 Después de enviarlo todo, el terminal de camarero se queda en la mesa hasta que tocas **Sala**.
 
-En una pantalla más ancha, como la de una caja o una tableta, el pedido ocupa su propia columna a la
-derecha de la carta. **Mover a…**, **Quitar** y **Marchar** aparecen encima de **Cobrar** y
-**Enviar** en cuanto marcas un plato de **Nuevo pedido**.
+Marca un plato de **Nuevo pedido** para ver **Mover**, **Quitar** y **Marchar** encima de los
+botones de la parte inferior del pedido. En una pantalla más ancha, el pedido ocupa su propia
+columna a la derecha de la carta.
 
 En un móvil o una tableta, para mover un plato de **Nuevo pedido**, coge su fila por los puntos
 de su borde izquierdo (si la fila no los tiene, mantenla pulsada) y arrástrala a otro orden del plato, a un orden del plato en espera ya
@@ -847,7 +847,8 @@ Para dar a la cocina una indicación para toda la mesa, toca el nombre de la mes
 **Nota para la cocina**. Escribe la nota y pulsa **Guardar**. Aparece en las comandas y en las
 pantallas de cocina. Cuando sientas al grupo, la nota se aplica a todas las cuentas de la mesa.
 Toca la nota guardada encima de los platos para editarla. Para quitarla, pulsa **Borrar** y después
-**Guardar**. Registra las alergias en **Alergias**.
+**Guardar**. Para registrar o cambiar las alergias de la mesa, toca su nombre y elige **Alergias**.
+Las alergias registradas aparecen encima de los platos.
 
 Pulsa **⋮** junto al selector para abrir el panel de acciones de la cuenta que tienes en pantalla.
 Comprueba el nombre y el saldo de la cuenta en la parte superior. Si necesitas introducir los datos
@@ -878,8 +879,9 @@ Debajo del pedido, el pie mantiene **Cobrar** y **Enviar**. **Cobrar** muestra l
 cuenta, incluidos los platos sin enviar. En un dispositivo que no cobra, **A pagar** muestra ese
 importe en lugar de **Cobrar**. Cuando más de una cuenta de la mesa debe dinero,
 **Pendiente de pago en la mesa**, encima del pie, muestra lo que debe toda la mesa, incluidos los
-platos sin enviar de cualquiera de sus cuentas. La elección de
-**Factura completa** y el idioma del ticket aparecen encima del pie cuando se ofrecen. Una cuenta cobrada en parte cuya factura aún no se ha
+platos sin enviar de cualquiera de sus cuentas. Abre **Cobrar** para elegir el idioma del ticket
+o una factura completa. Para introducir los datos antes de cobrar, elige **Factura completa** en
+**⋮** junto a la cuenta. Una cuenta cobrada en parte cuya factura aún no se ha
 emitido también muestra cuánto se ha recibido y cuánto queda. El pie no tiene **Aparcar**: la
 cuenta ya espera en su mesa. En un terminal de camarero, si se cobra una cuenta con factura simplificada y quedan otras,
 **Volver a la mesa** abre la primera cuenta pendiente.
@@ -888,7 +890,8 @@ Waitron no cobra una cuenta con platos sin enviar. Mientras la cuenta en pantall
 **Nuevo pedido**, o se muestran platos sin enviar de otra persona para ella con su botón
 **Tomar el pedido**, un toque en **Cobrar** o en cualquier otro botón que empieza un cobro no
 empieza ningún cobro y explica por qué, por ejemplo **Cuenta 1. Envía o quita los platos sin
-enviar antes de cobrar.** Envía o quita tus propios platos. Para los de otra persona, toca primero
+enviar antes de cobrar.** Envía o quita tus propios platos. Para quitarlos, márcalos en **Nuevo
+pedido** y toca **Quitar** o la papelera. Para los de otra persona, toca primero
 **Tomar el pedido** y después envíalos o quítalos. Los platos sin enviar de otra cuenta de la mesa
 no frenan esta. Si se envió un cobro de esta cuenta y su resultado no se ha confirmado, **Cobrar**
 sigue abriéndolo, para que puedas saber si se

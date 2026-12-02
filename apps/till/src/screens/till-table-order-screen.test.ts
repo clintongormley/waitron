@@ -579,9 +579,9 @@ describe("till-table-order-screen", () => {
       [...el.shadowRoot!.querySelectorAll("[data-draft-action]")].map((action) =>
         action.getAttribute("data-draft-action"),
       ),
-    ).toEqual(["fire-selected", "send-all"]);
+    ).toEqual(["send-all"]);
     expect(draftAction(el, "send-all")!.hasAttribute("disabled")).toBe(false);
-    expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(true);
+    expect(draftAction(el, "fire-selected")).toBeNull();
     draftToggle(el, "Café").click();
     await el.updateComplete;
     for (const action of el.shadowRoot!.querySelectorAll("[data-draft-action]"))
@@ -747,9 +747,9 @@ describe("till-table-order-screen", () => {
     expect(el.shadowRoot!.querySelector("[data-pay-sheet]")).toBeNull();
   });
 
-  it("shows the pay section by default (canSettle unset ⇒ the counter/fixed till still pays)", async () => {
+  it("offers Pay by default when canSettle is unset", async () => {
     const { el } = await mount({ lines: [pendingLine] });
-    expect(el.shadowRoot!.querySelector("section.pay")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet]")).not.toBeNull();
   });
 
   it("keeps the Card button on the zero-total whole-sale path", async () => {
@@ -1290,14 +1290,13 @@ describe("till-table-order-screen", () => {
     });
 
     describe("direct actions keep their scope", () => {
-      it("offers Send N and an inactive Fire until a line is checked", async () => {
+      it("offers Send N and hides Fire until a line is checked", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu });
         await ring(el, [beer, "2"], [steak, "1"]);
-        expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
+        expect(actionKinds(el)).toEqual(["send-all"]);
         expect(draftAction(el, "send-all")!.textContent!.trim()).toBe("Send 3");
         expect(draftAction(el, "send-all")!.hasAttribute("disabled")).toBe(false);
-        expect(draftAction(el, "fire-selected")!.textContent).toContain(t("table.group_fire"));
-        expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(true);
+        expect(draftAction(el, "fire-selected")).toBeNull();
       });
 
       it("keeps Send and enables Fire for the two checked lines, with native pressed states", async () => {
@@ -1319,8 +1318,8 @@ describe("till-table-order-screen", () => {
         expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(false);
         await toggle(el, "Beer");
         await toggle(el, "Steak");
-        expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
-        expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(true);
+        expect(actionKinds(el)).toEqual(["send-all"]);
+        expect(draftAction(el, "fire-selected")).toBeNull();
       });
 
       it("sends each arranged held group directly, and fires only the selected rows", async () => {
@@ -1429,8 +1428,7 @@ describe("till-table-order-screen", () => {
       it("offers direct selected Fire", async () => {
         const { el } = await mount({ courses: serviceCourses, products: menu });
         await ring(el, [beer, "1"], [steak, "1"]);
-        expect(draftAction(el, "fire-selected")).not.toBeNull();
-        expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(true);
+        expect(draftAction(el, "fire-selected")).toBeNull();
         await toggle(el, "Beer");
         expect(draftAction(el, "fire-selected")).not.toBeNull();
         expect(draftAction(el, "fire-selected")!.hasAttribute("disabled")).toBe(false);
@@ -1477,7 +1475,7 @@ describe("till-table-order-screen", () => {
         const { el } = await mount({ courses: serviceCourses, products: menu, groups: held });
         await ring(el, [croquettes, "2"]);
         expect(el.shadowRoot!.querySelector("[data-destination]")).toBeNull();
-        expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
+        expect(actionKinds(el)).toEqual(["send-all"]);
         expect(grid(el).store.lines[0]!.place).toEqual({ kind: "fire" });
         const sent = (await submitDraft(el, "send-all"))!;
         expect(sent.detail.groups).toEqual([{ release: "fire", lineIndexes: [0] }]);
@@ -1584,12 +1582,13 @@ describe("till-table-order-screen", () => {
         const { el } = await mount({ courses: serviceCourses, products: menu, groups: held });
         await ring(el, [croquettes, "1"], [steak, "1"]);
         await showView(el, "order", { scripted: true });
+        await toggle(el, "Croquetas");
         const controls = el.shadowRoot!.querySelectorAll(
           "[data-draft-select], [data-draft-move], [data-draft-action]",
         );
         expect(controls.length).toBe(5);
         expect(underTapSize(controls)).toEqual([]);
-        await openMove(el, "Croquetas");
+        await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-draft-move]")!);
         const options = moveDialog(el).querySelectorAll('[data-draft-move-to], [slot="footer"]');
         expect(options.length).toBe(5);
         expect(underTapSize(options)).toEqual([]);
@@ -1618,7 +1617,7 @@ describe("till-table-order-screen", () => {
         el.groups = [firedGroup("g-drinks", 1, "1 × Beer")];
         await el.updateComplete;
         expect(el.shadowRoot!.querySelector("[data-destination]")).toBeNull();
-        expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
+        expect(actionKinds(el)).toEqual(["send-all"]);
         expect(grid(el).store.lines.map((line) => line.place)).toEqual(places);
         await toggle(el, "Beer");
         const sent = (await submitDraft(el, "fire-selected"))!;
@@ -1629,7 +1628,7 @@ describe("till-table-order-screen", () => {
         grid(el).store.removeLines(grid(el).store.lines);
         await el.updateComplete;
         await ring(el, [croquettes, "1"]);
-        expect(actionKinds(el)).toEqual(["fire-selected", "send-all"]);
+        expect(actionKinds(el)).toEqual(["send-all"]);
         expect((await submitDraft(el, "send-all"))!.detail.groups).toEqual([
           { release: "fire", lineIndexes: [0] },
         ]);

@@ -14,10 +14,11 @@ import {
   resized,
   scrollSettled,
   showView,
-  tickedForBarWhenWide,
+  tickForDraftBar,
 } from "./screens/till-table-order-screen.test-helpers.js";
 import { loadPhoneFont, PHONE_FONT, textRects } from "./widgets/test-helpers.js";
 import {
+  api,
   emit,
   flush,
   floor,
@@ -136,7 +137,7 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
       // Side by side the draft bar comes with a ticked row.
       await resized(order);
       expect(order.wide).toBe(width >= 768);
-      await tickedForBarWhenWide(order);
+      await tickForDraftBar(order);
       await flush(el);
       emit(order, "serve-lines", { items: [{ lineId: "line-1", quantity: "1" }] });
       await expect.poll(() => toast(el, "served").open).toBe(true);
@@ -274,6 +275,7 @@ it("A1211 at 390x844 with the draft bar, the Undo bar and the Served message up,
     await flush(el);
     order.shadowRoot!.querySelector<HTMLElement>("[data-draft-remove]")!.click();
     await flush(el);
+    await tickForDraftBar(order);
     emit(order, "serve-lines", { items: [{ lineId: "line-1", quantity: "1" }] });
     await expect.poll(() => toast(el, "served").open).toBe(true);
     await flush(el);
@@ -330,7 +332,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
   /** An 844 × 390 handheld showing a draft beside the menu in `locale`, drawn in a phone's font;
    * `withDish` false leaves the New order empty, the table holding only sent dishes. At a `width`
    * under 720 the screen is narrow and shows Order. */
-  async function sideways(locale: "en" | "es", withDish = true, width = 844) {
+  async function sideways(locale: "en" | "es", withDish = true, width = 844, recorded = false) {
     await page.viewport(width, 390);
     font = await loadPhoneFont();
     const { el, host } = await mountApp({
@@ -341,6 +343,24 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
       readCurrentOrders: vi.fn(async () => sentRows(16)),
       smallScreen: true,
     });
+    if (recorded) {
+      const read = api.readPartyAllergy.bind(api);
+      api.readPartyAllergy = vi.fn(
+        async (partyId: string, options?: Parameters<typeof read>[1]) => {
+          const view = await read(partyId, options);
+          return {
+            ...view,
+            snapshot: {
+              ...view.snapshot,
+              answer: "allergies" as const,
+              guests: [
+                { id: "guest", position: 0, who: "Ana", allergens: { milk: {} }, note: null },
+              ],
+            },
+          };
+        },
+      );
+    }
     el.style.setProperty("--wt-font-family", PHONE_FONT);
     const order = await openPartyTable(el);
     if (withDish)
@@ -363,9 +383,9 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     }
     const root = tableOrder(el)!.shadowRoot!;
     if (!withDish) return { el, host, root, buttons: [], tops: () => [] };
-    // Side by side the draft bar comes with a ticked row, and the order may open scrolled; these
+    // The draft bar comes with a ticked row, and the order may open scrolled; these
     // cases read the order from its top with the bar up.
-    await tickedForBarWhenWide(tableOrder(el)!);
+    await tickForDraftBar(tableOrder(el)!);
     const pane = root.querySelector<HTMLElement>("[data-draft-pane]")!;
     if (tableOrder(el)!.wide) {
       pane.scrollTop = 0;
@@ -389,12 +409,12 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await page.viewport(oldWidth, oldHeight);
   });
 
-  it("keeps Change for No allergies clear of the foot on Bill 1 of 2", async () => {
-    const { el, host, root } = await sideways("en");
+  it("A1767: keeps Change for a recorded allergy clear of the foot on Bill 1 of 2", async () => {
+    const { el, host, root } = await sideways("en", true, 844, true);
     asPage(host, el);
     const order = tableOrder(el)!;
     await resized(order);
-    await expect.poll(() => order.allergyView?.snapshot.answer).toBe("none");
+    await expect.poll(() => order.allergyView?.snapshot.answer).toBe("allergies");
     const scroller = order.assignedSlot!.parentElement!;
     await scrollSettled(scroller);
     scroller.scrollTop = 0;
@@ -417,7 +437,7 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
       .toBe("edit");
   });
 
-  it("opens sideways with the bill picker, its menu and allergy Change in reach", async () => {
+  it("opens sideways with the bill controls and the table's Allergies action in reach", async () => {
     const { el, host, root } = await sideways("en", false);
     asPage(host, el);
     const order = tableOrder(el)!;
@@ -425,16 +445,23 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     await expect.poll(() => order.allergyView?.snapshot.answer).toBe("none");
     const scroller = order.assignedSlot!.parentElement!;
     await scrollSettled(scroller);
-    const change = root.querySelector<HTMLElement>("[data-allergy-change]")!;
+    expect(root.querySelector("[data-allergy-heading]")).toBeNull();
+    const menu = root.querySelector("[data-party-menu]")!;
+    const trigger = menu.shadowRoot!.querySelector("button")!;
     const bill = root.querySelector(".head-bill-controls")!;
     expect(bill.textContent).toContain("1 of 2");
     expect(bill.textContent).toContain("€14.00");
-    for (const control of [...bill.children, change]) {
+    for (const control of bill.children) {
       const box = control.getBoundingClientRect();
       expect(within(deepestAt(box.left + box.width / 2, box.top + box.height / 2), control)).toBe(
         true,
       );
     }
+    await userEvent.click(trigger);
+    await userEvent.click(menu.querySelector<HTMLElement>('[data-action="allergy"]')!);
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-party-allergy-dialog")?.mode)
+      .toBe("edit");
   });
 
   /** The height of the order's area between the top bar and the dock, narrow. */
@@ -526,14 +553,9 @@ describe("on a handheld turned sideways, the order keeps room above its dock", (
     const { root, buttons, tops } = await sideways("es");
     for (const button of buttons) {
       const shadow = button.shadowRoot!;
-      // In the 420 px order column the bar still holds every label whole at 0.3 em.
       shadow.adoptedStyleSheets = [...shadow.adoptedStyleSheets, lettersWiderBy("0.4em")];
     }
     expect(Math.max(...tops()) - Math.min(...tops())).toBeLessThanOrEqual(1);
-    // A label broken between its words shows the widened labels did not fit the row whole.
-    expect(
-      buttons.some((button) => new Set(textRects(button).map((rect) => rect.top)).size > 1),
-    ).toBe(true);
     const bar = root.querySelector<HTMLElement>(".draft-bar")!.getBoundingClientRect();
     for (const button of buttons) {
       const box = button.getBoundingClientRect();
@@ -604,7 +626,7 @@ describe("on a phone held upright, the foot keeps Menu, Pay and Send on one row"
       locale === "en" ? ["Menu", "Pay €59.00", "Send 3"] : ["Carta", "Cobrar 59,00 €", "Enviar 3"],
     );
     const tops = () => buttons.map((button) => button.getBoundingClientRect().top);
-    return { root, buttons, tops };
+    return { root, buttons, tops, order: tableOrder(el)! };
   }
 
   it.each(["en", "es"] as const)(
@@ -644,9 +666,10 @@ describe("on a phone held upright, the foot keeps Menu, Pay and Send on one row"
   );
 
   it.each(["en", "es"] as const)(
-    "in %s with new dishes, Move to…, Remove and Fire share one row, equally tall, at the till's normal button size",
+    "in %s with a new dish selected, Move, Remove and Fire share one row, equally tall, at the till's normal button size",
     async (locale) => {
-      const { root } = await upright(locale);
+      const { root, order } = await upright(locale);
+      await tickForDraftBar(order);
       const draft = DRAFT_BUTTONS.map((selector) => root.querySelector<HTMLElement>(selector)!);
       const boxes = draft.map((button) => button.getBoundingClientRect());
       const bar = root.querySelector<HTMLElement>(".draft-bar")!.getBoundingClientRect();
@@ -783,7 +806,7 @@ describe("the order's dock reaches the window's edges", () => {
       // Side by side the draft bar comes with a ticked row.
       await resized(order);
       expect(order.wide).toBe(width >= 768);
-      await tickedForBarWhenWide(order);
+      await tickForDraftBar(order);
       await resized(order);
       const dock = order.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
       const outer = order.assignedSlot!.parentElement!;
@@ -912,7 +935,7 @@ describe("the order's last dish scrolls clear of its dock", () => {
       const root = order.shadowRoot!;
       // Side by side the draft bar comes only with a ticked row.
       expect(order.wide).toBe(width >= 768);
-      expect(root.querySelector(".draft-bar") !== null).toBe(kind === "unsent" && !order.wide);
+      expect(root.querySelector(".draft-bar")).toBeNull();
       const rows = orderRows(order);
       expect(rows).toHaveLength(1);
       const row = rows[0]!;
@@ -1005,7 +1028,7 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
         store.addProduct(croquettes, "1");
         await flush(el);
         // Side by side the draft bar comes up with a tick.
-        await tickedForBarWhenWide(order);
+        await tickForDraftBar(order);
         await resized(order);
         await scrollSettled(scroller);
       }
@@ -1029,7 +1052,7 @@ describe("a dish just added shows whole above the dock without scrolling", () =>
       const row = rows.find((candidate) => candidate.textContent?.includes(dish.name))!;
       expect(row.checkVisibility()).toBe(true);
       const dock = root.querySelector<HTMLElement>("[data-order-dock]")!;
-      expect(dock.querySelector(".draft-bar") !== null).toBe(!order.wide || start === "second");
+      expect(dock.querySelector(".draft-bar") !== null).toBe(start === "second");
       const header = root.querySelector<HTMLElementTagNameMap["wt-top-bar"]>(
         "wt-top-bar[data-order-top-bar]",
       )!;

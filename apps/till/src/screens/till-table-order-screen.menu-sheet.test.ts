@@ -360,9 +360,8 @@ describe("till-table-order-screen: the menu rises as a sheet over a narrow order
         (basket) => [...basket.shadowRoot!.querySelectorAll<HTMLElement>("[part~=entry]")],
       );
       expect(entries.length).toBe(tapas.length);
-      // The dock holds the draft bar and the foot on a handheld and a till alike.
       const bar = el.shadowRoot!.querySelector<HTMLElement>("[data-order-dock]")!;
-      expect(bar.querySelector(".draft-bar")).not.toBeNull();
+      expect(bar.querySelector(".draft-bar")).toBeNull();
       expect(getComputedStyle(bar).position).toBe("sticky");
       expect(entries.at(-1)!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
         bar.getBoundingClientRect().top + 1,

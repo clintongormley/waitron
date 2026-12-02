@@ -1,3 +1,5 @@
+import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
+import { chooseInvoiceFromTableMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import {
   invoiceBack,
   invoiceDeliveryShown,
@@ -245,11 +247,7 @@ it.each(["identifierType", "identifierCountryCode"])(
     });
     const { el } = await mountWidget<TillApp>("till-app", { api });
     const order = await openTable(el);
-    order
-      .shadowRoot!.querySelector<HTMLElement>(
-        "[data-choose-bill-invoice]:not([data-table-menu] *)",
-      )!
-      .click();
+    await chooseInvoiceFromTableMenu(order);
     await flush(el);
     const form = invoiceScreen(el)!;
     emit(form.shadowRoot!.querySelector("[name=identifierType]")!, "wt-change", {
@@ -584,9 +582,7 @@ it("opens a full-invoice bill's full invoice screen with its saved recipient fil
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   const order = await openTable(el);
-  order
-    .shadowRoot!.querySelector<HTMLElement>("[data-choose-bill-invoice]:not([data-table-menu] *)")!
-    .click();
+  await chooseInvoiceFromTableMenu(order);
   await flush(el);
   const form = invoiceScreen(el)!;
   await form.updateComplete;
@@ -622,10 +618,8 @@ const typedFrench = {
   address: "2 Rue du Port, Bâtiment B, Paris",
   countryCode: "FR",
 };
-async function openBillInvoice(el: TillApp, order: Element) {
-  order
-    .shadowRoot!.querySelector<HTMLElement>("[data-choose-bill-invoice]:not([data-table-menu] *)")!
-    .click();
+async function openBillInvoice(el: TillApp, order: TillTableOrderScreen) {
+  await chooseInvoiceFromTableMenu(order);
   await flush(el);
   const form = invoiceScreen(el)!;
   await form.updateComplete;

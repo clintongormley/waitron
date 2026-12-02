@@ -1,3 +1,4 @@
+import { payInvoiceLine } from "../test/invoice-choice-requests-app.js";
 import { openDraftLine } from "./screens/till-table-order-screen.test-helpers.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { clockState, deferred } from "../test/clock-app.js";
@@ -1081,11 +1082,20 @@ describe("A768 the till follows the venue's setup revision", () => {
       invoiceLocale: "es-ES",
       receiptLanguages: ["es-ES", "en-GB"],
     };
-    const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(before) });
-    await openTable(el);
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue(before),
+      getTablesState: vi.fn().mockResolvedValue([table("t4", "4", party({ outstanding: "3.00" }))]),
+    });
+    const order = await openTable(el);
+    const pay = () => order.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]");
+    await expect.poll(pay).not.toBeNull();
+    pay()!.click();
     const language = () =>
-      tableOrder(el)!.shadowRoot!.querySelector("[data-choose-bill-language]")?.textContent?.trim();
-    expect(language()).toBe("Receipt: Spanish");
+      payInvoiceLine(el)
+        ?.shadowRoot?.querySelector("[data-pay-receipt-language]")
+        ?.textContent?.replace(/\s+/g, " ")
+        .trim();
+    await expect.poll(language).toBe("Receipt in Spanish · Change");
     api.getTill.mockResolvedValue({
       ...before,
       invoiceLocale: "ca-ES",
@@ -1094,8 +1104,7 @@ describe("A768 the till follows the venue's setup revision", () => {
     });
     api.menuState.mockImplementation(async () => state("v1", "lf-1", "s2"));
     await poll(el);
-    expect(tableOrder(el)!.receiptLanguages).toEqual(["ca-ES", "es-ES"]);
-    expect(language()).toBe("Receipt: Catalan");
+    await expect.poll(language).toBe("Receipt in Catalan · Change");
   });
 });
 

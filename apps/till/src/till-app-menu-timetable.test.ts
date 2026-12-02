@@ -1749,14 +1749,11 @@ describe("an open table's order", () => {
       ["Tostada", "1"],
     ]);
     expect(browser.store.lines[0]?.blocked).toBe("period_ended");
-    const sendButtons = tableScreen(el).shadowRoot!.querySelectorAll<
-      HTMLElement & { disabled: boolean; variant: string }
-    >("[data-draft-action]");
-    expect(sendButtons).toHaveLength(2);
-    for (const button of sendButtons) {
-      expect(button.disabled).toBe(true);
-      expect(button.variant).toBe("secondary");
-    }
+    const order = tableScreen(el).shadowRoot!;
+    const send = order.querySelector('[data-draft-action="send-all"]');
+    expect(send).toHaveProperty("disabled", true);
+    expect(send).toHaveProperty("variant", "secondary");
+    expect(order.querySelector('[data-draft-action="fire-selected"]')).toBeNull();
     emit(el.shadowRoot!.querySelector("till-shell")!, "screen-select", { screen: "counter" });
     await flush(el);
     expect(selected(el)).toBe("desayunos");

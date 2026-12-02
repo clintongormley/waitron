@@ -1417,7 +1417,7 @@ the page's padding (`--wt-page-padding`, `apps/till/index.html`) so they sit abo
 floor the shell measures the toolbar for its sheets and the app's toasts
 (`apps/till/src/widgets/floor-bar.ts`).
 
-On the Order screen the New order's button bar (Move to… and Remove, then Fire; `.draft-bar`,
+On the Order screen the New order's button bar (Move and Remove, then Fire; `.draft-bar`,
 `apps/till/src/screens/till-table-order-screen.ts`) is drawn in the order's dock, above the foot
 (below); narrow, the dock, not the bar, is sticky; side by side it is the order column's foot. While a round is being sent the order's wrapper,
 `[data-round-controls]`, stays `inert` and the fade is drawn on each of its parts, since a
@@ -1429,13 +1429,13 @@ screen" cases, "shuts and fades the menu and the order, the bar included, while 
 sent", "is drawn under an overlay" and "a newly added line is not hidden behind the action bar";
 weaker than the paragraph: they put the screen in stand-ins for the shell's scroll area, not the
 real `till-shell`, the "keeps the foot's Send on screen" cases measure that Send only, and the fade
-case reads computed opacity, not what is painted, on the menu, the order's lines, Move to… and the
+case reads computed opacity, not what is painted, on the menu, the order's lines, Move and the
 Fire group only, and the "newly added line" cases cover a line added after the bar is drawn, not a
 line revealed as the screen first draws.
 
 **The order foot (till redesign 9a).** At every width, on tills and handhelds alike, the order ends in
-one box, `[data-order-dock]`. In ordinary table service the draft bar shows while the New order has
-a dish, or side by side only while a new row is ticked. It is absent from the set-menu Bill view.
+one box, `[data-order-dock]`. In ordinary table service the draft bar shows when a row in New order
+is ticked. It is absent from the set-menu Bill view.
 After a new dish is removed, the Undo bar (`wt-toast variant="bar"`, `apps/till/src/screens/draft-undo.ts`)
 opens first in the dock, `--wt-space-3` in from each side and `--wt-space-2` + half `--wt-space-1`
 above what follows, and counts in the dock's measured height; while a new dish is dragged,
@@ -1490,14 +1490,14 @@ does, and check the messages at 390 × 844, 844 × 390, 800 × 1280, 1024 × 768
 dock's edges at four of those sizes, beside the menu with the draft bar's buttons ending where the
 column's content does; the "on a phone held upright" cases check the foot's one row at
 390 × 844 with Pay at 59.00 and three dishes to send, that Pay's word and amount stand 8 px apart,
-and that Move to…, Remove and Fire share one row at the normal button size, in English and Spanish
+and that Move, Remove and Fire share one row at the normal button size, in English and Spanish
 in `PHONE_FONT`, and in Spanish with the buttons' letters spaced 0.15 em wider; the "on a handheld turned sideways" cases
 check the bar's one row at 844 × 390 and, with the order at its top, that the column's head is the
 order pane's first part, that a closed sent row's height fits between the head's bottom and the dock,
 and that the pane is at least 150 px tall, room for an opened sent dish once the head has scrolled
 away, with and without a new dish, in English and Spanish in
 `PHONE_FONT`, the room above the dock on a narrow 700 × 390 screen, and the one row again in
-Spanish with the buttons' letters spaced 0.4 em wider, where a label breaks inside its button; the
+Spanish with the buttons' letters spaced 0.4 em wider; the
 "last dish scrolls clear" cases check that an order of one dish can be scrolled until its row
 stands whole above the dock, below the top bar or, side by side, the pane's top, at 844 × 390 with
 one unsent dish and with one sent dish in English and Spanish, and with one unsent dish at
@@ -1533,19 +1533,18 @@ A kitchen printing problem (`[data-print-problem]`) and a recorded allergy sit u
 above a 1 px `--wt-color-border` divider. The allergy's words scroll in their own box past twice
 `--wt-tap-min`. Change stays beside them, so longer notes leave room for the rows and dock.
 `AllergyTabStop` makes the box a tab stop while it scrolls. A printing problem stays in view on a tall
-window because the kitchen may be missing the ticket. The dining choice, bill notice
-(`[data-bill-gone]`) and "No allergies" line scroll with the dishes. The allergy line keeps the same
-element as it moves so Change can take focus back after the width crosses 768 px.
+window because the kitchen may be missing the ticket. The dining choice and bill notice
+(`[data-bill-gone]`) scroll with the dishes. The order shows the allergy line only when someone
+has recorded an allergy. Open **Allergies** from the table name to record an answer or edit it.
+Change can take focus back after the width crosses 768 px.
 The menu and order pane scroll independently. The bar and dock stay in place from the first row to
 the last. The wide status notice sits above the dock, at the trailing edge so the dish checkboxes
 stay in reach. On a narrow phone the status notice opens below allergy Change. The order column
 reaches through the page’s padding to the window’s right and bottom edges.
 The foot's buttons are 56 px tall (`--wt-field-height`) with `--wt-space-3` under them, where narrow they are
 52. An opened or newly added row stops `--wt-space-2` above the pane's bottom. In ordinary table
-service the draft bar (Move to…, Remove, Fire) is drawn in the dock only while at least one new row
-is ticked, as frames
-m and s draw no bar and spec §4 brings those actions in with a selection (watcher, 2026-11-30
-12:57); with none ticked the pane reaches down to the foot. A ticked row any part of which showed
+service the draft bar offers Move, Remove and Fire while at least one new row is ticked. With none
+ticked the pane reaches down to the foot. Tick unsent dishes to remove them using the selection bar. A ticked row any part of which showed
 in the pane, and which the arriving bar would cover, is brought back `--wt-space-2` above it
 (`TickedRowKept`). With help on, a dish in the New order and nothing ticked, the badge Fire carries when the bar is drawn
 hangs on the top trailing corner of the foot's Send instead, inside the column's end; a tick moves
@@ -1847,13 +1846,12 @@ The bill picker and its actions sit together before the Eat here / Take away con
   tips, the person takes payments and the bill comes to more than nothing, Keep €5.00 as tip;
   on a device that cannot take payment, the To pay row with Pay's amount;
   "Still to pay at this table", what the table's bills still owe (another bill counted with its
-  saved unsent dishes), only with a party and while a
-  second bill owes; then the pay section. The bill's Full invoice choice (with a saved customer's name and identifier
-  below it) and its receipt language when several are offered sit in the flow; Pay itself is in the
-  order's foot (see "The order foot" above). A part-paid bill also shows what it has received and still
-  owes. The [shared bill payment window](#shared-bill-payment-window) owns the amount choices.
-  Retained whole-payment confirmations and zero-total completion keep their existing controls. Discount the bill is never
-  in the foot.
+  saved unsent dishes), only with a party and while a second bill owes. A part-paid bill also shows
+  what it has received and still owes. Pay sits in the order foot and opens the
+  [shared bill payment window](#shared-bill-payment-window) for payment amounts, Full invoice (with
+  a saved customer's name and delivery below it), and receipt language when several are offered.
+  The bill’s ⋮ also offers Full invoice. Retained whole-payment confirmations and zero-total
+  completion keep their inline controls. Discount the bill is never in the foot.
 
 Guards: `apps/till/src/screens/till-table-order-screen.bill-switcher.test.ts`,
 `till-table-order-screen.table-menu.test.ts`, `till-table-order-screen.panel-footer.test.ts` ("A803
@@ -3934,10 +3932,10 @@ and the staffing grid's block editor in the A761 entry):
   as it stands or is stale, or for a part-paid order, keeping the brand colour through a payment being sent,
   through an order being placed from the counter tab, and when only an invalid tip disables Card
   (in dark, while switched off in those cases, the dim disabled fill, A535).
-  On the table screen, the foot's Send waits for at least one sendable dish,
-  Fire for a selected sendable dish, and Move to… for a selection. Those actions are quiet while
-  disabled and use their primary colour when available. The allergy question and dish assignments
-  run before the send when needed.
+  On the table screen, the foot's Send waits for at least one sendable dish. The draft bar appears
+  once a dish is selected. Fire waits for a selected sendable dish. Disabled actions are quiet and
+  available actions use their primary colour. The allergy question and dish assignments run before
+  the send when needed.
   **Exception: quiet Pay with unsent dishes** (A803 slice 3, owner amendment 5). While the bill on
   a table screen has unsent dishes on the screen (a line in the screen's own New order, or another
   person's draft of that bill drawn with dishes in its Take over panel; another bill's do not
@@ -7306,7 +7304,7 @@ the words in bold `--wt-color-primary-text`, inside a `--wt-field-line-width-act
 `--wt-color-border` edge,
 `--wt-tap-min` + `--wt-space-1` tall, `--wt-radius-sm` × 2.5, its top `--wt-space-1` × 2.5 below the last row;
 while a drop there would make a new course, its edge turns `--wt-color-primary` on
-`--wt-color-surface-lifted`, as a lit heading does. While a row is dragged, the dock's draft bar and foot give way to `till-drag-bin` (`apps/till/src/widgets/drag-bin.ts`, hidden from assistive technology): `menu-delete` and **Remove** in bold `--wt-color-danger`, 72px tall, on `--wt-color-tab-danger-tint` inside a 2px dashed `--wt-color-danger` edge with `--wt-radius-lg`; with the row over it, it sets `hot` (solid edge and a 2px inset ring) and the lifted copy turns its outline `--wt-color-danger`, staying fully opaque so the row beneath does not show through, and leaves the finger to sit centred across the bin, its bottom `--wt-space-1` × 2.5 above the bin's top, so **Remove** stays readable. A drop there removes the dishes through the draft bar's Remove, with its Undo bar, and leaves focus where it was. Remove, Move to… and Fire in the draft bar act on the ticked rows. The selection box is
+`--wt-color-surface-lifted`, as a lit heading does. While a row is dragged, the dock's draft bar and foot give way to `till-drag-bin` (`apps/till/src/widgets/drag-bin.ts`, hidden from assistive technology): `menu-delete` and **Remove** in bold `--wt-color-danger`, 72px tall, on `--wt-color-tab-danger-tint` inside a 2px dashed `--wt-color-danger` edge with `--wt-radius-lg`; with the row over it, it sets `hot` (solid edge and a 2px inset ring) and the lifted copy turns its outline `--wt-color-danger`, staying fully opaque so the row beneath does not show through, and leaves the finger to sit centred across the bin, its bottom `--wt-space-1` × 2.5 above the bin's top, so **Remove** stays readable. A drop there removes the dishes through the draft bar's Remove, with its Undo bar, and leaves focus where it was. Remove, Move and Fire in the draft bar act on the ticked rows. The selection box is
 a `checkbox` named by the dish, its quantity, its guest and its second line, with each answer after
 its question (“Doneness: Medium”), so rows of one dish that differ in any of those read differently.
 Spec: §4 and §14.4 of `docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md`.

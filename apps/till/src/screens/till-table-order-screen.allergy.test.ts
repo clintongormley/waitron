@@ -141,19 +141,15 @@ it("names each draft row's selection box by the guest it is for, so two rows of 
 });
 
 it.each([null, "none", "allergies"] as const)(
-  "shows the recorded %s answer beside the independent kitchen note",
+  "shows an order warning only for recorded allergies (%s)",
   async (answer) => {
     const { el } = await mount({ party, allergyView: allergy(answer), kitchenNote: "Together" });
     const heading = el.shadowRoot!.querySelector("[data-allergy-heading]");
-    if (answer === null) expect(heading).toBeNull();
+    if (answer !== "allergies") expect(heading).toBeNull();
     else {
-      expect(heading!.textContent).toContain(
-        t(answer === "none" ? "allergy.none" : "allergy.banner"),
-      );
-      if (answer === "allergies") {
-        expect(heading!.textContent).toContain("Blue shirt");
-        expect(heading!.textContent).toContain("Severe");
-      }
+      expect(heading!.textContent).toContain(t("allergy.banner"));
+      expect(heading!.textContent).toContain("Blue shirt");
+      expect(heading!.textContent).toContain("Severe");
       const events: Event[] = [];
       el.addEventListener("edit-party-allergy", (event) => events.push(event));
       await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-allergy-change]")!);

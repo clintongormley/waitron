@@ -673,13 +673,12 @@ hold the mains. In the Spanish demo, Drinks go straight to their station and you
 at any point. Once you mark the sharing plates served, tap **Fire** for the held mains. New mains
 can then send now. To change when a new course goes to the kitchen, tap its **sends now** or
 **held · fire later** pill. If you hold the automatic course, Drinks still go straight to their
-station. To send one dish before the other mains, tick it, tap **Move to…**, choose **+ New course**,
+station. To send one dish before the other mains, tick it, tap **Move**, choose **+ New course**,
 then tap the timing pill on each course to choose which waits. After you send
 everything, a handheld stays on the table until you tap **Floor**.
 
-On a wider screen, such as a till's or a tablet's, the order sits in its own column to the right of
-the menu. **Move to…**, **Remove** and **Fire** appear above **Pay** and **Send** once you tick a
-dish in **New order**.
+Tick a dish in **New order** to see **Move**, **Remove** and **Fire** above the order's bottom
+buttons. On a wider screen, the order sits in its own column to the right of the menu.
 
 On a phone or tablet, to move a dish in **New order**, take its row by the dots at its left edge
 (where a row has none, press and hold it) and drag it onto another course, onto a held course already sent, or onto **+ New course** at the
@@ -795,7 +794,8 @@ changes.
 To give the kitchen one instruction for the table, tap the table name and choose
 **Note for the kitchen**. Write the note and tap **Save**. It appears on station tickets and kitchen
 screens and applies to every bill once you seat the table. Tap the saved note above the dishes
-to edit it. To remove it, tap **Clear**, then **Save**. Record allergies under **Allergies**.
+to edit it. To remove it, tap **Clear**, then **Save**. To record or change the table's allergies,
+tap the table name and choose **Allergies**. Recorded allergies appear above the dishes.
 
 Tap **⋮** beside the bill switcher to open the action sheet for the bill you are viewing. Check
 the bill name and balance at the top. Choose **Full invoice** before **Print the bill** if you need
@@ -825,8 +825,9 @@ Below the order, the foot keeps **Pay** and **Send**. **Pay** shows what this bi
 including dishes not yet sent. On a device that does not take payments, **To pay** shows that
 amount instead of **Pay**. When more than one of the table's bills owes money, **Still to pay at
 this table** above the foot shows what the whole table owes, dishes not yet sent on any of its
-bills included. The bill's **Full invoice** choice and
-receipt language sit above the foot when offered. A partly paid bill whose invoice is not yet issued also shows what has been
+bills included. Open **Pay** to choose a receipt language or a full invoice. To enter invoice
+details before paying, choose **Full invoice** from the bill's **⋮**. A partly paid bill whose
+invoice is not yet issued also shows what has been
 received and what remains. The foot has no **Park**: a table's bill already waits at its table. On a
 handheld, when a bill is paid with a simplified invoice and others are not, **Back to the table**
 opens the first unpaid bill.
@@ -835,7 +836,8 @@ Waitron takes no payment for a bill with dishes not yet sent. While the bill on 
 your **New order**, or another person's unsent dishes for it are shown with their **Take over
 draft** button, a tap on **Pay** or any other button that starts a payment starts no payment and
 says why, such as **Bill 1. Send or remove the unsent dishes before paying.** Send or
-remove your own dishes. For someone else's, tap **Take over draft** first, then send or remove them.
+remove your own dishes. To remove them, select the dishes in **New order** and tap **Remove** or
+the bin. For someone else's, tap **Take over draft** first, then send or remove them.
 Unsent dishes on another bill at the table do not hold this one back. If a payment of this bill was
 sent and its result is unconfirmed, **Pay** still reopens
 it, so you can find out whether it went through; that window takes no new payment while the dishes

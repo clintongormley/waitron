@@ -408,11 +408,8 @@ export async function inWideShell(
   return { shell, el, host, region };
 }
 
-/** Side by side the draft bar is drawn only while a new row is ticked (watcher, 2026-11-30 12:57),
- * so a case about the bar ticks line `index` there first; narrow, the bar is always drawn and
- * nothing is ticked. */
-export async function tickedForBarWhenWide(el: TillTableOrderScreen, index = 0): Promise<void> {
-  if (!el.wide) return;
+/** Ticks the row that opens the draft bar. */
+export async function tickForDraftBar(el: TillTableOrderScreen, index = 0): Promise<void> {
   el.shadowRoot!.querySelector<HTMLElement>(`[data-draft-select="${index}"]`)!.click();
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector(".draft-bar")).not.toBeNull();

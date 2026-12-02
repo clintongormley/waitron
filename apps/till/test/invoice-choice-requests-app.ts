@@ -3,6 +3,7 @@ import { userEvent } from "vitest/browser";
 import { mountWidget, startCounterBasket } from "../src/widgets/test-helpers.js";
 import type { TillApp } from "../src/till-app.js";
 import type { TillApi } from "../src/api/client.js";
+import { chooseInvoiceFromTableMenu } from "../src/screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import type { TillCounterScreen } from "../src/screens/till-counter-screen.js";
 import type { TillProduct } from "../src/api/menu-api.js";
 import {
@@ -67,13 +68,11 @@ async function opened(el: TillApp): Promise<Form> {
   return form(el)!;
 }
 
-/** A seated table's one bill, its Full invoice opened from the bill's own button. */
+/** Opens Full invoice for a seated table's one bill from its menu. */
 export async function openBillInvoice(overrides: Record<string, unknown> = {}): Promise<Opened> {
   const { el, api } = await mount(overrides);
   const order = await openTable(el);
-  order
-    .shadowRoot!.querySelector<HTMLElement>("[data-choose-bill-invoice]:not([data-table-menu] *)")!
-    .click();
+  await chooseInvoiceFromTableMenu(order);
   await flush(el);
   return { el, api, form: await opened(el) };
 }

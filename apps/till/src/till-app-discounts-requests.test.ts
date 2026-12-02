@@ -4,9 +4,7 @@ import type { TillApp } from "./till-app.js";
 import { cleanupWidgets, partyBillOf } from "./widgets/test-helpers.js";
 import { setLocale } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
-import { showView } from "./screens/till-table-order-screen.test-helpers.js";
 import {
-  addDish,
   api,
   emit,
   flush,
@@ -56,76 +54,6 @@ async function backOnSheet(el: TillApp): Promise<void> {
   await vi.waitFor(() => expect(sheet(el)).toBeNull());
   await flush(el, 6);
 }
-
-describe("discarding unsent dishes, refused because a discount no longer applies", () => {
-  async function discard(over: Record<string, unknown>) {
-    const { el } = await mountApp({ getPartyBills: billHolding(), ...over });
-    const order = await openTable(el);
-    await addDish(el);
-    await showView(order, "order", { ifShown: true });
-    await userEvent.click(order.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!);
-    await flush(el, 6);
-    return el;
-  }
-
-  it("asks Check the discount, saying nothing was discarded, not the code's words", async () => {
-    const el = await discard({ discardDraft: vi.fn().mockRejectedValue(refused(menuGone)) });
-
-    expect(api.discardDraft).toHaveBeenCalledOnce();
-    expect(heading(el)).toBe("Not discarded: check the discount");
-    expect(back(el)).toBe("Back to the bill");
-    expect(sentences(el)).toEqual([menuGoneSaid]);
-    expect(banner(el)?.textContent ?? "").not.toContain(
-      codeMessage("adjustment.no_longer_applies"),
-    );
-  });
-
-  it("Remove it, then Discard again, sends the discard", async () => {
-    const discardDraft = vi
-      .fn()
-      .mockRejectedValueOnce(refused(menuGone))
-      .mockResolvedValue({
-        draftId: "d",
-        billId: "wo-4",
-        revision: 2,
-        adjustmentIds: [],
-        party: { id: "v1", revision: 4 },
-      });
-    const el = await discard({ discardDraft, removeDiscount: vi.fn().mockResolvedValue(removed) });
-
-    await removeOnSheet(el);
-    expect(api.removeDiscount).toHaveBeenCalledOnce();
-    expect(api.removeDiscount!.mock.calls[0]!.slice(0, 2)).toEqual(["wo-4", "d-50"]);
-    expect(sheet(el)).toBeNull();
-    await userEvent.click(
-      tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-discard-draft]")!,
-    );
-    await flush(el, 6);
-
-    expect(discardDraft).toHaveBeenCalledTimes(2);
-  });
-
-  it("Back to the bill sends nothing and keeps the unsent dish", async () => {
-    const el = await discard({
-      discardDraft: vi.fn().mockRejectedValue(refused(menuGone)),
-      removeDiscount: vi.fn(),
-    });
-    await backOnSheet(el);
-
-    expect(api.removeDiscount).not.toHaveBeenCalled();
-    expect(api.discardDraft).toHaveBeenCalledOnce();
-    expect(tableOrder(el)!.draftStore!.lineCount).toBe(1);
-  });
-
-  it("any other refusal keeps its own words, with no sheet", async () => {
-    const el = await discard({
-      discardDraft: vi.fn().mockRejectedValue({ code: "bill.paid", status: 409 }),
-    });
-
-    expect(sheet(el)).toBeNull();
-    expect(banner(el)?.textContent ?? "").toContain(codeMessage("bill.paid"));
-  });
-});
 
 describe("moving a whole bill, refused because a discount no longer applies", () => {
   async function move(over: Record<string, unknown>) {

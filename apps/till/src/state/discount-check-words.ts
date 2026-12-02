@@ -137,7 +137,6 @@ const HEADINGS = {
   give: ["discount_check.not_given", "discount_check.not_given_many"],
   change: ["discount_check.not_changed", "discount_check.not_changed_many"],
   split: ["discount_check.not_split", "discount_check.not_split_many"],
-  discard: ["discount_check.not_discarded", "discount_check.not_discarded_many"],
   move_bill: ["discount_check.not_moved", "discount_check.not_moved_many"],
   tip: ["discount_check.tip_not_kept", "discount_check.tip_not_kept_many"],
   save: ["discount_check.not_saved", "discount_check.not_saved_many"],

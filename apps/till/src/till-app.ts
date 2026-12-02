@@ -9310,13 +9310,6 @@ export class TillApp extends LitElement {
     }
   }
 
-  #onChooseBillReceiptLanguage(event: Event): void {
-    const { workingOrderId, revision } = (
-      event as CustomEvent<{ workingOrderId: string; revision: number }>
-    ).detail;
-    this.#askBillReceiptLanguage(workingOrderId, revision);
-  }
-
   #askBillReceiptLanguage(workingOrderId: string, revision: number): void {
     const bill = this.partyBills.find((row) => row.workingOrderId === workingOrderId);
     const partyId = this.orderParty?.id;
@@ -14649,74 +14642,6 @@ export class TillApp extends LitElement {
         composition.api.splitHeldLineIntoUnits(party.id, lineId, { ...command, expectedEdit }),
       live,
     );
-  }
-
-  async #onDiscardDraft(): Promise<void> {
-    const sync = this.#draftSync;
-    if (
-      sync === undefined ||
-      this.#tableDraft() !== sync.store ||
-      sync.store.lineCount === 0 ||
-      sync.store.sending ||
-      sync.store.editsLocked ||
-      this.groupCommandBusy ||
-      this.adjusting !== null ||
-      this.#adjustOpening
-    )
-      return;
-    const visit = this.#orderVisit;
-    const session = this.#operatorSession;
-    const live = () =>
-      sync === this.#draftSync && visit === this.#orderVisit && session === this.#operatorSession;
-    this.groupCommandBusy = true;
-    sync.store.busyAction = "cancel";
-    this.errorKey = undefined;
-    let refused: unknown;
-    try {
-      const outcome = await sync.runCommand(async (state, options) => {
-        await this.#loadTabLines();
-        if (!live() || state.draftId === null) throw { code: "draft.not_found" };
-        const sent = this.api.discardDraft(
-          sync.partyId,
-          state.draftId,
-          {
-            submissionId: crypto.randomUUID(),
-            revision: state.revision,
-            expectedRevision: this.tabRevision,
-            expectedEdit: state.expectedEdit,
-          },
-          options,
-        );
-        // The sync hands back only the code; the sheet needs the refusal's discounts.
-        sent.catch((error: unknown) => (refused = error));
-        return sent;
-      });
-      if (!live()) return;
-      if (typeof outcome === "object" && "applied" in outcome) {
-        this.#noteBillParty(outcome.applied.party);
-        if (outcome.applied.invoice !== undefined) {
-          this.result = outcome.applied.invoice;
-          this.#showTicket(sync.billId, true, { surface: "table", cashChange: null });
-        }
-        if (!outcome.reloaded) this.errorKey = "table.draft_read_failed";
-      } else if (outcome === "unsaved") {
-        if (!this.#billDiscounts.asking) this.errorKey ??= "table.draft_save_failed";
-      } else if (outcome === "failed") this.errorKey = "table.error";
-      else {
-        const reread = () => this.#loadLinesAndBills();
-        const checking = this.#billDiscounts.ask(refused, {
-          counter: false,
-          wording: checkWording("discard"),
-          reread,
-        });
-        if (checking) return void (await checking);
-        this.errorKey = draftRefusalError(outcome);
-      }
-      await this.#loadTabLines();
-    } finally {
-      delete sync.store.busyAction;
-      this.groupCommandBusy = false;
-    }
   }
 
   async #onServiceRequest(
@@ -20647,9 +20572,7 @@ export class TillApp extends LitElement {
       name: billLabel(bill),
       expectedEdit,
       api: this.api,
-      opener:
-        tapped?.closest<HTMLElement>("[data-table-menu]") ??
-        (tapped?.hasAttribute("data-choose-bill-invoice") ? (tapped as HTMLElement) : undefined),
+      opener: tapped?.closest<HTMLElement>("[data-table-menu]") ?? undefined,
       screen,
     };
     this.invoiceRecipientBill = target;
@@ -23940,7 +23863,6 @@ export class TillApp extends LitElement {
           .dining=${this.#tableBillDining(this.activeTabId)}
           .diningChoice=${this.#tableBillDiningChoice(this.activeTabId)}
           .diningStart=${this.#tableDining}
-          .receiptLanguages=${this.receiptLanguages}
           .fullInvoices=${this.fullInvoices}
           .billBalance=${this.billBalance}
           .tipsEnabled=${this.tipsEnabled}
@@ -24441,7 +24363,6 @@ export class TillApp extends LitElement {
         @reorder-groups=${(event: Event) => void this.#onReorderGroups(event)}
         @move-group-line=${(event: Event) => void this.#onMoveGroupLine(event)}
         @split-group-line=${(event: Event) => void this.#onSplitGroupLine(event)}
-        @discard-draft=${() => void this.#onDiscardDraft()}
         @serve-lines=${(event: Event) => void this.#onServeLines(event)}
         @unserve-lines=${(event: Event) => void this.#onUnserveLines(event)}
         @serve-group=${(event: Event) => void this.#onServeGroup(event)}
@@ -24517,7 +24438,6 @@ export class TillApp extends LitElement {
         @pay-presented=${(event: Event) => this.#onPayPresented(event)}
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}
         @choose-bill-invoice=${(event: Event) => this.#onChooseBillInvoice(event)}
-        @choose-bill-receipt-language=${(event: Event) => this.#onChooseBillReceiptLanguage(event)}
         @refund-excess=${(event: Event) => void this.#onRefundExcess(event)}
         @keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onKeepAsTip(event.detail.overpaid)}

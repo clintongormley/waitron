@@ -1,4 +1,5 @@
 import { openSentDish } from "./till-table-order-screen.sent.test-helpers.js";
+import { chooseInvoiceFromTableMenu } from "./till-table-order-screen.bill-switcher.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import { decimal, formatMoney } from "@waitron/shared";
@@ -50,17 +51,6 @@ const untouched: PartyBill = {
   receiptAvailable: false,
 };
 const partlyPaid: PartyBill = { ...untouched, outstanding: "39.00", hasPayments: true };
-
-const chosen: PartyBill = {
-  ...partlyPaid,
-  invoiceType: "F1",
-  recipient: {
-    taxId: "B12345674",
-    legalName: "Cliente SL",
-    address: "Calle Mayor 2, 28013 Madrid, Madrid, España",
-    countryCode: "ES",
-  },
-};
 
 function line(over: Partial<TabLine>): TabLine {
   return {
@@ -154,7 +144,7 @@ describe("till-table-order-screen: the ways to pay part of a bill", () => {
     expect(on.shadowRoot!.querySelector("[data-choose-bill-invoice]")).not.toBeNull();
   });
 
-  it("offers a full invoice for a partly paid bill and identifies the bill to change", async () => {
+  it("offers Full invoice in the bill menu for a partly paid bill and identifies the bill to change", async () => {
     const el = await mountScreen({
       bills: [partlyPaid],
       billBalance: balance(),
@@ -163,75 +153,12 @@ describe("till-table-order-screen: the ways to pay part of a bill", () => {
     const asked = capture<{ workingOrderId: string; revision: number }>(el, "choose-bill-invoice");
 
     const button = el.shadowRoot!.querySelector<HTMLElement>(
-      "[data-choose-bill-invoice]:not([data-table-menu] *)",
+      "[data-table-menu] [data-choose-bill-invoice]",
     );
-    expect(text(button)).toBe(t("invoice.full"));
-    await press(el, "[data-choose-bill-invoice]:not([data-table-menu] *)");
+    expect(button?.querySelector("wt-menu-row")?.label).toBe(t("invoice.full"));
+    await chooseInvoiceFromTableMenu(el);
 
     expect(asked).toEqual([{ workingOrderId: "wo-4", revision: 0 }]);
-  });
-
-  it("shows a saved full-invoice customer under the foot's Full invoice button", async () => {
-    const el = await mountScreen({ bills: [chosen], billBalance: balance(), fullInvoices: true });
-
-    const line = el.shadowRoot!.querySelector("[data-bill-payments] [data-invoice-choice]");
-    expect(text(line)).toBe("Cliente SL · B12345674");
-    expect(
-      line!.previousElementSibling?.querySelector("[data-choose-bill-invoice]"),
-    ).not.toBeNull();
-  });
-
-  it("shows no customer under Full invoice for a bill with no saved full-invoice choice", async () => {
-    const el = await mountScreen({
-      bills: [partlyPaid],
-      billBalance: balance(),
-      fullInvoices: true,
-    });
-
-    expect(
-      el.shadowRoot!.querySelector("[data-choose-bill-invoice]:not([data-table-menu] *)"),
-    ).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-invoice-choice]")).toBeNull();
-  });
-
-  it("shows no customer once a bill is paid, where Full invoice is not offered", async () => {
-    const el = await mountScreen({
-      bills: [{ ...chosen, status: "settled", outstanding: "0.00", receiptAvailable: true }],
-      fullInvoices: true,
-    });
-
-    expect(el.shadowRoot!.querySelector("[data-invoice-choice]")).toBeNull();
-  });
-
-  it("shows the saved full-invoice customer of the bill on screen only, following a bill switch and a fresh bills read", async () => {
-    const other: PartyBill = { ...chosen, workingOrderId: "wo-5", billNumber: 2 };
-    const el = await mountScreen({
-      bills: [partlyPaid, other],
-      billBalance: balance(),
-      fullInvoices: true,
-    });
-    expect(el.shadowRoot!.querySelector("[data-invoice-choice]")).toBeNull();
-
-    el.orderId = "wo-5";
-    await el.updateComplete;
-    expect(text(el.shadowRoot!.querySelector("[data-invoice-choice]"))).toBe(
-      "Cliente SL · B12345674",
-    );
-
-    el.bills = [partlyPaid, { ...other, invoiceType: "F2", recipient: null }];
-    await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-invoice-choice]")).toBeNull();
-  });
-
-  it("shows no saved customer while full invoices are off, even with the receipt language offered", async () => {
-    const el = await mountScreen({
-      bills: [chosen],
-      billBalance: balance(),
-      receiptLanguages: ["es-ES", "ca-ES"],
-    });
-
-    expect(el.shadowRoot!.querySelector("[data-choose-bill-language]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-invoice-choice]")).toBeNull();
   });
 
   it("opens Whole bill for the remainder of a partly paid bill", async () => {
@@ -294,23 +221,11 @@ describe("till-table-order-screen: Pay on a handheld (A796 default 2)", () => {
     );
     expect(el.shadowRoot!.querySelector("[data-bill-received]")).not.toBeNull();
     expect(
-      el.shadowRoot!.querySelector("[data-choose-bill-invoice]:not([data-table-menu] *)"),
+      el.shadowRoot!.querySelector("[data-table-menu] [data-choose-bill-invoice]"),
     ).not.toBeNull();
     expect(el.shadowRoot!.querySelectorAll("[data-pay-sheet]")).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("[data-pay-rest]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-open-bill-pay]")).toBeNull();
-  });
-
-  it("shows an open bill's saved full-invoice customer under the handheld's Full invoice button", async () => {
-    const el = await mountScreen({
-      handheld: true,
-      bills: [{ ...untouched, invoiceType: "F1", recipient: chosen.recipient }],
-      fullInvoices: true,
-    });
-
-    expect(text(el.shadowRoot!.querySelector("[data-invoice-choice]"))).toBe(
-      "Cliente SL · B12345674",
-    );
   });
 
   it("draws one Pay for a presented bill, which asks for the presented bill's sheet", async () => {
@@ -441,99 +356,6 @@ describe("till-table-order-screen: a held dish on a part-paid bill", () => {
   });
 });
 
-describe("till-table-order-screen: a bill's receipt language", () => {
-  const offered = ["es-ES", "ca-ES", "gl-ES"];
-  const languageButton = (el: TillTableOrderScreen) =>
-    el.shadowRoot!.querySelector<HTMLElement & { variant: string; disabled: boolean }>(
-      "[data-choose-bill-language]",
-    );
-
-  it("names the bill's stored language beside its invoice action, and identifies the bill to change", async () => {
-    const el = await mountScreen({
-      bills: [{ ...untouched, revision: 5, receiptLanguage: "ca-ES" }],
-      receiptLanguages: offered,
-      fullInvoices: true,
-    });
-    const asked = capture<{ workingOrderId: string; revision: number }>(
-      el,
-      "choose-bill-receipt-language",
-    );
-
-    const button = languageButton(el)!;
-    expect(text(button)).toBe("Receipt: Catalan");
-    expect(
-      el.shadowRoot!.querySelector("[data-choose-bill-invoice]:not([data-table-menu] *)")!
-        .nextElementSibling,
-    ).toBe(button);
-    await press(el, "[data-choose-bill-language]");
-
-    expect(asked).toEqual([{ workingOrderId: "wo-4", revision: 5 }]);
-  });
-
-  it.each([
-    ["names none", undefined],
-    ["names one no longer offered", "eu-ES"],
-  ])("names the venue's language when the bill %s", async (_case, stored) => {
-    const el = await mountScreen({
-      bills: [{ ...untouched, ...(stored === undefined ? {} : { receiptLanguage: stored }) }],
-      receiptLanguages: offered,
-    });
-
-    expect(text(languageButton(el))).toBe("Receipt: Spanish");
-  });
-
-  it("offers the language on a partly paid bill too, in the screen's language", async () => {
-    setLocale("es");
-    const el = await mountScreen({
-      bills: [{ ...partlyPaid, receiptLanguage: "gl-ES" }],
-      billBalance: balance(),
-      receiptLanguages: offered,
-    });
-
-    const button = languageButton(el)!;
-    expect(el.shadowRoot!.querySelector("[data-bill-payments]")!.contains(button)).toBe(true);
-    expect(text(button)).toBe("Ticket: Gallego");
-  });
-
-  it("draws the language button as quiet as the invoice action, and holds it while the till is busy", async () => {
-    const el = await mountScreen({ receiptLanguages: offered, fullInvoices: true });
-    const invoice = el.shadowRoot!.querySelector<HTMLElement & { variant: string }>(
-      "[data-choose-bill-invoice]:not([data-table-menu] *)",
-    )!;
-
-    expect(languageButton(el)!.variant).toBe(invoice.variant);
-    expect(languageButton(el)!.disabled).toBe(false);
-    el.busy = true;
-    await el.updateComplete;
-    expect(languageButton(el)!.disabled).toBe(true);
-  });
-
-  it("offers the language button without Full invoice while full invoices are off", async () => {
-    const el = await mountScreen({ receiptLanguages: offered });
-
-    expect(languageButton(el)).not.toBeNull();
-    expect(el.shadowRoot!.querySelector("[data-choose-bill-invoice]")).toBeNull();
-  });
-
-  it("offers no language button when one receipt language is offered", async () => {
-    const el = await mountScreen({ receiptLanguages: ["es-ES"], fullInvoices: true });
-
-    expect(
-      el.shadowRoot!.querySelector("[data-choose-bill-invoice]:not([data-table-menu] *)"),
-    ).not.toBeNull();
-    expect(languageButton(el)).toBeNull();
-  });
-
-  it("offers no language button on a bill already paid", async () => {
-    const el = await mountScreen({
-      bills: [{ ...untouched, status: "settled", outstanding: "0.00", receiptAvailable: true }],
-      receiptLanguages: offered,
-    });
-
-    expect(languageButton(el)).toBeNull();
-  });
-});
-
 describe("till-table-order-screen: a bill paid elsewhere or paid too much", () => {
   const overpaidBill: PartyBill = {
     ...untouched,
@@ -595,9 +417,7 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     expect(el.shadowRoot!.querySelector("[data-pay-sheet]")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-pay-rest]")).toBeNull();
     expect(el.shadowRoot!.querySelector("till-tender-pay")).toBeNull();
-    expect(
-      el.shadowRoot!.querySelector("[data-choose-bill-invoice]:not([data-table-menu] *)"),
-    ).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-bill-actions] .pay")).toBeNull();
   });
 
   it("with tips off only Give back is offered", async () => {

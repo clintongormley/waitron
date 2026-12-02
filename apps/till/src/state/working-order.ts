@@ -302,8 +302,6 @@ export class WorkingOrderStore {
   /** The server revision the persisted order's copy is at; meaningless until {@link persisted}. */
   #revision = 0;
   #sending = false;
-  /** An operation holding the sending lock without submitting the order. */
-  busyAction?: "cancel";
   #editLock: object | null = null;
   #heldFor: EditsHeldFor | null = null;
   #loadGeneration = 0;

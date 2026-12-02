@@ -27,7 +27,11 @@ import {
   scrollSettled,
   wideMenuBody,
 } from "./till-table-order-screen.test-helpers.js";
-import { footerBill, footerParty } from "./till-table-order-screen.panel-footer.test-helpers.js";
+import {
+  footerBalance,
+  footerBill,
+  footerParty,
+} from "./till-table-order-screen.panel-footer.test-helpers.js";
 import {
   storedDish,
   storedExtra,
@@ -183,12 +187,11 @@ it("aligns the phone bill row and order headings with the warning strip's conten
   const bill = box(root(el).querySelector(".head-bill-controls")!);
   const allergy = box(root(el).querySelector("[data-allergy-heading] .allergy-summary")!);
   const draft = box(root(el).querySelector("#draft-title")!);
-  const charge = box(root(el).querySelector(".pay h2")!);
   const start = box(strip.querySelector("span")!).left;
   const end = box(strip.querySelector("button")!).right;
   expect(start).toBeGreaterThan(box(strip).left);
   expect(end).toBeLessThan(box(strip).right);
-  expect([bill.left, allergy.left, draft.left, charge.left]).toEqual([start, start, start, start]);
+  expect([bill.left, allergy.left, draft.left]).toEqual([start, start, start]);
   expect(bill.right).toBeCloseTo(end);
   expect(bill.top).toBeGreaterThanOrEqual(box(strip).bottom);
 });
@@ -503,7 +506,12 @@ describe.each(shortKinds)("in a window under 500 px tall, on %s", (_, kind) => {
   });
 
   it("at 844 × 390 keeps the table name and menu search in reach while the order scrolls to its last part whole above the dock", async () => {
-    const { el } = await inWideShell(844, 390, { ...kind, ...shortOrder(6) });
+    const { el } = await inWideShell(844, 390, {
+      ...kind,
+      ...shortOrder(6),
+      bills: [{ ...footerBill, hasPayments: true, outstanding: "8.00" }],
+      billBalance: footerBalance,
+    });
     await drawn(el);
     const name = root(el).querySelector("[data-party-menu]")!;
     const search = browser(el).shadowRoot!.querySelector('[data-region="search"]')!;
@@ -813,7 +821,7 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
     },
   );
 
-  it("at 1280 × 800 keeps Back, the name and the bill controls in place while the no-allergy line scrolls with the rows", async () => {
+  it("at 1280 × 800 keeps Back, the name and the bill controls in place while the dishes scroll", async () => {
     const long = dishesOf(24);
     const { el } = await inWideShell(1280, 800, {
       handheld,
@@ -832,19 +840,20 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
       root(el).querySelector("[data-party-menu]")!,
       root(el).querySelector("[data-bill-switcher]")!,
     ];
-    const moving = root(el).querySelector("[data-allergy-heading]")!;
+    expect(root(el).querySelector("[data-allergy-heading]")).toBeNull();
+    const moving = draftRow(el, 0)!;
     const scroller = pane(el);
     // The order does not open at its top; this case starts there.
     scroller.scrollTop = 0;
     await scrollSettled(scroller);
     const before = staying.map((node) => box(node).top);
-    const allergyTop = box(moving).top;
+    const rowTop = box(moving).top;
     expect(scroller.scrollHeight - scroller.clientHeight).toBeGreaterThan(200);
     scroller.scrollTop = 100;
     await scrollSettled(scroller);
     const after = staying.map((node) => box(node).top);
     staying.forEach((_, n) => expect(after[n], `staying ${n}`).toBeCloseTo(before[n]!, 0));
-    expect(allergyTop - box(moving).top).toBeCloseTo(100, 0);
+    expect(rowTop - box(moving).top).toBeCloseTo(100, 0);
   });
 
   /** The top of the order pane, scrolled to its top, and the top of the first thing drawn in it,
@@ -1177,10 +1186,14 @@ describe.each(kinds)("the side-by-side order's draft bar and opening on %s", (_,
     [844, 390, 1, "en"],
     [844, 390, 1, "es"],
   ] as const)(
-    "at %i × %i, with dishes sent and %i new that all fit, opens with the New order's heading at the top of the order's rows, every new row whole above the dock (%s)",
+    "at %i × %i, with dishes sent and %i new that all fit, brings New order to the top of the pane, every new row whole above the dock (%s)",
     async (width, height, count, locale) => {
       setLocale(locale);
-      const { el } = await inWideShell(width, height, order(8, count));
+      const { el } = await inWideShell(width, height, {
+        ...order(8, count),
+        bills: [{ ...footerBill, hasPayments: true, outstanding: "8.00" }],
+        billBalance: footerBalance,
+      });
       await drawn(el);
       await scrollSettled(pane(el));
       const area = pane(el);
