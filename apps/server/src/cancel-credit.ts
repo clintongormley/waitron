@@ -79,15 +79,13 @@ export async function refuseServedDishes(tx: Transaction, workingOrderId: string
 }
 
 /**
- * Credit the whole of an issued invoice, or what is left of one that corrections already correct
- * (`standingCredit`), with a corrective invoice filed under the request's device, then settle the
- * invoice owing nothing. An invoice naming no customer is credited in the node's live corrective
- * series, its lines the invoice's with their signs reversed; one naming a customer, once the
- * regime admits a correction of it as a full invoice's (`sale.correction_not_admitted` when it
- * admits none), in the full invoices' corrective series for `credit.reason`, and sent, under `credit.personId`, the way the give-back form would default
- * to (`readShownCorrectiveDelivery`).
- * `recordCorrection` checks `authz` and counts nothing, so an override in `authz` must already have
- * been checked under a wrong-PIN limit. Answers the corrective's id.
+ * Credit what is left of an issued invoice (`standingCredit`), or all of it when nothing corrected
+ * it, with a corrective filed under the request's device, then settle the invoice owing nothing. A
+ * customer-naming invoice's corrective goes in the full invoices' corrective series and is sent,
+ * under `credit.personId`, the way the give-back form would default to
+ * (`readShownCorrectiveDelivery`). `recordCorrection` checks `authz` and counts nothing, so an
+ * override in `authz` must already have been checked under a wrong-PIN limit. Answers the
+ * corrective's id.
  */
 export async function creditWholeInvoice(
   tx: Transaction,
