@@ -403,6 +403,31 @@ it("draws the copy above a list in a modal owned by the same editor", async () =
   }
 });
 
+it("paints the copy above the next row's controls", async () => {
+  const el = await mount([
+    { id: "a", name: "One" },
+    { id: "b", name: "Two", height: 150 },
+  ]);
+  const control = handle(el, "b");
+  control.style.position = "relative";
+  control.style.zIndex = "1";
+  const target = control.getBoundingClientRect();
+  const x = target.left + target.width / 2;
+  const y = target.top + target.height / 2;
+  pointer(handle(el, "a"), "pointerdown", 1, rowCentre(el, "a"));
+  try {
+    pointer(document, "pointermove", 1, y);
+    expect(order(el)).toEqual(["a", "b"]);
+    const copy = dragCopy(el);
+    // Let the hit test see the copy so it can observe which box paints on top.
+    copy.inert = false;
+    copy.style.pointerEvents = "auto";
+    expect(copy.contains(el.shadowRoot!.elementFromPoint(x, y))).toBe(true);
+  } finally {
+    pointer(document, "pointerup", 1);
+  }
+});
+
 it("holds the copy against the edge of the list when the pointer leaves it", async () => {
   const el = await mount();
   const a = box(el, "a");

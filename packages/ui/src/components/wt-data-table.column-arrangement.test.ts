@@ -285,14 +285,18 @@ test("the column chooser shows its drag copy and landing gap inside the open mod
   const modal = chooser.shadowRoot!.querySelector("dialog:modal")!;
   const parents: Node[] = [];
   for (let at: Node | null = copy; at; at = renderedParent(at)) parents.push(at);
-  expect(parents).toContain(modal);
+  expect(parents.includes(modal)).toBe(true);
   const drawn = copy!.getBoundingClientRect();
   expect(centre(drawn).y).toBeCloseTo(y, 0);
   const name = columnRow(el, "m1").querySelector(".column-text")!.getBoundingClientRect();
   expect(copy!.offsetWidth).toBe(Math.round(name.right - rest.m1!.left));
   expect(copy!.offsetHeight).toBe(Math.round(rest.m1!.height));
+  expect(Number.parseFloat(getComputedStyle(copy!).left)).toBeCloseTo(rest.m1!.left, 0);
   expect(getComputedStyle(copy!).pointerEvents).toBe("none");
   expect(getComputedStyle(columnRow(el, "m1"), "::after").borderTopStyle).toBe("dashed");
+  expect([...columnRow(el, "m1").children].map((child) => getComputedStyle(child).opacity)).toEqual(
+    ["0", "0", "0"],
+  );
   expect(columnRow(el, "m1").getBoundingClientRect().top).toBeCloseTo(
     columnRow(el, "m3").getBoundingClientRect().bottom,
     0,
@@ -307,6 +311,36 @@ test("the column chooser shows its drag copy and landing gap inside the open mod
   expect(seen).toEqual([["name", "m2", "m3", "m1", "m4", "actions"]]);
   expect(localStorage.getItem("arrange.drag-look:column-order")).toBe('["m2","m3","m1","m4"]');
   expect(el.shadowRoot!.activeElement).toBe(focused);
+});
+
+test("dragging a column past the taller last-shown choice opens the gap immediately below it", async () => {
+  const el = await table({
+    columns: [
+      nameColumn,
+      { ...movable("m1"), choosable: "hidden" },
+      movable("m2"),
+      { ...movable("m3"), choosable: "hidden" },
+      actions,
+    ],
+  });
+  el.style.setProperty("--wt-duration-move", "0s");
+  await openChooser(el);
+  const source = columnRow(el, "m1");
+  const target = columnRow(el, "m2");
+  target.querySelector<HTMLElement>(".column-note")!.style.maxWidth = "70px";
+  const box = target.getBoundingClientRect();
+  expect(box.height).toBeGreaterThan(source.getBoundingClientRect().height);
+  const start = grab(el, "m1", 40);
+  const y = box.top + box.height * 0.75;
+  try {
+    send("pointermove", 40, start.x, y);
+    expect(source.getBoundingClientRect().top).toBeCloseTo(
+      target.getBoundingClientRect().bottom,
+      0,
+    );
+  } finally {
+    send("pointercancel", 40, start.x, y);
+  }
 });
 
 test("a drag with the secondary button moves no column", async () => {
