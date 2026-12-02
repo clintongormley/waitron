@@ -23,7 +23,8 @@ export interface ReplacementInvoice {
   operationDate: string;
 }
 
-/** `sent` answers a replacement only: `"email"` when the box emailed it to the customer. */
+/** `sent` answers a replacement only: `"email"` while the box is emailing it, or has emailed it,
+ * to the customer. */
 export interface PutRightAnswer {
   sent?: "email" | null;
 }

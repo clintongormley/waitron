@@ -1832,13 +1832,13 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
 
   it("says after a full invoice's replacement whether the box emailed it, in English and in Spanish", async () => {
     for (const [language, sent, words] of [
-      ["en", "email", "Replacement issued and emailed to the customer."],
+      ["en", "email", "Replacement issued. It is being emailed to the customer."],
       [
         "en",
         null,
         "Replacement issued, not emailed. To print it or email it, open it on a till in Find a bill.",
       ],
-      ["es", "email", "Factura rectificativa emitida y enviada por correo al cliente."],
+      ["es", "email", "Factura rectificativa emitida. Se está enviando por correo al cliente."],
     ] as const) {
       setLocale(language);
       const { screen } = await mountFull(
