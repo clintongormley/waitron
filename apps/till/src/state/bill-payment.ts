@@ -451,6 +451,18 @@ export function refundOffered(payment: BillPaymentView, status: BillBalance["sta
   return compareDecimal(moneyPlus(left.applied, left.tip), decimal("0")) > 0;
 }
 
+export type RefundChoice = "excess" | { advanceAmount: string };
+
+export function refundPaymentOffered(
+  payment: BillPaymentView,
+  balance: BillBalance,
+  choice?: RefundChoice,
+): boolean {
+  if (typeof choice === "object" && !payment.hasTicket) return false;
+  if (choice === "excess" && balance.dayClosed && payment.hasTicket) return false;
+  return refundOffered(payment, balance.status);
+}
+
 /** The bill's dishes as an item payment offers them, each with its extras, which are paid with it.
  * A dish is paid a unit at a time only when its unit has no decimal places, it has several, and it
  * has no extras.

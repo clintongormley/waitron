@@ -463,7 +463,7 @@ import {
   paymentAsk,
   paymentNotRecorded,
   printOwedReceipt,
-  refundOffered,
+  refundPaymentOffered,
   refundSubmissionFor,
   sendWholePayment,
   refusalOf,
@@ -21479,13 +21479,11 @@ export class TillApp extends LitElement {
       }
       excess = left;
     }
-    const offered = balance.payments.filter(
-      (payment) =>
-        (!advance || payment.hasTicket === true) &&
-        (!balance.dayClosed || !payment.hasTicket) &&
-        refundOffered(payment, balance.status),
+    const refundChoice = advance ? { advanceAmount: excess } : "excess";
+    const offered = balance.payments.filter((payment) =>
+      refundPaymentOffered(payment, balance, refundChoice),
     );
-    this.billPaying = { ...now, refundChoice: advance ? { advanceAmount: excess } : "excess" };
+    this.billPaying = { ...now, refundChoice };
     if (offered.length === 1) this.#refundPayment(now, offered[0]!, advance ? null : excess);
   }
 

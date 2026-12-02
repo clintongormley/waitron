@@ -2,10 +2,15 @@ import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t, vatSplitText } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
-import type { RefundChoice } from "../state/table-pay-quote.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdvanceTicket, BillBalance, BillPaymentView } from "../api/payments-api.js";
-import { PAYMENT_STATES, moneyPlus, refundOffered, refundableOf } from "../state/bill-payment.js";
+import {
+  PAYMENT_STATES,
+  moneyPlus,
+  refundPaymentOffered,
+  refundableOf,
+  type RefundChoice,
+} from "../state/bill-payment.js";
 import { overpaidOf } from "../state/bill-state.js";
 import { outsideCardSummary } from "./outside-card.js";
 
@@ -45,11 +50,8 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
   if (balance === null) return nothing;
   const advance = typeof host.refundChoice === "object" ? host.refundChoice.advanceAmount : null;
   if (advance === null && balance.payments.length === 0) return nothing;
-  const issuedExcess = host.refundChoice === "excess" && balance.dayClosed;
   const canRefund = (payment: BillPaymentView) =>
-    (advance === null || payment.hasTicket === true) &&
-    (!issuedExcess || !payment.hasTicket) &&
-    refundOffered(payment, balance.status);
+    refundPaymentOffered(payment, balance, host.refundChoice);
   const offers = balance.payments.filter(canRefund).length;
   const choosingRefund = (advance !== null || overpaidOf(balance) !== null) && offers > 1;
   const guidance =
@@ -60,8 +62,9 @@ export function paymentsList(host: PaymentsListHost): TemplateResult | typeof no
     advance === null || offers !== 0
       ? null
       : codeMessage(
-          balance.payments.some((payment) =>
-            payment.refunds.some((refund) => refund.state === "pending"),
+          balance.payments.some(
+            (payment) =>
+              payment.hasTicket && payment.refunds.some((refund) => refund.state === "pending"),
           )
             ? "bill.refund_in_progress"
             : "tender.refund_unavailable",

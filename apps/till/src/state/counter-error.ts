@@ -10,9 +10,6 @@ export interface BelowAdvanceEditRefusal {
   belowAdvances: { billId: string; advances: string; excess: string };
 }
 
-/** A banner's string key, a refusal shown through its code's own message, a save refused because
- * someone took the draft over (naming them), or a change that failed after its order left the
- * screen, with a second message when something else failed since. */
 export interface RefundExcessDetail {
   excess: string;
   billId?: string;
@@ -21,6 +18,9 @@ export interface RefundExcessDetail {
   advance?: true;
 }
 
+/** A banner's string key, a refusal shown through its code's own message, a save refused because
+ * someone took the draft over (naming them), or a change that failed after its order left the
+ * screen, with a second message when something else failed since. */
 export type CounterError =
   | StringKey
   | BelowAdvanceEditRefusal

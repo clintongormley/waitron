@@ -989,40 +989,50 @@ describe("till-app: an adjustment with no answer", () => {
 });
 
 describe("till-app: a refused adjustment", () => {
-  it("explains the advance that blocks an edit and opens its own receipt to refund", async () => {
-    const getTransactionReceipt = vi.fn().mockResolvedValue(invoiceOf("15.00"));
-    const { el } = await mountApp({
-      previewAdjustment: vi.fn().mockRejectedValue({
-        code: "bill.below_advances",
-        workingOrderId: "wo-4",
-        advances: "15.00",
-        excess: "4.00",
-      }),
-      getBillBalance: vi.fn().mockResolvedValue(
-        balanceOf({
-          received: "20.00",
-          payments: [
-            paymentOf({ id: "plain", applied: "5.00" }),
-            paymentOf({ id: "advance", applied: "15.00", hasTicket: true, saleId: "advance-sale" }),
-          ],
+  it.each([undefined, true] as const)(
+    "opens the advance that blocks an edit to refund, with dayClosed=%s on the fresh balance",
+    async (dayClosed) => {
+      const getTransactionReceipt = vi.fn().mockResolvedValue(invoiceOf("15.00"));
+      const { el } = await mountApp({
+        previewAdjustment: vi.fn().mockRejectedValue({
+          code: "bill.below_advances",
+          workingOrderId: "wo-4",
+          advances: "15.00",
+          excess: "4.00",
         }),
-      ),
-      getTransactionReceipt,
-      getRefundableTenders: vi.fn().mockResolvedValue([]),
-    });
-    const order = await openTable4(el);
-    await previewComp(el, order);
-    expect(banner(el)?.textContent).toContain(
-      "€15.00 of this bill was paid with its own receipt, so the bill cannot come to less than that. First refund €4.00 on that receipt.",
-    );
-    const refund = banner(el)!.querySelector<HTMLElement>("[data-refund-advance]")!;
-    expect(refund.textContent?.trim()).toBe("Refund");
-    await press(el, refund);
-    expect(getTransactionReceipt).toHaveBeenCalledExactlyOnceWith(
-      "advance-sale",
-      expect.any(Object),
-    );
-  });
+        getBillBalance: vi.fn().mockResolvedValue(
+          balanceOf({
+            dayClosed,
+            status: dayClosed ? "placed" : "open",
+            received: "20.00",
+            payments: [
+              paymentOf({ id: "plain", applied: "5.00" }),
+              paymentOf({
+                id: "advance",
+                applied: "15.00",
+                hasTicket: true,
+                saleId: "advance-sale",
+              }),
+            ],
+          }),
+        ),
+        getTransactionReceipt,
+        getRefundableTenders: vi.fn().mockResolvedValue([]),
+      });
+      const order = await openTable4(el);
+      await previewComp(el, order);
+      expect(banner(el)?.textContent).toContain(
+        "€15.00 of this bill was paid with its own receipt, so the bill cannot come to less than that. First refund €4.00 on that receipt.",
+      );
+      const refund = banner(el)!.querySelector<HTMLElement>("[data-refund-advance]")!;
+      expect(refund.textContent?.trim()).toBe("Refund");
+      await press(el, refund);
+      expect(getTransactionReceipt).toHaveBeenCalledExactlyOnceWith(
+        "advance-sale",
+        expect.any(Object),
+      );
+    },
+  );
 
   it("repeats the amount when several advance receipts can be refunded", async () => {
     const { el } = await mountApp({

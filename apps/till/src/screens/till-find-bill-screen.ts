@@ -287,6 +287,9 @@ export class TillFindBillScreen extends LitElement {
       </section>`;
     if (this.owed.length === 0) return nothing;
     const owed = this.owed.filter((row) => row.partyId !== null);
+    const owedHeading = t(
+      owed.some((row) => row.overpaid !== undefined) ? "find_bill.bills_open" : "find_bill.unpaid",
+    );
     const counter = this.owed.filter((row) => row.partyId === null);
     const failed = this.owedError === "more";
     const pageRow = failed || this.owedMore;
@@ -318,7 +321,7 @@ export class TillFindBillScreen extends LitElement {
       detail: billLines(this.owed[0]!, timeZone).strip,
       sheetLabel: label("unpaid_and_counter_orders"),
       rows: html`<div role="menu" tabindex="-1" aria-label=${label("unpaid_and_counter_orders")}>
-          ${group(owed, false, t("find_bill.unpaid"))}${group(counter, true, label("counter_orders"))}
+          ${group(owed, false, owedHeading)}${group(counter, true, label("counter_orders"))}
           ${
             pageRow
               ? findBillPageRow({

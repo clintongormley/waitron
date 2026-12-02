@@ -1812,7 +1812,7 @@ it.each([
     "a day-closed bill with money to give back",
     { ...departed, departedAt: null, collectionStatus: null, stillOwed: "0.00", overpaid: "5.00" },
     "[data-owed]",
-    "Unpaid bills",
+    "Bills still open",
     "T4 · Ana · €5.00 over",
     { label: "T4 · Ana · Refund", value: "€5.00 over", chevron: true },
   ],

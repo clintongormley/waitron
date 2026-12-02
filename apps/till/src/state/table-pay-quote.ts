@@ -5,7 +5,7 @@ import type { BillEditExpected } from "../api/order-types.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type { StoredInvoice } from "./held-invoice.js";
 import type * as PayDialog from "../widgets/bill-pay-dialog.js";
-import { cashShort, refusalOf } from "./bill-payment.js";
+import { cashShort, refusalOf, type RefundChoice } from "./bill-payment.js";
 import { foundBillEdit } from "./bill-edit.js";
 import { counterItemsEditFor, itemsRefusal, previewEdit, previewPayment } from "./pay-for-items.js";
 import type { BillNotice } from "./reopened-bill.js";
@@ -23,8 +23,6 @@ export interface PayingOrder {
    * sent in place of the basket's, undefined when the row carried none, and its invoice. */
   found?: { expectedEdit: BillEditExpected | null | undefined; invoice?: StoredInvoice };
 }
-
-export type RefundChoice = "excess" | { advanceAmount: string };
 
 export interface BillPaying extends PayingOrder {
   id: number;

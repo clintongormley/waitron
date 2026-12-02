@@ -2025,20 +2025,26 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
     expect(root(el).querySelector('[data-payment-refund="pay-1"]')).not.toBeNull();
   });
 
-  it("says when an advance refund has to wait for the card company", async () => {
-    const el = await mount({
-      refundChoice: { advanceAmount: "4.00" },
-      balance: balanceOf({
-        payments: [
-          paymentOf({ hasTicket: true, method: "card", refunds: [refundOf("4.00", "pending")] }),
-        ],
-      }),
-    });
-    expect(root(el).querySelector("[data-pay-payments] [role=status]")?.textContent).toBe(
-      codeMessage("bill.refund_in_progress"),
-    );
-    expect(root(el).querySelector("[data-payment-refund]")).toBeNull();
-  });
+  it.each([
+    [true, "bill.refund_in_progress"],
+    [undefined, "tender.refund_unavailable"],
+  ] as const)(
+    "explains why no advance refund is offered, pending payment has ticket=%s",
+    async (hasTicket, code) => {
+      const el = await mount({
+        refundChoice: { advanceAmount: "4.00" },
+        balance: balanceOf({
+          payments: [
+            paymentOf({ hasTicket, method: "card", refunds: [refundOf("4.00", "pending")] }),
+          ],
+        }),
+      });
+      expect(root(el).querySelector("[data-pay-payments] [role=status]")?.textContent).toBe(
+        codeMessage(code),
+      );
+      expect(root(el).querySelector("[data-payment-refund]")).toBeNull();
+    },
+  );
 
   it("offers no refund once the bill is paid, nor while the dialog is busy", async () => {
     const closed = await mount({ balance: balanceOf({ status: "settled", payments: [cashPaid] }) });
