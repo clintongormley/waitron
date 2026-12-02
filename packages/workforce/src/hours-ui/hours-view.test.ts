@@ -210,9 +210,10 @@ it("keeps a past week's label and day rows scoped to the selected week", async (
 });
 
 it.each(["en-GB", "es-ES"])(
-  "keeps both dashboard period controls in one row on a phone in %s",
+  "gives the dashboard period its own line on a phone in %s",
   async (locale) => {
-    const { el, host } = await mount({ dashboard: true, locale });
+    const view = hoursView({ period: { start: "2026-01-26", end: "2026-02-02" } });
+    const { el, host } = await mount({ dashboard: true, locale, view });
     host.style.inlineSize = "374px";
     const root = el.shadowRoot!;
     const control = root.querySelector("wt-segmented-control")!;
@@ -222,9 +223,28 @@ it.each(["en-GB", "es-ES"])(
       label.selectNodeContents(button);
       expect([...label.getClientRects()].filter((rect) => rect.width > 0)).toHaveLength(1);
     }
-    const stepper = root.querySelector(".period")!.getBoundingClientRect();
-    expect(choices.bottom).toBeGreaterThan(stepper.top);
-    expect(choices.right).toBeLessThan(stepper.left);
-    expect(stepper.right).toBeLessThanOrEqual(host.getBoundingClientRect().right);
+    const stepper = root.querySelector(".period")!;
+    expect(stepper.getBoundingClientRect().top).toBeGreaterThan(choices.bottom);
+    const period = document.createRange();
+    period.selectNodeContents(stepper.querySelector("strong")!);
+    expect([...period.getClientRects()].filter((rect) => rect.width > 0)).toHaveLength(1);
+    expect(stepper.getBoundingClientRect().right).toBeLessThanOrEqual(
+      host.getBoundingClientRect().right,
+    );
   },
 );
+
+it("uses the wider dashboard row and date while keeping the period controls together", async () => {
+  const view = hoursView();
+  view.days[0]!.sessions[0]!.breakMinutes = 30;
+  const { el, host } = await mount({ dashboard: true, view });
+  host.style.inlineSize = "760px";
+  const root = el.shadowRoot!;
+  const choices = root.querySelector("wt-segmented-control")!.getBoundingClientRect();
+  const stepper = root.querySelector(".period")!.getBoundingClientRect();
+  expect(stepper.top).toBeLessThan(choices.bottom);
+  expect(stepper.left).toBeGreaterThan(choices.right);
+  const row = root.querySelector('[data-day="2026-01-05"]')!;
+  expect(row.querySelector("small")?.textContent?.trim()).toBe("5 Jan");
+  expect(row.getBoundingClientRect().height).toBeGreaterThanOrEqual(80);
+});

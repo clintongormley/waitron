@@ -289,8 +289,6 @@ export const en = {
   "hours.close_grace_invalid": "Enter a whole number from 0 to 10.",
   "hours.close_holiday_coverage":
     "The holiday calendar is incomplete. The close date uses the holidays on file.",
-  "hours.week": "Week",
-  "hours.month": "Month",
   "hours.previous": "Previous",
   "hours.next": "Next",
   "hours.total": "Worked time",
@@ -5502,8 +5500,6 @@ export const es: Record<StringKey, string> = {
   "hours.close_grace_invalid": "Introduce un número entero del 0 al 10.",
   "hours.close_holiday_coverage":
     "El calendario de festivos está incompleto. La fecha de cierre usa los festivos registrados.",
-  "hours.week": "Semana",
-  "hours.month": "Mes",
   "hours.previous": "Anterior",
   "hours.next": "Siguiente",
   "hours.total": "Tiempo trabajado",

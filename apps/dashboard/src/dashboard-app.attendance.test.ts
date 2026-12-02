@@ -122,6 +122,15 @@ it("lets a manager open their own hours straight from the side menu", async () =
   await userEvent.click(link!);
   await expect.poll(() => location.pathname).toBe("/my-schedule/view/hours");
   await expect.poll(() => requests).toContain("/management-api/me/attendance/hours?kind=week");
+  expect(link!.getAttribute("aria-current")).toBe("page");
+  const schedule = el.shadowRoot!.querySelector("dashboard-my-schedule-screen")!;
+  const tabs = schedule.shadowRoot!.querySelector("wt-tabs")!.shadowRoot!;
+  await userEvent.click(tabs.querySelector('[data-key="schedule"]')!);
+  await expect.poll(() => location.pathname).toBe("/my-schedule/view/schedule");
+  expect(link!.hasAttribute("aria-current")).toBe(false);
+  await userEvent.click(tabs.querySelector('[data-key="hours"]')!);
+  await expect.poll(() => location.pathname).toBe("/my-schedule/view/hours");
+  expect(link!.getAttribute("aria-current")).toBe("page");
 });
 
 it("forwards the authenticated module snapshot and own request as a detached copy to My Schedule", async () => {

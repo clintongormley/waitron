@@ -80,26 +80,18 @@ export class HoursView extends LitElement {
         padding: var(--wt-space-3) var(--wt-space-4);
       }
       :host([dashboard]) .content {
+        container: hours / inline-size;
         max-inline-size: none;
         background: transparent;
       }
       :host([dashboard]) .controls {
+        gap: var(--wt-space-4);
         padding-inline: 0;
+        padding-block-end: var(--wt-space-4);
       }
       .window {
         display: grid;
         gap: var(--wt-space-2);
-      }
-      :host([dashboard]) .window {
-        grid-template-columns: minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr);
-        align-items: center;
-      }
-      :host([dashboard]) wt-segmented-control::part(button) {
-        padding-inline: var(--wt-space-2);
-      }
-      :host([dashboard]) .period {
-        max-inline-size: calc(var(--wt-tap-min) * 7);
-        gap: 0;
       }
       :host([dashboard]) .days {
         border: 1px solid var(--wt-color-border);
@@ -196,6 +188,26 @@ export class HoursView extends LitElement {
       .payroll wt-icon {
         flex: none;
       }
+      @container hours (min-width: 500px) {
+        .window {
+          grid-template-columns: minmax(calc(var(--wt-tap-min) * 3.5), 32%) minmax(0, 1fr);
+          align-items: center;
+        }
+        .period {
+          max-inline-size: calc(var(--wt-tap-min) * 7);
+        }
+        .row {
+          grid-template-columns:
+            calc(var(--wt-tap-min) + var(--wt-space-5)) minmax(0, 1fr)
+            auto auto;
+          font-size: var(--wt-font-size-md);
+          min-block-size: calc(var(--wt-tap-min) + var(--wt-space-5));
+          padding: var(--wt-space-4) var(--wt-space-5);
+        }
+        .pill {
+          padding-block: calc(var(--wt-space-1) / 2);
+        }
+      }
       p {
         margin: 0;
       }
@@ -287,7 +299,9 @@ export class HoursView extends LitElement {
     >
       <span
         ><strong>${dateWords(locale, date, { weekday: "short" })}</strong
-        ><small>${dateWords(locale, date, { day: "numeric" })}</small></span
+        ><small
+          >${dateWords(locale, date, { day: "numeric", ...(this.dashboard ? { month: "short" } : {}) })}</small
+        ></span
       >
       <span>
         ${sessions.map(

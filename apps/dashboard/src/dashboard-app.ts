@@ -971,6 +971,7 @@ export class DashboardApp extends LitElement {
   #navGroups = new Map<NavGroupId, DashboardScreenPlacement[]>();
   #calendarNav = new Map<string, { group: NavGroupId; order: number; labelKey: string }>();
   @state() private calendarNavView?: string;
+  @state() private myHoursNavCurrent = false;
   #activePanels: {
     panel: DashboardSettingsPanel;
     handle: ReturnType<DashboardSettingsPanel["create"]>;
@@ -3025,6 +3026,8 @@ export class DashboardApp extends LitElement {
     if (this.profileOpen && this.screen !== "login") return;
     this.screen = this.#permittedScreen(this.profileOpen ? null : requested);
     const view = this.#url.read("view");
+    this.myHoursNavCurrent =
+      this.screen === "my-schedule" && requested === this.screen && view === "hours";
     this.calendarNavView =
       this.screen === "opening-hours" &&
       requested === this.screen &&
@@ -3507,7 +3510,7 @@ export class DashboardApp extends LitElement {
     return (
       this.screen === page.screen &&
       (page.screen !== "opening-hours" || this.calendarNavView === page.calendarView) &&
-      (!page.myHours || this.#url.read("view") === "hours")
+      (!page.myHours || this.myHoursNavCurrent)
     );
   }
 
