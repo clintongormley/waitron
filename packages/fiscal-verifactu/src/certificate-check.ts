@@ -4,6 +4,7 @@ import type { CertKind, CertMaterial, AeatTransport } from "./aeat-transport.js"
 import { localDate } from "./certificate-dates.js";
 import { normaliseTaxId } from "./certificate-file.js";
 import { certificateNotAccepted } from "./certificate-refusal.js";
+import { CLOSED_CONNECTION_CODES } from "./certificate-closed-codes.js";
 
 export type CheckRefusal =
   | { reason: "unreachable" }
@@ -24,9 +25,6 @@ export type CheckResult = { ok: true; endpoint: string } | ({ ok: false } & Chec
 // Only 4112 has been measured (A1571): HTTP 200, faultcode `env:Client`.
 const REFUSED_FAULT = /^Codigo\[4112\]\./;
 const UNREACHABLE_CODES = new Set(["ENOTFOUND", "ECONNREFUSED"]);
-// Measured in the A795 design (P3b): a refused client certificate surfaces as `UND_ERR_SOCKET`
-// over TLS 1.3 and `ECONNRESET` over TLS 1.2.
-const CLOSED_CODES = new Set(["UND_ERR_SOCKET", "ECONNRESET"]);
 
 function classify(error: unknown, timedOut: boolean, taxId: string): CheckRefusal {
   if (!(error instanceof VerifactuTransportError)) return { reason: "check_failed" };
@@ -47,7 +45,7 @@ function classify(error: unknown, timedOut: boolean, taxId: string): CheckRefusa
   if (timedOut) return { reason: "unreachable" };
   const code = firstCodeInCauseChain(
     error,
-    (candidate) => UNREACHABLE_CODES.has(candidate) || CLOSED_CODES.has(candidate),
+    (candidate) => UNREACHABLE_CODES.has(candidate) || CLOSED_CONNECTION_CODES.has(candidate),
   );
   if (code !== null && UNREACHABLE_CODES.has(code)) return { reason: "unreachable" };
   if (code !== null) return { reason: "closed" };

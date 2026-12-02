@@ -1,5 +1,6 @@
 import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
+import { Agent, fetch as undiciFetch } from "undici";
 import {
   makeAuthority,
   SIN_DATOS_BODY,
@@ -44,6 +45,23 @@ function transportTo(origin: string, sentBodies: string[] = []): CheckTransport 
           return real.fetch(input, init);
         }) as typeof globalThis.fetch,
         close: real.close,
+      };
+    },
+  };
+}
+
+function noCertificateTransportTo(origin: string): CheckTransport {
+  return {
+    endpointFor: () => origin,
+    fetchFor: () => {
+      const dispatcher = new Agent({ connect: { ca: authority.caPem } });
+      return {
+        fetch: ((input: string, init?: RequestInit) =>
+          undiciFetch(input, {
+            ...init,
+            dispatcher,
+          } as Parameters<typeof undiciFetch>[1])) as unknown as typeof globalThis.fetch,
+        close: () => dispatcher.close(),
       };
     },
   };
@@ -110,6 +128,15 @@ describe("checkWithAuthority", () => {
       transport: transportTo(server.origin),
     });
     expect(result).toEqual({ ok: false, reason: "closed" });
+    expect(server.requests()).toBe(0);
+  });
+
+  it("reports closed when no client certificate is presented over TLS 1.3", async () => {
+    const server = await serve({ status: 200, body: SIN_DATOS_BODY, maxVersion: "TLSv1.3" });
+    await expect(check(noCertificateTransportTo(server.origin))).resolves.toEqual({
+      ok: false,
+      reason: "closed",
+    });
     expect(server.requests()).toBe(0);
   });
 

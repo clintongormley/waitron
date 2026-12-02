@@ -120,18 +120,6 @@ test's PDF rasteriser, a devDependency, not the product's PDF writing. Only the 
 the manifests keep `^1.1.1`. `.github/dependabot.yml` leaves it out of the weekly grouped pull
 request, so it arrives alone; take it once `render-pack.test.ts` passes on the new version.
 
-### undici stays on 8.12.x, 2 December 2026
-
-#4861's move of undici from 8.12.4 to 8.14.0 failed the case "is refused when no client certificate
-is presented" of `packages/fiscal-verifactu/src/aeat-transport.test.ts` in run 46716389202, job
-test-fiscal-verifactu (2): the refusal's `cause` was an OpenSSL `Error` (`0A00045C`) where the test
-expects `undiciErrors.SocketError` (`aeat-transport.test.ts:199`). The product reads the same error:
-`certificate-check.ts` and `certificate-diagnosis-child.ts` treat the codes `UND_ERR_SOCKET` and
-`ECONNRESET` as a closed connection, and neither lists the new one. Both are on the AEAT filing path,
-so neither is changed without the watcher's decision. Only the lockfile holds undici: the
-manifests keep `^8.12.4`. `.github/dependabot.yml` leaves it out of the weekly grouped pull request,
-so it arrives alone; take it once that decision is made and the test passes on the new version.
-
 ### Hono router security qualification, 1 November 2026
 
 Hono 4.13.16 replaces 4.13.14 in all ten declaring manifests and the lockfile.

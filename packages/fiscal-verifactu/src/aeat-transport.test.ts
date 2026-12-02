@@ -1,7 +1,7 @@
 import { createServer as createHttpsServer } from "node:https";
 import type { AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Agent, errors as undiciErrors, fetch as undiciFetch } from "undici";
+import { Agent, fetch as undiciFetch } from "undici";
 import { CORE_MIGRATIONS, captureError, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { loadKeyRing, putCredential } from "@waitron/credentials";
@@ -192,13 +192,15 @@ describe("the resolved client over a real client-certificate handshake", () => {
     const dispatcher = new Agent({ connect: { ca: material.caPem } });
     const error = await captureError(() =>
       undiciFetch(`${server.origin}/`, { method: "POST", body: "x", dispatcher }),
-    );
+    ).finally(() => dispatcher.close());
     expect(error).toBeInstanceOf(Error);
-    // The specific failure is on `.cause`: only the server tearing the connection down
-    // mid-handshake produces undici's `SocketError`; a wrong CA or a bad origin do not.
-    expect((error as Error).cause).toBeInstanceOf(undiciErrors.SocketError);
+    // The specific failure is on `.cause`: the server's TLS 1.3 "certificate required" alert, which
+    // only a handshake without a client certificate draws; a wrong CA or a bad origin do not.
+    expect((error as Error).cause).toMatchObject({
+      code: "ERR_SSL_TLSV13_ALERT_CERTIFICATE_REQUIRED",
+    });
     // Server-side: the request handler never ran. This alone does not tell "no certificate" from a
-    // wrong CA or a bad origin, so it complements the `SocketError` check rather than replacing it.
+    // wrong CA or a bad origin, so it complements the alert check rather than replacing it.
     expect(server.requests()).toBe(requestsBefore);
   });
 });
