@@ -1547,6 +1547,11 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   ready-made ranges. Language fields name the language; every printer line shows name, paper size
   and state. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-11--delete-questions-date-filters-a-field-per-language-printer-choosers-a1812).
+- **A1815. One of each, round 12: report tables** (owner, 2026-12-02). Every report table is the
+  shared table's card (numbers right in even-width digits, a bold Total row under a dark line);
+  hand-made report tables move onto `wt-data-table`. On a list with Filters each chosen filter
+  shows as a tag with ✕ and Clear all. Lane item;
+  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-12--report-tables-a1815).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.

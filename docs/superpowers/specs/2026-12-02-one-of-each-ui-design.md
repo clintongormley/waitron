@@ -1317,3 +1317,109 @@ sit beside it as chips where they are choices of one ("Any department ⌄").
   builder's call; it says what it misses).
 - Each pull request shows each changed place light and dark, and at phone width, beside
   `option-delete-A.png` or `option-dates-A.png`.
+
+## Round 12 — report tables (A1815)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-report-tables/`: `r…` are the dashboard's report
+tables (`notes-reports.md`), `l…` the shared table's toolbar and filter states and the till's
+report-like screens (`notes-lists-till.md`), as drawn that day; `option-report-A.png` and
+`option-filters-A.png` are the approved looks; `option-report-B.png`, `option-report-C.png`,
+`option-filters-B.png` and `option-filters-C.png` were shown and rejected; the HTML is in
+`html/`.
+
+### What the pictures showed
+
+Four looks for a report table. A full grid, a line round every cell, bold headings and first
+column, 34px rows, a totals row with only its label bold: Sales and takings
+(`apps/dashboard/src/screens/dashboard-sales-screen.ts` with `widgets/top-sellers-table.ts` and
+`widgets/department-takings-table.ts`) and Planned vs actual (`screens/planned-actual-screen.ts`,
+its numbers on the left). The same two widgets drawn compact on the Overview
+(`screens/dashboard-overview-screen.ts`): lines between rows only, 26px rows. Plain ruled rows
+on the page with small grey headings: the Adjustment report's By action and By stage
+(`packages/adjustments/src/dashboard/reason-tables.ts`). And the shared `wt-data-table`, a
+white rounded card with small grey headings and 69–72px rows: Orders, Invoices, Fiscal filing, the
+adjustment report's By person, the card-payment comparison; its number alignment differs per
+screen (Orders' money on the left), none uses even-width digits, none has a totals row. So the
+Adjustment report shows two looks on one page.
+
+A chosen filter shows four ways: a count on the Filters funnel (every list with one); a teal line
+under a filtered column's heading (only when the filter belongs to a column and the column is on
+screen); a removable tag, "Status: Current users ×", which is an ordinary button
+`apps/dashboard/src/screens/staff-screen.ts` places under the toolbar (Users only); and nothing
+beyond the field's own value where a screen draws its own filter row (Orders, Invoices, which
+round 11 moves onto chips). The till has no report table: closing the drawer is label-and-amount
+rows, My hours a list, and the receipt preview a picture of the printed receipt.
+
+### The owner's decisions
+
+- **Every report table is the shared table's card: a white rounded card, small grey headings,
+  lines between rows, numbers on the right in even-width digits, and a bold Total row under a dark
+  line** (`option-report-A.png`). Rejected: plain ruled rows on the page, like a printed
+  statement (`option-report-B.png`); the full grid (`option-report-C.png`).
+- **On a list with Filters, each chosen filter shows as a tag under the toolbar — "Status: Current
+  ✕" — with Clear all; the count on the funnel and the line under a filtered heading stay**
+  (`option-filters-A.png`). Users' own tag becomes the shared one. Rejected: the count and the
+  heading line alone (`option-filters-B.png`); every filter as a toolbar chip with no Filters
+  panel (`option-filters-C.png`).
+
+### Where the owner's answers are recorded
+
+The owner answered in the Claude Code session `8fdcff20-44af-4dfb-b7ba-cbc6def8f8f4` (VS Code) on
+2026-12-02, through the question picker. The pictures named in each question were opened in the same
+turn as it.
+
+- Question: "1 of 2 — One look for every report table (Sales and takings, Overview, Adjustment
+  report, Orders, Invoices…)? (A, B and C are the three pictures above.)" Answer: **"A: the
+  shared card (Recommended)"**
+- Question: "2 of 2 — On a list with Filters (Users, Products, Devices, Printers…), how do you see
+  which filters are on? (A, B and C are the three pictures above.)" Answer: **"A: a tag per filter
+  (Recommended)"**
+- The calls below were listed in the message before the first question as my calls the owner could
+  change; the owner answered without changing them.
+
+### Calls stated to the owner and left unchanged (mine)
+
+- Every report table becomes `wt-data-table` (Sales and takings, the Overview, the Adjustment
+  report, Planned vs actual), which gains a totals row; reports then take the lists' column chooser
+  and sorting.
+- Numbers sit on the right in every table, in even-width digits (round 8 already put money on the
+  right in table columns); Orders' money and Planned vs actual's numbers move.
+- A one-line row is `--wt-tap-min` tall; only rows holding two lines grow.
+- On a phone a report scrolls sideways inside its card, as the shared table does.
+- The till has no report table and changes nothing here.
+- The Overview's date reads "2026-12-02"; round 3 (A1801) covers how a date reads, so it goes to
+  that item's lane.
+
+### How it looks
+
+A report table (`option-report-A.png`) is `wt-data-table`'s card: `--wt-color-surface`, a 1px
+`--wt-color-border` line, the corners it has today (`--wt-radius-md`); headings `--wt-font-size-sm` bold in
+`--wt-color-text-muted` with a line under them; a line between rows; text at the left, numbers at
+the right with `font-variant-numeric: tabular-nums`. The Total row: every cell bold, a 2px
+`--wt-color-text` line above it, the last row. A table's name sits above its card as today's
+section heading.
+
+A filter tag (`option-filters-A.png`): under the toolbar, `--wt-radius-full`,
+`--wt-color-surface-lifted` fill, bold `--wt-font-size-sm` words "<filter>: <choice>", then an
+`x` icon button (its own tap target, named "Remove <filter>: <choice>"); tags wrap
+`--wt-space-2` apart, and a "Clear all" text button in `--wt-color-primary-text` follows the
+last when two or more show. Removing a tag clears that filter as choosing its "Any …" does.
+
+### Building it (builder's call, within the above)
+
+- The table. `packages/ui/src/components/wt-data-table.ts` gains a totals row (a footer the
+  sorting leaves at the bottom) and a numeric column kind that right-aligns with even-width digits.
+  Onto it: `dashboard-sales-screen.ts`, `top-sellers-table.ts`, `department-takings-table.ts`
+  (and with them the Overview, `dashboard-overview-screen.ts`), `planned-actual-screen.ts`,
+  `packages/adjustments/src/dashboard/reason-tables.ts`. Every `wt-data-table` user with a
+  money or count column takes the numeric kind; `orders-screen.ts` first.
+- The tags. `wt-data-table` draws a tag per chosen filter from its own filter state, with Clear
+  all; `staff-screen.ts`'s own tag button goes. A screen-owned filter outside the table's state
+  (if any remains after round 11) says so at its site.
+- `docs/developers/design-system.md` (Remembered, searchable, filterable tables) gains the totals
+  row, the numeric column and the tags; A1795's measure-3 guard for this round refuses a `<table>`
+  element in a dashboard or module screen outside `packages/ui` (shape: builder's call; the rota and
+  calendar grids are not report tables and stay, named in its allowlist; it says what it misses).
+- Each pull request shows each changed report and list light and dark, and at phone width, beside
+  `option-report-A.png` or `option-filters-A.png`.
