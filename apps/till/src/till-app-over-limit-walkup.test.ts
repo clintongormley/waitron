@@ -386,9 +386,14 @@ describe("an over-limit walk-up at the Counter", () => {
     await pressPay(el);
     await userEvent.click(refusalFullInvoice(el)!);
     await vi.waitFor(() => expect(invoiceScreen(el)).not.toBeNull());
-    await invoiceScreen(el)!.updateComplete;
-    await userEvent.click(invoiceBack(invoiceScreen(el)!));
-    await flush(el);
+    const form = invoiceScreen(el)!;
+    await form.updateComplete;
+    const closed = new Promise<void>((resolve) =>
+      form.addEventListener("invoice-recipient-cancel", () => resolve(), { once: true }),
+    );
+    await userEvent.click(invoiceBack(form));
+    await closed;
+    await el.updateComplete;
 
     expect(invoiceScreen(el)).toBeNull();
     expect(counter(el).store.lineCount).toBe(1);
