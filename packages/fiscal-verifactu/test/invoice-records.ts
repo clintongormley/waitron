@@ -86,7 +86,7 @@ export interface FiledInvoice {
   description: string;
   /** `Desglose`, each line as `[rate, base, tax]`. */
   breakdown: [string, string, string][];
-  /** The errors AEAT's own checks (`validate`, as of `now`) find in the record. */
+  /** The errors the local Veri*Factu validator (`validate`, as of `now`) reports for the record. */
   errors: ValidationIssue[];
 }
 

@@ -817,8 +817,8 @@ function sellAdvance(): Promise<SaleId> {
     lines: [
       {
         lineNo: 3,
-        name: "Pago a cuenta",
-        descriptions: { "es-ES": "Pago a cuenta" },
+        name: "Payment on account",
+        descriptions: { "es-ES": "Payment on account" },
         quantity: "1",
         unitPrice: "27.27",
         vatRate: "10.00",
@@ -848,8 +848,8 @@ function sellBillTakingOff(advance: SaleId, billId: string): Promise<SaleId> {
       },
       {
         lineNo: 2,
-        name: "Pago a cuenta",
-        descriptions: { "es-ES": "Pago a cuenta" },
+        name: "Payment on account",
+        descriptions: { "es-ES": "Payment on account" },
         quantity: "1",
         unitPrice: "-27.27",
         vatRate: "10.00",
