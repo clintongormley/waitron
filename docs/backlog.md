@@ -1522,6 +1522,10 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
 - **A1802. One of each, round 4: status badges** (owner, 2026-12-02). One badge, a soft tint with
   coloured text and no border, in five meanings; count badges unchanged. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-4--status-badges-a1802).
+- **A1803. One of each, round 5: expand/collapse sections** (owner, 2026-12-02). One section piece
+  on every app: the whole heading row opens it, a thin chevron at the row's far end points down
+  closed and up open; the browser's triangle goes. Lane item;
+  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-5--expandcollapse-sections-a1803).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.

@@ -466,3 +466,98 @@ tint has none); the tokens named here are a starting point, not a promise that e
   measure-3 guard for this round refuses a new `.pill`, `.badge` or `.tag` style outside the shared
   piece (shape: builder's call).
 - Each pull request shows each changed badge, light and dark, beside `option-pills-A.png`.
+
+## Round 5 — expand/collapse sections (A1803)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-disclosures/`: `today-*.png` are thirty pictures of
+sections as drawn that day, closed and open; `option-disclosure-A.png` is the approved placement,
+`-B` and `-C` the rejected ones; `option-marker-chevron.png` is the approved arrow and
+`option-marker-triangle.png` the rejected one; the HTML is in `html/`.
+
+### The owner's decisions
+
+- **Every expand/collapse section puts its arrow at the far end of the heading row, pointing down
+  while closed and up while open** (`option-disclosure-A.png`). Rejected: the arrow just after the
+  heading (as `wt-disclosure` draws it today) and the arrow before the heading, pointing right and
+  turning down (as the browser's own triangle).
+- **The arrow is the thin chevron, not a solid triangle** (`option-marker-chevron.png`). The owner
+  asked this alongside the first answer; the follow-up question settled it.
+
+### Where the owner's answers are recorded
+
+The owner answered in the Claude Code session `b7e6199b-9119-4edb-ad51-1b75548ee91b` (VS Code) on
+2026-12-02, through the question picker.
+
+- Question: "Round 5, question 1 of 1: where should the open/close arrow sit on every
+  expand/collapse section? The three pictures just above show the same sections (Add a printer,
+  Drawer close history, Appearance, the passkey QR code, and the till's set menu, \"7 tables free\"
+  and Settings) each way. A: at the far end of the row, turning to point up when open. It sits in
+  one column down the page, and the till's Settings and the dashboard's left-hand menu already do
+  this. B: just after the heading, as the shared piece does today. The arrow moves with the
+  heading's length. C: before the heading, pointing right and turning down when open, like the
+  browser's triangle. The heading and its contents move in to make room."
+  Answer, typed in the free-text field: **"far end, also should we use chevrons or triangles"**
+- Question: "Round 5, follow-up to question 1: with the arrow at the far end, should it be a thin
+  chevron or a solid triangle? The two pictures just above show the same sections each way.
+  Chevron: the same thin arrow Waitron uses on dropdown fields, the dashboard's left-hand menu and
+  the till's Back. Triangle: the browser's own solid marker; heavier, but small, and the only
+  triangle in the app."
+  Answer: **"Thin chevron (Recommended)"**
+- The calls below were listed in the message just before the first question, as my calls the owner
+  could change; the owner answered without changing them.
+
+### Calls stated to the owner and left unchanged (mine)
+
+- The whole heading row opens and closes the section, and lights up under the pointer. Today some
+  open only from the small marker, and only two react to the pointer.
+- One arrow drawing everywhere; the browser's black triangle goes. The arrow turns and the section
+  slides open, without movement for people who switched animations off.
+- A closed section may show a one-line summary under its heading ("None set by hand"), as
+  `wt-disclosure` already does.
+- The dashboard's left-hand menu groups (navigation) keep their arrow at the far end whatever was
+  picked. A product row with variants in the Products table keeps its arrow at the row's start,
+  because the row's end holds the switch and the ⋮ menu; it uses the same chevron drawing.
+- Not this piece, left as they are: counter orders that grow when tapped, and the till's notice
+  strip with its "+2".
+- Check card payments' "SumUp comparison" button, which opens a panel today, becomes this piece.
+
+### How it looks
+
+A section (`option-disclosure-A.png`): a heading row at least `--wt-tap-min` high, heading text at
+`--wt-font-weight-bold` in `--wt-color-text`, the chevron (`wt-icon` `chevron-down`, at
+`--wt-font-size-sm` or a little larger, `--wt-color-text-muted`) at the row's inline end. The arrow
+points down while closed and turns 180° to point up while open; the body slides open over
+`--wt-duration-disclosure`; neither moves under `prefers-reduced-motion`. The whole row is one
+button: under the pointer or with keyboard focus its ground turns a faint tint
+(`--wt-color-surface-raised`, the data table's row hover, is the starting point; builder's call),
+with the usual focus ring. A closed section's summary line sits under the heading in
+`--wt-color-text-muted` at `--wt-font-size-sm`. Sections in a list are divided by a
+`--wt-color-border` rule. On the till the heading takes the till's row text size, so "7 tables free"
+and Settings read as they do today.
+
+### Building it (builder's call, within the above)
+
+- `packages/ui/src/components/wt-disclosure.ts` moves its chevron from just after the heading to the
+  row's end and gains the row hover; every section below uses it (or a till twin built on it, if a
+  till row needs it; builder says why).
+- Starting list from the 2026-12-02 sweep, not complete. Native `<details>`:
+  `apps/dashboard/src/screens/printers-screen.ts` (Check a known address),
+  `apps/dashboard/src/widgets/drawer-close-history.ts`, `apps/dashboard/src/screens/venue-details-panel.ts`
+  (times in UTC), `apps/dashboard/src/screens/profile-screen.ts` (Can't scan the QR code?),
+  `apps/setup/src/screens/handover-screen.ts`, `apps/setup/src/certificate-export-help.ts`,
+  `apps/till/src/widgets/floor-bar.ts`, `apps/till/src/screens/floor-job-list.ts` (N tables free),
+  `apps/till/src/widgets/set-menu-bill-view.ts`, `apps/till/src/widgets/till-shell.ts` (More menu's
+  Settings and Testing). Hand-made toggles: `apps/dashboard/src/screens/payments-screen.ts` (SumUp
+  comparison); check `packages/venue-service/src/dashboard/special-day-details.ts` and
+  `apps/till/src/widgets/held-orders.ts`. The box's string-rendered pages
+  (`apps/server/src/connection-bootstrap-page.ts`, `apps/server/src/trust-page.ts`) cannot load the
+  component; they take the same look in their own styles or the builder says why not.
+- The Products table's variant expander (`packages/ui/src/components/wt-data-table.ts`) and the
+  sidebar groups (`apps/dashboard/src/sidebar-heading-styles.ts`) switch to the same chevron drawing
+  if they draw another.
+- `docs/developers/design-system.md` gains the section piece and when to use it; A1795's measure-3
+  guard for this round refuses a new `<details>` outside the shared piece and the box's
+  string-rendered pages (shape: builder's call).
+- Each pull request shows each changed section, closed and open, light and dark, beside
+  `option-disclosure-A.png`.
