@@ -1,0 +1,16 @@
+# Show paid email delivery failures on the box
+
+In **System → Email**, an administrator of a paired test venue can see the recipient, what was sent, when it failed and why. Cloud #1550 supplies the failure feed. The owner chose **No Remove for venues** on 1 December at 22:52 and asked for hand-typed retry at 22:55. A1785 adds that action. This slice is read-only on the dashboard.
+
+## Keep the address with the attempt
+
+- Start red in `mail-sender.test.ts`. Send paid Cloud mail and assert the stored recipient and message kind under the exact ID Cloud received. Exercise a later attempt after a refusal and a saved SMTP send. `mail-sender.ts` records the paid attempt alongside its existing claim before submission. A retry can clear and replace `outgoing_mail.claim_token` and `recipient`, so the mapping belongs to the individual Cloud attempt.
+- Store just message ID, recipient, local kind and claim time in `packages/db/src/schema/paid-mail-attempts.ts`. Export it like `outgoingMail`, classify it as venue state so a standby can read the same history, and rebuild the starting core migration. Keep the 31-day cutoff in both the read and the existing batched `housekeeping.ts` cleanup. Test the cutoff and deletion in `email-inbox-api.test.ts` and `housekeeping.test.ts`. Keep the mail queue, retry decisions and invoice data as they are.
+
+## Read and show the failures
+
+- In `cloud-email.test.ts`, use the reply from Cloud #1550 at `fa5946ef97bd6b2f60f0807cf07b568849d78292` and assert the signed body `{"servicesVersion":2,"paidMailFailures":true}`, two failures with different reasons, and the extra count. In `cloud-email.ts` and `cloud-client-services.ts`, reuse the signed configuration exchange and the existing test-pairing, lease and pairing-change checks. Validate up to 100 message IDs, classes, timestamps and reasons plus `olderCount`. Read history independently of current sending consent.
+- In `email-inbox-api.ts` and `boot.ts`, extend the existing Email read for `person.admin`, the same permission already used to read captured mail. Resolve the matching addresses in one local query outside the Cloud wait. Show a localized missing-address value for a Cloud row without a local match. Preserve local inbox access if the Cloud read fails. In `email-inbox-api.test.ts`, assert the address and reason, the 31-day cutoff, the extra count and that a manager without this permission gets no addresses and triggers no Cloud read.
+- In `email-theme-api.ts`, `email-screen.ts` and dashboard `strings.ts`, use the existing passive Email query and render **Couldn't deliver** with localized kinds, reasons, timestamps and extra count. Exercise a row, an unavailable feed and the permission in `email-screen.test.ts`. Update both Email guides and the A1679 backlog bundle.
+
+Run the named files red then green and run the core migration guards. Use Cloud's offline feedback setup with one signed paid invoice to see its actual failed address in the box dashboard. Capture phone and wide screens in English and Spanish, in both themes, for Lane P and the owner. Allow 180–260 product lines and 160–240 test lines, plus generated migration output and guide edits. Cloud provider activation stays with Cloud.
