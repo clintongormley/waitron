@@ -265,7 +265,10 @@ async function timed(task: () => Promise<number>): Promise<Sample> {
   }
 }
 
-/** One task a second until `to`; a task that overruns its second delays the next tick. */
+/**
+ * One task a second from `from`, returning no earlier than `to`; a task that overruns its second
+ * delays the next tick.
+ */
 async function everySecond(from: number, to: number, task: () => Promise<Sample>) {
   const samples: Sample[] = [];
   let overruns = 0;
@@ -274,10 +277,13 @@ async function everySecond(from: number, to: number, task: () => Promise<Sample>
     samples.push(await task());
     if (Date.now() > at + 1000) overruns += 1;
   }
+  await sleep(Math.max(0, to - Date.now()));
   return { samples, overruns };
 }
 
 interface FloodResult {
+  /** Every count below is of answers that ended within it. Absent from files written before it. */
+  window?: { from: number; to: number };
   counts: Record<string, Record<string, number>>;
   ok: Record<string, number>;
   firstOk: Record<string, number>;
@@ -351,10 +357,13 @@ async function windowStep(name: string, seededFile: string, socketPath: string, 
     );
     await flooder.ready;
   }
-  const from = Date.now();
+  // The flood process must hold the window's bounds before it begins, so it sends nothing earlier
+  // and counts no answer outside them.
+  const from = Date.now() + 1000;
+  const to = from + windowS * 1000;
+  await flooder?.arm(from, to);
   console.log(`${new Date(from).toISOString()} ${name}: ${windowS} s`);
-  const [sales, pictures] = await till(from, from + windowS * 1000);
-  const to = Date.now();
+  const [sales, pictures] = await till(from, to);
   const result: WindowResult = {
     name,
     from,
@@ -401,19 +410,27 @@ function startFlood(plan: FloodPlan, resultFile: string) {
   const child = spawn(
     process.execPath,
     [...process.execArgv, fileURLToPath(import.meta.url), "flood", planFile, resultFile],
-    { stdio: ["ignore", "pipe", "inherit"] },
+    { stdio: ["pipe", "pipe", "inherit"] },
   );
   const killOnExit = () => child.kill("SIGKILL");
   process.on("exit", killOnExit);
   console.log(`flood process ${child.pid}: ${plan.clients} clients`);
-  const ready = new Promise<void>((resolve, reject) => {
-    child.stdout.on("data", (chunk: Buffer) => {
-      if (chunk.toString().includes("ready")) resolve();
+  const said = (word: string) =>
+    new Promise<void>((resolve, reject) => {
+      child.stdout.on("data", (chunk: Buffer) => {
+        if (chunk.toString().includes(word)) resolve();
+      });
+      child.once("exit", (code) => reject(new Error(`the flood process exited ${code}`)));
     });
-    child.once("exit", (code) => reject(new Error(`the flood process exited ${code}`)));
-  });
+  const ready = said("ready");
   return {
     ready,
+    arm: async (from: number, to: number) => {
+      const armed = said("armed");
+      child.stdin.write(`window ${from} ${to}\n`);
+      await armed;
+      if (Date.now() >= from) throw new Error("the flood process was armed after its window began");
+    },
     stop: async (): Promise<FloodResult> => {
       const exited = once(child, "exit");
       child.kill("SIGTERM");
@@ -425,10 +442,28 @@ function startFlood(plan: FloodPlan, resultFile: string) {
   };
 }
 
+/** The driver's `window <from> <to>` line on standard input. */
+async function windowMark(): Promise<{ from: number; to: number }> {
+  let text = "";
+  for await (const chunk of process.stdin) {
+    text += String(chunk);
+    const line = /^window (\d+) (\d+)\n/.exec(text);
+    if (line !== null) return { from: Number(line[1]), to: Number(line[2]) };
+  }
+  throw new Error("the driver closed standard input before sending the window");
+}
+
 async function flood(planFile: string, resultFile: string) {
   const plan = JSON.parse(readFileSync(planFile, "utf8")) as FloodPlan;
+  const stopped = new Promise((resolve) => process.once("SIGTERM", resolve));
+  console.log("ready");
+  const window = await windowMark();
+  const { from, to } = window;
+  console.log("armed");
+  while (Date.now() < from) await sleep(from - Date.now());
   const client = keepAliveClient(plan.target);
-  const result: FloodResult = { counts: {}, ok: {}, firstOk: {}, errors: {} };
+  const result: FloodResult = { window, counts: {}, ok: {}, firstOk: {}, errors: {} };
+  const within = (at: number) => at >= from && at <= to;
   let next = 0;
   let stopping = false;
   const loop = async () => {
@@ -436,12 +471,15 @@ async function flood(planFile: string, resultFile: string) {
       const { kind, path } = plan.requests[next++ % plan.requests.length]!;
       try {
         const { status, headers } = await client.get(path);
+        const at = Date.now();
         if (stopping) return;
-        const counts = (result.counts[kind] ??= {});
-        counts[status] = (counts[status] ?? 0) + 1;
-        if (status === 200) {
-          result.ok[kind] = (result.ok[kind] ?? 0) + 1;
-          if (kind === "photo") result.firstOk[path] ??= Date.now();
+        if (within(at)) {
+          const counts = (result.counts[kind] ??= {});
+          counts[status] = (counts[status] ?? 0) + 1;
+          if (status === 200) {
+            result.ok[kind] = (result.ok[kind] ?? 0) + 1;
+            if (kind === "photo") result.firstOk[path] ??= at;
+          }
         }
         // A refused client waits as asked, so the flood loads the box's limits rather than
         // measuring a storm of refusals.
@@ -451,14 +489,14 @@ async function flood(planFile: string, resultFile: string) {
         }
       } catch (error) {
         if (stopping) return;
+        if (!within(Date.now())) continue;
         const key = (error as { code?: string }).code ?? String(error).slice(0, 80);
         result.errors[key] = (result.errors[key] ?? 0) + 1;
       }
     }
   };
   for (let i = 0; i < plan.clients; i++) void loop();
-  console.log("ready");
-  await new Promise((resolve) => process.once("SIGTERM", resolve));
+  await stopped;
   stopping = true;
   writeFileSync(resultFile, JSON.stringify(result));
   client.close();
@@ -492,7 +530,9 @@ function report(outDir: string) {
     const loud = windows[pair + 1]!;
     const flooded = loud.flood!;
     const windowS = (loud.to - loud.from) / 1000;
-    const firsts = Object.values(flooded.firstOk);
+    // A file without the flood's own window counted answers over the flood's whole life.
+    const wholeFlood = flooded.window === undefined;
+    const firsts = Object.values(flooded.firstOk).filter((at) => at >= loud.from && at <= loud.to);
     const allDrawn = firsts.length === flooded.photos;
     const drawnAt = allDrawn ? Math.max(...firsts) : loud.to;
     const phases = control()
@@ -502,8 +542,8 @@ function report(outDir: string) {
           { label: "after drawing", from: drawnAt, to: loud.to },
         ];
     if (!control()) {
-      drawing.sales += inPhase(loud.sales, loud.from, drawnAt).length;
-      drawing.pictures += inPhase(loud.pictures, loud.from, drawnAt).length;
+      drawing.sales += ms(inPhase(loud.sales, loud.from, drawnAt)).length;
+      drawing.pictures += ms(inPhase(loud.pictures, loud.from, drawnAt)).length;
     }
     for (const { label, from, to } of phases)
       for (const measure of ["sales", "pictures"] as const) {
@@ -538,9 +578,12 @@ function report(outDir: string) {
         });
       }
     const answered = Object.values(flooded.ok).reduce((sum, n) => sum + n, 0);
+    const span = wholeFlood
+      ? "over the whole flood (file predates in-window counts)"
+      : "within the window";
     info.push(
       {
-        measure: `${loud.name} flood answers by kind and status (${flooded.clients} clients)`,
+        measure: `${loud.name} flood answers by kind and status ${span} (${flooded.clients} clients)`,
         value: JSON.stringify(flooded.counts),
         limit: "—",
         result: "info",
@@ -552,7 +595,7 @@ function report(outDir: string) {
         result: "info",
       },
       {
-        measure: `${loud.name} successful (200) answers per second`,
+        measure: `${loud.name} successful (200) answers per second ${span}`,
         value: round(answered / windowS),
         limit: "—",
         result: "info",
@@ -578,7 +621,7 @@ function report(outDir: string) {
         allDrawn,
       );
       valid(
-        `${loud.name}: successful page and photo answers per second`,
+        `${loud.name}: successful page and photo answers per second ${span}`,
         round(answered / windowS),
         "≥ 20",
         answered / windowS >= 20,
@@ -613,8 +656,13 @@ function report(outDir: string) {
     );
   }
   if (!control()) {
-    valid("Sales in both drawing phases", drawing.sales, "≥ 60", drawing.sales >= 60);
-    valid("Till pictures in both drawing phases", drawing.pictures, "≥ 60", drawing.pictures >= 60);
+    valid("Successful sales in both drawing phases", drawing.sales, "≥ 60", drawing.sales >= 60);
+    valid(
+      "Successful till pictures in both drawing phases",
+      drawing.pictures,
+      "≥ 60",
+      drawing.pictures >= 60,
+    );
   }
   valid(
     "Phases with no successful samples",
@@ -697,7 +745,7 @@ else if (command === "flood" && args.length === 2) await flood(args[0]!, args[1]
 else if (command === "report" && args.length === 1) report(args[0]!);
 else {
   console.error(
-    "usage: flood-measure.ts seed <dev env file> <state folder> <stand-in ready file> <hostname> <seeded.json> | window <name> <seeded.json> <customer socket> <results> | report <results>",
+    "usage: flood-measure.ts seed <dev env file> <state folder> <stand-in ready file> <hostname> <seeded.json> | window <name> <seeded.json> <customer socket> <results> | flood <plan file> <result file> (started by window) | report <results>",
   );
   process.exitCode = 2;
 }

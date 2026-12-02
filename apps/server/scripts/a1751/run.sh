@@ -34,15 +34,41 @@ stop_pid() {
   kill -KILL "$pid" 2>/dev/null || true
   wait "$pid" 2>/dev/null || true
 }
+any_alive() {
+  local pid
+  for pid in "$@"; do kill -0 "$pid" 2>/dev/null && return 0; done
+  return 1
+}
+TREE=""
+collect_tree() {
+  local child
+  for child in $(pgrep -P "$1"); do
+    TREE="$TREE $child"
+    collect_tree "$child"
+  done
+}
+# A signal can end this shell while a foreground step runs, and nothing else stops that step's
+# processes; they are listed before any is stopped, as a stopped parent's children lose their link.
 cleanup() {
+  local pid
+  collect_tree $$
   stop_pid "$SERVER_PID"
   SERVER_PID=""
   stop_pid "$STAND_IN_PID"
   STAND_IN_PID=""
+  for pid in $TREE; do kill -TERM "$pid" 2>/dev/null || true; done
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    any_alive $TREE || break
+    sleep 1
+  done
+  for pid in $TREE; do kill -KILL "$pid" 2>/dev/null || true; done
   rm -rf "$SCRATCH"
 }
 trap cleanup EXIT
 
+for tool in lsof pgrep; do
+  command -v "$tool" >/dev/null || { echo "run.sh needs $tool" >&2; exit 1; }
+done
 for port in "$PORT" $((PORT + 1)) $((PORT + 2)) $((PORT + 3)); do
   if lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1; then
     echo "port $port is in use; choose another base with FLOOD_MEASURE_PORT" >&2
