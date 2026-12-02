@@ -598,6 +598,7 @@ export class TillBillPayDialog extends LitElement {
       this.picks = picks;
     }
     if (reviewingItems && !this.itemsReview && this.#opening && !this.busy) {
+      this.#feedback.attempted = false;
       if (this.#cashScreen) this.#leaveCash();
       else this.quietEntry = false;
     }
@@ -606,8 +607,7 @@ export class TillBillPayDialog extends LitElement {
     if (cashFigure != null) this.#cashDue = cashFigure.applied;
     if (changed.has("refusal")) {
       this.#feedback.newRefusal();
-      // The press's own check found short the cash the screen's read had answered: `updated` reads it
-      // again.
+      // Quote again if Continue finds the cash short despite the screen's checked price.
       if (this.#cashScreen && cashShort(this.refusal) && cashQuote?.preview != null)
         this.#quoteKey = "";
       const shownPending = (changed.get("taken") as PayTaken | null | undefined)?.pending;
