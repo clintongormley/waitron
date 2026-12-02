@@ -223,3 +223,82 @@ icon; a 1px `--wt-color-border` line between rows.
   `popup-helpers.ts` (shape: builder's call).
 - Each pull request shows each changed pop-up and sheet open, light and dark, at 390px for the till
   and at desktop width for the dashboard, beside `option-sheet-B.png` or the matching `today-*.png`.
+
+## Round 2 — loading, couldn't load, nothing here (A1799)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-load-empty-error/`: `today-*.png` are the states as
+they looked that day (slow and failed loads faked in the browser), with measurements taken from the
+live pages; `option-L.png`, `option-F.png` and `option-E.png` each show the two choices put to the
+owner, the approved one first (A) in every picture. The HTML is in `html/`.
+
+### The owner's decisions
+
+1. **While a page loads, grey shapes stand where its content will be, on every app** (option A of
+   `option-L.png`, chosen over a grey "Loading …" line with a spinner). This is the till's first
+   read, taken to the dashboard and every module screen, timer and "still waiting" notice included.
+2. **A failed load is a pale red notice box** with a warning sign, the message and **Try again**
+   inside it at its end (option A of `option-F.png`, as Floor plans draws it today), chosen over a
+   red line with a button under it. It matches the till's failure notice.
+3. **"Nothing here" is a grey sentence centred in the list's own frame, with room around it**
+   (option A of `option-E.png`, as `wt-data-table` draws it today), chosen over a start-aligned
+   sentence like a first row. The till's "Basket is empty", "No open orders" and "No products
+   match" take it too.
+
+### Calls stated to the owner and left unchanged (mine)
+
+- One shared piece each for loading, couldn't load and nothing here, in `@waitron/ui`, used by the
+  till, the dashboard and every module. The till's first-read timer and notice
+  (`apps/till/src/widgets/first-read-notice.ts`, its timer in the till screens) move into it. The
+  unused `wt-data-table-message` becomes the empty piece or goes (A1795's allowlist).
+- The button always says **Try again** (today also "Retry" and "Try now"); the message names what
+  failed: "<Thing> could not be loaded." `wt-data-table`'s own failure message gains the button.
+- The till's failure notice says "Can't reach the box … Check this phone is on the venue's WiFi"
+  even when the box answered with an error (seen with a 500). It keeps that wording only when the box
+  cannot be reached, and otherwise says what could not be loaded.
+- Every loading and empty sentence is one colour and size (today dark or grey, 12px or 14px).
+- An empty list does not repeat an Add button its page already shows (Units shows "Add unit"
+  twice today).
+- The till keeps its timing: nothing for the first 0.3s, shapes after it, the "still waiting" notice
+  after 5s. A failure shows at once.
+- A module screen keeps its page heading when its load fails (Venue operations loses it today).
+
+### How it looks
+
+**Loading** (`option-L.png`, A): the page heading, description and controls that need no data stay
+in place. Where the content will be, `wt-placeholder` shapes: `--wt-color-surface-sunken`,
+`--wt-radius-md` corners, no animation, hidden from screen readers. A list or table gets row-shaped
+bars inside its own frame, one row's height each, a few of them, of varying width; a card of fields
+gets field-shaped bars (builder's call on the shared shape sets, kept to these two plus the till's
+own Floor and order shapes). Nothing shows for the first 0.3s. After 5s the "Still waiting for the
+box…" notice appears over the shapes as the till draws it today: light blue
+(`--wt-color-surface-lifted`) ground, grey text, the spinner at its start, `role="status"`.
+
+**Couldn't load** (`option-F.png`, A): a box where the content would be, full width of the content
+column: a pale red ground and a 1px pale red line (the tokens `wt-notice`'s alert look uses on Floor
+plans today), `--wt-radius-lg` corners, `--wt-space-3` × `--wt-space-4` padding. At its start the
+warning-triangle icon in `--wt-color-danger`; then the message in `--wt-color-text` body size; at its
+end a secondary **Try again** button. `role="alert"`. On the till the same box floats over the
+loading area as the first-read notice does today, with the till's own icon for a box it cannot reach.
+
+**Nothing here** (`option-E.png`, A): one sentence in `--wt-color-text-muted`, body size, centred
+across the list's own frame, `--wt-space-6` above and below it, `role="status"`. No icon and no
+border of its own: the frame is the list's or table's. A page whose Add button is visible adds no
+button here.
+
+### Building it (builder's call, within the above)
+
+- Starting lists from the 2026-12-02 sweep, not complete: about 42 files write their own error and
+  retry block (e.g. `apps/dashboard/src/screens/venue-privacy-panel.ts`, `appearance-screen.ts`,
+  `modifiers-screen.ts`, `set-menus-screen.ts`, `email-settings-panel.ts`,
+  `department-receipt-editor.ts`, `widgets/menu-patch-dialog.ts`, `menu-online-preview.ts`); about
+  20 their own "Loading…" line (`menus.loading`, `myschedule.loading`, `zone_repair.loading`,
+  `apps/till/src/screens/till-schedule-screen.ts`); about 90 their own empty line, 20 with their own
+  `.empty {}` rule (e.g. `till-pass-screen.ts`, `station-queue.ts`, `basket.ts`, `menu-browser.ts`,
+  `floor-zone-menu.ts`). `apps/dashboard/src/screens/products-list-load-feedback.ts` serves one
+  screen and folds in.
+- A1795's measure-3 guard for this round refuses a new hand-written error-and-retry block outside
+  the shared piece (shape: builder's call).
+- `docs/developers/design-system.md`'s "Loading placeholders" is rewritten for every app.
+- Each pull request shows each changed screen loading, failed and empty, light and dark, beside the
+  matching `option-*.png`.
