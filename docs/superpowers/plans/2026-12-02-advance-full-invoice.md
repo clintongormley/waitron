@@ -1,7 +1,8 @@
 # ADVISER-ADVANCES piece 1b: an advance as a full invoice (refreshed against main)
 
-Status: for the watcher's clearance; read once afresh on 2 December and revised to its findings;
-nothing built.
+Status: CLEARED by the watcher 2026-12-02 20:50 with four changes, written in below (decision 1:
+(b), PR B queued after #4984; no paper for an emailed or A4 advance; the €3,500 case in A1; the
+bill's delivery found through `bill_advances.working_order_id`). Nothing built.
 
 Read against `origin/main` = `fcb8ad9ec1` and open PR #4984 at `ff0901028f`. Words used: an
 **advance** is a part payment whose payer wants their own receipt, issued as its own sale with one
@@ -57,7 +58,9 @@ Owner answers relied on (`~/waitron-campaign-l/archive/questions-to-2026-11-21.m
 - **(b) PR A, then PR B** (the payer names any customer; the database change below).
 - **(c) One PR with everything.**
 
-**Recommended: (b), with PR B held until the owner asks for it.** PR A delivers D3 as recorded,
+**Chosen (watcher 2026-12-02 20:50): (b). PR A now; PR B queued to follow #4984, since the owner
+asked for it in 20:30 Q2 and the old plan's `:246-248` include it. Re-check PR B's tasks against
+#4984 as it lands; they are sketches.** The recommendation was: PR A delivers D3 as recorded,
 with no database change and no customer screen in Pay, and #4954 already gives a ticket-bill payer a
 full invoice. PR B's extra cases (a different customer, or a ticket, on a full-invoice bill) are
 built only if the owner wants them. One PR saves nothing: PR A's server change is what PR B
@@ -119,6 +122,8 @@ task adds net lines to it.
     refusal `apps/server/src/bill-advances.test.ts:536-568`.
   - The bill staged for email: one `invoice_deliveries` row (email, original) and no receipt print
     job, as `close-of-day.test.ts:365` asserts for a bill.
+  - A €3,500 full-invoice advance on a €4,000 bill set for a full invoice is issued (no €3,000
+    ceiling; moved here from B1b, since PR A makes it reachable).
   - A reader card with the bill staged for an A4 printer switched off before the card completes:
     the payment completes and the F1 is issued, as `close-of-day.test.ts:420`.
   - A bill staged for a chosen receipt printer: the advance prints there.
@@ -128,11 +133,15 @@ task adds net lines to it.
 - [ ] Implement: in `issueAdvance` (`bill-advances.ts:168-188`) take series, customer and address from
   `selectOrderInvoice` in place of `:172-174`; let `usedSaleInvoiceDelivery`
   (`apps/server/src/staged-invoice-printer.ts:116-135`) and `owedSales`
-  (`apps/server/src/owed-receipts.ts:253-257`) also find the delivery through `bill_advances` →
-  `bill_payments` → `working_orders`, so `reserveStagedInvoiceDelivery`
+  (`apps/server/src/owed-receipts.ts:253-257`) also find the delivery through
+  `bill_advances.working_order_id` (which `issueAdvance` already writes), so `reserveStagedInvoiceDelivery`
   (`invoice-choice-delivery.ts:86-107`: inside `optionalDocument`, `allowInactivePagePrinter: true`,
   so a failed delivery never undoes a completed card) and `saleReceiptLookup` (`:176-183`) serve the
-  advance unchanged; call them where `issueAdvance` prints (`:215-220`). Delete
+  advance unchanged; call them where `issueAdvance` prints (`:215-220`). When `reserveStagedInvoiceDelivery` returns
+  true, `issueAdvance` does not queue the paper original: `enqueueOriginalReceipt`
+  (`apps/server/src/receipt-print.ts:779-830`) queues paper for a full invoice whatever its
+  delivery, and the bill's own path escapes only because `enqueueSaleReceipt` reserves the delivery
+  and `stillOwed` then skips it. The email test's "no receipt print job" assertion proves it. Delete
   `refuseFullInvoiceAdvance` (`bill-payment-settlement.ts:122-133`, called at
   `bill-payments.ts:471-472`) and `advance.full_invoice_unsupported` (`apps/server/src/errors.ts:890`,
   `till-api-errors.ts:224`, `apps/till/src/i18n/codes.ts:737-740`, `codes.test.ts:1752-1755`).
@@ -153,7 +162,7 @@ task adds net lines to it.
   the server's `src/guide-content.test.ts` and root `scripts/guide-links.test.ts`; commit;
   `/finish-branch` (fiscal: the owner lands it).
 
-### PR B (after #4984, if the owner asks)
+### PR B (queued after #4984)
 
 - **B1a. Store the choice.** Columns and triggers above; `bill-payment-types.ts:72-73`; parse an
   `invoice` in `bill-payments-api.ts:162-165` as `parseItemsInvoice` does, refused unless
@@ -165,8 +174,7 @@ task adds net lines to it.
   `:682`); a retry with another choice is another request; €3,500 ticket refused with no row.
 - **B1b. Issue from the payment's choice**, else the bill's: example 7 (Acme on a ticket bill,
   272.73 / 27.27, the rest a ticket naming the F1's number); the payment's email; a reader card keeps
-  the choice through `settlePendingBillPayments`; a €3,500 full-invoice advance on a €4,000 bill
-  issues; the A4-off case again.
+  the choice through `settlePendingBillPayments`; the A4-off case again.
 - **B2a. The choice in Pay:** after **Yes**, **Ticket** / **Full invoice** in the dialog's existing
   radio fieldset (as `#ownReceiptChoice`, `bill-pay-dialog.ts:2341-2358`), no hand-made control;
   customer screen through a per-payment flow generalised from `PayItemsInvoiceFlow`, filled with the
