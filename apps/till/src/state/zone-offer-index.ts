@@ -29,6 +29,10 @@ export function menusMoved(loaded: readonly TillZoneMenu[], polled: MenuState["m
   );
 }
 
+function sameInputs(last: readonly unknown[], next: readonly unknown[]): boolean {
+  return last.every((input, place) => input === next[place]);
+}
+
 /** The offers a zone sells now: as loaded, or with the latest poll's unavailable set applied. */
 export class ZoneOfferIndex {
   #loaded: TillMenuOffer[] = [];
@@ -101,25 +105,39 @@ export class ZoneOfferIndex {
   }
 
   #ordering?: { inputs: readonly unknown[]; copies: readonly OrderingCopy[] };
+  /** Kept apart from {@link #ordering}, so a lookup for another bill does not hand the menu
+   * browser a new array. */
+  #lookupCopies?: { inputs: readonly unknown[]; byMenu: ReadonlyMap<string, OrderingCopy> };
+
+  #orderingInputs(bill: Parameters<typeof orderingCopies>[0]): readonly unknown[] {
+    return [bill?.setMenus, bill?.setMenuCopies, this.setMenus, this.#sellingVersions];
+  }
 
   /** The same array while its inputs are unchanged: the menu browser re-indexes its menu, and
    * re-judges every set menu against the filter, whenever it is handed a new one. */
   ordering(bill: Parameters<typeof orderingCopies>[0]): readonly OrderingCopy[] {
-    const inputs = [bill?.setMenus, bill?.setMenuCopies, this.setMenus, this.#sellingVersions];
+    const inputs = this.#orderingInputs(bill);
     const last = this.#ordering;
-    if (last?.inputs.every((input, place) => input === inputs[place])) return last.copies;
+    if (last !== undefined && sameInputs(last.inputs, inputs)) return last.copies;
     const copies = orderingCopies(bill, this.setMenus, this.#sellingVersions);
     this.#ordering = { inputs, copies };
     return copies;
   }
 
+  /** The bill's ordering copies by set menu, rebuilt only when asked with other inputs than the
+   * last call's: the till asks for a lookup for each line it judges. */
+  #copiesByMenu(bill: Parameters<typeof orderingCopies>[0]): ReadonlyMap<string, OrderingCopy> {
+    const inputs = this.#orderingInputs(bill);
+    const last = this.#lookupCopies;
+    if (last !== undefined && sameInputs(last.inputs, inputs)) return last.byMenu;
+    const copies = orderingCopies(bill, this.setMenus, this.#sellingVersions);
+    const byMenu = new Map(copies.map((row) => [row.copy.menuId, row]));
+    this.#lookupCopies = { inputs, byMenu };
+    return byMenu;
+  }
+
   setMenuLookup(bill?: Parameters<typeof orderingCopies>[0]): SetMenuOfferLookup {
-    const copies = new Map(
-      orderingCopies(bill, this.setMenus, this.#sellingVersions).map((row) => [
-        row.copy.menuId,
-        row,
-      ]),
-    );
+    const copies = this.#copiesByMenu(bill);
     return (line) => {
       const { setMenuId, menuItemId, menuVersionId } = line;
       if (setMenuId === undefined) return undefined;
