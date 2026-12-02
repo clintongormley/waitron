@@ -849,8 +849,8 @@ Comprueba el nombre y el saldo de la cuenta en la parte superior. Si necesitas i
 de la factura, elige **Factura completa** antes de **Imprimir la cuenta**. **Juntar cuentas**
 y **Mover esta cuenta** ocupan toda la pantalla en un móvil y se abren sobre el pedido en
 pantalla ancha. Pulsa **Atrás** arriba para volver.
-Una cuenta sin platos ni pagos ofrece **Cerrar esta cuenta**. La mesa sigue ocupada hasta que
-eliges **Cerrar mesa**.
+Una cuenta sin platos ni pagos ofrece **Cerrar esta cuenta** cuando la mesa tiene otra cuenta. La
+mesa sigue ocupada hasta que eliges **Cerrar mesa**.
 
 Unir una mesa, o mover clientes a otra, conserva todas las cuentas: las que llegan toman los
 siguientes números del grupo que las recibe. Para juntar dos cuentas, abre la cuenta que debe

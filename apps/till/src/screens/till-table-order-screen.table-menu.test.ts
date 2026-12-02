@@ -1507,6 +1507,30 @@ describe("A1760: Close this bill on an empty bill", () => {
   });
 
   it.each([
+    ["the party's only bill", [empty]],
+    [
+      "the party's only bill beside a closed one",
+      [partyBill("wo-1", 1, "0.00", { status: "abandoned" }), empty],
+    ],
+  ])("is not offered on %s, and Move dishes is not offered either", async (_, bills) => {
+    const el = await mountScreen({ bills, lines: [] });
+
+    const { items } = billActionsOf(el);
+    expect(items).not.toContain("Close this bill");
+    expect(items).not.toContain("Move dishes");
+    expect(items).toContain("Merge bills");
+  });
+
+  it.each([
+    ["a paid bill", partyBill("wo-1", 1, "10.00", { status: "settled", outstanding: "0.00" })],
+    ["a bill its guests left unpaid", partyBill("wo-1", 1, "10.00", { leftUnpaid: true })],
+  ])("is offered beside %s", async (_, beside) => {
+    const el = await mountScreen({ bills: [beside, empty], lines: [] });
+
+    expect(billActionsOf(el).items.at(-1)).toBe("Close this bill");
+  });
+
+  it.each([
     ["a sent dish", { lines: [line] }],
     ["a payment", { bills: [other, partyBill("wo-2", 2, "0.00", { hasPayments: true })] }],
     ["a presented bill", { bills: [other, partyBill("wo-2", 2, "0.00", { status: "placed" })] }],

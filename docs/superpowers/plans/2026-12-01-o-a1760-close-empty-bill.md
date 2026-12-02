@@ -170,7 +170,9 @@ for a picture only if the cut comes back.
 
 - **Last bill:** the owner's decision of 2 Dec, 09:04: closing a bill never frees the table, the
   party's last bill included; only Finish table does, and there is no per-venue setting. The till
-  always closes through `POST /api/bills/:id/close`; `finishWaitsOn` is gone.
+  always closes through `POST /api/bills/:id/close`; `finishWaitsOn` is gone. The watcher (2 Dec,
+  09:20, option 2): the sheet offers Close this bill only beside another bill the party shows, as
+  with no bill left on screen the till cannot run Finish table.
 - **Refusals:** a fully paid bill is refused as `bill.paid`, an open bill holding a payment as
   `bill.payments_received` (the watcher's change 2), a bill outside a party as `bill.other_party`,
   and a copied bill still waiting for "Has this table paid?" as `copied_bill.unanswered`, as merge
@@ -179,4 +181,5 @@ for a picture only if the cut comes back.
   does; `requireUntouched`, left with no caller, is deleted.
 - **Sheet:** measured with six rows at 1024×768 (the watcher's change 3); they fit, and the heading
   stays fixed while rows scroll on a short window.
-- **Guide:** "The table stays seated until you choose **Finish table**." The Spanish says the same.
+- **Guide:** "… offers **Close this bill** when the table has another bill. The table stays seated
+  until you choose **Finish table**." The Spanish says the same.

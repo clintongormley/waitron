@@ -6634,7 +6634,9 @@ export class TillTableOrderScreen extends LitElement {
     const verb = (name: ActionVerb, key: StringKey) =>
       action(name, key, () => this.#chooseVerb(name));
     const { invoice, receipt, cancelCredit, reopen } = this.#billDocumentItems(shown);
-    const closable = billClosable(shown, this.lines.length, this.#draftStore?.lines.length ?? 0);
+    const empty = billClosable(shown, this.lines.length, this.#draftStore?.lines.length ?? 0);
+    // Closing never frees the table, so on the party's only bill it would leave nothing to show.
+    const closable = empty && this.#shownBills().length > 1;
     const rows: (TemplateResult | typeof nothing)[] = [
       this.#printBillOffered(shown)
         ? billActionRow(
@@ -6648,9 +6650,7 @@ export class TillTableOrderScreen extends LitElement {
         : nothing,
       invoice,
       receipt,
-      shown.status === "open" && !closable
-        ? verb("move-dishes", "table.action_move_dishes")
-        : nothing,
+      shown.status === "open" && !empty ? verb("move-dishes", "table.action_move_dishes") : nothing,
       shown.status === "open" ? verb("merge", "table.action_merge_bills") : nothing,
       this.#movable() ? verb("move-bill", "table.action_move_bill") : nothing,
       action("name-bill", "table.action_name_bill", () => this.#openBillNaming()),
