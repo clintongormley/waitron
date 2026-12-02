@@ -33,6 +33,11 @@
 > `file: {drive, path}`, naming a backup file on a USB drive plugged into the box, in a JSON body
 > in place of the `artifact` upload; the box still takes the multipart form until PR 4e-2.
 
+> **2026-12-02, A1323 PR 4e-2:** the box no longer takes an uploaded backup file. Setup's review,
+> recovery stage and restore, and the emergency switch's backup step, refuse any body that is not
+> JSON (`setup.request_invalid`, or `handover.request_invalid` on the switch, field `body`). The
+> multipart archive form described below no longer works.
+
 > **2026-11-24, A1323 PR 2c:** the node recovery pack (Backups → Create pack) and the custodian's
 > `sign-register` command, whose output only that pack read, were removed.
 

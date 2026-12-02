@@ -204,11 +204,6 @@ Detail: A1127's design, "Open, not measured".
   archive. Decide whether those tests should
   place archives through `runStagedRestore` instead, then delete it. Left open by A1131bc slice 4.
 
-## Stream the remaining recovery archive uploads
-
-The unused archive branch of `/recovery/preparation` and the emergency handover's upload, which no
-page sends since PR 4e-1, buffer archive uploads within 256 MiB. PR 4e-2 deletes both.
-
 ## Qualify year-sized Cloud backups and revisit incremental copies with venue measurements
 
 Pair the box and Cloud release candidates on near-cap publication and on capture, verification,

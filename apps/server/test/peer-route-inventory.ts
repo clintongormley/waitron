@@ -1,5 +1,4 @@
-// A null budget names a route that reads no body, is local-only, or caps its JSON in
-// `readDriveJson` (`drive-backup-files.ts`).
+// A null budget names a route that reads no body or is local-only.
 export const PEER_ROUTES: readonly (readonly [string, string, number | null])[] = [
   ["GET", "/api/node", null],
   ["GET", "/api/node/main", null],
