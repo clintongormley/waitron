@@ -339,6 +339,8 @@ it("during a group command, tapping an unfolded dish's own row changes no ticks,
   expect(ticked(el)).toEqual([1]);
   expect(family.disabled).toBe(true);
   expect(course.disabled).toBe(true);
+  expect(course.checked).toBe(false);
+  expect(course.indeterminate).toBe(true);
   expect((box(el, 2) as HTMLButtonElement).disabled).toBe(true);
   family.click();
   await el.updateComplete;
