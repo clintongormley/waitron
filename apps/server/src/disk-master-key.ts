@@ -152,9 +152,13 @@ export function localBoxHost(
   requests = boxHostRequests(),
 ) {
   const places = createHostPlaces();
-  const writeDiskMasterKey =
-    config.installationOrigin === "usb" && !config.devMode
-      ? diskMasterKeyWriter(requests, places)
-      : undefined;
-  return { requests, places, writeDiskMasterKey };
+  const installed = config.installationOrigin === "usb" && !config.devMode;
+  return {
+    requests,
+    places,
+    writeDiskMasterKey: installed ? diskMasterKeyWriter(requests, places) : undefined,
+    writeDiskMasterSlot: installed
+      ? (slot: DiskMasterSlot) => askDiskSlot(requests, places, slot)
+      : undefined,
+  };
 }

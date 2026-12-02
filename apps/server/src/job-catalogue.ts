@@ -43,6 +43,7 @@ export const JOB_CATALOGUE = {
       keepRunning: "waits for a local refresh, which must be awaited at close, not before",
     },
   },
+  "spare.disk_slot": stop,
   stream: {
     kind: "service",
     stepdown: {

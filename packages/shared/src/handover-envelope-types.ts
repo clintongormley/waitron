@@ -14,6 +14,7 @@ export type HandoverKind =
   | "return-clash-acceptance"
   | "health"
   | "backup-settings"
+  | "disk-root"
   | "switch-proof"
   | "agent-enrol"
   | "reset-query"

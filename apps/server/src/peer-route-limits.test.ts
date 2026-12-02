@@ -171,7 +171,7 @@ describe("peer route request limits", () => {
       expect(response.status).toBe(413);
       expect(reads()).toBe(0);
       expect(await response.json()).toEqual(
-        path.endsWith("backup-settings")
+        ["/api/node/backup-settings", "/api/node/disk-root"].includes(path)
           ? { error: { code: "spare.settings_invalid", params: { reason: "size" } } }
           : {
               error: {

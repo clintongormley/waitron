@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   deletePairLinkTx,
   backupKey,
+  diskRoot,
   loadKeyRing,
   makeMasterKey,
   sealNodeSigningKeyTx,
@@ -31,6 +32,7 @@ import {
   type MembershipDocumentBody,
 } from "@waitron/membership";
 import { NODE_MIGRATIONS, setNodeMode } from "@waitron/node-db";
+import { DISK_ROOT_DIR } from "@waitron/store";
 import {
   backupSettingsDigestOf,
   readBackupSettings,
@@ -38,6 +40,7 @@ import {
   writeBackupKey,
 } from "./backup-env-writer.js";
 import { createTurns } from "./backup-turns.js";
+import { currentDiskKeyId, diskKeyId, saveDiskRoot } from "./disk-root.js";
 import { WaitingMasterKeyHolder } from "./waiting-master-key.js";
 import { createLogger, type Logger } from "./logger.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
@@ -81,6 +84,7 @@ let lines: string[];
 let requests: string[];
 let spareAnswers: "yes" | "not-started" | "off";
 let loseReply: boolean;
+let olderSpare: boolean;
 let spareApp: Hono;
 const running: { stop(): Promise<void> }[] = [];
 
@@ -96,9 +100,15 @@ const exchangeFetch = (async (url: string | URL | Request, init?: RequestInit) =
   requests.push(String(url));
   if (spareAnswers === "off") throw new TypeError("fetch failed");
   if (spareAnswers === "not-started") return new Response("404 Not Found", { status: 404 });
-  const answer = await spareApp.request(String(url), init);
-  if (loseReply) throw new TypeError("the reply was lost after the spare wrote");
-  return answer;
+  if (olderSpare && String(url).endsWith("/disk-root")) return new Response(null, { status: 404 });
+  const socket = new TLSSocket(new Socket());
+  try {
+    const answer = await spareApp.request(String(url), init, { incoming: { socket } });
+    if (loseReply) throw new TypeError("the reply was lost after the spare wrote");
+    return answer;
+  } finally {
+    socket.destroy();
+  }
 }) as typeof fetch;
 
 function chartBody(spareContactUrl: string | null): MembershipDocumentBody {
@@ -151,6 +161,7 @@ beforeEach(async () => {
   requests = [];
   spareAnswers = "yes";
   loseReply = false;
+  olderSpare = false;
 
   await seedVenue(spareBox.db);
   spareId = await seedNode(spareBox.db);
@@ -177,6 +188,7 @@ beforeEach(async () => {
       nodeId: spareId,
       stateDir: spareDir,
       turns: createTurns(),
+      readSpareDiskKeyId: () => currentDiskKeyId(spareBox.db),
     },
     logger(),
   );
@@ -244,6 +256,89 @@ function events(event: string): { level: string; peerNodeId?: string; reason?: s
 }
 
 describe("runSpareSettings", () => {
+  it("sends backup settings but withholds the disk root from a plain HTTP spare", async () => {
+    const master = makeMasterKey();
+    await mintMasterKey(mainBox.db, { bytes: master });
+    await mintMasterKey(spareBox.db, { bytes: master });
+    await saveDiskRoot(mainDir, master);
+    const contact = "http://127.0.0.1:8080";
+    await holdMainChart(contact);
+    await link("streaming");
+    await start();
+    expect(await digestIn(spareDir)).toBe(await digestIn(mainDir));
+    expect(requests).toEqual([`${contact}/api/node/backup-settings`]);
+  });
+
+  it("delivers the rotated disk root after the reconnecting spare reads the new key", async () => {
+    const previous = makeMasterKey();
+    await mintMasterKey(mainBox.db, { bytes: previous });
+    await mintMasterKey(spareBox.db, { bytes: previous });
+    await saveDiskRoot(mainDir, previous);
+    await link("streaming");
+    await start();
+    const previousPath = join(spareDir, DISK_ROOT_DIR, diskKeyId(previous));
+    expect(await readFile(previousPath).catch(() => null)).toEqual(diskRoot(previous));
+
+    spareAnswers = "off";
+    const next = makeMasterKey();
+    await saveDiskRoot(mainDir, next);
+    await tick(CHECK_MS);
+    expect(requests.filter((url) => url.endsWith("/disk-root"))).toHaveLength(1);
+    await mintMasterKey(mainBox.db, { bytes: next });
+    await tick(CHECK_MS);
+
+    spareAnswers = "yes";
+    const nextPath = join(spareDir, DISK_ROOT_DIR, diskKeyId(next));
+    await tick(RETRY_MS);
+    await expect(readFile(nextPath)).rejects.toMatchObject({ code: "ENOENT" });
+    expect(await readFile(previousPath)).toEqual(diskRoot(previous));
+    await mintMasterKey(spareBox.db, { bytes: next });
+    await tick(RETRY_MS);
+    expect(await readFile(nextPath)).toEqual(diskRoot(next));
+  });
+
+  it("keeps backing up to an older spare while its disk root has no acknowledgement", async () => {
+    const master = makeMasterKey();
+    await mintMasterKey(mainBox.db, { bytes: master });
+    await mintMasterKey(spareBox.db, { bytes: master });
+    await saveDiskRoot(mainDir, master);
+    olderSpare = true;
+    await link("streaming");
+    await start();
+    expect(await digestIn(spareDir)).toBe(await digestIn(mainDir));
+    expect(requests).toContain(`${SPARE_URL}/api/node/disk-root`);
+
+    await replaceBackupSettings(mainDir, { ...SETTINGS, WAITRON_BACKUP_BUCKET: "new-copies" });
+    await tick(CHECK_MS);
+    expect(await digestIn(spareDir)).toBe(await digestIn(mainDir));
+    expect(requests.filter((url) => url.endsWith("/disk-root"))).toHaveLength(1);
+
+    olderSpare = false;
+    await tick(RETRY_MS);
+    expect(await readFile(join(spareDir, DISK_ROOT_DIR, diskKeyId(master)))).toEqual(
+      diskRoot(master),
+    );
+    expect(requests.filter((url) => url.endsWith("/backup-settings"))).toHaveLength(2);
+  });
+
+  it("a promoted box relays its settings while it waits for a root matching the venue's key", async () => {
+    await saveDiskRoot(mainDir, makeMasterKey());
+    const current = makeMasterKey();
+    await mintMasterKey(mainBox.db, { bytes: current });
+    await mintMasterKey(spareBox.db, { bytes: current });
+    await link("streaming");
+    await start();
+
+    expect(await digestIn(spareDir)).toBe(await digestIn(mainDir));
+    expect(requests).toEqual([`${SPARE_URL}/api/node/backup-settings`]);
+
+    await saveDiskRoot(mainDir, current);
+    await tick(CHECK_MS);
+    expect(await readFile(join(spareDir, DISK_ROOT_DIR, diskKeyId(current)))).toEqual(
+      diskRoot(current),
+    );
+  });
+
   it("sends the settings once the pair link is streaming, and the spare then holds the same digest", async () => {
     await link("streaming");
     await start();

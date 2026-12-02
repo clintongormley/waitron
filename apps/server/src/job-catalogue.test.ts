@@ -22,6 +22,7 @@ describe("job catalogue", () => {
       "menu.activation",
       "payments.reconcile",
       "receipt.owed",
+      "spare.disk_slot",
       "tax_office.month_zip",
     ]);
     for (const entry of Object.values(JOB_CATALOGUE)) {
