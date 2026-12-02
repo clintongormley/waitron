@@ -607,7 +607,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   served in every round. Courses set to **Fire now, any time**, such as Drinks in the Spanish demo,
   go straight to their station and do not delay held courses or their reminders. Tap a new course’s
   pill to choose when it sends. Dragging a new course by its heading remains open (A1759 PR 2).
-  Move to… offers **+ New course**. A new dish is
+  **Move** offers **+ New course**. A new dish is
   dragged to another course by its grip, or onto the Remove area that replaces the foot while
   dragging. The order scrolls near the visible edges, and **+ New course** appears at the end of
   the list during the drag. Removing a new dish offers Undo for 5 seconds. Holding a new dish

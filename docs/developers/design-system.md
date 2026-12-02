@@ -7361,7 +7361,7 @@ never its own course, where a drop changes nothing; the
 list scrolls near its edges (`DragEdgeScroll`). On a narrow order, these edges sit just below the
 sticky order bar and just above the dock. Holding the dish over the dock also scrolls the order.
 While a dish is being dragged, **+ New course** appears after the last course.
-It disappears on drop or cancellation. **Move to…** in the draft bar also offers **+ New course**.
+It disappears on drop or cancellation. **Move** in the draft bar also offers **+ New course**.
 The dashed box
 (`[data-draft-new-course]`, hidden from assistive technology) is a drop target only: `menu-add` (`lg`) and
 the words in bold `--wt-color-primary-text`, inside a `--wt-field-line-width-active` dashed
