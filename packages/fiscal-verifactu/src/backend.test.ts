@@ -1384,8 +1384,7 @@ describe("recordCorrection — a restatement", () => {
         ? {}
         : {
             correctsSaleId: correction.correctsSaleId,
-            correctionReason:
-              correction.replaces === true ? ("other" as const) : ("article_80" as const),
+            correctionReason: correction.reason,
             ...(correction.replaces === true && { replacesOriginal: true }),
             ...(restatement !== undefined && {
               restatesSaleId: correction.rectifiesSaleId ?? correction.correctsSaleId,
@@ -1650,6 +1649,142 @@ describe("recordCorrection — a restatement", () => {
     });
     expect(JSON.stringify(row!.destinatarios)).toContain("Cliente SL");
     expect(validate(fromRegistroRow(row!) as RegistroAlta, { now: laterDay })).toEqual([]);
+  });
+
+  describe("a correction of the customer's details", () => {
+    const twoRates = figures("36.30", at("21.00", "20.00", "4.20"), at("10.00", "11.00", "1.10"));
+    const renamed: Counterparty = { ...customer, legalName: "Cliente Corregido SL" };
+    const nothing = figures("0.00");
+
+    /** Restates `version` of `original` unchanged, naming `counterparty`, as core files one. */
+    function customerFix(
+      original: SaleId,
+      version: SaleId,
+      standsAt: ReturnType<typeof figures>,
+      counterparty: Counterparty,
+    ) {
+      return file(
+        {
+          correctsSaleId: original,
+          reason: "other",
+          rectifiesSaleId: version,
+          operationDate: "2026-03-01",
+          restatement: { replaced: standsAt, restated: standsAt },
+          customerChange: true,
+        },
+        nothing,
+        { counterparty },
+      );
+    }
+
+    it("files an R4 by substitution of the latest version's figures, naming the customer as corrected", async () => {
+      const original = await invoiceOf(twoRates, customer);
+      const [originalRow] = await stored(original);
+
+      const fix = await customerFix(original, original, twoRates, renamed);
+
+      const [row] = await stored(fix);
+      expect({
+        tipoFactura: row!.tipo_factura,
+        tipoRectificativa: row!.tipo_rectificativa,
+        facturasRectificadas: row!.facturas_rectificadas,
+        desglose: row!.desglose,
+        cuotaTotal: row!.cuota_total,
+        importeTotal: row!.importe_total,
+        importeRectificacion: row!.importe_rectificacion,
+        destinatarios: row!.destinatarios,
+      }).toEqual({
+        tipoFactura: "R4",
+        tipoRectificativa: "S",
+        facturasRectificadas: names(originalRow!, "01-03-2026"),
+        desglose: originalRow!.desglose,
+        cuotaTotal: originalRow!.cuota_total,
+        importeTotal: originalRow!.importe_total,
+        importeRectificacion: { BaseRectificada: "31.00", CuotaRectificada: "5.30" },
+        destinatarios: {
+          IDDestinatario: [{ NombreRazon: "Cliente Corregido SL", NIF: "B12345674" }],
+        },
+      });
+      expect(originalRow!.importe_total).toBe("36.30");
+      expect(validate(fromRegistroRow(row!) as RegistroAlta, { now: laterDay })).toEqual([]);
+    });
+
+    it("files the original's customer block unchanged when only the address was corrected", async () => {
+      const original = await invoiceOf(twoRates, customer);
+      const [originalRow] = await stored(original);
+
+      const fix = await customerFix(original, original, twoRates, { ...customer });
+
+      const [row] = await stored(fix);
+      expect(row!.tipo_factura).toBe("R4");
+      expect(row!.tipo_rectificativa).toBe("S");
+      expect(row!.destinatarios).toEqual(originalRow!.destinatarios);
+      expect(validate(fromRegistroRow(row!) as RegistroAlta, { now: laterDay })).toEqual([]);
+    });
+
+    it("names the corrected customer on a later give-back's R1 by substitution, whatever customer it is handed", async () => {
+      const original = await invoiceOf(twoRates, customer);
+      const fix = await customerFix(original, original, twoRates, renamed);
+      const [fixRow] = await stored(fix);
+
+      const giveBack = await file(
+        {
+          correctsSaleId: original,
+          reason: "article_80",
+          rectifiesSaleId: fix,
+          operationDate: "2026-03-01",
+          restatement: {
+            replaced: twoRates,
+            restated: figures("33.88", at("21.00", "18.00", "3.78"), at("10.00", "11.00", "1.10")),
+          },
+        },
+        figures("-2.42", at("21.00", "-2.00", "-0.42")),
+        { counterparty: customer },
+      );
+
+      const [row] = await stored(giveBack);
+      expect({
+        tipoFactura: row!.tipo_factura,
+        tipoRectificativa: row!.tipo_rectificativa,
+        facturasRectificadas: row!.facturas_rectificadas,
+        destinatarios: row!.destinatarios,
+      }).toEqual({
+        tipoFactura: "R1",
+        tipoRectificativa: "S",
+        facturasRectificadas: names(fixRow!, "05-03-2026"),
+        destinatarios: {
+          IDDestinatario: [{ NombreRazon: "Cliente Corregido SL", NIF: "B12345674" }],
+        },
+      });
+      expect(validate(fromRegistroRow(row!) as RegistroAlta, { now: laterDay })).toEqual([]);
+    });
+
+    it("names the corrected customer on an R4 by differences to zero of the customer's fix", async () => {
+      const original = await invoiceOf(twoRates, customer);
+      const fix = await customerFix(original, original, twoRates, renamed);
+      const [fixRow] = await stored(fix);
+
+      const toZero = await file(
+        { correctsSaleId: original, reason: "other", rectifiesSaleId: fix },
+        figures("-36.30", at("21.00", "-20.00", "-4.20"), at("10.00", "-11.00", "-1.10")),
+        { counterparty: customer },
+      );
+
+      const [row] = await stored(toZero);
+      expect({
+        tipoFactura: row!.tipo_factura,
+        tipoRectificativa: row!.tipo_rectificativa,
+        facturasRectificadas: row!.facturas_rectificadas,
+        destinatarios: row!.destinatarios,
+      }).toEqual({
+        tipoFactura: "R4",
+        tipoRectificativa: "I",
+        facturasRectificadas: names(fixRow!, "05-03-2026"),
+        destinatarios: fixRow!.destinatarios,
+      });
+      expect(JSON.stringify(row!.destinatarios)).toContain("Cliente Corregido SL");
+      expect(validate(fromRegistroRow(row!) as RegistroAlta, { now: laterDay })).toEqual([]);
+    });
   });
 
   it("leaves the operation date out when it is the restatement's own issue date", async () => {

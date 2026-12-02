@@ -9,7 +9,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { correctionTargetFor, withIssuanceTransaction } from "@waitron/core";
+import { correctionTargetFor, latestVersionOf, withIssuanceTransaction } from "@waitron/core";
 import { AppError, stringToThousandths, type SaleId } from "@waitron/shared";
 import { holdsPayment } from "./bill-payment-rows.js";
 import { billReopenRefusal } from "./bill-reopen-state.js";
@@ -327,8 +327,9 @@ async function takeOffCopies(
 }
 
 /**
- * The customer the printed invoice `invoiceId`'s corrections are filed for, as the bill's
- * `recipient*` columns name one; null when it names none.
+ * The customer the printed invoice `invoiceId`'s corrections are filed for, as its latest version
+ * names them in the bill's `recipient*` columns; null when it names none. `saleId` is the invoice
+ * corrected.
  */
 export async function invoicedCustomer(
   tx: Transaction,
@@ -345,7 +346,7 @@ export async function invoicedCustomer(
       recipientIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
     })
     .from(sales)
-    .where(eq(sales.id, saleId));
+    .where(eq(sales.id, await latestVersionOf(tx, saleId)));
   return { saleId, recipient: sale!.recipientTaxId === null ? null : sale! };
 }
 

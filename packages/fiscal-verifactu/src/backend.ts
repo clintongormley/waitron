@@ -117,8 +117,7 @@ type OriginalAlta = Pick<
 
 /**
  * The columns `recordCorrection` reads off a sale's newest alta, whether the sale replaces an
- * invoice (`sales.replaces_original`), and what the sale corrects and restates. An R1 or R4 names
- * the customer the original's stored `destinatarios` named.
+ * invoice (`sales.replaces_original`), and what the sale corrects and restates.
  */
 type OriginalAltaForCorrection = Pick<
   RegistroRow,
@@ -635,7 +634,7 @@ export class VerifactuBackend implements FiscalBackend {
     const { operationDate, restatement } = correction;
     refuseMalformedOperationDate(operationDate);
     const chart = await this.admitIssuance(tx, sale.nodeId);
-    // The type and the customer come from the invoice corrected; the record names `named`.
+    // The type comes from the invoice corrected; the record names `named`, and its customer.
     const original = await newestAltaFor(tx, correction.correctsSaleId);
     if (original === undefined) {
       throw new AppError("fiscal.sale_not_recorded", { saleId: correction.correctsSaleId });
@@ -742,9 +741,14 @@ export class VerifactuBackend implements FiscalBackend {
       }),
       ...(fechaOperacion !== undefined && { FechaOperacion: fechaOperacion }),
       DescripcionOperacion: sale.descriptionOfOperation,
-      // The customer AEAT was sent, as stored, rather than rebuilt from today's sale columns.
-      ...((byDifferences === "R1" || byDifferences === "R4" || (replacesRefused && replacesFull)) &&
-        original.destinatarios !== null && { Destinatarios: original.destinatarios }),
+      ...this.correctiveDestinatarios(
+        correction.customerChange === true ? sale.counterparty : null,
+        byDifferences === "R1" || byDifferences === "R4"
+          ? named
+          : replacesRefused && replacesFull
+            ? original
+            : undefined,
+      ),
       Desglose: desglose,
       CuotaTotal: cuotaTotal,
       ImporteTotal: sale.total,
@@ -841,6 +845,19 @@ export class VerifactuBackend implements FiscalBackend {
       `);
       return rows.rows[0]!.count;
     });
+  }
+
+  /**
+   * A full invoice's corrective names the customer AEAT was sent for `filed`, the version it names
+   * (or, for a replacement, the original), as stored rather than rebuilt from today's columns; a
+   * correction of the customer's details names `changed` instead.
+   */
+  private correctiveDestinatarios(
+    changed: Counterparty | null,
+    filed: Pick<RegistroRow, "destinatarios"> | undefined,
+  ): Pick<AltaInput, "Destinatarios"> {
+    if (changed !== null) return { Destinatarios: this.buildDestinatarios(changed) };
+    return filed?.destinatarios == null ? {} : { Destinatarios: filed.destinatarios };
   }
 
   private buildDestinatarios(counterparty: Counterparty): { IDDestinatario: Destinatario[] } {

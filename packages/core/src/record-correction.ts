@@ -226,11 +226,6 @@ export async function recordCorrection(
       invoiceLocales: sales.invoiceLocales,
       ...versionFigureColumns,
       counterpartyTaxId: sales.counterpartyTaxId,
-      counterpartyLegalName: sales.counterpartyLegalName,
-      counterpartyCountryCode: sales.counterpartyCountryCode,
-      counterpartyIdentifierType: sales.counterpartyIdentifierType,
-      counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
-      counterpartyAddress: sales.counterpartyAddress,
       correctsSaleId: sales.correctsSaleId,
       replacesOriginal: sales.replacesOriginal,
       supplyDay: sales.supplyDay,
@@ -295,7 +290,6 @@ export async function recordCorrection(
     requireSupportedCorrection(original.counterpartyTaxId, correctsSaleId);
   }
   refuseCorrectiveTarget(original);
-  const counterparty = fullInvoice ? storedCounterparty(original) : null;
 
   // After the gate, so a session that may not correct is not told what is left on the invoice.
   // Compared, stored and filed at the cent amount the row stores, not the unrounded input.
@@ -316,6 +310,9 @@ export async function recordCorrection(
   }
 
   const rectifiesSaleId = await latestVersionOf(tx, correctsSaleId);
+  // A correction of the customer's details restates the invoice, so the latest version names them.
+  const customer = fullInvoice ? await customerOfVersion(tx, rectifiesSaleId) : null;
+  const counterparty = customer === null ? null : storedCounterparty(customer);
   const standing =
     derived === undefined
       ? await standingFor(tx, backend, correctsSaleId, {
@@ -452,15 +449,7 @@ export async function recordCorrection(
       restatedVatBreakdown: restatement.restated.vatBreakdown,
       supplyDay,
     }),
-    ...(fullInvoice && {
-      counterpartyTaxId: original.counterpartyTaxId,
-      counterpartyLegalName: original.counterpartyLegalName,
-      counterpartyCountryCode: original.counterpartyCountryCode,
-      counterpartyIdentifierType: original.counterpartyIdentifierType,
-      counterpartyIdentifierCountryCode: original.counterpartyIdentifierCountryCode,
-      counterpartyAddress: original.counterpartyAddress,
-      taxpayerDomicile,
-    }),
+    ...(customer !== null && { ...customer, taxpayerDomicile }),
     // Written at insert: `sales` is append-only, so the authorizer cannot be added later.
     authorizedBy: authorization.authorizedBy,
   });
@@ -512,6 +501,22 @@ export async function recordCorrection(
   );
 
   return { saleId, fiscal };
+}
+
+/** The customer columns of `saleId`'s row. */
+async function customerOfVersion(tx: Transaction, saleId: SaleId) {
+  const [row] = await tx
+    .select({
+      counterpartyTaxId: sales.counterpartyTaxId,
+      counterpartyLegalName: sales.counterpartyLegalName,
+      counterpartyCountryCode: sales.counterpartyCountryCode,
+      counterpartyIdentifierType: sales.counterpartyIdentifierType,
+      counterpartyIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
+      counterpartyAddress: sales.counterpartyAddress,
+    })
+    .from(sales)
+    .where(eq(sales.id, saleId));
+  return row!;
 }
 
 /**

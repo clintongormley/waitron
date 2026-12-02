@@ -15,7 +15,7 @@ import {
   taxpayer,
   workingOrders,
 } from "@waitron/db";
-import { listOutstandingSales, recordCorrection } from "@waitron/core";
+import { listOutstandingSales, recordCorrection, recordCustomerCorrection } from "@waitron/core";
 import {
   correctiveRecordsOf,
   filedInvoiceOf,
@@ -488,6 +488,68 @@ describe("Reopen bill on a printed full invoice", () => {
       },
     ]);
     expect(choiceOf(billId)).toEqual({ ...HARBOUR, ...PRINTED() });
+  });
+
+  it("after a correction of the customer's details, starts the bill with the corrected customer and files its R4 by differences naming that correction", async () => {
+    const party = await printedFull("Tarta");
+    const invoice = await saleOf(party.tabId);
+    await inTx(venue, async (tx) => {
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      await recordCustomerCorrection(tx, venue.backend, {
+        origin: venue.cfg.origin,
+        operationDescription: "Restaurante",
+        nodeId: venue.cfg.nodeId,
+        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
+        correctsSaleId: brandSaleId(invoice.id),
+        counterparty: { taxId: CUSTOMER_TAX_ID, legalName: "Harbour Foods Ltd", countryCode: "ES" },
+        recipientAddress: "4 Quay Street, 28013 Madrid, Madrid",
+        authz: { sessionId: session.id },
+        clock: venue.clock,
+      });
+    });
+
+    const billId = await reopened(party.tabId);
+
+    expect(choiceOf(billId)).toEqual({
+      ...HARBOUR,
+      legalName: "Harbour Foods Ltd",
+      address: "4 Quay Street, 28013 Madrid, Madrid",
+      ...PRINTED(),
+    });
+    const records = venue.db
+      .all<{ type: string; by: string; number: string; customer: string; names: string }>(
+        sql`select r.tipo_factura as type, r.tipo_rectificativa as by,
+                   r.num_serie_factura as number, r.destinatarios as customer,
+                   r.facturas_rectificadas as names
+            from sales s join verifactu_records r on r.sale_id = s.id
+            where s.corrects_sale_id = ${invoice.id} order by s.invoice_number`,
+      )
+      .map((row) => ({
+        type: row.type,
+        by: row.by,
+        number: row.number,
+        customer: JSON.parse(row.customer) as unknown,
+        names: (
+          JSON.parse(row.names) as { IDFacturaRectificada: { NumSerieFactura: string }[] }
+        ).IDFacturaRectificada.map((named) => named.NumSerieFactura),
+      }));
+    const corrected = {
+      IDDestinatario: [{ NombreRazon: "Harbour Foods Ltd", NIF: CUSTOMER_TAX_ID }],
+    };
+    expect(records).toEqual([
+      expect.objectContaining({ type: "R4", by: "S", customer: corrected }),
+      {
+        type: "R4",
+        by: "I",
+        number: expect.any(String),
+        customer: corrected,
+        names: [records[0]!.number],
+      },
+    ]);
   });
 
   it("Move dishes of some dishes from the reopened bill to a new bill gives that bill the same choice", async () => {
