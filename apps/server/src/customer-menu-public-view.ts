@@ -11,7 +11,7 @@ import {
   mediaImages,
   parseRendition,
   readImageBytes,
-  readPresentations,
+  readPresentationsWithPreview,
   renderRendition,
   RenditionCache,
 } from "@waitron/media";
@@ -64,8 +64,9 @@ async function buildView(db: Database, venueLocale: string) {
   const snapshots = new Map<string, Map<string, CustomerMenuSnapshot>>();
   const photos = new Map<string, Photo>();
   const fonts = new Set<string>();
+  const previews = new Map<string, { path: string; width: number }>();
   const venueName = online.length ? (await readVenueSettings(db)).doc.name : "";
-  const view = { menus: snapshots, photos, fonts, venueName };
+  const view = { menus: snapshots, photos, fonts, previews, venueName };
   if (online.length === 0) return { view, expiresAt: Infinity };
   const menuIds = online.map(({ id }) => id);
   // An edition can fall due during the rebuild, so read the deadline before the versions.
@@ -95,7 +96,11 @@ async function buildView(db: Database, venueLocale: string) {
     if (appearance?.logoImage) references.add(appearance.logoImage);
     let logoUrl: string | undefined;
     for (const chunk of statementChunks(mediaImages, [...references])) {
-      for (const [ref, presentation] of Object.entries(await readPresentations(db, chunk))) {
+      for (const [ref, presentation] of Object.entries(
+        await readPresentationsWithPreview(db, chunk),
+      )) {
+        const preview = admitPhoto(presentation.preview, photos);
+        if (preview) previews.set(ref, { path: preview, width: presentation.storedWidth });
         if (ref === appearance?.logoImage) logoUrl = admitPhoto(presentation.display, photos);
         if (dishes.has(ref)) {
           const list = admitPhoto(presentation.square, photos);

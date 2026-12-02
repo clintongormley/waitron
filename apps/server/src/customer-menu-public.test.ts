@@ -35,6 +35,7 @@ import {
 import * as menuPackage from "@waitron/menu";
 import { AppError, type CustomerMenuPhotoSize } from "@waitron/shared";
 import { eq } from "drizzle-orm";
+import sharp from "sharp";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createCustomerMenuApp, startCustomerMenuListener } from "./customer-menu-public.js";
 import { customerMenuTestFont } from "./testing/customer-menu-font.js";
@@ -49,7 +50,8 @@ async function fixture(
   {
     inSection = false,
     photos = online.photos,
-  }: { inSection?: boolean; photos?: CustomerMenuPhotoSize } = {},
+    photoWidth = 24,
+  }: { inSection?: boolean; photos?: CustomerMenuPhotoSize; photoWidth?: number } = {},
 ) {
   await installChangeFeed(suite.db, [
     ...CORE_CHANGE_SOURCES,
@@ -57,7 +59,7 @@ async function fixture(
     ...MEDIA_CHANGE_SOURCES,
   ]);
   await seedVenue(suite.db, { name: 'Venue & "Terrace"' });
-  const prepared = withPhoto ? await samplePreparedImage({ width: 24 }) : undefined;
+  const prepared = withPhoto ? await samplePreparedImage({ width: photoWidth }) : undefined;
   const { menu, person, photo, productId } = await withTransaction(suite.db, async (tx) => {
     const person = await seedPerson(tx);
     await tx.insert(customerMenuStyles).values({
@@ -267,8 +269,9 @@ const guestIndex =
 
 async function httpsFixture(
   publicOrigin = async (): Promise<string | undefined> => "https://guest.example",
+  photoWidth?: number,
 ) {
-  const f = await fixture(true, { inSection: true });
+  const f = await fixture(true, { inSection: true, photoWidth });
   const stateDir = await mkdtemp(join(tmpdir(), "wt-customer-"));
   onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
   const hostname = "staff.waitron.local";
@@ -377,6 +380,20 @@ it("serves the guest snapshot and exact HTTPS reads, with relative redirects and
   );
 });
 
+it("previews the saved menu link with the venue's name and the preview photo", async () => {
+  const { ask, photo } = await httpsFixture();
+  const saved = await ask((await ask("/lunch")).headers.location as string);
+  expect(saved.status).toBe(200);
+  expect(saved.body).toContain('<meta property="og:title" content="Lunch">');
+  expect(saved.body).toContain(
+    '<meta property="og:description" content="Venue &amp; &quot;Terrace&quot;">',
+  );
+  expect(saved.body).toContain('<meta property="og:url" content="https://guest.example/lunch/en">');
+  expect(saved.body).toContain(
+    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/preview/5000-5000-100.webp">`,
+  );
+});
+
 it("shares the published dish in its language over HTTPS", async () => {
   const { ask, productId, photo } = await httpsFixture();
   const path = `/lunch/es/dish/${productId}`;
@@ -389,7 +406,7 @@ it("shares the published dish in its language over HTTPS", async () => {
     '<meta property="og:site_name" content="Venue &amp; &quot;Terrace&quot;">',
   );
   expect(dish.body).toContain(`<meta property="og:url" content="https://guest.example${path}">`);
-  const image = `https://guest.example/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp`;
+  const image = `https://guest.example/_customer-menu/photos/v1/${photo!.filename}/preview/5000-5000-100.webp`;
   expect(dish.body).toContain(`<meta property="og:image" content="${image}">`);
   expect(await ask(path, "HEAD")).toMatchObject({ status: 200, body: "" });
   expect(await ask(path + "?source=social", "HEAD")).toMatchObject({
@@ -408,7 +425,10 @@ it("serves the menu preview for a stale dish and uses its published photos", asy
   expect(stale.body).toContain('<meta property="og:title" content="Menu">');
   expect(stale.body).toContain('<meta property="og:url" content="https://guest.example/lunch/es">');
   expect(stale.body).toContain(
-    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp">`,
+    '<meta property="og:description" content="Venue &amp; &quot;Terrace&quot;">',
+  );
+  expect(stale.body).toContain(
+    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/preview/5000-5000-100.webp">`,
   );
 
   const dish = `/lunch/es/dish/${productId}`;
@@ -418,16 +438,59 @@ it("serves the menu preview for a stale dish and uses its published photos", asy
       .set({ logoImage: photo!.filename })
       .where(eq(customerMenuStyles.isDefault, true));
   });
-  const image = (kind: string) =>
-    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/${kind}/`;
-  expect((await ask("/lunch/es")).body).toContain(image("display"));
-  expect((await ask(missing)).body).toContain(image("display"));
-  expect((await ask(dish)).body).toContain(image("square"));
+  const image = `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/preview/5000-5000-100.webp">`;
+  expect((await ask("/lunch/es")).body).toContain(image);
+  expect((await ask(missing)).body).toContain(image);
+  expect((await ask(dish)).body).toContain(image);
 
   await withTransaction(suite.db, (tx) =>
     saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, photos: "none" }),
   );
-  expect((await ask(dish)).body).toContain(image("display"));
+  expect((await ask(dish)).body).toContain(image);
+});
+
+it("serves the link preview enlarged to at least 600 wide, and keeps it out of the guest snapshot", async () => {
+  const { photo, view } = await fixture(true);
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+  );
+  const page = await (await ask(app, "/lunch/en")).text();
+  expect(page).toContain('"photoUrls"');
+  expect(page).not.toContain("/preview/");
+  const response = await ask(
+    app,
+    `/_customer-menu/photos/v1/${photo!.filename}/preview/5000-5000-100.webp`,
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("image/webp");
+  const { width } = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+  expect(width).toBeGreaterThanOrEqual(600);
+});
+
+it("previews the menu with a dish photo over a logo whose stored copy is narrower than 300, but not over a wider one", async () => {
+  const { ask, photo } = await httpsFixture(undefined, 400);
+  const useLogo = async (width: number, height?: number) => {
+    const logo = await samplePreparedImage({ width, height });
+    return withTransaction(suite.db, async (tx) => {
+      const { image } = await uploadImage(tx, { image: logo, names: { en: "Logo" } });
+      await tx
+        .update(customerMenuStyles)
+        .set({ logoImage: image.filename })
+        .where(eq(customerMenuStyles.isDefault, true));
+      return image.filename;
+    });
+  };
+  const image = (filename: string) =>
+    `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${filename}/preview/5000-5000-100.webp">`;
+  await useLogo(299);
+  expect((await ask("/lunch/en")).body).toContain(image(photo!.filename));
+  await useLogo(300, 4000);
+  expect((await ask("/lunch/en")).body).toContain(image(photo!.filename));
+  const wide = await useLogo(300);
+  expect((await ask("/lunch/en")).body).toContain(image(wide));
 });
 
 it.each([
@@ -443,6 +506,9 @@ it.each([
   const menu = await ask("/lunch/en");
   expect(menu.status).toBe(200);
   expect(menu.body).toContain('<meta property="og:title" content="Lunch">');
+  expect(menu.body).toContain(
+    '<meta property="og:description" content="Venue &amp; &quot;Terrace&quot;">',
+  );
   expect(menu.body).not.toContain('property="og:url"');
   expect(menu.body).not.toContain('property="og:image"');
 });

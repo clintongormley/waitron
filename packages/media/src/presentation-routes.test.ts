@@ -2,13 +2,15 @@ import { createHash } from "node:crypto";
 import { Hono } from "hono";
 import sharp from "sharp";
 import { expect, it } from "vitest";
-import { CORE_MIGRATIONS, withTransaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { CORE_MIGRATIONS, mediaImages, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { MEDIA_ROUTES } from "./routes.js";
 import { uploadImage } from "./images.js";
 import { saveImage } from "./image-edits.js";
 import { DEFAULT_FRAMING } from "./framing.js";
+import { readPresentationsWithPreview } from "./presentation.js";
 import { samplePreparedImage } from "./testing/sample-image.js";
 
 const suite = useVenueDb({
@@ -184,4 +186,27 @@ it("refuses unknown versions, noncanonical recipe arguments and absent immutable
     expect(response.status, recipe).toBe(404);
     expect(await response.text()).toBe("");
   }
+});
+it("adds each picture's preview rendition and the width it is stored at", async () => {
+  await seedTaxpayer(suite.db);
+  const small = await samplePreparedImage({ width: 256, height: 256 });
+  const tall = await samplePreparedImage({ width: 30, height: 40 });
+  const read = await withTransaction(suite.db, async (tx) => {
+    const options = { fallbackLanguage: "en" };
+    await uploadImage(tx, { image: small, names: { en: "Small" } }, options);
+    const { image } = await uploadImage(tx, { image: tall, names: { en: "Tall" } }, options);
+    await tx
+      .update(mediaImages)
+      .set({ width: 300, height: 4000 })
+      .where(eq(mediaImages.id, image.id));
+    return readPresentationsWithPreview(tx, [small.filename, tall.filename]);
+  });
+  expect(read[small.filename]).toMatchObject({
+    preview: `/media/renditions/v1/${small.filename}/preview/5000-5000-100.webp`,
+    storedWidth: 256,
+  });
+  expect(read[tall.filename]).toMatchObject({
+    preview: `/media/renditions/v1/${tall.filename}/preview/5000-5000-100.webp`,
+    storedWidth: 120,
+  });
 });

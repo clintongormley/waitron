@@ -48,7 +48,10 @@ const photoBytes = (await samplePreparedImage({ width: 24 })).bytes;
 const app = createCustomerMenuApp(
   fileURLToPath(new URL("../../customer-menu/dist", import.meta.url)),
   {
-    read: async () => ({ menus: new Map([["lunch", new Map([["en", snapshot]])]]) }),
+    read: async () => ({
+      menus: new Map([["lunch", new Map([["en", snapshot]])]]),
+      previews: new Map(),
+    }),
     readFont: async (hash) => (hash === fontHash ? fontBytes : null),
     readPhoto: async (path) => {
       if (path !== photoUrl) return null;
