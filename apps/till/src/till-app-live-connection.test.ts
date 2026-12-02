@@ -83,7 +83,6 @@ it.each([false, true])(
 );
 
 it("the till quiets one-box probes on ready and resumes them when its device connection stops", async () => {
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const stream = liveReadFixture();
   const fetchImpl = vi
     .fn()
@@ -100,6 +99,7 @@ it("the till quiets one-box probes on ready and resumes them when its device con
   try {
     el.router = router;
     await flush(el);
+    vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
     router.start();
     await router.probeNow();
     stream.event("ready");
