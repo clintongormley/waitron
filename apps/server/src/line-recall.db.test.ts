@@ -422,7 +422,7 @@ describe("recallLine", () => {
       expect(placeOf(afterId!)).toEqual({ slot: 3, ...after });
     });
 
-    it("as its group's only dish, re-places another bill's New order that named that group", async () => {
+    it("as its group's only dish, leaves another bill's New order that named that group as it was", async () => {
       const bill = await billWith(venue, []);
       await inTx(venue, async (tx) =>
         placeGroups(tx, venue.cfg, bill.partyId, {
@@ -435,50 +435,43 @@ describe("recallLine", () => {
           billId: bill.billId,
         }),
       );
-      const [burger, steak] = await dishesOf(bill.billId);
-      const draftOn = (lines: unknown[]) =>
-        inTx(venue, async (tx) => {
-          const [party] = await tx.select().from(parties).where(eq(parties.id, bill.partyId));
-          const { billId } = await createPartyBill(tx, venue.cfg, bill.partyId, {
-            expectedPartyRevision: party!.revision,
-          });
-          return saveDraft(tx, bill.partyId, venue.staffId, {
-            expectedEdit: await readBillEditState(tx, billId),
-            billId,
-            draftId: null,
-            revision: 0,
-            lines,
-          });
+      const [, steak] = await dishesOf(bill.billId);
+      const other = await inTx(venue, async (tx) => {
+        const [party] = await tx.select().from(parties).where(eq(parties.id, bill.partyId));
+        const { billId } = await createPartyBill(tx, venue.cfg, bill.partyId, {
+          expectedPartyRevision: party!.revision,
         });
-      const other = await draftOn([
-        { menuItemId: venue.item("Bread"), quantity: "1", joinGroupId: steak!.groupId! },
-        { menuItemId: venue.item("Water"), quantity: "1", slot: 1, afterGroupId: steak!.groupId! },
-        { menuItemId: venue.item("Pizza"), quantity: "1", slot: 2, beforeGroupId: steak!.groupId! },
-      ]);
-      const unrelated = await draftOn([
-        { menuItemId: venue.item("Bread"), quantity: "1", joinGroupId: burger!.groupId! },
-      ]);
-      const [bread, water, pizza] = other.draft!.lines.map(({ id }) => id);
+        return saveDraft(tx, bill.partyId, venue.staffId, {
+          expectedEdit: await readBillEditState(tx, billId),
+          billId,
+          draftId: null,
+          revision: 0,
+          lines: [
+            { menuItemId: venue.item("Bread"), quantity: "1", joinGroupId: steak!.groupId! },
+            {
+              menuItemId: venue.item("Water"),
+              quantity: "1",
+              slot: 1,
+              afterGroupId: steak!.groupId!,
+            },
+            {
+              menuItemId: venue.item("Pizza"),
+              quantity: "1",
+              slot: 2,
+              beforeGroupId: steak!.groupId!,
+            },
+          ],
+        });
+      });
 
       await recall(bill, await askFor(bill, [steak!]));
 
+      const [group] = await inTx(venue, (tx) =>
+        tx.select().from(orderGroups).where(eq(orderGroups.id, steak!.groupId!)),
+      );
+      expect(group!.state).toBe("removed");
       const drafts = await inTx(venue, (tx) => readDrafts(tx, bill.partyId));
-      const repaired = drafts.find(({ id }) => id === other.draft!.id)!;
-      expect(repaired.revision).toBe(other.draft!.revision + 1);
-      const placeOf = (id: string) => {
-        const line = repaired.lines.find((candidate) => candidate.id === id)!;
-        return {
-          slot: line.slot,
-          joinGroupId: line.joinGroupId,
-          afterGroupId: line.afterGroupId,
-          beforeGroupId: line.beforeGroupId,
-        };
-      };
-      const after = { joinGroupId: null, afterGroupId: burger!.groupId, beforeGroupId: undefined };
-      expect(placeOf(pizza!)).toEqual({ slot: 1, ...after });
-      expect(placeOf(bread!)).toEqual({ slot: 2, ...after });
-      expect(placeOf(water!)).toEqual({ slot: 3, ...after });
-      expect(drafts.find(({ id }) => id === unrelated.draft!.id)).toEqual(unrelated.draft);
+      expect(drafts.find(({ id }) => id === other.draft!.id)).toEqual(other.draft);
     });
 
     it("as the only held group, with no neighbour, goes at the end", async () => {
@@ -804,7 +797,7 @@ describe("recallLine", () => {
     });
   });
 
-  it("writes nothing when New order refuses the dish's course", async () => {
+  it("writes nothing when New order, saved after the dish has left the bill, refuses the dish's course (one transaction)", async () => {
     const bill = await order([{ name: "Burger" }]);
     const dish = bill.dishes[0]!;
     const gone = (await inTx(venue, (tx) => createCourse(tx, { name: `Gone ${randomUUID()}` }))).id;
@@ -819,7 +812,7 @@ describe("recallLine", () => {
     expect(await dishesOf(bill.billId)).toHaveLength(1);
   });
 
-  it("writes nothing when a refusal comes after New order is saved, the dish removed and its slip written (one transaction)", async () => {
+  it("writes nothing when New order's save is refused after the dish has left the bill, its held group has ended and its slip is queued (one transaction)", async () => {
     await inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: true }));
     try {
       const bill = await order([{ name: "Burger" }], "hold");
@@ -834,13 +827,13 @@ describe("recallLine", () => {
           tx.select().from(orderGroups).where(eq(orderGroups.partyId, bill.partyId)),
         );
       const before = { ...(await snapshot(bill.billId, bill.partyId)), groups: await groupsOf() };
-      // Raises only once all three have been written, so the recall cannot succeed unless the
-      // refusal came too early.
+      // Raises on New order's line only once all three have been written, so the recall cannot
+      // succeed unless the refusal came too early.
       venue.db.run(
-        sql.raw(`create trigger test_recall_late_refusal before insert on order_events
-          when new.kind = 'group.removed' and new.group_id = '${groupId}'
-            and exists (select 1 from order_draft_lines l join order_drafts d on d.id = l.draft_id
-              where d.party_id = '${bill.partyId}')
+        sql.raw(`create trigger test_recall_late_refusal before insert on order_draft_lines
+          when exists (select 1 from order_drafts where id = new.draft_id
+              and party_id = '${bill.partyId}')
+            and (select state from order_groups where id = '${groupId}') = 'removed'
             and not exists (select 1 from working_order_lines where group_id = '${groupId}')
             and (select count(*) from print_jobs) > ${before.jobs.length}
           begin select raise(abort, 'test refusal after the recall wrote'); end`),

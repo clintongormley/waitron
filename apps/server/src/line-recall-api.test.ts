@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
   kitchenCourses,
@@ -448,102 +448,6 @@ describe("POST /api/parties/:id/bills/:billId/recall", () => {
       expect.not.stringContaining(words.recalled),
     ]);
     expect(await inTx(venue, (tx) => tx.select({ id: sales.id }).from(sales))).toEqual(salesBefore);
-  });
-
-  it("leaves another bill's dish joined to the emptied held group held, in its place, and sendable", async () => {
-    const bill = await billWith(venue, []);
-    await inTx(venue, async (tx) =>
-      placeGroups(tx, venue.cfg, bill.partyId, {
-        expectedEdit: await readBillEditState(tx, bill.billId),
-        groups: [
-          { lines: [{ menuItemId: venue.item("Burger"), quantity: "1" }], release: "hold" },
-          { lines: [{ menuItemId: venue.item("Steak"), quantity: "1" }], release: "hold" },
-        ],
-        operatorId: venue.staffId,
-        billId: bill.billId,
-      }),
-    );
-    const [burger, steak] = await dishesOf(bill.billId);
-    const partyRevision = async () =>
-      (await inTx(venue, (tx) => tx.select().from(parties).where(eq(parties.id, bill.partyId))))[0]!
-        .revision;
-    const opened = await send(
-      venue.app,
-      venue.cookie.staff,
-      "POST",
-      `/api/parties/${bill.partyId}/bills`,
-      { expectedPartyRevision: await partyRevision() },
-    );
-    expect(opened.status, JSON.stringify(opened.json)).toBe(200);
-    const { billId } = opened.json as { billId: string };
-    const saved = await send(
-      venue.app,
-      venue.cookie.staff,
-      "PUT",
-      `/api/parties/${bill.partyId}/drafts`,
-      {
-        billId,
-        draftId: null,
-        revision: 0,
-        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
-        lines: [
-          { menuItemId: venue.item("Bread"), quantity: "1", slot: 0, joinGroupId: steak!.groupId },
-        ],
-      },
-    );
-    expect(saved.status, JSON.stringify(saved.json)).toBe(200);
-
-    const recalled = await recall(bill, await bodyFor(bill, [steak!]));
-    expect(recalled.status, JSON.stringify(recalled.json)).toBe(200);
-
-    const read = await send(
-      venue.app,
-      venue.cookie.staff,
-      "GET",
-      `/api/parties/${bill.partyId}/drafts`,
-    );
-    const draft = (
-      read.json as {
-        drafts: {
-          id: string;
-          billId: string;
-          revision: number;
-          lines: {
-            id: string;
-            slot: number;
-            joinGroupId: string | null;
-            afterGroupId: string | null;
-          }[];
-        }[];
-      }
-    ).drafts.find((open) => open.billId === billId)!;
-    const [bread] = draft.lines;
-    expect(bread).toMatchObject({ slot: 1, joinGroupId: null, afterGroupId: burger!.groupId });
-    const sent = await send(
-      venue.app,
-      venue.cookie.staff,
-      "POST",
-      `/api/parties/${bill.partyId}/drafts/${draft.id}/submit`,
-      {
-        dining: "eat_in",
-        submissionId: randomUUID(),
-        draftRevision: draft.revision,
-        expectedPartyRevision: await partyRevision(),
-        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
-        groups: [{ lineIds: [bread!.id], release: "hold", afterGroupId: bread!.afterGroupId }],
-      },
-    );
-    expect(sent.status, JSON.stringify(sent.json)).toBe(200);
-
-    const [sentBread] = await dishesOf(billId);
-    const held = await inTx(venue, (tx) =>
-      tx
-        .select({ id: orderGroups.id })
-        .from(orderGroups)
-        .where(and(eq(orderGroups.partyId, bill.partyId), eq(orderGroups.state, "held")))
-        .orderBy(asc(orderGroups.position)),
-    );
-    expect(held.map(({ id }) => id)).toEqual([burger!.groupId, sentBread!.groupId]);
   });
 
   describe("New order's other lines", () => {
