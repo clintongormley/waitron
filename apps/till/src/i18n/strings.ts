@@ -2616,7 +2616,7 @@ export const en = {
   "paid.still_to_pay": "Still to pay",
   "paid.deduction": "{way}, {method}",
   "paid.deduction_pending": "{way}, {method} · Pending",
-  "paid.receipt_at_end": "On the bill's receipt at the end",
+  "paid.receipt_at_end": "Receipt at the end, with the bill",
   "paid.invoice_at_end": "On the bill's full invoice at the end",
   "paid.own_receipt_sent": "Own receipt sent to {printer}",
   "paid.own_receipt_no_printer":
@@ -5660,7 +5660,7 @@ export const es: Record<StringKey, string> = {
   "paid.still_to_pay": "Queda por pagar",
   "paid.deduction": "{way}, {method}",
   "paid.deduction_pending": "{way}, {method} · Pendiente",
-  "paid.receipt_at_end": "En el ticket de la cuenta al final",
+  "paid.receipt_at_end": "Ticket al final, con la cuenta",
   "paid.invoice_at_end": "En la factura completa de la cuenta al final",
   "paid.own_receipt_sent": "Ticket propio enviado a {printer}",
   "paid.own_receipt_no_printer":

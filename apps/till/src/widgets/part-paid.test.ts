@@ -101,7 +101,7 @@ it("shows the original payment and change above the bill’s net payments, pendi
   expect(paid.subtitle).toBe("Bill 1 · €35.50 left");
   expect(paid.sentence).toBe("€22.00 in cash");
   expect(paid.extraLine).toBe("Give €3.00 in change");
-  expect(paid.receiptLine).toBe("On the bill's receipt at the end");
+  expect(paid.receiptLine).toBe("Receipt at the end, with the bill");
   expect(paid.querySelector('[role="alert"]')?.textContent).toBe("Check the card payment");
   const box = paid.querySelector("dl");
   expect(

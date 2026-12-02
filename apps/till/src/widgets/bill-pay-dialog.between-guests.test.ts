@@ -863,6 +863,7 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     await firstPaid(el, quotes);
 
     expect(paid(el)!.label).toBe(es["split_equally.guest_paid"].replace("{guest}", "Comensal 1"));
+    expect(paid(el)!.receiptLine).toBe("Ticket al final, con la cuenta");
     expect(text(inPaid(el, "[data-pay-next]"))).toBe(
       words(
         es["split_equally.next_guest"]

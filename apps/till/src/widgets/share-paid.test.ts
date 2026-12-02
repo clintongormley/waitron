@@ -280,7 +280,7 @@ describe("sharePaidScreen", () => {
   });
 
   it("puts a share with no receipt of its own on the bill's receipt, or its full invoice", () => {
-    expect(shown().receiptLine).toBe("On the bill's receipt at the end");
+    expect(shown().receiptLine).toBe("Receipt at the end, with the bill");
     expect(shown({}, { fullInvoice: true }).receiptLine).toBe(
       "On the bill's full invoice at the end",
     );
