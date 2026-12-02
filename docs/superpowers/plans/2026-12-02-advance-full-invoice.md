@@ -1,0 +1,206 @@
+# ADVISER-ADVANCES piece 1b: an advance as a full invoice (refreshed against main)
+
+Status: for the watcher's clearance; read once afresh on 2 December and revised to its findings;
+nothing built.
+
+Read against `origin/main` = `fcb8ad9ec1` and open PR #4984 at `ff0901028f`. Words used: an
+**advance** is a part payment whose payer wants their own receipt, issued as its own sale with one
+line «Pago a cuenta — consumo en mesa 7» and linked to its bill in `bill_advances`; the **rest's
+invoice** is the bill's own invoice, which lists the dishes and takes each advance off. A **ticket**
+is a simplified invoice (AEAT type F2, no customer); a **full invoice** is an F1 naming a customer.
+A **record** is what Waitron files with AEAT. A **reader card** is a card payment taken on a
+connected card reader, which stays pending until the reader answers.
+
+## The ask
+
+Old plan `docs/superpowers/plans/2026-11-19-adviser-advances.md:1448-1472`: «A full-invoice advance
+is an F1 to the customer the payer names, in the live `full` series, same wording and rate, printed
+on A4 or emailed as the payer chooses (through `reserveInvoiceDelivery`). The rest's invoice takes
+it off as in piece 1, whatever its own kind, and prints its number … **Correct invoice** on it files
+an R1 (piece 3).» And `:246-248`: «After **Yes**, staff choose **Ticket** or **Full invoice**; a
+full invoice needs the customer's details, filled in with the bill's customer when the bill is set
+for one.» Queue: `~/waitron-campaign-l/queue.md:43`.
+
+## What staff can do after
+
+**PR A:** on a bill set for a full invoice, a guest who pays part and wants their own receipt gets a
+full invoice for that amount, to the bill's customer and sent the way the bill's invoice is set to
+be sent (printed or emailed); today the till does not ask there. **PR B** adds: staff choose
+**Ticket** or **Full invoice** for that payer, naming any customer.
+
+## Decisions
+
+Owner answers relied on (`~/waitron-campaign-l/archive/questions-to-2026-11-21.md`):
+
+- **D3** (`:310`): "Full invoice to the company", recorded as "The advance is a full invoice naming
+  the bill's customer". This is PR A exactly.
+- **20:30 Q2** (`:378`): "The advance is a receipt or an invoice by itself … most people want
+  receipts but one wants an invoice": each document "a ticket or a full invoice as its payer wants".
+  This is what PR B adds.
+- **20:57** (`:430`): a receipt or invoice for every sale; never rely on a payment slip.
+- Adviser Q1 (old plan `:502-506`) still open as far as I read: built as allowed. Main already
+  mixes kinds: the invoice-choice lock ignores advances (`apps/server/src/working-order-invoice.ts:162-176`).
+
+**Decision 1, for the watcher: which version.** Three options:
+
+- **(a) PR A only, about 70 product lines, no database change.** A bill's invoice choice cannot
+  change while a card payment on it is pending: `setOrderInvoiceChoice` →
+  `readChoiceChangeableOrder` (`working-order-invoice.ts:159`, `:130-134`) → `refusePaymentInFlight`
+  / `refusePendingPartPayment` (`apps/server/src/working-order-edit-state.ts:261-290`). So
+  `issueAdvance` can call `selectOrderInvoice(tx, deps.backend, cfg, billId, applied)`
+  (`packages/orders-sales/src/invoice-selection.ts:113-175`; `cfg` carries `simplifiedInvoiceLimit`,
+  `apps/server/src/trading-context.ts:5`, `:30`) when it issues, even at a reader card's completion,
+  and take the bill's customer, series and address, and the bill's saved delivery. Left out:
+  example 7 (a full invoice to Acme on a bill set for a ticket; #4954's **Make it a full invoice**
+  covers it with three records: ticket, credit, F1, `packages/core/src/record-reissue.ts:43-59`), a
+  ticket for one payer on a full-invoice bill, and a full invoice to another customer there.
+- **(b) PR A, then PR B** (the payer names any customer; the database change below).
+- **(c) One PR with everything.**
+
+**Recommended: (b), with PR B held until the owner asks for it.** PR A delivers D3 as recorded,
+with no database change and no customer screen in Pay, and #4954 already gives a ticket-bill payer a
+full invoice. PR B's extra cases (a different customer, or a ticket, on a full-invoice bill) are
+built only if the owner wants them. One PR saves nothing: PR A's server change is what PR B
+extends.
+
+Smaller decisions, each with a recommended default:
+
+2. **Sending (PR B).** Main lets a full invoice print on a chosen receipt printer, A4, or email
+   (`apps/server/src/invoice-choice-delivery.ts:46-83`). Recommended: the same three, honoured
+   through the generalised lookup in task A1. PR A uses the bill's saved choice.
+3. **A ticket advance over €3,000 (PR B only).** A full-invoice bill has no ceiling
+   (`apps/server/src/stored-order-lines.ts:324`), and a ticket over €3,000 is refused by
+   `selectOrderInvoice` (`invoice-selection.ts:132-133`) and `recordSale`
+   (`packages/core/src/record-sale.ts:217-222`), on a reader card only after the card is charged
+   (`bill-payment-settlement.ts:677-678`). Recommended: refuse before any payment row, beside
+   `checkCoveringPayment` (`apps/server/src/bill-payments.ts:660-662`, after the amount is fixed by
+   `confirmAllocation` at `:651-659`), with the existing `sale.total_exceeds_simplified_limit`.
+   `checkBillPayable` (`:463-476`) has no amount, so it cannot go there.
+4. **A pending reader card that ends up paying the bill off.** If, while it waits, another payment
+   pays exactly the rest, the card pays the bill off on completion and is part of the rest's
+   invoice (`bill-payment-settlement.ts:134-142`, `:151-160`), so no advance names the customer.
+   Recommended: accept as rare.
+5. **Wording.** "Yes, a separate receipt. The final receipt deducts this payment."
+   (`apps/till/src/i18n/strings.ts:2592`, es `:5685`) and "Own receipt sent to {printer}" (`:2646`)
+   are wrong for a full invoice or an email. Recommended: "receipt" becomes "receipt or invoice"
+   where the bill is set for a full invoice; the after-payment line says how it was sent.
+
+**PR B CHANGES THE DATABASE; PR A does not.** The old plan's "Adds: nothing to the database"
+(`:1451`) is wrong for PR B: a reader card's advance is issued later from the stored payment row
+(`bill-payment-settlement.ts:652-678`), which today stores only `own_receipt`
+(`packages/db/src/schema/bill-payments.ts:72-73`). PR B adds seven nullable columns to
+`bill_payments` copying `working_orders`' names (`packages/db/src/schema/orders.ts:104-112`): six
+`recipient_*` and `invoice_delivery`. #4984's `InvoiceChoiceColumns` has eight fields; the eighth,
+`invoiceType`, is implied by `recipient_tax_id` being set. Rules, by trigger as `working_orders`
+has (`packages/db/triggers/core.sql:688-718`): customer columns all set or all empty; set only with
+`own_receipt = 1`; the identifier type in the same list and its country two capital letters, both or
+neither; a tax number that is not blank. The guard trigger at `core.sql:94` keeps them unchanged.
+Test venues are reset.
+
+## Depends on
+
+PR A does not depend on #4984: its till edit removes lines from `till-app.ts`. **PR B depends on
+#4984** for `invoiceChoiceColumns` (`working-order-invoice.ts` on that branch), `parseItemsInvoice`
+(`pay-for-items-invoice.ts`), the email read `invoiceEmailAvailableFor` and the per-payment till
+choice `PayItemsInvoiceFlow` (`apps/till/src/screens/pay-items-invoice.ts`), and because it edits the
+same files. `till-app.ts` fails the size guard on main (the fresh read ran it: 25,160 lines against
+25,146, `scripts/product-file-size-limits.json:38`); on #4984's branch it is 25,144 (`wc -l`). No
+task adds net lines to it.
+
+## Tasks
+
+### PR A
+
+**A1. The box issues the advance as the bill's full invoice (server).**
+- [ ] Failing tests, new `apps/server/src/advance-full-invoice-at-payment.test.ts`, fixtures from
+  `testing/advance-bills.ts`, records via `filedKindsBySale` (`packages/fiscal-verifactu/test/invoice-records.ts`):
+  - On a €120 bill set for a full invoice to Acme, €30 cash with own receipt: the advance sale names
+    Acme, its series' purpose is `full`, breakdown 10% 27.27 / 2.73, record F1. Replaces the pinned
+    refusal `apps/server/src/bill-advances.test.ts:536-568`.
+  - The bill staged for email: one `invoice_deliveries` row (email, original) and no receipt print
+    job, as `close-of-day.test.ts:365` asserts for a bill.
+  - A reader card with the bill staged for an A4 printer switched off before the card completes:
+    the payment completes and the F1 is issued, as `close-of-day.test.ts:420`.
+  - A bill staged for a chosen receipt printer: the advance prints there.
+  - **Give money back** on it files an R1 naming Acme in the `full_corrective` series
+    (`packages/core/src/record-correction.ts:290-298`); then paying the rest takes off the advance
+    less the R1 (`correctivesOf` in `readBillAdvances`, `bill-advances.ts:310-316`).
+- [ ] Implement: in `issueAdvance` (`bill-advances.ts:168-188`) take series, customer and address from
+  `selectOrderInvoice` in place of `:172-174`; let `usedSaleInvoiceDelivery`
+  (`apps/server/src/staged-invoice-printer.ts:116-135`) and `owedSales`
+  (`apps/server/src/owed-receipts.ts:253-257`) also find the delivery through `bill_advances` →
+  `bill_payments` → `working_orders`, so `reserveStagedInvoiceDelivery`
+  (`invoice-choice-delivery.ts:86-107`: inside `optionalDocument`, `allowInactivePagePrinter: true`,
+  so a failed delivery never undoes a completed card) and `saleReceiptLookup` (`:176-183`) serve the
+  advance unchanged; call them where `issueAdvance` prints (`:215-220`). Delete
+  `refuseFullInvoiceAdvance` (`bill-payment-settlement.ts:122-133`, called at
+  `bill-payments.ts:471-472`) and `advance.full_invoice_unsupported` (`apps/server/src/errors.ts:890`,
+  `till-api-errors.ts:224`, `apps/till/src/i18n/codes.ts:737-740`, `codes.test.ts:1752-1755`).
+- [ ] Run `pnpm --filter @waitron/server exec vitest run src/advance-full-invoice-at-payment.test.ts src/bill-advances.test.ts src/owed-receipts.test.ts`,
+  then `src/advance-*.test.ts src/bill-payments*.test.ts`, and unedited
+  `pnpm --filter @waitron/fiscal-verifactu exec vitest run src/write-path.e2e.test.ts src/inmutabilidad.test.ts`
+  (a failure there stops for the owner). Commit with `-s`.
+
+**A2. The till asks on a full-invoice bill (till, guides).**
+- [ ] Failing tests in `apps/till/src/widgets/bill-pay-dialog.test.ts`: on a bill set for a full
+  invoice the question is asked and **Yes** sends `ownReceipt: true`; Refund on the advance opens its
+  full invoice (`till-app.ts:22895-22903`); the after-payment line says "emailed" for an email.
+- [ ] Implement `#ownReceiptOffered` (`till-app.ts:11045-11054`) as `printed !== true` alone; the
+  wording of decision 5 (`strings.ts:2591-2593`, `:2646-2649`, Spanish `:5684-5686`, `:5738-5741`;
+  `widgets/part-paid.ts:40`); the guides' `#pay-window`
+  (`apps/server/src/guide/en/table-service.md:1330-1335`, `es/table-service.md:1425`).
+- [ ] Run `pnpm --filter @waitron/till exec vitest run src/widgets/bill-pay-dialog.test.ts src/i18n/codes.test.ts`,
+  the server's `src/guide-content.test.ts` and root `scripts/guide-links.test.ts`; commit;
+  `/finish-branch` (fiscal: the owner lands it).
+
+### PR B (after #4984, if the owner asks)
+
+- **B1a. Store the choice.** Columns and triggers above; `bill-payment-types.ts:72-73`; parse an
+  `invoice` in `bill-payments-api.ts:162-165` as `parseItemsInvoice` does, refused unless
+  `ownReceipt: true`; check it with `checkedInvoiceRecipient` (`invoice-selection.ts:45-79`) and
+  `invoiceChoiceColumns` before any card; read email availability outside the write lock with
+  `invoiceEmailAvailableFor(deps.db, …)`, as #4984's `pay-for-items.ts:693-697` does; store at
+  `bill-payments.ts:684`; add to the retry shape (`bill-payment-fingerprint.ts:25`); decision 3's
+  refusal. Tests: `packages/db/src/schema/bill-payments.test.ts` (rules, unchangeable, beside
+  `:682`); a retry with another choice is another request; €3,500 ticket refused with no row.
+- **B1b. Issue from the payment's choice**, else the bill's: example 7 (Acme on a ticket bill,
+  272.73 / 27.27, the rest a ticket naming the F1's number); the payment's email; a reader card keeps
+  the choice through `settlePendingBillPayments`; a €3,500 full-invoice advance on a €4,000 bill
+  issues; the A4-off case again.
+- **B2a. The choice in Pay:** after **Yes**, **Ticket** / **Full invoice** in the dialog's existing
+  radio fieldset (as `#ownReceiptChoice`, `bill-pay-dialog.ts:2341-2358`), no hand-made control;
+  customer screen through a per-payment flow generalised from `PayItemsInvoiceFlow`, filled with the
+  bill's customer; in a new file, since `bill-pay-dialog.ts` is at 2,498 of 2,500 (`:41` of the
+  limits file). Tests: API-client spy on the request; new `till-app-advance-full-invoice.test.ts`.
+- **B2b.** Resends keep the choice (`apps/till/src/state/share-run.ts:71-100`); wording; guides; axe
+  in both themes (`bill-pay-dialog.a11y.test.ts`).
+
+## What needs no change (read, not run)
+
+The rest's record subtracts any advance's own breakdown and correctives, whatever its kind
+(`bill-advances.ts:268-395`, `:457-462`). Find a bill joins `bill_advances` (`find-bill-transactions.ts:52`)
+and labels a sale with a customer a full invoice (`:99`). The accountant export prints F1 as F1
+(`accountant-export.ts:208-240`, `:337-340`); the day's figures leave advances out by
+`bill_advances` alone (`daily-sales-figures.ts:46`). **Make it a full invoice** refuses any sale with
+a customer or a non-ticket series (`record-reissue.ts:229-236`, `not_simplified`).
+
+## Size
+
+- **PR A:** about 70 product lines (server 45, till and wording 15, guides 10) and 250 test lines;
+  no generated files.
+- **PR B:** about 300 product lines and 400 test lines, plus the rebuilt starting migration: #3890
+  changed 5 generated files (`git show --stat ff01506dc8`: baseline SQL, snapshot, journal, manifest,
+  epoch) for a whole new table; seven columns and their triggers should be about 90-150 generated
+  lines.
+
+Estimated per change site against the nearest code doing the same job: `issueAdvance` is 132 lines
+(`bill-advances.ts:91-222`); #4984's per-payment till flow is 178 + 45 lines and its server choice
+149.
+
+## How I checked
+
+Read only: the old plan's decisions, example 7, Q1 and piece 1b; the files and lines cited at
+`origin/main` through `git show` / `git grep`; #4984's diff and `gh pr view 4984`; #4954's commit;
+the archived owner answers. Then a fresh reader's thirteen findings, each checked against the lines
+cited here before writing; the size-guard run on `till-app.ts` is the fresh reader's, not mine. No
+test or build was run; nothing in the repository was changed.
