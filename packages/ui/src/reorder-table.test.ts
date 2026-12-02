@@ -38,7 +38,12 @@ async function mountWidget<T extends LitElement>(
 @customElement("test-reorder-host")
 class TestReorderHost extends LitElement {
   static override styles = [ReorderController.styles];
-  @property({ attribute: false }) items: { id: string; name: string; height?: number }[] = [];
+  @property({ attribute: false }) items: {
+    id: string;
+    name: string;
+    moveLabel?: string;
+    height?: number;
+  }[] = [];
   @property({ type: Boolean }) busy = false;
   @property({ attribute: false }) secondItems: TestReorderHost["items"] = [];
   announcementText = "{item} moved to position {index} of {total}";
@@ -54,7 +59,10 @@ class TestReorderHost extends LitElement {
         if (from < 0) return;
         this.items = reorder(this.items, from, to);
       },
-      label: (id) => this.items.find((item) => item.id === id)?.name ?? id,
+      label: (id) => {
+        const item = this.items.find((item) => item.id === id);
+        return item?.moveLabel ?? item?.name ?? id;
+      },
       busy: () => this.busy,
       reorderLabel: "Reorder",
     } satisfies ReorderModel,
@@ -82,7 +90,7 @@ class TestReorderHost extends LitElement {
             (item) => item.id,
             (item) =>
               html`<tr data-choice=${item.id}>
-                <td>${this.#reorder.handle(item.id)}</td>
+                <td>${this.#reorder.handle(item.id, item.name)}</td>
                 <td style=${item.height ? `height: ${item.height}px` : nothing}>${item.name}</td>
               </tr>`,
           )}
@@ -296,20 +304,42 @@ function near(actual: number, expected: number, tolerance = 1): void {
 function box(el: LitElement, id: string): DOMRect {
   return row(el, id).getBoundingClientRect();
 }
+function dragCopy(el: LitElement): HTMLElement {
+  return el.shadowRoot!.querySelector<HTMLElement>(".drag-copy")!;
+}
+function copyCentre(el: LitElement): number {
+  const { top, height } = dragCopy(el).getBoundingClientRect();
+  return top + height / 2;
+}
 
-it("moves the dragged row by exactly as far as the pointer has moved, part way between two rows", async () => {
+it("keeps a dashed gap in the list while a copy of the name follows the pointer", async () => {
   const el = await mount();
   const before = box(el, "a");
   const centre = before.top + before.height / 2;
   pointer(handle(el, "a"), "pointerdown", 1, centre);
-  pointer(document, "pointermove", 1, centre + 0.4 * before.height);
+  const y = centre + 0.4 * before.height;
+  pointer(document, "pointermove", 1, y);
   await el.updateComplete;
   expect(order(el)).toEqual(["a", "b", "c"]);
-  near(box(el, "a").top - before.top, 0.4 * before.height);
+  expect(getComputedStyle(row(el, "a"), "::after").borderTopStyle).toBe("dashed");
+  near(box(el, "a").top, before.top);
+  const copy = dragCopy(el);
+  expect(copy.textContent).toBe("One");
+  const drawn = copy.getBoundingClientRect();
+  near(drawn.top + drawn.height / 2, y);
+  near(Number.parseFloat(getComputedStyle(copy).left), before.left);
+  const target = box(el, "b");
+  pointer(document, "pointermove", 1, target.top + target.height / 2);
+  await el.updateComplete;
+  expect(order(el)).toEqual(["b", "a", "c"]);
+  expect(getComputedStyle(row(el, "a"), "::after").borderTopStyle).toBe("dashed");
+  near(box(el, "a").top, target.top);
   pointer(document, "pointerup", 1);
+  expect(copy.isConnected).toBe(false);
+  expect(getComputedStyle(row(el, "a"), "::after").borderTopStyle).toBe("none");
 });
 
-it("keeps the row under the same point of the pointer after it changes place", async () => {
+it("keeps the copy centred on the pointer after the gap changes place", async () => {
   const el = await mount();
   const a = box(el, "a");
   const b = box(el, "b");
@@ -317,11 +347,20 @@ it("keeps the row under the same point of the pointer after it changes place", a
   pointer(document, "pointermove", 1, b.top + 0.3 * a.height);
   await el.updateComplete;
   expect(order(el)).toEqual(["b", "a", "c"]);
-  near(box(el, "a").top, b.top - 0.2 * a.height);
+  near(copyCentre(el), b.top + 0.3 * a.height);
   pointer(document, "pointerup", 1);
 });
 
-it("holds the dragged row against the edge of the list when the pointer leaves it", async () => {
+it("keeps the move button's fuller label and shows just the name on the copy", async () => {
+  const el = await mount([{ id: "a", name: "Doneness", moveLabel: "Doneness · Options" }]);
+  const grip = handle(el, "a");
+  expect(grip.getAttribute("aria-label")).toBe("Reorder: Doneness · Options");
+  pointer(grip, "pointerdown", 1, rowCentre(el, "a"));
+  expect(dragCopy(el).textContent).toBe("Doneness");
+  pointer(document, "pointerup", 1);
+});
+
+it("holds the copy against the edge of the list when the pointer leaves it", async () => {
   const el = await mount();
   const a = box(el, "a");
   const c = box(el, "c");
@@ -329,14 +368,14 @@ it("holds the dragged row against the edge of the list when the pointer leaves i
   pointer(document, "pointermove", 1, c.bottom + 500);
   await el.updateComplete;
   expect(order(el)).toEqual(["a", "b", "c"]);
-  near(box(el, "a").bottom, c.bottom);
+  near(dragCopy(el).offsetTop + dragCopy(el).offsetHeight, c.bottom);
   pointer(document, "pointerup", 1);
   await el.updateComplete;
   pointer(handle(el, "c"), "pointerdown", 2, c.top + c.height / 2);
   pointer(document, "pointermove", 2, a.top - 500);
   await el.updateComplete;
   expect(order(el)).toEqual(["a", "b", "c"]);
-  near(box(el, "c").top, a.top);
+  near(dragCopy(el).offsetTop, a.top);
   pointer(document, "pointerup", 2);
 });
 
@@ -372,16 +411,16 @@ it("keeps the order still while the pointer moves inside a taller row it has not
   pointer(document, "pointerup", 1);
 });
 
-it("leaves the dragged row where it is when another pointer moves", async () => {
+it("leaves the copy where it is when another pointer moves", async () => {
   const el = await mount();
   const a = box(el, "a");
   const centre = a.top + a.height / 2;
   pointer(handle(el, "a"), "pointerdown", 1, centre);
   pointer(document, "pointermove", 1, centre + 0.4 * a.height);
-  const top = box(el, "a").top;
+  const centreBefore = copyCentre(el);
   pointer(document, "pointermove", 2, centre + 1000);
   await el.updateComplete;
-  expect(box(el, "a").top).toBe(top);
+  expect(copyCentre(el)).toBe(centreBefore);
   pointer(document, "pointerup", 1);
 });
 
@@ -470,49 +509,21 @@ it("carries on from where a sliding row is drawn when it is crossed again withou
   pointer(document, "pointerup", 1);
 });
 
-it("follows the pointer at once when a row is grabbed again while it is still sliding home", async () => {
+it("follows the new pointer when the same row is immediately grabbed again", async () => {
   const el = await mountTimed("7s");
   const a = box(el, "a");
   const centre = a.top + a.height / 2;
   pointer(handle(el, "a"), "pointerdown", 1, centre);
   pointer(document, "pointermove", 1, centre + 0.4 * a.height);
   pointer(document, "pointerup", 1);
-  await nextFrame();
-  const drawn = box(el, "a").top;
-  pointer(handle(el, "a"), "pointerdown", 2, drawn + 25);
-  pointer(document, "pointermove", 2, drawn + 35);
-  await nextFrame();
-  near(box(el, "a").top, drawn + 10);
+  pointer(handle(el, "a"), "pointerdown", 2, centre);
+  const y = centre + 0.2 * a.height;
+  pointer(document, "pointermove", 2, y);
+  near(copyCentre(el), y);
   pointer(document, "pointerup", 2);
 });
 
-it("slides the released row into its slot", async () => {
-  const el = await mountTimed("7s");
-  const a = box(el, "a");
-  const centre = a.top + a.height / 2;
-  pointer(handle(el, "a"), "pointerdown", 1, centre);
-  pointer(document, "pointermove", 1, centre + 0.4 * a.height);
-  pointer(document, "pointerup", 1);
-  await nextFrame();
-  expect(slides(el, "a")).toEqual(["transform"]);
-  near(box(el, "a").top, a.top + 0.4 * a.height);
-});
-
-it("slides the released row from where it was drawn when it is released straight after changing place", async () => {
-  const el = await mountTimed("7s");
-  const a = box(el, "a");
-  const b = box(el, "b");
-  pointer(handle(el, "a"), "pointerdown", 1, a.top + a.height / 2);
-  pointer(document, "pointermove", 1, b.top + 0.3 * a.height);
-  await el.updateComplete;
-  pointer(document, "pointerup", 1);
-  await nextFrame();
-  expect(order(el)).toEqual(["b", "a", "c"]);
-  near(box(el, "a").top, b.top - 0.2 * a.height);
-});
-
-it("slides the released row from where it was drawn at release when the pointer moved on after it changed place", async () => {
-  // The render after a crossing schedules a slide for the next frame; the release comes first.
+it("shows the released row in the new slot even before its neighbour starts sliding", async () => {
   const el = await mountTimed("7s");
   const a = box(el, "a");
   const b = box(el, "b");
@@ -521,12 +532,11 @@ it("slides the released row from where it was drawn at release when the pointer 
   await el.updateComplete;
   expect(order(el)).toEqual(["b", "a", "c"]);
   pointer(document, "pointermove", 1, b.top + 0.7 * a.height);
-  const drawn = box(el, "a").top;
-  near(drawn, b.top + 0.2 * a.height);
   pointer(document, "pointerup", 1);
   await nextFrame();
-  expect(slides(el, "a")).toEqual(["transform"]);
-  near(box(el, "a").top, drawn);
+  expect(slides(el, "a")).toEqual([]);
+  expect(dragCopy(el)).toBeNull();
+  near(box(el, "a").top, b.top);
 });
 
 /** The test host, made the scrolling box around the list, with room below the list to scroll. */
@@ -549,17 +559,17 @@ async function mountScrolling() {
   return { el, scroll };
 }
 
-it("keeps the dragged row under a pointer that stays still while the list scrolls", async () => {
+it("keeps the copy under a pointer that stays still while the list scrolls", async () => {
   const { el, scroll } = await mountScrolling();
   const a = box(el, "a");
   pointer(handle(el, "a"), "pointerdown", 1, a.top + a.height / 2);
   await scroll(0.4 * a.height);
   expect(order(el)).toEqual(["a", "b", "c"]);
-  near(box(el, "a").top, a.top);
+  near(copyCentre(el), a.top + a.height / 2);
   pointer(document, "pointerup", 1);
 });
 
-it("keeps the dragged row under a still pointer while the page scrolls", async () => {
+it("keeps the copy under a still pointer while the page scrolls", async () => {
   const { el, host } = await mountWidget<TestReorderHost>("test-reorder-host", { items: three() });
   host.style.setProperty("--wt-duration-move", "0s");
   const room = document.createElement("div");
@@ -575,14 +585,14 @@ it("keeps the dragged row under a still pointer while the page scrolls", async (
     await scrolled;
     await el.updateComplete;
     expect(order(el)).toEqual(["a", "b", "c"]);
-    near(box(el, "a").top, a.top);
+    near(copyCentre(el), a.top + a.height / 2);
     pointer(document, "pointerup", 1);
   } finally {
     scrollTo(0, 0);
   }
 });
 
-it("keeps the dragged row under a still pointer while a scrolling box inside a shadow root scrolls", async () => {
+it("keeps the copy under a still pointer while a scrolling box inside a shadow root scrolls", async () => {
   // Shaped like wt-modal: the list is slotted into a shadow root whose own box scrolls.
   const { el, host } = await mountWidget<TestReorderHost>("test-reorder-host", { items: three() });
   host.style.setProperty("--wt-duration-move", "0s");
@@ -602,7 +612,7 @@ it("keeps the dragged row under a still pointer while a scrolling box inside a s
   await scrolled;
   await el.updateComplete;
   expect(order(el)).toEqual(["a", "b", "c"]);
-  near(box(el, "a").top, a.top);
+  near(copyCentre(el), a.top + a.height / 2);
   pointer(document, "pointerup", 1);
 });
 
@@ -615,26 +625,13 @@ it("moves the dragged row past a row the scroll carries under a still pointer", 
   pointer(document, "pointermove", 1, a.top + a.height / 2);
   await scroll(0.8 * a.height);
   expect(order(el)).toEqual(["b", "a", "c"]);
-  near(box(el, "a").top, a.top);
+  near(copyCentre(el), a.top + a.height / 2);
   pointer(document, "pointerup", 1);
   await scroll(0.1 * a.height);
   expect(order(el)).toEqual(["b", "a", "c"]);
 });
 
-it("lands the released row in its slot when the slide ends", async () => {
-  const el = await mountTimed("50ms");
-  const a = box(el, "a");
-  const centre = a.top + a.height / 2;
-  pointer(handle(el, "a"), "pointerdown", 1, centre);
-  pointer(document, "pointermove", 1, centre + 0.4 * a.height);
-  pointer(document, "pointerup", 1);
-  await vi.waitFor(() => {
-    expect(row(el, "a").hasAttribute("data-sliding")).toBe(false);
-    expect(box(el, "a").toJSON()).toEqual(a.toJSON());
-  });
-});
-
-it("under reduced motion the passed row lands at once, while the dragged row still follows the pointer", async () => {
+it("under reduced motion the passed row lands at once while the copy still follows the pointer", async () => {
   await commands.emulateReducedMotion("reduce");
   try {
     const el = await mountTimed("7s");
@@ -646,8 +643,9 @@ it("under reduced motion the passed row lands at once, while the dragged row sti
     await nextFrame();
     expect(slides(el, "b")).toEqual([]);
     near(box(el, "b").top, a.top);
-    pointer(document, "pointermove", 1, b.top + b.height / 2 + 0.4 * a.height);
-    near(box(el, "a").top, b.top + 0.4 * a.height);
+    const y = b.top + b.height / 2 + 0.4 * a.height;
+    pointer(document, "pointermove", 1, y);
+    near(copyCentre(el), y);
     pointer(document, "pointerup", 1);
     await nextFrame();
     expect(slides(el, "a")).toEqual([]);
@@ -845,15 +843,19 @@ it("gives every element its own cursor back when the system cancels a row drag",
   expect(getComputedStyle(inner).cursor).toBe("pointer");
 });
 
-it("paints the dragged row lifted, from tokens", async () => {
+it("paints the gap from tokens and keeps the adjacent row visible", async () => {
   const { el, host } = await mountWidget<TestReorderHost>("test-reorder-host", { items: three() });
-  host.style.setProperty("--wt-color-surface-lifted", "rgb(1, 2, 3)");
-  host.style.setProperty("--wt-shadow-2", "rgb(4, 5, 6) 0px 0px 0px 1px");
+  host.style.setProperty("--wt-color-border", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-color-bg", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-radius-md", "7px");
+  host.style.setProperty("--wt-field-line-width-active", "3px");
   pointer(handle(el, "a"), "pointerdown", 1);
-  expect(getComputedStyle(row(el, "a")).backgroundColor).toBe("rgb(1, 2, 3)");
-  expect(getComputedStyle(row(el, "a")).boxShadow).toBe("rgb(4, 5, 6) 0px 0px 0px 1px");
-  expect(getComputedStyle(handle(el, "a")).cursor).toBe("grabbing");
-  expect(getComputedStyle(row(el, "b")).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+  const gap = getComputedStyle(row(el, "a"), "::after");
+  expect(gap.borderTop).toBe("3px dashed rgb(1, 2, 3)");
+  expect(gap.borderRadius).toBe("7px");
+  expect(gap.backgroundColor).toBe("rgb(4, 5, 6)");
+  expect(getComputedStyle(row(el, "a").children[1]!).opacity).toBe("0");
+  expect(getComputedStyle(row(el, "b").children[1]!).opacity).toBe("1");
   pointer(document, "pointerup", 1);
 });
 
@@ -985,6 +987,7 @@ it("moves nothing when the table body vanishes mid-drag", async () => {
   el.items = [];
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("tbody")).toBeNull();
+  expect(dragCopy(el)).toBeNull();
   pointer(document, "pointermove", 1, y);
   expect(el.moves).toEqual([]);
   pointer(document, "pointerup", 1);
@@ -996,6 +999,7 @@ it("goes on reporting crossings, for the host to ignore, after the dragged row h
   pointer(document, "pointermove", 1, rowCentre(el, "b"));
   await el.updateComplete;
   expect(order(el)).toEqual(["b", "c"]);
+  expect(dragCopy(el)).toBeNull();
   pointer(document, "pointermove", 1, rowCentre(el, "c"));
   expect(el.moves).toEqual([
     ["a", 1],
@@ -1526,7 +1530,7 @@ it("keeps a modal dialog open when Escape ends a drag inside it", async () => {
   }
 });
 
-it("keeps the dragged row under the pointer once the rows it passed start sliding", async () => {
+it("keeps the copy under the pointer once the rows it passed start sliding", async () => {
   const el = await mountTimed("7s");
   const a = box(el, "a");
   const b = box(el, "b");
@@ -1536,7 +1540,7 @@ it("keeps the dragged row under the pointer once the rows it passed start slidin
   expect(order(el)).toEqual(["b", "a", "c"]);
   await nextFrame();
   await nextFrame();
-  near(box(el, "a").top, b.top);
+  near(copyCentre(el), b.top + b.height / 2);
   expect(row(el, "a").hasAttribute("data-sliding")).toBe(false);
   pointer(document, "pointerup", 1);
 });
@@ -1564,7 +1568,7 @@ it("lets a passed row's slide run on when a later move leaves that row where it 
   pointer(document, "pointerup", 1);
 });
 
-it("keeps a held row under the pointer between frames while the edge scroll moves the list", async () => {
+it("keeps a copy under the pointer between frames while the edge scroll moves the list", async () => {
   const el = await mount(Array.from({ length: 40 }, (_, i) => ({ id: `r${i}`, name: `Row ${i}` })));
   el.parentElement!.style.setProperty("--wt-duration-move", "0s");
   const box = document.createElement("div");
@@ -1586,10 +1590,10 @@ it("keeps a held row under the pointer between frames while the edge scroll move
     const offsets: number[] = [];
     for (let i = 0; i < 20; i++) {
       await new Promise((resolve) => setTimeout(resolve, 4));
-      offsets.push(Math.round(y - held.getBoundingClientRect().top));
+      offsets.push(Math.round(y - copyCentre(el)));
     }
     expect(box.scrollTop).toBeLessThan(box.scrollHeight - box.clientHeight);
-    expect(new Set(offsets)).toEqual(new Set([10]));
+    expect(new Set(offsets)).toEqual(new Set([0]));
   } finally {
     at("pointerup", document, y);
   }

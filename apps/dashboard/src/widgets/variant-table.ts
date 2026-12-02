@@ -166,15 +166,10 @@ export class VariantTable extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      /* The row's button lies over the whole row; these controls are lifted above it so they keep
-         their own clicks. A dragged row is lifted above them, because the reorder controller's own
-         lift of 1 would tie with them. */
+      /* Keep the controls clickable above the button that spans the row. */
       td :is(.handle, wt-switch, wt-row-actions) {
         position: relative;
         z-index: 1;
-      }
-      tr[data-dragging] {
-        z-index: 2;
       }
       /* A rejected row is marked in the row itself: a message above Save alone does not say
          WHICH variant is wrong, and these rows have no field of their own to attach it to. */

@@ -5,7 +5,11 @@ grip and name follows the pointer vertically from the list’s left edge, stoppi
 bottom. A dashed box marks where the row will land. Other rows slide aside, or move at once with
 reduced motion. When released, the row appears in its settled slot.
 
-The [design](../specs/2026-12-02-one-drag-look-design.md#why) on main at `3b1bc9ee0a` quotes the owner: “we should use the same style throughout”. Trees and
+The [design](../specs/2026-12-02-one-drag-look-design.md#why) on main at `3b1bc9ee0a` quotes the owner: “we should use the same style throughout”. In session `waitron-ec`
+(`e1c8d813-e58e-4336-9a81-3b4b8557d72c`), the owner answered “y” to using the till’s look throughout
+at 11:31 CET, the narrow tree copy at 12:00, the simple list mock-up at 12:01, the tile gap at 12:02
+and the sent-group drag at 12:26 on 2 December. The watcher recorded these at 15:03 and cleared
+this plan at 15:05 after Claude’s review. Trees and
 Departments and zones, shortcut tiles and the till are later slices. The till keeps its own
 painting until its slice, which waits for #4942. Floor-plan placement and photo cropping are
 outside A1793.
@@ -20,7 +24,7 @@ outside A1793.
    at the shifted M3’s bottom. The copy has only grip and name, lets hits through and leaves
    focus alone. Assert the order and saved value change once on release and never while held.
    See both cases fail on the missing copy or gap before writing production code.
-2. **Share the paint.** `packages/ui/src/components/wt-drag-copy.ts` draws the decorative copy
+2. **Share the paint.** A plain helper in `packages/ui/src/components/wt-drag-copy.ts` draws the decorative copy
    from the existing grip icon and row label and shares the gap CSS. Use the spec’s token styles
    and `-1.5deg` tilt. Keep the copy inert, hidden from assistive technology and transparent to
    pointer hits. Mount the fixed copy in the reorder host’s shadow root, or beside `.columns-list`
@@ -43,8 +47,8 @@ outside A1793.
    `pnpm --filter <package> exec vitest run <files>`. Preserve the existing scroll, release,
    reduced-motion, cancel and cleanup assertions in `reorder-table.test.ts` and
    `wt-data-table{,.column-arrangement,.a11y}.test.ts`. Replace release-animation assertions with
-   the row settling in its slot. Update the variant and product editor tests that pin the lifted
-   row. Capture each affected list and Customise mid-drag
+   the row settling in its slot. In the variant and product editors, check that each screen’s hover
+   and focus fill stays off the gap row. Capture each affected list and Customise mid-drag
    against `approved-list.png`, across both themes and at phone width where used. Save the
    pictures in lane receipts for Lane P and the owner. Update the lifted-surface, primitive and
    Customise passages in `docs/developers/design-system.md` and the Motion and Neutral sections in

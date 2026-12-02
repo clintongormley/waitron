@@ -2269,33 +2269,6 @@ it("reorders attached rows when the handle is dragged with the pointer, asking f
   expect(edits).toEqual([]);
 });
 
-it("draws a dragged attached row over the controls of the row it passes", async () => {
-  await atDesktopWidth(async () => {
-    const { el } = await mountTwoAttached();
-    const dragged = attachedRow(el, "extras:sauces");
-    const passed = attachedRow(el, "options:cooked");
-    dragged.scrollIntoView({ block: "center" });
-    const start = dragged.getBoundingClientRect();
-    const centre = start.top + start.height / 2;
-    const pointer = (target: EventTarget, type: string, clientY: number) =>
-      target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, clientY }));
-    pointer(dragged.querySelector('[data-test="drag-extras:sauces"]')!, "pointerdown", centre);
-    try {
-      // Not far enough to swap the rows: the dragged one now overlaps the top of the next.
-      pointer(document, "pointermove", centre + 0.4 * start.height);
-      await el.updateComplete;
-      expect(el.currentValue.modifiers).toEqual(twoAttached.modifiers);
-      const menu = passed.querySelector("wt-row-actions")!.getBoundingClientRect();
-      const y = menu.top + 2;
-      expect(y).toBeLessThan(dragged.getBoundingClientRect().bottom);
-      const under = el.shadowRoot!.elementFromPoint(menu.left + menu.width / 2, y);
-      expect(dragged.contains(under)).toBe(true);
-    } finally {
-      pointer(document, "pointerup", centre);
-    }
-  });
-});
-
 /** The colour `token` resolves to where the editor is mounted, read off a probe painted with it. */
 function resolved(el: ProductEditor, token: string): string {
   const probe = document.createElement("div");
@@ -2307,7 +2280,7 @@ function resolved(el: ProductEditor, token: string): string {
 }
 
 it.each(["light", "dark"] as const)(
-  "tints a hovered or focused attached row in a colour the dialog's panel is not, and leaves a dragged row lifted (%s)",
+  "tints hovered and focused attached rows but leaves the drag gap clear (%s)",
   async (theme) => {
     const { el } = await mountWidget<ProductEditor>(
       "dashboard-product-editor",
@@ -2348,7 +2321,9 @@ it.each(["light", "dark"] as const)(
       expect(row.hasAttribute("data-dragging")).toBe(true);
       expect(row.matches(":hover")).toBe(true);
       expect(getComputedStyle(name(0)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-      expect(getComputedStyle(row).backgroundColor).toBe(resolved(el, "--wt-color-surface-lifted"));
+      openModifier(el, keys[0]!).focus();
+      expect(row.matches(":focus-within")).toBe(true);
+      expect(getComputedStyle(name(0)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     } finally {
       document.dispatchEvent(
         new PointerEvent("pointerup", { bubbles: true, pointerId: 1, clientY: y }),

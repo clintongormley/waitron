@@ -342,8 +342,9 @@ En la lista de Productos, **Sin revisar**, **Ninguno** y **Declarado** distingue
 comprobado de uno que sí. Una variante muestra el estado de los alérgenos que usa.
 El color gris indica que sigue a su producto. El filtro de Alérgenos usa el mismo estado. Las columnas
 **Alérgenos** e **Info dietética** empiezan ocultas. Para mostrarlas, pulsa el botón de columnas al
-final de la búsqueda de la lista; en **Personalizar**, pulsa el ojo junto a cada columna y luego
-**Listo**. Sus filtros funcionan aunque las columnas estén ocultas.
+final de la búsqueda de la lista. En **Personalizar**, pulsa el ojo junto a cada columna y luego
+**Listo**. Para mover una columna, arrástrala por el asa y suéltala donde aparece el recuadro
+discontinuo. Los filtros funcionan aunque las columnas estén ocultas.
 
 Antes de publicar ahora o de programar una carta, la confirmación muestra los platos, las variantes
 activas y los extras ofrecidos cuyos alérgenos están sin revisar. Junto a cada extra aparecen los

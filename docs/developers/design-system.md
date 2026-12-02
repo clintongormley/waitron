@@ -269,20 +269,18 @@ screen and on a card on a phone, behind the Opening hours Month's bars on each d
 dark, 1.4:1 or more from both `--wt-color-bg` and `--wt-color-surface` with `--wt-color-text` at
 4.5:1 or more on it (the "bar track" cases in `packages/ui-core/src/tokens/colors.test.ts`).
 
-`--wt-color-surface-lifted` is the background of something picked up and moving, or of a row being
-pointed at or focused — for example a table row while a pointer drags it
-(`packages/ui/src/reorder-table.ts`), a `wt-data-table` row that opens something while it is
-hovered or while it contains visible keyboard focus, and a `wt-choice-row` under the pointer. A dragged row
-can sit inside a `wt-modal`, which is painted `--wt-color-surface-raised`, so the lifted surface
-differs from `--wt-color-bg`, `--wt-color-surface` and `--wt-color-surface-raised` in both themes,
-and keeps `--wt-color-text`, `--wt-color-text-muted` and `--wt-color-danger` at 4.5:1 or more, so an
-error under a selected row reads; the "lifted surface" test in
-`packages/ui-core/src/tokens/colors.test.ts` holds all three. The dragged row follows the pointer,
-held inside its list, and is drawn above the rows it covers. Each row it passes slides out of its
-way, and the row itself slides into its slot when released, both over `--wt-duration-move`. Escape
-cancels a drag: the row goes back to where the drag started and nothing is saved. Under
-reduced motion (`prefers-reduced-motion: reduce`) passed and released rows land at once, while the
-dragged row still follows the pointer.
+`--wt-color-surface-lifted` tints a `wt-data-table` row that opens something while hovered or
+while it contains visible keyboard focus, and a `wt-choice-row` under the pointer. It differs
+from `--wt-color-bg`, `--wt-color-surface` and `--wt-color-surface-raised` in both themes and keeps
+`--wt-color-text`, `--wt-color-text-muted` and `--wt-color-danger` at 4.5:1 or more. The "lifted
+surface" test in `packages/ui-core/src/tokens/colors.test.ts` checks that contrast.
+
+When you drag a row in a `ReorderController` list or in a table’s **Customise** dialog, a tilted
+copy of its grip and name follows the pointer vertically within the list. The copy uses the
+regular surface, a primary outline and `--wt-shadow-2`. A dashed box shows the landing slot.
+Passed rows slide aside over `--wt-duration-move`, or move at once with reduced motion. Release
+to show the row in its new slot, or press Escape to return it to where you grabbed it. The shared
+paint comes from `packages/ui/src/components/wt-drag-copy.ts`.
 
 `--wt-color-primary-text` is the primary colour as small text: `#007392` light, `#71cfeb` dark,
 the same values as Waitron's own `--wt-color-primary`. It is 4.5:1 or more on `--wt-color-bg`,
@@ -2753,10 +2751,10 @@ column that can never be hidden — the first column, any
 `alwaysShownColumnLabel` ("Always shown") in muted text where the eye would be. The first and the
 pinned columns are fixed in place, with no drag handle; an empty space of the handle's width stands
 in its place, so every column name starts at the same point. Other columns move by pointer drag or
-by the handle's arrow keys. While a pointer drags a column, its row is lifted and follows the pointer,
-held within the movable rows, and the rows it passes slide out of its way to open the
-gap it will land in. Releasing there moves the column; releasing anywhere else, cancelling or closing
-the dialog puts every row back. The dialog's Restore defaults button resets order and visibility. Escape closes it and
+by the handle's arrow keys. While you drag a column, a copy of the grip and name follows the pointer
+within the movable rows, and a dashed gap shows where it will land. Release over a movable row to
+move the column. Release elsewhere, cancel or close the dialog to return every row to its original
+position. The dialog's Restore defaults button resets order and visibility. Escape closes it and
 returns focus to the trigger. The first column remains shown, and the last visible movable column
 cannot be hidden: its eye stays, checked and disabled, with `lastShownColumnLabel` ("Keep at least
 one shown") under its name, which the eye names as its description (`aria-describedby`). Being a

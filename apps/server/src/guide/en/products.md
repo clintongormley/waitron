@@ -317,8 +317,9 @@ In the Products list, **Not reviewed**, **None** and **Declared** distinguish a 
 checked from one you have checked. A variant shows the status of the allergens it uses.
 Grey means it follows its parent. The Allergens filter uses the same status. The **Allergens** and
 **Dietary info** columns start hidden. To show them, select the columns button at the right-hand
-end of the list's search box; in **Customise**, select the eye beside each column, then **Done**.
-Their filters work while the columns are hidden.
+end of the list's search box. In **Customise**, select the eye beside each column, then **Done**.
+To move a column, drag its handle and release it where the dashed box appears. Filters work while
+the columns are hidden.
 
 Before you publish now or schedule a menu, the confirmation lists offered dishes, active
 variants and extras whose allergens are unreviewed. An extra lists the dishes that offer it.

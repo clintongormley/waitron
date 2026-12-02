@@ -16,6 +16,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { iconButtonStyles, trackIconTooltip } from "../icon-button.js";
 import { holdPageCursor, offsetY, releasePageCursor, scrollAncestors } from "../reorder-table.js";
+import { createDragCopy, dragCopyStyles, dragGapStyles, placeDragCopy } from "./wt-drag-copy.js";
 import { registerIcons } from "./wt-icon.js";
 import "./wt-combobox.js";
 import "./wt-button.js";
@@ -590,9 +591,14 @@ export class WtDataTable<Row = unknown> extends LitElement {
       .column-choice[data-dragging] {
         position: relative;
         z-index: 1;
-        background: var(--wt-color-surface-lifted);
-        box-shadow: var(--wt-shadow-2);
       }
+      .column-choice[data-dragging] > * {
+        opacity: 0;
+      }
+      .column-choice[data-dragging]::after {
+        ${dragGapStyles}
+      }
+      ${dragCopyStyles}
 
       [data-reorder],
       .handle-spacer {
@@ -992,9 +998,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
     key: string;
     pointerId: number;
     startY: number;
-    /** How far below the row's top the pointer took hold. */
-    grab: number;
-    active: boolean;
+    label: string;
+    copy: HTMLElement | null;
     /** The movable columns' keys when the drag began, as JSON. */
     movable: string;
   } | null = null;
@@ -1556,7 +1561,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     );
   }
 
-  #startColumnDrag(event: PointerEvent, key: string): void {
+  #startColumnDrag(event: PointerEvent, key: string, label: string): void {
     if (event.button !== 0 || (event.pointerType === "mouse" && event.ctrlKey) || this.#columnDrag)
       return;
     const row = (event.currentTarget as HTMLElement).closest<HTMLElement>("[data-column-row]")!;
@@ -1564,8 +1569,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
       key,
       pointerId: event.pointerId,
       startY: event.clientY,
-      grab: event.clientY - row.getBoundingClientRect().top,
-      active: false,
+      label,
+      copy: null,
       movable: JSON.stringify(this.#movableKeys()),
     };
     this.#columnScrollTargets = scrollAncestors(row);
@@ -1580,10 +1585,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
   readonly #moveColumnDrag = (event: PointerEvent): void => {
     const drag = this.#columnDrag;
     if (!drag || event.pointerId !== drag.pointerId) return;
-    if (!drag.active && Math.abs(event.clientY - drag.startY) < 5) return;
+    if (!drag.copy && Math.abs(event.clientY - drag.startY) < 5) return;
     event.preventDefault();
-    if (!drag.active) {
-      drag.active = true;
+    if (!drag.copy) {
+      drag.copy = createDragCopy(this.chooserPanel, drag.label);
       holdPageCursor();
       const origin = this.chooserPanel.querySelector(`[data-reorder="${CSS.escape(drag.key)}"]`)!;
       this.#edgeScroll.start(origin, { x: event.clientX, y: event.clientY }, () =>
@@ -1597,7 +1602,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   /** A scroll moves the resting rows under a pointer that has not moved. */
   readonly #scrollColumnDrag = (): void => {
-    if (this.#columnDrag!.active) this.#trackColumnDrop();
+    if (this.#columnDrag!.copy) this.#trackColumnDrop();
   };
 
   /** The movable rows with where each rests, read without its transform so rows sliding out of
@@ -1630,13 +1635,17 @@ export class WtDataTable<Row = unknown> extends LitElement {
     }
     const dragged = rows[from]!;
     const height = dragged.bottom - dragged.top;
-    const spanTop = rows[0]!.top;
-    const spanBottom = rows.at(-1)!.bottom;
-    const lift = Math.min(Math.max(this.#columnPoint.y - drag.grab, spanTop), spanBottom - height);
-    dragged.row.setAttribute("data-dragging", "");
-    dragged.row.style.transform = `translateY(${lift - dragged.top}px)`;
+    const first = rows[0]!;
+    placeDragCopy(
+      drag.copy!,
+      this.#columnPoint.y,
+      new DOMRect(first.left, first.top, first.right - first.left, rows.at(-1)!.bottom - first.top),
+    );
     const target = this.#columnDropIndex(rows);
     const to = target < 0 ? from : target;
+    const gapTop = to > from ? rows[to]!.bottom - height : rows[to]!.top;
+    dragged.row.setAttribute("data-dragging", "");
+    dragged.row.style.transform = `translateY(${gapTop - dragged.top}px)`;
     rows.forEach((rest, index) => {
       if (index === from) return;
       rest.row.setAttribute("data-sliding", "");
@@ -1650,29 +1659,13 @@ export class WtDataTable<Row = unknown> extends LitElement {
   readonly #dropColumnDrag = (event: PointerEvent): void => {
     const drag = this.#columnDrag;
     if (!drag || event.pointerId !== drag.pointerId) return;
-    if (drag.active) {
+    if (drag.copy) {
       this.#columnPoint = { x: event.clientX, y: event.clientY };
       const rows = this.#restingColumnRows();
       const from = rows.findIndex((rest) => rest.row.dataset.columnRow === drag.key);
       const to = this.#columnDropIndex(rows);
-      const dragged = rows[from]?.row;
-      const drawnTop = dragged?.getBoundingClientRect().top;
       this.#endColumnDrag();
       if (from >= 0 && to >= 0) this.#moveColumn(drag.key, to - from);
-      if (dragged !== undefined && drawnTop !== undefined) {
-        void this.updateComplete.then(() => {
-          if (!this.chooserOpen || !dragged.isConnected) return;
-          const shift = drawnTop - dragged.getBoundingClientRect().top;
-          if (Math.abs(shift) < 0.5) return;
-          dragged.style.transform = `translateY(${shift}px)`;
-          void dragged.offsetHeight;
-          dragged.setAttribute("data-sliding", "");
-          dragged.style.removeProperty("transform");
-          void Promise.allSettled(dragged.getAnimations().map((slide) => slide.finished)).then(() =>
-            dragged.removeAttribute("data-sliding"),
-          );
-        });
-      }
       return;
     }
     this.#endColumnDrag();
@@ -1688,7 +1681,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
   #endColumnDrag(): void {
     this.#edgeScroll.stop();
-    if (this.#columnDrag?.active) releasePageCursor();
+    if (this.#columnDrag?.copy) {
+      releasePageCursor();
+      this.#columnDrag.copy.remove();
+    }
     this.#columnDrag = null;
     for (const row of this.chooserPanel?.querySelectorAll<HTMLElement>("[data-column-row]") ?? []) {
       row.removeAttribute("data-dragging");
@@ -3110,7 +3106,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                           event.stopPropagation();
                           this.#moveColumn(column.key, delta);
                         }}
-                        @pointerdown=${(event: PointerEvent) => this.#startColumnDrag(event, column.key)}
+                        @pointerdown=${(event: PointerEvent) => this.#startColumnDrag(event, column.key, column.label)}
                       >
                         <wt-icon name="column-grip"></wt-icon>
                       </button>`

@@ -27,8 +27,8 @@ precio para fijarlo para esta porción o deja el campo en blanco para usar el im
 según el precio del producto. En **Número de selecciones**, deja **Selecciones mínimas** en blanco
 para que la lista sea opcional. Deja **Selecciones máximas** en blanco para que aparezca **Sin
 límite**. Usa − y + o escribe un número. Pulsa − en 1 para borrar un límite.
-Para mover un extra, arrastra el asa a la izquierda de su nombre, o enfoca el asa y usa las flechas
-arriba y abajo.
+Para mover un extra, arrástralo por el asa a la izquierda de su nombre y suéltalo en el recuadro
+discontinuo. También puedes enfocar el asa y usar las flechas arriba y abajo.
 
 Usa **Opciones** cuando el comensal elige exactamente una opción, como una taza o un vaso. Una opción
 solo lleva nombres: no tiene precio, ni IVA, ni alérgenos. Cada opción tiene su propio interruptor
