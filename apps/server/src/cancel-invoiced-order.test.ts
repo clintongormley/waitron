@@ -535,7 +535,7 @@ describe("cancelling a placed order whose invoice was issued", () => {
     const answer = await cancel(id);
 
     expect({ status: answer.status, code: answer.json.code }).toEqual({
-      status: 400,
+      status: 409,
       code: "sale.correction_history_unusable",
     });
     expect(fiscalSnapshot()).toEqual(before);
@@ -577,7 +577,7 @@ describe("cancelling a placed order whose invoice was issued", () => {
     const answer = await cancel(id);
 
     expect({ status: answer.status, code: answer.json.code }).toEqual({
-      status: 400,
+      status: 409,
       code: "sale.correction_history_unusable",
     });
     expect(fiscalSnapshot()).toEqual(before);
@@ -950,7 +950,7 @@ describe("cancelling an invoiced order on a supervisor's PIN derives its key out
     // The credit is refused after the PIN check: a correction naming no invoice line leaves a
     // history what the invoice stands at cannot be read from.
     expect({ status: answer.status, code: answer.json.code }).toEqual({
-      status: 400,
+      status: 409,
       code: "sale.correction_history_unusable",
     });
     expect(await watchedOrder()).toEqual(["writer", "derived"]);
@@ -972,7 +972,7 @@ describe("cancelling an invoiced order on a supervisor's PIN derives its key out
 
     expect(credited).toBe(true);
     expect({ status: answer.status, code: answer.json.code }).toEqual({
-      status: 400,
+      status: 409,
       code: "sale.correction_history_unusable",
     });
     expect(await watchedOrder()).toEqual(["writer", "derived"]);
