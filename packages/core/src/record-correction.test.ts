@@ -717,7 +717,7 @@ describe("recordCorrection — a whole-invoice credit copies the invoice's own V
     });
   });
 
-  it("refuses an invoice something has already corrected, even upwards", async () => {
+  it("refuses minus the original total for an invoice corrected upwards", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: originalId } = await sellMosto(backend);
     // 0.08 at 21% is 0.10; a raise, so the whole credit would not take the invoice below zero.
@@ -2304,7 +2304,7 @@ describe("recordCorrection — a refund of the receipt before its replacement st
     expect(await countCorrectives(replacementId)).toBe(0);
   });
 
-  it("refuses a whole credit as not the first correction when the receipt's earlier ones net to nothing", async () => {
+  it("refuses a whole credit as a history it cannot read when the receipt's earlier ones net to nothing", async () => {
     const backend = new FakeFiscalBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, receipt);
     const [receiptSteak] = await lineIdsOf(receiptId);
@@ -2327,8 +2327,8 @@ describe("recordCorrection — a refund of the receipt before its replacement st
     await expect(
       withTransaction(suite.db, (tx) => recordCorrection(tx, backend, whole)),
     ).rejects.toMatchObject({
-      code: "sale.correction_not_whole",
-      params: { saleId: replacementId, correctionCount: 2 },
+      code: "sale.correction_history_unusable",
+      params: {},
     });
     expect(await countCorrectives(replacementId)).toBe(0);
   });

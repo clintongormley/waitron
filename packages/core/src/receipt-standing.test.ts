@@ -32,6 +32,8 @@ import {
   beerAndChips,
   cashSale,
   clockAt,
+  dividedSetMenu,
+  dividedSetMenuSplit,
   giveBack,
   seedBareSale,
   seedCorrectiveSeries,
@@ -281,56 +283,6 @@ it("sums exactly after a partial refund of a receipt whose free item holds a sha
     [2, "2.00", addDecimal(decimal("1.67"), negateDecimal(taken.get(ids[1]!)!))],
   ]);
 });
-
-// A divided set menu's own row files 0.00 and carries minus its price as its part; its dishes
-// are top-level rows, as the till files them, each carrying its share of that price.
-function dividedSetMenu(): RecordSaleLine[] {
-  return [
-    {
-      lineNo: 1,
-      name: "Takeaway menu",
-      descriptions: { "es-ES": "Takeaway menu" },
-      quantity: "1",
-      unitPrice: "0.00",
-      vatRate: "21.00",
-      lineTotal: "0.00",
-      lineGross: "0.00",
-      setMenuRole: "set_menu",
-      setMenuPart: decimal("-14.00"),
-    },
-    {
-      lineNo: 2,
-      name: "Soup",
-      descriptions: { "es-ES": "Soup" },
-      quantity: "1",
-      unitPrice: "3.25",
-      vatRate: "10.00",
-      lineTotal: "3.25",
-      lineGross: "3.58",
-      setMenuRole: "dish",
-      setMenuPart: decimal("3.58"),
-    },
-    {
-      lineNo: 3,
-      name: "Burger",
-      descriptions: { "es-ES": "Burger" },
-      quantity: "1",
-      unitPrice: "8.61",
-      vatRate: "21.00",
-      lineTotal: "8.61",
-      lineGross: "10.42",
-      setMenuRole: "dish",
-      setMenuPart: decimal("10.42"),
-    },
-  ];
-}
-
-const dividedSetMenuSplit = {
-  vatBreakdown: [
-    { rate: decimal("10.00"), base: decimal("3.25"), tax: decimal("0.33") },
-    { rate: decimal("21.00"), base: decimal("8.61"), tax: decimal("1.81") },
-  ],
-};
 
 /** Files `found` as a sale of its own and gives it back whole, as a refund of that sale would. */
 async function sellAndGiveBackWhole(found: Awaited<ReturnType<typeof standing>>) {

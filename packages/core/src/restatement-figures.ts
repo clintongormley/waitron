@@ -68,6 +68,36 @@ export async function figuresOfVersion(tx: Transaction, saleId: SaleId): Promise
   return storedFigures(filedVersionOf(row));
 }
 
+/**
+ * The figures of the invoice's latest version `latest` (`latestVersionOf`). Refused with
+ * `sale.correction_history_unusable` unless they plus every correction by differences (one
+ * restating nothing) are the invoice's own plus every correction's change, total and rate by rate.
+ */
+export async function latestVersionFigures(
+  tx: Transaction,
+  latest: SaleId,
+  invoice: { total: number; vatBreakdown: StoredSplit },
+  corrections: readonly {
+    total: number;
+    vatBreakdown: StoredSplit;
+    restatesSaleId: string | null;
+  }[],
+): Promise<Figures> {
+  const replaced = await figuresOfVersion(tx, latest);
+  const none: Figures = { total: decimal("0.00"), vatBreakdown: [] };
+  const recorded = [invoice, ...corrections].reduce(
+    (sum, row) => restate(sum, storedFigures(row)),
+    none,
+  );
+  const expected = corrections
+    .filter((row) => row.restatesSaleId === null)
+    .reduce((sum, row) => restate(sum, storedFigures(row)), replaced);
+  if (!sameFigures(recorded, restate(expected, none))) {
+    throw new AppError("sale.correction_history_unusable", {});
+  }
+  return replaced;
+}
+
 /** A stored version's filed total in whole cents and split: a restatement's restated ones, else its own. */
 export function filedVersionOf(row: {
   total: number;

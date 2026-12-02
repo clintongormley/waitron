@@ -743,3 +743,63 @@ for (const locale of LOCALES)
     for (const [paper, printer] of Object.entries(PRINTERS))
       await ticketPng(formatReceipt({ ...input, printer }), `${name}-${locale}-${paper}.png`);
   }
+
+// A full invoice credited to zero by differences: an R4 when the sale went ahead (another cause),
+// an R1 when it was undone (art. 80); neither replaces the invoice in full.
+const toZeroIn = (locale: string, invoiceType: "R1" | "R4"): ReceiptDocumentInput => {
+  const input = fixture(locale);
+  const minus = (value: string) => (value.startsWith("-") ? value.slice(1) : `-${value}`);
+  input.result = {
+    ...input.result,
+    invoiceType,
+    invoiceNumber: "FR/2",
+    issuedAt: "2026-08-19T10:15:00.000Z",
+    corrects: { invoiceNumber: "FF/1", issuedAt: "2026-08-17T22:34:00.000Z" },
+    lines: input.result.lines.map((sold) => ({
+      ...sold,
+      quantity: minus(sold.quantity),
+      gross: minus(sold.gross),
+      ...(sold.listGross === undefined ? {} : { listGross: minus(sold.listGross) }),
+      ...(sold.adjustments === undefined
+        ? {}
+        : {
+            adjustments: sold.adjustments.map((adjustment) => ({
+              ...adjustment,
+              amount: minus(adjustment.amount),
+            })),
+          }),
+      ...(sold.net === undefined
+        ? {}
+        : {
+            net: {
+              ...sold.net,
+              base: minus(sold.net.base),
+              ...(sold.net.tax === undefined ? {} : { tax: minus(sold.net.tax) }),
+            },
+          }),
+    })),
+    vatBreakdown: input.result.vatBreakdown.map(({ rate, base, tax }) => ({
+      rate,
+      base: minus(base),
+      tax: minus(tax),
+    })),
+    total: minus(input.result.total),
+    tender: { method: "unpaid" },
+    qr: aeatQr("B12345678", "FR/2", "19-08-2026", minus(input.result.total)),
+  };
+  return input;
+};
+for (const locale of ["es-ES", "en-GB"])
+  for (const invoiceType of ["R4", "R1"] as const) {
+    const input = toZeroIn(locale, invoiceType);
+    const name = `to-zero-${invoiceType}-${locale}`;
+    const pages = await renderInvoiceRaster(input, 300);
+    for (const [index, page] of pages.entries())
+      await sharp(page.pixels, { raw: { width: page.width, height: page.height, channels: 1 } })
+        .png()
+        .toFile(join(out, `${name}-a4-page${index + 1}.png`));
+    await ticketPng(
+      formatReceipt({ ...input, printer: PRINTERS["80mm-180"]! }),
+      `${name}-80mm-180.png`,
+    );
+  }

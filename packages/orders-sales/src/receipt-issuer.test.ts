@@ -11,9 +11,10 @@ import type { FiledReceipt, FiscalBackend } from "@waitron/fiscal";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId } from "@waitron/shared";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { expect, it, vi } from "vitest";
-import { printsAsFullInvoice, readInvoiceTyping } from "./invoice-typing.js";
+import { invoiceTypeSql, printsAsFullInvoice, readInvoiceTyping } from "./invoice-typing.js";
 import { readReceiptIssuer } from "./receipt-issuer.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -445,5 +446,94 @@ it("types an R1 and an R4 of a receipt's full invoice as correcting it, naming n
       corrects: { ...fullInvoice, inFull: true },
       recipient: recipientOfCustomer,
     });
+  });
+});
+
+it("types a full invoice's credit to zero R4 for another cause and R1 for article 80, neither in full", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { invoice } = await insertSales(tx);
+    const [series] = await tx
+      .insert(invoiceSeries)
+      .values({ nodeId: invoice.nodeId, code: "RF", purpose: "full_corrective" })
+      .returning();
+    const credit = {
+      ...invoice,
+      id: undefined,
+      seriesId: series!.id,
+      issuedAt: "2026-10-21T09:00:00.000Z",
+      issuedOffsetMinutes: 120,
+      supplyDay: null,
+      total: -invoice.total,
+      correctsSaleId: invoice.id,
+    };
+    const [other, article80] = await tx
+      .insert(sales)
+      .values([
+        { ...credit, invoiceNumber: 1, correctionReason: "other" },
+        { ...credit, invoiceNumber: 2, correctionReason: "article_80" },
+      ])
+      .returning();
+    const corrects = {
+      invoiceNumber: "F/3",
+      issuedAt: "2026-10-16T23:30:00.000Z",
+      issuedOffsetMinutes: 120,
+    };
+    const fiscal = backend(filed);
+    expect(await readReceiptIssuer(fiscal, tx, saleId(other!.id))).toMatchObject({
+      invoiceType: "R4",
+      corrects,
+      recipient: { taxId: "AB123456", legalName: "Saved Customer", address: "2 Main Street" },
+    });
+    expect(await readReceiptIssuer(fiscal, tx, saleId(article80!.id))).toMatchObject({
+      invoiceType: "R1",
+      corrects,
+      recipient: { taxId: "AB123456", legalName: "Saved Customer", address: "2 Main Street" },
+    });
+    for (const credited of [other!, article80!]) {
+      const typing = await readInvoiceTyping(tx, credited);
+      expect(typing.corrects).toEqual(corrects);
+      expect(printsAsFullInvoice(typing.invoiceType)).toBe(true);
+    }
+  });
+});
+
+it("types every kind of sale in SQL as readInvoiceTyping does, on the table or an alias of it", async () => {
+  await withTransaction(suite.db, async (tx) => {
+    const { invoice, ticket, replacement, refund } = await insertSales(tx);
+    const [series] = await tx
+      .insert(invoiceSeries)
+      .values({ nodeId: invoice.nodeId, code: "RF", purpose: "full_corrective" })
+      .returning();
+    const credit = {
+      ...invoice,
+      id: undefined,
+      seriesId: series!.id,
+      supplyDay: null,
+      total: -invoice.total,
+      correctsSaleId: invoice.id,
+    };
+    const [other, article80] = await tx
+      .insert(sales)
+      .values([
+        { ...credit, invoiceNumber: 1, correctionReason: "other" },
+        { ...credit, invoiceNumber: 2, correctionReason: "article_80" },
+      ])
+      .returning();
+    const all = [invoice, ticket, replacement, refund, other!, article80!];
+    const typed = new Map<string, string | undefined>();
+    for (const sale of all) typed.set(sale.id, (await readInvoiceTyping(tx, sale)).invoiceType);
+    expect(all.map(({ id }) => typed.get(id))).toEqual(["F1", "F2", "R4", "R5", "R4", "R1"]);
+    const ids = all.map(({ id }) => id);
+    const s = alias(sales, "s");
+    for (const [table, kind] of [
+      [sales, invoiceTypeSql()],
+      [s, invoiceTypeSql(s)],
+    ] as const) {
+      const rows = await tx
+        .select({ id: table.id, kind: kind.mapWith(String) })
+        .from(table)
+        .where(inArray(table.id, ids));
+      expect(new Map(rows.map(({ id, kind }) => [id, kind]))).toEqual(typed);
+    }
   });
 });

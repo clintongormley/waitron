@@ -249,16 +249,16 @@ export async function readCorrectionAmountHistory(
   return (await readCorrectionHistorySources(tx, saleId)).history;
 }
 
+/** What {@link readStored} reads. */
+export interface StoredHistory {
+  sale: VersionFigures & Pick<typeof sales.$inferSelect, "counterpartyTaxId">;
+  corrections: EarlierCorrections["corrections"];
+  earlierLines: EarlierCorrections["lines"];
+}
+
 /** The invoice's and its earlier corrections' stored figures and lines (`earlierCorrectionsOf`);
  * refused when the sale is unknown or is itself a correction other than a replacement. */
-async function readStored(
-  tx: Transaction,
-  saleId: SaleId,
-): Promise<{
-  sale: VersionFigures & Pick<typeof sales.$inferSelect, "counterpartyTaxId">;
-  corrections: VersionFigures[];
-  earlierLines: EarlierCorrections["lines"];
-}> {
+export async function readStored(tx: Transaction, saleId: SaleId): Promise<StoredHistory> {
   const [sale] = await tx
     .select({
       ...versionFigureColumns,
@@ -278,7 +278,7 @@ async function readStored(
  * Refuses unless the regime reads each sale's newest filed figures and they equal the stored
  * ones (a restatement's restated ones): the same total, and at each rate, the same base and VAT.
  */
-async function refuseMovedFigures(
+export async function refuseMovedFigures(
   tx: Transaction,
   backend: FiscalBackend,
   stored: readonly VersionFigures[],
@@ -305,7 +305,7 @@ async function refuseMovedFigures(
 export async function readCorrectionHistorySources(
   tx: Transaction,
   saleId: SaleId,
-  stored?: Awaited<ReturnType<typeof readStored>>,
+  stored?: StoredHistory,
 ): Promise<{
   history: CorrectionAmountHistory;
   invoiceLines: InvoiceLine[];

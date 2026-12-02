@@ -1,8 +1,10 @@
 import { sql, type SQL } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import { formatInvoiceNumber } from "@waitron/core";
-import type { Transaction } from "@waitron/db";
+import { sales, type Transaction } from "@waitron/db";
 import { validatedRangeWindow } from "@waitron/reporting";
 import { rawCentsToDecimal, type Decimal } from "@waitron/shared";
+import { invoiceTypeSql } from "./invoice-typing.js";
 import { INVOICE_SEARCH } from "./orders-list.js";
 
 export const TAX_OFFICE_KINDS = ["F1", "F2", "R1", "R4", "R5"] as const;
@@ -62,17 +64,8 @@ const FILED_SHIFT = sql`printf('%+d minutes', s.issued_offset_minutes)`;
 const ISSUE_DATE = sql`date(s.issued_at, ${FILED_SHIFT})`;
 const ISSUE_TIME = sql`time(s.issued_at, ${FILED_SHIFT})`;
 
-// As the filing types each record: a corrective naming a customer is R4 when it replaces the
-// original, else R1, and one naming nobody R5; otherwise F1 when it names a customer, else F2.
 // `tax-office-list.kinds.e2e.test.ts` pins one filed sale of each kind.
-const KIND = sql`case
-  when s.corrects_sale_id is not null
-    then case
-      when s.counterparty_tax_id is null then 'R5'
-      when s.replaces_original = 1 then 'R4'
-      else 'R1' end
-  when s.counterparty_tax_id is not null then 'F1'
-  else 'F2' end`;
+const KIND = invoiceTypeSql(alias(sales, "s"));
 
 // The JSON breakdown holds decimal text; scaled and rounded, it compares exactly with whole units.
 const scaled = (field: string) =>

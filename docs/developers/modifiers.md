@@ -447,13 +447,14 @@ which groups each line's `lineTotal`, rounded to the cent, by its `vatRate`; a c
 takes that path unless it supplies its own breakdown (`partialVatBreakdown`) or credits the
 whole invoice (`wholeInvoice`,
 `packages/core/src/record-correction.ts`), which files the invoice's own stored breakdown negated
+(for an invoice that already holds corrections, `standingCredit`'s breakdown of what it stands at)
 after checking that the lines, summed per rate at the cent, are its bases and, where they state
 one, that their gross amounts are its base plus tax. When the caller
 supplies its own — which the till's filing routes do — it is filed with each base and tax rounded to
 the cent, but it too was grouped per rate over the priced lines a moment earlier
 (`packages/menu/src/pricing.ts`). In each of the three an extras child line's base and its own
-VAT rate reach the record's `CuotaTotal` — for a whole-invoice credit through the invoice's stored
-breakdown, which was built one of the other two ways when the invoice was filed — and `CuotaTotal` is one of the fields `computeHuella` hashes
+VAT rate reach the record's `CuotaTotal` — for a whole-invoice credit through the stored
+breakdowns of the invoice and of any correctives, each built one of the other two ways when it was filed — and `CuotaTotal` is one of the fields `computeHuella` hashes
 (`@waitron/verifactu`'s `computeHuella`).
 
 One figure the fiscal backend does not derive: `ImporteTotal` is `sale.total` copied straight

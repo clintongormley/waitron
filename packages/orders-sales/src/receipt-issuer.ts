@@ -32,6 +32,7 @@ export async function readReceiptIssuer(
           creditsSaleId: sales.creditsSaleId,
           correctsSaleId: sales.correctsSaleId,
           replacesOriginal: sales.replacesOriginal,
+          correctionReason: sales.correctionReason,
           supplyDay: sales.supplyDay,
           counterpartyTaxId: sales.counterpartyTaxId,
           counterpartyIdentifierType: sales.counterpartyIdentifierType,

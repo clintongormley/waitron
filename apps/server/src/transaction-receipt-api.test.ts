@@ -1240,6 +1240,30 @@ async function correctiveOf(
     ...patch,
   });
 }
+it.each(["article_80", "other"] as const)(
+  "prints a full invoice's corrective for reason %s that never printed as its original, recording the delivery",
+  async (correctionReason) => {
+    const recipient = { counterpartyTaxId: "B00000000", counterpartyLegalName: "Stored recipient" };
+    const original = await projectionInvoice(recipient);
+    const corrective = await correctiveOf(original.id, false, {
+      ...recipient,
+      counterpartyCountryCode: "ES",
+      counterpartyAddress: "2 Main Street",
+      total: -1210,
+      correctionReason,
+    });
+    expect((await reprint(corrective.id)).status).toBe(200);
+    const { prints } = await jobs();
+    expect(prints).toEqual([
+      expect.objectContaining({ saleId: corrective.id, kind: "document", receiptCopy: false }),
+    ]);
+    expect(
+      await inTx(venue, (tx) =>
+        tx.select().from(invoiceDeliveries).where(eq(invoiceDeliveries.saleId, corrective.id)),
+      ),
+    ).toMatchObject([{ medium: "receipt", printJobId: prints[0]!.id }]);
+  },
+);
 it("prints a replacement corrective's first till print as its original and later ones as copies", async () => {
   const original = await projectionInvoice();
   const replacement = await correctiveOf(original.id, true);

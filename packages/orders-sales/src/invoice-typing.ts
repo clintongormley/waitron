@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { invoiceSeries, saleReissues, sales, type Transaction } from "@waitron/db";
 import { formatInvoiceNumber } from "@waitron/core";
 import { localCalendarDate } from "@waitron/shared";
@@ -10,6 +10,7 @@ export type TypedSale = Pick<
   | "creditsSaleId"
   | "correctsSaleId"
   | "replacesOriginal"
+  | "correctionReason"
   | "supplyDay"
   | "issuedAt"
   | "issuedOffsetMinutes"
@@ -143,10 +144,25 @@ async function reissueLinks(
     : { replaces: await standingAtReissue(tx, reissue.originalSaleId, reissue.creditSaleId) };
 }
 
+/** {@link readInvoiceTyping}'s `invoiceType` as an SQL expression over `table`, `sales` or an
+ * alias of it. */
+export function invoiceTypeSql(
+  table: Record<"correctsSaleId" | "counterpartyTaxId" | "correctionReason", SQLWrapper> = sales,
+): SQL<NonNullable<InvoiceTyping["invoiceType"]>> {
+  return sql`case
+    when ${table.correctsSaleId} is not null then case
+      when ${table.counterpartyTaxId} is null then 'R5'
+      when ${table.correctionReason} = 'article_80' then 'R1'
+      else 'R4' end
+    when ${table.counterpartyTaxId} is not null then 'F1'
+    else 'F2' end`;
+}
+
 /**
  * An ordinary sale is F1 when it names a customer and F2 otherwise. A corrective naming a customer
- * corrects a full invoice: R4 when it replaces it, R1 otherwise; one naming nobody is R5. Each
- * names the invoice it corrects.
+ * corrects a full invoice: R1 when its reason is article 80, R4 otherwise (a replacement's is
+ * always "other"); one naming nobody is R5. Each names the invoice it corrects, in full only when
+ * it replaces it.
  */
 export async function readInvoiceTyping(tx: Transaction, sale: TypedSale): Promise<InvoiceTyping> {
   const recipient = storedRecipient(sale);
@@ -160,7 +176,7 @@ export async function readInvoiceTyping(tx: Transaction, sale: TypedSale): Promi
     };
   }
   return {
-    invoiceType: full ? (sale.replacesOriginal ? "R4" : "R1") : "R5",
+    invoiceType: full ? (sale.correctionReason === "article_80" ? "R1" : "R4") : "R5",
     corrects: {
       ...(await namedInvoice(tx, sale.correctsSaleId)),
       ...(sale.replacesOriginal ? { inFull: true as const } : {}),

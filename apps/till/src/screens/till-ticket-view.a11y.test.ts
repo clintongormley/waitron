@@ -329,6 +329,7 @@ describe.each(["light", "dark"] as const)("till-ticket-view a11y (%s theme)", (t
             locale,
             invoiceType: "R4",
             invoiceNumber: "R/4",
+            corrects: { invoiceNumber: "F/9", issuedAt: "2026-03-15T12:00:00Z", inFull: true },
             receiptPreview: [
               {
                 kind: "text",

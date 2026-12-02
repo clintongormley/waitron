@@ -81,8 +81,9 @@ declare module "@waitron/shared" {
      * exactly zero, and any positive one, is accepted. Refused before a number is allocated. */
     "sale.correction_exceeds_total": { saleId: string; remaining: string; correction: string };
     /** Thrown by `recordCorrection` for a whole-invoice credit (`wholeInvoice`) whose `correction`,
-     * at the cent, is not minus `invoiceTotal`, or of an invoice that `correctionCount` corrective
-     * invoices already correct. Refused before a number is allocated. */
+     * at the cent, is not minus `invoiceTotal` net of its `correctionCount` corrective invoices;
+     * when there are any, also when that is zero or the lines differ from `standingCredit`'s in
+     * what `standingFor` compares. Refused before a number is allocated. */
     "sale.correction_not_whole": {
       saleId: string;
       invoiceTotal: string;
@@ -105,14 +106,15 @@ declare module "@waitron/shared" {
     };
     /** Thrown by `recordCorrection` when the corrective line `lineNo` names, as the line it
      * reverses or adjusts, `correctsLineId`, which is not a line of the invoice `saleId` being
-     * corrected. Refused before a number is allocated. */
+     * corrected; a whole credit of an invoice already holding corrections refuses such a line with
+     * `sale.correction_not_whole` instead. Refused before a number is allocated. */
     "sale.correction_line_not_on_invoice": {
       saleId: string;
       lineNo: number;
       correctsLineId: string;
     };
-    /** Thrown by `recordCorrection` for a whole-invoice credit (`wholeInvoice`) whose lines do not
-     * reverse the invoice `saleId` line for line. `reason` says which: credit line `lineNo` names
+    /** Thrown by `recordCorrection` for a whole-invoice credit (`wholeInvoice`) of an invoice
+     * nothing corrects yet whose lines do not reverse the invoice `saleId` line for line. `reason` says which: credit line `lineNo` names
      * no invoice line (`names_no_line`), names invoice line `correctsLineId` that an earlier credit
      * line already named (`names_line_twice`), or is not that line exactly reversed — same product,
      * minus its quantity, minus its line total (`not_exact_reversal`); or no credit line names
