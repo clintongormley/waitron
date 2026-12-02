@@ -11,7 +11,7 @@ import type {
   AttendanceCommandResult,
   PersonHours,
 } from "@waitron/dashboard-modules";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/dashboard-modules/hours-ui";
 import { StaffApi, type MyShift } from "../api/staff-api.js";
 import { dashboardQuery } from "../api/live-queries.js";
@@ -33,6 +33,7 @@ export class MyHoursPanel extends LitElement {
   }
   static override styles = [
     baseStyles,
+    pageTitleStyles,
     css`
       :host {
         display: block;
@@ -59,6 +60,7 @@ export class MyHoursPanel extends LitElement {
         justify-content: space-between;
       }
       p,
+      h1,
       h2,
       h3,
       ul {
@@ -549,7 +551,7 @@ export class MyHoursPanel extends LitElement {
     const disabled = this.#blocked || this.editorOpen;
     return html`<div class="content">
       <div class="heading">
-        <h2>${t("hours.mine")}</h2>
+        <h1>${t("hours.mine")}</h1>
         ${
           this.exportOptions?.available
             ? html`<wt-button

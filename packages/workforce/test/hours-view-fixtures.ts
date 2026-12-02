@@ -45,6 +45,16 @@ export function attendanceItem(patch: Partial<CorrectionItem> = {}): CorrectionI
 export function hoursView(patch: Partial<PersonHours> = {}): PersonHours {
   const personId = patch.personId ?? "p1";
   const entry = attendanceEntry(personId);
+  const session = {
+    personId,
+    workDate: "2026-01-05",
+    startedAt: "2026-01-05T09:00:00.000Z",
+    startOffsetMinutes: 60,
+    endedAt: "2026-01-05T17:00:00.000Z",
+    endOffsetMinutes: 60,
+    breakMinutes: 0,
+    workedMinutes: 480,
+  };
   return {
     personId,
     selection: { kind: "week", date: "2026-01-05" },
@@ -57,34 +67,12 @@ export function hoursView(patch: Partial<PersonHours> = {}): PersonHours {
       {
         date: "2026-01-05",
         workedMinutes: 480,
-        sessions: [
-          {
-            personId,
-            workDate: "2026-01-05",
-            startedAt: "2026-01-05T09:00:00.000Z",
-            startOffsetMinutes: 60,
-            endedAt: "2026-01-05T17:00:00.000Z",
-            endOffsetMinutes: 60,
-            breakMinutes: 0,
-            workedMinutes: 480,
-          },
-        ],
+        sessions: [{ ...session }],
       },
       { date: "2026-01-06", sessions: [], workedMinutes: 0 },
     ],
     record: {
-      sessions: [
-        {
-          personId,
-          workDate: "2026-01-05",
-          startedAt: "2026-01-05T09:00:00.000Z",
-          startOffsetMinutes: 60,
-          endedAt: "2026-01-05T17:00:00.000Z",
-          endOffsetMinutes: 60,
-          breakMinutes: 0,
-          workedMinutes: 480,
-        },
-      ],
+      sessions: [{ ...session }],
       entries: [
         {
           entry,
@@ -113,11 +101,6 @@ export function hoursView(patch: Partial<PersonHours> = {}): PersonHours {
 }
 export function hoursWithPending(): PersonHours {
   const view = hoursView();
-  const item = attendanceItem({
-    personId: "p1",
-    direction: "worker_request",
-    status: "waiting-manager",
-  });
-  view.pending = { ...view.pending, prompts: [], items: [item] };
+  view.pending = { ...view.pending, items: [attendanceItem()] };
   return view;
 }

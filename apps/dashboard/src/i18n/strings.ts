@@ -271,7 +271,6 @@ export const en = {
   "attendance_export.invalid_choice": "Choose one of the available options.",
   "attendance_export.unavailable": "Working-time export is unavailable for this venue.",
   "attendance_export.retry_options": "Try loading export options again",
-  "hours.schedule": "Schedule",
   "hours.tab": "Hours",
   "attendance.confirm": "That's right",
   "attendance.accept": "Accept",
@@ -5482,7 +5481,6 @@ export const es: Record<StringKey, string> = {
   "attendance_export.unavailable":
     "La exportación del registro no está disponible para este local.",
   "attendance_export.retry_options": "Volver a cargar las opciones de exportación",
-  "hours.schedule": "Horario",
   "hours.tab": "Horas",
   "clock.on_break": "En descanso",
   "attendance.fix_hours": "Corregir mis horas",

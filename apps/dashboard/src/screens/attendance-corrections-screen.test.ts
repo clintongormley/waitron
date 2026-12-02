@@ -494,9 +494,7 @@ describe("dashboard attendance corrections", () => {
     await details(m.root);
     expect(m.root.querySelector("[data-add-shift]")).toBeNull();
     expect(m.root.textContent).toContain("My Schedule → Hours");
-    expect(m.root.querySelector("a[data-own-hours]")?.getAttribute("href")).toBe(
-      "/my-schedule/view/hours",
-    );
+    expect(m.root.querySelector("a[data-own-hours]")?.getAttribute("href")).toBe("/my-hours");
   });
   it("a refusal survives a later successful passive read", async () => {
     const m = await mount({ live: true });

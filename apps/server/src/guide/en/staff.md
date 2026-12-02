@@ -86,9 +86,8 @@ sign in to the dashboard.
 
 ## Your own account {#own-account}
 
-Open **Account settings** from the account menu to change your own sign-in details, even when
-the sidebar only offers **My schedule** and **Orders**. Your own email, password, PIN, passkeys
-and two-factor settings remain yours to manage.
+Open **Account settings** from the account menu to change your own email, password, PIN,
+passkeys or two-factor settings.
 
 These changes use the same 15-minute confirmation as other protected actions. If you use an
 authenticator, enter its current code for each sign-in change; a recovery code cannot replace it.
@@ -261,10 +260,9 @@ in **More**, open it first. Choose **Week** or
 **Month** to compare your recorded time with the rota. Open a day to see its times and who
 added them.
 
-In the dashboard, open **My schedule** and choose **Hours**. If your side menu has a **Team**
-section, you can get there directly through **Team** → **My hours**. Use the arrows beside the
-period to see earlier or later dates. If **Export working-time record** is available, you can
-start an export with the period you’re viewing.
+In the dashboard, open **My hours** from the side menu. If the menu has a **Team** section,
+you’ll find **My hours** there. Use the arrows beside the period to see earlier or later dates.
+If **Export working-time record** is available, you can start an export with the period you’re viewing.
 
 If a time is wrong or missing, choose **Fix my hours** on that day. Pick the time to change
 or add, enter the right time and why it needs to change, and choose **Ask a manager**. Open

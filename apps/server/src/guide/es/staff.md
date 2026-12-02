@@ -92,9 +92,8 @@ entrar en el panel.
 
 ## Tu propia cuenta {#own-account}
 
-Abre **Configuración de la cuenta** desde el menú de cuenta para cambiar tus propios datos de
-acceso, aunque en la barra lateral solo aparezcan **Mi horario** y **Pedidos**. Puedes seguir
-gestionando tu correo, contraseña, PIN, llaves de acceso y verificación en dos pasos.
+Abre **Configuración de la cuenta** desde el menú de cuenta para cambiar tu correo, contraseña,
+PIN, llaves de acceso o verificación en dos pasos.
 
 Estos cambios usan la misma confirmación de 15 minutos que las otras acciones protegidas. Si usas
 un autenticador, introduce su código actual para cada cambio de acceso; un código de recuperación
@@ -280,10 +279,10 @@ Abre **Mis horas** en el menú de tu nombre o en **Más** si usas un dispositivo
 Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante. Abre un
 día para ver los fichajes y quién los añadió.
 
-En el panel, abre **Mi horario** y elige **Horas**. Si tu menú lateral tiene una sección
-**Equipo**, puedes acceder directamente desde **Equipo** → **Mis horas**. Usa las flechas
-junto al período para ver fechas anteriores o posteriores. Si aparece **Exportar el registro
-de jornada**, puedes iniciar una exportación con el período que estás viendo.
+En el panel, abre **Mis horas** desde el menú lateral. Si el menú tiene una sección **Equipo**,
+allí encontrarás **Mis horas**. Usa las flechas junto al período para ver fechas anteriores o
+posteriores. Si aparece **Exportar el registro de jornada**, puedes iniciar una exportación con
+el período que estás viendo.
 
 Si falta un fichaje o su hora es incorrecta, pulsa **Corregir mis horas** en ese día. Elige
 el fichaje que quieres cambiar o añadir, indica la hora correcta y el motivo, y pulsa

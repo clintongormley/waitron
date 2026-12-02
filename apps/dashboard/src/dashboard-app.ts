@@ -97,6 +97,7 @@ import "./screens/venue-zone-repair.js";
 import "./screens/profile-screen.js";
 import type { ProfileScreen } from "./screens/profile-screen.js";
 import "./screens/my-schedule-screen.js";
+import "./widgets/my-hours-panel.js";
 import "./screens/dashboard-overview-screen.js";
 import "./screens/dashboard-sales-screen.js";
 import "./screens/handover-intervals-screen.js";
@@ -170,6 +171,7 @@ import {
 const CORE_SCREENS = [
   "login",
   "my-schedule",
+  "my-hours",
   "overview",
   "sales",
   "vat-return",
@@ -265,10 +267,8 @@ type NavPage = {
   label: string;
   calendarView?: string;
   icon?: string;
-  myHours?: true;
 };
-const navPageKey = (page: NavPage) =>
-  page.myHours ? "my-hours" : navKey(page.screen, page.calendarView);
+const navPageKey = (page: NavPage) => navKey(page.screen, page.calendarView);
 const navKey = (screen: ScreenId, calendarView?: string): string =>
   calendarView === undefined ? screen : `${screen}-${calendarView}`;
 
@@ -971,7 +971,6 @@ export class DashboardApp extends LitElement {
   #navGroups = new Map<NavGroupId, DashboardScreenPlacement[]>();
   #calendarNav = new Map<string, { group: NavGroupId; order: number; labelKey: string }>();
   @state() private calendarNavView?: string;
-  @state() private myHoursNavCurrent = false;
   #activePanels: {
     panel: DashboardSettingsPanel;
     handle: ReturnType<DashboardSettingsPanel["create"]>;
@@ -2764,10 +2763,6 @@ export class DashboardApp extends LitElement {
     const removeQuery = this.#departingViewQuery(destination);
     const navigate = () => {
       switch (destination) {
-        case "my-schedule":
-          return view === "hours"
-            ? this.#url.write({ dashboard: destination, view }, false, removeQuery)
-            : this.#writeScreenUrl(destination, false, removeQuery);
         case "opening-hours":
           return view !== undefined || this.calendarNavView !== undefined
             ? this.#writeNavigationPath(
@@ -2909,6 +2904,7 @@ export class DashboardApp extends LitElement {
   #permittedScreen(requested: string | null): ScreenId {
     if (this.#confinedToInvoices()) return "invoices";
     if (requested === "my-schedule" || requested === "orders") return requested;
+    if (requested === "my-hours" && this.#enabledModules.includes("workforce")) return requested;
     const item = [...CORE_NAV_ITEMS, ...UNLISTED_SCREENS].find(
       (entry) => entry.screen === requested,
     );
@@ -2956,30 +2952,17 @@ export class DashboardApp extends LitElement {
           requested = undefined;
         }
         const profile = this.renderRoot.querySelector<ProfileScreen>("dashboard-profile-screen");
-        const retainedSchedule =
-          requested === "my-schedule" && this.screen === "my-schedule" && !this.profileOpen
-            ? this.renderRoot.querySelector("dashboard-my-schedule-screen")
-            : null;
-        const hoursPanel = retainedSchedule?.shadowRoot?.querySelector("dashboard-my-hours-panel");
-        const hoursDrafts = Array.from(
-          hoursPanel?.shadowRoot?.querySelectorAll(
-            "dashboard-attendance-proposal-dialog, dashboard-attendance-export-dialog",
-          ) ?? [],
-        );
-        // A tab change retains schedule forms while guarding the Hours dialogs it releases.
         const moduleScopes =
           !this.profileOpen && requested === this.screen
             ? this.#activeScreens.get(this.screen)?.handle.navigationScopes?.(new URL(destination))
             : undefined;
         const scopes =
           moduleScopes ??
-          (retainedSchedule
-            ? hoursDrafts
-            : requested === "profile"
-              ? []
-              : this.profileOpen && requested === this.screen && profile
-                ? [profile]
-                : "all");
+          (requested === "profile"
+            ? []
+            : this.profileOpen && requested === this.screen && profile
+              ? [profile]
+              : "all");
         return this.leave.coordinator.request({
           scopes,
           reason: "navigation",
@@ -3026,8 +3009,6 @@ export class DashboardApp extends LitElement {
     if (this.profileOpen && this.screen !== "login") return;
     this.screen = this.#permittedScreen(this.profileOpen ? null : requested);
     const view = this.#url.read("view");
-    this.myHoursNavCurrent =
-      this.screen === "my-schedule" && requested === this.screen && view === "hours";
     this.calendarNavView =
       this.screen === "opening-hours" &&
       requested === this.screen &&
@@ -3088,6 +3069,9 @@ export class DashboardApp extends LitElement {
           group: NAV_GROUPS.find((group) => group.id === "overview")!,
           pages: [
             { screen: "my-schedule", label: t("nav.my_schedule") },
+            ...(this.#enabledModules.includes("workforce")
+              ? [{ screen: "my-hours", label: t("hours.mine") }]
+              : []),
             { screen: "orders", label: t("nav.orders") },
           ],
         },
@@ -3129,7 +3113,7 @@ export class DashboardApp extends LitElement {
         !this.#confinedToInvoices() &&
         this.#enabledModules.includes("workforce")
       )
-        pages.push({ screen: "my-schedule", label: t("hours.mine"), order: 0, myHours: true });
+        pages.push({ screen: "my-hours", label: t("hours.mine"), order: 0 });
       return { group, pages: pages.sort((a, b) => a.order - b.order) };
     });
   }
@@ -3149,7 +3133,7 @@ export class DashboardApp extends LitElement {
   #searchDestinations(): NavSearchDestination[] {
     const pages = this.#permittedNav().flatMap(({ group, pages }) =>
       pages
-        .filter((page) => page.calendarView === undefined && !page.myHours)
+        .filter((page) => page.calendarView === undefined)
         .map((page) => ({ ...page, heading: group.headerKey ? t(group.headerKey) : "" })),
     );
     const tabs = new Set(this.#settingsPanels().map((panel) => panel.tab));
@@ -3509,13 +3493,12 @@ export class DashboardApp extends LitElement {
   #isCurrentNavPage(page: NavPage): boolean {
     return (
       this.screen === page.screen &&
-      (page.screen !== "opening-hours" || this.calendarNavView === page.calendarView) &&
-      (!page.myHours || this.myHoursNavCurrent)
+      (page.screen !== "opening-hours" || this.calendarNavView === page.calendarView)
     );
   }
 
   #openFromNav(page: NavPage): void {
-    this.#selectScreen(page.screen, undefined, page.myHours ? "hours" : page.calendarView);
+    this.#selectScreen(page.screen, undefined, page.calendarView);
   }
 
   /** Escape is stopped only when it cleared a term, so on an empty box it still closes the drawer. */
@@ -3720,12 +3703,16 @@ export class DashboardApp extends LitElement {
     switch (this.screen) {
       case "my-schedule":
         return html`<dashboard-my-schedule-screen
-          .request=${this.request}
-          .liveData=${this.api.liveData}
-          .modules=${this.#enabledModules}
           .api=${this.api}
           .myPersonId=${this.myPersonId}
         ></dashboard-my-schedule-screen>`;
+      case "my-hours":
+        return html`<dashboard-my-hours-panel
+          active
+          .request=${this.request}
+          .liveData=${this.api.liveData}
+          .personId=${this.myPersonId}
+        ></dashboard-my-hours-panel>`;
       case "sales":
         return html`<dashboard-sales-screen
           .api=${this.api}

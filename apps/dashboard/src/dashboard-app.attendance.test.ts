@@ -113,41 +113,31 @@ it.each([
     expect(requests).toEqual([]);
   },
 );
-it("lets a manager open their own hours straight from the side menu", async () => {
+it("lets a manager open their own hours as a separate page from Team", async () => {
   const { el, requests } = await mount(["workforce"], [], "manager");
   const link = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-my-hours]");
   expect(link?.textContent?.trim()).toBe("My hours");
   const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
   if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
   await userEvent.click(link!);
-  await expect.poll(() => location.pathname).toBe("/my-schedule/view/hours");
+  await expect.poll(() => location.pathname).toBe("/my-hours");
   await expect.poll(() => requests).toContain("/management-api/me/attendance/hours?kind=week");
   expect(link!.getAttribute("aria-current")).toBe("page");
-  const schedule = el.shadowRoot!.querySelector("dashboard-my-schedule-screen")!;
-  const tabs = schedule.shadowRoot!.querySelector("wt-tabs")!.shadowRoot!;
-  await userEvent.click(tabs.querySelector('[data-key="schedule"]')!);
-  await expect.poll(() => location.pathname).toBe("/my-schedule/view/schedule");
-  expect(link!.hasAttribute("aria-current")).toBe(false);
-  await userEvent.click(tabs.querySelector('[data-key="hours"]')!);
-  await expect.poll(() => location.pathname).toBe("/my-schedule/view/hours");
-  expect(link!.getAttribute("aria-current")).toBe("page");
+  const panel = el.shadowRoot!.querySelector("dashboard-my-hours-panel")!;
+  expect(panel.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe("My hours");
+  expect(panel.shadowRoot!.querySelector("wt-tabs")).toBeNull();
+  expect(el.shadowRoot!.querySelector("dashboard-my-schedule-screen")).toBeNull();
 });
 
-it("forwards the authenticated module snapshot and own request as a detached copy to My Schedule", async () => {
-  const modules = ["workforce"];
-  const { el } = await mount(modules, [], "staff");
-  const nav = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-my-schedule]")!;
-  await userEvent.click(nav);
-  const screen = el.shadowRoot!.querySelector("dashboard-my-schedule-screen")!;
-  expect(screen.modules).toEqual(["workforce"]);
-  expect(screen.modules).not.toBe(modules);
-  expect(screen.request).toBe(el.request);
-  expect(screen.myPersonId).toBe("boss");
-  modules.length = 0;
-  expect(screen.modules).toEqual(["workforce"]);
+it("keeps My hours out of the side menu and makes no attendance read without Workforce", async () => {
+  const { el, requests } = await mount([], [], "staff", "/my-hours");
+  expect(location.pathname).toBe("/my-schedule");
+  expect(el.shadowRoot!.querySelector("[data-test=nav-my-hours]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("dashboard-my-hours-panel")).toBeNull();
+  expect(requests).toEqual([]);
 });
 
-it("keeps a dirty schedule draft across the Hours tab and still protects an actual page departure", async () => {
+it("protects a dirty My schedule draft when staff open their own hours", async () => {
   const { el } = await mount(["workforce"], [], "staff");
   const screen = el.shadowRoot!.querySelector("dashboard-my-schedule-screen")!;
   await expect
@@ -162,31 +152,26 @@ it("keeps a dirty schedule draft across the Hours tab and still protects an actu
     }),
   );
   await screen.updateComplete;
-  const tabs = screen.shadowRoot!.querySelector("wt-tabs")!;
-  await userEvent.click(tabs.shadowRoot!.querySelector('[data-key="hours"]')!);
-  await expect.poll(() => location.pathname).toBe("/my-schedule/view/hours");
-  expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).not.toBe(true);
+  expect(screen.shadowRoot!.querySelector("wt-tabs")).toBeNull();
+  await userEvent.click(el.shadowRoot!.querySelector('[data-test="nav-my-hours"]')!);
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
+  expect(location.pathname).toBe("/my-schedule");
   expect(screen.shadowRoot!.querySelector('[data-test="abs-note"]')).toBe(note);
   expect((note as unknown as { value: string }).value).toBe("Family visit");
-  await userEvent.click(el.shadowRoot!.querySelector('[data-test="nav-orders"]')!);
-  await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
 });
 
 it("lets a supervisor open their own Hours without workforce.correct", async () => {
-  const { el, requests } = await mount(["workforce"], [], "supervisor", "/my-schedule/view/hours");
-  await expect
-    .poll(() => el.shadowRoot!.querySelector("dashboard-my-schedule-screen"))
-    .not.toBeNull();
+  const { el, requests } = await mount(["workforce"], [], "supervisor", "/my-hours?keep=yes");
+  await expect.poll(() => el.shadowRoot!.querySelector("dashboard-my-hours-panel")).not.toBeNull();
+  expect(location.search).toBe("?keep=yes");
   await expect.poll(() => requests.some((p) => p.includes("/me/attendance/hours?"))).toBe(true);
   expect(requests.every((p) => !p.endsWith("/attendance/queue"))).toBe(true);
 });
 
-it("Back from Hours protects a dirty own request while retaining the hidden schedule forms", async () => {
+it("Back from My hours protects a dirty own request and returns to My schedule on discard", async () => {
   const { el } = await mount(["workforce"], [], "staff");
-  const screen = el.shadowRoot!.querySelector("dashboard-my-schedule-screen")!;
-  const tabs = screen.shadowRoot!.querySelector("wt-tabs")!;
-  await userEvent.click(tabs.shadowRoot!.querySelector('[data-key="hours"]')!);
-  const panel = screen.shadowRoot!.querySelector("dashboard-my-hours-panel")!;
+  await userEvent.click(el.shadowRoot!.querySelector('[data-test="nav-my-hours"]')!);
+  const panel = el.shadowRoot!.querySelector("dashboard-my-hours-panel")!;
   await expect
     .poll(() => panel.shadowRoot!.querySelector("workforce-hours-view")?.view)
     .toBeTruthy();
@@ -211,7 +196,7 @@ it("Back from Hours protects a dirty own request while retaining the hidden sche
     }),
   );
   await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(false);
-  expect(location.pathname).toBe("/my-schedule/view/hours");
+  expect(location.pathname).toBe("/my-hours");
   expect(reason.value).toBe("Worked later");
   expect(editor.open).toBe(true);
   history.back();
@@ -224,9 +209,11 @@ it("Back from Hours protects a dirty own request while retaining the hidden sche
     }),
   );
   await expect.poll(() => location.pathname).toBe("/my-schedule");
-  await panel.updateComplete;
-  expect(panel.shadowRoot!.querySelector("workforce-hours-view")).toBeNull();
-  expect(screen.shadowRoot!.querySelector('[data-test="abs-note"]')).not.toBeNull();
+  expect(panel.isConnected).toBe(false);
+  const schedule = el.shadowRoot!.querySelector("dashboard-my-schedule-screen")!;
+  await expect
+    .poll(() => schedule.shadowRoot!.querySelector('[data-test="abs-note"]'))
+    .not.toBeNull();
 });
 
 it("opens contributed manager Hours directly while preserving the To approve route", async () => {
@@ -285,23 +272,13 @@ it.each(["own", "manager"] as const)(
       mode === "own" ? "staff" : "manager",
       mode === "own" ? "/my-schedule" : "/",
     );
-    if (mode === "own") {
-      const schedule = el.shadowRoot!.querySelector("dashboard-my-schedule-screen")!;
-      await userEvent.click(
-        schedule
-          .shadowRoot!.querySelector("wt-tabs")!
-          .shadowRoot!.querySelector('[data-key="hours"]')!,
-      );
-    } else {
-      const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
-      if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
-      await userEvent.click(el.shadowRoot!.querySelector("[data-test=nav-hours]")!);
-    }
+    const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
+    if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
+    const pageName = mode === "own" ? "my-hours" : "hours";
+    await userEvent.click(el.shadowRoot!.querySelector(`[data-test="nav-${pageName}"]`)!);
     const parent = () =>
       mode === "own"
-        ? el
-            .shadowRoot!.querySelector("dashboard-my-schedule-screen")
-            ?.shadowRoot?.querySelector("dashboard-my-hours-panel")
+        ? el.shadowRoot!.querySelector("dashboard-my-hours-panel")
         : el.shadowRoot!.querySelector("dashboard-attendance-corrections-screen");
     await expect.poll(() => parent()?.shadowRoot?.querySelector("[data-export]")).toBeTruthy();
     await userEvent.click(parent()!.shadowRoot!.querySelector("[data-export]")!);
@@ -332,7 +309,7 @@ it.each(["own", "manager"] as const)(
     await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
     choice("keep");
     await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBeFalsy();
-    expect(location.pathname).toBe(mode === "own" ? "/my-schedule/view/hours" : "/hours");
+    expect(location.pathname).toBe(mode === "own" ? "/my-hours" : "/hours");
     expect(field.value).toBe("2020-01-01");
     el.remove();
     await dialog.updateComplete;
