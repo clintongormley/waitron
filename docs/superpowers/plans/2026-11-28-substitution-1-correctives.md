@@ -623,7 +623,7 @@ rectificationAmount?: string; replacement?: true }`. A restatement: names `resta
 
 _2026-12-02, superseding the line rules below:_ on an invoice every invoiced line stays at its quantity with a discount of what the version chain gave back on it (up to its whole price); a dish only comes off while the bill is still open, which is the existing cancel (watcher 2026-12-02 20:27, the owner's rule "if the dish has been served then it should stay on the bill and receive a discount (up to 100%)").
 
-_2026-12-02: as built, `rows` is `{ line, discount, setMenuPartTaken }[]`, one per invoiced line (`apps/server/src/restated-invoice.ts`)._
+_2026-12-02: as built, `rows` holds one entry per invoiced line with what the versions took off it (`apps/server/src/restated-invoice.ts`)._
 
 **Interfaces — produces:** `readRestatedInvoice(tx, sale): Promise<RestatedInvoice | null>`, null unless
 `sale.restatesSaleId` is set; `RestatedInvoice = { rows: SaleLineRow[]; reductions: { rate: Decimal;

@@ -177,8 +177,8 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
   if (corrects) {
     text(corrects.inFull ? label.replacesInvoiceInFull : label.correctsInvoice);
     dated(corrects);
-    // Invoicing regulation art. 15.5: a correction in full states the rectification's amount; zero is
-    // a replacement's, and a restatement's own amount prints from A1642 Task 9.
+    // Invoicing regulation art. 15.5: a correction in full states the rectification's amount. Zero is
+    // a replacement's; a restatement's is not zero and is not printed here yet.
     if (corrects.inFull) row(label.rectificationAmount, formatMoney("0.00", locale));
   }
   if (facts.replaces) {
