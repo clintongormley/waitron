@@ -294,7 +294,7 @@ describe("HEAVY_FILES", () => {
         "src/components/wt-data-table.ts": 14,
         "src/components/wt-dialog.ts": 6,
         "src/components/wt-floor-plan-canvas.ts": 2,
-        "src/components/wt-icon.ts": 2,
+        "src/components/wt-icon.ts": 3,
       },
       "ui-core": {},
       shared: { "src/set-menu-grouping.ts": 3 },
@@ -397,7 +397,7 @@ describe("shardFiles", () => {
         .sort()
         .flatMap((path) => splitRanges(path, 120, HEAVY_FILES.ui[path])),
     ];
-    expect(ranges).toHaveLength(29);
+    expect(ranges).toHaveLength(30);
     const total = ranges.length + 3;
     const shards = Array.from({ length: total }, (_, i) => shardFilesOf("ui", i + 1, total, dir));
     expect(shards).toEqual([
@@ -454,13 +454,13 @@ describe("shardFiles", () => {
       join(dir, "packages/ui/src/components/wt-combobox.ts"),
       "line\n".repeat(109) + "  private triggerLabelledBy(\n" + "line\n".repeat(9),
     );
+    expect(() => shardFilesOf("ui", 1, 30, dir)).toThrow(
+      /30 shards cannot hold the 30 heavy ranges plus the other files/,
+    );
     expect(() => shardFilesOf("ui", 1, 29, dir)).toThrow(
-      /29 shards cannot hold the 29 heavy ranges plus the other files/,
+      /29 shards cannot hold the 30 heavy ranges/,
     );
-    expect(() => shardFilesOf("ui", 1, 28, dir)).toThrow(
-      /28 shards cannot hold the 29 heavy ranges/,
-    );
-    expect(shardFilesOf("ui", 30, 30, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 31, 31, dir)).toEqual(["src/a.ts"]);
   });
 });
 

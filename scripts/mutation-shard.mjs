@@ -42,7 +42,7 @@ export const HEAVY_FILES = {
     "src/components/wt-data-table.ts": 14,
     "src/components/wt-dialog.ts": 6,
     "src/components/wt-floor-plan-canvas.ts": 2,
-    "src/components/wt-icon.ts": 2,
+    "src/components/wt-icon.ts": 3,
   },
   "ui-core": {},
   shared: { "src/set-menu-grouping.ts": 3 },
@@ -116,7 +116,7 @@ export function shardFiles(pkg, shard, total, root = REPO_ROOT) {
     .sort()
     .flatMap((path) => {
       const lines = readFileSync(join(packageDir, path), "utf8").split("\n");
-      // Cut between methods so neither shard loses a mutation that spans the new boundary.
+      // Cut before triggerLabelledBy, between methods, so no mutant spans the boundary.
       const finalRangeStart =
         pkg === "ui" && path === "src/components/wt-combobox.ts"
           ? lines.findIndex((line) => line.startsWith("  private triggerLabelledBy(")) + 1

@@ -1605,10 +1605,13 @@ heaviest of the new ranges at 5,478–6,154 summed seconds across the three runs
 combined score of at least 90%.
 
 **ui, 2 December 2026 (A1790).** Both attempts of [run 46830815643](https://github.com/clintongormley/waitron/actions/runs/46830815643)
-reached the 50-minute limit on the last combobox range. The workflow adds one job and splits that
-range before `triggerLabelledBy`, keeping the previous three ranges. Stryker 10.1.1 emitted 211 and
-140 mutations for the new ranges. Their combined locations, mutators and replacements matched all
-351 from the old range. The other 38 jobs kept their target lists.
+reached the 50-minute limit on the last combobox range. The workflow splits that range before
+`triggerLabelledBy`, keeping the previous three ranges. The two icon jobs took 45.7 and 47.9 minutes
+on the first attempt, so the workflow gives the icon file three ranges. Stryker 10.1.1 emitted 211
+and 140 mutations in the new combobox jobs, and 23, 27 and 24 in the new icon jobs. Comparing their
+locations, mutators and replacements accounted for all 351 combobox and 74 icon mutations from the
+old jobs. The matrix grows from 39 to 41 jobs. The other 36 jobs keep their targets and those after
+a split are renumbered.
 
 **Why (A1309).** The nightly run 41392057587 (2026-11-02) failed: `mutation-db (10)` was cancelled
 by its 25-minute job limit at 390 of 391 mutants. Two things lay behind it.
