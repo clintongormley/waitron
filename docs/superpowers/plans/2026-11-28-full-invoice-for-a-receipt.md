@@ -1539,6 +1539,189 @@ off by FF/14"; the advance's own give-back is unchanged.
 
 - [ ] Steps: failing tests, implement, rerun, commit.
 
+### PR 8 as expanded (2026-12-02, lane A; supersedes Task 8.1's file list where they differ)
+
+Status: written for the watcher's approval. Base `main` `58611039d3`; every line number below is
+that commit's and was read, not run. The reader trace read every product file that
+`rg -n "deductsSaleId|deducts_sale_id|advanceRole|advance_role|advancesTakenOff" packages apps -g '!*.test.ts'`
+lists, and `cancel-credit.ts` and `standing-credit.ts`, which share the standing read; no test was
+run for it. FISCAL: the owner lands it; full review wave with two Codex angles. A fresh-context read
+(Claude, read only) found no Critical finding; its three Important and two Minor findings are
+applied below (a wrong example of a receipt still refused, a control test that could not fail, two
+stored shapes with no test, a 0.00 group, and the printed base).
+
+**What staff can do when it lands:** a table paid €30.00 on account on 19/11/2026 and took its own
+receipt, FS/12. Its bill (€120.00 of dishes) was printed the same day as FS/20, listing the dishes,
+taking off «Pago a cuenta n.º FS/12, 19/11/2026» −€30.00 and coming to €90.00 (10 %: €81.82 base,
+€8.18 VAT). On 25/11/2026 the company that paid the bill asks for FS/20 in its name. Staff open
+FS/20 in Find a bill and choose Make it a full invoice, as for any receipt (PR 6). Waitron issues the
+credit (−€90.00: the dishes −€120.00 and the payment-on-account line +€30.00) and FF/14 (€90.00:
+the dishes at €120.00 and «Pago a cuenta n.º FS/12, 19/11/2026» −€30.00), both dated 19/11/2026 as
+the day of the sale. The payment on account stays FS/12's; wherever staff see which document took it
+off, they see FF/14. Money given back on the bill afterwards goes on FF/14 as an R1, as on any full
+invoice. **Still refused:** an unpaid receipt (PR 9).
+
+**How the receipt is stored today** (read): `deductAdvances` (`apps/server/src/advance-deduction.ts:79-153`)
+stores the dishes as they were sold and one line per advance and rate with `advance_role =
+'deduction'`, `deducts_sale_id` the advance's receipt, a negative gross (−€30.00) and a negative
+base (−€27.27, or the difference that makes the rate's line bases sum to the filed base where AEAT's
+sign rule would refuse taking off the advance's own figures). The filed figures are what is left
+(€90.00). So the stored lines already sum to the filed figures at each rate.
+
+**What PR 7's swap would do with it today, and why that is wrong** (read): `admitReissue` refuses it
+(`takes_off_advance`, `packages/core/src/record-reissue.ts:277-281`). Without that refusal,
+`receiptStandingAndLines` (`packages/core/src/receipt-standing.ts:79-170`) reads the receipt as
+refunds read it (`readCorrectionHistorySources`, `correction-history.ts:305`): the deduction line is
+left out of the lines (`:352`), and what it takes off is counted as already taken from the last
+dishes (`mealView`, `:402-449`; `deductionsTaken`). FF/14 would then list the last dishes €30.00
+cheaper and no payment-on-account line: right total, wrong paper, and no document but FS/20 would
+name FS/12.
+
+**Decisions** (mine; the owner or the watcher may overrule):
+- **P8-1. The swap repeats the deduction lines as filed.** The swap's standing read leaves out what
+  the deduction lines take off when working out what is left of each dish, so each dish stands at
+  its own amount less only what refunds and corrections took; it then adds each deduction line as
+  stored (line number, base, gross, `advance_role`, `deducts_sale_id`, descriptions). At each rate
+  the dishes share what is left of the meal's base once refunds are counted, so with the deduction
+  lines added the bases still sum to the filed split. The credit negates every line through
+  `negatedLine` (`record-reissue.ts:184-195`), the deduction line included; it keeps its
+  `advance_role` and `deducts_sale_id`, since `sale_lines_advance_ck` (`schema/sales.ts:360-363`)
+  ties the one to the other, so its paper names FS/12 too (`readFiledLines`,
+  `apps/server/src/receipt-adjustments.ts:110-167`, which already prints any sale's deduction line by
+  its advance's number, or the advance's own full invoice since PR 7b). Two shapes follow from
+  repeating the lines as filed, and both documents carry them as FS/20 was filed: a rate that only a
+  deduction line holds (an advance keeps the rate of the day it was paid, the meal takes the rates
+  of the day it ends, `mealView` drops such a rate when it nets to nothing, `correction-history.ts:427-429`)
+  gives FF/14 the negative group FS/20 filed and the credit the positive one; and a rate whose
+  dishes refunds took down to what the advance took off stays as a 0.00 group, as a free item's
+  does (`receipt-standing.ts:164-168`).
+- **P8-2. Only the swap reads this way.** `receiptStandingAndLines` is also behind `standingCredit`
+  (`standing-credit.ts:32`), which Reopen bill's whole credit (`cancel-credit.ts:117`) and a
+  whole-invoice correction (`record-correction.ts:632`) use. Their reading is left exactly as it is:
+  the new reading is an option only `receiptStandingOf` (`receipt-standing.ts:70`) passes. Its
+  callers are the swap (`record-reissue.ts:307`) and `readReceiptStanding` (`:62-67`), exported but
+  called by no product code; both comments change to say the deduction lines are kept.
+- **P8-3. Which document took the advance off.** `advancesTakenOff`
+  (`apps/server/src/advance-taken-off.ts:42-80`) answers the earliest sale with a line deducting the
+  advance that is not a corrective; it would answer FS/20, which is issued before its credit and
+  FF/14. Its answer stays FS/20's sale id, because every money check that follows it reads money on
+  that sale: `moneyLeftOn` (`:119-150`) reads the final invoice's payments, which stay on FS/20
+  (N2: FF/14 moved no money), and `refundableAdvanceNumbersTakenOffBy` (`:87-107`) compares it with
+  the sale Correct invoice works on, FS/20 (`invoice-corrections.ts:162`, `:185`). Answering FF/14's
+  id there would read no money on FF/14 and let a plain refund of FS/12's payment through while
+  FS/20 still holds the bill's money: FS/12's €30.00 would be given back twice. What changes is the
+  number it answers: FF/14's when the sale was made a full invoice (`sale_reissues.original_sale_id`),
+  with FF/14's sale id beside it (a new optional `reissuedAs`). That number reaches the "taken off
+  by" note on an opened advance (`transaction-receipt-api.ts:297-301`), the Pay window's "taken off
+  on" (`bill-balance.ts:253-267`), the `advance.taken_off_final_invoice` refusal's wording and the
+  accountant workbook's cells (`accountant-export.ts:266`, `:747`). The credit and FF/14 are also
+  left out of the candidates explicitly (`credits_sale_id` set; named as a `sale_reissues.invoice_sale_id`),
+  rather than relying on their issue time.
+- **P8-4. The workbook** (`linkPaymentsOnAccount`, `accountant-export.ts:254-282`): FS/20's row
+  keeps "takes off FS/12" (it keeps the money, N2), FF/14's row carries the same cell (it repeats
+  the deduction line), and FS/12's row says "taken off by FF/14". The credit's row carries no
+  payment-on-account cell. `partPaymentsAmong` (`:205-246`) already finds FS/12 from any of the
+  three documents' deduction lines.
+- **P8-5. Left as they are** (read, unaffected because they key on the bill's own sale, or meet the
+  credit and FF/14 only where reports already leave them out): Find a bill's "taken off" sum reads
+  the bill's own sale (`find-bill-bills.ts:69-70`; FF/14 has no working order); the daily reports
+  leave both documents out (`issuedSalesClause`), so `top-sellers.ts:72`, `:81` and
+  `category-sales.ts:259-341` count FS/20's deduction once; the VAT return counts both, net zero
+  (N4); `cancelled-lines.ts:229` and `wrong-vat-rates.ts:245`, `:413` skip deduction lines; a
+  correction of FF/14 never takes from its deduction line (`correction-history.ts:352`, as for
+  FS/20 today, `correction-history.test.ts:1084`); `refuseTakenOffAdvance` and
+  `refusePlainRefundOfAdvance` (`advance-taken-off.ts:176-199`) keep reading FS/20's money through
+  P8-3; an R4 "S" replacing FF/14 or an R5 "S" replacing its credit copies the deduction line and is
+  a corrective, so it is never named (`:61`). Reopen bill stays refused after the swap (N9).
+- **P8-6. Refusals.** `takes_off_advance` goes from `ReissueRefusal` (`record-reissue.ts:40`) and the
+  till's wording (`apps/till/src/i18n/codes.ts:1250-1253`); `NOT_YET` stays for `unpaid`. A receipt
+  whose history refunds cannot read (`sale.correction_history_unusable`) is refused the same way by
+  the swap; nothing new is written for it.
+- **P8-7. Guide:** no change. `table-service.md` (English :203-207) covers any receipt, and the till
+  line it would have needed goes.
+- **P8-8. Adviser.** Question 15 (English and Spanish, `docs/compliance/2026-11-19-adviser-meeting.md`):
+  the sentence "Tickets that took an advance off, or that are still unpaid, are refused at first and
+  will follow the same route later" says a ticket that took an advance off now follows it, and one
+  sub-point gives the example above (S/ numbers, in the sheet's style). Question 12's "May a full
+  invoice take off an advance invoiced as a ticket" already asks the cross case FF/14 makes. The
+  sub-point says FF/14, as a full invoice, prints the payment-on-account line's base and VAT
+  (`receipt-adjustments.ts:182-191`), which can be a cent from FS/12's own where AEAT's sign rule
+  made the bill work the rest out on its own (question 12's rounding point). If the adviser says no,
+  PR 8's admission goes back to refusing.
+
+**Task 8.1 (one implementer): the swap reads and repeats the deduction lines (P8-1, P8-2, P8-6).**
+- `packages/core/src/correction-history.ts`: `readCorrectionHistorySources` (`:305`) also answers
+  the pieces its deduction lines took (`taken`, from `mealView`), so a caller can leave them out;
+  every current caller ignores the new field.
+- `packages/core/src/receipt-standing.ts`: `receiptStandingAndLines` takes an option to keep
+  deduction lines; with it, `remainingLines` and `basesLeft` read the history with those pieces left
+  out of `consumed`, and each deduction line is added from its stored row (`storedLineFacts`), the
+  lines in line-number order; without it, nothing changes. `receiptStandingOf` passes it. The
+  `ReceiptStanding.lines` comment says the deduction lines are kept as filed.
+- `packages/core/src/record-reissue.ts`: drop the `takes_off_advance` check (`:277-281`) and reason.
+- `apps/till/src/i18n/codes.ts:1250-1253`: drop the wording.
+- Tests, failing first, in `packages/core/src/record-reissue.test.ts`, each receipt stored as
+  `deductAdvances` stores it (dishes, a deduction line naming the advance, filed net):
+  - the €120.00 receipt that took a €30.00 advance off, made a full invoice: the credit is −€90.00
+    (−€81.82, −€8.18), its lines every receipt line negated with the deduction line at +€30.00,
+    `advance_role` `deduction`, `deducts_sale_id` the advance; FF/14 is €90.00 with the dishes at
+    their full amounts and the deduction line at −€30.00 at the receipt's line number, naming the
+    advance; on each document the line bases sum to its filed base;
+  - the same receipt with €20.00 given back on one dish before the swap: FF/14 is €70.00, the dishes
+    €100.00 with that dish charged what is left, the deduction line −€30.00 as filed, the line bases
+    summing to the filed €63.64;
+  - a receipt that took two advances off: both deduction lines copied, each naming its own advance;
+  - a receipt whose deduction line's base `deductAdvances` adjusted because AEAT's sign rule refused
+    taking off the advance's own figures (the sheet's €30.05 meal and €30.00 advance): FF/14 repeats
+    that adjusted base, and its line bases sum to the filed €0.04;
+  - a receipt that took off an advance at a rate none of its dishes has: FF/14 files the negative
+    group at that rate that the receipt filed, the credit the positive one;
+  - P8-2's control: `standingCredit` of a receipt with a deduction line and an earlier refund still
+    answers no deduction line, as today (the existing `standing-credit`, `cancel-credit` and
+    `receipt-standing` suites hold no such receipt, so they could not catch a leak).
+- **Tests that pin today's refusal and change by this decision** (named in the PR's "Changed test
+  checks"): `record-reissue.test.ts:951-957` (becomes the first case above);
+  `apps/server/src/full-invoice-reissue-api.test.ts:398-407` (the `takes_off_advance` row goes);
+  `apps/till/src/i18n/codes.test.ts:1945-1949`, `:2001`.
+- Run those files, the `standing-credit`, `cancel-credit` and `receipt-standing` suites unchanged,
+  golden huella and `inmutabilidad` unedited.
+
+**Task 8.2 (one implementer, after 8.1): which document took the advance off, and the workbook
+(P8-3, P8-4).**
+- `apps/server/src/advance-taken-off.ts`: `TakenOffBy` gains `reissuedAs?: string`; `advancesTakenOff`
+  leaves out the credit and FF/14 and answers FF/14's number (and id in `reissuedAs`) for a final
+  invoice made a full invoice, in its one query (`left join` of `sale_reissues` on the sale and of
+  the full invoice and its series).
+- `apps/server/src/accountant-export.ts`: `linkPaymentsOnAccount` also sets `takesOff` for
+  `final.reissuedAs`.
+- Tests, failing first, in `apps/server/src/advance-full-invoice.test.ts` (a new `describe`,
+  reusing its helpers), with FS/12 on 19/11/2026, FS/20 printed the same day and swapped on
+  25/11/2026:
+  - FF/14's receipt view and A4 copy print the dishes, «Pago a cuenta n.º FS/12, 19/11/2026»
+    −30,00 and total 90,00; the credit's print that line at +30,00 and total −90,00;
+  - with FS/12 made a full invoice (FF/13) before the bill took it off, FF/14 prints «Pago a cuenta
+    n.º FF/13» with FF/13's issue date (two documents swapped on one bill, tested together);
+  - opening FS/12 shows "taken off by FF/14"; the bill's Pay window lists FS/12 "taken off on FF/14";
+    control: without the swap, both name FS/20;
+  - after the swap, Refund on FS/12's payment is refused `advance.taken_off_final_invoice`, naming
+    FF/14 with €90.00 left to give back from the bill. The PR records once (not committed) that
+    answering FF/14's sale id in `advancesTakenOff` makes this refund go through;
+  - €10.00 given back from FF/14 files an R1 of FF/14 whose lines are dishes only, and the Pay
+    window still lists FS/12 at €30.00;
+  - the workbook: FS/20's and FF/14's rows "take off FS/12", FS/12's row is "taken off by FF/14",
+    the credit's row has no payment-on-account cell.
+- Docs: P8-8's adviser text; the plan's §1 "Still unavailable" sentence and row A-D7 (a receipt that
+  took an advance off is built by PR 8). No backlog entry names PR 8 (`rg -n -i "took an advance
+  off|takes off a payment" docs/backlog.md docs/backlog/` found none); A447 is unchanged.
+- Run each changed suite, `scripts/corrective-sums.test.ts`, golden huella, `inmutabilidad`.
+
+**Size, re-estimated:** about +60 product lines (core ~35, server ~25, till −4), +450 test lines,
++20 doc lines. No schema change, no migration. Two tasks, one pull request.
+
+**Alternatives.** Keep the reading refunds use (FF/14 lists the last dishes €30.00 cheaper, no
+payment-on-account line): no new reading, but FF/14 hides that an advance was paid, and nothing
+but FS/20 names FS/12. Or keep refusing (A-D7 as built): the company is told to keep the receipt.
+
 ## PR 9 (FISCAL; about +150 product lines, +300 test lines, to be re-estimated): an unpaid (deferred) receipt
 
 **Expand before dispatch** (as PR 7).
