@@ -853,6 +853,21 @@ describe("A768 the till follows the venue's setup revision", () => {
     expect(courseIds(venue(el).courses)).toEqual(["drinks", "mains", "desserts"]);
   });
 
+  it("keeps polling tables while a phone on Counter retries a setup read", async () => {
+    const { el } = await counterBasket({
+      smallScreen: true,
+      getTill: vi.fn().mockResolvedValue(noCourses),
+    });
+    api.getTablesState.mockClear();
+    api.menuState.mockResolvedValue(state("v1", "lf-1", "s2"));
+    api.getTill.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValue(moved);
+    await poll(el);
+    expect(venue(el).courses).toEqual([]);
+    expect(api.getTablesState).toHaveBeenCalledExactlyOnceWith({ signal: expect.any(AbortSignal) });
+    await poll(el);
+    expect(courseIds(venue(el).courses)).toEqual(["drinks", "mains", "desserts"]);
+  });
+
   it("a settings read that answers after a server switch applies nothing", async () => {
     const { el, switchServer } = await mountWithRouter();
     await openTable(el);
