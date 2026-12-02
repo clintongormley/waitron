@@ -492,15 +492,24 @@ export class WtRowActions extends LitElement {
     const focused = this.menuRows().find((row) => row.matches(":focus-within"));
     if (focused !== this.#openedOn) focused?.scrollIntoView({ block: "nearest" });
   };
-  readonly #onScroll = (): void => {
+  readonly #onScroll = (event: Event): void => {
     if (!this.bottomSheet) {
       const { bottom, top, right, left } = this.trigger.getBoundingClientRect();
-      if (
-        bottom <= 0 ||
-        top >= innerHeight ||
-        right <= 0 ||
-        left >= document.documentElement.clientWidth
-      ) {
+      let clipTop = 0;
+      let clipLeft = 0;
+      let clipBottom = document.documentElement.clientHeight;
+      let clipRight = document.documentElement.clientWidth;
+      const scroller = event.currentTarget;
+      if (scroller instanceof Element) {
+        const box = scroller.getBoundingClientRect();
+        const topEdge = box.top + scroller.clientTop;
+        const leftEdge = box.left + scroller.clientLeft;
+        clipTop = Math.max(clipTop, topEdge);
+        clipLeft = Math.max(clipLeft, leftEdge);
+        clipBottom = Math.min(clipBottom, topEdge + scroller.clientHeight);
+        clipRight = Math.min(clipRight, leftEdge + scroller.clientWidth);
+      }
+      if (bottom <= clipTop || top >= clipBottom || right <= clipLeft || left >= clipRight) {
         this.hide();
         return;
       }
@@ -551,7 +560,8 @@ export class WtRowActions extends LitElement {
       if (panel) this.#placeMenuPanel();
       return;
     }
-    const { trigger, gap, border, height, room, contentTop, viewportWidth } = this.#measure();
+    const { trigger, gap, border, height, room, contentTop, viewportWidth, viewportHeight } =
+      this.#measure();
     let cap = room;
     const opensBelow = this.opensBelow || this.staysBelow;
     let below = opensBelow;
@@ -573,12 +583,12 @@ export class WtRowActions extends LitElement {
       }
     }
     const mode = below ? "below" : "above";
-    const placement = popupPlacement(trigger, height, innerHeight, mode, { gap });
+    const placement = popupPlacement(trigger, height, viewportHeight, mode, { gap });
     const scrollTop = this.popup.scrollTop;
     this.popup.style.maxHeight = `${below ? cap : placement.maxHeight}px`;
     const popup = this.popup.getBoundingClientRect();
     const alignRight = (this.align === "end") !== (getComputedStyle(this).direction === "rtl");
-    const { left, top, bottom } = popupPlacement(trigger, popup.height, innerHeight, mode, {
+    const { left, top, bottom } = popupPlacement(trigger, popup.height, viewportHeight, mode, {
       gap,
       inline: {
         anchor: trigger,
@@ -634,7 +644,7 @@ export class WtRowActions extends LitElement {
 
   #measure() {
     const trigger = this.trigger.getBoundingClientRect();
-    const viewportWidth = document.documentElement.clientWidth;
+    const { clientWidth: viewportWidth, clientHeight: viewportHeight } = document.documentElement;
     this.popup.style.setProperty("--popup-viewport-width", `${viewportWidth}px`);
     // Set before measuring, as text that wraps at this width is taller.
     if (this.fitTrigger) this.popup.style.width = `${trigger.width}px`;
@@ -649,10 +659,10 @@ export class WtRowActions extends LitElement {
       parseFloat(style.paddingTop) +
       parseFloat(style.paddingBottom) +
       border;
-    const room = popupPlacement(trigger, height, innerHeight, "below", { gap }).maxHeight;
+    const room = popupPlacement(trigger, height, viewportHeight, "below", { gap }).maxHeight;
     const contentTop =
       this.popup.getBoundingClientRect().top + this.popup.clientTop - this.popup.scrollTop;
-    return { trigger, gap, border, height, room, contentTop, viewportWidth };
+    return { trigger, gap, border, height, room, contentTop, viewportWidth, viewportHeight };
   }
 
   /** The menu's drawn actions, slotted directly or inside a slotted group. */

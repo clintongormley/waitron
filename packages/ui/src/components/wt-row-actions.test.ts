@@ -87,6 +87,14 @@ it("follows a trigger slotted into a scrolling pop-up", async () => {
   parentPopup.scrollTop = 32;
   expect(trigger.getBoundingClientRect().bottom).toBeCloseTo(bottom - 32, 0);
   await expect.poll(() => childPopup.getBoundingClientRect().top).toBeCloseTo(bottom - 28, 0);
+
+  parentPopup.scrollTop = 122;
+  const clipped = trigger.getBoundingClientRect();
+  expect(clipped.bottom).toBeGreaterThan(0);
+  expect(clipped.bottom).toBeLessThan(parentPopup.getBoundingClientRect().top);
+  await expect.poll(() => childPopup.matches(":popover-open")).toBe(false);
+  expect(parentPopup.matches(":popover-open")).toBe(true);
+  expect(parentPopup.scrollTop).toBe(122);
 });
 
 it("keeps focus on a slotted opener when Escape closes its menu", async () => {
