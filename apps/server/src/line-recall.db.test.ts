@@ -804,7 +804,7 @@ describe("recallLine", () => {
     });
   });
 
-  it("writes nothing when the draft save refuses after the removal (one transaction)", async () => {
+  it("writes nothing when New order refuses the dish's course", async () => {
     const bill = await order([{ name: "Burger" }]);
     const dish = bill.dishes[0]!;
     const gone = (await inTx(venue, (tx) => createCourse(tx, { name: `Gone ${randomUUID()}` }))).id;
@@ -817,5 +817,46 @@ describe("recallLine", () => {
     });
     await expectRefused(bill, await askFor(bill, bill.dishes), "course.not_found");
     expect(await dishesOf(bill.billId)).toHaveLength(1);
+  });
+
+  it("writes nothing when a refusal comes after New order is saved, the dish removed and its slip written (one transaction)", async () => {
+    await inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: true }));
+    try {
+      const bill = await order([{ name: "Burger" }], "hold");
+      const groupId = bill.dishes[0]!.groupId!;
+      const [group] = await inTx(venue, (tx) =>
+        tx.select().from(orderGroups).where(eq(orderGroups.id, groupId)),
+      );
+      if (group!.holdPrintedAt === null)
+        await inTx(venue, (tx) => printHoldTickets(tx, venue.cfg, [groupId]));
+      const groupsOf = () =>
+        inTx(venue, (tx) =>
+          tx.select().from(orderGroups).where(eq(orderGroups.partyId, bill.partyId)),
+        );
+      const before = { ...(await snapshot(bill.billId, bill.partyId)), groups: await groupsOf() };
+      // Raises only once all three have been written, so the recall cannot succeed unless the
+      // refusal came too early.
+      venue.db.run(
+        sql.raw(`create trigger test_recall_late_refusal before insert on order_events
+          when new.kind = 'group.removed' and new.group_id = '${groupId}'
+            and exists (select 1 from order_draft_lines l join order_drafts d on d.id = l.draft_id
+              where d.party_id = '${bill.partyId}')
+            and not exists (select 1 from working_order_lines where group_id = '${groupId}')
+            and (select count(*) from print_jobs) > ${before.jobs.length}
+          begin select raise(abort, 'test refusal after the recall wrote'); end`),
+      );
+      try {
+        await expect(recall(bill, await askFor(bill, bill.dishes))).rejects.toThrow(
+          "test refusal after the recall wrote",
+        );
+      } finally {
+        venue.db.run(sql.raw("drop trigger test_recall_late_refusal"));
+      }
+      expect({ ...(await snapshot(bill.billId, bill.partyId)), groups: await groupsOf() }).toEqual(
+        before,
+      );
+    } finally {
+      await inTx(venue, (tx) => setStationPrinting(tx, { printHeldWork: false }));
+    }
   });
 });
