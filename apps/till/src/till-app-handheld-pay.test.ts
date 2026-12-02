@@ -7910,7 +7910,8 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     back.click();
     await flush(el);
     expect(app.drill).toBeUndefined();
-    expect(app.activeTabKey).toBe(toCounter ? "counter" : "floor");
+    // Back goes through the browser's history, which moves the tab only when its return arrives.
+    await expect.poll(() => app.activeTabKey).toBe(toCounter ? "counter" : "floor");
   });
 
   const screens = ["show-station", "show-expo", "show-schedule"] as CapabilityFlag[];
