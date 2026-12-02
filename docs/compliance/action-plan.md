@@ -56,7 +56,8 @@ Written **2026-07-26**. Plain action list; the reasoning and sources are in
 - **Waitron is the producer** of the invoicing software. It issues the declaración responsable.
 - **The deli's SL is the obligado** — the taxpayer whose invoice records get filed.
 - **The deli files under its own certificate.** Waitron never authenticates to AEAT as itself.
-- **The deli's deadline is 1 January 2027.** Waitron's producer deadline already passed
+- **The deli's deadline is 6 October 2028** (Real Decreto-ley 43/2026; see
+  [getting-to-production.md §0](getting-to-production.md#0-deadlines)). Waitron's producer deadline already passed
   (29 July 2025).
 - **Your personal certificate has no role in any of this.** It is fine and needs nothing.
 

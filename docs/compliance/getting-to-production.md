@@ -32,19 +32,29 @@ responsable that is never filed anywhere.
 
 ## 0. Deadlines
 
+**Corrected 2026-12-02.** [Real Decreto-ley 43/2026](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-24701)
+of 24 November 2026 (disposición final primera) rewrote RD 1007/2023's disposición final cuarta
+again. Every taxpayer of its article 3.1 must now have adapted systems «cuando se produzca el
+transcurso del plazo previsto en la letra b) del apartado 1 de la disposición final cuarta del Real
+Decreto 238/2026». That letter reads «Veinticuatro meses después, para el resto de los empresarios y
+profesionales», counted from Orden HAC/1028/2026's entry into force on 6 October 2026, so the date
+is 6 October 2028; AEAT's FAQ (revised 27 November 2026) says «antes del 6 de octubre de 2028». The
+producers' clause (article 3.2) still reads «nueve meses desde la entrada en vigor de la orden
+ministerial», so the producer date below is unchanged.
+
 **Corrected 2026-07-26.** [Real Decreto-ley 15/2025](https://www.boe.es/buscar/act.php?id=BOE-A-2023-24840)
 of 2 December 2025 amended RD 1007/2023's disposición final cuarta, postponing the taxpayer
 dates by a year. The producer date was **not** postponed.
 
 | Who | Original | Current |
 | --- | --- | --- |
-| Impuesto sobre Sociedades taxpayers (an SL) | 1 Jan 2026 | **1 Jan 2027** |
-| Everyone else (IRPF, autónomos) | 1 Jul 2026 | **1 Jul 2027** |
+| Impuesto sobre Sociedades taxpayers (an SL) | 1 Jan 2026 | **6 Oct 2028** (was 1 Jan 2027) |
+| Everyone else (IRPF, autónomos) | 1 Jul 2026 | **6 Oct 2028** (was 1 Jul 2027) |
 | **Productores y comercializadores** | 29 Jul 2025 | **unchanged — already in force** |
 
 The asymmetry is the point. As a *producer*, the obligations — a compliant product, a
-declaración responsable per version — bit in July 2025. As an *obligado*, there is a year of
-slack. Anyone marketing a SIF is already inside the regime regardless of their clients' dates.
+declaración responsable per version — bit in July 2025. As an *obligado*, there is slack until
+October 2028. Anyone marketing a SIF is already inside the regime regardless of their clients' dates.
 
 ---
 
@@ -614,6 +624,8 @@ Added 2026-07-26:
 - [AEAT FAQ — declaración responsable](https://sede.agenciatributaria.gob.es/Sede/iva/sistemas-informaticos-facturacion-verifactu/preguntas-frecuentes/certificacion-sistemas-informaticos-declaracion-responsable.html)
   and [cumplimiento y delegación](https://sede.agenciatributaria.gob.es/Sede/iva/sistemas-informaticos-facturacion-verifactu/preguntas-frecuentes/cuestiones-generales-cumplimiento-delegacion.html)
 - [AEAT Registro de apoderamientos](https://sede.agenciatributaria.gob.es/Sede/colaborar-agencia-tributaria/registro-apoderamientos.html)
+- Added 2026-12-02: [Real Decreto-ley 43/2026](https://www.boe.es/diario_boe/txt.php?id=BOE-A-2026-24701) (BOE, 25 Nov 2026) and
+  [RD 238/2026](https://www.boe.es/buscar/act.php?id=BOE-A-2026-7295)'s disposición final cuarta
 - Real Decreto-ley 15/2025 (BOE, 2 Dec 2025) via the
   [consolidated RD 1007/2023](https://www.boe.es/buscar/act.php?id=BOE-A-2023-24840)
 - LSC arts. 220, 228–231, 233
