@@ -25,6 +25,7 @@ import type {
 } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
+import type { ItemsInvoice } from "../api/item-payment-types.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
 import type { StringKey } from "../i18n/strings.js";
 import { moreThanOneWholeUnit, tabLineGross } from "./adjust-target.js";
@@ -38,7 +39,11 @@ import { discountsOf } from "./discount-check-words.js";
  * only how many people are still to pay: the server works out the share and the preview shows it. */
 export type PayChoice =
   | { kind: "whole" }
-  | { kind: "items"; picks: { lineNo: number; lineId: string; units?: number }[] }
+  | {
+      kind: "items";
+      picks: { lineNo: number; lineId: string; units?: number }[];
+      invoice?: ItemsInvoice;
+    }
   | { kind: "contribution"; amount: string }
   | { kind: "share"; shareOf: number };
 

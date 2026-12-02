@@ -52,7 +52,7 @@ function invoiceReceiptPrinterName(
  * receipts, no delivery is shown, since "Printed on A4" would be wrong for it. A choice another
  * device saved is named after this device's own invoice printer (only an A4 one on a device that may
  * not print receipts), else its receipt printer. */
-function deliveryOf(
+export function payInvoiceDeliveryOf(
   delivery: InvoiceDeliveryChoice | undefined,
   equipment: DeviceEquipment | null,
   printsReceipts: boolean,
@@ -98,7 +98,7 @@ export function payInvoiceOf(
   if (invoice === null) return null;
   return {
     name: invoice.legalName,
-    delivery: deliveryOf(invoice.delivery, equipment, printsReceipts),
+    delivery: payInvoiceDeliveryOf(invoice.delivery, equipment, printsReceipts),
     receiptAllowed: receiptAllowed(balance, limit),
   };
 }

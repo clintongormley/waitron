@@ -2178,6 +2178,8 @@ export const en = {
   "table.bill_gone": "{gone} is no longer at this table. Now showing {shown}.",
   "table.bill_gone_unnumbered": "That bill is no longer at this table. Now showing {shown}.",
   "table.bill_credited": "Receipt cancelled and the bill reopened. The dishes are on {shown}.",
+  "table.bill_credited_full":
+    "Invoice to {customer} cancelled with a corrective invoice and the bill reopened. The dishes are on {shown}.",
   "table.bill_position": "{position} of {count}",
   "table.unsent_bill": "{bill} unsent",
   "table.unsent_bills": "{n} bills unsent",
@@ -2689,7 +2691,12 @@ export const en = {
   "bill_pay.items_set_menu_adjusted":
     "Because of a discount, {dishNames} can only be paid for with the set menu. Choose the set menu too, or leave {dishNames} on this bill.",
   "bill_pay.items_own_bill_printed": "This cancels the existing receipt and reopens the bill.",
+  "bill_pay.items_own_bill_printed_full":
+    "This cancels the invoice to {customer} with a corrective invoice and reopens the bill.",
   "bill_pay.items_own_receipt": "These items get a receipt of their own.",
+  "bill_pay.items_invoice_save": "Use for this payment",
+  "bill_pay.items_recipient_invalid":
+    "Check the customer's details for this full invoice: press Change to correct them, then try again.",
   "bill_pay.card_declined": "The card was declined.",
   "bill_pay.card_unreachable":
     "The card reader could not reach the card network, so nothing was taken. Try again, or go back and take cash.",
@@ -5279,6 +5286,8 @@ export const es: Record<StringKey, string> = {
   "table.bill_gone": "{gone} ya no está en esta mesa. Ahora se muestra {shown}.",
   "table.bill_gone_unnumbered": "Esa cuenta ya no está en esta mesa. Ahora se muestra {shown}.",
   "table.bill_credited": "Ticket anulado y cuenta reabierta. Los platos están en {shown}.",
+  "table.bill_credited_full":
+    "Factura a {customer} anulada con una factura rectificativa y cuenta reabierta. Los platos están en {shown}.",
   "table.bill_position": "{position} de {count}",
   "table.unsent_bill": "{bill} sin enviar",
   "table.unsent_bills": "{n} cuentas sin enviar",
@@ -5783,7 +5792,12 @@ export const es: Record<StringKey, string> = {
   "bill_pay.items_set_menu_adjusted":
     "Por un descuento, hay que pagar {dishNames} junto con el menú. Elige también el menú o deja {dishNames} en esta cuenta.",
   "bill_pay.items_own_bill_printed": "Esto anula el ticket y reabre la cuenta.",
+  "bill_pay.items_own_bill_printed_full":
+    "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta.",
   "bill_pay.items_own_receipt": "Estos artículos llevan un ticket propio.",
+  "bill_pay.items_invoice_save": "Usar en este cobro",
+  "bill_pay.items_recipient_invalid":
+    "Revisa los datos del cliente para esta factura completa: pulsa Cambiar para corregirlos e inténtalo de nuevo.",
   "bill_pay.card_declined": "La tarjeta se ha rechazado.",
   "bill_pay.card_unreachable":
     "El lector no ha podido conectar con la red de pagos, así que no se ha cobrado nada. Vuelve a intentarlo, o vuelve atrás y cobra en efectivo.",

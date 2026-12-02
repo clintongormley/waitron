@@ -251,6 +251,7 @@ import {
   limited,
   pause,
   resendUnanswered,
+  settledWithin,
   type AnsweredAllergy,
   type DraftFollowUp,
   type DraftReadBounds,
@@ -401,8 +402,13 @@ import { heldInvoiceOf, isInvoiceChanged, shownInvoiceOf } from "./state/held-in
 import { definitelyRefused, withinLimit } from "./state/write-answer.js";
 import type { RememberedAddress } from "./widgets/invoice-details-fields.js";
 import { payOrderPanePlacement } from "./screens/table-action-panel-placement.js";
-import { invoiceRefusalOf, renderInvoiceDetails } from "./screens/invoice-details-view.js";
+import {
+  invoiceRefusalOf,
+  readInvoiceDeliveryOptions,
+  renderInvoiceDetails,
+} from "./screens/invoice-details-view.js";
 import { FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
+import { PayItemsInvoiceFlow } from "./screens/pay-items-invoice.js";
 import "./widgets/make-now.js";
 import "./widgets/dead-ends-dialog.js";
 import type { DeadEndsDecision } from "./widgets/dead-ends-dialog.js";
@@ -480,6 +486,7 @@ import {
   previewPayment,
   takePayment,
   withItems,
+  withoutItemsInvoice,
 } from "./state/pay-for-items.js";
 import {
   readCashQuote,
@@ -488,6 +495,7 @@ import {
   replaceAllocation,
   sameAllocation,
   tablePayContext,
+  quietPayOf,
   type BillPaying,
   type PayingOrder,
   type TablePayQuote,
@@ -502,6 +510,7 @@ import {
   latestCorrectiveOf,
   movedToBill,
   noticeAfterGone,
+  reopenOf,
   reopenedTo,
   type BillNotice,
 } from "./state/reopened-bill.js";
@@ -792,11 +801,6 @@ const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
 // One object each, so a boot's reset of state still at rest schedules no update.
 const NO_REFRESH_RETRIES: Partial<Record<RefreshList, RefreshRetry>> = Object.freeze({});
 
-/** Pay drawn as its full-screen view, with the device sheet: a table's, or the Counter's Pay panel. */
-function quietPayOf(open: BillPaying): boolean {
-  return open.surface === "table" || open.counterPayPanel === true;
-}
-
 const REFRESH_RETRY_SECONDS = [5, 10, 30] as const;
 
 /** How long a floor poll's read may stay out before it is cancelled: longer than the floor screen's
@@ -810,18 +814,10 @@ const SPLIT_REFUSAL_READ_LIMIT_MS = FLOOR_POLL_LIMIT_MS;
 /** Why a refused press's reads ended when the till left the page: they run again once it is back. */
 const SPLIT_READS_OFF_PAGE = "off the page";
 const PENDING_REREAD_MS = 5_000;
-/** How long the full-invoice screen waits for the delivery options before opening without them. */
-const INVOICE_OPTIONS_LIMIT_MS = 5_000;
 /** How long a sign-out waits for the request for the owed receipt before ending the server session,
  * which would refuse the request if it arrived first. */
 export const OWED_RECEIPT_WAIT_MS = 3_000;
 export const SIGN_OUT_ANSWER_WAIT_MS = 3_000;
-
-async function settledWithin(work: Promise<unknown>, ms: number): Promise<void> {
-  const limit = limited(ms);
-  await Promise.race([work, pause(limit.signal)]);
-  limit.done();
-}
 
 registerIcons({
   ...NUTRITION_ICONS,
@@ -856,7 +852,7 @@ export class TillApp extends LitElement {
   readonly #fullInvoice = new FullInvoiceReissueFlow({
     host: this,
     api: () => this.api,
-    readOptions: (orderId) => this.#readInvoiceDeliveryOptions(orderId),
+    readOptions: (orderId) => readInvoiceDeliveryOptions(this.api, orderId),
     lookupAddress: this.#lookupInvoiceAddress,
     handheld: () => this.handheldMode,
     openInvoice: (saleId) =>
@@ -870,6 +866,21 @@ export class TillApp extends LitElement {
       session: this.#operatorSession,
       api: this.api,
     }),
+  });
+
+  readonly #payItems = new PayItemsInvoiceFlow({
+    host: this,
+    paying: () => this.billPaying,
+    setPaying: (open) => (this.billPaying = open),
+    bills: () => this.partyBills,
+    equipment: () => this.deviceEquipment,
+    printsReceipts: () => this.#mayPrintReceipt,
+    readOptions: (orderId) => readInvoiceDeliveryOptions(this.api, orderId),
+    lookupAddress: this.#lookupInvoiceAddress,
+    handheld: () => this.handheldMode,
+    deviceId: () => this.deviceId,
+    panelInset: (open) => this.#payOrderPanePlacement(open).start,
+    focusPay: () => this.#focusPay(),
   });
 
   @property({ attribute: false }) router?: ServerRouter;
@@ -2141,7 +2152,7 @@ export class TillApp extends LitElement {
    * this visit. An explicit bill choice ends that wait. */
   #billAfterSplit?: { partyId: string; visit: number; billId?: string };
   /** The printed bill the last Pay for items answer credited, and the bill it reopened as. */
-  #reopenedByItems?: { from: string; to: string };
+  #reopenedByItems?: ReturnType<typeof reopenOf>;
   /** This till's own merges, moves and splits holding the window ({@link #ownBillsChange}), and how
    * many times one has taken it: a background bills read neither starts while one holds it nor
    * counts if one took it while the read was out, so it cannot say the bill this till itself moved
@@ -6055,20 +6066,6 @@ export class TillApp extends LitElement {
     return { delivery: stored.invoiceDelivery, recipient: stored.recipient ?? null };
   }
 
-  async #readInvoiceDeliveryOptions(orderId: string): Promise<InvoiceDeliveryOptions | null> {
-    const limit = limited(INVOICE_OPTIONS_LIMIT_MS);
-    try {
-      return await Promise.race([
-        this.api.getInvoiceDeliveryOptions(orderId, { signal: limit.signal }),
-        pause(limit.signal).then(() => null),
-      ]);
-    } catch {
-      return null;
-    } finally {
-      limit.done();
-    }
-  }
-
   /** A failed or timed-out read reaches the screen as null options, and the screen then keeps
    * `saved.delivery` unless the person changes how the invoice is sent. */
   async #openInvoiceRecipient(
@@ -6083,7 +6080,7 @@ export class TillApp extends LitElement {
     const pay = this.#fromPay() ? this.#payInvoiceFrom : undefined;
     this.#invoiceRecipientAsk = ask;
     this.invoiceRecipientReading = true;
-    const options = await this.#readInvoiceDeliveryOptions(orderId);
+    const options = await readInvoiceDeliveryOptions(this.api, orderId);
     if (this.#invoiceRecipientAsk !== ask) return;
     this.invoiceRecipientReading = false;
     if (!this.isConnected || !stillAsked()) return;
@@ -10947,6 +10944,10 @@ export class TillApp extends LitElement {
         .receiptLanguage=${this.#payReceiptLanguage(open)}
         @pay-choose-receipt-language=${() => this.#onPayChooseReceiptLanguage(open)}
         @pay-receipt-instead=${() => void this.#onPayReceiptInstead(open)}
+        .itemsInvoice=${this.#payItems.lineFor(open)}
+        .printedCustomer=${this.#payItems.printedCustomer(open)}
+        @pay-items-choose-invoice=${() => void this.#payItems.change(open)}
+        @pay-items-receipt-instead=${() => this.#payItems.receiptInstead(open)}
         .itemsBarred=${this.#itemsBarredFor(open)}
         .sentWithoutReceipt=${open.surface === "counter" && open.printed !== true}
         .counter=${open.surface === "counter"}
@@ -11080,7 +11081,7 @@ export class TillApp extends LitElement {
     facts: () => this.#payInvoiceFacts(),
     edit: (id, table) => (table ? this.#billChoiceEdit(id) : this.#counterExpectedEdit(id)),
     choose: (choice) => (this.invoiceChoice = choice),
-    readOptions: (billId) => this.#readInvoiceDeliveryOptions(billId),
+    readOptions: (billId) => readInvoiceDeliveryOptions(this.api, billId),
     readPay: (open) => this.#readPayInvoiceOrder(open),
     error: (message) => this.#setPayEquipmentError("invoice", message),
     saving: (update) => (this.payEquipmentSaving = update(this.payEquipmentSaving)),
@@ -20714,7 +20715,7 @@ export class TillApp extends LitElement {
     this.invoiceRecipientRefusal = message;
     this.invoiceRecipientRefusalField = field;
     if (code !== "invoice_delivery.printer_invalid") return;
-    const options = await this.#readInvoiceDeliveryOptions(orderId);
+    const options = await readInvoiceDeliveryOptions(this.api, orderId);
     if (options !== null && current()) this.invoiceRecipientOptions = options;
   }
 
@@ -20945,6 +20946,7 @@ export class TillApp extends LitElement {
     this.#cancelFindBillRead();
     this.historicalReceipt = null;
     this.#fullInvoice.close();
+    this.#payItems.close();
     this.findingBill = false;
     this.equipmentOpen = false;
     this.equipmentTaken = null;
@@ -22324,6 +22326,7 @@ export class TillApp extends LitElement {
           };
     if (previous?.unconfirmed !== true && this.#refusedUnsent(open)) return;
     this.#paymentsStarted++;
+    this.#payItems.close();
     const turn = (this.#paymentSends.get(key) ?? 0) + 1;
     this.#paymentSends.set(key, turn);
     this.billPaying = { ...open, refusal: null, taken: null, refunded: null, busy: true };
@@ -22468,7 +22471,7 @@ export class TillApp extends LitElement {
     const shown = own === undefined ? {} : { balance: own };
     const notCharged = NOT_CHARGED_OUTCOMES.has(result.outcome);
     const to = own === undefined ? billAfterItems(open.billId, result, notCharged) : undefined;
-    this.#reopenedByItems = to && { from: open.billId, to: to.workingOrderId };
+    this.#reopenedByItems = to && reopenOf(this.partyBills, open.billId, to.workingOrderId);
     const reread = () =>
       to === undefined
         ? this.#rereadAfterPaid(open, own, result.sourceBalance)
@@ -22490,7 +22493,7 @@ export class TillApp extends LitElement {
     if (notCharged) {
       // The put-back moved the table's bill's revisions, so its confirmation could only be refused.
       this.billPaying = {
-        ...now,
+        ...withoutItemsInvoice(now),
         ...shown,
         ...(own === undefined || now.quote?.request.asked === now.asked
           ? { asked: null, preview: null }
@@ -22550,7 +22553,7 @@ export class TillApp extends LitElement {
                 }),
           };
     this.billPaying = {
-      ...now,
+      ...withoutItemsInvoice(now),
       ...shown,
       asked: null,
       preview: null,
@@ -22599,8 +22602,8 @@ export class TillApp extends LitElement {
     this.#showCredited(reopened.workingOrderId, open.id);
   }
 
-  /** On bill `to`, once Pay for items reopened a printed bill as it, says its receipt was cancelled,
-   * on the screen and in a Pay window `id` still open on it. */
+  /** On bill `to`, once Pay for items reopened a printed bill as it, says its receipt or invoice was
+   * cancelled, on the screen and in a Pay window `id` still open on it. */
   #showCredited(to: string, id?: number): void {
     const reopen = this.#reopenedByItems;
     if (reopen?.to !== to || this.activeTabId !== to) return;
@@ -22684,7 +22687,7 @@ export class TillApp extends LitElement {
         ...now,
         asked: null,
         preview: null,
-        refusal: readerLost ? null : itemsRefusal(refusal),
+        refusal: readerLost ? null : itemsRefusal(refusal, asked.choice),
         busy: false,
       };
     }
@@ -24770,7 +24773,7 @@ export class TillApp extends LitElement {
         ${this.makingAt === null ? nothing : this.#renderMakeAtDialog(this.makingAt)}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
         ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
-        ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()}
+        ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()} ${this.#payItems.render()}
         ${
           this.deadEndsQuestion === null
             ? nothing

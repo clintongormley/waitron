@@ -5,6 +5,18 @@ import type {
   OutsideCardDetails,
 } from "./payments-api.js";
 import type { BillEditExpected } from "./order-types.js";
+import type { InvoiceDeliveryChoice } from "./invoice-delivery-api.js";
+import type { OrdersApi } from "./orders-api.js";
+
+/** The invoice the items paid for get when it is not the bill's own choice; the box takes it only
+ * on a bill marked `itemsStartAsFullInvoice`. */
+export type ItemsInvoice =
+  | { invoiceType: "F2" }
+  | {
+      invoiceType: "F1";
+      recipient: NonNullable<Parameters<OrdersApi["setOrderInvoiceChoice"]>[1]["recipient"]>;
+      delivery?: InvoiceDeliveryChoice | undefined;
+    };
 
 /** A dish chosen to pay for, by line id; with no `quantity` the whole line. */
 export interface ItemPick {
@@ -23,6 +35,7 @@ export interface ItemPaymentAsk {
   /** A card charged on a reader, whose payment the server refuses differently from a hand-keyed
    * card's. */
   entry?: "reader";
+  invoice?: ItemsInvoice;
 }
 
 /** The chosen items' price as the server reads it, allocated as a whole payment of a bill of that

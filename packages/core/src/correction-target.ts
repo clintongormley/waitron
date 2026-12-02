@@ -1,4 +1,4 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { correctivesOf, saleLines, saleReissues, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { saleId as brandSaleId } from "@waitron/shared";
@@ -12,8 +12,17 @@ import { versionFigureColumns } from "./restatement-figures.js";
  * replacement is refused by `refuseCreditCorrection`.
  */
 export async function correctionTargetFor(tx: Transaction, saleId: SaleId): Promise<SaleId> {
-  const [reissue] = await tx
-    .select({ invoiceSaleId: saleReissues.invoiceSaleId })
+  return (await correctionTargetsFor(tx, [saleId])).get(saleId)!;
+}
+
+/** {@link correctionTargetFor} of each of `saleIds`, in two statements whatever their number. */
+export async function correctionTargetsFor(
+  tx: Transaction,
+  saleIds: readonly SaleId[],
+): Promise<Map<SaleId, SaleId>> {
+  if (saleIds.length === 0) return new Map();
+  const reissues = await tx
+    .select({ id: sales.id, invoiceSaleId: saleReissues.invoiceSaleId })
     .from(sales)
     .innerJoin(
       saleReissues,
@@ -22,18 +31,29 @@ export async function correctionTargetFor(tx: Transaction, saleId: SaleId): Prom
         sql`case when ${sales.replacesOriginal} = 1 then ${sales.correctsSaleId} else ${sales.id} end`,
       ),
     )
-    .where(eq(sales.id, saleId));
-  return replacementOrSelf(tx, reissue === undefined ? saleId : brandSaleId(reissue.invoiceSaleId));
+    .where(inArray(sales.id, [...saleIds]));
+  const invoiceOf = new Map(reissues.map((row) => [row.id, brandSaleId(row.invoiceSaleId)]));
+  const standing = new Map(saleIds.map((saleId) => [saleId, invoiceOf.get(saleId) ?? saleId]));
+  const replaced = await replacementsOf(tx, [...standing.values()]);
+  return new Map([...standing].map(([saleId, target]) => [saleId, replaced.get(target) ?? target]));
 }
 
 /** `saleId`'s replacement when it has one, else `saleId`. A sale has at most one replacement
  * (`sale.replacement_not_first`). */
 export async function replacementOrSelf(tx: Transaction, saleId: SaleId): Promise<SaleId> {
-  const [replacement] = await tx
-    .select({ id: sales.id })
+  return (await replacementsOf(tx, [saleId])).get(saleId) ?? saleId;
+}
+
+/** The replacement of each of `saleIds` that has one, in one statement. */
+async function replacementsOf(
+  tx: Transaction,
+  saleIds: readonly SaleId[],
+): Promise<Map<SaleId, SaleId>> {
+  const rows = await tx
+    .select({ id: sales.id, replaces: sales.correctsSaleId })
     .from(sales)
-    .where(and(eq(sales.correctsSaleId, saleId), eq(sales.replacesOriginal, true)));
-  return replacement === undefined ? saleId : brandSaleId(replacement.id);
+    .where(and(inArray(sales.correctsSaleId, [...saleIds]), eq(sales.replacesOriginal, true)));
+  return new Map(rows.map((row) => [brandSaleId(row.replaces!), brandSaleId(row.id)]));
 }
 
 /** What `earlierCorrectionsOf` reads: the corrections' stored figures and their lines. */

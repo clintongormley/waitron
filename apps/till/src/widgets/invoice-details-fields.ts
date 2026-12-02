@@ -99,6 +99,12 @@ export const RECIPIENT_REFUSAL_FIELDS: readonly string[] = [
   "address",
 ];
 
+const IDENTITY_FIELDS: ReadonlySet<string> = new Set([
+  "taxId",
+  "identifierType",
+  "identifierCountryCode",
+]);
+
 const REFUSABLE_FIELDS: ReadonlySet<string> = new Set([
   ...RECIPIENT_REFUSAL_FIELDS,
   "countryCode",
@@ -211,8 +217,9 @@ export class TillInvoiceDetailsFields extends LitElement {
   send?: InvoiceSend;
   /** The Email field's starting text when {@link send} is not an email. */
   @property({ attribute: false }) emailAddress = "";
-  /** The saved choice is no longer offered, so opening on {@link send} already counts as a change. */
-  @property({ attribute: false }) sendReplaced = false;
+  /** Opening already counts as a change: the saved delivery is no longer offered, or what is shown
+   * is not the choice the opener holds. */
+  @property({ attribute: false }) openedChanged = false;
   @property({ attribute: false }) recipient?: InvoiceRecipient | null;
   /** Fills the address fields in place of splitting {@link recipient}'s address, when its line is
    * that address. */
@@ -250,6 +257,10 @@ export class TillInvoiceDetailsFields extends LitElement {
   #leave?: LeaveCoordinator;
   #baseline?: RecipientDraft;
   #submitted?: RecipientDraft;
+  /** The email the block opened with for a recipient, and that recipient's identity, until the
+   * person types an email: another identity's invoice must not go to it. `saved` while the saved
+   * choice it opened on is that email and the person has picked no other. */
+  #openedEmail?: { identity: string; email: string; saved: boolean };
   #opening = {};
   readonly #beforeLeave = async (reason: LeaveReason): Promise<boolean> =>
     (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
@@ -448,8 +459,14 @@ export class TillInvoiceDetailsFields extends LitElement {
             : recipientAddressFields(saved.address, saved.countryCode),
         );
       }
-      // "" equals no option, so opening on a replaced saved choice is already a change.
-      this.#baseline = { ...this.#value(), medium: this.sendReplaced ? "" : this.medium };
+      if (this.email !== "" && this.taxId.trim() !== "")
+        this.#openedEmail = {
+          identity: this.#identity(),
+          email: this.email,
+          saved: this.medium === "saved",
+        };
+      // "" equals no option, so opening is already a change.
+      this.#baseline = { ...this.#value(), medium: this.openedChanged ? "" : this.medium };
     }
     const { coordinator, scope } = draftScopeFor<RecipientDraft>(this, {
       id: this,
@@ -521,6 +538,22 @@ export class TillInvoiceDetailsFields extends LitElement {
     super.disconnectedCallback();
   }
 
+  #identity(): string {
+    const result = this.#identifierResult();
+    const taxId = result.valid ? result.value.taxId : this.taxId.trim();
+    const country = this.identifierType === "tax-number" ? "" : this.identifierCountryCode;
+    return [this.identifierType, country, taxId].join(" ");
+  }
+
+  /** The opened email for the identity it belongs to, and none for another. */
+  #followIdentity(): void {
+    const opened = this.#openedEmail;
+    if (opened === undefined) return;
+    const same = this.#identity() === opened.identity;
+    this.email = same ? opened.email : "";
+    if (opened.saved) this.medium = same ? "saved" : this.startPrinter;
+  }
+
   #identifierResult() {
     return recipientIdentifierResult({
       taxId: this.taxId,
@@ -587,6 +620,8 @@ export class TillInvoiceDetailsFields extends LitElement {
     if (field === "identifierType")
       this.identifierType = event.detail.value as RecipientIdentifierType;
     else this[field] = event.detail.value;
+    if (field === "email") this.#openedEmail = undefined;
+    if (IDENTITY_FIELDS.has(field)) this.#followIdentity();
     if (SEARCH_FILLS.has(field)) {
       if (field !== "streetAddress") this.#cancelAddressSearch();
       this.addressAttribution = undefined;
@@ -639,6 +674,7 @@ export class TillInvoiceDetailsFields extends LitElement {
     if (!this.isConnected || !this.#active) return;
     this.medium = event.detail.value;
     if (this.medium !== "email") this.#printMedium = this.medium;
+    if (this.#openedEmail) this.#openedEmail.saved = false;
     this.#changed();
     this.#edited("printer");
   }
@@ -651,6 +687,7 @@ export class TillInvoiceDetailsFields extends LitElement {
       event.detail.value === "email"
         ? "email"
         : ((kept ? this.#printMedium : undefined) ?? this.startPrinter);
+    if (this.#openedEmail) this.#openedEmail.saved = false;
     this.#changed();
     this.#edited("printer");
     this.#edited("email");

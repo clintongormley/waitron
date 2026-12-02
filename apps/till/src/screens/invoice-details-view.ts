@@ -1,4 +1,7 @@
 import { html } from "lit";
+import type { TillApi } from "../api/client.js";
+import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
+import { limited, pause } from "../state/draft-sync.js";
 import "../widgets/invoice-details-screen.js";
 import type {
   InvoiceRecipientDetail,
@@ -28,7 +31,9 @@ type Inputs = Pick<
 >;
 
 export interface InvoiceDetailsView
-  extends Inputs, Partial<Pick<TillInvoiceDetailsScreen, "saveLabel" | "overPay">> {
+  extends
+    Inputs,
+    Partial<Pick<TillInvoiceDetailsScreen, "saveLabel" | "overPay" | "openedChanged">> {
   simplified(screen: TillInvoiceDetailsScreen): void;
   edited(field: string): void;
   confirmed(detail: InvoiceRecipientDetail, screen: TillInvoiceDetailsScreen): void;
@@ -47,6 +52,7 @@ export function renderInvoiceDetails(view: InvoiceDetailsView) {
     .savedDelivery=${view.savedDelivery}
     .staged=${view.staged}
     .savedRecipient=${view.savedRecipient}
+    .openedChanged=${view.openedChanged ?? false}
     .rememberedAddress=${view.rememberedAddress}
     .lookupAddress=${view.lookupAddress}
     .refusal=${view.refusal}
@@ -62,6 +68,28 @@ export function renderInvoiceDetails(view: InvoiceDetailsView) {
       view.confirmed(event.detail, screen(event))}
     @invoice-recipient-cancel=${() => view.left()}
   ></till-invoice-details-screen>`;
+}
+
+/** How long the full-invoice screen waits for the delivery options before opening without them. */
+const OPTIONS_LIMIT_MS = 5_000;
+
+/** The delivery options for order `orderId`; null when the read fails or outlasts
+ * {@link OPTIONS_LIMIT_MS}. */
+export async function readInvoiceDeliveryOptions(
+  api: TillApi,
+  orderId: string,
+): Promise<InvoiceDeliveryOptions | null> {
+  const limit = limited(OPTIONS_LIMIT_MS);
+  try {
+    return await Promise.race([
+      api.getInvoiceDeliveryOptions(orderId, { signal: limit.signal }),
+      pause(limit.signal).then(() => null),
+    ]);
+  } catch {
+    return null;
+  } finally {
+    limit.done();
+  }
 }
 
 const REASONED = new Set<string | undefined>([

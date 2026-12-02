@@ -1,5 +1,5 @@
 import "./errors.js";
-import type { StagedInvoiceDelivery, Transaction } from "@waitron/db";
+import type { Database, StagedInvoiceDelivery, Transaction } from "@waitron/db";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import {
   resolveInvoiceEmailContact,
@@ -25,6 +25,16 @@ function object(value: unknown): value is Record<string, unknown> {
 
 export function isEmailDelivery(delivery: unknown): boolean {
   return object(delivery) && delivery.medium === "email";
+}
+
+/** Whether invoice email can be sent now, asked only when `delivery` emails the invoice. Read
+ * through `db` with no write lock held, as the check can wait on the Cloud (`paidEmailRouting`). */
+export async function invoiceEmailAvailableFor(
+  db: Database,
+  delivery: unknown,
+  emailAvailable: ((tx: Transaction) => Promise<boolean>) | undefined,
+): Promise<boolean> {
+  return isEmailDelivery(delivery) && (await emailAvailable?.(db)) === true;
 }
 
 export async function checkedInvoiceChoiceDelivery(

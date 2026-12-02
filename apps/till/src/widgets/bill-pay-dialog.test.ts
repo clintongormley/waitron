@@ -4359,6 +4359,30 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
     );
   });
 
+  it.each([
+    [
+      "en",
+      "This cancels the invoice to Example Trading SL with a corrective invoice and reopens the bill.",
+    ],
+    [
+      "es",
+      "Esto anula la factura a Example Trading SL con una factura rectificativa y reabre la cuenta.",
+    ],
+  ] as const)(
+    "on a printed full invoice says in %s that a corrective invoice cancels it",
+    async (locale, warning) => {
+      setLocale(locale);
+      onTestFinished(() => setLocale("en"));
+      const el = await mount({
+        balance: balanceOf({ status: "placed", outstanding: "120.00" }),
+        printedCustomer: "Example Trading SL",
+        asked: itemsAsked,
+        preview: ownBill("35.00"),
+      });
+      expect(text(root(el).querySelector("[data-pay-own-bill]"))).toBe(warning);
+    },
+  );
+
   // The printed bill's sentence is too short for a line that does not wrap to show clearly.
   it.each(["placed", "open"] as const)(
     "on a bill that is %s, the confirm step is no wider than the step that chooses the items",

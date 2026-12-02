@@ -1293,7 +1293,11 @@ To collect a bill, open **Pay** at the Counter or on the table's bill. In ordina
 send or remove any unsent items first. **To pay** shows the amount at the top of the Pay screen.
 On a wide screen, take the payment in the order column on the right.
 For a full invoice, choose **Full invoice instead** below the choice of what this guest pays ([Issue a full invoice](table-service.md#full-invoice)).
-Items paid on their own with **Items** get a receipt of their own, not a full invoice.
+Items paid on their own with **Items** get a receipt of their own, unless Pay shows **Full invoice**
+and the customer, as it does on a printed full invoice: then they get a full invoice for that
+customer. Choose **Change** to name another customer, or **Receipt instead** for a receipt; either
+choice is for this payment only, and the bill keeps its own. If the card is declined or no payment
+is taken, choose again before you try the card again.
 When there is more than one receipt language, Pay names the one the receipt or invoice will print
 in; choose **Change** beside it to pick another.
 
@@ -1308,7 +1312,8 @@ check this bill for the dishes before trying again. If they are on a separate bi
 from the table's bill switcher.
 While their card is still out, the till that
 took it shows **Being paid on** and the number of their bill; do not charge those dishes again.
-On a printed bill, **Items** cancels the existing receipt and reopens the bill. On a Counter order
+On a printed bill, **Items** cancels the existing receipt and reopens the bill. On a full invoice,
+a corrective invoice cancels it. On a Counter order
 already sent to the kitchen with no receipt yet, **Items** puts the chosen dishes on a bill of their
 own. On **Counter**, its row shows the order's number in brackets. Once such an order is moved to a table, it is
 paid with **An amount**, **Split equally** or **Whole bill**, not by item; when its bill is

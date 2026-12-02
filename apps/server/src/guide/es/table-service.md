@@ -1385,7 +1385,10 @@ Para cobrar una cuenta, abre **Cobrar** en Mostrador o en la cuenta de la mesa. 
 habitual, envía o quita primero los artículos sin enviar. **A pagar** muestra el importe en la parte superior de Cobrar.
 En una pantalla ancha, cobra en la columna del pedido, a la derecha.
 Para una factura completa, elige **Factura completa en su lugar** debajo de la elección de qué paga este comensal ([Emitir una factura completa](table-service.md#full-invoice)).
-Los artículos cobrados aparte con **Artículos** llevan un ticket propio, no una factura completa.
+Los artículos cobrados aparte con **Artículos** llevan un ticket propio, salvo que Cobrar muestre
+**Factura completa** y el cliente, como en una factura completa impresa: entonces llevan una factura
+completa para ese cliente. Elige **Cambiar** para indicar otro cliente o **Ticket en su lugar** para
+un ticket; cualquiera de las dos opciones vale solo para este cobro, y la cuenta conserva la suya. Si la tarjeta se rechaza o no se cobra nada, vuelve a elegir antes de intentarlo de nuevo.
 Si hay más de un idioma del ticket, Cobrar indica en cuál se imprimirá el ticket o la factura; elige
 **Cambiar** a su lado para usar otro.
 
@@ -1402,7 +1405,8 @@ rechaza o pulsas **Cancelar cobro**, comprueba si los platos están en esta cuen
 cobrar. Si están en otra cuenta, cóbrala desde el selector de cuentas de la mesa. Mientras su
 tarjeta sigue en curso, la caja que la cobró muestra **Se está cobrando en la**
 y el número de su cuenta; no vuelvas a cobrar esos platos. En una cuenta impresa, **Artículos**
-anula el ticket y reabre la cuenta. En un pedido de mostrador ya enviado a cocina y aún sin
+anula el ticket y reabre la cuenta. En una factura completa, una factura rectificativa la anula.
+En un pedido de mostrador ya enviado a cocina y aún sin
 ticket, **Artículos** pasa los platos elegidos a una cuenta propia, que **Mostrador**
 muestra con el número del pedido entre paréntesis. Si ese pedido se pasa después a una mesa, se cobra con **Una cantidad**,
 **Dividir a partes iguales** o **Toda la cuenta**, no por artículos; cuando su cuenta está

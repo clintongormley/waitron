@@ -203,6 +203,13 @@ export function pause(signal: AbortSignal, ms?: number): Promise<void> {
   });
 }
 
+/** Resolves when `work` settles or `ms` passes, whichever is first. */
+export async function settledWithin(work: Promise<unknown>, ms: number): Promise<void> {
+  const limit = limited(ms);
+  await Promise.race([work, pause(limit.signal)]);
+  limit.done();
+}
+
 /** How many times a submission that got no answer is sent again under the same submission id,
  * within the wait its caller's signal bounds; the server answers a repeat as it answered the first
  * (D8). A send cut off by that signal is not sent again. */

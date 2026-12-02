@@ -49,6 +49,7 @@ import { seatMergeMembers } from "./floor-today-merges.js";
 import { ensureToday } from "./floor-today-store.js";
 import { refuseTakenOff } from "./floor-today-table.js";
 import { readCorrectiveNumbers } from "./orders-list.js";
+import { itemsStartAsFullInvoice } from "./pay-for-items-invoice.js";
 import { readIssuedSales } from "./sale-due.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
 import { discountNoticesOf, readBillsDiscountNotices } from "./discount-notices.js";
@@ -162,6 +163,9 @@ export interface PartyBill {
   deferred?: true;
   /** The printed bill this one was reopened from, by Reopen bill or by Pay for items on a printed bill; absent on any other bill. */
   reopenedFrom?: string;
+  /** Pay for items gives the items a full invoice to this bill's customer unless asked otherwise,
+   * and takes another choice; decided in `pay-for-items-invoice.ts`. */
+  itemsStartAsFullInvoice?: true;
   /** The bill's own way of selling, whatever its department now says. */
   dining: Dining;
   diningChoice: DiningChoice;
@@ -640,6 +644,19 @@ export async function readPartyBills(
       ),
     );
   const filed = new Map(filedSales.map((sale) => [sale.workingOrderId, sale]));
+  const startFull = await itemsStartAsFullInvoice(
+    tx,
+    bills.map(({ workingOrderId, status }) => {
+      const choice = choiceByBill.get(workingOrderId)!;
+      return {
+        id: workingOrderId,
+        status,
+        reopenedFrom: choice.reopenedFrom,
+        invoiceType: choice.invoiceType,
+        saleId: filed.get(workingOrderId)?.id ?? null,
+      };
+    }),
+  );
   const correctives = await readCorrectiveNumbers(
     tx,
     filedSales.map((sale) => sale.id),
@@ -699,6 +716,7 @@ export async function readPartyBills(
           }),
       ...(bill.deferred === undefined ? {} : { deferred: bill.deferred }),
       ...(choice.reopenedFrom === null ? {} : { reopenedFrom: choice.reopenedFrom }),
+      ...(startFull.has(bill.workingOrderId) ? { itemsStartAsFullInvoice: true as const } : {}),
       ...dinings.get(bill.workingOrderId)!,
       ...discountNoticesOf(notices, bill.workingOrderId),
       discounts: off.discountsOf(bill.workingOrderId),

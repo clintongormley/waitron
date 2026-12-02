@@ -11,6 +11,7 @@ import {
   goneNotice,
   movedToBill,
   noticeAfterGone,
+  reopenOf,
   reopenedTo,
 } from "./reopened-bill.js";
 
@@ -67,6 +68,42 @@ describe("creditedNotice and billNoticeText", () => {
       setLocale("en");
     }
   });
+
+  const customer = "Example Trading SL";
+  it.each([
+    [
+      "en",
+      () =>
+        "Invoice to Example Trading SL cancelled with a corrective invoice and the bill reopened. The dishes are on Bill 2.",
+    ],
+    ["es", () => fill(t("table.bill_credited_full"), { customer, shown: "Cuenta 2" })],
+  ])(
+    "names the printed full invoice's customer in %s once Pay for items reopened it",
+    (locale, expected) => {
+      const printed = billOf({
+        status: "abandoned",
+        invoiceType: "F1",
+        recipient: {
+          taxId: "B12345674",
+          legalName: customer,
+          address: "Calle Mayor 1, 28001 Madrid, Madrid",
+          countryCode: "ES",
+        },
+      });
+      const full = reopenOf([printed, reopened], "wo-4", "wo-5");
+      expect(full).toEqual({ from: "wo-4", to: "wo-5", customer: "Example Trading SL" });
+      const notice = creditedNotice([reopened], full);
+      setLocale(locale);
+      try {
+        expect(billNoticeText(notice)).not.toBe(billNoticeText(creditedNotice([reopened], reopen)));
+        expect(billNoticeText(notice)).toBe(expected());
+      } finally {
+        setLocale("en");
+      }
+      expect(reopenOf([billOf(), reopened], "wo-4", "wo-5")).toEqual(reopen);
+      expect(reopenOf([reopened], "wo-4", "wo-5")).toEqual(reopen);
+    },
+  );
 
   it("says the same when the read names no corrective, and nothing while the reopened bill is unlisted", () => {
     expect(billNoticeText(creditedNotice([reopened], reopen))).toBe(

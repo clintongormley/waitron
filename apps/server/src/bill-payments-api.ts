@@ -38,6 +38,7 @@ import {
   type PayForItemsAsk,
   type PayForItemsRequest,
 } from "./pay-for-items.js";
+import { parseItemsInvoice } from "./pay-for-items-invoice.js";
 import { refundBillPayment, refundProvidersOf, refundTender } from "./bill-refunds.js";
 import { keepOverpaidAsTip } from "./bill-overpaid.js";
 import type { BillRefundRequest } from "./bill-refunds.js";
@@ -241,6 +242,8 @@ function parseItemsAsk(body: Record<string, unknown>): PayForItemsAsk {
     if (method !== "card") throw invalid("entry");
     ask.entry = oneOf(body.entry, ["reader"] as const, "entry");
   }
+  const invoice = parseItemsInvoice(body.invoice);
+  if (invoice !== undefined) ask.invoice = invoice;
   return ask;
 }
 
@@ -551,6 +554,7 @@ export function mountBillPaymentsApi(
             ask,
             operator,
             session.device,
+            deps.invoiceEmailAvailable,
           ),
         ),
       );
@@ -588,6 +592,7 @@ export function mountBillPaymentsApi(
               request,
               operator,
               session.device,
+              deps.invoiceEmailAvailable,
             ),
           ),
         );
@@ -601,7 +606,15 @@ export function mountBillPaymentsApi(
         parseReaderId(body),
       );
       const paid = await onFullDisk(() =>
-        payForItems(reading.deps, saleCfg, id, request, operator, session.device),
+        payForItems(
+          reading.deps,
+          saleCfg,
+          id,
+          request,
+          operator,
+          session.device,
+          deps.invoiceEmailAvailable,
+        ),
       ).finally(reading.done);
       logCollectionFailed(c.get("requestId"), id, paid.payment.outcome);
       return c.json(paid);

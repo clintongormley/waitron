@@ -194,6 +194,9 @@ export interface PartyBill {
   deferred?: true;
   /** The printed bill this one was reopened from, by Reopen bill or by Pay for items on a printed bill; absent on any other bill. */
   reopenedFrom?: string;
+  /** Pay for items gives the items a full invoice to {@link recipient} unless asked otherwise, and
+   * the box takes another choice for them; absent on every other bill. */
+  itemsStartAsFullInvoice?: true;
   /** What the dishes saved unsent on an open bill add to its total, as the box quotes them; set only
    * at a table with two or more unpaid bills, and absent when the box could not price them. A bill
    * this device has just switched away from holds Pay's figure for it until the next bills read. */

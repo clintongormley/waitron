@@ -25,7 +25,8 @@ import { payDeviceSheet, showPayDeviceSheet } from "./pay-device-sheet.js";
 import type { SheetInvoicePrinter } from "./device-sheet.js";
 import { helpAnchorStyles, helpBadge } from "./help-badge.js";
 import { recoveryLink } from "./recovery-refusal.js";
-import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
+import type { PayInvoice } from "./pay-invoice-line.js";
+import { renderPayInvoiceChoice } from "./pay-items-invoice-line.js";
 import { LitElement, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -98,7 +99,7 @@ import type { DeferredOffer } from "../state/deferred-close.js";
 import { portionGroups } from "../state/portion-groups.js";
 import { overpaidOf } from "../state/bill-state.js";
 import { ShareRun } from "../state/share-run.js";
-import { itemsChoiceOf, paysOnNewBill } from "../state/pay-for-items.js";
+import { itemsChoiceOf, paysOnNewBill, type PayItemsInvoice } from "../state/pay-for-items.js";
 import {
   heldForEquipment,
   payPrinterOf,
@@ -269,6 +270,10 @@ export class TillBillPayDialog extends LitElement {
   /** Pay offers Full invoice instead, or shows {@link invoice} once one is saved. */
   @property({ type: Boolean }) invoiceChoiceOffered = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
+  /** Pay for items' choice where the box says the items start as a full invoice; null elsewhere. */
+  @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
+  /** The customer a printed bill's full invoice names; null for a receipt or a bill not printed. */
+  @property({ attribute: false }) printedCustomer: string | null = null;
   /** The language the bill prints in, while the venue offers more than one. */
   @property({ attribute: false }) receiptLanguage: string | null = null;
   /** The answer to the own-receipt question; null while unanswered. */
@@ -790,7 +795,7 @@ export class TillBillPayDialog extends LitElement {
       case "whole":
         return { kind: "whole" };
       case "items":
-        return itemsChoiceOf(this.lines, this.picks);
+        return itemsChoiceOf(this.lines, this.picks, this.itemsInvoice?.invoice);
       case "contribution":
         return { kind: "contribution", amount: typedAmount(this.typedAmountValue)! };
       case "share":
@@ -2357,26 +2362,19 @@ export class TillBillPayDialog extends LitElement {
     </fieldset>`;
   }
 
-  /** Pay for items puts the items on a bill of their own, which always gets a receipt, printed in
-   * this bill's language; every item picked is the whole bill, paid with the bill's own invoice. */
   #invoiceLine() {
-    if (this.chosenWay !== "items" || this.#choice().kind === "whole")
-      return renderPayInvoiceLine(
-        this.invoiceChoiceOffered,
-        this.busy,
-        this.invoice,
-        this.receiptLanguage,
-      );
-    const language = renderPayInvoiceLine(false, this.busy, null, this.receiptLanguage);
-    if (!this.invoiceChoiceOffered) return language;
-    return html`<p data-pay-items-receipt>${t("bill_pay.items_own_receipt")}</p>
-      ${language}`;
+    const items = this.chosenWay === "items" && this.#choice().kind !== "whole";
+    return renderPayInvoiceChoice(items, this, (name) => this.#emit(name));
   }
 
   #itemsReceiptWarning(preview: AllocationPreview): TemplateResult | typeof nothing {
     if (!paysOnNewBill(preview) || this.balance?.status !== "placed" || this.sentWithoutReceipt)
       return nothing;
-    return html`<p class="own-bill" data-pay-own-bill>${t("bill_pay.items_own_bill_printed")}</p>`;
+    const said =
+      this.printedCustomer === null
+        ? t("bill_pay.items_own_bill_printed")
+        : fill(t("bill_pay.items_own_bill_printed_full"), { customer: this.printedCustomer });
+    return html`<p class="own-bill" data-pay-own-bill>${said}</p>`;
   }
 
   #confirmStep(asked: PayRequest, preview: AllocationPreview): SheetView {

@@ -53,7 +53,6 @@ import {
   type BillPaymentResult,
 } from "./bill-payment-types.js";
 import { getBillBalance, readBillBalance, type BillBalance } from "./bill-balance.js";
-import { readOrderInvoice } from "./cancel-credit.js";
 import { refuseCoveredWhileInvoiceRefused } from "./bill-payment-rows.js";
 import { assertProfileAction, type DeviceBinding } from "./device-session.js";
 import { outsideCardDetails } from "./outside-card.js";
@@ -65,7 +64,7 @@ import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-
 import { setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
 import { renamingByOrigin, setMenusHeldWhole } from "./bill-discounts-moves.js";
 import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
-import { invoicedCustomer, reopenToSplitIn } from "./split-after-print.js";
+import { reopenToSplitIn } from "./split-after-print.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
@@ -79,6 +78,13 @@ import {
 import { type TillSaleDeps } from "./working-order-context.js";
 import type { BillRead } from "./working-order-counter.js";
 import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
+import {
+  applyItemsInvoice,
+  checkItemsInvoice,
+  itemsInvoiceDelivery,
+  type ItemsInvoiceChoice,
+} from "./pay-for-items-invoice.js";
+import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-delivery.js";
 import "./errors.js";
 
 /** A dish chosen to pay for: the whole line, or `quantity` of it. */
@@ -322,6 +328,8 @@ export interface PayForItemsRequest {
   externalMachine?: string;
   /** The invoice the till showed for the source bill ({@link parseShownInvoice}). */
   shownInvoice?: InvoiceIdentity | null;
+  /** In place of the full invoice the items start as (`itemsStartAsFullInvoice`). */
+  invoice?: ItemsInvoiceChoice;
 }
 
 /** The request as its retry fingerprint reads it: amounts at the money scale, an absent added tip
@@ -422,10 +430,6 @@ async function reopenIfPrinted(
   assertProfileAction(device, "take-orders");
   await guardBillParty(tx, bill, { operatorId: operator.personId, ...sent.party }, { bump: false });
   await requireBillEditors(tx, [sent.fromBillId], operator.personId, sent.expectedEdits);
-  const printedInvoice = await readOrderInvoice(tx, sent.fromBillId);
-  const customer = printedInvoice && (await invoicedCustomer(tx, printedInvoice.id));
-  if (customer?.recipient)
-    throw new AppError("sale.correction_unsupported", { saleId: customer.saleId });
   const { billId, party, lineCopies } = await reopenToSplitIn(
     tx,
     deps,
@@ -462,13 +466,22 @@ async function itemsMove(
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
   holdSourceInvoice: boolean,
+  invoice: { choice?: ItemsInvoiceChoice; emailAvailable: boolean },
   read?: BillRead,
 ): Promise<{ sourceId: string; move: () => Promise<{ billId: string }> }> {
+  // As `PUT /invoice-choice` does, on an open bill as on a printed one.
+  if (invoice.choice !== undefined) assertProfileAction(device, "take-orders");
+  const chosen =
+    invoice.choice &&
+    (await checkItemsInvoice(tx, deps.backend, cfg, sent.fromBillId, invoice.choice, {
+      personId: operator.personId,
+      emailAvailable: invoice.emailAvailable,
+    }));
   const source = await reopenIfPrinted(tx, deps, cfg, sent, operator, device, read);
   return {
     sourceId: source.fromBillId,
-    move: () =>
-      moveItemsToNewBill(
+    move: async () => {
+      const moved = await moveItemsToNewBill(
         tx,
         cfg,
         source.fromBillId,
@@ -481,7 +494,10 @@ async function itemsMove(
         },
         { deps, cfg },
         { holdSourceInvoice, sentOrder: source.sentOrder },
-      ),
+      );
+      if (chosen !== undefined) await applyItemsInvoice(tx, moved.billId, chosen);
+      return moved;
+    },
   };
 }
 
@@ -490,8 +506,8 @@ async function itemsMove(
  * ({@link moveItemsToNewBill}) and the payment covers it whole. Cash and a hand-keyed card issue its
  * ticket in that transaction; a reader card is collected after it commits, and one that charges
  * nothing puts the items back (`failBillPayment`). A resend of the same submission answers as the
- * first did. On a printed bill the device's profile must allow `take-orders`, and the bill is reopened
- * first, in the same transaction ({@link reopenIfPrinted}).
+ * first did. On a printed bill, or with an `invoice` choice, the device's profile must allow
+ * `take-orders`; a printed bill is reopened first, in the same transaction ({@link reopenIfPrinted}).
  */
 export async function payForItems(
   deps: BillPaymentDeps | ReaderBillPaymentDeps,
@@ -500,10 +516,16 @@ export async function payForItems(
   req: PayForItemsRequest,
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
+  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>,
 ): Promise<{ billId: string; payment: BillPaymentResult; sourceBalance: BillBalance }> {
   if (req.entry === "reader" && !("provider" in deps)) throw invalid("entry");
   if (req.method === "cash" ? req.tendered === undefined : req.tendered !== undefined)
     throw invalid("tendered");
+  // Read before the payment's transaction, and not for a resend, which answers as the first did.
+  const emailAvailable =
+    isEmailDelivery(itemsInvoiceDelivery(req.invoice)) &&
+    (await earlierItemsBill(deps.db, fromBillId, req.submissionId)) === undefined &&
+    (await invoiceEmailAvailable?.(deps.db)) === true;
   const print = retryPrintOf(req);
   const payment = (expectedEdit: BillEditExpected | null): BillPaymentRequest => ({
     submissionId: req.submissionId,
@@ -546,6 +568,7 @@ export async function payForItems(
       operator,
       device,
       holdSourceInvoice,
+      { choice: req.invoice, emailAvailable },
     );
     const { billId } = await move();
     return { billId, sourceId, request: payment(await readBillEditState(tx, billId)) };
@@ -630,6 +653,7 @@ export interface PayForItemsAsk {
   tendered?: string;
   addedTip?: string;
   entry?: "reader";
+  invoice?: ItemsInvoiceChoice;
 }
 
 /** What a preview of Pay for items answers. */
@@ -659,16 +683,25 @@ export async function previewPayForItems(
   ask: PayForItemsAsk,
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
+  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>,
 ): Promise<ItemsPreview> {
   if (ask.method === "cash" ? ask.tendered === undefined : ask.tendered !== undefined)
     throw invalid("tendered");
   const pending = diskFullBeforePayment(deps);
   const preRead = pending !== false && (await pending);
   const diskFull = () => preRead || (deps.disk?.noted() ?? false);
+  const emailAvailable = await invoiceEmailAvailableFor(
+    deps.db,
+    itemsInvoiceDelivery(ask.invoice),
+    invoiceEmailAvailable,
+  );
   let answer: ItemsPreview | undefined;
   try {
     await withTransaction(deps.db, async (tx) => {
-      answer = await previewIn(tx, deps, cfg, fromBillId, ask, operator, device, diskFull);
+      answer = await previewIn(tx, deps, cfg, fromBillId, ask, operator, device, {
+        diskFull,
+        emailAvailable,
+      });
       throw new PreviewUndone();
     });
   } catch (error) {
@@ -685,7 +718,7 @@ async function previewIn(
   ask: PayForItemsAsk,
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
-  diskFull: () => boolean,
+  { diskFull, emailAvailable }: { diskFull: () => boolean; emailAvailable: boolean },
 ): Promise<ItemsPreview> {
   const [bill] = await tx
     .select({
@@ -713,6 +746,7 @@ async function previewIn(
     operator,
     device,
     ask.entry === "reader",
+    { choice: ask.invoice, emailAvailable },
     bill,
   );
   const { meal, preview } = await namingDiscountsAsBefore(tx, sourceId, fromBillId, async () => {

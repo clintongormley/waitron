@@ -100,6 +100,8 @@ export class TillInvoiceDetailsScreen extends LitElement {
   @property({ attribute: false }) savedDelivery?: InvoiceDeliveryChoice;
   /** A staged invoice without a delivery choice starts on receipt paper. */
   @property({ attribute: false }) staged = false;
+  /** {@link savedRecipient} is not the choice the opener holds, so saving it unchanged is a change. */
+  @property({ attribute: false }) openedChanged = false;
   /** The recipient already staged for the order, shown on opening and kept unless changed. */
   @property({ attribute: false }) savedRecipient?: InvoiceRecipientDetail["recipient"] | null;
   /** Fills the address fields in place of splitting {@link savedRecipient}'s address, when its
@@ -372,7 +374,7 @@ export class TillInvoiceDetailsScreen extends LitElement {
       .offerSend=${sendOffered}
       .send=${this.#openingSend()}
       .emailAddress=${this.#savedEmail()}
-      .sendReplaced=${this.savedDelivery !== undefined && this.#savedMedium() === "saved" && this.#savedUnoffered() === undefined}
+      .openedChanged=${this.openedChanged || (this.savedDelivery !== undefined && this.#savedMedium() === "saved" && this.#savedUnoffered() === undefined)}
       .recipient=${this.savedRecipient}
       .rememberedAddress=${this.rememberedAddress}
       .addressProvider=${this.addressProvider}

@@ -12,6 +12,7 @@ import {
   withTransaction,
   floorZones,
   personRoles,
+  taxpayer,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
@@ -293,6 +294,13 @@ const ROUTES: readonly Row[] = [
   [
     "POST",
     `/api/working-orders/${id}/item-payments`,
+    "take-orders",
+    forbidden("take-orders"),
+    { ...itemPayment("cash"), invoice: { invoiceType: "F2" } },
+  ],
+  [
+    "POST",
+    `/api/working-orders/${id}/item-payments`,
     "take-cash",
     { status: 403, error: { code: "device.cash_not_allowed", params: {} } },
     itemPayment("cash"),
@@ -508,6 +516,13 @@ type RouteGroup = {
 
 // Action cases name their behavioral receipt; the inventory walk checks the declared device proof.
 const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
+  {
+    proof: "session device (source)",
+    actions: ["take-orders"],
+    basis:
+      'Its writes are always undone; take-orders only on a printed bill or with an invoice choice. This file: "refuses its preview the same way" and "refuses an invoice choice with Pay for items on a till without take-orders, even on a bill already reopened, writing nothing"',
+    routes: ["POST /api/working-orders/:id/item-payments/preview"],
+  },
   {
     proof: "matching request (source)",
     actions: ["clock-in"],
@@ -803,7 +818,6 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
       "POST /api/parties/:id/bills/:billId/draft-preview",
       "POST /api/working-orders/:id/adjustments/preview",
       "POST /api/working-orders/:id/payments/preview",
-      "POST /api/working-orders/:id/item-payments/preview",
     ],
   },
   {
@@ -1190,7 +1204,11 @@ describe("the person's permission and the profile's action are both needed", () 
   });
 
   /** Pay for the bill's first dish in cash, at 3.00, on a till without take-orders. */
-  async function payFirstDishWithoutTakeOrders(billId: string, path = "item-payments") {
+  async function payFirstDishWithoutTakeOrders(
+    billId: string,
+    path = "item-payments",
+    invoice?: unknown,
+  ) {
     const [line] = await suite.db
       .select({ id: workingOrderLines.id })
       .from(workingOrderLines)
@@ -1221,8 +1239,14 @@ describe("the person's permission and the profile's action are both needed", () 
             tendered: "3.00",
             applied: "3.00",
             tip: "0.00",
+            ...(invoice === undefined ? {} : { invoice }),
           }
-        : { picks, method: "cash", tendered: "3.00" },
+        : {
+            picks,
+            method: "cash",
+            tendered: "3.00",
+            ...(invoice === undefined ? {} : { invoice }),
+          },
     );
   }
 
@@ -1276,6 +1300,78 @@ describe("the person's permission and the profile's action are both needed", () 
     expect({ status: previewed.status, error: previewed.body.error }).toEqual(
       forbidden("take-orders"),
     );
+  });
+
+  /** A table's bill printed as a full invoice and reopened by Reopen bill, on a till that may do
+   * everything; the reopened bill. */
+  async function reopenedFullInvoiceBill(): Promise<string> {
+    const { cookie } = await signIn(CAPABILITY_FLAGS);
+    const { tabId } = await seat(v, await v.table(`Full ${randomUUID().slice(0, 8)}`));
+    await order(v, tabId, "Caña", "Flan");
+    await withTransaction(suite.db, async (tx) => {
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      await serveLine(tx, v.cfg, tabId, 1);
+      await serveLine(tx, v.cfg, tabId, 2);
+    });
+    const [bill] = await suite.db
+      .select({ revision: workingOrders.revision })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, tabId));
+    const chosen = await send(cookie, "PUT", `/api/working-orders/${tabId}/invoice-choice`, {
+      revision: bill!.revision,
+      expectedEdit: await withTransaction(suite.db, (tx) => readBillEditState(tx, tabId)),
+      invoiceType: "F1",
+      recipient: {
+        taxId: "B12345674",
+        legalName: "Harbour Foods",
+        address: "2 Main Street, 28013 Madrid, Madrid",
+        countryCode: "ES",
+      },
+    });
+    expect(chosen.status, JSON.stringify(chosen.body)).toBe(200);
+    await printOrderForTest(
+      { admission: testTradingAdmission(), db: suite.db, backend: v.backend, clock: v.clock },
+      v.cfg,
+      tabId,
+      OPERATOR,
+    );
+    const reopened = await send(
+      cookie,
+      "POST",
+      `/api/working-orders/${tabId}/split-after-print`,
+      {},
+    );
+    expect(reopened.status, JSON.stringify(reopened.body)).toBe(200);
+    return reopened.body.billId as string;
+  }
+
+  const anotherCustomer = {
+    invoiceType: "F1",
+    recipient: {
+      taxId: "12345678Z",
+      legalName: "Lighthouse Catering",
+      address: "9 Quay Road, 28013 Madrid, Madrid",
+      countryCode: "ES",
+    },
+  };
+
+  it("refuses an invoice choice with Pay for items on a till without take-orders, even on a bill already reopened, writing nothing", async () => {
+    const billId = await reopenedFullInvoiceBill();
+    const before = filed();
+
+    const previewed = await payFirstDishWithoutTakeOrders(
+      billId,
+      "item-payments/preview",
+      anotherCustomer,
+    );
+    const paid = await payFirstDishWithoutTakeOrders(billId, "item-payments", anotherCustomer);
+
+    expect({ status: previewed.status, error: previewed.body.error }).toEqual(
+      forbidden("take-orders"),
+    );
+    expect({ status: paid.status, error: paid.body.error }).toEqual(forbidden("take-orders"));
+    expect(await statusOfBill(billId)).toBe("open");
+    expect(filed()).toEqual(before);
   });
 
   it("pays for items on an open bill on a till without take-orders", async () => {

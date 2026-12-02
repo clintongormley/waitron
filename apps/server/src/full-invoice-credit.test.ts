@@ -542,17 +542,28 @@ describe("Reopen bill on a printed full invoice", () => {
     expect(choiceOf(moved.json.billId as string)).toMatchObject({ type: "F2", taxId: null });
   });
 
-  it("Pay for items on a printed full invoice still refuses, writing nothing", async () => {
+  it("Pay for items on a printed full invoice reopens it with an R4 to zero and gives the person paid out a full invoice for that customer", async () => {
     const party = await printedFull("Tarta", "House salad");
+    const invoice = await saleOf(party.tabId);
 
-    await fixture.expectRefused(
-      venue,
-      party.tabId,
-      () => payForItem(party, party.tabId, "House salad"),
+    const paid = await payForItem(party, party.tabId, "House salad");
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    expect(correctiveRecordsOf(venue.db, invoice.id)).toEqual([
       {
-        status: 409,
-        code: "sale.correction_unsupported",
+        type: "R4",
+        by: "differences",
+        purpose: "full_corrective",
+        customer: CUSTOMER_TAX_ID,
+        total: -invoice.total,
       },
-    );
+    ]);
+    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+    expect(choiceOf(paid.json.billId as string)).toEqual({ ...HARBOUR, ...PRINTED() });
+    const sold = await saleOf(paid.json.billId as string);
+    expect({
+      taxId: sold.counterpartyTaxId,
+      kind: filedInvoiceOf(venue.db, sold.id).kind,
+    }).toEqual({ taxId: CUSTOMER_TAX_ID, kind: "F1" });
   });
 });

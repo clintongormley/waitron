@@ -1,6 +1,7 @@
 import type { TillApi } from "../api/client.js";
 import type { BillRevisions } from "../api/floor-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
+import type { ItemsInvoice } from "../api/item-payment-types.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type { StoredInvoice } from "./held-invoice.js";
 import type * as PayDialog from "../widgets/bill-pay-dialog.js";
@@ -36,9 +37,16 @@ export interface BillPaying extends PayingOrder {
   taken: PayDialog.PayTaken | null;
   refunded: PayDialog.RefundNotice | null;
   refundExcess?: true;
+  /** Pay for items' invoice on a printed full invoice, for this window's payment only. */
+  itemsInvoice?: ItemsInvoice;
   /** The printed bill this window paid from was credited and reopened as the bill it is now on. */
   credited?: BillNotice;
   busy: boolean;
+}
+
+/** Pay drawn as its full-screen view, with the device sheet: a table's, or the Counter's Pay panel. */
+export function quietPayOf(open: BillPaying): boolean {
+  return open.surface === "table" || open.counterPayPanel === true;
 }
 
 export interface TablePayQuoteRequest {
@@ -119,7 +127,7 @@ function quoteReader(
         refusal: null,
       };
     } catch (error) {
-      const refusal = itemsRefusal(refusalOf(error));
+      const refusal = itemsRefusal(refusalOf(error), asked.choice);
       const unread = refusal.code === "network" || refusal.code === "server.internal";
       return { preview: null, refusal: unread ? { code: "unread" } : refusal, error };
     }

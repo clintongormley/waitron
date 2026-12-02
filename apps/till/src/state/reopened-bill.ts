@@ -1,8 +1,26 @@
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance, BillPaymentResult } from "../api/payments-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
+import type { ItemsInvoice } from "../api/item-payment-types.js";
 import { fill, t } from "../i18n/t.js";
 import { billLabel } from "./bill-state.js";
+import { withoutItemsInvoice } from "./pay-for-items.js";
+
+/** Pay for items reopened the printed bill `from` as `to`; `customer` when it was a full
+ * invoice. */
+export interface ItemsReopen {
+  from: string;
+  to: string;
+  customer?: string;
+}
+
+/** The reopen of `from` as `to`, naming the customer when `bills` lists `from` as a full
+ * invoice. */
+export function reopenOf(bills: readonly PartyBill[], from: string, to: string): ItemsReopen {
+  const was = bills.find((bill) => bill.workingOrderId === from);
+  const customer = was?.invoiceType === "F1" ? was.recipient?.legalName : undefined;
+  return customer === undefined ? { from, to } : { from, to, customer };
+}
 
 /** The bill a Pay for items answer leaves the table on, when not the bill the Pay window paid from:
  * the reopened bill, which the answer names as the table's bill when the server reopened a printed
@@ -29,10 +47,10 @@ export function reopenedTo(
   return bills.some((bill) => bill.workingOrderId === to) ? to : undefined;
 }
 
-/** The notice once bill `gone` left the screen for `shown`: its receipt cancelled when Pay for items
- * reopened it, else {@link goneNotice}. */
+/** The notice once bill `gone` left the screen for `shown`: its receipt or invoice cancelled when
+ * Pay for items reopened it, else {@link goneNotice}. */
 export function noticeAfterGone(
-  reopened: { from: string; to: string } | undefined,
+  reopened: ItemsReopen | undefined,
   gone: string,
   bills: readonly PartyBill[],
   was: BillRef | undefined,
@@ -53,25 +71,34 @@ export function keptOnOwnBill(
 }
 
 /** The Pay window `open` moved to the bill `balance` names. That bill has no receipt, and the edit
- * state of the bill it came from would be refused there, so the next preview reads its own. */
+ * state of the bill it came from would be refused there, so the next preview reads its own; an
+ * invoice chosen for items paid from the old bill is not the next guest's. */
 export function movedToBill<
   T extends {
     billId: string;
     printed?: boolean;
     balance: BillBalance | null;
     expectedEdit: BillEditExpected | null;
+    itemsInvoice?: ItemsInvoice;
   },
 >(open: T, balance: BillBalance): T {
-  return { ...open, billId: balance.workingOrderId, printed: false, balance, expectedEdit: null };
+  return {
+    ...withoutItemsInvoice(open),
+    billId: balance.workingOrderId,
+    printed: false,
+    balance,
+    expectedEdit: null,
+  };
 }
 
 type BillRef = Pick<PartyBill, "billNumber" | "billName">;
 
 /** A notice above the table's bill, kept as facts and worded only when drawn, so it follows a
  * change of language: the bill on screen left the table (`gone`, null when it had no number), or
- * Pay for items credited a printed bill's receipt. */
+ * Pay for items credited a printed bill's receipt, or its invoice to `customer`. */
 export type BillNotice =
-  { kind: "gone"; gone: BillRef | null; shown: BillRef } | { kind: "credited"; shown: BillRef };
+  | { kind: "gone"; gone: BillRef | null; shown: BillRef }
+  | { kind: "credited"; shown: BillRef; customer?: string };
 
 const refOf = ({ billNumber, billName }: BillRef): BillRef => ({ billNumber, billName });
 
@@ -83,10 +110,12 @@ export function goneNotice(gone: BillRef | undefined, shown: BillRef): BillNotic
  * ({@link billAfterItems}); null while `to` is not listed. */
 export function creditedNotice(
   bills: readonly PartyBill[],
-  reopen: { to: string },
+  reopen: Pick<ItemsReopen, "to" | "customer">,
 ): BillNotice | null {
   const shown = bills.find((bill) => bill.workingOrderId === reopen.to);
-  return shown === undefined ? null : { kind: "credited", shown: refOf(shown) };
+  if (shown === undefined) return null;
+  const { customer } = reopen;
+  return { kind: "credited", shown: refOf(shown), ...(customer === undefined ? {} : { customer }) };
 }
 
 /** The latest corrective a read of the party's bills shows on bill `billId`. */
@@ -105,7 +134,8 @@ export function billNoticeText(notice: BillNotice | null | undefined): string | 
     return notice.gone === null
       ? fill(t("table.bill_gone_unnumbered"), { shown })
       : fill(t("table.bill_gone"), { gone: billLabel(notice.gone), shown });
-  return fill(t("table.bill_credited"), { shown });
+  if (notice.customer === undefined) return fill(t("table.bill_credited"), { shown });
+  return fill(t("table.bill_credited_full"), { customer: notice.customer, shown });
 }
 
 /** The bill to switch to on closing a settlement document: `returnTo` unless it is already shown, or
