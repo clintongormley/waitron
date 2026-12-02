@@ -535,7 +535,7 @@ export class RecoveryPackDialog extends LitElement {
 
   /** Kept on the page while a lost answer is shown, so Try again sends the same key. */
   #keyField(): TemplateResult {
-    const words = MASTER_KEY_FIELD_WORDS[currentLocale().startsWith("es") ? "es" : "en"];
+    const words = MASTER_KEY_FIELD_WORDS[packCoverLocaleFor(currentLocale())];
     const refusal = this.keyRefusal;
     return html`<wt-master-key-input
       required

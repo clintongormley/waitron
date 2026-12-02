@@ -201,6 +201,22 @@ describe("the form", () => {
     },
   );
 
+  it.each(["ca-ES", "ca-ES-valencia"] as const)(
+    "shows the shared master-key controls in %s",
+    async (locale) => {
+      setLocale(locale);
+      const { el } = await open({ at: HELD });
+      const copy = MASTER_KEY_FIELD_WORDS[locale];
+      const input = field(el)!.shadowRoot!.querySelector("wt-input")!;
+      await input.updateComplete;
+      const nativeInput = input.shadowRoot!.querySelector("input")!;
+      expect(nativeInput.labels?.[0]?.textContent).toContain(copy.label);
+      for (const name of [copy.scan, copy.button, copy.visibility.show]) {
+        await expect.element(page.getByRole("button", { name, exact: true })).toBeVisible();
+      }
+    },
+  );
+
   it.each([
     ["en-GB", "en"],
     ["es-ES", "es"],

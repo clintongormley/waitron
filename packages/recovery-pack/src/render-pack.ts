@@ -136,6 +136,7 @@ export async function renderRecoveryPack(input: RenderPackInput): Promise<Uint8A
   };
   const real = new PDFDocument({
     ...layout,
+    lang: locale,
     info: { Title: words.title, WaitronRecoveryDigest: await digestOf(fileBytes) } as never,
   });
   // Each page is drawn here first, to find the largest text size at which it fits on one sheet.
