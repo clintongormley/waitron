@@ -1,6 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { EmailInbox } from "../api/email-theme-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -279,6 +279,42 @@ it.each([
     }
   },
 );
+
+it("requires an edit after an address refusal and keeps Send retry available after a request refusal", async () => {
+  const client = api({ mode: "unconfigured", count: 0, messages: [] });
+  vi.mocked(client.getEmailFailures).mockResolvedValue({
+    entries: [
+      {
+        messageId: "e9c7d27b-0fb1-4566-a400-9f3a5b88af45",
+        recipient: "buyer@example.test",
+        class: "invoice",
+        failedAt: "2026-12-01T10:15:00.000Z",
+        reason: "hard_bounce",
+        retry: "available",
+      },
+    ],
+    olderCount: 0,
+  });
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "email.retry_address_mismatch" })
+    .mockRejectedValueOnce({ code: "email.retry_unavailable" });
+  client.retryEmailFailure = send;
+  await mountWidget<EmailScreen>("dashboard-email-screen", { api: client, canReadCaptured: true });
+  await page.getByRole("button", { name: "Retry email" }).click();
+  const field = page.getByRole("textbox", { name: /Type the full email address/ });
+  const submit = page.getByRole("button", { name: "Send retry" });
+  await field.fill("another@example.test");
+  await submit.click();
+  await expect.element(page.getByText(codeMessage("email.retry_address_mismatch"))).toBeVisible();
+  expect(submit.element().hasAttribute("disabled")).toBe(true);
+  await userEvent.keyboard("{Enter}");
+  expect(send).toHaveBeenCalledTimes(1);
+  await field.fill("buyer@example.test");
+  await submit.click();
+  await expect.element(page.getByText(codeMessage("email.retry_unavailable"))).toBeVisible();
+  await expect.element(submit).toBeEnabled();
+});
 
 it.each([
   { outcome: "off", feed: null, wording: "" },

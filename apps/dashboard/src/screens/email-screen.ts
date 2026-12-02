@@ -203,7 +203,13 @@ export class EmailScreen extends LitElement {
   }
 
   async #retry(id: string): Promise<void> {
-    if (this.retryBusy || !this.canReadCaptured) return;
+    const error = this.retryError;
+    if (
+      this.retryBusy ||
+      !this.canReadCaptured ||
+      (error?.id === id && error.code === "email.retry_address_mismatch")
+    )
+      return;
     const recipient = this.retryDraft?.id === id ? this.retryDraft.recipient : "";
     this.retryError = undefined;
     this.#retryFeedback.press();
@@ -248,13 +254,13 @@ export class EmailScreen extends LitElement {
     const error = this.retryError?.id === id ? this.retryError.code : undefined;
     const busy = this.retryBusy === id;
     const draft = this.retryDraft?.id === id ? this.retryDraft : undefined;
-    const valid = draft !== undefined && isValidEmail(draft.recipient);
-    const field =
-      error === "email.retry_address_mismatch"
-        ? codeMessage(error)
-        : this.#retryFeedback.attempted && !valid
-          ? t("email.retry.invalid")
-          : "";
+    const addressRefused = error === "email.retry_address_mismatch";
+    const valid = draft !== undefined && !addressRefused && isValidEmail(draft.recipient);
+    const field = addressRefused
+      ? codeMessage(error)
+      : this.#retryFeedback.attempted && !valid
+        ? t("email.retry.invalid")
+        : "";
     return html`<div class="retry-action">
       ${
         draft

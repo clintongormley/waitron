@@ -682,6 +682,8 @@ it.each([
   [429, "retry_cooldown", { status: "cooldown", retryAfterSeconds: 86400 }],
   [429, "rate_limited", { status: "refused" }],
   [403, "paid_mail_paused", { status: "refused" }],
+  [408, "invalid_input", { status: "refused" }],
+  [413, "invalid_input", { status: "refused" }],
   [429, "allowance_exhausted", { status: "allowance_exhausted" }],
   [503, "relay_unavailable", { status: "refused" }],
   [409, "message_conflict", { status: "unknown" }],

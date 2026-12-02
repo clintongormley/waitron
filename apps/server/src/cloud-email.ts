@@ -480,6 +480,8 @@ function retryRefusal(response: Response, value: unknown): PaidMailRetryOutcome 
   }
   if (response.status === 429 && code === "allowance_exhausted") return { status: code };
   if (response.status === 403 && code === "paid_mail_paused") return { status: "refused" };
+  if (code === "invalid_input" && [400, 408, 413].includes(response.status))
+    return { status: "refused" };
   return { status: code && REFUSALS[response.status]?.includes(code) ? "refused" : "unknown" };
 }
 
