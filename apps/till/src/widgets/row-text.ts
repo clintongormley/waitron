@@ -113,15 +113,12 @@ export function scrollAreaOf(element: Element): Element {
   return scroller ?? document.scrollingElement ?? document.documentElement;
 }
 
-/** Scrolls `row` into view, again when that scroll ends, and again whenever what sits above it
- * in its scroll area grows or shrinks, while the row still scrolls in the same area, until a person
- * touches or scrolls the area or 1.5 s pass. What sits above a dish just added can still change
- * after the reveal (the box's price of the New order brings back the set-menu switch), and neither Chromium's smooth scroll nor scroll anchoring
- * follows the row: a smooth scroll can end where it first aimed, and anchoring holds a part above
- * the change in place. Revealing a row already shown moves nothing. */
+/** Reveal immediately so the next tap has a stable target. Keep following changes above the
+ * row until input or expiry because the New order's price can bring back the set-menu switch
+ * after the reveal, and scroll anchoring can hold a different part of the list in place. */
 export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
-  const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
-  const reveal = () => row.scrollIntoView({ block: "nearest", inline: "nearest", behavior });
+  const reveal = () =>
+    row.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
   const area = scrollAreaOf(row);
   const target = area === document.scrollingElement ? document : area;
   const touches = ["wheel", "touchstart", "pointerdown", "keydown"];
@@ -132,13 +129,10 @@ export function revealAddedRow(row: HTMLElement, current: () => boolean): void {
     for (const kind of touches) target[change](kind, stop, { passive: true });
   };
   const still = () => current() && scrollAreaOf(row) === area;
-  function stop(event?: Event) {
+  function stop() {
     clearTimeout(timer);
     cancelAnimationFrame(frame);
     listen(false);
-    if (event?.type === "pointerdown" || event?.type === "touchstart") {
-      area.scrollTo({ top: area.scrollTop, left: area.scrollLeft, behavior: "instant" });
-    }
   }
   function settle() {
     target.removeEventListener("scrollend", settle);

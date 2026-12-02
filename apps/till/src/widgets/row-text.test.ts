@@ -25,11 +25,18 @@ const frames = async (count: number) => {
   for (let n = 0; n < count; n++) await new Promise((resolve) => requestAnimationFrame(resolve));
 };
 
-it("reveals the row again when its scroll ends, after what is above it grew during the scroll", async () => {
+it("puts the newest dish in view before a later tap can land on a moving row", () => {
   const { area, row } = rows();
+  expect(row.getBoundingClientRect().bottom).toBeGreaterThan(area.getBoundingClientRect().bottom);
+  revealAddedRow(row, () => true);
+  expect(row.getBoundingClientRect().bottom).toBeCloseTo(area.getBoundingClientRect().bottom, 0);
+});
+
+it("reveals the row again when what is above it grows before scrollend", async () => {
+  const { area, row } = rows();
+  area.style.overflowAnchor = "none";
   const end = ended(area);
   revealAddedRow(row, () => true);
-  await expect.poll(() => area.scrollTop, { interval: 1 }).toBeGreaterThan(100);
   area.firstElementChild!.setAttribute("style", "height: 110px");
   await end;
   await expect
@@ -38,24 +45,18 @@ it("reveals the row again when its scroll ends, after what is above it grew duri
 });
 
 it.each(["pointerdown", "touchstart"])(
-  "%s stops the moving reveal and leaves the area where the person puts it",
+  "%s leaves the area where the person puts it when content later grows",
   async (type) => {
     const { area, row } = rows();
-    const destination = area.scrollHeight - area.clientHeight;
+    area.style.overflowAnchor = "none";
+    const shown = ended(area);
     revealAddedRow(row, () => true);
-    await expect
-      .poll(() => area.scrollTop > 0 && area.scrollTop < destination, { interval: 1 })
-      .toBe(true);
+    await shown;
     area.dispatchEvent(new Event(type));
-    await frames(1);
-    const stoppedAt = area.scrollTop;
-    await frames(10);
-    expect(area.scrollTop).toBe(stoppedAt);
-    expect(stoppedAt).toBeLessThan(destination);
-
-    const end = ended(area);
+    const moved = ended(area);
     area.scrollTop = 0;
-    await end;
+    await moved;
+    area.firstElementChild!.setAttribute("style", "height: 110px");
     await frames(10);
     expect(area.scrollTop).toBe(0);
   },
