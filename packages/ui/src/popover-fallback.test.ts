@@ -360,3 +360,16 @@ test.each([false, true])(
     expect(menu.hasAttribute("data-fallback-popover-open")).toBe(false);
   },
 );
+
+test("measures the menu width against the window inside a transformed panel", async () => {
+  await page.viewport(390, 844);
+  const panel = await mount(`<div style="width:120px;transform:translateX(0)">
+    <wt-row-actions label="Options"><button>Print the current order</button></wt-row-actions>
+  </div>`);
+  const menu = panel.querySelector("wt-row-actions")!;
+  await menu.updateComplete;
+  menu.show();
+  const popup = menu.shadowRoot!.querySelector("[popover]")!;
+  visible(popup as HTMLElement);
+  expect(popup.getBoundingClientRect().width).toBeGreaterThan(120);
+});

@@ -143,7 +143,10 @@ export class WtRowActions extends LitElement {
         position: fixed;
         margin: 0;
         padding: var(--wt-space-1);
-        min-width: min(var(--wt-row-menu-min-width), 100% - 2 * var(--wt-space-2));
+        min-width: min(
+          var(--wt-row-menu-min-width),
+          var(--popup-viewport-width, 100vw) - 2 * var(--wt-space-2)
+        );
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
         background: var(--wt-color-surface);
@@ -154,7 +157,7 @@ export class WtRowActions extends LitElement {
         /* A fixed box with an automatic width shrinks with the room beside it, so placing it would
            resize it and the size observer would never settle. */
         width: max-content;
-        max-width: calc(100% - 2 * var(--wt-space-2));
+        max-width: calc(var(--popup-viewport-width, 100vw) - 2 * var(--wt-space-2));
         max-height: calc(100vh - 2 * var(--wt-space-2));
         overflow-y: auto;
       }
@@ -548,7 +551,7 @@ export class WtRowActions extends LitElement {
       if (panel) this.#placeMenuPanel();
       return;
     }
-    const { trigger, gap, border, height, room, contentTop } = this.#measure();
+    const { trigger, gap, border, height, room, contentTop, viewportWidth } = this.#measure();
     let cap = room;
     const opensBelow = this.opensBelow || this.staysBelow;
     let below = opensBelow;
@@ -580,7 +583,7 @@ export class WtRowActions extends LitElement {
       inline: {
         anchor: trigger,
         width: popup.width,
-        viewportWidth: document.documentElement.clientWidth,
+        viewportWidth,
         alignRight,
       },
     });
@@ -631,11 +634,13 @@ export class WtRowActions extends LitElement {
 
   #measure() {
     const trigger = this.trigger.getBoundingClientRect();
+    const viewportWidth = document.documentElement.clientWidth;
+    this.popup.style.setProperty("--popup-viewport-width", `${viewportWidth}px`);
     // Set before measuring, as text that wraps at this width is taller.
     if (this.fitTrigger) this.popup.style.width = `${trigger.width}px`;
     else this.popup.style.removeProperty("width");
     if (this.openers.length > 0)
-      this.popup.style.minWidth = `min(${trigger.width}px, 100% - 2 * var(--wt-space-2))`;
+      this.popup.style.minWidth = `min(${trigger.width}px, ${viewportWidth}px - 2 * var(--wt-space-2))`;
     const gap = parseFloat(getComputedStyle(this).getPropertyValue("--wt-space-1")) || 0;
     const style = getComputedStyle(this.popup);
     const border = this.popup.offsetHeight - this.popup.clientHeight;
@@ -647,7 +652,7 @@ export class WtRowActions extends LitElement {
     const room = popupPlacement(trigger, height, innerHeight, "below", { gap }).maxHeight;
     const contentTop =
       this.popup.getBoundingClientRect().top + this.popup.clientTop - this.popup.scrollTop;
-    return { trigger, gap, border, height, room, contentTop };
+    return { trigger, gap, border, height, room, contentTop, viewportWidth };
   }
 
   /** The menu's drawn actions, slotted directly or inside a slotted group. */
