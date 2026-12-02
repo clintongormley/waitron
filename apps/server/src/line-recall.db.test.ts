@@ -25,6 +25,7 @@ import { recallLine, type RecallAsk } from "./line-recall.js";
 import { printHoldTickets } from "./order-group-hold-paper.js";
 import { placeGroups } from "./order-group-submission.js";
 import { readDrafts, saveDraft } from "./order-drafts.js";
+import { createPartyBill } from "./parties.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
 import { cashPayment } from "./testing/bill-venue.js";
@@ -86,6 +87,7 @@ async function askFor(
       (line) => line.workingOrderLineId === dishes[0]!.id,
     )!.menuItemId;
     return {
+      submissionId: randomUUID(),
       lineIds: dishes.map((dish) => dish.id),
       expectedBillRevision: row!.revision,
       expectedPartyRevision: party!.revision,
@@ -418,6 +420,65 @@ describe("recallLine", () => {
       expect(placeOf(beforeId!)).toEqual({ slot: 1, ...after });
       expect(placeOf(answer.recalledLineId)).toEqual({ slot: 2, ...after });
       expect(placeOf(afterId!)).toEqual({ slot: 3, ...after });
+    });
+
+    it("as its group's only dish, re-places another bill's New order that named that group", async () => {
+      const bill = await billWith(venue, []);
+      await inTx(venue, async (tx) =>
+        placeGroups(tx, venue.cfg, bill.partyId, {
+          expectedEdit: await readBillEditState(tx, bill.billId),
+          groups: [
+            { lines: [{ menuItemId: venue.item("Burger"), quantity: "1" }], release: "hold" },
+            { lines: [{ menuItemId: venue.item("Steak"), quantity: "1" }], release: "hold" },
+          ],
+          operatorId: venue.staffId,
+          billId: bill.billId,
+        }),
+      );
+      const [burger, steak] = await dishesOf(bill.billId);
+      const draftOn = (lines: unknown[]) =>
+        inTx(venue, async (tx) => {
+          const [party] = await tx.select().from(parties).where(eq(parties.id, bill.partyId));
+          const { billId } = await createPartyBill(tx, venue.cfg, bill.partyId, {
+            expectedPartyRevision: party!.revision,
+          });
+          return saveDraft(tx, bill.partyId, venue.staffId, {
+            expectedEdit: await readBillEditState(tx, billId),
+            billId,
+            draftId: null,
+            revision: 0,
+            lines,
+          });
+        });
+      const other = await draftOn([
+        { menuItemId: venue.item("Bread"), quantity: "1", joinGroupId: steak!.groupId! },
+        { menuItemId: venue.item("Water"), quantity: "1", slot: 1, afterGroupId: steak!.groupId! },
+        { menuItemId: venue.item("Pizza"), quantity: "1", slot: 2, beforeGroupId: steak!.groupId! },
+      ]);
+      const unrelated = await draftOn([
+        { menuItemId: venue.item("Bread"), quantity: "1", joinGroupId: burger!.groupId! },
+      ]);
+      const [bread, water, pizza] = other.draft!.lines.map(({ id }) => id);
+
+      await recall(bill, await askFor(bill, [steak!]));
+
+      const drafts = await inTx(venue, (tx) => readDrafts(tx, bill.partyId));
+      const repaired = drafts.find(({ id }) => id === other.draft!.id)!;
+      expect(repaired.revision).toBe(other.draft!.revision + 1);
+      const placeOf = (id: string) => {
+        const line = repaired.lines.find((candidate) => candidate.id === id)!;
+        return {
+          slot: line.slot,
+          joinGroupId: line.joinGroupId,
+          afterGroupId: line.afterGroupId,
+          beforeGroupId: line.beforeGroupId,
+        };
+      };
+      const after = { joinGroupId: null, afterGroupId: burger!.groupId, beforeGroupId: undefined };
+      expect(placeOf(pizza!)).toEqual({ slot: 1, ...after });
+      expect(placeOf(bread!)).toEqual({ slot: 2, ...after });
+      expect(placeOf(water!)).toEqual({ slot: 3, ...after });
+      expect(drafts.find(({ id }) => id === unrelated.draft!.id)).toEqual(unrelated.draft);
     });
 
     it("as the only held group, with no neighbour, goes at the end", async () => {

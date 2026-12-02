@@ -1132,6 +1132,7 @@ const ROUTES: readonly Row[] = [
     "POST",
     (x) => `/api/parties/${x.deliParty}/bills/${x.deliTab}/recall`,
     (x) => ({
+      submissionId: randomUUID(),
       lineIds: [id],
       expectedBillRevision: 0,
       expectedPartyRevision: 0,

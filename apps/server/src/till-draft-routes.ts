@@ -175,6 +175,7 @@ export function mountTillDraftRoutes(
         ...(body as unknown as RecallAsk),
         expectedBillRevision: requireRevision(body.expectedBillRevision, "expectedBillRevision"),
         expectedPartyRevision: requireRevision(body.expectedPartyRevision, "expectedPartyRevision"),
+        submissionId: submissionIdOf(body),
       };
       const answer = await withTransaction(deps.db, async (tx) => {
         await requireEconomicWrite(tx, deps.cfg, deps.admission);
