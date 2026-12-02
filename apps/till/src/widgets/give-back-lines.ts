@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { centsToDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import type { WtDialog } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
@@ -14,7 +14,7 @@ import type {
   GiveBackWaitReason,
   GiveBackWay,
 } from "../api/give-back-types.js";
-import { startOf, usable } from "./give-back-draft.js";
+import { payoutAvailable, startOf } from "./give-back-draft.js";
 import { refundCardDigits } from "./give-back-steps.js";
 import { lineName } from "../screens/till-ticket-view.js";
 import { quantityText, unservedDishText } from "./dish-format.js";
@@ -153,6 +153,7 @@ export function wayLines(
     purpose: GiveBackPurpose;
     chosen: string;
     onChoose: (way: GiveBackWay) => void;
+    underChosen?: TemplateResult;
     reasonText: (reason: GiveBackWaitReason) => string;
   },
 ) {
@@ -169,7 +170,7 @@ export function wayLines(
           : way.manual
             ? t("give_back.method_terminal")
             : [t("give_back.method_card"), refundCardDigits(way.last4)].filter(Boolean).join(" ");
-      const reason = usable(way)
+      const reason = payoutAvailable(way)
         ? ""
         : way.reason === null
           ? t("give_back.way_not_here")
@@ -180,9 +181,9 @@ export function wayLines(
           .label=${label}
           .hint=${fill(t("give_back.method_limit"), { amount: upTo })}
           .selected=${way.way === options.chosen}
-          ?disabled=${!usable(way)}
+          ?disabled=${!payoutAvailable(way)}
           @click=${() => {
-            if (usable(way)) options.onChoose(way);
+            if (payoutAvailable(way)) options.onChoose(way);
           }}
           ><span slot="detail"
             >${t(
@@ -194,7 +195,8 @@ export function wayLines(
             )}</span
           ></wt-choice-tile
         >
-        ${reason === "" ? nothing : html`<p class="reason" data-way-reason=${way.way}>${reason}</p>`}`;
+        ${reason === "" ? nothing : html`<p class="reason" data-way-reason=${way.way}>${reason}</p>`}
+        ${way.way === options.chosen ? (options.underChosen ?? nothing) : nothing}`;
     })}
   </fieldset>`;
 }

@@ -1655,11 +1655,14 @@ describe("planGiveBack: waits answer what the read shows", () => {
     );
   });
 
-  it("dishes, goodwill and the extra wait with the reason of the only way holding money (a card that cannot refund)", async () => {
+  it("dishes, goodwill and the extra wait with the reason of the only way holding money (a card that cannot refund on a device with no cash)", async () => {
     const b = await tab(["Paella", "Cheesecake"]);
     const saleId = await pay(b, [{ reader: "25.00" }], "1.00");
     const card = await tenderOf(saleId, "card");
-    const options = { refundProviderFor: async () => undefined };
+    const options = {
+      refundProviderFor: async () => undefined,
+      device: { ...till, capabilities: till.capabilities.filter((c) => c !== "take-cash") },
+    };
     const view = await read(saleId, options);
     const reason = { code: "tender.refund_unavailable", params: { tenderId: card } };
     expect(view.choices.dishes).toEqual({ available: false, reason });
@@ -1695,14 +1698,16 @@ describe("planGiveBack: more than one payment (D10)", () => {
 });
 
 describe("readGiveBack and planGiveBack: payments this device's profile does not take", () => {
-  it("on a till taking no cards, a receipt paid on a separate terminal offers nothing, with the code the preview answers", async () => {
+  it("on a till taking neither cards nor cash, a receipt paid on a separate terminal offers nothing, with the code the preview answers", async () => {
     const b = await tab(["Paella", "Cheesecake"]);
     const saleId = await pay(b, [{ card: "25.00" }], "1.00");
     await cancel(b, "Paella", "1", true);
     const card = await tenderOf(saleId, "card");
     const device = {
       ...till,
-      capabilities: till.capabilities.filter((c) => !c.endsWith("card-payment")),
+      capabilities: till.capabilities.filter(
+        (c) => !c.endsWith("card-payment") && c !== "take-cash",
+      ),
     };
     const view = await read(saleId, { device });
     const reason = {
@@ -2926,13 +2931,16 @@ describe("Give money back in cash for a card", () => {
     const card = await tenderOf(saleId, "card");
     const options = { refundProviderFor: async () => undefined };
     const view = await read(saleId, options);
-    expect(view.choices.goodwill).toEqual({
-      available: false,
-      reason: { code: "tender.refund_unavailable", params: { tenderId: card } },
-    });
+    expect(view.choices.goodwill).toEqual({ available: true, reason: null });
+    expect(lineOf(view, "Paella")).toMatchObject({ available: true, reason: null });
     expect(view.ways.find((way) => way.way === card)).toMatchObject({
       moneyLeft: "25.00",
+      reason: { code: "tender.refund_unavailable", params: { tenderId: card } },
       cashInstead: { available: true, reason: null },
+    });
+    expect(await preview(saleId, ask("goodwill", "5.00", { way: card }), options)).toEqual({
+      refusal: { code: "tender.refund_unavailable", params: { tenderId: card } },
+      written: 0,
     });
     expect(
       await preview(

@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { MONEY_SCALE, compareDecimal, decimal, formatMoney, toScale } from "@waitron/shared";
 import {
   baseStyles,
+  FormFeedback,
   focusFirstInvalid,
   submitOnEnter,
   leaveCoordinatorFor,
@@ -20,6 +21,12 @@ import { trackDialog } from "./track-dialog.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
+import {
+  cashPayoutNote,
+  cashPayoutRefusal,
+  cashPayoutStyles,
+  refundPayout,
+} from "./refund-payout.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
 import { givesBackOverpaid } from "../state/bill-state.js";
 import {
@@ -32,7 +39,13 @@ import {
 } from "../state/bill-payment.js";
 
 type Field = "amount" | "reason" | "note";
-type RefundDraft = { howMuch: "whole" | "part"; amount: string; reasonId: string; note: string };
+type RefundDraft = {
+  howMuch: "whole" | "part";
+  amount: string;
+  reasonId: string;
+  note: string;
+  cashInstead: boolean;
+};
 
 /**
  * Gives back one payment of a bill: the whole of what is left of it, its tip included, or part of
@@ -48,6 +61,7 @@ export class TillBillRefundDialog extends LitElement {
   static override styles = [
     baseStyles,
     choiceStackStyles,
+    cashPayoutStyles,
     css`
       .body {
         display: flex;
@@ -94,6 +108,7 @@ export class TillBillRefundDialog extends LitElement {
   @property({ attribute: false }) payment!: BillPaymentView;
   /** A card keyed on a separate terminal: staff give it back on that terminal, then confirm. */
   @property({ type: Boolean }) terminal = false;
+  @property({ type: Boolean }) takesCash = false;
   @property({ attribute: false }) refusal: DialogRefusal | null = null;
   @property({ type: Boolean }) busy = false;
   /** An amount offered as the part to give back, when this payment can give that part: the
@@ -108,7 +123,8 @@ export class TillBillRefundDialog extends LitElement {
   @state() private typedAmountValue = "";
   @state() private reasonId = "";
   @state() private note = "";
-  @state() private attempted = false;
+  @state() private cashInstead = false;
+  readonly #feedback = new FormFeedback(this);
   /** The refusal still shown: it goes when the field it names changes, or at the next request. */
   @state() private shownRefusal: DialogRefusal | null = null;
 
@@ -139,6 +155,7 @@ export class TillBillRefundDialog extends LitElement {
       amount: this.typedAmountValue,
       reasonId: this.reasonId,
       note: this.note,
+      cashInstead: this.cashInstead,
     };
   }
 
@@ -154,6 +171,7 @@ export class TillBillRefundDialog extends LitElement {
         : null,
       reasonId: value.reasonId,
       note: value.note.trim(),
+      cashInstead: value.cashInstead,
     });
   }
 
@@ -191,6 +209,8 @@ export class TillBillRefundDialog extends LitElement {
       this.typedAmountValue = "";
       this.reasonId = "";
       this.note = "";
+      this.cashInstead = false;
+      this.#feedback.reset();
       this.active = true;
     }
     if (changed.has("refusal")) this.shownRefusal = this.refusal;
@@ -212,6 +232,7 @@ export class TillBillRefundDialog extends LitElement {
         this.typedAmountValue = value.amount;
         this.reasonId = value.reasonId;
         this.note = value.note;
+        this.cashInstead = value.cashInstead;
       },
     });
     this.#scope?.commit(this.#baseline);
@@ -262,9 +283,16 @@ export class TillBillRefundDialog extends LitElement {
     const left = this.#left();
     const chosen = this.#reason();
     const reason = chosen?.noteRequired ? this.note.trim() : (chosen?.name ?? "");
-    return this.#part()
-      ? { appliedAmount: this.#partAmount()!, tipAmount: "0.00", reason }
-      : { appliedAmount: left.applied, tipAmount: left.tip, reason };
+    return {
+      appliedAmount: this.#part() ? this.#partAmount()! : left.applied,
+      tipAmount: this.#part() ? "0.00" : left.tip,
+      reason,
+      ...(this.#cashPayout() && { cashInstead: true }),
+    };
+  }
+
+  #cashPayout(): boolean {
+    return this.cashInstead && this.takesCash && this.payment.method === "card";
   }
 
   /** Whether the amount asked is within {@link pinFreeUpTo}. */
@@ -274,6 +302,8 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #nextStep(): TemplateResult | typeof nothing {
+    if (this.#cashPayout())
+      return html`<p class="muted" data-refund-next>${t("refund_payout.pin")}</p>`;
     const keyed = this.payment.entry === "manual";
     if (this.#pinFree() && !keyed) return nothing;
     const key = !keyed
@@ -320,7 +350,11 @@ export class TillBillRefundDialog extends LitElement {
   #refusalText(refusal: DialogRefusal): string {
     if (refusal.code === "network") return t("bill_refund.unconfirmed");
     if (refusal.code === "approvers") return t("bill_refund.approvers_failed");
-    return recoveryRefusalText(refusal) ?? codeMessage(refusal.code, undefined, refusal);
+    return (
+      recoveryRefusalText(refusal) ??
+      cashPayoutRefusal(refusal.code) ??
+      codeMessage(refusal.code, undefined, refusal)
+    );
   }
 
   #fieldErrors(own: ReadonlyMap<Field, string>): Map<Field, string> {
@@ -350,7 +384,7 @@ export class TillBillRefundDialog extends LitElement {
 
   async #continue(): Promise<void> {
     if (!this.isConnected || !this.active || this.busy) return;
-    this.attempted = true;
+    this.#feedback.press();
     this.shownRefusal = null;
     if (this.#ownErrors().size > 0) {
       await this.updateComplete;
@@ -416,7 +450,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #form(): TemplateResult {
-    const own = this.attempted ? this.#ownErrors() : new Map<Field, string>();
+    const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
     const errors = this.#fieldErrors(own);
     const left = this.#left();
     const giving = this.#part() ? this.#partAmount() : left.total;
@@ -444,6 +478,26 @@ export class TillBillRefundDialog extends LitElement {
           if (this.isConnected && this.active && !this.busy) this.#emit("bill-refund-reasons");
         },
       })}
+      ${
+        this.takesCash && this.payment.method === "card"
+          ? refundPayout(
+              this.#cashPayout(),
+              (cash) => {
+                this.cashInstead = cash;
+                this.shownRefusal = null;
+                this.#scope?.changed();
+              },
+              { disabled: this.busy },
+            )
+          : nothing
+      }
+      ${
+        this.#cashPayout()
+          ? cashPayoutNote(giving)
+          : this.payment.method === "cash" && this.suggested !== null
+            ? cashPayoutNote(giving, false)
+            : nothing
+      }
       ${this.#nextStep()}
       <wt-form-actions .error=${this.#bottomMessage(errors)}
         >${recoveryLink(this.shownRefusal)} ${this.#cancelButton()}

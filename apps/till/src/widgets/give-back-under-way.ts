@@ -41,6 +41,7 @@ import {
   type TenderRefundSession,
 } from "../state/tender-refund.js";
 import { refusalOf } from "../state/bill-payment.js";
+import { cashPayoutAmountText, cashPayoutRefusal } from "./refund-payout.js";
 
 export type GiveBackUnderWayApi = Pick<
   TillApi,
@@ -56,6 +57,7 @@ type Step = () => Promise<void>;
 interface Retry {
   step: Step;
   lost: StringKey;
+  cashInstead?: true;
 }
 interface Terminal {
   row: RefundableTender;
@@ -308,6 +310,7 @@ export class TillGiveBackUnderWay extends LitElement {
     this.refused = refusal;
     this.message =
       recoveryText(refusal) ??
+      cashPayoutRefusal(refusal.code) ??
       (FILING_REFUSALS.has(refusal.code)
         ? giveBackFilingMessage(refusal.code, currentLocale(), {
             reason: refusal.reason,
@@ -340,16 +343,20 @@ export class TillGiveBackUnderWay extends LitElement {
     void this.#run(retry.step, retry.lost);
   }
   /** What a lost cash answer was sent with, which the next cash press sends again. */
-  #savedCash(): string | null {
+  #savedCash() {
     try {
-      return this.corrections.savedCash(this.current.id)?.amount ?? null;
+      return this.corrections.savedCash(this.current.id);
     } catch {
       return null;
     }
   }
-  #giveCash(amount: string): Step {
+  #giveCash(amount: string, tenderId?: string): Step {
     return async () => {
-      const given = await this.corrections.giveCash(this.current.id, { amount }, this.#override);
+      const given = await this.corrections.giveCash(
+        this.current.id,
+        { amount, ...(tenderId === undefined ? {} : { tenderId }) },
+        this.#override,
+      );
       this.cashGiven = amount;
       this.current = given.correction;
       if (given.correction.state === "open") await this.#readTenders();
@@ -478,6 +485,51 @@ export class TillGiveBackUnderWay extends LitElement {
     if (this.fullInvoice && this.refused?.code === "invoice_correction.chain_unsound") return true;
     return fileNow !== null && "refusal" in fileNow && !fileNow.closable;
   }
+  async #approveCashForCard(amount: string, tenderId: string): Promise<void> {
+    this.busy = true;
+    this.#retry = {
+      step: this.#giveCash(amount, tenderId),
+      lost: "give_back.uw_unknown",
+      cashInstead: true,
+    };
+    try {
+      await this.#askApprover("sale.refund");
+    } finally {
+      this.busy = false;
+    }
+  }
+  #cashForCards(left: string) {
+    const saved = this.#savedCash();
+    const cards =
+      saved?.tenderId !== undefined
+        ? [{ tenderId: saved.tenderId, amount: saved.amount, last4: null }]
+        : saved === null && positive(left) && this.capabilities.includes("take-cash")
+          ? this.tenders
+              .filter(
+                (row) =>
+                  row.method === "card" &&
+                  row.pendingRefundId === null &&
+                  positive(row.appliedRemaining),
+              )
+              .map(({ tenderId, appliedRemaining, last4 }) => ({
+                tenderId,
+                last4,
+                amount: least(left, appliedRemaining),
+              }))
+          : [];
+    return cards.map(
+      ({ tenderId, amount, last4 }) => html`
+        ${this.#choice(
+          "cash-for-card",
+          [t("refund_payout.cash"), refundCardDigits(last4)].filter(Boolean).join(" · "),
+          [cashPayoutAmountText(amount), t("refund_payout.drawer")].join(" "),
+          () => void this.#approveCashForCard(amount, tenderId),
+          "secondary",
+          saved === null && this.#barred(),
+        )}
+      `,
+    );
+  }
   #cashChoice(left: string) {
     const cashLeft: string = sumDecimals(
       this.tenders
@@ -486,8 +538,10 @@ export class TillGiveBackUnderWay extends LitElement {
     );
     const allowed = refundMethodAllowed({ method: "cash", manual: false }, this.capabilities);
     const saved = this.#savedCash();
+    if (saved?.tenderId !== undefined) return nothing;
     const amount =
-      saved ?? (positive(left) && positive(cashLeft) && allowed ? least(left, cashLeft) : null);
+      saved?.amount ??
+      (positive(left) && positive(cashLeft) && allowed ? least(left, cashLeft) : null);
     if (amount !== null)
       return this.#choice(
         "cash",
@@ -633,7 +687,7 @@ export class TillGiveBackUnderWay extends LitElement {
           : nothing
       }
       ${this.#choice("check", t("give_back.check_again"), "", () => void this.#run(() => this.#checkAgain(), "give_back.read_failed"))}
-      ${this.#cashChoice(left)}
+      ${this.#cashChoice(left)} ${this.lostCard === null ? this.#cashForCards(left) : nothing}
       ${
         this.lostCard !== null
           ? html`<p data-lost role="status">
@@ -687,7 +741,7 @@ export class TillGiveBackUnderWay extends LitElement {
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
-              .sheet=${{ heading: t("give_back.approval_title"), prompt: t("give_back.approval_prompt") }}
+              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(this.#retry?.cashInstead ? "refund_payout.pin" : "give_back.approval_prompt") }}
               .authorizers=${this.approvers}
               .error=${this.pinError}
               .coverUnderlay=${this.coverUnderlay}

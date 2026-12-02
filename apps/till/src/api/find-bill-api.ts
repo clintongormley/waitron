@@ -149,6 +149,7 @@ export class FindBillApi extends DrawerApi {
       amount: request.amount,
       extra: request.extra,
       way: request.way,
+      cashInstead: request.cashInstead,
       fromCancel: request.fromCancel,
       correctiveDelivery: request.correctiveDelivery,
     } satisfies Record<keyof GiveBackRequest, unknown>;

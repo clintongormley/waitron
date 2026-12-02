@@ -2834,6 +2834,19 @@ export const en = {
     "Receipt cancelled and the bill reopened. Move each guest's dishes to their own bill, then print each one.",
   "split.credited_elsewhere": "This bill's receipt was already cancelled on another device.",
   "split.credited_elsewhere_full": "This bill's invoice was already cancelled on another device.",
+  "refund_payout.no_drawer":
+    "This till has no cash drawer assigned. Use a till with a cash drawer.",
+  "bill_pay.choose_refund_payment":
+    "Ask the guests who gets it. One payment at a time: anything left over still shows on the bill.",
+  "refund_payout.cash_drawer": "The cash drawer opens.",
+  "refund_payout.for_card": "For this card",
+  "refund_payout.cash": "In cash instead",
+  "refund_payout.card": "Back to the card",
+  "refund_payout.pin": "Enter a PIN with Refund payments permission",
+  "refund_payout.amount": "{amount} will be refunded in cash.",
+  "refund_payout.drawer":
+    "The cash drawer opens. The day's totals count it as a cash refund for a card payment.",
+  "refund_payout.given": "Refunded in cash: {amount}",
   "bill_refund.done_cash": "Refunded: {amount}. Hand it over in cash.",
   "bill_refund.done_card": "Refunded: {amount} to the card.",
   "bill_refund.done_terminal": "The refund of {amount} on the card terminal is recorded.",
@@ -5907,6 +5920,18 @@ export const es: Record<StringKey, string> = {
     "Ticket anulado y cuenta reabierta. Pasa los platos de cada cliente a su propia cuenta y después imprime cada una.",
   "split.credited_elsewhere": "El ticket de esta cuenta ya se anuló en otro dispositivo.",
   "split.credited_elsewhere_full": "La factura de esta cuenta ya se anuló en otro dispositivo.",
+  "refund_payout.no_drawer": "Esta caja no tiene un cajón asignado. Usa una caja con cajón.",
+  "bill_pay.choose_refund_payment":
+    "Pregunta a los clientes quién recibe la devolución. Devuelve un pago cada vez. Si sobra algo, seguirá apareciendo en la cuenta.",
+  "refund_payout.cash_drawer": "Se abre el cajón.",
+  "refund_payout.for_card": "Para esta tarjeta",
+  "refund_payout.cash": "En efectivo",
+  "refund_payout.card": "A la tarjeta",
+  "refund_payout.pin": "Introduce un PIN con permiso para devolver pagos",
+  "refund_payout.amount": "Se devuelven {amount} en efectivo.",
+  "refund_payout.drawer":
+    "Se abre el cajón. Los totales del día lo cuentan como efectivo devuelto por un pago con tarjeta.",
+  "refund_payout.given": "Devuelto en efectivo: {amount}",
   "bill_refund.done_cash": "Devuelto: {amount}. Entrégalo en efectivo.",
   "bill_refund.done_card": "Devuelto: {amount} a la tarjeta.",
   "bill_refund.done_terminal": "La devolución de {amount} en el datáfono queda registrada.",

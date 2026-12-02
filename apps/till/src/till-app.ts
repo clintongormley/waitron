@@ -11840,11 +11840,13 @@ export class TillApp extends LitElement {
   #renderBillRefunding(): TemplateResult | typeof nothing {
     const open = this.billRefunding;
     if (open === null) return nothing;
+    const paying = this.#billPayingNow(open.payId);
     return html`<till-bill-refund-dialog
         .panelInset=${this.#payOrderPanePlacement(this.billPaying).start}
         .payment=${open.payment}
         .suggested=${open.suggested}
-        .pinFreeUpTo=${overpaidOf(this.#billPayingNow(open.payId)?.balance ?? null)}
+        .pinFreeUpTo=${paying?.balance?.dayClosed ? null : overpaidOf(paying?.balance ?? null)}
+        .takesCash=${this.#takesCash()}
         .terminal=${open.terminal}
         .refusal=${open.refusal}
         .busy=${open.busy}
@@ -11862,6 +11864,7 @@ export class TillApp extends LitElement {
           ? nothing
           : html`<till-supervisor-override-dialog
               data-refund-approval
+              .reason=${open.asked?.cashInstead ? t("refund_payout.pin") : undefined}
               .authorizers=${this.refundApprovers}
               .error=${this.refundApproverError}
               @override-confirm=${(event: Event) => void this.#onRefundApproverConfirm(event)}
@@ -21492,6 +21495,7 @@ export class TillApp extends LitElement {
     const balance = now.balance;
     const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
     if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess);
+    else this.billPaying = { ...now, refundExcess: true };
   }
 
   /** Persist the Counter basket before the payment window allocates its stored dishes. */
@@ -22877,7 +22881,7 @@ export class TillApp extends LitElement {
     this.#refundPayment(
       open,
       open.balance!.payments.find((row) => row.id === paymentId)!,
-      null,
+      open.refundExcess ? overpaidOf(open.balance) : null,
     );
   }
 
@@ -22954,26 +22958,22 @@ export class TillApp extends LitElement {
     this.refundApproverError = null;
   }
 
-  /**
-   * How much and why, confirmed: the refund is sent in the operator's own name, and only when the
-   * server answers that they cannot give refunds are the people who can approve it read and their
-   * PIN prompt opened, as the drawer does. A card keyed on a separate terminal is given back there
-   * first, and its confirmation asks for a PIN first, which the server needs even from someone
-   * allowed to give refunds, unless it gives back no more than the bill was paid over its total.
-   */
+  /** A separate-terminal refund needs confirmation that staff already made it there. */
   async #onRefundContinue(event: Event): Promise<void> {
     const asked = (event as CustomEvent<RefundAsk>).detail;
     // The dialog's events come only while it is open. A press while a request is out is dropped.
     const open = this.billRefunding!;
     if (open.busy) return;
-    if (open.payment.entry === "manual" && asked.manualConfirmed !== true) {
+    if (open.payment.entry === "manual" && !asked.cashInstead && asked.manualConfirmed !== true) {
       this.billRefunding = { ...open, asked, terminal: true, refusal: null };
       return;
     }
     const sending: BillRefunding = { ...open, asked, refusal: null, busy: true };
     this.billRefunding = sending;
-    const pinFree = givesBackOverpaid(this.#billPayingNow(open.payId)?.balance ?? null, asked);
-    if (asked.manualConfirmed === true && !pinFree) await this.#askRefundApprover(open.id);
+    const balance = this.#billPayingNow(open.payId)?.balance ?? null;
+    const pinFree = !balance?.dayClosed && givesBackOverpaid(balance, asked);
+    if (asked.cashInstead || (asked.manualConfirmed === true && !pinFree))
+      await this.#askRefundApprover(open.id);
     else await this.#sendRefund(sending);
   }
 
@@ -23092,7 +23092,7 @@ export class TillApp extends LitElement {
           ? { refusalReason: result.refund.refusalReason }
           : {}),
         amount: moneyPlus(result.refund.appliedAmount, result.refund.tipAmount),
-        method: open.payment.method,
+        method: result.refund.method ?? open.payment.method,
         terminal: open.asked!.manualConfirmed === true,
       },
     };

@@ -21,6 +21,7 @@ export interface IssuedSale {
   saleId: SaleId;
   locale: string;
   amountDue: Decimal;
+  dayClosed?: true;
 }
 
 /**
@@ -39,6 +40,7 @@ export async function readIssuedSales(
       workingOrderId: sales.workingOrderId,
       locale: sales.locale,
       total: sales.total,
+      source: sales.source,
       // Cast to text for `rawCentsToDecimal`, which refuses a number.
       corrections: sql<string>`cast(${correctionsCents} as text)`,
       voidId: saleVoids.id,
@@ -52,6 +54,7 @@ export async function readIssuedSales(
       {
         saleId: brandSaleId(row.id),
         locale: row.locale,
+        ...(row.voidId === null && row.source === "business_day_close" && { dayClosed: true }),
         amountDue:
           row.voidId === null
             ? addDecimal(centsToDecimal(row.total), rawCentsToDecimal(row.corrections))

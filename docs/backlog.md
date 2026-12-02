@@ -646,11 +646,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
-  The box supports it for open and day-closed bills, Give money back and invoice corrections, and
-  counts it in cash-up. The till needs to offer the cash choice for a card and let a manager see
-  and refund the extra on a day-closed bill. Sales and Find a bill still need to show the amount
-  held, and the staff guides need the new steps. Decide whether the corrective’s own print should
-  name a cash payout made after settlement.
+  The till offers the cash choice for a card in both refund windows, including an open correction.
+  The next slice shows the amount held after day close, offers the refund from the bill and Find a
+  bill, adds the Finish message and Sales figures, and updates the staff guides.
   [Design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).** Owner, 24

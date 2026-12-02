@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-price-input.js";
@@ -10,9 +10,10 @@ import type { GiveBackPurpose, GiveBackView, GiveBackWay } from "../api/give-bac
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { moneyPlus, typedMoney } from "../state/bill-payment.js";
-import { positive, type Draft, type Field } from "./give-back-draft.js";
-import { dishLines, type DishLinesOptions } from "./give-back-lines.js";
+import { positive, usable, type Draft, type Field } from "./give-back-draft.js";
+import { dishLines, wayLines, type DishLinesOptions } from "./give-back-lines.js";
 import { helpBadge } from "./help-badge.js";
+import { cashPayoutNote, refundPayout } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 
 export function refundPanel(
@@ -24,6 +25,7 @@ export function refundPanel(
   busy: boolean,
   back: () => void,
   onKeyDown: (event: KeyboardEvent) => void,
+  wrapBack: boolean,
 ) {
   return html`<wt-full-screen-panel .bodyLabel=${heading} @keydown=${onKeyDown}>
     <wt-top-bar
@@ -31,6 +33,7 @@ export function refundPanel(
       .heading=${heading}
       .subtitle=${subtitle}
       wrap-heading
+      ?data-wrap-back=${wrapBack}
       .backLabel=${backLabel}
       .backDisabled=${busy}
       @wt-back=${(event: Event) => {
@@ -193,4 +196,40 @@ export function refundPanelHeadings(
       amount === null ? "" : formatMoney(moneyPlus(amount, ticket.extra), currentLocale()),
     ),
   };
+}
+
+export function refundWays(
+  ways: readonly GiveBackWay[],
+  options: Parameters<typeof wayLines>[1] & { takesCash: boolean },
+  cashInstead: boolean,
+  amount: string | null,
+  leftUnderWay: string | undefined,
+  change: (cash: boolean) => void,
+  disabled: boolean,
+) {
+  const way = ways.find((row) => row.way === options.chosen);
+  const cash = options.takesCash ? way?.cashInstead : undefined;
+  const underChosen =
+    way === undefined || cash === undefined
+      ? undefined
+      : html`<div class="payout-method">
+          ${refundPayout(cashInstead, change, {
+            disabled,
+            cardAllowed: usable(way),
+            cashAllowed: cash.available,
+            legend: t("refund_payout.for_card"),
+          })}
+          ${cash.reason === null ? nothing : html`<p class="reason">${options.reasonText(cash.reason)}</p>`}
+        </div>`;
+  const cashNow =
+    amount === null || leftUnderWay === undefined
+      ? null
+      : subtractDecimal(decimal(amount), decimal(leftUnderWay));
+  return html`${wayLines(ways, { ...options, underChosen })}
+  ${
+    cashInstead
+      ? html`${cashPayoutNote(cashNow)}
+          <p class="muted">${t("refund_payout.pin")}</p>`
+      : nothing
+  }`;
 }

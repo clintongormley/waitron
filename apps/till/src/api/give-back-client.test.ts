@@ -69,6 +69,26 @@ it("sends a give-back on the encoded receipt with the request's fields at the to
   });
 });
 
+it("sends cash for a card with the original tender id", async () => {
+  const request = {
+    purpose: "goodwill" as const,
+    amount: "5.00",
+    extra: "0.00",
+    way: "card-1",
+    cashInstead: true as const,
+  };
+  const fetcher = vi.fn().mockResolvedValue(response({ parts: [] }));
+  await new TillApi("", fetcher).giveBack("sale/1", {
+    request,
+    reasonId: "reason-1",
+    note: null,
+    expected: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }],
+    submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
+  });
+  const body = JSON.parse(fetcher.mock.calls[0]![1].body as string);
+  expect(body).toMatchObject({ cashInstead: true, way: "card-1" });
+});
+
 it("sends returned counts and the approved row amounts when refunding the rest", async () => {
   const allocation = { "line-1": { count: 1, cents: 500 } };
   const request = {
