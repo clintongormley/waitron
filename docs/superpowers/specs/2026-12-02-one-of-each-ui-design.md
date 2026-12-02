@@ -393,3 +393,76 @@ Each question below is quoted as the owner saw it, then the answer the owner pic
 - A1795's measure-3 guard for this round refuses `toLocaleString`, `toLocaleDateString`,
   `toLocaleTimeString` and `Intl.DateTimeFormat` outside the date module, for moments shown to a
   person (the guard names what it misses).
+
+## Round 4 — status badges (A1802)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-badges/`: `today-*.png` are seventeen badges as
+drawn that day, measured from the live pages; `option-pills-A.png` is the approved look, `-B` and
+`-C` the rejected ones; the HTML is in `html/`.
+
+### The owner's decision
+
+**Every status badge is a soft tint with text in its meaning's colour and no border**
+(`option-pills-A.png`), chosen over solid colour with white text (as the till's My hours today) and
+over white with a coloured outline (as `wt-lozenge`'s "Note required" today).
+
+### Where the owner's answer is recorded
+
+The owner answered in the Claude Code session `waitron-95` on 2026-12-02, through the question picker.
+
+- Question: "Round 4, question 1 of 1: which look should every status badge take? The three pictures
+  just above show the same seven badges from today's screens (My hours, Appearance, Cancel reasons,
+  Rota, Find a bill) each way. A: soft tinted background with text in the meaning's colour and no
+  border. Calm, but the colour still reads. B: solid colour with white text, as the till's My hours
+  does today. The strongest, and it catches the eye in every row. C: white inside with an outline in
+  the meaning's colour, as \"Note required\" does today. The lightest, and colour shows only in the
+  outline and text."
+  Answer: **"A: soft tint (Recommended)"**
+- The calls below were listed in the message just before the question, as my calls the owner could
+  change; the owner answered without changing them.
+
+### Calls stated to the owner and left unchanged (mine)
+
+- One shared badge with five meanings: neutral (grey), current or in use (blue), going well
+  (green), needs a look (amber), failed or money back (red). The meaning comes from what the badge
+  says, never from the screen it is on.
+- Count badges (`wt-count-badge`: the bell's "2", a menu tile's count, the More button's count) are a
+  different piece and stay as they are.
+- The till floor card's "3 to serve" badge is white on a white card today, so invisible; it is fixed
+  here.
+- Plain-text details stay text: the Orders screen's marks ("Credited in part") and the menu list's
+  "Published · 2 h ago".
+- Pill-shaped buttons are not badges: Find a bill's filter chips and the till's course "sends now ⇄"
+  go to round 10.
+
+### How it looks
+
+A badge (`option-pills-A.png`): inline, fully rounded (`--wt-radius-full`), `--wt-font-size-sm` text
+at weight 600, `--wt-space-1` above and below and `--wt-space-2` to `--wt-space-3` at the sides
+(builder's call within those), no border, no icon, never wrapping. Per meaning, ground and text:
+
+- neutral: a light grey tint, `--wt-color-text` (no token for the tint today: builder adds one);
+- current or in use: `--wt-color-surface-lifted`, text a dark primary that passes contrast on it;
+- going well: `--wt-color-tab-ready-tint`, `--wt-color-success`;
+- needs a look: `--wt-color-notice-warning-tint`, `--wt-color-warning`;
+- failed or money back: `--wt-color-notice-danger-tint`, `--wt-color-danger`.
+
+Every pair passes the repository's contrast rules in light and dark (builder adds dark values where a
+tint has none); the tokens named here are a starting point, not a promise that each pair passes.
+
+### Building it (builder's call, within the above)
+
+- `wt-lozenge` becomes the badge (or is replaced by it) and takes the five meanings.
+- Starting list from the 2026-12-02 sweep, not complete: `apps/till/src/screens/till-hours-screen.ts`
+  `.pill`, `till-floor-screen.ts` `.badge` (the floor card's "Reserved 20:30" and "3 to serve"),
+  `find-bill-row.ts` `.tag`, `apps/dashboard/src/widgets/purchase-list.ts` `.badge`, `theme-advanced.ts`
+  and `theme-text.ts` `.tag`, the Appearance "Built in", "In use" and "Shows on" marks,
+  `apps/setup/src/mode-pill.ts`, the rota's "Draft" (`packages/staffing`),
+  `packages/adjustments/src/dashboard/reason-tables.ts` and `apps/dashboard/src/widgets/option-list-form.ts`
+  (already `wt-lozenge`). The till's allergen chips on sent dishes were not seen; if they are status
+  badges they take it, if they are a different thing the builder says why.
+- `docs/developers/design-system.md` gains the badge, its five meanings and when to use each; A1795's
+  measure-3 guard for this round refuses a new `.pill`, `.badge` or `.tag` style outside the shared
+  piece (shape: builder's call).
+- Each pull request shows each changed badge, light and dark, beside `option-pills-A.png`.

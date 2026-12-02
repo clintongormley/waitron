@@ -1519,6 +1519,9 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
   "Yesterday 23:59", "3 Nov 13:09" on every app; "Fired 12 min ago", "1 h 15 min ago" past an hour;
   24-hour clock always. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-3--how-dates-and-times-read-a1801).
+- **A1802. One of each, round 4: status badges** (owner, 2026-12-02). One badge, a soft tint with
+  coloured text and no border, in five meanings; count badges unchanged. Lane item;
+  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-4--status-badges-a1802).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.
