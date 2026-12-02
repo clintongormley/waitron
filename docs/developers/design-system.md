@@ -7404,7 +7404,9 @@ takes the top bar's place (on a till, the order column's head only), each row's 
 column, the lead box, the split arrow and the last-added colour are not drawn, a ticked row is
 `--wt-color-surface-lifted`, and a tap ticks or unticks instead of opening the row. Cancel, Escape
 (outside a window), unticking the last row, a bill switch, a lock, a phone's Menu view and the
-set-menu Bill view end it.
+set-menu Bill view end it. While selecting, each New order course heading has a checkbox beside its
+timing pill. It is partly checked when some dishes in that course are ticked. It ticks the whole
+course, including the rows of an unfolded dish, or clears that course if it was fully ticked.
 
 **The selection foot** (`renderSelectionFoot`, `apps/till/src/widgets/selection-foot.ts`) takes the
 place of the draft bar, the quiet sentence and the foot in `[data-order-dock]` while selecting, under

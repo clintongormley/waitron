@@ -568,8 +568,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   While you're working, More shows when your shift started, with the clock actions below your name.
   The table order has its own Floor button and shows the table name above the guests and party
   name. The table name opens the shared action sheet with Finish table at the end.
-  The order shows the allergy warning only for recorded allergies. Select unsent dishes to remove
-  them.
+  The order shows the allergy warning only for recorded allergies. Select unsent dishes individually
+  or by course to remove them.
   Hold a table in Map or List and release to see its summary and jobs, open its order or seat a
   party.
   The ⋮ beside the bill picker opens the current bill's actions. Merge bills and Move this bill

@@ -742,8 +742,10 @@ de su borde izquierdo y arrástrala a otro orden del plato, a uno en espera ya e
 ilumine el destino. Mantén el plato cerca del borde superior o inferior de la lista visible para
 desplazarla mientras lo arrastras.
 
-Mantén pulsado un plato de **Nuevo pedido** para elegirlo y toca otros para añadirlos. **Enviar
-estos 2 ya**, con el número que has elegido, envía solo esos; **Mover** los mueve y la papelera
+Mantén pulsado un plato de **Nuevo pedido** para elegirlo y toca otros para añadirlos. Toca la
+casilla junto al encabezado de un orden del plato para elegir todos sus platos. Si ya están todos
+marcados, tócala para desmarcarlos. **Enviar estos 2 ya**, con el número que has elegido, envía
+solo esos; **Mover** los mueve y la papelera
 los quita. **Cancelar** deja de elegir.
 
 Toca el nombre de la carta, arriba del todo, para ver qué periodo está en curso y cuál viene

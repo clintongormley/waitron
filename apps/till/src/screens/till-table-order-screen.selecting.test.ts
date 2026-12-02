@@ -226,6 +226,45 @@ it("ticking an unfolded dish's own row ticks each of its single rows", async () 
   expect(draft.lines).toHaveLength(4);
 });
 
+it("selects and clears an entire course, including its unfolded dishes, without changing another course", async () => {
+  const { el } = await mount();
+  const draft = el.draftStore!;
+  draft.addProduct(flan, "1");
+  draft.addProduct(beer, "3");
+  draft.setLinePlaces([0], { kind: "new", slot: 1 });
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  q(el, '[data-split-draft-line="1"]').click();
+  await el.updateComplete;
+  await baskets(el);
+
+  const courseBox = (group: string) =>
+    el.shadowRoot!.querySelector<HTMLInputElement>(
+      `[data-draft-group="${group}"] wt-course-heading input[type="checkbox"]`,
+    );
+  expect(courseBox("fire")).toBeNull();
+  await holdRow(el, 1);
+  expect(ticked(el)).toEqual([1]);
+  expect(courseBox("fire")?.indeterminate).toBe(true);
+  expect(courseBox("new:1")?.checked).toBe(false);
+
+  await userEvent.click(courseBox("new:1")!);
+  courseBox("fire")!.focus();
+  await userEvent.keyboard(" ");
+  await el.updateComplete;
+  expect(ticked(el)).toEqual([0, 1, 2, 3]);
+  expect(status(el)).toBe("4 selected");
+  expect(courseBox("fire")?.indeterminate).toBe(false);
+  expect(courseBox("fire")?.checked).toBe(true);
+
+  await userEvent.click(courseBox("fire")!);
+  await el.updateComplete;
+  expect(ticked(el)).toEqual([0]);
+  expect(status(el)).toBe("1 selected");
+  expect(courseBox("fire")?.checked).toBe(false);
+  expect(courseBox("new:1")?.checked).toBe(true);
+});
+
 it("an unfolded dish's own row, where a hold starts selecting, opens no touch menu and selects no text but lets a swipe scroll, at rest or while selecting", async () => {
   const { el } = await mount();
   const draft = el.draftStore!;

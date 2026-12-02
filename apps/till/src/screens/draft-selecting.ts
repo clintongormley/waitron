@@ -171,8 +171,24 @@ export class DraftSelecting implements ReactiveController {
   }
 }
 
-/** For the screen's styles: the header in the top bar's place, out of the page's flow while closed. */
-export const selectingHeaderStyles = css`
+export const draftSelectingStyles = css`
+  .draft-course-select {
+    display: grid;
+    place-items: center;
+    inline-size: var(--wt-tap-min);
+    block-size: var(--wt-tap-min);
+    cursor: pointer;
+  }
+  .draft-course-select:has(input:disabled) {
+    cursor: default;
+  }
+  .draft-course-select input {
+    inline-size: var(--wt-space-5);
+    block-size: var(--wt-space-5);
+    margin: 0;
+    accent-color: var(--wt-color-primary);
+    cursor: inherit;
+  }
   wt-selecting-header:not([open]) {
     position: absolute;
   }
