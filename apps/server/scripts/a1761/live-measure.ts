@@ -1,25 +1,24 @@
-import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
-import { cpus, totalmem } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { sql } from "drizzle-orm";
-import { openVenueDatabase, withTransaction } from "@waitron/db";
-import { listDeviceProfiles } from "@waitron/layouts";
-import {
-  nodeId as brandNodeId,
-  PERSON_HEADER,
-  readVariable,
-  type EnvironmentVariableName,
-} from "@waitron/shared";
+import { openVenueDatabase } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
 import { DEVICE_COOKIE } from "../../src/device-session.js";
-import { parseEnvFile } from "../../src/env-file.js";
-import { enrolDeviceForTest } from "../../src/testing/enrol.js";
-import { checkDeviceStillProven, SESSION_COOKIE } from "../../src/till-session.js";
-import { ADMIN_PIN } from "../dev-setup.js";
-import { describeRuntime, runtime } from "../bench/runtime.js";
+import { checkDeviceStillProven } from "../../src/till-session.js";
+import {
+  Client,
+  confirmClock,
+  counterSale,
+  type CounterSale,
+  enrolTills,
+  fromEnvFile,
+  machine,
+  percentile,
+  round,
+  seconds,
+  sell,
+} from "../measure/helpers.js";
 
 interface Enrolled {
   personId: string;
@@ -30,84 +29,15 @@ interface Enrolled {
 
 const LIMITS = { addedRssMb: 20, cpuPp: 1, heartbeatMs: 20, delayIncreaseMs: 20 };
 
-function seconds(name: string, fallback: number): number {
-  const raw = process.env[name];
-  const value = raw === undefined || raw === "" ? fallback : Number(raw);
-  if (!Number.isFinite(value) || value <= 0) throw new Error(`${name} must be a positive number`);
-  return value;
-}
-
-function fromEnvFile(envFile: string, name: EnvironmentVariableName): string {
-  const value = readVariable(parseEnvFile(readFileSync(envFile, "utf8")), name);
-  if (value === undefined || value === "") throw new Error(`${envFile} does not set ${name}`);
-  return value;
-}
-
 async function enrol(envFile: string, outFile: string): Promise<void> {
-  const venueDir = fromEnvFile(envFile, "WAITRON_VENUE_DIR");
-  const cfg = {
-    nodeId: brandNodeId(fromEnvFile(envFile, "WAITRON_NODE_ID")),
-    locale: "es-ES",
-    simplifiedInvoiceLimit: null,
-  };
   const count = seconds("LIVE_MEASURE_STREAMS", 20);
-  const store = await openVenueDatabase(venueDir);
-  try {
-    const db = store.venue;
-    const profiles = await withTransaction(db, (tx) => listDeviceProfiles(tx));
-    const till = profiles.find((profile) => profile.formFactor === "till");
-    if (till === undefined) throw new Error("no till profile in the demo venue");
-    const { rows } = await db.execute<{ id: string }>(
-      sql`select id from persons where display_name = 'Administrator'`,
-    );
-    const personId = rows[0]?.id;
-    if (personId === undefined) throw new Error("no Administrator in the demo venue");
-    const cookieOf = async (name: string) => {
-      const device = await enrolDeviceForTest(db, cfg, { name, profileId: till.id });
-      return `${DEVICE_COOKIE}=${device.deviceId}.${device.token}`;
-    };
-    const seller = await cookieOf("Measure seller");
-    const streams: string[] = [];
-    for (let i = 1; i <= count; i++) streams.push(await cookieOf(`Measure stream ${i}`));
-    const enrolled: Enrolled = { personId, pin: ADMIN_PIN, seller, streams };
-    writeFileSync(outFile, JSON.stringify(enrolled, null, 2));
-    console.log(`enrolled ${streams.length} stream devices and one seller`);
-  } finally {
-    await store.close();
-  }
-}
-
-class Client {
-  #cookie: string;
-  #person: string | undefined;
-  constructor(
-    readonly base: string,
-    cookie: string,
-  ) {
-    this.#cookie = cookie;
-  }
-  async request(method: string, path: string, body?: unknown): Promise<Record<string, unknown>> {
-    const response = await fetch(this.base + path, {
-      method,
-      headers: {
-        cookie: this.#cookie,
-        "content-type": "application/json",
-        ...(this.#person === undefined ? {} : { [PERSON_HEADER]: this.#person }),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
-    const text = await response.text();
-    if (!response.ok) throw new Error(`${method} ${path} answered ${response.status}: ${text}`);
-    const json = (text === "" ? null : JSON.parse(text)) as Record<string, unknown>;
-    const session = new RegExp(`${SESSION_COOKIE}=([^;]+)`).exec(
-      response.headers.get("set-cookie") ?? "",
-    );
-    if (session !== null) this.#cookie = `${SESSION_COOKIE}=${session[1]}; ${this.#cookie}`;
-    return json;
-  }
-  signedInAs(personId: string): void {
-    this.#person = personId;
-  }
+  const names = ["Measure seller"];
+  for (let i = 1; i <= count; i++) names.push(`Measure stream ${i}`);
+  const { personId, pin, cookies } = await enrolTills(envFile, names);
+  const [seller, ...streams] = cookies;
+  const enrolled: Enrolled = { personId, pin, seller: seller!, streams };
+  writeFileSync(outFile, JSON.stringify(enrolled, null, 2));
+  console.log(`enrolled ${streams.length} stream devices and one seller`);
 }
 
 async function tillInterests(): Promise<string[]> {
@@ -168,23 +98,10 @@ interface Window {
   sales: number;
 }
 
-async function sell(seller: Client, menuItemId: string): Promise<void> {
-  const id = randomUUID();
-  await seller.request("POST", `/api/working-orders/${id}/payments`, {
-    dining: "eat_in",
-    submissionId: id,
-    kind: "share",
-    shareOf: 1,
-    basket: { lines: [{ menuItemId, quantity: "1" }] },
-    method: "cash",
-    tendered: "100.00",
-  });
-}
-
 async function window(
   name: string,
   durationS: number,
-  sale?: { seller: Client; menuItemId: string; everyS: number },
+  sale?: { seller: Client; item: CounterSale; everyS: number },
 ): Promise<Window> {
   const from = Date.now();
   let to = from + durationS * 1000;
@@ -193,7 +110,7 @@ async function window(
   if (sale !== undefined) {
     for (let at = from; at < from + durationS * 1000; at += sale.everyS * 1000) {
       await sleep(Math.max(0, at - Date.now()));
-      await sell(sale.seller, sale.menuItemId);
+      await sell(sale.seller, sale.item);
       sales += 1;
     }
     // A sale publishes some changes after it answers; the last one gets the same gap as the others
@@ -202,12 +119,6 @@ async function window(
   }
   await sleep(Math.max(0, to - Date.now()));
   return { name, from, to, sales };
-}
-
-function firstMenuItem(offers: unknown): string {
-  const found = JSON.stringify(offers).match(/"menuItemId":"([0-9a-f-]{36})"/);
-  if (found === null) throw new Error(`no menu item in the counter's offers`);
-  return found[1]!;
 }
 
 async function run(cookiesFile: string, probeFile: string, outDir: string): Promise<void> {
@@ -224,10 +135,10 @@ async function run(cookiesFile: string, probeFile: string, outDir: string): Prom
   await seller.request("POST", "/api/session", { personId: enrolled.personId, pin: enrolled.pin });
   seller.signedInAs(enrolled.personId);
   await confirmClock(seller);
-  const menuItemId = firstMenuItem(await seller.request("GET", "/api/default-service-zone/offers"));
-  await sell(seller, menuItemId);
+  const item = counterSale(await seller.request("GET", "/api/default-service-zone/offers"));
+  await sell(seller, item);
   const types = await tillInterests();
-  const sale = { seller, menuItemId, everyS: durations.saleEveryS };
+  const sale = { seller, item, everyS: durations.saleEveryS };
 
   const windows: Window[] = [];
   windows.push(await window("warm-up", durations.warmupS));
@@ -262,16 +173,6 @@ async function run(cookiesFile: string, probeFile: string, outDir: string): Prom
   if (report.json.overall === "FAIL") process.exitCode = 1;
 }
 
-async function confirmClock(seller: Client): Promise<void> {
-  try {
-    const { challengeId } = await seller.request("POST", "/api/box-clock/challenge", {});
-    await seller.request("POST", "/api/box-clock/confirm", { challengeId, deviceAt: Date.now() });
-    console.log("confirmed the box's clock from the seller till");
-  } catch (error) {
-    console.log(`clock not confirmed (${String(error)}); continuing`);
-  }
-}
-
 interface ProbeLine {
   kind: "start" | "publish" | "heartbeat" | "sample";
   at: number;
@@ -281,12 +182,6 @@ interface ProbeLine {
   cpuUs?: number;
   wallMs?: number;
 }
-
-const percentile = (values: number[], p: number): number => {
-  const sorted = [...values].sort((a, b) => a - b);
-  return sorted.length === 0 ? NaN : sorted[Math.max(0, Math.ceil(sorted.length * p) - 1)]!;
-};
-const round = (value: number, places = 2): number => Number(value.toFixed(places));
 
 function buildReport(input: {
   windows: Window[];
@@ -390,10 +285,7 @@ function buildReport(input: {
   ];
   const overall = rows.every((row) => row.result !== "FAIL") ? "PASS" : "FAIL";
   const header = {
-    commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
-    cpu: `${cpus()[0]?.model ?? "unknown"} × ${cpus().length}`,
-    totalMemoryGb: round(totalmem() / 1e9),
-    runtime: describeRuntime(runtime()),
+    ...machine(),
     streams: input.streams,
     interestTypes: input.interests,
     durations: input.durations,
@@ -517,15 +409,6 @@ async function checks(envFile: string, cookiesFile: string, outDir: string): Pro
   } finally {
     await store.close();
   }
-}
-
-function machine() {
-  return {
-    commit: execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
-    cpu: `${cpus()[0]?.model ?? "unknown"} × ${cpus().length}`,
-    totalMemoryGb: round(totalmem() / 1e9),
-    runtime: describeRuntime(runtime()),
-  };
 }
 
 const [command, ...args] = process.argv.slice(2);
