@@ -919,18 +919,33 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(root(el).querySelectorAll("[data-quiet-pay-way]")).toHaveLength(4);
   });
 
-  it("returns to Items for another check when one of the reviewed dishes leaves the bill", async () => {
-    const el = await mount({ quiet: true, cardReader: "simulator" });
-    await pick(el, "line", "1");
-    await pick(el, "line", "3");
-    await showCardQuote(el, "41.00");
-    await click(el, "[data-items-continue]");
-    el.lines = [beers, tiramisu];
-    await el.updateComplete;
-    expect(root(el).querySelector("wt-top-bar")!.heading).toBe(t("bill_pay.way_items"));
-    expect(payDishCheckbox(el, 3).checked).toBe(true);
-    expect(root(el).querySelector("[data-quiet-pay-card]")).toBeNull();
-  });
+  it.each([false, true])(
+    "returns to Items when a reviewed dish leaves the bill (Cash open: %s)",
+    async (cashOpen) => {
+      const el = await mount({ quiet: true, cardReader: "simulator" });
+      await pick(el, "line", "1");
+      await pick(el, "line", "3");
+      await showCardQuote(el, "41.00");
+      await click(el, "[data-items-continue]");
+      if (cashOpen) {
+        el.checkedQuote = { ...el.checkedQuote!, cash: el.checkedQuote!.preview };
+        await el.updateComplete;
+        await click(el, "[data-quiet-pay-cash]");
+        expect(root(el).querySelector("[data-cash-pay]")).not.toBeNull();
+        el.busy = true;
+      }
+      el.lines = [beers, tiramisu];
+      await el.updateComplete;
+      if (cashOpen) {
+        expect(root(el).querySelector("[data-cash-pay]")).not.toBeNull();
+        el.busy = false;
+        await el.updateComplete;
+      }
+      expect(root(el).querySelector("wt-top-bar")!.heading).toBe(t("bill_pay.way_items"));
+      expect(payDishCheckbox(el, 3).checked).toBe(true);
+      expect(root(el).querySelector("[data-quiet-pay-card]")).toBeNull();
+    },
+  );
 
   it("keeps Enter tip on the checked review and checks a new price before Charge", async () => {
     const el = await mount({ quiet: true, cardReader: "simulator" });

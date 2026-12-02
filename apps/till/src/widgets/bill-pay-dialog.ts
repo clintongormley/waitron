@@ -597,7 +597,10 @@ export class TillBillPayDialog extends LitElement {
         this.itemsReview = false;
       this.picks = picks;
     }
-    if (reviewingItems && !this.itemsReview && !this.#cashScreen) this.quietEntry = false;
+    if (reviewingItems && !this.itemsReview && this.#opening && !this.busy) {
+      if (this.#cashScreen) this.#leaveCash();
+      else this.quietEntry = false;
+    }
     const cashQuote = this.#cashScreen ? this.#openingQuote() : null;
     const cashFigure = cashQuote?.preview ?? cashQuote?.cash;
     if (cashFigure != null) this.#cashDue = cashFigure.applied;
