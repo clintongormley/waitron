@@ -107,6 +107,12 @@ export async function recallLine(
 
   const draft = (await readDrafts(tx, partyId)).find((open) => open.id === expectedEdit.draftId);
   const kept = draft?.lines ?? [];
+  const place = await placeOf(tx, partyId, group, kept);
+  // The removal ended the dish's held group: New order's dishes joined to it go into its new one.
+  const moved =
+    place.slot === 0
+      ? kept
+      : kept.map((line) => (line.joinGroupId === group!.id ? { ...line, ...place } : line));
   const quantity = dishes.reduce((sum, dish) => sum + decimalToThousandths(dish.quantity), 0);
   const saved = await saveDraft(
     tx,
@@ -118,7 +124,7 @@ export async function recallLine(
       draftId: expectedEdit.draftId,
       revision: expectedEdit.draftRevision ?? 0,
       lines: [
-        ...kept,
+        ...moved,
         {
           ...ask.line,
           menuVersionId: null,
@@ -126,7 +132,7 @@ export async function recallLine(
           courseId: first.courseId,
           makeAt: first.makeAtStationId,
           noMerge: true,
-          ...(await placeOf(tx, partyId, group, kept)),
+          ...place,
         },
       ],
     },
@@ -154,7 +160,10 @@ function parseLineIds(value: unknown): string[] {
   return value as string[];
 }
 
-/** The sent dishes `lineIds` names on the bill: one dish and variant, which `line` names too. */
+/**
+ * The sent dishes `lineIds` names on the bill: one dish and variant, which `line` names too, in one
+ * held group (or none), course and station, since New order takes them back as one line.
+ */
 async function readRow(
   tx: Transaction,
   billId: string,
@@ -170,9 +179,15 @@ async function readRow(
     return dish;
   });
   const first = dishes[0]!;
+  const heldGroupOf = (dish: EditableParent) => (dish.groupState === "held" ? dish.groupId : null);
   if (
     dishes.some(
-      (dish) => dish.menuItemId !== first.menuItemId || dish.productId !== first.productId,
+      (dish) =>
+        dish.menuItemId !== first.menuItemId ||
+        dish.productId !== first.productId ||
+        heldGroupOf(dish) !== heldGroupOf(first) ||
+        dish.courseId !== first.courseId ||
+        dish.makeAtStationId !== first.makeAtStationId,
     )
   )
     throw invalid("lineIds");

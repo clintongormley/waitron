@@ -24,7 +24,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { recallLine, type RecallAsk } from "./line-recall.js";
 import { printHoldTickets } from "./order-group-hold-paper.js";
 import { placeGroups } from "./order-group-submission.js";
-import { readDrafts } from "./order-drafts.js";
+import { readDrafts, saveDraft } from "./order-drafts.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
 import { cashPayment } from "./testing/bill-venue.js";
@@ -147,9 +147,13 @@ async function expectRefused(
   bill: { partyId: string; billId: string },
   ask: RecallAsk,
   code: string,
+  params?: Record<string, unknown>,
 ) {
   const before = await snapshot(bill.billId, bill.partyId);
-  await expect(recall(bill, ask)).rejects.toMatchObject({ code });
+  await expect(recall(bill, ask)).rejects.toMatchObject({
+    code,
+    ...(params === undefined ? {} : { params }),
+  });
   expect(await snapshot(bill.billId, bill.partyId)).toEqual(before);
 }
 
@@ -286,6 +290,43 @@ describe("recallLine", () => {
       expect(answer.draft!.lines[0]!.beforeGroupId).toBeUndefined();
     });
 
+    it("as its group's only dish, takes New order's dishes joined to that group into its new group", async () => {
+      const bill = await billWith(venue, []);
+      await inTx(venue, async (tx) =>
+        placeGroups(tx, venue.cfg, bill.partyId, {
+          expectedEdit: await readBillEditState(tx, bill.billId),
+          groups: [
+            { lines: [{ menuItemId: venue.item("Burger"), quantity: "1" }], release: "hold" },
+            { lines: [{ menuItemId: venue.item("Steak"), quantity: "1" }], release: "hold" },
+          ],
+          operatorId: venue.staffId,
+          billId: bill.billId,
+        }),
+      );
+      const [burger, steak] = await dishesOf(bill.billId);
+      const joined = await inTx(venue, async (tx) =>
+        saveDraft(tx, bill.partyId, venue.staffId, {
+          expectedEdit: await readBillEditState(tx, bill.billId),
+          billId: bill.billId,
+          draftId: null,
+          revision: 0,
+          lines: [
+            { menuItemId: venue.item("Burger"), quantity: "1", joinGroupId: steak!.groupId! },
+          ],
+        }),
+      );
+      const joinedId = joined.draft!.lines[0]!.id;
+
+      const answer = await recall(bill, await askFor(bill, [steak!]));
+
+      const lines = answer.draft!.lines;
+      expect(lines.map(({ id }) => id).sort()).toEqual([answer.recalledLineId, joinedId].sort());
+      for (const line of lines) {
+        expect(line).toMatchObject({ slot: 1, joinGroupId: null, afterGroupId: burger!.groupId });
+        expect(line.beforeGroupId).toBeUndefined();
+      }
+    });
+
     it("as the only held group, with no neighbour, goes at the end", async () => {
       const bill = await order([{ name: "Burger" }], "hold");
       const answer = await recall(bill, await askFor(bill, bill.dishes));
@@ -358,6 +399,30 @@ describe("recallLine", () => {
       }
     });
 
+    it("refuses a started dish at a station that allows no change after sending, even with the kitchen's agreement", async () => {
+      const bill = await started();
+      await inTx(venue, (tx) =>
+        tx
+          .update(kitchenStations)
+          .set({ changesAfterSending: "never" })
+          .where(eq(kitchenStations.id, venue.stationId)),
+      );
+      try {
+        await expectRefused(
+          bill,
+          { ...(await askFor(bill, bill.dishes)), kitchenAgreed: true },
+          "ticket.already_fired",
+        );
+      } finally {
+        await inTx(venue, (tx) =>
+          tx
+            .update(kitchenStations)
+            .set({ changesAfterSending: "held-or-waiting" })
+            .where(eq(kitchenStations.id, venue.stationId)),
+        );
+      }
+    });
+
     it("refuses a served dish even with the kitchen's agreement", async () => {
       const bill = await order([{ name: "Burger" }]);
       await inTx(venue, async (tx) => {
@@ -409,6 +474,27 @@ describe("recallLine", () => {
         } as typeof lineServiceCancellations.$inferInsert),
       );
       await expectRefused(grouped, await askFor(grouped, [dish]), "line_recall.cancelled_part");
+    });
+  });
+
+  it("refuses a row whose dishes wait in different held groups", async () => {
+    const bill = await billWith(venue, []);
+    await inTx(venue, async (tx) =>
+      placeGroups(tx, venue.cfg, bill.partyId, {
+        expectedEdit: await readBillEditState(tx, bill.billId),
+        groups: [
+          { lines: [{ menuItemId: venue.item("Burger"), quantity: "1" }], release: "hold" },
+          { lines: [{ menuItemId: venue.item("Burger"), quantity: "1" }], release: "fire" },
+        ],
+        operatorId: venue.staffId,
+        billId: bill.billId,
+      }),
+    );
+    const dishes = await dishesOf(bill.billId);
+    expect(dishes).toHaveLength(2);
+    expect(dishes[0]!.groupId).not.toBe(dishes[1]!.groupId);
+    await expectRefused(bill, await askFor(bill, dishes), "management.request_invalid", {
+      field: "lineIds",
     });
   });
 
