@@ -4,6 +4,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { baseStyles, type LeaveReason } from "@waitron/ui";
 import type { VenueServiceApi, VenueServiceModel, VenueServiceView } from "./client.js";
 import { t } from "./strings.js";
+import { formFooterStyles } from "./form-footer-styles.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import {
   offersReceiptEditor,
@@ -13,7 +14,7 @@ import {
 
 @customElement("department-edit-dialog")
 export class DepartmentEditDialog extends LitElement {
-  static override styles = [baseStyles];
+  static override styles = [baseStyles, formFooterStyles];
   @property({ attribute: false }) api!: VenueServiceApi;
   @property({ attribute: false }) model!: VenueServiceView;
   @property({ attribute: false }) publishSaved?: (model: VenueServiceModel) => void;

@@ -19,6 +19,7 @@ import { t } from "./strings.js";
 import { format } from "./hours-view.js";
 import { effectiveOrderStart } from "../zone-order-start.js";
 import { counterZoneRefusal, refusalOf } from "./refusal.js";
+import { formFooterStyles } from "./form-footer-styles.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -59,18 +60,15 @@ export function zoneIsEditable(
 export class ZoneEditDialog extends LitElement {
   static override styles = [
     baseStyles,
+    formFooterStyles,
     css`
       .form {
         display: grid;
         gap: var(--wt-space-4);
         min-width: 0;
       }
-      .form,
-      wt-form-actions {
+      .form {
         max-inline-size: var(--wt-field-max-width);
-      }
-      wt-form-actions {
-        margin-inline-end: auto;
       }
       .hint {
         margin: var(--wt-space-1) 0 0;
