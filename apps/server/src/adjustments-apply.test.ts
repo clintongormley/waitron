@@ -702,7 +702,7 @@ describe("the extras rows a whole comp lowers with their dish (B11f)", () => {
   it("records a comp of the extras row on its own", async () => {
     const { billId, extras } = await pizzaWithOlives();
 
-    await adjust(billId, { lineId: extras[0]!, action: "comp" });
+    await adjustWritten(billId, { lineId: extras[0]!, action: "comp" });
 
     expect(await recordedOn(billId)).toMatchObject([{ lineId: extras[0], action: "comp" }]);
   });
@@ -904,7 +904,7 @@ describe("a line discount (plan D4)", () => {
         .where(eq(workingOrderLines.id, extraId)),
     );
 
-    await adjust(billId, { lineId: extraId, action: "discount_amount", amount: "0.03" });
+    await adjustWritten(billId, { lineId: extraId, action: "discount_amount", amount: "0.03" });
 
     expect(await priced(billId)).toEqual([
       ["Pizza", "1.000", "9.00", null, "9.00"],
@@ -1081,9 +1081,9 @@ describe("a bill discount over a dish with extras", () => {
         2,
         [
           ["Pizza", "1.000", "9.00", null, "9.00"],
-          ["Olives", "1.000", "1.50", "1.50", "1.50"],
-          ["Pizza", "1.000", "9.00", null, "9.00"],
           ["Olives", "1.000", "1.49", "1.50", "1.49"],
+          ["Pizza", "1.000", "9.00", null, "9.00"],
+          ["Olives", "1.000", "1.50", null, "1.50"],
         ],
       ],
     ] as const) {
@@ -2396,7 +2396,7 @@ describe("cumulative limits (plan D6)", () => {
 
   it("lets 10% off a pizza straight through after another reason gave its olives away and €1.50 came off the bill", async () => {
     const { billId } = await bill([{ name: "Pizza", olives: 1 }, { name: "Burger" }]);
-    await adjust(billId, {
+    await adjustWritten(billId, {
       ...(await todayLine(venue, billId, 2)),
       action: "comp",
       reasonId: venue.reasonId.complaint,
@@ -2442,7 +2442,7 @@ describe("cumulative limits (plan D6)", () => {
       reasonId,
       operatorId: venue.staffId,
     });
-    await adjust(billId, {
+    await adjustWritten(billId, {
       ...(await todayLine(venue, billId, 2)),
       action: "comp",
       reasonId: venue.reasonId.complaint,
@@ -3201,7 +3201,7 @@ describe("an extra on its own (B11d)", () => {
     const ask = { lineId: olives, action: "comp" } as const;
     const previewed = await preview(billId, ask);
 
-    await adjust(billId, ask);
+    await adjustWritten(billId, ask);
 
     expect(await priced(billId)).toEqual([
       ["Pizza", "1.000", "9.00", null, "9.00"],
@@ -3246,7 +3246,7 @@ describe("an extra on its own (B11d)", () => {
     const ask = { ...olives, action: "discount_percent", percentBp: 1000 } as const;
     const previewed = await preview(billId, ask);
 
-    await adjust(billId, ask);
+    await adjustWritten(billId, ask);
 
     expect(await priced(billId)).toEqual(
       portions(
@@ -3386,7 +3386,7 @@ describe("an extra on its own (B11d)", () => {
   it("takes all of the olives when the quantity asked is all of them", async () => {
     const { billId } = await bill([{ name: "Pizza", quantity: "2", olives: 1 }]);
 
-    await adjust(billId, {
+    await adjustWritten(billId, {
       ...(await todayLine(venue, billId, 2)),
       action: "comp",
       quantity: "2",
@@ -3415,7 +3415,7 @@ describe("an extra on its own (B11d)", () => {
       needsApproval: { by: "limit", permission: "adjustment.approve", limit: { kind: "reason" } },
     });
     await refusedWith(billId, ask, "adjustment.approval_required", { approval: "limit" });
-    await adjust(billId, { ...ask, approver: approverPin(venue.managerId, PINS.manager) });
+    await adjustWritten(billId, { ...ask, approver: approverPin(venue.managerId, PINS.manager) });
     expect((await recordedOn(billId))[0]).toMatchObject({
       requestedBy: venue.staffId,
       approvedBy: venue.managerId,

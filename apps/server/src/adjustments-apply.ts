@@ -349,8 +349,8 @@ export async function cancelRowMembers(
  * line, the amount and the reason's policy, and the rows it would change. A dish is
  * taken with its extras; part of one splits its extras in proportion, the part covered taking the
  * part of each. An extra is taken on its own, and only whole. `ending`'s adjustments are read as
- * ended (D59). It writes only to undo it, except with `giving`: with `cfg`, a comp or discount
- * written onto a dish or an extra ({@link heldTargetOf} holds the rest), under a percentage limit
+ * ended (D59). It writes only to undo it, except with `giving`: with `cfg`, a discount given again
+ * once ended, written onto its lines ({@link heldTargetOf} holds the rest), under a percentage limit
  * below 100% on a bill holding a discount, is written in a savepoint rolled back, for its reason's
  * floor to count what the held discounts take off the lines it leaves (spec 7.2); a dish's held
  * discount on a till row, or one that releases or splits its dish on a bill holding a discount or

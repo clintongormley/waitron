@@ -460,7 +460,7 @@ it("takes a comped Soup's Free off when its comped Bread is removed", async () =
 it("keeps a Free given on the Bread alone when the Soup is given Croutons", async () => {
   const { tabId } = await billOf([dish("Soup", [spec.bread])]);
   const bread = (await rows(tabId)).find(({ name }) => name === "Bread")!;
-  await give(tabId, bread.id, FREE);
+  await giveWritten(tabId, bread.id, FREE);
   expect(await total(tabId)).toBe(600);
 
   await editLine(tabId, (await rowOf(tabId, "Soup")).lineNo, {
@@ -515,7 +515,7 @@ it("keeps a Free given on the Bread alone in the report once the Bread is remove
   const { tabId } = await billOf([dish("Soup", [spec.bread])]);
   const bread = (await rows(tabId)).find(({ name }) => name === "Bread")!;
   const before = await reported();
-  await give(tabId, bread.id, FREE);
+  await giveWritten(tabId, bread.id, FREE);
 
   await editLine(tabId, (await rowOf(tabId, "Soup")).lineNo, { extras: [] });
 
@@ -672,7 +672,7 @@ it("ends nothing when a second basket line keeps the stored dish another line na
 it("ends nothing when a basket save swaps the variant of a dish whose extra alone is comped", async () => {
   const { tabId } = await billOf([{ ...ricePotOf(ricePot.half), extras: [sauce] }]);
   const sauceRow = (await rows(tabId)).find(({ name }) => name === "Sauce")!;
-  await give(tabId, sauceRow.id, FREE);
+  await giveWritten(tabId, sauceRow.id, FREE);
   expect(await total(tabId)).toBe(1400);
   const half = await rowOf(tabId, "Rice pot");
 

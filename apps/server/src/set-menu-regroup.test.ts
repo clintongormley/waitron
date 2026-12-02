@@ -602,6 +602,7 @@ it("works out again a dish whose paid extra was discounted, keeping the extra's 
     { what: "Daily menu", price: 1400 },
   ]);
   expect(after.filter(({ setMenuLineId }) => setMenuLineId === daily!.id)).toHaveLength(2);
+  await crystallised(venue, bill.tabId);
   expect((await rows(bill.tabId)).find(({ id }) => id === bread.id)).toMatchObject({
     lineTotal: 135,
     listUnitPriceGross: 150,

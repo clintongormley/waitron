@@ -357,3 +357,18 @@ it("refuses removing the Hake's own 10% when the regrouped bill would fall below
   expect(await shown(billId)).toBe("20.40");
   expect(await held(billId)).toMatchObject([{ id: ten!.id }]);
 });
+
+it("keeps a Soup in the Daily when its Bread is given Free, where Free on the Soup itself takes it out", async () => {
+  const breadFree = await billOf([{ dish: "Soup", extras: [spec.bread] }, "Hake"]);
+  const soupFree = await billOf([{ dish: "Soup", extras: [spec.bread] }, "Hake"]);
+  expect(await soupsInSetMenus(breadFree)).toEqual([true]);
+
+  await give(breadFree, await lineOf(breadFree, "Bread"), { action: "comp" });
+  await give(soupFree, await lineOf(soupFree, "Soup"), { action: "comp" });
+
+  expect(await held(breadFree)).toMatchObject([
+    { lineId: await lineOf(breadFree, "Bread"), action: "comp", origin: "given" },
+  ]);
+  expect(await soupsInSetMenus(breadFree)).toEqual([true]);
+  expect(await soupsInSetMenus(soupFree)).toEqual([false]);
+});
