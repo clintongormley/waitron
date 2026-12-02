@@ -24,6 +24,7 @@ import {
   advanceBills,
   printed,
   provisionAdvanceVenue,
+  spanish,
   type AdvanceVenue,
 } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
@@ -755,14 +756,19 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     const { creditSaleId, invoiceSaleId } = await swappedOn25November(finalSaleId);
     const words = await caption(advanceId);
     const advanceNumber = (await advanceFacts(advanceId)).invoiceNumber;
-    expect(words).toBe(`Pago a cuenta n.º ${advanceNumber}, 19/11/2026`);
+    expect(words).toBe(
+      spanish.advanceTakenOff
+        .replace("{paymentOnAccount}", spanish.paymentOnAccount)
+        .replace("{number}", advanceNumber)
+        .replace("{date}", "19/11/2026"),
+    );
 
     const full = await readTicket(invoiceSaleId);
     expect(full.total).toBe("90.00");
     const fullLines = printed(full);
     expect(fullLines).toContain("1 Tasting menu (customer) 109,09 109,09");
     // The full invoice's roll prints prices without VAT, and wraps the date onto its own line.
-    const at = fullLines.indexOf(`1 Pago a cuenta n.º ${advanceNumber}, -27,27 -27,27`);
+    const at = fullLines.indexOf(`1 ${words.replace(" 19/11/2026", "")} -27,27 -27,27`);
     expect(at, JSON.stringify(fullLines)).not.toBe(-1);
     expect(fullLines[at + 1]).toBe("19/11/2026");
     expect(fullLines).toContain("TOTAL 90,00 €");
