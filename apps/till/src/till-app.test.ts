@@ -13878,6 +13878,7 @@ describe("till-app", () => {
       );
       await flush(el);
       first.dispatchEvent(new CustomEvent("find-bill-back", { bubbles: true, composed: true }));
+      await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
       await el.updateComplete;
       const reopened = await show();
       expect(reopened.busy).toBe(false);
@@ -17655,10 +17656,13 @@ describe("persistent till destinations", () => {
     await toCounter(fresh);
     expect(fresh.shadowRoot!.querySelector(selector)).not.toBeNull();
     expect(location.pathname).toBe(destination);
+    const pushes = vi.spyOn(history, "pushState");
     emit(fresh.shadowRoot!.querySelector(selector)!, "back-to-counter");
     await flush(fresh);
     expect(location.pathname).toBe("/pos/tabs/counter");
     expect(fresh.shadowRoot!.querySelector(selector)).toBeNull();
+    expect(pushes).not.toHaveBeenCalled();
+    pushes.mockRestore();
   });
 
   it.each([true, false])(

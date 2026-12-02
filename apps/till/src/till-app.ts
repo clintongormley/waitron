@@ -3023,7 +3023,6 @@ export class TillApp extends LitElement {
       restoreTable: (address) => void this.#restoreAddressedTable(address),
       replaceInvalidTable: () => this.#replaceInvalidTable(),
       tableScreen: () => (this.tableOpening ? null : this.#orderScreen()),
-      requestLeave: (proceed) => this.#requestLeave(proceed),
     },
     {
       isDirty: () =>
@@ -13773,6 +13772,7 @@ export class TillApp extends LitElement {
         this.#closeBillPaying();
     }
     this.activeTabId = next;
+    if (!this.tableOpening && this.#navigation.tableAddress()) void this.#writeTableAddress(null);
     this.#billAfterSplit = undefined;
     if (gone !== undefined) {
       // A bill merged away is still listed, without its number; the earlier read holds the number.

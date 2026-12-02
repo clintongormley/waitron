@@ -4016,11 +4016,13 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
   it("another till merged the bill on screen away: the screen shows Bill 1, says so, and the next draft names Bill 1", async () => {
     const bills = vi.fn().mockResolvedValue([tabBill, checkBill]);
     const el = await onBillTwo(bills);
+    expect(location.pathname).toContain("/bill/wo-check");
     bills.mockResolvedValue([tabBill, { ...checkBill, status: "abandoned", outstanding: "0.00" }]);
 
     await rereadAfterAnotherTill(el);
 
     expect(tableOrder(el)!.orderId).toBe("wo-4");
+    expect(location.pathname).toContain("/bill/wo-4");
     expect(api.getTabLines).toHaveBeenLastCalledWith("wo-4");
     expect(gone(el)!.getAttribute("role")).toBe("status");
     expect(gone(el)!.textContent!.trim()).toBe(

@@ -49,11 +49,11 @@ interface TillNavigationScreen {
   restoreTable(address: TableAddress): void;
   replaceInvalidTable(): void;
   tableScreen(): TablePaneScreen | null;
-  requestLeave(proceed: () => void | Promise<void>): void;
 }
 
 export class TillNavigation {
   #writingUrl = false;
+  #writingPane = false;
   readonly #steps = new Map<number, Step>();
   readonly #url: UrlStateController;
 
@@ -62,7 +62,10 @@ export class TillNavigation {
     private readonly screen: TillNavigationScreen,
     leave: NavigationLeave,
   ) {
-    this.#url = new UrlStateController(host, () => this.onHistory(), { ...tillPath, leave });
+    this.#url = new UrlStateController(host, () => this.onHistory(), {
+      ...tillPath,
+      leave: { ...leave, isDirty: () => !this.#writingPane && leave.isDirty() },
+    });
   }
 
   read(key: string): string | null {
@@ -71,16 +74,11 @@ export class TillNavigation {
 
   // Programmatic writes already apply their destination; only traversal restores it.
   writeUrl(changes: Record<string, string | null>, replace = false): void {
-    const before = this.#position();
     this.#writingUrl = true;
     try {
       void this.#url.write(changes, replace);
     } finally {
       this.#writingUrl = false;
-      const after = this.#position();
-      if (before && after && after.index > before.index) {
-        for (const index of this.#steps.keys()) if (index >= after.index) this.#steps.delete(index);
-      }
     }
   }
 
@@ -181,15 +179,22 @@ export class TillNavigation {
     if (!this.screen.handheld() || screen === null || !this.tableAddress()) return;
     const { pane, push } = event.detail;
     if (!push) {
+      const step = this.#step();
+      const parent = step && this.#steps.get(step.parent);
+      if (
+        pane === "order" &&
+        parent &&
+        parent.epoch === step.epoch &&
+        parent.route === this.#route(pane) &&
+        this.back()
+      )
+        return;
       this.setPane(pane, true);
       return;
     }
     event.preventDefault();
-    this.screen.requestLeave(async () => {
-      if (this.screen.tableScreen() !== screen) return;
-      this.setPane(pane, false);
-      await screen.showHistoryPane(pane);
-    });
+    this.setPane(pane, false);
+    if (this.tableAddress()?.pane === pane) void screen.showHistoryPane(pane);
   }
 
   #openTable(tableId: string, billId: string, pane: TablePane, replace: boolean): void {
@@ -212,11 +217,16 @@ export class TillNavigation {
 
   private setPane(pane: TablePane, replace: boolean): void {
     if (this.tableAddress() === undefined) return;
-    this.#writeStep(
-      { "till-pane": pane === "menu" ? "menu" : null },
-      replace,
-      this.#step()?.opening,
-    );
+    this.#writingPane = true;
+    try {
+      this.#writeStep(
+        { "till-pane": pane === "menu" ? "menu" : null },
+        replace,
+        this.#step()?.opening,
+      );
+    } finally {
+      this.#writingPane = false;
+    }
   }
 
   back(toOpening = false): boolean {
@@ -232,10 +242,10 @@ export class TillNavigation {
     return navigationGuardFor(window)?.position;
   }
 
-  #route(): string {
+  #route(pane?: TablePane): string {
     const table = this.tableAddress();
     return table
-      ? JSON.stringify([table.tableId, table.billId, table.pane])
+      ? JSON.stringify([table.tableId, table.billId, pane ?? table.pane])
       : (this.read("till-view") ?? "");
   }
 
