@@ -1,7 +1,7 @@
 import "./errors.js";
 import { prepareIssueClock } from "@waitron/fiscal";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
-import { readSaleOperationDescription } from "./sale-operation-description.js";
+import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { eq } from "drizzle-orm";
 import { readLiveSeriesIdTx, saleLines, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
@@ -125,10 +125,13 @@ export async function creditWholeInvoice(
               .orderBy(saleLines.lineNo),
           ),
         };
-  const operationDescription = await readSaleOperationDescription(tx, cfg, {
-    kind: "sale",
-    saleId: invoice.id,
-  });
+  const operationDescription = await filedOrCurrentOperationDescription(
+    tx,
+    deps.backend,
+    cfg,
+    invoice.id,
+    target,
+  );
   const corrective = await recordCorrection(tx, deps.backend, {
     operationDescription,
     origin: cfg.origin,

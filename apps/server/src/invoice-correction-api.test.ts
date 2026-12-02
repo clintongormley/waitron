@@ -662,6 +662,35 @@ describe("a replaced bill is corrected through its replacement", () => {
         .where(eq(sales.correctsSaleId, replacementId)),
     ).toEqual([{ total: -1000 }]);
   });
+
+  it("credits the bill whole with the description the replacement was filed with", async () => {
+    const saleId = await sold([]);
+    const replacementId = await replace(saleId, "Replacement wording");
+    expect(filedDescriptions(venue, saleId)).not.toContain("Replacement wording");
+
+    const correctiveSaleId = await inTx(venue, async (tx) => {
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      const [bill] = await tx
+        .select({ total: sales.total })
+        .from(sales)
+        .where(eq(sales.id, saleId));
+      return creditWholeInvoice(
+        tx,
+        { backend: venue.backend, clock: venue.clock, admission: testTradingAdmission() },
+        venue.cfg,
+        { id: saleId, total: bill!.total },
+        { sessionId: session.id },
+        { reason: "article_80", personId: venue.adminId },
+      );
+    });
+
+    expect(await correctedBy(correctiveSaleId)).toBe(replacementId);
+    expect(filedDescriptions(venue, correctiveSaleId)).toEqual(["Replacement wording"]);
+  });
 });
 
 describe("POST /api/invoice-corrections/:id/cash", () => {
