@@ -170,13 +170,18 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
     canReadCaptured: true,
   });
   el.style.maxWidth = "358px";
+  const reason = "The recipient's mail server rejected the address";
+  const addressText = page.getByText(recipient, { exact: true });
+  const reasonText = page.getByText(reason, { exact: true });
   await vi.waitFor(() => {
-    const table = el.shadowRoot!.querySelector("wt-data-table");
-    const scroll = table?.shadowRoot?.querySelector(".scroll");
-    expect(scroll?.textContent).toContain(recipient);
-    expect(scroll?.textContent).toContain("The recipient's mail server rejected the address");
-    expect(scroll!.scrollWidth).toBeLessThanOrEqual(scroll!.clientWidth);
+    expect(reasonText.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      addressText.element().getBoundingClientRect().bottom,
+    );
   });
+  const entry = page.getByRole("listitem").element();
+  expect(entry.textContent).toContain("Invoice");
+  expect(entry.textContent).toContain("1 Dec 2026, 10:15");
+  expect(entry.scrollWidth).toBeLessThanOrEqual(entry.clientWidth);
   expect(el.shadowRoot!.textContent).toContain("2 more in the last 31 days.");
   expect(client.getEmailFailures).not.toHaveBeenCalled();
 
@@ -186,10 +191,10 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
     expect(q(el, "[role=status]")?.textContent).toBe(
       "Waitron could not reach Cloud or verify its reply. Try again.",
     );
-    expect(q(el, "wt-data-table")).toBeNull();
+    expect(addressText.query()).toBeNull();
   });
   liveData.refresh();
-  await vi.waitFor(() => expect(q(el, "wt-data-table")).not.toBeNull());
+  await vi.waitFor(() => expect(addressText.query()).not.toBeNull());
   expect(q(el, "[role=status]")).toBeNull();
 });
 

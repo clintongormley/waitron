@@ -1,9 +1,8 @@
 import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
+import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-data-table.js";
 import "./email-settings-panel.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -19,8 +18,6 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 
 const displayAddress = (address: TestEmailAddress): string =>
   address.name === "" ? address.address : `${address.name} <${address.address}>`;
-
-type DeliveryFailure = EmailFailures["entries"][number];
 
 @customElement("dashboard-email-screen")
 export class EmailScreen extends LitElement {
@@ -51,11 +48,14 @@ export class EmailScreen extends LitElement {
         gap: var(--wt-space-2);
         margin: 0;
       }
-      .message-list button {
-        width: 100%;
+      .message-list button,
+      .failure-row {
         padding: var(--wt-space-3);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-sm);
+      }
+      .message-list button {
+        width: 100%;
         background: transparent;
         color: var(--wt-color-text);
         text-align: start;
@@ -87,10 +87,7 @@ export class EmailScreen extends LitElement {
       .error {
         color: var(--wt-color-danger);
       }
-      wt-data-table {
-        --wt-table-cell-padding-inline: var(--wt-space-2);
-      }
-      wt-data-table::part(failure-cell) {
+      .failure-row {
         overflow-wrap: anywhere;
       }
     `,
@@ -257,41 +254,24 @@ export class EmailScreen extends LitElement {
       dateStyle: "medium",
       timeStyle: "short",
     });
-    const columns: DataTableColumn<DeliveryFailure>[] = [
-      {
-        key: "recipient",
-        label: t("email.to"),
-        cell: (row) => row.recipient ?? t("email.failures.no_address"),
-      },
-      {
-        key: "class",
-        label: t("email.failures.message"),
-        cell: (row) => t(`email.failures.${row.class}`),
-      },
-      {
-        key: "failedAt",
-        label: t("email.failures.when"),
-        cell: (row) => date.format(new Date(row.failedAt)),
-      },
-      {
-        key: "reason",
-        label: t("email.failures.reason"),
-        cell: (row) => t(`email.failures.${row.reason}`),
-      },
-    ];
     return html`<section>
       <h2>${t("email.failures.title")}</h2>
       ${failed ? html`<p class="error" role="status">${codeMessage(failed)}</p>` : nothing}
       ${
         feed?.entries.length
-          ? html`<wt-data-table
-              wrap-to-fit
-              aria-label=${t("email.failures.title")}
-              .rows=${feed.entries}
-              .rowCellParts=${() => "failure-cell"}
-              .columns=${columns}
-              .rowKey=${(row: DeliveryFailure) => row.messageId}
-            ></wt-data-table>`
+          ? html`<ol class="message-list" role="list" aria-label=${t("email.failures.title")}>
+              ${feed.entries.map(
+                (row) =>
+                  html`<li class="failure-row">
+                    <strong>${row.recipient ?? t("email.failures.no_address")}</strong>
+                    <span>
+                      ${t(`email.failures.${row.class}`)} ·
+                      <time datetime=${row.failedAt}>${date.format(new Date(row.failedAt))}</time>
+                    </span>
+                    <span>${t(`email.failures.${row.reason}`)}</span>
+                  </li>`,
+              )}
+            </ol>`
           : feed
             ? html`<p class="empty">${t("email.failures.empty")}</p>`
             : nothing
