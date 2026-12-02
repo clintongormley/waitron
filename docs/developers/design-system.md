@@ -8048,16 +8048,17 @@ starts a new amount. When the box finds the cash short, on the screen's read or 
 check, the screen reads To pay without the cash, and `bill_pay.tendered_short` shows under the cash
 chosen and as the bottom message, with the button disabled. Any other
 refusal of the read, or a read that failed without an answer, shows as the bottom message and
-leaves the button enabled, as the Forms rule says of a request's refusal: a press then asks the box
-itself and opens the confirmation, and choosing the same cash again reads it again.
-Pay's notices show here too, with a handheld's card still in progress and the amount reserved for
-cards in progress. On a phone held sideways the figures sit left of the keypad. One press, or Enter
-on a till's keyboard while the button is enabled (a held Enter takes once), checks the payment with
-the box and takes it only if the box's figures equal those shown, with the Cash screen kept up
+leaves the button enabled, reading Continue, as the Forms rule says of a request's refusal: a press
+then asks the box itself and opens the confirmation, and choosing the same cash again reads it again.
+Pay's notices show here too, with a handheld's card still in progress, the amount reserved for
+cards in progress, and, for items of a bill whose receipt is printed, that paying for them cancels
+that receipt and reopens the bill. On a phone held sideways the figures sit left of the keypad. One
+press, or Enter on a till's keyboard while the button is enabled (a held Enter takes once), checks
+the payment with the box and takes it only if the box's figures equal those shown, with the Cash screen kept up
 meanwhile. Other figures, from the check or a take refused `bill.allocation_changed`, take nothing
 and show on the screen with that code's wording. The confirmation opens only for a tip from the
-change (tips on and change left), an own-receipt question newly needed, or a lost answer, which
-offers Check again under the same submission.
+change (tips on and change left), an own-receipt question newly needed, a press after a refused or
+unanswered read, or a lost answer, which offers Check again under the same submission.
 Card and Other card machine open a form with the card tip (where tips are on) and the payment's details before confirmation. A presented bill uses its whole
 payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
 Counter, retained whole-payment confirmations and zero-total completion use their existing windows.

@@ -79,9 +79,11 @@ export function offersTipFromChange(preview: AllocationPreview, tipsEnabled: boo
   );
 }
 
-/** What one press does, once the box's change for the cash chosen is in. */
+/** What one press does. Ready with no change means the read was refused or went unanswered, so a
+ * press asks the box and opens the confirmation. */
 function footLabel({ ready, tendered, change }: CashScreen): string {
-  if (!ready || change === null) return t("bill_pay.take");
+  if (!ready) return t("bill_pay.take");
+  if (change === null) return t("bill_pay.continue");
   const none = compareDecimal(decimal(change), decimal("0")) === 0;
   return t(none ? "bill_pay.cash_took_exact" : "bill_pay.cash_took")
     .replace("{tendered}", () => money(typedAmount(tendered) ?? tendered))

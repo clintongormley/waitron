@@ -279,7 +279,7 @@ it("compares a cash quote's cash figure with the check, its change included", ()
   expect(replaceAllocation(quote, moved)).toEqual({ ...quote, preview: moved, cash: moved });
 });
 
-it("compares a card quote's card figure with the check, as before", () => {
+it("compares a card quote's card figure with the check", () => {
   const quote = { ...unreadQuote(whole), preview: allocated, cash: { ...allocated, tip: "5.00" } };
 
   expect(sameAllocation(quote, { ...allocated })).toBe(true);

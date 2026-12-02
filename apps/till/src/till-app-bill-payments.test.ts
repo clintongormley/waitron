@@ -1239,25 +1239,34 @@ describe("till-app: the three ways to pay part of a bill", () => {
     ]);
   });
 
-  it("takes the whole bill in cash with one check and the same take as the window's Take payment sent", async () => {
+  it("takes the whole bill in cash on one press with one check and one take", async () => {
     const previewBillPayment = vi.fn(async () => cash("120.00", "30.00"));
-    const takeBillPayment = vi
-      .fn()
-      .mockResolvedValue(
-        takenOf(
-          { applied: "120.00", tendered: "150.00", change: "30.00" },
-          { received: "120.00", outstanding: "0.00", status: "settled" },
-          invoiceOf("120.00"),
-        ),
-      );
-    const { el } = await mountApp({ previewBillPayment, takeBillPayment });
+    const taken = deferred<unknown>();
+    const takeBillPayment = vi.fn(() => taken.promise);
+    // Tips off: change left offers no tip, so nothing needs the confirmation window.
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue({ ...till, tipsEnabled: false }),
+      previewBillPayment,
+      takeBillPayment,
+    });
     await openTable(el);
     await openDialog(el, "rest");
     await typeCash(el, "150");
     const checks = previewBillPayment.mock.calls.length;
-    await takeBillPaymentFromDialog(el);
+    await press(el, "[data-pay-continue]");
 
+    // The take goes out from the Cash screen: no confirmation window opened to wait for a press.
     await expect.poll(() => sent().length).toBe(1);
+    expect(inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+    taken.resolve(
+      takenOf(
+        { applied: "120.00", tendered: "150.00", change: "30.00" },
+        { received: "120.00", outstanding: "0.00", status: "settled" },
+        invoiceOf("120.00"),
+      ),
+    );
+    await flush(el);
     expect(previewBillPayment.mock.calls.slice(checks)).toEqual([
       [
         "wo-4",
@@ -1813,9 +1822,9 @@ describe("till-app: a device that does not take cash", () => {
 });
 
 describe("till-app: a bill payment's refusals and retries", () => {
-  it("an unanswered preview lets Continue be pressed again once it reaches its time limit", async () => {
+  it("an unanswered preview lets the Cash screen's button be pressed again once it reaches its time limit", async () => {
     let previews = 0;
-    // Continue's preview, after the Cash screen's read, answers only its abort; with no signal it
+    // The press's check, after the Cash screen's read, answers only its abort; with no signal it
     // never answers.
     const previewTender = vi.fn(
       (_billId: string, _ask: BillPaymentAsk, options?: { signal?: AbortSignal }) =>
@@ -3231,7 +3240,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     expect(vi.mocked(api.getTablesState).mock.calls.length).toBe(floorReads);
   });
 
-  it("leaves Continue enabled when the Cash screen's read could not save the New order first", async () => {
+  it("leaves the Cash screen's button enabled when the Cash screen's read could not save the New order first", async () => {
     drafts.drafts.push(savedDraft("p1", "Ana"));
     let failing = false;
     const saveDraft = vi.fn(async (...args: Parameters<typeof drafts.saveDraft>) => {
@@ -5899,31 +5908,39 @@ describe("till-app: a partly paid order at the counter", () => {
     ["the rest", null],
     ["an amount", "30"],
   ] as const)(
-    "takes %s in cash at the Counter with one check and the same take as the window's Take payment sent",
+    "takes %s in cash at the Counter on one press with one check and one take",
     async (_, amount) => {
+      const taken = deferred<unknown>();
+      // Exact cash: no change to leave as a tip, so nothing needs the confirmation window.
       const el = await retrieved({
         previewBillPayment: vi.fn().mockResolvedValue(cash(amount ?? "70.00", "0.00")),
-        takeBillPayment: vi
-          .fn()
-          .mockResolvedValue(
-            takenOf(
-              { applied: amount ?? "70.00", tendered: amount ?? "70.00" },
-              { workingOrderId: "wo-1", received: "100.00", outstanding: "20.00" },
-            ),
-          ),
+        takeBillPayment: vi.fn(() => taken.promise),
       });
       payRest(el)!.click();
       await flush(el);
       if (amount !== null) {
         await choosePayWay(el, "contribution");
         await type(el, "amount", amount);
+        // Part of the bill: its own-receipt question is answered on Pay, before Cash.
+        await expect.poll(() => inDialog(el, "[data-pay-own-receipt]")).not.toBeNull();
+        await answerOwnReceipt(el, "no");
       }
       const tendered = amount ?? "70";
       await typeCash(el, tendered);
       const checks = vi.mocked(api.previewBillPayment).mock.calls.length;
-      await takeBillPaymentFromDialog(el);
+      await press(el, "[data-pay-continue]");
 
+      // The take goes out from the Cash screen: no confirmation window opened to wait for a press.
       await expect.poll(() => sent().length).toBe(1);
+      expect(inDialog(el, "[data-cash-pay]")).not.toBeNull();
+      expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+      taken.resolve(
+        takenOf(
+          { applied: amount ?? "70.00", tendered: amount ?? "70.00" },
+          { workingOrderId: "wo-1", received: "100.00", outstanding: "20.00" },
+        ),
+      );
+      await flush(el);
       const expectedEdit = null;
       const way =
         amount === null ? { kind: "share", shareOf: 1 } : { kind: "contribution", amount };
@@ -10371,6 +10388,7 @@ describe("till-app: the Cash screen's read of the cash chosen", () => {
     await expect.poll(() => bottom(el)).toBe(codeMessage("server.internal"));
     expect(shownChange(el)).toBe("–");
     expect(paymentStart(el)!.disabled).toBe(false);
+    expect(text(paymentStart(el))).toBe(t("bill_pay.continue"));
 
     await press(el, "[data-pay-continue]");
     await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
@@ -10378,7 +10396,7 @@ describe("till-app: the Cash screen's read of the cash chosen", () => {
     expect(text(inDialog(el, "[data-pay-change] dd"))).toBe(money("10.00"));
   });
 
-  it("reads the cash again when Continue finds it short after the bill grew, and holds Continue", async () => {
+  it("reads the cash again when the press's check finds it short after the bill grew, and holds the button", async () => {
     let grown = false;
     const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) => {
       if (ask.method !== "cash") return grown ? { ...cardFigure, applied: "140.00" } : cardFigure;

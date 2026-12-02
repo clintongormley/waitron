@@ -218,7 +218,7 @@ it("says the cash is short beside it once, asks above the foot to correct it, an
   expect(foot(el).disabled).toBe(true);
 });
 
-it("paints the message above Continue the foot's own colour in the dark", async () => {
+it("paints the message above the foot button the foot's own colour in the dark", async () => {
   await page.viewport(1024, 768);
   onTestFinished(() => page.viewport(414, 896));
   const el = await mount({}, "dark");
@@ -506,7 +506,7 @@ it("ties what it says about the cash to the amount typed, or to the tiles", asyn
   ]);
   expect(find(el, ".cash-tiles")!.hasAttribute("aria-invalid")).toBe(false);
 
-  // Continue's own ask finds a tile short when the bill grew after the screen read it; the tile
+  // The press's own check finds a tile short when the bill grew after the screen read it; the tile
   // stays chosen while the screen reads that cash again.
   tile(el, "€85")!.click();
   await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "85.00" });
@@ -625,7 +625,7 @@ it("keeps the cash column a phone's width in the middle of a till's screen", asy
   expect(column.keys).toEqual(column.tiles);
 });
 
-it("draws the tiles, the change and Continue as frame ah 3 does", async () => {
+it("draws the tiles, the change and the foot button as frame ah 3 does", async () => {
   const el = await mount();
   const seen = reads(el);
   await openCash(el, seen);
@@ -645,10 +645,19 @@ it("draws the tiles, the change and Continue as frame ah 3 does", async () => {
   expect(getComputedStyle(label).fontSize).toBe("16px");
 });
 
-function confirms(el: TillBillPayDialog): { quote?: unknown; ownReceipt?: true }[] {
-  const seen: { quote?: unknown }[] = [];
+type Confirmed = { quote?: unknown; ownReceipt?: true };
+function confirms(el: TillBillPayDialog): Confirmed[] {
+  const seen: Confirmed[] = [];
   el.addEventListener("bill-pay-confirm", (event) =>
-    seen.push((event as CustomEvent<{ quote?: unknown }>).detail),
+    seen.push((event as CustomEvent<Confirmed>).detail),
+  );
+  return seen;
+}
+
+function previews(el: TillBillPayDialog): PayRequest[] {
+  const seen: PayRequest[] = [];
+  el.addEventListener("bill-pay-preview", (event) =>
+    seen.push((event as CustomEvent<PayRequest>).detail),
   );
   return seen;
 }
@@ -679,13 +688,29 @@ it("says on the foot what was taken and the change, or that there is none", asyn
   expect(text(foot(el))).toBe(`Took ${money("80.52")} · no change`);
 });
 
+it("reads Continue on the foot after a refused read, as a press then asks the box for the window", async () => {
+  const el = await mount({ tipsEnabled: false });
+  const seen = reads(el);
+  const taken = confirms(el);
+  const checks = previews(el);
+  await openCash(el, seen);
+  tile(el, "€90")!.click();
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "90.00" });
+  await answer(el, seen.at(-1)!, { refusal: { code: "server.internal" } });
+
+  expect(giveBack(el)).toBe(`${t("bill_pay.change")} –`);
+  expect(foot(el).disabled).toBe(false);
+  expect(text(foot(el))).toBe(t("bill_pay.continue"));
+  foot(el).click();
+  await el.updateComplete;
+  expect(taken).toEqual([]);
+  expect(checks.map((each) => each.pay)).toEqual([{ method: "cash", tendered: "90.00" }]);
+});
+
 it("takes the cash on one press, keeping the Cash screen up while the box checks and takes it", async () => {
   const el = await mount({ tipsEnabled: false });
   const seen = reads(el);
-  const previews: PayRequest[] = [];
-  el.addEventListener("bill-pay-preview", (event) =>
-    previews.push((event as CustomEvent<PayRequest>).detail),
-  );
+  const checks = previews(el);
   const taken = confirms(el);
   await openCash(el, seen);
   await chooseCash(el, seen, "€90", cashFigure("80.52", "9.48"));
@@ -694,7 +719,7 @@ it("takes the cash on one press, keeping the Cash screen up while the box checks
   foot(el).click();
   await el.updateComplete;
   expect(taken).toEqual([{ quote }]);
-  expect(previews).toEqual([]);
+  expect(checks).toEqual([]);
 
   // As the app does: busy while it checks, then the check's answer while it takes.
   el.busy = true;
@@ -765,10 +790,7 @@ it("asks a newly needed own-receipt question in the window and takes nothing unt
   });
   const seen = reads(el);
   const taken = confirms(el);
-  const previews: PayRequest[] = [];
-  el.addEventListener("bill-pay-preview", (event) =>
-    previews.push((event as CustomEvent<PayRequest>).detail),
-  );
+  const checks = previews(el);
   await openCash(el, seen);
   await chooseCash(el, seen, "€90", cashFigure("80.52", "9.48"));
   // A dish added since Pay: the cash now pays part of the bill.
@@ -778,8 +800,8 @@ it("asks a newly needed own-receipt question in the window and takes nothing unt
   foot(el).click();
   await el.updateComplete;
   expect(taken).toEqual([]);
-  expect(previews.map((asked) => asked.pay)).toEqual([{ method: "cash", tendered: "90.00" }]);
-  el.asked = previews[0]!;
+  expect(checks.map((each) => each.pay)).toEqual([{ method: "cash", tendered: "90.00" }]);
+  el.asked = checks[0]!;
   el.preview = cashFigure("80.52", "9.48");
   await el.updateComplete;
 
@@ -795,18 +817,15 @@ it("opens the window for a tip from the change, with tips on and change left", a
   const el = await mount();
   const seen = reads(el);
   const taken = confirms(el);
-  const previews: PayRequest[] = [];
-  el.addEventListener("bill-pay-preview", (event) =>
-    previews.push((event as CustomEvent<PayRequest>).detail),
-  );
+  const checks = previews(el);
   await openCash(el, seen);
   await chooseCash(el, seen, "€90", cashFigure("80.52", "9.48"));
 
   foot(el).click();
   await el.updateComplete;
   expect(taken).toEqual([]);
-  expect(previews.map((asked) => asked.pay)).toEqual([{ method: "cash", tendered: "90.00" }]);
-  el.asked = previews[0]!;
+  expect(checks.map((each) => each.pay)).toEqual([{ method: "cash", tendered: "90.00" }]);
+  el.asked = checks[0]!;
   el.preview = cashFigure("80.52", "9.48");
   await el.updateComplete;
   expect(find(el, "[data-cash-pay]")).toBeNull();
