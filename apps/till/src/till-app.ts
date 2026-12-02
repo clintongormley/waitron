@@ -103,7 +103,7 @@ import { firstFloorRead, firstReadNoticeStyles } from "./widgets/first-read-noti
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import "./widgets/device-zones-dialog.js";
 import "./widgets/notice-strip.js";
-import "./widgets/main-server-strip.js";
+import { mainServerStripFor, renderShellServerNotice } from "./widgets/main-server-notice.js";
 import {
   attendanceConnectionRefusal,
   serverConnectionNotice,
@@ -1213,16 +1213,8 @@ export class TillApp extends LitElement {
     this.spareSwitchBusy = false;
   }
 
-  #mainServerStrip(): { spareAnswering: boolean } | undefined {
-    const since = this.router?.mainSilentSince ?? null;
-    const spare = this.router?.spare;
-    if (
-      since === null ||
-      (spare === undefined && this.cloudEmergency === undefined) ||
-      Date.now() - since < MAIN_SILENT_MS
-    )
-      return undefined;
-    return { spareAnswering: spare?.answering ?? false };
+  #mainServerStrip() {
+    return mainServerStripFor(this.router, this.cloudEmergency !== undefined);
   }
 
   #watchMainSilence(): void {
@@ -23156,29 +23148,6 @@ export class TillApp extends LitElement {
     this.screen = screen;
   }
 
-  #renderServerNotice() {
-    const strip = this.#mainServerStrip();
-    if (strip !== undefined)
-      return html`<till-main-server-strip
-        .panel=${!this.deviceMode}
-        .modal=${!this.deviceMode}
-        .switchBusy=${this.spareSwitchBusy}
-        .noBoxAnswering=${this.router?.noBoxAnswering ?? false}
-        .spareAnswering=${strip.spareAnswering}
-        .showSwitch=${!this.deviceMode}
-        .refused=${this.mainServerRefused}
-        .showCloud=${this.cloudEmergency !== undefined}
-        .cloudBusy=${this.cloudEmergencyBusy}
-        .cloudRefused=${this.cloudEmergencyRefused}
-        .silentSince=${this.router?.mainSilentSince ?? null}
-        .lastAnsweredAt=${this.router?.mainLastAnsweredAt ?? null}
-        @switch-to-spare=${() => void this.#onSwitchToSpare()}
-        @start-in-cloud=${() => void this.#onStartInCloud()}
-      ></till-main-server-strip>`;
-    if (!this.router?.waiting) return nothing;
-    return serverConnectionNotice(this.router.noBoxAnswering, this.router.waitingFor);
-  }
-
   #inShell(): boolean {
     return this.formFactor !== undefined && this.#shellActive();
   }
@@ -24742,7 +24711,20 @@ export class TillApp extends LitElement {
             : nothing
         }
         ${this.#renderRefreshNotice("held")} ${this.#renderRefreshNotice("waiting")}
-        ${shellFormFactor !== undefined ? this.#renderServerNotice() : nothing}
+        ${
+          shellFormFactor === undefined
+            ? nothing
+            : renderShellServerNotice(this.router, mainServerStrip, {
+                fullScreen: !this.deviceMode,
+                switchBusy: this.spareSwitchBusy,
+                refused: this.mainServerRefused,
+                showCloud: this.cloudEmergency !== undefined,
+                cloudBusy: this.cloudEmergencyBusy,
+                cloudRefused: this.cloudEmergencyRefused,
+                switchToSpare: () => void this.#onSwitchToSpare(),
+                startInCloud: () => void this.#onStartInCloud(),
+              })
+        }
         ${
           this.cloudEmergencyOpen && this.cloudEmergency !== undefined
             ? html`<till-cloud-emergency-dialog

@@ -171,7 +171,8 @@ servidor vuelve a aceptar ventas.
 
 Si la caja se comporta de forma inesperada, elige **Informar de un problema** en **☰**. Abre primero
 **Este móvil** si **☰** está en la barra inferior. En la página de inicio de sesión, de fichaje o
-de asistencia, usa el botón encima de la página cuando aparezca. Abre la caja por HTTPS para ver el botón.
+de asistencia, usa el botón encima de la página cuando aparezca. Abre la caja por HTTPS para ver
+el botón.
 
 Si aparece **Enviar a Waitron Cloud**, revisa el informe adjunto antes de enviarlo. Incluye los
 códigos de error, la versión de Waitron y datos básicos de la instalación. El servidor te avisa
