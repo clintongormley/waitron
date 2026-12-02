@@ -31,12 +31,9 @@ import {
 } from "./table-menu-sheet.js";
 import {
   carryBrowsingScroll,
-  clearOrderTopOfDock,
-  menuAbove,
-  menuBody,
   menuPlace,
   noteWideMenu,
-  revealLastNewRow,
+  TableViewScroll,
 } from "./table-view-scroll.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import { allergyGuestWho, allergyMark, allergyMarkStyles } from "../widgets/party-allergy-mark.js";
@@ -1447,8 +1444,7 @@ export class TillTableOrderScreen extends LitElement {
   #sizedDockHolder?: HTMLElement;
   #sizedDockShown = false;
   #sizedDockWide = false;
-  /** While Order shows, how far the menu's top sat above the top of what scrolled it. */
-  #browsingAbove?: number;
+  readonly #viewScroll = new TableViewScroll(this);
   /** Where the dock's last height went, told 0 once the screen has left it. */
   #dockHeard?: ParentNode;
   #orderBeforeWide = false;
@@ -2299,7 +2295,7 @@ export class TillTableOrderScreen extends LitElement {
       this.fireGroupPending = null;
       this.servePending = null;
       this.view = "menu";
-      this.#browsingAbove = undefined;
+      this.#viewScroll.reset();
       this.#orderBeforeWide = false;
     }
     // A bill switch is left on Menu: the app moves `orderId` before it reads the new bill's lines.
@@ -4217,27 +4213,15 @@ export class TillTableOrderScreen extends LitElement {
       ?.scrollIntoView({ block: "nearest" });
   }
 
-  async #showOrder(above?: number): Promise<void> {
-    if (this.view === "order") return;
-    const scroller = scrollAreaOf(this);
-    this.#browsingAbove =
-      above ?? menuAbove(this.renderRoot, menuBody(this.renderRoot) ?? scroller);
-    const focused = (this.renderRoot as ShadowRoot).activeElement;
-    this.view = "order";
-    scroller.scrollTop = 0;
-    await this.updateComplete;
-    if (!this.#shortWideHandheld()) {
-      clearOrderTopOfDock(this, this.renderRoot);
-      revealLastNewRow(this, this.renderRoot);
-    }
-    this.#keepFocus(focused, "#draft-title");
-  }
-
-  /** The control that changed the view can be hidden with the view it left; focus would then fall
-   * to the page. */
-  #keepFocus(focused: Element | null, selector: string): void {
-    if (focused !== null && !focused.checkVisibility())
-      this.renderRoot.querySelector<HTMLElement>(selector)?.focus({ preventScroll: true });
+  #showOrder(above?: number): Promise<void> {
+    if (this.view === "order") return Promise.resolve();
+    return this.#viewScroll.showOrder(
+      () => {
+        this.view = "order";
+      },
+      () => !this.#shortWideHandheld(),
+      above,
+    );
   }
 
   #clearTopDue = false;
@@ -4251,25 +4235,18 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  /** The sent rows draw after the screen does, and only then have their height. */
-  async #clearOrderTopOnceDrawn(): Promise<void> {
-    await this.renderRoot.querySelector<LitElement>("till-sent-orders")?.updateComplete;
+  #clearOrderTopOnceDrawn(): Promise<void> {
     // A bill this device cannot order on has no Order view to open, only Pay at its foot.
-    if (this.view === "order" && this.#draftStore !== null && !this.#shortWideHandheld())
-      clearOrderTopOfDock(this, this.renderRoot);
+    return this.#viewScroll.clearOrderTopOnceDrawn(
+      () => this.view === "order" && this.#draftStore !== null && !this.#shortWideHandheld(),
+    );
   }
 
-  async #showMenu(): Promise<void> {
-    if (this.view === "menu") return;
-    const above = this.#browsingAbove;
-    this.#browsingAbove = undefined;
-    const from = scrollAreaOf(this);
-    this.view = "menu";
-    await this.updateComplete;
-    if (carryBrowsingScroll(this, this.renderRoot, { above, from }))
-      this.renderRoot
-        .querySelector<HTMLElement>("[data-menu-sheet]")
-        ?.focus({ preventScroll: true });
+  #showMenu(): Promise<void> {
+    if (this.view === "menu") return Promise.resolve();
+    return this.#viewScroll.showMenu(() => {
+      this.view = "menu";
+    });
   }
 
   #servicePeriod() {

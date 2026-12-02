@@ -1,4 +1,51 @@
+import type { LitElement } from "lit";
 import { areaTop, scrollAreaOf } from "../widgets/row-text.js";
+
+export class TableViewScroll {
+  /** While Order shows, how far the menu's top sat above the top of what scrolled it. */
+  #browsingAbove?: number;
+
+  constructor(private readonly screen: LitElement) {}
+
+  reset(): void {
+    this.#browsingAbove = undefined;
+  }
+
+  async showOrder(show: () => void, revealRows: () => boolean, above?: number): Promise<void> {
+    const root = this.screen.renderRoot as ShadowRoot;
+    const scroller = scrollAreaOf(this.screen);
+    this.#browsingAbove = above ?? menuAbove(root, menuBody(root) ?? scroller);
+    const focused = root.activeElement;
+    show();
+    scroller.scrollTop = 0;
+    await this.screen.updateComplete;
+    if (revealRows()) {
+      clearOrderTopOfDock(this.screen, root);
+      revealLastNewRow(this.screen, root);
+    }
+    // The control that changed the view can be hidden with the view it left.
+    if (focused !== null && !focused.checkVisibility())
+      root.querySelector<HTMLElement>("#draft-title")?.focus({ preventScroll: true });
+  }
+
+  async showMenu(show: () => void): Promise<void> {
+    const above = this.#browsingAbove;
+    this.reset();
+    const from = scrollAreaOf(this.screen);
+    show();
+    await this.screen.updateComplete;
+    const root = this.screen.renderRoot;
+    if (carryBrowsingScroll(this.screen, root, { above, from }))
+      root.querySelector<HTMLElement>("[data-menu-sheet]")?.focus({ preventScroll: true });
+  }
+
+  /** The sent rows draw after the screen does, and only then have their height. */
+  async clearOrderTopOnceDrawn(canClear: () => boolean): Promise<void> {
+    const root = this.screen.renderRoot;
+    await root.querySelector<LitElement>("till-sent-orders")?.updateComplete;
+    if (canClear()) clearOrderTopOfDock(this.screen, root);
+  }
+}
 
 /** The narrow menu sheet's scrolling body, while the sheet is up. */
 export function sheetBody(root: ParentNode): HTMLElement | undefined {

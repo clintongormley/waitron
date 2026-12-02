@@ -141,13 +141,13 @@ import type { BillRow, TransactionRow } from "./api/find-bill-types.js";
 import type { OpenInvoiceCorrection } from "./api/invoice-correction-types.js";
 import "./screens/till-find-bill-screen.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
-import { isTillDestination, type TillDestination, tillPath } from "./navigation.js";
+import type { TillDestination } from "./navigation.js";
+import { TillNavigation } from "./till-navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
   DROPDOWN_ICONS,
-  UrlStateController,
   navigationGuardFor,
   baseStyles,
   registerIcons,
@@ -2989,10 +2989,34 @@ export class TillApp extends LitElement {
     waiting: 0,
   };
 
-  #writingUrl = false;
-  readonly #url = new UrlStateController(this, () => this.#onHistory(), {
-    ...tillPath,
-    leave: {
+  readonly #navigation = new TillNavigation(
+    this,
+    {
+      inShell: () => this.#inShell(),
+      handheld: () => this.#handheld(),
+      resolveScreen: (requested) => this.#resolveScreen(requested),
+      activeTab: () => this.activeTabKey,
+      setActiveTab: (tab) => {
+        this.activeTabKey = tab;
+      },
+      drill: () => this.drill,
+      setDrill: (drill) => {
+        this.drill = drill;
+      },
+      counterZone: () => this.counterServiceZoneId,
+      floorAllZones: () => this.floorAllZones,
+      rememberFloorZone: (zone) => {
+        this.floorReturnZoneId = zone ?? this.floorReturnZoneId;
+      },
+      floorReturnZone: () => this.#floorReturnZone(),
+      stopFirstFloorRead: () => this.#stopFirstFloorRead(),
+      allowsDestination: (destination) => this.#allowsDestination(destination),
+      dismissStationChoices: () => this.#dismissStationChoices(),
+      canOpenCounterZone: (zone) => this.#canOpenCounterZone(zone),
+      restoreCounterZone: (zone) => void this.#selectCounterZone(zone, true, true),
+      restoreTab: (tab, counterFloor) => this.#onTabSelect(tab, true, true, counterFloor),
+    },
+    {
       isDirty: () =>
         this.leave.coordinator.isDirty(undefined, [
           this.#basketOwner,
@@ -3008,17 +3032,7 @@ export class TillApp extends LitElement {
           signal,
         }),
     },
-  });
-
-  // Programmatic writes already apply their destination; only traversal restores it.
-  #writeUrl(changes: Record<string, string | null>, replace = false): void {
-    this.#writingUrl = true;
-    try {
-      void this.#url.write(changes, replace);
-    } finally {
-      this.#writingUrl = false;
-    }
-  }
+  );
 
   #requestLeave(
     proceed: () => void | Promise<void>,
@@ -3068,49 +3082,6 @@ export class TillApp extends LitElement {
     return this.#homeScreen();
   }
 
-  #requestedTab(): BuiltInScreen | undefined {
-    return this.#resolveScreen(this.#url.read("till-tab"));
-  }
-
-  #setActiveTab(key: string | undefined, replace = false, retainDestination = false): void {
-    const from = this.activeTabKey;
-    this.activeTabKey = this.#resolveScreen(key ?? null);
-    const handheld = this.#handheld();
-    if (handheld && from === "floor" && this.activeTabKey === "counter" && !retainDestination) {
-      const zone = this.#url.read("till-zone");
-      this.floorReturnZoneId = zone ?? this.floorReturnZoneId;
-    }
-    if (
-      from === "floor" &&
-      this.activeTabKey !== "floor" &&
-      !(handheld && this.activeTabKey === "counter")
-    )
-      this.#stopFirstFloorRead();
-    let zone: string | null | undefined;
-    if (handheld && this.activeTabKey === "counter") {
-      zone = this.counterServiceZoneId;
-    } else if (this.activeTabKey === "floor") {
-      if (handheld && this.#url.read("till-tab") === "counter") {
-        zone = this.#floorReturnZone() ?? null;
-      } else if (
-        from !== "floor" &&
-        !this.floorAllZones &&
-        !(from === "counter" && retainDestination)
-      ) {
-        zone = this.#floorReturnZone();
-      }
-    }
-    if (key !== undefined)
-      this.#writeUrl(
-        {
-          "till-tab": this.activeTabKey ?? null,
-          ...(zone === undefined ? {} : { "till-zone": zone }),
-          ...(retainDestination ? {} : { "till-view": null, "till-station": null }),
-        },
-        replace,
-      );
-  }
-
   /** Also called where a table is opened: reopening the table still held across a sign-in changes
    * no `activeTableId`, and sign-out clears the return zone. */
   #rememberFloorReturnZone(): void {
@@ -3151,37 +3122,8 @@ export class TillApp extends LitElement {
       "show-schedule": "schedule",
     } as const satisfies Record<NavigationScreen, TillDestination>;
     const destination = destinations[screen];
-    this.#pushDrill({ kind: destination }, true);
+    this.#navigation.pushDrill({ kind: destination }, true);
   }
-
-  #restoreDestination(): void {
-    const requested = this.#url.read("till-view");
-    const destination =
-      isTillDestination(requested) && this.#allowsDestination(requested) ? requested : null;
-    this.drill = destination === null ? undefined : { kind: destination };
-    this.#writeUrl(
-      {
-        "till-view": destination,
-        "till-station": destination === "station" ? this.#url.read("till-station") : null,
-      },
-      true,
-    );
-  }
-
-  readonly #onHistory = (): void => {
-    if (this.#writingUrl || !this.#inShell()) return;
-    if (this.#handheld() && this.#url.read("till-tab") === "counter") {
-      const zone = this.#url.read("till-zone");
-      if (zone !== null && this.#canOpenCounterZone(zone)) {
-        void this.#selectCounterZone(zone, true, true);
-        return;
-      }
-      this.#onTabSelect("floor", true);
-      return;
-    }
-    const key = this.#requestedTab();
-    if (key !== undefined) this.#onTabSelect(key, true, true, key === "counter");
-  };
 
   override firstUpdated(): void {
     void this.#boot();
@@ -3923,7 +3865,7 @@ export class TillApp extends LitElement {
       this.#applyProfileSetup(till, asked);
       // Validated and retained, but not written to the URL: the front-door surfaces are not `/pos/tabs/*`
       // destinations, so the tab is published only when the shell opens.
-      this.activeTabKey = this.#requestedTab();
+      this.activeTabKey = this.#navigation.requestedTab();
     } catch {
       // Return before the device probe: a till that could not read its own setup is not a display to
       // route into device mode.
@@ -4066,7 +4008,7 @@ export class TillApp extends LitElement {
         this.#kitchenSetupPoll.start();
         if (this.#preLoginChoice === undefined) setLocale(this.#preLoginLocale());
         this.#setScreen("station");
-        this.#onHistory();
+        this.#navigation.onHistory();
       }
       this.#startPinScreenPoll();
     } catch (error) {
@@ -4308,7 +4250,7 @@ export class TillApp extends LitElement {
         this.#clocking = undefined;
         clocking?.stop();
         this.clockSnapshot = { ...this.clockSnapshot, refusal: { code } };
-        this.#popDrill();
+        this.#navigation.popDrill();
       }
     });
     this.#hours = controller;
@@ -4318,7 +4260,7 @@ export class TillApp extends LitElement {
 
   #openHours(): void {
     if (!this.#allowsDestination("hours")) return;
-    this.#pushDrill({ kind: "hours" });
+    this.#navigation.pushDrill({ kind: "hours" });
     if (this.#hours) {
       void this.#hours.refresh();
       void this.#attendance?.refresh();
@@ -4785,8 +4727,10 @@ export class TillApp extends LitElement {
       }
       const navigation = this.#deviceNavigation();
       if (handheld) {
-        const restoringCounter = !switched && this.#url.read("till-tab") === "counter";
-        const start = restoringCounter ? this.#url.read("till-zone") : navigation?.startingZoneId;
+        const restoringCounter = !switched && this.#navigation.read("till-tab") === "counter";
+        const start = restoringCounter
+          ? this.#navigation.read("till-zone")
+          : navigation?.startingZoneId;
         startingCounter =
           start != null && navigation?.counterZoneIds.includes(start) ? start : undefined;
       }
@@ -4898,10 +4842,10 @@ export class TillApp extends LitElement {
         this.counterServiceZoneId === startingCounter
         ? "counter"
         : "floor"
-      : this.#requestedTab();
+      : this.#navigation.requestedTab();
     // Nothing in the address says which table was open (after a reload, say), so an order tab
     // there would open empty.
-    this.#setActiveTab(
+    this.#navigation.setActiveTab(
       (!handheld && switched) || requestedTab === this.#tableOrderTabKey()
         ? this.#homeScreen()
         : requestedTab,
@@ -4918,8 +4862,8 @@ export class TillApp extends LitElement {
       !this.#counterOrderInFlight();
     this.#setScreen(landsOnFloor ? "floor" : "counter");
     void this.#refreshMakeNow();
-    if (switched) this.#writeUrl({ "till-view": null, "till-station": null }, true);
-    else this.#restoreDestination();
+    if (switched) this.#navigation.writeUrl({ "till-view": null, "till-station": null }, true);
+    else this.#navigation.restoreDestination();
     const initialTab = this.activeTabKey;
     const initialDrill = this.drill;
     if (tableToResume === undefined && this.drill === undefined) this.#openStartingScreen();
@@ -5231,7 +5175,7 @@ export class TillApp extends LitElement {
     this.#openedFrom = this.activeTabKey;
     const orderTabKey = this.#tableOrderTabKey();
     if (orderTabKey !== undefined) this.activeTabKey = this.#resolveScreen(orderTabKey);
-    else this.#pushDrill({ kind: "table-order" });
+    else this.#navigation.pushDrill({ kind: "table-order" });
     this.tableOpening = true;
     this.openingTableId = openingTableId;
   }
@@ -5248,7 +5192,7 @@ export class TillApp extends LitElement {
       return;
     this.#orderVisit++;
     if (this.#tableOrderTabKey() !== undefined) this.activeTabKey = this.#openedFrom;
-    else this.#popDrill();
+    else this.#navigation.popDrill();
   }
 
   #selectTableMenu(id: string): void {
@@ -8074,7 +8018,7 @@ export class TillApp extends LitElement {
       this.refundableTenders = [];
       this.#refundPrint = undefined;
       this.refundPrintBusy = false;
-      this.#pushDrill({ kind: "ticket" });
+      this.#navigation.pushDrill({ kind: "ticket" });
       if (refundId === null) {
         if (cancellation === undefined) void this.#readRefundableTenders();
         else {
@@ -8258,7 +8202,7 @@ export class TillApp extends LitElement {
     this.refundableTenders = [];
     this.reprintAsking = null;
     this.errorKey = undefined;
-    this.#pushDrill({ kind: "find-bill" });
+    this.#navigation.pushDrill({ kind: "find-bill" });
   }
 
   #findBillBody(): TemplateResult | typeof nothing {
@@ -8639,9 +8583,9 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     const { stationId, fromFloorChooser = false } =
       (event as CustomEvent<{ stationId?: string; fromFloorChooser?: boolean }>).detail ?? {};
-    this.#pushDrill({ kind, fromFloorChooser });
+    this.#navigation.pushDrill({ kind, fromFloorChooser });
     if (kind === "station" && stationId !== undefined && this.drill?.kind === "station")
-      this.#writeUrl({ "till-station": stationId }, true);
+      this.#navigation.writeUrl({ "till-station": stationId }, true);
   }
 
   /**
@@ -10088,7 +10032,7 @@ export class TillApp extends LitElement {
     this.deviceZonesNotice = "";
     this.profileServiceZones = [...selection.zones];
     const tab = this.#resolveScreen(this.activeTabKey ?? null);
-    this.#setActiveTab(tab, true, true);
+    this.#navigation.setActiveTab(tab, true, true);
     if (tab === "floor" && !this.#floorLoaded) void this.#loadFloorData();
     if (
       tab === "counter" &&
@@ -10558,7 +10502,7 @@ export class TillApp extends LitElement {
         formFactor === "till" && this.#handheld() && this.activeTabKey === "counter"
           ? this.#homeScreen()
           : this.activeTabKey;
-      this.#setActiveTab(tab, true, true);
+      this.#navigation.setActiveTab(tab, true, true);
       if (this.activeTabKey === "floor" && !this.#floorLoaded) void this.#loadFloorData();
     }
     if (timeout !== this.#inactivityTimeoutSeconds) this.#configureSessionActivity();
@@ -10569,7 +10513,7 @@ export class TillApp extends LitElement {
       this.#startClocking(this.operatorPersonId, this.#signIns, this.#operatorSession, false);
     } else {
       this.#stopClocking();
-      if (this.drill?.kind === "hours") this.#popDrill();
+      if (this.drill?.kind === "hours") this.#navigation.popDrill();
     }
   }
 
@@ -11927,16 +11871,16 @@ export class TillApp extends LitElement {
     this.errorKey = undefined;
     if (returnToCounter !== undefined) return returnToCounter();
     const home = this.#homeScreen();
-    this.#setActiveTab(home, true);
+    this.#navigation.setActiveTab(home, true);
     if (home === "counter") void this.#loadStations();
-    this.#popDrill();
+    this.#navigation.popDrill();
     if (home === "floor") void this.#refreshFloor();
   }
 
   #onShowSchedule(): void {
     if (!this.#inShell()) return;
     this.errorKey = undefined;
-    this.#pushDrill({ kind: "schedule" });
+    this.#navigation.pushDrill({ kind: "schedule" });
   }
 
   /**
@@ -12033,10 +11977,10 @@ export class TillApp extends LitElement {
     this.#dismissStationChoices();
     const wasShowingOrder = this.#tableMenuActive();
     const wasLoadingOrder = this.tableOpening && this.#orderScreenShown();
-    this.#setActiveTab(key, replace, fromHistory);
+    this.#navigation.setActiveTab(key, replace, fromHistory);
     if (key === "counter") void this.#loadStations();
-    if (fromHistory) this.#restoreDestination();
-    else if (this.drill !== undefined) this.#popDrill();
+    if (fromHistory) this.#navigation.restoreDestination();
+    else if (this.drill !== undefined) this.#navigation.popDrill();
     const leftOrder = wasShowingOrder && !this.#tableMenuActive();
     if (leftOrder || (wasLoadingOrder && !this.#orderScreenShown())) this.#orderVisit++;
     if (!wasShowingOrder && this.#tableMenuActive()) this.#shownOnVisit = this.#orderVisit;
@@ -12612,14 +12556,18 @@ export class TillApp extends LitElement {
       if (this.#inShell()) {
         const orderTabKey = this.#tableOrderTabKey();
         if (!shownEarly) {
-          if (orderTabKey !== undefined) this.#setActiveTab(orderTabKey);
-          else this.#pushDrill({ kind: "table-order" });
+          if (orderTabKey !== undefined) this.#navigation.setActiveTab(orderTabKey);
+          else this.#navigation.pushDrill({ kind: "table-order" });
           this.#shownOnVisit = this.#orderVisit;
         } else if (this.#orderScreenShown()) {
           // A destination drill pushed meanwhile may have replaced the loading screen.
           this.#shownOnVisit = this.#orderVisit;
           if (orderTabKey !== undefined)
-            this.#writeUrl({ "till-tab": "order", "till-view": null, "till-station": null });
+            this.#navigation.writeUrl({
+              "till-tab": "order",
+              "till-view": null,
+              "till-station": null,
+            });
         }
       }
       void this.#loadStations();
@@ -12985,7 +12933,7 @@ export class TillApp extends LitElement {
             this.#released.map((each) => each.bill),
           );
     this.#requestLeave(() => {
-      if (this.drill !== undefined) this.#popDrill();
+      if (this.drill !== undefined) this.#navigation.popDrill();
       return this.#onOpenTable(
         new CustomEvent("open-table", {
           detail: { tableId, seated: true, fromBar: true, billId },
@@ -23193,25 +23141,6 @@ export class TillApp extends LitElement {
     return this.formFactor !== undefined && this.#shellActive();
   }
 
-  /** Records the same `nav` trail as {@link #setScreen}. */
-  #pushDrill(drill: Drill, replace = false): void {
-    if (isTillDestination(drill.kind)) {
-      if (!this.#allowsDestination(drill.kind)) return;
-      this.#writeUrl({ "till-view": drill.kind, "till-station": null }, replace);
-    }
-    this.#dismissStationChoices();
-    diag.record("info", "nav", { screen: drill.kind });
-    this.drill = drill;
-  }
-
-  #popDrill(): void {
-    this.#dismissStationChoices();
-    if (isTillDestination(this.drill?.kind))
-      this.#writeUrl({ "till-view": null, "till-station": null });
-    diag.record("info", "nav", { screen: this.activeTabKey });
-    this.drill = undefined;
-  }
-
   #showTicket(
     workingOrderId: string | undefined,
     invoiceIssuedNow = true,
@@ -23247,7 +23176,7 @@ export class TillApp extends LitElement {
       // A full-invoice sale's window starts on Full invoice and asks for the invoice printers itself.
       if (this.result?.invoiceType !== "F1") void this.#readInvoicePrinters("receipt");
     } else {
-      this.#pushDrill({ kind: "ticket" });
+      this.#navigation.pushDrill({ kind: "ticket" });
       if (this.#ticketDeliveryTarget()?.transaction) void this.#readInvoicePrinters("receipt");
     }
     void this.#refreshReceiptPrint();
@@ -23307,15 +23236,15 @@ export class TillApp extends LitElement {
     const fromFindBill = this.drill?.kind === "find-bill";
     this.errorKey = undefined;
     if (this.drill?.fromFloorChooser) {
-      this.#popDrill();
+      this.#navigation.popDrill();
       void this.updateComplete.then(() =>
         restoreFloorZoneFocus(this.shadowRoot!.querySelector("till-shell")),
       );
       return;
     }
-    this.#setActiveTab(this.#homeScreen());
+    this.#navigation.setActiveTab(this.#homeScreen());
     void this.#loadStations();
-    this.#popDrill();
+    this.#navigation.popDrill();
     if (fromFindBill)
       void this.updateComplete.then(() => {
         this.shadowRoot
@@ -23352,7 +23281,7 @@ export class TillApp extends LitElement {
     const session = this.#operatorSession;
     const flushed = this.#flushDraftForFloor();
     this.#clearErrorKeepingLateChange();
-    this.#popDrill();
+    this.#navigation.popDrill();
     void flushed.then(() => (session !== this.#operatorSession ? undefined : this.#refreshFloor()));
   }
 
@@ -23390,8 +23319,8 @@ export class TillApp extends LitElement {
     this.drill = undefined;
     this.#endTableOpening();
     this.floorReturnZoneId = undefined;
-    this.#setActiveTab(this.#homeScreen(), true);
-    this.#writeUrl({ "till-zone": null }, true);
+    this.#navigation.setActiveTab(this.#homeScreen(), true);
+    this.#navigation.writeUrl({ "till-zone": null }, true);
     this.#floorLoaded = false;
     this.floorReadFailed = false;
     this.errorKey = undefined;
@@ -23654,7 +23583,7 @@ export class TillApp extends LitElement {
               : this.zones.filter((zone) => navigation.floorZoneIds.includes(zone.id))
         }
         .selectedZoneId=${
-          // After a table, the move onto the Floor wrote its zone into the address (#setActiveTab),
+          // After a table, the move onto the Floor wrote its zone into the address,
           // so the Floor reads the address, and a remount keeps a zone tapped since.
           this.formFactor !== "till"
             ? this.#floorReturnZone() === undefined &&
@@ -24112,7 +24041,7 @@ export class TillApp extends LitElement {
           }}
           @back=${(event: Event) => {
             event.stopPropagation();
-            this.#requestLeave(() => this.#popDrill());
+            this.#requestLeave(() => this.#navigation.popDrill());
           }}
         ></till-hours-screen>`;
       case "schedule":
@@ -24168,7 +24097,7 @@ export class TillApp extends LitElement {
         @hours-approval-count=${(event: CustomEvent<number>) => {
           this.hoursApprovalCount = { session, api, count: event.detail };
         }}
-        @hours-approval-close=${() => this.#requestLeave(() => this.#popDrill())}
+        @hours-approval-close=${() => this.#requestLeave(() => this.#navigation.popDrill())}
         @hours-approval-session-ended=${() => void this.#onLogout()}
       ></till-hours-approval-screen>`,
     );
@@ -24296,7 +24225,7 @@ export class TillApp extends LitElement {
 
   override render() {
     const signingIn = this.signInReadView !== undefined;
-    const openingScreen = signingIn ? this.#requestedTab() : undefined;
+    const openingScreen = signingIn ? this.#navigation.requestedTab() : undefined;
     const shellFormFactor = this.#inShell() || signingIn ? this.formFactor : undefined;
     const navigation = this.#deviceNavigation();
     const counters =
@@ -24366,7 +24295,7 @@ export class TillApp extends LitElement {
           this.initialDeviceStation = event.detail;
         }}
         @logged-in=${(event: Event) => void this.#onLoggedIn(event)}
-        @hours-approval=${() => this.#requestLeave(() => this.#pushDrill({ kind: "hours-approval" }))}
+        @hours-approval=${() => this.#requestLeave(() => this.#navigation.pushDrill({ kind: "hours-approval" }))}
         @my-hours=${(event: Event) => {
           event.stopPropagation();
           this.#requestLeave(() => this.#openHours());
@@ -24447,7 +24376,7 @@ export class TillApp extends LitElement {
             this.#cancelFindBillRead();
             this.findBillError = undefined;
             this.historicalReceipt = null;
-            this.#pushDrill({ kind: "find-bill" });
+            this.#navigation.pushDrill({ kind: "find-bill" });
           })}
         @find-bill-pay=${(event: Event) => void this.#onFindBillPay(event)}
         @find-bill-selection=${() => {
