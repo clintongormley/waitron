@@ -1436,7 +1436,7 @@ export class TillBillPayDialog extends LitElement {
         ...paid,
         payment: part,
         printer: this.#receiptPrinterForTaken,
-        reader: taken?.reader,
+        reader: this.handheld ? taken?.reader : undefined,
         next: () => this.#takeNext("whole"),
       });
     return sharePaidScreen({

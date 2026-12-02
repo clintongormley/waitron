@@ -176,7 +176,7 @@ async function started(phone: boolean, over: Partial<TillBillPayDialog> = {}) {
 async function takeAmount(
   el: TillBillPayDialog,
   quotes: TablePayQuoteRequest[],
-  paymentId = "p1",
+  paymentId: string | null = "p1",
   facts: Partial<BillPaymentView> = {},
 ): Promise<void> {
   await choose(el, "contribution");
@@ -195,7 +195,7 @@ async function takeAmount(
       outstanding: "53.30",
       payments: [payment("p1", "20.00", { kind: "contribution", shareOf: null, ...facts })],
     },
-    { change: null, paymentId },
+    paymentId === null ? { change: null } : { change: null, paymentId },
   );
 }
 
@@ -244,7 +244,7 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
     expect(paid(el)?.receiptLine).toBe("Own receipt sent to Bar");
   });
 
-  it("offers no Pay the rest when another card holds the rest of the bill", async () => {
+  it("leaves Paid when another card holds the rest of the bill", async () => {
     const { el, quotes } = await started(true);
     await takeAmount(el, quotes);
     expect(paid(el)?.heading).toBe("Paid");
@@ -264,12 +264,15 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
     expect(root(el).querySelector("[data-pay-next]")).toBeNull();
   });
 
-  it("keeps the existing result when the answer points to a different payment", async () => {
-    const { el, quotes } = await started(true);
-    await takeAmount(el, quotes, "other-payment");
-    expect(paid(el)).toBeNull();
-    expect(root(el).querySelector("[data-pay-taken]")).not.toBeNull();
-  });
+  it.each([null, "other-payment"])(
+    "keeps the existing result without a matching payment id (%s)",
+    async (paymentId) => {
+      const { el, quotes } = await started(true);
+      await takeAmount(el, quotes, paymentId);
+      expect(paid(el)).toBeNull();
+      expect(root(el).querySelector("[data-pay-taken]")).not.toBeNull();
+    },
+  );
 });
 
 describe("till-bill-pay-dialog: between guests of Split equally", () => {
@@ -664,8 +667,8 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
 
   it.each([
     ["Counter on a phone", true, { counter: true }, "share"],
-    ["An amount on a phone", true, {}, "contribution"],
-    ["An amount on a till", false, {}, "contribution"],
+    ["An amount with a share result on a phone", true, {}, "contribution"],
+    ["An amount with a share result on a till", false, {}, "contribution"],
     ["Items on a phone", true, {}, "items"],
     ["Items on a till", false, {}, "items"],
   ] as const)(
@@ -699,7 +702,13 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
         el,
         quotes,
         way === "share" ? "24.44" : "20.00",
-        { received: "20.00", outstanding: "53.30", payments: [payment("p1", "20.00")] },
+        {
+          received: "20.00",
+          outstanding: "53.30",
+          payments: [
+            payment("p1", "20.00", way === "items" ? { kind: "contribution", shareOf: null } : {}),
+          ],
+        },
         { change: null, paymentId: "p1" },
       );
 
