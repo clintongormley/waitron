@@ -3734,7 +3734,12 @@ describe("startServer — what a trading boot wires behind its management routes
     const endpoint = `http://127.0.0.1:${httpPort()}/management-api/email/settings`;
     const read = await fetch(endpoint, { headers: { cookie } });
     expect(read.status).toBe(200);
-    expect(await read.json()).toEqual({ mode: "unconfigured", editable: true, settings: null });
+    expect(await read.json()).toEqual({
+      mode: "unconfigured",
+      editable: true,
+      settings: null,
+      paidCloudEmail: false,
+    });
     try {
       const changed = await fetch(endpoint, {
         method: "PUT",

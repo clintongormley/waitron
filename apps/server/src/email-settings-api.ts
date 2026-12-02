@@ -41,6 +41,7 @@ interface EmailSettingsApiDeps {
   ring: KeyRing;
   sendTest?: typeof sendSmtpTestMessage;
   refreshCloudMail?: () => Promise<unknown>;
+  paidCloudEmail?: () => Promise<boolean>;
   cloud?: Pick<
     ReturnType<typeof createCloudConnection>,
     "staffEmailStatus" | "startStaffEmailApproval" | "checkStaffEmail"
@@ -181,7 +182,15 @@ export function mountEmailSettingsApi(app: Hono, deps: EmailSettingsApiDeps, log
         };
       });
       const status = await cloud?.staffEmailStatus().catch(() => null);
-      return c.json(typeof status === "boolean" ? { ...view, cloudStaffEmail: status } : view);
+      const paidCloudEmail =
+        view.mode === "unconfigured" && view.settings === null
+          ? await deps.paidCloudEmail?.()
+          : undefined;
+      return c.json({
+        ...view,
+        ...(typeof status === "boolean" && { cloudStaffEmail: status }),
+        ...(paidCloudEmail !== undefined && { paidCloudEmail }),
+      });
     }),
   );
   app.put("/management-api/email/settings", (c) =>

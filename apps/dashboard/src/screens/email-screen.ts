@@ -215,11 +215,11 @@ export class EmailScreen extends LitElement {
           ? this.canReadCaptured
             ? this.#renderLocal(this.inbox)
             : html`<p class="status" data-test="local-capture">${t("email.local_capture")}</p>`
-          : this.inbox?.mode === "smtp"
-            ? html`<p class="status" data-test="smtp">${t("email.smtp")}</p>`
-            : this.inbox?.mode === "unconfigured"
-              ? html`<p class="status" data-test="unconfigured">${t("email.unconfigured")}</p>`
-              : nothing
+          : this.inbox
+            ? html`<p class="status" data-test=${this.inbox.mode}>
+                ${t(`email.${this.inbox.mode}`)}
+              </p>`
+            : nothing
       }
       ${
         this.errorKey

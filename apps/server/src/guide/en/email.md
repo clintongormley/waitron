@@ -1,6 +1,6 @@
 # Email
 
-Before relying on email, send a test using your mail provider's settings. In the dashboard,
+Before relying on your mail server, send a test using your mail provider's settings. In the dashboard,
 the test goes to your own account address. During setup, it goes to the administrator address
 you entered.
 
@@ -23,8 +23,10 @@ address. Setup tests only a mail server that offers a username-and-password logi
 without a login, use one that has a login during setup, then switch to yours in **System → Email**,
 where **Use authentication** can stay off. You can skip the mail server in development or when you
 [choose Cloud for staff email during test setup](email.md#cloud-staff-email). If you use your own mail server, saving it
-sends invitations and password-reset links to real inboxes. This page shows invoice email status:
-development boxes keep invoice email locally even when account email uses a saved mail server or Cloud.
+sends invitations and password-reset links to real inboxes. Check **System → Email** to see how
+invoices are sent. On a test box, Cloud sends invoices if you have enabled paid email in Waitron
+Cloud and left the mail server blank. Your own mail server takes priority when you save one. Development boxes
+keep invoice email locally.
 
 In Demo, use the **Email inbox** link in the top bar. Sign in as a Manager or Admin to open captured messages.
 
@@ -42,7 +44,7 @@ a policy that requires only security keys can block app passwords.
 
 In **System → Email**, turn on **Email the daily report**, choose recipients and save. Each
 recipient needs an account email address and access to **Sales & takings**. Set up a mail server
-on the same page so Waitron can deliver the report. To get the day's figures yourself, open
+on the same page, or use paid email on a box paired with test Cloud. To get the day's figures yourself, open
 **Sales & takings** and select the day. Choose a printer and select **Print category sales**, or
 select **Download for accountant (XLSX)** if you can export reports.
 
@@ -64,9 +66,8 @@ If you choose Cloud and leave the mail server blank, Cloud also sends account se
 role change notices and the warning to a staff member's previous address when someone else
 changes it in **Users**. Managers with an email address can also receive box alerts about low
 space, deleted backups, backup runs that stopped, rolled-back upgrades and clock corrections.
-If you add your own mail server, Waitron uses it for those messages. To email customers, send the
-daily report, get monthly Hours reminders or receive other box alerts by email, add a mail server
-in **System → Email**.
+If you add your own mail server, Waitron uses it for those messages. For invoice email, check the
+**Mail server** section in **System → Email**. It shows when Cloud is configured to send invoices.
 
 If you have already set up a paired Prepare test box, open **System → Email** and choose
 **Enable Cloud staff email**. Sign in and approve in Cloud, then return to the box and choose
@@ -78,6 +79,8 @@ first if the page offers it.
 
 Invitations, password-reset links and email-change codes use your saved mail server. If you
 leave the mail server blank and enable email through test Cloud, Cloud sends those messages.
+If **System → Email** shows that Waitron Cloud sends invitations and password-reset links, you can
+send them with the mail server left blank.
 In Demo outside development, enable Cloud email to send to the recipient's real inbox. Otherwise,
 open Demo's **Email inbox**.
 
@@ -115,8 +118,8 @@ Continue becomes available after the mail server accepts a test of those setting
 With **Manage boxes** (Admin by default), choose **Remove mail server** and read the confirmation. **Stop** keeps the settings.
 Removing the mail server clears its saved login details too; enter them again if you set it up later.
 
-Outside development, keep a mail server for receipt email, the daily report, monthly Hours
-reminders and other notices that Cloud does not handle. If you have enabled test Cloud email,
+On a production box, keep a mail server for receipt email, the daily report and monthly Hours
+reminders. Choose **Change mail server** to replace it. If you have enabled test Cloud email,
 Cloud can send [account email](email.md#cloud-account-email). Sales continue. On a development box without
 Cloud email, check the test inbox. If the settings fail to reload after removal, retry loading
 them. The removal has already succeeded.

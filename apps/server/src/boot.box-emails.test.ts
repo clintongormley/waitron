@@ -532,6 +532,19 @@ describe("the running server's notice and email checks", () => {
 
         expect(await withTransaction(suite.db, holder.managementMode!)).toBe(mode);
         expect(await withTransaction(suite.db, holder.profileMode!)).toBe(mode);
+        if (intent === "prepare" && from === "venue@example.test") {
+          const inbox = await fetch(`http://127.0.0.1:${httpPort()}/management-api/email`, {
+            headers: { cookie: venue.managerCookie },
+          });
+          expect(inbox.status).toBe(keyByte === 5 ? 200 : 400);
+          expect(await inbox.json()).toEqual(
+            keyByte === 5
+              ? { mode: "smtp", count: 0, messages: [] }
+              : {
+                  error: { code: "credentials.decrypt_failed", params: { purpose: "email.smtp" } },
+                },
+          );
+        }
 
         const mail = holder.mail!;
         await mailSendJob({ ...mail, maxSleepMs: 60_000 }).pass({
@@ -749,6 +762,14 @@ describe("the running server's notice and email checks", () => {
         expect(await mail.paidRelayAllowed?.(mail.db)).toBe(
           mode === "prepare" || mode === "repair",
         );
+        if (mode !== "repair") {
+          const inbox = await fetch(`http://127.0.0.1:${httpPort()}/management-api/email`, {
+            headers: { cookie: venue.managerCookie },
+          });
+          expect(inbox.status).toBe(200);
+          const inboxMode = mode === "prepare" ? "cloud" : "local_capture";
+          expect(await inbox.json()).toEqual({ mode: inboxMode, count: 0, messages: [] });
+        }
         await withTransaction(suite.db, (tx) =>
           saveSmtpForTest(tx, ring, {
             url: "smtp://smtp.example.test:2525",
@@ -843,6 +864,11 @@ describe("the running server's notice and email checks", () => {
         JSON.stringify({ ...JSON.parse(optedIn), emailRelayEnabled: false }),
       ]) {
         await writeFile(stateFile, state);
+        const inbox = await fetch(`http://127.0.0.1:${httpPort()}/management-api/email`, {
+          headers: { cookie: venue.managerCookie },
+        });
+        expect(inbox.status).toBe(200);
+        expect(await inbox.json()).toEqual({ mode: "unconfigured", count: 0, messages: [] });
         expect(await runMailPass(mail)).toMatchObject({ processed: false });
         expect(submitted).toBeUndefined();
       }

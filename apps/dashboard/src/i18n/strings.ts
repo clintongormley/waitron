@@ -1639,6 +1639,7 @@ export const en = {
   "email.local_capture":
     "Messages are captured on this box. No email is sent to the public internet.",
   "email.smtp": "Account email is sent to real inboxes through your configured mail server.",
+  "email.cloud": "Waitron Cloud sends invitations and password-reset links.",
   "email.unconfigured":
     "Email is not configured. Invitations and password-reset links cannot be delivered.",
   "email.empty": "No captured messages yet.",
@@ -1683,6 +1684,7 @@ export const en = {
     "Remove the saved mail server? Account email cannot be sent and invoices cannot be emailed until you set up another mail server. Trading continues. Stop keeps the mail server settings.",
   "email.settings.change": "Change mail server",
   "email.settings.set_up": "Set up mail server",
+  "email.settings.cloud_invoices": "Waitron Cloud is configured to send invoices.",
   "email.settings.unavailable": "Invoices cannot be emailed until you set up a mail server.",
   "email.settings.invalid_sender":
     "The saved sender address for invoices is not valid. Change it below.",
@@ -6867,6 +6869,7 @@ export const es: Record<StringKey, string> = {
     "Los mensajes se guardan en este servidor. No se envía ningún correo a Internet.",
   "email.smtp":
     "El correo de cuentas llega a buzones reales mediante el servidor de correo configurado.",
+  "email.cloud": "Waitron Cloud envía invitaciones y enlaces para restablecer contraseñas.",
   "email.unconfigured":
     "El correo no está configurado. No se pueden enviar invitaciones ni enlaces para restablecer contraseñas.",
   "email.empty": "Todavía no hay mensajes guardados.",
@@ -6914,6 +6917,7 @@ export const es: Record<StringKey, string> = {
     "¿Quitar el servidor de correo guardado? No se pueden enviar correos de cuentas ni facturas hasta que configures otro servidor de correo. Las ventas continúan. Parar conserva la configuración.",
   "email.settings.change": "Cambiar servidor de correo",
   "email.settings.set_up": "Configurar servidor de correo",
+  "email.settings.cloud_invoices": "Waitron Cloud está configurado para enviar facturas.",
   "email.settings.unavailable":
     "No se pueden enviar facturas por correo hasta que configures un servidor de correo.",
   "email.settings.invalid_sender":

@@ -23,7 +23,7 @@ export interface TestEmail extends Omit<TestEmailSummary, "snippet" | "createdAt
 }
 
 export interface EmailInbox {
-  mode: "local_capture" | "smtp" | "unconfigured";
+  mode: "local_capture" | "smtp" | "cloud" | "unconfigured";
   count: number;
   messages: TestEmailSummary[];
 }
@@ -49,6 +49,7 @@ export interface DailyReportSettingsView extends DailyReportSettingsDraft {
 
 export interface EmailSettingsView {
   cloudStaffEmail?: boolean;
+  paidCloudEmail?: boolean;
   mode: "smtp" | "local_capture" | "unconfigured";
   editable: boolean;
   settings: (Omit<EmailSettingsDraft, "user" | "password"> & { hasAuthentication: boolean }) | null;

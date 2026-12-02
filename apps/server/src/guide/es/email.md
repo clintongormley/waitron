@@ -26,9 +26,10 @@ iniciar sesión, usa durante la configuración uno que lo ofrezca y cámbialo de
 autenticación** puede quedar desactivado. Puedes omitir el servidor en desarrollo o si
 [eliges Cloud para el correo del personal durante la configuración de prueba](email.md#cloud-staff-email).
 Si usas tu propio servidor, al guardarlo las invitaciones y los enlaces para restablecer
-contraseñas llegan a buzones reales. Esta página muestra el estado del correo de facturas:
-los servidores de desarrollo guardan las facturas localmente aunque el correo de cuentas use
-un servidor guardado o Cloud.
+contraseñas llegan a buzones reales. Consulta **Sistema → Correo** para ver cómo se envían las
+facturas. En un servidor de pruebas, Cloud envía las facturas si has activado el correo de pago
+en Waitron Cloud y has dejado en blanco el servidor de correo. Si guardas tu propio servidor de correo, tiene prioridad. Los
+servidores de desarrollo guardan las facturas localmente.
 
 En Demostración, usa **Bandeja de correo** en la barra superior. Inicia sesión como encargado o administrador
 para abrir los mensajes guardados.
@@ -48,7 +49,8 @@ organización. Por ejemplo, una política que solo permite llaves de seguridad p
 
 En **Sistema → Correo**, activa **Enviar el informe diario por correo**, elige los destinatarios
 y guarda. Cada destinatario necesita una dirección de correo en su cuenta y acceso a **Ventas y
-cobros**. Configura un servidor de correo en la misma página para que Waitron pueda enviar el informe.
+cobros**. Configura un servidor de correo en la misma página o usa el correo de pago en un
+servidor vinculado a Cloud de prueba.
 Para obtener las cifras del día, abre **Ventas y cobros** y selecciona la fecha. Elige una
 impresora y pulsa **Imprimir ventas por categoría**, o pulsa **Descargar para tu gestor (XLSX)**
 si puedes exportar informes.
@@ -73,9 +75,8 @@ cambios de seguridad de la cuenta y de roles, y el aviso a la dirección anterio
 persona cambia el correo de un miembro del personal en **Usuarios**. Los encargados con correo
 electrónico también pueden recibir alertas por falta de espacio, copias de seguridad eliminadas o
 detenidas, actualizaciones revertidas y correcciones del reloj. Si añades tu propio servidor de
-correo, Waitron lo usa para esos mensajes. Añade un servidor en **Sistema → Correo** para enviar
-correos a clientes o el informe diario, o para recibir recordatorios mensuales de Horas u otras
-alertas del servidor por correo.
+correo, Waitron lo usa para esos mensajes. Para el correo de facturas, consulta la sección
+**Servidor de correo** en **Sistema → Correo**. Allí verás si Cloud está configurado para enviarlas.
 
 Si ya has configurado y vinculado un servidor de pruebas en Preparación, abre **Sistema → Correo**
 y pulsa **Activar el correo del personal en Cloud**. Inicia sesión y aprueba el correo en Cloud.
@@ -88,9 +89,11 @@ no está disponible, pulsa **Configurar servidor de correo**. Si la página ofre
 
 Tu servidor de correo guardado envía las invitaciones, los enlaces para restablecer contraseñas y
 los códigos de cambio de correo. Si dejas el servidor en blanco y activas el correo de Cloud de
-prueba, Cloud envía esos mensajes. En Demostración fuera de desarrollo, activa el correo de Cloud
-para enviar al buzón real del destinatario. Si no lo activas, abre la **Bandeja de correo** de
-Demostración.
+prueba, Cloud envía esos mensajes. Si **Sistema → Correo** indica que Waitron Cloud envía las
+invitaciones y los enlaces para restablecer contraseñas, puedes enviarlos aunque dejes en blanco
+el servidor de correo.
+En Demostración fuera de desarrollo, activa el correo de Cloud para enviar al buzón real del
+destinatario. Si no lo activas, abre la **Bandeja de correo** de Demostración.
 
 En un servidor configurado para enviar registros fiscales de prueba, los encargados con correo
 electrónico pueden recibir recordatorios de caducidad del certificado a través de Cloud de prueba
@@ -132,8 +135,8 @@ Con **Gestionar servidores** (Admin de forma predeterminada), elige **Quitar ser
 los ajustes. Al quitar el servidor también se borran sus datos de acceso; introdúcelos de nuevo
 si lo configuras más adelante.
 
-Fuera de desarrollo, conserva un servidor de correo para enviar recibos, el informe diario,
-recordatorios mensuales de Horas y otros avisos que Cloud no gestiona. Si has activado el correo de
-Cloud de prueba, Cloud puede enviar el [correo de cuentas](email.md#cloud-account-email). Las ventas
+En un servidor de producción, conserva un servidor de correo para enviar recibos, el informe diario
+y los recordatorios mensuales de Horas. Elige **Cambiar servidor de correo** para sustituirlo. Si has
+activado el correo de Cloud de prueba, Cloud puede enviar el [correo de cuentas](email.md#cloud-account-email). Las ventas
 continúan. En un servidor de desarrollo sin correo de Cloud, consulta el buzón de prueba. Si los
 ajustes no se cargan tras quitar el servidor, vuelve a cargarlos. El servidor ya se ha quitado.

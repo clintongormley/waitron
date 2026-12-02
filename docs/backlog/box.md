@@ -295,7 +295,7 @@ The setup email test issue below remains separate open work.
 
 ## Paid venue email qualification and delivery follow-up (A1679)
 
-Qualify the box's paid templates and invoice attachment through the matching Test Cloud release
+Qualify the box's paid templates and invoice attachment through the matching deployed Test Cloud release
 and inbox. Include consent and withdrawal, precedence for a saved mail server, temporary pauses,
 and the PDF's unchanged bytes. The box requires a paid grant from the paired test service.
 Production delivery also needs provider qualification and the processor terms.

@@ -102,21 +102,39 @@ it("keeps SMTP for a paired box that never relayed, then remembers enabled acros
   }
 });
 
-it("remembers paid consent from the paired grant across restart and clears it on downgrade", async () => {
+it.each([
+  { enabled: false, consent: true, via: "lookup" },
+  { enabled: true, consent: false, via: "lookup" },
+  { enabled: true, consent: false, via: "refresh" },
+])("clears the saved paid grant on downgrade to %j", async ({ enabled, consent, via }) => {
   const f = await installationFixture(undefined, { emailConfiguration: true });
   try {
     const authority = grant();
-    f.patch({ emailRelay: { version: 1, grant: { ...authority, paid: true } } });
+    // Cloud installations.test.ts at a3fd617fc1, with a future grant expiry.
+    f.patch({
+      emailRelay: {
+        version: 1,
+        grant: { ...authority, paid: true },
+        consent: true,
+        sender: { address: "relay@example.test", name: "Waitron", replyTo: null },
+      },
+    });
     await f.client.refresh();
     const file = join(f.stateDir, "cloud/connection.json");
     expect(JSON.parse(await readFile(file, "utf8")).paidEmailRelayEnabled).toBe(true);
     const restarted = createCloudConnection(f.options);
     expect(await restarted.paidEmailRelayEnabled()).toBe(true);
     expect(await restarted.emailRelayEnabled()).toBe(true);
-    f.patch({ emailRelay: { version: 1, grant: authority } });
-    await restarted.emailRelay();
+    f.patch({
+      emailRelay: { version: 1, grant: { ...authority, enabled }, consent, sender: null },
+    });
+    if (via === "refresh") {
+      await restarted.refresh();
+    } else {
+      expect(await restarted.emailRelay()).toEqual(enabled ? authority : null);
+      expect(await restarted.emailRelayEnabled()).toBe(enabled);
+    }
     expect(await restarted.paidEmailRelayEnabled()).toBe(false);
-    expect(await restarted.emailRelayEnabled()).toBe(true);
   } finally {
     await f.close();
   }
