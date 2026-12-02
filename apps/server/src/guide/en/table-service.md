@@ -116,8 +116,8 @@ to the floor or choose **Clock out** to finish your shift.
 
 ## Use another card machine {#outside-card}
 
-Take the card payment on the separate machine first. In **Pay**, choose **Card** or **Other card
-machine**, whichever appears.
+Take the card payment on the separate machine first. In **Pay**, choose **Other card machine**, or
+**Card** on a device with no card reader.
 If your venue has connected SumUp, **Card taken on** starts on **This SumUp account**. Choose
 **Paid outside Waitron** if the machine uses another account or provider. Without a SumUp connection, Waitron
 records the payment as **Paid outside Waitron**. You can also enter the operation number and
@@ -962,11 +962,15 @@ table paid?** Ask the guests, then choose an answer. **Back to the bill** answer
   issuing a new receipt.
 
 If the guests paid only part of the bill on the old box, choose **Not paid**. Then, in **Pay**,
-record what they paid there by hand, cash as **Cash** and a card as a payment on
-[another card machine](table-service.md#outside-card), and take the rest as usual.
+record what they paid there by hand: cash as **Cash**, and a card as **Other card machine**, or as
+**Card** on a device with no card reader. Fill it in as for
+[another card machine](table-service.md#outside-card), but do not charge the card again. If Pay
+offers no Other card machine and this device takes card-reader payments, record it on another till.
+Take the rest as usual.
 
-A bill that already holds a payment cannot be closed as paid on the old box. If the guests paid
-the rest there, choose **Not paid** and record that payment the same way; do not take it again.
+If the till says a bill that already holds a payment cannot be closed as paid on the old box,
+choose **Back**, then **Not paid**, and record what the guests paid on the old box the same way.
+Do not take it again: that charges them twice.
 
 ## A card-payment check failed {#card-check-failed}
 
