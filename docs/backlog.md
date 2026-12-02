@@ -666,11 +666,15 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   bill name window and Find a bill's search on the tablet in landscape, and a search on a table's
   order or the Counter at till width (till redesign 12c holds the Counter as 12b holds a table's
   order), where the dish added shows
-  above Pay and Send (where too little room is left, the bill controls scroll up with the rows)
+  above Pay and Send (where too little room is left, a table's bill controls, or the Counter's
+  ticket bar and total, scroll up with the rows)
   and the menu goes back when the keyboard closes, even if they scrolled it, unless another menu,
   section or set menu is open by then (till redesign 12b holds the two columns to the part the
   keyboard leaves). Safari is untested: there is
-  no Apple device.
+  no Apple device. In the same landscape check, with no keyboard, the owner looks at whether the
+  Counter's order still shows only a sliver one line high, as on 21 November (A1565). In headless
+  Chromium at 1280 × 640 with 12 dishes the Counter shows 7 whole rows since 12c, but showed 6
+  before it, so that fixture does not reproduce what the owner saw.
 
 - **A1569. Dish information and sold-out wording on the till.** Nothing on an available dish's tile
   shows that holding it opens the window. Staff see **Sold out** on the till and **Unavailable** on

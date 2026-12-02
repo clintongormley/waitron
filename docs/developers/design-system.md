@@ -1576,7 +1576,7 @@ width crosses. The Counter (till redesign 12c) switches at the same 768 px windo
 order column (`orderColumnShared`): its width, its reach to the window's right and bottom edges (on
 a handheld, to the top of the bottom bar), the 56 px Pay and Send and `KeyboardBand`; it keeps its
 own cells and the till's header (guard: `till-counter-screen.wide.test.ts`, weaker than the
-sentence). Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
+sentence: it does not check that the menu's scroll goes back when the keyboard closes). Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
 the real `till-shell` on a till and on a tablet in landscape, and checks the column's width and
 edges at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the bar staying in place with the
 order scrolled, the bar and bill line at 1280 × 800 in English and Spanish (with the line under them, at most 126 px,
