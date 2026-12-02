@@ -337,6 +337,20 @@ describe("Counter's order column drawn as the table's (frame m)", () => {
     await settled(el);
     expect(textLeft(quantity()) - textLeft(status), "opened").toBe(0);
   });
+
+  it("draws a counted tile's name and price at an uncounted tile's size", async () => {
+    const { el } = await inCounterShell(1280, 800, "till", sending);
+    const tiles = [
+      ...inShadow(el, "till-menu-browser")!.shadowRoot!.querySelectorAll<HTMLElement>(
+        '[data-kind="product"]',
+      ),
+    ];
+    const look = (tile: HTMLElement) =>
+      [".name", ".price"].map((part) => getComputedStyle(tile.querySelector(part)!).fontSize);
+    const counted = tiles.find((tile) => tile.hasAttribute("data-in-order"))!;
+    const uncounted = tiles.find((tile) => !tile.hasAttribute("data-in-order"))!;
+    expect(look(counted)).toEqual(look(uncounted));
+  });
 });
 
 describe("Counter under the till's header", () => {

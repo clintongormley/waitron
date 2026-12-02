@@ -207,16 +207,21 @@ it.each(["es", "en"])("one long word in a 70 px box under lang=%s", async (lang)
   }
 });
 
-const COUNTED_NAME_SIZE: Record<number, string> = { 100: "12px", 130: "16px" };
+/** Beside the order a counted name is an uncounted one's size, as on the table's menu; on a phone,
+ * smaller. */
+const COUNTED_NAME_SIZE: Record<"beside" | "phone", Record<number, string>> = {
+  beside: { 100: "14px", 130: "18px" },
+  phone: { 100: "12px", 130: "16px" },
+};
 
 /** A 130% case must draw scaled text, even when the dish count leaves less room for its name. */
-function expectDrawnAt(el: HTMLElement, scale: number): void {
+function expectDrawnAt(el: HTMLElement, scale: number, where: "beside" | "phone" = "beside"): void {
   const name = inShadow(
     el.shadowRoot!.querySelector("till-menu-browser"),
     '[data-kind="product"][data-in-order] .name',
   );
   expect(getComputedStyle(name).fontSize, `counted name at ${scale}%`).toBe(
-    COUNTED_NAME_SIZE[scale],
+    COUNTED_NAME_SIZE[where][scale],
   );
 }
 
@@ -255,7 +260,7 @@ it.each([100, 130])(
   async (scale) => {
     const el = await mountCounter(390, 844, "15", scale);
     await document.fonts.ready;
-    expectDrawnAt(el, scale);
+    expectDrawnAt(el, scale, "phone");
     expect(box(el, "till-basket").width).toBeGreaterThan(300);
     expect(box(el, "till-menu-browser").width).toBe(0);
     expect(await placement(el)).toEqual(allWhole);
