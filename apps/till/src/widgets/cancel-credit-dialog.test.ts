@@ -789,7 +789,7 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
     const el = await mount({ mode: "split", customer: "Acme SL" });
 
     expect(scope(el)).toBe(
-      "This cancels the invoice to Acme SL with a corrective invoice and reopens the bill. Each new bill starts as a full invoice to Acme SL; you can change that.",
+      "This cancels the invoice to Acme SL with a corrective invoice and reopens the bill. Each new bill starts as a full invoice to Acme SL.",
     );
     expect(root(el).querySelector("[data-cancel-credit-next]")).toBeNull();
 
@@ -829,7 +829,7 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
 
     const split = await mount({ mode: "split", customer: "Acme SL" });
     expect(scope(split)).toBe(
-      "Esto anula la factura a Acme SL con una factura rectificativa y reabre la cuenta. Cada cuenta nueva empieza como factura completa a Acme SL; puedes cambiarlo.",
+      "Esto anula la factura a Acme SL con una factura rectificativa y reabre la cuenta. Cada cuenta nueva empieza como factura completa a Acme SL.",
     );
     split.done = { filed: "corrective", corrective: "FR/4" };
     await split.updateComplete;

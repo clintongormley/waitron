@@ -2773,12 +2773,11 @@ export const en = {
     "This bill holds a payment, so its invoice cannot be cancelled.",
   "cancel_credit.served_full":
     "These dishes were served or charged, so the invoice can't be cancelled. Take payment, or use Reopen bill where it is offered.",
-  // Reopen bill: a printed receipt is credited in full and its dishes go onto a new open bill
   "split.action": "Reopen bill",
   "split.title": "Reopen bill",
   "split.scope": "This cancels the existing receipt and reopens the bill.",
   "split.scope_full":
-    "This cancels the invoice to {customer} with a corrective invoice and reopens the bill. Each new bill starts as a full invoice to {customer}; you can change that.",
+    "This cancels the invoice to {customer} with a corrective invoice and reopens the bill. Each new bill starts as a full invoice to {customer}.",
   "split.done_full": "Corrective invoice {number} for {customer} issued. The bill is reopened.",
   "split.done_full_unnumbered":
     "A corrective invoice for {customer} was issued. The bill is reopened.",
@@ -5822,7 +5821,7 @@ export const es: Record<StringKey, string> = {
   "split.title": "Reabrir cuenta",
   "split.scope": "Esto anula el ticket y reabre la cuenta.",
   "split.scope_full":
-    "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta. Cada cuenta nueva empieza como factura completa a {customer}; puedes cambiarlo.",
+    "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta. Cada cuenta nueva empieza como factura completa a {customer}.",
   "split.done_full":
     "Factura rectificativa {number} para {customer} emitida. La cuenta está reabierta.",
   "split.done_full_unnumbered":

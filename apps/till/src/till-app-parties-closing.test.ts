@@ -3220,7 +3220,7 @@ describe("till-app: a printed full invoice naming a customer", () => {
     await flush(el);
 
     expect(said(el, "[data-cancel-credit-scope]")).toBe(
-      "This cancels the invoice to Acme SL with a corrective invoice and reopens the bill. Each new bill starts as a full invoice to Acme SL; you can change that.",
+      "This cancels the invoice to Acme SL with a corrective invoice and reopens the bill. Each new bill starts as a full invoice to Acme SL.",
     );
     dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
     await flush(el, 8);
