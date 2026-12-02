@@ -6,12 +6,12 @@ import {
   type OrderSheetInsets,
   orderSheetPlacement,
 } from "../screens/table-action-panel-placement.js";
-import type { DishMove } from "../state/station-move-types.js";
+import type { DishMove, WaitingOrderMove } from "../state/station-move-types.js";
 import { moveRefusalText } from "./station-choice-dialog.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 
-export interface MoveStationSheetView {
+interface MoveStationSheetView {
   open: DishMove;
   stations: readonly Station[];
   choose: (stationId: string) => void;
@@ -25,7 +25,7 @@ export interface MoveStationSheetView {
 
 /** A table's sent dish moving station: the stations as answers, the one making it now ticked; one
  * tap moves it. */
-export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
+function moveStationSheet(view: MoveStationSheetView): TemplateResult {
   const { open } = view;
   return html`<wt-step-sheet
     data-move-station-sheet
@@ -57,7 +57,7 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
   >`;
 }
 
-export interface SentDishMoveStep {
+interface SentDishMoveStep {
   open: DishMove;
   stations: readonly Station[];
   choose: (stationId: string) => void;
@@ -68,7 +68,7 @@ export interface SentDishMoveStep {
 
 /** The move step raised from a table's sent dish ⋮ sheet in `root`: Back reopens that sheet, and a
  * dismissal hands focus back to the dish's ⋮. */
-export function sentDishMoveStep(root: ParentNode, step: SentDishMoveStep): TemplateResult {
+function sentDishMoveStep(root: ParentNode, step: SentDishMoveStep): TemplateResult {
   const { open } = step;
   const screen = () => root.querySelector("till-table-order-screen");
   const sentOrders = () => screen()?.shadowRoot?.querySelector("till-sent-orders");
@@ -90,4 +90,44 @@ export function sentDishMoveStep(root: ParentNode, step: SentDishMoveStep): Temp
     insets: screen()?.orderSheetInsets ?? { start: 0, end: 0 },
     anchor: sentOrders()?.openMore(open.lineId) ?? null,
   });
+}
+
+export interface MoveStationDialogView {
+  open: DishMove | WaitingOrderMove;
+  stations: readonly Station[];
+  chooseDish: (event: Event, open: DishMove) => void;
+  chooseWaiting: (event: Event, open: WaitingOrderMove) => void;
+  /** Whether `open` is still the move being shown. */
+  showing: () => boolean;
+  close: () => void;
+}
+
+/** Moving station: a table's sent dish gets the step from its ⋮ sheet in `root`; a counter dish or
+ * a waiting order gets the station choice dialog. */
+export function moveStationDialog(root: ParentNode, view: MoveStationDialogView): TemplateResult {
+  const { open } = view;
+  if (open.kind !== "waiting" && open.counter !== true)
+    return sentDishMoveStep(root, {
+      open,
+      stations: view.stations,
+      choose: (stationId) =>
+        view.chooseDish(new CustomEvent("station-chosen", { detail: { stationId } }), open),
+      showing: view.showing,
+      close: view.close,
+    });
+  return html`<till-station-choice-dialog
+    mode="move"
+    .dishName=${open.name}
+    .stations=${view.stations}
+    .currentStationId=${open.stationId}
+    .busy=${open.busy}
+    .refusal=${open.refusal}
+    .stationName=${open.stationName ?? ""}
+    .wholeOrder=${open.kind === "waiting"}
+    @station-chosen=${(event: Event) =>
+      open.kind === "waiting" ? view.chooseWaiting(event, open) : view.chooseDish(event, open)}
+    @close=${() => {
+      if (view.showing()) view.close();
+    }}
+  ></till-station-choice-dialog>`;
 }

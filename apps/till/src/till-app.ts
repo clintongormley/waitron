@@ -544,7 +544,7 @@ import {
 } from "./widgets/held-orders.js";
 import { waitingScope, type PayWaitingOrderDetail } from "./widgets/counter-waiting.js";
 import { moveRefusalKey } from "./widgets/station-choice-dialog.js";
-import { sentDishMoveStep } from "./widgets/move-station-sheet.js";
+import { moveStationDialog } from "./widgets/move-station-sheet.js";
 import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
 import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js";
 import type {
@@ -24075,35 +24075,14 @@ export class TillApp extends LitElement {
   }
 
   #renderMoveStationDialog(open: DishMove | WaitingOrderMove) {
-    if (open.kind !== "waiting" && open.counter !== true)
-      return sentDishMoveStep(this.renderRoot, {
-        open,
-        stations: this.stations,
-        choose: (stationId) =>
-          void this.#onStationChosen(
-            new CustomEvent("station-chosen", { detail: { stationId } }),
-            open,
-          ),
-        showing: () => this.movingStation === open,
-        close: () => (this.movingStation = null),
-      });
-    return html`<till-station-choice-dialog
-      mode="move"
-      .dishName=${open.name}
-      .stations=${this.stations}
-      .currentStationId=${open.stationId}
-      .busy=${open.busy}
-      .refusal=${open.refusal}
-      .stationName=${open.stationName ?? ""}
-      .wholeOrder=${open.kind === "waiting"}
-      @station-chosen=${(event: Event) =>
-        void (open.kind === "waiting"
-          ? this.#onWaitingStationChosen(event, open)
-          : this.#onStationChosen(event, open))}
-      @close=${() => {
-        if (this.movingStation === open) this.movingStation = null;
-      }}
-    ></till-station-choice-dialog>`;
+    return moveStationDialog(this.renderRoot, {
+      open,
+      stations: this.stations,
+      chooseDish: (event, dish) => void this.#onStationChosen(event, dish),
+      chooseWaiting: (event, order) => void this.#onWaitingStationChosen(event, order),
+      showing: () => this.movingStation === open,
+      close: () => (this.movingStation = null),
+    });
   }
 
   #renderMakeAtDialog(open: NonNullable<typeof this.makingAt>) {
