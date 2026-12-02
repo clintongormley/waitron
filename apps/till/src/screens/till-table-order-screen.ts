@@ -1446,7 +1446,7 @@ export class TillTableOrderScreen extends LitElement {
     row: CurrentOrderRow;
     count: Decimal;
     members?: readonly CurrentOrderRow[];
-    /** The portions its heading speaks for: the row's, as the dish window counts them. */
+    /** The row's portions, for its heading. */
     shown: SentWindowCount;
   } | null = null;
 
