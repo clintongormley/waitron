@@ -99,8 +99,6 @@ export function movedToTableNotice(
   );
 }
 
-/** Finish table's refusal when what stops it is a bill paid more than it comes to: that bill's
- * excess is given back, or kept as a tip, on the bill itself. */
 export function finishOverpaidRefusal(
   bill: PartyBill,
   keepsTips: boolean,

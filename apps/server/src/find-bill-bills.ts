@@ -143,9 +143,7 @@ function findBillsRelation(
 function filtered(query: BillsQuery): SQL {
   const clauses = [sql`r.search_rank is not null`];
   const kinds: SQL[] = [];
-  // Owed: the guests left with the bill unpaid. Not `collection_status`, which a part payment
-  // clears. A departure always issues the invoice and places the bill; cancelling the bill abandons
-  // its order.
+  // A part payment clears collection_status and preserves the departure date.
   if (query.owed === true)
     kinds.push(sql`((r.departed_at is not null and r.owing_cents > 0) or r.overpaid_cents > 0)`);
   if (query.counter === true) kinds.push(sql`r.party_id is null`);
