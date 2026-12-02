@@ -428,11 +428,9 @@ describe("the dock stays at the window's bottom", () => {
     }
   }
 
-  // A sideways phone's 390 px is shorter than the screen's head and the dock together, so even one
-  // dish scrolls there.
   it.each([
     [390, 844, true],
-    [844, 390, false],
+    [844, 390, true],
     [800, 1280, true],
     [1280, 800, true],
   ])("at %i × %i, with one dish and with a long order", async (width, height, fits) => {

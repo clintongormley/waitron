@@ -2982,9 +2982,9 @@ export class TillTableOrderScreen extends LitElement {
    * at the order column's top (watcher, 2026-11-30); the rest of the head leads the rows and
    * scrolls with them. */
   #scrollingHead(): TemplateResult {
-    return html`<div class="order-lead">
-        ${this.#selecting.active ? nothing : this.#headControls()}
-      </div>
+    const lead = this.#selecting.active ? nothing : this.#headControls();
+    // Nothing between the tags, not even a space: `.order-lead:empty` hides an empty lead.
+    return html`<div class="order-lead">${lead}</div>
       ${this.#notices(false)}`;
   }
 

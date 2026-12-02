@@ -908,8 +908,9 @@ describe.each(kinds)("the side-by-side order's head on %s (frame m)", (_, handhe
     async () => {
       const { el } = await inWideShell(1280, 800, { handheld, ...paying(), tables: [quiet] });
       await drawn(el);
-      expect(root(el).querySelector(".order-lead")!.childElementCount).toBe(0);
-      const { pane: top, content } = await contentTop(el);
+      const lead = root(el).querySelector(".order-lead")!;
+      expect(lead.childElementCount).toBe(0);
+      const { pane: top, content } = await contentTop(el, lead);
       expect(content).toBeCloseTo(top, 0);
     },
   );
