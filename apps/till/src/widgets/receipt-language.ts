@@ -21,11 +21,16 @@ export function shownReceiptLanguage(
 
 /** "Receipt: Catalan", in the screen's language. */
 export function receiptLanguageLabel(language: string): string {
-  const name = languageDisplayName(
+  const name = receiptLanguageName(language, true);
+  return t("receipt_language.button").replace("{language}", () => name);
+}
+
+/** The language's name in the screen's language; inside a sentence unless `standalone`. */
+export function receiptLanguageName(language: string, standalone: boolean): string {
+  return languageDisplayName(
     language,
     currentLocale(),
-    true,
+    standalone,
     installedContentLanguagePresentation(),
   );
-  return t("receipt_language.button").replace("{language}", () => name);
 }

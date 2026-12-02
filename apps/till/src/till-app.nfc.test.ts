@@ -683,6 +683,29 @@ describe("NFC throughout the till", () => {
     nfc.read("not-equipment");
     await vi.waitFor(() => expect(notice(el)?.message).toBe(words));
   });
+  it("a sticker this device cannot use opens the equipment list from its notice; another refusal does not", async () => {
+    const { el, requests } = await mountEquipmentApp();
+    await signIn(el);
+    const nfc = await reader();
+    const message = () => notice(el)!.shadowRoot!.querySelector<HTMLElement>("button.message")!;
+    const equipment = () => el.shadowRoot!.querySelector("till-equipment-dialog");
+
+    nfc.read("not-a-waitron-tag");
+    await vi.waitFor(() => expect(notice(el)?.message).toBe(t("equipment.nfc_not_ours")));
+    await notice(el)!.updateComplete;
+    message().click();
+    await flush(el, 4);
+    expect(notice(el)?.open).toBe(false);
+    expect(equipment()).toBeNull();
+
+    nfc.read("waitron-equipment:printer:c45f83b1-3333-4333-8333-333333333333");
+    await vi.waitFor(() => expect(notice(el)?.message).toBe(t("equipment.scan_not_available")));
+    expect(notice(el)?.open).toBe(true);
+    expect(requests).toEqual([]);
+    await notice(el)!.updateComplete;
+    message().click();
+    await vi.waitFor(() => expect(equipment()).not.toBeNull());
+  });
   it("a reading error changes no assignment and keeps listening", async () => {
     const { el, requests } = await mountEquipmentApp();
     await signIn(el);

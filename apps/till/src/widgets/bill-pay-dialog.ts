@@ -263,6 +263,8 @@ export class TillBillPayDialog extends LitElement {
   /** Pay offers Full invoice instead, or shows {@link invoice} once one is saved. */
   @property({ type: Boolean }) invoiceChoiceOffered = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
+  /** The language the bill prints in, while the venue offers more than one. */
+  @property({ attribute: false }) receiptLanguage: string | null = null;
   /** The answer to the own-receipt question; null while unanswered. */
   @state() private ownReceipt: boolean | null = null;
   @property({ type: Boolean }) confirmationLocked = false;
@@ -1228,6 +1230,7 @@ export class TillBillPayDialog extends LitElement {
         html`${this.#heldNotices()}
         ${!this.handheld && this.cardReader === "simulator" ? this.#simulationFields() : nothing}`,
         !this.rowOpen,
+        true,
       )}
       ${
         this.quietEntry
@@ -1452,9 +1455,13 @@ export class TillBillPayDialog extends LitElement {
   }
 
   /** What Pay's screens say over their own content; `between` goes before a sticker's notice. */
-  #notices(between: TemplateResult | typeof nothing = nothing, notice = true): TemplateResult {
+  #notices(
+    between: TemplateResult | typeof nothing = nothing,
+    notice = true,
+    withList = false,
+  ): TemplateResult {
     return html`${this.#credited()} ${this.#captureWarning()} ${this.#refundNotice()} ${between}
-    ${notice ? this.#notice() : nothing}`;
+    ${notice ? this.#notice(withList) : nothing}`;
   }
 
   /** A handheld's card still in progress, and money the bill holds for cards in progress. */
@@ -2181,7 +2188,7 @@ export class TillBillPayDialog extends LitElement {
    * shows only a sticker's notice there. */
   #equipmentRow(cardRequired: boolean): TemplateResult | typeof nothing {
     if (!this.handheld) return this.#notice();
-    return html`${this.#notice()}<till-pay-equipment
+    return html`${this.#notice(true)}<till-pay-equipment
         .equipment=${this.equipment}
         .cardRequired=${cardRequired}
         .open=${this.rowOpen}
@@ -2199,8 +2206,10 @@ export class TillBillPayDialog extends LitElement {
       ></till-pay-equipment>`;
   }
 
-  #notice(): TemplateResult | typeof nothing {
-    return payNotice(this.notice);
+  /** `withList` where the list it links to is drawn: the opening Pay's device sheet, or the
+   * handheld's equipment row. */
+  #notice(withList = false): TemplateResult | typeof nothing {
+    return payNotice(this.notice, withList ? () => this.openEquipmentRow() : undefined);
   }
 
   #manualCardFields(): TemplateResult {
@@ -2333,13 +2342,20 @@ export class TillBillPayDialog extends LitElement {
     </fieldset>`;
   }
 
-  /** Pay for items puts the items on a bill of their own, which always gets a receipt; every item
-   * picked is the whole bill, paid with the bill's own invoice. */
+  /** Pay for items puts the items on a bill of their own, which always gets a receipt, printed in
+   * this bill's language; every item picked is the whole bill, paid with the bill's own invoice. */
   #invoiceLine() {
     if (this.chosenWay !== "items" || this.#choice().kind === "whole")
-      return renderPayInvoiceLine(this.invoiceChoiceOffered, this.busy, this.invoice);
-    if (!this.invoiceChoiceOffered) return nothing;
-    return html`<p data-pay-items-receipt>${t("bill_pay.items_own_receipt")}</p>`;
+      return renderPayInvoiceLine(
+        this.invoiceChoiceOffered,
+        this.busy,
+        this.invoice,
+        this.receiptLanguage,
+      );
+    const language = renderPayInvoiceLine(false, this.busy, null, this.receiptLanguage);
+    if (!this.invoiceChoiceOffered) return language;
+    return html`<p data-pay-items-receipt>${t("bill_pay.items_own_receipt")}</p>
+      ${language}`;
   }
 
   #itemsReceiptWarning(preview: AllocationPreview): TemplateResult | typeof nothing {

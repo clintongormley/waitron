@@ -40,6 +40,11 @@ export const quietPayStyles = css`
     margin-block-start: calc(var(--wt-space-4) + var(--wt-space-1));
   }
 
+  /* A refusal or notice keeps the ways' own gap from what follows it. */
+  .quiet-pay-controls > .pay-notice:not(:last-child) {
+    margin-block-end: var(--wt-space-2);
+  }
+
   .quiet-pay-controls legend.help-anchor {
     margin-block-end: 0;
   }

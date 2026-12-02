@@ -1263,6 +1263,8 @@ send or remove any unsent items first. **To pay** shows the amount at the top of
 On a wide screen, take the payment in the order column on the right.
 For a full invoice, choose **Full invoice instead** below the choice of what this guest pays ([Issue a full invoice](table-service.md#full-invoice)).
 Items paid on their own with **Items** get a receipt of their own, not a full invoice.
+When there is more than one receipt language, Pay names the one the receipt or invoice will print
+in; choose **Change** beside it to pick another.
 
 **Choose what this guest pays.** Choose **Whole bill** to pay everything still due.
 Choose **Split equally** for one equal share, **Items** for particular dishes, or **An amount** for
@@ -1311,7 +1313,9 @@ again after choosing a tip, then press **Take payment** and give that change to 
 labels of the reader and printers you are using with the camera, one after another, or choose them
 from the lists, then press **Done**. While a full invoice is to be printed, **Invoice printer**
 stands where **Receipt printer** was: choosing a printer there, or scanning its label, sends this
-invoice to it, and a printer chosen from the list also becomes this device's invoice printer. On a handheld, on a bill already presented or on the
+invoice to it, and a printer chosen from the list also becomes this device's invoice printer. If Pay
+says the equipment you scanned is not available to this device, choose **Show the list** and pick
+from it. On a handheld, on a bill already presented or on the
 confirmation, open **Reader and printer** and use **Change** or **QR**. Check the amount on
 **Charge** before pressing it.
 To use a separate machine, follow [Use another card machine](table-service.md#outside-card).

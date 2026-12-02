@@ -1021,6 +1021,14 @@ for `choose-invoice` and `receipt-instead` act on the Counter screen and an issu
 element is hidden, not removed, while Pay is busy and while it reads the choice again after an
 invoice change, so focus can come back to it.
 
+While the venue offers more than one receipt language and the bill's receipt is not yet printed,
+the element also names the language the bill prints in: "Receipt in {language} ·" under Full
+invoice instead (or alone where a full invoice is not offered), or "Invoice in {language} ·" as the
+saved invoice's box's last line, in `--wt-color-text-muted` at `--wt-font-size-sm`, followed by a
+ghost Change in `--wt-color-primary-text` at least `--wt-tap-min` high, whose accessible name adds
+the line's words. That Change raises `pay-choose-receipt-language`, and the till opens its
+receipt-language choice over Pay, holding Pay's controls while the choice is saved.
+
 On Pay's full-screen view (a table's, or the Counter's Pay panel), on a phone or a till, put
 `till-device-sheet` (`apps/till/src/widgets/device-sheet.ts`) in the top
 bar's `action` slot to choose the reader and printers. Its button opens a bottom sheet with the
@@ -7971,8 +7979,10 @@ offered. Cash is large and is filled when it is the only permitted tender. On a 
 the large actions sit side by side with space for the text action, leaving more room for the
 stacked choices. Each choice's name keeps to one line, and its hint wraps first, then moves under
 the name. Below the stacked choices, Pay offers
-Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`). Items shows
-"These items get a receipt of their own" in its place until every item is picked, which pays the
+Full invoice instead, or shows the saved full invoice's line (`till-pay-invoice-line`), with the
+receipt language under the link, or as the saved invoice box's last line, when more than one is
+offered. Items shows
+"These items get a receipt of their own", with the receipt language under it, in its place until every item is picked, which pays the
 whole bill and shows the bill's line as Whole bill does. The bill's
 Full invoice button and its ⋮ menu still open the same screen. Back uses the payment draft's leave check.
 

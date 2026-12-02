@@ -97,6 +97,33 @@ describe.each(surfaces)("Pay's invoice choice %s", (_, surface) => {
     );
   });
 
+  it("keeps the receipt language under the items' own-receipt line, as the new bill prints in it", async () => {
+    for (const invoiceChoiceOffered of [true, false]) {
+      const el = await mount({
+        ...surface,
+        invoiceChoiceOffered,
+        receiptLanguage: "ca",
+        way: "items",
+      });
+      const line = choice(el)!;
+      await line.updateComplete;
+      const language = line.shadowRoot!.querySelector<HTMLElement>("[data-pay-receipt-language]")!;
+      expect(language.innerText.replace(/\s+/g, " ").trim()).toBe("Receipt in Catalan · Change");
+      expect(line.shadowRoot!.querySelector("[data-full-invoice-instead]")).toBeNull();
+      const ownReceipt = el.shadowRoot!.querySelector("[data-pay-items-receipt]");
+      if (invoiceChoiceOffered)
+        expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          ownReceipt!.getBoundingClientRect().bottom,
+        );
+      else expect(ownReceipt).toBeNull();
+      const asked = vi.fn();
+      el.addEventListener("pay-choose-receipt-language", asked);
+      await userEvent.click(language.querySelector<HTMLElement>("[data-change-receipt-language]")!);
+      expect(asked).toHaveBeenCalledOnce();
+      cleanupWidgets();
+    }
+  });
+
   it("draws the bill's own invoice line once the items picked are the whole bill", async () => {
     const dish = (lineNo: number) => ({
       lineNo,

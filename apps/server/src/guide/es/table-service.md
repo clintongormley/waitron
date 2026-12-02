@@ -1348,6 +1348,8 @@ habitual, envía o quita primero los artículos sin enviar. **A pagar** muestra 
 En una pantalla ancha, cobra en la columna del pedido, a la derecha.
 Para una factura completa, elige **Factura completa en su lugar** debajo de la elección de qué paga este comensal ([Emitir una factura completa](table-service.md#full-invoice)).
 Los artículos cobrados aparte con **Artículos** llevan un ticket propio, no una factura completa.
+Si hay más de un idioma del ticket, Cobrar indica en cuál se imprimirá el ticket o la factura; elige
+**Cambiar** a su lado para usar otro.
 
 **Elige qué paga este comensal.** Elige **Toda la cuenta** para cobrar todo lo que
 queda. Elige **Dividir a partes iguales** para cobrar una parte igual, **Artículos** para platos
@@ -1400,7 +1402,9 @@ con la cámara las etiquetas de Waitron del lector y las impresoras que vas a us
 elígelos en las listas, y pulsa **Listo**. Si se va a imprimir una factura completa, **Impresora de
 facturas** ocupa el lugar de **Impresora de tickets**: elegir ahí una impresora, o escanear su
 etiqueta, envía esta factura a ella, y una impresora elegida en la lista pasa a ser también la
-impresora de facturas de este dispositivo. En un dispositivo de mano, en una cuenta ya presentada o
+impresora de facturas de este dispositivo. Si Cobrar indica que lo que has escaneado no está
+disponible para este dispositivo, elige **Ver la lista** y escoge en ella. En un dispositivo de
+mano, en una cuenta ya presentada o
 en la confirmación, abre **Lector e impresora** y usa **Cambiar** o **QR**. Revisa el importe del
 botón **Cobrar** antes de pulsarlo. Para usar otra máquina, sigue
 [Usar otro datáfono](table-service.md#outside-card).

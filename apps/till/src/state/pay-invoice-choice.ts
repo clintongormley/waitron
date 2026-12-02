@@ -182,21 +182,23 @@ export function saveReceiptInstead(
   });
 }
 
-/** Focus back on Pay's link, or on Change once a full invoice is saved. */
+/** Focus back on Pay's link, or on Change once a full invoice is saved; `"language"` focuses the
+ * receipt language's Change instead. */
 export async function focusPayInvoice(
   app: { updateComplete: Promise<unknown>; renderRoot: ParentNode },
   still: () => boolean,
+  target: "invoice" | "language" = "invoice",
 ): Promise<void> {
   await app.updateComplete;
   const pay = app.renderRoot.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
     "till-bill-pay-dialog",
   );
   await pay?.updateComplete;
-  const line = pay?.shadowRoot?.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
-    "till-pay-invoice-line",
-  );
+  const line = pay?.shadowRoot?.querySelector("till-pay-invoice-line");
   await line?.updateComplete;
-  if (still()) line?.focus();
+  if (!still()) return;
+  if (target === "language") line?.focusReceiptLanguage();
+  else line?.focus();
 }
 
 /** What a payment or print of bill `billId` names as the invoice this till holds for it. */

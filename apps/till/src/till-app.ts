@@ -4,7 +4,7 @@ import {
   noticesWithTablePrint,
 } from "./state/table-print-status.js";
 import type { TableWarningSnooze } from "./widgets/step-chip.js";
-import type { PaymentSlipAction } from "./widgets/pay-equipment.js";
+import type { PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import { outsideCardValues } from "./widgets/outside-card.js";
 import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
 import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
@@ -2624,7 +2624,7 @@ export class TillApp extends LitElement {
    * in the order they were picked only while every choice answers. */
   #equipmentQueue: Promise<unknown> = Promise.resolve();
   #pendingNfc?: EquipmentCode;
-  @state() private nfcNotice: { message: string; tone: "info" | "error" } | null = null;
+  @state() private nfcNotice: PayNotice | null = null;
   readonly #equipmentNfc = new EquipmentNfc(
     (code) => {
       if (code === null) this.nfcNotice = { message: t("equipment.nfc_not_ours"), tone: "error" };
@@ -2665,7 +2665,7 @@ export class TillApp extends LitElement {
   async #pickUpSticker(code: EquipmentCode): Promise<void> {
     const name = stickerName(code, this.deviceEquipment);
     if (name === null) {
-      this.nfcNotice = { message: t("equipment.scan_not_available"), tone: "error" };
+      this.nfcNotice = { message: t("equipment.scan_not_available"), tone: "error", toList: true };
       return;
     }
     // A reader counts now, for the opening auto-pick; a printer clears the fields its answer set.
@@ -9265,15 +9265,32 @@ export class TillApp extends LitElement {
     this.receiptLanguageChoice = language === undefined ? undefined : { orderId, language, saved };
   }
 
+  async #onReceiptLanguageChosen(event: CustomEvent<ReprintLanguageDetail>): Promise<void> {
+    const asking = this.receiptLanguageAsking;
+    this.receiptLanguageAsking = null;
+    const pay = this.billPaying;
+    const holdsPay = pay !== null && !pay.busy && pay.billId === asking?.orderId;
+    if (holdsPay) this.billPaying = { ...pay, busy: true };
+    try {
+      await this.#saveReceiptLanguage(asking, event.detail.language);
+    } finally {
+      const now = holdsPay ? this.#billPayingNow(pay.id) : null;
+      if (now !== null) {
+        this.billPaying = { ...now, busy: false };
+        this.#focusPay("language");
+      }
+    }
+  }
+
   /**
    * A basket not yet saved keeps the choice until it is sent: inline with a pay, or saved when the
    * order is held or placed. A saved order's choice is saved at once, so a later inline copy of it
    * matches what the server holds and changes nothing there, leaving the basket's revision right.
    */
-  async #onReceiptLanguageChosen(event: CustomEvent<ReprintLanguageDetail>): Promise<void> {
-    const asking = this.receiptLanguageAsking;
-    this.receiptLanguageAsking = null;
-    const { language } = event.detail;
+  async #saveReceiptLanguage(
+    asking: { orderId: string; bill?: AskedBill } | null,
+    language: string,
+  ): Promise<void> {
     if (asking?.bill !== undefined) {
       await this.#saveBillReceiptLanguage(asking.orderId, asking.bill, language);
       return;
@@ -9321,10 +9338,32 @@ export class TillApp extends LitElement {
     return shownReceiptLanguage(bill?.receiptLanguage, this.receiptLanguages);
   }
 
+  /** The language Pay's bill prints in, while more than one is offered and its receipt is not
+   * printed, after which the box refuses a change; a found Counter bill is not the basket, so it
+   * offers none. */
+  #payReceiptLanguage(open: BillPaying): string | null {
+    if (this.receiptLanguages.length < 2 || open.printed === true) return null;
+    if (open.surface === "table") return this.#billReceiptLanguageShown(open.billId);
+    return open.billId === this.#store.id ? this.#receiptLanguageShown(open.billId) : null;
+  }
+
+  #onPayChooseReceiptLanguage(open: BillPaying): void {
+    if (this.#payReceiptLanguage(open) === null || open.busy) return;
+    if (open.surface !== "table") this.receiptLanguageAsking = { orderId: open.billId };
+    else {
+      const bill = this.partyBills.find((row) => row.workingOrderId === open.billId);
+      if (bill !== undefined) this.#askBillReceiptLanguage(bill.workingOrderId, bill.revision);
+    }
+  }
+
   #onChooseBillReceiptLanguage(event: Event): void {
     const { workingOrderId, revision } = (
       event as CustomEvent<{ workingOrderId: string; revision: number }>
     ).detail;
+    this.#askBillReceiptLanguage(workingOrderId, revision);
+  }
+
+  #askBillReceiptLanguage(workingOrderId: string, revision: number): void {
     const bill = this.partyBills.find((row) => row.workingOrderId === workingOrderId);
     const partyId = this.orderParty?.id;
     if (bill?.revision !== revision || partyId === undefined) return;
@@ -10934,6 +10973,8 @@ export class TillApp extends LitElement {
         .invoiceChoiceOffered=${choice.offered}
         .invoice=${choice.invoice}
         @pay-choose-invoice=${() => this.#onPayChooseInvoice(open)}
+        .receiptLanguage=${this.#payReceiptLanguage(open)}
+        @pay-choose-receipt-language=${() => this.#onPayChooseReceiptLanguage(open)}
         @pay-receipt-instead=${() => void this.#onPayReceiptInstead(open)}
         .itemsBarred=${this.#itemsBarredFor(open)}
         .sentWithoutReceipt=${open.surface === "counter" && open.printed !== true}
@@ -11146,9 +11187,9 @@ export class TillApp extends LitElement {
     return this.#payInvoiceFrom !== undefined && this.#payInvoiceFrom === this.billPaying?.id;
   }
 
-  #focusPay(): void {
+  #focusPay(target?: "language"): void {
     const session = this.#operatorSession;
-    void payInvoice.focusPayInvoice(this, () => session === this.#operatorSession);
+    void payInvoice.focusPayInvoice(this, () => session === this.#operatorSession, target);
   }
 
   async #saveCounterPayInvoice(detail: InvoiceRecipientDetail, form: TillInvoiceDetailsScreen) {
@@ -24695,6 +24736,9 @@ export class TillApp extends LitElement {
           .open=${this.nfcNotice !== null && !this.#paySheetOpen()}
           .message=${this.nfcNotice?.message ?? ""}
           close-label=${t("equipment.close")}
+          @wt-activate=${() => {
+            if (this.nfcNotice?.toList === true) void this.#onOpenEquipment();
+          }}
           @wt-close=${() => (this.nfcNotice = null)}
         ></wt-toast>
         ${

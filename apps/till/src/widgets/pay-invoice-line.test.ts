@@ -12,8 +12,11 @@ const office: PayInvoice = {
   receiptAllowed: true,
 };
 
-async function mount(invoice: PayInvoice | null) {
-  const mounted = await mountWidget<TillPayInvoiceLine>("till-pay-invoice-line", { invoice });
+async function mount(invoice: PayInvoice | null, more: Partial<TillPayInvoiceLine> = {}) {
+  const mounted = await mountWidget<TillPayInvoiceLine>("till-pay-invoice-line", {
+    invoice,
+    ...more,
+  });
   const root = mounted.el.shadowRoot!;
   return {
     ...mounted,
@@ -128,6 +131,156 @@ describe("with a full invoice set up", () => {
     expect(el.shadowRoot!.activeElement).toBe(
       el.shadowRoot!.querySelector("[data-full-invoice-instead]"),
     );
+  });
+});
+
+describe("the receipt language", () => {
+  const language = (el: TillPayInvoiceLine) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-pay-receipt-language]");
+  const words = (el: TillPayInvoiceLine) => language(el)!.innerText.replace(/\s+/g, " ").trim();
+  const change = (el: TillPayInvoiceLine) =>
+    language(el)!.querySelector<HTMLElement>("[data-change-receipt-language]")!;
+
+  it("is absent while only one language is offered", async () => {
+    const { el } = await mount(null);
+    expect(language(el)).toBeNull();
+    el.invoice = office;
+    await el.updateComplete;
+    expect(language(el)).toBeNull();
+  });
+
+  it("directly under Full invoice instead, names the language the receipt prints in, and Change asks for the choice", async () => {
+    const { el, link } = await mount(null, { receiptLanguage: "ca" });
+    const asked = vi.fn();
+    const invoice = vi.fn();
+    document.body.addEventListener("pay-choose-receipt-language", asked);
+    document.body.addEventListener("pay-choose-invoice", invoice);
+
+    expect(words(el)).toBe("Receipt in Catalan · Change");
+    expect(change(el).textContent!.trim()).toBe("Change");
+    expect(language(el)!.getBoundingClientRect().top).toBe(link!.getBoundingClientRect().bottom);
+    await userEvent.click(change(el));
+
+    expect(asked).toHaveBeenCalledOnce();
+    expect(invoice).not.toHaveBeenCalled();
+    document.body.removeEventListener("pay-choose-receipt-language", asked);
+    document.body.removeEventListener("pay-choose-invoice", invoice);
+  });
+
+  it("sits inside the saved invoice's box, as the invoice's language", async () => {
+    const { el, line, receipt } = await mount(office, { receiptLanguage: "ca" });
+    const asked = vi.fn();
+    document.body.addEventListener("pay-choose-receipt-language", asked);
+    expect(line!.contains(language(el))).toBe(true);
+    expect(words(el)).toBe("Invoice in Catalan · Change");
+    expect(receipt!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      language(el)!.getBoundingClientRect().bottom,
+    );
+    await userEvent.click(change(el));
+    expect(asked).toHaveBeenCalledOnce();
+    document.body.removeEventListener("pay-choose-receipt-language", asked);
+  });
+
+  it("names what its Change changes, apart from the customer's Change in the invoice box", async () => {
+    const named = (button: Element | null) =>
+      button!.shadowRoot!.querySelector("button")!.getAttribute("aria-label");
+    const { el, line } = await mount(office, { receiptLanguage: "ca" });
+    expect(named(change(el))).toBe("Change · Invoice in Catalan");
+    expect(named(line!.querySelector("[data-change-invoice]"))).toBeNull();
+    el.invoice = null;
+    await el.updateComplete;
+    expect(named(change(el))).toBe("Change · Receipt in Catalan");
+  });
+
+  it("takes focus on its Change in either place, or on the line's first choice with none drawn", async () => {
+    const { el } = await mount(null, { receiptLanguage: "ca" });
+    el.focusReceiptLanguage();
+    expect(el.shadowRoot!.activeElement).toBe(change(el));
+    el.invoice = office;
+    await el.updateComplete;
+    el.focusReceiptLanguage();
+    expect(el.shadowRoot!.activeElement).toBe(change(el));
+    el.receiptLanguage = null;
+    await el.updateComplete;
+    el.focusReceiptLanguage();
+    expect(el.shadowRoot!.activeElement).toBe(
+      el.shadowRoot!.querySelector("[data-change-invoice]"),
+    );
+  });
+
+  it("shows alone where Full invoice is not offered", async () => {
+    const { el, link } = await mount(null, { receiptLanguage: "ca", invoiceOffered: false });
+    expect(link).toBeNull();
+    expect(words(el)).toBe("Receipt in Catalan · Change");
+  });
+
+  it("says it in Spanish, the language's name in lower case", async () => {
+    setLocale("es");
+    const name = new Intl.DisplayNames("es", { type: "language" }).of("ca")!;
+    expect(name).toBe(name.toLowerCase());
+    const { el } = await mount(null, { receiptLanguage: "ca" });
+    const change = es["invoice.pay_change"];
+    expect(words(el)).toBe(
+      `${es["invoice.pay_receipt_language"].replace("{language}", name)} · ${change}`,
+    );
+    el.invoice = office;
+    await el.updateComplete;
+    expect(words(el)).toBe(
+      `${es["invoice.pay_invoice_language"].replace("{language}", name)} · ${change}`,
+    );
+  });
+
+  it.each([
+    ["under Full invoice instead", null],
+    ["in the saved invoice's box", office],
+  ] as const)("spaces the dot evenly between the words and Change, %s", async (_, invoice) => {
+    const { el } = await mount(invoice, { receiptLanguage: "ca" });
+    const texts = [...language(el)!.querySelectorAll("span")].flatMap((span) =>
+      [...span.childNodes].filter((node): node is Text => node instanceof Text),
+    );
+    const at = (node: Text, from: number, to: number) => {
+      const range = document.createRange();
+      range.setStart(node, from);
+      range.setEnd(node, to);
+      return range.getBoundingClientRect();
+    };
+    const dotNode = texts.find((node) => node.data.includes("·"))!;
+    const dotAt = dotNode.data.indexOf("·");
+    const dot = at(dotNode, dotAt, dotAt + 1);
+    const wordsNode = texts.find((node) => /\p{L}/u.test(node.data))!;
+    const wordsEnd = wordsNode.data.replace(/[\s·]+$/u, "").length;
+    const words = at(wordsNode, 0, wordsEnd);
+    const label = [...change(el).childNodes].find(
+      (node): node is Text => node instanceof Text && node.data.trim() !== "",
+    )!;
+    const changeText = at(label, 0, label.data.length);
+    const before = dot.left - words.right;
+    const after = changeText.left - dot.right;
+    expect(before).toBeGreaterThan(0);
+    expect(Math.abs(after - before)).toBeLessThanOrEqual(1);
+  });
+
+  it("is small muted words with only Change in the primary text colour, a tap high", async () => {
+    for (const invoice of [null, office]) {
+      const { el, host } = await mount(invoice, { receiptLanguage: "ca" });
+      host.style.setProperty("--wt-color-primary-text", "rgb(13, 14, 15)");
+      host.style.setProperty("--wt-color-text-muted", "rgb(10, 11, 12)");
+      host.style.setProperty("--wt-font-size-sm", "11px");
+      await el.updateComplete;
+      const text = getComputedStyle(language(el)!.querySelector("span")!);
+      expect(text.color).toBe("rgb(10, 11, 12)");
+      expect(text.fontSize).toBe("11px");
+      const inner = getComputedStyle(change(el).shadowRoot!.querySelector("button")!);
+      expect(inner.color).toBe("rgb(13, 14, 15)");
+      expect(inner.fontSize).toBe("11px");
+      const tap = document.createElement("div");
+      tap.style.height = "var(--wt-tap-min)";
+      host.appendChild(tap);
+      const tapMin = tap.getBoundingClientRect().height;
+      expect(tapMin).toBeGreaterThan(0);
+      expect(change(el).getBoundingClientRect().height).toBeGreaterThanOrEqual(tapMin);
+      cleanupWidgets();
+    }
   });
 });
 
