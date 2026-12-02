@@ -1294,19 +1294,19 @@ export function freeItemAtFinishMessage(reason: unknown, locale: string = curren
     : codeMessage("tab.free_item_with_dish", locale);
 }
 
-/** `advance.taken_off_final_invoice` once nothing paid on the table's receipt is left to give back. */
+/** `advance.taken_off_final_invoice` once nothing paid on the table's bill is left to give back. */
 const TAKEN_OFF_NOTHING_LEFT = {
   en: "This payment on account was already taken off the table's bill{invoiceNumber}, and nothing paid on {it} is left to refund. Refund on this ticket still refunds money from this payment.",
   es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber} y no queda nada pagado en {it} por devolver. Devolución en este ticket sigue devolviendo dinero de este pago.",
 };
 
-/** `advance.taken_off_final_invoice` while the table's receipt is still being paid. */
+/** `advance.taken_off_final_invoice` while the table's bill is still being paid. */
 const TAKEN_OFF_NOT_FULLY_PAID = {
   en: "This payment on account was already taken off the table's bill{invoiceNumber}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket yet. Once {receipt} is fully paid, first open Refund on {it}: it refunds money paid on {it}. Once nothing paid on {it} is left, Refund on this ticket refunds the rest.",
-  es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagado del todo, así que aún no se puede devolver desde este ticket dinero de platos o por cortesía. Cuando {receipt} esté pagado del todo, devuelve primero dinero con Devolución en {it}: devuelve dinero pagado en {it}. Cuando no quede nada pagado en {it}, Devolución en este ticket devuelve el resto.",
+  es: "Este pago a cuenta ya se descontó en la cuenta de la mesa{invoiceNumber}, que aún no está pagada del todo, así que aún no se puede devolver desde este ticket dinero de platos o por cortesía. Cuando {receipt} se haya pagado del todo, devuelve primero dinero con Devolución en {it}: devuelve dinero pagado en {it}. Cuando no quede nada pagado en {it}, Devolución en este ticket devuelve el resto.",
 };
 
-/** `advance.taken_off_final_invoice` while the table's receipt is still being paid and its bill can
+/** `advance.taken_off_final_invoice` while the table's bill is still being paid and it can
  * be reopened. */
 const TAKEN_OFF_REOPEN_BILL = {
   en: "Reopen the bill, then refund it.",
@@ -1543,8 +1543,8 @@ function takenOffMessage(
     if (field === "invoiceNumber") return number === undefined ? "" : ` ${number}`;
     if (number !== undefined) return number;
     return field === "receipt"
-      ? pickLocale({ en: "that receipt", es: "ese ticket" }, locale)
-      : pickLocale({ en: "it", es: "él" }, locale);
+      ? pickLocale({ en: "that bill", es: "esa cuenta" }, locale)
+      : pickLocale({ en: "it", es: "ella" }, locale);
   });
 }
 

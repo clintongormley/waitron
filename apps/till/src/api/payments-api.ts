@@ -199,7 +199,7 @@ export interface AdvanceTicket {
 }
 /** A ticket as the ticket view reads it. */
 export interface TransactionReceipt extends TillSaleResult {
-  /** On a part payment's ticket, the table's ticket that took it off; absent on any other ticket
+  /** On a part payment's ticket, the table's bill that took it off; absent on any other ticket
    * and on a corrective. Shown on screen only. */
   takenOffBy?: TakenOffBy;
 }

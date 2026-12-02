@@ -8713,7 +8713,7 @@ describe("till-app: giving back a bill payment", () => {
     expect(refunds().map(({ request }) => request.reason)).toEqual(["Charged twice"]);
   });
 
-  it("shows the refusal naming the table's receipt, not Give money back on the advance, when its payment is refunded after that receipt took it off", async () => {
+  it("shows the refusal naming the table's bill, not Give money back on the advance, when its payment is refunded after that bill took it off", async () => {
     const advancePaid = paymentOf({ hasTicket: true, saleId: "advance-sale" });
     const refundBillPayment = vi.fn().mockRejectedValue({
       code: "advance.taken_off_final_invoice",

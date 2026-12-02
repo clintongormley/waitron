@@ -888,8 +888,8 @@ declare module "@waitron/shared" {
     /** A payer asked for their own receipt for part of a bill set for a full invoice, which the
      * till cannot issue as an advance yet. */
     "advance.full_invoice_unsupported": { workingOrderId: string };
-    /** A refund or correction of the advance `saleId` after the invoice `finalSaleId`, numbered
-     * `invoiceNumber`, took it off: money comes back through Correct invoice on that invoice, which
+    /** A refund or correction of the advance `saleId` after the invoice `finalSaleId` took it off
+     * (`invoiceNumber` is its number, or that of the full invoice it was since made): money comes back through Correct invoice on that invoice, which
      * can still give back `finalMoneyLeft`, and past that by Refund a payment on the advance.
      * `finalNotFullyPaid` marks an invoice whose bill is still being paid: `finalMoneyLeft` is what
      * has been paid on it so far, and Correct invoice can give it back only once it is fully paid.

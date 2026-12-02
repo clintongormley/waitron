@@ -1542,7 +1542,7 @@ off by FF/14"; the advance's own give-back is unchanged.
 
 ### PR 8 as expanded (2026-12-02, lane A; supersedes Task 8.1's file list where they differ)
 
-Status: written for the watcher's approval. Base `main` `58611039d3`; every line number below is
+Status: cleared by the watcher 2026-12-02 16:01 with two changes, and built (as-built note below). Base `main` `58611039d3`; every line number below is
 that commit's and was read, not run. The reader trace read every product file that
 `rg -n "deductsSaleId|deducts_sale_id|advanceRole|advance_role|advancesTakenOff" packages apps -g '!*.test.ts'`
 lists, and `cancel-credit.ts` and `standing-credit.ts`, which share the standing read; no test was
@@ -1718,6 +1718,18 @@ name FS/12.
 
 **Size, re-estimated:** about +60 product lines (core ~35, server ~25, till −4), +450 test lines,
 +20 doc lines. No schema change, no migration. Two tasks, one pull request.
+
+As built (2026-12-02, PR 8), where it differs from the above:
+- The watcher's two changes: the test with FS/12 made FF/13 before the bill took it off was not
+  written, and the `TakenOffBy` comment says `saleId` is always the sale holding the money and
+  `invoiceNumber` may be its full invoice's.
+- FF/14's printed roll gives prices without VAT («Precios sin IVA»): the dishes at 109,09 and the
+  payment-on-account line at −27,27. Its A4 copy gives −30,00 for that line.
+- More till wording changed than P8-6 lists: `document.taken_off_by` reads "Taken off by
+  {number}", and `advance.taken_off_final_invoice`, its two variants and `advance_taken_off` say
+  "the table's bill" where they said "the table's receipt". The guide's sentence on finding what
+  took a part payment off changed with them, in English and Spanish (P8-7 said no change).
+- `docs/backlog/fiscal.md`'s advances section names PR 8.
 
 **Alternatives.** Keep the reading refunds use (FF/14 lists the last dishes €30.00 cheaper, no
 payment-on-account line): no new reading, but FF/14 hides that an advance was paid, and nothing
