@@ -102,14 +102,14 @@ describe("diagnostics-screen", () => {
   });
 
   it("finds an accented log detail without accents", async () => {
-    const api = stubApi({}, [{ ...SEED[1]!, reason: "Café" }]);
+    const api = stubApi({}, [{ ...SEED[1]!, reason: "Caf\u00e9" }]);
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
     await flush(el);
     const input = q(el, "wt-input[name=log-search]")!.shadowRoot!.querySelector("input")!;
     input.value = "cafe";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await el.updateComplete;
-    expect(q(el, "[data-test=log]")?.textContent ?? "").toContain("reason=Café");
+    expect(q(el, "[data-test=log]")?.textContent ?? "").toContain("reason=Caf\u00e9");
   });
 
   it("keeps a late response for the old level out of the current log", async () => {

@@ -25,8 +25,8 @@ function choice(allergens: ProductAllergens | null): GuestChoice {
 }
 
 it.each([
-  ["cafe", "Café"],
-  ["CAFÉ", "Cafe"],
+  ["cafe", "Caf\u00e9"],
+  ["CAF\u00c9", "Cafe"],
   ["salad green", "Green salad"],
 ])("finds the displayed dish name for %s", (query, name) => {
   const result = filterCustomerMenu([dish(name), dish("Soup")], query, "", []);
