@@ -79,8 +79,8 @@ first if the page offers it.
 
 Invitations, password-reset links and email-change codes use your saved mail server. If you
 leave the mail server blank and enable email through test Cloud, Cloud sends those messages.
-On a paired Prepare test box, check **System → Email** to see if Cloud sends your invitations and
-password-reset links.
+If **System → Email** shows that Waitron Cloud sends invitations and password-reset links, you can
+send them with the mail server left blank.
 In Demo outside development, enable Cloud email to send to the recipient's real inbox. Otherwise,
 open Demo's **Email inbox**.
 

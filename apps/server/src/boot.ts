@@ -2469,14 +2469,12 @@ async function bootServer(
   const resolveAccountEmail = () =>
     resolveEmailDelivery(db, ring, captureAccountEmail, captureOnly);
   const accountRelayAllowed = async (tx: Transaction) => captureOnly || !(await hasSavedSmtp(tx));
-  const accountMailMode = async (
-    tx: Transaction,
-    unreadableCloudState: "cloud" | "unconfigured" = "cloud",
-  ) => {
+  const accountMailMode = async (tx: Transaction, purpose: "send" | "status" = "send") => {
     if (!(await accountRelayAllowed(tx))) {
       try {
         return (await resolveMailDeliveryIn(tx, ring, config, "notice")).mode;
       } catch (error) {
+        if (purpose === "status") throw error;
         log("error", "mail.delivery_unavailable", { rule: "notice", errorCode: codeOf(error) });
         return "unconfigured" as const;
       }
@@ -2485,7 +2483,7 @@ async function bootServer(
       if (await cloudConnection?.emailRelayEnabled()) return "cloud" as const;
     } catch {
       // Account actions can queue while Cloud state is unreadable.
-      return unreadableCloudState;
+      return purpose === "status" ? ("unconfigured" as const) : ("cloud" as const);
     }
     return (await resolveMailDeliveryIn(tx, ring, config, "notice")).mode;
   };
@@ -3333,9 +3331,7 @@ async function bootServer(
       db,
       // Keep the captured inbox available in Demo and development.
       resolveMode: async () =>
-        captureAccountEmail
-          ? (await resolveAccountEmail()).mode
-          : accountMailMode(db, "unconfigured"),
+        captureAccountEmail ? (await resolveAccountEmail()).mode : accountMailMode(db, "status"),
       mailpit: createMailpitClient("http://127.0.0.1:8025"),
     },
     log,

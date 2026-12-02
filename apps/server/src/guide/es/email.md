@@ -89,8 +89,9 @@ no está disponible, pulsa **Configurar servidor de correo**. Si la página ofre
 
 Tu servidor de correo guardado envía las invitaciones, los enlaces para restablecer contraseñas y
 los códigos de cambio de correo. Si dejas el servidor en blanco y activas el correo de Cloud de
-prueba, Cloud envía esos mensajes. En un servidor de pruebas vinculado en Preparación, consulta
-**Sistema → Correo** para ver si Cloud envía tus invitaciones y enlaces para restablecer contraseñas.
+prueba, Cloud envía esos mensajes. Si **Sistema → Correo** indica que Waitron Cloud envía las
+invitaciones y los enlaces para restablecer contraseñas, puedes enviarlos aunque dejes en blanco
+el servidor de correo.
 En Demostración fuera de desarrollo, activa el correo de Cloud para enviar al buzón real del
 destinatario. Si no lo activas, abre la **Bandeja de correo** de Demostración.
 
