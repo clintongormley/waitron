@@ -1,18 +1,11 @@
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, measured, mountWidget, textRects } from "./test-helpers.js";
-import { courses, daily } from "../../test/set-menu-widgets.js";
+import { courses, daily, filtered } from "../../test/set-menu-widgets.js";
 
 import { TillSetMenuFolder } from "./set-menu-folder.js";
-import { setMenuChoice } from "./set-menu-filter.js";
-import type { MenuFilters } from "../menu-filter.js";
 
 afterEach(cleanupWidgets);
-
-const filtered =
-  (filters: MenuFilters): TillSetMenuFolder["choiceOf"] =>
-  (pick) =>
-    setMenuChoice(pick, filters);
 
 async function mount() {
   return mountWidget<TillSetMenuFolder>("till-set-menu-folder", {

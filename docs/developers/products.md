@@ -785,7 +785,7 @@ is removed.
 
 A line already stored on a held order or tab is not marked, and still sends and pays,
 because it was already ordered. The server refuses a new standalone line for such a dish with
-`product.not_sold_separately`, by the same published setting. A diet filter that staff turn on
+`product.not_sold_separately`, by the same published setting. The menu filter that staff turn on (a diet, or allergens to exclude)
 hides the dishes it rejects. A section it leaves with nothing keeps its place, faded and not
 openable, reading "Nothing matches the filter" (`unfilteredProducts`,
 `apps/till/src/widgets/menu-browser.ts`) — in the full menu, as a shortcut and inside an open
@@ -808,7 +808,7 @@ full menu. A divider identifies the second block when both have tiles. The grid 
 number of columns from the available width and preserves the order inside each block.
 Each product tile uses its colour (_Colour_, above) or the plain fill; a section tile is always plain. A shortcut whose target the till
 does not show keeps its place as an empty slot, so the shortcuts after it do not move. A
-shortcut to a section a diet filter emptied shows that section's faded tile in the slot instead. The
+shortcut to a section the menu filter emptied shows that section's faded tile in the slot instead. The
 display and the shortcuts come from the menu's published version, so a change reaches the till
 only when the menu is published.
 

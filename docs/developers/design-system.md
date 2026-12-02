@@ -674,8 +674,8 @@ and then their displayed traversal order; products that match only by their cust
 follow, ranked the same way. Section matching reads the displayed content-language name; product
 matching reads the staff name, then the customer-facing name resolved as the till resolves content
 (its language, else the content default). A product result shows its staff name, and a product
-matching both names is listed once. Variant names are not searched. A section populated before the diet filter
-but empty after it stays disabled. Tapping an enabled section clears search and opens that copy;
+matching both names is listed once. Variant names are not searched. A section populated before the menu filter
+but empty after it, and a set menu the menu filter rules out, stay disabled. Tapping an enabled section clears search and opens that copy;
 for another served menu, the app first selects that menu, then opens the requested path. Neither
 section action adds anything to your basket. The dashboard Home preview keeps its product-only search.
 

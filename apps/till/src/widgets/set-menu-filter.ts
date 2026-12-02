@@ -47,8 +47,8 @@ export function withOwnDeclarations(
   return refreshProductDeclarations(product, offer && menuOfferToTillProduct(offer));
 }
 
-/** The dish a tap on the choice adds, through {@link filteredDish}: its button is drawn from the
- * same answer, so a choice never looks live yet adds nothing. */
+/** The dish a tap on the choice adds, through {@link filteredDish}; the folder draws each choice's
+ * button from this same call. */
 export function setMenuChoice(
   pick: PickSetMenuDishDetail,
   filters: MenuFilters,

@@ -5,6 +5,9 @@ import {
   type ServedSetMenuOffer,
 } from "@waitron/shared";
 import type { OrderLine } from "../src/state/working-order.js";
+import type { MenuFilters } from "../src/menu-filter.js";
+import { setMenuChoice } from "../src/widgets/set-menu-filter.js";
+import type { TillSetMenuFolder } from "../src/widgets/set-menu-folder.js";
 
 export const courses = { starter: "Starter", main: "Main", drink: "Drink" };
 
@@ -121,3 +124,9 @@ export const seaBass: OrderLine = {
   },
   quantity: "1",
 };
+
+/** A folder's `choiceOf` judged under `filters` alone, with no corrected copy of the bill's. */
+export const filtered =
+  (filters: MenuFilters): TillSetMenuFolder["choiceOf"] =>
+  (pick) =>
+    setMenuChoice(pick, filters);
