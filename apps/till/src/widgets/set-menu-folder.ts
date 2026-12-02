@@ -5,6 +5,9 @@ import "@waitron/ui/src/components/wt-button.js";
 import { formatMoney, type ServedSetMenuCopy, type ServedSetMenuOffer } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
+import { EMPTY_MENU_FILTERS } from "../menu-filter.js";
+import type { TillProduct } from "../api/menu-api.js";
+import { setMenuChoice, setMenuChoiceState, setMenuCourseOffers } from "./set-menu-filter.js";
 import { setMenuCourseName, setMenuPrice } from "./set-menu-presentation.js";
 
 export interface PickSetMenuDishDetail {
@@ -35,6 +38,9 @@ export class TillSetMenuFolder extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-2);
       }
+      .dishes span {
+        text-wrap: balance;
+      }
     `,
   ];
 
@@ -42,6 +48,10 @@ export class TillSetMenuFolder extends LitElement {
   @property() versionId = "";
   @property({ attribute: false }) courseNames: Readonly<Record<string, string>> = {};
   @property({ type: Boolean }) busy = false;
+  /** The dish a tap on a choice would add, or undefined when the menu filter rules it out. */
+  @property({ attribute: false }) choiceOf: (
+    pick: PickSetMenuDishDetail,
+  ) => TillProduct | undefined = (pick) => setMenuChoice(pick, EMPTY_MENU_FILTERS);
 
   constructor() {
     super();
@@ -51,18 +61,7 @@ export class TillSetMenuFolder extends LitElement {
   override render() {
     const copy = this.copy;
     if (copy === null) return nothing;
-    const groups = copy.terms.lines.map(() => [] as ServedSetMenuOffer[]);
-    for (const offer of copy.offers) {
-      if (offer.unit.measure) continue;
-      const courses = [
-        ...(offer.countsAsCourseId === null ? [] : [offer.countsAsCourseId]),
-        ...offer.variants.map((variant) => offer.variantCountsAs[variant.id]),
-      ];
-      const first = copy.terms.lines.findIndex(({ courseIds }) =>
-        courseIds.some((id) => courses.includes(id)),
-      );
-      if (first !== -1) groups[first]!.push(offer);
-    }
+    const groups = setMenuCourseOffers(copy);
     return html`
       <h2>${copy.name} · ${formatMoney(copy.terms.price, currentLocale())}</h2>
       ${copy.terms.lines.map(
@@ -82,14 +81,14 @@ export class TillSetMenuFolder extends LitElement {
 
   #dish(setMenuId: string, offer: ServedSetMenuOffer) {
     const hasVariants = Object.keys(offer.variantCountsAs).length > 0;
-    const available =
-      offer.available && (!hasVariants || offer.variants.some((variant) => variant.available));
+    const choice = this.choiceOf({ setMenuId, versionId: this.versionId, offer });
+    const state = setMenuChoiceState(choice);
     const prices = hasVariants
-      ? offer.variants.map((variant) => variant.unitPrice)
+      ? (choice?.variants ?? offer.variants).map((variant) => variant.unitPrice)
       : [offer.unitPrice];
     return html`<wt-button
       variant="secondary"
-      ?disabled=${this.busy || !available}
+      ?disabled=${this.busy || state !== "pickable"}
       @click=${() =>
         this.dispatchEvent(
           new CustomEvent<PickSetMenuDishDetail>("pick-set-menu-dish", {
@@ -98,9 +97,12 @@ export class TillSetMenuFolder extends LitElement {
             composed: true,
           }),
         )}
-      >${offer.name}
-      ${[...new Set(prices)].map((price) => setMenuPrice(price, "set_menu.included")).join(" / ")}
-      ${available ? nothing : html`<span> · ${t("menu.sold_out")}</span>`}
+      ><span
+        >${offer.name}
+        ${[...new Set(prices)].map((price) => setMenuPrice(price, "set_menu.included")).join(" / ")}
+        ${state === "sold_out" ? ` · ${t("menu.sold_out")}` : nothing}
+        ${state === "filtered_out" ? ` · ${t("menu.filtered_out")}` : nothing}</span
+      >
     </wt-button>`;
   }
 }

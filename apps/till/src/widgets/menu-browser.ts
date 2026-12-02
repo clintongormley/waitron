@@ -38,15 +38,16 @@ import type { DocumentMember, DocumentTile } from "@waitron/shared";
 import "./modifier-picker.js";
 import "./tender-pay.js";
 import type { ModifierConfirmDetail } from "./modifier-picker.js";
-import { menuOfferToTillProduct, type TillProduct, type TillZoneMenu } from "../api/menu-api.js";
+import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import type { LineSelection, WorkingOrderStore } from "../state/working-order.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { descriptionFor } from "./dish-format.js";
 import { helpBadge } from "./help-badge.js";
 import { productName, soldByTheUnit } from "./product-name.js";
-import { hasSomethingToSell, pickProduct, setMenuProduct } from "./product-pick.js";
-import { setMenuLineOf, type OrderingCopy, type OwnSetMenuOffers } from "../state/set-menus.js";
+import { hasSomethingToSell, pickProduct } from "./product-pick.js";
+import type { OrderingCopy, OwnSetMenuOffers } from "../state/set-menus.js";
+import { memoAllowedSetMenus, setMenuChoice, withOwnDeclarations } from "./set-menu-filter.js";
 import { type PickSetMenuDishDetail } from "./set-menu-folder.js";
 import {
   customItemTile,
@@ -246,8 +247,8 @@ export class TillMenuBrowser extends LitElement {
   @property({ attribute: false }) products: TillProduct[] = [];
   @property({ attribute: false }) filters: MenuFilters = EMPTY_MENU_FILTERS;
 
-  /** This menu's offers before the diet filter. A section it holds and `products` does not is drawn
-   * greyed in its place; unset, such a section is left out. */
+  /** This menu's offers before the menu filter. A section that it or the unfiltered set menus fill,
+   * and the filtered index does not, is drawn greyed in its place. */
   @property({ attribute: false }) unfilteredProducts?: TillProduct[];
 
   /** Every menu the device is served in its zone, in the zone's order, the shown one included. */
@@ -305,6 +306,8 @@ export class TillMenuBrowser extends LitElement {
     { products: TillProduct[]; index: MenuIndex }
   >();
 
+  #allowedSetMenus = memoAllowedSetMenus();
+
   /** Each indexed product with its name folded for search. Keyed by the index alone because
    * {@link productName} reads no language. */
   #searchable = new WeakMap<MenuIndex, [TillProduct, string][]>();
@@ -316,14 +319,19 @@ export class TillMenuBrowser extends LitElement {
   #index(menu: TillZoneMenu): MenuIndex {
     const cached = this.#indexed;
     if (cached?.menu === menu && cached.products === this.products) return cached.index;
-    const index = indexMenu(menu, this.products, this.setMenuCopies);
+    const index = indexMenu(
+      menu,
+      this.products,
+      this.#allowedSetMenus(this.setMenuCopies, this.filters),
+    );
     this.#indexed = { menu, products: this.products, index };
     return index;
   }
 
   #unfilteredIndex(menu: TillZoneMenu): MenuIndex {
-    const products = this.unfilteredProducts;
-    if (products === undefined || products === this.products) return this.#index(menu);
+    const products = this.unfilteredProducts ?? this.products;
+    const allowed = this.#allowedSetMenus(this.setMenuCopies, this.filters);
+    if (products === this.products && allowed === this.setMenuCopies) return this.#index(menu);
     const cached = this.#unfilteredIndexed;
     if (cached?.menu === menu && cached.products === products) return cached.index;
     const index = indexMenu(menu, products, this.setMenuCopies);
@@ -361,6 +369,7 @@ export class TillMenuBrowser extends LitElement {
 
   /** The open section is judged before each render, so a menu that has lost it never draws it. */
   override willUpdate(changed: PropertyValues): void {
+    if (changed.has("filters")) this.#indexed = this.#unfilteredIndexed = undefined;
     if (changed.has("setMenuCopies")) {
       this.#indexed = undefined;
       this.#unfilteredIndexed = undefined;
@@ -369,9 +378,10 @@ export class TillMenuBrowser extends LitElement {
         this.setMenuFolder = undefined;
     }
     if (this.pickerProduct && this.#pickerSetMenu !== undefined)
-      this.pickerProduct = this.#withOwnDeclarations(
+      this.pickerProduct = withOwnDeclarations(
         this.pickerProduct,
         this.#pickerSetMenu.setMenuId,
+        this.ownSetMenuOffer,
       );
     if (this.#waitingForMenu()) {
       this.#pendingSection = undefined;
@@ -503,16 +513,12 @@ export class TillMenuBrowser extends LitElement {
     this.notFound = false;
   }
 
-  #withOwnDeclarations(product: TillProduct, setMenuId: string): TillProduct {
-    const own = this.ownSetMenuOffer?.(setMenuLineOf({ product, setMenuId }));
-    return refreshProductDeclarations(product, own && menuOfferToTillProduct(own));
-  }
-
   #pickSetMenu(pick: PickSetMenuDishDetail, confirmed?: ModifierConfirmDetail): void {
-    const product = this.#withOwnDeclarations(
-      confirmed?.product ?? setMenuProduct(pick),
-      pick.setMenuId,
-    );
+    const product =
+      confirmed === undefined
+        ? setMenuChoice(pick, this.filters, this.ownSetMenuOffer)
+        : withOwnDeclarations(confirmed.product, pick.setMenuId, this.ownSetMenuOffer);
+    if (product === undefined) return;
     if (!hasSomethingToSell(product) || this.store.editsLocked) return;
     if (confirmed === undefined && needsModifierPicker(product)) {
       this.#pickerSetMenu = pick;
@@ -556,6 +562,7 @@ export class TillMenuBrowser extends LitElement {
     const productNames = new Map(this.#searchable.get(index)!);
     const seen = new Set<string>();
     const seenSetMenus = new Set<string>();
+    const allowed = this.#allowedSetMenus(this.setMenuCopies, this.filters);
     const walk = (members: readonly DocumentMember[], path: SectionStep[]) => {
       const list = shownMembers(members, true);
       const paths = tilePaths(list, path);
@@ -578,7 +585,10 @@ export class TillMenuBrowser extends LitElement {
             customerNamed.push([result, this.#customerSearchName(product, customerName)]);
         } else if (member.kind === "set_menu") {
           const row = this.#setMenuCopy(member.menuId);
-          if (row === undefined || seenSetMenus.has(member.menuId)) return;
+          if (row === undefined) return;
+          populated = true;
+          enabled ||= allowed.includes(row);
+          if (seenSetMenus.has(member.menuId)) return;
           seenSetMenus.add(member.menuId);
           named.push([{ kind: "set_menu", row }, foldForSearch(row.copy.name)]);
         } else {
@@ -679,8 +689,9 @@ export class TillMenuBrowser extends LitElement {
   }
 
   /** The button for a section or product the index holds, a greyed one for a section only the
-   * unfiltered index holds, else nothing; `opens` is the path a section tile opens. A structural
-   * section is drawn from itself, a section shortcut from the copy it opens. */
+   * unfiltered index holds or a set menu the filter rules out, else nothing; `opens` is the path a
+   * section tile opens. A structural section is drawn from itself, a section shortcut from the copy
+   * it opens. */
   #tile(
     ref: DocumentTile | DocumentMember,
     opens: SectionStep[],
@@ -779,16 +790,22 @@ export class TillMenuBrowser extends LitElement {
 
   #setMenuTile(row: OrderingCopy | undefined, held = false): TemplateResult {
     const copy = row?.copy;
+    const allowed = this.#allowedSetMenus(this.setMenuCopies, this.filters);
     return setMenuTile(
       copy?.name ?? t("set_menu.folders"),
       copy === undefined ? undefined : formatMoney(copy.terms.price, currentLocale()),
-      () => {
-        this.setMenuFolder = { id: copy?.menuId, held };
-      },
+      (row === undefined ? this.#heldMenuFolders() : [row]).some((each) => allowed.includes(each))
+        ? () => {
+            this.setMenuFolder = { id: copy?.menuId, held };
+          }
+        : undefined,
     );
   }
 
   #setMenuView(row: OrderingCopy | undefined): TemplateResult {
+    // New at each render: the till's ownSetMenuOffer keeps its identity while its answers change.
+    const choiceOf = (pick: PickSetMenuDishDetail) =>
+      setMenuChoice(pick, this.filters, this.ownSetMenuOffer);
     return html`<section data-region="section">
       <nav class="set-menu-back" aria-label=${t("menu.breadcrumb")}>
         <wt-button
@@ -808,6 +825,7 @@ export class TillMenuBrowser extends LitElement {
               .versionId=${row.versionId}
               .courseNames=${this.setMenuCourses}
               .busy=${this.store.editsLocked}
+              .choiceOf=${choiceOf}
               @pick-set-menu-dish=${(event: CustomEvent<PickSetMenuDishDetail>) => this.#pickSetMenu(event.detail)}
             ></till-set-menu-folder>`
       }

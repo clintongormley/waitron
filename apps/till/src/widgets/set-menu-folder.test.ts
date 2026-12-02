@@ -1,7 +1,7 @@
 import { afterEach, expect, it } from "vitest";
-import { userEvent } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { courses, daily } from "../../test/set-menu-widgets.js";
+import { page, userEvent } from "vitest/browser";
+import { cleanupWidgets, measured, mountWidget, textRects } from "./test-helpers.js";
+import { courses, daily, filtered } from "../../test/set-menu-widgets.js";
 
 import { TillSetMenuFolder } from "./set-menu-folder.js";
 
@@ -73,4 +73,142 @@ it("uses a listed variant's course and surcharge when a dish is sold as a varian
   expect(drink.querySelector("wt-button")?.textContent?.replace(/\s+/g, " ").trim()).toBe(
     "Wine +€2.00",
   );
+});
+
+function shownChoices(el: TillSetMenuFolder): [string, boolean][] {
+  return Array.from(el.shadowRoot!.querySelectorAll("wt-button"), (button) => [
+    button.textContent!.replace(/\s+/g, " ").trim(),
+    button.hasAttribute("disabled"),
+  ]);
+}
+
+it("greys a choice the menu filter rules out and keeps one it allows", async () => {
+  const [soup, sirloin] = daily.offers;
+  const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+    copy: { ...daily, offers: [{ ...soup!, dietaryDeclarations: ["vegetarian"] }, sirloin!] },
+    versionId: "lunch",
+    courseNames: courses,
+    choiceOf: filtered({ diets: ["no-meat"], exclude: {} }),
+  });
+  expect(shownChoices(el)).toEqual([
+    ["Soup Included", false],
+    ["Sirloin +€5.00 · Nothing matches the filter", true],
+  ]);
+});
+
+it("greys a choice holding an allergen the filter hides", async () => {
+  const [soup, sirloin] = daily.offers;
+  const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+    copy: {
+      ...daily,
+      offers: [
+        { ...soup!, allergens: { milk: {} } },
+        { ...sirloin!, allergens: {} },
+      ],
+    },
+    versionId: "lunch",
+    courseNames: courses,
+    choiceOf: filtered({ diets: [], exclude: { milk: "all" } }),
+  });
+  expect(shownChoices(el)).toEqual([
+    ["Soup Included · Nothing matches the filter", true],
+    ["Sirloin +€5.00", false],
+  ]);
+});
+
+it("wraps a greyed choice on a phone as one sentence, its notice after the name", async () => {
+  await page.viewport(390, 900);
+  try {
+    const roast = {
+      ...daily.offers[1]!,
+      name: "Roast chicken with rosemary potatoes, garlic, thyme and a red wine gravy",
+    };
+    const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+      copy: { ...daily, offers: [roast] },
+      versionId: "lunch",
+      courseNames: courses,
+      choiceOf: filtered({ diets: ["no-meat"], exclude: {} }),
+    });
+    await measured();
+    const button = el.shadowRoot!.querySelector("wt-button")!;
+    const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+    const texts: Text[] = [];
+    while (walker.nextNode()) texts.push(walker.currentNode as Text);
+    const name = texts.find((node) => node.data.includes("Roast chicken"))!;
+    const notice = texts.find((node) => node.data.includes("Nothing matches"))!;
+    const nameLines = textRects(name);
+    const noticeStart = textRects(notice)[0]!;
+    expect(nameLines.length).toBeGreaterThan(1);
+    expect(noticeStart.top).toBeGreaterThanOrEqual(nameLines.at(-1)!.top - 1);
+  } finally {
+    await page.viewport(1280, 900);
+  }
+});
+
+it("balances a greyed choice's lines when it wraps, leaving no word alone on the last", async () => {
+  const roast = { ...daily.offers[1]!, name: "Roast chicken", unitPrice: "0.00" };
+  const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+    copy: { ...daily, offers: [roast] },
+    versionId: "lunch",
+    courseNames: courses,
+    choiceOf: filtered({ diets: ["no-meat"], exclude: {} }),
+  });
+  const button = el.shadowRoot!.querySelector("wt-button")!;
+  const label = button.querySelector("span")!;
+  expect(label.textContent!.replace(/\s+/g, " ").trim()).toBe(
+    "Roast chicken Included · Nothing matches the filter",
+  );
+  // Just too narrow for one line, as a phone's menu panel left it: greedy wrapping leaves "filter".
+  el.style.display = "block";
+  el.style.width = `${button.getBoundingClientRect().width - 20}px`;
+  await measured();
+  const lines = new Map<number, { left: number; right: number }>();
+  for (const rect of textRects(label)) {
+    const top = Math.round(rect.top);
+    const line = lines.get(top);
+    lines.set(top, {
+      left: Math.min(line?.left ?? rect.left, rect.left),
+      right: Math.max(line?.right ?? rect.right, rect.right),
+    });
+  }
+  const widths = [...lines.values()].map(({ left, right }) => right - left);
+  expect(widths).toHaveLength(2);
+  expect(Math.min(...widths)).toBeGreaterThan(Math.max(...widths) / 2);
+});
+
+it("shows a choice whose only variant the filter leaves is sold out as sold out", async () => {
+  const base = daily.offers[0]!;
+  const variant = (id: string, name: string, price: string, extra: object) => ({
+    ...base,
+    id,
+    name,
+    unitPrice: price,
+    menuPrice: null,
+    pricingUnit: "each" as const,
+    ...extra,
+  });
+  const wine = (name: string, milkFreeAvailable: boolean) => ({
+    ...base,
+    id: name,
+    name,
+    countsAsCourseId: null,
+    variants: [
+      variant(`${name}-glass`, "Glass", "2.00", {
+        allergens: { milk: {} },
+        available: !milkFreeAvailable,
+      }),
+      variant(`${name}-bottle`, "Bottle", "3.00", { allergens: {}, available: milkFreeAvailable }),
+    ],
+    variantCountsAs: { [`${name}-glass`]: "drink", [`${name}-bottle`]: "drink" },
+  });
+  const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+    copy: { ...daily, offers: [wine("Wine", false), wine("Cava", true)] },
+    versionId: "lunch",
+    courseNames: courses,
+    choiceOf: filtered({ diets: [], exclude: { milk: "all" } }),
+  });
+  expect(shownChoices(el)).toEqual([
+    ["Wine +€3.00 · Sold out", true],
+    ["Cava +€3.00", false],
+  ]);
 });
