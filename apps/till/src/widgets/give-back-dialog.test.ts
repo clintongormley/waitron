@@ -1038,7 +1038,10 @@ describe("How it goes back", () => {
     await reason(el, "complaint");
     await type(el, "5");
     await openRefundMethod(el);
+    expect(way(el, "card-2")!.selected).toBe(true);
     expect(way(el, "card-1")!.disabled).toBe(false);
+    way(el, "card-1")!.click();
+    await el.updateComplete;
     const cash = root(el).querySelector('input[name="refundPayout"][value="cash"]:checked');
     expect(cash).not.toBeNull();
     expect(cash!.getBoundingClientRect().bottom).toBeLessThan(
@@ -1050,14 +1053,14 @@ describe("How it goes back", () => {
       expect(root(el).querySelector("till-supervisor-override-dialog")).not.toBeNull(),
     );
     expect(api.giveBack).not.toHaveBeenCalled();
-    root(el)
-      .querySelector("till-supervisor-override-dialog")!
-      .dispatchEvent(
-        new CustomEvent("override-confirm", {
-          detail: { personId: "boss", pin: "1234" },
-          bubbles: true,
-        }),
-      );
+    const pin = root(el).querySelector("till-supervisor-override-dialog")!;
+    expect(pin.sheet?.prompt).toBe("Enter a PIN with Refund payments permission");
+    pin.dispatchEvent(
+      new CustomEvent("override-confirm", {
+        detail: { personId: "boss", pin: "1234" },
+        bubbles: true,
+      }),
+    );
     await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledOnce());
     const expected = {
       purpose: "goodwill",
@@ -1076,6 +1079,50 @@ describe("How it goes back", () => {
         t("give_back.done_cash").replace("{amount}", "€5.00"),
       ),
     );
+  });
+
+  it("fits the Spanish back label at phone width", async () => {
+    const viewport = { width: innerWidth, height: innerHeight };
+    onTestFinished(() => page.viewport(viewport.width, viewport.height));
+    await page.viewport(390, 844);
+    setLocale("es");
+    const { el } = await mount();
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "10");
+    await openRefundMethod(el);
+    const bar = root(el).querySelector("wt-top-bar")!;
+    await bar.updateComplete;
+    const back = bar.shadowRoot!.querySelector(".back-label")!;
+    expect(back.textContent).toBe("Un importe");
+    expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
+  });
+
+  it("shows only the cash that goes back now when the correction leaves money to return", async () => {
+    const card = { ...CARD, cashInstead: { available: true, reason: null } };
+    const api = withView({ ways: [card, CASH] });
+    api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
+      ...previewFor(request),
+      parts: [{ kind: "correction", amount: "20.00", way: "card-1", lineIds: [] }],
+      leftUnderWay: "3.00",
+      needs: ["sale.refund"],
+    }));
+    const { el } = await mount(api);
+    await choose(el, "goodwill");
+    await reason(el, "complaint");
+    await type(el, "20");
+    await openRefundMethod(el);
+    const choice = root(el).querySelector<HTMLInputElement>(
+      'input[name="refundPayout"][value="cash"]',
+    )!;
+    choice.click();
+    await el.updateComplete;
+    way(el, "card-1")!.click();
+    await el.updateComplete;
+    expect(choice.checked).toBe(true);
+    await expect
+      .poll(() => text(root(el).querySelector("[data-cash-payout-note]")))
+      .toContain("€17.00 will be refunded in cash.");
   });
 
   it("offers each payment up to what it holds, and shows a held one unavailable with its line", async () => {
@@ -1105,7 +1152,12 @@ describe("How it goes back", () => {
   });
 
   it("treats a payment this device does not take as held, and picks the next", async () => {
-    const { el } = await mount(withView({ ways: [{ ...CASH, allowedHere: false }, CARD] }));
+    const card = {
+      ...CARD,
+      cashInstead: { available: false, reason: { code: "device.cash_not_allowed" } },
+    };
+    const { el } = await mount(withView({ ways: [{ ...CASH, allowedHere: false }, card] }));
+    el.capabilities = ["integrated-card-payment"];
     await choose(el, "goodwill");
     await reason(el, "complaint");
     await type(el, "5");
@@ -1115,6 +1167,7 @@ describe("How it goes back", () => {
       t("give_back.way_not_here"),
     );
     expect(way(el, "card-1")!.selected).toBe(true);
+    expect(root(el).querySelector('input[name="refundPayout"]')).toBeNull();
     await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
     submit(el).click();
     await vi.waitFor(() => expect(asksOf(el)).toHaveLength(1));
@@ -3480,9 +3533,21 @@ describe("a give-back still under way", () => {
     const under = underWay(el)!.shadowRoot!;
     const cash = () => under.querySelector<HTMLElement>('[data-choice="cash-for-card"]');
     await vi.waitFor(() => expect(cash()).not.toBeNull());
+    el.capabilities = ["integrated-card-payment"];
+    await el.updateComplete;
+    await underWay(el)!.updateComplete;
+    expect(under.querySelector('[data-choice="card"]')).not.toBeNull();
+    expect(cash()).toBeNull();
+    el.capabilities = ["integrated-card-payment", "take-cash"];
+    await vi.waitFor(() => expect(cash()).not.toBeNull());
     cash()!.click();
     await vi.waitFor(() =>
-      expect(under.querySelector("till-supervisor-override-dialog")).not.toBeNull(),
+      expect(under.querySelector("till-supervisor-override-dialog")?.sheet?.prompt).toBe(
+        "Enter a PIN with Refund payments permission",
+      ),
+    );
+    expect(text(under.querySelector('[data-hint="cash-for-card"]'))).toContain(
+      "The cash drawer opens.",
     );
     expect(api.giveInvoiceCorrectionCash).not.toHaveBeenCalled();
     under.querySelector("till-supervisor-override-dialog")!.dispatchEvent(

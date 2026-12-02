@@ -335,6 +335,7 @@ export interface AllocationPreview {
 }
 
 export interface BillRefundView {
+  /** Present when the original payment was by card and the payout was in cash. */
   method?: "cash";
   refusalReason?: "provider_balance_unavailable";
   id: string;
@@ -395,6 +396,7 @@ export interface CaptureWarning {
 export interface BillBalance {
   captureWarning?: CaptureWarning;
   workingOrderId: string;
+  dayClosed?: true;
   status: "open" | "placed" | "settled" | "abandoned";
   total: string;
   /** The net applied of the received payments; on a settled bill, less the completed refunds of

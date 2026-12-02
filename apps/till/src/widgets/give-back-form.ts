@@ -1,6 +1,6 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-price-input.js";
@@ -198,14 +198,15 @@ export function refundPanelHeadings(
 
 export function refundWays(
   ways: readonly GiveBackWay[],
-  options: Parameters<typeof wayLines>[1],
+  options: Parameters<typeof wayLines>[1] & { takesCash: boolean },
   cashInstead: boolean,
   amount: string | null,
+  leftUnderWay: string | undefined,
   change: (cash: boolean) => void,
   disabled: boolean,
 ) {
   const way = ways.find((row) => row.way === options.chosen);
-  const cash = way?.cashInstead;
+  const cash = options.takesCash ? way?.cashInstead : undefined;
   const underChosen =
     way === undefined || cash === undefined
       ? undefined
@@ -218,10 +219,14 @@ export function refundWays(
           })}
           ${cash.reason === null ? nothing : html`<p class="reason">${options.reasonText(cash.reason)}</p>`}
         </div>`;
+  const cashNow =
+    amount === null || leftUnderWay === undefined
+      ? null
+      : subtractDecimal(decimal(amount), decimal(leftUnderWay));
   return html`${wayLines(ways, { ...options, underChosen })}
   ${
     cashInstead
-      ? html`${cashPayoutNote(amount)}
+      ? html`${cashPayoutNote(cashNow)}
           <p class="muted">${t("refund_payout.pin")}</p>`
       : nothing
   }`;

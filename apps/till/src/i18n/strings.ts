@@ -2821,10 +2821,10 @@ export const en = {
   "refund_payout.cash": "In cash instead",
   "refund_payout.card": "Back to the card",
   "refund_payout.pin": "Enter a PIN with Refund payments permission",
-  "refund_payout.amount": "{amount} goes back in cash.",
+  "refund_payout.amount": "{amount} will be refunded in cash.",
   "refund_payout.drawer":
-    "The cash drawer opens. The day's report names it as cash given back for a card payment.",
-  "refund_payout.given": "Given back in cash: {amount}",
+    "The cash drawer opens. The day's report shows it as a cash refund for a card payment.",
+  "refund_payout.given": "Refunded in cash: {amount}",
   "bill_refund.done_cash": "Refunded: {amount}. Hand it over in cash.",
   "bill_refund.done_card": "Refunded: {amount} to the card.",
   "bill_refund.done_terminal": "The refund of {amount} on the card terminal is recorded.",

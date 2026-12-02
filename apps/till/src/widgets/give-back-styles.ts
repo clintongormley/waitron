@@ -1,4 +1,5 @@
 import { css } from "lit";
+import { cashPayoutStyles } from "./refund-payout.js";
 
 /** The Give money back window's look, shared by its steps and the under-way view. */
 export const giveBackStyles = css`
@@ -56,6 +57,11 @@ export const giveBackStyles = css`
 
 export const giveBackDialogStyles = css`
   ${giveBackStyles}
+  ${cashPayoutStyles}
+
+  wt-top-bar::part(back-label) {
+    text-wrap: wrap;
+  }
 
   .body {
     max-inline-size: var(--wt-dialog-max-width);

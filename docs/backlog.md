@@ -654,8 +654,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
   The till offers the cash choice for a card in both refund windows, including an open correction.
-  The next slice adds the after-close bill and Finish messages, shows the amount held in Sales and
-  Find a bill, and updates the staff guides.
+  The next slice shows the amount held after day close, offers the refund from the bill and Find a
+  bill, adds the Finish message and Sales figures, and updates the staff guides.
   [Design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).** Owner, 24

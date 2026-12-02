@@ -300,7 +300,8 @@ export class TillGiveBackDialog extends LitElement {
     });
   }
   #choose(purpose: GiveBackPurpose, filled: Partial<Draft> = {}): void {
-    const way = this.#offered(purpose).find(payoutAvailable);
+    const offered = this.#offered(purpose);
+    const way = offered.find(usable) ?? offered.find(payoutAvailable);
     this.purpose = purpose;
     this.choosingWay = false;
     this.pendingStatus = "";
@@ -352,6 +353,7 @@ export class TillGiveBackDialog extends LitElement {
     });
   }
   #chooseWay(way: GiveBackWay): void {
+    if (way.way === this.draft.way) return;
     const change: Partial<Draft> = { way: way.way, cashInstead: !usable(way) };
     if (this.purpose === "extra" && !this.amountTyped) change.amount = way.extraLeft;
     if (!positive(way.extraLeft)) change.extraOn = false;
@@ -780,9 +782,11 @@ export class TillGiveBackDialog extends LitElement {
           chosen: this.draft.way,
           onChoose: (way) => this.#chooseWay(way),
           reasonText: this.#waitText,
+          takesCash: this.capabilities.includes("take-cash"),
         },
         this.draft.cashInstead,
         total,
+        answer?.leftUnderWay,
         (cashInstead) => this.#set({ cashInstead }),
         this.confirming || this.sending,
       )}

@@ -22,7 +22,7 @@ import {
   signInEnded,
   terminalStep,
 } from "./give-back-steps.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, giveBackFilingMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { TillApi } from "../api/client.js";
@@ -41,7 +41,7 @@ import {
   type TenderRefundSession,
 } from "../state/tender-refund.js";
 import { refusalOf } from "../state/bill-payment.js";
-import { cashPayoutRefusal } from "./refund-payout.js";
+import { cashPayoutAmountText, cashPayoutRefusal } from "./refund-payout.js";
 
 export type GiveBackUnderWayApi = Pick<
   TillApi,
@@ -57,6 +57,7 @@ type Step = () => Promise<void>;
 interface Retry {
   step: Step;
   lost: StringKey;
+  cashInstead?: true;
 }
 interface Terminal {
   row: RefundableTender;
@@ -486,7 +487,11 @@ export class TillGiveBackUnderWay extends LitElement {
   }
   async #approveCashForCard(amount: string, tenderId: string): Promise<void> {
     this.busy = true;
-    this.#retry = { step: this.#giveCash(amount, tenderId), lost: "give_back.uw_unknown" };
+    this.#retry = {
+      step: this.#giveCash(amount, tenderId),
+      lost: "give_back.uw_unknown",
+      cashInstead: true,
+    };
     try {
       await this.#askApprover("sale.refund");
     } finally {
@@ -517,7 +522,7 @@ export class TillGiveBackUnderWay extends LitElement {
         ${this.#choice(
           "cash-for-card",
           [t("refund_payout.cash"), refundCardDigits(last4)].filter(Boolean).join(" · "),
-          fill(t("refund_payout.amount"), { amount: this.#money(amount) }),
+          [cashPayoutAmountText(amount), t("refund_payout.drawer")].join(" "),
           () => void this.#approveCashForCard(amount, tenderId),
           "secondary",
           saved === null && this.#barred(),
@@ -736,7 +741,7 @@ export class TillGiveBackUnderWay extends LitElement {
         this.approvers === null
           ? nothing
           : html`<till-supervisor-override-dialog
-              .sheet=${{ heading: t("give_back.approval_title"), prompt: t("give_back.approval_prompt") }}
+              .sheet=${{ heading: t("give_back.approval_title"), prompt: t(this.#retry?.cashInstead ? "refund_payout.pin" : "give_back.approval_prompt") }}
               .authorizers=${this.approvers}
               .error=${this.pinError}
               .coverUnderlay=${this.coverUnderlay}

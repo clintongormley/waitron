@@ -131,9 +131,11 @@ it("shows the amount going back in cash and asks for a refund PIN even within th
   expect(cash, "a cash-capable till offers cash on a card payment").not.toBeNull();
   cash!.click();
   await el.updateComplete;
-  expect(text(root(el).querySelector("[data-cash-payout-note]"))).toContain(
-    "€10.00 goes back in cash. The cash drawer opens. The day's report names it as cash given back for a card payment.",
+  const note = root(el).querySelector("[data-cash-payout-note]")!;
+  expect(text(note)).toContain(
+    "€10.00 will be refunded in cash. The cash drawer opens. The day's report shows it as a cash refund for a card payment.",
   );
+  expect(getComputedStyle(note).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
   expect(text(root(el).querySelector("[data-refund-next]"))).toBe(
     "Enter a PIN with Refund payments permission",
   );

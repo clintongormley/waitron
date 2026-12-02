@@ -11845,7 +11845,7 @@ export class TillApp extends LitElement {
         .panelInset=${this.#payOrderPanePlacement(this.billPaying).start}
         .payment=${open.payment}
         .suggested=${open.suggested}
-        .pinFreeUpTo=${paying?.printed ? null : overpaidOf(paying?.balance ?? null)}
+        .pinFreeUpTo=${paying?.balance?.dayClosed ? null : overpaidOf(paying?.balance ?? null)}
         .takesCash=${this.#takesCash()}
         .terminal=${open.terminal}
         .refusal=${open.refusal}
@@ -21495,6 +21495,7 @@ export class TillApp extends LitElement {
     const balance = now.balance;
     const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
     if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess);
+    else this.billPaying = { ...now, refundExcess: true };
   }
 
   /** Persist the Counter basket before the payment window allocates its stored dishes. */
@@ -22880,7 +22881,7 @@ export class TillApp extends LitElement {
     this.#refundPayment(
       open,
       open.balance!.payments.find((row) => row.id === paymentId)!,
-      overpaidOf(open.balance),
+      open.refundExcess ? overpaidOf(open.balance) : null,
     );
   }
 
@@ -22957,13 +22958,7 @@ export class TillApp extends LitElement {
     this.refundApproverError = null;
   }
 
-  /**
-   * How much and why, confirmed: the refund is sent in the operator's own name, and only when the
-   * server answers that they cannot give refunds are the people who can approve it read and their
-   * PIN prompt opened, as the drawer does. A card keyed on a separate terminal is given back there
-   * first, and its confirmation asks for a PIN first, which the server needs even from someone
-   * allowed to give refunds, unless it gives back no more than the bill was paid over its total.
-   */
+  /** A separate-terminal refund needs confirmation that staff already made it there. */
   async #onRefundContinue(event: Event): Promise<void> {
     const asked = (event as CustomEvent<RefundAsk>).detail;
     // The dialog's events come only while it is open. A press while a request is out is dropped.
@@ -22975,8 +22970,8 @@ export class TillApp extends LitElement {
     }
     const sending: BillRefunding = { ...open, asked, refusal: null, busy: true };
     this.billRefunding = sending;
-    const paying = this.#billPayingNow(open.payId);
-    const pinFree = !paying?.printed && givesBackOverpaid(paying?.balance ?? null, asked);
+    const balance = this.#billPayingNow(open.payId)?.balance ?? null;
+    const pinFree = !balance?.dayClosed && givesBackOverpaid(balance, asked);
     if (asked.cashInstead || (asked.manualConfirmed === true && !pinFree))
       await this.#askRefundApprover(open.id);
     else await this.#sendRefund(sending);

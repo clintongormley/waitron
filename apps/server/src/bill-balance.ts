@@ -36,7 +36,7 @@ import {
   advancesPaidBy,
   moneyOf,
   fundsOf,
-  billPaymentTotal,
+  readBillFigures,
 } from "./bill-payment-rows.js";
 import { type OutsideCardDetails, outsideCardDetails } from "./outside-card.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
@@ -95,6 +95,7 @@ export interface BillPaymentView extends OutsideCardDetails {
 export interface BillBalance {
   captureWarning?: import("@waitron/payments").CaptureMismatch;
   workingOrderId: string;
+  dayClosed?: true;
   status: "open" | "placed" | "settled" | "abandoned";
   total: Decimal;
   /** The net applied of the received payments; on a settled bill, less the completed refunds of
@@ -244,11 +245,8 @@ export async function readBillBalance(
   const advances = await advancesPaidBy(tx, [workingOrderId], advanced);
   const held = moneyOf(rows, refunds, advances.payments);
   const manualCards = await manualCardsOf(tx, rows);
-  const funds = fundsOf(
-    workingOrderId,
-    await billPaymentTotal(tx, workingOrderId, advances, total),
-    held,
-  );
+  const { meal, issued } = await readBillFigures(tx, workingOrderId, advances, total);
+  const funds = fundsOf(workingOrderId, meal, held);
   const outstanding = subtractDecimal(subtractDecimal(funds.total, funds.received), funds.reserved);
   const takenOff = await advancesTakenOff(
     tx,
@@ -274,6 +272,7 @@ export async function readBillBalance(
     ...(beingPaidOn === undefined ? {} : { beingPaidOn }),
     workingOrderId,
     status: order.status,
+    ...(order.status === "placed" && issued?.dayClosed && { dayClosed: true }),
     total: money(funds.total),
     received: money(
       order.status === "settled"

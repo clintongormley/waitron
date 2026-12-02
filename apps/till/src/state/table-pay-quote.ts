@@ -35,6 +35,7 @@ export interface BillPaying extends PayingOrder {
   refusal: PayDialog.PayRefusal | null;
   taken: PayDialog.PayTaken | null;
   refunded: PayDialog.RefundNotice | null;
+  refundExcess?: true;
   /** The printed bill this window paid from was credited and reopened as the bill it is now on. */
   credited?: BillNotice;
   busy: boolean;

@@ -21,7 +21,12 @@ import { trackDialog } from "./track-dialog.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
-import { cashPayoutNote, cashPayoutRefusal, refundPayout } from "./refund-payout.js";
+import {
+  cashPayoutNote,
+  cashPayoutRefusal,
+  cashPayoutStyles,
+  refundPayout,
+} from "./refund-payout.js";
 import { reasonPicker, voidReasons } from "./reason-picker.js";
 import { givesBackOverpaid } from "../state/bill-state.js";
 import {
@@ -56,6 +61,7 @@ export class TillBillRefundDialog extends LitElement {
   static override styles = [
     baseStyles,
     choiceStackStyles,
+    cashPayoutStyles,
     css`
       .body {
         display: flex;
@@ -291,12 +297,7 @@ export class TillBillRefundDialog extends LitElement {
 
   /** Whether the amount asked is within {@link pinFreeUpTo}. */
   #pinFree(): boolean {
-    if (
-      this.#cashPayout() ||
-      this.pinFreeUpTo === null ||
-      (this.#part() && this.#partAmount() === null)
-    )
-      return false;
+    if (this.pinFreeUpTo === null || (this.#part() && this.#partAmount() === null)) return false;
     return givesBackOverpaid({ overpaid: this.pinFreeUpTo }, this.#ask());
   }
 

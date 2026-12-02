@@ -1,6 +1,14 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import { formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
+
+export const cashPayoutStyles = css`
+  [data-cash-payout-note] {
+    background: var(--wt-color-notice-info-tint);
+    padding: var(--wt-space-3);
+    border-radius: var(--wt-radius-md);
+  }
+`;
 
 export function refundPayout(
   cashInstead: boolean,
@@ -25,13 +33,15 @@ export function refundPayout(
   </fieldset>`;
 }
 
+export function cashPayoutAmountText(amount: string) {
+  return fill(t("refund_payout.amount"), { amount: formatMoney(amount, currentLocale()) });
+}
+
 export function cashPayoutNote(amount: string | null) {
   return amount === null
     ? nothing
     : html`<p data-cash-payout-note>
-        <strong
-          >${fill(t("refund_payout.amount"), { amount: formatMoney(amount, currentLocale()) })}</strong
-        >
+        <strong>${cashPayoutAmountText(amount)}</strong>
         ${t("refund_payout.drawer")}
       </p>`;
 }
