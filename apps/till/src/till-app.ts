@@ -174,7 +174,7 @@ import {
   type Dining,
   type PendingDiscountView,
 } from "@waitron/shared";
-import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage, freeItemAtFinishMessage } from "./i18n/codes.js";
 import {
   SENT_DISH_SAVE_REFUSALS,
