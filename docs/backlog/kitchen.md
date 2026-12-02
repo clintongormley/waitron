@@ -153,20 +153,21 @@ is possible to change or cancel it, and make a decision about returning money if
 cancel a started dish." The box's recall route (`POST /api/parties/:id/bills/:billId/recall`, PR
 3a) takes a sent dish back into New order, so a dish can leave the bill without Cancel item again
 (this reverses the 2026-11-11 line above for that route). A fired dish's station gets a RECALLED
-slip, and a held dish whose HOLD paper printed gets HOLD CANCELLED. The recall refuses
-discounted, set-menu, custom, partly cancelled and served dishes and bills holding money, and,
-since PR 3b, started dishes. A started dish the
-kitchen agreed to change is changed in place instead, through the sent-dish change
+slip, and a held dish whose HOLD paper printed gets HOLD CANCELLED. The recall refuses started,
+discounted, set-menu, custom, partly cancelled and served dishes and bills holding money; in PR 3a
+the kitchen's agreement let it take a started dish back, and since PR 3b nothing does. A started
+dish the kitchen agreed to change is changed in place instead, through the sent-dish change
 (`PUT /api/working-orders/:id/lines/:lineNo` with `kitchenAgreed: true`). The agreement covers one
 station for the whole request (the dish's own; for a dish with no station of its own, such as a
 water, the one station holding its started extras); a lower count is still refused, a bill holding
 money is refused, and the station's Changes after sending setting still applies. The changed dish's
-new ticket at that station is written as started, keeping the time the kitchen started it, so Cancel
-still asks the money question; a dish made at the till stays ready. Where the box shows some of the
-request started at that station, only that work stays started; where it shows none, the
-agreement counts as the kitchen's word that it has started. Removing an extra in that change takes
-the extra's price off the bill without the money question (watcher, 2026-12-02 17:16; the owner
-confirmed it at 17:23: "Yes, as built").
+new ticket at that station is written as started, so Cancel still asks the money question, wherever
+the box shows that work started (keeping the time the kitchen started it) or, when the box shows
+nothing in the request started at that station, on the agreement as the kitchen's word (timed at
+the change); where the box shows some of the request started there, the rest stays as it was. A
+dish made at the till stays ready. Removing an extra in that change takes the extra's price off
+the bill without the money question (watcher, 2026-12-02 17:16; the owner confirmed it at 17:23:
+"Yes, as built").
 
 **2026-11-25 (A1080, owner's answer B of 2026-10-25).** If the save encounters "already fired",
 it keeps checking the other affected dishes for "already started". Paid, served and already-sent

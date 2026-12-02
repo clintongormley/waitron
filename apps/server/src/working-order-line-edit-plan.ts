@@ -80,8 +80,7 @@ export interface LineEditPlan {
    * cannot be told from a change. A line not yet sent goes through `editUnsentLineOptions`. */
   keepRecordedAnswers?: true;
   /** The kitchen agreed to change a dish it has started: lifts `ticket.already_started` at
-   * {@link agreedStationOf}'s station only, in a per-line edit, and the replacement work there is
-   * written started (when the box shows some of it started, only that). */
+   * {@link agreedStationOf}'s station only, in a per-line edit. */
   kitchenAgreed?: true;
 }
 

@@ -201,7 +201,7 @@ interface DishKitchenPlace {
   initiated: boolean;
 }
 /** A reissued item stays released if it already was, or keeps its first request time while
- *  requested; it stays started at the kitchen that agreed to its change. */
+ *  requested. */
 interface KeptKitchenState {
   keepMadeHere?: ReadonlyMap<string, { madeHere: boolean; stationId: string }>;
   keepReleased?: ReadonlySet<string>;
