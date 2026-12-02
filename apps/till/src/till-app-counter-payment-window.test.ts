@@ -1329,12 +1329,11 @@ it.each(["waiting", "new"] as const)(
   async (entry) => {
     const zones = deviceZonesFixture(["terrace", "bar-de-abajo"], ["z1"], null);
     zones.zones[1]!.name = "Downstairs bar";
-    zones.startingZoneId = "z1";
     let settled = false;
     const { el, api } = await sentWaitingOrder(
       () => (settled ? "whole" : "no"),
       {
-        getDeviceZones: vi.fn().mockResolvedValue(zones),
+        getDeviceZones: vi.fn().mockResolvedValue({ ...zones, startingZoneId: "z1" }),
         listZoneOffers: vi.fn(async (zoneId: string) => ({
           ...offers,
           context: { ...offers.context, zoneId },

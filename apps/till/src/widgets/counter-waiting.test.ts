@@ -373,10 +373,9 @@ describe("A738 order item previews", () => {
     const previousLocale = currentLocale();
     onTestFinished(() => setLocale(previousLocale));
     setLocale(locale);
-    const [soup, water] = items;
     const paidItems = [
-      { ...soup!, quantity: "1.000", extras: [{ ...soup!.extras[0]!, quantity: "0.375" }] },
-      { ...water!, quantity: "2.000" },
+      { ...items[0]!, quantity: "1.000", extras: [{ ...items[0]!.extras[0]!, quantity: "0.375" }] },
+      { ...items[1]!, quantity: "2.000" },
     ];
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
       floor: true,

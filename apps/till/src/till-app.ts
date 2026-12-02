@@ -11870,12 +11870,14 @@ export class TillApp extends LitElement {
     this.collectFlow = undefined;
     this.errorKey = undefined;
     if (returnToCounter !== undefined) return returnToCounter();
+    const deviceHome = this.#homeScreen();
     const stayAtCounter =
+      deviceHome === "floor" &&
       this.activeTabKey === "counter" &&
       this.drill === undefined &&
       this.#canOpenCounterZone(this.counterServiceZoneId);
     if (stayAtCounter) this.renderRoot.querySelector("till-counter-screen")?.returnToOverview();
-    const home = stayAtCounter ? "counter" : this.#homeScreen();
+    const home = stayAtCounter ? "counter" : deviceHome;
     this.#navigation.setActiveTab(home, true);
     if (home === "counter") void this.#loadStations();
     this.#navigation.popDrill();
