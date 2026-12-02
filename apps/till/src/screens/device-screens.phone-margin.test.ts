@@ -61,8 +61,8 @@ const TILL_SPACING = { left: 40, width: 1200 };
 /** A screen drawn as one card: the page's 24px, then the card's 1px border and 16px padding. */
 const CARD_SPACING = { left: 41, width: 1198 };
 
-/** The table order side by side: the menu column keeps the till's spacing, less the 420px order
- * column beside it. */
+/** The table order and the Counter side by side: the menu column keeps the till's spacing, less the
+ * 420px order column beside it. */
 const MENU_COLUMN_SPACING = { left: 40, width: 1200 - 420 };
 
 /** Each screen, the box whose content is measured, its 1280px spacing, and the box measured at
@@ -122,7 +122,8 @@ const screens: [
         })
       ).el,
     ".body.grid-body",
-    TILL_SPACING,
+    MENU_COLUMN_SPACING,
+    ".menu-cell",
   ],
 ];
 
