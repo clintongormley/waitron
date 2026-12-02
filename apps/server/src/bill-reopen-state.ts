@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
-import { sales, unpaidDepartures, type Transaction } from "@waitron/db";
-import { correctionTargetFor } from "@waitron/core";
+import { unpaidDepartures, type Transaction } from "@waitron/db";
 import { AppError, type SaleId } from "@waitron/shared";
 import "./errors.js";
 
@@ -23,14 +22,5 @@ export async function billReopenRefusal(
     .where(eq(unpaidDepartures.workingOrderId, workingOrderId));
   if (departure !== undefined) return new AppError("bill.left_unpaid", { workingOrderId });
   if (invoiceId === undefined) return new AppError("bill.not_issued", { workingOrderId });
-  // `recordCorrection` refuses the same invoice (`requireSupportedCorrection`), but only after
-  // Reopen bill has checked the dishes.
-  const target = await correctionTargetFor(tx, invoiceId);
-  const [credited] = await tx
-    .select({ counterpartyTaxId: sales.counterpartyTaxId })
-    .from(sales)
-    .where(eq(sales.id, target));
-  if (credited!.counterpartyTaxId !== null)
-    return new AppError("sale.correction_unsupported", { saleId: target });
   return undefined;
 }

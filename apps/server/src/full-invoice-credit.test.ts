@@ -13,6 +13,7 @@ import {
   sales,
   saleSettlements,
   taxpayer,
+  workingOrders,
 } from "@waitron/db";
 import { listOutstandingSales, recordCorrection } from "@waitron/core";
 import { correctiveRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -25,6 +26,7 @@ import {
   thousandthsToDecimal,
 } from "@waitron/shared";
 import { departments } from "@waitron/venue-service";
+import { readBillEditState } from "./bill-editing.js";
 import { creditWholeInvoice, readOrderInvoice } from "./cancel-credit.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { chooseFullInvoice, CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
@@ -362,5 +364,174 @@ describe("Nothing was served on a printed receipt", () => {
       tx.select({ id: sales.id }).from(sales).where(eq(sales.correctsSaleId, invoice.id)),
     );
     expect(await deliveriesOf(credit!.id)).toEqual([]);
+  });
+});
+
+/** A party's served dishes printed as a full invoice naming Harbour Foods, staged for the first
+ * till's receipt printer. */
+async function printedFull(...names: string[]): Promise<Party> {
+  const party = await seatedWith(venue, ...names);
+  await chooseFullInvoice(venue, party.tabId);
+  venue.db.run(sql`update working_orders set invoice_delivery = ${JSON.stringify(PRINTED())}
+    where id = ${party.tabId}`);
+  await fixture.printed(venue, party);
+  return party;
+}
+
+/** Reopen bill on the printed bill; the reopened bill's id. */
+async function reopened(billId: string): Promise<string> {
+  const answer = await fixture.split(venue, billId, venue.cookie);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  return answer.json.billId as string;
+}
+
+function choiceOf(billId: string) {
+  return venue.db.all<Record<string, unknown>>(sql`
+    select invoice_type as type, recipient_tax_id as taxId, recipient_legal_name as legalName,
+           recipient_address as address, recipient_country_code as countryCode,
+           json_extract(invoice_delivery, '$.medium') as medium,
+           json_extract(invoice_delivery, '$.printerId') as printerId
+    from working_orders where id = ${billId}`)[0];
+}
+
+const PRINTED = () => ({ medium: "receipt", printerId: venue.printerId });
+
+const HARBOUR = {
+  type: "F1",
+  taxId: CUSTOMER_TAX_ID,
+  legalName: "Harbour Foods",
+  address: "2 Main Street, 28013 Madrid, Madrid",
+  countryCode: "ES",
+};
+
+/** The first dish of the bill's `name`. */
+async function dishOf(billId: string, name: string) {
+  return (await fixture.dishesOf(venue, billId)).find((line) => line.name === name)!;
+}
+
+/** Move dishes of the bill's `name` to a new bill; the answer. */
+async function moveToNewBill(party: Party, billId: string, name: string): Promise<Answer> {
+  return send(venue.app, venue.cookie, "POST", `/api/bills/${billId}/move-dishes`, {
+    lineIds: [(await dishOf(billId, name)).id],
+    toBillId: null,
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, billId))],
+    partyId: party.partyId,
+    expectedPartyRevision: fixture.revisionOf(venue, party.partyId),
+  });
+}
+
+/** Sets the open bill's invoice to a receipt; the answer. */
+async function chooseReceipt(billId: string): Promise<Answer> {
+  const [order] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, billId));
+  return send(venue.app, venue.cookie, "PUT", `/api/working-orders/${billId}/invoice-choice`, {
+    revision: order!.revision,
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+    invoiceType: "F2",
+    recipient: null,
+  });
+}
+
+/** Pay for items: the bill's `name` paid in cash. */
+async function payForItem(party: Party, billId: string, name: string): Promise<Answer> {
+  const dish = await dishOf(billId, name);
+  const price = centsToDecimal(dish.lineTotal);
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/item-payments`, {
+    submissionId: randomUUID(),
+    picks: [{ lineId: dish.id }],
+    partyId: party.partyId,
+    expectedPartyRevision: fixture.revisionOf(venue, party.partyId),
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, billId))],
+    method: "cash",
+    applied: price,
+    tendered: price,
+    tip: "0.00",
+  });
+}
+
+describe("Reopen bill on a printed full invoice", () => {
+  it("files an R4 by differences to zero naming the customer and opens a bill for the same customer and delivery", async () => {
+    const party = await printedFull("Tarta");
+    const invoice = await saleOf(party.tabId);
+
+    const billId = await reopened(party.tabId);
+
+    expect(correctiveRecordsOf(venue.db, invoice.id)).toEqual([
+      {
+        type: "R4",
+        by: "differences",
+        purpose: "full_corrective",
+        customer: CUSTOMER_TAX_ID,
+        total: -invoice.total,
+      },
+    ]);
+    expect(choiceOf(billId)).toEqual({ ...HARBOUR, ...PRINTED() });
+  });
+
+  it("Move dishes of some dishes from the reopened bill to a new bill gives that bill the same choice", async () => {
+    const party = await printedFull("Tarta", "House salad");
+    const billId = await reopened(party.tabId);
+
+    const moved = await moveToNewBill(party, billId, "House salad");
+
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    expect(choiceOf(moved.json.billId as string)).toEqual({ ...HARBOUR, ...PRINTED() });
+  });
+
+  it("Pay for items from the reopened bill gives the person paid out a full invoice for that customer", async () => {
+    const party = await printedFull("Tarta", "House salad");
+    const billId = await reopened(party.tabId);
+
+    const paid = await payForItem(party, billId, "House salad");
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const sold = await saleOf(paid.json.billId as string);
+    expect({
+      taxId: sold.counterpartyTaxId,
+      type: venue.db.all<{ type: string }>(
+        sql`select tipo_factura as type from verifactu_records where sale_id = ${sold.id}`,
+      ),
+    }).toEqual({ taxId: CUSTOMER_TAX_ID, type: [{ type: "F1" }] });
+  });
+
+  it("a move from an ordinary open full-invoice bill to a new bill still carries nothing", async () => {
+    const party = await seatedWith(venue, "Tarta", "House salad");
+    await chooseFullInvoice(venue, party.tabId);
+
+    const moved = await moveToNewBill(party, party.tabId, "House salad");
+
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    expect(choiceOf(moved.json.billId as string)).toMatchObject({ type: "F2", taxId: null });
+  });
+
+  it("the reopened bill holding a payment carried from the printed bill keeps its full invoice; a bill moved to from it can become a receipt", async () => {
+    const party = await printedFull("Tarta", "House salad");
+    await fixture.payInCash(venue, party.tabId, "1.00");
+    const billId = await reopened(party.tabId);
+    const moved = await moveToNewBill(party, billId, "House salad");
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+
+    const locked = await chooseReceipt(billId);
+    const switched = await chooseReceipt(moved.json.billId as string);
+
+    expect({ status: locked.status, code: locked.json.code }).toEqual({
+      status: 409,
+      code: "invoice.choice_locked",
+    });
+    expect(switched.status, JSON.stringify(switched.json)).toBe(200);
+    expect(choiceOf(moved.json.billId as string)).toMatchObject({ type: "F2", taxId: null });
+  });
+
+  it("Pay for items on a printed full invoice still refuses, writing nothing", async () => {
+    const party = await printedFull("Tarta", "House salad");
+
+    await fixture.expectRefused(
+      venue,
+      party.tabId,
+      () => payForItem(party, party.tabId, "House salad"),
+      {
+        status: 409,
+        code: "sale.correction_unsupported",
+      },
+    );
   });
 });
