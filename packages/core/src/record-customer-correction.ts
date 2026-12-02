@@ -50,11 +50,11 @@ export interface RecordCustomerCorrectionInput {
  * (`sale.not_found`); an invoice naming nobody (`sale.correction_unsupported`); a corrective other
  * than a replacement (`sale.correction_not_admitted`, `not_simplified`); a voided invoice
  * (`sale.voided`); one the regime does not admit a correction of, as it answers for an F3
- * (`sale.correction_not_admitted` with its reason); one standing at zero
+ * (`sale.correction_not_admitted` with its reason); the authorization; one standing at zero
  * (`sale.correction_unsupported`); another customer (`sale.customer_different`); an invoice
  * holding a correction by differences (`sale.customer_fix_after_difference`); then the series,
- * the customer, their address, the business's registered address and the authorization. A failed
- * integrity check records an incident and the correction proceeds anyway.
+ * the customer, their address and the business's registered address. A failed integrity check
+ * records an incident and the correction proceeds anyway.
  */
 export async function recordCustomerCorrection(
   tx: Transaction,
@@ -93,6 +93,19 @@ export async function recordCustomerCorrection(
   if (!admission.eligible) {
     throw new AppError("sale.correction_not_admitted", { reason: admission.reason });
   }
+  // Before anything is read about the invoice's figures or customer, so a session that may not
+  // correct cannot learn whether a tax number it names is the invoice's customer's.
+  const authorization =
+    "managementSessionId" in input.authz
+      ? await authorizeManager(tx, {
+          managementSessionId: input.authz.managementSessionId,
+          permission: "sale.rectify",
+        })
+      : await authorize(tx, {
+          sessionId: input.authz.sessionId,
+          permission: "sale.rectify",
+          override: input.authz.override,
+        });
 
   const latestId = await latestVersionOf(tx, targetId);
   const figures = await figuresOfVersion(tx, latestId);
@@ -137,17 +150,6 @@ export async function recordCustomerCorrection(
   const counterparty = checkedCounterparty(backend, input.counterparty);
   requireRecipientAddress(input.recipientAddress);
   const taxpayerDomicile = await requireTaxpayerDomicile(tx);
-  const authorization =
-    "managementSessionId" in input.authz
-      ? await authorizeManager(tx, {
-          managementSessionId: input.authz.managementSessionId,
-          permission: "sale.rectify",
-        })
-      : await authorize(tx, {
-          sessionId: input.authz.sessionId,
-          permission: "sale.rectify",
-          override: input.authz.override,
-        });
 
   const verification = await backend.checkIntegrity(tx, input.nodeId);
   const pending: Array<{ error: AppError; severity: IncidentSeverity }> = [];

@@ -699,4 +699,13 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
       { authz: { sessionId: staffSessionId } },
     );
   });
+
+  it("refuses a session without sale.rectify before saying whether the customer is another", async () => {
+    const invoiceId = await sellFull();
+    await expectRefused(
+      invoiceId,
+      { code: "authorization.not_permitted" },
+      { authz: { sessionId: staffSessionId }, counterparty: { ...ANA, taxId: "87654321X" } },
+    );
+  });
 });
