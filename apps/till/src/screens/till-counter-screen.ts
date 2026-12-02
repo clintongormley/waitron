@@ -38,7 +38,7 @@ import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
 import { OpenDraftRow } from "../widgets/draft-row-open.js";
 import { counterScreenStyles } from "./till-counter-screen-styles.js";
-import { KeyboardBand, lastAddedRow } from "./order-columns.js";
+import { KeyboardBand, lastAddedRow, newRows } from "./order-columns.js";
 import "../widgets/last-added.js";
 import "../widgets/total.js";
 import { opensCounterPay } from "../widgets/tender-pay.js";
@@ -76,7 +76,11 @@ import { heldRefusal } from "../state/held-refusal.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
-import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH, orderSheetInsets } from "./table-action-panel-placement.js";
+import {
+  DRAFT_SIDE_BY_SIDE_MIN_WIDTH,
+  orderSheetInsets,
+  placeOrderPanels,
+} from "./table-action-panel-placement.js";
 
 @customElement("till-counter-screen")
 export class TillCounterScreen extends LitElement {
@@ -103,15 +107,7 @@ export class TillCounterScreen extends LitElement {
           return height(bar) + space + height(total);
         },
       },
-      lastDish: (store) =>
-        lastAddedRow(
-          [
-            ...(this.renderRoot
-              .querySelector("till-basket")
-              ?.shadowRoot?.querySelectorAll("[part~=entry]") ?? []),
-          ],
-          store,
-        ),
+      lastDish: (store) => lastAddedRow(newRows(this.renderRoot, "till-basket"), store),
     });
   }
 
@@ -345,12 +341,20 @@ export class TillCounterScreen extends LitElement {
     return orderSheetInsets(this.#orderPane());
   }
   readonly #readOrderSheetInsets = () => this.orderSheetInsets;
+  #placeOrderPanels(): void {
+    placeOrderPanels(this.renderRoot, this.#readOrderSheetInsets);
+  }
+
+  override updated(): void {
+    this.#placeOrderPanels();
+  }
+
   #orderPane(): Element | null {
     return this.wide ? this.renderRoot.querySelector(".basket-cell") : null;
   }
 
   readonly #paneResize = new ResizeObserver(() => {
-    if (this.customItemOpen || this.customItemApprovers !== undefined) this.requestUpdate();
+    this.#placeOrderPanels();
     this.dispatchEvent(new CustomEvent("order-pane-resized", { bubbles: true, composed: true }));
   });
 
@@ -490,8 +494,8 @@ export class TillCounterScreen extends LitElement {
   #customItemPinDialog(): TemplateResult | typeof nothing {
     if (this.customItemApprovers === undefined) return nothing;
     return html`<till-supervisor-override-dialog
+      data-order-panel
       .authorizers=${this.customItemApprovers}
-      .panelInset=${this.orderSheetInsets.start}
       .error=${this.customItemApproverError}
       .sheet=${{
         heading: t("override.title"),
@@ -522,7 +526,7 @@ export class TillCounterScreen extends LitElement {
     if (!this.customItemOpen) return nothing;
     // The order's own way decides, never its department's: a saved bill keeps its way.
     return html`<till-custom-item-dialog
-      .panelInset=${this.orderSheetInsets.start}
+      data-order-panel
       .takeaway=${this.store.dining === "takeaway"}
       .stations=${this.makeAtStations.filter((station) => station.active)}
       .rates=${this.takeawayVatRates}

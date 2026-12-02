@@ -524,9 +524,12 @@ export class OrderOpeningPlace implements ReactiveController {
   }
 }
 
-/** The New order's rows, across its baskets. */
-function newRows(root: ParentNode): Element[] {
-  return [...root.querySelectorAll("[data-round-controls] till-basket")].flatMap((basket) => [
+/** The rows of the baskets `baskets` selects: by default the New order's, across its baskets. */
+export function newRows(
+  root: ParentNode,
+  baskets = "[data-round-controls] till-basket",
+): Element[] {
+  return [...root.querySelectorAll(baskets)].flatMap((basket) => [
     ...(basket.shadowRoot?.querySelectorAll("[part~=entry]") ?? []),
   ]);
 }
