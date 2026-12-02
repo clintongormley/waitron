@@ -5882,7 +5882,7 @@ export const es: Record<StringKey, string> = {
     "Ticket anulado y cuenta reabierta. Pasa los platos de cada cliente a su propia cuenta y después imprime cada una.",
   "split.credited_elsewhere": "El ticket de esta cuenta ya se anuló en otro dispositivo.",
   "split.credited_elsewhere_full": "La factura de esta cuenta ya se anuló en otro dispositivo.",
-  "refund_payout.no_drawer": "Este terminal no tiene un cajón asignado. Usa un terminal con cajón.",
+  "refund_payout.no_drawer": "Esta caja no tiene un cajón asignado. Usa una caja con cajón.",
   "bill_pay.choose_refund_payment":
     "Pregunta a los clientes quién recibe la devolución. Devuelve un pago cada vez. Si sobra algo, seguirá apareciendo en la cuenta.",
   "refund_payout.cash_drawer": "Se abre el cajón.",
