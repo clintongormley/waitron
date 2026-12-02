@@ -3,7 +3,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { recoveryRefusalOf } from "../widgets/recovery-refusal.js";
 import { isPaymentsReceived } from "./bill-payment.js";
 import { billUnsentOf } from "./bill-unsent.js";
-import type { CounterError, ExcessCause } from "./counter-error.js";
+import type { BelowAdvanceEditRefusal, CounterError, ExcessCause } from "./counter-error.js";
 import { DRAFT_REFUSALS, type DraftRefused, type DraftSaveOutcome } from "./draft-sync.js";
 import { TABLE_REFUSALS } from "./table-refusals.js";
 
@@ -23,6 +23,8 @@ function setMenuRefusal(error: unknown): CounterError | undefined {
 }
 
 export function tableWriteError(error: unknown): CounterError {
+  const advances = belowAdvanceEditRefusal(error);
+  if (advances !== undefined) return advances;
   const recovery = recoveryRefusalOf(error);
   if (recovery !== undefined) return recovery;
   const period = periodRefusal(error);
@@ -35,6 +37,26 @@ export function tableWriteError(error: unknown): CounterError {
   return code === "table.needs_moving" && typeof refused!.tableId === "string"
     ? { code, tableId: refused!.tableId }
     : withDishes(code, error);
+}
+
+export function belowAdvanceEditRefusal(error: unknown): BelowAdvanceEditRefusal | undefined {
+  const refusal = error as
+    | {
+        code?: unknown;
+        workingOrderId?: unknown;
+        advances?: unknown;
+        excess?: unknown;
+      }
+    | undefined;
+  if (refusal?.code !== "bill.below_advances") return undefined;
+  const { workingOrderId, advances, excess } = refusal;
+  if (
+    typeof workingOrderId === "string" &&
+    typeof advances === "string" &&
+    typeof excess === "string"
+  )
+    return { belowAdvances: { billId: workingOrderId, advances, excess } };
+  return undefined;
 }
 
 /** A `station.no_default` refusal keeps the dishes it names, and an `order.dining_fixed` one the

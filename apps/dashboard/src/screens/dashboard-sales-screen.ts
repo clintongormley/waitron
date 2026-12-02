@@ -757,6 +757,15 @@ export class SalesScreen extends LitElement {
       <div data-test="daily-close">
         ${renderDepartmentTakings(close.departmentTakings)}
         ${this.#renderTender(close.cash, close.closureSummary)} ${this.#renderOutside(close)}
+        ${
+          close.heldToGiveBack === undefined || close.heldToGiveBack === "0.00"
+            ? nothing
+            : renderMetric(
+                t("sales.held_to_give_back"),
+                money(close.heldToGiveBack),
+                "held-to-give-back",
+              )
+        }
         ${this.#renderVat(close.vat)}
         <h2>${t("sales.counts_title")}</h2>
         <div class="counts" data-test="counts">
@@ -877,6 +886,15 @@ export class SalesScreen extends LitElement {
         money(summary.deferredPayments),
         "deferred-total",
       )}
+      ${
+        cash.cashGivenBackForCardPayments === undefined
+          ? nothing
+          : renderMetric(
+              t("sales.cash_given_back_for_card"),
+              money(cash.cashGivenBackForCardPayments),
+              "cash-given-back-for-card",
+            )
+      }
     `;
   }
 

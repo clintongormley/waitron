@@ -1,10 +1,12 @@
 import type { TillApi } from "../api/client.js";
 import type { BillRevisions } from "../api/floor-api.js";
+import type { BillRow } from "../api/find-bill-types.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type { StoredInvoice } from "./held-invoice.js";
 import type * as PayDialog from "../widgets/bill-pay-dialog.js";
 import { cashShort, refusalOf } from "./bill-payment.js";
+import { foundBillEdit } from "./bill-edit.js";
 import { counterItemsEditFor, itemsRefusal, previewEdit, previewPayment } from "./pay-for-items.js";
 import type { BillNotice } from "./reopened-bill.js";
 
@@ -36,9 +38,24 @@ export interface BillPaying extends PayingOrder {
   taken: PayDialog.PayTaken | null;
   refunded: PayDialog.RefundNotice | null;
   refundExcess?: true;
+  advanceRefundOnly?: true;
   /** The printed bill this window paid from was credited and reopened as the bill it is now on. */
   credited?: BillNotice;
   busy: boolean;
+}
+
+export function payingOrderFromFindBill(row: BillRow, visit: number): PayingOrder {
+  return {
+    surface: "counter",
+    billId: row.workingOrderId,
+    visit,
+    printed: true,
+    found: { expectedEdit: foundBillEdit(row), invoice: row },
+  };
+}
+
+export function quietPayOf(open: BillPaying): boolean {
+  return open.surface === "table" || open.counterPayPanel === true;
 }
 
 export interface TablePayQuoteRequest {

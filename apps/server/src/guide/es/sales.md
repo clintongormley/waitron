@@ -4,6 +4,13 @@ Al consultar un día anterior, las cifras de **Ventas** pueden cambiar si se reg
 con esa fecha. En **Historial de cierres de caja**, cada cierre terminado conserva el recuento y la
 retirada que guardaste.
 
+## Consulta el dinero pendiente o devuelto {#money-given-back}
+
+En **Ventas**, elige un solo día. **Pendiente de devolver** muestra lo que se había pagado de más
+en las cuentas al cerrar ese día. En la caja, usa la franja de **Buscar cuenta** para localizar
+los importes que aún tienes que devolver. **Efectivo devuelto de pagos con tarjeta** muestra cuánto
+devolviste en efectivo de esos pagos ese día.
+
 ## Consulta y reimprime un cierre de caja {#drawer-close-history}
 
 En el panel, abre **Ventas** y elige las fechas en **Desde** y **Hasta**. En **Historial de cierres

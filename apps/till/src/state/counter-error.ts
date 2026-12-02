@@ -6,11 +6,16 @@ import type { LateChange } from "./sent-line-change.js";
 
 export type ExcessCause = "move" | "line" | "send" | "merge";
 
+export interface BelowAdvanceEditRefusal {
+  belowAdvances: { billId: string; advances: string; excess: string };
+}
+
 /** A banner's string key, a refusal shown through its code's own message, a save refused because
  * someone took the draft over (naming them), or a change that failed after its order left the
  * screen, with a second message when something else failed since. */
 export type CounterError =
   | StringKey
+  | BelowAdvanceEditRefusal
   /** `tableId`: the table a refusal names, for wording that names it; `bill`: the label of the
    * bill it names when that is not the bill on screen. */
   | {

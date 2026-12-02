@@ -238,6 +238,7 @@ export class TillBillPayDialog extends LitElement {
 
   /** The bill's total, received, reserved and outstanding; null while it is being read. */
   @property({ attribute: false }) balance: BillBalance | null = null;
+  @property({ type: Boolean }) advanceRefundOnly = false;
   /** The box offers this till "Check the time": a clock refusal points at it. */
   @property({ attribute: false }) checkTimeOffered = false;
   /** The bill's dishes. */
@@ -1702,6 +1703,7 @@ export class TillBillPayDialog extends LitElement {
     return paymentsList({
       balance: this.balance,
       busy: this.busy,
+      advanceRefundOnly: this.advanceRefundOnly,
       pendingShown: this.handheld && this.taken?.pending !== undefined,
       emit: (type, detail) => this.#emit(type, detail),
     });

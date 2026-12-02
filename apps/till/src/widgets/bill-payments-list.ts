@@ -10,6 +10,7 @@ import { outsideCardSummary } from "./outside-card.js";
 export interface PaymentsListHost {
   readonly balance: BillBalance | null;
   readonly busy: boolean;
+  readonly advanceRefundOnly?: boolean;
   /** The sheet shows a card at the reader itself, so its row does not say where it waits. */
   readonly pendingShown: boolean;
   emit(type: string, detail: unknown): void;
@@ -40,15 +41,17 @@ function advanceTicket(ticket: AdvanceTicket): string {
 export function paymentsList(host: PaymentsListHost): TemplateResult | typeof nothing {
   const balance = host.balance;
   if (balance === null || balance.payments.length === 0) return nothing;
+  const canRefund = (payment: BillPaymentView) =>
+    (!host.advanceRefundOnly || payment.hasTicket === true) &&
+    refundOffered(payment, balance.status, balance.dayClosed);
   const choosingRefund =
-    overpaidOf(balance) !== null &&
-    balance.payments.filter((payment) => refundOffered(payment, balance.status)).length > 1;
+    overpaidOf(balance) !== null && balance.payments.filter(canRefund).length > 1;
   return html`<section class="payments" data-pay-payments aria-labelledby="payments-heading">
     <h3 id="payments-heading">${t("bill_pay.payments")}</h3>
     ${choosingRefund ? html`<p class="muted" data-refund-excess-guidance>${t("bill_pay.choose_refund_payment")}</p>` : nothing}
     <ol>
       ${balance.payments.map((payment, index) =>
-        paymentRow(host, payment, index + 1, balance.status, choosingRefund),
+        paymentRow(host, payment, index + 1, canRefund(payment), choosingRefund),
       )}
     </ol>
   </section>`;
@@ -58,7 +61,7 @@ function paymentRow(
   host: PaymentsListHost,
   payment: BillPaymentView,
   n: number,
-  status: BillBalance["status"],
+  canRefund: boolean,
   choosingRefund: boolean,
 ): TemplateResult {
   const REFUNDS: Record<BillPaymentView["refunds"][number]["state"], StringKey> = {
@@ -69,7 +72,6 @@ function paymentRow(
   const method = t(payment.method === "cash" ? "tender.cash" : "tender.card");
   const left = refundableOf(payment);
   const leftTotal = moneyPlus(left.applied, left.tip);
-  const canRefund = refundOffered(payment, status);
   return html`<li class="payment" data-payment=${payment.id}>
     <div class="payment-text">
       ${outsideCardSummary(payment)}

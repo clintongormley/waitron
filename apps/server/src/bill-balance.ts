@@ -6,9 +6,12 @@ import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
   billAdvances,
+  invoiceSeries,
+  sales,
   workingOrders,
   withTransaction,
 } from "@waitron/db";
+import { formatInvoiceNumber } from "@waitron/core";
 import {
   type RefundRefusalReason,
   findPaymentsByBillPayments,
@@ -96,6 +99,7 @@ export interface BillBalance {
   captureWarning?: import("@waitron/payments").CaptureMismatch;
   workingOrderId: string;
   dayClosed?: true;
+  dayClosedInvoiceNumber?: string;
   status: "open" | "placed" | "settled" | "abandoned";
   total: Decimal;
   /** The net applied of the received payments; on a settled bill, less the completed refunds of
@@ -246,6 +250,14 @@ export async function readBillBalance(
   const held = moneyOf(rows, refunds, advances.payments);
   const manualCards = await manualCardsOf(tx, rows);
   const { meal, issued } = await readBillFigures(tx, workingOrderId, advances, total);
+  const dayClosed = order.status === "placed" && issued?.dayClosed === true;
+  const [dayClosedInvoice] = dayClosed
+    ? await tx
+        .select({ code: invoiceSeries.code, number: sales.invoiceNumber })
+        .from(sales)
+        .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+        .where(eq(sales.id, issued.saleId))
+    : [];
   const funds = fundsOf(workingOrderId, meal, held);
   const outstanding = subtractDecimal(subtractDecimal(funds.total, funds.received), funds.reserved);
   const takenOff = await advancesTakenOff(
@@ -272,7 +284,15 @@ export async function readBillBalance(
     ...(beingPaidOn === undefined ? {} : { beingPaidOn }),
     workingOrderId,
     status: order.status,
-    ...(order.status === "placed" && issued?.dayClosed && { dayClosed: true }),
+    ...(dayClosed && { dayClosed: true }),
+    ...(dayClosedInvoice === undefined
+      ? {}
+      : {
+          dayClosedInvoiceNumber: formatInvoiceNumber(
+            dayClosedInvoice.code,
+            dayClosedInvoice.number,
+          ),
+        }),
     total: money(funds.total),
     received: money(
       order.status === "settled"

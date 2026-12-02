@@ -4512,6 +4512,35 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
     return el;
   }
 
+  it("Find a bill refunds only what is still over on the day-closed bill", async () => {
+    const el = await findAndOpen("v1", {
+      getFindBill: vi.fn().mockResolvedValue({
+        ...printedRow("v1"),
+        paid: "35.00",
+        stillOwed: "0.00",
+        overpaid: "5.00",
+      }),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          status: "placed",
+          dayClosed: true,
+          total: "30.00",
+          received: "33.00",
+          overpaid: "3.00",
+          outstanding: "0.00",
+          payments: [
+            paymentOf({ id: "advance", applied: "10.00", hasTicket: true, saleId: "advance-sale" }),
+            paymentOf({ id: "plain", applied: "23.00", tendered: "23.00" }),
+          ],
+        }),
+      ),
+    });
+    const refund = el.shadowRoot!.querySelector<TillBillRefundDialog>("till-bill-refund-dialog");
+    expect(refund?.suggested).toBe("3.00");
+    expect(refund?.payment?.id).toBe("plain");
+    expect(refund?.pinFreeUpTo).toBeNull();
+  });
+
   it.each([
     ["finished", "v-departed"],
     ["still seated", "v1"],

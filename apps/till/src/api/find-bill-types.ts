@@ -58,6 +58,8 @@ export interface BillRow {
   total: string;
   paid: string;
   stillOwed: string;
+  /** Extra held on a bill issued by day close and still awaiting a refund. */
+  overpaid?: string;
   state: BillState;
   earlierDay: boolean;
   invoiceNumber: string | null;

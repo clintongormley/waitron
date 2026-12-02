@@ -6,12 +6,13 @@ import type {
   UnservedDish,
 } from "../api/finish-table-types.js";
 import type { BillRevisions } from "../api/floor-api.js";
-import type { CancellationRead } from "../api/line-cancel-types.js";
+import type { CancellationRead, RefundLink } from "../api/line-cancel-types.js";
 import type { BillEditExpected } from "../api/order-types.js";
-import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
+import type { AdjustmentAsk, AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "../widgets/adjustment-dialog.js";
 import type { CancelItemChoice } from "../widgets/cancel-item-dialog.js";
+import type { GiveBackFill } from "../widgets/give-back-dialog.js";
 import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { DepartingBill } from "../widgets/unpaid-departure-dialog.js";
 import type { DialogRefusal } from "./bill-payment.js";
@@ -21,6 +22,19 @@ import type { DraftSync } from "./draft-sync.js";
 export interface Sent {
   session: number;
   opens: number;
+}
+
+export function finishRefundFill(
+  lines: FinishingTable["receipts"],
+  cancellations: FinishTableResolution["cancellations"],
+  links: RefundLink[],
+): GiveBackFill {
+  return {
+    cancellationIds: lines.flatMap((row) =>
+      links.filter((link) => link.lineId === row.lineId).map((link) => link.adjustmentId),
+    ),
+    reasonId: cancellations.find((row) => row.lineId === lines[0]!.lineId)?.reasonId ?? "",
+  };
 }
 
 export interface PartyComposition {
@@ -105,6 +119,24 @@ export interface Adjusting {
   refusal: string | null;
   busy: boolean;
   replacesDiscountId?: string;
+}
+
+export function adjustmentAsk(
+  open: Adjusting,
+  choice: AdjustmentChoice,
+  counterEdit: () => BillEditExpected | null,
+): AdjustmentAsk {
+  return {
+    expectedEdit:
+      open.surface === "counter"
+        ? counterEdit()
+        : open.bill === undefined
+          ? null
+          : open.bill.expectedEdits[0]!,
+    expectedRevision: open.revision,
+    lineId: open.target.lineId,
+    ...choice,
+  };
 }
 
 /** A selected bill and its opening observations, retained through PIN approval. */

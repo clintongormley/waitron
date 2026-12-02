@@ -13,6 +13,8 @@ import { clockAtIso, closeBillOnNextDay, filedFor } from "./testing/later-sale-d
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
+import { readFindBills } from "./find-bill-bills.js";
+import { readPartyBills } from "./parties.js";
 import { numberBill } from "./testing/bill-identities.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
@@ -497,6 +499,30 @@ describe("A1515 a bill left owing less than it was paid", () => {
     await saveDish(partyId, billId, venue.offerFor("Tarta"));
     const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
     if (outcome.kind !== "issued") throw new Error(`Expected to issue, got ${outcome.kind}`);
+    const { ticket } = await filedFor(venue, billId);
+    await expect(
+      send(venue.app, venue.cookie, "GET", `/api/working-orders/${billId}/payments`),
+    ).resolves.toMatchObject({
+      status: 200,
+      json: { dayClosed: true, dayClosedInvoiceNumber: ticket.invoiceNumber },
+    });
+    await expect(inTx(venue, (tx) => readPartyBills(tx, partyId))).resolves.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ workingOrderId: billId, dayClosed: true }),
+      ]),
+    );
+    const listed = await inTx(venue, (tx) =>
+      readFindBills(tx, {
+        q: ticket.invoiceNumber,
+        page: 0,
+        sort: { key: "openedAt", direction: "descending" },
+        owed: true,
+        counter: true,
+      }),
+    );
+    expect(listed.rows).toMatchObject([
+      { workingOrderId: billId, stillOwed: "0.00", overpaid: "5.00" },
+    ]);
     const at = new Date(closedAt.getTime() + 60_000).toISOString();
     const manager = { asManager: true, at } as const;
     await expect(giveBack(billId, paymentId, "5.00")).resolves.toEqual({

@@ -97,6 +97,29 @@ export function errorText(
   if ("splitGone" in error) return fill(t("table.split_bill_gone"), { bill: error.splitGone });
   if ("refundGone" in error)
     return fill(t("bill.refund_excess_bill_gone"), { bill: error.refundGone });
+  if ("belowAdvances" in error) {
+    const { advances, excess } = error.belowAdvances;
+    return html`<span class="error-part"
+        >${fill(t("bill.edit_below_advances"), {
+          advances: formatMoney(advances, currentLocale()),
+          excess: formatMoney(excess, currentLocale()),
+        })}</span
+      ><span class="error-action">
+        <wt-button
+          variant="secondary"
+          data-refund-advance
+          @click=${(event: Event) =>
+            event.currentTarget!.dispatchEvent(
+              new CustomEvent("refund-advance", {
+                detail: error.belowAdvances,
+                bubbles: true,
+                composed: true,
+              }),
+            )}
+          >${t("bill_pay.refund")}</wt-button
+        >
+      </span>`;
+  }
   if ("excess" in error) {
     const amount = formatMoney(error.excess, currentLocale());
     const words = t(EXCESS_WORDS[error.cause ?? "move"]).replaceAll("{amount}", () => amount);

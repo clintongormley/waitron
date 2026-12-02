@@ -276,8 +276,9 @@ in a different province, enter its address and check **Province** during setup.
 **Find a bill** lists finished sales, newest first. Use the search field at the top to look up a
 number, table, name, a card's last digits or an amount, such as 80.52. It opens on today's sales: for an older one, choose the days
 from the button under the search, such as **Any date** or **From / To**. The buttons beside it show one
-person's sales or one kind, such as refunds. Above the sales, a strip counts the bills guests left
-without paying and the counter orders not yet finished: tap it and choose one to open it. Refunds not
+person's sales or one kind, such as refunds. Above the sales, a strip lists bills guests left
+without paying, bills with money to return after day close, and unfinished counter orders.
+Tap the strip and choose a bill to open it. Refunds not
 yet finished sit in a strip of their own above it: tap it and choose one to carry on.
 
 ## Choose a document and printer {#invoice-printer}
@@ -404,8 +405,13 @@ to do so.
 If an open bill shows more money than it comes to, choose **Refund** with the extra amount on that
 bill. If several payments can be refunded, choose one in the bill's payments.
 
-If an edit would leave the bill below the total of payments with their own tickets, [refund the
-shortfall on those tickets](table-service.md#give-money-back) before trying the edit again.
+After day close, choose **Refund** on the bill or open the bills strip in **Find a bill** and
+choose the bill marked with an amount **over**. Give the extra back before finishing the table.
+To give cash back for a card payment, choose **In cash instead** and enter a PIN with **Refund
+payments** permission.
+
+If an edit would leave the bill below the total of payments with their own tickets, choose
+**Refund** in the message to return the shortfall on those tickets before trying the edit again.
 
 If the card provider cannot refund the payment yet, this attempt returned no money.
 You can close the window and start a new refund later.

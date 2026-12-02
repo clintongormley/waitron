@@ -296,8 +296,9 @@ la configuración.
 de búsqueda de arriba para buscar por número, mesa, nombre, últimas cifras de una tarjeta o un importe, como 80,52. Se abre con las ventas
 de hoy: para una anterior, elige los días en el botón debajo de la búsqueda, como **Cualquier fecha** o
 **Desde / Hasta**. Los botones de al lado muestran las ventas de una persona o de un tipo, como
-las devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
-pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo. Las devoluciones
+las devoluciones. Encima de las ventas, una franja muestra las cuentas de clientes que se fueron sin
+pagar, las que tienen dinero pendiente de devolver tras el cierre del día y los pedidos de mostrador
+aún sin terminar. Toca la franja y elige una cuenta para abrirla. Las devoluciones
 aún sin terminar están en una franja propia encima de ella: tócala y elige una para continuar.
 
 ## Elegir un documento y una impresora {#invoice-printer}
@@ -430,8 +431,13 @@ resultado te lo indique.
 Si una cuenta abierta muestra que se ha pagado de más, elige **Devolver** con el importe que sobra
 en esa cuenta. Si se pueden devolver varios pagos, elige uno en los pagos de la cuenta.
 
-Si un cambio dejara la cuenta por debajo del total de los pagos con ticket propio, [devuelve la
-diferencia en esos tickets](table-service.md#give-money-back) antes de volver a intentarlo.
+Tras el cierre del día, elige **Devolver** en la cuenta o abre la franja de cuentas en **Buscar
+cuenta** y elige la que muestra un importe **de más**. Devuelve lo que sobra antes de cerrar la
+mesa. Para devolver en efectivo un pago con tarjeta, elige **En efectivo** e introduce un PIN con
+permiso para **Devolver pagos**.
+
+Si un cambio dejara la cuenta por debajo del total de los pagos con ticket propio, elige
+**Devolver** en el aviso para devolver la diferencia en esos tickets antes de volver a intentarlo.
 
 Si el proveedor de pagos aún no puede hacer la devolución, este intento no ha devuelto dinero.
 Puedes cerrar la ventana e iniciar una nueva devolución más tarde.

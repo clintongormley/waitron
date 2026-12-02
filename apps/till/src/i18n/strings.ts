@@ -2429,6 +2429,11 @@ export const en = {
   "table.still_to_pay": "Still to pay at this table",
   "table.being_paid_on": "Being paid on {bill}",
   "table.overpaid": "Paid {amount} more than this bill comes to",
+  "table.overpaid_next": "It counts towards anything they order next.",
+  "table.overpaid_day_closed":
+    "The day closed and its receipt was issued. Give the money back to finish the table.",
+  "table.overpaid_day_closed_invoice":
+    "The day closed and its receipt {invoice} was issued. Give the money back to finish the table.",
   "table.give_back": "Refund {amount}",
   "table.keep_as_tip": "Keep {amount} as tip",
   "table.finish_overpaid":
@@ -2457,7 +2462,9 @@ export const en = {
   "bill.pay_with_bill_payments":
     "Part of this bill is already paid: take the rest as a bill payment",
   "bill.received_exceeds_total_excess":
-    "Moving these items would leave this bill owing {amount} less than has already been paid on it. Refund {amount} first, or move fewer items.",
+    "This bill has been paid {amount}. Leave at least one dish on it, or refund the money first.",
+  "bill.edit_below_advances":
+    "{advances} of this bill was paid with its own receipt, so the bill cannot come to less than that. First refund {excess} on that receipt.",
   "bill.received_exceeds_total_line_excess":
     "This change would leave this bill owing {amount} less than has already been paid on it. Change less, or refund {amount} first.",
   "bill.received_exceeds_total_send_excess":
@@ -5522,6 +5529,11 @@ export const es: Record<StringKey, string> = {
   "table.still_to_pay": "Pendiente de pago en la mesa",
   "table.being_paid_on": "Se está cobrando en la {bill}",
   "table.overpaid": "Se ha pagado {amount} más de lo que suma esta cuenta",
+  "table.overpaid_next": "Cuenta para lo que pidan después.",
+  "table.overpaid_day_closed":
+    "El día se cerró y se emitió su ticket. Devuelve el dinero para cerrar la mesa.",
+  "table.overpaid_day_closed_invoice":
+    "El día se cerró y se emitió su ticket {invoice}. Devuelve el dinero para cerrar la mesa.",
   "table.give_back": "Devolver {amount}",
   "table.keep_as_tip": "Dejar {amount} de propina",
   "table.finish_overpaid":
@@ -5550,7 +5562,9 @@ export const es: Record<StringKey, string> = {
   "bill.pay_with_bill_payments":
     "Parte de esta cuenta ya está pagada: cobra el resto como pago de cuenta",
   "bill.received_exceeds_total_excess":
-    "Al mover estos artículos, la cuenta quedaría {amount} por debajo de lo que ya se ha pagado en ella. Devuelve antes {amount} o mueve menos artículos.",
+    "Esta cuenta tiene {amount} pagados. Deja al menos un plato o devuelve antes el dinero.",
+  "bill.edit_below_advances":
+    "{advances} de esta cuenta se pagaron con su propio ticket, así que la cuenta no puede quedar por menos. Primero devuelve {excess} en ese ticket.",
   "bill.received_exceeds_total_line_excess":
     "Con este cambio, la cuenta quedaría {amount} por debajo de lo que ya se ha pagado en ella. Cambia menos o devuelve antes {amount}.",
   "bill.received_exceeds_total_send_excess":

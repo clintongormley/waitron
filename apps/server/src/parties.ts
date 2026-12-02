@@ -141,6 +141,8 @@ export interface PartyBill {
   outstanding: string;
   /** What an open or placed bill has received over its total; absent when nothing is over. */
   overpaid?: string;
+  /** The still-open sale was issued by day close. */
+  dayClosed?: true;
   /** A payment is pending or received on the bill, one given back in full included. */
   hasPayments: boolean;
   /** The bill holds money: a pending payment, or received money not all given back. A close as a
@@ -665,6 +667,7 @@ export async function readPartyBills(
   );
   return bills.map((bill) => {
     const sale = filed.get(bill.workingOrderId);
+    const issuedSale = issued.get(bill.workingOrderId);
     const choice = choiceByBill.get(bill.workingOrderId)!;
     const receiptLanguage = sale?.locale ?? choice.receiptLocale;
     return {
@@ -686,6 +689,7 @@ export async function readPartyBills(
       total: bill.total,
       outstanding: bill.outstanding,
       ...(bill.overpaid === undefined ? {} : { overpaid: bill.overpaid }),
+      ...(bill.status === "placed" && issuedSale?.dayClosed === true && { dayClosed: true }),
       hasPayments: bill.hasPayments,
       ...(bill.holdsMoney === undefined ? {} : { holdsMoney: bill.holdsMoney }),
       receiptAvailable: sale !== undefined,
@@ -695,7 +699,7 @@ export async function readPartyBills(
         : {
             invoiceNumber: formatInvoiceNumber(sale.code, sale.number),
             correctives: correctives.get(sale.id) ?? [],
-            amountDue: issued.get(bill.workingOrderId)!.amountDue,
+            amountDue: issuedSale!.amountDue,
           }),
       ...(bill.deferred === undefined ? {} : { deferred: bill.deferred }),
       ...(choice.reopenedFrom === null ? {} : { reopenedFrom: choice.reopenedFrom }),

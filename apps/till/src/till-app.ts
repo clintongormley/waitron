@@ -45,6 +45,7 @@ import { afterLeaving, type LeftBill } from "./state/foot-amounts.js";
 import { refusedSplitSide, selectedBills } from "./state/split-selection.js";
 import type { CounterError } from "./state/counter-error.js";
 import {
+  belowAdvanceEditRefusal,
   billWriteError,
   counterError,
   discardError,
@@ -362,8 +363,9 @@ import "./widgets/adjustment-dialog.js";
 import type { CancelItemChoice } from "./widgets/cancel-item-dialog.js";
 import "./widgets/finish-table-dialog.js";
 import type { FinishTableChoice } from "./widgets/finish-table-dialog.js";
-import type { FinishTableResolution, UnservedDish } from "./api/finish-table-types.js";
-import type { CancellationRead, CancelItemRequest, RefundLink } from "./api/line-cancel-types.js";
+import type { UnservedDish } from "./api/finish-table-types.js";
+import type { CancellationRead, CancelItemRequest } from "./api/line-cancel-types.js";
+import { adjustmentAsk, finishRefundFill } from "./state/bill-windows.js";
 import { finishFreeItems } from "./finish-free-items.js";
 import {
   refusalField,
@@ -460,8 +462,10 @@ import {
   payLines,
   paymentAsk,
   paymentNotRecorded,
+  printOwedReceipt,
   refundOffered,
   refundSubmissionFor,
+  sendWholePayment,
   refusalOf,
   submissionFor,
   unansweredAfter,
@@ -482,6 +486,8 @@ import {
   withItems,
 } from "./state/pay-for-items.js";
 import {
+  payingOrderFromFindBill,
+  quietPayOf,
   readCashQuote,
   readTablePayQuote,
   unreadQuote,
@@ -790,11 +796,6 @@ export { SUBMIT_RETRY_PAUSE_MS } from "./state/draft-sync.js";
 const NO_PARTY_DRAFTS: readonly PartyDraft[] = Object.freeze([]);
 // One object each, so a boot's reset of state still at rest schedules no update.
 const NO_REFRESH_RETRIES: Partial<Record<RefreshList, RefreshRetry>> = Object.freeze({});
-
-/** Pay drawn as its full-screen view, with the device sheet: a table's, or the Counter's Pay panel. */
-function quietPayOf(open: BillPaying): boolean {
-  return open.surface === "table" || open.counterPayPanel === true;
-}
 
 const REFRESH_RETRY_SECONDS = [5, 10, 30] as const;
 
@@ -7895,6 +7896,10 @@ export class TillApp extends LitElement {
         this.findingBill = true;
         return;
       }
+      if (row.overpaid !== undefined) {
+        await this.#openRefund(row.overpaid, payingOrderFromFindBill(row, session), []);
+        return;
+      }
       // Its table may be finished, so a printed table bill holding a payment is paid from here.
       if (
         row.partyId !== null &&
@@ -7902,13 +7907,12 @@ export class TillApp extends LitElement {
         row.invoiceNumber !== null &&
         row.state === "part-paid"
       ) {
-        await this.#openBillPaying("contribution", [], row.stillOwed, {
-          surface: "counter",
-          billId: row.workingOrderId,
-          visit: session,
-          printed: true,
-          found: { expectedEdit: foundBillEdit(row), invoice: row },
-        });
+        await this.#openBillPaying(
+          "contribution",
+          [],
+          row.stillOwed,
+          payingOrderFromFindBill(row, session),
+        );
         return;
       }
       if (row.partyId !== null) {
@@ -8380,35 +8384,6 @@ export class TillApp extends LitElement {
     return this.partyBills.find((bill) => bill.workingOrderId === billId)?.diningChoice ?? "unread";
   }
 
-  #sendWholePayment(api: TillApi, billId: string, payment: WholePayment): Promise<TillSaleResult> {
-    if (payment.closeZeroOnReader)
-      return api.closeZeroBillOnReader(billId, {
-        expectedEdit: payment.expectedEdit,
-        dining: payment.dining ?? this.#tableBillDining(billId),
-        shownInvoice: payment.shownInvoice,
-      });
-    if (!payment.presented)
-      return api.recordSale(
-        [],
-        payment.tender,
-        billId,
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        payment.expectedEdit,
-        payment.dining ?? this.#tableBillDining(billId),
-        payment.shownInvoice,
-      );
-    return api.collectOrder(
-      billId,
-      payment.tender,
-      undefined,
-      payment.expectedEdit,
-      payment.shownInvoice,
-    );
-  }
-
   async #onFindBillPay(event: Event): Promise<void> {
     if (this.submitting) return;
     const { workingOrderId, invoiced, tender } = (event as CustomEvent<FindBillPayDetail>).detail;
@@ -8486,7 +8461,9 @@ export class TillApp extends LitElement {
         });
       }
       this.#unansweredWholePayments.set(key, payment);
-      const result = await this.#sendWholePayment(api, workingOrderId, payment);
+      const result = await sendWholePayment(api, workingOrderId, payment, () =>
+        this.#tableBillDining(workingOrderId),
+      );
       if (this.#unansweredWholePayments.get(key) === payment)
         this.#unansweredWholePayments.delete(key);
       if (!current()) return;
@@ -10923,6 +10900,7 @@ export class TillApp extends LitElement {
         .sumUpConnected=${this.sumUpConnected}
         .checkTimeOffered=${this.checkTimeOffered}
         .balance=${open.balance}
+        .advanceRefundOnly=${open.advanceRefundOnly === true}
         .lines=${open.lines}
         .way=${open.way}
         .amount=${open.amount}
@@ -15815,6 +15793,12 @@ export class TillApp extends LitElement {
     approverId?: string,
   ): Promise<void> {
     if (!this.#itemCancellationShown(open)) return;
+    const advances = belowAdvanceEditRefusal(error);
+    if (advances !== undefined) {
+      this.#closeCancelItem();
+      this.errorKey = advances;
+      return;
+    }
     const code = (error as { code?: string } | undefined)?.code ?? "server.internal";
     const reason = (error as { reason?: unknown } | undefined)?.reason;
     const said =
@@ -16103,17 +16087,7 @@ export class TillApp extends LitElement {
   }
 
   #adjustAsk(open: Adjusting, choice: AdjustmentChoice): AdjustmentAsk {
-    return {
-      expectedEdit:
-        open.surface === "counter"
-          ? this.#counterExpectedEdit(open.orderId)
-          : open.bill === undefined
-            ? null
-            : open.bill.expectedEdits[0]!,
-      expectedRevision: open.revision,
-      lineId: open.target.lineId,
-      ...choice,
-    };
+    return adjustmentAsk(open, choice, () => this.#counterExpectedEdit(open.orderId));
   }
 
   #adjustingNow(id: number): Adjusting | null {
@@ -16280,6 +16254,12 @@ export class TillApp extends LitElement {
       return;
     }
     this.#closeApprovers();
+    const advances = belowAdvanceEditRefusal(error);
+    if (advances !== undefined) {
+      this.#closeAdjust();
+      this.errorKey = advances;
+      return;
+    }
     if (code === "working_order.out_of_date") {
       await this.#onAdjustOutOfDate(open);
       return;
@@ -19207,7 +19187,7 @@ export class TillApp extends LitElement {
         .filter((row, index) => ticked.findIndex((other) => other.saleId === row.saleId) === index)
         .map((row) => ({
           ...row,
-          fill: this.#finishRefundFill(
+          fill: finishRefundFill(
             ticked.filter((other) => other.saleId === row.saleId),
             handedOff,
             answer.refundLinks ?? [],
@@ -19315,19 +19295,6 @@ export class TillApp extends LitElement {
     } finally {
       limit.done();
     }
-  }
-
-  #finishRefundFill(
-    lines: FinishingTable["receipts"],
-    cancellations: FinishTableResolution["cancellations"],
-    links: RefundLink[],
-  ): GiveBackFill {
-    return {
-      cancellationIds: lines.flatMap((row) =>
-        links.filter((link) => link.lineId === row.lineId).map((link) => link.adjustmentId),
-      ),
-      reasonId: cancellations.find((row) => row.lineId === lines[0]!.lineId)?.reasonId ?? "",
-    };
   }
 
   #closeFinishRefunds(): void {
@@ -20895,19 +20862,8 @@ export class TillApp extends LitElement {
     return this.#printOwedReceipt(owed);
   }
 
-  /** The receipt of a bill whose invoice was issued with no receipt window to close. */
   #printOwedReceipt(billId: string): Promise<void> | undefined {
-    if (!this.#mayPrintReceipt) return;
-    return this.api.printReceipt(billId, { ifOwed: true }).catch((error: unknown) => {
-      const code = (error as { code?: unknown } | null | undefined)?.code;
-      diag.record(
-        "warn",
-        "receipt.owed_request_failed",
-        typeof code === "string"
-          ? { code }
-          : { errorType: error instanceof Error ? error.name : "Unknown" },
-      );
-    });
+    if (this.#mayPrintReceipt) return printOwedReceipt(this.api, billId);
   }
 
   #endOperatorSession(): void {
@@ -21076,7 +21032,7 @@ export class TillApp extends LitElement {
         });
       }
       this.#unansweredWholePayments.set(key, payment);
-      const result = await this.#sendWholePayment(api, id, payment);
+      const result = await sendWholePayment(api, id, payment, () => this.#tableBillDining(id));
       if (this.#unansweredWholePayments.get(key) === payment)
         this.#unansweredWholePayments.delete(key);
       if (
@@ -21402,10 +21358,24 @@ export class TillApp extends LitElement {
     await this.#openBillPaying(way, lines, amount);
   }
 
-  async #onRefundExcess(event: Event): Promise<void> {
+  async #onRefundExcess(event: Event, advance = false): Promise<void> {
     const { excess, billId, bill, split } = (
       event as CustomEvent<{ excess: string; billId?: string; bill?: string; split?: true }>
     ).detail;
+    if (advance && billId === this.#store.id && this.#activeTab() === "counter") {
+      await this.#openRefund(
+        excess,
+        {
+          surface: "counter",
+          billId,
+          visit: this.#operatorSession,
+        },
+        this.#counterPayLines(),
+        true,
+      );
+      return;
+    }
+    const open = () => this.#openRefund(excess, undefined, undefined, advance);
     if (billId !== undefined && billId !== this.activeTabId) {
       if (!this.partyBills.some((listed) => listed.workingOrderId === billId)) {
         const label = bill ?? billNumberLabel({ billNumber: null });
@@ -21417,11 +21387,11 @@ export class TillApp extends LitElement {
         if (!(await this.#flushBeforeSwitch())) return;
         this.#showBill(billId, left);
         await this.#loadTabLines();
-        if (this.activeTabId === billId) await this.#openRefund(excess);
+        if (this.activeTabId === billId) await open();
       });
       return;
     }
-    await this.#openRefund(excess);
+    await open();
   }
 
   /** The server records no submission, so each tap sends a new id and a lost answer is never sent
@@ -21494,14 +21464,29 @@ export class TillApp extends LitElement {
     excess: string,
     order?: PayingOrder,
     lines = this.#payLinesOnScreen(),
+    advance = false,
   ): Promise<void> {
     const open = await this.#openBillPaying("contribution", lines, undefined, order, true);
     const now = open === null ? null : this.#billPayingNow(open.id);
     // Only on payments just read: a failed read says so above the dialog's action instead.
     if (now?.balance == null || now.refusal !== null || this.billRefunding !== null) return;
     const balance = now.balance;
-    const offered = balance.payments.filter((payment) => refundOffered(payment, balance.status));
-    if (offered.length === 1) this.#refundPayment(now, offered[0]!, excess);
+    if (order?.found !== undefined) {
+      const left = balance.dayClosed === true ? overpaidOf(balance) : null;
+      if (left === null) {
+        this.#closeBillPaying();
+        this.errorKey = { code: "bill.not_overpaid" };
+        return;
+      }
+      excess = left;
+    }
+    const offered = balance.payments.filter(
+      (payment) =>
+        (!advance || payment.hasTicket === true) &&
+        refundOffered(payment, balance.status, balance.dayClosed),
+    );
+    if (offered.length === 1) this.#refundPayment(now, offered[0]!, advance ? null : excess);
+    else if (advance) this.billPaying = { ...now, advanceRefundOnly: true };
     else this.billPaying = { ...now, refundExcess: true };
   }
 
@@ -24507,6 +24492,7 @@ export class TillApp extends LitElement {
         @bill-pay=${(event: Event) => void this.#onBillPay(event)}
         @choose-bill-invoice=${(event: Event) => this.#onChooseBillInvoice(event)}
         @refund-excess=${(event: Event) => void this.#onRefundExcess(event)}
+        @refund-advance=${(event: Event) => void this.#onRefundExcess(event, true)}
         @keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onKeepAsTip(event.detail.overpaid)}
         @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#onDiningChange(event)}

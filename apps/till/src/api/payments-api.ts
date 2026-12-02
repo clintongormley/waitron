@@ -397,6 +397,7 @@ export interface BillBalance {
   captureWarning?: CaptureWarning;
   workingOrderId: string;
   dayClosed?: true;
+  dayClosedInvoiceNumber?: string;
   status: "open" | "placed" | "settled" | "abandoned";
   total: string;
   /** The net applied of the received payments; on a settled bill, less the completed refunds of

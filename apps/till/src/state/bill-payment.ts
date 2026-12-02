@@ -11,8 +11,9 @@ import {
   toScale,
   type BillSetMenuState,
   type Decimal,
+  type Dining,
 } from "@waitron/shared";
-import { isNetworkFailure } from "../api/client.js";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type {
   OutsideCardDetails,
   AllocationPreview,
@@ -22,6 +23,7 @@ import type {
   BillPaymentView,
   BillRefundRequest,
   ShownInvoice,
+  TillSaleResult,
 } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
@@ -33,6 +35,55 @@ import type { PayLine, PayRefusal } from "../widgets/bill-pay-dialog.js";
 import type { ItemsPart } from "./pay-for-items.js";
 import { tabLinePortionKey } from "./portion-groups.js";
 import { discountsOf } from "./discount-check-words.js";
+import type { WholePayment } from "./till-app-types.js";
+import { diag } from "../diagnostics.js";
+
+export function sendWholePayment(
+  api: TillApi,
+  billId: string,
+  payment: WholePayment,
+  dining: () => Dining,
+): Promise<TillSaleResult> {
+  if (payment.closeZeroOnReader)
+    return api.closeZeroBillOnReader(billId, {
+      expectedEdit: payment.expectedEdit,
+      dining: payment.dining ?? dining(),
+      shownInvoice: payment.shownInvoice,
+    });
+  if (!payment.presented)
+    return api.recordSale(
+      [],
+      payment.tender,
+      billId,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      payment.expectedEdit,
+      payment.dining ?? dining(),
+      payment.shownInvoice,
+    );
+  return api.collectOrder(
+    billId,
+    payment.tender,
+    undefined,
+    payment.expectedEdit,
+    payment.shownInvoice,
+  );
+}
+
+export function printOwedReceipt(api: TillApi, billId: string): Promise<void> {
+  return api.printReceipt(billId, { ifOwed: true }).catch((error: unknown) => {
+    const code = (error as { code?: unknown } | null | undefined)?.code;
+    diag.record(
+      "warn",
+      "receipt.owed_request_failed",
+      typeof code === "string"
+        ? { code }
+        : { errorType: error instanceof Error ? error.name : "Unknown" },
+    );
+  });
+}
 
 /** What the operator chose to pay. A pick with no `units` is the whole line. An equal share names
  * only how many people are still to pay: the server works out the share and the preview shows it. */
@@ -393,8 +444,13 @@ export function refundableOf(payment: BillPaymentView): { applied: string; tip: 
 /** A refund is offered of a received payment of an open, sent or presented bill with something
  * left to give back, while none of its refunds is still waiting for the card provider. The balance
  * does not say whether a sent bill's invoice is issued; the server refuses that refund. */
-export function refundOffered(payment: BillPaymentView, status: BillBalance["status"]): boolean {
+export function refundOffered(
+  payment: BillPaymentView,
+  status: BillBalance["status"],
+  dayClosed?: true,
+): boolean {
   if ((status !== "open" && status !== "placed") || payment.state !== "received") return false;
+  if (dayClosed && payment.hasTicket) return false;
   if (payment.refunds.some((refund) => refund.state === "pending")) return false;
   const left = refundableOf(payment);
   return compareDecimal(moneyPlus(left.applied, left.tip), decimal("0")) > 0;

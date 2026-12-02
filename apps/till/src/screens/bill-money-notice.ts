@@ -16,7 +16,8 @@ export function beingPaidNotice(balance: BillBalance | null): TemplateResult | t
 }
 
 export interface OverpaidNotice {
-  balance: Pick<BillBalance, "overpaid" | "total"> | null;
+  balance: Pick<BillBalance, "overpaid" | "total" | "dayClosed" | "dayClosedInvoiceNumber"> | null;
+  finish?: PartyBill;
   tipsEnabled: boolean;
   /** A Keep as tip is unanswered: both choices wait for it. */
   busy: boolean;
@@ -30,8 +31,29 @@ export function overpaidNotice(notice: OverpaidNotice): TemplateResult | typeof 
   const excess = overpaidOf(notice.balance);
   if (excess === null) return nothing;
   const amount = formatMoney(decimal(excess), currentLocale());
-  return html`<div class="bill-money-notice" role="status" data-overpaid>
-    <p>${fill(t("table.overpaid"), { amount })}</p>
+  const { finish } = notice;
+  const dayClosed = notice.balance?.dayClosed === true || finish?.dayClosed === true;
+  const keepsTips =
+    !dayClosed && notice.tipsEnabled && !isZeroDecimal(decimal(notice.balance!.total));
+  const invoice = notice.balance?.dayClosedInvoiceNumber;
+  const detail = !dayClosed
+    ? t("table.overpaid_next")
+    : invoice === undefined
+      ? t("table.overpaid_day_closed")
+      : fill(t("table.overpaid_day_closed_invoice"), { invoice });
+  return html`<div
+    class=${finish === undefined ? "bill-money-notice" : "bill-money-notice finish-refusal"}
+    data-overpaid
+    ?data-finish-refusal=${finish !== undefined}
+  >
+    <div role=${finish === undefined ? "status" : "alert"}>
+      ${
+        finish === undefined
+          ? html`<p>${fill(t("table.overpaid"), { amount })}</p>
+              <p class="bill-money-detail">${detail}</p>`
+          : finishOverpaidText(billNumberLabel(finish), amount, keepsTips)
+      }
+    </div>
     <div class="bill-money-actions">
       <wt-button
         variant="secondary"
@@ -42,7 +64,7 @@ export function overpaidNotice(notice: OverpaidNotice): TemplateResult | typeof 
         >${fill(t("table.give_back"), { amount })}</wt-button
       >
       ${
-        notice.tipsEnabled && !isZeroDecimal(decimal(notice.balance!.total))
+        keepsTips
           ? html`<wt-button
               variant="secondary"
               size="sm"
@@ -55,6 +77,13 @@ export function overpaidNotice(notice: OverpaidNotice): TemplateResult | typeof 
       }
     </div>
   </div>`;
+}
+
+function finishOverpaidText(bill: string, amount: string, keepsTips: boolean): string {
+  return fill(t(keepsTips ? "table.finish_overpaid" : "table.finish_overpaid_give_back"), {
+    bill,
+    amount,
+  });
 }
 
 /** Where a Counter order went, with what its set menus there left it paid over, if anything. */
@@ -71,27 +100,33 @@ export function movedToTableNotice(
 }
 
 /** Finish table's refusal when what stops it is a bill paid more than it comes to: that bill's
- * excess is given back, or kept as a tip, on the bill itself. `go` is absent for the bill on screen,
- * whose own notice offers both. */
+ * excess is given back, or kept as a tip, on the bill itself. */
 export function finishOverpaidRefusal(
   bill: PartyBill,
   keepsTips: boolean,
-  go?: () => void,
+  act?: () => void,
 ): TemplateResult {
   const name = billNumberLabel(bill);
-  const words =
-    keepsTips && !isZeroDecimal(decimal(bill.total))
-      ? t("table.finish_overpaid")
-      : t("table.finish_overpaid_give_back");
   const amount = formatMoney(decimal(overpaidOf(bill) ?? "0"), currentLocale());
-  return html`<div class="finish-refusal" role="alert" data-finish-refusal>
-    <span>${fill(words, { bill: name, amount })}</span>
+  const dayClosed = bill.dayClosed === true;
+  const label = dayClosed
+    ? fill(t("table.give_back"), { amount })
+    : fill(t("table.go_to_bill"), { bill: name });
+  return html`<div class="finish-refusal" data-finish-refusal>
+    <span role="alert"
+      >${finishOverpaidText(name, amount, !dayClosed && keepsTips && !isZeroDecimal(decimal(bill.total)))}</span
+    >
     ${
-      go === undefined
+      act === undefined
         ? nothing
         : html`<div class="finish-refusal-actions">
-            <wt-button size="sm" variant="primary" data-show-overpaid-bill @click=${go}
-              >${fill(t("table.go_to_bill"), { bill: name })}</wt-button
+            <wt-button
+              size="sm"
+              variant="primary"
+              ?data-give-back=${dayClosed}
+              ?data-show-overpaid-bill=${!dayClosed}
+              @click=${act}
+              >${label}</wt-button
             >
           </div>`
     }
@@ -111,6 +146,11 @@ export const billMoneyNoticeStyles = css`
 
   .bill-money-notice p {
     margin: 0;
+  }
+
+  .bill-money-detail {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
   }
 
   .bill-money-actions {

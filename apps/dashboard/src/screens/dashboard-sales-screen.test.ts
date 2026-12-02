@@ -217,6 +217,27 @@ describe("dashboard-sales-screen", () => {
     expect(root.querySelector('[data-test="tender-total"]')!.textContent).toBe("€176.00");
   });
 
+  it("shows the amount held at close and cash paid back against cards separately from takings", async () => {
+    setLocale("en-GB");
+    const api = stubApi({
+      getDailyClose: vi.fn().mockResolvedValue({
+        ...close,
+        heldToGiveBack: "12.00",
+        cash: { ...close.cash, cashGivenBackForCardPayments: "7.00" },
+      }),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    expect(root.textContent).toContain("Held to give back");
+    expect(root.querySelector('[data-test="held-to-give-back"]')?.textContent).toContain("€12.00");
+    expect(root.textContent).toContain("Cash given back for card payments");
+    expect(root.querySelector('[data-test="cash-given-back-for-card"]')?.textContent).toContain(
+      "€7.00",
+    );
+    expect(root.querySelector('[data-test="tender-total"]')?.textContent).toBe("€176.00");
+  });
+
   it("opens on Overview's business day when it differs from the UTC date", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-09-27T01:00:00Z"));

@@ -645,12 +645,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the handheld payment refresh timers with those screens.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
-- **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
-  The till offers the cash choice for a card in both refund windows, including an open correction.
-  The next slice shows the amount held after day close, offers the refund from the bill and Find a
-  bill, adds the Finish message and Sales figures, and updates the staff guides.
-  [Design](superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
-
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane F).** Owner, 24
   November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
   redesign we should reach a happy state with small files, so anything left that is big should be

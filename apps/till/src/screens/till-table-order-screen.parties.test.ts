@@ -518,11 +518,30 @@ describe("till-table-order-screen: Finish table", () => {
       );
     });
 
-    it("on the bill on screen it points at the bill's own notice, with no button", async () => {
+    it("Finish only offers the refund on another bill issued by day close", async () => {
+      const issued = { ...overpaidCheck, status: "placed" as const, dayClosed: true as const };
+      const el = await mountScreen({
+        finishRefused: true,
+        bills: [paidTab, issued],
+        tipsEnabled: true,
+        takesPayment: true,
+      });
+      const asked = capture(el, "refund-excess");
+      const refusal = shadow(el).querySelector<HTMLElement>("[data-finish-refusal]")!;
+      expect(refusal.textContent).toContain(
+        fill(t("table.finish_overpaid_give_back"), { bill: "Bill 2", amount: money("5.00") }),
+      );
+      refusal.querySelector<HTMLElement>("[data-give-back]")!.click();
+      expect(asked).toEqual([{ billId: "wo-check", excess: "5.00" }]);
+    });
+
+    it("puts the two choices in one Finish refusal on the open bill", async () => {
       const el = await mountScreen({
         finishRefused: true,
         orderId: "wo-check",
         bills: [paidTab, overpaidCheck],
+        tipsEnabled: true,
+        takesPayment: true,
         billBalance: {
           workingOrderId: "wo-check",
           status: "open",
@@ -537,8 +556,11 @@ describe("till-table-order-screen: Finish table", () => {
       });
 
       const refusal = shadow(el).querySelector<HTMLElement>("[data-finish-refusal]")!;
-      expect(refusal.querySelector("wt-button")).toBeNull();
-      expect(shadow(el).querySelector("[data-overpaid] [data-give-back]")).not.toBeNull();
+      const asked = capture(el, "refund-excess");
+      refusal.querySelector<HTMLElement>("[data-give-back]")!.click();
+      expect(asked).toEqual([{ excess: "5.00" }]);
+      expect(refusal.querySelector("[data-keep-as-tip]")).not.toBeNull();
+      expect(shadow(el).querySelectorAll("[data-give-back]")).toHaveLength(1);
     });
 
     it("names the overpaid bill, not an empty bill beside it that Finish does not wait for", async () => {

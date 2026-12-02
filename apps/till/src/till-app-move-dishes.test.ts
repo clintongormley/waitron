@@ -666,7 +666,7 @@ describe("A803 move dishes app:", () => {
     await flush(el, 6);
 
     expect(bannerText(el)).toContain(
-      t("bill.received_exceeds_total_excess").replaceAll("{amount}", money("2.00")),
+      "This bill has been paid €2.00. Leave at least one dish on it, or refund the money first.",
     );
     const refund = banner(el)!.querySelector<HTMLElement>("[data-refund-excess]")!;
     expect(refund.textContent!.trim()).toBe(

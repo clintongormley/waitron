@@ -217,6 +217,11 @@ export function billLines(
   const names = [
     ...new Set([row.tables.join(", "), row.partyName ?? "", row.label ?? ""].filter(Boolean)),
   ];
+  const place = join(names) || `#${row.orderNumber}`;
+  if (row.overpaid !== undefined) {
+    const value = fill(t("table.bill_overpaid"), { amount: formatMoney(row.overpaid, locale) });
+    return { strip: join([place, value]), label: join([place, t("bill_pay.refund")]), value };
+  }
   if (row.partyId === null) {
     const value = formatMoney(row.total, locale);
     const state = t(`find_page.${row.state}` as StringKey);
@@ -228,7 +233,6 @@ export function billLines(
     };
   }
   const value = formatMoney(row.stillOwed, locale);
-  const place = join(names) || `#${row.orderNumber}`;
   const departed = row.departedAt === null ? null : new Date(row.departedAt);
   const left =
     departed === null

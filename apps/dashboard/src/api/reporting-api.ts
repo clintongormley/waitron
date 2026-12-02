@@ -158,6 +158,7 @@ export interface CashUpDto {
   byOrigin: OriginCashUpRow[];
   tenderTotal: string;
   tipTotal: string;
+  cashGivenBackForCardPayments?: string;
 }
 
 export interface SalesCounts {
@@ -229,6 +230,7 @@ export interface DailyCloseDto {
   businessDay: string;
   vat: VatSummaryDto;
   cash: CashUpDto;
+  heldToGiveBack?: string;
   closureSummary: ClosureSummaryDto;
   departmentTakings: DepartmentTakingsDto[];
   counts: SalesCounts;

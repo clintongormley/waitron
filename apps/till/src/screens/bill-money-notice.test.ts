@@ -65,6 +65,9 @@ describe("bill money notices", () => {
     expect(text(host.querySelector("[data-overpaid] p"))).toBe(
       fill(t("table.overpaid"), { amount: money("5.00") }),
     );
+    expect(text(host.querySelector("[data-overpaid] p + p"))).toBe(
+      "It counts towards anything they order next.",
+    );
     expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
     expect(text(host.querySelector("[data-keep-as-tip]"))).toBe(`Keep ${money("5.00")} as tip`);
     host.querySelector<HTMLElement>("[data-give-back]")!.click();
@@ -76,6 +79,20 @@ describe("bill money notices", () => {
     overpaid({ tipsEnabled: false });
     expect(host.querySelector("[data-give-back]")).not.toBeNull();
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+  });
+
+  it("names the receipt from day close and only lets staff give the extra back", () => {
+    const issued = {
+      ...balance({ dayClosed: true, status: "placed" }),
+      dayClosedInvoiceNumber: "A/1043",
+    };
+    const asked = overpaid({ balance: issued });
+    expect(text(host.querySelector("[data-overpaid] p + p"))).toBe(
+      "The day closed and its receipt A/1043 was issued. Give the money back to finish the table.",
+    );
+    expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+    host.querySelector<HTMLElement>("[data-give-back]")!.click();
+    expect(asked).toEqual(["give back 5.00"]);
   });
 
   it("offers only Give back on a bill that comes to nothing, as there is no sale to tip on", () => {

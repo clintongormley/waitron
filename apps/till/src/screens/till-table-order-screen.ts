@@ -3049,7 +3049,15 @@ export class TillTableOrderScreen extends LitElement {
 
   #orderSummary(draft: WorkingOrderStore | null): TemplateResult {
     const docked = draft !== null || this.#footPays();
-    return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${this.#billMoneyNotices()}
+    const blocker = this.finishRefused
+      ? finishBlocker(this.#shownBills(), this.orderId)
+      : undefined;
+    const finishHere =
+      blocker?.workingOrderId === this.orderId && overpaidOf(this.#balanceShown()) !== null
+        ? blocker
+        : undefined;
+    return html`${finishHere === undefined ? this.#finishRefusal(blocker) : nothing}
+      ${this.#mealEndOutcome()} ${this.#billMoneyNotices(finishHere)}
       ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
       ${this.#billAmount(draft)} ${this.#stillToPay(draft)}
       <div data-bill-actions>
@@ -4816,11 +4824,12 @@ export class TillTableOrderScreen extends LitElement {
     return this.canSettle && this.#chargeable() && overpaidOf(this.#balanceShown()) === null;
   }
 
-  #billMoneyNotices(): TemplateResult {
+  #billMoneyNotices(finish: PartyBill | undefined): TemplateResult {
     const balance = this.#balanceShown();
     return html`${beingPaidNotice(balance)}
     ${overpaidNotice({
       balance,
+      ...(finish === undefined ? {} : { finish }),
       // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).
       tipsEnabled: this.tipsEnabled && this.takesPayment,
       busy: this.overpaidBusy,
@@ -4994,17 +5003,19 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   /** Finish table's refusal while a bill is unpaid, naming the bill {@link finishBlocker} picks. */
-  #finishRefusal(): TemplateResult | typeof nothing {
+  #finishRefusal(firstUnpaid: PartyBill | undefined): TemplateResult | typeof nothing {
     if (this.party === null || !this.finishRefused) return nothing;
-    const firstUnpaid = finishBlocker(this.#shownBills(), this.orderId);
-    if (firstUnpaid !== undefined && overpaidOf(firstUnpaid) !== null) {
+    const excess = firstUnpaid === undefined ? null : overpaidOf(firstUnpaid);
+    if (firstUnpaid !== undefined && excess !== null) {
       const id = firstUnpaid.workingOrderId;
       return finishOverpaidRefusal(
         firstUnpaid,
         this.tipsEnabled && this.takesPayment,
-        id === this.orderId
-          ? undefined
-          : () => this.#dispatch("take-payment", { workingOrderId: id }),
+        firstUnpaid.dayClosed === true
+          ? () => this.#dispatch("refund-excess", { billId: id, excess })
+          : id === this.orderId
+            ? undefined
+            : () => this.#dispatch("take-payment", { workingOrderId: id }),
       );
     }
     return html`<div class="finish-refusal" role="alert" data-finish-refusal>

@@ -3,6 +3,13 @@
 When you review a past day, its Sales figures can change if a new entry is dated to that day.
 In **Drawer close history**, each finished close keeps the count and withdrawal you saved.
 
+## Check money held or given back {#money-given-back}
+
+In **Sales**, select one day. **Held to give back** shows the extra still on bills when that day
+closed. On the till, use the bills strip in **Find a bill** to find balances you still need to return.
+**Cash given back for card payments** shows how much you refunded in cash against card payments
+that day.
+
 ## Find and reprint a drawer close {#drawer-close-history}
 
 On the dashboard, open **Sales** and choose the dates in **From** and **To**. Under **Drawer close

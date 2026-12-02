@@ -31,6 +31,7 @@ type RawBill = {
   total_cents: string;
   paid_cents: string;
   owing_cents: string;
+  overpaid_cents: string;
   state: BillRow["state"];
   invoice_number: string | null;
   departed_at: string | null;
@@ -85,6 +86,7 @@ function findBillsRelation(
       wo.recipient_identifier_country_code,
       ${zone} as zone_id,
       s.id as sale_id, case when s.id is null then null else sr.code || '/' || s.invoice_number end as invoice_number,
+      s.source as sale_source,
       ud.recorded_at as departed_at,
       (select coalesce(sum(case
         when ${active} <= 0 then 0
@@ -129,6 +131,8 @@ function findBillsRelation(
         and not exists(select 1 from bill_payments bp where bp.working_order_id = f.id and bp.state in ('pending','received'))
         then f.collection_candidate else null end as collection_status,
       max(0, f.total_cents + f.corrections - f.paid_cents) as owing_cents,
+      case when f.sale_source = 'business_day_close' and f.collection_candidate is not null
+        then max(0, f.paid_cents - f.total_cents - f.corrections) else 0 end as overpaid_cents,
       case when f.order_status = 'settled' then 'paid-not-handed-over'
         when f.paid_cents > 0 then 'part-paid'
         when f.party_id is null and f.order_status = 'open' then 'held' else 'unpaid' end as state
@@ -142,7 +146,8 @@ function filtered(query: BillsQuery): SQL {
   // Owed: the guests left with the bill unpaid. Not `collection_status`, which a part payment
   // clears. A departure always issues the invoice and places the bill; cancelling the bill abandons
   // its order.
-  if (query.owed === true) kinds.push(sql`(r.departed_at is not null and r.owing_cents > 0)`);
+  if (query.owed === true)
+    kinds.push(sql`((r.departed_at is not null and r.owing_cents > 0) or r.overpaid_cents > 0)`);
   if (query.counter === true) kinds.push(sql`r.party_id is null`);
   if (kinds.length > 0) clauses.push(sql`(${sql.join(kinds, sql` or `)})`);
   if (query.staffId !== undefined)
@@ -163,7 +168,8 @@ const sorts: Readonly<Record<string, SQL>> = {
 };
 const selection = sql`r.id, r.opened_at, r.order_number, r.party_id, r.bill_name, r.zone_id, r.zone_name, r.item_count,
   cast(r.total_cents as text) as total_cents, cast(r.paid_cents as text) as paid_cents,
-  cast(r.owing_cents as text) as owing_cents, r.state, r.invoice_number, r.departed_at,
+  cast(r.owing_cents as text) as owing_cents, cast(r.overpaid_cents as text) as overpaid_cents,
+  r.state, r.invoice_number, r.departed_at,
   r.order_status, r.collection_status, r.departed_tables, r.invoice_type, r.recipient_tax_id,
   r.recipient_legal_name, r.recipient_identifier_type, r.recipient_identifier_country_code`;
 
@@ -229,6 +235,7 @@ async function projectBills(tx: Transaction, raw: RawBill[]): Promise<BillRow[]>
       total: rawCentsToDecimal(row.total_cents),
       paid: rawCentsToDecimal(row.paid_cents),
       stillOwed: rawCentsToDecimal(row.owing_cents),
+      ...(row.overpaid_cents === "0" ? {} : { overpaid: rawCentsToDecimal(row.overpaid_cents) }),
       state: row.state,
       earlierDay: row.opened_at < dayStart,
       invoiceNumber: row.invoice_number,

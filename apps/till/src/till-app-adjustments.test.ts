@@ -1,6 +1,7 @@
 import { openRefundMethod, refundBackButton } from "./widgets/give-back-dialog.test-helpers.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
+import { balanceOf, invoiceOf, paymentOf } from "../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { CancellationRead } from "./api/line-cancel-types.js";
@@ -988,6 +989,41 @@ describe("till-app: an adjustment with no answer", () => {
 });
 
 describe("till-app: a refused adjustment", () => {
+  it("explains the advance that blocks an edit and opens its own receipt to refund", async () => {
+    const getTransactionReceipt = vi.fn().mockResolvedValue(invoiceOf("15.00"));
+    const { el } = await mountApp({
+      previewAdjustment: vi.fn().mockRejectedValue({
+        code: "bill.below_advances",
+        workingOrderId: "wo-4",
+        advances: "15.00",
+        excess: "4.00",
+      }),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          received: "20.00",
+          payments: [
+            paymentOf({ id: "plain", applied: "5.00" }),
+            paymentOf({ id: "advance", applied: "15.00", hasTicket: true, saleId: "advance-sale" }),
+          ],
+        }),
+      ),
+      getTransactionReceipt,
+      getRefundableTenders: vi.fn().mockResolvedValue([]),
+    });
+    const order = await openTable4(el);
+    await previewComp(el, order);
+    expect(banner(el)?.textContent).toContain(
+      "€15.00 of this bill was paid with its own receipt, so the bill cannot come to less than that. First refund €4.00 on that receipt.",
+    );
+    const refund = banner(el)!.querySelector<HTMLElement>("[data-refund-advance]")!;
+    expect(refund.textContent?.trim()).toBe("Refund");
+    await press(el, refund);
+    expect(getTransactionReceipt).toHaveBeenCalledExactlyOnceWith(
+      "advance-sale",
+      expect.any(Object),
+    );
+  });
+
   it("shows a refusal that names no field above the action, and the action stays usable", async () => {
     const { el } = await mountApp({
       applyAdjustment: vi

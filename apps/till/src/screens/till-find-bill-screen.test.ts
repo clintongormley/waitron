@@ -1809,6 +1809,14 @@ it.each([
     { label: "T4 · Ana · Left without paying on 15/10/2026", value: "€30.00", chevron: true },
   ],
   [
+    "a day-closed bill with money to give back",
+    { ...departed, departedAt: null, collectionStatus: null, stillOwed: "0.00", overpaid: "5.00" },
+    "[data-owed]",
+    "Unpaid bills",
+    "T4 · Ana · €5.00 over",
+    { label: "T4 · Ana · Refund", value: "€5.00 over", chevron: true },
+  ],
+  [
     "a parked counter order",
     counterRow("held"),
     "[data-counter-orders]",
