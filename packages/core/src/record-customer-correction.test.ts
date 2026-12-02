@@ -37,6 +37,7 @@ import {
   recordCustomerCorrection,
   type RecordCustomerCorrectionInput,
 } from "./record-customer-correction.js";
+import { recordReissue } from "./record-reissue.js";
 import { recordReplacement } from "./record-replacement.js";
 import { recordSale, type RecordSaleInput } from "./record-sale.js";
 import { recordVoid } from "./record-void.js";
@@ -554,6 +555,60 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
   it("refuses a sale that does not exist", async () => {
     const missing = brandSaleId("00000000-0000-4000-8000-000000000000");
     await expectRefused(missing, { code: "sale.not_found", params: { saleId: missing } });
+  });
+
+  it("refuses a credit as its siblings do", async () => {
+    const receiptId = await sellFull({
+      seriesId: receiptSeriesId,
+      counterparty: null,
+      recipientAddress: null,
+      lines: [
+        {
+          lineNo: 1,
+          name: "Dinner",
+          descriptions: { "es-ES": "Cena" },
+          quantity: "1",
+          unitPrice: "24.20",
+          vatRate: "21.00",
+          lineTotal: "20.00",
+          lineGross: "24.20",
+        },
+        {
+          lineNo: 2,
+          name: "Water",
+          descriptions: { "es-ES": "Agua" },
+          quantity: "1",
+          unitPrice: "12.10",
+          vatRate: "10.00",
+          lineTotal: "11.00",
+          lineGross: "12.10",
+        },
+      ],
+      settlement: {
+        kind: "immediate",
+        tenders: [{ method: "card", amount: "36.30", tipAmount: "0.00", settledAt: SOLD }],
+      },
+    });
+    const { creditSaleId } = await withTransaction(suite.db, (tx) =>
+      recordReissue(tx, backend, {
+        origin: deviceOrigin(deviceId),
+        nodeId,
+        receiptSaleId: receiptId,
+        receiptSeriesId,
+        fullSeriesId,
+        counterparty: ANA,
+        recipientAddress: ANA_ADDRESS,
+        operatorId: supervisorId,
+        clock: clockAt(SOLD),
+        locale: "es-ES",
+        invoiceLocales: ["es-ES", "ca-ES"],
+        operationDescription: "Venta en establecimiento",
+      }),
+    );
+    await expectRefused(creditSaleId, {
+      code: "sale.correction_not_admitted",
+      params: { reason: "credit" },
+    });
   });
 
   it("refuses an invoice naming nobody", async () => {

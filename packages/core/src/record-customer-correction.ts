@@ -11,7 +11,11 @@ import { insertSale } from "./insert-sale.js";
 import { recordIncident } from "./incidents.js";
 import type { IncidentSeverity } from "./incidents.js";
 import { requireCorrectiveSeries } from "./corrective-series.js";
-import { refuseCorrectiveTarget, requireTaxpayerDomicile } from "./correction-eligibility.js";
+import {
+  refuseCorrectiveTarget,
+  refuseCreditCorrection,
+  requireTaxpayerDomicile,
+} from "./correction-eligibility.js";
 import { readCorrectionAdmission } from "./correction-history.js";
 import { correctionTargetFor, earlierCorrectionsOf, latestVersionOf } from "./correction-target.js";
 import { latestVersionFigures } from "./restatement-figures.js";
@@ -46,13 +50,14 @@ export interface RecordCustomerCorrectionInput {
  * customer as corrected and files the latest version's figures as both replaced and restated.
  *
  * The invoice corrected is `correctionTargetFor`'s: a replaced invoice's replacement, as for every
- * other corrective. Refused before a number is allocated, in this order: an unknown sale
- * (`sale.not_found`); an invoice naming nobody (`sale.correction_unsupported`); a corrective other
- * than a replacement (`sale.correction_not_admitted`, `not_simplified`); a voided invoice
- * (`sale.voided`); one the regime does not admit a correction of, as it answers for an F3
- * (`sale.correction_not_admitted` with its reason); the authorization; corrections that do not
- * add up to the latest version's figures (`sale.correction_history_unusable`); one standing at
- * zero (`sale.correction_unsupported`); another customer (`sale.customer_different`); an invoice
+ * other corrective. Refused before a number is allocated, in this order: a credit or a credit's
+ * replacement (`sale.correction_not_admitted`, `credit`); an unknown sale (`sale.not_found`); an
+ * invoice naming nobody (`sale.correction_unsupported`); a corrective other than a replacement
+ * (`sale.correction_not_admitted`, `not_simplified`); a voided invoice (`sale.voided`); one the
+ * regime does not admit a correction of, as it answers for an F3 (`sale.correction_not_admitted`
+ * with its reason); the authorization; corrections that do not add up to the latest version's
+ * figures (`sale.correction_history_unusable`); one standing at zero
+ * (`sale.correction_unsupported`); another customer (`sale.customer_different`); an invoice
  * holding a correction by differences (`sale.customer_fix_after_difference`); then the series,
  * the customer, their address, details the latest version already names as the corrective would
  * store them (`sale.customer_unchanged`) and the business's registered address. A failed
@@ -63,6 +68,7 @@ export async function recordCustomerCorrection(
   backend: FiscalBackend,
   input: RecordCustomerCorrectionInput,
 ): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
+  await refuseCreditCorrection(tx, input.correctsSaleId);
   const targetId = await correctionTargetFor(tx, input.correctsSaleId);
   const [target] = await tx
     .select({
