@@ -103,6 +103,40 @@ it("shows each extra's own note beside it and its recorded allergens among the �
   ).toEqual(["Eggs", "Milk"]);
 });
 
+it("shows an extra's own option answers beside it, before its note, read as staff read them", async () => {
+  setLocale("en");
+  const { el } = await mount({
+    lines: [
+      { ...dish, servedAt: "2026-09-28T20:05:00Z" },
+      { ...extra, optionSnapshots: options, note: "Extra note" },
+    ],
+    currentOrders: current({
+      groups: [],
+      reminder: null,
+      ungrouped: [
+        {
+          ...recorded,
+          sentAt: "2026-09-28T20:00:00Z",
+          servedAt: "2026-09-28T20:05:00Z",
+          servedQuantity: "2.000",
+        },
+      ],
+    }),
+  });
+  await openSentDish(el, "dish", "served");
+  const panel = await sentPanelFor(el);
+  const said = () => sentFacts(panel).textContent!.replace(/\s+/g, " ");
+  expect(said()).toContain(
+    "Recorded olives ×2 (Staff cut: Staff sliced · Note for the kitchen: Extra note)",
+  );
+  expect(said()).not.toContain("Customer sliced");
+  expect(said()).not.toContain("Kitchen sliced");
+  el.lines = el.lines.map((line) => (line.id === extra.id ? { ...line, note: null } : line));
+  await el.updateComplete;
+  await panel.updateComplete;
+  expect(said()).toContain("Recorded olives ×2 (Staff cut: Staff sliced)");
+});
+
 it("closes a grouped Sent detail when its dishes move to different types of set menu", async () => {
   const lines = [1, 2].map((lineNo) => ({
     ...dish,

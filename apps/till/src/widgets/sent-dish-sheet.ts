@@ -51,7 +51,7 @@ export interface SentDishSheetView {
   row: CurrentOrderRow;
   /** The bill line of the row's dish, for its options. */
   line: TabLine | undefined;
-  /** The bill line of one of the row's extras, for its note and allergens. */
+  /** The bill line of one of the row's extras, for its options, note and allergens. */
   extraLine: (extra: CurrentOrderRow["extras"][number]) => TabLine | undefined;
   group: CurrentOrderGroup | undefined;
   station: string | undefined;
@@ -88,10 +88,16 @@ function facts(view: SentDishSheetView): TemplateResult {
         quantityText(extra.quantity) === "1"
           ? extra.name
           : `${extra.name} ×${quantityText(extra.quantity)}`;
-      const note = view.extraLine(extra)?.note ?? null;
-      return note === null
+      const line = view.extraLine(extra);
+      const said: (string | TemplateResult)[] = [
+        ...optionAnswers(line?.optionSnapshots, { reads: "staff" }),
+        ...(line?.note == null
+          ? []
+          : [html`<strong>${t("line.note.kitchen")}:</strong> ${line.note}`]),
+      ];
+      return said.length === 0
         ? name
-        : html`${name} (<strong>${t("line.note.kitchen")}:</strong> ${note})`;
+        : html`${name} (${said.map((each, at) => html`${at > 0 ? " · " : ""}${each}`)})`;
     }),
   ];
   const before = picks.length > 0 ? " · " : "";
