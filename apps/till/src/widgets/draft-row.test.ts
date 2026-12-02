@@ -213,6 +213,46 @@ describe("a new dish's compact row", () => {
     );
   });
 
+  it("starts every line of a row's options at the same place, an extra's allergens included", async () => {
+    const { el } = await rows([
+      {
+        product: burger,
+        quantity: "1",
+        extras: [{ ...cheese, quantity: 1 }],
+        notOfferedExtras: [{ ...cheese, productId: "bacon", name: "Bacon", quantity: 1 }],
+      },
+    ]);
+    el.style.width = "300px";
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    const more = el.shadowRoot!.querySelector<HTMLElement>(".row-more")!;
+    // Each word's box, a chip's or badge's own box for the words inside it.
+    const boxes: DOMRect[] = [];
+    const walker = document.createTreeWalker(more, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text !== null; text = walker.nextNode()) {
+      if (text.textContent!.trim() === "") continue;
+      const chip = text.parentElement!.closest(".allergen-chip, .not-offered, .diet-badge");
+      if (chip !== null) boxes.push(...chip.getClientRects());
+      else {
+        const words = document.createRange();
+        words.selectNodeContents(text);
+        boxes.push(...words.getClientRects());
+      }
+    }
+    // A box whose middle is under the line before's foot starts a new line.
+    const lines: { start: number; foot: number }[] = [];
+    for (const box of boxes
+      .filter((each) => each.width > 0)
+      .sort((a, b) => a.top + a.bottom - b.top - b.bottom)) {
+      const line = lines.at(-1);
+      if (line !== undefined && (box.top + box.bottom) / 2 < line.foot)
+        line.start = Math.min(line.start, box.left);
+      else lines.push({ start: box.left, foot: box.bottom });
+    }
+    const left = more.getBoundingClientRect().left;
+    expect(lines.length, "lines").toBeGreaterThan(1);
+    expect(lines.map((line) => Math.round(line.start - left))).toEqual(lines.map(() => 0));
+  });
+
   it("prints the figure the order total adds for a set-menu dish", async () => {
     const line: OrderLine = {
       product: hake,

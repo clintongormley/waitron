@@ -245,6 +245,13 @@ export const draftRowStyles = css`
   [data-course-prices] .row-price {
     font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
   }
+  /* Inside the options line, so a pick's allergens follow it rather than start an indented line. */
+  .row-more .extra-nutrition {
+    display: inline-flex;
+    margin-inline-start: var(--wt-space-1);
+    padding: 0;
+    vertical-align: baseline;
+  }
   .row-price .list-total {
     display: block;
     text-align: end;
