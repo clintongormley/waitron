@@ -8524,3 +8524,11 @@ from country-packs to the shared naming helpers. A pack’s short name keeps a t
 readable; a missing name falls back to the runtime. The picker caches only base-language data,
 then adds the installed packs’ variants and labels for each call. Region-only and script-only
 versions stay grouped with their main language. A variant can be a main language on its own.
+
+### My hours
+
+My hours uses the same worked and rota totals and the same day rows on the till and in the dashboard.
+The till adds its Back bar. The dashboard puts Export at the end of the My hours heading when it is
+available and keeps the hours column about 760 px wide. The Week and Month choices sit beside the
+period stepper when they fit. Day rows sit in a bordered card with large corners. The payroll note
+follows the days, with its padlock.

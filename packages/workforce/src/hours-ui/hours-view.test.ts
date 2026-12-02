@@ -1,0 +1,230 @@
+import { afterEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import { cleanup, host, mount as mountHost } from "@waitron/ui/src/test-helpers.js";
+import { attendanceItem, hoursView } from "../../test/hours-view-fixtures.js";
+import { HoursView } from "./hours-view.js";
+
+afterEach(cleanup);
+
+async function mount(props: Partial<HoursView> = {}) {
+  const el = (await mountHost("<workforce-hours-view></workforce-hours-view>")) as HoursView;
+  Object.assign(el, { view: hoursView(), ...props });
+  await el.updateComplete;
+  return { el, host };
+}
+it("marks only the day of a pending retime while the recorded total still counts", async () => {
+  const view = hoursView();
+  view.pending.items = [attendanceItem({ date: "2026-01-06", status: "waiting-manager" })];
+  const { el } = await mount({ view });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-total]")!.textContent).toContain("8 h 00 min");
+  expect(root.querySelector('[data-day="2026-01-05"]')!.textContent).not.toContain("You asked");
+  expect(root.querySelector('[data-day="2026-01-06"]')!.textContent).toContain(
+    "You asked to change it · waiting",
+  );
+  expect(root.querySelector("[data-prompt-action]")).toBeNull();
+  expect(root.querySelector("[data-refresh]")).toBeNull();
+});
+
+it("an open break stays separate from totals and retains its stored offset", async () => {
+  const view = hoursView({
+    workedMinutes: 0,
+    days: [{ date: "2026-01-05", sessions: [], workedMinutes: 0 }],
+    record: { sessions: [], entries: [], closures: [], closedPeriodImpacts: [] },
+    pending: { prompts: [], items: [], automaticEntryIds: [] },
+  });
+  view.openShifts = [
+    {
+      start: {
+        ...hoursView().record.entries[0]!.entry,
+        entryKind: "in",
+        eventAt: "2026-01-05T23:30:00Z",
+      },
+      breakStart: {
+        ...hoursView().record.entries[0]!.entry,
+        entryKind: "break_start",
+        eventAt: "2026-01-06T00:00:00Z",
+        offsetMinutes: 120,
+      },
+    },
+  ];
+  const { el } = await mount({ view });
+  expect(el.shadowRoot!.querySelector("[data-total]")!.textContent).toContain("0 h 00 min");
+  const root = el.shadowRoot!;
+  expect(root.querySelector('[data-day="2026-01-05"] [data-open-shift]')).toBeNull();
+  const open = root.querySelector('[data-day="2026-01-06"] [data-open-shift]')!;
+  expect(open.textContent).toContain("On a break");
+  expect(open.textContent).toContain("02:00");
+});
+it("keeps payroll adjustments visible and a closed day openable", async () => {
+  const view = hoursView({ payrollClosedBefore: "2026-02-01", workedMinutes: 540 });
+  view.record.closedPeriodImpacts = [
+    {
+      closureId: "closed",
+      personId: "p1",
+      beforeWorkedMinutes: 480,
+      afterWorkedMinutes: 540,
+      deltaWorkedMinutes: 60,
+    },
+  ];
+  const { el, host } = await mount({ view });
+  const root = el.shadowRoot!;
+  expect(root.textContent).toContain(
+    "Up to 31 January is with the payroll and cannot change here.",
+  );
+  expect(root.querySelector('[data-impact="closed"]')!.textContent).toMatch(
+    /Before 8 h 00 min · after 9 h 00 min \(\+1 h 00 min\)/,
+  );
+  const seen: unknown[] = [];
+  host.addEventListener("hours-day", (event) => seen.push((event as CustomEvent).detail));
+  await userEvent.click(root.querySelector<HTMLElement>('[data-fix="2026-01-05"]')!);
+  expect(seen).toEqual([{ date: "2026-01-05" }]);
+});
+
+it("selectors use calendar arithmetic for the next window", async () => {
+  const { el } = await mount();
+  const select = vi.fn();
+  el.addEventListener("hours-select", select);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-next]")!);
+  expect((select.mock.calls[0]![0] as CustomEvent).detail).toEqual({
+    selection: { kind: "week", date: "2026-01-12" },
+  });
+});
+it("an automatic end replaced by an approved correction is labelled historical rather than counted", async () => {
+  const view = hoursView({ pending: { prompts: [], items: [], automaticEntryIds: [] } });
+  view.record.entries[0]!.effective = false;
+  view.record.entries[0]!.corrected = true;
+  const { el } = await mount({ view });
+  expect(el.shadowRoot!.textContent).not.toContain("Clocked out automatically");
+});
+it("paints the selected My hours option in the till's text and surface colours", async () => {
+  const { el, host } = await mount();
+  host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
+  host.style.setProperty("--wt-color-on-primary", "rgb(4, 5, 6)");
+  host.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
+  host.style.setProperty("--wt-color-surface", "rgb(10, 11, 12)");
+  const control = el.shadowRoot!.querySelector("wt-segmented-control")!;
+  await control.updateComplete;
+  const selected = getComputedStyle(control.shadowRoot!.querySelector('[aria-checked="true"]')!);
+  expect([selected.backgroundColor, selected.color]).toEqual(["rgb(7, 8, 9)", "rgb(10, 11, 12)"]);
+});
+
+it("month navigation starts at day one before stepping across the year boundary", async () => {
+  const { el } = await mount({
+    view: hoursView({ selection: { kind: "week", date: "2026-01-31" } }),
+  });
+  const seen: unknown[] = [];
+  el.addEventListener("hours-select", (event) => seen.push((event as CustomEvent).detail));
+  const root = el.shadowRoot!;
+  const control = root.querySelector("wt-segmented-control")!;
+  await control.updateComplete;
+  await userEvent.click(page.elementLocator(control).getByRole("radio", { name: "Month" }));
+  await userEvent.click(root.querySelector<HTMLElement>("[data-previous]")!);
+  await userEvent.click(root.querySelector<HTMLElement>("[data-next]")!);
+  await userEvent.click(root.querySelector<HTMLElement>("[data-next]")!);
+  expect(seen).toEqual([
+    { selection: { kind: "month", date: "2026-01-31" } },
+    { selection: { kind: "month", date: "2025-12-01" } },
+    { selection: { kind: "month", date: "2026-01-01" } },
+    { selection: { kind: "month", date: "2026-02-01" } },
+  ]);
+});
+
+it("does not step past the last date the calendar can write", async () => {
+  const { el } = await mount({
+    view: hoursView({ selection: { kind: "week", date: "9999-12-28" } }),
+  });
+  const selected = vi.fn();
+  el.addEventListener("hours-select", selected);
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-next]")!);
+  expect(selected).not.toHaveBeenCalled();
+});
+
+it("puts approval on the row's break line and leaves the payroll note last", async () => {
+  const view = hoursView({ payrollClosedBefore: "2026-01-01" });
+  const day = view.days[0]!;
+  day.sessions[0]!.breakMinutes = 30;
+  day.approval = { status: "approved", digest: "digest" };
+  const { el } = await mount({ view });
+  const root = el.shadowRoot!;
+  const details = [...root.querySelectorAll('[data-day="2026-01-05"] small')].map((node) =>
+    node.textContent?.trim(),
+  );
+  expect(details).toContain("Break 30 min · approved");
+  expect(root.querySelector(".content")!.lastElementChild).toHaveClass("payroll");
+});
+
+it("shows recorded and rota totals while keeping split and overnight time ranges on their work day", async () => {
+  const view = hoursView({ workedMinutes: 600, payrollClosedBefore: "2026-01-01" });
+  const day = view.days[0]!;
+  day.workedMinutes = 600;
+  day.sessions.push({
+    ...day.sessions[0]!,
+    startedAt: "2026-01-05T21:00:00Z",
+    endedAt: "2026-01-05T23:00:00Z",
+    workedMinutes: 120,
+  });
+  const { el } = await mount({ view });
+  Object.assign(el, {
+    shifts: [
+      {
+        id: "overnight",
+        startsAt: "2026-01-05T21:30:00Z",
+        startsOffsetMinutes: 60,
+        endsAt: "2026-01-06T03:00:00Z",
+        endsOffsetMinutes: 60,
+        description: null,
+        rosterVersionId: "published",
+      },
+    ],
+  });
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-rota-total]")?.textContent ?? "").toContain("5 h 30 min");
+  expect(root.querySelector("[data-total]")?.textContent).toContain("10 h 00 min");
+  const monday = root.querySelector('[data-day="2026-01-05"]')!;
+  expect([...monday.querySelectorAll("time")].map((time) => time.textContent?.trim())).toEqual([
+    "10:00",
+    "18:00",
+    "22:00",
+    "00:00 (+1)",
+  ]);
+  expect(monday.textContent).toContain("Clocked out automatically");
+  expect(root.textContent).toContain(
+    "Up to 31 December is with the payroll and cannot change here.",
+  );
+});
+
+it("keeps a past week's label and day rows scoped to the selected week", async () => {
+  const view = hoursView({ businessDay: "2026-02-20" });
+  view.openShifts = [
+    {
+      start: { ...view.record.entries[0]!.entry, eventAt: "2026-02-20T08:00:00Z", entryKind: "in" },
+      breakStart: null,
+    },
+  ];
+  const { el } = await mount({ view });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-open-shift]")).toBeNull();
+  expect(root.querySelector("wt-amount-block [slot=label]")?.textContent).toBe("Worked");
+});
+
+it.each(["en-GB", "es-ES"])(
+  "keeps both dashboard period controls in one row on a phone in %s",
+  async (locale) => {
+    const { el, host } = await mount({ dashboard: true, locale });
+    host.style.inlineSize = "374px";
+    const root = el.shadowRoot!;
+    const control = root.querySelector("wt-segmented-control")!;
+    const choices = control.getBoundingClientRect();
+    for (const button of control.shadowRoot!.querySelectorAll("button")) {
+      const label = document.createRange();
+      label.selectNodeContents(button);
+      expect([...label.getClientRects()].filter((rect) => rect.width > 0)).toHaveLength(1);
+    }
+    const stepper = root.querySelector(".period")!.getBoundingClientRect();
+    expect(choices.bottom).toBeGreaterThan(stepper.top);
+    expect(choices.right).toBeLessThan(stepper.left);
+    expect(stepper.right).toBeLessThanOrEqual(host.getBoundingClientRect().right);
+  },
+);

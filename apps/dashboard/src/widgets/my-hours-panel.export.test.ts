@@ -46,7 +46,7 @@ async function mount(available = true, theme?: "light" | "dark") {
     theme,
   );
   const root = m.el.shadowRoot!;
-  await expect.poll(() => root.querySelector("dashboard-hours-record")?.view).toBeTruthy();
+  await expect.poll(() => root.querySelector("workforce-hours-view")?.view).toBeTruthy();
   await expect.poll(() => reads.some((r) => r.path.includes("export-options"))).toBe(true);
   return { ...m, root, reads, data, file, liveData };
 }
@@ -98,7 +98,7 @@ it("hides export with no enabled provider while Hours remains readable", async (
   const m = await mount(false);
   await new Promise(requestAnimationFrame);
   expect(m.root.querySelector("[data-export]")).toBeNull();
-  expect(m.root.querySelector("dashboard-hours-record")!.view!.workedMinutes).toBe(480);
+  expect(m.root.querySelector("workforce-hours-view")!.view!.workedMinutes).toBe(480);
 });
 it("retains an edited range across a live Hours refresh", async () => {
   const m = await mount();
@@ -120,11 +120,11 @@ it("offers export again after Refresh recovers from a refused Hours read", async
   await expect.poll(() => m.root.querySelector("[data-export]")).toBeTruthy();
   m.data.forbidden = true;
   m.liveData.invalidate([{ type: "time_entries" }]);
-  await expect.poll(() => m.root.querySelector("dashboard-hours-record")?.view).toBeFalsy();
+  await expect.poll(() => m.root.querySelector("workforce-hours-view")?.view).toBeFalsy();
   expect(m.root.querySelector("[data-export]")).toBeNull();
   m.data.forbidden = false;
   await click(m.root, "[data-refresh]");
-  await expect.poll(() => m.root.querySelector("dashboard-hours-record")?.view).toBeTruthy();
+  await expect.poll(() => m.root.querySelector("workforce-hours-view")?.view).toBeTruthy();
   await expect.poll(() => m.root.querySelector("[data-export]")).toBeTruthy();
 });
 it.each(["inactive", "person", "disconnect"])("retires a held download after %s", async (kind) => {

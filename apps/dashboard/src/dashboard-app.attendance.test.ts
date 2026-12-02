@@ -113,6 +113,17 @@ it.each([
     expect(requests).toEqual([]);
   },
 );
+it("lets a manager open their own hours straight from the side menu", async () => {
+  const { el, requests } = await mount(["workforce"], [], "manager");
+  const link = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-my-hours]");
+  expect(link?.textContent?.trim()).toBe("My hours");
+  const team = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-team]")!;
+  if (team.getAttribute("aria-expanded") === "false") await userEvent.click(team);
+  await userEvent.click(link!);
+  await expect.poll(() => location.pathname).toBe("/my-schedule/view/hours");
+  await expect.poll(() => requests).toContain("/management-api/me/attendance/hours?kind=week");
+});
+
 it("forwards the authenticated module snapshot and own request as a detached copy to My Schedule", async () => {
   const modules = ["workforce"];
   const { el } = await mount(modules, [], "staff");
@@ -168,9 +179,9 @@ it("Back from Hours protects a dirty own request while retaining the hidden sche
   await userEvent.click(tabs.shadowRoot!.querySelector('[data-key="hours"]')!);
   const panel = screen.shadowRoot!.querySelector("dashboard-my-hours-panel")!;
   await expect
-    .poll(() => panel.shadowRoot!.querySelector("dashboard-hours-record")?.view)
+    .poll(() => panel.shadowRoot!.querySelector("workforce-hours-view")?.view)
     .toBeTruthy();
-  const record = panel.shadowRoot!.querySelector("dashboard-hours-record")!;
+  const record = panel.shadowRoot!.querySelector("workforce-hours-view")!;
   await userEvent.click(record.shadowRoot!.querySelector('[data-fix="2026-01-05"]')!);
   await expect.poll(() => panel.shadowRoot!.querySelector("[data-retime]")).toBeTruthy();
   await userEvent.click(panel.shadowRoot!.querySelector("[data-retime]")!);
@@ -205,7 +216,7 @@ it("Back from Hours protects a dirty own request while retaining the hidden sche
   );
   await expect.poll(() => location.pathname).toBe("/my-schedule");
   await panel.updateComplete;
-  expect(panel.shadowRoot!.querySelector("dashboard-hours-record")).toBeNull();
+  expect(panel.shadowRoot!.querySelector("workforce-hours-view")).toBeNull();
   expect(screen.shadowRoot!.querySelector('[data-test="abs-note"]')).not.toBeNull();
 });
 

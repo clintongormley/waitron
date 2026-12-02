@@ -260,7 +260,15 @@ type NavGroup = {
   icon: string;
   items: NavItem[];
 };
-type NavPage = { screen: ScreenId; label: string; calendarView?: string; icon?: string };
+type NavPage = {
+  screen: ScreenId;
+  label: string;
+  calendarView?: string;
+  icon?: string;
+  myHours?: true;
+};
+const navPageKey = (page: NavPage) =>
+  page.myHours ? "my-hours" : navKey(page.screen, page.calendarView);
 const navKey = (screen: ScreenId, calendarView?: string): string =>
   calendarView === undefined ? screen : `${screen}-${calendarView}`;
 
@@ -2750,17 +2758,21 @@ export class DashboardApp extends LitElement {
     </header>`;
   }
 
-  #selectScreen(screen: ScreenId, proceeded?: () => void, calendarView?: string): void {
+  #selectScreen(screen: ScreenId, proceeded?: () => void, view?: string): void {
     const destination = this.#permittedScreen(screen);
     const removeQuery = this.#departingViewQuery(destination);
     const navigate = () => {
       switch (destination) {
+        case "my-schedule":
+          return view === "hours"
+            ? this.#url.write({ dashboard: destination, view }, false, removeQuery)
+            : this.#writeScreenUrl(destination, false, removeQuery);
         case "opening-hours":
-          return calendarView !== undefined || this.calendarNavView !== undefined
+          return view !== undefined || this.calendarNavView !== undefined
             ? this.#writeNavigationPath(
-                calendarView === undefined
+                view === undefined
                   ? "/opening-hours"
-                  : `/opening-hours/view/${encodePathSegment(calendarView)}`,
+                  : `/opening-hours/view/${encodePathSegment(view)}`,
                 removeQuery,
               )
             : this.#writeScreenUrl(destination, false, removeQuery);
@@ -3108,10 +3120,14 @@ export class DashboardApp extends LitElement {
             ]
           : [],
       );
-      return {
-        group,
-        pages: [...shown(group.items), ...modules, ...views].sort((a, b) => a.order - b.order),
-      };
+      const pages: (NavPage & { order: number })[] = [...shown(group.items), ...modules, ...views];
+      if (
+        group.id === "team" &&
+        !this.#confinedToInvoices() &&
+        this.#enabledModules.includes("workforce")
+      )
+        pages.push({ screen: "my-schedule", label: t("hours.mine"), order: 0, myHours: true });
+      return { group, pages: pages.sort((a, b) => a.order - b.order) };
     });
   }
 
@@ -3130,7 +3146,7 @@ export class DashboardApp extends LitElement {
   #searchDestinations(): NavSearchDestination[] {
     const pages = this.#permittedNav().flatMap(({ group, pages }) =>
       pages
-        .filter((page) => page.calendarView === undefined)
+        .filter((page) => page.calendarView === undefined && !page.myHours)
         .map((page) => ({ ...page, heading: group.headerKey ? t(group.headerKey) : "" })),
     );
     const tabs = new Set(this.#settingsPanels().map((panel) => panel.tab));
@@ -3431,7 +3447,7 @@ export class DashboardApp extends LitElement {
             type="button"
             class="nav-item"
             aria-current=${this.#isCurrentNavPage(page) ? "page" : nothing}
-            data-test="strip-panel-${navKey(page.screen, page.calendarView)}"
+            data-test="strip-panel-${navPageKey(page)}"
             @click=${() => {
               const icon = this.#isCurrentNavPage(page) ? this.#stripPanelParts()?.icon : undefined;
               this.stripPanel = null;
@@ -3490,12 +3506,13 @@ export class DashboardApp extends LitElement {
   #isCurrentNavPage(page: NavPage): boolean {
     return (
       this.screen === page.screen &&
-      (page.screen !== "opening-hours" || this.calendarNavView === page.calendarView)
+      (page.screen !== "opening-hours" || this.calendarNavView === page.calendarView) &&
+      (!page.myHours || this.#url.read("view") === "hours")
     );
   }
 
   #openFromNav(page: NavPage): void {
-    this.#selectScreen(page.screen, undefined, page.calendarView);
+    this.#selectScreen(page.screen, undefined, page.myHours ? "hours" : page.calendarView);
   }
 
   /** Escape is stopped only when it cleared a term, so on an empty box it still closes the drawer. */
@@ -3585,13 +3602,13 @@ export class DashboardApp extends LitElement {
             >
               ${repeat(
                 pages,
-                (page) => navKey(page.screen, page.calendarView),
+                (page) => navPageKey(page),
                 (page) =>
                   html`<button
                     type="button"
                     class="nav-item"
                     aria-current=${this.#isCurrentNavPage(page) ? "page" : nothing}
-                    data-test="nav-${navKey(page.screen, page.calendarView)}"
+                    data-test="nav-${navPageKey(page)}"
                     @click=${() => this.#openFromNav(page)}
                   >
                     ${page.icon ? html`<wt-icon class="pinned-icon" size="lg" name=${page.icon}></wt-icon>` : nothing}

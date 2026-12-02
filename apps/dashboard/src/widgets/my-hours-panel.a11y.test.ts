@@ -98,7 +98,7 @@ describe.each(["light", "dark"] as const)("own Hours panel in%s", (theme) => {
             );
           else if (state !== "loading")
             await vi.waitFor(() =>
-              expect(el.shadowRoot!.querySelector("dashboard-hours-record")?.view).not.toBeNull(),
+              expect(el.shadowRoot!.querySelector("workforce-hours-view")?.view).not.toBeNull(),
             );
           await expectNoA11yViolations(host);
         } finally {

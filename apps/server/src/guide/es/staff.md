@@ -280,6 +280,11 @@ Abre **Mis horas** en el menú de tu nombre o en **Más** si usas un dispositivo
 Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante. Abre un
 día para ver los fichajes y quién los añadió.
 
+En el panel, abre **Mi horario** y elige **Horas**. Si tu menú lateral tiene una sección
+**Equipo**, puedes acceder directamente desde **Equipo** → **Mis horas**. Usa las flechas
+junto al período para ver fechas anteriores o posteriores. Si aparece **Exportar el registro
+de jornada**, puedes iniciar una exportación con el período que estás viendo.
+
 Si falta un fichaje o su hora es incorrecta, pulsa **Corregir mis horas** en ese día. Elige
 el fichaje que quieres cambiar o añadir, indica la hora correcta y el motivo, y pulsa
 **Pedir a un responsable**. Abre el mismo día para ver la solicitud. Si un responsable te

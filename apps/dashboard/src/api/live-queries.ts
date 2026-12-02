@@ -593,7 +593,7 @@ function dependenciesOf<N extends DashboardQueryName>(
 }
 
 export function dashboardQuery<N extends DashboardQueryName>(
-  api: DashboardApi,
+  api: Pick<DashboardApi, N> & { background?: Pick<DashboardApi, N> },
   name: N,
   args: Arguments<N>,
 ): ResourceQuery<Result<N>> {

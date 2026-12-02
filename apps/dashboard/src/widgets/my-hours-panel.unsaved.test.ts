@@ -64,9 +64,9 @@ async function mount(failedRefresh = false) {
   const { el: app } = await mountWidget<HoursLeaveApp>("hours-leave-test-app", { request });
   const panel = app.shadowRoot!.querySelector("dashboard-my-hours-panel")!;
   await vi.waitFor(() =>
-    expect(panel.shadowRoot!.querySelector("dashboard-hours-record")?.view).not.toBeNull(),
+    expect(panel.shadowRoot!.querySelector("workforce-hours-view")?.view).not.toBeNull(),
   );
-  panel.shadowRoot!.querySelector("dashboard-hours-record")!.dispatchEvent(
+  panel.shadowRoot!.querySelector("workforce-hours-view")!.dispatchEvent(
     new CustomEvent("hours-day", {
       detail: { date: "2026-01-05" },
       bubbles: true,

@@ -1,19 +1,15 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
-import { hoursView, hoursWithPending } from "../../test/hours-fixtures.js";
-import type { TillHoursScreen } from "./till-hours-screen.js";
-import "./till-hours-screen.js";
-const locale = currentLocale();
-afterEach(() => {
-  cleanupWidgets();
-  setLocale(locale);
-});
+import { afterEach, describe, it } from "vitest";
+import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
+import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
+import { hoursView, hoursWithPending } from "../../test/hours-view-fixtures.js";
+import { HoursView } from "./hours-view.js";
+
+afterEach(cleanup);
+
 describe.each(["light", "dark"] as const)("My hours in %s", (theme) => {
   it.each(["en-GB", "es-ES"])(
-    "empty/loading/refused/open/automatic/pending/frozen/disputed/self-approved in%s",
+    "empty/loading/refused/open/automatic/pending/frozen/disputed/self-approved in %s",
     async (language) => {
-      setLocale(language);
       for (const state of [
         "empty",
         "loading",
@@ -64,16 +60,17 @@ describe.each(["light", "dark"] as const)("My hours in %s", (theme) => {
             },
           ];
         }
-        const { el, host } = await mountWidget<TillHoursScreen>(
-          "till-hours-screen",
-          {
-            view: state === "loading" || state === "refused" ? null : view,
-            reading: state === "loading",
-            error: state === "refused" ? "Check your connection and try again." : "",
-          },
+        const el = (await mountThemed(
+          "<workforce-hours-view dashboard></workforce-hours-view>",
           theme,
-        );
-        expect(el.shadowRoot!.querySelector("wt-top-bar")?.heading).toBeTruthy();
+        )) as HoursView;
+        Object.assign(el, {
+          view: state === "loading" || state === "refused" ? null : view,
+          reading: state === "loading",
+          error: state === "refused" ? "Check your connection and try again." : "",
+          locale: language,
+        });
+        await el.updateComplete;
         await expectNoA11yViolations(host);
         host.remove();
       }
