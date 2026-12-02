@@ -198,18 +198,40 @@ export class TillLockScreen extends LitElement {
         margin-top: var(--wt-space-4);
       }
 
+      wt-stop-screen::part(body) {
+        text-wrap: balance;
+      }
+
       .box-check {
-        display: flex;
+        display: grid;
+        grid-template-columns: minmax(0, max-content) auto;
         align-items: center;
         gap: var(--wt-space-2);
+        max-inline-size: 100%;
         margin-block-start: var(--wt-space-4);
+        font-variant-numeric: tabular-nums;
+        text-align: end;
+        text-wrap: wrap;
+      }
+
+      .box-check > span,
+      .box-check::before {
+        grid-area: 1 / 1;
+      }
+
+      .box-check::before {
+        /* Reserve room for two digits so the button stays under the same point. */
+        content: attr(data-countdown-width);
+        visibility: hidden;
       }
 
       .box-check wt-icon-button {
+        grid-area: 1 / 2;
         color: inherit;
       }
 
       .box-check wt-icon-button::part(button) {
+        --wt-font-size-md: var(--wt-font-size-xl);
         border-radius: var(--wt-radius-full);
         border-color: currentColor;
         background: transparent;
@@ -733,6 +755,7 @@ export class TillLockScreen extends LitElement {
   };
 
   #renderSalesWait({ reason, checking, nextCheckAt }: SalesWait) {
+    const countdown = t("server.cover.countdown");
     return html`<wt-stop-screen
       ${trackDialog()}
       open
@@ -740,12 +763,12 @@ export class TillLockScreen extends LitElement {
       heading=${t(`server.cover.${reason}.heading`)}
       description=${t(`server.cover.${reason}.description`)}
     >
-      <div class="box-check">
+      <div class="box-check" data-countdown-width=${countdown.replace("{n}", "00")}>
         <span
           >${
             checking || nextCheckAt === undefined
               ? t("server.cover.checking")
-              : t("server.cover.countdown").replace("{n}", String(this.#boxCheck.remaining))
+              : countdown.replace("{n}", String(this.#boxCheck.remaining))
           }</span
         >
         <wt-icon-button
