@@ -13,7 +13,6 @@ import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
 import { storedListing } from "../state/adjust-target.js";
 import { menuSheetFoot, tableMenuSheet } from "./table-menu-sheet.js";
 import {
@@ -33,7 +32,6 @@ import {
 import { lineGross } from "../state/order-line.js";
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
 import { draftLinePrice, draftSetMenuUnitPrice } from "../state/draft-layout.js";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
 import "../widgets/menu-browser.js";
 import { customItemTile } from "../widgets/menu-tiles.js";
@@ -146,7 +144,8 @@ export class TillCounterScreen extends LitElement {
   @state() private floorBasket = false;
   @state() private menuOpen = false;
   @state() private weighing = false;
-  readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
+  /** Side by side from the table order's width of screen, so the two switch together. */
+  @property({ type: Boolean, reflect: true }) wide = false;
   @property({ attribute: false }) heldOrders: HeldOrderSummary[] = [];
   @property({ attribute: false }) counterWaiting: CounterWaitingOrder[] = [];
   @property({ type: Boolean }) ordersAnswered = false;
@@ -253,7 +252,7 @@ export class TillCounterScreen extends LitElement {
       .unfilteredServedProducts=${this.#unfilteredSearchProducts(served, "", EMPTY_MENU_FILTERS)}
       .store=${this.store}
       .locked=${this.stage === "collect"}
-      .weighs=${this.#phone.matches && this.stage === "order"}
+      .weighs=${!this.wide && this.stage === "order"}
       .inOrder=${this.#inOrder(this.store.lines)}
       .readOrderSheetInsets=${this.#readOrderSheetInsets}
       countWords="items"
@@ -317,9 +316,7 @@ export class TillCounterScreen extends LitElement {
   }
   readonly #readOrderSheetInsets = () => this.orderSheetInsets;
   #orderPane(): Element | null {
-    return this.clientWidth < DRAFT_SIDE_BY_SIDE_MIN_WIDTH
-      ? null
-      : this.renderRoot.querySelector(".basket-cell");
+    return this.wide ? this.renderRoot.querySelector(".basket-cell") : null;
   }
 
   readonly #paneResize = new ResizeObserver(() => {
@@ -329,10 +326,34 @@ export class TillCounterScreen extends LitElement {
   override connectedCallback(): void {
     super.connectedCallback();
     this.#paneResize.observe(this);
+    this.#measure(this.getBoundingClientRect().width);
+    if (this.hasUpdated) this.#observeWidth();
+  }
+
+  override firstUpdated(): void {
+    this.#observeWidth();
+  }
+
+  #resizing?: ResizeObserver;
+  /** Watches a line of no height, not the screen, whose height changes with the width it draws. */
+  #observeWidth(): void {
+    this.#resizing?.disconnect();
+    this.#resizing = new ResizeObserver((entries) =>
+      this.#measure(entries.at(-1)!.contentRect.width),
+    );
+    this.#resizing.observe(this.renderRoot.querySelector(".width-probe")!);
+  }
+
+  #measure(width: number): void {
+    const wide = width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH;
+    if (wide && !this.wide) this.menuOpen = false;
+    this.wide = wide;
   }
 
   override disconnectedCallback(): void {
     this.#paneResize.disconnect();
+    this.#resizing?.disconnect();
+    this.#resizing = undefined;
     this.#closeCustomItem();
     this.#closeCustomItemPin();
     super.disconnectedCallback();
@@ -581,7 +602,7 @@ export class TillCounterScreen extends LitElement {
     const draftItems = newOrderItems(draftLines);
     const sendCount =
       this.stage === "order" && this.orderFlow === "ticket_then_pay" ? draftItems : null;
-    const narrow = this.#phone.matches;
+    const narrow = !this.wide;
     const menuUp = narrow && this.menuOpen && this.stage === "order";
     const menuAmount =
       menuUp && draftItems > 0
@@ -728,7 +749,13 @@ export class TillCounterScreen extends LitElement {
   readonly #backToCounter = () =>
     this.#emit("new-sale", { returnToCounter: () => this.returnToOverview() });
 
+  /** One probe across the queue and the sale, because {@link #observeWidth} watches the first. */
   override render() {
+    return html`<div class="width-probe"></div>
+      ${this.#screen()}`;
+  }
+
+  #screen() {
     if (
       this.counterFloor &&
       !this.floorBasket &&

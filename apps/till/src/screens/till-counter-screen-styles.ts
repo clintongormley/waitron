@@ -2,7 +2,7 @@ import { css, unsafeCSS } from "lit";
 import { baseStyles, floorChipStyles, menuTileStyles } from "@waitron/ui";
 import { billMoneyNoticeStyles } from "./bill-money-notice.js";
 import { tableMenuSheetStyles } from "./table-menu-sheet.js";
-import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
+import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import { customItemTileStyles } from "../widgets/menu-tiles.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
 
@@ -141,6 +141,11 @@ export const counterScreenStyles = [
       }
     }
 
+    .width-probe {
+      height: 0;
+      margin-inline: var(--wt-screen-edge, 0px);
+    }
+
     @media ${unsafeCSS(LANDSCAPE_PHONE)} {
       .body.grid-body {
         padding-block: 0;
@@ -152,29 +157,27 @@ export const counterScreenStyles = [
       }
     }
 
-    @media ${unsafeCSS(PHONE_WIDTH)} {
-      .body.grid-body {
-        padding-inline: 0;
-      }
-      .sale-grid {
-        display: flex;
-        flex-direction: column;
-      }
-      .menu-cell {
-        overflow: visible;
-        padding-block-start: 0;
-      }
-      .menu-sheet,
-      .menu-sheet-scrim {
-        position: fixed;
-      }
-      .menu-sheet::part(body) {
-        padding-block-start: calc(var(--wt-help-badge-target) / 2);
-      }
-      .basket-cell {
-        flex: 1;
-        border-inline-start: 0;
-      }
+    :host(:not([wide])) .body.grid-body {
+      padding-inline: 0;
+    }
+    :host(:not([wide])) .sale-grid {
+      display: flex;
+      flex-direction: column;
+    }
+    :host(:not([wide])) .menu-cell {
+      overflow: visible;
+      padding-block-start: 0;
+    }
+    :host(:not([wide])) .menu-sheet,
+    :host(:not([wide])) .menu-sheet-scrim {
+      position: fixed;
+    }
+    :host(:not([wide])) .menu-sheet::part(body) {
+      padding-block-start: calc(var(--wt-help-badge-target) / 2);
+    }
+    :host(:not([wide])) .basket-cell {
+      flex: 1;
+      border-inline-start: 0;
     }
   `,
 ];
