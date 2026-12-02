@@ -633,6 +633,34 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
     );
   });
 
+  it("refuses when the invoice's corrections do not add up to its latest version's figures", async () => {
+    const invoiceId = await sellFull();
+    const invoice = await stored(invoiceId);
+    // Restated as 32.30, though 36.30 less 3.00 is 33.30.
+    await suite.db.insert(sales).values({
+      ...invoice,
+      id: brandSaleId("00000000-0000-4000-8000-000000000001"),
+      seriesId: fullRectSeriesId,
+      invoiceNumber: 1,
+      total: -300,
+      vatBreakdown: [{ rate: "21.00", base: "-2.48", tax: "-0.52" }],
+      correctsSaleId: invoiceId,
+      correctionReason: "article_80",
+      restatesSaleId: invoiceId,
+      restatedTotal: 3230,
+      restatedVatBreakdown: [
+        { rate: "21.00", base: "16.69", tax: "3.51" },
+        { rate: "10.00", base: "11.00", tax: "1.10" },
+      ],
+    });
+    await expectRefused(
+      invoiceId,
+      { code: "sale.correction_history_unusable" },
+      {},
+      await seriesNext(fullRectSeriesId),
+    );
+  });
+
   it("refuses an invoice already holding a correction by differences", async () => {
     const invoiceId = await sellFull();
     await takeOffByDifferences(invoiceId);

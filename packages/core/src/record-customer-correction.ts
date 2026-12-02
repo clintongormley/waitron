@@ -13,8 +13,8 @@ import type { IncidentSeverity } from "./incidents.js";
 import { requireCorrectiveSeries } from "./corrective-series.js";
 import { refuseCorrectiveTarget, requireTaxpayerDomicile } from "./correction-eligibility.js";
 import { readCorrectionAdmission } from "./correction-history.js";
-import { correctionTargetFor, latestVersionOf } from "./correction-target.js";
-import { figuresOfVersion } from "./restatement-figures.js";
+import { correctionTargetFor, earlierCorrectionsOf, latestVersionOf } from "./correction-target.js";
+import { latestVersionFigures } from "./restatement-figures.js";
 import {
   checkedCounterparty,
   requireRecipientAddress,
@@ -50,8 +50,9 @@ export interface RecordCustomerCorrectionInput {
  * (`sale.not_found`); an invoice naming nobody (`sale.correction_unsupported`); a corrective other
  * than a replacement (`sale.correction_not_admitted`, `not_simplified`); a voided invoice
  * (`sale.voided`); one the regime does not admit a correction of, as it answers for an F3
- * (`sale.correction_not_admitted` with its reason); the authorization; one standing at zero
- * (`sale.correction_unsupported`); another customer (`sale.customer_different`); an invoice
+ * (`sale.correction_not_admitted` with its reason); the authorization; corrections that do not
+ * add up to the latest version's figures (`sale.correction_history_unusable`); one standing at
+ * zero (`sale.correction_unsupported`); another customer (`sale.customer_different`); an invoice
  * holding a correction by differences (`sale.customer_fix_after_difference`); then the series,
  * the customer, their address and the business's registered address. A failed integrity check
  * records an incident and the correction proceeds anyway.
@@ -66,6 +67,8 @@ export async function recordCustomerCorrection(
     .select({
       locale: sales.locale,
       invoiceLocales: sales.invoiceLocales,
+      total: sales.total,
+      vatBreakdown: sales.vatBreakdown,
       counterpartyTaxId: sales.counterpartyTaxId,
       correctsSaleId: sales.correctsSaleId,
       replacesOriginal: sales.replacesOriginal,
@@ -108,7 +111,8 @@ export async function recordCustomerCorrection(
         });
 
   const latestId = await latestVersionOf(tx, targetId);
-  const figures = await figuresOfVersion(tx, latestId);
+  const earlier = await earlierCorrectionsOf(tx, targetId);
+  const figures = await latestVersionFigures(tx, latestId, target, earlier.corrections);
   if (decimalToCents(figures.total) <= 0) {
     throw new AppError("sale.correction_unsupported", { saleId: targetId });
   }
