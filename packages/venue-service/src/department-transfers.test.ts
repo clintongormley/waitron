@@ -69,7 +69,7 @@ async function venue() {
     });
     const [profile] = await seedDeviceProfiles(tx, {
       name: randomUUID(),
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: ["take-orders"],
     });
     await setProfileServiceScope(tx, profile!.id, {
@@ -265,7 +265,7 @@ describe("departmental tab transfers", () => {
   it("refuses the opposite direction even when both departments have receiving desks", async () => {
     const v = await ready();
     await withTransaction(suite.db, async (tx) => {
-      const [profile] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "till" });
+      const [profile] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "pos" });
       await setProfileServiceScope(tx, profile!.id, {
         departmentId: v.a,
         allowedZoneIds: null,
@@ -465,7 +465,7 @@ describe("departmental tab transfers", () => {
       const profileId =
         kind === "wrong_department"
           ? await withTransaction(suite.db, async (tx) => {
-              const [p] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "till" });
+              const [p] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "pos" });
               await setProfileServiceScope(tx, p!.id, {
                 departmentId: v.a,
                 allowedZoneIds: null,

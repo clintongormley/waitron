@@ -305,10 +305,10 @@ describe("service deletion", () => {
     const f = await fixture();
     const profiles = await run(async (tx) => {
       const rows = await seedDeviceProfiles(tx, [
-        { name: randomUUID(), formFactor: "till" },
-        { name: randomUUID(), formFactor: "phone-portrait" },
+        { name: randomUUID(), formFactor: "pos" },
+        { name: randomUUID(), formFactor: "pos" },
         { name: randomUUID(), formFactor: "kds" },
-        { name: randomUUID(), formFactor: "till", retiredAt: NOW.toISOString() },
+        { name: randomUUID(), formFactor: "pos", retiredAt: NOW.toISOString() },
       ]);
       for (const [index, profile] of rows.entries())
         await tx
@@ -345,7 +345,7 @@ describe("service deletion", () => {
   it("a selected zone protects an explicit profile even when its starting zone is elsewhere", async () => {
     const f = await fixture();
     const profile = await run(async (tx) => {
-      const [row] = await seedDeviceProfiles(tx, { name: "Selected Alpha", formFactor: "till" });
+      const [row] = await seedDeviceProfiles(tx, { name: "Selected Alpha", formFactor: "pos" });
       await tx
         .update(deviceProfiles)
         .set({
@@ -387,7 +387,7 @@ describe("service deletion", () => {
   it("an Every profile refuses deletion of its last live zone", async () => {
     const f = await fixture();
     const profileId = await run(async (tx) => {
-      const [profile] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "till" });
+      const [profile] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "pos" });
       await tx
         .update(deviceProfiles)
         .set({
@@ -413,7 +413,7 @@ describe("service deletion", () => {
   it("an already-empty explicit bound refuses its department deletion", async () => {
     const f = await fixture();
     const profileId = await run(async (tx) => {
-      const [profile] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "till" });
+      const [profile] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "pos" });
       await tx
         .update(deviceProfiles)
         .set({
@@ -460,7 +460,7 @@ describe("service deletion", () => {
   it("an already-empty explicit bound refuses deletion of its starting zone", async () => {
     const f = await fixture();
     const profileId = await run(async (tx) => {
-      const [profile] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "till" });
+      const [profile] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "pos" });
       await tx
         .update(deviceProfiles)
         .set({
@@ -615,7 +615,7 @@ describe("service deletion", () => {
       (await run((tx) => serviceDelete.readZoneDeleteImpact(tx, noFloor, f.alpha, NOW))).refusals,
     ).toEqual([]);
     const profileId = await run(async (tx) => {
-      const [profile] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "till" });
+      const [profile] = await seedDeviceProfiles(tx, { name: randomUUID(), formFactor: "pos" });
       await tx
         .update(deviceProfiles)
         .set({

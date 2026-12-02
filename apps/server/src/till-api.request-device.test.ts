@@ -50,7 +50,7 @@ const suite = useVenueDb({
     venue = await setupPartyVenue(db);
     const [profile] = await seedDeviceProfiles(db, {
       name: "Preferences only",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     });
     const device = await enrolDeviceForTest(db, venue.cfg, {

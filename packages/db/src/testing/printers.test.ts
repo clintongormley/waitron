@@ -13,10 +13,10 @@ describe("setPrinterListsForTest", () => {
     const kept = { ids: ["drawer-1"], defaultId: "drawer-1" };
     // The other profile is seeded first, so a read that ignores the profile id finds it first.
     const [other, profile] = await seedDeviceProfiles(suite.db, [
-      { name: "Terrace", formFactor: "till", printerLists: { receipt: kept } },
+      { name: "Terrace", formFactor: "pos", printerLists: { receipt: kept } },
       {
         name: "Bar",
-        formFactor: "till",
+        formFactor: "pos",
         printerLists: { receipt: { ids: ["old"], defaultId: "old" }, cash_drawer: kept },
       },
     ]);

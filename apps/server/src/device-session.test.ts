@@ -155,7 +155,7 @@ async function enrolTillDeviceFixture(): Promise<{
   deviceProfileId: string;
 }> {
   const { cfg } = await setupStation();
-  const deviceProfileId = await seedDeviceProfile("Counter", "till", [
+  const deviceProfileId = await seedDeviceProfile("Counter", "pos", [
     "integrated-card-payment",
     "open-cash-drawer",
   ]);
@@ -262,7 +262,7 @@ async function enrolHandheldFixture(): Promise<{
   token: string;
 }> {
   const { cfg } = await setupStation();
-  const deviceProfileId = await seedDeviceProfile("Waiter", "phone-portrait", []);
+  const deviceProfileId = await seedDeviceProfile("Waiter", "pos", []);
   const dev = await enrolDeviceForTest(suite.db, cfg, {
     name: "Waiter phone",
     profileId: deviceProfileId,
@@ -496,7 +496,7 @@ describe("requireDevice (venue database)", () => {
       ok: true,
       binding: {
         deviceId,
-        formFactor: "till",
+        formFactor: "pos",
         label: "Counter till",
         deviceProfileId,
         // The `till` profile declares both fenced flags — carried on the binding by the profile join.
@@ -688,7 +688,7 @@ describe("requireDeviceProof and assertDeviceStillProven (venue database)", () =
     const { deviceId, token } = await enrolDeviceFixture();
     const proof = await proofFor({ cookie: `${DEVICE_COOKIE}=${deviceId}.${token}` });
     expect(proof.device.formFactor).toBe("kds");
-    const tillProfileId = await seedDeviceProfile("Bar tills", "till", ["take-cash"]);
+    const tillProfileId = await seedDeviceProfile("Bar tills", "pos", ["take-cash"]);
     await suite.db
       .update(devices)
       .set({ deviceProfileId: tillProfileId, label: "Bar till" })
@@ -697,7 +697,7 @@ describe("requireDeviceProof and assertDeviceStillProven (venue database)", () =
     const current = await withTransaction(suite.db, (tx) => assertDeviceStillProven(tx, proof));
     expect(current).toEqual({
       deviceId,
-      formFactor: "till",
+      formFactor: "pos",
       label: "Bar till",
       deviceProfileId: tillProfileId,
       capabilities: ["take-cash"],
@@ -810,7 +810,7 @@ async function enrolDevDevices(): Promise<{
 }> {
   const { cfg, stationId } = await setupStation();
   // Device A — a `till` device, whose cookie stands in for the current identity.
-  const tillProfileId = await seedDeviceProfile("Till A profile", "till", []);
+  const tillProfileId = await seedDeviceProfile("Till A profile", "pos", []);
   const devA = await enrolDeviceForTest(suite.db, cfg, {
     name: "Till A",
     profileId: tillProfileId,
@@ -833,7 +833,7 @@ async function enrolDevDevices(): Promise<{
 describe("assertTakesCash on a resolved device", () => {
   const binding = (
     capabilities: CapabilityFlag[],
-    formFactor: FormFactor = "phone-portrait",
+    formFactor: FormFactor = "pos",
   ): DeviceBinding => ({
     deviceId: randomUUID(),
     formFactor,

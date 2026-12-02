@@ -78,7 +78,7 @@ async function seedProfile(): Promise<string> {
   profileCounter += 1;
   const [row] = await seedDeviceProfiles(suite.db, {
     name: `Test profile ${profileCounter}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...BASIC_ACTIONS],
   });
   return row!.id;

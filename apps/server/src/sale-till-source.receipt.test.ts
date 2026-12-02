@@ -189,7 +189,7 @@ async function seedHandheldProfile(): Promise<string> {
   // raw SQL.
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Handheld ${profileCounter}`,
-    formFactor: "phone-portrait",
+    formFactor: "pos",
     capabilities: [...BASIC_ACTIONS, "take-cash"],
   });
   return profile!.id;

@@ -1037,7 +1037,7 @@ describe("sending split-off extras", () => {
       ]);
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Bar till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       });
       const { deviceId } = await seedDevice(tx, { profileId: profile!.id, label: "Bar till" });
@@ -1081,7 +1081,7 @@ describe("sending split-off extras", () => {
     await withTransaction(db, async (tx) => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Bar till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       });
       const { deviceId: here } = await seedDevice(tx, { profileId: profile!.id, label: "Here" });

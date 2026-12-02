@@ -60,7 +60,7 @@ import {
   setTakeawayVatRate,
 } from "@waitron/menu";
 import { verifactuIdentities, verifactuRecords, VerifactuBackend } from "@waitron/fiscal-verifactu";
-import { DEFAULT_PROFILE_CAPABILITIES } from "@waitron/layouts";
+import { DEFAULT_DEVICE_PROFILES } from "@waitron/layouts";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { createPinThrottle, loginWithPin, persons } from "@waitron/identity";
 import {
@@ -293,28 +293,33 @@ async function provision(db: typeof suite.db): Promise<Venue> {
     });
     const [profile] = await seedDeviceProfiles(tx, {
       name: "Counter till",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [...BASIC_ACTIONS, "integrated-card-payment", "open-cash-drawer", "take-cash"],
     });
     const [handheldProfile] = await seedDeviceProfiles(tx, {
       name: "Handheld",
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       capabilities: [...BASIC_ACTIONS, "take-cash"],
     });
     const [noCashProfile] = await seedDeviceProfiles(tx, {
       name: "Handheld without cash",
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       capabilities: [...BASIC_ACTIONS],
     });
     const [seededHandheldProfile] = await seedDeviceProfiles(tx, {
       name: "Seeded handheld",
-      formFactor: "phone-portrait",
-      capabilities: [...DEFAULT_PROFILE_CAPABILITIES["phone-portrait"]],
+      formFactor: "pos",
+      capabilities: [
+        ...DEFAULT_DEVICE_PROFILES.find(({ starter }) => starter === "waiter")!.capabilities,
+      ],
     });
     const [seededHandheldWithDrawerProfile] = await seedDeviceProfiles(tx, {
       name: "Seeded handheld with drawer",
-      formFactor: "phone-portrait",
-      capabilities: [...DEFAULT_PROFILE_CAPABILITIES["phone-portrait"], "open-cash-drawer"],
+      formFactor: "pos",
+      capabilities: [
+        ...DEFAULT_DEVICE_PROFILES.find(({ starter }) => starter === "waiter")!.capabilities,
+        "open-cash-drawer",
+      ],
     });
     const printer = await createPrinter(tx, {
       name: "Receipts",
@@ -1084,7 +1089,7 @@ describe("a contribution (design §8 test 2)", () => {
     const till = await withTransaction(suite.db, async (tx) => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Drawer till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [...BASIC_ACTIONS, "open-cash-drawer", "take-cash"],
       });
       const printer = (name: string) =>
@@ -5413,7 +5418,7 @@ describe("a reader payment on a device that changes profile while it is starting
     const [movedTo] = await inTx((tx) =>
       seedDeviceProfiles(tx, {
         name: `Moved to ${randomUUID()}`,
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [...BASIC_ACTIONS, "integrated-card-payment"],
       }),
     );
@@ -5761,7 +5766,7 @@ describe("a hand-keyed card bill payment and the cash drawer", () => {
     const otherTill = await withTransaction(suite.db, async (tx) => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Second till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [...BASIC_ACTIONS, "open-cash-drawer"],
       });
       const printer = await createPrinter(tx, {

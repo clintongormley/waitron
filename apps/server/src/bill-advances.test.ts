@@ -83,7 +83,7 @@ useVenueDb({
     const [profile] = await inTx(venue, (tx) =>
       seedDeviceProfiles(tx, {
         name: "Zoned till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [...BASIC_ACTIONS],
       }),
     );

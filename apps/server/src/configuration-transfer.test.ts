@@ -848,7 +848,7 @@ describe("configuration transfer database path", () => {
     const sourcePagePrinterId = "56565656-aaaa-aaaa-aaaa-565656565656";
     await withTransaction(suite.db, async (tx) => {
       await insertA4Printer(tx, { id: sourcePagePrinterId, name: "Office A4", host: "192.0.2.40" });
-      const [profile] = await seedDeviceProfiles(tx, { name: "Office till", formFactor: "till" });
+      const [profile] = await seedDeviceProfiles(tx, { name: "Office till", formFactor: "pos" });
       await setProfilePrinterLists(tx, profile!.id, {
         ...emptyPrinterLists(),
         invoicePrinterIds: [sourcePagePrinterId],
@@ -4019,7 +4019,7 @@ it("remaps ordered profile printer lists and defaults, leaving a deleted printer
     const office = await insertA4Printer(tx, { name: "Back office", host: "10.0.1.12" });
     const [profile] = await seedDeviceProfiles(tx, {
       name: "Counter till",
-      formFactor: "tablet-landscape",
+      formFactor: "pos",
     });
     await setProfilePrinterLists(tx, profile!.id, {
       ...emptyPrinterLists(),
@@ -5176,7 +5176,7 @@ it("leaves a retired receiving profile behind while its department and zone stil
     },
   );
 
-  const [retired] = await seedDeviceProfiles(suite.db, { name: "Old till", formFactor: "till" });
+  const [retired] = await seedDeviceProfiles(suite.db, { name: "Old till", formFactor: "pos" });
   const [department] = await suite.db
     .select({ id: departments.id })
     .from(departments)
@@ -5248,8 +5248,8 @@ it("leaves a retired profile's printer lists behind with it, while a live profil
       })
       .returning({ id: printers.id });
     const [live, retired] = await seedDeviceProfiles(tx, [
-      { name: "Handheld", formFactor: "phone-portrait" },
-      { name: "Old till", formFactor: "till" },
+      { name: "Handheld", formFactor: "pos" },
+      { name: "Old till", formFactor: "pos" },
     ]);
     for (const profile of [live!, retired!]) {
       await setProfilePrinterLists(tx, profile.id, {
@@ -5335,8 +5335,8 @@ describe("device profile scope round trip (M4)", () => {
           departmentId: home.id,
         });
         const [desk, remaining] = await seedDeviceProfiles(tx, [
-          { name: "Transfer desk", formFactor: "till", capabilities: ["take-orders"] },
-          { name: "Remaining till", formFactor: "till", capabilities: ["take-orders"] },
+          { name: "Transfer desk", formFactor: "pos", capabilities: ["take-orders"] },
+          { name: "Remaining till", formFactor: "pos", capabilities: ["take-orders"] },
         ]);
         await setProfileServiceScope(tx, desk!.id, {
           departmentId: home.id,
@@ -5424,7 +5424,7 @@ describe("device profile scope round trip (M4)", () => {
   it("exports a zone list without its deleted zone id", async () => {
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: "Profile with a stale zone",
-      formFactor: "till",
+      formFactor: "pos",
       admitted: [],
     });
     const start = await seedZone(suite.db, { name: "Profile starting zone" });
@@ -5462,7 +5462,7 @@ describe("device profile scope round trip (M4)", () => {
       });
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Scope handheld",
-        formFactor: "phone-portrait",
+        formFactor: "pos",
       });
       await setProfileServiceScope(tx, profile!.id, {
         departmentId: department.id,
@@ -5534,8 +5534,8 @@ it("transfers a profile's department and zones, leaving a retired profile's behi
       departmentId: restaurant.id,
     });
     const [live, retired] = await seedDeviceProfiles(tx, [
-      { name: "Terrace handheld", formFactor: "phone-portrait" },
-      { name: "Old till", formFactor: "till" },
+      { name: "Terrace handheld", formFactor: "pos" },
+      { name: "Old till", formFactor: "pos" },
     ]);
     for (const profile of [live!, retired!]) {
       await setProfileServiceAccess(tx, profile.id, {
@@ -5634,10 +5634,10 @@ it("transfers a profile's kitchen screens, leaving a retired profile's behind", 
       .values([{ name: "Grill" }, { name: "Old station" }])
       .returning({ id: kitchenStations.id });
     const [till, wall, station, retired] = await seedDeviceProfiles(tx, [
-      { name: "Pass till", formFactor: "till" },
+      { name: "Pass till", formFactor: "pos" },
       { name: "Pass wall", formFactor: "kds" },
       { name: "Station wall", formFactor: "kds" },
-      { name: "Old till", formFactor: "till" },
+      { name: "Old till", formFactor: "pos" },
     ]);
     await VENUE_SERVICE.setProfileKitchenScreens(tx, till!.id, {
       pass: { stationIds: [grill!.id, inactive!.id], zoneIds: [terrace.id, inactiveZone.id] },
@@ -5773,8 +5773,8 @@ it("transfers job-role admission, omits retired profiles, and admits the importi
     const [job] = await tx.insert(staffRoles).values({ name: "Cook" }).returning();
     await tx.insert(personStaffRoles).values({ personId: admin, staffRoleId: job!.id });
     const [live, retired] = await seedDeviceProfiles(tx, [
-      { name: "Bar till", formFactor: "till", admitted: [job!.id] },
-      { name: "Old till", formFactor: "till", admitted: [job!.id] },
+      { name: "Bar till", formFactor: "pos", admitted: [job!.id] },
+      { name: "Old till", formFactor: "pos", admitted: [job!.id] },
     ]);
     return { admin, job: job!.id, live: live!.id, retired: retired!.id };
   });
@@ -7367,7 +7367,7 @@ it("round-trips departmental transfer directions and desks with remapped ids, le
     });
     const [profile] = await seedDeviceProfiles(tx, {
       name: "Transfer receiving desk",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: ["take-orders"],
     });
     await setProfileServiceScope(tx, profile!.id, {
@@ -7853,7 +7853,7 @@ describe("a deleted printer in a configuration transfer", () => {
         .insert(kitchenStations)
         .values({ name: "Grill" })
         .returning({ id: kitchenStations.id });
-      const [profile] = await seedDeviceProfiles(tx, { name: "Counter till", formFactor: "till" });
+      const [profile] = await seedDeviceProfiles(tx, { name: "Counter till", formFactor: "pos" });
       await attachStationPrinterForTest(tx, station!.id, live!.id);
       await attachStationPrinterForTest(tx, station!.id, old!.id);
       await setProfilePrinterLists(tx, profile!.id, {
@@ -8103,7 +8103,7 @@ it("round-trips kitchen configuration without deleted rows and keeps empty profi
     });
     await setProductCourse(tx, product.id, course.id);
     await updateProduct(tx, product.id, { active: false });
-    const [profile] = await seedDeviceProfiles(tx, { name: "Bound till", formFactor: "till" });
+    const [profile] = await seedDeviceProfiles(tx, { name: "Bound till", formFactor: "pos" });
     await VENUE_SERVICE.setProfileKitchenScreens(tx, profile!.id, {
       station: { stationIds: [station.id], zoneIds: null },
     });
@@ -8991,7 +8991,7 @@ it("exports profile zone settings but leaves enrolled device zone selections beh
     modules: ALL_MODULES,
   });
   await withTransaction(suite.db, async (tx) => {
-    const [profile] = await seedDeviceProfiles(tx, { name: "Selected till", formFactor: "till" });
+    const [profile] = await seedDeviceProfiles(tx, { name: "Selected till", formFactor: "pos" });
     const device = {
       id: (await seedDevice(tx, { profileId: profile!.id, label: "Selected till" })).deviceId,
     };
@@ -9082,7 +9082,7 @@ describe("A773 pass display policy", () => {
       modules: ALL_MODULES,
     });
     await withTransaction(suite.db, async (tx) => {
-      const [profile] = await seedDeviceProfiles(tx, { name: "Hidden pass", formFactor: "till" });
+      const [profile] = await seedDeviceProfiles(tx, { name: "Hidden pass", formFactor: "pos" });
       await VENUE_SERVICE.setProfileKitchenScreens(tx, profile!.id, {
         pass: { stationIds: null, zoneIds: null, showNonPassStations: false },
       });

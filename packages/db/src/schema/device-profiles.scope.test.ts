@@ -15,7 +15,7 @@ beforeEach(async () => {
   await seedVenue(suite.db);
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: "Ordering till",
-    formFactor: "till",
+    formFactor: "pos",
   });
   profileId = profile!.id;
   ({ id: zoneId, departmentId } = await seedZone(suite.db, { name: "Dining room" }));

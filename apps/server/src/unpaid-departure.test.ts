@@ -495,7 +495,7 @@ describe("who may record it", () => {
     const [profile] = await inTx(venue, (tx) =>
       seedDeviceProfiles(tx, {
         name: "Handheld",
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: [...BASIC_ACTIONS, "take-cash"],
       }),
     );
@@ -536,7 +536,7 @@ describe("who may record it", () => {
     const [profile] = await inTx(venue, (tx) =>
       seedDeviceProfiles(tx, {
         name: "Handheld origin",
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: [...BASIC_ACTIONS, "take-cash"],
       }),
     );

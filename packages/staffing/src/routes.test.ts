@@ -166,7 +166,7 @@ describe("the staff-role routes", () => {
     const r = await routed();
     const role = await r.create("Team");
     const [profile] = await withTransaction(suite.db, (tx) =>
-      seedDeviceProfiles(tx, { name: "Front till", formFactor: "till", admitted: [role.id] }),
+      seedDeviceProfiles(tx, { name: "Front till", formFactor: "pos", admitted: [role.id] }),
     );
     const path = `/${role.id}/empty-devices`;
     await answers(await r.send("GET", path, ""), 401);

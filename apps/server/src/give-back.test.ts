@@ -2781,7 +2781,7 @@ async function ownTill(capabilities: ProfileAction[], { zoned = false } = {}) {
   const profileId = await inTx(venue, async (tx) => {
     const [profile] = await seedDeviceProfiles(tx, {
       name: `Own till ${randomUUID()}`,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities,
     });
     if (zoned) {

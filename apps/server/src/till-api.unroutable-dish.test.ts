@@ -72,7 +72,7 @@ let session: string;
 async function enrolTill(): Promise<string> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Till ${randomUUID()}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...BASIC_ACTIONS, "take-cash"],
   });
   const dev = await enrolDeviceForTest(suite.db, v.cfg, {

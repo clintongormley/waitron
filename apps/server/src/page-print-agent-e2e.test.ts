@@ -388,7 +388,7 @@ async function tillSession(
 ): Promise<{ tillCookie: string; deviceCookie: string; tillProfileId: string }> {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: "Till",
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...CAPABILITY_FLAGS],
   });
   const device = await enrolDeviceForTest(suite.db, cfg, { name: "Till", profileId: profile!.id });

@@ -227,7 +227,7 @@ async function seedVenueWithNodesAndTill(db: Database): Promise<void> {
     await seedDeviceProfiles(db, {
       id: DEVICE_PROFILE,
       name: "Counter",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     });
   }

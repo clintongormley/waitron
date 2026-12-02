@@ -343,7 +343,7 @@ function deviceOf(cookie: string): string {
 async function profile(): Promise<string> {
   const [row] = await seedDeviceProfiles(suite.db, {
     name: `Till ${randomUUID()}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...CAPABILITY_FLAGS],
   });
   return row!.id;
@@ -2241,7 +2241,7 @@ describe("the invoice lookup", () => {
   });
 });
 
-it.each(["phone-portrait", "tablet-landscape"] as const)(
+it.each(["pos"] as const)(
   "%s cannot start a counter order with only a selected floor zone",
   async (formFactor) => {
     const profileId = await profile();
@@ -2271,7 +2271,7 @@ it.each(["phone-portrait", "tablet-landscape"] as const)(
   },
 );
 
-it.each(["phone-portrait", "tablet-landscape"] as const)(
+it.each(["pos"] as const)(
   "%s opens its saved counter and lists only selected counters",
   async (formFactor) => {
     const profileId = await profile();

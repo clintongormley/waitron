@@ -117,7 +117,7 @@ describe("device-profile store against a real migrated database", () => {
         createDeviceProfile(tx, {
           managementSessionId: session,
           name: "Front counter",
-          formFactor: "till",
+          formFactor: "pos",
 
           capabilities: ["open-cash-drawer", "integrated-card-payment", "open-cash-drawer"],
         }),
@@ -126,7 +126,7 @@ describe("device-profile store against a real migrated database", () => {
       expect(created).toEqual({
         id: created.id,
         name: "Front counter",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: ["open-cash-drawer", "integrated-card-payment"],
         inactivityTimeoutSeconds: null, // omitted on create ⇒ NULL (never)
@@ -158,7 +158,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Counter",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
         printerLists: {
           ...NO_DRAWERS_OR_DEFAULTS,
@@ -201,7 +201,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "New profile",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       }),
     );
@@ -226,20 +226,18 @@ describe("device-profile store against a real migrated database", () => {
     await seedTaxpayer(suite.db);
     const clockSession = await seedSession("manager");
     try {
-      for (const formFactor of ["till", "phone-portrait", "tablet-landscape"] as const) {
-        const created = await inTx((tx) =>
-          createDeviceProfile(tx, {
-            managementSessionId: clockSession,
-            name: `Clock ${formFactor}`,
-            formFactor,
+      const created = await inTx((tx) =>
+        createDeviceProfile(tx, {
+          managementSessionId: clockSession,
+          name: "Clock POS",
+          formFactor: "pos",
 
-            capabilities: ["clock-in"],
-          }),
-        );
-        expect((await inTx((tx) => getDeviceProfile(tx, created.id)))?.capabilities).toEqual([
-          "clock-in",
-        ]);
-      }
+          capabilities: ["clock-in"],
+        }),
+      );
+      expect((await inTx((tx) => getDeviceProfile(tx, created.id)))?.capabilities).toEqual([
+        "clock-in",
+      ]);
       const error = await errorOf(() =>
         inTx((tx) =>
           createDeviceProfile(tx, {
@@ -255,7 +253,7 @@ describe("device-profile store against a real migrated database", () => {
         code: "device_profile.invalid",
         params: { reason: "shared_display_action" },
       });
-      expect(await rowCount()).toBe(3);
+      expect(await rowCount()).toBe(1);
     } finally {
       await purgeProfiles();
     }
@@ -302,7 +300,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Handheld",
-        formFactor: "phone-portrait",
+        formFactor: "kds",
 
         capabilities: [],
         inactivityTimeoutSeconds: 300,
@@ -332,7 +330,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "P1",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -341,7 +339,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "P2",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: ["act-as-kds"],
       }),
@@ -365,7 +363,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Original",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -375,7 +373,7 @@ describe("device-profile store against a real migrated database", () => {
         managementSessionId: session,
         id: created.id,
         name: "Renamed",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: ["integrated-card-payment"],
       }),
@@ -383,7 +381,7 @@ describe("device-profile store against a real migrated database", () => {
     expect(updated).toEqual({
       id: created.id,
       name: "Renamed",
-      formFactor: "till",
+      formFactor: "pos",
 
       capabilities: ["integrated-card-payment"],
       inactivityTimeoutSeconds: null,
@@ -408,7 +406,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Doomed",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -425,7 +423,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Referenced",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -447,7 +445,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Held elsewhere",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -478,7 +476,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Only disabled",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -488,7 +486,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Other receiver",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       }),
     );
@@ -537,7 +535,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Only deleted",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -569,7 +567,7 @@ describe("device-profile store against a real migrated database", () => {
     const base = {
       managementSessionId: session,
       name: "Reused name",
-      formFactor: "till" as const,
+      formFactor: "pos" as const,
 
       capabilities: [],
     };
@@ -588,7 +586,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Active holder",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -608,7 +606,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Mixed holders",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -629,7 +627,7 @@ describe("device-profile store against a real migrated database", () => {
     const base = {
       managementSessionId: session,
       name: "Gone",
-      formFactor: "till" as const,
+      formFactor: "pos" as const,
 
       capabilities: [],
     };
@@ -663,7 +661,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Printers",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
         printerLists: {
@@ -689,7 +687,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Locked",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -701,14 +699,14 @@ describe("device-profile store against a real migrated database", () => {
           managementSessionId: session,
           id: created.id,
           name: "Locked",
-          formFactor: "phone-portrait",
+          formFactor: "kds",
 
           capabilities: [],
         }),
       ),
     );
     expect(code).toBe("device_profile.in_use");
-    expect((await inTx((tx) => getDeviceProfile(tx, created.id)))?.formFactor).toBe("till");
+    expect((await inTx((tx) => getDeviceProfile(tx, created.id)))?.formFactor).toBe("pos");
   });
 
   it("passes any other trigger's refusal of an update through untranslated", async () => {
@@ -718,7 +716,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Guarded",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -735,7 +733,7 @@ describe("device-profile store against a real migrated database", () => {
             managementSessionId: session,
             id: created.id,
             name: "Renamed",
-            formFactor: "till",
+            formFactor: "pos",
 
             capabilities: [],
           }),
@@ -764,7 +762,7 @@ describe("device-profile store against a real migrated database", () => {
     const base = {
       managementSessionId: session,
       name: "Listed",
-      formFactor: "till" as const,
+      formFactor: "pos" as const,
 
       capabilities: [],
     };
@@ -785,7 +783,7 @@ describe("device-profile store against a real migrated database", () => {
     expect(await inTx((tx) => getDeviceProfile(tx, created.id))).toEqual({
       id: created.id,
       name: "Listed",
-      formFactor: "till",
+      formFactor: "pos",
 
       capabilities: [],
       inactivityTimeoutSeconds: null,
@@ -829,7 +827,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Invoices",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
         printerLists: {
@@ -857,7 +855,7 @@ describe("device-profile store against a real migrated database", () => {
           managementSessionId: session,
           id: "00000000-0000-4000-8000-000000000000",
           name: "Ghost",
-          formFactor: "till",
+          formFactor: "pos",
 
           capabilities: [],
         }),
@@ -888,7 +886,7 @@ describe("device-profile store against a real migrated database", () => {
         createDeviceProfile(tx, {
           managementSessionId: staffSession,
           name: "Nope",
-          formFactor: "till",
+          formFactor: "pos",
 
           capabilities: [],
         }),
@@ -907,7 +905,7 @@ describe("device-profile store against a real migrated database", () => {
         createDeviceProfile(tx, {
           managementSessionId: session,
           name: "Bad caps",
-          formFactor: "till",
+          formFactor: "pos",
 
           capabilities: ["not-a-flag"],
         }),
@@ -926,7 +924,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Twin",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -936,7 +934,7 @@ describe("device-profile store against a real migrated database", () => {
         createDeviceProfile(tx, {
           managementSessionId: session,
           name: "Twin",
-          formFactor: "till",
+          formFactor: "pos",
 
           capabilities: [],
         }),
@@ -953,7 +951,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Keep",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -962,7 +960,7 @@ describe("device-profile store against a real migrated database", () => {
       createDeviceProfile(tx, {
         managementSessionId: session,
         name: "Move",
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities: [],
       }),
@@ -973,7 +971,7 @@ describe("device-profile store against a real migrated database", () => {
           managementSessionId: session,
           id: second.id,
           name: "Keep", // collides with the first profile's name
-          formFactor: "till",
+          formFactor: "pos",
 
           capabilities: [],
         }),
@@ -995,7 +993,7 @@ describe("a profile's starting screen and shared-display actions", () => {
       createDeviceProfile(tx, {
         managementSessionId: managerSession,
         name,
-        formFactor: "till",
+        formFactor: "pos",
 
         capabilities,
         ...(startingScreen === undefined ? {} : { startingScreen }),
@@ -1017,13 +1015,13 @@ describe("a profile's starting screen and shared-display actions", () => {
     try {
       const [row] = await seedDeviceProfiles(suite.db, {
         name: "Written directly",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: ["show-expo", "act-as-kds"],
         startingScreen: "act-as-kds",
       });
       const [other] = await seedDeviceProfiles(suite.db, {
         name: "Unknown screen",
-        formFactor: "till",
+        formFactor: "pos",
         startingScreen: "counter",
       });
       expect(await inTx((tx) => readProfileStartingScreen(tx, row!.id))).toBeNull();
@@ -1055,7 +1053,7 @@ describe("a profile's starting screen and shared-display actions", () => {
             managementSessionId: managerSession,
             id: created.id,
             name: "Pass",
-            formFactor: "till",
+            formFactor: "pos",
 
             capabilities: ["show-expo", "show-schedule"],
             ...(startingScreen === undefined ? {} : { startingScreen }),
@@ -1081,7 +1079,7 @@ describe("a profile's starting screen and shared-display actions", () => {
             managementSessionId: managerSession,
             id: created.id,
             name: "Pass",
-            formFactor: "till",
+            formFactor: "pos",
 
             capabilities: ["take-orders"],
           }),
@@ -1199,7 +1197,7 @@ describe("what can refuse a write to device_profiles", () => {
 describe("listDevices", () => {
   it("lists active, undeleted devices newest-enrolled first with their profile's form factor and retirement", async () => {
     const [till, kds] = await seedDeviceProfiles(suite.db, [
-      { name: "Till", formFactor: "till", capabilities: [] },
+      { name: "Till", formFactor: "pos", capabilities: [] },
       {
         name: "Kitchen",
         formFactor: "kds",
@@ -1250,7 +1248,7 @@ describe("listDevices", () => {
       },
       {
         id: older,
-        formFactor: "till",
+        formFactor: "pos",
         profileRetiredAt: null,
         deviceProfileId: till!.id,
         receiptPrinterId: null,

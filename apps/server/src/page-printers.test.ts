@@ -405,7 +405,7 @@ describe("deleting a page printer", () => {
     const v = await venue();
     const office = await register(entry(v.agentOne));
     const other = await register(entry(v.agentOne, { host: "192.0.2.41" }));
-    const [profile] = await seedDeviceProfiles(suite.db, { name: "Counter", formFactor: "till" });
+    const [profile] = await seedDeviceProfiles(suite.db, { name: "Counter", formFactor: "pos" });
     const { deviceId } = await seedDevice(suite.db, {
       label: "Counter till",
       profileId: profile!.id,

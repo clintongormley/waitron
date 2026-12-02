@@ -1244,7 +1244,7 @@ describe("the public cancellation read and command", () => {
     const profile = await inTx(venue, async (tx) => {
       const [created] = await seedDeviceProfiles(tx, {
         name: `Other-${randomUUID()}`,
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: ["take-orders"],
       });
       await setProfileServiceAccess(tx, created!.id, {

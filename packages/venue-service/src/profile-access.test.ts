@@ -71,7 +71,7 @@ async function seedFixtureVenue(name: string): Promise<void> {
 }
 
 async function seedProfile(): Promise<string> {
-  const [row] = await seedDeviceProfiles(db, { name: `Till ${randomUUID()}`, formFactor: "till" });
+  const [row] = await seedDeviceProfiles(db, { name: `Till ${randomUUID()}`, formFactor: "pos" });
   return row!.id;
 }
 

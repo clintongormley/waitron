@@ -40,7 +40,7 @@ async function fixture() {
     const counter = await createServiceZone(tx, { name: "Counter", departmentId: deli.id });
     const profiles = await seedDeviceProfiles(
       tx,
-      [0, 1, 2].map((n) => ({ name: `${randomUUID()} ${n}`, formFactor: "till" as const })),
+      [0, 1, 2].map((n) => ({ name: `${randomUUID()} ${n}`, formFactor: "pos" as const })),
     );
     const profileId = profiles[0]!.id;
     await setProfileServiceAccess(tx, profileId, {

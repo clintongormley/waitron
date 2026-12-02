@@ -1265,7 +1265,7 @@ describe("the owner's case: an emergency switch while the old main box stays off
       });
       const [profile] = await seedDeviceProfiles(mainBox.db, {
         name: "Bar till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: ["take-orders"],
       });
       const enrolled = await enrolDeviceForTest(mainBox.db, cfgOn(mainId), {
@@ -1292,7 +1292,7 @@ describe("the owner's case: an emergency switch while the old main box stays off
           deviceId: enrolled.deviceId,
           name: "Bar till",
           profileId: profile!.id,
-          formFactor: "till",
+          formFactor: "pos",
         },
       };
       const refused = { status: 401, body: { error: { code: "device.unauthorized" } } };

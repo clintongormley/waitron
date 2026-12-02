@@ -29,7 +29,7 @@ describe("device labels without a venue", () => {
     await seedDeviceProfiles(suite.db, {
       id: KDS_PROFILE_A,
       name: "Till profile",
-      formFactor: "till",
+      formFactor: "pos",
     });
     const insert = (id: string, active: number) =>
       suite.db.run(sql`insert into devices
@@ -54,7 +54,7 @@ describe("deviceNotDeleted", () => {
     await seedDeviceProfiles(suite.db, {
       id: KDS_PROFILE_A,
       name: "Till profile",
-      formFactor: "till",
+      formFactor: "pos",
     });
     const insert = (id: string, deletedAt: string | null) =>
       suite.db.run(sql`insert into devices

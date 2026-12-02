@@ -724,7 +724,7 @@ describe("approval through the route (plan D6)", () => {
       const [drawerProfile] = await inTx(venue, (tx) =>
         seedDeviceProfiles(tx, {
           name: "Drawer till",
-          formFactor: "till",
+          formFactor: "pos",
           capabilities: [...BASIC_ACTIONS, "open-cash-drawer"],
         }),
       );
@@ -772,10 +772,10 @@ describe("approval through the route (plan D6)", () => {
       const { billId } = await billWith(venue, [{ name: "Burger" }]);
       const [tillProfile, handheldProfile] = await inTx(venue, (tx) =>
         seedDeviceProfiles(tx, [
-          { name: "Bucket till", formFactor: "till", capabilities: [...BASIC_ACTIONS] },
+          { name: "Bucket till", formFactor: "pos", capabilities: [...BASIC_ACTIONS] },
           {
             name: "Bucket phone",
-            formFactor: "phone-portrait",
+            formFactor: "pos",
             capabilities: [...BASIC_ACTIONS],
           },
         ]),

@@ -67,7 +67,7 @@ async function till(
   const db = suite.db;
   const [profile] = await seedDeviceProfiles(db, {
     name: `Till ${randomUUID().slice(0, 8)}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities,
   });
   const device = await enrolDeviceForTest(db, t.venue.cfg, {

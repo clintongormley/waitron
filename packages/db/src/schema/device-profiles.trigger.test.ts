@@ -59,7 +59,7 @@ describe("device_profiles form-factor drift guard (locked while an active device
     const profileId = await freshKdsProfile();
     await insertKdsDevice(profileId, true, "Active kds");
     const error = await captureError(() =>
-      db.update(deviceProfiles).set({ formFactor: "till" }).where(eq(deviceProfiles.id, profileId)),
+      db.update(deviceProfiles).set({ formFactor: "pos" }).where(eq(deviceProfiles.id, profileId)),
     );
     expect(engineErrorMessage(error)).toBe(FORM_FACTOR_REFUSAL);
   });
@@ -69,18 +69,18 @@ describe("device_profiles form-factor drift guard (locked while an active device
     await insertKdsDevice(profileId, false, "Inactive kds");
     await db
       .update(deviceProfiles)
-      .set({ formFactor: "till" })
+      .set({ formFactor: "pos" })
       .where(eq(deviceProfiles.id, profileId));
-    expect(await formFactorOf(profileId)).toBe("till");
+    expect(await formFactorOf(profileId)).toBe("pos");
   });
 
   it("allows changing form_factor when NO device references the profile (negative control)", async () => {
     const profileId = await freshKdsProfile();
     await db
       .update(deviceProfiles)
-      .set({ formFactor: "till" })
+      .set({ formFactor: "pos" })
       .where(eq(deviceProfiles.id, profileId));
-    expect(await formFactorOf(profileId)).toBe("till");
+    expect(await formFactorOf(profileId)).toBe("pos");
   });
 
   it("allows a no-op UPDATE that leaves form_factor unchanged, even with an active device", async () => {
@@ -108,9 +108,9 @@ describe("device_profiles form-factor drift guard (locked while an active device
       db.run(sql`drop trigger device_profile_form_factor_locked`);
       await db
         .update(deviceProfiles)
-        .set({ formFactor: "till" })
+        .set({ formFactor: "pos" })
         .where(eq(deviceProfiles.id, profileId));
-      expect(await formFactorOf(profileId)).toBe("till");
+      expect(await formFactorOf(profileId)).toBe("pos");
     } finally {
       db.run(sql.raw(stored!.sql));
     }

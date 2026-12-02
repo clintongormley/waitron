@@ -67,7 +67,7 @@ useVenueDb({
 async function display(
   screen: DeviceKitchenScreen,
   capabilities: readonly string[] = ["take-orders", "prepare-orders"],
-  formFactor: "kds" | "till" = "kds",
+  formFactor: "kds" | "pos" = "kds",
 ): Promise<{ id: string; cookie: string }> {
   const [profile] = await seedDeviceProfiles(venue.db, {
     name: `Display ${randomUUID()}`,

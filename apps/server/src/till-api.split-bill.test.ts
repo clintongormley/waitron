@@ -492,7 +492,7 @@ describe("a split-off check after the till that made it has forgotten it", () =>
       });
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Counter till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [...BASIC_ACTIONS, "take-cash"],
       });
       return { tabId: tab.tabId, personId: person!.id, profileId: profile!.id };

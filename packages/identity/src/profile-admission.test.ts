@@ -23,7 +23,7 @@ const run = <T>(fn: Parameters<typeof withTransaction<T>>[1]) => withTransaction
 async function profile() {
   const [row] = await seedDeviceProfiles(suite.db, {
     name: crypto.randomUUID(),
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [],
     admitted: [],
   });

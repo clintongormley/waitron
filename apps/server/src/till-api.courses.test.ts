@@ -186,7 +186,7 @@ let tillDeviceCookie: string;
 
 /** Enrol a REAL `till` device and return its `waitron_device=…` cookie. */
 async function enrolTillDeviceCookie(db: Database): Promise<string> {
-  const rows = await seedDeviceProfiles(db, { name: "Counter till profile", formFactor: "till" });
+  const rows = await seedDeviceProfiles(db, { name: "Counter till profile", formFactor: "pos" });
   const dev = await enrolDeviceForTest(db, cfg, { name: "Counter till", profileId: rows[0]!.id });
   return `${DEVICE_COOKIE}=${dev.deviceId}.${dev.token}`;
 }

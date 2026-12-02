@@ -689,7 +689,7 @@ describe("a printer shared by several stations, and dishes made at the till", ()
     const result = await withTransaction(db, async (tx) => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Fryer till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       });
       const { deviceId } = await seedDevice(tx, { profileId: profile!.id, label: "Fryer till" });

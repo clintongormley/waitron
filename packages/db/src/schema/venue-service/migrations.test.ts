@@ -1009,7 +1009,7 @@ describe("department policy columns", () => {
 
   it("deleting a transfer profile clears the desk and keeps the department", async () => {
     const id = await department();
-    const [profile] = await seedDeviceProfiles(db, { name: "Front till", formFactor: "till" });
+    const [profile] = await seedDeviceProfiles(db, { name: "Front till", formFactor: "pos" });
     await db.execute(
       sql`update departments set transfer_desk_profile_id = ${profile!.id} where id = ${id}`,
     );

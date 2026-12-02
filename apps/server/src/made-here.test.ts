@@ -80,7 +80,7 @@ async function rawLine(
 async function deviceAt(tx: Transaction, stationId: string): Promise<string> {
   const [profile] = await seedDeviceProfiles(tx, {
     name: "Till",
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [],
   });
   const { deviceId } = await seedDevice(tx, { profileId: profile!.id, label: "Bar till" });
@@ -376,7 +376,7 @@ describe("device made-here stations", () => {
       const printer = await stationPrinter(tx, venue.defaultStationId);
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Other till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       });
       const device = {
@@ -406,7 +406,7 @@ describe("device made-here stations", () => {
       const barDeviceId = await deviceAt(tx, venue.defaultStationId);
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Other till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       });
       const other = {
@@ -523,7 +523,7 @@ describe("device made-here stations", () => {
     await withTransaction(suite.db, async (tx) => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       });
       const device = {
@@ -599,8 +599,7 @@ describe("device made-here stations", () => {
   });
 
   it.each([
-    ["phone-portrait", true],
-    ["tablet-landscape", true],
+    ["pos", true],
     ["kds", false],
   ] as const)(
     "applies a saved station to a %s profile only when it can make items here",
@@ -645,7 +644,7 @@ describe("device made-here stations", () => {
     await withTransaction(suite.db, async (tx) => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Till",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       });
       const device = {
@@ -666,7 +665,7 @@ describe("device made-here stations", () => {
     await withTransaction(suite.db, async (tx) => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Shared",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       });
       const [a, b] = [

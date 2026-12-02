@@ -57,7 +57,7 @@ describe("canvas retirement on a fresh venue", () => {
       withTransaction(suite.db, async (tx) => {
         await tx
           .update(deviceProfiles)
-          .set({ formFactor: "phone-portrait" })
+          .set({ formFactor: "kds" })
           .where(eq(deviceProfiles.id, profileId));
       }),
     );

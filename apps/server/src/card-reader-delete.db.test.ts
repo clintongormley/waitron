@@ -169,7 +169,7 @@ async function seedVenueWithReaders(options: ReaderOptions = {}) {
   const q = qRow!.id;
 
   const profile = async (name: string) => ({
-    id: (await seedDeviceProfiles(suite.db, { name, formFactor: "till" }))[0]!.id,
+    id: (await seedDeviceProfiles(suite.db, { name, formFactor: "pos" }))[0]!.id,
     name,
   });
   const diningProfile = await profile("Dining room");

@@ -82,7 +82,7 @@ async function fixture(tx: Transaction) {
     zone: zone!.id,
   };
 }
-async function profile(tx: Transaction, name: string, formFactor: "kds" | "till" = "kds") {
+async function profile(tx: Transaction, name: string, formFactor: "kds" | "pos" = "kds") {
   const [row] = await seedDeviceProfiles(tx, { name, formFactor });
   return row!.id;
 }
@@ -542,7 +542,7 @@ it("finds active displays bound by their profile and clears only that profile's 
 it("retains an empty explicit profile parent and its unrelated zones for every device", async () => {
   await run(async (tx) => {
     const f = await fixture(tx);
-    const pid = await profile(tx, "Till", "till");
+    const pid = await profile(tx, "Till", "pos");
     await setProfileKitchenScreens(tx, pid, { pass: { stationIds: [f.gone], zoneIds: [f.zone] } });
     const first = await device(tx, pid, "First");
     const second = await device(tx, pid, "Second");
@@ -620,7 +620,7 @@ it.each(["set", "destinations", "open", "close", "service", "read settings", "cl
 it("dropping an emptied profile screen removes it instead of making a till unrestricted", async () => {
   const f = await run(async (tx) => {
     const f = await fixture(tx);
-    const pid = await profile(tx, "Emptied", "till");
+    const pid = await profile(tx, "Emptied", "pos");
     await setProfileKitchenScreens(tx, pid, {
       station: { stationIds: [f.gone], zoneIds: null },
     });
@@ -675,7 +675,7 @@ it.each(["pass", "pass_monitor"] as const)(
       const f = await fixture(tx);
       const bounded = await profile(tx, "Bound pass");
       const every = await profile(tx, "Every pass");
-      const till = await profile(tx, "Till pass", "till");
+      const till = await profile(tx, "Till pass", "pos");
       for (const pid of [bounded, till])
         await setProfileKitchenScreens(tx, pid, {
           [kind]: { stationIds: [f.gone, f.other], zoneIds: null },

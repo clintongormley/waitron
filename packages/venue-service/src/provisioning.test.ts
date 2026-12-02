@@ -461,11 +461,11 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
           })
         )[0]!.id;
       const profiles = {
-        till: await profile("till", ["take-orders", "take-cash"]),
-        phone: await profile("phone-portrait", ["take-orders"]),
+        till: await profile("pos", ["take-orders", "take-cash"]),
+        phone: await profile("pos", ["take-orders"]),
         waiter: await profile("pos", ["take-orders"]),
         kitchen: await profile("kds", ["act-as-kds", "prepare-orders"]),
-        pass: await profile("tablet-landscape", ["show-expo", "hand-over-orders"]),
+        pass: await profile("pos", ["show-expo", "hand-over-orders"]),
       };
       await db
         .update(deviceProfiles)

@@ -271,7 +271,7 @@ describe("a bill not saved yet", () => {
       .values({ name: "Bar", tradingName: "Bar" })
       .returning();
     const barZone = await seedZone(suite.db, { name: "Bar counter", departmentId: bar!.id });
-    const [profile] = await seedDeviceProfiles(suite.db, { name: "Till", formFactor: "till" });
+    const [profile] = await seedDeviceProfiles(suite.db, { name: "Till", formFactor: "pos" });
     await withTransaction(suite.db, (tx) =>
       setProfileServiceAccess(tx, profile!.id, {
         departmentId: f.primary,

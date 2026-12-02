@@ -177,7 +177,7 @@ async function transferredCounterOrder(
     ] as const) {
       const [profile] = await seedDeviceProfiles(tx, {
         name: randomUUID(),
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [...CAPABILITY_FLAGS],
       });
       await setProfileServiceScope(tx, profile!.id, {

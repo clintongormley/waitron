@@ -931,7 +931,7 @@ describe("the booted device chooser", () => {
       async (venue) => {
         const [profile] = await seedDeviceProfiles(suite.db, {
           name: "Chooser till",
-          formFactor: "till",
+          formFactor: "pos",
           capabilities: [],
         });
         const enrolled = await enrolDeviceForTest(suite.db, venue.cfg, {

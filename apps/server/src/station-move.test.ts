@@ -907,7 +907,7 @@ describe("release", () => {
     const { deviceId, cell, passPrinter } = await inTx(venue, async (tx) => {
       const [profile] = await seedDeviceProfiles(tx, {
         name: `Bar till ${randomUUID()}`,
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [],
       });
       const { deviceId: tillId } = await seedDevice(tx, {
@@ -2708,7 +2708,7 @@ describe("moveDishesToStation", () => {
       const deviceId = await inTx(venue, async (tx) => {
         const [profile] = await seedDeviceProfiles(tx, {
           name: `Bar till ${randomUUID()}`,
-          formFactor: "till",
+          formFactor: "pos",
           capabilities: [],
         });
         const { deviceId: tillId } = await seedDevice(tx, {

@@ -3251,7 +3251,7 @@ describe("the chooser header reaches device routes through development boot", ()
     const enrolDevice = async (name: string): Promise<string> => {
       const [profile] = await seedDeviceProfiles(sharedDb, {
         name: `Override profile ${name}`,
-        formFactor: "phone-portrait",
+        formFactor: "pos",
       });
       const dev = await enrolDeviceForTest(sharedDb, cfg, { name, profileId: profile!.id });
       return dev.deviceId;

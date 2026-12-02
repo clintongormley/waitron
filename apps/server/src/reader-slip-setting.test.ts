@@ -31,7 +31,7 @@ it("refreshes the saved reader slip setting in setup revision and every equipmen
     deviceId,
     deviceProfileId: profileId,
     label: "Counter",
-    formFactor: "till" as const,
+    formFactor: "pos" as const,
     capabilities: [],
   };
   const read = () =>

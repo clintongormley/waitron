@@ -381,7 +381,7 @@ describe("StripeTerminalProvider.collect under the device profile the request wa
       .where(eq(devices.id, p._seeded.deviceId));
     const [other] = await seedDeviceProfiles(suite.db, {
       name: "Moved to",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
     });
     await suite.db

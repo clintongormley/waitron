@@ -16,8 +16,8 @@ let zoneId: string;
 beforeEach(async () => {
   await seedVenue(suite.db);
   const [active, approved] = await seedDeviceProfiles(suite.db, [
-    { name: "Bar till", formFactor: "till" },
-    { name: "Dining till", formFactor: "till" },
+    { name: "Bar till", formFactor: "pos" },
+    { name: "Dining till", formFactor: "pos" },
   ]);
   const [device] = await suite.db
     .insert(devices)

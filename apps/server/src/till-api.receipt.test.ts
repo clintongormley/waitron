@@ -420,7 +420,7 @@ async function enrolTillCookie(
   const n = tillDeviceCounter;
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Counter till profile ${n}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...BASIC_ACTIONS, ...capabilities],
   });
   const dev = await enrolDeviceForTest(suite.db, cfg, {
@@ -437,7 +437,7 @@ async function enrolConfiguredTillCookie(cfg: TradingContext): Promise<string> {
   const n = tillDeviceCounter;
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: `Configured till profile ${n}`,
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...BASIC_ACTIONS, "open-cash-drawer", "take-cash"],
   });
   const dev = await enrolDeviceForTest(suite.db, cfg, {
@@ -1727,7 +1727,7 @@ describe("POST /api/drawer/open from a device opens its own chosen drawer", () =
     const n = tillDeviceCounter;
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: `Drawer till profile ${n}`,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [...BASIC_ACTIONS, "open-cash-drawer"],
     });
     const dev = await enrolDeviceForTest(suite.db, cfg, {
@@ -3054,7 +3054,7 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
   async function enrolPrintingDevice(
     cfg: TradingContext,
     opts: {
-      formFactor?: "till" | "phone-portrait";
+      formFactor?: "pos";
       capabilities: string[];
       receipt: string[];
       slip: string[];
@@ -3063,7 +3063,7 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
   ): Promise<{ deviceId: string; cookie: string }> {
     tillDeviceCounter += 1;
     const n = tillDeviceCounter;
-    const formFactor = opts.formFactor ?? "till";
+    const formFactor = opts.formFactor ?? "pos";
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: `Printing profile ${n}`,
       formFactor,
@@ -3224,7 +3224,7 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
     const { cfg, each, app, signIn, operatorId } = await venueWithPrinters();
     const drawer = await makePrinter();
     const handheld = await enrolPrintingDevice(cfg, {
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       capabilities: ["open-cash-drawer", "take-cash"],
       receipt: [drawer],
       slip: [],
@@ -3261,7 +3261,7 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
     const { cfg, app, signIn, operatorId, supervisorId } = await venueWithPrinters();
     const drawer = await makePrinter();
     const handheld = await enrolPrintingDevice(cfg, {
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       capabilities: ["open-cash-drawer"],
       receipt: [drawer],
       slip: [],
@@ -3286,7 +3286,7 @@ describe("receipts, payment slips and the cash drawer follow the requesting devi
 
     const drawer = await makePrinter();
     const handheld = await enrolPrintingDevice(cfg, {
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       capabilities: [],
       receipt: [drawer],
       slip: [],

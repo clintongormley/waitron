@@ -114,7 +114,7 @@ async function jobsAt(tx: Transaction, printerId: string) {
 async function madeHereDevice(tx: Transaction, stationId: string) {
   const [profile] = await seedDeviceProfiles(tx, {
     name: "Bar till",
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [],
   });
   const { deviceId } = await seedDevice(tx, { profileId: profile!.id, label: "Here" });

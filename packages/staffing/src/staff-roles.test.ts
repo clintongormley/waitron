@@ -90,15 +90,15 @@ describe("staff roles", () => {
       const profiles = await seedDeviceProfiles(tx, [
         ...["Till", "Handheld", "Kitchen"].map((name) => ({
           name,
-          formFactor: "till" as const,
+          formFactor: "pos" as const,
           admitted: [team.id],
         })),
-        { name: "Both jobs", formFactor: "till", admitted: [team.id, other.id] },
-        { name: "Hidden alternative", formFactor: "till", admitted: [team.id, hidden!.id] },
-        { name: "Already empty", formFactor: "till", admitted: [] },
+        { name: "Both jobs", formFactor: "pos", admitted: [team.id, other.id] },
+        { name: "Hidden alternative", formFactor: "pos", admitted: [team.id, hidden!.id] },
+        { name: "Already empty", formFactor: "pos", admitted: [] },
         {
           name: "Retired",
-          formFactor: "till",
+          formFactor: "pos",
           retiredAt: new Date().toISOString(),
           admitted: [team.id],
         },
@@ -573,7 +573,7 @@ describe("staff roles", () => {
     await assignShift(v, v.ana, role.id);
     const [profile] = await seedDeviceProfiles(suite.db, {
       name: "Counter",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: [],
       admitted: [role.id],
     });

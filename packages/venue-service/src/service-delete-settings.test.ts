@@ -78,9 +78,9 @@ async function fixture(tx: Transaction, suffix = "") {
   ];
   const [department, beta, alpha] = ds.map((row) => row.id) as [string, string, string];
   const ps = await seedDeviceProfiles(tx, [
-    { name: "Explicit" + suffix, formFactor: "till" },
-    { name: "Every" + suffix, formFactor: "till" },
-    { name: "Retired" + suffix, formFactor: "till", retiredAt: "2026-10-11T00:00:00Z" },
+    { name: "Explicit" + suffix, formFactor: "pos" },
+    { name: "Every" + suffix, formFactor: "pos" },
+    { name: "Retired" + suffix, formFactor: "pos", retiredAt: "2026-10-11T00:00:00Z" },
     { name: "Kitchen" + suffix, formFactor: "kds" },
   ]);
   const [explicit, every, retired, kitchen] = ps.map((row) => row.id) as [
@@ -574,7 +574,7 @@ it("delete without a surviving configured zone leaves default_missing and never 
 it("delete keeps missing-parent and KDS service access unrestricted while a retained empty parent stays restricted", async () => {
   await run(async (tx) => {
     const f = await fixture(tx);
-    const [unbound] = await seedDeviceProfiles(tx, { name: "Unbound", formFactor: "till" });
+    const [unbound] = await seedDeviceProfiles(tx, { name: "Unbound", formFactor: "pos" });
     await tx
       .update(deviceProfiles)
       .set({ orderZoneIds: [] })

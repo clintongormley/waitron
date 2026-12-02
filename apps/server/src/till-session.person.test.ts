@@ -58,7 +58,7 @@ async function fixture() {
   };
   const anna = await person("Anna", "4411");
   const ben = await person("Ben", "4422");
-  const profile = async (formFactor: "kds" | "till") => {
+  const profile = async (formFactor: "kds" | "pos") => {
     const [row] = await seedDeviceProfiles(suite.db, {
       name: `${formFactor} ${randomUUID()}`,
       formFactor,
@@ -68,7 +68,7 @@ async function fixture() {
   };
   const grill = (await inTx(v, (tx) => createStation(tx, { name: "Grill" }))).id;
   const device = async (
-    formFactor: "kds" | "till",
+    formFactor: "kds" | "pos",
     screen: { stationId: string } | { kitchenScreen: { kind: "pass" } },
   ) => {
     const joined = await enrolDeviceForTest(suite.db, v.cfg, {
@@ -169,7 +169,7 @@ describe("a session route and the person header", () => {
 describe("kitchen screens and the person header", () => {
   it("on a till, refuses the station screen's read and a pass release naming someone not signed in", async () => {
     const f = await fixture();
-    const station = await f.device("till", { stationId: f.grill });
+    const station = await f.device("pos", { stationId: f.grill });
     expect(await call(f.app, "/api/device/station-screen", station.ben, f.anna)).toMatchObject(
       refusal(f.anna),
     );
@@ -178,7 +178,7 @@ describe("kitchen screens and the person header", () => {
       refusal(null),
     );
 
-    const pass = await f.device("till", { kitchenScreen: { kind: "pass" } });
+    const pass = await f.device("pos", { kitchenScreen: { kind: "pass" } });
     expect(
       await call(f.app, "/api/device/pass-screen/release", pass.ben, f.anna, {
         method: "POST",

@@ -135,7 +135,7 @@ async function ready(destination?: { departmentId: string; zoneId: string }) {
     ]) {
       const [p] = await seedDeviceProfiles(tx, {
         name: randomUUID(),
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: [...CAPABILITY_FLAGS],
       });
       await setProfileServiceScope(tx, p!.id, {
@@ -866,7 +866,7 @@ async function get(cookie: string, path: string) {
 async function departmentlessTill() {
   const [profile] = await seedDeviceProfiles(suite.db, {
     name: randomUUID(),
-    formFactor: "till",
+    formFactor: "pos",
     capabilities: [...CAPABILITY_FLAGS],
   });
   return { profileId: profile!.id, ...(await login(profile!.id)) };
