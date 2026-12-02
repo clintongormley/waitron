@@ -1507,7 +1507,8 @@ every advance (A-D7 as built): the payer is told to keep the receipt.
 As built (2026-12-02, PR 7b), where it differs from the tasks above and PR 7's rules:
 - An advance already taken off is refused `advance_taken_off`, and the till says "This payment on
   account was already taken off the table's receipt, so it cannot become a full invoice." with the
-  usual "as it is" sentence (`apps/till/src/i18n/codes.ts`).
+  usual "as it is" sentence (`apps/till/src/i18n/codes.ts`). PR 8 (2026-12-02) changed "the
+  table's receipt" to "the table's bill" there, since that bill may now be a full invoice.
 - Task 7.3a's helper in `sale-payments.ts` was removed: `bill-advances.ts`, `receipt-adjustments.ts`
   and `accountant-export.ts` each read the full invoice in the same query as the advance.
 - The Pay window also sends the full invoice's sale (`fullInvoiceSaleId`), and the till opens Refund
