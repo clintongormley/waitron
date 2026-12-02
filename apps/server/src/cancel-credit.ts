@@ -82,10 +82,10 @@ export async function refuseServedDishes(tx: Transaction, workingOrderId: string
  * Credit what is left of an issued invoice (`standingCredit`), or all of it when nothing corrected
  * it, with a corrective filed under the request's device, then settle the invoice owing nothing. A
  * corrective the regime admits as a full invoice's goes in the full invoices' corrective series
- * and is sent, under `credit.personId`, the way the give-back form would default to
- * (`readShownCorrectiveDelivery`). `recordCorrection` checks `authz` and counts nothing, so an
- * override in `authz` must already have been checked under a wrong-PIN limit. Answers the
- * corrective's id.
+ * and to `sendFiledCorrective`, under `credit.personId`, the way the give-back form would default
+ * to (`readShownCorrectiveDelivery`), recorded as unsent when the form would show none.
+ * `recordCorrection` checks `authz` and counts nothing, so an override in `authz` must already have
+ * been checked under a wrong-PIN limit. Answers the corrective's id.
  */
 export async function creditWholeInvoice(
   tx: Transaction,

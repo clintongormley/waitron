@@ -785,7 +785,7 @@ describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
     expect(done(el)).toBe("A corrective invoice for Acme SL was issued. The bill is cancelled.");
   });
 
-  it("Reopen bill says the new bills start as full invoices to the customer", async () => {
+  it("Reopen bill says the reopened bill and the bills its dishes move to start as full invoices to the customer", async () => {
     const el = await mount({ mode: "split", customer: "Acme SL" });
 
     expect(scope(el)).toBe(

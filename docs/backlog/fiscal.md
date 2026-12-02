@@ -809,7 +809,7 @@ was served, the cancel files a cancellation of its receipt under `sale.void` ins
 was served it is refused (`bill.served_dishes`), and when AEAT refused its receipt and nothing replaced
 it, it is refused (`fiscal.original_refused`)._
 _2026-12-02 (A1643 PR 2): on a full invoice naming a customer, the cancel files an R1 to zero in the
-full invoices' corrective series and sends it; an invoice already corrected is credited for what it
+full invoices' corrective series; an invoice already corrected is credited for what it
 stands at._
 
 - **C126 (cancelling an order whose invoice was issued credits it; owner, 2026-10-02, option b,

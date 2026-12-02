@@ -899,7 +899,7 @@ printer was chosen on another device prints where this device prints invoices. E
 table is printed on its own, so another bill's guests can carry on eating.
 
 Choose **Full invoice** before printing: once the bill is printed, its invoice type cannot change
-until it is reopened with **Reopen bill**.
+until it is reopened with **Reopen bill**, and a full invoice holding a payment stays one even then.
 
 Send or take off any dishes not yet sent first. If dishes on the bill are not marked served,
 the till opens a panel listing them under **Not served yet**. Choose **Back** to return to the bill

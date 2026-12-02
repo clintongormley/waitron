@@ -958,7 +958,7 @@ dispositivo imprime las facturas. Cada cuenta de la mesa se imprime por separado
 clientes de otra cuenta pueden seguir comiendo.
 
 Elige **Factura completa** antes de imprimir: una vez impresa la cuenta, su tipo de factura no puede
-cambiar hasta que se reabra con **Reabrir cuenta**.
+cambiar hasta que se reabra con **Reabrir cuenta**, y una factura completa con un pago sigue siéndolo incluso entonces.
 
 Primero envía o quita los platos que aún no se han enviado. Si hay platos de la cuenta sin marcar
 como servidos, la caja abre un panel con la lista **Aún sin servir**. Elige **Atrás** para volver a
