@@ -911,6 +911,19 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(root(el).querySelectorAll("[data-quiet-pay-way]")).toHaveLength(4);
   });
 
+  it("returns to Items for another check when one of the reviewed dishes leaves the bill", async () => {
+    const el = await mount({ quiet: true, cardReader: "simulator" });
+    await pick(el, "line", "1");
+    await pick(el, "line", "3");
+    await showCardQuote(el, "41.00");
+    await click(el, "[data-items-continue]");
+    el.lines = [beers, tiramisu];
+    await el.updateComplete;
+    expect(root(el).querySelector("wt-top-bar")!.heading).toBe(t("bill_pay.way_items"));
+    expect(payDishCheckbox(el, 3).checked).toBe(true);
+    expect(root(el).querySelector("[data-quiet-pay-card]")).toBeNull();
+  });
+
   it("keeps Enter tip on the checked review and checks a new price before Charge", async () => {
     const el = await mount({ quiet: true, cardReader: "simulator" });
     await pick(el, "line", "1");

@@ -593,8 +593,9 @@ export class TillBillPayDialog extends LitElement {
           : unitsById.get(line.lineId);
         if (units !== undefined) picks.set(line.lineNo, Math.min(units, pickableUnits(line)));
       }
+      if (this.itemsReview && pickedDishCount(picks) < pickedDishCount(this.picks))
+        this.itemsReview = false;
       this.picks = picks;
-      if (picks.size === 0) this.itemsReview = false;
     }
     if (reviewingItems && !this.itemsReview && !this.#cashScreen) this.quietEntry = false;
     const cashQuote = this.#cashScreen ? this.#openingQuote() : null;
