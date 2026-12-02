@@ -511,8 +511,11 @@ elige primero otro como predeterminado.
 En la vista previa para clientes, elige **Ordenador** para ver la carta más ancha o **Móvil** para
 revisar la lista. En el móvil, desplaza la vista **Ordenador** hacia los
 lados para ver todo el ancho de la carta. En **Idioma** puedes revisar el texto en cada idioma
-que ofreces. Usa **Buscar platos** para encontrar un plato o menú por su nombre, o elige una
-sección para ir a ella. Abre **Alergias y dietas** para excluir alérgenos o elegir una dieta.
+que ofreces. **Buscar platos** encuentra platos y menús por las palabras de sus nombres, en
+cualquier orden. Los acentos y las mayúsculas no cuentan, así que **cafe** encuentra
+**Café con leche**. Puedes buscar por parte de una palabra mientras la escribes. En cuanto escribes
+un espacio tras una palabra, solo coincide esa palabra entera. Elige una sección para ir a ella.
+Abre **Alergias y dietas** para excluir alérgenos o elegir una dieta.
 Abre un plato o menú para ver las opciones marcadas. Debajo de los platos verás la leyenda de
 alérgenos.
 Abre un plato para comprobar sus variantes, opciones y extras.

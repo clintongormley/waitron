@@ -24,6 +24,15 @@ function choice(allergens: ProductAllergens | null): GuestChoice {
   return { name: "Choice", price: "5.00", unit: "", allergens, dietary: [] };
 }
 
+it.each([
+  ["cafe", "Caf\u00e9"],
+  ["CAF\u00c9", "Cafe"],
+  ["salad green", "Green salad"],
+])("finds the displayed dish name for %s", (query, name) => {
+  const result = filterCustomerMenu([dish(name), dish("Soup")], query, "", []);
+  expect(result.entries.map(({ member }) => member.name)).toEqual([name]);
+});
+
 it("requires one reviewed variant that passes every exclusion and a reviewed dish", () => {
   const menu = [
     dish("Crossed variants", { variants: [choice({ eggs: {} }), choice({ milk: {} })] }),
@@ -37,7 +46,7 @@ it("requires one reviewed variant that passes every exclusion and a reviewed dis
     dish("Plain dish", { allergens: { milk: {} } }),
   ];
 
-  const result = filterCustomerMenu(menu, "", "en", "", ["eggs", "milk"]);
+  const result = filterCustomerMenu(menu, "", "", ["eggs", "milk"]);
   expect(result.entries.map(({ member }) => member.name)).toEqual(["Reviewed option"]);
 });
 
@@ -74,7 +83,6 @@ it("hides dishes served with a default extra that declares an exclusion or lacks
       withExtra("Reviewed default", true, {}),
     ],
     "",
-    "en",
     "",
     ["nuts"],
   );
@@ -100,7 +108,6 @@ it("keeps only matching dishes and set menus across sections", () => {
         set,
       ],
       "bread",
-      "en",
       "vegan",
       ["milk"],
     ),
@@ -128,7 +135,6 @@ it.each([
       dish("Unlabelled salad", { variants: [{ ...choice({}), dietary: ["vegan"] }] }),
     ],
     "",
-    "en",
     diet,
     [],
   );
@@ -145,7 +151,7 @@ it("matches No fish by diet and excludes Fish by allergen", () => {
     dish("Unlabelled salad"),
   ];
   const namesFor = (diet: string, excluded: string[] = []) =>
-    filterCustomerMenu(menu, "", "en", diet, excluded).entries.map(({ member }) => member.name);
+    filterCustomerMenu(menu, "", diet, excluded).entries.map(({ member }) => member.name);
   expect(namesFor("no_fish")).toEqual(["Fish sauce noodles", "Fresh pasta"]);
   expect(namesFor("no_meat")).toEqual(["Fish sauce noodles", "Fresh pasta"]);
   expect(namesFor("no_fish", ["fish"])).toEqual(["Fresh pasta"]);

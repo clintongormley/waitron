@@ -1489,11 +1489,10 @@ _Formerly parts of B9 and Track C._ Open work:
 _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._ Detail: [backlog/architecture.md](backlog/architecture.md).
 
 - **A1794. One of each: the consolidations with no look to decide** (owner, 2026-12-02, "go").
-  Accent-insensitive search in the customer menu and diagnostics (a bug), `wt-input`'s own
-  show-password eye on every secret field, one initials rule, one QR maker, one download helper in
-  `@waitron/ui`, one problem-report screen, one passkey routine, and the behind-the-scenes ones
-  (guide links, gestures, refresh timers, arrow keys). Lane item; file lists in the
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1794--consolidations-with-no-look-to-decide).
+  `wt-input`'s own show-password eye on every secret field, one initials rule, one QR maker, one
+  download helper in `@waitron/ui`, one problem-report screen, one passkey routine, and the
+  behind-the-scenes ones (guide links, gestures, refresh timers, arrow keys). Lane item; file lists in
+  the [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1794--consolidations-with-no-look-to-decide).
 - **A1795. Keep it one of each** (owner, 2026-12-02, "go"). A guard that every shared `wt-*` piece
   has a real user (allowlist that only shrinks), a catalogue page and a CLAUDE.md rule, one standing
   review question, guards refusing hand-made copies as each round lands, helpers modules need moved
