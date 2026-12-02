@@ -4,7 +4,7 @@ import { css } from "lit";
  * screen does too, and the screen pads itself back by --wt-screen-edge. A sticky box stops at its
  * scroller's padding, so that box has none. */
 export const shellEdgeStyles = css`
-  :host([data-order-edge]) .shell {
+  :host([data-order-edge]:not([data-order-edge="counter"])) .shell {
     margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
   }
 
@@ -22,19 +22,40 @@ export const shellEdgeStyles = css`
     padding: 0;
     --wt-screen-edge: var(--wt-page-padding, 0px);
   }
+
+  /* The Counter keeps the shell's header, so only the body's sides reach the window, and its bottom
+     too where no bar is drawn under it; the Counter pads itself back by both edges. */
+  :host([data-order-edge="counter"]) .body {
+    margin-inline: calc(-1 * var(--wt-page-padding, 0px));
+    --wt-screen-edge: var(--wt-page-padding, 0px);
+  }
+
+  :host([data-order-edge="counter"]) .region:last-child > .body {
+    margin-block-end: calc(-1 * var(--wt-page-padding, 0px));
+    --wt-screen-edge-block-end: var(--wt-page-padding, 0px);
+  }
 `;
 
-const holdsOrder = (nodes: readonly Element[]) =>
-  nodes.some((node) => node.localName === "till-table-order-screen");
+const holds = (nodes: readonly Element[], name: string) =>
+  nodes.some((node) => node.localName === name);
 
 /** Sets the shell's `data-order-edge` to the box holding the table order screen, "body" for the
- * shell's own children and "drill" for those in its drill slot, or removes it when neither does. */
+ * shell's own children and "drill" for those in its drill slot, to "counter" where the body holds
+ * the Counter, or removes it when none does. */
 export function markOrderEdge(shell: HTMLElement, drill: readonly Element[]): void {
-  const edge = holdsOrder(drill)
+  const body = [...shell.children].filter((node) => !node.slot);
+  const edge = holds(drill, "till-table-order-screen")
     ? "drill"
-    : holdsOrder([...shell.children].filter((node) => !node.slot))
+    : holds(body, "till-table-order-screen")
       ? "body"
-      : null;
+      : holds(body, "till-counter-screen")
+        ? "counter"
+        : null;
   if (edge === null) shell.removeAttribute("data-order-edge");
   else shell.setAttribute("data-order-edge", edge);
 }
+
+/** Whether the shell's edge mark takes its header away: the table order draws its own head, the
+ * Counter does not. */
+export const edgeHidesHeader = (shell: HTMLElement): boolean =>
+  shell.hasAttribute("data-order-edge") && shell.getAttribute("data-order-edge") !== "counter";

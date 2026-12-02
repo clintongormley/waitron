@@ -62,7 +62,7 @@ import "@waitron/ui/src/components/wt-venue-logo.js";
 import "@waitron/ui/src/components/wt-powered-by.js";
 import { PHONE_WIDTH, chooserStyles } from "./chooser-styles.js";
 import { counterHeaderStyles, counterStripItems } from "./counter-header-styles.js";
-import { markOrderEdge, shellEdgeStyles } from "./shell-edge.js";
+import { edgeHidesHeader, markOrderEdge, shellEdgeStyles } from "./shell-edge.js";
 import { edgeFadeStyles, markOverflow, oncePerFrame } from "./edge-fade.js";
 import { menuThemeChoices, themeChooser } from "./theme-chooser.js";
 import "./guide-sheet.js";
@@ -1672,7 +1672,7 @@ export class TillShell extends LitElement {
           counterFooter ||
           startingFooter ||
           this.floorKitchenOpen ||
-          this.hasAttribute("data-order-edge") ||
+          edgeHidesHeader(this) ||
           (this.phone &&
             this.drillNodes?.some((node) => node.localName === "till-hours-approval-screen"))
             ? this.#drawsCorner()

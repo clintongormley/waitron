@@ -129,6 +129,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     };
   return html`<wt-foot-button-bar
     class="foot-bar"
+    part="order-foot"
     data-order-foot-bar
     ?data-counter-order-foot=${foot.counter}
     layout="row"

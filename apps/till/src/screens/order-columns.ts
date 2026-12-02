@@ -1,4 +1,10 @@
-import { css, LitElement, type ReactiveController, type ReactiveControllerHost } from "lit";
+import {
+  css,
+  LitElement,
+  unsafeCSS,
+  type ReactiveController,
+  type ReactiveControllerHost,
+} from "lit";
 import type { WtRowActions } from "@waitron/ui";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
@@ -550,6 +556,28 @@ async function settled(root: ParentNode): Promise<void> {
   await nextFrame();
 }
 
+/** The order column's width, 420 px (400 upright), and the frame's 56 px foot buttons, for the
+ * table order and the Counter alike, so the two cannot drift. `column` names the box whose
+ * children read `--order-column-width`; `foot` names the order's `wt-foot-button-bar`. */
+export function orderColumnShared(column: string, foot: string) {
+  return css`
+    ${unsafeCSS(column)} {
+      --order-column-width: 420px;
+    }
+
+    @media (orientation: portrait) {
+      ${unsafeCSS(column)} {
+        --order-column-width: 400px;
+      }
+    }
+
+    ${unsafeCSS(foot)} {
+      --wt-foot-action-height: var(--wt-field-height);
+      --wt-foot-padding-bottom: var(--wt-space-3);
+    }
+  `;
+}
+
 /** The wide order: the menu in one column and the order in another at `--order-column-width`, each
  * scrolling on its own, with the bar above the order, the bill controls at the top (inside the scroll area under
  * 500 px tall or while the keyboard leaves the rows too little room) and the dock
@@ -559,20 +587,10 @@ async function settled(root: ParentNode): Promise<void> {
  * `.ordering` draw no box, so the menu and the order stay the same elements when the width
  * crosses. */
 export const orderColumnStyles = css`
+  ${orderColumnShared(".screen.columns, .loading-screen", ".columns .foot-bar")}
+
   :host([wide]) {
     height: 100%;
-  }
-
-  .screen.columns,
-  .loading-screen {
-    --order-column-width: 420px;
-  }
-
-  @media (orientation: portrait) {
-    .screen.columns,
-    .loading-screen {
-      --order-column-width: 400px;
-    }
   }
 
   /* A 0% basis is the content's height where the box holding the screen has no set height. */
@@ -711,11 +729,8 @@ export const orderColumnStyles = css`
     margin-inline: var(--wt-space-3);
   }
 
-  /* The frame's 56 px foot buttons. */
   .columns .foot-bar {
     position: relative;
-    --wt-foot-action-height: var(--wt-field-height);
-    --wt-foot-padding-bottom: var(--wt-space-3);
   }
 
   /* Send's help, while no bar carries it, on Send's corner inside the column's end. */

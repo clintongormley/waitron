@@ -5,6 +5,7 @@ import { tableMenuSheetStyles } from "./table-menu-sheet.js";
 import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
 import { customItemTileStyles } from "../widgets/menu-tiles.js";
 import { draftSlotStyles } from "../widgets/draft-row-open.js";
+import { orderColumnShared } from "./order-columns.js";
 
 export const counterScreenStyles = [
   baseStyles,
@@ -14,10 +15,15 @@ export const counterScreenStyles = [
   tableMenuSheetStyles,
   menuTileStyles,
   customItemTileStyles,
+  orderColumnShared(":host([wide]) .sale-grid", ":host([wide]) till-tender-pay::part(order-foot)"),
   css`
+    /* The shell's body reaches the window's sides, and its bottom where no bar is under it
+       (shell-edge.ts); all but a wide sale's order side keeps the page's padding from them. */
     :host {
       display: block;
+      box-sizing: border-box;
       height: 100%;
+      padding: 0 var(--wt-screen-edge, 0px) var(--wt-screen-edge-block-end, 0px);
     }
 
     .screen {
@@ -143,7 +149,23 @@ export const counterScreenStyles = [
 
     .width-probe {
       height: 0;
-      margin-inline: var(--wt-screen-edge, 0px);
+    }
+
+    :host([wide]) .body.grid-body {
+      padding: 0;
+    }
+    :host([wide]) .sale-grid {
+      grid-template-columns: minmax(0, 1fr) var(--order-column-width);
+      column-gap: 0;
+      margin-inline-end: calc(-1 * var(--wt-screen-edge, 0px));
+      margin-block-end: calc(-1 * var(--wt-screen-edge-block-end, 0px));
+    }
+    :host([wide]) .menu-cell {
+      padding-inline: var(--wt-space-4);
+    }
+    :host([wide]) .total-cell,
+    :host([wide]) .payment-cell {
+      border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
     }
 
     @media ${unsafeCSS(LANDSCAPE_PHONE)} {
@@ -151,7 +173,6 @@ export const counterScreenStyles = [
         padding-block: 0;
       }
       .sale-grid {
-        grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
         column-gap: var(--wt-space-2);
         row-gap: 0;
       }

@@ -116,6 +116,8 @@ export class TillCustomItemDialog extends LitElement {
   @property() refusal = "";
   /** Whether the order can be switched to eaten here, named when there is no takeaway rate. */
   @property({ type: Boolean, attribute: "eat-here-switch" }) eatHereSwitch = false;
+  /** Where the order's column starts, when the window opens over that column alone. */
+  @property({ attribute: false }) panelInset = 0;
 
   @state() private draft: Draft = { ...EMPTY };
   @state() private attempted = false;
@@ -284,6 +286,8 @@ export class TillCustomItemDialog extends LitElement {
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
+      .fullScreen=${this.panelInset > 0}
+      .panelInset=${this.panelInset}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
       .heading=${t("custom_item.title")}
       @wt-close=${(event: Event) => this.#closed(event)}

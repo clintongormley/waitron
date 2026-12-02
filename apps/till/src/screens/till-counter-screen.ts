@@ -320,6 +320,7 @@ export class TillCounterScreen extends LitElement {
   }
 
   readonly #paneResize = new ResizeObserver(() => {
+    if (this.customItemOpen || this.customItemApprovers !== undefined) this.requestUpdate();
     this.dispatchEvent(new CustomEvent("order-pane-resized", { bubbles: true, composed: true }));
   });
 
@@ -443,6 +444,7 @@ export class TillCounterScreen extends LitElement {
     if (this.customItemApprovers === undefined) return nothing;
     return html`<till-supervisor-override-dialog
       .authorizers=${this.customItemApprovers}
+      .panelInset=${this.orderSheetInsets.start}
       .error=${this.customItemApproverError}
       .sheet=${{
         heading: t("override.title"),
@@ -473,6 +475,7 @@ export class TillCounterScreen extends LitElement {
     if (!this.customItemOpen) return nothing;
     // The order's own way decides, never its department's: a saved bill keeps its way.
     return html`<till-custom-item-dialog
+      .panelInset=${this.orderSheetInsets.start}
       .takeaway=${this.store.dining === "takeaway"}
       .stations=${this.makeAtStations.filter((station) => station.active)}
       .rates=${this.takeawayVatRates}

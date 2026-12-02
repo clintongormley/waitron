@@ -593,7 +593,7 @@ it("keeps the opened ticket row and Pay in reach on a sideways 844 × 390 till",
 });
 
 it.each([
-  [1920, 1080, 576],
+  [1920, 1080, 420],
   [390, 844, 390],
 ])(
   "centres dish actions and keeps the bill menu over Counter at %i × %i",
@@ -649,7 +649,7 @@ it("centres a menu tile's dish options over the order on a 1920 × 1080 Counter,
   const panel = inShadow(inShadow(browser, "till-modifier-picker"), "wt-full-screen-panel");
   const order = inShadow(el, ".basket-cell").getBoundingClientRect();
   expect(order.right).toBeLessThan(1920);
-  await expect.poll(() => panel.getBoundingClientRect().width).toBe(576);
+  await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
   const box = panel.getBoundingClientRect();
   expect(box.left + box.width / 2).toBeCloseTo((order.left + order.right) / 2, 0);
   await page.viewport(1280, 1080);
