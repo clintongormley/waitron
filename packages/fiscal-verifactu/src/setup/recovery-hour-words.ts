@@ -9,13 +9,13 @@ import type { FiscalSetupLocale } from "./strings.js";
 
 const emergencyWaitCa = {
   secondClockDo:
-    "Obre aquesta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna\u2011ho a provar. També pots deixar que el servidor ajusti el rellotge per internet.",
+    "Obre aquesta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna-ho a provar. També pots deixar que el servidor ajusti el rellotge per internet.",
   secondClockEnds:
     "Si deixes aquesta pàgina oberta, continuarà quan el servidor ajusti el rellotge per internet.",
 };
 export const emergencyWaitValencia = {
   secondClockDo:
-    "Obri esta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna\u2011ho a provar. També pots deixar que el servidor ajuste el rellotge per internet.",
+    "Obri esta pàgina en una caixa o un mòbil de la xarxa del local, inicia sessió i prem Torna-ho a provar. També pots deixar que el servidor ajuste el rellotge per internet.",
   secondClockEnds:
     "Si deixes esta pàgina oberta, continuarà quan el servidor ajuste el rellotge per internet.",
 } satisfies Partial<typeof emergencyWaitCa>;
@@ -109,21 +109,21 @@ const emergencyClockCa: EmergencyClockWords = {
   theServer: "El servidor té l’hora correcta",
   deviceCorrect: "El teu dispositiu té l’hora correcta",
   bothWrong: "Cap de les dues hores és correcta",
-  correctDevice: "Corregeix l’hora d’aquest dispositiu i prem Torna\u2011ho a comprovar.",
+  correctDevice: "Corregeix l’hora d’aquest dispositiu i prem Torna-ho a comprovar.",
   compareAgain: "Torna-ho a comprovar",
   deviceFailed:
     "El servidor no ha pogut ajustar el rellotge a l’hora d’aquest dispositiu. Comprova’n la data i l’hora i torna a prémer El teu dispositiu té l’hora correcta.",
   deviceSynchronised:
-    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregeix l’hora d’aquest dispositiu i prem Torna\u2011ho a comprovar.",
+    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregeix l’hora d’aquest dispositiu i prem Torna-ho a comprovar.",
   deviceLater:
     "L’hora del servidor no ha canviat. L’hora d’aquest dispositiu és anterior a una que el local ja ha fet servir i probablement és incorrecta. Corregeix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
   laterAfterSet:
     "No es pot obrir el local. El servidor ara marca una hora anterior a una que el local ja ha fet servir. Probablement l’hora d’aquest dispositiu és incorrecta. Corregeix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
   later:
-    "Encara no es pot obrir el local. El servidor marca una hora anterior a una que el local ja ha fet servir. Prem Torna\u2011ho a comprovar.",
+    "Encara no es pot obrir el local. El servidor marca una hora anterior a una que el local ja ha fet servir. Prem Torna-ho a comprovar.",
   inUse: "No es pot obrir el local per un error de Waitron.",
   staleTwice:
-    "En dos intents seguits ha passat massa temps entre la comprovació de l’hora del servidor i l’inici del local. El local encara no s’ha obert. Prem Torna\u2011ho a provar.",
+    "En dos intents seguits ha passat massa temps entre la comprovació de l’hora del servidor i l’inici del local. El local encara no s’ha obert. Prem Torna-ho a provar.",
   zoneNote: (zone) =>
     `Fus horari del teu dispositiu: ${zone}. Les dues hores es mostren en el fus horari del local.`,
 };
@@ -137,11 +137,11 @@ export const emergencyClockValencia = {
   whichCorrect: `${internetCheckValencia} Quin dispositiu té l’hora correcta?`,
   confirmWhy: `${internetCheckValencia} Comprova que les dues hores que es mostren són correctes i prem Confirma l’hora.`,
   serverTime: "Este servidor",
-  correctDevice: "Corregix l’hora d’este dispositiu i prem Torna\u2011ho a comprovar.",
+  correctDevice: "Corregix l’hora d’este dispositiu i prem Torna-ho a comprovar.",
   deviceFailed:
     "El servidor no ha pogut ajustar el rellotge a l’hora d’este dispositiu. Comprova’n la data i l’hora i torna a prémer El teu dispositiu té l’hora correcta.",
   deviceSynchronised:
-    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregix l’hora d’este dispositiu i prem Torna\u2011ho a comprovar.",
+    "El servidor ajusta el rellotge per internet i l’hora és correcta. Corregix l’hora d’este dispositiu i prem Torna-ho a comprovar.",
   deviceLater:
     "L’hora del servidor no ha canviat. L’hora d’este dispositiu és anterior a una que el local ja ha fet servir i probablement és incorrecta. Corregix\u2011la, prem Torna\u2011ho a comprovar i tria quina hora és la correcta.",
   laterAfterSet:
