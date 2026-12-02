@@ -4430,7 +4430,7 @@ export class TillTableOrderScreen extends LitElement {
                           selected: this.#selected,
                           disabled: this.#tickOff(store),
                           toggle: (lines) => {
-                            if (!this.#tickOff(store)) this.#selecting.toggle(lines);
+                            if (!this.#tickOff(store)) this.#selecting.toggleCourse(lines);
                           },
                         }
                       : undefined,

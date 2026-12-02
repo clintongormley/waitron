@@ -38,6 +38,10 @@ const header = (el: TillTableOrderScreen) => q(el, "wt-selecting-header") as WtS
 const status = (el: TillTableOrderScreen) =>
   header(el).shadowRoot!.querySelector('[role="status"]')!.textContent!.trim();
 const box = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-select="${index}"]`);
+const courseBox = (el: TillTableOrderScreen, group: string) =>
+  el.shadowRoot!.querySelector<HTMLInputElement>(
+    `[data-draft-group="${group}"] wt-course-heading input[type="checkbox"]`,
+  );
 const ticked = (el: TillTableOrderScreen) =>
   [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-draft-select][aria-checked="true"]')]
     .map((control) => Number(control.dataset.draftSelect))
@@ -226,11 +230,20 @@ it("ticking an unfolded dish's own row ticks each of its single rows", async () 
   expect(draft.lines).toHaveLength(4);
 });
 
-it("selects and clears an entire course, including its unfolded dishes, without changing another course", async () => {
-  const { el } = await mount();
+it("selects an entire fire group across courses and unfolded rows, without changing another group", async () => {
+  const { el } = await mount({
+    courses: [
+      { id: "drinks", name: "Drinks", displayOrder: 1, fireNowZoneIds: [] },
+      { id: "starters", name: "Starters", displayOrder: 2, fireNowZoneIds: [] },
+    ],
+  });
   const draft = el.draftStore!;
   draft.addProduct(flan, "1");
-  draft.addProduct(beer, "3");
+  draft.addProduct({ ...beer, courseId: "drinks" }, "3");
+  draft.addProduct(
+    { ...flan, id: "bread", menuItemId: "offer-bread", name: "Bread", courseId: "starters" },
+    "1",
+  );
   draft.setLinePlaces([0], { kind: "new", slot: 1 });
   await el.updateComplete;
   await showView(el, "order", { ifShown: true });
@@ -238,31 +251,38 @@ it("selects and clears an entire course, including its unfolded dishes, without 
   await el.updateComplete;
   await baskets(el);
 
-  const courseBox = (group: string) =>
-    el.shadowRoot!.querySelector<HTMLInputElement>(
-      `[data-draft-group="${group}"] wt-course-heading input[type="checkbox"]`,
-    );
-  expect(courseBox("fire")).toBeNull();
+  expect(courseBox(el, "fire")).toBeNull();
   await holdRow(el, 1);
   expect(ticked(el)).toEqual([1]);
-  expect(courseBox("fire")?.indeterminate).toBe(true);
-  expect(courseBox("new:1")?.checked).toBe(false);
+  expect(courseBox(el, "fire")?.indeterminate).toBe(true);
+  expect(courseBox(el, "new:1")?.checked).toBe(false);
 
-  await userEvent.click(courseBox("new:1")!);
-  courseBox("fire")!.focus();
+  await userEvent.click(courseBox(el, "new:1")!);
+  courseBox(el, "fire")!.focus();
   await userEvent.keyboard(" ");
   await el.updateComplete;
-  expect(ticked(el)).toEqual([0, 1, 2, 3]);
-  expect(status(el)).toBe("4 selected");
-  expect(courseBox("fire")?.indeterminate).toBe(false);
-  expect(courseBox("fire")?.checked).toBe(true);
+  expect(ticked(el)).toEqual([0, 1, 2, 3, 4]);
+  expect(status(el)).toBe("5 selected");
+  expect(courseBox(el, "fire")?.indeterminate).toBe(false);
+  expect(courseBox(el, "fire")?.checked).toBe(true);
 
-  await userEvent.click(courseBox("fire")!);
+  await userEvent.click(courseBox(el, "fire")!);
   await el.updateComplete;
   expect(ticked(el)).toEqual([0]);
   expect(status(el)).toBe("1 selected");
-  expect(courseBox("fire")?.checked).toBe(false);
-  expect(courseBox("new:1")?.checked).toBe(true);
+  expect(courseBox(el, "fire")?.checked).toBe(false);
+  expect(courseBox(el, "new:1")?.checked).toBe(true);
+});
+
+it("returns keyboard focus to the first dish when clearing a course ends selection", async () => {
+  const { el } = await open();
+  await holdRow(el, 1);
+  courseBox(el, "new:1")!.focus();
+  await userEvent.keyboard(" ");
+  await el.updateComplete;
+  expect(courseBox(el, "new:1")).toBeNull();
+  expect(header(el).open).toBe(false);
+  await expect.poll(() => rowButton(el, 1).matches(":focus")).toBe(true);
 });
 
 it("an unfolded dish's own row, where a hold starts selecting, opens no touch menu and selects no text but lets a swipe scroll, at rest or while selecting", async () => {
@@ -309,13 +329,16 @@ it("during a group command, tapping an unfolded dish's own row changes no ticks,
   await holdRow(el, 1);
   expect(ticked(el)).toEqual([1]);
   const family = q(el, "[data-fold-draft-family]") as HTMLButtonElement;
-  // The click lands before the screen has drawn the command's greyed state.
+  const course = courseBox(el, "fire")!;
+  // The clicks land before the screen has drawn the command's greyed state.
   el.groupCommandBusy = true;
   family.click();
+  course.click();
   await el.updateComplete;
   await baskets(el);
   expect(ticked(el)).toEqual([1]);
   expect(family.disabled).toBe(true);
+  expect(course.disabled).toBe(true);
   expect((box(el, 2) as HTMLButtonElement).disabled).toBe(true);
   family.click();
   await el.updateComplete;

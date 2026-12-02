@@ -71,6 +71,13 @@ export class DraftSelecting implements ReactiveController {
     else this.#host.requestUpdate();
   }
 
+  toggleCourse(lines: readonly OrderLine[]): void {
+    this.toggle(lines);
+    const first = lines[0];
+    const store = this.#screen.store();
+    if (!this.#active && first !== undefined && store !== null) void this.#focusRow(store, first);
+  }
+
   /** Ends selecting and clears every tick. */
   end(): void {
     this.#press = undefined;
