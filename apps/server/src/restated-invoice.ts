@@ -23,8 +23,8 @@ export interface RestatedInvoice {
    * prints with the set menu. `baseTaken` is the base the versions' rows naming it took off, so
    * its filed base after them is its own less this. */
   rows: { line: StoredLine; discount: Decimal; setMenuPartTaken: Decimal; baseTaken: Decimal }[];
-  /** By rate, what the versions gave back naming no line: what each filed at that rate, base and
-   * VAT, less what its rows naming a line took there. */
+  /** By rate, what each version filed at that rate, base and VAT, less what its rows naming a line
+   * took there: its goodwill, give or take a rounding cent, and below zero when only that cent. */
   reductions: { rate: Decimal; gross: Decimal; base: Decimal; tax: Decimal }[];
   total: Decimal;
   vatBreakdown: VatBreakdownLine[];
@@ -141,8 +141,7 @@ export async function readRestatedInvoice(
     const share = Math.max(line.setMenuPart ?? 0, 0);
     const { sold, part, base } = taken.get(line.id) ?? { sold: 0, part: 0, base: 0 };
     // Core refuses a restatement past these bounds (`refuseRestatementPastLines`); the clamps cover
-    // rows stored outside `recordCorrection`, refused by the sum check below when their version's
-    // total counted all of it.
+    // rows stored outside `recordCorrection`.
     const discount = clamp(sold, Math.max(gross - share, 0));
     const setMenuPartTaken = clamp(part, share);
     remaining += gross - discount - setMenuPartTaken;
