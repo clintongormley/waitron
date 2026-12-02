@@ -1406,7 +1406,8 @@ rechaza o pulsas **Cancelar cobro**, comprueba si los platos están en esta cuen
 cobrar. Si están en otra cuenta, cóbrala desde el selector de cuentas de la mesa. Mientras su
 tarjeta sigue en curso, la caja que la cobró muestra **Se está cobrando en la**
 y el número de su cuenta; no vuelvas a cobrar esos platos. En una cuenta impresa, **Artículos**
-anula el ticket y reabre la cuenta. En un pedido de mostrador ya enviado a cocina y aún sin
+anula el ticket y reabre la cuenta. En una factura completa, una factura rectificativa la anula.
+En un pedido de mostrador ya enviado a cocina y aún sin
 ticket, **Artículos** pasa los platos elegidos a una cuenta propia, que **Mostrador**
 muestra con el número del pedido entre paréntesis. Si ese pedido se pasa después a una mesa, se cobra con **Una cantidad**,
 **Dividir a partes iguales** o **Toda la cuenta**, no por artículos; cuando su cuenta está

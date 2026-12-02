@@ -1313,7 +1313,8 @@ check this bill for the dishes before trying again. If they are on a separate bi
 from the table's bill switcher.
 While their card is still out, the till that
 took it shows **Being paid on** and the number of their bill; do not charge those dishes again.
-On a printed bill, **Items** cancels the existing receipt and reopens the bill. On a Counter order
+On a printed bill, **Items** cancels the existing receipt and reopens the bill. On a full invoice,
+a corrective invoice cancels it. On a Counter order
 already sent to the kitchen with no receipt yet, **Items** puts the chosen dishes on a bill of their
 own. On **Counter**, its row shows the order's number in brackets. Once such an order is moved to a table, it is
 paid with **An amount**, **Split equally** or **Whole bill**, not by item; when its bill is
