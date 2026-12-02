@@ -2226,6 +2226,22 @@ describe("A803 portions: a row's approval verdicts are one line's", () => {
     expect((await recordedOn(grouped.billId)).map((record) => record.stage)).toEqual(["fired"]);
     expect((await recordedOn(portions.billId)).map((record) => record.stage)).toEqual(["fired"]);
   });
+
+  it("A803 portions: a comp of the unserved part of a partly served line records the stage that part had when given, though it is served before the invoice", async () => {
+    const { billId } = await groupedBill(burgers("3"));
+    const [line] = await dishesNamed(billId, "Burger");
+    await serve(billId, line!);
+    await adjust(billId, {
+      action: "comp",
+      reasonId: venue.reasonId.complaint,
+      lineId: line!,
+      quantity: "2",
+    });
+    const [, part] = await dishesNamed(billId, "Burger");
+    await serve(billId, part!, "2.000");
+
+    expect((await recordedOn(billId)).map((record) => record.stage)).toEqual(["fired"]);
+  });
 });
 
 describe("A803 portions: a row of two sends", () => {

@@ -48,6 +48,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import {
+  dishOf,
   familyAt,
   listValue,
   readRows,
@@ -579,6 +580,7 @@ export async function planAdjustment(
     ask.action === "cancel" ? null : (await readAdjustmentSettings(tx)).maxBillComp;
   const written = writes ?? changes;
   const releasedIds = written.flatMap(({ row }) => (released.has(row.id) ? [row.id] : []));
+  const stage = line === null ? null : stageOf(dishOf(line, view));
   // A dish's held discount is judged on what holding it takes, worked out per portion.
   const figures =
     held?.kind === "line"
@@ -596,6 +598,7 @@ export async function planAdjustment(
             line,
             carve,
             rowSplits,
+            stage,
             changes,
             rows: read,
           },
@@ -613,7 +616,6 @@ export async function planAdjustment(
   }
   const past = await replacementPastLimits(tx, ask, held);
   const actorPermissions = (await readPersonAuthority(tx, ask.operatorId)).permissions;
-  const stage = line === null ? null : stageOf(dishOf(line, view));
   const { verdict, floorUntried } =
     ask.action === "cancel"
       ? {
@@ -688,11 +690,6 @@ export async function planAdjustment(
     pastLimits: past?.named ?? null,
     floorUntried: floorUntried || figures === "untried",
   };
-}
-
-/** The line's dish: the line itself, or the dish an extra belongs to, whose stage it shares. */
-function dishOf(line: Row, rows: readonly Row[]): Row {
-  return line.parentLineId === null ? line : rows.find((row) => row.id === line.parentLineId)!;
 }
 
 /** What the adjustment would do, leaving the bill as it was: the same plan {@link applyAdjustment}

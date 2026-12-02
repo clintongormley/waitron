@@ -110,6 +110,11 @@ export async function readRows(tx: Transaction, orderId: string, ending?: Ending
   });
 }
 
+/** The line's dish: the line itself, or the dish an extra belongs to, whose stage it shares. */
+export function dishOf(line: Row, rows: readonly Row[]): Row {
+  return line.parentLineId === null ? line : rows.find((row) => row.id === line.parentLineId)!;
+}
+
 /** How far the dish had got (ruling R8). */
 export function stageOf(dish: Row): AdjustmentStage {
   if (dish.servedQuantity > 0) return "served";
