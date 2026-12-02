@@ -23,14 +23,14 @@ before landing on exact-head green CI.
    and `shared-pieces.md`. Estimate +85/−40 product lines and +45/−10 test lines.
 2. **Recovery and restore.** Move `recovery-surface.ts`, `recovery-start-again.ts`,
    `recovery-restore.ts`, `recovery-bookings.ts` and `start-clock-waiting.ts` onto `renderBoxPage`.
-   Supply the old heading, title and full locale, omit the theme script on these pages, and delete
+   Supply the old heading, title and full locale, keep the saved theme script, and delete
    `renderDocument` from `html-page.ts`. Wrap existing forms in `.box-form` to keep action markup
    and the bookings insertion point. Mark the restore key invalid and describe its error together.
-   Split the existing Level, Free space and Last error strings in `i18n/recovery-page.ts` at their
-   supplied labels. Preserve each complete sentence, including the free-space wording used by the
-   connection page. Check exact joined text in both languages and horizontal scrolling inside long
-   logs. Run the existing recovery surface, Start again, restore, Bookings Off, administrator,
-   environment boot, personal-data and start-clock-waiting suites. Capture recovery status and
+   Split Level, Free space, Last error, Missing triggers and Changed triggers in
+   `i18n/recovery-page.ts` at their supplied labels. Preserve each complete sentence, including the
+   free-space wording used by the connection page. Check exact joined text in both languages and
+   horizontal scrolling inside long logs. Run the existing recovery surface, Start again, restore,
+   Bookings Off, administrator, environment boot, personal-data and start-clock-waiting suites. Capture recovery status and
    actions, their answer pages and the restore clock. State in the PR that the change affects the
    recovery and restore pages’ look only. Estimate +100/−80 product and +55/−20 test lines.
 3. **Other server pages.** Move `trust-page.ts`, `connection-bootstrap-page.ts`, `spare-read-gate.ts`’s
@@ -47,7 +47,8 @@ before landing on exact-head green CI.
    In `apps/print-agent/src/setup-page.ts`, lay the existing sections inside one card. Run
    `offline-navigation`, `setup-page` and `setup-page.network`. Compare both embedded styles,
    tokens and logos in `scripts/guide-page-tokens.test.ts`. Add the A1795 guard for production
-   whole-document string literals in these three apps, except the shell and two copies. State that
-   it misses dynamically assembled documents. Prove it once with a forbidden literal in a disposable
+   whole-document string literals in these three apps, except the shell and two copies. Match
+   `<!doctype html` case-insensitively and state that the guard misses dynamically assembled
+   documents. Prove it once with a forbidden literal in a disposable
    copy. Capture the offline and print-agent states and remove the finished plain-pages part of A1817
    from `docs/backlog.md`. Estimate +115/−55 product and +90/−5 test lines.

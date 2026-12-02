@@ -44,6 +44,7 @@ see [Primitives](design-system.md#primitives).
 
 ## Layout and navigation
 
+- `renderBoxPage` draws the box's standalone card and logo for server-rendered pages. Use `BOX_FORM_STYLE` for its form fields and buttons. [Source](../../apps/server/src/guide-pages.ts)
 - `wt-card` groups related content on one surface. See **Ticket**.
 - `wt-disclosure` expands a group of related fields with a visible summary. See **Kitchen** and **Descriptors**.
 - `wt-tabs` switches between views without leaving the screen. See **Status**, **Team** and **Menu**.

@@ -3,6 +3,7 @@ import { ownSize, type TextSizeKey } from "@waitron/ui-core/theme";
 /** Copies of `packages/ui-core/src/tokens/*.css`, as [light, dark] or one value; `scripts/guide-page-tokens.test.ts` compares them. */
 export const GUIDE_PAGE_TOKENS: Readonly<Record<string, readonly [string, string] | string>> = {
   "--wt-color-bg": ["#f7f7f8", "#101216"],
+  "--wt-color-surface": ["#ffffff", "#191c22"],
   "--wt-color-surface-sunken": ["#d6d9e0", "#101216"],
   "--wt-color-border": ["#d6d9e0", "#333945"],
   "--wt-color-text": ["#231f20", "#eceef2"],
@@ -29,6 +30,7 @@ export const GUIDE_PAGE_TOKENS: Readonly<Record<string, readonly [string, string
   "--wt-space-5": "24px",
   "--wt-space-6": "32px",
   "--wt-radius-md": "8px",
+  "--wt-radius-lg": "16px",
   "--wt-focus-ring": "2px solid var(--wt-color-focus)",
   "--wt-focus-offset": "2px",
   "--wt-tap-min": "44px",
