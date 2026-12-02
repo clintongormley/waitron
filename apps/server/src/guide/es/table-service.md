@@ -1386,16 +1386,18 @@ cuenta, elige **Efectivo** o **Tarjeta** y pulsa **Confirmar cobro** por 0,00 �
 
 **Un ticket propio.** Cuando un cliente paga una parte de una cuenta que aún no tiene factura y que
 va con ticket, pregúntale si quiere su propio ticket por ese importe. En la primera pantalla de
-**Cobrar**, responde antes de elegir **Cobrar** o **Efectivo**. Si la pregunta aparece en la
-confirmación, responde antes de cobrar. **Sí** imprime un ticket separado para ese pago.
+**Cobrar**, responde antes de elegir **Cobrar** o **Efectivo**. Si aparece en una confirmación
+después de la pantalla de efectivo, respóndela y pulsa **Cobrar**. **Sí** imprime un ticket separado para ese pago.
 **No** lo incluye en el ticket final de la cuenta.
 Para ver qué ticket de la mesa descontó un pago parcial, abre su ticket en **Buscar cuenta**.
 
 **Efectivo y cambio.** Elige **Efectivo** y toca lo que te ha entregado el cliente, **Exacto** o un
-importe redondo, o escríbelo en el teclado. Revisa **Cambio a devolver** y pulsa **Continuar**. La
-confirmación muestra cuánto se descuenta de la cuenta y el **Cambio a devolver**. Si el local
-acepta propinas, elige entre devolver todo el cambio, dejarlo todo como propina o dejar una
-cantidad. Revisa el cambio después de elegir la propina, pulsa **Cobrar** y devuelve ese cambio.
+importe redondo, o escríbelo en el teclado. Revisa **Cambio a devolver** y pulsa el botón que dice
+lo que has recibido, como **Recibido 90,00 € · cambio 9,48 €**: esa sola pulsación cobra el pago.
+Devuelve ese cambio al cliente. Si el local acepta propinas y hay cambio, una confirmación pregunta
+antes si devolver todo el cambio, dejarlo todo como propina o dejar una cantidad: revisa el cambio
+de nuevo y pulsa **Cobrar**. Si la cuenta ha cambiado entretanto, la pantalla muestra los nuevos
+importes y no cobra nada; revísalos y vuelve a pulsar.
 
 **Tarjeta y lector.** El icono sin contacto de la parte superior de Cobrar abre **Equipo**. Escanea
 con la cámara las etiquetas de Waitron del lector y las impresoras que vas a usar, una tras otra, o

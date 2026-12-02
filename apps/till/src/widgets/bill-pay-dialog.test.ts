@@ -219,7 +219,7 @@ it("keeps Edit tip plain under the pointer and outlined on keyboard focus", asyn
   expect(getComputedStyle(edit).outlineStyle).toBe("solid");
 });
 
-it("chooses an amount, then opens the existing cash entry before asking for a preview", async () => {
+it("chooses an amount, then opens the existing cash entry before taking the cash", async () => {
   const el = await mount({
     quiet: true,
     way: "whole",
@@ -229,6 +229,7 @@ it("chooses an amount, then opens the existing cash entry before asking for a pr
     cardReader: "simulator",
   });
   const previews = capture<PayRequest>(el, "bill-pay-preview");
+  const taken = capture<{ quote?: { request: TablePayQuoteRequest } }>(el, "bill-pay-confirm");
   await click(el, '[data-quiet-pay-way="contribution"]');
   await type(el, "amount", "40");
   await click(el, "[data-quiet-pay-tip]");
@@ -240,7 +241,8 @@ it("chooses an amount, then opens the existing cash entry before asking for a pr
   expect(previews).toEqual([]);
   await type(el, "tendered", "50");
   await click(el, "[data-pay-continue]");
-  expect(previews).toEqual([
+  expect(previews).toEqual([]);
+  expect(taken.map(({ quote }) => quote?.request.asked)).toEqual([
     { choice: { kind: "contribution", amount: "40" }, pay: { method: "cash", tendered: "50" } },
   ]);
 });
