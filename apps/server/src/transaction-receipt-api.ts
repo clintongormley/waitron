@@ -12,7 +12,7 @@ import {
 } from "@waitron/db";
 import { enqueuePrintJob } from "@waitron/printing";
 import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
-import { AppError, isUuid } from "@waitron/shared";
+import { AppError, isUuid, saleId as brandSaleId } from "@waitron/shared";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { assertDeviceCapability } from "./device-session.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
@@ -47,6 +47,7 @@ import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { assertRequestDevice, mayDeliverInvoice, requireSession } from "./till-session.js";
 import { tillReceiptPreview } from "./till-receipt-preview.js";
+import { correctionSaleOf } from "./sale-payments.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { checkZones } from "./zone-access.js";
@@ -292,8 +293,10 @@ export function mountTransactionReceiptApi(
           scope.workingOrderIds.map((orderId) => ({ orderId })),
         );
         const ticket = await readTransactionReceipt(deps.backend, tx, deps.cfg, id);
-        // Shown beside the ticket, never printed on it.
-        const takenOffBy = (await advancesTakenOff(tx, [id])).get(id);
+        // Shown beside the ticket, never printed on it. An advance's full invoice answers for its
+        // receipt, which the table's invoice names.
+        const advanceId = await correctionSaleOf(tx, brandSaleId(id));
+        const takenOffBy = (await advancesTakenOff(tx, [advanceId])).get(advanceId);
         return {
           ...(await tillReceiptPreview(tx, id, ticket, deps.cfg.practiceMode === true)),
           ...(takenOffBy === undefined ? {} : { takenOffBy }),

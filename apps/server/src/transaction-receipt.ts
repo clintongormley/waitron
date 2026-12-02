@@ -1,6 +1,5 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
-  billAdvances,
   invoiceSeries,
   readTaxpayer,
   saleLines,
@@ -23,6 +22,7 @@ import {
   thousandthsToDecimal,
 } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
+import { readAdvanceOrderLabel } from "./advance-order-label.js";
 import { markGivenBackInPart } from "./corrective-lines-in-part.js";
 import { withPrintedParts } from "./printed-set-menu-parts.js";
 import { receiptLines } from "./receipt-adjustments.js";
@@ -186,18 +186,7 @@ export async function readTransactionReceipt(
   const groupId =
     sale.workingOrderId ??
     (scope.workingOrderIds.length === 1 ? scope.workingOrderIds[0] : undefined);
-  // An advance, and a correction of one, keep the heading the advance's line was worded under;
-  // its bill's may move until the bill's own invoice. A correction is never settled, so it is
-  // never corrected itself.
-  const [advance] = await tx
-    .select({ orderLabel: billAdvances.orderLabel })
-    .from(billAdvances)
-    .where(
-      inArray(
-        billAdvances.advanceSaleId,
-        sale.correctsSaleId === null ? [saleId] : [saleId, sale.correctsSaleId],
-      ),
-    );
+  const advance = await readAdvanceOrderLabel(tx, sale);
   return {
     ...(groupId === undefined
       ? { orderLabel: null, orderNumber: 0 }

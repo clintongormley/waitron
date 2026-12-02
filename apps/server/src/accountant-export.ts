@@ -26,12 +26,14 @@ import {
   persons,
   refunds,
   saleLines,
+  saleReissues,
   sales,
   saleVoids,
   type Transaction,
 } from "@waitron/db";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
 import { advancesTakenOff, type TakenOffBy } from "./advance-taken-off.js";
+import { fullInvoicesOf, type ReissuedAs } from "./sale-payments.js";
 import { formatInvoiceNumber } from "@waitron/core";
 import { listPurchaseInvoices } from "@waitron/purchasing";
 import { addDays } from "@waitron/venue-service";
@@ -189,7 +191,8 @@ export interface PartPaymentRow {
 }
 
 /**
- * The part payments among the sales `saleIds`, or taken off by one of them. A deducting line is
+ * The part payments among the sales `saleIds`, made a full invoice that is among them
+ * (`sale_reissues`), or taken off by one of them. A deducting line is
  * found through `sale_lines_deducts_sale_idx`, so the read goes over every deduction line rather
  * than every line of every sale named; the box collects no planner statistics to choose it.
  */
@@ -220,6 +223,13 @@ export function partPaymentsAmong(tx: Transaction, saleIds: readonly string[]) {
               and(isNotNull(saleLines.deductsSaleId), inArray(saleLines.saleId, [...saleIds])),
             ),
         ),
+        inArray(
+          billAdvances.advanceSaleId,
+          tx
+            .select({ id: saleReissues.originalSaleId })
+            .from(saleReissues)
+            .where(inArray(saleReissues.invoiceSaleId, [...saleIds])),
+        ),
       ),
     );
 }
@@ -227,11 +237,13 @@ export function partPaymentsAmong(tx: Transaction, saleIds: readonly string[]) {
 /**
  * How each part payment in `rows` was paid and the table's ticket that took it off (`takenOff`,
  * from {@link advancesTakenOff}), and each such ticket's part payments in the order they were
- * issued, whatever the order of `rows`.
+ * issued, whatever the order of `rows`. A part payment made a full invoice (`fullInvoices`, by
+ * part payment) is taken off as that full invoice, whose row carries the part payment's cell too.
  */
 export function linkPaymentsOnAccount(
   rows: readonly PartPaymentRow[],
   takenOff: ReadonlyMap<string, TakenOffBy>,
+  fullInvoices: ReadonlyMap<string, ReissuedAs> = new Map(),
 ): { advances: Map<string, AdvanceCell>; takesOff: Map<string, string[]> } {
   const advances = new Map<string, AdvanceCell>();
   const takesOff = new Map<string, string[]>();
@@ -241,30 +253,37 @@ export function linkPaymentsOnAccount(
   for (const row of issued) {
     if (advances.has(row.saleId)) continue;
     const final = takenOff.get(row.saleId);
-    advances.set(row.saleId, { paidBy: row.method, takenOffBy: final?.invoiceNumber ?? null });
+    const cell = { paidBy: row.method, takenOffBy: final?.invoiceNumber ?? null };
+    advances.set(row.saleId, cell);
+    const fullInvoice = fullInvoices.get(row.saleId);
+    if (fullInvoice !== undefined) advances.set(fullInvoice.saleId, cell);
     if (final !== undefined)
       takesOff.set(final.saleId, [
         ...(takesOff.get(final.saleId) ?? []),
-        formatInvoiceNumber(row.code, row.number),
+        fullInvoice === undefined
+          ? formatInvoiceNumber(row.code, row.number)
+          : formatInvoiceNumber(fullInvoice.code, fullInvoice.number),
       ]);
   }
   return { advances, takesOff };
 }
 
-/** {@link linkPaymentsOnAccount} of the part payments among, or taken off by, the sales `saleIds`,
- * read once per half {@link SQL_VARIABLE_LIMIT} sales (each id is bound twice). */
+/** {@link linkPaymentsOnAccount} of the part payments among, made into or taken off by the sales
+ * `saleIds`, read once per third of {@link SQL_VARIABLE_LIMIT} sales (each id is bound three times). */
 async function readPaymentsOnAccount(
   tx: Transaction,
   saleIds: readonly string[],
 ): Promise<ReturnType<typeof linkPaymentsOnAccount>> {
   const rows: PartPaymentRow[] = [];
-  const half = Math.floor(SQL_VARIABLE_LIMIT / 2);
-  for (let start = 0; start < saleIds.length; start += half)
-    for (const row of await partPaymentsAmong(tx, saleIds.slice(start, start + half)))
+  const third = Math.floor(SQL_VARIABLE_LIMIT / 3);
+  for (let start = 0; start < saleIds.length; start += third)
+    for (const row of await partPaymentsAmong(tx, saleIds.slice(start, start + third)))
       rows.push(row);
+  const advanceIds = [...new Set(rows.map((row) => row.saleId))];
   return linkPaymentsOnAccount(
     rows,
-    await advancesTakenOff(tx, [...new Set(rows.map((row) => row.saleId))]),
+    await advancesTakenOff(tx, advanceIds),
+    await fullInvoicesOf(tx, advanceIds),
   );
 }
 
