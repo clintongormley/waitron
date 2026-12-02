@@ -16157,7 +16157,7 @@ describe("till-app", () => {
       // A `schedule` drill (renders cleanly from the empty roster) standing in for any stale drill.
       app.drill = { kind: "schedule" };
       app.activeTabKey = "floor";
-      // Login ends by setting the drill from the address (`#restoreDestination`), which names
+      // Login ends by setting the drill from the address (`TillNavigation.restoreDestination`), which names
       // none here, so only a check while login waits on its menu read sees whether login cleared
       // it first.
       const release = await holdMenu();
