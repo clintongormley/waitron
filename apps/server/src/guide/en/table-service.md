@@ -661,8 +661,8 @@ WiFi. Tap **Try again** when it appears.
 
 ## Take an order on a phone {#phone-order}
 
-On a phone, or any table screen narrower than 720 px, tap **Menu** at the bottom of **Order** to
-bring the menu up over the order. A table opens on **Menu** until something has been sent on the
+On a phone, or any table or Counter screen narrower than 720 px, tap **Menu** at the bottom of
+**Order** to bring the menu up over the order. A table opens on **Menu** until something has been sent on the
 bill on screen, then on **Order**.
 
 On **Menu**, a number on a dish says how many of it are in your **New order**. The **Order** button

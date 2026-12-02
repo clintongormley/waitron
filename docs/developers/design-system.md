@@ -1572,7 +1572,11 @@ recorded allergy are the first part of the order pane and scroll with the rows. 
 are shown in full there. `ShortWindow` reopens a bill menu or restores focus when its controls move
 between the top of the column and the scroll area. `.layout` and
 `.ordering` draw no box of their own, so the menu and the order stay the same elements when the
-width crosses. Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
+width crosses. The Counter (till redesign 12c) switches at the same 768 px window and shares the
+order column (`orderColumnShared`): its width, its reach to the window's right and bottom edges (on
+a handheld, to the top of the bottom bar), the 56 px Pay and Send and `KeyboardBand`; it keeps its
+own cells and the till's header (guard: `till-counter-screen.wide.test.ts`, weaker than the
+sentence). Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
 the real `till-shell` on a till and on a tablet in landscape, and checks the column's width and
 edges at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the bar staying in place with the
 order scrolled, the bar and bill line at 1280 × 800 in English and Spanish (with the line under them, at most 126 px,

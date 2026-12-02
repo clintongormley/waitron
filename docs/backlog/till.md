@@ -655,31 +655,6 @@ are built with TILL-REDESIGN-1 and deleted as each lands. They were separate ent
 - **A470. Check screen-reader activation on the floor.**
   [Detail](till.md#a470--the-tills-floor-map-follow-ups)
 
-## Bundle: Table screen panels that do not fit
-
-1 entry, size S. It joined on 2026-11-22 (#3986's review).
-
-- **A1565. The till's order panel squeezed on a landscape tablet.** At about 640 CSS pixels tall
-  (the Pixel tablet in landscape, no keyboard), the order panel's buttons leave the list of lines
-  a sliver one line high, on the Counter and, until 2026-12-01, on a table's order. Seen by the owner on 21 November,
-  and in desktop emulation at 1280 by 640. Not investigated. On the counter till at 1024 × 768 with
-  text at 130%, the bill's scrolling area is 48–64 px tall, less than one bill line, against 110 px
-  for Waitron's look at 100% (2026-10-27, A841 slice 11b's look check,
-  `~/waitron-campaign/a841-11b-shots/look-report-11b.md`).
-  Since 2026-12-01 a table's order is no longer squeezed: the two columns (till redesign 12a, with
-  A1707's top bar) give the order its
-  own pane, 446 px tall at 1280 × 640 with no keyboard: with 6 sent and 6 new dishes it opens on 6
-  whole rows, on a till and on a tablet. With the keyboard up (till redesign 12b), 256 px showing
-  leaves a table that draws no warning band 62 px under the 56 px bar and the 59 px bill controls,
-  which holds its 52 px row and the 8 px space under it with 2 px to spare; 240 px showing leaves
-  46 px. A table with 2 dishes ready draws a one-line “2 ready” band, the bill controls grow from 59
-  to 100 px, and at 256 px showing they scroll with the rows (2026-12-01, headless Chromium, with the
-  test tables of `till-table-order-screen.wide.test.ts`). Where the order cannot hold the row whole, the bill
-  controls scroll with the rows so the row shows whole; a row too tall even then shows from its top
-  (watcher, 2026-12-01). When the keyboard closes the
-  menu's scroll goes back only if the same menu, section and set menu are open. 12a and 12b do not
-  change Counter's order panel or hold it above the keyboard; Counter's columns are 12c's.
-
 ## Bundle: Add a device: loose ends from A268
 
 1 entry, size S.
