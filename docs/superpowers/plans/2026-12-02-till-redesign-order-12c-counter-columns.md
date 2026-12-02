@@ -1,4 +1,6 @@
-# Till redesign, order screen PR 12c: Counter side by side · PLAN FOR APPROVAL
+# Till redesign, order screen PR 12c: Counter side by side
+
+Cleared by the watcher 2026-12-02 13:23 with the changes below applied (lane C's questions.md).
 
 Lane C, item TILL-REDESIGN-ORDER-MENU. The last part of [PR 12](2026-11-30-till-redesign-order-12-wide-order.md)
 (cleared by the watcher 2026-11-30 02:57; 12a #4790 and 12b #4836 landed). Design
@@ -52,7 +54,7 @@ ticket-then-pay flow, a throwaway test since deleted:
 1. **Room first.** The Counter is 945 of its 1,000 lines. Its styles (`:99–270`) move to a new
    `screens/till-counter-screen-styles.ts` unchanged, as 12b did for the menu browser.
 2. **One width rule.** The Counter gains a `wide` property set from a width probe inside
-   `--wt-screen-edge`, as the table order's is (`till-table-order-screen.ts:778–783`, `:1926`):
+   `--wt-screen-edge`, as the table order's is (`till-table-order-screen.ts:778–783`, `:1960`):
    wide from 720 px of screen, a 768 px window (Q1). Everything that reads the phone query today
    follows it: narrow mode, which draws the Menu sheet, the last-added strip, the Menu button and
    the inert cells (`:762`); weighing in the menu (`.weighs`, `:434`), so a weighed dish between
@@ -71,7 +73,8 @@ ticket-then-pay flow, a throwaway test since deleted:
    set the shell draws no header (`widgets/till-shell.ts:1677`), which on the Counter holds the
    Floor and Counter tabs, the dark Counter band and the staff menu, and `shell-edge.ts:7–9` lifts
    the shell 24 px. So `markOrderEdge` gives the Counter its own value, `counter`, which pulls only
-   the body's sides and bottom; the header test moves into a `shell-edge.ts` function, so
+   the body's sides and bottom and is left out of `shell-edge.ts`'s 24 px lift, so the header's
+   top does not move; the header test moves into a `shell-edge.ts` function, so
    `till-shell.ts` (1,749 of 1,750) gains no line. The mark goes by element, so the Counter's queue
    (`till-counter-floor`, drawn by the same element, `:909–934`) is marked too: everything the
    Counter draws pads itself back by `--wt-screen-edge` except a wide sale's order side, so the
@@ -110,6 +113,13 @@ New `screens/till-counter-screen.wide.test.ts`, mounting the Counter as the app 
   when the keyboard goes the columns come back; the dish added last shows whole above the foot;
 - the custom-item window's left is the column's.
 
+- the shell's header top is where it is today with the Counter's mark set (the lift is not
+  applied to `counter`).
+
+The Counter's keyboard checks test only the Counter's own wiring: Send above the keyboard, no page
+scroll, and the dish added last taken from the Counter's rows. The shared keyboard code's behaviour
+is already tested on the table order and is not tested again here.
+
 Guards that pass today, kept: the shell's header with the Floor tab shows over the queue and over a
 sale; the queue's position is unchanged; the ticket scrolls alone with its top bar in view; dish
 options and Pay open over the column only; the table order's `wide` tests still pass with
@@ -141,24 +151,20 @@ keyboard band on a Counter with the total cell drawn; the table order's band unc
 Pictures to the watcher, lane P, then the owner: 1280 × 800, 1180 × 820, 800 × 1280 and 844 × 390,
 light and dark, English and Spanish, as a till and a handheld tablet, beside `m` and `s`; a short and
 a long ticket; dish options open; search with the keyboard drawn in, as 12b's were. Never
-committed. **Differences to list**: the shell's header and dark Counter band above the columns (Q4); the ticket's
+committed. **Differences to list**: the dark Counter band above the columns (Q4: lane F's A1771 PR 3 decides it); the ticket's
 own top bar instead of `m`'s head; the total cell when Pay cannot carry the amount; tile columns by
 today's rule; at 844 × 390 the order shows about two rows.
 
 ## Collisions
 
 No open pull request touches `till-counter-screen.ts`, `order-columns.ts`, `shell-edge.ts` or
-`keyboard-inset.ts` (checked 2026-12-02 13:10). Lane F's `till-app.ts` split does not meet it.
+`keyboard-inset.ts` (checked 2026-12-02 13:10). `widgets/till-shell.ts` is changed by #4932 (lane
+F, A1771 PR 2) and #4933 (A1761-2 D): whoever lands second rebases and keeps both sides. Lane F's `till-app.ts` split does not meet it.
 
-## Questions for the watcher (defaults in brackets)
+## Answers (watcher, 2026-12-02 13:23)
 
-1. **Where the Counter switches.** [The table's: a 768 px window. Between 640 and 767 px the
-   Counter then shows the phone layout with the Menu sheet, as a table does; today it squeezes two
-   columns there.]
-2. **A phone on its side** (844 × 390). [Two columns, as the table order kept (PR 12 Q8): the order
-   column then holds about two dish rows; the owner sees that picture.]
-3. **Markup.** [Keep the Counter's own cells and share only the column width, the foot size and the
-   keyboard band, rather than rebuilding it on the table order's markup.]
-4. **The till's header over a Counter sale.** A table's order hides it and draws its own top bar
-   (A1707); `m` draws none. [Keep it on the Counter: it holds the way back to the Floor and between
-   Counters, and lane F's 5j decides a till's chrome in an order. Listed beside `m`.]
+1. Switch at the table's 768 px window: yes.
+2. A phone on its side gets two columns: yes; the owner sees the picture.
+3. Keep the Counter's own cells and share the width, foot and keyboard code: yes.
+4. Frame `m` does draw the light tab bar; what it lacks is the dark Counter band, which belongs to
+   lane F's A1771 PR 3 (5j.2, Counter navigation). 12c leaves the band as it is today.
