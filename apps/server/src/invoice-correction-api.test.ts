@@ -600,19 +600,7 @@ describe("GET /api/invoice-corrections", () => {
 });
 
 describe("a replaced bill is corrected through its replacement", () => {
-  it("files the corrective of a correction opened on the bill against the replacement", async () => {
-    const saleId = await sold(["10.00"]);
-    const replacementId = await replace(saleId);
-
-    const filed = await giveCash(await opened(saleId), cashBody());
-
-    expect(filed).toMatchObject({ status: 200, json: { correction: { state: "filed" } } });
-    const { correctiveSaleId } = (filed.json as { correction: { correctiveSaleId: string } })
-      .correction;
-    expect(await correctedBy(correctiveSaleId)).toBe(replacementId);
-  });
-
-  it("files the corrective with the description the replacement was filed with", async () => {
+  it("files the corrective of a correction opened on the bill against the replacement, with the replacement's description", async () => {
     const saleId = await sold(["10.00"]);
     const replacementId = await replace(saleId, "Replacement wording");
     expect(filedDescriptions(venue, replacementId)).toEqual(["Replacement wording"]);
@@ -623,15 +611,17 @@ describe("a replaced bill is corrected through its replacement", () => {
     expect(filed).toMatchObject({ status: 200, json: { correction: { state: "filed" } } });
     const { correctiveSaleId } = (filed.json as { correction: { correctiveSaleId: string } })
       .correction;
+    expect(await correctedBy(correctiveSaleId)).toBe(replacementId);
     expect(filedDescriptions(venue, correctiveSaleId)).toEqual(["Replacement wording"]);
   });
 
-  it("cancels and credits the bill by crediting the replacement whole", async () => {
+  it("cancels and credits the bill by crediting the replacement whole, with the replacement's description", async () => {
     // Unpaid: only an unpaid bill is cancelled and credited.
     const saleId = await sold([]);
-    const replacementId = await replace(saleId);
+    const replacementId = await replace(saleId, "Replacement wording");
+    expect(filedDescriptions(venue, saleId)).not.toContain("Replacement wording");
 
-    await inTx(venue, async (tx) => {
+    const correctiveSaleId = await inTx(venue, async (tx) => {
       const session = await loginWithPin(tx, {
         deviceId: venue.deviceId,
         personId: venue.adminId,
@@ -641,7 +631,7 @@ describe("a replaced bill is corrected through its replacement", () => {
         .select({ total: sales.total })
         .from(sales)
         .where(eq(sales.id, saleId));
-      await creditWholeInvoice(
+      return creditWholeInvoice(
         tx,
         {
           backend: venue.backend,
@@ -661,34 +651,6 @@ describe("a replaced bill is corrected through its replacement", () => {
         .from(sales)
         .where(eq(sales.correctsSaleId, replacementId)),
     ).toEqual([{ total: -1000 }]);
-  });
-
-  it("credits the bill whole with the description the replacement was filed with", async () => {
-    const saleId = await sold([]);
-    const replacementId = await replace(saleId, "Replacement wording");
-    expect(filedDescriptions(venue, saleId)).not.toContain("Replacement wording");
-
-    const correctiveSaleId = await inTx(venue, async (tx) => {
-      const session = await loginWithPin(tx, {
-        deviceId: venue.deviceId,
-        personId: venue.adminId,
-        pin: "1234",
-      });
-      const [bill] = await tx
-        .select({ total: sales.total })
-        .from(sales)
-        .where(eq(sales.id, saleId));
-      return creditWholeInvoice(
-        tx,
-        { backend: venue.backend, clock: venue.clock, admission: testTradingAdmission() },
-        venue.cfg,
-        { id: saleId, total: bill!.total },
-        { sessionId: session.id },
-        { reason: "article_80", personId: venue.adminId },
-      );
-    });
-
-    expect(await correctedBy(correctiveSaleId)).toBe(replacementId);
     expect(filedDescriptions(venue, correctiveSaleId)).toEqual(["Replacement wording"]);
   });
 });

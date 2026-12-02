@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Hono } from "hono";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { eq, inArray, sql } from "drizzle-orm";
 import {
   adjustmentReasons,
@@ -791,18 +791,25 @@ describe("fileCorrectionIn", () => {
     expect(await correctionRow(correction.id)).toMatchObject({ state: "filed" });
   });
 
-  it("files the R5 with the department's current description where the seat answers none", async () => {
-    const saleId = await soldForCash("Rib steak", ["12.10"]);
-    const none = vi.spyOn(venue.backend, "filedOperationDescription").mockResolvedValue(undefined);
-    onTestFinished(() => none.mockRestore());
-    describeDepartmentOf(venue, saleId, "Changed wording");
-    const { correction } = await open(saleId, { submissionId: randomUUID(), gross: "6.05" });
-    await giveBack(saleId, "6.05", correction.id);
+  it.each([
+    ["answers none", async () => undefined],
+    ["has no lookup", undefined],
+  ])(
+    "files the R5 with the department's current description where the seat %s",
+    async (_, lookup) => {
+      const saleId = await soldForCash("Rib steak", ["12.10"]);
+      const seat = Object.create(venue.backend, {
+        filedOperationDescription: { value: lookup },
+      }) as typeof venue.backend;
+      describeDepartmentOf(venue, saleId, "Changed wording");
+      const { correction } = await open(saleId, { submissionId: randomUUID(), gross: "6.05" });
+      await giveBack(saleId, "6.05", correction.id);
 
-    const correctiveSaleId = await fileAll(correction.id);
+      const correctiveSaleId = await fileAll(correction.id, seat);
 
-    expect(filedDescriptions(venue, correctiveSaleId)).toEqual(["Changed wording"]);
-  });
+      expect(filedDescriptions(venue, correctiveSaleId)).toEqual(["Changed wording"]);
+    },
+  );
 });
 
 describe("readCorrectableNow", () => {

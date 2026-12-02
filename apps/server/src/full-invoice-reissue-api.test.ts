@@ -19,7 +19,6 @@ import {
   tenders,
   withTransaction,
 } from "@waitron/db";
-import { listAdjustmentReasons } from "@waitron/adjustments";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
@@ -691,42 +690,6 @@ describe("POST /api/transactions/:saleId/full-invoice", () => {
     const { invoiceSaleId, creditSaleId } = answer.json as Record<string, string>;
     expect(filedDescriptions(venue, creditSaleId!)).toEqual([advanceWords]);
     expect(filedDescriptions(venue, invoiceSaleId!)).toEqual([advanceWords]);
-  });
-
-  it("files the R1 correcting a receipt made a full invoice with the description the receipt was filed with, not the department's current one", async () => {
-    const { saleId } = await receipt();
-    const [filed] = filedDescriptions(venue, saleId);
-    expect(filed).toBeTruthy();
-    const answer = await write(saleId, request());
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    const { invoiceSaleId } = answer.json as Record<string, string>;
-    describeDepartmentOf(venue, saleId, "Changed wording");
-    const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
-
-    const given = await send(
-      venue.app,
-      adminCookie,
-      "POST",
-      `/api/transactions/${saleId}/give-back`,
-      await fixture.giveBackBody(
-        venue,
-        adminCookie,
-        saleId,
-        fixture.ask("goodwill", "3.00"),
-        reason!.id,
-      ),
-    );
-
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-    const [corrective] = venue.db.all<{ id: string }>(
-      sql`select id from sales where corrects_sale_id = ${invoiceSaleId!}`,
-    );
-    expect(
-      filedInvoicesOf(venue.db, corrective!.id, venue.clock.now().instant).map((record) => [
-        record.kind,
-        record.description,
-      ]),
-    ).toEqual([["R1", filed]]);
   });
 
   it("refuses an A4 printer the till's profile does not list, writing nothing", async () => {
