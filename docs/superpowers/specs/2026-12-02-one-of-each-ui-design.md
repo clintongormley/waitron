@@ -236,7 +236,7 @@ Each question below is quoted as the owner saw it, then the answer the owner pic
 - Question: "Round 1, question 2 of 2: on a phone, should menus and choice panels become bottom sheets everywhere? […] A: on any screen up to 480px wide, in the till and the dashboard, every menu and choice panel (row menus, colour choice, calendar day box, hours painter, rota slot) rises as a sheet. A help bubble stays a small pop-up. B: keep pop-ups on the dashboard even on a phone. Only the till uses sheets, and the rota's phone sheet goes back to being a pop-up."
   Answer: **"B: pop-ups on the dashboard"**
 - Decision 3 is the owner's own words, quoted above, given in another session about #4932 and relayed by the watcher.
-- The "calls stated to the owner" were listed in the message just before question 1, under "These are my calls unless you say otherwise"; the owner answered the questions without changing them.
+- The "calls stated to the owner" were listed in the message just before question 1, as my calls the owner could change; the owner answered the questions without changing them.
 
 ## Round 2 — loading, couldn't load, nothing here (A1799)
 
@@ -330,7 +330,7 @@ Each question below is quoted as the owner saw it, then the answer the owner pic
   Answer: **"A: notice box (Recommended)"**
 - Question: "Round 2, question 3 of 3: how should "nothing here" look? […] A: a grey sentence centred in the list's frame, with room around it, as the tables do today […]. B: a grey sentence at the start of the list's frame, like a first row […]. Either way it's the same grey and the same text size everywhere, and the till's "Basket is empty", "No open orders" and "No products match" take the same look."
   Answer: **"A: centred (Recommended)"**
-- The calls were listed in the message just before question 1, under "My calls for round 2, stated before the questions"; the owner answered without changing them.
+- The calls were listed in the message just before question 1, as my calls the owner could change; the owner answered without changing them.
 
 ## Round 3 — how dates and times read (A1801)
 
@@ -366,7 +366,7 @@ Each question below is quoted as the owner saw it, then the answer the owner pic
   Answer: **"A: Today / Yesterday / 3 Nov (Recommended)"**
 - Question: "Round 3, question 2 of 2: how should "how long ago" read? Past an hour it becomes "1 h 15 min" either way, instead of today's "75 min". A: short, with no "ago": "12 min", "Ready 12 min", "Fired 12 min", "Last contact 12 min". […] B: always with "ago": "12 min ago", "Ready 12 min ago", "Fired 12 min ago", "Last contact 12 min ago". Spanish: "hace 12 min", "Listo hace 12 min". A card payment's live countdown keeps minutes and seconds ("1:05") either way."
   Answer: **"B: "Fired 12 min ago""**
-- The calls (24-hour clock, seconds, percentages) were listed in the message just before question 1 as "My calls"; the owner answered without changing them.
+- The calls (24-hour clock, seconds, percentages) were listed in the message just before question 1, as my calls the owner could change; the owner answered without changing them.
 
 ### Building it (builder's call, within the above)
 
