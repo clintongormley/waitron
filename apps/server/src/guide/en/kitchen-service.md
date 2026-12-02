@@ -181,7 +181,9 @@ The display offers **Log in** when its profile admits staff.
 ## Work the station screen {#kitchen-screen}
 
 On **Floor** or **Counter**, tap the zone name at the bottom. Under **Kitchen screens**, choose your
-station. Its name appears at the top. Tap another station above the board to switch, or use the back button to return to the same zone.
+station. The **cooking** count shows how many dishes are waiting or being prepared at that station.
+Its name appears at the top. Tap another station above the board to switch, or use the back button
+to return to the same zone.
 
 The station screen shows a card for each group of dishes a table sent, and one for each counter
 order. A card names its table by the table's short name; a counter order with no table reads
@@ -256,8 +258,9 @@ as **Goes with Grill and Pastry**
 ## Work the pass {#pass-screen}
 
 On **Floor** or **Counter**, open the zone chooser and pick **Pass** or **Pass display** under
-**Kitchen screens**. Scroll down to see the columns, or tap **Columns** to change which ones you
-see. Use the back button to return to the zone you left.
+**Kitchen screens**. The **to send out** count shows how many dishes are ready to send out.
+Scroll down to see the columns, or tap **Columns** to change which ones you see. Use the back
+button to return to the zone you left.
 
 The pass shows a card for each group of dishes a table sends, across all of its bills, and one for
 each counter order. At first it shows the columns **To fire**, **In progress** and **Ready**, and a

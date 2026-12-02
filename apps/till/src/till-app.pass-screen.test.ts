@@ -248,6 +248,9 @@ describe("A773 pass screen: app", () => {
           .fn()
           .mockResolvedValue([room, { ...room, id: "terrace", name: "Terrace", displayOrder: 1 }]),
         listStations: vi.fn().mockResolvedValue(stations),
+        getKitchenEntryCounts: vi
+          .fn()
+          .mockResolvedValue(kind === "pass" ? { pass: 1000 } : { pass_monitor: 2500 }),
       });
       const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
       await flush(el);
@@ -293,7 +296,10 @@ describe("A773 pass screen: app", () => {
         });
         expect(location.pathname).toMatch(/\/view\/station\/station\/cold$/u);
       } else {
-        await kitchen.getByRole("menuitem", { name: rows[0], exact: true }).click();
+        const row = kitchen.getByRole("menuitem", { name: new RegExp(rows[0]!, "u") });
+        const count = kind === "pass" ? "1 por sacar" : "2,5 por sacar";
+        await expect.element(row).toHaveTextContent(count);
+        await row.click();
         await vi.waitFor(() =>
           expect(boardOf(el)).toHaveProperty("mode", kind === "pass" ? "pass" : "monitor"),
         );
@@ -319,6 +325,92 @@ describe("A773 pass screen: app", () => {
       expect(chooser()?.getAttribute("label")).toBe(checkTimeOnPass ? "Terrace" : "Room");
     },
   );
+
+  it("shows passive kitchen counts in the chooser and keeps refreshes in their own opening", async () => {
+    let change!: (event: string, data: string) => void;
+    let finishInitial!: (counts: Record<string, number>) => void;
+    let finishClosed!: (counts: Record<string, number>) => void;
+    const counts = vi
+      .fn<() => Promise<Record<string, number>>>()
+      .mockImplementationOnce(() => new Promise((resolve) => (finishInitial = resolve)))
+      .mockResolvedValueOnce({})
+      .mockImplementationOnce(() => new Promise((resolve) => (finishClosed = resolve)))
+      .mockResolvedValue({ grill: 1500 });
+    const room = {
+      id: "room",
+      name: "Room",
+      displayOrder: 0,
+      active: true,
+      closed: false,
+      hasPlan: true,
+      layoutSetName: null,
+      layoutDue: null,
+      serviceMode: "table_tab",
+      closesAt: null,
+    };
+    const api = stubApi({
+      getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["show-station"] }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({
+        deviceId: "handheld",
+        formFactor: "pos",
+        name: "Handheld",
+        kitchenScreens: [
+          {
+            kind: "station",
+            available: true,
+            zones: null,
+            stations: [{ id: "grill", name: "Grill", available: true }],
+          },
+        ],
+      }),
+      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["room", "terrace"])),
+      listZones: vi.fn().mockResolvedValue([room, { ...room, id: "terrace", name: "Terrace" }]),
+      getKitchenEntryCounts: counts,
+      readLiveEvents: (
+        _types: readonly string[],
+        onEvent: typeof change,
+        { signal }: { signal: AbortSignal },
+      ) => {
+        change = onEvent;
+        return new Promise<void>((resolve) =>
+          signal.addEventListener("abort", () => resolve(), { once: true }),
+        );
+      },
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-lock-screen")!, "logged-in", {
+      personId: "p1",
+      displayName: "Staff",
+      locale: "es-ES",
+      permissions: [],
+    });
+    const shell = () => el.shadowRoot!.querySelector("till-shell");
+    const trigger = () =>
+      shell()
+        ?.shadowRoot?.querySelector("[data-floor-zone-chooser]")
+        ?.shadowRoot?.querySelector("button");
+    const grill = () => page.getByRole("menuitem", { name: /Grill/u });
+    await vi.waitFor(() => expect(trigger()).toBeInstanceOf(HTMLButtonElement));
+    await userEvent.click(trigger()!);
+    await expect.element(grill()).toBeVisible();
+    await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(1));
+    change("change", '[{"type":"ticket_items"}]');
+    await flush(el);
+    expect(counts).toHaveBeenCalledTimes(1);
+    finishInitial({ grill: 1000 });
+    await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(2));
+    await expect.element(grill()).not.toHaveTextContent(/por hacer/u);
+
+    change("change", '[{"type":"ticket_items"}]');
+    await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(3));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(trigger()!);
+    await expect.element(grill()).toHaveTextContent("1,5 platos por hacer");
+    finishClosed({ grill: 9000 });
+    await flush(el);
+    await expect.element(grill()).toHaveTextContent("1,5 platos por hacer");
+  });
 
   it("a kitchen display without act-as-kds mounts no pass or station screen", async () => {
     const { el } = await mountDisplay("pass", ["run-the-pass"]);

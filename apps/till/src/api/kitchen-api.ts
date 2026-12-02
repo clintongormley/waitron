@@ -497,6 +497,8 @@ export interface TabLine {
   custom?: true;
 }
 
+export type KitchenEntryCounts = Readonly<Record<string, number>>;
+
 export class KitchenApi extends DeviceSessionApi {
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
@@ -629,6 +631,10 @@ export class KitchenApi extends DeviceSessionApi {
       options.signal,
     );
   }
+  getKitchenEntryCounts(options: ReadOptions = {}): Promise<KitchenEntryCounts> {
+    return this.#request("/api/kitchen/entry-counts", "GET", undefined, options.signal);
+  }
+
   /** The pass's board → `GET /api/device/pass-board`; at a till it needs a signed-in person. */
   getDevicePassBoard(options: ReadOptions = {}): Promise<DevicePassBoard> {
     return this.#request<DevicePassBoard>(

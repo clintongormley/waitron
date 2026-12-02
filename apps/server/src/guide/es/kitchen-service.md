@@ -205,7 +205,9 @@ y puedes volver a entrar al regresar. La pantalla ofrece **Entrar** cuando su pe
 ## Trabaja con la pantalla de estación {#kitchen-screen}
 
 En **Sala** o **Mostrador**, toca el nombre de la zona abajo. Elige tu estación en **Pantallas de cocina**.
-Su nombre aparece arriba. Toca otra estación encima del tablero para cambiar de estación o usa el botón de retroceso para volver a la misma zona.
+El número de **platos por hacer** incluye los que esperan y los que ya se están preparando.
+Su nombre aparece arriba. Toca otra estación encima del tablero para cambiar de estación o usa el
+botón de retroceso para volver a la misma zona.
 
 La pantalla de estación muestra una tarjeta por cada grupo de platos que envió una mesa, y una por
 cada pedido de mostrador. Una tarjeta nombra su mesa por su nombre corto; un pedido de mostrador sin
@@ -289,8 +291,9 @@ al pase](kitchen-service.md#station-waits)).
 ## Trabaja en el pase {#pass-screen}
 
 En **Sala** o **Mostrador**, abre el selector de zonas y elige **Pase** o **Pantalla de pase** en
-**Pantallas de cocina**. Desplázate hacia abajo para ver las columnas o toca **Columnas** para
-elegir cuáles se muestran. Usa el botón de retroceso para volver a la zona que dejaste.
+**Pantallas de cocina**. El número de platos **por sacar** indica cuántos están listos para salir
+del pase. Desplázate hacia abajo para ver las columnas o toca **Columnas** para elegir cuáles se
+muestran. Usa el botón de retroceso para volver a la zona que dejaste.
 
 El pase muestra una tarjeta por cada grupo de platos que envía una mesa, en todas sus cuentas, y una
 por cada pedido de mostrador. Al principio muestra las columnas **Por marchar**, **En curso** y

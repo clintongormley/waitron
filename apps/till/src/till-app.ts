@@ -24,6 +24,7 @@ import {
   type TicketDeliveryTarget,
 } from "./screens/ticket-delivery.js";
 import { liveRefresh, queuedLiveRefresh } from "./state/live-gate.js";
+import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
 import type {
   AllergyCommand,
@@ -999,6 +1000,7 @@ export class TillApp extends LitElement {
   sessionActivity: SessionActivity = new SessionActivity();
 
   #live?: TillLiveConnection;
+  readonly #kitchenEntryCounts = new KitchenEntryCountRead(() => this.requestUpdate());
   #liveApi?: TillApi;
   #billDraftLive?: { stop(): void };
   #tableOrderLive?: { stop(): void };
@@ -1399,6 +1401,7 @@ export class TillApp extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#kitchenEntryCounts.close();
     this.settlementDocument = null;
     this.#closeMoveAllergy();
     this.#stopTableAllergy();
@@ -3745,6 +3748,8 @@ export class TillApp extends LitElement {
   }
 
   override willUpdate(changed: PropertyValues): void {
+    if (changed.has("activeTabKey") || changed.has("drill") || changed.has("api"))
+      this.#kitchenEntryCounts.close();
     if (this.billEditConflicts?.current() === false) this.billEditConflicts = null;
     const answered = this.#mealEndOnScreen();
     if (answered !== undefined) answered.seen = true;
@@ -3987,6 +3992,7 @@ export class TillApp extends LitElement {
           this.activeProfileId !== (identity.profileId ?? ""))
       )
         this.#onKitchenLogout(false);
+      if (previousDeviceId !== identity.deviceId) this.#kitchenEntryCounts.close();
       this.#holdIdentity(identity);
       this.#makeNow.selectDevice(identity.deviceId);
       void this.#refreshMakeNow();
@@ -20883,6 +20889,7 @@ export class TillApp extends LitElement {
   }
 
   #endOperatorSession(): void {
+    this.#kitchenEntryCounts.close();
     this.floorAllZones = false;
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
     this.#counterRefreshRequest++;
@@ -24955,7 +24962,7 @@ export class TillApp extends LitElement {
                               this.#onTabSelect("floor");
                             });
                           }}
-                          .floorKitchenRows=${floorKitchenRows(this.profileKitchenScreen, this.#affordanceList)}
+                          .floorKitchenRows=${floorKitchenRows(this.profileKitchenScreen, this.#affordanceList, this.#kitchenEntryCounts.counts)}
                           .floorKitchenOpen=${this.drill?.fromFloorChooser ?? false}
                           .operatorName=${signingIn ? (this.#signInRead?.displayName ?? this.operatorName) : this.operatorName}
                           .legalName=${this.issuer?.venueName ?? ""}
@@ -24963,12 +24970,16 @@ export class TillApp extends LitElement {
                           .clockState=${this.clockSnapshot.state}
                           .clockBusy=${this.clockSnapshot.busy || this.attendanceSnapshot?.busy === true || this.attendanceSnapshot?.uncertainCommandId != null}
                           @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
-                            if (
-                              event.detail.open &&
-                              (event.composedPath()[0] as HTMLElement).matches(
-                                "[data-test=more-menu]",
+                            const chooser = event.composedPath()[0] as HTMLElement;
+                            if (chooser.matches("[data-floor-zone-chooser]")) {
+                              if (
+                                event.detail.open &&
+                                chooser.querySelector("[data-floor-kitchen-row]")
                               )
-                            )
+                                this.#kitchenEntryCounts.open(this.api, this.#live);
+                              else this.#kitchenEntryCounts.close();
+                            }
+                            if (event.detail.open && chooser.matches("[data-test=more-menu]"))
                               void this.shadowRoot
                                 ?.querySelector("till-hours-approval-screen")
                                 ?.refresh();

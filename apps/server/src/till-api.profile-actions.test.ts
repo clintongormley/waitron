@@ -824,6 +824,13 @@ const ACTIONLESS_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (source)",
     actions: [],
     basis:
+      "A passive count for boards offered by the device profile. Matching proof is tested in till-api.expo-board.test.ts.",
+    routes: ["GET /api/kitchen/entry-counts"],
+  },
+  {
+    proof: "matching request (source)",
+    actions: [],
+    basis:
       'Close ends a correction without filing; it moves no money, prints nothing and opens no drawer. invoice-correction-api.ts; zones and admission: invoice-correction-api.test.ts "refuses a till outside the invoice\'s zone, writing nothing, and files and closes once the zone is its own"',
     routes: ["POST /api/invoice-corrections/:id/close"],
   },
