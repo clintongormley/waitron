@@ -2777,7 +2777,7 @@ export const en = {
   "split.title": "Reopen bill",
   "split.scope": "This cancels the existing receipt and reopens the bill.",
   "split.scope_full":
-    "This cancels the invoice to {customer} with a corrective invoice and reopens the bill. Each new bill starts as a full invoice to {customer}.",
+    "This cancels the invoice to {customer} with a corrective invoice and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to {customer}.",
   "split.done_full": "Corrective invoice {number} for {customer} issued. The bill is reopened.",
   "split.done_full_unnumbered":
     "A corrective invoice for {customer} was issued. The bill is reopened.",
@@ -5821,7 +5821,7 @@ export const es: Record<StringKey, string> = {
   "split.title": "Reabrir cuenta",
   "split.scope": "Esto anula el ticket y reabre la cuenta.",
   "split.scope_full":
-    "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta. Cada cuenta nueva empieza como factura completa a {customer}.",
+    "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta. La cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa a {customer}.",
   "split.done_full":
     "Factura rectificativa {number} para {customer} emitida. La cuenta está reabierta.",
   "split.done_full_unnumbered":
