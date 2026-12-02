@@ -54,7 +54,8 @@ export interface RecordCustomerCorrectionInput {
  * other corrective. Refused before a number is allocated, in this order: a credit or a credit's
  * replacement (`sale.correction_not_admitted`, `credit`); an unknown sale (`sale.not_found`); a
  * voided invoice (`sale.voided`); one the regime does not admit a correction of, as it answers for
- * an F3 (`sale.correction_not_admitted` with its reason); the series; the authorization; an invoice
+ * an F3, and under Veri*Factu for a corrective other than a replacement
+ * (`sale.correction_not_admitted` with its reason); the series; the authorization; an invoice
  * naming nobody (`sale.correction_unsupported`); a corrective other than a replacement
  * (`sale.correction_not_admitted`, `not_simplified`); corrections that do not add up to the latest
  * version's figures (`sale.correction_history_unusable`); one standing at zero

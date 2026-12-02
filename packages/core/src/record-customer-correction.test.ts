@@ -829,7 +829,7 @@ describe("recordCustomerCorrection — each refusal takes no number", () => {
     );
   });
 
-  it("refuses a session without sale.rectify before saying the invoice is a corrective", async () => {
+  it("refuses a session without sale.rectify before core says the invoice is a corrective, when the regime admits it", async () => {
     const invoiceId = await sellFull();
     const { saleId: restatementId } = await restateThreeOff(invoiceId);
     await expectRefused(
