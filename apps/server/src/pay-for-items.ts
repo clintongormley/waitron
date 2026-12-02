@@ -82,6 +82,7 @@ import {
   applyItemsInvoice,
   checkItemsInvoice,
   type ItemsInvoiceChoice,
+  type ItemsInvoiceContext,
 } from "./pay-for-items-invoice.js";
 import "./errors.js";
 
@@ -330,11 +331,6 @@ export interface PayForItemsRequest {
   invoice?: ItemsInvoiceChoice;
 }
 
-/** Whether invoice email can be sent now, for an `invoice` choice that emails it. */
-export interface ItemsInvoiceContext {
-  emailAvailable: boolean;
-}
-
 /** The request as its retry fingerprint reads it: amounts at the money scale, an absent added tip
  * as none, the picks in line order. */
 function retryPrintOf(req: PayForItemsRequest): string {
@@ -472,6 +468,8 @@ async function itemsMove(
   invoice: { choice?: ItemsInvoiceChoice; context: ItemsInvoiceContext },
   read?: BillRead,
 ): Promise<{ sourceId: string; move: () => Promise<{ billId: string }> }> {
+  // As `PUT /invoice-choice` does, on an open bill as on a printed one.
+  if (invoice.choice !== undefined) assertProfileAction(device, "take-orders");
   const chosen =
     invoice.choice &&
     (await checkItemsInvoice(tx, deps.backend, cfg, sent.fromBillId, invoice.choice, {
@@ -507,8 +505,8 @@ async function itemsMove(
  * ({@link moveItemsToNewBill}) and the payment covers it whole. Cash and a hand-keyed card issue its
  * ticket in that transaction; a reader card is collected after it commits, and one that charges
  * nothing puts the items back (`failBillPayment`). A resend of the same submission answers as the
- * first did. On a printed bill the device's profile must allow `take-orders`, and the bill is reopened
- * first, in the same transaction ({@link reopenIfPrinted}).
+ * first did. On a printed bill, or with an `invoice` choice, the device's profile must allow
+ * `take-orders`; a printed bill is reopened first, in the same transaction ({@link reopenIfPrinted}).
  */
 export async function payForItems(
   deps: BillPaymentDeps | ReaderBillPaymentDeps,

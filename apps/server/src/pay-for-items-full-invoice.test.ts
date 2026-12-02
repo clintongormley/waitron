@@ -192,6 +192,38 @@ describe("Pay for items on a printed full invoice", () => {
     expect(await statusOf(venue, party.tabId)).toBe("open");
   });
 
+  it("refuses a choice on a printed receipt, on a bill reopened from one and on its preview, writing nothing", async () => {
+    const party = await seatedWith(venue, "Tarta", "House salad");
+    await fixture.printed(venue, party);
+    const choice = { invoice: { invoiceType: "F1", recipient: OTHER } };
+    const refusedAsInvalid = (answer: Answer) =>
+      expect({ status: answer.status, json: answer.json }).toMatchObject({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "invoice" } },
+      });
+
+    const onReceipt = await fixture.expectRefused(
+      venue,
+      party.tabId,
+      async () => payItems(party.tabId, await itemBody(party, party.tabId, "House salad", choice)),
+      { status: 400, code: "management.request_invalid" },
+    );
+    refusedAsInvalid(onReceipt);
+
+    const reopened = await fixture.split(venue, party.tabId, venue.cookie);
+    expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+    const billId = reopened.json.billId as string;
+    const before = fixture.written(venue);
+
+    refusedAsInvalid(
+      await previewItems(billId, await itemBody(party, billId, "House salad", choice)),
+    );
+    refusedAsInvalid(await payItems(billId, await itemBody(party, billId, "House salad", choice)));
+
+    expect(fixture.written(venue)).toEqual(before);
+    expect(await statusOf(venue, billId)).toBe("open");
+  });
+
   it("an invalid customer moves nothing and asks the reader for no card", async () => {
     const party = await printedFull("Tarta", "House salad");
     const collect = vi.spyOn(venue.card, "collect");

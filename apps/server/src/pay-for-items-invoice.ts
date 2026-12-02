@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import type { RecipientIdentifierType } from "@waitron/country";
 import { withTransaction, workingOrders, type Database, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { AppError } from "@waitron/shared";
+import { invalid } from "./bill-allocation.js";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import {
@@ -58,9 +58,8 @@ async function fromFullInvoice(tx: Transaction, billId: string): Promise<boolean
 }
 
 /**
- * `choice` checked as `setOrderInvoiceChoice` checks a bill's, before anything moves; refused as
- * `management.request_invalid` unless `fromBillId` is a printed full invoice or a bill reopened
- * from one.
+ * `choice` checked before anything moves; refused as `management.request_invalid` unless
+ * `fromBillId` is a printed full invoice or a bill reopened from one.
  */
 export async function checkItemsInvoice(
   tx: Transaction,
@@ -70,8 +69,7 @@ export async function checkItemsInvoice(
   choice: ItemsInvoiceChoice,
   context: InvoiceChoiceDeliveryContext,
 ): Promise<CheckedItemsInvoice> {
-  if (!(await fromFullInvoice(tx, fromBillId)))
-    throw new AppError("management.request_invalid", { field: "invoice" });
+  if (!(await fromFullInvoice(tx, fromBillId))) throw invalid("invoice");
   const recipient =
     choice.invoiceType === "F1" ? checkedInvoiceRecipient(backend, choice.recipient) : null;
   const invoiceDelivery = await checkedInvoiceChoiceDelivery(tx, {
@@ -102,21 +100,17 @@ export async function applyItemsInvoice(
   await tx.update(workingOrders).set(checked).where(eq(workingOrders.id, billId));
 }
 
-function invalid(field: string): never {
-  throw new AppError("management.request_invalid", { field });
-}
-
 /** A request body's `invoice`, its recipient and delivery left for {@link checkItemsInvoice}. */
 export function parseItemsInvoice(value: unknown): ItemsInvoiceChoice | undefined {
   if (value === undefined) return undefined;
-  if (typeof value !== "object" || value === null || Array.isArray(value)) invalid("invoice");
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw invalid("invoice");
   const choice = value as Record<string, unknown>;
   if (choice.invoiceType === "F2") {
-    if (choice.recipient != null) invalid("recipient");
-    if (choice.delivery !== undefined) invalid("delivery");
+    if (choice.recipient != null) throw invalid("recipient");
+    if (choice.delivery !== undefined) throw invalid("delivery");
     return { invoiceType: "F2" };
   }
-  if (choice.invoiceType !== "F1") invalid("invoiceType");
+  if (choice.invoiceType !== "F1") throw invalid("invoiceType");
   return {
     invoiceType: "F1",
     recipient: choice.recipient as Extract<ItemsInvoiceChoice, { invoiceType: "F1" }>["recipient"],
@@ -124,12 +118,17 @@ export function parseItemsInvoice(value: unknown): ItemsInvoiceChoice | undefine
   };
 }
 
-/** Whether invoice email can be sent now, asked only when `choice` emails the invoice. */
+/** Whether invoice email can be sent now, for an `invoice` choice that emails it. */
+export interface ItemsInvoiceContext {
+  emailAvailable: boolean;
+}
+
+/** {@link ItemsInvoiceContext}, asked only when `choice` emails the invoice. */
 export async function itemsInvoiceContext(
   db: Database,
   choice: ItemsInvoiceChoice | undefined,
   emailAvailable: ((tx: Transaction) => Promise<boolean>) | undefined,
-): Promise<{ emailAvailable: boolean }> {
+): Promise<ItemsInvoiceContext> {
   if (choice?.invoiceType !== "F1" || !isEmailDelivery(choice.delivery))
     return { emailAvailable: false };
   return {
