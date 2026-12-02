@@ -105,21 +105,23 @@ async function swappedOn25November(
   };
 }
 
-/** Gives €5.00 of the advance `saleId` back in cash, on 22 November unless `day` says otherwise. */
-async function giveBackFive(saleId: string, day = GIVE_BACK_DAY): Promise<void> {
+/** Gives `gross` of the invoice `saleId` back in cash through Correct invoice, on `day`. */
+async function giveBack(
+  saleId: string,
+  correction: {
+    gross: string;
+    note: string;
+    expectedSplit: { rate: string; base: string; tax: string }[];
+    lineIds?: string[];
+  },
+  day = GIVE_BACK_DAY,
+): Promise<void> {
   const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
   const supervisor = { personId: venue().adminId, pin: "1234" };
   const correctionId = await openedCorrection(
     { ...venue(), clock: clockAtIso(day) },
     saleId,
-    {
-      submissionId: randomUUID(),
-      gross: "5.00",
-      reasonId: reason!.id,
-      note: "Paid too much",
-      expectedSplit: [{ rate: "10.00", base: "4.55", tax: "0.45" }],
-      override: supervisor,
-    },
+    { submissionId: randomUUID(), reasonId: reason!.id, override: supervisor, ...correction },
     venue().cookie,
   );
   const given = await send(
@@ -127,9 +129,22 @@ async function giveBackFive(saleId: string, day = GIVE_BACK_DAY): Promise<void> 
     venue().cookie,
     "POST",
     `/api/invoice-corrections/${correctionId}/cash`,
-    { submissionId: randomUUID(), amount: "5.00", override: supervisor },
+    { submissionId: randomUUID(), amount: correction.gross, override: supervisor },
   );
   expect(given.status, JSON.stringify(given.json)).toBe(200);
+}
+
+/** Gives €5.00 of the advance `saleId` back in cash, on 22 November unless `day` says otherwise. */
+async function giveBackFive(saleId: string, day = GIVE_BACK_DAY): Promise<void> {
+  await giveBack(
+    saleId,
+    {
+      gross: "5.00",
+      note: "Paid too much",
+      expectedSplit: [{ rate: "10.00", base: "4.55", tax: "0.45" }],
+    },
+    day,
+  );
 }
 
 type PayWindowPayment = {
@@ -775,6 +790,11 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     expect(creditLines).toContain(`-1 ${words} 30,00`);
     expect(creditLines).toContain("TOTAL -90,00 €");
     expect(await a4Row(creditSaleId, words)).toEqual([words, "-1", "30,00 €"]);
+    expect(await a4Row(creditSaleId, "Tasting menu (customer)")).toEqual([
+      "Tasting menu (customer)",
+      "-1",
+      "-120,00 €",
+    ]);
   });
 
   it("opening the advance names the full invoice as what took it off, and so does the bill's Pay window, beside the table's invoice's sale", async () => {
@@ -869,7 +889,7 @@ describe("the table's invoice that took an advance off made a full invoice", () 
     ).toEqual([]);
   });
 
-  it("once the full invoice's €90.00 is given back, a plain €30.00 refund of the advance's payment goes through against that payment and files nothing", async () => {
+  it("once the full invoice's €90.00 is given back, Refund on the advance's own ticket gives its €30.00 back against its payment and files nothing", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advanceOn19November(billId);
     const finalSaleId = await paidOn19November(billId);
@@ -1040,30 +1060,12 @@ describe("the table's invoice that took an advance off made a full invoice", () 
         .where(eq(saleLines.saleId, finalSaleId))
         .orderBy(saleLines.lineNo),
     );
-    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
-    const supervisor = { personId: venue().adminId, pin: "1234" };
-    const correctionId = await openedCorrection(
-      { ...venue(), clock: clockAtIso(GIVE_BACK_DAY) },
-      finalSaleId,
-      {
-        submissionId: randomUUID(),
-        gross: "10.00",
-        lineIds: [salad!.id],
-        reasonId: reason!.id,
-        note: "Sent back",
-        expectedSplit: [{ rate: "10.00", base: "9.09", tax: "0.91" }],
-        override: supervisor,
-      },
-      venue().cookie,
-    );
-    const given = await send(
-      venue().appAt(clockAtIso(GIVE_BACK_DAY)),
-      venue().cookie,
-      "POST",
-      `/api/invoice-corrections/${correctionId}/cash`,
-      { submissionId: randomUUID(), amount: "10.00", override: supervisor },
-    );
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    await giveBack(finalSaleId, {
+      gross: "10.00",
+      lineIds: [salad!.id],
+      note: "Sent back",
+      expectedSplit: [{ rate: "10.00", base: "9.09", tax: "0.91" }],
+    });
 
     const { creditSaleId, invoiceSaleId } = await swappedOn25November(finalSaleId);
 

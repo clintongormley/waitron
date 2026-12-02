@@ -25,13 +25,13 @@ export interface PayRefusal {
   reason?: string;
   /** The ticket a payment on account was issued on, which gives it back. */
   invoiceNumber?: string;
-  /** An `advance.taken_off_final_invoice`'s: what the table's receipt can still give back. */
+  /** An `advance.taken_off_final_invoice`'s: what the table's bill can still give back. */
   finalMoneyLeft?: string;
-  /** An `advance.taken_off_final_invoice`'s: the table's receipt is still being paid, so
+  /** An `advance.taken_off_final_invoice`'s: the table's bill is still being paid, so
    * `finalMoneyLeft` is what was paid on it so far. */
   finalNotFullyPaid?: true;
-  /** An `advance.taken_off_final_invoice`'s: the table's receipt is still being paid and its bill
-   * is reopened before the money goes back. */
+  /** An `advance.taken_off_final_invoice`'s: the table's bill is still being paid and it is
+   * reopened before the money goes back. */
   reopenBill?: true;
   /** An `invoice_correction.money_short`'s: what the receipt's payments can still give back. */
   moneyLeft?: string;

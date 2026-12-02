@@ -924,5 +924,6 @@ the owner's decision D8 of 28 November ([design](../superpowers/specs/2026-11-28
 [the plan](../superpowers/plans/2026-11-28-full-invoice-for-a-receipt.md)) is lane A's, cleared by
 the watcher (lane A `questions.md`, "WATCHER 2026-12-02 16:01"), not the owner's. The printed
 figures of S/96 and F/14 are those `apps/server/src/advance-full-invoice.test.ts` prints; the
-−27.28 base of the €30.05 meal is what `packages/core/src/record-reissue.test.ts` repeats on F/14.
+−27.28 base of the €30.05 meal is the stored base `packages/core/src/record-reissue.test.ts`
+repeats on F/14; no test prints it.
 Copy it into the shared Google Doc before sending.

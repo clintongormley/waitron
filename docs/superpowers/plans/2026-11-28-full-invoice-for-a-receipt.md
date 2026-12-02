@@ -1721,7 +1721,7 @@ name FS/12.
 
 As built (2026-12-02, PR 8), where it differs from the above:
 - The watcher's two changes: the test with FS/12 made FF/13 before the bill took it off was not
-  written, and the `TakenOffBy` comment says `saleId` is always the sale holding the money and
+  written, and the `TakenOffBy` comment in `advance-taken-off.ts` says `saleId` is always the sale holding the money and
   `invoiceNumber` may be its full invoice's.
 - FF/14's printed roll gives prices without VAT («Precios sin IVA»): the dishes at 109,09 and the
   payment-on-account line at −27,27. Its A4 copy gives −30,00 for that line.
@@ -1730,6 +1730,9 @@ As built (2026-12-02, PR 8), where it differs from the above:
   "the table's bill" where they said "the table's receipt". The guide's sentence on finding what
   took a part payment off changed with them, in English and Spanish (P8-7 said no change).
 - `docs/backlog/fiscal.md`'s advances section names PR 8.
+- Question 15's sub-point says the payment-on-account line's base on FF/14 can differ from FS/12's
+  own, not that it is a cent from it: a probe with seven 1.05 dishes less a 7.33 advance gave
+  three cents.
 
 **Alternatives.** Keep the reading refunds use (FF/14 lists the last dishes €30.00 cheaper, no
 payment-on-account line): no new reading, but FF/14 hides that an advance was paid, and nothing
