@@ -56,23 +56,31 @@ it.each(["staff_roles", "person_staff_roles"])(
   },
 );
 
-it("a POS device receives live changes on the staff lock screen", async () => {
-  const stream = liveReadFixture();
-  const { el } = await mountApp({
-    getTill: vi.fn().mockResolvedValue(till("pos")),
-    getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "till-dev", formFactor: "pos" }),
-    readLiveEvents: stream.read,
-  });
-  await vi.waitFor(() => expect(stream.reads.at(-1)?.types ?? []).toContain("staff_roles"));
-  stream.event("ready");
-  api.listStaff!.mockResolvedValue([{ personId: "new-waiter", displayName: "New waiter" }]);
-  stream.event("change", '[{"type":"staff_roles"}]');
-  await vi.waitFor(() =>
-    expect(
-      lock(el)!.shadowRoot!.querySelector('[data-person="new-waiter"]')?.textContent,
-    ).toContain("New waiter"),
-  );
-});
+it.each([false, true])(
+  "a POS device receives live changes on the staff lock screen (small screen %s)",
+  async (smallScreen) => {
+    const stream = liveReadFixture();
+    const { el } = await mountApp(
+      {
+        getTill: vi.fn().mockResolvedValue(till("pos")),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "till-dev", formFactor: "pos" }),
+        readLiveEvents: stream.read,
+      },
+      undefined,
+      undefined,
+      smallScreen,
+    );
+    await vi.waitFor(() => expect(stream.reads.at(-1)?.types ?? []).toContain("staff_roles"));
+    stream.event("ready");
+    api.listStaff!.mockResolvedValue([{ personId: "new-waiter", displayName: "New waiter" }]);
+    stream.event("change", '[{"type":"staff_roles"}]');
+    await vi.waitFor(() =>
+      expect(
+        lock(el)!.shadowRoot!.querySelector('[data-person="new-waiter"]')?.textContent,
+      ).toContain("New waiter"),
+    );
+  },
+);
 
 it("the till quiets one-box probes on ready and resumes them when its device connection stops", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
@@ -189,7 +197,7 @@ it("starts with the till identity before sign-in, adds transfers with the person
   const stream = liveReadFixture();
   const { el } = await mountApp({
     readLiveEvents: stream.read,
-    getTill: vi.fn().mockResolvedValue({ ...till("till"), capabilities: ["take-orders"] }),
+    getTill: vi.fn().mockResolvedValue({ ...till("pos"), capabilities: ["take-orders"] }),
     listIncomingDepartmentTransfers: vi.fn().mockResolvedValue({ receiving: false, requests: [] }),
     listDepartmentSentTransfers: vi.fn().mockResolvedValue({ requests: [] }),
   });
@@ -212,24 +220,22 @@ it("starts with the till identity before sign-in, adds transfers with the person
   expect(stream.reads.at(-1)!.signal?.aborted).toBe(true);
 });
 
-it.each(["phone-portrait", "kds"])(
-  "keeps timed reads without opening a stream on %s under measure six's fallback",
-  async (formFactor) => {
-    const readLiveEvents = vi.fn();
-    const { el } = await mountApp({
-      readLiveEvents,
-      getDeviceIdentity: vi.fn().mockResolvedValue({
-        deviceId: "device-1",
-        name: "Display",
-        formFactor,
-        kitchenScreens: [],
-      }),
-    });
-    await flush(el);
-    expect(api.getDeviceIdentity).toHaveBeenCalled();
-    expect(readLiveEvents).not.toHaveBeenCalled();
-  },
-);
+it("keeps the kitchen display off the live connection", async () => {
+  const readLiveEvents = vi.fn();
+  const { el } = await mountApp({
+    readLiveEvents,
+    getTill: vi.fn().mockResolvedValue(till("kds")),
+    getDeviceIdentity: vi.fn().mockResolvedValue({
+      deviceId: "device-1",
+      name: "Display",
+      formFactor: "kds",
+      kitchenScreens: [],
+    }),
+  });
+  await flush(el);
+  expect(api.getDeviceIdentity).toHaveBeenCalled();
+  expect(readLiveEvents).not.toHaveBeenCalled();
+});
 
 it("a revoked live device goes back to the join screen", async () => {
   const stream = liveReadFixture();
@@ -265,7 +271,7 @@ it("a workforce-disabled till opens its shared connection without clocking inter
   const stream = liveReadFixture();
   const { el } = await mountApp({
     readLiveEvents: stream.read,
-    getTill: vi.fn().mockResolvedValue({ ...till("till"), clockingAvailable: false }),
+    getTill: vi.fn().mockResolvedValue({ ...till("pos"), clockingAvailable: false }),
   });
   await signIn(el);
   expect(stream.reads.at(-1)!.types).not.toContain("time_entries");
@@ -291,20 +297,25 @@ it.each(["working_orders", "working_order_lines", "order_drafts"])(
   },
 );
 
-it.each(["till", "phone-portrait"] as const)(
-  "shows the Counter's newly sent dish on the open bill on %s",
-  async (formFactor) => {
+it.each([false, true])(
+  "shows the Counter's newly sent dish on the open bill on a POS device (small screen %s)",
+  async (smallScreen) => {
     const stream = liveReadFixture();
-    if (formFactor === "phone-portrait")
+    if (smallScreen)
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
-    const { el } = await mountApp({
-      readLiveEvents: stream.read,
-      reprintOrder: vi.fn().mockResolvedValue(undefined),
-      getTill: vi.fn().mockResolvedValue(till(formFactor)),
-      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "till-dev", formFactor }),
-    });
+    const { el } = await mountApp(
+      {
+        readLiveEvents: stream.read,
+        reprintOrder: vi.fn().mockResolvedValue(undefined),
+        getTill: vi.fn().mockResolvedValue(till("pos")),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "till-dev", formFactor: "pos" }),
+      },
+      undefined,
+      undefined,
+      smallScreen,
+    );
     const order = await openTable(el);
-    if (formFactor === "till") {
+    if (!smallScreen) {
       stream.event("ready");
       await flush(el);
     }
@@ -315,7 +326,7 @@ it.each(["till", "phone-portrait"] as const)(
 
     const before = order.currentOrders!;
     const delayed = deferred<CurrentOrders>();
-    if (formFactor === "till") {
+    if (!smallScreen) {
       api.readCurrentOrders!.mockReturnValueOnce(delayed.promise);
       emit(order, "reprint-kitchen-tickets", { workingOrderIds: ["wo-4"] });
       await flush(el);
@@ -348,7 +359,7 @@ it.each(["till", "phone-portrait"] as const)(
       ],
     };
     api.readCurrentOrders!.mockResolvedValue(updated);
-    if (formFactor === "till") stream.event("change", '[{"type":"working_order_lines"}]');
+    if (!smallScreen) stream.event("change", '[{"type":"working_order_lines"}]');
     else await vi.advanceTimersByTimeAsync(15_000);
     await flush(el);
     const fresh = sent.shadowRoot!.textContent;
@@ -400,29 +411,34 @@ it.each(["lines", "groups"])(
 );
 
 it.each([
-  ["till", "live"],
-  ["phone-portrait", "timer"],
-  ["phone-portrait", "timer retry"],
+  [false, "live"],
+  [true, "timer"],
+  [true, "timer retry"],
 ] as const)(
-  "updates the table's outstanding amount when a sibling bill changes on %s (%s)",
-  async (formFactor, refresh) => {
+  "updates the table's outstanding amount when a sibling bill changes (small screen %s, %s)",
+  async (smallScreen, refresh) => {
     const stream = liveReadFixture();
-    if (formFactor === "phone-portrait")
+    if (smallScreen)
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
     const floorWith = (revision: number, outstanding: string) => [
       table("t4", "4", party({ revision, outstanding, billCount: 2 })),
     ];
     const first = { ...tabBill, total: "89.90", outstanding: "89.90" };
     const sibling = { ...checkBill, total: "19.00", outstanding: "19.00" };
-    const { el } = await mountApp({
-      readLiveEvents: stream.read,
-      getTill: vi.fn().mockResolvedValue(till(formFactor)),
-      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "till-dev", formFactor }),
-      getPartyBills: vi.fn().mockResolvedValue([first, sibling]),
-      getTablesState: vi.fn().mockResolvedValue(floorWith(3, "108.90")),
-    });
+    const { el } = await mountApp(
+      {
+        readLiveEvents: stream.read,
+        getTill: vi.fn().mockResolvedValue(till("pos")),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "till-dev", formFactor: "pos" }),
+        getPartyBills: vi.fn().mockResolvedValue([first, sibling]),
+        getTablesState: vi.fn().mockResolvedValue(floorWith(3, "108.90")),
+      },
+      undefined,
+      undefined,
+      smallScreen,
+    );
     const order = await openTable(el);
-    if (formFactor === "till") {
+    if (refresh === "live") {
       stream.event("ready");
       await flush(el);
     }
@@ -445,7 +461,7 @@ it.each([
       expect(outstanding()).toBe(formatMoney("126.40", "en"));
       expect(api.getTablesState).toHaveBeenCalledTimes(floorReads + 1);
     }
-    if (formFactor === "till") stream.event("change", '[{"type":"working_orders"}]');
+    if (refresh === "live") stream.event("change", '[{"type":"working_orders"}]');
     else await vi.advanceTimersByTimeAsync(15_000);
     await flush(el);
 

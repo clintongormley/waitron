@@ -886,7 +886,7 @@ describe("till-app: Split a table's rows and its revision are one read (D16)", (
 
   it("the different-people question keeps what its press carried, whatever lands while it is open", async () => {
     const el = await mounted({
-      getTill: vi.fn().mockResolvedValue({ ...till("till"), simplifiedInvoiceLimit: "15.00" }),
+      getTill: vi.fn().mockResolvedValue({ ...till("pos"), simplifiedInvoiceLimit: "15.00" }),
       setPartyName: vi.fn().mockResolvedValue({ revision: 9 }),
       getSplitSources: vi.fn().mockResolvedValue({
         partyRevision: 3,

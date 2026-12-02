@@ -65,7 +65,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
       venueName: "Bar Pepe",
       nif: "B12345678",
       orderFlow: "prepay",
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: ["show-station", "show-expo", "show-schedule"],
     }),
     listStaff: vi.fn().mockResolvedValue([{ personId: "p1", displayName: "Ana" }]),
@@ -128,7 +128,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     ...overrides,
   } as unknown as TillApi;
@@ -166,7 +166,7 @@ describe.each(["light", "dark"] as const)("till-app a11y (%s theme)", (theme) =>
         venueName: "Bar Pepe",
         nif: "B12345678",
         orderFlow: "ticket_then_pay",
-        formFactor: "till",
+        formFactor: "pos",
         capabilities: ["show-station", "show-expo", "show-schedule"],
       }),
       getStationQueue: vi.fn().mockResolvedValue({
@@ -218,7 +218,7 @@ describe.each(["light", "dark"] as const)("till-app a11y (%s theme)", (theme) =>
         orderFlow: "prepay",
         courses: [],
         capabilities: [],
-        formFactor: "till",
+        formFactor: "pos",
       }),
       parkOrder: vi.fn().mockResolvedValue({ id: "wo-1", orderNumber: 5 }),
       listWorkingOrders: vi

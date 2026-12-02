@@ -18,7 +18,7 @@ import { setLocale } from "../src/i18n/t.js";
 import type { TillLockScreen } from "../src/screens/till-lock-screen.js";
 import type { TillTableOrderScreen } from "../src/screens/till-table-order-screen.js";
 import type { TillFloorScreen } from "../src/screens/till-floor-screen.js";
-import type { FormFactor, CapabilityFlag } from "../src/layout.js";
+import type { CapabilityFlag } from "../src/layout.js";
 import type { TillApi } from "../src/api/client.js";
 import type { FloorZone, TableState, TableParty, PartyBill } from "../src/api/floor-api.js";
 import type { TillSaleResult } from "../src/api/payments-api.js";
@@ -186,7 +186,7 @@ export const saleResult: TillSaleResult = {
   qr: "https://example.test/receipt-check",
 };
 
-const formFactor: FormFactor = "till";
+const formFactor = "pos" as const;
 
 export const till = {
   locale: "en",
@@ -248,7 +248,7 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),
@@ -328,8 +328,13 @@ export async function mountApp(
   overrides: Record<string, unknown> = {},
   props: Partial<TillApp> = {},
 ) {
-  api = stubApi(overrides);
-  const mounted = await mountWidget<TillApp>("till-app", { api, ...props });
+  const { smallScreen = false, ...apiOverrides } = overrides;
+  api = stubApi(apiOverrides);
+  const mounted = await mountWidget<TillApp>("till-app", {
+    api,
+    smallScreen: smallScreen === true,
+    ...props,
+  });
   Object.assign(api, answeredPartyAllergy(mounted.el));
   return mounted;
 }

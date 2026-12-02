@@ -150,20 +150,25 @@ function savedDraft(billId: string, ownerId: string, ownerName: string): Draft {
 }
 
 const onPhone = {
-  getTill: vi.fn().mockResolvedValue(till("phone-portrait")),
-  getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "phone-portrait" }),
+  getTill: vi.fn().mockResolvedValue(till("pos")),
+  getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
 };
 
 type Binding = "desktop" | "handheld";
 
 async function mounted(binding: Binding, overrides: Record<string, unknown> = {}) {
-  const { el } = await mountApp({
-    getTablesState: vi.fn().mockResolvedValue(tables),
-    getPartyBills: vi.fn().mockResolvedValue(bills()),
-    getSplitSources: vi.fn().mockResolvedValue(answered()),
-    ...(binding === "handheld" ? onPhone : {}),
-    ...overrides,
-  });
+  const { el } = await mountApp(
+    {
+      getTablesState: vi.fn().mockResolvedValue(tables),
+      getPartyBills: vi.fn().mockResolvedValue(bills()),
+      getSplitSources: vi.fn().mockResolvedValue(answered()),
+      ...(binding === "handheld" ? onPhone : {}),
+      ...overrides,
+    },
+    undefined,
+    undefined,
+    binding === "handheld",
+  );
   await flush(el);
   emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
   await flush(el);
@@ -1282,7 +1287,7 @@ describe("till-app: Split a table sends the selection and follows it", () => {
 
   describe("send, past the different-people question", () => {
     const limited = {
-      getTill: vi.fn().mockResolvedValue({ ...till("till"), simplifiedInvoiceLimit: "15.00" }),
+      getTill: vi.fn().mockResolvedValue({ ...till("pos"), simplifiedInvoiceLimit: "15.00" }),
     };
     const fromBill2 = { wholeBillIds: [], loose: [{ billId: "b2", lineIds: ["steak"] }] };
     const confirm = (el: TillApp) =>
@@ -1585,7 +1590,7 @@ describe("till-app: Split a table sends the selection and follows it", () => {
 
   describe("different people", () => {
     const limited = (limit: string | null) => ({
-      getTill: vi.fn().mockResolvedValue({ ...till("till"), simplifiedInvoiceLimit: limit }),
+      getTill: vi.fn().mockResolvedValue({ ...till("pos"), simplifiedInvoiceLimit: limit }),
     });
     const fromBill2Loose = { loose: [{ billId: "b2", lineIds: ["steak"] }] };
     const fromBill2 = { wholeBillIds: [], ...fromBill2Loose };
@@ -2195,7 +2200,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
       });
     };
     const limited = () => ({
-      getTill: vi.fn().mockResolvedValue({ ...till("till"), simplifiedInvoiceLimit: "15.00" }),
+      getTill: vi.fn().mockResolvedValue({ ...till("pos"), simplifiedInvoiceLimit: "15.00" }),
       getSplitSources: vi.fn().mockResolvedValue({
         partyRevision: 3,
         bills: [
@@ -3668,7 +3673,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
     describe("Cancelling the different-people question", () => {
       const limited = () => ({
-        getTill: vi.fn().mockResolvedValue({ ...till("till"), simplifiedInvoiceLimit: "15.00" }),
+        getTill: vi.fn().mockResolvedValue({ ...till("pos"), simplifiedInvoiceLimit: "15.00" }),
       });
       const question = (el: TillApp) =>
         el.shadowRoot!.querySelector<HTMLElement>("[data-confirm-different-people]");
@@ -4206,7 +4211,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
 
       it("Cancel after the waiter moved to another bill reopens nothing", async () => {
         const el = await panelWith({
-          getTill: vi.fn().mockResolvedValue({ ...till("till"), simplifiedInvoiceLimit: "15.00" }),
+          getTill: vi.fn().mockResolvedValue({ ...till("pos"), simplifiedInvoiceLimit: "15.00" }),
           getSplitSources: vi.fn().mockResolvedValue({
             partyRevision: 3,
             bills: [
@@ -4319,7 +4324,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
       it("a question open across a timed read, then Cancel: the rows show the change", async () => {
         fakeTimers();
         const el = await panelWith({
-          getTill: vi.fn().mockResolvedValue({ ...till("till"), simplifiedInvoiceLimit: "15.00" }),
+          getTill: vi.fn().mockResolvedValue({ ...till("pos"), simplifiedInvoiceLimit: "15.00" }),
           getSplitSources: vi.fn().mockResolvedValue({
             partyRevision: 3,
             bills: [

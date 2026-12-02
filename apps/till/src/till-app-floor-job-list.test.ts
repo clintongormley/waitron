@@ -51,13 +51,16 @@ async function phone(
   permissions = ["payment.take"],
 ) {
   await pageAt(390, 844);
-  const formFactor = "phone-portrait";
-  const { el } = await mountApp({
-    getTill: vi.fn(async () => ({ ...till, formFactor, capabilities })),
-    getDeviceIdentity: vi.fn(async () => ({ deviceId: "phone", formFactor })),
-    getTablesState: vi.fn(async () => [seated({ signals: [ready] })]),
-    ...overrides,
-  });
+  const formFactor = "pos";
+  const { el } = await mountApp(
+    {
+      getTill: vi.fn(async () => ({ ...till, formFactor, capabilities })),
+      getDeviceIdentity: vi.fn(async () => ({ deviceId: "phone", formFactor })),
+      getTablesState: vi.fn(async () => [seated({ signals: [ready] })]),
+      ...overrides,
+    },
+    { smallScreen: true },
+  );
   await toFloor(el, permissions);
   return el;
 }

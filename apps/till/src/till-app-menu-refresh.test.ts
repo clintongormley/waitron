@@ -24,7 +24,7 @@ import type { TillLockScreen } from "./screens/till-lock-screen.js";
 import type { TillTenderPay } from "./widgets/tender-pay.js";
 import type { TillBasketRefreshDialog } from "./widgets/basket-refresh-dialog.js";
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
-import type { FormFactor, CapabilityFlag } from "./layout.js";
+import type { CapabilityFlag } from "./layout.js";
 import { setMenuProduct } from "./widgets/product-pick.js";
 import type { WorkingOrderStore } from "./state/working-order.js";
 import { menuOfferToTillProduct } from "./api/menu-api.js";
@@ -220,7 +220,7 @@ const saleResult: TillSaleResult = {
   qr: "https://example.test/vf",
 };
 
-const formFactor: FormFactor = "till";
+const formFactor = "pos" as const;
 
 const till = {
   locale: "en-GB",
@@ -260,7 +260,7 @@ function stubApi(overrides: Record<string, unknown> = {}) {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     listStaff: vi.fn().mockResolvedValue([]),
     listDefaultZoneOffers: vi.fn().mockResolvedValue(V1),
@@ -1183,7 +1183,7 @@ describe("an offers load", () => {
 
 // ── Fix round 1 ──────────────────────────────────────────────────────────────────────────────────
 
-const tableFormFactor: FormFactor = "till";
+const tableFormFactor = "pos" as const;
 
 const DINING = {
   ...V1,
@@ -1803,7 +1803,7 @@ describe("a round at phone width", () => {
   it("keeps each round line's remove control on screen", async () => {
     await page.viewport(390, 844);
     try {
-      const phone: FormFactor = "phone-portrait";
+      const phone = "pos" as const;
       api = stubApi({
         ...tableStubs(),
         getDeviceZones: vi
@@ -1813,10 +1813,13 @@ describe("a round at phone width", () => {
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "h1",
           name: "H",
-          formFactor: "phone-portrait",
+          formFactor: "pos",
         }),
       });
-      const { el } = await mountWidget<TillApp>("till-app", { api: api as unknown as TillApi });
+      const { el } = await mountWidget<TillApp>("till-app", {
+        api: api as unknown as TillApi,
+        smallScreen: true,
+      });
       await flush(el);
       emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
       await flush(el);
@@ -1876,7 +1879,7 @@ const tableB = {
 
 describe("a kept round and another table", () => {
   it("does not carry a refused round to the next table opened on the same screen", async () => {
-    const sideBySide: FormFactor = "till";
+    const sideBySide = "pos" as const;
     const { el } = await mountApp(
       tableStubs(DINING, {
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: sideBySide }),
@@ -2104,11 +2107,10 @@ describe("a round the server adds to another tab", () => {
     const { el } = await mountApp(
       tableStubs(DINING, {
         submitDraft: answering(landed("wo-next")),
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "tablet-landscape" }),
-        getDeviceIdentity: vi
-          .fn()
-          .mockResolvedValue({ deviceId: "tablet-1", formFactor: "tablet-landscape" }),
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "pos-1", formFactor: "pos" }),
       }),
+      { smallScreen: true },
     );
     await toTable(el);
     const round = roundStore(el);

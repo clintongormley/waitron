@@ -100,7 +100,13 @@ import { resized, shownView } from "./screens/till-table-order-screen.test-helpe
 
 let api: TillApi;
 
-async function mountApp(overrides: Record<string, unknown> = {}, smallScreen?: boolean) {
+async function mountApp(
+  {
+    smallScreen: fixtureSize = false,
+    ...overrides
+  }: Record<string, unknown> & { smallScreen?: boolean } = {},
+  smallScreen = fixtureSize,
+) {
   api = stubApi(overrides);
   return mountWidget<TillApp>("till-app", { api, smallScreen });
 }
@@ -141,9 +147,10 @@ const drawerEquipment = { ...equipmentWith(SECOND_READER), opensDrawer: true };
 
 function onPhone(overrides: Record<string, unknown> = {}, tillOver: Record<string, unknown> = {}) {
   return {
+    smallScreen: true,
     getTill: vi.fn().mockResolvedValue({
       ...till,
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       capabilities: phoneCapabilities,
       cardProvider: "sumup_cloud",
       activeReaders: [{ id: "r2", name: "Lector 2", provider: "sumup_cloud" }],
@@ -152,7 +159,7 @@ function onPhone(overrides: Record<string, unknown> = {}, tillOver: Record<strin
     }),
     getDeviceIdentity: vi
       .fn()
-      .mockResolvedValue({ deviceId: "d1", name: "Móvil", formFactor: "phone-portrait" }),
+      .mockResolvedValue({ deviceId: "d1", name: "Móvil", formFactor: "pos" }),
     getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(SECOND_READER)),
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
     previewBillPayment: vi.fn().mockResolvedValue(wholeCard),
@@ -1424,7 +1431,7 @@ describe("a presented bill on a handheld", () => {
       expect(window.innerWidth).toBe(width);
       setLocale("es-ES");
       api = stubApi(onPhone({ getPartyBills: vi.fn().mockResolvedValue([placedBill]) }));
-      const { el } = await mountWidget<TillApp>("till-app", { api }, theme);
+      const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true }, theme);
       const order = await openPhoneTable(el);
       await pressPaySheet(el, order);
       await presented(el)!.updateComplete;
@@ -4466,7 +4473,8 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
       }
     }
 
-    it.each(["phone-portrait", "pos"] as const)("polls on %s and signs out", async (formFactor) => {
+    it("polls on a phone and signs out", async () => {
+      const formFactor = "pos";
       const getBillBalance = vi.fn(async () => balanceOf());
       const { el } = await mountApp(
         onPhone(
@@ -4485,7 +4493,6 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
           },
           { formFactor, inactivityTimeoutSeconds: IDLE_SECONDS },
         ),
-        true,
       );
       const order = await openPhoneTable(el);
       await pressPaySheet(el, order);
@@ -4614,7 +4621,7 @@ describe("the document choice on a handheld", () => {
       tillOver,
     );
     api = stubApi(stubs);
-    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
     const order = await openPhoneTable(el);
     await pressPaySheet(el, order);
     await choosePayWay(el, "share");
@@ -5250,7 +5257,7 @@ describe("the document choice on a handheld", () => {
       tillOver,
     );
     api = stubApi(stubs);
-    const { el } = await mountWidget<TillApp>("till-app", { api }, theme);
+    const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true }, theme);
     const order = await openPhoneTable(el);
     await pressPaySheet(el, order);
     const sheet = el.shadowRoot!.querySelector<TillPresentedPayDialog>(
@@ -6077,7 +6084,7 @@ describe("till-app: a phone's first payment picks up the one free reader (defaul
         tillOver,
       ),
     );
-    const { el } = await mountWidget<TillApp>("till-app", { api }, theme);
+    const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true }, theme);
     const order = await openPhoneTable(el);
     return { el, order };
   }
@@ -6317,7 +6324,7 @@ describe("till-app: a phone's first payment picks up the one free reader (defaul
         },
       ),
     );
-    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
     await pressPaySheet(el, await openPhoneTable(el));
     await flush(el);
 
@@ -6553,7 +6560,7 @@ describe("till-app: why the sheet's reader has gone (default 19)", () => {
   ) {
     const getDeviceEquipment = vi.fn().mockResolvedValue(holding(SECOND_READER));
     api = stubApi(onPhone({ getDeviceEquipment, ...overrides }, tillOver));
-    const { el } = await mountWidget<TillApp>("till-app", { api }, theme);
+    const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true }, theme);
     const order = await openPhoneTable(el);
     getDeviceEquipment.mockResolvedValue(then);
     await pressPaySheet(el, order);
@@ -6981,7 +6988,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
           { locale: "es-ES" },
         ),
       );
-      const { el } = await mountWidget<TillApp>("till-app", { api }, theme);
+      const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true }, theme);
       const order = await openPhoneTable(el);
       await pressPaySheet(el, order);
       await choosePayMethod(el, "card");
@@ -7145,7 +7152,7 @@ describe("till-app: a reader refused at Take payment, and a printer that has gon
             { locale: "es-ES" },
           ),
         );
-        const { el } = await mountWidget<TillApp>("till-app", { api }, theme);
+        const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true }, theme);
         const order = await openPhoneTable(el);
         await pressPaySheet(el, order);
         await settled(el);
@@ -7843,7 +7850,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
             getDeviceIdentity: vi.fn().mockResolvedValue({
               deviceId: "d1",
               name: "Device",
-              formFactor: name === "a handheld" ? "phone-portrait" : "till",
+              formFactor: "pos",
               kitchenScreens: [
                 {
                   kind: open === "show-station" ? "station" : "pass",

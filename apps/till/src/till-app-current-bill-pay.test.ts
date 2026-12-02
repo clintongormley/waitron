@@ -384,15 +384,15 @@ it("reopens a presented bill's unanswered whole-card confirmation at its new tab
     collectOrder,
     getTill: vi.fn().mockResolvedValue({
       ...till,
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       capabilities: ["take-cash", "hand-keyed-card-payment"],
     }),
     getDeviceIdentity: vi
       .fn()
-      .mockResolvedValue({ deviceId: "phone", name: "Phone", formFactor: "phone-portrait" }),
+      .mockResolvedValue({ deviceId: "phone", name: "Phone", formFactor: "pos" }),
     getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(SECOND_READER)),
   });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
   const presented = () =>
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["till-presented-pay-dialog"]>(
       "till-presented-pay-dialog",
@@ -579,17 +579,17 @@ it("keeps a handheld's earlier card watched after the next guest's preview and a
     takeBillPayment,
     getTill: vi.fn().mockResolvedValue({
       ...readerTill,
-      formFactor: "phone-portrait",
+      formFactor: "pos",
       cardProvider: "sumup_cloud",
       activeReaders: [{ id: "r2", name: "Reader", provider: "sumup_cloud" }],
       defaultReaderId: "r2",
     }),
     getDeviceIdentity: vi
       .fn()
-      .mockResolvedValue({ deviceId: "phone", name: "Phone", formFactor: "phone-portrait" }),
+      .mockResolvedValue({ deviceId: "phone", name: "Phone", formFactor: "pos" }),
     getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(SECOND_READER)),
   });
-  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen: true });
   const order = await openTable(el);
   await showBillFooter(order);
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });

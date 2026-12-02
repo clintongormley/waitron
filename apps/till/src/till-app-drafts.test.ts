@@ -203,9 +203,9 @@ const table7 = table(
 
 const drillFormFactor: FormFactor = "till";
 
-const orderTabFormFactor: FormFactor = "tablet-landscape";
+const orderTabFormFactor: FormFactor = "phone-portrait";
 
-function till(formFactor: FormFactor) {
+function till() {
   return {
     locale: "en",
     invoiceLocale: "es-ES",
@@ -215,7 +215,7 @@ function till(formFactor: FormFactor) {
     courses,
     cardProvider: "none" as const,
     tipsEnabled: false,
-    formFactor: formFactor,
+    formFactor: "pos" as const,
     capabilities: ["print-receipt"] as CapabilityFlag[],
     inactivityTimeoutSeconds: null,
     nodeId: "n1",
@@ -242,12 +242,12 @@ function stubApi(overrides: Record<string, unknown> = {}) {
       venueDefault: "en",
       loginDefault: "en",
     }),
-    getTill: vi.fn().mockResolvedValue(till(drillFormFactor)),
+    getTill: vi.fn().mockResolvedValue(till()),
     getDevDevices: vi.fn().mockRejectedValue({ code: "server.internal", status: 404 }),
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),
@@ -314,7 +314,8 @@ async function mountApp(
   sessionActivity?: TillApp["sessionActivity"],
   theme?: "light" | "dark",
 ) {
-  api = stubApi(overrides);
+  const { smallScreen = false, ...apiOverrides } = overrides;
+  api = stubApi(apiOverrides);
   if (overrides.previewPartyAllergy === undefined) {
     api.previewPartyAllergy = vi.fn(async (partyId: string) => {
       const shown = tableOrder(opened)?.party;
@@ -337,6 +338,7 @@ async function mountApp(
     "till-app",
     {
       api: api as unknown as TillApi,
+      smallScreen: smallScreen === true,
       ...(sessionActivity ? { sessionActivity } : {}),
     },
     theme,
@@ -525,7 +527,7 @@ describe("W69 unassigned table draft", () => {
   it.each([false, true])("places carried courses on seating (Drinks: %s)", async (withDrinks) => {
     const { el } = await opening({
       getTill: vi.fn().mockResolvedValue({
-        ...till(drillFormFactor),
+        ...till(),
         courses: [
           { id: "drinks", name: "Drinks", displayOrder: 0, fireNowZoneIds: ["z1"] },
           { id: "mains", name: "Mains", displayOrder: 1, fireNowZoneIds: [] },
@@ -751,7 +753,7 @@ describe("W69 unassigned table draft", () => {
           await page.viewport(width, 900);
           try {
             const { el } = await opening(
-              { getTill: vi.fn().mockResolvedValue({ ...till(drillFormFactor), locale }) },
+              { getTill: vi.fn().mockResolvedValue({ ...till(), locale }) },
               undefined,
               theme,
             );
@@ -1316,7 +1318,8 @@ describe("till-app: a table's draft is kept on the server", () => {
   it("shows the mark when the Order tab is left for the floor, once the save has landed", async () => {
     const { el } = await mountApp({
       ...lateSaveLiveFloor(),
-      getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
+      getTill: vi.fn().mockResolvedValue(till()),
+      smallScreen: true,
     });
     await openTable(el);
     await tap(el, "Flan");
@@ -1394,7 +1397,10 @@ describe("till-app: a table's draft is kept on the server", () => {
   });
 
   it("saves the draft when the Order tab is left for the floor", async () => {
-    const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)) });
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue(till()),
+      smallScreen: true,
+    });
     await openTable(el);
     await tap(el, "Flan");
 
@@ -1408,7 +1414,8 @@ describe("till-app: a table's draft is kept on the server", () => {
   it.each(["counter", "floor"])("asks before leaving a staged line for %s", async (destination) => {
     const handheld = destination === "floor";
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(till(handheld ? "phone-portrait" : drillFormFactor)),
+      getTill: vi.fn().mockResolvedValue(till()),
+      smallScreen: handheld,
     });
     const order = await openTable(el);
     await tap(el, "Beer");
@@ -1733,7 +1740,7 @@ describe("till-app: switching the device's profile with a table order open", () 
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
       profileId: "pr-counter",
       approvedProfiles: [
         { id: "pr-counter", name: "Counter till" },
@@ -1800,7 +1807,7 @@ describe("till-app: switching the device's profile with a table order open", () 
       switchDeviceProfile,
       getTill: vi
         .fn()
-        .mockResolvedValueOnce(till(drillFormFactor))
+        .mockResolvedValueOnce(till())
         .mockImplementationOnce(() => new Promise((resolve) => (answerTill = resolve))),
     });
     await openTable(el);
@@ -1816,7 +1823,7 @@ describe("till-app: switching the device's profile with a table order open", () 
       .shadowRoot!.querySelector("dialog")!;
     expect(native.matches(":modal")).toBe(true);
 
-    answerTill(till(drillFormFactor));
+    answerTill(till());
     await flush(el, 6);
 
     expect(profileDialog(el)).toBeNull();
@@ -1829,7 +1836,7 @@ describe("till-app: switching the device's profile with a table order open", () 
       switchDeviceProfile: switchStub(),
       getTill: vi
         .fn()
-        .mockResolvedValueOnce(till(drillFormFactor))
+        .mockResolvedValueOnce(till())
         .mockImplementationOnce(() => new Promise((resolve) => (answerTill = resolve))),
     });
     await openTable(el);
@@ -1846,7 +1853,7 @@ describe("till-app: switching the device's profile with a table order open", () 
     expect(dialog.busy).toBe(true);
     expect(native.matches(":modal")).toBe(true);
 
-    answerTill(till(drillFormFactor));
+    answerTill(till());
     await flush(el, 6);
 
     expect(profileDialog(el)).toBeNull();
@@ -2046,7 +2053,7 @@ describe("till-app: a save the server refuses", () => {
     "says a save refused while the start's time is unconfirmed can't be recorded (%s)",
     async (locale) => {
       const { el } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till(drillFormFactor), locale }),
+        getTill: vi.fn().mockResolvedValue({ ...till(), locale }),
         saveDraft: vi.fn().mockRejectedValue({ code: "clock.unconfirmed", status: 409 }),
       });
       expect(currentLocale()).toBe(locale);
@@ -2277,7 +2284,7 @@ describe("till-app: sending the draft", () => {
         listGroups,
         readCurrentOrders: vi.fn().mockResolvedValue(current),
         getTill: vi.fn().mockResolvedValue({
-          ...till(drillFormFactor),
+          ...till(),
           courses: [
             { id: "drinks", name: "Drinks", displayOrder: 0, fireNowZoneIds: ["z1"] },
             { id: "mains", name: "Mains", displayOrder: 1, fireNowZoneIds: [] },
@@ -3258,7 +3265,7 @@ describe("till-app: sending the draft", () => {
     "says a save refused while the start's time is unconfirmed can't be recorded, and sends nothing (%s)",
     async (locale) => {
       const { el } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till(drillFormFactor), locale }),
+        getTill: vi.fn().mockResolvedValue({ ...till(), locale }),
         saveDraft: vi.fn().mockRejectedValue({ code: "clock.unconfirmed", status: 409 }),
       });
       expect(currentLocale()).toBe(locale);
@@ -3676,7 +3683,6 @@ describe("till-app: a Send the session outlives", () => {
 
 describe("till-app: leaving a draft while a save is out, then signing out", () => {
   const table9 = table("t9", "9", null);
-  const sideBySide: FormFactor = "till";
 
   /** Beer's save is held, and Steak is an edit waiting behind it, so the next save queues. */
   async function editBehindHeldSave(el: TillApp): Promise<() => void> {
@@ -3716,7 +3722,7 @@ describe("till-app: leaving a draft while a save is out, then signing out", () =
     const who = recordingWho();
     const { el } = await mountApp({
       listDrafts: vi.fn(who.wrap("listDrafts", server.listDrafts)),
-      getTill: vi.fn().mockResolvedValue(till(sideBySide)),
+      getTill: vi.fn().mockResolvedValue(till()),
       getTablesState: vi.fn().mockResolvedValue([table4, table7, table9]),
       seatTable: vi.fn().mockResolvedValue({
         partyId: "v-new",
@@ -3760,7 +3766,7 @@ describe("till-app: leaving a draft while a save is out, then signing out", () =
   it("opens a seated table for the first waiter at once while the left draft saves, and nothing for the next person", async () => {
     const who = recordingWho();
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(till(sideBySide)),
+      getTill: vi.fn().mockResolvedValue(till()),
       listDrafts: vi.fn(who.wrap("listDrafts", server.listDrafts)),
     });
     await flush(el);
@@ -3873,7 +3879,7 @@ describe("till-app: leaving a draft while a save is out, then signing out", () =
 
     it("keeps Sam on the split-off bill when opening another table waited on the save and merges nothing back", async () => {
       const { el } = await mountApp({
-        getTill: vi.fn().mockResolvedValue(till(sideBySide)),
+        getTill: vi.fn().mockResolvedValue(till()),
         ...splitting(),
       });
       await flush(el);
@@ -4093,7 +4099,7 @@ describe("till-app: course placement follows what the table has ordered", () => 
     ungrouped: ReturnType<typeof row>[] = [],
   ) {
     const mounted = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till(drillFormFactor), courses: placementCourses }),
+      getTill: vi.fn().mockResolvedValue({ ...till(), courses: placementCourses }),
       listGroups: vi.fn().mockResolvedValue({ revision: 3, groups, printProblems: [] }),
       readCurrentOrders: vi.fn().mockResolvedValue({
         revision: 3,
@@ -4192,7 +4198,7 @@ describe("till-app: course placement follows what the table has ordered", () => 
         row("served-beer", "Beer", "1", { courseId: "drinks", servedQuantity: "1" }),
       ]);
       const { el } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till(drillFormFactor), courses: placementCourses }),
+        getTill: vi.fn().mockResolvedValue({ ...till(), courses: placementCourses }),
         readCurrentOrders: vi.fn().mockResolvedValue({
           ...current({ groups: [earlier], revision: 3, hasGroups: true }),
         }),
@@ -4236,7 +4242,7 @@ describe("till-app: course placement follows what the table has ordered", () => 
     const inactive = zoneOffers("v1");
     inactive.offers[0]!.courseId = "retired";
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till(drillFormFactor), courses: placementCourses }),
+      getTill: vi.fn().mockResolvedValue({ ...till(), courses: placementCourses }),
       listZoneOffers: vi.fn().mockResolvedValue(inactive),
       listDefaultZoneOffers: vi.fn().mockResolvedValue(inactive),
     });
@@ -4300,7 +4306,7 @@ describe("till-app: course placement follows what the table has ordered", () => 
 
   it("holds Mains when the till cannot read the table's current orders", async () => {
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue({ ...till(drillFormFactor), courses: placementCourses }),
+      getTill: vi.fn().mockResolvedValue({ ...till(), courses: placementCourses }),
       readCurrentOrders: vi.fn().mockRejectedValue(new TypeError("offline")),
     });
     await openTable(el);
@@ -4359,10 +4365,10 @@ describe("till-app: course placement follows what the table has ordered", () => 
       lineIds: ["l-1"],
       summary: "1 × Steak",
     };
-    const sideBySide: FormFactor = "till";
+
     let answerGroups!: () => void;
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(till(sideBySide)),
+      getTill: vi.fn().mockResolvedValue(till()),
       listGroups: vi.fn(async (partyId: string) => {
         if (partyId === "v7") return { revision: 9, groups: [held], printProblems: [] };
         await new Promise<void>((resolve) => (answerGroups = resolve));
@@ -4426,10 +4432,9 @@ describe("till-app: a table open that another overtakes", () => {
   };
 
   it("keeps the next table's draft on screen when an earlier table's read answers late", async () => {
-    const sideBySide: FormFactor = "till";
     let answerTable7!: () => void;
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(till(sideBySide)),
+      getTill: vi.fn().mockResolvedValue(till()),
       listDrafts: vi.fn(async (partyId: string) => {
         if (partyId === "v7") await new Promise<void>((resolve) => (answerTable7 = resolve));
         return server.listDrafts(partyId);
@@ -4458,11 +4463,12 @@ describe("till-app: a table open that another overtakes", () => {
     let answerOffers!: () => void;
     const { el } = await mountApp({
       getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
-      getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
+      getTill: vi.fn().mockResolvedValue(till()),
       listZoneOffers: vi.fn(async () => {
         await new Promise<void>((resolve) => (answerOffers = resolve));
         return zoneOffers("v1");
       }),
+      smallScreen: true,
     });
     server.save("v1", { billId: "wo-4", draftId: null, revision: 0, lines: [beerLine] });
     await flush(el);
@@ -4566,11 +4572,12 @@ describe("till-app: a table open that the session outlives", () => {
     let answerOffers!: () => void;
     const { el } = await mountApp({
       getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1"], null)),
-      getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
+      getTill: vi.fn().mockResolvedValue(till()),
       listZoneOffers: vi.fn(async () => {
         await new Promise<void>((resolve) => (answerOffers = resolve));
         return zoneOffers("v1");
       }),
+      smallScreen: true,
     });
     await flush(el);
     await signIn(el);
@@ -4607,9 +4614,10 @@ describe("till-app: seating a free table while something else happens", () => {
   it("stays on the table opened after it when the seat answers late", async () => {
     const seat = seatingLater();
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
+      getTill: vi.fn().mockResolvedValue(till()),
       getTablesState: vi.fn().mockResolvedValue([table4, table7, table9]),
       seatTable: seat.seatTable,
+      smallScreen: true,
     });
     await flush(el);
     await signIn(el);
@@ -4635,9 +4643,10 @@ describe("till-app: seating a free table while something else happens", () => {
   it("leaves the next person on no table when the seat answers after a sign-out", async () => {
     const seat = seatingLater();
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
+      getTill: vi.fn().mockResolvedValue(till()),
       getTablesState: vi.fn().mockResolvedValue([table4, table7, table9]),
       seatTable: seat.seatTable,
+      smallScreen: true,
     });
     await flush(el);
     await signIn(el);
@@ -4687,7 +4696,6 @@ describe("till-app: Split quantity on a draft line", () => {
 const DEFAULT_FRAME = [414, 896] as const;
 
 describe("till-app: the draft beside browsing, or on its own Order view", () => {
-  const phoneFormFactor: FormFactor = "phone-portrait";
   const visible = (el: TillApp, selector: string) =>
     tableOrder(el)!.shadowRoot!.querySelector(selector)?.checkVisibility() ?? false;
 
@@ -4706,12 +4714,13 @@ describe("till-app: the draft beside browsing, or on its own Order view", () => 
       );
       const { el } = await mountApp({
         listZoneOffers: vi.fn().mockResolvedValue(long),
-        getTill: vi.fn().mockResolvedValue(till(phoneFormFactor)),
+        getTill: vi.fn().mockResolvedValue(till()),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "phone-1",
           name: "Phone",
-          formFactor: "phone-portrait",
+          formFactor: "pos",
         }),
+        smallScreen: true,
       });
       await openTable(el);
       await tap(el, "Beer");
@@ -4757,7 +4766,10 @@ describe("till-app: the draft beside browsing, or on its own Order view", () => 
 
 describe("till-app: the next person after an ordinary sign-out", () => {
   it("finds the table left open with its menu and their own draft on it", async () => {
-    const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)) });
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue(till()),
+      smallScreen: true,
+    });
     server.personId = "p2";
     server.personName = "Sam";
     server.save("v1", {
@@ -4861,7 +4873,7 @@ describe("till-app: two table opens overlapping", () => {
     let answerSeat!: () => void;
     let answerLines!: () => void;
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
+      getTill: vi.fn().mockResolvedValue(till()),
       getTablesState: vi.fn().mockResolvedValue([table4, table7, table9]),
       seatTable: vi.fn(async () => {
         await new Promise<void>((resolve) => (answerSeat = resolve));
@@ -4871,6 +4883,7 @@ describe("till-app: two table opens overlapping", () => {
         if (tabId === "wo-7") await new Promise<void>((resolve) => (answerLines = resolve));
         return { lines: [], revision: 0 };
       }),
+      smallScreen: true,
     });
     await flush(el);
     await signIn(el);
@@ -4901,11 +4914,12 @@ describe("till-app: a table open whose last wait outlives the session", () => {
   it("leaves the next person on their floor when the table's lines answer after a sign-out", async () => {
     let answerLines!: () => void;
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
+      getTill: vi.fn().mockResolvedValue(till()),
       getTabLines: vi.fn(async () => {
         await new Promise<void>((resolve) => (answerLines = resolve));
         return { lines: [], revision: 0 };
       }),
+      smallScreen: true,
     });
     await flush(el);
     await signIn(el);
@@ -4929,7 +4943,7 @@ describe("till-app: a table open whose last wait outlives the session", () => {
   it("leaves the next person on their floor when a seated table's read answers after a sign-out", async () => {
     let answerLines!: () => void;
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)),
+      getTill: vi.fn().mockResolvedValue(till()),
       getTablesState: vi.fn().mockResolvedValue([table4, table7, table9]),
       seatTable: vi
         .fn()
@@ -4938,6 +4952,7 @@ describe("till-app: a table open whose last wait outlives the session", () => {
         if (tabId === "wo-new") await new Promise<void>((resolve) => (answerLines = resolve));
         return { lines: [], revision: 0 };
       }),
+      smallScreen: true,
     });
     await flush(el);
     await signIn(el);
@@ -5563,7 +5578,10 @@ describe("till-app: other people's drafts and taking one over", () => {
   });
 
   it("shows other people's drafts on a tablet's Order screen, and takes one over there", async () => {
-    const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(till(orderTabFormFactor)) });
+    const { el } = await mountApp({
+      getTill: vi.fn().mockResolvedValue(till()),
+      smallScreen: true,
+    });
     savedBy(ALEX, "Alex", "offer-beer");
     await openAs(el, SAM, "Sam");
     await flush(el);
@@ -5926,11 +5944,10 @@ describe("till-app: a menu published while a table's draft is open (D9)", () => 
   });
 
   it("asks nothing while another card on the order's tab has a dialog open, and asks at the next poll once it is closed", async () => {
-    const withFloor: FormFactor = "till";
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
-        ...till(withFloor),
-        capabilities: [...till(withFloor).capabilities, "take-orders"],
+        ...till(),
+        capabilities: [...till().capabilities, "take-orders"],
       }),
       getTablesState: vi.fn().mockResolvedValue([table4, table7, table("t9", "9", null)]),
       menuState: vi.fn().mockResolvedValue(state("v1")),
@@ -8839,7 +8856,7 @@ describe("held-line move editing authority", () => {
     formFactor: FormFactor = drillFormFactor,
   ) {
     const { el } = await mountApp({
-      getTill: vi.fn().mockResolvedValue(till(formFactor)),
+      getTill: vi.fn().mockResolvedValue(till()),
       moveLinesToGroup: write,
       listGroups: vi.fn().mockResolvedValue({
         revision: 3,
@@ -8878,6 +8895,7 @@ describe("held-line move editing authority", () => {
           billName: null,
         })),
       ),
+      smallScreen: formFactor !== "till",
     });
     return { el, order: await openTable(el) };
   }
@@ -9019,7 +9037,8 @@ describe("automatic saved-draft routing", () => {
       }));
       const { el } = await mountApp({
         askDraftDeadEnds,
-        getTill: vi.fn().mockResolvedValue(till(formFactor)),
+        getTill: vi.fn().mockResolvedValue(till()),
+        smallScreen: formFactor !== "till",
       });
       await openTable(el);
       await tap(el, "Beer");
@@ -9407,7 +9426,7 @@ describe("native app phone order view with mixed dish families", () => {
           try {
             const { el, host } = await mountApp(
               {
-                getTill: vi.fn().mockResolvedValue(till("phone-portrait")),
+                smallScreen: true,
                 listZoneOffers: vi.fn().mockResolvedValue(menu),
                 getTabLines: vi.fn().mockResolvedValue({
                   lines: [source, extra],

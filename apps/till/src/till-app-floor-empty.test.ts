@@ -127,7 +127,7 @@ function stubApi(over: Record<string, unknown>, counter = false) {
       courses: [],
       cardProvider: "none",
       tipsEnabled: false,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: ["take-orders"],
       inactivityTimeoutSeconds: null,
       nodeId: "node",
@@ -136,7 +136,7 @@ function stubApi(over: Record<string, unknown>, counter = false) {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "device",
       name: "Till",
-      formFactor: "till",
+      formFactor: "pos",
       profileId: "profile",
     }),
     getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(counter ? undefined : [], ["z1"])),
@@ -178,9 +178,12 @@ function emit(source: Element, type: string, detail?: unknown): void {
   source.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
 }
 
-async function signIn(api: Record<string, unknown>): Promise<TillApp> {
+async function signIn(api: Record<string, unknown>, smallScreen = false): Promise<TillApp> {
   setLocale("en-GB");
-  const { el } = await mountWidget<TillApp>("till-app", { api: api as unknown as TillApi });
+  const { el } = await mountWidget<TillApp>("till-app", {
+    api: api as unknown as TillApi,
+    smallScreen,
+  });
   Object.assign(api, answeredPartyAllergy(el));
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull());
   emit(el.shadowRoot!.querySelector("till-lock-screen")!, "logged-in", {
@@ -193,8 +196,8 @@ async function signIn(api: Record<string, unknown>): Promise<TillApp> {
   return el;
 }
 
-async function onFloor(api: Record<string, unknown>): Promise<TillApp> {
-  const el = await signIn(api);
+async function onFloor(api: Record<string, unknown>, smallScreen = false): Promise<TillApp> {
+  const el = await signIn(api, smallScreen);
   await vi.waitFor(() => expect(floorOf(el)).not.toBeNull());
   await settle(el);
   return el;
@@ -422,8 +425,7 @@ it("shows the Floor after sign-in while its first tables read is still out", asy
 it("opens the Floor frame as soon as the PIN is accepted while device zones wait", async () => {
   const getDeviceZones = vi.fn(() => new Promise(() => {}));
   const api = stubApi({ getDeviceZones });
-  api.getTill.mockResolvedValue({ ...(await api.getTill()), formFactor: "phone-portrait" });
-  const el = await signIn(api);
+  const el = await signIn(api, true);
 
   expect(floorOf(el)).toBeTruthy();
   expect(el.shadowRoot!.querySelector("till-lock-screen")).toBeNull();
@@ -506,14 +508,10 @@ it("shows the last Floor zone and its untappable table shapes before the box ans
   );
   const [memoryKey] = memoryKeys;
   for (const key of memoryKeys) localStorage.removeItem(key);
-  const phone = async (api: ReturnType<typeof stubApi>) => {
-    api.getTill.mockResolvedValue({ ...(await api.getTill()), formFactor: "phone-portrait" });
-    return api;
-  };
   const getDeviceIdentity = vi.fn().mockResolvedValue({
     deviceId,
     name: "Till",
-    formFactor: "till",
+    formFactor: "pos",
     profileId: "profile",
   });
   const placed = (x: number, label: string) => ({
@@ -533,19 +531,15 @@ it("shows the last Floor zone and its untappable table shapes before the box ans
   });
   try {
     const first = await onFloor(
-      await phone(
-        stubApi({
-          getDeviceIdentity,
-          getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1", "terrace"])),
-          listZones: vi
-            .fn()
-            .mockResolvedValue([
-              room,
-              { ...room, id: "terrace", name: "Terrace", displayOrder: 1 },
-            ]),
-          getTablesState: vi.fn().mockResolvedValue([placed(1, "Window"), placed(9, "Wall")]),
-        }),
-      ),
+      stubApi({
+        getDeviceIdentity,
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1", "terrace"])),
+        listZones: vi
+          .fn()
+          .mockResolvedValue([room, { ...room, id: "terrace", name: "Terrace", displayOrder: 1 }]),
+        getTablesState: vi.fn().mockResolvedValue([placed(1, "Window"), placed(9, "Wall")]),
+      }),
+      true,
     );
     const firstShell = first.shadowRoot!.querySelector("till-shell")!.shadowRoot!;
     const terrace = () =>
@@ -556,9 +550,8 @@ it("shows the last Floor zone and its untappable table shapes before the box ans
     first.remove();
     history.replaceState(null, "", initialUrl);
     const el = await signIn(
-      await phone(
-        stubApi({ getDeviceIdentity, getDeviceZones: vi.fn(() => new Promise(() => {})) }),
-      ),
+      stubApi({ getDeviceIdentity, getDeviceZones: vi.fn(() => new Promise(() => {})) }),
+      true,
     );
     const map = () => floorOf(el)?.shadowRoot?.querySelector("wt-floor-map");
     const shapes = () => [...(map()?.shadowRoot?.querySelectorAll("wt-placeholder") ?? [])];

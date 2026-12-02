@@ -41,7 +41,6 @@ import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH } from "./screens/till-table-order-screen.
 import type { TillMenuBrowser } from "./widgets/menu-browser.js";
 import type { TillUnpaidDepartureDialog } from "./widgets/unpaid-departure-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
-import type { FormFactor } from "./layout.js";
 import { billLabel } from "./state/bill-state.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { DRAFT_SAVE_DELAY_MS, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
@@ -1328,7 +1327,7 @@ describe("till-app: the party's bills and Finish table", () => {
   });
 });
 
-const phone: FormFactor = "phone-portrait";
+const phone = "pos" as const;
 
 describe("till-app: the party on a handheld", () => {
   const orderCard = (el: TillApp) =>
@@ -1337,9 +1336,8 @@ describe("till-app: the party on a handheld", () => {
   it("shows the party's bills on the order tab, and returns to the floor tab once finished", async () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phone }),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "d1", formFactor: "phone-portrait" }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
+      smallScreen: true,
     });
     await flush(el);
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -1380,11 +1378,10 @@ describe("till-app: the party on a handheld", () => {
       const command = currentRevisionOnly(6, answer);
       const { el } = await mountApp({
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phone }),
-        getDeviceIdentity: vi
-          .fn()
-          .mockResolvedValue({ deviceId: "d1", formFactor: "phone-portrait" }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
         getTablesState: reads.getTablesState,
         [method]: command,
+        smallScreen: true,
       });
       await flush(el);
       emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -1421,11 +1418,10 @@ describe("till-app: the party on a handheld", () => {
   );
 
   describe("a table action's answer once the waiter has gone to the floor tab", () => {
-    const onPhone = (formFactor: FormFactor = phone) => ({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: formFactor }),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "d1", formFactor: "phone-portrait" }),
+    const onPhone = () => ({
+      smallScreen: true,
+      getTill: vi.fn().mockResolvedValue(till),
+      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
     });
     async function toFloorTab(el: TillApp): Promise<void> {
       emit(shell(el), "screen-select", { screen: "floor" });
@@ -1493,15 +1489,16 @@ describe("till-app: the party on a handheld", () => {
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "d1",
           name: "Device",
-          formFactor: "phone-portrait",
+          formFactor: "pos",
           kitchenScreens: [{ kind: "station", available: true, stations: [], zones: null }],
         }),
         getTill: vi.fn().mockResolvedValue({
           ...till,
-          formFactor: "phone-portrait",
+          formFactor: "pos",
           capabilities: ["print-receipt", "show-station"],
         }),
         finishTable: call,
+        smallScreen: true,
       });
       emit(await openOnPhone(el), "finish-table", {});
       await flush(el);
@@ -1682,10 +1679,9 @@ describe("till-app: the party on a handheld", () => {
       const { el } = await mountApp({
         getTablesState: vi.fn().mockResolvedValue([atTwo, table5, table7, table9]),
         getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phone }),
-        getDeviceIdentity: vi
-          .fn()
-          .mockResolvedValue({ deviceId: "d1", formFactor: "phone-portrait" }),
+        getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
         [method]: vi.fn().mockRejectedValue({ code: "management.request_invalid", field }),
+        smallScreen: true,
       });
       await flush(el);
       emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -2933,12 +2929,11 @@ describe("till-app: the party's guest count", () => {
   it("hands a refusal of the count to the order card on a handheld", async () => {
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phone }),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "d1", formFactor: "phone-portrait" }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
       setPartyGuestCount: vi
         .fn()
         .mockRejectedValue({ code: "management.request_invalid", field: "guestCount" }),
+      smallScreen: true,
     });
     await flush(el);
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -4375,9 +4370,8 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
         const { el } = await mountApp({
           getPartyBills: bills,
           getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phone }),
-          getDeviceIdentity: vi
-            .fn()
-            .mockResolvedValue({ deviceId: "d1", formFactor: "phone-portrait" }),
+          getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
+          smallScreen: true,
         });
         await flush(el);
         emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -5868,12 +5862,12 @@ describe("till-app: every table move sends the party revision it last read", () 
   });
 });
 
-const tablet: FormFactor = "tablet-landscape";
 const onTablet = () => ({
-  getTill: vi.fn().mockResolvedValue({ ...till, formFactor: tablet }),
-  getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "tb1", formFactor: "tablet-landscape" }),
+  smallScreen: true,
+  getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+  getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "tb1", formFactor: "pos" }),
 });
-const tabletOrderCard = (el: TillApp) =>
+const embeddedOrderCard = (el: TillApp) =>
   tabGrid(el)?.shadowRoot?.querySelector<TillTableOrderScreen>("till-table-order-screen") ?? null;
 
 /** The floor reads `before` until the test says the other device has acted, then `after`. */
@@ -6404,10 +6398,10 @@ describe("till-app: leaving a finished party", () => {
     vi.mocked(api.getPartyBills).mockImplementationOnce(
       () => new Promise((resolve) => (answerBills = resolve)),
     );
-    emit(tabletOrderCard(el)!, "join-tables", { tableId: "t9" });
+    emit(embeddedOrderCard(el)!, "join-tables", { tableId: "t9" });
     await flush(el);
 
-    emit(tabletOrderCard(el)!, "finish-table", {});
+    emit(embeddedOrderCard(el)!, "finish-table", {});
     await flush(el);
     answerLines({ lines: [tabLine], revision: 0 });
     answerBills([tabBill, checkBill]);
@@ -6416,8 +6410,8 @@ describe("till-app: leaving a finished party", () => {
     openOrderAddress();
     await flush(el);
     expect(api.finishTable).toHaveBeenCalledOnce();
-    expect(tabletOrderCard(el)!.lines).toEqual([]);
-    expect(tabletOrderCard(el)!.bills).toEqual([]);
+    expect(embeddedOrderCard(el)!.lines).toEqual([]);
+    expect(embeddedOrderCard(el)!.bills).toEqual([]);
   });
 });
 
@@ -6519,7 +6513,7 @@ describe("till-app: the order's groups", () => {
     const screen = await toFloor(el);
     emit(screen, "open-table", { tableId: "t4", seated: true });
     await flush(el);
-    expect(tabletOrderCard(el)!.groups).toEqual(groups);
+    expect(embeddedOrderCard(el)!.groups).toEqual(groups);
   });
 
   it("sends a round to the party as its groups in one submission, with the revision the screen showed", async () => {
@@ -7708,10 +7702,9 @@ describe("till-app: the order's groups", () => {
       [
         "a handheld's order card",
         {
+          smallScreen: true,
           getTill: vi.fn().mockResolvedValue({ ...till, formFactor: phone }),
-          getDeviceIdentity: vi
-            .fn()
-            .mockResolvedValue({ deviceId: "d1", formFactor: "phone-portrait" }),
+          getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
         },
         async (el: TillApp) => {
           await flush(el);
@@ -8633,9 +8626,8 @@ describe("till-app: submitting the draft", () => {
     const { el } = await mountApp({
       ...server,
       getTill: vi.fn().mockResolvedValue({ ...till, courses: serviceCourses, formFactor: phone }),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "d1", formFactor: "phone-portrait" }),
+      getDeviceIdentity: vi.fn().mockResolvedValue({ deviceId: "d1", formFactor: "pos" }),
+      smallScreen: true,
     });
     await flush(el);
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
@@ -8822,7 +8814,7 @@ describe("till-app: a party's kitchen tickets that have not printed", () => {
     const screen = await toFloor(el);
     emit(screen, "open-table", { tableId: "t4", seated: true });
     await flush(el);
-    expect(tabletOrderCard(el)!.printProblems).toEqual(problems);
+    expect(embeddedOrderCard(el)!.printProblems).toEqual(problems);
   });
 
   it("a failed read shows none, and the order still opens", async () => {
@@ -9335,7 +9327,7 @@ describe("till-app: Current orders", () => {
     expect(banner(el)).toBeNull();
   });
 
-  it("hands them to an order card on a tablet too", async () => {
+  it("hands them to the embedded order card too", async () => {
     const { el } = await mountApp({
       ...onTablet(),
       readCurrentOrders: vi.fn().mockResolvedValue(orders),
@@ -9344,10 +9336,10 @@ describe("till-app: Current orders", () => {
     emit(screen, "open-table", { tableId: "t4", seated: true });
     await flush(el);
 
-    expect(tabletOrderCard(el)!.currentOrders).toEqual(orders);
+    expect(embeddedOrderCard(el)!.currentOrders).toEqual(orders);
   });
 
-  it("tells a tablet's order card when Current orders could not be read", async () => {
+  it("tells the embedded order card when Current orders could not be read", async () => {
     const { el } = await mountApp({
       ...onTablet(),
       readCurrentOrders: vi.fn().mockRejectedValue({ code: "server.internal" }),
@@ -9356,7 +9348,7 @@ describe("till-app: Current orders", () => {
     emit(screen, "open-table", { tableId: "t4", seated: true });
     await flush(el);
 
-    expect(tabletOrderCard(el)!.currentOrdersUnread).toBe(true);
+    expect(embeddedOrderCard(el)!.currentOrdersUnread).toBe(true);
   });
 
   it.each([
@@ -9574,6 +9566,7 @@ describe("till-app: Current orders", () => {
               printProblems: [],
             })),
             [action === "fire" ? "fireGroup" : "markServed"]: send,
+            smallScreen: formFactor === "phone-portrait",
           });
           const order = await openPartyTable(el);
           const panel = await visiblePanel(order);
@@ -9713,11 +9706,12 @@ describe("till-app: Current orders", () => {
             const { el, host } = await mountApp({
               getTill: vi.fn().mockResolvedValue({
                 ...till,
-                formFactor: width === 390 ? "phone-portrait" : "till",
+                formFactor: "pos",
               }),
               readCurrentOrders: vi.fn(async () => structuredClone(state)),
               markServed,
               unmarkServed,
+              smallScreen: width === 390,
             });
             host.setAttribute("data-theme", theme);
             await toFloor(el);
@@ -10183,6 +10177,7 @@ describe("till-app: Current orders", () => {
             moved = true;
             return { revision: 4 };
           }),
+          smallScreen: formFactor === "phone-portrait",
         });
         const order = await openPartyTable(el);
         const panel = await visiblePanel(order);
@@ -10214,6 +10209,7 @@ describe("till-app: Current orders", () => {
         const { el } = await mountApp({
           getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
           readCurrentOrders: vi.fn().mockResolvedValue(orders),
+          smallScreen: formFactor === "phone-portrait",
         });
         const order = await openPartyTable(el);
         const panel = await visiblePanel(order);

@@ -190,7 +190,7 @@ async function mount(
       courses: [],
       cardProvider: "none",
       tipsEnabled: false,
-      formFactor: "till",
+      formFactor: "pos",
       capabilities: ["take-orders"],
       inactivityTimeoutSeconds: null,
       nodeId: "node",
@@ -199,7 +199,7 @@ async function mount(
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "device",
       name: "Till",
-      formFactor: "till",
+      formFactor: "pos",
       profileId: "profile",
     }),
     getDeviceZones: vi.fn().mockResolvedValue(chosen),
@@ -221,6 +221,7 @@ async function mount(
   };
   const { el } = await mountWidget<TillApp>("till-app", {
     api: api as unknown as TillApi,
+    smallScreen: false,
     ...props,
   });
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("till-lock-screen")).not.toBeNull());
@@ -1810,7 +1811,7 @@ it("disconnecting the application retires its editor before reconnecting and reo
 });
 
 describe("a handheld's zones", () => {
-  const handhelds = ["phone-portrait", "tablet-landscape"] as const;
+  const handhelds = ["phone-portrait"] as const;
   const orderedFloorZones: FloorZone[] = floorZones.map((zone, index) => ({
     ...zone,
     displayOrder: index + 1,
@@ -1853,6 +1854,7 @@ describe("a handheld's zones", () => {
     over: Record<string, unknown> = {},
     permissions: string[] = [],
   ) {
+    const wireKind = formFactor === "kds" ? "kds" : "pos";
     return mount(
       chosen,
       {
@@ -1866,7 +1868,7 @@ describe("a handheld's zones", () => {
           courses: [],
           cardProvider: "none",
           tipsEnabled: false,
-          formFactor,
+          formFactor: wireKind,
           capabilities: ["take-orders"],
           inactivityTimeoutSeconds: null,
           nodeId: "node",
@@ -1875,13 +1877,13 @@ describe("a handheld's zones", () => {
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "device",
           name: "Phone",
-          formFactor,
+          formFactor: wireKind,
           profileId: "profile",
         }),
         listZones: vi.fn().mockResolvedValue(orderedFloorZones),
         ...over,
       },
-      {},
+      { smallScreen: formFactor === "phone-portrait" },
       permissions,
     );
   }
@@ -1981,7 +1983,7 @@ describe("a handheld's zones", () => {
 
   it.each([
     ["phone-portrait", 390, 844, "garden"],
-    ["tablet-landscape", 844, 390, "all"],
+    ["phone-portrait", 844, 390, "all"],
   ] as const)(
     "opens a chosen Counter and returns to the previous Floor view (%s)",
     async (formFactor, width, height, previous) => {
@@ -2198,7 +2200,7 @@ describe("a handheld's zones", () => {
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "device",
           name: "Phone",
-          formFactor: "phone-portrait",
+          formFactor: "pos",
           profileId: "profile",
           approvedProfiles: [
             { id: "profile", name: "Waiter" },
@@ -3483,7 +3485,7 @@ describe("a handheld's zones", () => {
 
   it.each([
     ["phone-portrait", true],
-    ["tablet-landscape", false],
+    ["phone-portrait", false],
   ] as const)(
     "accepts a transfer onto a table in a table-service zone (%s)",
     async (formFactor, closed) => {
@@ -3979,7 +3981,7 @@ describe("a handheld's zones", () => {
 
     it.each([
       ["phone-portrait", 900, 844],
-      ["tablet-landscape", 1024, 768],
+      ["phone-portrait", 1024, 768],
     ] as const)(
       "on a wide handheld, opening a table takes the Floor and its bar off the screen; an overlay from ☰ is drawn over the bar (%s, %i px)",
       async (formFactor, width, height) => {
@@ -4133,8 +4135,8 @@ describe("a handheld's zones", () => {
 
     it.each([
       ["phone-portrait", 390, 844],
-      ["tablet-landscape", 700, 500],
-      ["tablet-landscape", 1024, 768],
+      ["phone-portrait", 700, 500],
+      ["phone-portrait", 1024, 768],
     ] as const)(
       "after a send the Sent toast clears the bottom controls (%s, %i px)",
       async (formFactor, width, height) => {
@@ -4222,7 +4224,7 @@ describe("a handheld's zones", () => {
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "other",
           name: "Phone",
-          formFactor: "phone-portrait",
+          formFactor: "pos",
           profileId: "profile",
         }),
       });
@@ -4249,9 +4251,9 @@ describe("a handheld's zones", () => {
       expect(floorKeys()).toEqual([]);
     });
 
-    it("the wide Ready bar follows a profile switch from a till profile to a handheld one", async () => {
+    it("keeps Ready in the Floor summary on wide POS after switching profiles", async () => {
       await pageAt(1024, 768);
-      const handheldSetup = {
+      const waiterSetup = {
         locale: "en-GB",
         invoiceLocale: "en-GB",
         venueName: "Restaurant",
@@ -4260,30 +4262,32 @@ describe("a handheld's zones", () => {
         courses: [],
         cardProvider: "none",
         tipsEnabled: false,
-        formFactor: "phone-portrait",
+        formFactor: "pos",
         capabilities: ["take-orders"],
         inactivityTimeoutSeconds: null,
         nodeId: "node",
         servers: [],
       };
+      const switchDeviceProfile = vi.fn().mockResolvedValue({ activeProfileId: "other" });
       const { el, api } = await mount(selection(["room"], "room"), {
         getTablesState: vi.fn().mockResolvedValue(readyTables()),
         getDeviceIdentity: vi.fn().mockResolvedValue({
           deviceId: "device",
           name: "Till",
-          formFactor: "till",
+          formFactor: "pos",
           profileId: "profile",
           approvedProfiles: [
             { id: "profile", name: "Bar till" },
             { id: "other", name: "Waiter" },
           ],
         }),
-        switchDeviceProfile: vi.fn().mockResolvedValue({ activeProfileId: "other" }),
+        switchDeviceProfile,
       });
       await onReadyFloor(el);
       await vi.waitFor(() => expect(summary(el)).not.toBeNull());
       expect(readyBar(el)).toBeNull();
-      api.getTill.mockResolvedValue(handheldSetup);
+      const reads = api.getDeviceZones.mock.calls.length;
+      api.getTill.mockResolvedValue(waiterSetup);
       api.getDeviceZones.mockResolvedValue({
         ...selection(["room"], "room"),
         profileId: "other",
@@ -4300,8 +4304,14 @@ describe("a handheld's zones", () => {
           composed: true,
         }),
       );
-      await vi.waitFor(() => expect(readyBar(el)).toBeTruthy());
-      expect(summary(el)).toBeNull();
+      await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector("till-profile-dialog")).toBeNull(),
+      );
+      expect(switchDeviceProfile).toHaveBeenCalledExactlyOnceWith("other");
+      expect(api.getDeviceZones.mock.calls.length).toBeGreaterThan(reads);
+      expect(shell(el).formFactor).toBe("till");
+      expect(summary(el)).not.toBeNull();
+      expect(readyBar(el)).toBeNull();
     });
   });
 });

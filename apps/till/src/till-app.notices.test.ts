@@ -207,7 +207,7 @@ describe("a poll beside an open order", () => {
   it.each([
     ["till", 1280, "[data-bill-switcher]", "wide panel"],
     ["till", 1280, "[data-table-menu]", "wide panel"],
-    ["tablet-landscape", 1024, "[data-bill-switcher]", "wide panel"],
+    ["till", 1024, "[data-bill-switcher]", "wide panel"],
     ["phone-portrait", 390, "[data-bill-switcher]", "bottom sheet"],
   ] as const)(
     "keeps %s %i px %s open in %s mode when a paper-out notice arrives",
@@ -223,11 +223,16 @@ describe("a poll beside an open order", () => {
         params: { printer: "Back office", reason: "held", hold: "paper_out" },
       };
       const getDeviceEquipment = vi.fn().mockResolvedValue(withNotices([]));
-      const { el } = await mountOrderApp({
-        getDeviceEquipment,
-        getTill: vi.fn().mockResolvedValue(orderTill(formFactor)),
-        getDeviceIdentity: vi.fn().mockResolvedValue({ ...TILL_IDENTITY, formFactor }),
-      });
+      const { el } = await mountOrderApp(
+        {
+          getDeviceEquipment,
+          getTill: vi.fn().mockResolvedValue(orderTill("pos")),
+          getDeviceIdentity: vi.fn().mockResolvedValue(TILL_IDENTITY),
+        },
+        undefined,
+        undefined,
+        formFactor === "phone-portrait",
+      );
       const order = await openOrderTable(el);
       if (formFactor === "phone-portrait") await leaveMenuSheet(order);
       const menu = order.shadowRoot!.querySelector<HTMLElement>(selector)!;
@@ -286,7 +291,7 @@ const CLOCK: StaffNotice = {
   severity: "error",
   params: {},
 };
-const TILL_IDENTITY = { deviceId: "till-1", name: "Bar till", formFactor: "till" };
+const TILL_IDENTITY = { deviceId: "till-1", name: "Bar till", formFactor: "pos" };
 
 /** The strip `till-shell` holds in its light DOM, and the words it draws. */
 function strip(el: TillApp) {
@@ -589,13 +594,17 @@ describe("the staff notice strip on a signed-in till or handheld", () => {
   });
 
   it("shows it on a handheld too", async () => {
-    const { el } = await mountEquipmentApp({
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "h1", name: "Handheld", formFactor: "phone-portrait" }),
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "phone-portrait" }),
-      getDeviceEquipment: vi.fn().mockResolvedValue(withNotices([DISK])),
-    });
+    const { el } = await mountEquipmentApp(
+      {
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValue({ deviceId: "h1", name: "Handheld", formFactor: "pos" }),
+        getTill: vi.fn().mockResolvedValue({ ...till, formFactor: "pos" }),
+        getDeviceEquipment: vi.fn().mockResolvedValue(withNotices([DISK])),
+      },
+      undefined,
+      true,
+    );
     await signIn(el);
     expect(el.shadowRoot!.querySelector("till-shell")!.formFactor).toBe("phone-portrait");
     await vi.waitFor(() => expect(strip(el).drawn).not.toBeNull());

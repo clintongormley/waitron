@@ -617,7 +617,7 @@ it.each([undefined, "F1/7"])(
   },
 );
 
-async function tableWithSetMenus(overrides: Record<string, unknown> = {}) {
+async function tableWithSetMenus(overrides: Record<string, unknown> = {}, smallScreen = false) {
   const zone = menu("lunch");
   zone.setMenus = [daily, special].map((copy) => ({
     ...copy,
@@ -629,14 +629,19 @@ async function tableWithSetMenus(overrides: Record<string, unknown> = {}) {
   const getPartyBills = vi.fn(async () => [
     { ...partyBillOf("v1", "wo-4", 1), setMenus: state.bill, setMenuCopies: [daily, special] },
   ]);
-  const { el } = await mountApp({
-    listZoneOffers: vi.fn(async () => zone),
-    getPartyBills,
-    previewDraftLines: vi.fn(async () => {
-      throw new Error("no held removal to price");
-    }),
-    ...overrides,
-  });
+  const { el } = await mountApp(
+    {
+      listZoneOffers: vi.fn(async () => zone),
+      getPartyBills,
+      previewDraftLines: vi.fn(async () => {
+        throw new Error("no held removal to price");
+      }),
+      ...overrides,
+    },
+    undefined,
+    undefined,
+    smallScreen,
+  );
   const screen = await openTable(el);
   await showView(screen, "order", { ifShown: true, scripted: true });
   await flush(el);
@@ -893,11 +898,14 @@ it("shows a set-menu dish just added whole above the dock at 844 × 390, with no
   await page.viewport(844, 390);
   const font = await loadPhoneFont();
   try {
-    const { el, screen } = await tableWithSetMenus({
-      getTill: vi.fn(async () => tillOf("phone-portrait")),
-      getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4")]),
-      getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
-    });
+    const { el, screen } = await tableWithSetMenus(
+      {
+        getTill: vi.fn(async () => tillOf("pos")),
+        getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4")]),
+        getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
+      },
+      true,
+    );
     // The page laid out as index.html lays it out.
     Object.assign(el.parentElement!.style, {
       position: "fixed",

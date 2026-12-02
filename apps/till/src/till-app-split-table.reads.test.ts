@@ -1180,7 +1180,7 @@ describe("a party's first bill arriving behind the panel, and a press", () => {
 
   describe("the different-people question open while the first bill's draft arrives", () => {
     const limited = {
-      getTill: vi.fn().mockResolvedValue({ ...till("till"), simplifiedInvoiceLimit: "15.00" }),
+      getTill: vi.fn().mockResolvedValue({ ...till("pos"), simplifiedInvoiceLimit: "15.00" }),
     };
     const twoDishes: SplitSources = {
       partyRevision: 3,

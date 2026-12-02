@@ -48,7 +48,7 @@ import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js"
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillAdjustmentDialog } from "./widgets/adjustment-dialog.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
-import type { FormFactor, CapabilityFlag } from "./layout.js";
+import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { FloorZone, PartyBill, TableParty, TableState } from "./api/floor-api.js";
 import type {
@@ -172,7 +172,7 @@ const mistake: AdjustmentReason = {
   noteRequired: true,
 };
 
-const formFactor: FormFactor = "till";
+const formFactor = "pos" as const;
 
 const till = {
   locale: "en",
@@ -248,7 +248,7 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),

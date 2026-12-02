@@ -823,17 +823,17 @@ describe("A669 live table editor", () => {
     }
   });
 
-  it.each(["till", "tablet-landscape"] as const)(
-    "binds the authoritative heading in the %s layout",
-    async (formFactor) => {
-      const { el } = await mountApp({ getTill: vi.fn().mockResolvedValue(till(formFactor)) });
+  it.each([false, true])(
+    "binds the authoritative heading on a POS device (small screen %s)",
+    async (smallScreen) => {
+      const { el } = await mountApp({}, undefined, undefined, smallScreen);
       const screen = await openTable(el);
       await vi.waitFor(() =>
         expect(screen.shadowRoot!.querySelector("[data-allergy-heading]")?.textContent).toContain(
           "No allergies",
         ),
       );
-      expect(screen.hasAttribute("embedded")).toBe(formFactor === "tablet-landscape");
+      expect(screen.hasAttribute("embedded")).toBe(smallScreen);
     },
   );
 
@@ -1081,17 +1081,22 @@ describe("A669 live table editor", () => {
     expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
   });
 
-  it.each(["till", "tablet-landscape"] as const)(
-    "keeps the allergy summary editor over the order and, closed at phone width, hands focus to the menu sheet over Change on a %s",
-    async (formFactor) => {
+  it.each([false, true])(
+    "keeps the allergy summary editor over the order and, closed at phone width, hands focus to the menu sheet over Change on a POS device (small screen %s)",
+    async (smallScreen) => {
       await page.viewport(1280, 900);
       try {
-        const { el } = await mountApp({
-          getTill: vi.fn().mockResolvedValue(till(formFactor)),
-          getDeviceIdentity: vi
-            .fn()
-            .mockResolvedValue({ deviceId: "device-1", name: "Device 1", formFactor }),
-        });
+        const { el } = await mountApp(
+          {
+            getTill: vi.fn().mockResolvedValue(till("pos")),
+            getDeviceIdentity: vi
+              .fn()
+              .mockResolvedValue({ deviceId: "device-1", name: "Device 1", formFactor: "pos" }),
+          },
+          undefined,
+          undefined,
+          smallScreen,
+        );
         const screen = await openTable(el);
         const root = screen.shadowRoot!;
         await vi.waitFor(() => expect(screen.allergyView?.snapshot.answer).toBe("none"));
@@ -1504,17 +1509,22 @@ describe("a floor read started before the metadata re-read and answering after i
     const viewport = { width: innerWidth, height: innerHeight };
     onTestFinished(() => page.viewport(viewport.width, viewport.height));
     await page.viewport(1280, 900);
-    const formFactor = "phone-portrait" as const;
+    const formFactor = "pos" as const;
     const getTablesState = vi.fn().mockResolvedValue([table4, table7]);
-    const { el } = await mountApp({
-      getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
-      getTill: vi.fn().mockResolvedValue(till(formFactor)),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "device-1", name: "Device 1", formFactor }),
-      getTablesState,
-      ...newerParty,
-    });
+    const { el } = await mountApp(
+      {
+        getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture([], ["z1"])),
+        getTill: vi.fn().mockResolvedValue(till(formFactor)),
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValue({ deviceId: "device-1", name: "Device 1", formFactor }),
+        getTablesState,
+        ...newerParty,
+      },
+      undefined,
+      undefined,
+      true,
+    );
     const sevenOnBar = () =>
       el
         .shadowRoot!.querySelector("till-shell")!

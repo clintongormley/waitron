@@ -17,7 +17,7 @@ import type { TillFloorScreen } from "../src/screens/till-floor-screen.js";
 import type { TillTableOrderScreen } from "../src/screens/till-table-order-screen.js";
 import type { TillMenuBrowser } from "../src/widgets/menu-browser.js";
 import type { TillPartyAllergyDialog } from "../src/widgets/party-allergy-dialog.js";
-import type { FormFactor, WireFormFactor, CapabilityFlag } from "../src/layout.js";
+import type { WireFormFactor, CapabilityFlag } from "../src/layout.js";
 import type { TillApi } from "../src/api/client.js";
 import type { TableParty, TableState } from "../src/api/floor-api.js";
 import type { TillMenuOffer, ZoneOffers } from "../src/api/menu-api.js";
@@ -165,7 +165,7 @@ export const table7 = table(
   party({ id: "v7", revision: 9, openingBillId: "wo-7", tableIds: ["t7"] }),
 );
 
-export const drillFormFactor: FormFactor = "till";
+export const drillFormFactor = "pos" as const;
 
 export function till(formFactor: WireFormFactor) {
   return {
@@ -211,7 +211,7 @@ export function stubApi(
     getDeviceIdentity: vi.fn().mockResolvedValue({
       deviceId: "till-dev",
       name: "Till 1",
-      formFactor: "till",
+      formFactor: "pos",
     }),
     getDeviceStationScreen: vi.fn().mockRejectedValue({ code: "device.unauthorized" }),
     listStaff: vi.fn().mockResolvedValue([]),
@@ -281,13 +281,14 @@ export async function mountApp(
   overrides: Record<string, unknown> = {},
   sessionActivity?: TillApp["sessionActivity"],
   theme?: "light" | "dark",
+  smallScreen = false,
 ) {
   api = stubApi(overrides);
   return mountWidget<TillApp>(
     "till-app",
     {
       api: api as unknown as TillApi,
-      smallScreen: false,
+      smallScreen,
       ...(sessionActivity ? { sessionActivity } : {}),
     },
     theme,
