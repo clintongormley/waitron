@@ -20,6 +20,7 @@ export const kitchenScreenLayout = css`
 
     .screen:has(> wt-top-bar) {
       padding-block-start: 0;
+      padding-inline: calc(var(--wt-space-4) - var(--wt-page-padding, 0px));
     }
 
     .screen > wt-top-bar {
