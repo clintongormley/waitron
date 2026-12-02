@@ -1526,6 +1526,10 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
   on every app: the whole heading row opens it, a thin chevron at the row's far end points down
   closed and up open; the browser's triangle goes. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-5--expandcollapse-sections-a1803).
+- **A1804. One of each, round 6: the bar while rows are ticked** (owner, 2026-12-02). The dashboard
+  shows a dark bar over the table while rows are ticked, the till's selecting-header look: count,
+  actions (destroying ones red, last), Cancel; sticky; Escape ends it. After #4890. Lane item;
+  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-6--the-bar-while-rows-are-ticked-a1804).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature
   tables and six retained by recorded decisions. A1325 retired the planned `daily_closes` table.
   The audit found no missed removals. A1323 and A586 own the two conditional removals.

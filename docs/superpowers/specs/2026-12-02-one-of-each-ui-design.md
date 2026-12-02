@@ -561,3 +561,75 @@ and Settings read as they do today.
   string-rendered pages (shape: builder's call).
 - Each pull request shows each changed section, closed and open, light and dark, beside
   `option-disclosure-A.png`.
+
+## Round 6 — the bar while rows are ticked (A1804)
+
+Decided with the owner on 2026-12-02. Pictures, never committed, are in
+`~/waitron-campaign-shared/mockups/2026-12-02-selection-bar/`: `today-*.png` are seven pictures of
+ticked rows as drawn that day; `option-selection-A.png` is the approved look, `-B` and `-C` the
+rejected ones; the HTML is in `html/`.
+
+### The owner's decision
+
+**While rows are ticked, the dashboard shows a dark bar over the table — the count, the actions and
+Cancel — the same look as the till's approved selecting header** (`option-selection-A.png`). Chosen
+over a dark bar floating at the bottom of the window with a ✕, and over a light blue bar over the
+table.
+
+### Where the owner's answer is recorded
+
+The owner answered in the Claude Code session `b7e6199b-9119-4edb-ad51-1b75548ee91b` (VS Code) on
+2026-12-02, through the question picker.
+
+- Question: "Round 6, question 1 of 1: which bar should the dashboard show while rows are ticked?
+  The three pictures just above show Products with two rows ticked, desktop and phone. A: a dark bar
+  over the table, the same look as the till's approved \"2 selected\" bar, so the two apps match. B:
+  a dark bar floating at the bottom of the window, always in view, wherever you are in the list. C: a
+  light blue bar over the table, gentler, tinted like the ticked rows."
+  Answer: **"A: dark, over the table (Recommended)"**
+- The calls below were listed in the message just before the question, as my calls the owner could
+  change; the owner answered without changing them.
+
+### Calls stated to the owner and left unchanged (mine)
+
+- The till is not reopened: lane N's 9d builds the frames the owner approved in the till redesign
+  (`af` 3's dark "N selected" header with Cancel at the top; `bi` 1's foot with the bin, Move and
+  "Send these"). This round brings the dashboard to the same header look.
+- Every dashboard list with tick boxes and actions for the ticked rows uses this one bar: Products,
+  Menus' Structure, the Units screen's "Products sold in …" pop-up, and any other found.
+- The bar always says how many are ticked and has one way out, named Cancel (today "Done" on
+  Products and Menus, "Cancel selection" on Units). Escape does the same.
+- Delete, and anything else that destroys, is red and comes last among the actions.
+- On a phone, the count and Cancel sit on the first line and the actions on the second; the first
+  one or two actions show and the rest go under ⋮.
+- The bar sticks to the top of the window while a long list scrolls (today the buttons scroll away).
+- The Units pop-up's "Move selected to… [list] Move" becomes one "Move to…" button that asks where,
+  as Products does.
+
+### How it looks
+
+The bar (`option-selection-A.png`) is `wt-selecting-header`'s look: ground `--wt-color-text`, text
+`--wt-color-surface`, "N selected" at `--wt-font-size-lg` bold in a `role="status"` region, Cancel at
+the inline end outlined in the text's colour. The dashboard's version adds the actions between the
+count and Cancel: buttons outlined in a light line on the dark ground with `--wt-color-surface` text;
+a destroying action filled `--wt-color-danger` with `--wt-color-surface` text. Rounded
+(`--wt-radius-md` or the table's own radius), `--wt-space-3` below it before the table, and sticky at
+the top of the scrolling area. It replaces today's plain row of buttons in the same place; the
+toolbar above (filter, search, List/Tree) stays. In forced colours it follows the header's existing
+rule. Light and dark both pass the repository's contrast rules (builder's check: `--wt-color-text`
+as a ground in dark mode is light, so the pair inverts).
+
+### Building it (builder's call, within the above)
+
+- `packages/ui/src/components/wt-selecting-header.ts` (built for the till by lane N's 9d-1, #4890)
+  gains an actions slot and the phone wrap, or the dashboard bar is a twin built on it; builder says
+  which. Build after #4890 lands, so both apps share one piece.
+- Starting list from the 2026-12-02 sweep, not complete: `apps/dashboard/src/widgets/product-list-toolbar.ts`
+  (Products), `apps/dashboard/src/screens/menus-screen.ts` (Structure), `apps/dashboard/src/screens/units-screen.ts`
+  (Products sold in … pop-up). Pick-several pickers that only count ("3 selected" in
+  `section-add-products.ts`, `home-shortcut-picker.ts`, staffing's places) are round 7's, not this bar.
+- `docs/developers/design-system.md` gains the bar and when it shows; A1795's measure-3 guard for this
+  round refuses a new hand-made "{count} selected" action row outside the shared piece (shape:
+  builder's call).
+- Each pull request shows each changed screen with rows ticked, desktop and phone, light and dark,
+  beside `option-selection-A.png`.
