@@ -1539,8 +1539,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   item; [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809).
 - **A1811. One of each, round 10: tabs, switches and top bars** (owner, 2026-12-02). Every
   pick-one bar fills the chosen option with the text colour, the till and setup included; things
-  turned on several at a time are round pills, pale blue with a teal edge and ✓ when on (a
-  product's allergens and diets, the till's diet filter); hand-made copies move onto the shared bar,
+  turned on several at a time are round pills, filled black with ✓ when on (a product's
+  allergens and diets, the till's diet filter); hand-made copies move onto the shared bar,
   choice tiles and top bar. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-10--tabs-switches-and-top-bars-a1811).
 - **A1308 closeout.** The 174 tables comprise 144 of the 145 planned tables, 24 later feature

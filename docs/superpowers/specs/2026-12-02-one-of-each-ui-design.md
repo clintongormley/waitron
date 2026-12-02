@@ -1047,8 +1047,8 @@ has no single colour). A code that is not a colour gets the Forms inline error.
 Decided with the owner on 2026-12-02. Pictures, never committed, are in
 `~/waitron-campaign-shared/mockups/2026-12-02-tabs-and-switches/`: `d…` are the dashboard's
 controls and `t…` the till's as drawn that day, described in `notes-dashboard.md` and
-`notes-till.md` there; `option-pickone-A.png` and `option-several-B.png` are the approved looks;
-`option-pickone-B.png`, `option-several-A.png` and `option-several-C.png` were shown and rejected;
+`notes-till.md` there; `option-pickone-A.png` and `option-several-A.png` are the approved looks;
+`option-pickone-B.png`, `option-several-B.png` and `option-several-C.png` were shown and rejected;
 the HTML is in `html/`.
 
 ### What the pictures showed
@@ -1076,11 +1076,12 @@ frames ([till redesign §14.2](2026-11-26-till-handheld-redesign-design.md#142-p
   colour, in every app** — the till and the setup page follow the dashboard's 2026-11-29 look
   (`option-pickone-A.png`). Rejected: the till and setup keeping teal (`option-pickone-B.png`).
 - **Things that can be turned on several at a time — a product's allergens and diets, the till's
-  diet filter — are round pills everywhere. A pill that is on is pale blue with a teal edge and a
-  ✓, as a chosen choice tile is; one switched on by another ("· from Vegan") is pale blue without
-  the edge** (`option-several-B.png`). The till's filter becomes wrapping pills in place of its
-  column of rectangles. Rejected: pills filled black when on (`option-several-A.png`); tick boxes
-  in columns (`option-several-C.png`).
+  diet filter — are round pills everywhere. A pill that is on is filled black with a ✓, as the
+  chosen option of a pick-one bar is; one switched on by another ("· from Vegan") is pale grey with
+  a ✓** (`option-several-A.png`). The till's filter becomes wrapping pills in place of its column of
+  rectangles. Rejected: pills pale blue with a teal edge when on (`option-several-B.png`, first
+  chosen, then changed by the owner the same afternoon); tick boxes in columns
+  (`option-several-C.png`).
 
 ### Where the owner's answers are recorded
 
@@ -1093,7 +1094,9 @@ turn as it.
   November? (A and B are the two pictures above.)" Answer: **"A: black everywhere (Recommended)"**
 - Question: "2 of 2 — Options you can turn several of on (a product's allergens and diets on the
   dashboard; the till's diet filter): which look, everywhere? (A, B and C are the three pictures
-  above.)" Answer: **"B: pills, pale blue when on"** (my recommendation was A).
+  above.)" Answer: **"B: pills, pale blue when on"** (my recommendation was A). After round 10
+  was written up and queued, the owner changed it in the same session, in plain text: **"change the
+  pick several to black"** — that is, A.
 - The calls below were listed in the message before the first question as my calls the owner could
   change; the owner answered without changing them.
 
@@ -1124,12 +1127,13 @@ filled with `--wt-color-text`, its words in `--wt-color-surface`; the others are
 `--wt-color-surface` with `--wt-color-text` words. In the dark theme the same two tokens give a
 light option on a dark ground.
 
-A pill (`option-several-B.png`): `--wt-radius-full`, `--wt-tap-min` tall, a 1px
+A pill (`option-several-A.png`): `--wt-radius-full`, `--wt-tap-min` tall, a 1px
 `--wt-color-border` line on `--wt-color-surface`, the icon (where the place has one today) then the
-name. On: `--wt-color-surface-lifted` fill, a 2px `--wt-color-primary` edge, a `check` icon before
-the name, words in `--wt-color-primary-text`, bold. Switched on by another: the same fill with no
-edge, the `check` icon, the name in `--wt-color-text` and "· from Vegan" in
-`--wt-color-text-muted`. "Contains none of the 14" keeps its dashed line. Pills wrap, `--wt-space-2`
+name. On: filled with `--wt-color-text`, its edge the same colour, a `check` icon before the name,
+words and icon in `--wt-color-surface`, bold — the pick-one bar's chosen colours. Switched on by
+another: a pale grey fill with no edge (the drawing used `#eceef2`, lighter than
+`--wt-color-surface-sunken`; token: builder's call, and it must stay readable in the dark theme),
+the `check` icon, the name in `--wt-color-text` and "· from Vegan" in `--wt-color-text-muted`. "Contains none of the 14" keeps its dashed line. Pills wrap, `--wt-space-2`
 apart; a pill's own kinds (Wheat, Rye…) wrap on the row under it, indented, as today.
 
 ### Building it (builder's call, within the above)
@@ -1162,4 +1166,4 @@ apart; a pill's own kinds (Wheat, Rye…) wrap on the row under it, indented, as
   pill; A1795's measure-3 guard for this round refuses a new `aria-pressed` button group outside the
   shared pieces (shape: builder's call; it says what it misses).
 - Each pull request shows each changed place light and dark, and at phone width where it changes,
-  beside `option-pickone-A.png` or `option-several-B.png`.
+  beside `option-pickone-A.png` or `option-several-A.png`.
