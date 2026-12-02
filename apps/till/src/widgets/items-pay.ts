@@ -37,6 +37,10 @@ export const itemsPayStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  [data-items-review] ~ :is([data-pay-items-receipt], [data-pay-own-bill]) {
+    padding-inline: var(--wt-space-1);
+  }
+
   [data-items-review] wt-dish-pick-row::part(row) {
     grid-template-columns: minmax(var(--wt-space-5), auto) minmax(0, 1fr) auto;
   }

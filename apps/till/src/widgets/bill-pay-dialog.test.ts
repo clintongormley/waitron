@@ -878,6 +878,14 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(
       quantity.getBoundingClientRect().left - reviewedRow.getBoundingClientRect().left,
     ).toBeLessThan(24);
+    const textStart = (selector: string) => {
+      const range = document.createRange();
+      range.selectNodeContents(root(el).querySelector(selector)!);
+      return range.getBoundingClientRect().left;
+    };
+    expect(textStart("[data-pay-items-receipt]")).toBeCloseTo(
+      textStart("[data-items-review] legend"),
+    );
 
     top().dispatchEvent(new CustomEvent("wt-back"));
     await el.updateComplete;
