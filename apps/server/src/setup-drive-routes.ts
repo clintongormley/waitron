@@ -73,7 +73,7 @@ export function mountSetupDriveRoutes(
         try {
           const { masterKey, environment } = read(upload.fields);
           c.header("Cache-Control", "no-store");
-          const answer = await readingDriveFile(upload.drivePath, async () =>
+          const answer = await readingDriveFile(upload.artifactPath, async () =>
             preview({
               kind: "archive-file",
               artifactPath: upload.artifactPath,

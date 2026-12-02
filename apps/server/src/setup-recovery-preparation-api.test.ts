@@ -17,7 +17,7 @@ import type { PrepareRecovery } from "./setup-recovery-preparation-api.js";
 import { decryptArtifactUnderBackupKey, encryptArtifact } from "./artifact-cipher.js";
 import { heldBackupKey, heldBackupKeyName } from "./testing/backup-key.js";
 import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
-import { backupArchiveKey } from "./backup-keys.js";
+import { placeOnDrive } from "./testing/drive-file.js";
 import { receiveRestoreArchive } from "./drive-backup-files.js";
 
 vi.mock("./restore-stream.js", { spy: true });
@@ -243,12 +243,8 @@ it("stage takes a drive file where it lies", async () => {
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const root = join(dir, "drives");
   const staging = join(dir, "scratch");
-  const name = backupArchiveKey(new Date("2026-06-01T10:00:00Z"), {
-    nodeId: preparation.binding.targetNodeId,
-  });
-  await mkdir(join(root, "sdb1"), { recursive: true });
+  const file = await placeOnDrive(root, FILE, { drive: "sdb1" });
   await mkdir(staging);
-  await writeFile(join(root, "sdb1", name), FILE);
   const stageRecovery = vi.fn(async () => ({ stagedId }));
   const { app } = fixture({
     stageRecovery,
@@ -260,7 +256,7 @@ it("stage takes a drive file where it lies", async () => {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        file: { drive: "sdb1", path: name },
+        file,
         request: { eventId: "interactive-restore", source: archiveSource },
       }),
     },
@@ -270,7 +266,7 @@ it("stage takes a drive file where it lies", async () => {
   expect(await response.json()).toEqual({ stagedId });
   expect(stageRecovery).toHaveBeenCalledWith("interactive-restore", {
     kind: "archive-file",
-    artifactPath: join(root, "sdb1", name),
+    artifactPath: join(root, file.drive, file.path),
     recoveryKey: OPENING_KEY,
     masterKey: FILE_MASTER_KEY_TEXT,
     environment: "production",
@@ -282,12 +278,8 @@ it("stage answers restore.drive_file_unreadable for a stick pulled during its re
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const root = join(dir, "drives");
   const staging = join(dir, "scratch");
-  const name = backupArchiveKey(new Date("2026-06-01T10:00:00Z"), {
-    nodeId: preparation.binding.targetNodeId,
-  });
-  await mkdir(join(root, "sdb1"), { recursive: true });
+  const file = await placeOnDrive(root, FILE, { drive: "sdb1" });
   await mkdir(staging);
-  await writeFile(join(root, "sdb1", name), FILE);
   const { app } = fixture({
     stageRecovery: async (_eventId, source) => {
       if (source.kind !== "archive-file") throw new Error("expected a received file");
@@ -303,7 +295,7 @@ it("stage answers restore.drive_file_unreadable for a stick pulled during its re
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
-        file: { drive: "sdb1", path: name },
+        file,
         request: { eventId: "interactive-restore", source: archiveSource },
       }),
     },
@@ -547,7 +539,7 @@ it("keeps the stage route unavailable without the first-setup host", async () =>
   expect(await response.json()).toEqual({ error: { code: "setup.not_ready", params: {} } });
   expect(stageRecovery).not.toHaveBeenCalled();
 });
-it("holds the shared upload gate through staging and releases it after refusal", async () => {
+it("holds the setup latch through a stage request and releases it after refusal", async () => {
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
     release = resolve;
@@ -579,7 +571,7 @@ it("holds the shared upload gate through staging and releases it after refusal",
   expect((await send()).status).toBe(422);
   expect(stageRecovery).toHaveBeenCalledTimes(2);
 });
-it("releases the upload gate even when removing the received file fails", async () => {
+it("releases the setup latch even when removing the received file fails", async () => {
   const scratch = await mkdtemp(join(tmpdir(), "stage-upload-"));
   onTestFinished(() => rm(scratch, { recursive: true, force: true }));
   const artifactPath = join(scratch, "upload");
@@ -607,7 +599,7 @@ it("releases the upload gate even when removing the received file fails", async 
   expect((await send()).status).toBe(500);
   expect((await send()).status).toBe(500);
 });
-it("refuses an upload before the setup queue while configuration staging is busy", async () => {
+it("refuses a stage request while configuration staging is busy", async () => {
   let release!: () => void;
   const waiting = new Promise<void>((resolve) => {
     release = resolve;
@@ -687,7 +679,7 @@ it.each([
   ],
   ["a Cloud point that is not an id", request({ ...cloud, pointId: "latest" }), "pointId"],
   [
-    "a body that is neither JSON nor a form",
+    "a body that is not JSON",
     { method: "POST", headers: { "content-type": "text/plain" }, body: "restore" },
     "body",
   ],
@@ -740,7 +732,7 @@ it("a form at preparation is refused as body before it is read", async () => {
 });
 it.each([
   [
-    "neither JSON nor a form",
+    "not JSON",
     { method: "POST", headers: { "content-type": "text/plain" }, body: "stage" },
     "body",
   ],

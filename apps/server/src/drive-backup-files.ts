@@ -213,12 +213,8 @@ export async function resolveDriveFile(
 
 /** Runs `work`, which reads the drive file at `path` where it lies, and answers a read that a
  * pulled stick broke as `restore.drive_file_unreadable`, including an error that names no path.
- * An error naming another path keeps its own answer. With `path` unset (an upload) it only runs. */
-export async function readingDriveFile<T>(
-  path: string | undefined,
-  work: () => Promise<T>,
-): Promise<T> {
-  if (path === undefined) return work();
+ * An error naming another path keeps its own answer. */
+export async function readingDriveFile<T>(path: string, work: () => Promise<T>): Promise<T> {
   try {
     return await work();
   } catch (error) {
@@ -352,7 +348,6 @@ export async function receiveDriveArchive(
     artifactPath: resolved.path,
     byteLength: resolved.size,
     fields,
-    drivePath: resolved.path,
     dispose: async () => {},
   };
 }

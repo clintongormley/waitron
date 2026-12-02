@@ -1,15 +1,15 @@
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
 import { Hono } from "hono";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
-import { backupArchiveKey } from "./backup-keys.js";
 import { createHostPlaces } from "./box-host-api.js";
 import type { BoxHostRequests } from "./box-host-client.js";
 import { mountSetup } from "./setup-api.js";
+import { placeOnDrive } from "./testing/drive-file.js";
 
 const sockets: TLSSocket[] = [];
 afterEach(() => {
@@ -30,11 +30,7 @@ async function fixture(
 ) {
   const root = await mkdtemp(join(tmpdir(), "setup-drive-list-"));
   onTestFinished(() => rm(root, { recursive: true, force: true }));
-  const name = backupArchiveKey(new Date("2026-06-01T10:00:00Z"), {
-    nodeId: "d0000000-0000-4000-8000-000000000001",
-  });
-  await mkdir(join(root, "sda1", "backups"), { recursive: true });
-  await writeFile(join(root, "sda1", "backups", name), Uint8Array.from([1, 2, 3]));
+  const file = await placeOnDrive(root, Uint8Array.from([1, 2, 3]));
   const host = { storageList: vi.fn(storageList), storageRelease: vi.fn() };
   const places = createHostPlaces();
   const app = new Hono();
@@ -43,11 +39,11 @@ async function fixture(
     { environment: "preproduction", drives: { requests: host, places, root } },
     () => {},
   );
-  return { app, host, places, name, root };
+  return { app, host, places, file, root };
 }
 
 it("the drive list needs the owner's transport and asks the host as the server", async () => {
-  const { app, host, name } = await fixture();
+  const { app, host, file } = await fixture();
   const plain = await app.request(PATH, LIST);
   expect(plain.status).toBe(403);
   expect(await plain.json()).toEqual({ error: { code: "setup.owner_required", params: {} } });
@@ -67,7 +63,7 @@ it("the drive list needs the owner's transport and asks the host as the server",
     files: [
       {
         drive: "sda1",
-        path: `backups/${name}`,
+        path: file.path,
         size: 3,
         takenAt: "2026-06-01T10:00:00.000Z",
       },

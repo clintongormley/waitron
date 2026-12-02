@@ -136,7 +136,7 @@ export function mountRecoveryPreparationApi(
         const checkedEnvironment = environment(raw.environment);
         const stageRecovery = deps.stageRecovery;
         const received = upload;
-        const staged = await readingDriveFile(received.drivePath, async () =>
+        const staged = await readingDriveFile(received.artifactPath, async () =>
           stageRecovery(eventId, {
             kind: "archive-file",
             artifactPath: received.artifactPath,

@@ -96,7 +96,6 @@ it.each(paths.flatMap((path) => types.map((type) => [path, type] as const)))(
     const refused = await app.request(
       new Request(`https://box.test${path}`, {
         method: "POST",
-        // The headers a raw upload once carried its master key and environment in.
         headers: {
           "content-type": type,
           "x-waitron-master-key": MASTER_KEY_TEXT,

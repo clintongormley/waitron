@@ -13,6 +13,7 @@ import { mountSetup } from "./setup-api.js";
 import type { RecoveryBackupPreview } from "./recovery-backup-preview.js";
 import { heldBackupKey, heldBackupKeyName } from "./testing/backup-key.js";
 import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
+import { placeOnDrive } from "./testing/drive-file.js";
 
 const receiveArchive = useSetupArchiveUpload();
 const preview: RecoveryBackupPreview = {
@@ -80,10 +81,8 @@ it("preview takes a drive file where it lies", async () => {
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const root = join(dir, "drives");
   const staging = join(dir, "scratch");
-  const name = backupArchiveKey(new Date("2026-06-01T10:00:00Z"), { nodeId: preview.nodeId });
-  await mkdir(join(root, "sda1", "backups"), { recursive: true });
+  const file = await placeOnDrive(root, ARCHIVE);
   await mkdir(staging);
-  await writeFile(join(root, "sda1", "backups", name), ARCHIVE);
   const app = new Hono();
   const read = vi.fn(async () => preview);
   mountSetup(
@@ -98,17 +97,13 @@ it("preview takes a drive file where it lies", async () => {
   const response = await app.request("/setup-api/restore/preview", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      file: { drive: "sda1", path: `backups/${name}` },
-      masterKey: MASTER_KEY_TEXT,
-      environment: "preproduction",
-    }),
+    body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction" }),
   });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual(preview);
   expect(read).toHaveBeenCalledWith({
     kind: "archive-file",
-    artifactPath: join(root, "sda1", "backups", name),
+    artifactPath: join(root, file.drive, file.path),
     recoveryKey: OPENING_KEY,
     masterKey: MASTER_KEY_TEXT,
     environment: "preproduction",
@@ -120,12 +115,10 @@ it("preview answers restore.drive_file_unreadable for a stick pulled during its 
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const root = join(dir, "drives");
   const staging = join(dir, "scratch");
-  const name = backupArchiveKey(new Date("2026-06-01T10:00:00Z"), { nodeId: preview.nodeId });
-  await mkdir(join(root, "sda1", "backups"), { recursive: true });
   await mkdir(staging);
   const answers = [];
   for (const pulled of [true, false]) {
-    await writeFile(join(root, "sda1", "backups", name), ARCHIVE);
+    const file = await placeOnDrive(root, ARCHIVE);
     const app = new Hono();
     mountSetup(
       app,
@@ -145,11 +138,7 @@ it("preview answers restore.drive_file_unreadable for a stick pulled during its 
     const response = await app.request("/setup-api/restore/preview", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        file: { drive: "sda1", path: `backups/${name}` },
-        masterKey: MASTER_KEY_TEXT,
-        environment: "preproduction",
-      }),
+      body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction" }),
     });
     answers.push([response.status, await response.json()]);
   }
@@ -241,10 +230,8 @@ it.each<[string, (file: object) => Record<string, unknown>, string]>([
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
   const root = join(dir, "drives");
   const staging = join(dir, "scratch");
-  const name = backupArchiveKey(new Date("2026-06-01T10:00:00Z"), { nodeId: preview.nodeId });
-  await mkdir(join(root, "sda1"), { recursive: true });
+  const file = await placeOnDrive(root, ARCHIVE);
   await mkdir(staging);
-  await writeFile(join(root, "sda1", name), ARCHIVE);
   const app = new Hono();
   const read = vi.fn(async () => preview);
   mountSetup(
@@ -259,7 +246,7 @@ it.each<[string, (file: object) => Record<string, unknown>, string]>([
   const response = await app.request("/setup-api/restore/preview", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify(body({ drive: "sda1", path: name })),
+    body: JSON.stringify(body(file)),
   });
   expect(response.status).toBe(400);
   expect(await response.json()).toEqual({
