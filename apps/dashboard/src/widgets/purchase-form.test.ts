@@ -709,6 +709,9 @@ it("keeps a rate error on its VAT line when the preceding line is removed", asyn
   expect(errorOf(el, "line-rate-1")).toBe(t("purchase.percentage_invalid"));
   await click(el, "remove-line-0");
   expect(errorOf(el, "line-rate-0")).toBe(t("purchase.percentage_invalid"));
+  await click(el, "remove-line-0");
+  await click(el, "add-line");
+  expect(errorOf(el, "line-rate-0")).toBe("");
 });
 
 it("shows the purchase amount error on leaving a total with three decimals", async () => {

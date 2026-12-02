@@ -586,8 +586,8 @@ export const en = {
   "tax_office.refused.range": "Pick an Issued to date on or after Issued from, within 366 days",
   "tax_office.refused.operation_range": "Pick an Operation to date on or after Operation from",
   "tax_office.refused.search": "Keep the search to 100 characters or fewer",
-  "tax_office.refused.rate": "Enter a rate such as 10 or 21",
-  "tax_office.refused.amount": "Enter an amount such as 12.10",
+  "tax_office.refused.rate": "Enter a rate such as 10 or 21, without extra zeros at the start.",
+  "tax_office.refused.amount": "Enter an amount such as 12.10, without extra zeros at the start.",
   "tax_office.refused.kind": "Choose a kind from the list",
   "tax_office.download_month": "Download {month}",
   "tax_office.download_no_month": "Download the month",
@@ -3318,8 +3318,9 @@ export const en = {
   "purchase.issued_on_required": "Enter the date the invoice was issued.",
   "purchase.received_on_required": "Enter the date the invoice was received.",
   "purchase.amount_invalid":
-    "Enter an amount of 0 or more with up to two decimals and no leading zeros.",
-  "purchase.percentage_invalid": "Enter a percentage from 0 to 100 with no leading zeros.",
+    "Enter an amount of 0 or more with up to two decimals and no extra zeros at the start.",
+  "purchase.percentage_invalid":
+    "Enter a percentage from 0 to 100 with no extra zeros at the start.",
   "reports.by_department": "By department",
   "reports.department": "Department",
   "reports.cash": "Cash",
@@ -5801,8 +5802,8 @@ export const es: Record<StringKey, string> = {
   "tax_office.refused.operation_range":
     "Elige una fecha Operación hasta igual o posterior a Operación desde",
   "tax_office.refused.search": "Usa 100 caracteres como mucho para la búsqueda",
-  "tax_office.refused.rate": "Introduce un tipo como 10 o 21",
-  "tax_office.refused.amount": "Introduce un importe como 12,10",
+  "tax_office.refused.rate": "Introduce un tipo como 10 o 21, sin ceros de más al principio.",
+  "tax_office.refused.amount": "Introduce un importe como 12,10, sin ceros de más al principio.",
   "tax_office.refused.kind": "Elige un tipo de factura de la lista",
   "tax_office.download_month": "Descargar {month}",
   "tax_office.download_no_month": "Descargar el mes",
@@ -8601,8 +8602,9 @@ export const es: Record<StringKey, string> = {
   "purchase.issued_on_required": "Introduce la fecha de expedición de la factura.",
   "purchase.received_on_required": "Introduce la fecha de recepción de la factura.",
   "purchase.amount_invalid":
-    "Introduce un importe de 0 o más con hasta dos decimales y sin ceros a la izquierda.",
-  "purchase.percentage_invalid": "Introduce un porcentaje de 0 a 100 sin ceros a la izquierda.",
+    "Introduce un importe de 0 o más con hasta dos decimales y sin ceros de más al principio.",
+  "purchase.percentage_invalid":
+    "Introduce un porcentaje de 0 a 100 sin ceros de más al principio.",
   "reports.by_department": "Por departamento",
   "reports.department": "Departamento",
   "reports.cash": "Efectivo",

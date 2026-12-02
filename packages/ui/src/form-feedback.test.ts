@@ -209,3 +209,15 @@ it("keeps numeric feedback with the edited row until that row is forgotten", asy
   feedback.forgetNumber("row-b");
   expect(feedback.checksNumber("row-b")).toBe(false);
 });
+
+it("moves a numeric field's feedback to its new key and forgets the old key", async () => {
+  const { feedback } = await mountFeedback();
+  feedback.editNumber("line-1");
+  feedback.leaveNumber("line-1");
+  feedback.moveNumber("line-1", "line-0");
+  expect(feedback.validation({ "line-0": "Rate is invalid", "line-1": "Rate is blank" })).toEqual({
+    "line-0": "Rate is invalid",
+  });
+  feedback.moveNumber("line-1", "line-0");
+  expect(feedback.checksNumber("line-0")).toBe(false);
+});

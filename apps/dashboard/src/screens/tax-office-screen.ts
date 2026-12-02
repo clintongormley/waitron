@@ -10,7 +10,6 @@ import {
   type DataTableColumn,
 } from "@waitron/ui";
 import {
-  decimal,
   formatBytes,
   formatMoney,
   isCalendarDate,
@@ -49,18 +48,6 @@ type Filter = Omit<TaxOfficeQuery, "after">;
 const TEXT_FIELDS = ["q", "rate", "amount"] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
 type NumericFilter = Exclude<TextField, "q">;
-
-function validNumberFilter(key: NumericFilter, text: string): boolean {
-  const value = text.trim();
-  if (value === "") return true;
-  if (!TAX_OFFICE_NUMBER_PATTERNS[key].test(value)) return false;
-  try {
-    decimal(value);
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 const FILTER_KEYS = [
   "from",
@@ -676,7 +663,11 @@ export class TaxOfficeScreen extends LitElement {
   #numberField(key: NumericFilter, label: StringKey, hint?: StringKey) {
     const value = this.filter[key] ?? "";
     const refused = this.refusal?.field === key ? this.refusal.message : "";
-    const invalid = this.#feedback.checksNumber(key) && !validNumberFilter(key, value);
+    const text = value.trim();
+    const invalid =
+      this.#feedback.checksNumber(key) &&
+      text !== "" &&
+      !TAX_OFFICE_NUMBER_PATTERNS[key].test(text);
     return html`<wt-price-input
       name=${key}
       label=${t(label)}

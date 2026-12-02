@@ -1,4 +1,4 @@
 export const TAX_OFFICE_NUMBER_PATTERNS = {
-  rate: /^\d{1,3}(\.\d{1,2})?$/,
-  amount: /^-?\d{1,10}(\.\d{1,2})?$/,
+  rate: /^(?:0|[1-9]\d{0,2})(\.\d{1,2})?$/,
+  amount: /^-?(?:0|[1-9]\d{0,9})(\.\d{1,2})?$/,
 };
