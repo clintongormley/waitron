@@ -306,6 +306,14 @@ export const runSubmitGroups = runBodyIds("group.not_found", "course.not_found")
 
 export const runSaveDraft = runBodyIds("group.not_found", "draft.not_found", "course.not_found");
 
+/** {@link runSaveDraft}, and the recalled dish's own line. */
+export const runRecallLine = runBodyIds(
+  "tab.line_not_found",
+  "group.not_found",
+  "draft.not_found",
+  "course.not_found",
+);
+
 export const runDeadEndsDraft = runBodyIds("draft.not_found");
 
 export const runDeadEndsOrder = runBodyIds("working_order.not_found");

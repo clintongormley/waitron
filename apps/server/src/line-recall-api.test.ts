@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { asc, eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import {
+  kitchenCourses,
   orderGroups,
   parties,
   printJobs,
@@ -17,6 +18,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
+import { createCourse } from "./kitchen.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readDrafts } from "./order-drafts.js";
 import { placeGroups } from "./order-group-submission.js";
@@ -164,6 +166,7 @@ describe("POST /api/parties/:id/bills/:billId/recall", () => {
     ["expectedPartyRevision", { expectedPartyRevision: undefined }],
     ["line", { line: "Burger" }],
     ["lineIds", { lineIds: [] }],
+    ["lineIds", { lineIds: ["burger"] }],
   ])("refuses a body whose %s is malformed, naming it", async (field, change) => {
     const bill = await order([{ name: "Burger" }]);
     const answer = await expectRefused(
@@ -196,6 +199,20 @@ describe("POST /api/parties/:id/bills/:billId/recall", () => {
         400,
         "tab.line_not_found",
       );
+    });
+
+    it("a dish whose course was deleted, as a request naming it (400)", async () => {
+      const bill = await order([{ name: "Burger" }]);
+      const gone = (await inTx(venue, (tx) => createCourse(tx, { name: `Gone ${randomUUID()}` })))
+        .id;
+      await inTx(venue, async (tx) => {
+        await tx
+          .update(workingOrderLines)
+          .set({ courseId: gone })
+          .where(eq(workingOrderLines.id, bill.dishes[0]!.id));
+        await tx.update(kitchenCourses).set({ active: false }).where(eq(kitchenCourses.id, gone));
+      });
+      await expectRefused(bill, await bodyFor(bill, bill.dishes), 400, "course.not_found");
     });
 
     it("a line naming another dish", async () => {
@@ -259,6 +276,68 @@ describe("POST /api/parties/:id/bills/:billId/recall", () => {
         "bill.payments_received",
       );
     });
+  });
+
+  it("takes a line id written in capitals as that line", async () => {
+    const bill = await order([{ name: "Burger" }]);
+    const body = await bodyFor(bill, bill.dishes);
+    const answer = await recall(bill, {
+      ...body,
+      lineIds: body.lineIds.map((id) => id.toUpperCase()),
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await dishesOf(bill.billId)).toEqual([]);
+  });
+
+  it("keeps a guest's allergy assignment through recall and an unchanged Send", async () => {
+    const bill = await order([{ name: "Burger" }]);
+    const guestId = await inTx(venue, async (tx) => {
+      await VENUE_SERVICE.writePartyAllergy(
+        tx,
+        bill.partyId,
+        { answer: "allergies", guests: [{ who: "Window seat", allergens: { milk: {} } }] },
+        venue.staffId,
+      );
+      const [guest] = (await VENUE_SERVICE.readPartyAllergy(tx, bill.partyId)).guests;
+      await VENUE_SERVICE.setAllergyLineTicks(tx, bill.partyId, [
+        { guestId: guest!.id, workingLineId: bill.dishes[0]!.id },
+      ]);
+      return guest!.id;
+    });
+    const ticks = () =>
+      inTx(venue, async (tx) => (await VENUE_SERVICE.readPartyAllergy(tx, bill.partyId)).ticks);
+
+    const recalled = await recall(bill, await bodyFor(bill, bill.dishes));
+    expect(recalled.status, JSON.stringify(recalled.json)).toBe(200);
+    const json = recalled.json as {
+      draft: { id: string; revision: number };
+      edit: unknown;
+      recalledLineId: string;
+    };
+    expect(await ticks()).toEqual([
+      { guestId, draftLineId: json.recalledLineId, workingLineId: null },
+    ]);
+    const [party] = await inTx(venue, (tx) =>
+      tx.select().from(parties).where(eq(parties.id, bill.partyId)),
+    );
+    const sent = await send(
+      venue.app,
+      venue.cookie.staff,
+      "POST",
+      `/api/parties/${bill.partyId}/drafts/${json.draft.id}/submit`,
+      {
+        dining: "eat_in",
+        submissionId: randomUUID(),
+        draftRevision: json.draft.revision,
+        expectedPartyRevision: party!.revision,
+        expectedEdit: json.edit,
+        groups: [{ lineIds: [json.recalledLineId], release: "fire" }],
+      },
+    );
+    expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+    const [resent] = await dishesOf(bill.billId);
+    expect(resent!.name).toBe("Burger");
+    expect(await ticks()).toEqual([{ guestId, draftLineId: null, workingLineId: resent!.id }]);
   });
 
   it("sends a recalled dish unchanged back to the bill exactly as it was", async () => {

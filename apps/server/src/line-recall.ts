@@ -8,11 +8,13 @@ import {
   type ExtraSelection,
   type OptionSelection,
 } from "@waitron/shared";
+import { requireBodyUuid } from "@waitron/server-kit";
 import { invalid } from "./bill-allocation.js";
 import { parseBillEditExpected, requireBillEditor } from "./bill-editing.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { readStationChanges, refuseChangesAfterSending } from "./changes-after-sending.js";
 import { isStarted } from "./kitchen-ticket-state.js";
+import { VENUE_SERVICE } from "./modules.js";
 import {
   readDrafts,
   saveDraft,
@@ -20,7 +22,7 @@ import {
   type BillEditExpected,
   type DraftLine,
 } from "./order-drafts.js";
-import { partyRevision, requireBillOfParty } from "./parties.js";
+import { canonicalJson, partyRevision, requireBillOfParty } from "./parties.js";
 import type { TradingContext } from "./trading-context.js";
 import {
   captureOrderEdit,
@@ -90,6 +92,7 @@ export async function recallLine(
 
   const dishes = await readRow(tx, billId, lineIds, ask.line);
   await refuseUnrecallable(tx, billId, dishes, ask.kitchenAgreed === true);
+  const guestId = await guestOfRow(tx, partyId, dishes);
 
   const first = dishes[0]!;
   const group =
@@ -109,6 +112,7 @@ export async function recallLine(
   const kept = draft?.lines ?? [];
   const { place, lines: moved } = await placeOf(tx, partyId, group, kept);
   const quantity = dishes.reduce((sum, dish) => sum + decimalToThousandths(dish.quantity), 0);
+  const { menuItemId, variantId, options, extras, note } = ask.line;
   const saved = await saveDraft(
     tx,
     partyId,
@@ -121,7 +125,11 @@ export async function recallLine(
       lines: [
         ...moved,
         {
-          ...ask.line,
+          menuItemId,
+          variantId,
+          options,
+          extras,
+          note,
           menuVersionId: null,
           quantity: thousandthsToDecimal(quantity),
           courseId: first.courseId,
@@ -136,28 +144,30 @@ export async function recallLine(
   const billRevision = await readOrderRevision(tx, billId);
   await captureOrderEdit(tx, attendance, billId, operatorId, billRevision, "line", at?.at);
   const keptIds = new Set(kept.map(({ id }) => id));
+  const recalledLineId = saved.draft!.lines.find(({ id }) => !keptIds.has(id))!.id;
+  if (guestId !== null)
+    await VENUE_SERVICE.setAllergyLineTicks(tx, partyId, [
+      { guestId, draftLineId: recalledLineId },
+    ]);
   return {
     ...saved,
     revision: billRevision,
     partyRevision: await partyRevision(tx, partyId),
-    recalledLineId: saved.draft!.lines.find(({ id }) => !keptIds.has(id))!.id,
+    recalledLineId,
   };
 }
 
 function parseLineIds(value: unknown): string[] {
-  if (
-    !Array.isArray(value) ||
-    value.length === 0 ||
-    value.some((id) => typeof id !== "string") ||
-    new Set(value).size !== value.length
-  )
-    throw invalid("lineIds");
-  return value as string[];
+  if (!Array.isArray(value) || value.length === 0) throw invalid("lineIds");
+  const lineIds = value.map((id: unknown) => requireBodyUuid(id, "lineIds").toLowerCase());
+  if (new Set(lineIds).size !== lineIds.length) throw invalid("lineIds");
+  return lineIds;
 }
 
 /**
  * The sent dishes `lineIds` names on the bill: one dish and variant, which `line` names too, in one
- * held group (or none), course and station, since New order takes them back as one line.
+ * held group (or none), course and station, with one note, option answers and extras, since New
+ * order takes them back as one line.
  */
 async function readRow(
   tx: Transaction,
@@ -182,7 +192,10 @@ async function readRow(
         dish.productId !== first.productId ||
         heldGroupOf(dish) !== heldGroupOf(first) ||
         dish.courseId !== first.courseId ||
-        dish.makeAtStationId !== first.makeAtStationId,
+        dish.makeAtStationId !== first.makeAtStationId ||
+        dish.note !== first.note ||
+        answersOf(dish) !== answersOf(first) ||
+        extrasOf(dish) !== extrasOf(first),
     )
   )
     throw invalid("lineIds");
@@ -190,6 +203,41 @@ async function readRow(
   if (line?.menuItemId !== first.menuItemId || line.variantId !== variantId)
     throw invalid("line.menuItemId");
   return dishes;
+}
+
+function answersOf(dish: EditableParent): string {
+  return canonicalJson(dish.optionSnapshots.map(canonicalJson).sort());
+}
+
+function extrasOf(dish: EditableParent): string {
+  const perDish = decimalToThousandths(dish.quantity);
+  return canonicalJson(
+    dish.children
+      .map((extra) =>
+        canonicalJson({
+          productId: extra.productId,
+          extraListId: extra.extraListId,
+          perDish: decimalToThousandths(extra.quantity) / perDish,
+        }),
+      )
+      .sort(),
+  );
+}
+
+/** The guest whose allergy every dish of the row is assigned to, or null; a New order line holds
+ * at most one. */
+async function guestOfRow(
+  tx: Transaction,
+  partyId: string,
+  dishes: readonly EditableParent[],
+): Promise<string | null> {
+  const { ticks } = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
+  const guests = new Set(
+    dishes.map(({ id }) => ticks.find((tick) => tick.workingLineId === id)?.guestId ?? null),
+  );
+  if (guests.size > 1) throw invalid("lineIds");
+  const [guestId] = guests;
+  return guestId ?? null;
 }
 
 /** Refuses a dish, or an extra of it, that New order cannot take back as it stands. */

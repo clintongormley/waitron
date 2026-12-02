@@ -118,8 +118,46 @@ async function snapshot(billId: string, partyId: string) {
     jobs: await tx.select({ id: printJobs.id }).from(printJobs),
     drafts: await readDrafts(tx, partyId),
     bill: await tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
+    allergy: await VENUE_SERVICE.readPartyAllergy(tx, partyId),
   }));
 }
+
+/** Seats `guests` on the party's allergy answer and assigns `lines[i]` to guest `i`. */
+async function assignGuests(partyId: string, guests: string[], lines: Line[]) {
+  return inTx(venue, async (tx) => {
+    await VENUE_SERVICE.writePartyAllergy(
+      tx,
+      partyId,
+      { answer: "allergies", guests: guests.map((who) => ({ who, allergens: { milk: {} } })) },
+      venue.staffId,
+    );
+    const saved = await VENUE_SERVICE.readPartyAllergy(tx, partyId);
+    await VENUE_SERVICE.setAllergyLineTicks(
+      tx,
+      partyId,
+      lines.map((line, i) => ({ guestId: saved.guests[i]!.id, workingLineId: line.id })),
+    );
+    return saved.guests.map(({ id }) => id);
+  });
+}
+
+const sauce = (label: string) => ({
+  listName: { en: "Sauce" },
+  listCustomerName: null,
+  listKitchenName: null,
+  labelName: { en: label },
+  labelCustomerName: null,
+  labelKitchenName: null,
+});
+
+const sauceKeysReversed = (label: string) => ({
+  labelKitchenName: null,
+  labelCustomerName: null,
+  labelName: { en: label },
+  listKitchenName: null,
+  listCustomerName: null,
+  listName: { en: "Sauce" },
+});
 
 async function newJobs(before: { id: string }[]) {
   const known = new Set(before.map(({ id }) => id));
@@ -550,6 +588,158 @@ describe("recallLine", () => {
     expect(dishes[0]!.groupId).not.toBe(dishes[1]!.groupId);
     await expectRefused(bill, await askFor(bill, dishes), "management.request_invalid", {
       field: "lineIds",
+    });
+  });
+
+  describe("a row's dishes New order would hold as one line", () => {
+    it.each<[string, Partial<Line>, Partial<Line>]>([
+      ["their kitchen notes", { note: "No salt" }, { note: "Sauce on the side" }],
+      ["a kitchen note only one has", {}, { note: "Sauce on the side" }],
+      [
+        "their option answers",
+        { optionSnapshots: [sauce("Aioli")] },
+        { optionSnapshots: [sauce("Mojo")] },
+      ],
+    ])("refuses dishes that differ in %s", async (_, first, second) => {
+      const bill = await order([{ name: "Burger", quantity: "2" }]);
+      await inTx(venue, async (tx) => {
+        for (const [dish, change] of [
+          [bill.dishes[0]!, first],
+          [bill.dishes[1]!, second],
+        ] as const)
+          if (Object.keys(change).length > 0)
+            await tx.update(workingOrderLines).set(change).where(eq(workingOrderLines.id, dish.id));
+      });
+      await expectRefused(
+        bill,
+        await askFor(bill, await dishesOf(bill.billId)),
+        "management.request_invalid",
+        { field: "lineIds" },
+      );
+    });
+
+    it("refuses dishes whose extras differ", async () => {
+      const bill = await order([{ name: "Pizza", olives: 2 }, { name: "Pizza" }]);
+      expect(bill.dishes).toHaveLength(2);
+      await expectRefused(bill, await askFor(bill, bill.dishes), "management.request_invalid", {
+        field: "lineIds",
+      });
+    });
+
+    it("takes back as one line dishes whose same option answers are stored in another order", async () => {
+      const bill = await order([{ name: "Burger", quantity: "2" }]);
+      await inTx(venue, async (tx) => {
+        await tx
+          .update(workingOrderLines)
+          .set({ optionSnapshots: [sauce("Aioli"), sauce("Mojo")] })
+          .where(eq(workingOrderLines.id, bill.dishes[0]!.id));
+        await tx
+          .update(workingOrderLines)
+          .set({ optionSnapshots: [sauceKeysReversed("Mojo"), sauceKeysReversed("Aioli")] })
+          .where(eq(workingOrderLines.id, bill.dishes[1]!.id));
+      });
+      const answer = await recall(bill, await askFor(bill, bill.dishes));
+      expect(answer.draft!.lines).toEqual([expect.objectContaining({ quantity: "2.000" })]);
+    });
+
+    it("refuses dishes assigned to different guests' allergies", async () => {
+      const bill = await order([{ name: "Burger", quantity: "2" }]);
+      await assignGuests(bill.partyId, ["Window seat", "Door seat"], bill.dishes);
+      await expectRefused(bill, await askFor(bill, bill.dishes), "management.request_invalid", {
+        field: "lineIds",
+      });
+    });
+
+    it("refuses dishes only one of which is assigned to a guest's allergy", async () => {
+      const bill = await order([{ name: "Burger", quantity: "2" }]);
+      await assignGuests(bill.partyId, ["Window seat"], [bill.dishes[0]!]);
+      await expectRefused(bill, await askFor(bill, bill.dishes), "management.request_invalid", {
+        field: "lineIds",
+      });
+    });
+  });
+
+  describe("a guest's allergy assignment", () => {
+    it("moves to the New order line", async () => {
+      const bill = await order([{ name: "Burger" }]);
+      const [guestId] = await assignGuests(bill.partyId, ["Window seat"], bill.dishes);
+      const answer = await recall(bill, await askFor(bill, bill.dishes));
+      const allergy = await inTx(venue, (tx) => VENUE_SERVICE.readPartyAllergy(tx, bill.partyId));
+      expect(allergy.ticks).toEqual([
+        { guestId, draftLineId: answer.recalledLineId, workingLineId: null },
+      ]);
+    });
+
+    it("of every dish of a row moves to its one New order line", async () => {
+      const bill = await order([{ name: "Burger", quantity: "2" }]);
+      const [guestId] = await assignGuests(bill.partyId, ["Window seat"], [bill.dishes[0]!]);
+      await inTx(venue, async (tx) =>
+        VENUE_SERVICE.setAllergyLineTicks(tx, bill.partyId, [
+          { guestId, workingLineId: bill.dishes[1]!.id },
+        ]),
+      );
+      const answer = await recall(bill, await askFor(bill, bill.dishes));
+      const allergy = await inTx(venue, (tx) => VENUE_SERVICE.readPartyAllergy(tx, bill.partyId));
+      expect(allergy.ticks).toEqual([
+        { guestId, draftLineId: answer.recalledLineId, workingLineId: null },
+      ]);
+    });
+  });
+
+  describe("the New order line is built from the dish's own fields only", () => {
+    it("ignores a release override the request names", async () => {
+      const bill = await order([{ name: "Burger" }], "hold");
+      const ask = await askFor(bill, bill.dishes);
+      const answer = await recall(bill, {
+        ...ask,
+        line: { ...ask.line, releaseOverride: "fire" } as RecallAsk["line"],
+      });
+      expect(answer.draft!.lines).toHaveLength(1);
+      expect(answer.draft!.lines[0]).toMatchObject({ slot: 1, joinGroupId: null });
+      expect(answer.draft!.lines[0]!.releaseOverride).toBeUndefined();
+    });
+
+    it("ignores a line id the request names, keeping New order's line of that id", async () => {
+      const bill = await order([{ name: "Burger" }]);
+      const kept = await inTx(venue, async (tx) =>
+        saveDraft(tx, bill.partyId, venue.staffId, {
+          expectedEdit: await readBillEditState(tx, bill.billId),
+          billId: bill.billId,
+          draftId: null,
+          revision: 0,
+          lines: [{ menuItemId: venue.item("Pizza"), quantity: "1" }],
+        }),
+      );
+      const keptLine = kept.draft!.lines[0]!;
+      const ask = await askFor(bill, bill.dishes);
+      const answer = await recall(bill, {
+        ...ask,
+        line: { ...ask.line, id: keptLine.id } as RecallAsk["line"],
+      });
+      expect(answer.recalledLineId).not.toBe(keptLine.id);
+      expect(answer.draft!.lines).toHaveLength(2);
+      expect(answer.draft!.lines.find(({ id }) => id === keptLine.id)).toMatchObject({
+        menuItemId: venue.item("Pizza"),
+      });
+    });
+  });
+
+  describe("lineIds", () => {
+    it("matches an id written in capitals", async () => {
+      const bill = await order([{ name: "Burger" }]);
+      const ask = await askFor(bill, bill.dishes);
+      await recall(bill, { ...ask, lineIds: ask.lineIds.map((id) => id.toUpperCase()) });
+      expect(await dishesOf(bill.billId)).toEqual([]);
+    });
+
+    it("refuses a value that is not an id", async () => {
+      const bill = await order([{ name: "Burger" }]);
+      await expectRefused(
+        bill,
+        { ...(await askFor(bill, bill.dishes)), lineIds: ["burger"] },
+        "management.request_invalid",
+        { field: "lineIds" },
+      );
     });
   });
 

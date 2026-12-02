@@ -55,7 +55,7 @@ import {
   runBodyCourse,
   runBodyGroup,
   runDeadEndsOrder,
-  runBodyLines,
+  runRecallLine,
 } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
@@ -163,7 +163,7 @@ export function mountTillDraftRoutes(
   );
 
   app.post("/api/parties/:id/bills/:billId/recall", (c) =>
-    runBodyLines(c, log, async () => {
+    runRecallLine(c, log, async () => {
       const session = await requireSession(deps, c, { action: "take-orders" });
       const partyId = requireDraftPartyParam(c.req.param("id"));
       const billId = requireUuidParam(c.req.param("billId"), "WorkingOrderId").toLowerCase();
