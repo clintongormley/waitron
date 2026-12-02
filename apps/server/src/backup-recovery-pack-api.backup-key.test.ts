@@ -6,6 +6,7 @@ import { Hono } from "hono";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  diskRoot,
   makeMasterKey,
   masterKeyId,
   masterKeyNameOf,
@@ -212,6 +213,10 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
 
   it("rotates during venue writes and installs backup key N+1 even if old-slot cleanup fails", async () => {
     const stateDir = await stateFolder(3);
+    const oldId = masterKeyId(sealingPublicKey(OLD_MASTER)).toString("hex");
+    const roots = join(stateDir, "disk-root");
+    await mkdir(roots, { mode: 0o700 });
+    await writeFile(join(roots, oldId), diskRoot(OLD_MASTER), { mode: 0o600 });
     let release!: () => void;
     const waitForDisk = new Promise<void>((done) => (release = done));
     const calls: boolean[] = [];
@@ -270,11 +275,31 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
       "backup.disk_slot_retire_failed",
       { errorCode: "box_host.busy" },
     ]);
+    expect(await readFile(join(roots, next.masterKeyId))).toEqual(diskRoot(shownBytes(response)));
+    expect(await readFile(join(roots, oldId))).toEqual(diskRoot(OLD_MASTER));
     expect((await f.confirm(response)).status).toBe(204);
+    expect(await readdir(roots)).toEqual([next.masterKeyId]);
     expect(calls).toEqual([false, true, true]);
   });
 
-  it("Print with the master key leaves the backup key as it is", async () => {
+  it("printing with the current master key repairs a missing disk root on an installed box", async () => {
+    const stateDir = await stateFolder();
+    const id = masterKeyId(sealingPublicKey(OLD_MASTER)).toString("hex");
+    const writeDiskMasterKey = vi.fn(async () => {});
+    writeDiskMasterKey.mockRejectedValueOnce(new AppError("box_host.busy", {}));
+    const f = fixture(stateDir, { writeDiskMasterKey });
+    const typed = encodeMasterKeyCode(OLD_MASTER);
+    const target = join(stateDir, "disk-root", id);
+    expect((await f.make(typed)).status).toBe(200);
+    await expect(readFile(target)).rejects.toMatchObject({ code: "ENOENT" });
+    expect((await f.make(typed)).status).toBe(200);
+    expect(await readFile(target)).toEqual(diskRoot(OLD_MASTER));
+    expect(writeDiskMasterKey).toHaveBeenCalledTimes(2);
+    expect((await f.make(typed)).status).toBe(200);
+    expect(writeDiskMasterKey).toHaveBeenCalledTimes(2);
+  });
+
+  it("Print on a box without disk-slot support leaves the backup key as it is", async () => {
     const stateDir = await stateFolder(3);
     const before = await readFile(join(stateDir, "backup.env"), "utf8");
     const f = fixture(stateDir);
@@ -283,6 +308,7 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
     const file = await readRecoveryPackPdf(new Uint8Array(await response.arrayBuffer()));
     expect(file).toMatchObject({ bucketCode: null, masterKey: encodeMasterKeyCode(OLD_MASTER) });
     expect(await readFile(join(stateDir, "backup.env"), "utf8")).toBe(before);
+    await expect(readdir(join(stateDir, "disk-root"))).rejects.toMatchObject({ code: "ENOENT" });
     expect(f.steps).toEqual([]);
   });
 

@@ -198,6 +198,12 @@ export const NODE_LOCAL_MANIFEST: readonly NodeLocalManifestRow[] = [
       "Not carried: isolated preproduction chains belong to the box that ran the readiness test",
   },
   {
+    item: "disk-root/",
+    where: "state",
+    class: "destination-owned",
+    treatment: "Each box keeps its own disk root files through a handover",
+  },
+  {
     item: "flows/",
     where: "state",
     class: "destination-owned",

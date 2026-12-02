@@ -27,7 +27,7 @@ import { writeBackupKeyOne } from "./backup-key-record.js";
 import type { JoinedBox } from "./box-join-attempt.js";
 import { labelContactUrl } from "./box-name.js";
 import { cloudRestorePointId } from "./cloud-restore-request.js";
-import { writeSetupDiskSlot } from "./disk-master-key.js";
+import { setupDiskSlotWriter } from "./disk-master-key.js";
 import { isSecure } from "./encrypted-connection.js";
 import { errnoOf } from "./errno.js";
 import { resolveLoginLocale } from "./login-locale.js";
@@ -385,9 +385,8 @@ export function mountSetupOperationRoutes(
         const madeAt = new Date();
         const masterKey = makeNewMasterKey(madeAt.toISOString().slice(0, 10));
         const { made } = masterKey;
-        const writeDiskSlot = (retire: boolean) =>
-          writeSetupDiskSlot(deps.writeDiskMasterKey, db, result.nodeId, made.masterKey, retire);
-        await writeDiskSlot(false);
+        const writeDiskSlot = setupDiskSlotWriter(deps.writeDiskMasterKey, stateDir, db);
+        await writeDiskSlot(result.nodeId, made.masterKey, false);
         const shown = { made, madeAt: madeAt.toISOString() };
         const packLocale =
           resolveLoginLocale(
@@ -420,7 +419,7 @@ export function mountSetupOperationRoutes(
         // Last venue.db write: a failure before it leaves no master_keys row.
         madeMasterKey = await saveNewMasterKey(db, masterKey, madeAt, null, pack);
         await operation?.advance("publishing", { ...operation.data, cloudStaffEmailUnavailable });
-        await writeDiskSlot(true).catch((error: unknown) => {
+        await writeDiskSlot(result.nodeId, made.masterKey, true).catch((error: unknown) => {
           log("warn", "setup.disk_slot_retire_failed", { errorCode: codeOf(error) });
         });
       }

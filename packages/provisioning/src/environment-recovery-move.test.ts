@@ -27,6 +27,26 @@ async function put(path: string, bytes = path) {
   await fs.writeFile(path, bytes);
 }
 
+it("discards active and staged disk roots before moving venue files aside", async () => {
+  const roots = await fixture();
+  const active = "disk-root/1234567890abcdef";
+  const staged = "flows/restore/disk-root";
+  const interrupted = "scratch/restore-flow-ea29b6bd-4dae-41ea-bcd8-1a07ceb77fa9/disk-root.tmp";
+  await put(join(roots.stateDir, active), "active root");
+  await put(join(roots.stateDir, staged), "staged root");
+  await put(join(roots.stateDir, interrupted), "interrupted root");
+  await put(join(roots.stateDir, "flows/restore/record.json"), "restore record");
+  const { folders } = await beginEnvironmentMove(roots);
+  for (const root of [roots.stateDir, folders.state]) {
+    await expect(fs.lstat(join(root, active))).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(fs.lstat(join(root, staged))).rejects.toMatchObject({ code: "ENOENT" });
+    await expect(fs.lstat(join(root, interrupted))).rejects.toMatchObject({ code: "ENOENT" });
+  }
+  expect(await fs.readFile(join(folders.state, "flows/restore/record.json"), "utf8")).toBe(
+    "restore record",
+  );
+});
+
 it("sets aside registered venue state, keeps unrelated files and preserves first-setup claims", async () => {
   const roots = await fixture();
   const keep = [
@@ -44,7 +64,9 @@ it("sets aside registered venue state, keeps unrelated files and preserves first
   ];
   const stateNames = [
     ...new Set([...STATE_LAYOUT.map((entry) => entry.name), ...FIRST_SETUP_HOST_FILES]),
-  ].filter((name) => !keep.includes(name) && name !== "backup-room-note.json");
+  ].filter(
+    (name) => !keep.includes(name) && name !== "backup-room-note.json" && name !== "disk-root",
+  );
   for (const name of stateNames) await put(join(roots.stateDir, name, "retained"));
   const venueNames = [
     "venue.db-wal",

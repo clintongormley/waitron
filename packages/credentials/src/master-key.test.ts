@@ -7,6 +7,8 @@ import {
   authorityKeyMatches,
   backupKey,
   diskKey,
+  diskKeyFromRoot,
+  diskRoot,
   makeMasterKey,
   masterKeyCheckValue,
   masterKeyDayOf,
@@ -54,6 +56,16 @@ describe("the fixed vectors", () => {
     );
     expect(diskKey(fixedKey, "00000000-0000-4000-8000-000000000002").toString("hex")).toBe(
       "a7c5a38a468d62220cd93267ba776fb1d5e66cb8d83b56508d66c834eb023ae6",
+    );
+  });
+
+  it("derives the existing disk key from the venue's disk root", () => {
+    const root = diskRoot(fixedKey);
+    expect(root.toString("hex")).toBe(
+      "fdb55fcb40f0c3d8f9f37212334c56b90c1ae156aa3e926e3b417d9f0a5f795f",
+    );
+    expect(diskKeyFromRoot(root, "00000000-0000-4000-8000-000000000001").toString("hex")).toBe(
+      "c24a04edcf294d15eb306c26cea4151ef45348cb1a78d4823d4f008aa0f5e9f8",
     );
   });
 
@@ -137,6 +149,8 @@ describe("making a master key", () => {
       "authorityKeyMatches",
       "backupKey",
       "diskKey",
+      "diskKeyFromRoot",
+      "diskRoot",
       "makeMasterKey",
       "masterKeyCheckValue",
       "masterKeyDayOf",

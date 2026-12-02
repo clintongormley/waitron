@@ -293,6 +293,7 @@ describe("finishReplacedReset without set-aside", () => {
 const DELETED_BESIDE_MOVE = (file: string) =>
   file.startsWith("backups/") ||
   file === "state/backup-room-note.json" ||
+  file.startsWith("state/disk-root/") ||
   STATE_LAYOUT.some(
     (entry) =>
       entry.kind === "prefix" &&

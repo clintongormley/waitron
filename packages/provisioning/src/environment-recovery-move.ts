@@ -1,8 +1,12 @@
 import * as fs from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   STATE_LAYOUT,
+  DISK_ROOT_DIR,
+  RESTORE_DISK_ROOT_FILE,
+  RESTORE_FLOW_STAGING_PREFIX,
+  SCRATCH_DIR,
   ENVIRONMENT_RECOVERY_MOVE_FILE,
   REPLACED_RESET_FILE,
   BACKUP_ROOM_NOTE_FILE,
@@ -31,7 +35,7 @@ import { AppError } from "@waitron/shared";
 import { FIRST_SETUP_HOST_FILES } from "./first-setup-state.js";
 import { canonicalFirstSetupRoots } from "./first-setup-directories.js";
 import { readDurableHostJson } from "./durable-host-json.js";
-import { writeFileDurable } from "./fs-atomic.js";
+import { stagedPath, syncFolderHolding, writeFileDurable } from "./fs-atomic.js";
 import { removeAndSync } from "./folder-sync.js";
 import { deleteBackupRoomNote } from "./backup-room-note-file.js";
 import {
@@ -127,6 +131,31 @@ export async function environmentMoveInventory(roots: Roots): Promise<Piece[]> {
   return pieces;
 }
 
+async function discardDiskRoots(stateDir: string): Promise<void> {
+  const scratch = join(stateDir, SCRATCH_DIR);
+  const scratchIsDirectory = await fs.lstat(scratch).then(
+    (entry) => entry.isDirectory(),
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw error;
+      return false;
+    },
+  );
+  const staged = scratchIsDirectory ? await fs.readdir(scratch, { withFileTypes: true }) : [];
+  const roots = [join(stateDir, DISK_ROOT_DIR), join(stateDir, RESTORE_DISK_ROOT_FILE)];
+  const stagingPrefix = basename(RESTORE_FLOW_STAGING_PREFIX);
+  for (const entry of staged) {
+    if (!entry.isDirectory() || !entry.name.startsWith(stagingPrefix)) continue;
+    const root = join(scratch, entry.name, DISK_ROOT_DIR);
+    roots.push(root, stagedPath(root));
+  }
+  // Disk roots can be derived again from the master key and must stay out of retained records.
+  for (const root of roots) {
+    if (!(await present(root, realIo))) continue;
+    await fs.rm(root, { recursive: true, force: true });
+    await syncFolderHolding(root);
+  }
+}
+
 async function move(record: Move, io: SetAsideIo) {
   try {
     const folders = await makeDestinationFolders(
@@ -135,6 +164,7 @@ async function move(record: Move, io: SetAsideIo) {
       io,
     );
     await deleteBackupRoomNote(record.roots.stateDir);
+    await discardDiskRoots(record.roots.stateDir);
     for (const piece of record.pieces) {
       const source = await present(environmentMovePiecePath(record.roots, piece), io);
       const destination = await present(join(folders[piece.root], piece.path), io);
@@ -161,7 +191,9 @@ export async function beginEnvironmentMove(given: Roots, io: SetAsideIo = realIo
   const roots = await canonicalFirstSetupRoots(given);
   if (await present(join(roots.stateDir, ENVIRONMENT_RECOVERY_MOVE_FILE), realIo))
     throw unfinished();
-  const pieces = await environmentMoveInventory(roots);
+  const pieces = (await environmentMoveInventory(roots)).filter(
+    (piece) => piece.root !== "state" || piece.path !== DISK_ROOT_DIR,
+  );
   const setAside = setAsideDestinations(`${Date.now()}-${randomUUID()}`);
   await prepareSetAside(roots, pieces.map(unit), setAside, io);
   const record: Move = { version: 1, roots, pieces, setAside };

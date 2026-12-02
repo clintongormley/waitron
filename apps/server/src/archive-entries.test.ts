@@ -25,7 +25,7 @@ const MANIFEST: BackupManifest = {
   modules: { core: 1 },
 };
 
-it("an archive built with the backup room's files in the state folder holds none of them", async () => {
+it("archives omit the backup room files and the active and staged disk roots", async () => {
   const stateDir = await mkdtemp(join(tmpdir(), "archive-entries-"));
   dirs.push(stateDir);
   for (const rel of RECOVERY_FILES) {
@@ -40,6 +40,10 @@ it("an archive built with the backup room's files in the state folder holds none
     `${BACKUP_ROOM_START_DELETED_FILE}.tmp`,
   ])
     await writeFile(join(stateDir, name), '{"version":1}');
+  for (const name of ["disk-root/1234567890abcdef", "flows/restore/disk-root"]) {
+    await mkdir(dirname(join(stateDir, name)), { recursive: true });
+    await writeFile(join(stateDir, name), Buffer.alloc(32, 1));
+  }
   const parts = await collectStateParts({
     stateDir,
     modules: ALL_MODULES,

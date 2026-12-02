@@ -1,5 +1,5 @@
 import { readVenue, readCurrentMasterKey } from "@waitron/db";
-import { masterKeyId } from "@waitron/credentials";
+import { diskRoot, masterKeyId } from "@waitron/credentials";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { nodeDumpEntry } from "./testing/node-copy.js";
 import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -192,6 +192,113 @@ it("the admission check's folder holds the backup's node copy, not an empty node
   } finally {
     await suite.node.run(sql`drop table backup_marker`);
   }
+});
+
+it.each(["direct", "staged"] as const)(
+  "publishes only the restored key's disk root after %s placement",
+  async (kind) => {
+    const f = await fixture(regime(async () => ({ report: "restored" })));
+    const { stateDir, venueDir } = f.deps;
+    const folder = join(stateDir, "disk-root");
+    const priorId = "1234567890abcdef";
+    await mkdir(folder, { mode: 0o700 });
+    await writeFile(join(folder, priorId), Buffer.alloc(32, 1));
+    const keyId = masterKeyId((await readCurrentMasterKey(suite.db))!.publicKey).toString("hex");
+    const target = join(folder, keyId);
+    const diskRootBytes = diskRoot(decodeMasterKeyCode(nodeKey));
+    const install = vi.fn(async () => {});
+    const enrol = enrolRestoreDiskKey(install, nodeKey)!;
+    const retire = async () => {
+      expect(await readFile(target)).toEqual(diskRootBytes);
+      expect(await readdir(folder)).toHaveLength(2);
+    };
+    if (kind === "staged") {
+      const artifact = Buffer.from("archive supplied to placement fixture");
+      await stageRestoreRequest(
+        stateDir,
+        { artifact, recoveryKey: "backup-key", environment: "preproduction" },
+        async () => ({
+          diskRoot: await enrol(f.validated),
+          adminVerifiers: [],
+          masterKeyName: null,
+        }),
+      );
+      const attachment = join(stateDir, "flows/restore/disk-root");
+      expect(await readFile(attachment)).toEqual(
+        Buffer.concat([Buffer.from(keyId, "hex"), diskRootBytes]),
+      );
+      await expect(readFile(target)).rejects.toMatchObject({ code: "ENOENT" });
+      const applied = await runStagedRestore(
+        { stateDir, venueDir, migrationsRoot: null, log: () => {}, retireRestoreDiskKey: retire },
+        (args) =>
+          writeValidated(f.validated, {
+            ...args,
+            ...f.deps,
+            retireRestoreDiskKey: retire,
+            recordFirstStart: args.recordFirstStart,
+            clearFirstStart: args.clearFirstStart,
+          }),
+      );
+      expect(applied).toBe(true);
+      await expect(readFile(attachment)).rejects.toMatchObject({ code: "ENOENT" });
+    } else {
+      await writeValidated(f.validated, {
+        ...f.deps,
+        enrolRestoreDiskKey: enrol,
+        retireRestoreDiskKey: retire,
+        beforeDatabaseMove: async () => {
+          await expect(readFile(target)).rejects.toMatchObject({ code: "ENOENT" });
+        },
+      });
+    }
+    expect(await readFile(target)).toEqual(diskRootBytes);
+    expect(await readdir(folder)).toEqual([keyId]);
+    expect(install).toHaveBeenCalledOnce();
+  },
+);
+
+it("refuses an inconsistent staged disk root before changing the target installation", async () => {
+  const f = await fixture(regime(async () => ({ report: "restored" })));
+  const { stateDir } = f.deps;
+  const keyId = masterKeyId((await readCurrentMasterKey(suite.db))!.publicKey);
+  keyId[0] = keyId[0]! ^ 1;
+  const staged = join(stateDir, "flows/restore");
+  await mkdir(staged, { recursive: true });
+  await writeFile(join(staged, "disk-root"), Buffer.concat([keyId, Buffer.alloc(32, 1)]));
+  await writeFile(join(stateDir, "trading.env"), "previous installation");
+  const moving = vi.fn();
+  const retire = vi.fn(async () => {});
+  await expect(
+    writeValidated(f.validated, {
+      ...f.deps,
+      useStagedDiskRoot: true,
+      beforeDatabaseMove: moving,
+      retireRestoreDiskKey: retire,
+    }),
+  ).rejects.toMatchObject({ code: "restore.flow_unreadable" });
+  expect(moving).not.toHaveBeenCalled();
+  expect(retire).not.toHaveBeenCalled();
+  expect(await readFile(join(stateDir, "trading.env"), "utf8")).toBe("previous installation");
+});
+
+it("finishes restore when writing the disk root fails after database placement", async () => {
+  const f = await fixture(regime(async () => ({ report: "restored" })));
+  await writeFile(join(f.deps.stateDir, "disk-root"), "blocks the root folder");
+  const retire = vi.fn(async () => {});
+  const log = vi.fn();
+  await expect(
+    writeValidated(f.validated, {
+      ...f.deps,
+      log,
+      enrolRestoreDiskKey: enrolRestoreDiskKey(async () => {}, nodeKey),
+      retireRestoreDiskKey: retire,
+    }),
+  ).resolves.toBeUndefined();
+  expect(await readFile(join(f.deps.stateDir, "trading.env"), "utf8")).toContain(NODE);
+  expect(retire).toHaveBeenCalledOnce();
+  expect(log).toHaveBeenCalledWith("warn", "restore.disk_root_write_failed", {
+    errorCode: "EEXIST",
+  });
 });
 
 it.each(["superseded key", "host refusal"] as const)(

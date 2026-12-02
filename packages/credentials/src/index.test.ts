@@ -50,6 +50,8 @@ describe("the public surface", () => {
         "authorityKeyMatches",
         "backupKey",
         "diskKey",
+        "diskKeyFromRoot",
+        "diskRoot",
         "LARGEST_BACKUP_KEY_NUMBER",
         "makeMasterKey",
         "masterKeyCheckValue",

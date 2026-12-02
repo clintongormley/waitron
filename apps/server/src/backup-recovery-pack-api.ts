@@ -40,7 +40,8 @@ import {
 } from "./backup-key-record.js";
 import { drawRecoveryPack, nextPackNumber } from "./backup-recovery-pack-output.js";
 import { packStatus } from "./backup-recovery-pack-status.js";
-import { DISK_HOST_STATUS, type WriteDiskMasterKey } from "./disk-master-key.js";
+import { DISK_HOST_STATUS, repairDiskRoot, type WriteDiskMasterKey } from "./disk-master-key.js";
+import { pruneDiskRoots, saveDiskRoot } from "./disk-root.js";
 import type { BackupRuntimeStatus } from "./backup-supervisor.js";
 import type { Turns } from "./backup-turns.js";
 import type { Logger } from "./logger.js";
@@ -276,6 +277,16 @@ export function mountBackupRecoveryPackMakeApi(
               newMasterKey,
             }),
           );
+          if ("masterKey" in request) {
+            await repairDiskRoot(
+              deps.stateDir,
+              deps.writeDiskMasterKey,
+              nodeId,
+              request.masterKey,
+            ).catch((error: unknown) => {
+              log("warn", "backup.disk_root_repair_failed", { errorCode: failure(error) });
+            });
+          }
           if (newMasterKey === undefined || nextKey === undefined) {
             holder.forget();
           } else {
@@ -472,7 +483,10 @@ export function mountBackupRecoveryPackMakeApi(
           invalid("unknown_pack");
         return { publicKey: current.publicKey, bytes };
       });
-      await deps.writeDiskMasterKey?.(nodeId, confirmed.bytes, true);
+      if (deps.writeDiskMasterKey !== undefined) {
+        await saveDiskRoot(deps.stateDir, confirmed.bytes);
+        await retireDiskSlot(confirmed.bytes, confirmed.publicKey);
+      }
       return backupsTake(confirmed.publicKey);
     }
     if (bytes === null || !masterKeyMatches(bytes, waiting.checkValue)) invalid("unknown_pack");
@@ -495,6 +509,7 @@ export function mountBackupRecoveryPackMakeApi(
         false,
         current === null ? null : masterKeyId(current.publicKey).toString("hex"),
       );
+      await saveDiskRoot(deps.stateDir, bytes);
     }
     await withTransaction(deps.db, async (tx) => {
       await authorizeWaiting(tx, true);
@@ -515,10 +530,16 @@ export function mountBackupRecoveryPackMakeApi(
     });
     holder.forget();
     const backupsUseNewKey = await takeBackupKey(waiting, bytes);
-    await deps.writeDiskMasterKey?.(nodeId, bytes, true).catch((error: unknown) => {
+    await retireDiskSlot(bytes, waiting.publicKey).catch((error: unknown) => {
       log("warn", "backup.disk_slot_retire_failed", { errorCode: failure(error) });
     });
     return backupsUseNewKey;
+  }
+
+  async function retireDiskSlot(bytes: Uint8Array, publicKey: Uint8Array): Promise<void> {
+    if (deps.writeDiskMasterKey === undefined) return;
+    await deps.writeDiskMasterKey(nodeId, bytes, true);
+    await pruneDiskRoots(deps.stateDir, masterKeyId(publicKey).toString("hex"));
   }
 
   async function takeBackupKey(waiting: WaitingMasterKey, masterKey: Uint8Array): Promise<boolean> {
