@@ -1,3 +1,4 @@
+import { waitForTableExit } from "../test/open-test-table.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
@@ -2758,6 +2759,7 @@ describe("counter place and park", () => {
 describe("late-send prompts belong to the table visit", () => {
   async function leave(el: TillApp) {
     emit(el.shadowRoot!.querySelector("till-table-order-screen")!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el, 6);
     expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
   }

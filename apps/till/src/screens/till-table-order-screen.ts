@@ -2272,7 +2272,6 @@ export class TillTableOrderScreen extends LitElement {
     const opened = this.hasUpdated ? changed.get("loading") === true : true;
     if (opened && !this.loading) this.#opening.opened();
     if (opened && !this.loading && !this.wide) {
-      // The menu sheet covers Back, so an Order address without a table starts on Order.
       this.view =
         this.lines.length > 0 || (this.embedded && this.activeTableId === undefined)
           ? "order"
@@ -3078,7 +3077,7 @@ export class TillTableOrderScreen extends LitElement {
           ? null
           : newOrderItems(store.lines.filter((line) => this.#draftSendable(line))),
       sendDisabled: store !== null && this.#sendAllDisabled(store),
-      onMenu: () => void this.#showMenu(),
+      onMenu: () => this.#requestPane("menu"),
       onPay: () => {
         if (payAndSend) {
           this.#submitArrangement(store, false);
@@ -4093,7 +4092,7 @@ export class TillTableOrderScreen extends LitElement {
   #menuFoot(store: WorkingOrderStore): TemplateResult {
     const rise = this.#risePriced ? newOrderRise(store.lines, this.#quotedBill) : decimal("0");
     const amount = compareDecimal(rise, decimal("0")) > 0 ? this.#money(rise) : null;
-    return menuSheetFoot(newOrderItems(store.lines), amount, () => void this.#showOrder());
+    return menuSheetFoot(newOrderItems(store.lines), amount, () => this.#requestPane("order"));
   }
 
   #lastAdded(store: WorkingOrderStore): TemplateResult | typeof nothing {
@@ -4172,11 +4171,33 @@ export class TillTableOrderScreen extends LitElement {
       ?.scrollIntoView({ block: "nearest" });
   }
 
-  #showOrder(above?: number): Promise<void> {
+  get historyPane(): "order" | "menu" {
+    return this.wide || this.#draftStore === null ? "order" : this.view;
+  }
+
+  showHistoryPane(pane: "order" | "menu"): Promise<void> {
+    if (this.wide) return Promise.resolve();
+    return pane === "order" ? this.#showOrder(undefined, false) : this.#showMenu(false);
+  }
+
+  #requestPane(pane: "order" | "menu"): void {
+    const apply = this.dispatchEvent(
+      new CustomEvent("table-pane", {
+        detail: { pane, push: true },
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+      }),
+    );
+    if (apply) void this.showHistoryPane(pane);
+  }
+
+  #showOrder(above?: number, report = true): Promise<void> {
     if (this.view === "order") return Promise.resolve();
     return this.#viewScroll.showOrder(
       () => {
         this.view = "order";
+        if (report) this.#dispatch("table-pane", { pane: this.historyPane, push: false });
       },
       () => !this.#shortWideHandheld(),
       above,
@@ -4201,10 +4222,11 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  #showMenu(): Promise<void> {
+  #showMenu(report = true): Promise<void> {
     if (this.view === "menu") return Promise.resolve();
     return this.#viewScroll.showMenu(() => {
       this.view = "menu";
+      if (report) this.#dispatch("table-pane", { pane: this.historyPane, push: false });
     });
   }
 

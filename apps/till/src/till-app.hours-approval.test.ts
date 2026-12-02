@@ -895,16 +895,21 @@ it("clears the previous count when a new sign-in opens More while its count is s
   held.resolve({ items: [], finishedDays: [] });
 });
 
-it("reads the current queue when browser Back reopens the approval screen", async () => {
+it("reads the current queue when browser Forward reopens the approval screen", async () => {
   const f = await manager({ items: [requested], finishedDays: [] });
+  const parentPath = location.pathname;
   await open(f.el);
+  const approvalPath = location.pathname;
+  expect(approvalPath).toContain("/view/hours-approval");
   const root = screen(f.el)!.shadowRoot!;
   expect(root.textContent).toContain("Asked to change");
   const back = root.querySelector("wt-top-bar")!.shadowRoot!.querySelector("wt-button")!;
   await userEvent.click(back);
+  await vi.waitFor(() => expect(location.pathname).toBe(parentPath));
   await vi.waitFor(() => expect(screen(f.el)?.active).toBe(false));
   f.getAttendanceManagerQueue.mockResolvedValue({ items: [], finishedDays: [] });
-  history.back();
+  history.forward();
+  await vi.waitFor(() => expect(location.pathname).toBe(approvalPath));
   await vi.waitFor(() => expect(screen(f.el)?.active).toBe(true));
   await vi.waitFor(() =>
     expect(root.textContent).toContain("No hours are waiting for your approval."),

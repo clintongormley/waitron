@@ -1,7 +1,8 @@
+import { waitForTableExit } from "../test/open-test-table.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   floorPartyBills,
   partyBillOf,
@@ -30,6 +31,8 @@ import {
   leaveMenuSheet,
   resized,
   shownView,
+  showView,
+  tap as tapMenuDish,
 } from "./screens/till-table-order-screen.test-helpers.js";
 
 const unit = {
@@ -350,6 +353,7 @@ async function openTable(el: TillApp, tableId = "t4"): Promise<TillTableOrderScr
 
 async function back(el: TillApp): Promise<void> {
   orderBackButton(tableOrder(el)!).click();
+  await waitForTableExit(el);
   await flush(el);
 }
 
@@ -1657,11 +1661,11 @@ describe("A768 the order screen shows at once", () => {
   const orderPushes = () =>
     vi
       .mocked(history.pushState)
-      .mock.calls.filter(([, , url]) => String(url).includes("/pos/tabs/order"));
+      .mock.calls.filter(([, , url]) => String(url).includes("/table/t4/bill/wo-4"));
   const orderReplaces = () =>
     vi
       .mocked(history.replaceState)
-      .mock.calls.filter(([, , url]) => String(url).includes("/pos/tabs/order"));
+      .mock.calls.filter(([, , url]) => String(url).includes("/table/t4/bill/wo-4"));
 
   it("the order screen names the table and guests before the table's reads answer", async () => {
     const lines = deferred<{ lines: never[]; revision: number }>();
@@ -2008,7 +2012,10 @@ describe("A768 the order screen shows at once", () => {
     lines.resolve({ lines: [], revision: 0 });
     await flush(el);
     expect(tableOrder(el)!.loading).toBe(false);
-    expect(orderPushes()).toHaveLength(1);
+    expect(orderPushes().map(([, , url]) => new URL(String(url)).pathname)).toEqual([
+      "/pos/tabs/floor/table/t4/bill/wo-4",
+      "/pos/tabs/floor/table/t4/bill/wo-4/pane/menu",
+    ]);
     expect(orderReplaces()).toEqual([]);
   });
 
@@ -2349,6 +2356,122 @@ describe("A803 opening bill", () => {
     receiptAvailable: false,
   });
 
+  it("reopens a named bill from a joined party after sign-in without pushing another entry", async () => {
+    const path = "/pos/tabs/floor/zone/z1/table/t4/bill/wo-5";
+    history.replaceState(null, "", path);
+    const pushes = vi.spyOn(history, "pushState");
+    const { el } = await mountApp({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([
+          bill("wo-4", 1),
+          { ...bill("wo-5", 2, "placed"), partyId: "v-merged" },
+        ]),
+    });
+    await signIn(el);
+
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-5");
+    expect(api.getPartyBills).toHaveBeenCalledExactlyOnceWith("v1");
+    expect(api.getTabLines.mock.calls).toEqual([["wo-5"]]);
+    expect(location.pathname).toBe(path);
+    expect(pushes).not.toHaveBeenCalled();
+    await userEvent.click(orderBackButton(tableOrder(el)!));
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z1");
+    expect(pushes).not.toHaveBeenCalled();
+  });
+
+  it("replaces a stale bill link with Floor without reading that bill", async () => {
+    history.replaceState(null, "", "/pos/tabs/floor/zone/z1/table/t4/bill/wo-gone");
+    const pushes = vi.spyOn(history, "pushState");
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([bill("wo-4", 1), bill("wo-gone", 2, "abandoned")]),
+    });
+    await signIn(el);
+
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z1");
+    expect(floor(el)).not.toBeNull();
+    expect(tableOrder(el)).toBeNull();
+    expect(api.getTabLines).not.toHaveBeenCalled();
+    expect(pushes).not.toHaveBeenCalled();
+  });
+
+  it("replaces a table link if its menu read is refused", async () => {
+    history.replaceState(null, "", "/pos/tabs/floor/table/t4/bill/wo-4");
+    const { el } = await mountApp({
+      listZoneOffers: vi
+        .fn()
+        .mockRejectedValue({ code: "management.request_invalid", status: 400 }),
+    });
+    await signIn(el);
+
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+    expect(tableOrder(el)).toBeNull();
+  });
+
+  it("refuses a link outside the device's zones before reading its party's bills", async () => {
+    history.replaceState(null, "", "/pos/tabs/floor/table/t9/bill/wo-9");
+    const { el } = await mountApp();
+    await signIn(el);
+
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
+    expect(tableOrder(el)).toBeNull();
+    expect(api.getPartyBills).not.toHaveBeenCalled();
+    expect(api.getTabLines).not.toHaveBeenCalled();
+  });
+
+  it("an open wide till replaces the first bill's address when you choose the second", async () => {
+    const { el } = await mountApp({
+      getPartyBills: vi.fn().mockResolvedValue([bill("wo-4", 1), bill("wo-5", 2)]),
+    });
+    const first = await openTable(el);
+    expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+    const push = vi.spyOn(history, "pushState");
+    emit(first, "switch-bill", { workingOrderId: "wo-5" });
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-5");
+    expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-5");
+    expect(push).not.toHaveBeenCalled();
+    await userEvent.click(orderBackButton(tableOrder(el)!));
+    await expect.poll(() => floor(el)).not.toBeNull();
+    expect(location.pathname).toBe("/pos/tabs/floor");
+  });
+
+  it("a linked bill read overtaken by Forward cannot load the earlier bill's lines", async () => {
+    const four = "/pos/tabs/floor/table/t4/bill/wo-4";
+    const seven = "/pos/tabs/floor/table/t7/bill/wo-7";
+    history.replaceState(null, "", four);
+    history.pushState(null, "", seven);
+    let answerFour!: (bills: PartyBill[]) => void;
+    const getPartyBills = vi.fn((partyId: string) =>
+      partyId === "v1"
+        ? new Promise<PartyBill[]>((resolve) => {
+            answerFour = resolve;
+          })
+        : Promise.resolve([{ ...bill("wo-7", 1), partyId: "v7" }]),
+    );
+    const { el } = await mountApp({ getPartyBills });
+    await signIn(el);
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-7");
+    api.getTabLines.mockClear();
+
+    history.back();
+    await expect.poll(() => getPartyBills.mock.calls.some(([id]) => id === "v1")).toBe(true);
+    let answerFloor!: (tables: TableState[]) => void;
+    api.getTablesState.mockImplementationOnce(
+      () =>
+        new Promise<TableState[]>((resolve) => {
+          answerFloor = resolve;
+        }),
+    );
+    history.forward();
+    await expect.poll(() => typeof answerFloor).toBe("function");
+    expect(location.pathname).toBe(seven);
+    answerFour([bill("wo-4", 1)]);
+    await flush(el);
+    answerFloor([table4, table7, table9]);
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-7");
+    expect(api.getTabLines.mock.calls).toEqual([["wo-7"]]);
+  });
+
   it("shows the bill the floor names, reading its lines alongside one bills read", async () => {
     let answer!: (bills: PartyBill[]) => void;
     const getPartyBills = vi.fn(() => new Promise<PartyBill[]>((resolve) => (answer = resolve)));
@@ -2433,6 +2556,167 @@ describe("A797 the view a handheld opens a table on", () => {
     menuItemId: null,
     parentProductId: null,
   };
+
+  it("at 390 px, Back from New order returns to the same bill on Order and then to Floor", async () => {
+    const priorViewport = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      history.replaceState(null, "", "/pos/");
+      const push = vi.spyOn(history, "pushState");
+      const replace = vi.spyOn(history, "replaceState");
+      const { el } = await mountApp({ smallScreen: true });
+      const order = await openTable(el);
+      await resized(order);
+      const billPath = "/pos/tabs/floor/table/t4/bill/wo-4";
+      expect(shownView(order)).toBe("menu");
+      expect(location.pathname).toBe(`${billPath}/pane/menu`);
+      const paths = [push, replace]
+        .flatMap((spy) =>
+          spy.mock.calls.map(([, , url], at) => ({
+            path: new URL(String(url), location.origin).pathname,
+            step: spy.mock.invocationCallOrder[at]!,
+          })),
+        )
+        .sort((a, b) => a.step - b.step)
+        .map(({ path }) => path);
+      expect(paths).not.toContain("/pos/tabs");
+      expect(paths).not.toContain("/pos/tabs/");
+      const firstTable = paths.indexOf(billPath);
+      expect(firstTable).toBeGreaterThanOrEqual(0);
+      expect(paths.slice(firstTable).every((path) => path.startsWith(billPath))).toBe(true);
+      expect(push.mock.calls.map(([, , url]) => new URL(String(url)).pathname).slice(-2)).toEqual([
+        billPath,
+        `${billPath}/pane/menu`,
+      ]);
+      const pushes = push.mock.calls.length;
+      history.back();
+      await expect
+        .poll(() => {
+          const shown = tableOrder(el);
+          return shown === null ? null : shownView(shown);
+        })
+        .toBe("order");
+      expect(location.pathname).toBe(billPath);
+      history.back();
+      await expect.poll(() => floor(el)).not.toBeNull();
+      expect(location.pathname).toBe("/pos/tabs/floor/zone/z1");
+      history.forward();
+      await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
+      expect(location.pathname).toBe(billPath);
+      expect(push).toHaveBeenCalledTimes(pushes);
+      await showView(tableOrder(el)!, "menu");
+      expect(location.pathname).toBe(`${billPath}/pane/menu`);
+      await showView(tableOrder(el)!, "order");
+      expect(location.pathname).toBe(billPath);
+      expect(push).toHaveBeenCalledTimes(pushes + 2);
+      await userEvent.click(orderBackButton(tableOrder(el)!));
+      await expect.poll(() => floor(el)).not.toBeNull();
+      expect(location.pathname).toBe("/pos/tabs/floor/zone/z1");
+      history.forward();
+      await expect.poll(() => location.pathname).toBe(billPath);
+      await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
+    } finally {
+      vi.restoreAllMocks();
+      await page.viewport(...priorViewport);
+    }
+  });
+
+  it("at 390 px, Back leaves Order on the first press after opening a recently added dish", async () => {
+    const priorViewport = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mountApp({ smallScreen: true });
+      const order = await openTable(el);
+      await resized(order);
+      expect(location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4/pane/menu");
+      await tapMenuDish(order, "Beer");
+      const details = order
+        .shadowRoot!.querySelector("till-last-added")!
+        .shadowRoot!.querySelector<HTMLButtonElement>("[data-last-added-detail]")!;
+      await userEvent.click(details);
+      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+      expect(shownView(order)).toBe("order");
+
+      history.back();
+      await expect.poll(() => floor(el)).not.toBeNull();
+      expect(location.pathname).toBe("/pos/tabs/floor/zone/z1");
+    } finally {
+      await page.viewport(...priorViewport);
+    }
+  });
+
+  it("at 390 px, a refused party name stays through pane taps and asks on browser Back", async () => {
+    const priorViewport = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mountApp({
+        smallScreen: true,
+        setPartyName: vi
+          .fn()
+          .mockRejectedValue({ code: "management.request_invalid", field: "name" }),
+      });
+      const order = await openTable(el);
+      await resized(order);
+      await showView(order, "order");
+      emit(order, "name-party", { name: "Ana" });
+      await expect.poll(() => order.nameRefusal?.name).toBe("Ana");
+      const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      const billPath = "/pos/tabs/floor/table/t4/bill/wo-4";
+
+      order
+        .shadowRoot!.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]')!
+        .click();
+      await flush(el);
+      expect(question.open).toBe(false);
+      expect(location.pathname).toBe(`${billPath}/pane/menu`);
+      await showView(order, "order", { scripted: true });
+      expect(location.pathname).toBe(billPath);
+      expect(order.nameRefusal?.name).toBe("Ana");
+      expect(question.open).toBe(false);
+
+      history.back();
+      await expect.poll(() => question.open).toBe(true);
+      emit(question, "wt-unsaved-choice", { decision: "keep" });
+      await expect.poll(() => question.open).toBe(false);
+      expect(location.pathname).toBe(billPath);
+      expect(order.nameRefusal?.name).toBe("Ana");
+    } finally {
+      await page.viewport(...priorViewport);
+    }
+  });
+
+  it("at 390 px, opening a recently added dish keeps a refused party name without a question", async () => {
+    const priorViewport = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 844);
+    try {
+      const { el } = await mountApp({
+        smallScreen: true,
+        setPartyName: vi
+          .fn()
+          .mockRejectedValue({ code: "management.request_invalid", field: "name" }),
+      });
+      const order = await openTable(el);
+      await resized(order);
+      await showView(order, "order");
+      emit(order, "name-party", { name: "Ana" });
+      await expect.poll(() => order.nameRefusal?.name).toBe("Ana");
+      order
+        .shadowRoot!.querySelector<HTMLElement>('[data-order-foot-bar] [data-foot="menu"]')!
+        .click();
+      await flush(el);
+      await tapMenuDish(order, "Beer");
+      const details = order
+        .shadowRoot!.querySelector("till-last-added")!
+        .shadowRoot!.querySelector<HTMLButtonElement>("[data-last-added-detail]")!;
+      details.click();
+      await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/table/t4/bill/wo-4");
+      expect(shownView(order)).toBe("order");
+      expect(order.nameRefusal?.name).toBe("Ana");
+      expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
+    } finally {
+      await page.viewport(...priorViewport);
+    }
+  });
 
   it("a handheld opens a table with only served dishes on Order, and a newly seated one on Menu", async () => {
     const { el } = await mountApp({

@@ -6972,10 +6972,16 @@ an embedded station keeps its selection local to its screen. Restore these desti
 only after login and device validation. A prep station display opens the one station screen its device
 chose and cannot open operator destinations from a path. A primary key outside the device's fixed
 choices returns to its home screen by replacing the current history entry.
-Only meaningful navigation pushes history. Payment steps, modifier dialogs and draft edits do not;
-an automatic return home after payment replaces the current entry. (2026-12-01: for the till this is replaced by
-[Till: browser Back follows the till's screens](../superpowers/specs/2026-12-01-till-browser-back-design.md);
-its build rewrites this paragraph.) Menu choices belong to the
+Opening a table adds `/table/<id>/bill/<id>` to its Floor or Counter address. After sign-in, a
+link opens the bill if the device can access the table and the bill is still open or placed.
+An unavailable bill returns to Floor or the device's home in the same history entry. Changing
+bills replaces the address. On a phone, the menu adds `/pane/menu` as a separate step, so Back
+can return to Order for the same bill. An automatic return to Order uses the preceding step when
+it already holds the same bill on Order and no edits are waiting. The table's Floor or Counter
+button returns to the screen that opened it. After a reload or direct link, that button replaces
+the current entry.
+The [till navigation design](../superpowers/specs/2026-12-01-till-browser-back-design.md) also
+covers payment and dialogs. Draft edits leave the address alone. Menu choices belong to the
 device and zone within one service-period occurrence. For example, choosing Drinks during Lunch
 keeps Drinks when you return to that zone or another operator signs in on the same device. A new
 occurrence expires that choice, even when its name and default menu are unchanged. Counter and

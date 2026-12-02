@@ -1,4 +1,5 @@
 import { openPayInvoice, payInvoiceLine } from "../test/invoice-choice-requests-app.js";
+import { waitForTableExit } from "../test/open-test-table.js";
 import { orderBackButton } from "./screens/till-table-order-screen.test-helpers.js";
 import {
   INVOICE_SCREEN,
@@ -3507,6 +3508,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
 
       if (way === "back") orderBackButton(order).click();
       else emit(shell(el), "screen-select", { screen: "floor" });
+      await waitForTableExit(el);
       await flush(el);
 
       expect(text(banner(el))).toBe("");
@@ -9440,6 +9442,7 @@ describe("till-app: a bill's full invoice keeps its saved delivery and re-reads 
     expect(getInvoiceDeliveryOptions).toHaveBeenCalledOnce();
 
     emit(tableOrder(el), "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("till-table-order-screen")).toBeNull();
     answer({

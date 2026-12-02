@@ -1,9 +1,32 @@
-import { UrlStateController, type NavigationLeave } from "@waitron/ui";
-import type { ReactiveControllerHost } from "lit";
+import { UrlStateController, navigationGuardFor, type NavigationLeave } from "@waitron/ui";
+import type { LitElement } from "lit";
 import type { BuiltInScreen } from "./built-in-screens.js";
 import { diag } from "./diagnostics.js";
 import { isTillDestination, tillPath, type TillDestination } from "./navigation.js";
 import type { Drill } from "./state/till-app-types.js";
+
+const noTable = { "till-table": null, "till-bill": null, "till-pane": null };
+
+export type TablePane = "order" | "menu";
+export interface TableAddress {
+  tableId: string;
+  billId: string;
+  pane: TablePane;
+}
+
+type Position = { epoch: string; index: number };
+interface Step {
+  epoch: string;
+  route: string;
+  parent: number;
+  opening?: number;
+}
+
+interface TablePaneScreen extends HTMLElement {
+  historyPane: TablePane;
+  updateComplete: Promise<unknown>;
+  showHistoryPane(pane: TablePane): Promise<void>;
+}
 
 interface TillNavigationScreen {
   inShell(): boolean;
@@ -23,18 +46,26 @@ interface TillNavigationScreen {
   canOpenCounterZone(zone: string): boolean;
   restoreCounterZone(zone: string): void;
   restoreTab(tab: BuiltInScreen, counterFloor: boolean): void;
+  restoreTable(address: TableAddress): void;
+  replaceInvalidTable(): void;
+  tableOpening(): boolean;
 }
 
 export class TillNavigation {
   #writingUrl = false;
+  #writingWithinTable = false;
+  readonly #steps = new Map<number, Step>();
   readonly #url: UrlStateController;
 
   constructor(
-    host: ReactiveControllerHost & HTMLElement,
+    private readonly host: LitElement,
     private readonly screen: TillNavigationScreen,
-    leave: NavigationLeave,
+    private readonly leave: NavigationLeave,
   ) {
-    this.#url = new UrlStateController(host, () => this.onHistory(), { ...tillPath, leave });
+    this.#url = new UrlStateController(host, () => this.onHistory(), {
+      ...tillPath,
+      leave: { ...leave, isDirty: () => !this.#writingWithinTable && leave.isDirty() },
+    });
   }
 
   read(key: string): string | null {
@@ -80,12 +111,12 @@ export class TillNavigation {
         zone = screen.floorReturnZone();
       }
     }
-    if (key !== undefined)
+    if (key !== undefined && key !== "order")
       this.writeUrl(
         {
           "till-tab": activeTab ?? null,
           ...(zone === undefined ? {} : { "till-zone": zone }),
-          ...(retainDestination ? {} : { "till-view": null, "till-station": null }),
+          ...(retainDestination ? {} : { "till-view": null, "till-station": null, ...noTable }),
         },
         replace,
       );
@@ -105,8 +136,164 @@ export class TillNavigation {
     );
   }
 
+  tableAddress(): TableAddress | undefined {
+    const tableId = this.read("till-table");
+    const billId = this.read("till-bill");
+    const tab = this.read("till-tab");
+    if (!tableId || !billId || (tab !== "floor" && tab !== "counter")) return undefined;
+    return { tableId, billId, pane: this.read("till-pane") === "menu" ? "menu" : "order" };
+  }
+
+  hasTableAddress(): boolean {
+    return (
+      this.read("till-tab") === "order" ||
+      Object.keys(noTable).some((key) => this.read(key) !== null)
+    );
+  }
+
+  clearTable(tab: BuiltInScreen | undefined): void {
+    this.writeUrl(
+      { "till-tab": tab ?? null, "till-view": null, "till-station": null, ...noTable },
+      true,
+    );
+  }
+
+  tableScreen(): TablePaneScreen | null {
+    if (this.screen.tableOpening()) return null;
+    return this.host.renderRoot.querySelector<TablePaneScreen>("till-table-order-screen");
+  }
+
+  async showTable(
+    tableId: string,
+    billId: string,
+    address: TableAddress | null | undefined,
+    current: () => boolean,
+  ): Promise<void> {
+    await this.host.updateComplete;
+    const screen = this.tableScreen();
+    await screen?.updateComplete;
+    if (!current()) return;
+    const pane =
+      (this.screen.handheld() ? (address?.pane ?? screen?.historyPane) : undefined) ?? "order";
+    this.#openTable(tableId, billId, pane, address !== undefined);
+    if (address != null) await screen?.showHistoryPane(pane);
+  }
+
+  changePane(event: CustomEvent<{ pane: TablePane; push: boolean }>): void {
+    const screen = this.tableScreen();
+    if (!this.screen.handheld() || screen === null || !this.tableAddress()) return;
+    const { pane, push } = event.detail;
+    if (!push) {
+      const step = this.#step();
+      const parent = step && this.#steps.get(step.parent);
+      if (
+        pane === "order" &&
+        parent &&
+        parent.epoch === step.epoch &&
+        parent.route === this.#route(pane) &&
+        !this.leave.isDirty() &&
+        this.back()
+      )
+        return;
+      this.setPane(pane, true);
+      return;
+    }
+    event.preventDefault();
+    this.setPane(pane, false);
+    if (this.tableAddress()?.pane === pane) void screen.showHistoryPane(pane);
+  }
+
+  #openTable(tableId: string, billId: string, pane: TablePane, replace: boolean): void {
+    const opening = this.#step()?.opening ?? this.#position()?.index;
+    this.#writeStep(
+      {
+        "till-tab": this.read("till-tab") === "counter" ? "counter" : "floor",
+        "till-view": null,
+        "till-station": null,
+        "till-table": tableId,
+        "till-bill": billId,
+        "till-pane": replace && pane === "menu" ? "menu" : null,
+      },
+      replace,
+      opening,
+      replace && this.tableAddress()?.tableId === tableId,
+    );
+    if (!replace && pane === "menu") this.setPane("menu", false);
+  }
+
+  private setPane(pane: TablePane, replace: boolean): void {
+    if (this.tableAddress() === undefined) return;
+    this.#writeStep(
+      { "till-pane": pane === "menu" ? "menu" : null },
+      replace,
+      this.#step()?.opening,
+      true,
+    );
+  }
+
+  back(toOpening = false): boolean {
+    const step = this.#step();
+    const position = this.#position();
+    if (!step || !position) return false;
+    const parent = toOpening ? (step.opening ?? step.parent) : step.parent;
+    history.go(parent - position.index);
+    return true;
+  }
+
+  #position(): Position | undefined {
+    return navigationGuardFor(window)?.position;
+  }
+
+  #route(pane?: TablePane): string {
+    const table = this.tableAddress();
+    return table
+      ? JSON.stringify([table.tableId, table.billId, pane ?? table.pane])
+      : (this.read("till-view") ?? "");
+  }
+
+  #step(): Step | undefined {
+    const position = this.#position();
+    if (!position) return undefined;
+    const step = this.#steps.get(position.index);
+    return step?.epoch === position.epoch && step.route === this.#route() ? step : undefined;
+  }
+
+  #writeStep(
+    changes: Record<string, string | null>,
+    replace: boolean,
+    opening?: number,
+    withinTable = false,
+  ): void {
+    const before = this.#position();
+    const step = this.#step();
+    this.#writingWithinTable = withinTable;
+    try {
+      this.writeUrl(changes, replace);
+    } finally {
+      this.#writingWithinTable = false;
+    }
+    const after = this.#position();
+    if (!before || !after || before.epoch !== after.epoch) return;
+    if (after.index > before.index) {
+      this.#steps.set(after.index, {
+        epoch: after.epoch,
+        route: this.#route(),
+        parent: before.index,
+        opening,
+      });
+    } else if (replace && step) {
+      this.#steps.set(after.index, { ...step, route: this.#route() });
+    }
+  }
+
   onHistory(): void {
     if (this.#writingUrl || !this.screen.inShell()) return;
+    if (this.hasTableAddress()) {
+      const address = this.tableAddress();
+      if (address) this.screen.restoreTable(address);
+      else this.screen.replaceInvalidTable();
+      return;
+    }
     if (this.screen.handheld() && this.read("till-tab") === "counter") {
       const zone = this.read("till-zone");
       if (zone !== null && this.screen.canOpenCounterZone(zone)) {
@@ -123,17 +310,24 @@ export class TillNavigation {
   pushDrill(drill: Drill, replace = false): void {
     if (isTillDestination(drill.kind)) {
       if (!this.screen.allowsDestination(drill.kind)) return;
-      this.writeUrl({ "till-view": drill.kind, "till-station": null }, replace);
+      this.#writeStep({ "till-view": drill.kind, "till-station": null, ...noTable }, replace);
     }
     this.screen.dismissStationChoices();
     diag.record("info", "nav", { screen: drill.kind });
     this.screen.setDrill(drill);
   }
 
-  popDrill(): void {
+  closeDrill(): void {
+    if (this.back()) {
+      this.screen.dismissStationChoices();
+      this.screen.setDrill(undefined);
+    } else this.popDrill(true);
+  }
+
+  popDrill(replace = false): void {
     this.screen.dismissStationChoices();
     if (isTillDestination(this.screen.drill()?.kind))
-      this.writeUrl({ "till-view": null, "till-station": null });
+      this.writeUrl({ "till-view": null, "till-station": null }, replace);
     diag.record("info", "nav", { screen: this.screen.activeTab() });
     this.screen.setDrill(undefined);
   }

@@ -1947,7 +1947,7 @@ it("keeps a note-only round across narrow POS Floor, Order and Back/Forward whil
     true,
   );
   const store = tableScreen(el).draftStore;
-  expect(store).toBeDefined();
+  expect(store?.lines).toEqual([]);
   await editTable(el, "Together");
   expect(api.setKitchenNote).toHaveBeenCalledExactlyOnceWith(
     { partyId: "party-table" },
@@ -1962,27 +1962,15 @@ it("keeps a note-only round across narrow POS Floor, Order and Back/Forward whil
   vi.mocked(api.getTablesState).mockReturnValueOnce(late.promise);
   await userEvent.click(orderBackButton(tableScreen(el)));
   await flush(el);
-  expect(location.pathname).toBe("/pos/tabs/floor/zone/zone-counter");
-  const toOrder = new Promise<void>((done) =>
-    window.addEventListener("popstate", () => done(), { once: true }),
-  );
-  history.back();
-  await toOrder;
-  await flush(el);
-  expect(location.pathname).toBe("/pos/tabs/order");
-  const forward = new Promise<void>((done) =>
-    window.addEventListener("popstate", () => done(), { once: true }),
-  );
+  await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/zone-counter");
   history.forward();
-  await forward;
-  await flush(el);
-  expect(location.pathname).toBe("/pos/tabs/floor/zone/zone-counter");
-  const back = new Promise<void>((done) =>
-    window.addEventListener("popstate", () => done(), { once: true }),
-  );
+  await expect.poll(() => location.pathname).toContain("/table/");
+  await expect.poll(() => tableScreen(el)?.party?.id).toBe("party-table");
   history.back();
-  await back;
-  await flush(el);
+  await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/zone-counter");
+  history.forward();
+  await expect.poll(() => location.pathname).toContain("/table/");
+  await expect.poll(() => tableScreen(el)?.party?.id).toBe("party-table");
   late.resolve([tableRow(tableParty())]);
   await flush(el);
   expect(tableScreen(el).embedded).toBe(true);
@@ -1990,7 +1978,7 @@ it("keeps a note-only round across narrow POS Floor, Order and Back/Forward whil
   expect(tableScreen(el).party?.revision).toBe(4);
   expect(tableScreen(el).kitchenNote).toBe("Together");
   expect(tableScreen(el).kitchenNoteRevision).toBe(3);
-  expect(tableScreen(el).draftStore).toBe(store);
+  expect(tableScreen(el).draftStore?.lines).toEqual([]);
   expect(server.saveDraft).not.toHaveBeenCalled();
   expect(api.setKitchenNote).toHaveBeenCalledTimes(1);
 });

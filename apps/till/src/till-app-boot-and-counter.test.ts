@@ -1,6 +1,6 @@
 import { liveReadFixture } from "../test/live-connection.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
-import { openOrderAddress } from "../test/order-address.js";
+import { openTestTable } from "../test/open-test-table.js";
 import { idleLiveReadFor } from "./widgets/test-helpers.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { passBoard, passCard, passItem } from "../test/pass-board-fixtures.js";
@@ -6951,14 +6951,14 @@ it.each(["phone-portrait"] as const)(
         ).not.toBeNull(),
       );
       expect(fixedShell.shadowRoot!.querySelectorAll<HTMLButtonElement>(".tab")).toHaveLength(0);
-      openOrderAddress();
+      openTestTable(el);
       await flush(el);
       const screen = el.shadowRoot!.querySelector("till-table-order-screen") as HTMLElement & {
         embedded: boolean;
       };
       expect(screen).not.toBeNull();
       expect(screen.embedded).toBe(true);
-      expect(location.pathname).toBe("/pos/tabs/order");
+      expect(location.pathname).toBe("/pos/tabs/floor");
     } finally {
       await page.viewport(...priorViewport);
     }
@@ -7036,7 +7036,7 @@ it("opens the till frame after the PIN is accepted while the menu read waits", a
 });
 
 it.each([
-  ["till", "order", "counter", "till-counter-screen"],
+  ["till", "order", "floor", "till-floor-screen"],
   ["till", "retired-custom", "counter", "till-counter-screen"],
   ["phone-portrait", "counter", "floor", "till-floor-screen"],
   ["phone-portrait", "kitchen", "floor", "till-floor-screen"],
@@ -7370,6 +7370,8 @@ it.each(["phone-portrait"] as const)(
       reminder: null,
       kitchenNote: { scope: { partyId: "v-1" }, note: "No peanuts", revision: 4, ownerRevision: 3 },
     } satisfies TableParty;
+    openTestTable(el);
+    await flush(el);
     Object.assign(el, {
       tabGroups: groups,
       stations,
@@ -7377,7 +7379,6 @@ it.each(["phone-portrait"] as const)(
       orderParty: party,
       activeTabId: "wo-1",
     });
-    openOrderAddress();
     await flush(el);
     const order = el.shadowRoot!.querySelector<
       HTMLElement & {
@@ -7576,7 +7577,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
                 permissions: ["payment.take"],
               });
               await flush(el);
-              if (view.screen === "order") openOrderAddress();
+              if (view.screen === "order") openTestTable(el, "look-table");
               else emit(shell(el)!, "screen-select", { screen: view.screen });
               await flush(el);
             }

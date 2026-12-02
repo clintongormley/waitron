@@ -1,3 +1,4 @@
+import { waitForTableExit } from "../test/open-test-table.js";
 import { invoiceScreen, refusalFullInvoice } from "../test/invoice-screen.js";
 import { deferred } from "../test/clock-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
@@ -12069,14 +12070,15 @@ describe("till-app", () => {
         const listZones = vi.fn().mockResolvedValue([floorZone]);
         const { el } = await mountApp({ getTablesState, listZones });
         const screen = await toTableOrder(el, openTable);
-        // One load on entering the floor before opening the tab.
-        expect(getTablesState).toHaveBeenCalledTimes(1);
+        const floorReads = getTablesState.mock.calls.length;
+        const zoneReads = listZones.mock.calls.length;
 
         emit(screen, "back-to-floor");
+        await waitForTableExit(el);
         await flush(el);
 
-        expect(getTablesState).toHaveBeenCalledTimes(2);
-        expect(listZones).toHaveBeenCalledTimes(1);
+        expect(getTablesState).toHaveBeenCalledTimes(floorReads + 1);
+        expect(listZones).toHaveBeenCalledTimes(zoneReads);
         expect(floor(el)).not.toBeNull();
         expect(tableOrder(el)).toBeNull();
       });
@@ -13876,6 +13878,7 @@ describe("till-app", () => {
       );
       await flush(el);
       first.dispatchEvent(new CustomEvent("find-bill-back", { bubbles: true, composed: true }));
+      await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
       await el.updateComplete;
       const reopened = await show();
       expect(reopened.busy).toBe(false);
@@ -15922,6 +15925,7 @@ describe("till-app", () => {
       emit(shell(el)!, "open-table", { tableId: freeTable.id, seated: false });
       await flush(el);
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await el.updateComplete;
       expect(drill(el)).toBeNull();
       expect(tableOrder(el)).toBeNull();
@@ -15965,6 +15969,7 @@ describe("till-app", () => {
       await flush(el);
       expect(tableOrder(el)).not.toBeNull();
       emit(tableOrder(el)!, "back-to-floor"); // pop the drill + tables-only refresh → afterRound
+      await waitForTableExit(el);
       await flush(el);
       const g = grid(el)!;
       const floorScreen = g.shadowRoot!.querySelector<TillFloorScreen>("till-floor-screen");
@@ -17651,11 +17656,13 @@ describe("persistent till destinations", () => {
     await toCounter(fresh);
     expect(fresh.shadowRoot!.querySelector(selector)).not.toBeNull();
     expect(location.pathname).toBe(destination);
+    const pushes = vi.spyOn(history, "pushState");
     emit(fresh.shadowRoot!.querySelector(selector)!, "back-to-counter");
     await flush(fresh);
     expect(location.pathname).toBe("/pos/tabs/counter");
-    await traverse("back", fresh);
-    expect(fresh.shadowRoot!.querySelector(selector)).not.toBeNull();
+    expect(fresh.shadowRoot!.querySelector(selector)).toBeNull();
+    expect(pushes).not.toHaveBeenCalled();
+    pushes.mockRestore();
   });
 
   it.each([true, false])(
@@ -26808,6 +26815,7 @@ describe("A737 Find a bill page", () => {
     expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
     expect(location.pathname).toContain("/view/find-bill");
     emit(view, "find-bill-back");
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
     await flush(el);
     expect(pageOf(el)).toBeNull();
     expect(counter.store.lines).toHaveLength(1);
@@ -27044,6 +27052,7 @@ describe("A737 Find a bill page", () => {
     emit(view, "find-transaction-open", { row: transactionRow() });
     await vi.waitFor(() => expect(getTransactionReceipt).toHaveBeenCalledTimes(1));
     emit(view, "find-bill-back");
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
     await flush(el);
     expect(getTransactionReceipt.mock.calls[0]![1].signal.aborted).toBe(true);
     emit(shell(el)!, "find-bill");

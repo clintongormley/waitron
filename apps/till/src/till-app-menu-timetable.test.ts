@@ -1,3 +1,4 @@
+import { waitForTableExit } from "../test/open-test-table.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -1459,6 +1460,7 @@ describe("an open table's order", () => {
     await flush(el);
     expect(tableScreen(el).selectedMenuId).toBe("almuerzo");
     emit(tableScreen(el), "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-floor-screen")!, "open-table", {
       tableId: "t2",

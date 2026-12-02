@@ -1,3 +1,4 @@
+import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { TillApp } from "./till-app.js";
@@ -388,6 +389,7 @@ describe("a table bill's way of selling (A1522)", () => {
     const { el, getPartyBills } = await tableApp({ switchDining: vi.fn(() => reply.promise) });
     emit(tableOrder(el), "dining-change", { dining: "takeaway" });
     emit(tableOrder(el), "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     const reads = getPartyBills.mock.calls.length;
 

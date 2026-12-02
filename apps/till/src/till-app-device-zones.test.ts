@@ -1,3 +1,4 @@
+import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
 import { applyTokens } from "@waitron/ui";
@@ -1892,6 +1893,7 @@ describe("a handheld's zones", () => {
     const order = el.shadowRoot!.querySelector("till-table-order-screen")!;
     await showView(order, "order", { ifShown: true });
     await userEvent.click(orderBackButton(order));
+    await waitForTableExit(el);
     await vi.waitFor(() => expect(floor(el)).not.toBeNull());
   }
   async function floorZoneIds(el: TillApp) {
@@ -3007,6 +3009,10 @@ describe("a handheld's zones", () => {
       const { el } = await mountTables(selection(all, "room"));
       await showZone(el, "room");
       await openFromBar(el, "table-garden");
+      expect(location.pathname).toMatch(/\/pane\/menu$/);
+      history.back();
+      await expect.poll(() => location.pathname).toContain("/table/table-garden/bill/");
+      await expect.poll(() => location.pathname).not.toContain("/pane/menu");
       const back = new Promise<void>((done) =>
         window.addEventListener("popstate", () => done(), { once: true }),
       );

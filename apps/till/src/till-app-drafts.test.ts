@@ -1,4 +1,4 @@
-import { openOrderAddress } from "../test/order-address.js";
+import { waitForTableExit } from "../test/open-test-table.js";
 import { balanceOf, invoiceOf, type as typePay } from "../test/bill-pay-app.js";
 import {
   current,
@@ -453,6 +453,7 @@ async function act(el: TillApp, kind: string): Promise<void> {
 
 async function back(el: TillApp): Promise<void> {
   orderBackButton(tableOrder(el)!).click();
+  await waitForTableExit(el);
   await flush(el);
 }
 
@@ -1451,6 +1452,7 @@ describe("till-app: a table's draft is kept on the server", () => {
     await flush(el);
     expect(warning.open).toBe(true);
     emit(warning, "wt-unsaved-choice", { decision: "discard" });
+    await waitForTableExit(el);
     await flush(el, 6);
     expect(bar.activeScreen).toBe(destination);
     expect(tableOrder(el)).toBeNull();
@@ -4483,10 +4485,9 @@ describe("till-app: a table open that another overtakes", () => {
     answerOffers();
     await flush(el);
     await signIn(el, "p2", "Sam");
-    openOrderAddress();
-    await flush(el);
 
-    expect(browser(el)?.store.lines ?? []).toEqual([]);
+    expect(tableOrder(el)).toBeNull();
+    expect(api.listDrafts).not.toHaveBeenCalled();
   });
 });
 
@@ -4597,10 +4598,8 @@ describe("till-app: a table open that the session outlives", () => {
     answerOffers();
     await flush(el);
     await signIn(el, "p2", "Sam");
-    openOrderAddress();
-    await flush(el);
 
-    expect(tableOrder(el)!.orderId).toBeUndefined();
+    expect(tableOrder(el)).toBeNull();
     expect(api.getTabLines).not.toHaveBeenCalledWith("wo-4");
   });
 });
@@ -4666,10 +4665,8 @@ describe("till-app: seating a free table while something else happens", () => {
     seat.answer();
     await flush(el, 6);
     await signIn(el, "p2", "Sam");
-    openOrderAddress();
-    await flush(el);
 
-    expect(tableOrder(el)!.orderId).toBeUndefined();
+    expect(tableOrder(el)).toBeNull();
     expect(api.getTabLines).not.toHaveBeenCalledWith("wo-new");
   });
 });
@@ -7273,6 +7270,7 @@ describe("line-edit unsaved station choice", () => {
     const oldConfirm = dialog.querySelector<HTMLElement>("[data-edit-dead-ends-retry]")!;
     el.remove();
     expect(unload()).toBe(false);
+    history.replaceState(null, "", "/pos/tabs/floor");
     host.append(el);
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-edit-dead-ends]")).toBeNull();

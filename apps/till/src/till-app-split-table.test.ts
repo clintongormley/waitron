@@ -1,4 +1,5 @@
-import { openOrderAddress } from "../test/order-address.js";
+import { discardUnsavedLeave } from "../test/bill-pay-app.js";
+import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { PartyBill } from "./api/floor-api.js";
@@ -858,6 +859,7 @@ describe("till-app: the read behind Split a table's panel", () => {
         describe("leaving the table during the reload", () => {
           const reopen = async (el: TillApp) => {
             emit(tableOrder(el)!, "back-to-floor");
+            await waitForTableExit(el);
             await flush(el);
             emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
             await flush(el, 6);
@@ -878,6 +880,7 @@ describe("till-app: the read behind Split a table's panel", () => {
             );
             await rereadBills(el, firstBill());
             emit(tableOrder(el)!, "back-to-floor");
+            await waitForTableExit(el);
             await flush(el);
             const bills = api.getPartyBills!.mock.calls.length;
 
@@ -2824,6 +2827,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
       it("drops a refusal that arrives after the waiter has opened another party's table", async () => {
         const { el, refuse } = await requestOut("b2");
         emit(tableOrder(el)!, "back-to-floor");
+        await waitForTableExit(el);
         await flush(el);
         emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
         await flush(el);
@@ -2845,6 +2849,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
       ])("%s arriving after the waiter left for the floor does nothing", async (code) => {
         const { el, refuse } = await requestOut("b2");
         emit(tableOrder(el)!, "back-to-floor");
+        await waitForTableExit(el);
         await flush(el);
 
         refuse({ code, billId: "b2", workingOrderId: "b2" });
@@ -2860,6 +2865,8 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
       it("does not hand a refused split to the next table opened", async () => {
         const el = await refusedOn("b2", inFlight("management.request_invalid"));
         emit(tableOrder(el)!, "back-to-floor");
+        await discardUnsavedLeave(el);
+        await waitForTableExit(el);
         await flush(el);
         emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
         await flush(el);
@@ -2882,7 +2889,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         emit(shell(el), "screen-select", { screen: "floor" });
         await flush(el);
         expect(tableOrder(el)).toBeNull();
-        openOrderAddress();
+        openTestTable(el);
         await flush(el);
 
         expect(tableOrder(el)).not.toBeNull();
@@ -3810,12 +3817,22 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         const el = await mounted(binding, { splitTable: vi.fn().mockRejectedValue(error) });
         await toPanel(el);
         await tick(el, "b2");
-        await hungThenOff(el, read, () => pressSplit(el));
+        await hungThenOff(
+          el,
+          read,
+          () => pressSplit(el),
+          binding === "desktop" ? "/pos/tabs/floor" : undefined,
+        );
         return el;
       }
 
       /** `act` with `read` never answering, then the till off the page and back, the read answering. */
-      async function hungThenOff(el: TillApp, read: Read, act: () => Promise<void>) {
+      async function hungThenOff(
+        el: TillApp,
+        read: Read,
+        act: () => Promise<void>,
+        address?: string,
+      ) {
         const answers = api[read]!.getMockImplementation()!;
         api[read]!.mockImplementation(() => new Promise(() => {}));
         await act();
@@ -3824,6 +3841,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         el.remove();
         await flush(el, 6);
         api[read]!.mockImplementation(answers as never);
+        if (address !== undefined) history.replaceState(null, "", address);
         parent.appendChild(el);
         await flush(el, 6);
       }
@@ -4181,7 +4199,7 @@ describe("till-app: Split a table's panel compares what the waiter saw", () => {
         await pressSplit(el);
         emit(shell(el), "screen-select", { screen: "floor" });
         await flush(el);
-        openOrderAddress();
+        openTestTable(el);
         await flush(el);
         expect(tableOrder(el)).not.toBeNull();
 

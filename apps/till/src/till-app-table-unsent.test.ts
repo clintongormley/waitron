@@ -1,3 +1,4 @@
+import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { formatMoney, type PendingDiscountView } from "@waitron/shared";
 import type { PartyBill } from "./api/floor-api.js";
@@ -437,6 +438,7 @@ it.each([1, 2])(
     );
     await closePartyMenu(order);
     emit(order, "back-to-floor");
+    await waitForTableExit(el);
     await vi.waitFor(() =>
       expect(floor(el)?.shadowRoot?.querySelector("wt-floor-map")).toBeTruthy(),
     );

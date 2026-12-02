@@ -8,6 +8,9 @@ export const tillPath: UrlPathConfig = {
       "till-zone": "zone",
       "till-view": "view",
       "till-station": "station",
+      "till-table": "table",
+      "till-bill": "bill",
+      "till-pane": "pane",
     },
   },
 };

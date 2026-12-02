@@ -142,8 +142,8 @@ import type { BillRow, TransactionRow } from "./api/find-bill-types.js";
 import type { OpenInvoiceCorrection } from "./api/invoice-correction-types.js";
 import "./screens/till-find-bill-screen.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
-import type { TillDestination } from "./navigation.js";
-import { TillNavigation } from "./till-navigation.js";
+import { isTillDestination, type TillDestination } from "./navigation.js";
+import { TillNavigation, type TableAddress, type TablePane } from "./till-navigation.js";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
@@ -3020,6 +3020,9 @@ export class TillApp extends LitElement {
       canOpenCounterZone: (zone) => this.#canOpenCounterZone(zone),
       restoreCounterZone: (zone) => void this.#selectCounterZone(zone, true, true),
       restoreTab: (tab, counterFloor) => this.#onTabSelect(tab, true, true, counterFloor),
+      restoreTable: (address) => void this.#restoreAddressedTable(address),
+      replaceInvalidTable: () => this.#replaceInvalidTable(),
+      tableOpening: () => this.tableOpening,
     },
     {
       isDirty: () =>
@@ -4841,6 +4844,9 @@ export class TillApp extends LitElement {
       if (code !== undefined) void this.#pickUpSticker(code);
     });
     const landsOnFloor = this.#homeScreen() === "floor";
+    const addressedTable = switched ? undefined : this.#navigation.tableAddress();
+    const invalidTable =
+      !switched && addressedTable === undefined && this.#navigation.hasTableAddress();
     const requestedTab = handheld
       ? startingCounter !== undefined &&
         !offerLoadFailed &&
@@ -4848,15 +4854,14 @@ export class TillApp extends LitElement {
         ? "counter"
         : "floor"
       : this.#navigation.requestedTab();
-    // Nothing in the address says which table was open (after a reload, say), so an order tab
-    // there would open empty.
-    this.#navigation.setActiveTab(
-      (!handheld && switched) || requestedTab === this.#tableOrderTabKey()
-        ? this.#homeScreen()
-        : requestedTab,
-      true,
-      true,
-    );
+    if (addressedTable !== undefined) this.activeTabKey = this.#navigation.requestedTab();
+    else if (invalidTable) this.#replaceInvalidTable();
+    else
+      this.#navigation.setActiveTab(
+        !handheld && switched ? this.#homeScreen() : requestedTab,
+        true,
+        !switched,
+      );
     this.showCounterFloor =
       this.activeTabKey === "counter" && !offerLoadFailed && this.#canOpenCounterFloor();
     const counterFloorReadsLists =
@@ -4867,14 +4872,17 @@ export class TillApp extends LitElement {
       !this.#counterOrderInFlight();
     this.#setScreen(landsOnFloor ? "floor" : "counter");
     void this.#refreshMakeNow();
-    if (switched) this.#navigation.writeUrl({ "till-view": null, "till-station": null }, true);
-    else this.#navigation.restoreDestination();
+    if (!switched && addressedTable === undefined) this.#navigation.restoreDestination();
     const initialTab = this.activeTabKey;
     const initialDrill = this.drill;
-    if (tableToResume === undefined && this.drill === undefined) this.#openStartingScreen();
+    if (tableToResume === undefined && addressedTable === undefined && this.drill === undefined)
+      this.#openStartingScreen();
     const needsFloor = landsOnFloor || (this.#inShell() && this.#activeTab() === "floor");
     const floorRead = needsFloor ? this.#loadFloorData(replaced) : undefined;
-    if (tableToResume !== undefined) {
+    if (addressedTable !== undefined) {
+      await this.#restoreAddressedTable(addressedTable);
+      if (replaced()) return;
+    } else if (tableToResume !== undefined) {
       const left = () =>
         replaced() ||
         this.#orderVisit !== landingVisit ||
@@ -4896,6 +4904,10 @@ export class TillApp extends LitElement {
           () => replaced() || this.#orderVisit !== visit,
           undefined,
           shownEarly,
+          false,
+          undefined,
+          undefined,
+          null,
         );
         if (replaced()) return;
       }
@@ -5168,8 +5180,7 @@ export class TillApp extends LitElement {
     return this.drill?.kind === "table-order" || this.#activeTab() === this.#tableOrderTabKey();
   }
 
-  /** The URL is written only once the open completes, so a failed open leaves no history entry.
-   * `openingTableId` is the table the bar marks while it loads; a resume after sign-in marks none. */
+  /** Write the address only once the open completes so failed opens leave no history entry. */
   #showOrderScreen(openingTableId?: string): void {
     if (
       this.activeTabKey === "floor" &&
@@ -5179,8 +5190,10 @@ export class TillApp extends LitElement {
       this.floorAllZones = false;
     this.#openedFrom = this.activeTabKey;
     const orderTabKey = this.#tableOrderTabKey();
-    if (orderTabKey !== undefined) this.activeTabKey = this.#resolveScreen(orderTabKey);
-    else this.#navigation.pushDrill({ kind: "table-order" });
+    if (orderTabKey !== undefined) {
+      this.activeTabKey = this.#resolveScreen(orderTabKey);
+      this.drill = undefined;
+    } else this.#navigation.pushDrill({ kind: "table-order" });
     this.tableOpening = true;
     this.openingTableId = openingTableId;
   }
@@ -5190,14 +5203,12 @@ export class TillApp extends LitElement {
     this.openingTableId = undefined;
   }
 
-  /** Both callers' `left()` reads `#orderVisit`, which every newer open moves, so it also stops an
-   * open a newer one has overtaken. */
   #leaveFailedOpen(shownEarly: boolean, left: () => boolean, session: number): void {
     if (!shownEarly || left() || session !== this.#operatorSession || !this.#orderScreenShown())
       return;
     this.#orderVisit++;
-    if (this.#tableOrderTabKey() !== undefined) this.activeTabKey = this.#openedFrom;
-    else this.#navigation.popDrill();
+    this.activeTabKey = this.#openedFrom;
+    this.#navigation.restoreDestination();
   }
 
   #selectTableMenu(id: string): void {
@@ -8225,7 +8236,7 @@ export class TillApp extends LitElement {
       .active=${this.drill?.kind === "find-bill"}
       .backKey=${this.#homeScreen() === "counter" ? "find_page.back" : "action.back"}
       @find-bill-open=${(event: CustomEvent<{ row: BillRow }>) => void this.#onFindBillOpen(event)}
-      @find-bill-back=${() => this.#requestLeave(() => this.#onBackToCounter())}
+      @find-bill-back=${() => this.#requestLeave(() => this.#onBackToCounter(true))}
       @find-transaction-open=${(event: CustomEvent<{ row: TransactionRow }>) => void this.#onFindTransactionOpen(event)}
       @find-correction-open=${(event: CustomEvent<{ correction: OpenInvoiceCorrection }>) => void this.#onFindCorrectionOpen(event)}
     ></till-find-bill-screen>`;
@@ -11987,10 +11998,12 @@ export class TillApp extends LitElement {
     this.#dismissStationChoices();
     const wasShowingOrder = this.#tableMenuActive();
     const wasLoadingOrder = this.tableOpening && this.#orderScreenShown();
-    this.#navigation.setActiveTab(key, replace, fromHistory);
+    if (fromHistory && !wasShowingOrder && this.#navigation.read("till-tab") === key)
+      this.activeTabKey = tab;
+    else this.#navigation.setActiveTab(key, replace, fromHistory);
     if (key === "counter") void this.#loadStations();
     if (fromHistory) this.#navigation.restoreDestination();
-    else if (this.drill !== undefined) this.#navigation.popDrill();
+    else if (this.drill !== undefined) this.#navigation.popDrill(true);
     const leftOrder = wasShowingOrder && !this.#tableMenuActive();
     if (leftOrder || (wasLoadingOrder && !this.#orderScreenShown())) this.#orderVisit++;
     if (!wasShowingOrder && this.#tableMenuActive()) this.#shownOnVisit = this.#orderVisit;
@@ -12000,7 +12013,8 @@ export class TillApp extends LitElement {
       void flushed.then(async () => {
         if (session !== this.#operatorSession) return;
         if (!this.#floorLoaded) return this.#loadFloorData();
-        await Promise.all([this.#refreshFloor(), this.#refreshFloorZones()]);
+        if (!leftOrder || this.#handheld()) void this.#refreshFloorZones();
+        await this.#refreshFloor();
       });
     }
   }
@@ -12144,8 +12158,6 @@ export class TillApp extends LitElement {
       };
   }
 
-  /** A free table seats a party with the guest count given; a seated one resumes its party on the
-   * bill the floor names, checked against the party's bills ({@link #followBillsRead}). */
   async #onOpenTable(event: Event): Promise<void> {
     const detail = (event as CustomEvent<OpenTableDetail>).detail;
     const seatingDraft =
@@ -12154,11 +12166,11 @@ export class TillApp extends LitElement {
       await this.leave.coordinator.request({
         scopes: [this.#partylessOwner],
         reason: "navigation",
-        proceed: () => this.#openTableFromEvent(event),
+        proceed: () => this.#openTableFromEvent(detail),
       });
       return;
     }
-    await this.#openTableFromEvent(event);
+    await this.#openTableFromEvent(detail);
   }
 
   /** Takes the draft off the screen and lets its save answer in the background. Its own `onRefused`
@@ -12226,7 +12238,56 @@ export class TillApp extends LitElement {
     );
   }
 
-  async #openTableFromEvent(event: Event): Promise<void> {
+  #replaceInvalidTable(): void {
+    const tab = this.#resolveScreen("floor");
+    this.#navigation.clearTable(tab);
+    if (tab !== undefined && this.#inShell()) this.#onTabSelect(tab, true);
+    else this.activeTabKey = tab;
+  }
+
+  async #restoreAddressedTable(address: TableAddress): Promise<void> {
+    const { tableId, billId, pane } = address;
+    if (this.deviceMode || this.formFactor === "kds") return this.#replaceInvalidTable();
+    if (
+      this.#orderScreenShown() &&
+      !this.tableOpening &&
+      this.activeTableId === tableId &&
+      this.activeTabId === billId
+    ) {
+      await this.#navigation.tableScreen()?.showHistoryPane(pane);
+      return;
+    }
+    const guard = navigationGuardFor(window);
+    const href = guard?.href;
+    const session = this.#operatorSession;
+    const current = () =>
+      session === this.#operatorSession && href === guard?.href && this.#inShell();
+    const loaded = await this.#loadFloorData(() => !current());
+    if (!current()) return;
+    const table = this.tables.find((candidate) => candidate.id === tableId);
+    if (!loaded || table?.party == null || !this.#deviceZoneAllows(table.zoneId ?? "")) {
+      this.#replaceInvalidTable();
+      return;
+    }
+    this.activeTabKey = this.#navigation.requestedTab();
+    await this.#openTableFromEvent({ tableId, seated: true, billId }, address);
+  }
+
+  async #writeTableAddress(address: TableAddress | null | undefined): Promise<void> {
+    const tableId = this.activeTableId;
+    const billId = this.activeTabId;
+    this.#endTableOpening();
+    if (tableId === undefined || billId === undefined) return;
+    const visit = this.#orderVisit;
+    await this.#navigation.showTable(
+      tableId,
+      billId,
+      address,
+      () => visit === this.#orderVisit && this.#orderScreenShown() && this.activeTabId === billId,
+    );
+  }
+
+  async #openTableFromEvent(detail: OpenTableDetail, address?: TableAddress): Promise<void> {
     if (!this.#inShell()) return;
     const {
       tableId,
@@ -12238,7 +12299,7 @@ export class TillApp extends LitElement {
       billId,
       draft,
       floorAction,
-    } = (event as CustomEvent<OpenTableDetail>).detail;
+    } = detail;
     const table = this.#openingFloor(fromBar).find((row) => row.id === tableId);
     if (
       floorAction !== undefined &&
@@ -12263,7 +12324,10 @@ export class TillApp extends LitElement {
       : undefined;
     const offerRequest = ++this.#tableOfferRequest;
     const visit = ++this.#orderVisit;
-    const abandoned = () => this.#orderVisit !== visit;
+    const href = navigationGuardFor(window)?.href;
+    const abandoned = () =>
+      this.#orderVisit !== visit ||
+      (address !== undefined && href !== navigationGuardFor(window)?.href);
     this.#moveStationOpening = null;
     this.#makeAtOpening = null;
     this.movingStation = null;
@@ -12294,6 +12358,7 @@ export class TillApp extends LitElement {
             ? this.#floorDraftBill(table.party)
             : billId,
         partyName,
+        address,
       );
       if (floorAction !== undefined) {
         const current = () =>
@@ -12357,8 +12422,6 @@ export class TillApp extends LitElement {
       order?.openPay();
   }
 
-  /** A bar button opens from the floor the bar is drawn from: a failed reload empties `tables` but
-   * not `barFloor`. */
   #openingFloor(fromBar: boolean): readonly TableState[] {
     return fromBar ? this.barFloor : this.tables;
   }
@@ -12375,6 +12438,7 @@ export class TillApp extends LitElement {
     fromBar = false,
     billId?: string,
     partyName?: string,
+    address?: TableAddress | null,
   ): Promise<void> {
     try {
       const session = this.#operatorSession;
@@ -12419,7 +12483,8 @@ export class TillApp extends LitElement {
             session !== this.#operatorSession
           )
             return;
-          this.#leaveFailedOpen(shownEarly, left, session);
+          if (address != null) this.#replaceInvalidTable();
+          else this.#leaveFailedOpen(shownEarly, left, session);
           this.#loadTableOffers(
             undefined,
             {
@@ -12472,12 +12537,35 @@ export class TillApp extends LitElement {
       this.splitRefusal = null;
       this.billGone = null;
       if (guestCount === undefined) {
-        this.orderParty = newestOpeningParty(table, this.#openingFloor(fromBar));
-        this.activeTabId = billId ?? this.orderParty?.openingBillId ?? undefined;
+        const party = newestOpeningParty(table, this.#openingFloor(fromBar));
+        if (
+          address == null ||
+          party?.id !== this.orderParty?.id ||
+          (party?.revision ?? 0) >= (this.orderParty?.revision ?? 0)
+        )
+          this.orderParty = party;
+        this.activeTabId =
+          address != null ? undefined : (billId ?? this.orderParty?.openingBillId ?? undefined);
         await this.#savesOutFor(this.orderParty?.id);
         if (left() || session !== this.#operatorSession || this.#openClaimed > offerRequest) return;
+        const addressedBills =
+          address == null ? undefined : await this.#loadPartyBills(undefined, false);
+        if (address != null) {
+          if (left() || session !== this.#operatorSession) return;
+          if (
+            !addressedBills?.bills?.some(
+              (bill) => bill.workingOrderId === address.billId && owing(bill),
+            )
+          ) {
+            this.#replaceInvalidTable();
+            return;
+          }
+          this.activeTabId = address.billId;
+        }
         const [[, bills], opened] = await Promise.all([
-          this.#loadLinesAndBills(undefined, false),
+          addressedBills === undefined
+            ? this.#loadLinesAndBills(undefined, false)
+            : Promise.all([this.#loadTabLines(), addressedBills, this.#loadBillBalance()]),
           this.#openDraft(session),
         ]);
         if (left() || session !== this.#operatorSession) return;
@@ -12564,20 +12652,10 @@ export class TillApp extends LitElement {
       }
       if (left()) return;
       if (this.#inShell()) {
-        const orderTabKey = this.#tableOrderTabKey();
-        if (!shownEarly) {
-          if (orderTabKey !== undefined) this.#navigation.setActiveTab(orderTabKey);
-          else this.#navigation.pushDrill({ kind: "table-order" });
+        if (!shownEarly) this.#showOrderScreen();
+        if (this.#orderScreenShown()) {
           this.#shownOnVisit = this.#orderVisit;
-        } else if (this.#orderScreenShown()) {
-          // A destination drill pushed meanwhile may have replaced the loading screen.
-          this.#shownOnVisit = this.#orderVisit;
-          if (orderTabKey !== undefined)
-            this.#navigation.writeUrl({
-              "till-tab": "order",
-              "till-view": null,
-              "till-station": null,
-            });
+          await this.#writeTableAddress(address);
         }
       }
       void this.#loadStations();
@@ -12922,14 +13000,14 @@ export class TillApp extends LitElement {
     );
   };
 
-  /** D9: the held bill's button shows its order screen; any other opens its table. Both close an
-   * open overlay first. Slice 11, D6–D7: either shows the bill {@link barBillToOpen} names, if any. */
   #onOpenBarTable({ tableId, held }: { tableId: string; held: boolean }): void {
     if (held) {
       if (this.#activeTab() === this.#tableOrderTabKey() && this.drill === undefined) return;
-      this.#requestLeave(() => {
-        this.#onTabSelect("order");
-        return this.#showHeldBarBill(tableId);
+      this.#requestLeave(async () => {
+        this.#showOrderScreen();
+        await this.#showHeldBarBill(tableId);
+        this.#shownOnVisit = this.#orderVisit;
+        await this.#writeTableAddress(undefined);
       });
       return;
     }
@@ -12942,18 +13020,15 @@ export class TillApp extends LitElement {
             this.#sessionPersonId,
             this.#released.map((each) => each.bill),
           );
-    this.#requestLeave(() => {
-      if (this.drill !== undefined) this.#navigation.popDrill();
-      return this.#onOpenTable(
+    this.#requestLeave(() =>
+      this.#onOpenTable(
         new CustomEvent("open-table", {
           detail: { tableId, seated: true, fromBar: true, billId },
         }),
-      );
-    });
+      ),
+    );
   }
 
-  /** Slice 11, D7: back at the held table, the held bill counts as this person's newest record, so
-   * another bill is shown only when the held one holds nothing of theirs unsent. */
   async #showHeldBarBill(tableId: string): Promise<void> {
     const party = this.barFloor.find((table) => table.id === tableId)?.party;
     const held = this.#heldBill();
@@ -13685,6 +13760,7 @@ export class TillApp extends LitElement {
         this.#closeBillPaying();
     }
     this.activeTabId = next;
+    if (!this.tableOpening && this.#navigation.tableAddress()) void this.#writeTableAddress(null);
     this.#billAfterSplit = undefined;
     if (gone !== undefined) {
       // A bill merged away is still listed, without its number; the earlier read holds the number.
@@ -20363,7 +20439,15 @@ export class TillApp extends LitElement {
     this.partyBills = [];
   }
 
-  #returnToFloor(): void {
+  #returnToFloor(fromButton = false): void {
+    const addressed = this.#navigation.hasTableAddress();
+    if (fromButton && addressed && this.#navigation.back(true)) return;
+    if (addressed) {
+      const tab = this.#resolveScreen(fromButton ? this.#navigation.read("till-tab") : "floor");
+      this.#navigation.clearTable(tab);
+      if (tab !== undefined) this.#onTabSelect(tab, true);
+      return;
+    }
     const floorTab =
       this.formFactor !== undefined && builtInScreensFor(this.formFactor).includes("floor")
         ? "floor"
@@ -20426,6 +20510,7 @@ export class TillApp extends LitElement {
     this.finishRefused = false;
     this.billGone = null;
     this.#chooseBill(workingOrderId);
+    if (this.#navigation.tableAddress() !== undefined) void this.#writeTableAddress(null);
     if (reread) void this.#rereadBillsOnTimer();
     void this.#refreshFloor();
   }
@@ -23171,21 +23256,23 @@ export class TillApp extends LitElement {
     if (moved) this.#showCredited(next);
   }
 
-  #onBackToCounter(): void {
+  #onBackToCounter(fromButton = false): void {
     if (!this.#inShell()) return;
     const fromFindBill = this.drill?.kind === "find-bill";
     this.errorKey = undefined;
-    if (this.drill?.fromFloorChooser) {
+    const fromFloor = this.drill?.fromFloorChooser;
+    if (fromButton && isTillDestination(this.drill?.kind)) this.#navigation.closeDrill();
+    else if (fromFloor) this.#navigation.popDrill(true);
+    else {
+      this.#navigation.setActiveTab(this.#homeScreen());
+      void this.#loadStations();
       this.#navigation.popDrill();
+    }
+    if (fromFloor)
       void this.updateComplete.then(() =>
         restoreFloorZoneFocus(this.shadowRoot!.querySelector("till-shell")),
       );
-      return;
-    }
-    this.#navigation.setActiveTab(this.#homeScreen());
-    void this.#loadStations();
-    this.#navigation.popDrill();
-    if (fromFindBill)
+    else if (fromFindBill)
       void this.updateComplete.then(() => {
         this.shadowRoot
           ?.querySelector("till-shell")
@@ -23980,7 +24067,7 @@ export class TillApp extends LitElement {
           }}
           @back=${(event: Event) => {
             event.stopPropagation();
-            this.#requestLeave(() => this.#navigation.popDrill());
+            this.#requestLeave(() => this.#navigation.closeDrill());
           }}
         ></till-hours-screen>`;
       case "schedule":
@@ -24036,7 +24123,7 @@ export class TillApp extends LitElement {
         @hours-approval-count=${(event: CustomEvent<number>) => {
           this.hoursApprovalCount = { session, api, count: event.detail };
         }}
-        @hours-approval-close=${() => this.#requestLeave(() => this.#navigation.popDrill())}
+        @hours-approval-close=${() => this.#requestLeave(() => this.#navigation.closeDrill())}
         @hours-approval-session-ended=${() => void this.#onLogout()}
       ></till-hours-approval-screen>`,
     );
@@ -24340,6 +24427,7 @@ export class TillApp extends LitElement {
           this.#onFloorRefresh(event.detail ?? {})}
         @open-table=${(event: Event) => void this.#onOpenTable(event)}
         @submit-draft=${(event: Event) => void this.#onSubmitDraft(event)}
+        @table-pane=${(event: CustomEvent<{ pane: TablePane; push: boolean }>) => this.#navigation.changePane(event)}
         @order-pane-resized=${() => {
           if (
             this.finishingTable ||
@@ -24451,8 +24539,8 @@ export class TillApp extends LitElement {
           )}
         @counter-keep-as-tip=${(event: CustomEvent<{ overpaid: string }>) =>
           void this.#onCounterKeepAsTip(event.detail.overpaid)}
-        @back-to-floor=${() => this.#requestLeave(() => this.#returnToFloor())}
-        @back-to-counter=${() => this.#requestLeave(() => this.#onBackToCounter())}
+        @back-to-floor=${() => this.#requestLeave(() => this.#returnToFloor(true))}
+        @back-to-counter=${() => this.#requestLeave(() => this.#onBackToCounter(true))}
         @open-equipment=${() => void this.#onOpenEquipment()}
         @open-drawer-close=${(event: CustomEvent<{ opener: HTMLElement | null }>) =>
           this.#showDrawerDialog("close", event.detail.opener)}

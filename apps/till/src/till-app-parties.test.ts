@@ -1,7 +1,8 @@
+import { discardUnsavedLeave } from "../test/bill-pay-app.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import type { TillNoticeStrip } from "./widgets/notice-strip.js";
 import { liveReadFixture } from "../test/live-connection.js";
-import { openOrderAddress } from "../test/order-address.js";
+import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
 import type { TillSentOrders } from "./widgets/sent-orders.js";
 import type { WtToast } from "@waitron/ui/src/components/wt-toast.js";
 import {
@@ -946,6 +947,7 @@ describe("till-app: the party's bills and Finish table", () => {
     emit(order, "change-line", cheese);
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     const other = [
       { ...tabBill, workingOrderId: "wo-7", partyId: "v7", total: "70.00", outstanding: "70.00" },
@@ -1010,6 +1012,7 @@ describe("till-app: the party's bills and Finish table", () => {
     emit(order, "change-line", cheese);
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -1038,6 +1041,7 @@ describe("till-app: the party's bills and Finish table", () => {
     emit(order, "change-line", cheese);
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     expect(floor(el)).not.toBeNull();
 
@@ -1194,6 +1198,7 @@ describe("till-app: the party's bills and Finish table", () => {
     const order = await openPartyTable(el);
     await cancelLine(el, order);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     expect(floor(el)).not.toBeNull();
     vi.mocked(api.getTablesState).mockRejectedValue(new TypeError("Failed to fetch"));
@@ -1396,7 +1401,7 @@ describe("till-app: the party on a handheld", () => {
       reads.other.acted = true;
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
-      openOrderAddress();
+      emit(shell(el), "open-bar-table", { tableId: "t4", held: true });
       await flush(el);
       expect(api.getTabLines).toHaveBeenCalledTimes(lineReads);
       emit(orderCard(el)!, type, detail);
@@ -1427,8 +1432,8 @@ describe("till-app: the party on a handheld", () => {
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
     }
-    async function backToOrder(el: TillApp): Promise<void> {
-      openOrderAddress();
+    async function backToOrder(el: TillApp, tableId = "t4"): Promise<void> {
+      emit(shell(el), "open-bar-table", { tableId, held: true });
       await flush(el);
     }
     async function openOnPhone(el: TillApp, tableId = "t4"): Promise<TillTableOrderScreen> {
@@ -1541,7 +1546,7 @@ describe("till-app: the party on a handheld", () => {
       answer.settle({ partyId: "v9", billIds: ["wo-9", "wo-4", "wo-check"] });
       await flush(el);
       expect(banner(el)).toBeNull();
-      await backToOrder(el);
+      await backToOrder(el, "t9");
 
       expect(call).toHaveBeenCalledOnce();
       expect(orderCard(el)!.party?.id).toBe("v9");
@@ -1702,7 +1707,7 @@ describe("till-app: the party on a handheld", () => {
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
       expect(card()).toBeNull();
-      openOrderAddress();
+      openTestTable(el);
       await flush(el);
 
       expect(card()).not.toBeNull();
@@ -1754,6 +1759,7 @@ describe("till-app: reads and refusals around the party", () => {
       await flush(el);
       expect(v1Reads).toBe(2);
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
       await flush(el);
@@ -2228,6 +2234,7 @@ describe("till-app: table actions on the party", () => {
     expect(tableOrder(el)!.party).toEqual(named.party);
 
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     const card = floor(el)!.shadowRoot!.querySelector('[data-table="t4"] [data-party-name]');
     expect(card!.textContent!.trim()).toBe("Ana");
@@ -2272,6 +2279,8 @@ describe("till-app: table actions on the party", () => {
     await flush(el);
 
     emit(tableOrder(el)!, "back-to-floor");
+    await discardUnsavedLeave(el);
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -2293,6 +2302,7 @@ describe("till-app: table actions on the party", () => {
     emit(order, "name-party", { name: "Ana" });
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -2451,6 +2461,7 @@ describe("A803 name bill", () => {
     emit(order, "name-bill", { billId: "wo-4", name: "Clint" });
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -2663,6 +2674,7 @@ describe("A803 name bill", () => {
       emit(order, "name-bill", { billId: "wo-4", name: "Clint" });
       await flush(el, 8);
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
       await flush(el, 6);
@@ -2689,6 +2701,7 @@ describe("A803 name bill", () => {
       emit(order, "name-bill", { billId: "wo-4", name: "Clint" });
       await flush(el);
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
       await flush(el);
@@ -2778,6 +2791,8 @@ describe("A803 name bill", () => {
     expect(tableOrder(el)!.billNameRefusal).not.toBeNull();
 
     emit(tableOrder(el)!, "back-to-floor");
+    await discardUnsavedLeave(el);
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -2822,6 +2837,7 @@ describe("till-app: the party's guest count", () => {
     expect(tableOrder(el)!.party).toEqual(counted.party);
 
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     expect(guestsShown(el)).toContain(`${t("floor.guests")}: 5`);
   });
@@ -2892,6 +2908,8 @@ describe("till-app: the party's guest count", () => {
     await flush(el);
 
     emit(tableOrder(el)!, "back-to-floor");
+    await discardUnsavedLeave(el);
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -2913,6 +2931,7 @@ describe("till-app: the party's guest count", () => {
     emit(order, "guests-party", { guestCount: 4 });
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -3002,6 +3021,7 @@ describe("till-app: a table action's answer once the waiter has opened another p
     emit(order, c.event, c.detail);
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -3024,6 +3044,7 @@ describe("till-app: a table action's answer once the waiter has opened another p
     emit(order, "finish-table", {});
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -3044,6 +3065,7 @@ describe("till-app: a table action's answer once the waiter has opened another p
     emit(order, "finish-table", {});
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -3107,6 +3129,7 @@ describe("till-app: a table action's answer once the waiter has opened another p
       emit(order, "move-guests", { toTableId: "t9" });
       await flush(el);
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
       await flush(el);
@@ -3134,6 +3157,7 @@ describe("till-app: a table action's answer once the waiter has opened another p
     emit(order, "move-guests", { toTableId: "t9" });
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
     await flush(el);
@@ -3165,6 +3189,7 @@ describe("till-app: a table action's answer once the waiter has opened another p
     emit(order, "join-tables", { tableId: "t9" });
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t9", seated: true });
     await flush(el);
@@ -3279,6 +3304,7 @@ describe("till-app: a table action's answer once the waiter has opened another p
     emit(order, "move-guests", { toTableId: "t7" });
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t9", seated: false, guestCount: 2 });
     await flush(el);
@@ -3308,6 +3334,7 @@ describe("till-app: a table action's answer once the waiter has opened another p
     emit(order, "finish-table", {});
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t9", seated: false, guestCount: 2 });
     await flush(el);
@@ -3357,6 +3384,7 @@ describe("till-app: a table action's answer once the waiter has opened another p
     emit(order, "finish-table", {});
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
 
     finished = true;
@@ -3404,6 +3432,7 @@ describe("till-app: a table action's answer once the waiter has opened another p
     await flush(el);
     expect(heldRead).toBe(true);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -3810,6 +3839,7 @@ describe("till-app: moving a bill", () => {
     emit(tableOrder(el)!, "move-bill", { to: { counter: true } });
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -3986,11 +4016,13 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
   it("another till merged the bill on screen away: the screen shows Bill 1, says so, and the next draft names Bill 1", async () => {
     const bills = vi.fn().mockResolvedValue([tabBill, checkBill]);
     const el = await onBillTwo(bills);
+    expect(location.pathname).toContain("/bill/wo-check");
     bills.mockResolvedValue([tabBill, { ...checkBill, status: "abandoned", outstanding: "0.00" }]);
 
     await rereadAfterAnotherTill(el);
 
     expect(tableOrder(el)!.orderId).toBe("wo-4");
+    expect(location.pathname).toContain("/bill/wo-4");
     expect(api.getTabLines).toHaveBeenLastCalledWith("wo-4");
     expect(gone(el)!.getAttribute("role")).toBe("status");
     expect(gone(el)!.textContent!.trim()).toBe(
@@ -3999,6 +4031,28 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
     const before = vi.mocked(drafts.saveDraft).mock.calls.length;
     await ringAndWait(el);
     expect(savesSince(before).at(-1)).toEqual(["wo-4", ["flan"]]);
+  });
+
+  it("follows a merge while keeping a refused party name on the same table", async () => {
+    const bills = vi.fn().mockResolvedValue([tabBill, checkBill]);
+    const el = await onBillTwo(bills, {
+      setPartyName: vi
+        .fn()
+        .mockRejectedValue({ code: "management.request_invalid", field: "name" }),
+      setPartyGuestCount: vi.fn().mockRejectedValue({ code: "party.out_of_date", partyId: "v1" }),
+    });
+    const order = tableOrder(el)!;
+    emit(order, "name-party", { name: "Ana" });
+    await expect.poll(() => order.nameRefusal?.name).toBe("Ana");
+    expect(location.pathname).toContain("/bill/wo-check");
+    bills.mockResolvedValue([tabBill, { ...checkBill, status: "abandoned", outstanding: "0.00" }]);
+
+    emit(order, "guests-party", { guestCount: 4 });
+
+    await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-4");
+    await expect.poll(() => location.pathname).toContain("/bill/wo-4");
+    expect(tableOrder(el)?.nameRefusal?.name).toBe("Ana");
+    expect(el.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   });
 
   it("another till moved the bill on screen to another table: the screen shows the paid Bill 1, and New order refuses it as paid", async () => {
@@ -4108,6 +4162,7 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
     ]);
 
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t4", seated: true, billId: "wo-check" });
     await flush(el, 6);
@@ -4176,6 +4231,7 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
       ["Tea", "3"],
     ]);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el, 6);
     expect(
       drafts.drafts.map((draft) => [
@@ -5036,6 +5092,7 @@ describe("A803 bill gone: a bills read no longer holds the bill on screen", () =
     await rereadAfterAnotherTill(el);
     expect(gone(el)).not.toBeNull();
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -5814,6 +5871,7 @@ describe("till-app: every table move sends the party revision it last read", () 
     expect(tableOrder(el)!.orderId).toBe("wo-check");
 
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
     await flush(el);
@@ -6146,6 +6204,7 @@ describe("till-app: the bill request", () => {
         emit(order, "request-bill", { requested: true });
         await flush(el);
         emit(tableOrder(el)!, "back-to-floor");
+        await waitForTableExit(el);
         await flush(el);
         emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
         await flush(el);
@@ -6214,6 +6273,7 @@ describe("till-app: the bill request", () => {
       await flush(el);
       expect(requestBill).toHaveBeenCalledTimes(3);
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
       await flush(el);
@@ -6407,7 +6467,8 @@ describe("till-app: leaving a finished party", () => {
     answerBills([tabBill, checkBill]);
     await flush(el);
 
-    openOrderAddress();
+    vi.mocked(api.getTablesState).mockResolvedValue([{ ...table4, party: null }]);
+    openTestTable(el, "t-free");
     await flush(el);
     expect(api.finishTable).toHaveBeenCalledOnce();
     expect(embeddedOrderCard(el)!.lines).toEqual([]);
@@ -6808,6 +6869,7 @@ describe("till-app: the order's groups", () => {
     emit(order, "submit-draft", roundDetail(order, [{ release: "fire", lineIndexes: [0, 1] }]));
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el);
@@ -8790,6 +8852,7 @@ describe("till-app: a party's kitchen tickets that have not printed", () => {
     await showView(order, "menu", { ifShown: true });
     expect(visible()).toEqual([notices[1]]);
     emit(order, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     expect(visible()).toEqual(notices);
   });
@@ -8896,6 +8959,7 @@ describe("till-app: a party's kitchen tickets that have not printed", () => {
     expect(order.printProblems).toEqual(resent);
     expect(reprintButton(order)).toBeNull();
     emit(order, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
     await flush(el);
@@ -10295,6 +10359,7 @@ describe("till-app: Current orders", () => {
       );
       expect(panel.shadowRoot!.querySelector('[aria-expanded="true"], [data-open]')).toBeNull();
       emit(first, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
       await flush(el);
@@ -10455,8 +10520,10 @@ describe("till-app: Current orders", () => {
         const { el, order } = await served();
         const button = undo(el);
         const original = api;
-        if (where === "floor") emit(order, "back-to-floor");
-        else if (where === "bill") emit(order, "take-payment", { workingOrderId: "wo-check" });
+        if (where === "floor") {
+          emit(order, "back-to-floor");
+          await waitForTableExit(el);
+        } else if (where === "bill") emit(order, "take-payment", { workingOrderId: "wo-check" });
         else if (where === "api") el.api = stubApi();
         else el.remove();
         await flush(el);
@@ -10485,8 +10552,10 @@ describe("till-app: Current orders", () => {
         emit(order, "serve-lines", { items });
         await flush(el);
         expect(markServed).toHaveBeenCalledOnce();
-        if (where === "floor") emit(order, "back-to-floor");
-        else if (where === "bill") emit(order, "take-payment", { workingOrderId: "wo-check" });
+        if (where === "floor") {
+          emit(order, "back-to-floor");
+          await waitForTableExit(el);
+        } else if (where === "bill") emit(order, "take-payment", { workingOrderId: "wo-check" });
         else if (where === "api") el.api = stubApi();
         else if (where === "logout") emit(order, "logout");
         else el.remove();
@@ -11800,6 +11869,7 @@ describe("till-app: split-table editing observations", () => {
           emit(tableOrder(el)!, "take-payment", { workingOrderId: "wo-check" });
         } else {
           emit(tableOrder(el)!, "back-to-floor");
+          await waitForTableExit(el);
           await flush(el);
           emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
         }
