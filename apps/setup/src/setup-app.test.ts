@@ -6378,6 +6378,7 @@ describe("the wizard's language", () => {
     provisionRequest(el);
     await flush(el);
     expect(provision).toHaveBeenCalledOnce();
+    expect(provision.mock.calls[0]).toHaveLength(3);
     expect(provision.mock.calls[0]![1]).toBeUndefined();
     expect(provision.mock.calls[0]![2]).toBe("es-ES");
   });

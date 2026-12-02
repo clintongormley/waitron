@@ -53,6 +53,7 @@ const shippedPackWords: Record<PackLocale, Words> = {
   },
 };
 
+// The server draws only the cover in these languages, so part pages use English wording.
 const packCa: Words = {
   ...shippedPackWords.en,
   title: "Paquet de recuperació de Waitron",

@@ -18,6 +18,7 @@ import {
   type Database,
 } from "@waitron/db";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
+import * as recoveryPack from "@waitron/recovery-pack";
 import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { PDFDocument } from "pdf-lib";
 import * as invoiceFont from "./invoice-font.js";
@@ -905,13 +906,19 @@ describe("POST /setup-api/provision with the real provisionVenue", () => {
   });
 
   it.each(["ca-ES", "ca-ES-valencia"])("draws the completion pack in %s", async (locale) => {
-    const response = await realApp(PREPRODUCTION_BOX)(body("prepare"), {
-      headers: { "accept-language": "es-ES", "x-waitron-recovery-pack-locale": locale },
-    });
-    expect(response.status).toBe(200);
-    const { recoveryPackPdf } = await response.json();
-    const pack = await PDFDocument.load(Buffer.from(recoveryPackPdf, "base64"));
-    expect(pack.getTitle()).toBe("Paquet de recuperació de Waitron");
+    const render = vi.spyOn(recoveryPack, "renderRecoveryPack");
+    try {
+      const response = await realApp(PREPRODUCTION_BOX)(body("prepare"), {
+        headers: { "accept-language": "es-ES", "x-waitron-recovery-pack-locale": locale },
+      });
+      expect(response.status).toBe(200);
+      const { recoveryPackPdf } = await response.json();
+      const pack = await PDFDocument.load(Buffer.from(recoveryPackPdf, "base64"));
+      expect(pack.getTitle()).toBe("Paquet de recuperació de Waitron");
+      expect(render).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ locale }));
+    } finally {
+      render.mockRestore();
+    }
   });
 
   it("delivers the text key without a pack record when PDF drawing fails", async () => {
