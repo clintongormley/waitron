@@ -1,5 +1,5 @@
 import { css, html, nothing } from "lit";
-import { formatDecimalInput } from "@waitron/ui";
+import { quantityText } from "./dish-format.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { nutritionDietLabels } from "../diet-labels.js";
@@ -90,7 +90,7 @@ export function renderRecordedGroups(
   selection: LineSelection | undefined,
 ) {
   const amount = soldByTheUnit(product)
-    ? formatDecimalInput(quantity, currentLocale())
+    ? quantityText(quantity)
     : quantityLabel({ product, quantity });
   const snapshots = selection?.optionSnapshots;
   const answers = selection?.options ?? [];

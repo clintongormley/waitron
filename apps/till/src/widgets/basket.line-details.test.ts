@@ -452,7 +452,7 @@ it.each([
       [
         {
           product: dish,
-          quantity: "2",
+          quantity: "2.000",
           workingOrderLineId: "l-1",
           extras: [
             { listId: "sides", productId: "side", name: "Side", quantity: 1, price: "1.00" },
@@ -492,6 +492,7 @@ it.each([
         ],
       },
     });
+    expect(el.shadowRoot!.querySelector(".option .qty")?.textContent?.trim()).toBe("2");
     store.refreshDeclarations([
       { ...dish, allergens: { sesame: {} }, dietaryDeclarations: ["halal"] },
     ]);

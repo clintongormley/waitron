@@ -5,7 +5,6 @@ import {
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
-  formatDecimalInput,
   saveActionState,
   submitOnEnter,
 } from "@waitron/ui";
@@ -31,6 +30,7 @@ import { allergenLabel, allergenName } from "../i18n/allergen-names.js";
 import { clockTime, currentLocale, t } from "../i18n/t.js";
 import { allergyClashes, allergensWithExtras } from "../state/party-allergy.js";
 import { nutritionIcons, nutritionIconStyles } from "./nutrition-icons.js";
+import { quantityText } from "./dish-format.js";
 import { trackDialog } from "./track-dialog.js";
 
 export interface AllergyConfirmDetail {
@@ -720,11 +720,11 @@ export class TillPartyAllergyDialog extends LitElement {
     const codes = guest ? allergyClashes(served, guest.allergens) : [];
     return html`<section data-dish=${index} class=${codes.length ? "dish clash" : "dish"}>
       <p>
-        <strong>${formatDecimalInput(dish.quantity, currentLocale())} × ${dish.name}</strong>
+        <strong>${quantityText(dish.quantity)} × ${dish.name}</strong>
         ${nutritionIcons(dish.allergens, [])}${dish.allergens === null ? html`<span class="muted">${t("allergy.unknown")}</span>` : nothing}
       </p>
       ${dish.sentAt ? html`<p class="muted" data-sent>${t("allergy.sent").replace("{time}", () => clockTime(Date.parse(dish.sentAt!)))}</p>` : nothing}
-      ${dish.extras.map((extra, i) => html`<p data-extra=${`${index}:${i}`}>+ ${formatDecimalInput(extra.quantity, currentLocale())} × ${extra.name} ${nutritionIcons(extra.allergens, [])}${extra.allergens === null ? html`<span class="muted">${t("allergy.unknown")}</span>` : nothing}</p>`)}
+      ${dish.extras.map((extra, i) => html`<p data-extra=${`${index}:${i}`}>+ ${quantityText(extra.quantity)} × ${extra.name} ${nutritionIcons(extra.allergens, [])}${extra.allergens === null ? html`<span class="muted">${t("allergy.unknown")}</span>` : nothing}</p>`)}
       ${this.draft.guests.map(
         (g, i) =>
           html`<label

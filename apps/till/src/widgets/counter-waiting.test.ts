@@ -366,6 +366,46 @@ describe("A738 order item previews", () => {
     { lineId: "dish-2", name: "Staff water", quantity: "2", note: null, extras: [] },
   ];
 
+  it.each([
+    ["en-GB", "0.375"],
+    ["es-ES", "0,375"],
+  ])("trims stored quantities in the paid order preview (%s)", async (locale, fraction) => {
+    const previousLocale = currentLocale();
+    setLocale(locale);
+    try {
+      const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
+        floor: true,
+        ready: true,
+        now: Date.parse("2026-10-01T10:03:00Z"),
+        orders: [
+          {
+            ...paid,
+            readyAt: "2026-10-01T10:01:00Z",
+            items: [
+              {
+                ...items[0]!,
+                quantity: "1.000",
+                extras: [{ ...items[0]!.extras[0]!, quantity: "0.375" }],
+              },
+              { ...items[1]!, quantity: "2.000" },
+            ],
+          },
+        ],
+      });
+      const row = rowOf(el, paid.id);
+      await userEvent.click(row.querySelector<HTMLButtonElement>("button.summary")!);
+      await el.updateComplete;
+      expect(
+        [...row.querySelectorAll(".preview-quantity")].map((cell) => cell.textContent!.trim()),
+      ).toEqual(["1 ×", `${fraction} ×`, "2 ×"]);
+      expect(row.querySelector(".summary .state")?.textContent?.trim()).toBe(
+        "1 Staff soup (Large) · 2 Staff water",
+      );
+    } finally {
+      setLocale(previousLocale);
+    }
+  });
+
   it("shows the ready time beside the order and names the dishes before handover", async () => {
     const { el } = await mountWidget<TillCounterWaiting>("till-counter-waiting", {
       floor: true,

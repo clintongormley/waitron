@@ -7714,6 +7714,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     row: BillRow,
     device: Record<string, unknown>,
     overrides: Record<string, unknown> = {},
+    fromCounter = false,
   ) {
     const { el } = await mountApp({
       ...device,
@@ -7735,6 +7736,12 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     emit(lock(el), "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
     await flush(el);
     expect(stage(el)).toBe("order");
+    if (fromCounter) {
+      expect(floor(el).checkVisibility()).toBe(true);
+      emit(shell(el), "counter-zone-selected", { zoneId: "z1", counterFloor: true });
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("till-counter-screen")?.checkVisibility()).toBe(true);
+    }
     emit(shell(el), "find-bill");
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", { row });
@@ -7747,10 +7754,13 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     ["a till with no counter zones", noCounterTill],
   ] as const;
 
-  it.each(devices)(
+  it.each([
+    ...devices.map(([label, device]) => [label, device, false] as const),
+    ["a handheld opening Find a bill from Counter with Floor home", onFloorWithCounter(), true],
+  ] as const)(
     "on %s, it opens Find a bill's collecting dialog on what it owes, reads no order into the basket, and cash collects it once",
-    async (_, device) => {
-      const el = await openRow(presentedCounter, device);
+    async (_, device, fromCounter) => {
+      const el = await openRow(presentedCounter, device, {}, fromCounter);
       await vi.waitFor(() => expect(inFind(el, "[data-collect]")).not.toBeNull());
       expect(text(findDialog(el)!.shadowRoot!.querySelector("strong"))).toContain(money("9.90"));
       expect(el.shadowRoot!.querySelector("till-find-bill-screen")!.checkVisibility()).toBe(true);
@@ -7770,6 +7780,9 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
       expect(api.retrievePlacedOrder).not.toHaveBeenCalled();
       expect(api.getTabLines).not.toHaveBeenCalled();
       expect(stage(el)).toBe("order");
+      await closeDocuments(el);
+      await expect.poll(() => documentChoice(el)).toBeNull();
+      expect(floor(el).checkVisibility()).toBe(true);
     },
   );
 

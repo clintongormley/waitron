@@ -774,8 +774,8 @@ describe("A931 a clash carried by an extra", () => {
 });
 
 it.each([
-  ["en-GB", "0.350", "0.165"],
-  ["es-ES", "0,350", "0,165"],
+  ["en-GB", "0.35", "0.165"],
+  ["es-ES", "0,35", "0,165"],
 ])(
   "writes a weighed dish's and a measured extra's quantity with the %s till's decimal mark",
   async (locale, dish, extra) => {
@@ -796,6 +796,7 @@ it.each([
     expect(el.shadowRoot!.querySelector('[data-dish="0"] strong')!.textContent).toBe(
       `${dish} × Octopus`,
     );
+    expect(el.shadowRoot!.querySelector('[data-dish="1"] strong')!.textContent).toBe("1 × Toast");
     expect(el.shadowRoot!.querySelector('[data-extra="1:0"]')!.textContent).toContain(
       `+ ${extra} × Ham`,
     );
