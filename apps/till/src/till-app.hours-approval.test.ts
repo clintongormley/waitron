@@ -1120,10 +1120,13 @@ it("sends no decision when browser Back leaves the screen while the day is being
   expect(f.sendAttendanceManagerCommand).not.toHaveBeenCalled();
 });
 
-it("a phone's floor More shows the approval count and opens the queue", async () => {
+it("keeps the Floor approval shortcut focused as its count arrives and opens the queue", async () => {
   await pageAt(390, 844);
   try {
-    const f = await manager({ items: [requested], finishedDays: [] });
+    const queue = { items: [requested], finishedDays: [] };
+    const held = deferred<AttendanceManagerQueue>();
+    const f = await manager(queue);
+    f.getAttendanceManagerQueue.mockReturnValue(held.promise);
     Object.assign(f.el, { formFactor: "phone-portrait" });
     await f.el.updateComplete;
     const shell = f.el.shadowRoot!.querySelector("till-shell")!;
@@ -1131,14 +1134,19 @@ it("a phone's floor More shows the approval count and opens the queue", async ()
       const menu = shell.shadowRoot!.querySelector<
         HTMLElement & { updateComplete: Promise<unknown> }
       >("[data-floor-bar] [data-test=more-menu]");
-      expect(menu?.querySelector(".hours-approval")).toBeTruthy();
+      expect(menu).toBeTruthy();
       return menu!;
     });
     await menu.updateComplete;
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-    const entry = () => menu.querySelector<HTMLElement>(".hours-approval")!;
-    await vi.waitFor(() => expect(entry().shadowRoot?.textContent).toContain("To approve · 1"));
-    await userEvent.click(entry());
+    const unread = page.getByRole("button", { name: "Hours to approve", exact: true });
+    await expect.element(unread, { timeout: 1_000 }).toBeVisible();
+    (unread.element() as HTMLElement).focus();
+    held.resolve(queue);
+    const entry = page.getByRole("button", { name: "Hours to approve 1", exact: true });
+    await expect.poll(() => entry.query()?.matches(":focus"), { timeout: 1_000 }).toBe(true);
+    expect(entry.element().querySelector("wt-count-badge")?.tone).toBe("warning");
+    await entry.click();
     await vi.waitFor(() =>
       expect(screen(f.el)?.shadowRoot?.textContent).toContain("Asked to change"),
     );
@@ -1146,3 +1154,48 @@ it("a phone's floor More shows the approval count and opens the queue", async ()
     await resetPage();
   }
 });
+
+it.each(["Hours to approve", "This phone"])(
+  "keeps Floor approvals after a failed read and hides a confirmed zero while %s has focus",
+  async (focusedRow) => {
+    await pageAt(390, 844);
+    try {
+      const empty = { items: [], finishedDays: [] };
+      const f = await manager(empty);
+      f.getAttendanceManagerQueue.mockRejectedValue(new Error("Server down"));
+      Object.assign(f.el, { formFactor: "phone-portrait" });
+      const shell = f.el.shadowRoot!.querySelector("till-shell")!;
+      const menu = await vi.waitFor(() => {
+        const menu = shell.shadowRoot!.querySelector<HTMLElement>(
+          "[data-floor-bar] [data-test=more-menu]",
+        );
+        expect(menu).toBeTruthy();
+        return menu!;
+      });
+      const trigger = menu.shadowRoot!.querySelector("button")!;
+      await userEvent.click(trigger);
+      await vi.waitFor(() => expect(f.getAttendanceManagerQueue).toHaveBeenCalled());
+      await expect(f.getAttendanceManagerQueue.mock.results[0]!.value).rejects.toThrow(
+        "Server down",
+      );
+      const entry = page.getByRole("button", { name: "Hours to approve", exact: true });
+      await expect.poll(() => entry.query(), { timeout: 1_000 }).not.toBeNull();
+      expect(page.getByText("Waiting for you").query()).toBeNull();
+      await userEvent.keyboard("{Escape}");
+      const held = deferred<AttendanceManagerQueue>();
+      f.getAttendanceManagerQueue.mockReturnValue(held.promise);
+      await userEvent.click(trigger);
+      await expect.element(entry, { timeout: 1_000 }).toBeVisible();
+      const phone = page.getByRole("button", { name: /^This phone/ });
+      if (focusedRow === "This phone") await phone.click();
+      else (entry.element() as HTMLElement).focus();
+      held.resolve(empty);
+      await expect.poll(() => shell.floorApprovalPending).toBe(false);
+      if (focusedRow === "This phone") await page.getByRole("button", { name: "Back" }).click();
+      await expect.poll(() => phone.query()?.matches(":focus")).toBe(true);
+      expect(entry.query()).toBeNull();
+    } finally {
+      await resetPage();
+    }
+  },
+);

@@ -2195,24 +2195,29 @@ describe("a handheld's zones", () => {
   });
 
   it("a profile switch leaves the old Counter for the new profile's Floor", async () => {
+    let profileId = "profile";
     const { el, api } = await mountHandheld(
-      { ...selection(["bar", "room", "garden"], "bar"), profileId: "profile" },
+      { ...selection(["bar", "room", "garden"], "bar"), profileId },
       "phone-portrait",
       {
-        getDeviceIdentity: vi.fn().mockResolvedValue({
+        getDeviceIdentity: vi.fn(async () => ({
           deviceId: "device",
           name: "Phone",
           formFactor: "pos",
-          profileId: "profile",
+          profileId,
           approvedProfiles: [
             { id: "profile", name: "Waiter" },
             { id: "other", name: "Terrace" },
           ],
+        })),
+        switchDeviceProfile: vi.fn(async (nextProfileId: string) => {
+          profileId = nextProfileId;
+          return { activeProfileId: profileId };
         }),
-        switchDeviceProfile: vi.fn().mockResolvedValue({ activeProfileId: "other" }),
       },
     );
     await vi.waitFor(() => expect(counter(el)?.selectedServiceZoneId).toBe("bar"));
+    expect(shell(el).floorProfileName).toBe("Waiter");
     api.getDeviceZones.mockResolvedValue({
       ...selection(["shop", "garden"], "garden"),
       profileId: "other",
@@ -2233,6 +2238,7 @@ describe("a handheld's zones", () => {
     await vi.waitFor(() => expect(floor(el)?.zones.map((zone) => zone.id)).toEqual(["garden"]));
     expect(counter(el)).toBeNull();
     expect(location.pathname).not.toContain("/zone/bar");
+    await vi.waitFor(() => expect(shell(el).floorProfileName).toBe("Terrace"));
   });
 
   it("opens a phone on the Counter named by its profile and loads that zone's offers", async () => {
@@ -2709,7 +2715,7 @@ describe("a handheld's zones", () => {
       await el.updateComplete;
     }
 
-    it("returns to All zones after opening a job while More keeps the last room", async () => {
+    it("returns to All zones after opening a job and offers layout only for a selected room", async () => {
       await pageAt(390, 844);
       try {
         const garden = gardenTable();
@@ -2755,14 +2761,12 @@ describe("a handheld's zones", () => {
         await expect.element(job()).toBeVisible();
         expect(zoneChooser(el)?.label).toBe("All zones");
         expect(location.pathname).toBe("/pos/tabs/floor/zone/room");
-        const more =
-          shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-            "[data-test=more-menu]",
-          )!;
-        await userEvent.click(more.shadowRoot!.querySelector("button")!);
-        await expect
-          .element(page.getByText("Room · until the next service", { exact: true }))
-          .toBeVisible();
+        await openZoneChooser(el);
+        const layout = page.getByRole("menuitem", { name: /^Room layout/ });
+        expect(layout.query()).toBeNull();
+        await page.getByRole("menuitemradio", { name: "Room", exact: true }).click();
+        await openZoneChooser(el);
+        await expect.element(layout).toBeVisible();
       } finally {
         await resetPage();
       }
@@ -3514,6 +3518,118 @@ describe("a handheld's zones", () => {
   };
   const acceptZones = (el: TillApp) =>
     el.shadowRoot!.querySelector("till-department-transfers")!.serviceZones.map((zone) => zone.id);
+
+  it.each(["empty", "outgoing", "unread", "failed refresh", "saved bill", "answered"] as const)(
+    "shows the Floor transfer action for %s",
+    async (state) => {
+      await pageAt(390, 844);
+      try {
+        const request = {
+          id: "sent-1",
+          tabId: "tab-1",
+          sourceDepartmentId: "department",
+          destinationDepartmentId: "deli",
+          senderId: "ana",
+          resolvedBy: null,
+          destinationZoneId: null,
+          status: "pending" as const,
+          reason: null,
+          createdAt: "2026-10-07T09:00:00.000Z",
+          resolvedAt: null,
+          revision: 0,
+        };
+        const incoming = vi.fn(async () => {
+          if (state === "unread") throw new Error("Server down");
+          return { receiving: false, count: 0, requests: [] };
+        });
+        const sent = vi.fn(async () => ({
+          requests:
+            state === "outgoing"
+              ? [request]
+              : state === "answered"
+                ? [{ ...request, status: "declined" as const, reason: "Closing" }]
+                : [],
+        }));
+        const stream = liveReadFixture();
+        const room = state === "saved bill" ? "bar" : "garden";
+        const { el } = await mountHandheld(
+          selection([room], room),
+          state === "failed refresh" ? "pos" : "phone-portrait",
+          {
+            ...transferApi,
+            listIncomingDepartmentTransfers: incoming,
+            listDepartmentSentTransfers: sent,
+            readLiveEvents: stream.read,
+          },
+          ["payment.take"],
+        );
+        if (state === "failed refresh") {
+          await expect.poll(() => shell(el).floorTransferActionable).toBe(false);
+          incoming.mockRejectedValue(new Error("Server down"));
+          await vi.waitFor(() => expect(stream.reads).not.toHaveLength(0));
+          stream.event("ready");
+          stream.event("change", JSON.stringify([{ type: "department_transfer_requests" }]));
+          await expect.poll(() => incoming.mock.calls.length).toBeGreaterThan(1);
+        }
+        if (state === "saved bill") {
+          await page.getByRole("button", { name: "New order", exact: true }).click();
+          const screen = counter(el)!;
+          screen.store.loadFrom(
+            "saved",
+            [{ product: screen.products[0]!, quantity: "1" }],
+            "Lunch",
+            1,
+          );
+          el.requestUpdate();
+        }
+        const menu = await vi.waitFor(() => {
+          const menu = shell(el).shadowRoot!.querySelector(
+            "[data-floor-bar] [data-test=more-menu]",
+          );
+          expect(menu).toBeTruthy();
+          return menu!;
+        });
+        await vi.waitFor(() => expect(sent).toHaveBeenCalled());
+        await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+        const bills = page.getByRole("button", { name: /^Bills and cash/ }).query();
+        if (bills) await userEvent.click(bills);
+        const entry = page.getByRole("button", { name: "Transfers", exact: true });
+        if (state === "empty") {
+          await expect
+            .element(page.getByRole("button", { name: "Transfers None", exact: true }))
+            .toBeDisabled();
+        } else {
+          await expect.poll(() => entry.query(), { timeout: 1_000 }).not.toBeNull();
+          await entry.click();
+          const transfers = el.shadowRoot!.querySelector("till-department-transfers")!;
+          await expect.poll(() => transfers.open).toBe(true);
+          if (state === "answered") {
+            expect(
+              transfers.shadowRoot!.querySelector("[data-sent=sent-1]")?.textContent,
+            ).toContain("Closing");
+            await page
+              .elementLocator(transfers.shadowRoot!.querySelector("[data-close-transfers]")!)
+              .click();
+            await expect.poll(() => transfers.open).toBe(false);
+            await page
+              .elementLocator(transfers.shadowRoot!.querySelector("[data-dismiss]")!)
+              .click();
+            await expect
+              .poll(() => shell(el).floorTransferActionable, { timeout: 1_000 })
+              .toBe(false);
+            await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+            const bills = page.getByRole("button", { name: /^Bills and cash/ });
+            if (bills.query()) await bills.click();
+            await expect
+              .element(page.getByRole("button", { name: "Transfers None", exact: true }))
+              .toBeDisabled();
+          }
+        }
+      } finally {
+        await resetPage();
+      }
+    },
+  );
 
   it.each(handhelds)(
     "the transfer accept list offers every profile zone, table zones included (%s)",

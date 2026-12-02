@@ -256,7 +256,8 @@ to resume. Choose **Not now** to open the till without recording either action.
 
 Use **Start break** and **End break** for a pause during your shift. Choose **Clock out** when your work ends, review your day and confirm. To leave the till while staying clocked in, use **Log out**.
 
-Open **My hours** from your name's menu, or from **More** on a handheld. Choose **Week** or
+Open **My hours** from your name's menu, or from **More** on a handheld. If you see **Your time**
+in **More**, open it first. Choose **Week** or
 **Month** to compare your recorded time with the rota. Open a day to see its times and who
 added them.
 
@@ -267,7 +268,7 @@ times** at sign-in.
 
 ## Approve finished days {#approve-hours}
 
-On your till, open **More** and choose **To approve**. The number shows how many requests, disputes
+On your till, open **More** and choose **Hours to approve** or **To approve**. The number shows how many requests, disputes
 and finished days you can act on from the till. Under **Disputed**, compare the manager’s change
 with the worker’s reply. To change hours, choose **Edit** on a request or dispute, or open a row under
 **Finished days**. Use **Add a break** inside its shift or **Add a shift** below the list. A time

@@ -1184,13 +1184,16 @@ At up to 480 px it rises from the bottom. Above that width it draws a rounded 42
 keeps the scrim. The panel opens above a visible trigger if it fits there. Otherwise it uses the
 side with more room. Only its rows scroll when they outgrow that space. A hidden trigger opens
 the panel centred in its available pane. A wide panel opened from the Floor bottom bar has
-rounded top corners and square bottom corners. The breakpoint and width read the shared
+rounded corners and sits above the bar with a gap. The breakpoint and width read the shared
 `--wt-menu-sheet-panel-breakpoint` and `--wt-menu-sheet-panel-width` tokens.
 
 Wrap related rows in a direct child with `data-sheet-group`. It draws a rounded surface on
 `--wt-color-menu-sheet-ground`. Use dividers between rows. A `data-sheet-heading` before the group
 draws a small muted heading. The wide panel leaves `--wt-space-4` above its first block. In a panel
 without `sheet-heading`, the gap scrolls with the rows so they can reach the rounded top edge.
+The wide More panel from the Floor or Counter bottom bar leaves at least 8 px above it.
+At window heights up to 680 px it tightens vertical spacing so shorter windows can show
+more of the panel when it opens. The edges of its rows fade where more content is out of view.
 The sheet leaves `--wt-space-5` under its last row, plus the phone's bottom safe area.
 A sheet taller than the room scrolls only its rows: the grab handle and heading stay at its top
 (`wt-row-actions.test.ts`, "a long menu sheet scrolls only its rows"). That space under the last
@@ -1394,7 +1397,8 @@ table, Taken off today and "Reset to {set} plan", naming the set today's plan wa
 (`layoutSetName`; with none, that item is not shown). On a phone (`PHONE_WIDTH`) the List/Map
 toggle is the menu's first item, above a muted "Today's plan · {zone}" heading; a menu holding
 only that item is named "Floor view" (`apps/till/src/widgets/floor-zone-menu.ts`). Each change
-opens a `wt-dialog`. On the narrow floor these same actions appear in ☰ under the zone's name.
+opens a `wt-dialog`. On the narrow floor, open **{zone} layout** from the zone chooser for these
+actions. The layout row is available for a selected room when you can change today's layout.
 The two lists name their tables by the names they show today, in number order (2, 9, 10),
 each list says so in one line when it is empty, and Reset asks before it resets.
 
@@ -3411,7 +3415,8 @@ the dashboard shows one in its banner and turns help off whenever it returns to 
 On the till, `till-shell` alone draws a `wt-help-switch`, on its bar: on a till, first in the bar's
 session row, before the person's menu and More; on a handheld, after the person's name while the
 name is on the bar, and before More, so Help and More stay together at the end whether or not the
-name is in More. It is never in More, and the lock screen (drawn in the shell's place) has none.
+name is in More. When More is in the Floor bottom bar, its first layer holds the Help switch.
+The lock screen (drawn in the shell's place) has none.
 On a station screen and in kiosk mode, where the shell draws no bar, the switch goes first in the
 corner, before the theme and language choosers (station screens below). On a till at phone width nothing else
 leaves the bar for it, so the tab strip, which already scrolls sideways there, gets narrower: 8 px
@@ -7063,9 +7068,9 @@ The language controls display the names from `SUPPORTED_LOCALES` before their op
 puts `wt-language-chooser` at the trailing end of its top bar: in the setup wizard's card header,
 after the logo; in the dashboard's banner only while nobody is signed in, just after the Theme
 chooser with nothing following it (signed in, the languages are a `layout="group"` row in the
-account menu; see "Dashboard banner"); inside More on a signed-in till; on a signed-in handheld,
-inside More at every width, in its Settings group after Equipment and before Theme, as the same
-`layout="group"` row a till's More holds, and never on the bar. A till screen with no
+account menu; see "Dashboard banner"); inside More on a signed-in till or handheld. In the Floor
+bottom bar's More, Language is the first row under **This phone**, before Theme. The other handheld
+More menu puts the language chooser in Settings, after Equipment and before Theme. A till screen with no
 top bar — the sign-in and join screens, the prep station display and kiosk mode, whose shell draws no bar
 — holds it at the top right, above the content. The prep station display's and kiosk mode's corner
 holds an ⓘ after the Help switch and before Theme, a ghost `wt-button` named "About Waitron"
@@ -7081,8 +7086,11 @@ the till's sign-in and join screens and the prep station display's and kiosk mod
 dashboard's banner while nobody is signed in (signed in, Theme is in the account menu; see
 "Dashboard banner"). On a signed-in till the shell's bar has no Theme chooser: Theme, then Vibrate on button press where
 the device has a touch screen and its browser supports vibration, are in the signed-in person's menu under their name, Log out is in More, and the clock actions stay under the name. On a signed-in
-handheld, Theme and Log out are both in More, never in the name's menu: Theme and then Vibrate on button
-press (where the device has a touch screen and its browser supports vibration) last in the Settings group, and Log out last of all but for the "Powered by" line, which follows it under a rule while a
+handheld, More holds Theme and Log out at every width, and the person's menu holds their clock
+and hours actions. In the handheld More menu away from the Floor bottom bar, Theme and Vibrate on
+button press end the Settings group. The Floor bottom bar's menu puts a segmented Theme control in
+**This phone**, followed by Vibrate on button press where the browser offers it. Log out
+stays at the end of the first layer, above the "Powered by" line while a
 venue logo is in use (A1096). Measured 2026-10-17 in A681's re-look of the till's person menu: as
 three rows before Log out, the group pushed Log out below the visible More menu at 360×640, 360×740,
 320×740 and 390×664. Measured 2026-10-17 in the real-browser look for A681: with the chooser on the

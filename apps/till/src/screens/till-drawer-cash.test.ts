@@ -83,9 +83,15 @@ it.each([
       el
         .shadowRoot!.querySelector("till-shell")
         ?.shadowRoot?.querySelector("[data-test=more-menu]");
-    await vi.waitFor(() => expect(menu()?.querySelector(".drawer-cash")).toBeTruthy());
     await page.getByRole("button", { name: es["shell.more"], exact: true }).click();
-    await userEvent.click(menu()!.querySelector<HTMLElement>(".drawer-cash")!);
+    if (presentation === "narrow")
+      await page.getByRole("button", { name: /^Cuentas y efectivo/ }).click();
+    const cash = await vi.waitFor(() => {
+      const row = menu()?.querySelector<HTMLElement>(".drawer-cash");
+      expect(row).toBeTruthy();
+      return row!;
+    });
+    await userEvent.click(cash);
     const dialog = el.shadowRoot!.querySelector("till-drawer-cash")!;
     const bar = dialog.shadowRoot!.querySelector("wt-top-bar")!;
     expect(bar.backLabel).toBe(es["tab.floor"]);

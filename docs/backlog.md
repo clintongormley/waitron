@@ -574,7 +574,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   shared sheet on narrow screens. The narrow floor has the zone chooser, Map/List and ☰ at the
   bottom.
   The zone and More sheets dock against that bar on a phone. On a wider window they open as
-  panels by their buttons. More uses shared action rows.
+  panels by their buttons. Pending work appears first in More. Bills and cash, Your time and This
+  phone open a second layer when they hold several actions. The zone chooser opens today's layout
+  actions for the selected room.
   While you're working, More shows when your shift started, with the clock actions below your name.
   The table order has its own Floor button and shows the table name above the guests and party
   name. The table name opens the shared action sheet with Finish table at the end.

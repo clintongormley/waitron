@@ -171,7 +171,8 @@ servidor esté listo.
 
 ## Guarda un informe sobre un problema {#problem-report}
 
-Si la caja se comporta de forma inesperada, elige **Informar de un problema** en **☰**. Antes de
+Si la caja se comporta de forma inesperada, elige **Informar de un problema** en **☰**. Abre primero
+**Este móvil** si **☰** está en la barra inferior. Antes de
 iniciar sesión o mientras se muestra la página de fichaje o de asistencia, usa el botón situado
 encima de la página. Abre la caja por HTTPS si no aparece el botón.
 

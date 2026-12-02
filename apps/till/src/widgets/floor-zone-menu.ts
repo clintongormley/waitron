@@ -7,6 +7,7 @@ import type { FloorZone, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
 import { shownName, sparesOf, takenOffOf } from "../state/floor-today.js";
 import { trackDialog } from "./track-dialog.js";
+import type { FloorMenuLayer } from "./floor-menu-layers.js";
 
 type Dialog = "spares" | "taken-off" | "reset";
 
@@ -161,48 +162,78 @@ export class TillFloorZoneMenu extends LitElement {
       this.open = action;
   }
 
-  planRows(embedded = false): TemplateResult | typeof nothing {
+  layoutLayer(): FloorMenuLayer | undefined {
+    const zone = this.zone;
+    if (!zone || !this.canChangeToday) return undefined;
+    const setName = zone.layoutSetName;
+    const row = (action: Dialog, label: string, value: string | number = "") => {
+      const empty = value === 0;
+      return html`<button
+        type="button"
+        role="menuitem"
+        data-row-choice
+        data-menu-item=${action}
+        ?disabled=${empty}
+        aria-disabled=${empty ? "true" : nothing}
+        @click=${() => this.openPlanAction(action)}
+      >
+        <wt-menu-row
+          label=${label}
+          .value=${empty ? t("floor.no_tables_in_layout") : value}
+          .chevron=${!empty}
+          divider
+        ></wt-menu-row>
+      </button>`;
+    };
+    const heading = t("floor.until_next_service");
+    const description = t("floor.zone_layout_subtitle");
+    return {
+      key: zone.id,
+      label: t("floor.zone_layout").replace("{zone}", () => zone.name),
+      description:
+        setName === null
+          ? description
+          : `${description}, ${t("floor.zone_layout_set").replace("{set}", () => setName)}`,
+      rows: html`<span data-sheet-heading aria-hidden="true">${heading}</span>
+        <div data-sheet-group role="group" aria-label=${heading}>
+          ${row("spares", t("floor.add_spare"), sparesOf(this.tables).length)}
+          ${row("taken-off", t("floor.taken_off_service"), takenOffOf(this.tables).length)}
+          ${
+            setName === null
+              ? nothing
+              : row(
+                  "reset",
+                  t("floor.return_to_plan").replace("{set}", () => setName),
+                )
+          }
+        </div>`,
+    };
+  }
+
+  #planRows(): TemplateResult | typeof nothing {
     const zone = this.zone;
     if (!zone || !this.canChangeToday) return nothing;
     const setName = zone.layoutSetName;
-    const row = (item: Dialog, label: string, icon: string, count?: number) =>
-      embedded
-        ? html`<wt-menu-row
-            action
-            divider
-            chevron
-            .label=${label}
-            .value=${count ?? ""}
-            data-menu-item=${item}
-            @click=${() => this.openPlanAction(item)}
-          ></wt-menu-row>`
-        : html`<wt-button
-            icon=${icon}
-            data-menu-item=${item}
-            @click=${() => this.openPlanAction(item)}
-            >${label}</wt-button
-          >`;
-    const heading =
-      this.phone || embedded
-        ? html`<p class="heading" data-menu-heading ?data-sheet-heading=${embedded}>
-            ${t(embedded ? "floor.zone_service" : "floor.zone_menu_heading").replace("{zone}", () => zone.name)}
-          </p>`
-        : nothing;
-    const rows = html`${row("spares", t("floor.add_spare"), "menu-add", embedded ? sparesOf(this.tables).length : undefined)}
-    ${row("taken-off", t(embedded ? "floor.taken_off_service" : "floor.taken_off"), "menu-open", embedded ? takenOffOf(this.tables).length : undefined)}
+    const row = (item: Dialog, label: string, icon: string) =>
+      html`<wt-button icon=${icon} data-menu-item=${item} @click=${() => this.openPlanAction(item)}
+        >${label}</wt-button
+      >`;
+    const heading = this.phone
+      ? html`<p class="heading" data-menu-heading>
+          ${t("floor.zone_menu_heading").replace("{zone}", () => zone.name)}
+        </p>`
+      : nothing;
+    return html`${heading}${row("spares", t("floor.add_spare"), "menu-add")}
+    ${row("taken-off", t("floor.taken_off"), "menu-open")}
     ${
       setName === null
         ? nothing
         : row(
             "reset",
-            t(embedded ? "floor.return_to_plan" : "floor.reset_plan").replace(
-              "{set}",
-              () => setName,
-            ),
+            t("floor.reset_plan").replace("{set}", () => setName),
             "menu-reset-plan",
           )
     }`;
-    return html`${heading}${embedded ? html`<div data-sheet-group>${rows}</div>` : rows}`;
   }
 
   override render() {
@@ -225,7 +256,7 @@ export class TillFloorZoneMenu extends LitElement {
               </wt-button>`
             : nothing
         }
-        ${this.embedded ? nothing : this.planRows()}
+        ${this.embedded ? nothing : this.#planRows()}
       </wt-row-actions>
       ${
         planned
