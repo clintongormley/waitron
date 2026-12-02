@@ -11,7 +11,6 @@ import {
   withTransaction,
 } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
-import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
 import { mountRecordRemedies } from "@waitron/fiscal-verifactu/src/record-remedy-routes.js";
@@ -26,9 +25,7 @@ import { registerModulePermissions, startManagementSession } from "@waitron/iden
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { enqueuePrintJob } from "@waitron/printing";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { departments } from "@waitron/venue-service";
 import { Hono } from "hono";
-import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { replacementDelivery } from "./replacement-delivery.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
@@ -65,7 +62,7 @@ useVenueDb({
       reasonId = (await listAdjustmentReasons(tx))[0]!.id;
       adminTill = await fixture.adminTillCookie(tx, venue);
       officeId = await insertA4Printer(tx, { name: "Office", host: "10.0.0.9" });
-      await withContact(tx, "dining@example.test");
+      await fixture.setReceiptContact(tx, "dining@example.test");
       for (const profile of await tx.select().from(deviceProfiles))
         await tx
           .update(deviceProfiles)
@@ -81,36 +78,9 @@ useVenueDb({
   },
 });
 
-/** Every department's receipt contact address; an invoice email needs one. */
-async function withContact(tx: Parameters<typeof seedDepartmentReceipt>[0], email?: string) {
-  for (const department of await tx.select().from(departments))
-    await seedDepartmentReceipt(tx, department.id, {
-      operationDescription: "Restaurante",
-      ...(email !== undefined && { email }),
-    });
-}
-
 /** A full invoice naming Harbour Foods, paid in cash; its sale. */
 async function fullInvoice() {
   return (await fixture.fullInvoice(venue, { cash: "37.00" })).saleId;
-}
-
-/** The original's earlier delivery by `medium`, marked sent. */
-async function deliveredOriginal(
-  saleId: string,
-  delivery: { medium: "email"; recipient: string } | { medium: "a4"; pagePrinterId: string },
-) {
-  const row = await inTx(venue, (tx) =>
-    reserveInvoiceDelivery(tx, saleId, {
-      requestKey: randomUUID(),
-      personId: venue.adminId,
-      ...delivery,
-    }),
-  );
-  await venue.db
-    .update(invoiceDeliveries)
-    .set({ status: "sent" })
-    .where(eq(invoiceDeliveries.id, row.id));
 }
 
 /** `saleId`'s full invoice record, refused by AEAT as dated in the future, with its case open. */
@@ -180,7 +150,10 @@ const deliveriesOf = (saleId: string) =>
 describe("a full invoice's replacement filed by Put this right", () => {
   it("is emailed to the address the full invoice went to", async () => {
     const saleId = await fullInvoice();
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const answer = await putRight(await refused(saleId), mailWorks);
     expect(answer.sent).toBe("email");
     expect(await deliveriesOf(answer.saleId)).toEqual([
@@ -198,7 +171,10 @@ describe("a full invoice's replacement filed by Put this right", () => {
 
   it("is emailed to the address a corrective of the full invoice went to", async () => {
     const saleId = await fullInvoice();
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const mailApp = venue.appWith({ invoiceEmailAvailable: mailWorks });
     const body = await fixture.giveBackBody(
       venue,
@@ -227,7 +203,10 @@ describe("a full invoice's replacement filed by Put this right", () => {
 
   it("records a failed attempt it did not send, and answers nothing sent, when this box cannot send invoice email", async () => {
     const saleId = await fullInvoice();
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const answer = await putRight(await refused(saleId));
     expect(answer.sent).toBeNull();
     expect(await deliveriesOf(answer.saleId)).toEqual([
@@ -245,10 +224,13 @@ describe("a full invoice's replacement filed by Put this right", () => {
 
   it("records a failed attempt it did not send when the invoice has no contact address", async () => {
     const saleId = await fullInvoice();
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const record = await refused(saleId);
-    await inTx(venue, (tx) => withContact(tx));
-    onTestFinished(() => inTx(venue, (tx) => withContact(tx, "dining@example.test")));
+    await inTx(venue, (tx) => fixture.setReceiptContact(tx));
+    onTestFinished(() => inTx(venue, (tx) => fixture.setReceiptContact(tx, "dining@example.test")));
     const answer = await putRight(record, mailWorks);
     expect(answer.sent).toBeNull();
     expect(await deliveriesOf(answer.saleId)).toMatchObject([
@@ -258,7 +240,7 @@ describe("a full invoice's replacement filed by Put this right", () => {
 
   it("sends nothing when the full invoice went on A4", async () => {
     const saleId = await fullInvoice();
-    await deliveredOriginal(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     const answer = await putRight(await refused(saleId), mailWorks);
     expect(answer.sent).toBeNull();
     expect(await deliveriesOf(answer.saleId)).toEqual([]);
@@ -294,7 +276,10 @@ describe("a full invoice's replacement filed by Put this right", () => {
 
   it("sends nothing again on a repeated request, and answers it as the first", async () => {
     const saleId = await fullInvoice();
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const record = await refused(saleId);
     const actionKey = randomUUID();
     const first = await putRight(record, mailWorks, actionKey);
@@ -306,7 +291,10 @@ describe("a full invoice's replacement filed by Put this right", () => {
 
   it("keeps the replacement and its case event, and records a failed attempt, when reading the way throws", async () => {
     const saleId = await fullInvoice();
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const record = await refused(saleId);
     fault.readWayOf = true;
     onTestFinished(() => {

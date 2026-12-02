@@ -9,7 +9,6 @@ import { WorkforceBackend } from "@waitron/workforce";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { deleteCredential, loadKeyRing } from "@waitron/credentials";
 import { invoiceDeliveries, taxpayer, withTransaction } from "@waitron/db";
-import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { startManagementSession } from "@waitron/identity";
@@ -21,13 +20,11 @@ import {
   refuseSaleAsFutureDated,
 } from "@waitron/fiscal-verifactu/test/drain-fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { departments } from "@waitron/venue-service";
 import type { StartedServer } from "./boot.js";
 import type { BoxHostClient } from "./box-host-client.js";
 import type { clockCorrection } from "./clock-correction.js";
 import type { ClockWatch } from "./clock-watch.js";
 import type { StartClockState } from "./start-clock-check.js";
-import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import {
   copyMigrationsRoot,
   TRADING_BOOT_KEY_ENV,
@@ -37,7 +34,7 @@ import { provisionBillVenue, fiscalRecordCount, type BillVenue } from "./testing
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { freePorts } from "./testing/free-ports.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
-import { fullInvoice } from "./testing/full-invoice-give-back.js";
+import { fullInvoice, markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import { listener } from "./testing/ephemeral-listener.js";
 import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-box-host.js";
@@ -620,11 +617,7 @@ describe("Put this right as boot wires it", () => {
   it("emails a full invoice's replacement the way the invoice went, on a box that can send invoice email", async () => {
     await withTransaction(suite.db, async (tx) => {
       await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
-      for (const department of await tx.select().from(departments))
-        await seedDepartmentReceipt(tx, department.id, {
-          operationDescription: "Restaurante",
-          email: "dining@example.test",
-        });
+      await setReceiptContact(tx, "dining@example.test");
       await saveSmtpForTest(tx, loadKeyRing(TRADING_BOOT_KEY_ENV), {
         url: "smtp://127.0.0.1:1",
         from: "dining@example.test",
@@ -636,17 +629,8 @@ describe("Put this right as boot wires it", () => {
       );
     });
     const { saleId } = await fullInvoice(venue, { cash: "37.00" });
+    await markDelivered(venue, saleId, { medium: "email", recipient: "accounts@harbour.example" });
     const { record, cookie } = await withTransaction(suite.db, async (tx) => {
-      const delivered = await reserveInvoiceDelivery(tx, saleId, {
-        requestKey: randomUUID(),
-        personId: venue.adminId,
-        medium: "email",
-        recipient: "accounts@harbour.example",
-      });
-      await tx
-        .update(invoiceDeliveries)
-        .set({ status: "sent" })
-        .where(eq(invoiceDeliveries.id, delivered.id));
       const { token } = await startManagementSession(tx, {
         method: "password",
         personId: venue.adminId,

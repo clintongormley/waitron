@@ -16,7 +16,6 @@ import {
   taxpayer,
 } from "@waitron/db";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
-import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { loginWithPin } from "@waitron/identity";
@@ -72,12 +71,7 @@ useVenueDb({
       reasonId = (await listAdjustmentReasons(tx))[0]!.id;
       adminCookie = await fixture.adminTillCookie(tx, venue);
       officeId = await insertA4Printer(tx, { name: "Office", host: "10.0.0.9" });
-      // An invoice email needs the department's contact address as well as working mail.
-      for (const department of await tx.select().from(departments))
-        await seedDepartmentReceipt(tx, department.id, {
-          operationDescription: "Restaurante",
-          email: "dining@example.test",
-        });
+      await fixture.setReceiptContact(tx, "dining@example.test");
       // The bill venue's tills cannot print receipts; these paths print on the receipt printer.
       for (const profile of await tx.select().from(deviceProfiles))
         await tx
@@ -101,29 +95,6 @@ const give = (saleId: string, body: unknown, app: Hono = mailApp) =>
 
 async function fullInvoice(part: Part) {
   return (await fixture.fullInvoice(venue, part)).saleId;
-}
-
-/** The original's earlier delivery by `medium`, marked sent unless `failed`. */
-async function deliveredOriginal(
-  saleId: string,
-  delivery: { medium: "email"; recipient: string } | { medium: "a4"; pagePrinterId: string },
-  outcome: "sent" | "failed" = "sent",
-) {
-  const row = await inTx(venue, (tx) =>
-    reserveInvoiceDelivery(tx, saleId, {
-      requestKey: randomUUID(),
-      personId: venue.adminId,
-      ...delivery,
-    }),
-  );
-  await venue.db
-    .update(invoiceDeliveries)
-    .set(
-      outcome === "sent"
-        ? { status: "sent" }
-        : { status: "failed", failureCode: "transport_failed" },
-    )
-    .where(eq(invoiceDeliveries.id, row.id));
 }
 
 /** Replaces `saleId`, a full invoice AEAT refused, with an R4 naming the same customer; its sale. */
@@ -331,7 +302,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("files a late card answer's R1 by email when the original was emailed, under the person who opened the give-back", async () => {
     const saleId = await fullInvoice({ reader: "37.00" });
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const reader = fixture.tenderOf(venue, saleId, "card");
     // The card company makes the refund but its answer is lost; the recovery pass finds it later.
     venue.card.scriptNextRefund({
@@ -382,7 +356,7 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("prints the R1 on this till's receipt printer when the original went on an A4 printer now switched off, this till having no A4 printer of its own", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     await venue.db.update(printers).set({ active: false }).where(eq(printers.id, officeId));
     onTestFinished(async () => {
       await venue.db.update(printers).set({ active: true }).where(eq(printers.id, officeId));
@@ -404,7 +378,7 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("sends the R1 to this till's own A4 printer when the original went on A4", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     await venue.db
       .update(devices)
       .set({ invoicePrinterId: officeId })
@@ -427,7 +401,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("emails the R1 when the original was emailed", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const { answer, r1 } = await givenBackInCash(saleId);
     expect(await wayOf(r1)).toEqual(EMAIL);
     expect(correctivePart(answer)?.printedOnReceiptNotA4).toBe(false);
@@ -448,9 +425,15 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("emails the R1 to the address its replacement went to, when the invoice given back on was replaced", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "email", recipient: "old@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "old@harbour.example",
+    });
     const r4 = await replacedByR4(saleId);
-    await deliveredOriginal(r4, { medium: "email", recipient: "current@harbour.example" });
+    await fixture.markDelivered(venue, r4, {
+      medium: "email",
+      recipient: "current@harbour.example",
+    });
     const { r1 } = await givenBackInCash(saleId);
     const [filed] = await venue.db
       .select({ corrects: sales.correctsSaleId })
@@ -462,7 +445,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("emails the R1 to the address the replaced invoice went to, when its replacement was never sent", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const r4 = await replacedByR4(saleId);
     const { r1 } = await givenBackInCash(saleId);
     const [filed] = await venue.db
@@ -475,7 +461,7 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("prints the R1 on this till's receipt printer and says so, when the replaced invoice went on A4 and its replacement was never sent", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     await venue.db.update(printers).set({ active: false }).where(eq(printers.id, officeId));
     onTestFinished(async () => {
       await venue.db.update(printers).set({ active: true }).where(eq(printers.id, officeId));
@@ -493,7 +479,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("prints the R1 on paper when the replacement of the invoice given back on was printed on paper, though that invoice was emailed", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "email", recipient: "old@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "old@harbour.example",
+    });
     const r4 = await replacedByR4(saleId);
     await printedOriginal(r4);
     const { r1 } = await givenBackInCash(saleId);
@@ -502,7 +491,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("previews the way the R1 then goes when the invoice given back on was emailed and its replacement printed on paper", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "email", recipient: "old@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "old@harbour.example",
+    });
     const r4 = await replacedByR4(saleId);
     await printedOriginal(r4);
     const shown = await send(
@@ -523,7 +515,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("emails the R1 when the original was emailed and a paper copy printed afterwards", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     await printedCopy(saleId);
     const { r1 } = await givenBackInCash(saleId);
     expect(await wayOf(r1)).toEqual(EMAIL);
@@ -531,7 +526,8 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("prints the R1 on paper when the original's email failed and it was then printed on paper", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(
+    await fixture.markDelivered(
+      venue,
       saleId,
       { medium: "email", recipient: "accounts@harbour.example" },
       "failed",
@@ -543,7 +539,8 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("follows the original's newest attempt when it never went out: a failed email is emailed again", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(
+    await fixture.markDelivered(
+      venue,
       saleId,
       { medium: "email", recipient: "accounts@harbour.example" },
       "failed",
@@ -554,7 +551,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("prints the R1 on the receipt printer when this box cannot send invoice email, and does not say it is being emailed", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const mailsBefore = await invoiceMails();
     const { answer, r1 } = await givenBackInCash(saleId, venue.app);
     expect(await wayOf(r1)).toEqual(PAPER(receiptPrinterId()));
@@ -599,7 +599,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
       invoiceEmailAvailable: () => Promise.reject(new Error("email settings unreadable")),
     });
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const shown = await send(
       app,
       adminCookie,
@@ -618,7 +621,10 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("does not show the email address to a till that may not print receipts", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const [device] = await venue.db
       .select({ profileId: devices.deviceProfileId })
       .from(devices)
@@ -697,7 +703,7 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
 
   it("still says the R1 did not fall back from A4 when the same press is sent again after the R1 was printed by hand", async () => {
     const saleId = await fullInvoice({ cash: "37.00" });
-    await deliveredOriginal(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     const printerId = receiptPrinterId();
     await venue.db
       .update(devices)
@@ -832,7 +838,7 @@ describe("a corrective full invoice carries the letterhead of the invoice it cor
     await tradingNamePrinted();
     const saleId = await fullInvoice({ cash: "37.00" });
     const recipient = `${randomUUID()}@harbour.example`;
-    await deliveredOriginal(saleId, { medium: "email", recipient });
+    await fixture.markDelivered(venue, saleId, { medium: "email", recipient });
     const original = await originalPdfText(saleId);
     expect(original).toContain("Sala Mar");
     expect(original).toContain("dining@example.test");
@@ -847,7 +853,7 @@ describe("a corrective full invoice carries the letterhead of the invoice it cor
     const saleId = await fullInvoice({ cash: "37.00" });
     const r4 = await replacedByR4(saleId);
     const recipient = `${randomUUID()}@harbour.example`;
-    await deliveredOriginal(r4, { medium: "email", recipient });
+    await fixture.markDelivered(venue, r4, { medium: "email", recipient });
     const { r1 } = await givenBackInCash(saleId);
     const [filed] = await venue.db
       .select({ corrects: sales.correctsSaleId })
