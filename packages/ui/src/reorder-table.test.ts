@@ -12,7 +12,9 @@ import {
 } from "./reorder-table.js";
 import { reorder } from "./reorder.js";
 import { baseStyles } from "./base-styles.js";
+import { renderedParent } from "./tabbable.js";
 import "./components/wt-button.js";
+import "./components/wt-modal.js";
 
 declare module "vitest/browser" {
   interface BrowserCommands {
@@ -358,6 +360,27 @@ it("keeps the move button's fuller label and shows just the name on the copy", a
   pointer(grip, "pointerdown", 1, rowCentre(el, "a"));
   expect(dragCopy(el).textContent).toBe("Doneness");
   pointer(document, "pointerup", 1);
+});
+
+it("draws the copy above a list in a modal owned by the same editor", async () => {
+  const el = await mount();
+  const root = el.shadowRoot!;
+  const modal = document.createElement("wt-modal");
+  modal.heading = "Edit choices";
+  root.append(modal);
+  modal.append(root.querySelector("table")!);
+  modal.open = true;
+  await modal.updateComplete;
+  const dialog = modal.shadowRoot!.querySelector("dialog:modal")!;
+  expect(dialog).not.toBeNull();
+  pointer(handle(el, "a"), "pointerdown", 1, rowCentre(el, "a"));
+  try {
+    const parents: Node[] = [];
+    for (let at: Node | null = dragCopy(el); at; at = renderedParent(at)) parents.push(at);
+    expect(parents.includes(dialog)).toBe(true);
+  } finally {
+    pointer(document, "pointerup", 1);
+  }
 });
 
 it("holds the copy against the edge of the list when the pointer leaves it", async () => {

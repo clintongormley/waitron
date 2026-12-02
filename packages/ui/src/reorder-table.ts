@@ -354,7 +354,9 @@ export class ReorderController implements ReactiveController {
       });
     this.#stopSlide(row);
     row.setAttribute("data-dragging", "");
-    const copy = createDragCopy(this.#host.shadowRoot!, copyName);
+    // A copy beside the editor's modal would paint beneath its native dialog.
+    const layer = row.closest<HTMLElement>("wt-modal, wt-dialog, dialog") ?? this.#host.shadowRoot!;
+    const copy = createDragCopy(layer, copyName);
     this.#drag = { id, pointerId: event.pointerId, copy, y: event.clientY, putBack };
     this.#follow(this.#drag);
     holdPageCursor();

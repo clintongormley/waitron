@@ -27,8 +27,9 @@ outside A1793.
 2. **Share the paint.** A plain helper in `packages/ui/src/components/wt-drag-copy.ts` draws the decorative copy
    from the existing grip icon and row label and shares the gap CSS. Use the spec’s token styles
    and `-1.5deg` tilt. Keep the copy inert, hidden from assistive technology and transparent to
-   pointer hits. Mount the fixed copy in the reorder host’s shadow root, or beside `.columns-list`
-   as a child of the Customise `wt-dialog`. Remove it through existing drag cleanup.
+   pointer hits. Mount the fixed copy inside the editor's modal when the editor owns one, or in the
+   reorder host’s shadow root for other lists. In Customise, mount it beside `.columns-list` as a
+   child of the `wt-dialog`. Remove it through existing drag cleanup.
    `wt-drag-copy.test.ts` checks token overrides and `wt-drag-copy.a11y.test.ts` checks the
    active copy in light and dark.
 3. **Keep the ordering paths.** In `packages/ui/src/reorder-table.ts`, keep `model.move` at each
