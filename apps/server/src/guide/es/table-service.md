@@ -597,6 +597,10 @@ para tomar nota. Si los clientes necesitan más tiempo, toca **Posponer 5 min** 
 **Tomar nota**, en la tarjeta de la mesa, en su menú o en la parte superior del pedido. Envía el
 pedido para quitar el aviso, incluso si dejas platos para después.
 
+En el móvil, usa el botón o el gesto Atrás del navegador para volver de **Nuevo pedido** a
+**Pedido** en la misma cuenta. Para volver a la pantalla desde la que abriste la cuenta, toca
+**Sala** o **Mostrador** en el pedido.
+
 En el panel, abre **Mesas** en un departamento que tome pedidos en mesa. Elige el tiempo de espera
 en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Guardar**.
 

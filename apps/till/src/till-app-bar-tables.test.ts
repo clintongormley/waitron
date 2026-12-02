@@ -1,4 +1,4 @@
-import { openOrderAddress } from "../test/order-address.js";
+import { openTestTable } from "../test/open-test-table.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,7 +13,7 @@ import {
   resetPage,
   type DraftServer,
 } from "./widgets/test-helpers.js";
-import { shownView } from "./screens/till-table-order-screen.test-helpers.js";
+import { orderBackButton, shownView } from "./screens/till-table-order-screen.test-helpers.js";
 import { TillApp } from "./till-app.js";
 import { setLocale } from "./i18n/t.js";
 import { DRAFT_SAVE_DELAY_MS } from "./state/draft-sync.js";
@@ -614,6 +614,13 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(tableOrder(el)?.party?.id).toBe("v9");
     expect(api.listZoneOffers!.mock.calls.length).toBeGreaterThan(offerReads);
     expect(selected(el)).toEqual(["T9"]);
+    const order = tableOrder(el)!;
+    await showView(order, "order", { ifShown: true });
+    await userEvent.click(orderBackButton(order));
+    await expect.poll(() => location.pathname).toContain("/view/find-bill");
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("till-find-bill-screen")?.checkVisibility())
+      .toBe(true);
   });
 
   it("clears the unsent mark at once when another device takes the open bill", async () => {
@@ -895,22 +902,33 @@ describe("till-app: a handheld's bar buttons for this person's tables", () => {
     expect(bar(el)).toEqual([]);
   });
 
-  it("opens the Floor screen when Floor is tapped on the Order screen with no table", async () => {
+  it("opens the Floor screen when Floor is tapped on an Order screen with no bill", async () => {
     const { el } = await mountApp({
-      getTablesState: vi.fn().mockResolvedValue([table4With("p1"), table9]),
+      getTablesState: vi
+        .fn()
+        .mockResolvedValue([
+          table4With("p1"),
+          table9,
+          table(
+            "t-free",
+            "Free",
+            party({ id: "v-free", openingBillId: null, tableIds: ["t-free"] }),
+          ),
+        ]),
     });
     await flush(el);
     await signIn(el);
     await toFloor(el);
-    openOrderAddress();
+    openTestTable(el, "t-free");
     await flush(el);
+    expect(tableOrder(el)?.orderId).toBeUndefined();
     expect(floor(el)).toBeNull();
     expect(bar(el)).toEqual([]);
     await page.getByRole("button", { name: "Floor", exact: true }).click();
     await flush(el);
     expect(floor(el)).not.toBeNull();
     expect(tableOrder(el)).toBeNull();
-    expect(location.pathname).toBe("/pos/tabs/floor");
+    expect(location.pathname).toBe("/pos/tabs/floor/zone/z1");
     await expect.element(unsentRow("T4")).toBeVisible();
   });
 });

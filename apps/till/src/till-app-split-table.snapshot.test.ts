@@ -1,3 +1,4 @@
+import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { PartyBill } from "./api/floor-api.js";
@@ -277,6 +278,7 @@ async function runHistory(
     emit(tableOrder(el)!, "back-to-floor");
     await flush(el, 3);
     discardIfAsked(el);
+    await waitForTableExit(el);
     await flush(el, 3);
   }
   // Rising across histories: the till keeps the highest revision it has seen, and no server falls behind it.
@@ -784,6 +786,7 @@ describe("till-app: Split a table's rows and its revision are one read (D16)", (
         expect(tableOrder(el)!.orderId).toBe("b9");
 
         emit(tableOrder(el)!, "back-to-floor");
+        await waitForTableExit(el);
         await flush(el);
         emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
         await flush(el);

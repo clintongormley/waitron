@@ -1,5 +1,5 @@
 import { es } from "./i18n/strings.js";
-import { openOrderAddress } from "../test/order-address.js";
+import { openTestTable, waitForTableExit } from "../test/open-test-table.js";
 import { userEvent } from "vitest/browser";
 import type { TillCancelItemDialog } from "./widgets/cancel-item-dialog.js";
 import {
@@ -733,6 +733,7 @@ describe("opening a table station move while its station list is pending", () =>
     emit(screen, "move-station", move);
     await flush(el);
     emit(screen, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     await openFromFloor(el, otherTable);
     expect(tableOrder(el)!.orderId).toBe("wo-8");
@@ -861,6 +862,7 @@ describe("A773 table station moves retain their bill observation", () => {
     emit(await open(), "station-chosen", { stationId: "kitchen" });
     await expect.poll(() => moveDishStation.mock.calls.length).toBe(1);
     emit(screen, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     const read = vi.mocked(api.getTabLines);
     const reads = read.mock.calls.length;
@@ -1115,7 +1117,7 @@ describe("till-app table ordering: a handheld's order screen with no table opene
       smallScreen: true,
     });
     await logIn(el);
-    openOrderAddress();
+    openTestTable(el);
     await flush(el);
     const screen = tableOrder(el)!;
     expect(screen.orderId).toBeUndefined();
@@ -2181,6 +2183,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       emit(screen, "change-line", change);
       await flush(el);
       emit(screen, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       await openFromFloor(el, otherTable);
       await flush(el);
@@ -2325,6 +2328,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       emit(screen, "change-line", change);
       await flush(el);
       emit(screen, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       return {
         el,
@@ -2379,6 +2383,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       await flush(el);
 
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
 
       expect(tableOrder(el)).toBeNull();
@@ -2564,7 +2569,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
 
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
-      openOrderAddress();
+      openTestTable(el);
       await flush(el);
       await flush(el);
 
@@ -2800,7 +2805,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       const { el, settle, saved, reads } = await changeHeld(phoneFormFactor);
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
-      openOrderAddress();
+      emit(shell(el), "open-bar-table", { tableId: openTable.id, held: true });
       await flush(el);
       const readsBack = reads();
 
@@ -2818,7 +2823,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
       const { el, settle, reads } = await changeHeld(phoneFormFactor);
       emit(shell(el), "screen-select", { screen: "floor" });
       await flush(el);
-      openOrderAddress();
+      emit(shell(el), "open-bar-table", { tableId: openTable.id, held: true });
       await flush(el);
       const readsBack = reads();
 
@@ -2840,6 +2845,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     it("takes the saved revision after a till goes back to the floor and opens the same table again", async () => {
       const { el, settle, saved, release, reads } = await changeHeld(tillFormFactor);
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       await openFromFloor(el, openTable);
       release();
@@ -2887,6 +2893,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     it("reads the order again at once when the change is saved while a till is reopening the same table", async () => {
       const { el, settle, saved, release, reads } = await changeHeld(tillFormFactor);
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       await openFromFloor(el, openTable);
       const readsBefore = reads();
@@ -2970,6 +2977,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     emit(screen, "change-line", change);
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     await openFromFloor(el, otherTable);
     await flush(el);
@@ -3025,6 +3033,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     emit(screen, "change-line", change);
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     await openFromFloor(el, otherTable);
     await flush(el);
@@ -3075,6 +3084,7 @@ describe("till-app table ordering: changing and cancelling a sent line", () => {
     emit(screen, "change-line", change);
     await flush(el);
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     await openFromFloor(el, otherTable);
     await flush(el);
@@ -4224,6 +4234,7 @@ describe("A803 action results: the bill on screen after a table action", () => {
     expect(tableOrder(el)!.orderId).toBeUndefined();
 
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     await openFromFloor(el, openTable);
     await flush(el);
@@ -4416,6 +4427,7 @@ describe("A803 action results: the bill on screen after a table action", () => {
       await flush(el);
       expect(api.moveGuests).toHaveBeenCalledOnce();
       emit(screen, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       await flush(el);
       floor(el)!.shadowRoot!.querySelector<HTMLElement>("[data-update-layout]")!.click();

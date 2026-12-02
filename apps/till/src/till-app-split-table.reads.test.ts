@@ -1,3 +1,4 @@
+import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { TillApi } from "./api/client.js";
@@ -490,6 +491,7 @@ describe("a refusal's own reads have a time limit", () => {
     /** Back to the floor, then the same table's panel again with Bill 2 ticked. */
     async function backToThePanel(el: TillApp): Promise<void> {
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
       emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
       await flush(el);
@@ -513,6 +515,13 @@ describe("a refusal's own reads have a time limit", () => {
         }
         await vi.advanceTimersByTimeAsync(1_000);
         emit(tableOrder(el)!, "back-to-floor");
+        if (hung === null) {
+          await flush(el);
+          const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+          expect(question.open).toBe(true);
+          question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+        }
+        await waitForTableExit(el);
         await flush(el);
 
         api.getPartyBills!.mockReset().mockRejectedValue(lost());
@@ -535,6 +544,7 @@ describe("a refusal's own reads have a time limit", () => {
       api.getTablesState!.mockReset().mockImplementation(never);
       await press(el, "[data-split-confirm]");
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
 
       const bills = held<PartyBill[]>();
@@ -559,6 +569,7 @@ describe("a refusal's own reads have a time limit", () => {
       await press(el, "[data-split-confirm]");
       await vi.advanceTimersByTimeAsync(1_000);
       emit(tableOrder(el)!, "back-to-floor");
+      await waitForTableExit(el);
       await flush(el);
 
       api.getPartyBills!.mockReset().mockResolvedValue([partyBill("wo-6", 1, "50.00")]);
@@ -759,6 +770,7 @@ describe("a refusal's own reads have a time limit", () => {
           el.shadowRoot!.querySelector("wt-unsaved-changes")
             ?.shadowRoot?.querySelector<HTMLElement>("[data-choice=discard]")
             ?.click();
+          await waitForTableExit(el);
         },
         "the till taken off the page": (el: TillApp) => el.remove(),
       };
@@ -1329,6 +1341,7 @@ describe("a refusal's read, once the waiter has left its party", () => {
     const sources = api.getSplitSources!.mockReset().mockResolvedValue(otherRows);
     const left = tableOrder(el)!.party!.id;
     emit(tableOrder(el)!, "back-to-floor");
+    await waitForTableExit(el);
     await flush(el);
     emit(floor(el)!, "open-table", { tableId: "t6", seated: true });
     await flush(el);
