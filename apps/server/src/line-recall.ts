@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { orderGroups, type Transaction } from "@waitron/db";
+import { readContentLanguages, readExtraSelections, readOptionSelections } from "@waitron/menu";
 import {
   AppError,
   decimalToCents,
@@ -14,6 +15,7 @@ import { parseBillEditExpected, requireBillEditor } from "./bill-editing.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { readStationChanges, refuseChangesAfterSending } from "./changes-after-sending.js";
 import { isStarted } from "./kitchen-ticket-state.js";
+import { asksNoNewAnswer } from "./modifier-selection.js";
 import { VENUE_SERVICE } from "./modules.js";
 import {
   readDrafts,
@@ -22,8 +24,17 @@ import {
   type BillEditExpected,
   type DraftLine,
 } from "./order-drafts.js";
-import { canonicalJson, partyRevision, requireBillOfParty, runServiceCommand } from "./parties.js";
+import { perDishExtraPicks } from "./order-line-quantities.js";
+import {
+  canonicalJson,
+  partyRevision,
+  partyZone,
+  requireBillOfParty,
+  runServiceCommand,
+} from "./parties.js";
+import { screenNote } from "./screen-note.js";
 import type { TradingContext } from "./trading-context.js";
+import { offerModifiers } from "./working-order-pricing.js";
 import {
   captureOrderEdit,
   readOrderRevision,
@@ -46,7 +57,7 @@ export interface RecallAsk {
   expectedPartyRevision: number;
   expectedEdit: BillEditExpected;
   submissionId: string;
-  /** The dish as New order will hold it, read by the till from the stored dish. */
+  /** The dish as the till reads it from the stored dish; refused where it is not the dish's own. */
   line: {
     menuItemId: string;
     variantId: string | null;
@@ -124,9 +135,10 @@ async function recall(
 
   const dishes = await readRow(tx, billId, lineIds, ask.line);
   await refuseUnrecallable(tx, billId, dishes, ask.kitchenAgreed === true);
+  const first = dishes[0]!;
+  const { options, extras } = await requireDishSelection(tx, cfg, partyId, first, ask.line);
   const guestId = await guestOfRow(tx, partyId, dishes);
 
-  const first = dishes[0]!;
   const group =
     first.groupId === null || first.groupState !== "held"
       ? undefined
@@ -144,7 +156,7 @@ async function recall(
   const kept = draft?.lines ?? [];
   const { place, lines: moved } = await placeOf(tx, partyId, group, kept);
   const quantity = dishes.reduce((sum, dish) => sum + decimalToThousandths(dish.quantity), 0);
-  const { menuItemId, variantId, options, extras, note } = ask.line;
+  const { menuItemId, variantId } = ask.line;
   const saved = await saveDraft(
     tx,
     partyId,
@@ -161,7 +173,7 @@ async function recall(
           variantId,
           options,
           extras,
-          note,
+          note: first.note,
           menuVersionId: null,
           quantity: thousandthsToDecimal(quantity),
           courseId: first.courseId,
@@ -199,7 +211,7 @@ function parseLineIds(value: unknown): string[] {
 /**
  * The sent dishes `lineIds` names on the bill: one dish and variant, which `line` names too, in one
  * held group (or none), course and station, with one note, option answers and extras, since New
- * order takes them back as one line.
+ * order takes them back as one line. {@link requireDishSelection} checks `line`'s other fields.
  */
 async function readRow(
   tx: Transaction,
@@ -254,6 +266,59 @@ function extrasOf(dish: EditableParent): string {
       )
       .sort(),
   );
+}
+
+/**
+ * `line`'s option answers and extras, refused unless they and its note are `dish`'s own, so an
+ * unchanged Send puts back what the recall took off. An extra is compared by its list, product and
+ * count per dish, as a sent-line edit keeps one (`editLineExtras`). An option answer is compared as
+ * the till derives it from the stored one (`deriveOptionSelections`): the list's id and the list's
+ * and label's staff names in the live offer, so a change to a customer or kitchen name alone does
+ * not refuse it.
+ */
+async function requireDishSelection(
+  tx: Transaction,
+  cfg: TradingContext,
+  partyId: string,
+  dish: EditableParent,
+  line: RecallAsk["line"],
+): Promise<{ options: OptionSelection[]; extras: ExtraSelection[] }> {
+  if (screenNote(line.note) !== dish.note) throw invalid("line.note");
+  const extras = readExtraSelections(line.extras);
+  const asked = extras.flatMap(({ listId, picks }) =>
+    picks.map(({ productId, quantity }) =>
+      canonicalJson([listId.toLowerCase(), productId.toLowerCase(), quantity]),
+    ),
+  );
+  const held = dish.children.map((child) =>
+    canonicalJson([
+      child.extraListId,
+      child.productId,
+      perDishExtraPicks(child.quantity, dish.quantity, child.priceQuantity),
+    ]),
+  );
+  if (canonicalJson(asked.sort()) !== canonicalJson(held.sort())) throw invalid("line.extras");
+  const options = readOptionSelections(line.options);
+  if (options.length !== dish.optionSnapshots.length) throw invalid("line.options");
+  if (options.length > 0) {
+    const zoneId = await partyZone(tx, partyId);
+    const [offer] =
+      zoneId === null
+        ? []
+        : (
+            await VENUE_SERVICE.listZoneOffers(tx, zoneId, {
+              menuItemIds: [dish.menuItemId!],
+              withDefault: false,
+            })
+          ).offers;
+    const offered =
+      offer === undefined
+        ? []
+        : offerModifiers(offer, await readContentLanguages(tx, cfg.locale)).options;
+    // With as many answers as the dish holds, one list each, every stored answer is matched once.
+    if (!asksNoNewAnswer(offered, options, dish.optionSnapshots)) throw invalid("line.options");
+  }
+  return { options, extras };
 }
 
 /** The guest whose allergy every dish of the row is assigned to, or null; a New order line holds

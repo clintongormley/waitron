@@ -10,13 +10,16 @@ import {
   orderGroups,
   parties,
   printJobs,
+  products,
   sales,
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
 import { verifactuRecords } from "@waitron/fiscal-verifactu";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { createOptionList, createProduct, writeProductModifiers } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import type { ExtraSelection } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { createCourse } from "./kitchen.js";
@@ -32,6 +35,7 @@ import { cashPayment } from "./testing/bill-venue.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
+import { offerProducts } from "./testing/zone-offers.js";
 import {
   billWith,
   inTx,
@@ -42,6 +46,12 @@ import {
 
 let venue: AdjustmentVenue;
 let courseId: string;
+/** A dish whose two options lists must each be answered, offered at the venue's tables. */
+let tuna: {
+  menuItemId: string;
+  sauce: { listId: string; aioli: string; mojo: string };
+  doneness: { listId: string; rare: string; well: string };
+};
 const words = kitchenTicketWords("es");
 
 useVenueDb({
@@ -51,8 +61,87 @@ useVenueDb({
   setup: async (db) => {
     venue = await provisionAdjustmentVenue(db);
     courseId = (await inTx(venue, (tx) => createCourse(tx, { name: "Mains" }))).id;
+    tuna = await inTx(venue, async (tx) => {
+      const [burger] = await tx
+        .select({ categoryId: products.categoryId })
+        .from(products)
+        .where(eq(products.id, venue.productId("Burger")));
+      const dish = await createProduct(tx, {
+        ...burger!,
+        name: "Tuna",
+        customerName: { es: "Seared tuna" },
+        kitchenName: "TUNA",
+        pricingUnit: "each",
+        unitPrice: "20.00",
+      });
+      const list = (name: string, labels: string[]) =>
+        createOptionList(
+          tx,
+          {
+            name,
+            customerName: null,
+            kitchenName: null,
+            defaultLabelId: null,
+            active: true,
+            labels: labels.map((label) => ({
+              name: label,
+              customerName: null,
+              kitchenName: null,
+              available: true,
+            })),
+          },
+          venue.venueLocale,
+        );
+      const sauce = await list("Sauce", ["Aioli", "Mojo"]);
+      const doneness = await list("Doneness", ["Rare", "Well"]);
+      await writeProductModifiers(tx, dish.id, [
+        { kind: "options", id: sauce.id },
+        { kind: "options", id: doneness.id },
+      ]);
+      const offers = await offerProducts(tx, { zone: "tables", productIds: [dish.id] });
+      const [aioli, mojo] = sauce.labels.map(({ id }) => id);
+      const [rare, well] = doneness.labels.map(({ id }) => id);
+      return {
+        menuItemId: offers.offerFor(dish.id),
+        sauce: { listId: sauce.id, aioli: aioli!, mojo: mojo! },
+        doneness: { listId: doneness.id, rare: rare!, well: well! },
+      };
+    });
   },
 });
+
+/** Tuna with Aioli and Rare, sent with `note`, `quantity` of it. */
+async function tunaBill(quantity = "1", note: string | null = null) {
+  const bill = await billWith(venue, []);
+  await inTx(venue, async (tx) =>
+    placeGroups(tx, venue.cfg, bill.partyId, {
+      expectedEdit: await readBillEditState(tx, bill.billId),
+      groups: [
+        {
+          lines: [
+            {
+              menuItemId: tuna.menuItemId,
+              quantity,
+              ...(note === null ? {} : { note }),
+              options: tunaAnswers(),
+            },
+          ],
+          release: "fire",
+        },
+      ],
+      operatorId: venue.staffId,
+      billId: bill.billId,
+    }),
+  );
+  return { ...bill, dishes: await dishesOf(bill.billId) };
+}
+
+function tunaAnswers(sauce: "aioli" | "mojo" = "aioli") {
+  return [
+    { listId: tuna.sauce.listId, labelId: tuna.sauce[sauce] },
+    { listId: tuna.doneness.listId, labelId: tuna.doneness.rare },
+  ];
+}
 
 type Line = typeof workingOrderLines.$inferSelect;
 
@@ -150,15 +239,6 @@ const sauce = (label: string) => ({
   labelName: { en: label },
   labelCustomerName: null,
   labelKitchenName: null,
-});
-
-const sauceKeysReversed = (label: string) => ({
-  labelKitchenName: null,
-  labelCustomerName: null,
-  labelName: { en: label },
-  listKitchenName: null,
-  listCustomerName: null,
-  listName: { en: "Sauce" },
 });
 
 async function newJobs(before: { id: string }[]) {
@@ -681,18 +761,20 @@ describe("recallLine", () => {
     });
 
     it("takes back as one line dishes whose same option answers are stored in another order", async () => {
-      const bill = await order([{ name: "Burger", quantity: "2" }]);
-      await inTx(venue, async (tx) => {
-        await tx
+      const bill = await tunaBill("2");
+      expect(bill.dishes).toHaveLength(2);
+      const reversed = bill.dishes[1]!.optionSnapshots.map((answer) =>
+        Object.fromEntries(Object.entries(answer).reverse()),
+      ).reverse();
+      expect(reversed).not.toEqual(bill.dishes[1]!.optionSnapshots);
+      await inTx(venue, (tx) =>
+        tx
           .update(workingOrderLines)
-          .set({ optionSnapshots: [sauce("Aioli"), sauce("Mojo")] })
-          .where(eq(workingOrderLines.id, bill.dishes[0]!.id));
-        await tx
-          .update(workingOrderLines)
-          .set({ optionSnapshots: [sauceKeysReversed("Mojo"), sauceKeysReversed("Aioli")] })
-          .where(eq(workingOrderLines.id, bill.dishes[1]!.id));
-      });
-      const answer = await recall(bill, await askFor(bill, bill.dishes));
+          .set({ optionSnapshots: reversed as Line["optionSnapshots"] })
+          .where(eq(workingOrderLines.id, bill.dishes[1]!.id)),
+      );
+      const ask = await askFor(bill, await dishesOf(bill.billId));
+      const answer = await recall(bill, { ...ask, line: { ...ask.line, options: tunaAnswers() } });
       expect(answer.draft!.lines).toEqual([expect.objectContaining({ quantity: "2.000" })]);
     });
 
@@ -741,6 +823,109 @@ describe("recallLine", () => {
   });
 
   describe("the New order line is built from the dish's own fields only", () => {
+    it("holds the dish's own note and option answers", async () => {
+      const bill = await tunaBill("1", "NUT ALLERGY");
+      const ask = await askFor(bill, bill.dishes);
+      const answer = await recall(bill, {
+        ...ask,
+        line: { ...ask.line, options: [...tunaAnswers()].reverse(), note: "  NUT ALLERGY " },
+      });
+      expect(answer.draft!.lines).toEqual([
+        expect.objectContaining({
+          menuItemId: tuna.menuItemId,
+          options: [...tunaAnswers()].reverse(),
+          extras: [],
+          note: "NUT ALLERGY",
+        }),
+      ]);
+    });
+
+    async function allergyPizza() {
+      const bill = await order([{ name: "Pizza", olives: 2 }]);
+      await inTx(venue, (tx) =>
+        tx
+          .update(workingOrderLines)
+          .set({ note: "NUT ALLERGY" })
+          .where(eq(workingOrderLines.id, bill.dishes[0]!.id)),
+      );
+      const dishes = await dishesOf(bill.billId);
+      const olives = (quantity: number) => [
+        { listId: venue.pizzaExtras, picks: [{ productId: venue.olivesId, quantity }] },
+      ];
+      return { bill: { ...bill, dishes }, ask: await askFor(bill, dishes, olives(2)), olives };
+    }
+
+    it.each<
+      [
+        string,
+        (line: RecallAsk["line"], olives: (n: number) => ExtraSelection[]) => RecallAsk["line"],
+        string,
+      ]
+    >([
+      ["no note", (line) => ({ ...line, note: null }), "line.note"],
+      ["another note", (line) => ({ ...line, note: "No basil" }), "line.note"],
+      ["no extras", (line) => ({ ...line, extras: [] }), "line.extras"],
+      ["fewer olives", (line, olives) => ({ ...line, extras: olives(1) }), "line.extras"],
+      [
+        "olives on another list",
+        (line) => ({
+          ...line,
+          extras: [{ listId: randomUUID(), picks: [{ productId: venue.olivesId, quantity: 2 }] }],
+        }),
+        "line.extras",
+      ],
+    ])("refuses a pizza with olives and a note asked back with %s", async (_, change, field) => {
+      const { bill, ask, olives } = await allergyPizza();
+      await expectRefused(
+        bill,
+        { ...ask, line: change(ask.line, olives) },
+        "management.request_invalid",
+        { field },
+      );
+    });
+
+    it("holds the extras of a stored line of two pizzas as one pizza's", async () => {
+      const placed = await billWith(venue, [{ name: "Pizza", quantity: "2", olives: 1 }], {
+        shape: "grouped",
+      });
+      const dishes = await dishesOf(placed.billId);
+      expect(dishes.map(({ quantity }) => quantity)).toEqual([2000]);
+      const olives = [
+        { listId: venue.pizzaExtras, picks: [{ productId: venue.olivesId, quantity: 1 }] },
+      ];
+      const answer = await recall(placed, await askFor(placed, dishes, olives));
+      expect(answer.draft!.lines).toEqual([
+        expect.objectContaining({ quantity: "2.000", extras: olives }),
+      ]);
+    });
+
+    it("refuses extras the dish does not hold", async () => {
+      const bill = await order([{ name: "Pizza" }]);
+      await expectRefused(
+        bill,
+        await askFor(bill, bill.dishes, [
+          { listId: venue.pizzaExtras, picks: [{ productId: venue.olivesId, quantity: 1 }] },
+        ]),
+        "management.request_invalid",
+        { field: "line.extras" },
+      );
+    });
+
+    it.each<[string, () => RecallAsk["line"]["options"]]>([
+      ["another answer", () => tunaAnswers("mojo")],
+      ["an answer missing", () => tunaAnswers().slice(0, 1)],
+      ["no answers", () => []],
+    ])("refuses option answers with %s", async (_, options) => {
+      const bill = await tunaBill();
+      const ask = await askFor(bill, bill.dishes);
+      await expectRefused(
+        bill,
+        { ...ask, line: { ...ask.line, options: options() } },
+        "management.request_invalid",
+        { field: "line.options" },
+      );
+    });
+
     it("ignores a release override the request names", async () => {
       const bill = await order([{ name: "Burger" }], "hold");
       const ask = await askFor(bill, bill.dishes);
