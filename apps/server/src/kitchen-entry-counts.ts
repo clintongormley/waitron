@@ -16,7 +16,7 @@ export async function readKitchenEntryCounts(db: Database, device: DeviceBinding
     if (!device.capabilities.includes("show-station")) return {};
     const queues = await listStationQueues(
       db,
-      screen.stations.filter(({ available }) => available).map(({ id }) => id),
+      screen.stations.map(({ id }) => id),
     );
     return Object.fromEntries(
       Array.from(queues, ([id, groups]) => [

@@ -256,6 +256,11 @@ describe("A773 pass board: all stations", () => {
 describe("till kitchen-entry counts", () => {
   const counts = (f: Fixture, cookie = f.signedIn) =>
     f.app.request("/api/kitchen/entry-counts", { headers: { cookie } });
+  const hideKitchen = (f: Fixture) =>
+    f.v.db
+      .update(deviceProfiles)
+      .set({ capabilities: [] })
+      .where(eq(deviceProfiles.id, f.profileId));
 
   it.each(["pass", "pass_monitor"] as const)(
     "counts dishes on ready cards within the %s screen's zones without stamping activity",
@@ -265,7 +270,11 @@ describe("till kitchen-entry counts", () => {
         stationIds: [grill, bar],
         zoneIds: [v.tables.zoneId],
       }));
-      const { burger, wine } = await threeOrders(f, ["Burger", "Burger", "Burger"]);
+      await inTx(f.v, async (tx) => {
+        const pantry = await createStation(tx, { name: "Pantry" });
+        await routeProductTo(tx, f.v.productId("Paella"), pantry.id);
+      });
+      const { burger, wine } = await threeOrders(f, ["Burger", "Burger", "Burger", "Paella"]);
       const waiting = await seat(f.v, await f.v.table("Waiting"));
       await orderForParty(f.v, waiting.partyId, ["Burger"], waiting.tabId);
       await inTx(f.v, async (tx) => {
@@ -285,6 +294,8 @@ describe("till kitchen-entry counts", () => {
       const unproven = await counts(f, f.signedIn.split("; ")[1]!);
       expect(unproven.status).toBe(401);
       expect(await unproven.json()).toMatchObject({ error: { code: "device.unauthorized" } });
+      await hideKitchen(f);
+      expect(await (await counts(f)).json()).toEqual({});
     },
   );
 
@@ -312,6 +323,8 @@ describe("till kitchen-entry counts", () => {
       await republishMenus(tx);
       await routeProductTo(tx, v.productId("Flan"), grill);
       await advanceTicketItem(tx, burger[0]!, "preparing");
+      await advanceTicketItem(tx, burger[1]!, "preparing");
+      await advanceTicketItem(tx, burger[1]!, "ready");
       await tx.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, bar));
     });
     const { partyId } = await seatWithNoAllergies(v, await v.table("Desserts"));
@@ -326,11 +339,8 @@ describe("till kitchen-entry counts", () => {
     );
     const response = await counts(f);
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ [grill]: 4000 });
-    await v.db
-      .update(deviceProfiles)
-      .set({ capabilities: [] })
-      .where(eq(deviceProfiles.id, f.profileId));
+    expect(await response.json()).toEqual({ [grill]: 3000 });
+    await hideKitchen(f);
     expect(await (await counts(f)).json()).toEqual({});
   });
 });

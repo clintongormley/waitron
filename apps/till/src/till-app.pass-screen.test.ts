@@ -17,6 +17,7 @@ import type { TillPassScreen } from "./screens/till-pass-screen.js";
 import type { TillPassBoard } from "./widgets/pass-board.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
+import type { ReadOptions } from "./api/till-request.js";
 import type { DevicePassBoard } from "./api/kitchen-api.js";
 import type { DeviceEquipmentRead, KitchenScreenKind } from "./api/device-session-api.js";
 import type { ZoneOffers } from "./api/menu-api.js";
@@ -297,7 +298,10 @@ describe("A773 pass screen: app", () => {
         expect(location.pathname).toMatch(/\/view\/station\/station\/cold$/u);
       } else {
         const row = kitchen.getByRole("menuitem", { name: new RegExp(rows[0]!, "u") });
-        const count = kind === "pass" ? "1 por sacar" : "2,5 por sacar";
+        const count =
+          kind === "pass"
+            ? es["floor.kitchen_send_one"]
+            : es["floor.kitchen_send"].replace("{n}", "2,5");
         await expect.element(row).toHaveTextContent(count);
         await row.click();
         await vi.waitFor(() =>
@@ -327,13 +331,17 @@ describe("A773 pass screen: app", () => {
   );
 
   it("shows passive kitchen counts in the chooser and keeps refreshes in their own opening", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
+    await page.viewport(390, 844);
     let change!: (event: string, data: string) => void;
     let finishInitial!: (counts: Record<string, number>) => void;
+    let finishRefresh!: (counts: Record<string, number>) => void;
     let finishClosed!: (counts: Record<string, number>) => void;
     const counts = vi
-      .fn<() => Promise<Record<string, number>>>()
+      .fn<(options: ReadOptions) => Promise<Record<string, number>>>()
       .mockImplementationOnce(() => new Promise((resolve) => (finishInitial = resolve)))
-      .mockResolvedValueOnce({})
+      .mockImplementationOnce(() => new Promise((resolve) => (finishRefresh = resolve)))
       .mockImplementationOnce(() => new Promise((resolve) => (finishClosed = resolve)))
       .mockResolvedValue({ grill: 1500 });
     const room = {
@@ -400,16 +408,28 @@ describe("A773 pass screen: app", () => {
     expect(counts).toHaveBeenCalledTimes(1);
     finishInitial({ grill: 1000 });
     await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(2));
-    await expect.element(grill()).not.toHaveTextContent(/por hacer/u);
+    const one = es["floor.kitchen_cooking_one"];
+    await expect.element(grill()).toHaveTextContent(one);
+    finishRefresh({});
+    await expect.element(grill()).not.toHaveTextContent(one);
 
     change("change", '[{"type":"ticket_items"}]');
     await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(3));
     await userEvent.keyboard("{Escape}");
+    await vi.waitFor(() => expect(counts.mock.calls[2]![0].signal?.aborted).toBe(true));
     await userEvent.click(trigger()!);
-    await expect.element(grill()).toHaveTextContent("1,5 platos por hacer");
+    const fractional = es["floor.kitchen_cooking"].replace("{n}", "1,5");
+    await expect.element(grill()).toHaveTextContent(fractional);
     finishClosed({ grill: 9000 });
     await flush(el);
-    await expect.element(grill()).toHaveTextContent("1,5 platos por hacer");
+    await expect.element(grill()).toHaveTextContent(fractional);
+
+    const openedReads = counts.mock.calls.length;
+    await page.viewport(1280, 844);
+    await vi.waitFor(() => expect(trigger()).toBeUndefined());
+    change("change", '[{"type":"ticket_items"}]');
+    await flush(el);
+    expect(counts).toHaveBeenCalledTimes(openedReads);
   });
 
   it("a kitchen display without act-as-kds mounts no pass or station screen", async () => {
