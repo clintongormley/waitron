@@ -1003,8 +1003,8 @@ of the colour and its name, chevron at the end. The open list (`option-colour-A1
 columns of rows, each `--wt-tap-min` high: a 22px square of the colour with a hairline inner edge,
 the name, then what already uses it in `--wt-color-text-muted` at `--wt-font-size-sm` lined up at
 the row's end (cut with an ellipsis, its whole text in the row's accessible name), then a tick
-column. The chosen row is tinted (the primary's light tint the dropdown uses for a chosen row,
-builder's call of token), its name bold, a `check` icon in `--wt-color-primary` at the end. Colours
+column. The chosen row is tinted with a light tint of the primary (builder's call of token; the
+dropdown has no tinted chosen row to copy), its name bold, a `check` icon in `--wt-color-primary` at the end. Colours
 run down the first column then the second, in the palette's order. Below the dashboard's phone
 width it is one column scrolling inside the dialog, its last visible row fading.
 
