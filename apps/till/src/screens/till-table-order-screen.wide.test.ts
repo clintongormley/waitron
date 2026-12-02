@@ -393,6 +393,34 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     expect(pane(wide.el).getBoundingClientRect().width).toBeCloseTo(420, 0);
   });
 
+  // Replaced in one step, the shell still marks its edges when the new screen connects, so the
+  // screen reaches the window's sides and its outer width is the window's, not the width it draws.
+  it.each([
+    [767, false],
+    [768, true],
+  ])(
+    "at a %i px window reads wide as %s the moment it joins a shell already marking its edges",
+    async (width, wide) => {
+      const { el, shell } = await inWideShell(width, 800, {
+        handheld,
+        draftStore: draftOf([beer]),
+      });
+      expect(shell.getAttribute("data-order-edge")).toBe(handheld ? "body" : "drill");
+      const fresh = document.createElement("till-table-order-screen") as TillTableOrderScreen;
+      Object.assign(fresh, {
+        products,
+        menus: menuOf(products),
+        lines: [],
+        orderId: "wo-4",
+        draftStore: draftOf([beer]),
+        ...(handheld ? { embedded: true } : { slot: "drill" }),
+      });
+      el.replaceWith(fresh);
+      expect(fresh.getBoundingClientRect().width).toBeCloseTo(width, 0);
+      expect(fresh.wide).toBe(wide);
+    },
+  );
+
   it.each([
     [1280, 800],
     [800, 1280],

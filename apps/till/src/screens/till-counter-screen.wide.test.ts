@@ -141,6 +141,24 @@ describe("Counter switches at the table's 768 px window", () => {
     expect(sideBySide(el)).toBe(true);
   });
 
+  // Replaced in one step, the shell still marks its edges when the new screen connects, so the
+  // screen reaches the window's sides and its outer width is the window's, not the width it draws.
+  it.each([
+    [767, false],
+    [768, true],
+  ])(
+    "at a %i px window reads wide as %s the moment it joins a shell already marking its edges",
+    async (width, wide) => {
+      const { el, shell } = await inCounterShell(width, 800);
+      expect(shell.getAttribute("data-order-edge")).toBe("counter");
+      const fresh = document.createElement("till-counter-screen") as TillCounterScreen;
+      Object.assign(fresh, { store: el.store, products: offered, menus, selectedMenuId: "drinks" });
+      el.replaceWith(fresh);
+      expect(fresh.getBoundingClientRect().width).toBeCloseTo(width, 0);
+      expect(fresh.wide).toBe(wide);
+    },
+  );
+
   it("weighs a dish in the Menu sheet at a 700 px window, where Pay's keypad would sit under it", async () => {
     const { el } = await inCounterShell(700, 900);
     await userEvent.click(menuButton(el)!);
