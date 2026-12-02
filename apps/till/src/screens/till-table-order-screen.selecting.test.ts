@@ -1,0 +1,636 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { WtDialog, WtSelectingHeader } from "@waitron/ui";
+import type { PartyAllergyRead } from "@waitron/module";
+import type { TableParty } from "../api/floor-api.js";
+import type { TillBasket } from "../widgets/basket.js";
+import { cleanupWidgets } from "../widgets/test-helpers.js";
+import { setLocale } from "../i18n/t.js";
+import {
+  baskets,
+  hold,
+  open,
+  places,
+  point,
+  pointer,
+  q,
+} from "./till-table-order-screen.drag.test-helpers.js";
+import { beer, flan, mount, resized, showView } from "./till-table-order-screen.test-helpers.js";
+import { scrollAreaOf } from "../widgets/row-text.js";
+import {
+  footerBalance,
+  footerBill,
+  footerParty,
+} from "./till-table-order-screen.panel-footer.test-helpers.js";
+import type { SubmitDraftDetail, TillTableOrderScreen } from "./till-table-order-screen.js";
+
+beforeEach(async () => {
+  setLocale("en");
+  await page.viewport(1280, 1800);
+});
+afterEach(() => {
+  vi.useRealTimers();
+  cleanupWidgets();
+  setLocale("en");
+});
+
+const header = (el: TillTableOrderScreen) => q(el, "wt-selecting-header") as WtSelectingHeader;
+const status = (el: TillTableOrderScreen) =>
+  header(el).shadowRoot!.querySelector('[role="status"]')!.textContent!.trim();
+const box = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-select="${index}"]`);
+const ticked = (el: TillTableOrderScreen) =>
+  [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-draft-select][aria-checked="true"]')]
+    .map((control) => Number(control.dataset.draftSelect))
+    .sort((a, b) => a - b);
+function basketOf(el: TillTableOrderScreen, index: number): TillBasket {
+  return [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")].find((basket) =>
+    basket.lineIndexes?.includes(index),
+  )!;
+}
+const rowButton = (el: TillTableOrderScreen, index: number) =>
+  basketOf(el, index).shadowRoot!.querySelector<HTMLElement>(`[data-draft-row="${index}"]`)!;
+const entry = (el: TillTableOrderScreen, index: number) =>
+  rowButton(el, index).closest<HTMLElement>(".entry")!;
+const opened = (el: TillTableOrderScreen) => el.shadowRoot!.querySelector("[data-draft-open]");
+const pickers = (el: TillTableOrderScreen) =>
+  [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")].filter(
+    (basket) => basket.shadowRoot!.querySelector("till-modifier-picker") !== null,
+  );
+
+/** Holds the row's own button past the hold time, then lets go: the browser's release click too. */
+async function holdRow(el: TillTableOrderScreen, index: number, moveTo?: { x: number; y: number }) {
+  const target = rowButton(el, index);
+  const at = await hold(target);
+  await el.updateComplete;
+  if (moveTo !== undefined) pointer(window, "pointermove", moveTo);
+  pointer(window, "pointerup", moveTo ?? at);
+  vi.useRealTimers();
+  if (moveTo === undefined) target.click();
+  await el.updateComplete;
+  await baskets(el);
+}
+
+function colourOf(el: TillTableOrderScreen, token: string): string {
+  const probe = document.createElement("div");
+  probe.style.background = `var(${token})`;
+  el.shadowRoot!.append(probe);
+  const colour = getComputedStyle(probe).backgroundColor;
+  probe.remove();
+  return colour;
+}
+
+it("a 500 ms hold on a new row selects it: one selected, ticked and light blue, nothing opens or moves", async () => {
+  const { el, draft } = await open();
+  const before = [...draft.lines];
+  expect(header(el).open).toBe(false);
+  expect(el.shadowRoot!.querySelector("till-table-warning-band")).not.toBeNull();
+  const target = rowButton(el, 0);
+  await hold(target);
+  await el.updateComplete;
+  await baskets(el);
+  // Ticked at once, finger still down.
+  expect(header(el).open).toBe(true);
+  expect(status(el)).toBe("2 selected");
+  expect(ticked(el)).toEqual([0]);
+  expect(getComputedStyle(entry(el, 0)).backgroundColor).toBe(
+    colourOf(el, "--wt-color-surface-lifted"),
+  );
+  expect(el.shadowRoot!.querySelector("[data-order-top-bar]")).toBeNull();
+  expect(el.shadowRoot!.querySelector(".head-actions")).toBeNull();
+  expect(el.shadowRoot!.querySelector("till-table-warning-band")).toBeNull();
+  const at = point(q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
+  pointer(window, "pointermove", at);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-draft-lift]")).toBeNull();
+  pointer(window, "pointerup", at);
+  vi.useRealTimers();
+  target.click();
+  await el.updateComplete;
+  await baskets(el);
+  expect(ticked(el)).toEqual([0]);
+  expect(places(draft)).toEqual([
+    { kind: "fire" },
+    { kind: "new", slot: 1 },
+    { kind: "new", slot: 2 },
+    { kind: "join", groupId: "g3" },
+  ]);
+  expect(draft.lines.every((line, index) => line === before[index])).toBe(true);
+  expect(pickers(el)).toEqual([]);
+  expect(opened(el)).toBeNull();
+});
+
+it("the order's head gives way to the header, and the allergy heading and bill-gone notice stay under it", async () => {
+  await page.viewport(390, 844);
+  const { el } = await open("390px");
+  const party: TableParty = {
+    id: "party",
+    revision: 7,
+    guestCount: 3,
+    state: "open",
+    name: null,
+    displayName: "4",
+    openingBillId: "wo-4",
+    outstanding: "0.00",
+    billCount: 2,
+    tableIds: ["table"],
+    unsentDrafts: [],
+    reminder: null,
+    kitchenNote: { scope: { partyId: "party" }, note: "", revision: 0, ownerRevision: 7 },
+  };
+  const allergyView: PartyAllergyRead = {
+    partyId: "party",
+    snapshot: {
+      answer: "allergies",
+      revision: 7,
+      changedAt: null,
+      changedBy: null,
+      guests: [
+        { id: "guest", position: 0, who: "Blue shirt", allergens: { milk: {} }, note: null },
+      ],
+      ticks: [],
+    },
+    dishes: [],
+  };
+  el.party = party;
+  el.allergyView = allergyView;
+  el.billGone = "Bill 3 was paid on another device";
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  expect(el.shadowRoot!.querySelector("[data-order-top-bar]")).not.toBeNull();
+  await holdRow(el, 1);
+  expect(header(el).open).toBe(true);
+  expect(status(el)).toBe("1 selected");
+  expect(el.shadowRoot!.querySelector("[data-order-top-bar]")).toBeNull();
+  expect(el.shadowRoot!.querySelector(".head-actions")).toBeNull();
+  scrollAreaOf(el).scrollTop = 0;
+  const allergy = q(el, "[data-allergy-heading]");
+  const gone = q(el, "[data-bill-gone]");
+  expect(allergy).toBeVisible();
+  expect(gone).toBeVisible();
+  const bottom = header(el).getBoundingClientRect().bottom;
+  expect(allergy.getBoundingClientRect().top).toBeGreaterThanOrEqual(bottom);
+  expect(gone.getBoundingClientRect().top).toBeGreaterThanOrEqual(bottom);
+});
+
+it("rows already ticked by their box stay ticked when a hold starts selecting", async () => {
+  const { el } = await open();
+  await userEvent.click(box(el, 1));
+  await holdRow(el, 0);
+  expect(ticked(el)).toEqual([0, 1]);
+  expect(status(el)).toBe("3 selected");
+});
+
+it("a tap while selecting ticks another row, opening nothing, and the header counts dishes", async () => {
+  const { el } = await open();
+  await userEvent.click(rowButton(el, 2));
+  await el.updateComplete;
+  expect(opened(el)).not.toBeNull();
+  await holdRow(el, 0);
+  // The row opened before closes when selecting starts.
+  expect(opened(el)).toBeNull();
+  await userEvent.click(rowButton(el, 1));
+  await el.updateComplete;
+  await baskets(el);
+  expect(ticked(el)).toEqual([0, 1]);
+  expect(status(el)).toBe("3 selected");
+  expect(opened(el)).toBeNull();
+  expect(pickers(el)).toEqual([]);
+  // One box a row: the box sits where the grip was, and the split arrow is not drawn.
+  expect(el.shadowRoot!.querySelectorAll("[data-draft-grip]")).toHaveLength(0);
+  expect(el.shadowRoot!.querySelectorAll("[data-split-draft-line]")).toHaveLength(0);
+  expect(box(el, 0).getAttribute("slot")).toBe("grip-0");
+  expect(el.shadowRoot!.querySelectorAll('[slot^="lead-"]')).toHaveLength(0);
+});
+
+it("ticking an unfolded dish's own row ticks each of its single rows", async () => {
+  const { el } = await mount();
+  const draft = el.draftStore!;
+  draft.addProduct(flan, "1");
+  draft.addProduct(beer, "3");
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  q(el, '[data-split-draft-line="1"]').click();
+  await el.updateComplete;
+  await baskets(el);
+  expect(draft.lines).toHaveLength(4);
+  await holdRow(el, 0);
+  const family = q(el, "[data-fold-draft-family]");
+  expect(family.getAttribute("aria-checked")).toBe("false");
+  await userEvent.click(family);
+  await el.updateComplete;
+  await baskets(el);
+  expect(ticked(el)).toEqual([0, 1, 2, 3]);
+  expect(family.getAttribute("aria-checked")).toBe("true");
+  expect(status(el)).toBe("4 selected");
+  expect(draft.lines).toHaveLength(4);
+});
+
+it("an unfolded dish's own row, where a hold starts selecting, opens no touch menu and selects no text but lets a swipe scroll, at rest or while selecting", async () => {
+  const { el } = await mount();
+  const draft = el.draftStore!;
+  draft.addProduct(flan, "1");
+  draft.addProduct(beer, "3");
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  q(el, '[data-split-draft-line="1"]').click();
+  await el.updateComplete;
+  await baskets(el);
+  const touchMenu = (target: HTMLElement) =>
+    !target.dispatchEvent(
+      new PointerEvent("contextmenu", {
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        pointerType: "touch",
+      }),
+    );
+  for (const form of [".draft-family-header", ".draft-family-row"]) {
+    if (form === ".draft-family-row") await holdRow(el, 0);
+    const family = q(el, "[data-fold-draft-family]");
+    expect(family.matches(form)).toBe(true);
+    expect(touchMenu(family)).toBe(true);
+    const style = getComputedStyle(family);
+    expect(style.userSelect).toBe("none");
+    // Nothing scrolls the list by hand from this row, so the browser must still scroll a swipe.
+    expect(style.touchAction).not.toBe("none");
+  }
+});
+
+it("during a group command, tapping an unfolded dish's own row changes no ticks, as its single rows' boxes do not", async () => {
+  const { el } = await mount();
+  const draft = el.draftStore!;
+  draft.addProduct(flan, "1");
+  draft.addProduct(beer, "3");
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  q(el, '[data-split-draft-line="1"]').click();
+  await el.updateComplete;
+  await baskets(el);
+  await holdRow(el, 1);
+  expect(ticked(el)).toEqual([1]);
+  const family = q(el, "[data-fold-draft-family]") as HTMLButtonElement;
+  // The click lands before the screen has drawn the command's greyed state.
+  el.groupCommandBusy = true;
+  family.click();
+  await el.updateComplete;
+  await baskets(el);
+  expect(ticked(el)).toEqual([1]);
+  expect(family.disabled).toBe(true);
+  expect((box(el, 2) as HTMLButtonElement).disabled).toBe(true);
+  family.click();
+  await el.updateComplete;
+  expect(ticked(el)).toEqual([1]);
+  expect(family.getAttribute("aria-checked")).toBe("false");
+});
+
+it("at 390×844 an unfolded dish's own row is a plain row while selecting: its box in the rows' column, then count, name and total", async () => {
+  await page.viewport(390, 844);
+  const { el } = await mount();
+  el.style.width = "390px";
+  await resized(el);
+  const draft = el.draftStore!;
+  draft.addProduct(flan, "1");
+  draft.addProduct(beer, "3");
+  await el.updateComplete;
+  await showView(el, "order", { ifShown: true });
+  q(el, '[data-split-draft-line="1"]').click();
+  await el.updateComplete;
+  await baskets(el);
+  await holdRow(el, 0);
+  const family = q(el, "[data-fold-draft-family]");
+  const plainBox = box(el, 0).querySelector(".draft-select-box")!.getBoundingClientRect();
+  const familyBox = family.querySelector(".draft-select-box")!.getBoundingClientRect();
+  expect(familyBox.left).toBe(plainBox.left);
+  for (const single of [1, 2, 3])
+    expect(box(el, single).querySelector(".draft-select-box")!.getBoundingClientRect().left).toBe(
+      plainBox.left,
+    );
+  const row = family.getBoundingClientRect();
+  const plain = entry(el, 0).getBoundingClientRect();
+  expect([row.left, row.width]).toEqual([plain.left, plain.width]);
+  expect(getComputedStyle(family).borderTopWidth).toBe("0px");
+  expect(family.querySelector(".row-qty")!.textContent!.trim()).toBe("3");
+  expect(family.querySelector(".row-name")!.textContent!.trim()).toBe("Beer");
+  expect(family.querySelector(".row-price")!.textContent!.trim()).toBe("€9.00");
+  const [qty, name, price] = [".row-qty", ".row-name", ".row-price"].map((cell) =>
+    family.querySelector(cell)!.getBoundingClientRect(),
+  );
+  const [plainQty, plainName, plainPrice] = [".row-qty", ".row-name", ".row-price"].map((cell) =>
+    rowButton(el, 0).querySelector(cell)!.getBoundingClientRect(),
+  );
+  expect([qty!.left, name!.left, price!.right]).toEqual([
+    plainQty!.left,
+    plainName!.left,
+    plainPrice!.right,
+  ]);
+});
+
+it("at 390×844 with nothing for the head to show, the order starts under the header with no empty band, and New course is not drawn while selecting", async () => {
+  await page.viewport(390, 844);
+  const { el } = await open("390px");
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).not.toBeNull();
+  await holdRow(el, 0);
+  scrollAreaOf(el).scrollTop = 0;
+  const gap = parseFloat(getComputedStyle(q(el, ".screen")).rowGap);
+  expect(
+    q(el, ".layout").getBoundingClientRect().top - header(el).getBoundingClientRect().bottom,
+  ).toBe(gap);
+  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
+  await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).not.toBeNull();
+});
+
+it("while selecting, the bill's pay section is not drawn, on a phone, a sideways phone and a till; it is back once selecting ends", async () => {
+  const charge = (el: TillTableOrderScreen) =>
+    el.shadowRoot!.querySelector("[data-bill-actions] section.pay");
+  for (const [width, height] of [
+    [390, 844],
+    [844, 390],
+    [1280, 800],
+  ] as const) {
+    await page.viewport(width, height);
+    const { el } = await open(`${width}px`);
+    el.party = footerParty;
+    el.bills = [{ ...footerBill, outstanding: "8.00", hasPayments: true }];
+    el.billBalance = footerBalance;
+    await showView(el, "order", { ifShown: true });
+    await baskets(el);
+    expect(charge(el)?.querySelector(".amount")?.textContent).toContain("8.00");
+    await holdRow(el, 0);
+    expect(header(el).open).toBe(true);
+    expect(charge(el)).toBeNull();
+    await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
+    await el.updateComplete;
+    expect(charge(el)).not.toBeNull();
+    // Unticking the last ticked row ends selecting too.
+    await holdRow(el, 0);
+    expect(charge(el)).toBeNull();
+    await userEvent.click(rowButton(el, 0));
+    await el.updateComplete;
+    expect(header(el).open).toBe(false);
+    expect(charge(el)).not.toBeNull();
+    cleanupWidgets();
+  }
+});
+
+it("while selecting, an unfolded dish's own row says it is unfolded on a muted second line; at rest its header does not", async () => {
+  for (const [locale, word] of [
+    ["en", "unfolded"],
+    ["es", "desplegado"],
+  ] as const) {
+    setLocale(locale);
+    const { el } = await mount();
+    const draft = el.draftStore!;
+    draft.addProduct(flan, "1");
+    draft.addProduct(beer, "3");
+    await el.updateComplete;
+    await showView(el, "order", { ifShown: true });
+    q(el, '[data-split-draft-line="1"]').click();
+    await el.updateComplete;
+    await baskets(el);
+    expect(q(el, "[data-fold-draft-family]").textContent).not.toContain(word);
+    await holdRow(el, 0);
+    const family = q(el, "[data-fold-draft-family]");
+    const note = family.querySelector<HTMLElement>("[data-draft-family-unfolded]");
+    expect(note?.textContent?.trim()).toBe(word);
+    const name = family.querySelector(".row-name")!.getBoundingClientRect();
+    expect(note!.getBoundingClientRect().top).toBeGreaterThanOrEqual(name.bottom);
+    expect(note!.getBoundingClientRect().left).toBe(name.left);
+    const style = getComputedStyle(note!);
+    expect(style.color).toBe(colourOf(el, "--wt-color-text-muted"));
+    expect(parseFloat(style.fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(family.querySelector(".row-name")!).fontSize),
+    );
+    cleanupWidgets();
+  }
+});
+
+it("a grip drag moves one row and never starts selecting, nor does a hold on the grip", async () => {
+  const { el, draft } = await open();
+  const grip = q(el, '[data-draft-grip="0"]');
+  const start = await hold(grip);
+  await el.updateComplete;
+  expect(header(el).open).toBe(false);
+  pointer(window, "pointerup", start);
+  vi.useRealTimers();
+  await el.updateComplete;
+  const at = point(q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
+  pointer(grip, "pointerdown", point(grip));
+  pointer(window, "pointermove", at);
+  await el.updateComplete;
+  pointer(window, "pointerup", at);
+  await el.updateComplete;
+  expect(places(draft)).toEqual([
+    { kind: "new", slot: 2 },
+    { kind: "new", slot: 1 },
+    { kind: "new", slot: 2 },
+    { kind: "join", groupId: "g3" },
+  ]);
+  expect(header(el).open).toBe(false);
+  expect(ticked(el)).toEqual([]);
+});
+
+it.each(["cancel", "escape", "untick", "bill", "lock"] as const)(
+  "%s ends selecting with nothing changed",
+  async (end) => {
+    const { el, draft } = await open();
+    const before = draft.lines.map((line) => [line, line.quantity, line.place]);
+    await holdRow(el, 1);
+    await userEvent.click(rowButton(el, 0));
+    await el.updateComplete;
+    if (end === "untick") {
+      await userEvent.click(rowButton(el, 1));
+      await el.updateComplete;
+      expect(header(el).open).toBe(true);
+      await userEvent.click(rowButton(el, 0));
+    }
+    if (end === "cancel") await userEvent.click(header(el).shadowRoot!.querySelector("wt-button")!);
+    if (end === "escape") {
+      q(el, "#draft-title").focus();
+      await userEvent.keyboard("{Escape}");
+    }
+    if (end === "bill") el.orderId = "other";
+    if (end === "lock") draft.lockEdits();
+    await el.updateComplete;
+    await baskets(el);
+    expect(header(el).open).toBe(false);
+    expect(ticked(el)).toEqual([]);
+    expect(draft.lines.map((line) => [line, line.quantity, line.place])).toEqual(before);
+    if (end === "cancel") expect(basketOf(el, 0).shadowRoot!.activeElement).toBe(rowButton(el, 0));
+    if (end !== "lock") expect(el.shadowRoot!.querySelector("[data-order-top-bar]")).not.toBeNull();
+  },
+);
+
+const foot = (el: TillTableOrderScreen) => q(el, "[data-selection-foot]");
+const footButton = (el: TillTableOrderScreen, hook: string) =>
+  foot(el).querySelector<HTMLElementTagNameMap["wt-button"]>(`[${hook}]`)!;
+const bin = (el: TillTableOrderScreen) => footButton(el, "data-selected-bin");
+const move = (el: TillTableOrderScreen) => footButton(el, "data-draft-move");
+const sendThese = (el: TillTableOrderScreen) => footButton(el, 'data-draft-action="fire-selected"');
+const undoBar = (el: TillTableOrderScreen) => q(el, "[data-undo-bar]");
+
+/** Selects Flan (new 1) by a hold and Pie (new 2) by a tap: two dishes. */
+async function selectTwo(el: TillTableOrderScreen) {
+  await holdRow(el, 1);
+  await userEvent.click(rowButton(el, 2));
+  await el.updateComplete;
+  await baskets(el);
+  expect(ticked(el)).toEqual([1, 2]);
+}
+
+it("while selecting, the foot is the bin, Move and Send these with dish counts, in place of the draft bar and the foot", async () => {
+  await page.viewport(390, 844);
+  const { el } = await open("390px");
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  expect(q(el, "[data-order-foot-bar]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-selection-foot]")).toBeNull();
+  await holdRow(el, 0);
+  expect(foot(el).parentElement).toBe(q(el, "[data-order-dock]"));
+  expect(bin(el).getAttribute("aria-label")).toBe("Remove 2");
+  expect(move(el).textContent!.trim()).toBe("Move");
+  expect(sendThese(el).textContent!.trim()).toBe("Send these 2 now");
+  for (const button of [bin(el), move(el), sendThese(el)]) expect(button.disabled).toBe(false);
+  expect(el.shadowRoot!.querySelector("[data-order-foot-bar]")).toBeNull();
+  expect(el.shadowRoot!.querySelector(".draft-bar")).toBeNull();
+  expect(el.shadowRoot!.querySelector('[data-foot="menu"]')).toBeNull();
+  expect(el.shadowRoot!.querySelector('[data-draft-action="send-all"]')).toBeNull();
+  await userEvent.click(rowButton(el, 1));
+  await el.updateComplete;
+  expect(bin(el).getAttribute("aria-label")).toBe("Remove 3");
+  expect(sendThese(el).textContent!.trim()).toBe("Send these 3 now");
+});
+
+it("Send these sends exactly the ticked dishes as one fire group; the ticks stay until they leave the draft", async () => {
+  const { el, draft } = await open();
+  const submissions: SubmitDraftDetail[] = [];
+  el.addEventListener("submit-draft", (event) =>
+    submissions.push((event as CustomEvent<SubmitDraftDetail>).detail),
+  );
+  await selectTwo(el);
+  const [flanLine, pieLine] = [draft.lines[1]!, draft.lines[2]!];
+  await userEvent.click(sendThese(el));
+  expect(submissions).toHaveLength(1);
+  expect(submissions[0]!.sent).toEqual([flanLine, pieLine]);
+  expect(submissions[0]!.groups).toEqual([{ release: "fire", lineIndexes: [0, 1] }]);
+  // While the send is under way the ticks stay and the foot is greyed.
+  draft.sending = true;
+  await el.updateComplete;
+  await baskets(el);
+  expect(header(el).open).toBe(true);
+  expect(ticked(el)).toEqual([1, 2]);
+  for (const button of [bin(el), move(el), sendThese(el)]) expect(button.disabled).toBe(true);
+  draft.sending = false;
+  draft.removeLines([flanLine, pieLine]);
+  await el.updateComplete;
+  await baskets(el);
+  expect(header(el).open).toBe(false);
+  expect(ticked(el)).toEqual([]);
+  await el.updateComplete;
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "#draft-title"));
+});
+
+it("the bin removes the ticked dishes with no dialog, offers Undo and ends selecting", async () => {
+  const { el, draft } = await open();
+  const [beerLine, cakeLine] = [draft.lines[0]!, draft.lines[3]!];
+  await selectTwo(el);
+  await userEvent.click(bin(el));
+  await el.updateComplete;
+  await baskets(el);
+  expect(draft.lines).toEqual([beerLine, cakeLine]);
+  expect(el.shadowRoot!.querySelector("wt-dialog[open]")).toBeNull();
+  expect(undoBar(el).getAttribute("message")).toBe("2 dishes removed");
+  expect(undoBar(el).querySelector("[data-undo]")!.textContent).toBe("Undo");
+  expect(header(el).open).toBe(false);
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "#draft-title"));
+});
+
+it("Move moves every ticked dish, keeping the same line objects, and ends selecting; closing it keeps selecting", async () => {
+  const { el, draft } = await open();
+  const before = [...draft.lines];
+  await selectTwo(el);
+  const dialog = q(el, "[data-draft-move-dialog]") as WtDialog;
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  await dialog.updateComplete;
+  await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+  expect(dialog.open).toBe(true);
+  const closed = new Promise<void>((resolve) =>
+    dialog.addEventListener("wt-close", () => resolve(), { once: true }),
+  );
+  await userEvent.keyboard("{Escape}");
+  await closed;
+  await el.updateComplete;
+  expect(dialog.open).toBe(false);
+  expect(header(el).open).toBe(true);
+  expect(ticked(el)).toEqual([1, 2]);
+  await userEvent.click(move(el));
+  await el.updateComplete;
+  await dialog.updateComplete;
+  await expect.poll(() => dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+  await userEvent.click(q(el, '[data-draft-move-to="fire"]'));
+  await el.updateComplete;
+  await baskets(el);
+  expect(draft.lines.every((line, index) => line === before[index])).toBe(true);
+  expect(places(draft)).toEqual([
+    { kind: "fire" },
+    { kind: "fire" },
+    { kind: "fire" },
+    { kind: "join", groupId: "g3" },
+  ]);
+  expect(header(el).open).toBe(false);
+  expect(ticked(el)).toEqual([]);
+});
+
+it("a bill print in progress greys the foot and keeps the ticks", async () => {
+  const { el } = await open();
+  await selectTwo(el);
+  el.busy = true;
+  await el.updateComplete;
+  await baskets(el);
+  for (const button of [bin(el), move(el), sendThese(el)]) expect(button.disabled).toBe(true);
+  expect(header(el).open).toBe(true);
+  expect(ticked(el)).toEqual([1, 2]);
+  el.busy = false;
+  await el.updateComplete;
+  for (const button of [bin(el), move(el), sendThese(el)]) expect(button.disabled).toBe(false);
+});
+
+it("a device zone that does not allow draft actions greys all three", async () => {
+  const { el } = await open();
+  await selectTwo(el);
+  el.draftActionsAllowed = false;
+  await el.updateComplete;
+  for (const button of [bin(el), move(el), sendThese(el)]) expect(button.disabled).toBe(true);
+});
+
+it("at 390×844 the foot and the Undo bar are both whole, and a tap at Undo lands on Undo", async () => {
+  await page.viewport(390, 844);
+  const { el } = await open("390px");
+  await showView(el, "order", { ifShown: true });
+  await baskets(el);
+  await holdRow(el, 0);
+  await userEvent.click(rowButton(el, 1));
+  await el.updateComplete;
+  await userEvent.click(bin(el));
+  await el.updateComplete;
+  await holdRow(el, 0);
+  const undo = undoBar(el).querySelector<HTMLElement>("[data-undo]")!;
+  for (const part of [undoBar(el), foot(el)]) {
+    const box = part.getBoundingClientRect();
+    expect(box.top).toBeGreaterThanOrEqual(0);
+    expect(box.left).toBeGreaterThanOrEqual(0);
+    expect(box.bottom).toBeLessThanOrEqual(844);
+    expect(box.right).toBeLessThanOrEqual(390);
+  }
+  expect(undoBar(el).getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    foot(el).getBoundingClientRect().top,
+  );
+  const box = undo.getBoundingClientRect();
+  const at = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+  expect(el.shadowRoot!.elementFromPoint(at.x, at.y)).toBe(undo);
+});

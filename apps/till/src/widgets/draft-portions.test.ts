@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TillProduct } from "../api/menu-api.js";
+import { OrderSelection } from "../state/order-selection.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { foldDraftFamily, splitDraftLine } from "./draft-portions.js";
 
@@ -68,17 +69,23 @@ describe("splitDraftLine", () => {
   });
 });
 
+function selectionOf(lines: readonly OrderLine[]): OrderSelection {
+  const selection = new OrderSelection();
+  for (const line of lines) selection.add(line);
+  return selection;
+}
+
 describe("foldDraftFamily", () => {
   it("keeps the folded row selected only when every portion was", () => {
     const all = splitStore();
-    const selection = new WeakSet<OrderLine>(all.family);
+    const selection = selectionOf(all.family);
     expect(foldDraftFamily(all.store, all.family[1]!, selection)).toBe(true);
     expect(all.store.lines.map((member) => member.quantity)).toEqual(["3"]);
     expect(selection.has(all.family[0]!)).toBe(true);
     expect(selection.has(all.family[1]!)).toBe(false);
 
     const some = splitStore();
-    const partial = new WeakSet<OrderLine>([some.family[0]!, some.family[2]!]);
+    const partial = selectionOf([some.family[0]!, some.family[2]!]);
     expect(foldDraftFamily(some.store, some.family[0]!, partial)).toBe(true);
     expect(partial.has(some.family[0]!)).toBe(false);
     expect(partial.has(some.family[2]!)).toBe(false);
@@ -87,18 +94,18 @@ describe("foldDraftFamily", () => {
   it("changes nothing while the order is being sent or its edits are locked", () => {
     const sending = splitStore();
     sending.store.sending = true;
-    expect(foldDraftFamily(sending.store, sending.family[0]!, new WeakSet())).toBe(false);
+    expect(foldDraftFamily(sending.store, sending.family[0]!, new OrderSelection())).toBe(false);
     expect(sending.store.lines).toHaveLength(3);
 
     const locked = splitStore();
     locked.store.lockEdits();
-    expect(foldDraftFamily(locked.store, locked.family[0]!, new WeakSet())).toBe(false);
+    expect(foldDraftFamily(locked.store, locked.family[0]!, new OrderSelection())).toBe(false);
     expect(locked.store.lines).toHaveLength(3);
   });
 
   it("answers false for a line with no split family", () => {
     const { store, line } = storeWith("3");
-    const selection = new WeakSet<OrderLine>([line]);
+    const selection = selectionOf([line]);
     expect(foldDraftFamily(store, line, selection)).toBe(false);
     expect(selection.has(line)).toBe(true);
   });
@@ -106,7 +113,7 @@ describe("foldDraftFamily", () => {
   it("leaves the selection alone when the store declines to fold", () => {
     const { store, family } = splitStore();
     store.foldSplitFamily = () => undefined;
-    const selection = new WeakSet<OrderLine>([family[1]!]);
+    const selection = selectionOf([family[1]!]);
     expect(foldDraftFamily(store, family[0]!, selection)).toBe(false);
     expect(selection.has(family[1]!)).toBe(true);
   });

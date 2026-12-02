@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { deviceZonesFixture } from "../test/device-zones.js";
-import type { WtInput } from "@waitron/ui";
+import type { WtInput, WtSelectingHeader } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import type { AllergySendTarget, PartyAllergyRead } from "@waitron/module";
 import type { TillApi } from "./api/client.js";
@@ -9,6 +9,8 @@ import { cleanupWidgets } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import { DRAFT_SAVE_DELAY_MS } from "./state/draft-sync.js";
 import { leaveMenuSheet } from "./screens/till-table-order-screen.test-helpers.js";
+import { hold, pointer } from "./screens/till-table-order-screen.drag.test-helpers.js";
+import type { TillBasket } from "./widgets/basket.js";
 import {
   server,
   api,
@@ -1228,6 +1230,62 @@ describe("A669 table orchestration", () => {
     await vi.waitFor(() => expect(draft(el).sending).toBe(false));
     expect(api.submitDraft).not.toHaveBeenCalled();
     expect(draft(el).lines).toHaveLength(1);
+  });
+  it("Send these asks about the ticked dish alone, and cancelling keeps it ticked and sends nothing", async () => {
+    const { el } = await mountApp();
+    const screen = await openTable(el);
+    await addDish(el);
+    const steak = draft(el).lines[0]!.product;
+    draft(el).addProduct(
+      {
+        ...steak,
+        id: "product-offer-flan",
+        productId: "product-offer-flan",
+        menuItemId: "offer-flan",
+        name: "Flan",
+      },
+      "1",
+    );
+    draft(el).setLinePlaces([0, 1], { kind: "new", slot: 1 });
+    await flush(el);
+    const flanLine = draft(el).lines[1]!;
+    const basket = [...screen.shadowRoot!.querySelectorAll<TillBasket>("till-basket")].find(
+      (candidate) => candidate.lineIndexes?.includes(1),
+    )!;
+    const row = basket.shadowRoot!.querySelector<HTMLElement>('[data-draft-row="1"]')!;
+    const at = await hold(row);
+    pointer(window, "pointerup", at);
+    vi.useRealTimers();
+    row.click();
+    await flush(el);
+    const ticked = () =>
+      [
+        ...screen.shadowRoot!.querySelectorAll<HTMLElement>(
+          '[data-draft-select][aria-checked="true"]',
+        ),
+      ].map((box) => box.dataset.draftSelect);
+    const header = () =>
+      screen.shadowRoot!.querySelector<WtSelectingHeader>("wt-selecting-header")!;
+    expect(ticked()).toEqual(["1"]);
+    const sendThese = () =>
+      screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        '[data-selection-foot] [data-draft-action="fire-selected"]',
+      )!;
+    await userEvent.click(sendThese());
+    await vi.waitFor(() => expect(dialog(el)).not.toBeNull());
+    const preview = api.previewPartyAllergy!.mock.calls[0]![1] as Extract<
+      AllergySendTarget,
+      { kind: "draft" }
+    >;
+    expect(preview.lineIds).toEqual([flanLine.draftLineId]);
+    await userEvent.click(dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel]")!);
+    await vi.waitFor(() => expect(draft(el).sending).toBe(false));
+    await flush(el);
+    expect(api.submitDraft).not.toHaveBeenCalled();
+    expect(header().open).toBe(true);
+    expect(ticked()).toEqual(["1"]);
+    expect(sendThese().disabled).toBe(false);
+    expect(draft(el).lines[1]).toBe(flanLine);
   });
   it("a failed preview blocks the send without inventing an answer", async () => {
     const { el } = await mountApp({

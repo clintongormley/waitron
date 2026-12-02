@@ -1,10 +1,13 @@
-import { addDecimal, decimal } from "@waitron/shared";
+import { addDecimal, decimal, formatMoney, sumDecimals } from "@waitron/shared";
+import { preventTouchContextMenu } from "@waitron/ui";
 import { type TemplateResult, html, nothing } from "lit";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
+import { draftLinePrice } from "../state/draft-layout.js";
+import type { OrderSelection } from "../state/order-selection.js";
 import { takesExtras } from "../state/order-line.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { quantityText } from "./dish-format.js";
-import { draftSplitChevron } from "./draft-row.js";
+import { draftSelectBox, draftSplitChevron } from "./draft-row.js";
 import { lineProductName } from "./product-name.js";
 
 /** A dish taking extras, in a whole count above one, can be split into portions of one. */
@@ -18,7 +21,8 @@ export function splitsIntoPortions(line: OrderLine): boolean {
 
 /**
  * The header drawn before a split family's first portion, in `before-<n>`; tapping it folds the
- * family. `current` is the screen's check that the row may still be changed.
+ * family, or, while `selecting`, ticks or unticks every portion. `current` is the screen's check
+ * that the row may still be changed.
  */
 export function draftFamilyHeader(
   store: WorkingOrderStore,
@@ -26,24 +30,53 @@ export function draftFamilyHeader(
   index: number,
   current: () => boolean,
   onFold: () => void,
+  selecting?: { ticked: boolean; disabled: boolean; toggle: () => void },
 ): TemplateResult | typeof nothing {
   const family = store.splitFamily(line);
   if (family?.[0] !== line) return nothing;
+  const count = quantityText(
+    family.reduce((total, member) => addDecimal(total, decimal(member.quantity)), decimal("0")),
+  );
+  if (selecting !== undefined)
+    return html`<button
+      type="button"
+      slot=${`before-${index}`}
+      class="draft-family-row"
+      data-fold-draft-family
+      data-draft-family=${index}
+      role="checkbox"
+      aria-checked=${selecting.ticked}
+      ?disabled=${selecting.disabled}
+      @click=${selecting.toggle}
+      @contextmenu=${preventTouchContextMenu}
+    >
+      <span class="draft-family-tick">${draftSelectBox(selecting.ticked)}</span>
+      <span class="row-qty">${count}</span>
+      <span class="draft-family-name"
+        ><span class="row-name">${lineProductName(line.product)}</span
+        ><span class="draft-family-unfolded" data-draft-family-unfolded
+          >${t("table.family_unfolded")}</span
+        ></span
+      >
+      <span class="row-price"
+        >${formatMoney(sumDecimals(family.map((member) => draftLinePrice(member))), currentLocale())}</span
+      >
+    </button>`;
+  const name = html`<span>${lineProductName(line.product)} ×${count}</span>`;
   return html`<button
     type="button"
     slot=${`before-${index}`}
     class="option draft-family-header"
     data-fold-draft-family
+    data-draft-family=${index}
     aria-expanded="true"
     ?disabled=${!current()}
     @click=${() => {
       if (current()) onFold();
     }}
+    @contextmenu=${preventTouchContextMenu}
   >
-    <span
-      >${lineProductName(line.product)}
-      ×${quantityText(family.reduce((total, member) => addDecimal(total, decimal(member.quantity)), decimal("0")))}</span
-    >
+    ${name}
     <span aria-hidden="true">⌃</span>
   </button>`;
 }
@@ -85,7 +118,7 @@ export function splitDraftLine(store: WorkingOrderStore, line: OrderLine): void 
 export function foldDraftFamily(
   store: WorkingOrderStore,
   line: OrderLine,
-  selection: WeakSet<OrderLine>,
+  selection: OrderSelection,
 ): boolean {
   if (store.sending || store.editsLocked) return false;
   const family = store.splitFamily(line);

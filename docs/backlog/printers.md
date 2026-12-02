@@ -263,8 +263,9 @@ around A4 printing).
   reader payment whose first receipt has no card details, a receipt copy after the background lookup
   fills them in.
 - **A773 physical-till trial: dragging, after A1585.** On 25 November holding a line on the Pixel Tablet opened
-  the browser's menu every time, so nothing could be dragged; the owner asked for it to be fixed, not removed. Try it again on
-  the tablet once A1585 is on the box.
+  the browser's menu every time, so nothing could be dragged; the owner asked for it to be fixed, not removed. Holding a
+  new dish now selects it, and a dish drags by its grip. Once A1585 is on the box, try on the tablet both dragging a new
+  dish by its grip and holding one to select it, with no browser menu opening.
   [Spec §11](../superpowers/specs/2026-10-16-a773-courses-and-groups-design.md#11-left-for-later-backlog)
 - **What the AppArmor profile (A129, #862; A134, #887) left open:** **`trust` is still refused.** [Detail](printers.md#what-the-apparmor-profile-a129-862-a134-887-left-open)
 - **Loose ends left by C107 (#974).**

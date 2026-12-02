@@ -57,6 +57,17 @@ export const orderFootStyles = css`
     min-block-size: calc(var(--wt-tap-min) + var(--wt-space-2));
   }
 
+  /* Frame bi 1: the selection foot's bin is as tall as Move and Send, with a 22 px icon. The icon
+     is wt-button's own, drawn at --wt-font-size-lg; the bin has no text for the swap to touch. */
+  .foot-bar[data-selection-foot] [data-selected-bin] {
+    inline-size: var(--wt-tap-min);
+    --wt-font-size-lg: var(--wt-font-size-xl);
+  }
+
+  .foot-bar[data-selection-foot] [data-selected-bin]::part(button) {
+    min-block-size: var(--wt-tap-min);
+  }
+
   .foot-bar [data-foot="menu"] {
     --wt-button-padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
   }

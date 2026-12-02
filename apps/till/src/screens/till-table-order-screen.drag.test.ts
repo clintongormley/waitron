@@ -29,13 +29,13 @@ afterEach(() => {
 });
 
 const lead = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-select="${index}"]`);
+const grip = (el: TillTableOrderScreen, index: number) => q(el, `[data-draft-grip="${index}"]`);
 async function drop(el: TillTableOrderScreen, target: HTMLElement, destination: HTMLElement) {
-  await hold(target);
+  pointer(target, "pointerdown", point(target));
   const at = point(destination);
   pointer(window, "pointermove", at);
   await el.updateComplete;
   pointer(window, "pointerup", at);
-  vi.useRealTimers();
   await el.updateComplete;
 }
 
@@ -71,10 +71,18 @@ it.each(['[data-draft-select="0"]', '[data-draft-grip="0"]'])(
   },
 );
 
-it("a held row shows that it is ready to drag before moving", async () => {
+it("a held tick box lifts nothing; a grip moved past 8 px shows its row is being dragged", async () => {
   const { el } = await open();
-  const control = lead(el, 0);
-  const at = await hold(control);
+  const start = await hold(lead(el, 0));
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("[data-draft-lift]")).toBeNull();
+  pointer(window, "pointerup", start);
+  vi.useRealTimers();
+  const control = grip(el, 0);
+  const pressed = point(control);
+  pointer(control, "pointerdown", pressed);
+  const at = { x: pressed.x + 8, y: pressed.y };
+  pointer(window, "pointermove", at);
   await el.updateComplete;
   const basket = [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")].find((basket) =>
     basket.lineIndexes?.includes(0),
@@ -147,7 +155,7 @@ it("an identical service refresh leaves an open Move to usable", async () => {
 
 it("a row can be dropped back into Fire now", async () => {
   const { el, draft } = await open();
-  await drop(el, lead(el, 1), q(el, '[data-draft-group="fire"] [data-draft-group-name]'));
+  await drop(el, grip(el, 1), q(el, '[data-draft-group="fire"] [data-draft-group-name]'));
   expect(draft.lines[1]!.place).toEqual({ kind: "fire" });
   expect(draft.lines[2]!.place).toEqual({ kind: "new", slot: 2 });
 });
@@ -161,7 +169,7 @@ it("a drop on another mounted table cannot move this bill's draft", async () => 
   other.el.style.zIndex = "10";
   await resized(other.el);
   await showView(other.el, "order", { ifShown: true });
-  await drop(el, lead(el, 0), q(other.el, '[data-draft-group="new:2"] [data-draft-group-name]'));
+  await drop(el, grip(el, 0), q(other.el, '[data-draft-group="new:2"] [data-draft-group-name]'));
   expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
   expect(other.draft.lines[0]!.place).toEqual({ kind: "fire" });
 });
@@ -210,10 +218,9 @@ it.each(["busy", "sending", "locked"] as const)(
   },
 );
 
-// Removing the hold/drop wiring leaves the original fire/new placement instead of the literal destination.
-it("a held row moved into another new group changes only that row's saved place", async () => {
+it("a grip drag into another new group changes only that row's saved place", async () => {
   const { el, draft } = await open();
-  await drop(el, lead(el, 0), q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
+  await drop(el, grip(el, 0), q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
   expect(places(draft)).toEqual([
     { kind: "new", slot: 2 },
     { kind: "new", slot: 1 },
@@ -223,12 +230,12 @@ it("a held row moved into another new group changes only that row's saved place"
   expect(draft.lines.map((line) => line.quantity)).toEqual(["2", "1", "1", "1"]);
 });
 
-it("dragging a selected row moves all selected rows and keeps their identities", async () => {
+it("a grip drag of a ticked row moves all ticked rows and keeps their identities", async () => {
   const { el, draft } = await open();
   const originals = [...draft.lines];
   await userEvent.click(lead(el, 0));
   await userEvent.click(lead(el, 1));
-  await drop(el, lead(el, 0), q(el, '[data-draft-group="join:g3"] [data-draft-group-name]'));
+  await drop(el, grip(el, 0), q(el, '[data-draft-group="join:g3"] [data-draft-group-name]'));
   expect(places(draft)).toEqual([
     { kind: "join", groupId: "g3" },
     { kind: "join", groupId: "g3" },
@@ -238,10 +245,10 @@ it("dragging a selected row moves all selected rows and keeps their identities",
   expect(draft.lines.every((line, i) => line === originals[i])).toBe(true);
 });
 
-it("dragging an unselected row leaves the selected row where it was", async () => {
+it("a grip drag of an unticked row leaves the ticked row where it was", async () => {
   const { el, draft } = await open();
   await userEvent.click(lead(el, 1));
-  await drop(el, lead(el, 0), q(el, '[data-draft-group="join:g3"] [data-draft-group-name]'));
+  await drop(el, grip(el, 0), q(el, '[data-draft-group="join:g3"] [data-draft-group-name]'));
   expect(draft.lines[0]!.place).toEqual({ kind: "join", groupId: "g3" });
   expect(draft.lines[1]!.place).toEqual({ kind: "new", slot: 1 });
 });
@@ -253,7 +260,7 @@ it("+ New course after a join keeps its held anchor on the new group", async () 
   gap.scrollIntoView({ block: "center" });
   const { x, y } = point(gap);
   expect(gap.contains(el.shadowRoot!.elementFromPoint(x, y))).toBe(true);
-  await drop(el, lead(el, 0), gap);
+  await drop(el, grip(el, 0), gap);
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3, afterGroupId: "g3" });
 });
 
@@ -265,7 +272,7 @@ it("a row dropped directly on a sent held group joins it without sending the dra
   await panel.updateComplete;
   await drop(
     el,
-    lead(el, 0),
+    grip(el, 0),
     panel.shadowRoot!.querySelector<HTMLElement>('[data-held-group="g4"] wt-course-heading')!,
   );
   expect(places(draft)).toEqual([
@@ -275,27 +282,6 @@ it("a row dropped directly on a sent held group joins it without sending the dra
     { kind: "join", groupId: "g3" },
   ]);
   expect(sends).not.toHaveBeenCalled();
-});
-
-it("a stationary hold opens the existing line editor and does not select or move it", async () => {
-  const { el, draft } = await open();
-  const target = lead(el, 0);
-  const at = await hold(target);
-  pointer(window, "pointerup", at);
-  vi.useRealTimers();
-  await el.updateComplete;
-  const basket = [...el.shadowRoot!.querySelectorAll<TillBasket>("till-basket")].find((basket) =>
-    basket.lineIndexes?.includes(0),
-  )!;
-  await basket.updateComplete;
-  const picker = basket.shadowRoot!.querySelector<HTMLElement>("till-modifier-picker")!;
-  expect(picker).not.toBeNull();
-  await (picker as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
-  expect(picker.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Beer");
-  target.click();
-  await el.updateComplete;
-  expect(target.getAttribute("aria-checked")).toBe("false");
-  expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
 });
 
 it("a short native tap still selects once and never moves or opens details", async () => {
@@ -313,7 +299,9 @@ it.each(["cancel", "second-pointer", "escape", "outside", "short-pan"] as const)
     const { el, draft } = await open();
     const sends = vi.fn();
     el.addEventListener("submit-draft", sends);
-    const start = await hold(lead(el, 0));
+    const start = point(grip(el, 0));
+    pointer(grip(el, 0), "pointerdown", start);
+    pointer(window, "pointermove", { x: start.x + 8, y: start.y });
     if (end === "cancel") pointer(window, "pointercancel", start);
     if (end === "second-pointer") pointer(lead(el, 0), "pointerdown", start, 72);
     if (end === "escape")
@@ -331,7 +319,6 @@ it.each(["cancel", "second-pointer", "escape", "outside", "short-pan"] as const)
     pointer(window, "pointermove", at);
     pointer(window, "pointerup", at);
     pointer(window, "pointerup", at, 72);
-    vi.useRealTimers();
     expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
     expect(sends).not.toHaveBeenCalled();
   },
@@ -354,10 +341,10 @@ it.each([
   "bill-status",
   "unread",
   "party",
-] as const)("a held drag cannot apply after %s changes, before a render", async (change) => {
+] as const)("a grip drag cannot apply after %s changes, before a render", async (change) => {
   const { el, draft } = await open();
   const target = point(q(el, '[data-draft-group="new:2"] [data-draft-group-name]'));
-  await hold(lead(el, 0));
+  pointer(grip(el, 0), "pointerdown", point(grip(el, 0)));
   pointer(window, "pointermove", target);
   if (change === "busy") el.busy = true;
   if (change === "command") el.groupCommandBusy = true;
@@ -377,6 +364,5 @@ it.each([
   if (change === "line") draft.setLineQuantity(0, "3");
   if (change === "disconnected") el.remove();
   pointer(window, "pointerup", target);
-  vi.useRealTimers();
   expect(draft.lines[0]!.place).toEqual({ kind: "fire" });
 });
