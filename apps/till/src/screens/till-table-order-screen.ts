@@ -513,8 +513,6 @@ export interface ServeLinesDetail {
   items: { lineId: string; quantity: string }[];
 }
 
-/** A recipient becomes the sale's customer tax number; the server refuses to reopen or wholly credit a
- * sale that has one (`sale.correction_unsupported`). */
 function namesCustomer(bill: PartyBill): boolean {
   return (bill.recipient ?? null) !== null;
 }
@@ -6710,7 +6708,7 @@ export class TillTableOrderScreen extends LitElement {
     bill: PartyBill,
   ): Record<"invoice" | "receipt" | "cancelCredit" | "reopen", TemplateResult | typeof nothing> {
     const target = { workingOrderId: bill.workingOrderId };
-    const reopens = bill.status === "placed" && bill.receiptAvailable && !namesCustomer(bill);
+    const reopens = bill.status === "placed" && bill.receiptAvailable;
     const credits = reopens && !bill.hasPayments;
     return {
       invoice:

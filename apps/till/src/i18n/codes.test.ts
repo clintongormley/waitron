@@ -2010,3 +2010,18 @@ it("does not send staff to somebody else from a full invoice refusal", () => {
     );
   }
 });
+
+it("words the whole-invoice correction refusals for cancelling and reopening too", () => {
+  expect(codeMessage("sale.correction_not_whole", "en")).toBe(
+    "This invoice was corrected while you were working. Open the bill again to see what is left, then try again.",
+  );
+  expect(codeMessage("sale.correction_not_whole", "es")).toBe(
+    "Esta factura se ha rectificado mientras trabajabas. Vuelve a abrir la cuenta para ver lo que queda e inténtalo de nuevo.",
+  );
+  expect(codeMessage("sale.correction_history_unusable", "en")).toBe(
+    "This invoice's earlier corrections cannot be read, so it cannot be refunded, cancelled or reopened here.",
+  );
+  expect(codeMessage("sale.correction_history_unusable", "es")).toBe(
+    "No se pueden leer las rectificaciones anteriores de esta factura, así que aquí no se puede devolver, anular ni reabrir.",
+  );
+});

@@ -20193,6 +20193,7 @@ export class TillApp extends LitElement {
       partyId: party.id,
       workingOrderId,
       invoiceNumber: bill.invoiceNumber ?? null,
+      customer: bill.recipient?.legalName ?? null,
       reason: "",
       refusal: null,
       busy: false,
@@ -20247,7 +20248,7 @@ export class TillApp extends LitElement {
     this.cancelCrediting = sending;
     const sent = this.#sentNow();
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    let answer: { billId: string } | { filed: CancelCreditDone["filed"] };
+    let answer: { billId: string; correctiveNumber: string } | { filed: CancelCreditDone["filed"] };
     try {
       if (open.mode === "split")
         answer = await this.api.splitAfterPrint(open.workingOrderId, {
@@ -20275,13 +20276,17 @@ export class TillApp extends LitElement {
     if (this.#cancelCreditingNow(open.id) === null) return;
     this.#closeCancelCreditApprovers();
     if ("filed" in answer) await this.#onCancelCredited(open.id, sent, answer.filed);
-    else await this.#onSplitAfterPrint(open.id, sent, answer.billId);
+    else await this.#onSplitAfterPrint(open.id, sent, answer);
   }
 
-  async #onSplitAfterPrint(id: number, sent: Sent, billId: string): Promise<void> {
+  async #onSplitAfterPrint(
+    id: number,
+    sent: Sent,
+    { billId, correctiveNumber }: { billId: string; correctiveNumber: string },
+  ): Promise<void> {
     const open = this.#cancelCreditingNow(id);
     if (open === null) return;
-    this.#showCancelCredited(id, { filed: "corrective", corrective: null });
+    this.#showCancelCredited(id, { filed: "corrective", corrective: correctiveNumber });
     if (this.#hasLeftParty(open.partyId, sent)) return;
     const shown = this.activeTabId === open.workingOrderId && (await this.#switchToBill(billId));
     await this.#retakePartyFromFloor();
@@ -20402,6 +20407,7 @@ export class TillApp extends LitElement {
         .mode=${open.mode}
         .canMarkServed=${this.capabilities.includes("hand-over-orders")}
         .invoiceNumber=${open.invoiceNumber}
+        .customer=${open.customer}
         .refusal=${open.refusal}
         .busy=${open.busy}
         .done=${open.done}

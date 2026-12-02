@@ -240,6 +240,8 @@ export interface CancelCrediting {
   partyId: string;
   workingOrderId: string;
   invoiceNumber: string | null;
+  /** The legal name of the customer the bill's full invoice names; null on a receipt. */
+  customer: string | null;
   /** The reason last pressed, which an approver's PIN is sent with. */
   reason: string;
   refusal: CancelCreditRefusal | null;

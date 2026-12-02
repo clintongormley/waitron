@@ -756,3 +756,111 @@ describe("till-cancel-credit-dialog: Reopen bill", () => {
     );
   });
 });
+
+describe("till-cancel-credit-dialog: a full invoice naming a customer", () => {
+  const scope = (el: TillCancelCreditDialog) =>
+    text(root(el).querySelector("[data-cancel-credit-scope]"));
+  const next = (el: TillCancelCreditDialog) =>
+    text(root(el).querySelector("[data-cancel-credit-next]"));
+  const done = (el: TillCancelCreditDialog) =>
+    text(root(el).querySelector("[data-cancel-credit-done]"));
+
+  it("Nothing was served names the customer's corrective invoice and who may approve it", async () => {
+    const el = await mount({ customer: "Acme SL" });
+
+    expect(scope(el)).toBe(
+      "Only when nothing was served. Acme SL gets a corrective invoice that cancels this invoice.",
+    );
+    expect(next(el)).toBe(
+      "If you cannot issue corrective invoices yourself, someone who can approves it with their PIN next.",
+    );
+    expect(reason(el)).not.toBeNull();
+
+    el.done = { filed: "corrective", corrective: "FR/4" };
+    await el.updateComplete;
+    expect(done(el)).toBe("Corrective invoice FR/4 for Acme SL issued. The bill is cancelled.");
+
+    el.done = { filed: "corrective", corrective: null };
+    await el.updateComplete;
+    expect(done(el)).toBe("A corrective invoice for Acme SL was issued. The bill is cancelled.");
+  });
+
+  it("Reopen bill says the new bills start as full invoices to the customer", async () => {
+    const el = await mount({ mode: "split", customer: "Acme SL" });
+
+    expect(scope(el)).toBe(
+      "This cancels the invoice to Acme SL with a corrective invoice and reopens the bill. Each new bill starts as a full invoice to Acme SL; you can change that.",
+    );
+    expect(root(el).querySelector("[data-cancel-credit-next]")).toBeNull();
+
+    el.done = { filed: "corrective", corrective: "FR/4" };
+    await el.updateComplete;
+    expect(done(el)).toBe("Corrective invoice FR/4 for Acme SL issued. The bill is reopened.");
+
+    el.done = { filed: "corrective", corrective: null };
+    await el.updateComplete;
+    expect(done(el)).toBe("A corrective invoice for Acme SL was issued. The bill is reopened.");
+
+    el.done = { filed: "corrective", corrective: "FR/4", creditedElsewhere: true };
+    await el.updateComplete;
+    expect(done(el)).toBe(t("split.credited_elsewhere"));
+  });
+
+  it("speaks Spanish", async () => {
+    setLocale("es");
+    const el = await mount({ customer: "Acme SL" });
+
+    expect(scope(el)).toBe(
+      "Solo si no se sirvió nada. Acme SL recibe una factura rectificativa que anula esta factura.",
+    );
+    expect(next(el)).toBe(
+      "Si no puedes emitir facturas rectificativas, alguien que pueda lo aprueba después con su PIN.",
+    );
+    el.done = { filed: "corrective", corrective: "FR/4" };
+    await el.updateComplete;
+    expect(done(el)).toBe(
+      "Factura rectificativa FR/4 para Acme SL emitida. La cuenta está anulada.",
+    );
+    el.done = { filed: "corrective", corrective: null };
+    await el.updateComplete;
+    expect(done(el)).toBe(
+      "Se emitió una factura rectificativa para Acme SL. La cuenta está anulada.",
+    );
+
+    const split = await mount({ mode: "split", customer: "Acme SL" });
+    expect(scope(split)).toBe(
+      "Esto anula la factura a Acme SL con una factura rectificativa y reabre la cuenta. Cada cuenta nueva empieza como factura completa a Acme SL; puedes cambiarlo.",
+    );
+    split.done = { filed: "corrective", corrective: "FR/4" };
+    await split.updateComplete;
+    expect(done(split)).toBe(
+      "Factura rectificativa FR/4 para Acme SL emitida. La cuenta está reabierta.",
+    );
+    split.done = { filed: "corrective", corrective: null };
+    await split.updateComplete;
+    expect(done(split)).toBe(
+      "Se emitió una factura rectificativa para Acme SL. La cuenta está reabierta.",
+    );
+  });
+
+  it("a customer name holding $& is shown as typed", async () => {
+    const el = await mount({
+      customer: "A$&B SL",
+      done: { filed: "corrective", corrective: "FR/4" },
+    });
+
+    expect(done(el)).toBe("Corrective invoice FR/4 for A$&B SL issued. The bill is cancelled.");
+  });
+
+  it("a receipt, naming no customer, keeps its own words", async () => {
+    const el = await mount({ customer: null });
+
+    expect(scope(el)).toBe(t("cancel_credit.scope"));
+    expect(next(el)).toBe(t("cancel_credit.approval_next"));
+    const split = await mount({ mode: "split", customer: null });
+    expect(scope(split)).toBe(t("split.scope"));
+    split.done = { filed: "corrective", corrective: "R/3" };
+    await split.updateComplete;
+    expect(done(split)).toBe(t("split.done"));
+  });
+});

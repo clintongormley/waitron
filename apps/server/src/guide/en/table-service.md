@@ -207,8 +207,9 @@ a credit for the receipt, then the full invoice in its place, and opens the full
 made afterwards goes on the full invoice.
 
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
-instead**, or choose **Receipt instead** under the customer's name on **Pay**. Once the bill is printed or has taken a payment, it stays a full invoice; a part payment that
-got its own receipt does not count.
+instead**, or choose **Receipt instead** under the customer's name on **Pay**. Once the bill is printed, it stays a full invoice
+unless it is reopened with **Reopen bill**; a bill holding a payment stays one too, though a part
+payment that got its own receipt does not count.
 
 Choose **Spanish tax ID** for a NIF, NIE or CIF. For a passport or another accepted document,
 choose its actual **Identifier type**, **Issuing country** and **Document number**. Enter the
@@ -911,7 +912,8 @@ A printed bill takes no more dishes. If the guests order something else, put it 
 
 If the guests then want to pay separately, open **⋮** and choose **Reopen bill**. This
 cancels the existing receipt and reopens the bill, ready for [**Move dishes**](table-service.md#move-dishes).
-Money already paid counts towards it.
+Money already paid counts towards it. On a full invoice, a corrective invoice cancels it, and each
+new bill starts as a full invoice to the same customer.
 If **Reopen bill** lists dishes not yet served, choose **Mark served** for any that came. Once
 something on the bill has been served and nothing has been paid, **Stop these dishes and reopen**
 stops every dish still listed and leaves it off the reopened bill, except one the kitchen had
@@ -919,10 +921,12 @@ started or finished, which stays on it, charged. To take that charge off, tap th
 among the sent dishes at the top of the order, press **More** (⋮) at the end of its row, choose **Dish details** and choose **Discount…** from the window's **More** menu.
 
 If the guests leave before anything is served, open **⋮** and choose **Nothing was served**. It is
-offered on a printed bill that has taken no payment and names no customer. Get the paper receipt
+offered on a printed bill that has taken no payment. Get the paper receipt
 back from the guests, give a reason and confirm. Waitron cancels the receipt, and the kitchen is told
 to stop the bill's dishes. You need **Void sales** for this; if you do not have it, choose someone
-who does and ask them to enter their PIN. If anything on the bill was served, the till lists those
+who does and ask them to enter their PIN. On a full invoice, the customer keeps the paper: a
+corrective invoice to them cancels it, and you need **Issue corrective receipts and invoices**
+instead. If anything on the bill was served, the till lists those
 dishes instead: take payment, or use **Reopen bill** where it is offered.
 
 When a guest has already paid part of the bill with
