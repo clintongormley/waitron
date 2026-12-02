@@ -165,7 +165,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
     const { el, screen } = await tableWithSentWine({
       listStations: vi.fn().mockResolvedValue(four),
     });
-    screen.style.marginTop = "76px";
+    screen.style.marginTop = "128px";
     await flush(el);
     await openSentDetails(panelOf(el), "line-1");
     await flush(el);
