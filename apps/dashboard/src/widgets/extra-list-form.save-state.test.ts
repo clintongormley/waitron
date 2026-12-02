@@ -202,7 +202,7 @@ async function moveItem(el: ExtraListForm, id: string, key: "ArrowUp" | "ArrowDo
 it("a stored list with every field filled opens with Save quiet and disabled, and an untouched press sends nothing", async () => {
   const { el } = await mount(ADDONS);
   const submit = submissions(el);
-  expect(field(el, "item-2-portion").value).toBe("0.050");
+  expect(field(el, "item-2-portion").shadowRoot!.querySelector("input")!.value).toBe("0.05");
   expect(await saveState(el)).toEqual(quiet);
   await press(el);
   expect(submit).not.toHaveBeenCalled();

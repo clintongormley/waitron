@@ -240,7 +240,7 @@ export class WtPriceInput extends WtInput {
       .currency-position-text {
         visibility: hidden;
         overflow: hidden;
-        white-space: pre;
+        text-wrap: nowrap;
         font-size: var(--wt-text-control-font-size);
       }
 

@@ -91,7 +91,8 @@ it("opens a protected department dialog with the narrowed fields in order", asyn
   expect(modal!.shadowRoot!.querySelector("dialog")!.matches(":modal")).toBe(true);
   const form = el.shadowRoot!.querySelector("department-settings")!;
   await form.updateComplete;
-  expect([...form.shadowRoot!.querySelectorAll("wt-input")].map((f) => f.name)).toEqual([
+  const fields = form.shadowRoot!.querySelectorAll("wt-input, wt-price-input");
+  expect([...fields].map((field) => field.getAttribute("name"))).toEqual([
     "name",
     "tradingName",
     "estimatedMargin",

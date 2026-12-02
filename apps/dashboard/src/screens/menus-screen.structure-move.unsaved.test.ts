@@ -388,29 +388,43 @@ it.each([false, true])(
   },
 );
 
-it("focuses an out-of-range structure price and reenables Save after a correction", async () => {
-  const api = client();
-  const { screen, window, destination } = await mount(api);
-  await chooseOption(destination(), "s-drinks");
-  window().querySelector<HTMLElement>('[data-test="move-selected-save"]')!.click();
-  await vi.waitFor(() => expect(window().open).toBe(false));
-  const body = screen
-    .shadowRoot!.querySelector("dashboard-menu-structure-table")!
-    .shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
-  const price = body.querySelector("wt-price-input")!;
-  const input = price.shadowRoot!.querySelector("input")!;
-  const save = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    '[data-test="structure-save"]',
-  )!;
-  await userEvent.fill(input, "10000000000");
-  await userEvent.click(save);
-  await vi.waitFor(() => expect(price.error).toBe(t("editor.price_invalid")));
-  await vi.waitFor(() => expect(body.activeElement).toBe(price));
-  expect(api.saveMenuStructure).not.toHaveBeenCalled();
-  expect(save.disabled).toBe(true);
-  await userEvent.fill(input, "9.25");
-  await vi.waitFor(() => expect(save.disabled).toBe(false));
-});
+it.each(["field left on the way to Save", "Save reached with an unvisited error"] as const)(
+  "holds Save for an out-of-range structure price and reenables it after a correction (%s)",
+  async (interaction) => {
+    const api = client();
+    const { screen, window, destination } = await mount(api);
+    await chooseOption(destination(), "s-drinks");
+    window().querySelector<HTMLElement>('[data-test="move-selected-save"]')!.click();
+    await vi.waitFor(() => expect(window().open).toBe(false));
+    const body = screen
+      .shadowRoot!.querySelector("dashboard-menu-structure-table")!
+      .shadowRoot!.querySelector("wt-data-table")!.shadowRoot!;
+    const price = body.querySelector("wt-price-input")!;
+    const input = price.shadowRoot!.querySelector("input")!;
+    const save = screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      '[data-test="structure-save"]',
+    )!;
+    if (interaction === "field left on the way to Save") {
+      await userEvent.fill(input, "10000000000");
+      expect(price.error).toBe("");
+      await userEvent.click(save);
+      await vi.waitFor(() => expect(price.error).toBe(t("editor.price_invalid")));
+      expect(body.activeElement).not.toBe(price);
+    } else {
+      input.value = "10000000000";
+      input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+      await vi.waitFor(() => expect(price.value).toBe("10000000000"));
+      expect(price.error).toBe("");
+      await userEvent.click(save);
+      await vi.waitFor(() => expect(body.activeElement).toBe(price));
+      expect(price.error).toBe(t("editor.price_invalid"));
+    }
+    expect(api.saveMenuStructure).not.toHaveBeenCalled();
+    expect(save.disabled).toBe(true);
+    await userEvent.fill(input, "9.25");
+    await vi.waitFor(() => expect(save.disabled).toBe(false));
+  },
+);
 
 it("holds the tab until the manager accepts discarding the move", async () => {
   const { app, screen, window, destination } = await mount(client());

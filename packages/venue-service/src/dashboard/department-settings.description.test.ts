@@ -61,8 +61,8 @@ it.each([
     expect(field.hint).toBe(hint);
     expect(editor.shadowRoot!.querySelector("[name=operationDescription]")).toBeNull();
     expect(
-      [...form.shadowRoot!.querySelectorAll("[slot=details] wt-input")].map(
-        (input) => (input as HTMLElementTagNameMap["wt-input"]).name,
+      [...form.shadowRoot!.querySelectorAll("[slot=details] :is(wt-input, wt-price-input)")].map(
+        (input) => input.getAttribute("name"),
       ),
     ).toEqual(["name", "tradingName", "estimatedMargin", "operationDescription"]);
   },
