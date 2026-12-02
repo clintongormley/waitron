@@ -1,6 +1,6 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { afterEach, describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { chooseOption, formMessageOf, typedTextBox } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -696,6 +696,19 @@ describe("purchase-form keyboard submit", () => {
       { rate: "21.00", base: "100.00", tax: "21.00", kind: "ordinary" },
     ]);
   });
+});
+
+it("keeps a rate error on its VAT line when the preceding line is removed", async () => {
+  const { el } = await mountWidget<PurchaseForm>("dashboard-purchase-form", baseProps());
+  await click(el, "add-line");
+  const rate = el.shadowRoot!.querySelector('[data-test="line-rate-1"]')!;
+  const input = rate.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "150");
+  input.blur();
+  await el.updateComplete;
+  expect(errorOf(el, "line-rate-1")).toBe(t("purchase.percentage_invalid"));
+  await click(el, "remove-line-0");
+  expect(errorOf(el, "line-rate-0")).toBe(t("purchase.percentage_invalid"));
 });
 
 it("shows the purchase amount error on leaving a total with three decimals", async () => {

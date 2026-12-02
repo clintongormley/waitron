@@ -730,3 +730,5 @@ export {
   isStarterStaffLanguage,
   type StarterStaffLanguage,
 } from "./starter-staff-language.js";
+
+export { TAX_OFFICE_NUMBER_PATTERNS } from "./tax-office-numbers.js";

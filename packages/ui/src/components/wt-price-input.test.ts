@@ -128,6 +128,12 @@ test("formats an inherited price without turning it into an override or hiding i
   await el.updateComplete;
   expect(input.value).toBe("3,501");
   expect(el.value).toBe("3.501");
+  input.focus();
+  input.value = "007";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  input.blur();
+  await el.updateComplete;
+  expect(input.value).toBe("007");
 });
 
 test.each(["", 'unit="each"'])(

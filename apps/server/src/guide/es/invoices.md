@@ -74,5 +74,5 @@ La hoja **Tipos de IVA erróneos** recoge las ventas para llevar cobradas con un
 [se registró como erróneo](products.md#vat), con el IVA que falta o que se pagó de más en cada una.
 
 Pon el margen de un departamento en **Departamentos y zonas**: abre el departamento y rellena
-**Margen estimado (%)** en su pestaña **Datos**. El libro usa los márgenes guardados cuando lo
+**Margen estimado** en su pestaña **Datos**. El libro usa los márgenes guardados cuando lo
 descargas, así que cambiar uno también cambia las estimaciones de periodos anteriores.

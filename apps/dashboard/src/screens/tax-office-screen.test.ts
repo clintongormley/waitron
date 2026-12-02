@@ -257,6 +257,18 @@ it("shows a negative amount to two decimals after leaving without issuing anothe
   expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(2);
 });
 
+it("marks a leading-zero amount when leaving the filter", async () => {
+  history.replaceState(null, "", "/invoices/from/2026-11-01/to/2026-11-30");
+  const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));
+  const el = await mount({ listTaxOfficeInvoices });
+  const amount = field(el, "amount");
+  const input = amount.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "07");
+  input.blur();
+  await el.updateComplete;
+  expect(amount.error).toBe(en["tax_office.refused.amount"]);
+});
+
 it("sends the issue range, the operation range and the kind as their query parameters", async () => {
   history.replaceState(null, "", "/invoices/from/2026-11-01/to/2026-11-30");
   const listTaxOfficeInvoices = vi.fn().mockResolvedValue(page([]));

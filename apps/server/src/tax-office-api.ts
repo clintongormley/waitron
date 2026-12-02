@@ -17,6 +17,7 @@ import {
   AppError,
   isUuid,
   stringToBasisPoints,
+  TAX_OFFICE_NUMBER_PATTERNS,
   stringToCents,
   type SupportedLocale,
 } from "@waitron/shared";
@@ -100,8 +101,6 @@ const run = createErrorBoundary(STATUS, "report.failed");
 // Bounds how much of `sales` one search can scan while it holds the write lock.
 const MAX_RANGE_DAYS = 366;
 const DAY_MS = 86_400_000;
-const RATE = /^\d{1,3}(\.\d{1,2})?$/;
-const AMOUNT = /^-?\d{1,10}(\.\d{1,2})?$/;
 const STORED_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 const MONTH = /^(\d{4})-(0[1-9]|1[0-2])$/;
@@ -152,8 +151,18 @@ function readFilter(
   if (operation.from !== undefined && operation.to !== undefined && operation.from > operation.to)
     throw invalid("operationRange");
   const search = optionalSearch(query("q"));
-  const rate = optionalMatch(query("rate"), "rate", RATE, stringToBasisPoints);
-  const amount = optionalMatch(query("amount"), "amount", AMOUNT, stringToCents);
+  const rate = optionalMatch(
+    query("rate"),
+    "rate",
+    TAX_OFFICE_NUMBER_PATTERNS.rate,
+    stringToBasisPoints,
+  );
+  const amount = optionalMatch(
+    query("amount"),
+    "amount",
+    TAX_OFFICE_NUMBER_PATTERNS.amount,
+    stringToCents,
+  );
   const rawKind = query("kind");
   const after = requireCursor(query("afterAt"), query("afterId"));
   return {

@@ -62,6 +62,12 @@ export class FormFeedback {
     this.#leftNumbers.delete(key);
   }
 
+  moveNumber(from: string, to: string): void {
+    this.forgetNumber(to);
+    if (this.#editedNumbers.delete(from)) this.#editedNumbers.add(to);
+    if (this.#leftNumbers.delete(from)) this.#leftNumbers.add(to);
+  }
+
   checksNumber(key: string): boolean {
     return this.attempted || this.#leftNumbers.has(key);
   }

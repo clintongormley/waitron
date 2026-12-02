@@ -403,9 +403,11 @@ export class PurchaseForm extends LitElement {
 
   #removeLine(index: number): void {
     if (this.busy) return;
-    for (let i = index; i < this.lines.length; i++)
-      for (const field of ["rate", "base", "tax"])
-        this.#feedback.forgetNumber(`line-${field}-${i}`);
+    for (const field of ["rate", "base", "tax"]) {
+      this.#feedback.forgetNumber(`line-${field}-${index}`);
+      for (let i = index + 1; i < this.lines.length; i++)
+        this.#feedback.moveNumber(`line-${field}-${i}`, `line-${field}-${i - 1}`);
+    }
     this.lines = this.lines.filter((_, i) => i !== index);
     this.#scope?.changed();
   }

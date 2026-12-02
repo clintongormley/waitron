@@ -9,7 +9,13 @@ import {
   pageTitleStyles,
   type DataTableColumn,
 } from "@waitron/ui";
-import { formatBytes, formatMoney, isCalendarDate } from "@waitron/shared";
+import {
+  decimal,
+  formatBytes,
+  formatMoney,
+  isCalendarDate,
+  TAX_OFFICE_NUMBER_PATTERNS,
+} from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -42,10 +48,19 @@ import { pdfFileName } from "../widgets/order-detail-dialog.js";
 type Filter = Omit<TaxOfficeQuery, "after">;
 const TEXT_FIELDS = ["q", "rate", "amount"] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
-const NUMERIC_FILTERS = {
-  rate: /^\d{1,3}(\.\d{1,2})?$/,
-  amount: /^-?\d{1,10}(\.\d{1,2})?$/,
-};
+type NumericFilter = Exclude<TextField, "q">;
+
+function validNumberFilter(key: NumericFilter, text: string): boolean {
+  const value = text.trim();
+  if (value === "") return true;
+  if (!TAX_OFFICE_NUMBER_PATTERNS[key].test(value)) return false;
+  try {
+    decimal(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const FILTER_KEYS = [
   "from",
@@ -658,13 +673,10 @@ export class TaxOfficeScreen extends LitElement {
     ></wt-input>`;
   }
 
-  #numberField(key: "amount" | "rate", label: StringKey, hint?: StringKey) {
+  #numberField(key: NumericFilter, label: StringKey, hint?: StringKey) {
     const value = this.filter[key] ?? "";
     const refused = this.refusal?.field === key ? this.refusal.message : "";
-    const invalid =
-      this.#feedback.checksNumber(key) &&
-      value.trim() !== "" &&
-      !NUMERIC_FILTERS[key].test(value.trim());
+    const invalid = this.#feedback.checksNumber(key) && !validNumberFilter(key, value);
     return html`<wt-price-input
       name=${key}
       label=${t(label)}

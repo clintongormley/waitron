@@ -441,7 +441,7 @@ export class WtPriceInput extends WtInput {
   }
 
   private formatMoneyValue(value: string): string {
-    if (!this.formatMoney || !this.locale || !/^-?\d+(?:[.,]\d{1,2})?$/.test(value))
+    if (!this.formatMoney || !this.locale || !/^-?(?:0|[1-9]\d*)(?:[.,]\d{1,2})?$/.test(value))
       return super.formatInputValue(value);
     const [whole, fraction = ""] = value.split(/[.,]/);
     return super.formatInputValue(`${whole}.${fraction.padEnd(2, "0")}`);
