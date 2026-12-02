@@ -1,5 +1,5 @@
 import "./errors.js";
-import type { ChangedDishDiscountAnswer } from "./bill-discounts-rewrite.js";
+import type { ChangedDishSettlement } from "./bill-discounts-rewrite.js";
 import type { Transaction } from "@waitron/db";
 import { readContentLanguages, assertQuantityPrecision, MAX_UNIT_PRECISION } from "@waitron/menu";
 import type { ClosedZoneConfirmation, ZoneMenuOffer } from "@waitron/module";
@@ -73,8 +73,7 @@ export interface LineEditPlan {
   customItemConfirmation?: CustomItemConfirmation;
   /** Removed lines each replaced by a fresh line of the same menu item at another variant. */
   swaps?: VariantSwap[];
-  /** How to settle each held amount off a dish whose price the save changes. */
-  changedDishDiscounts?: readonly ChangedDishDiscountAnswer[];
+  changedDishes?: ChangedDishSettlement;
   /** Refuse a lower count where a removal would be refused, rather than take it. */
   refuseSentDrop?: true;
   /** A sent line keeps its options answers while the edit names none it does not hold: a rename

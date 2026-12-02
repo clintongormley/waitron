@@ -26,11 +26,17 @@ const smallTreat: PendingDiscountView = {
   origin: "given",
   reasonName: "Small treat",
 };
+const martha = { personId: "p-m", displayName: "Martha" };
 const refusal = (...discounts: ChangedDish[]) => ({
   code: "adjustment.amount_on_changed_dish",
   workingOrderId: "wo-1",
   discounts,
 });
+
+/** The box's refusal of answers that change discounts from someone who may not. */
+const notPermitted = { code: "authorization.not_permitted", permission: "adjustment.apply" };
+/** The box's refusal of a discount approver: a wrong PIN, or someone who may not approve. */
+const notApproved = { code: "authorization.not_permitted", permission: "adjustment.approve" };
 
 function setUp(locale: "en" | "es" = "en") {
   setLocale(locale);
@@ -39,10 +45,16 @@ function setUp(locale: "en" | "es" = "en") {
     removeController: vi.fn(),
     requestUpdate: vi.fn(),
     updateComplete: Promise.resolve(true),
+    api: { listApprovers: vi.fn().mockResolvedValue([martha]) },
   });
   const question = new ChangedDishQuestion(host);
   const sent: unknown[] = [];
-  const resend = vi.fn(() => sent.push(question.take()));
+  const approvers: unknown[] = [];
+  const resend = vi.fn(() => {
+    const { changedDishDiscounts, discountApprover } = question.taken();
+    sent.push(changedDishDiscounts);
+    approvers.push(discountApprover);
+  });
   let current = true;
   const request = (kind: "save" | "pay" | "change" = "save") => ({
     request: kind,
@@ -52,7 +64,16 @@ function setUp(locale: "en" | "es" = "en") {
   });
   const fire = (type: string, detail?: unknown) =>
     host.dispatchEvent(new CustomEvent(type, { detail }));
-  return { host, question, sent, resend, request, fire, leave: () => (current = false) };
+  return {
+    host,
+    question,
+    sent,
+    approvers,
+    resend,
+    request,
+    fire,
+    leave: () => (current = false),
+  };
 }
 
 afterEach(() => setLocale("en"));
@@ -252,9 +273,9 @@ describe("the question about an amount off a dish whose price changed", () => {
     question.ask(refusal(burger), request());
     fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
 
-    expect(question.ask({ code: "authorization.not_permitted" }, request())).toBe(true);
+    expect(question.ask(notPermitted, request())).toBe(true);
     expect(question.view!.refusal).toBe(
-      "You may not change or remove discounts. Keep it to carry on, or go back.",
+      "You may not change or remove discounts. Ask someone who can approve it, keep it to carry on, or go back.",
     );
 
     fire("changed-dish-choose", { discountId: "d-burger", choice: "keep" });
@@ -269,25 +290,25 @@ describe("the question about an amount off a dish whose price changed", () => {
       "en",
       "a reason's limit",
       pastReason("1.00"),
-      "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit. Keep it to carry on, or go back.",
+      "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit. Ask someone who can approve it, keep it to carry on, or go back.",
     ],
     [
       "en",
       "a reason's limit by no stated amount",
       pastReason(null),
-      "Removing or changing it takes Small treat discounts past its limit. Keep it to carry on, or go back.",
+      "Removing or changing it takes Small treat discounts past its limit. Ask someone who can approve it, keep it to carry on, or go back.",
     ],
     [
       "en",
       "the bill's limit",
       { billLimit: "6.00" },
-      "Removing or changing it takes the bill's discounts past their €6.00 limit. Keep it to carry on, or go back.",
+      "Removing or changing it takes the bill's discounts past their €6.00 limit. Ask someone who can approve it, keep it to carry on, or go back.",
     ],
     [
       "en",
       "a limit it does not name",
       {},
-      "Removing or changing it takes the bill's discounts past their limit. Keep it to carry on, or go back.",
+      "Removing or changing it takes the bill's discounts past their limit. Ask someone who can approve it, keep it to carry on, or go back.",
     ],
   ] as const)(
     "asks again, keeping the answers, when the box says they take discounts past %s (%s)",
@@ -338,5 +359,160 @@ describe("the question about an amount off a dish whose price changed", () => {
     question.hostUpdate();
 
     expect(question.view).toBeNull();
+  });
+
+  it.each([
+    [
+      "the person may not change discounts",
+      notPermitted,
+      "You may not change or remove discounts. Ask someone who can approve it, keep it to carry on, or go back.",
+    ],
+    [
+      "the answers take discounts past a limit",
+      { code: "adjustment.approval_required", approval: "limit", billLimit: "6.00" },
+      "Removing or changing it takes the bill's discounts past their €6.00 limit. Ask someone who can approve it, keep it to carry on, or go back.",
+    ],
+  ] as const)(
+    "offers an approver's PIN when %s, and sends the same answers again with the approver",
+    async (_, refused, words) => {
+      const { host, question, request, sent, approvers, resend, fire } = setUp();
+      question.ask(refusal(burger), request());
+      fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
+      question.ask(refused, request());
+      expect(question.view!.refusal).toBe(words);
+      expect(question.view!.approve).toBe("Ask for approval");
+      expect(question.view!.approval).toBeNull();
+
+      fire("changed-dish-approve");
+      await vi.waitFor(() => expect(question.view!.approval).not.toBeNull());
+
+      expect(host.api.listApprovers).toHaveBeenCalledWith("adjustment.approve", expect.anything());
+      expect(question.view!.approval).toEqual({
+        authorizers: [martha],
+        error: null,
+        prompt: words.slice(0, words.indexOf(" Ask someone")),
+      });
+      expect(resend).toHaveBeenCalledTimes(1);
+
+      fire("changed-dish-pin", { personId: "p-m", pin: "7777" });
+
+      expect(sent.at(-1)).toEqual([{ discountId: "d-burger", choice: "remove" }]);
+      expect(approvers.at(-1)).toEqual({ personId: "p-m", pin: "7777" });
+      expect(question.view).toBeNull();
+    },
+  );
+
+  it("shows a refused PIN on the approver's step and sends nothing more, and a later request carries no approver", async () => {
+    const { question, request, sent, approvers, resend, fire } = setUp();
+    question.ask(refusal(burger), request());
+    fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
+    question.ask(notPermitted, request());
+    fire("changed-dish-approve");
+    await vi.waitFor(() => expect(question.view!.approval).not.toBeNull());
+    fire("changed-dish-pin", { personId: "p-m", pin: "0000" });
+
+    expect(question.ask(notApproved, request())).toBe(true);
+
+    expect(question.view!.approval).toMatchObject({
+      authorizers: [martha],
+      error: { code: "authorization.not_permitted", personId: "p-m" },
+    });
+    expect(resend).toHaveBeenCalledTimes(2);
+
+    fire("changed-dish-pin-cancel");
+    expect(question.view!.approval).toBeNull();
+    fire("changed-dish-choose", { discountId: "d-burger", choice: "keep" });
+    expect(sent.at(-1)).toEqual([{ discountId: "d-burger", choice: "keep" }]);
+    expect(approvers.at(-1)).toBeUndefined();
+  });
+
+  it.each([
+    [
+      "en",
+      "That PIN was not accepted, or this person may not approve discounts. Try the PIN again or choose someone who can.",
+    ],
+    [
+      "es",
+      "No se ha aceptado ese PIN o esta persona no puede aprobar descuentos. Vuelve a escribir el PIN o elige a alguien que pueda.",
+    ],
+  ] as const)(
+    "says on the approver's step that the PIN was not accepted or the person may not approve discounts (%s)",
+    async (locale, words) => {
+      const { question, request, fire } = setUp(locale);
+      question.ask(refusal(burger), request());
+      fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
+      question.ask(notPermitted, request());
+      fire("changed-dish-approve");
+      await vi.waitFor(() => expect(question.view!.approval).not.toBeNull());
+      fire("changed-dish-pin", { personId: "p-m", pin: "0000" });
+
+      expect(question.ask(notApproved, request())).toBe(true);
+
+      expect(question.view!.approval!.error).toEqual({
+        code: "authorization.not_permitted",
+        personId: "p-m",
+        message: words,
+      });
+    },
+  );
+
+  it.each([
+    ["a late dish's wrong PIN", { code: "pin.invalid" }],
+    [
+      "a late dish's PIN held back after wrong tries",
+      { code: "pin.throttled", retryAfterSeconds: 4 },
+    ],
+    [
+      "a late dish's PIN from someone who may not confirm it",
+      { code: "authorization.not_permitted", permission: "venue.configure" },
+    ],
+    [
+      "a custom item's approver",
+      { code: "authorization.not_permitted", permission: "order.custom_item" },
+    ],
+  ] as const)(
+    "leaves %s to the request's own steps when the request carried a discount approver",
+    async (_, refused) => {
+      const { question, request, fire } = setUp();
+      question.ask(refusal(burger), request());
+      fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
+      question.ask(notPermitted, request());
+      fire("changed-dish-approve");
+      await vi.waitFor(() => expect(question.view!.approval).not.toBeNull());
+      fire("changed-dish-pin", { personId: "p-m", pin: "7777" });
+
+      expect(question.ask(refused, request())).toBe(false);
+      expect(question.view).toBeNull();
+    },
+  );
+
+  it("leaves a late dish's or a custom item's refusal of a request carrying answers to that request's own steps", () => {
+    for (const permission of ["venue.configure", "order.custom_item"]) {
+      const { question, request, fire } = setUp();
+      question.ask(refusal(burger), request());
+      fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
+
+      expect(
+        question.ask({ code: "authorization.not_permitted", permission }, request()),
+        permission,
+      ).toBe(false);
+      expect(question.view).toBeNull();
+    }
+  });
+
+  it("offers no approver's PIN when the box says a new amount is more than the discount", () => {
+    const { question, request, fire } = setUp();
+    question.ask(refusal(burger, soup), request());
+    fire("changed-dish-choose", { discountId: "d-burger", choice: "keep" });
+    fire("changed-dish-choose", { discountId: "d-soup", choice: "edit" });
+    fire("changed-dish-amount", { discountId: "d-soup", value: "1.00" });
+    fire("changed-dish-confirm");
+
+    question.ask({ code: "adjustment.exceeds_amount" }, request());
+
+    expect(question.view!.refusal).toBe(
+      "A new amount is more than its discount now takes: enter a smaller one. Keep it to carry on, or go back.",
+    );
+    expect(question.view!.approve).toBeNull();
   });
 });

@@ -54,10 +54,11 @@ async function applyOn(billId: string, lineId: string | null, terms: Terms) {
 }
 
 /**
- * Gives `terms` on line `lineNo` (the whole bill when null) of one bill through today's
- * `applyAdjustment`, and holds the same discount, under the record's reason, people and note, on
- * a second bill of `lines` that is then crystallised; `earlier`, when given, is applied to both
- * bills first. Answers both bills' records and the second bill's revision before and after.
+ * Gives `terms` on line `lineNo` (the whole bill when null) of one bill through
+ * `applyAdjustment`, then crystallises it, and holds the same discount, under the record's reason,
+ * people and note, on a second bill of `lines` that is then crystallised; `earlier`, when given,
+ * is applied to both bills first. Answers both bills' records and the second bill's revision
+ * before and after.
  */
 async function bothWays(
   lines: RoundLine[],
@@ -72,6 +73,9 @@ async function bothWays(
     await applyOn(billId, await lineIdOf(venue, billId, earlier!.lineNo), earlier!.terms);
   }
   await applyOn(applied.billId, await lineOf(applied.billId), terms);
+  await inTx(venue, (tx) =>
+    crystalliseBillDiscounts(tx, venue.cfg, applied.billId, { asked: true }),
+  );
   const record = (await inTx(venue, (tx) => writtenAdjustments(tx, applied.billId))).at(-1)!;
   const target = await lineOf(held.billId);
   const revisions = await inTx(venue, async (tx) => {
@@ -129,8 +133,9 @@ async function crystallisedOnBill(
   return { crystallised: await inTx(venue, (tx) => writtenAdjustments(tx, billId)), revisions };
 }
 
-/** What `applyAdjustment` recorded, on main at 2cd8712d49, for a discount under the complaint
- * reason asked for by the staff member with the note "Cold": every column `fields` does not name. */
+/** What `applyAdjustment` recorded, on main at 2cd8712d49 (a dish's at 6f27eb61f8), for a
+ * discount under the complaint reason asked for by the staff member with the note "Cold": every
+ * column `fields` does not name. */
 function recordAsApplied(fields: Record<string, unknown>) {
   return {
     lineName: null,
@@ -171,8 +176,28 @@ describe("a crystallised discount's records", () => {
       action: "discount_percent",
       percentBp: 1000,
     });
-    expect(seen.applied[0]!.splits).not.toEqual([]);
-    expect(seen.applied[0]!.lines).not.toEqual([]);
+    expect(seen.applied).toEqual([
+      recordAsApplied({
+        lineName: "Croquettes",
+        lineQuantity: 3000,
+        lineListUnitPrice: 333,
+        creditedTo: venue.staffId,
+        action: "discount_percent",
+        quantity: 3000,
+        percentBp: 1000,
+        beforeAmount: 999,
+        afterAmount: 899,
+        reduction: 100,
+        nominalValue: 999,
+        stage: "fired",
+        line: 1,
+        splits: [[1, 3]],
+        lines: [
+          { lineId: 1, reduction: 66, quantity: 2000 },
+          { lineId: 3, reduction: 34, quantity: 1000 },
+        ],
+      }),
+    ]);
     expect(seen.crystallised).toEqual(seen.applied);
     expect(seen.revisions.after).toBeGreaterThan(seen.revisions.before);
   });
@@ -182,7 +207,26 @@ describe("a crystallised discount's records", () => {
       action: "discount_amount",
       amount: centsToDecimal(250),
     });
-    expect(seen.applied[0]!.lines).toHaveLength(2);
+    expect(seen.applied).toEqual([
+      recordAsApplied({
+        lineName: "Pizza",
+        lineQuantity: 1000,
+        lineListUnitPrice: 900,
+        creditedTo: venue.staffId,
+        action: "discount_amount",
+        quantity: 1000,
+        beforeAmount: 1050,
+        afterAmount: 800,
+        reduction: 250,
+        nominalValue: 1050,
+        stage: "fired",
+        line: 1,
+        lines: [
+          { lineId: 1, reduction: 214, quantity: 1000 },
+          { lineId: 2, reduction: 36, quantity: 1000 },
+        ],
+      }),
+    ]);
     expect(seen.crystallised).toEqual(seen.applied);
   });
 

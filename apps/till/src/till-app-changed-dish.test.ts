@@ -125,6 +125,25 @@ async function back(el: TillApp): Promise<void> {
   await flush(el);
 }
 
+const martha = { personId: "p-m", displayName: "Martha" };
+
+/** Presses the sheet's Ask for approval and answers the PIN step as Martha with `pin`. */
+async function approveAs(el: TillApp, pin: string): Promise<void> {
+  inSheet(el, "[data-changed-approve]")[0]!.click();
+  await flush(el, 6);
+  const step = inSheet(el, "till-supervisor-override-dialog")[0] as
+    HTMLElementTagNameMap["till-supervisor-override-dialog"] | undefined;
+  expect(step?.authorizers).toEqual([martha]);
+  step!.dispatchEvent(
+    new CustomEvent("override-confirm", {
+      detail: { personId: "p-m", pin },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await flush(el, 6);
+}
+
 /** Signs in, retrieves the stored order wo-9 into the counter's basket and edits it. */
 async function editedCounter(overrides: Record<string, unknown>) {
   const api = stubApi({
@@ -219,7 +238,11 @@ describe("the counter's save, refused because it changes the price of a dish hol
     const updateWorkingOrder = vi
       .fn()
       .mockRejectedValueOnce(changed)
-      .mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 })
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        permission: "adjustment.apply",
+        status: 403,
+      })
       .mockResolvedValue({ revision: 5 });
     const el = await editedCounter({ updateWorkingOrder });
     save(el);
@@ -227,7 +250,7 @@ describe("the counter's save, refused because it changes the price of a dish hol
     await choose(el, "remove");
 
     expect(inSheet(el, "[data-check-refusal]").map((node) => node.textContent!.trim())).toEqual([
-      "You may not change or remove discounts. Keep it to carry on, or go back.",
+      "You may not change or remove discounts. Ask someone who can approve it, keep it to carry on, or go back.",
     ]);
     await choose(el, "keep");
 
@@ -238,18 +261,107 @@ describe("the counter's save, refused because it changes the price of a dish hol
     ]);
   });
 
+  it("offers an approver's PIN when the person may not remove discounts, and saves again with the answers and the approver", async () => {
+    const updateWorkingOrder = vi
+      .fn()
+      .mockRejectedValueOnce(changed)
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        permission: "adjustment.apply",
+        status: 403,
+      })
+      .mockResolvedValue({ revision: 5 });
+    const listApprovers = vi.fn().mockResolvedValue([martha]);
+    const el = await editedCounter({ updateWorkingOrder, listApprovers });
+    save(el);
+    await flush(el, 6);
+    await choose(el, "remove");
+
+    await approveAs(el, "7777");
+
+    expect(listApprovers).toHaveBeenCalledWith("adjustment.approve", expect.anything());
+    expect(updateWorkingOrder).toHaveBeenCalledTimes(3);
+    expect(updateWorkingOrder.mock.calls[2]![1]).toMatchObject({
+      changedDishDiscounts: [{ discountId: "d-burger", choice: "remove" }],
+      discountApprover: { personId: "p-m", pin: "7777" },
+    });
+    expect(sheet(el)).toBeNull();
+  });
+
+  it("shows a refused PIN on the approver's step and sends nothing more", async () => {
+    const updateWorkingOrder = vi
+      .fn()
+      .mockRejectedValueOnce(changed)
+      .mockRejectedValueOnce({
+        code: "adjustment.approval_required",
+        status: 403,
+        approval: "limit",
+        billLimit: "6.00",
+      })
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        permission: "adjustment.approve",
+        status: 403,
+      });
+    const el = await editedCounter({
+      updateWorkingOrder,
+      listApprovers: vi.fn().mockResolvedValue([martha]),
+    });
+    save(el);
+    await flush(el, 6);
+    await choose(el, "remove");
+
+    await approveAs(el, "0000");
+
+    const step = inSheet(el, "till-supervisor-override-dialog")[0] as
+      HTMLElementTagNameMap["till-supervisor-override-dialog"] | undefined;
+    expect(step?.error).toEqual({
+      code: "authorization.not_permitted",
+      personId: "p-m",
+      message:
+        "That PIN was not accepted, or this person may not approve discounts. Try the PIN again or choose someone who can.",
+    });
+    await flush(el, 6);
+    expect(updateWorkingOrder).toHaveBeenCalledTimes(3);
+  });
+
+  it("does not show another PIN's refusal, such as a late dish's, on the discount approver's step", async () => {
+    const updateWorkingOrder = vi
+      .fn()
+      .mockRejectedValueOnce(changed)
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        permission: "adjustment.apply",
+        status: 403,
+      })
+      .mockRejectedValueOnce({ code: "pin.invalid", status: 401 });
+    const el = await editedCounter({
+      updateWorkingOrder,
+      listApprovers: vi.fn().mockResolvedValue([martha]),
+    });
+    save(el);
+    await flush(el, 6);
+    await choose(el, "remove");
+
+    await approveAs(el, "7777");
+    await flush(el, 6);
+
+    expect(sheet(el)).toBeNull();
+    expect(updateWorkingOrder).toHaveBeenCalledTimes(3);
+  });
+
   it.each([
     [
       "another discount's reason",
       "en",
       { discounts: [{ discountId: "d-half", reasonId: "r-small", takes: "7.00", over: "1.00" }] },
-      "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit. Keep it to carry on, or go back.",
+      "Removing or changing it makes Small treat discounts take €7.00, €1.00 over its limit. Ask someone who can approve it, keep it to carry on, or go back.",
     ],
     [
       "the bill",
       "en",
       { billLimit: "6.00" },
-      "Removing or changing it takes the bill's discounts past their €6.00 limit. Keep it to carry on, or go back.",
+      "Removing or changing it takes the bill's discounts past their €6.00 limit. Ask someone who can approve it, keep it to carry on, or go back.",
     ],
   ] as const)(
     "keeps asking, saying why, when the box refuses Remove as taking %s past its limit, and saves Keep (%s)",
@@ -507,7 +619,7 @@ describe("a sent dish's change, refused because it changes the price of a dish h
       revision: 0,
     });
   const answersSent = (updateOrderLine: ReturnType<typeof vi.fn>) =>
-    updateOrderLine.mock.calls.map((call) => call[7]);
+    updateOrderLine.mock.calls.map((call) => call[7]?.changedDishDiscounts);
   const saved = { revision: 1, party: { id: "v1", revision: 4 } };
 
   async function opened(updateOrderLine: ReturnType<typeof vi.fn>) {
@@ -565,5 +677,36 @@ describe("a sent dish's change, refused because it changes the price of a dish h
 
     expect(sheet(el)).toBeNull();
     expect(updateOrderLine).toHaveBeenCalledOnce();
+  });
+  it("offers an approver's PIN when the person may not remove discounts, and sends the change again with the answers and the approver", async () => {
+    const updateOrderLine = vi
+      .fn()
+      .mockRejectedValueOnce(changed)
+      .mockRejectedValueOnce({
+        code: "authorization.not_permitted",
+        permission: "adjustment.apply",
+        status: 403,
+      })
+      .mockResolvedValue(saved);
+    const { el } = await mountWidget<TillApp>("till-app", {
+      api: stubApi({ updateOrderLine, listApprovers: vi.fn().mockResolvedValue([martha]) }),
+    });
+    await openTable(el);
+    changeLine(el);
+    await flush(el, 6);
+    await choose(el, "remove");
+
+    await approveAs(el, "7777");
+
+    expect(answersSent(updateOrderLine)).toEqual([
+      undefined,
+      [{ discountId: "d-burger", choice: "remove" }],
+      [{ discountId: "d-burger", choice: "remove" }],
+    ]);
+    expect(updateOrderLine.mock.calls.map((call) => call[7]?.discountApprover)).toEqual([
+      undefined,
+      undefined,
+      { personId: "p-m", pin: "7777" },
+    ]);
   });
 });

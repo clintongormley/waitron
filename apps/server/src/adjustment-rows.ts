@@ -1,6 +1,6 @@
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { lineGross, type AdjustmentStage, type Approval, type Ending } from "@waitron/adjustments";
-import { orderGroups, ticketItems, workingOrderLines } from "@waitron/db";
+import { billDiscounts, orderGroups, ticketItems, workingOrderLines } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
   compareDecimal,
@@ -186,13 +186,41 @@ function cohortFreeKey(groups: readonly StoredOrderLine[], lineId: string): stri
   return canonical([groupFields(dish), extras]);
 }
 
+/** For each of `dishIds`, the discounts held on it and its extras, as the given-together ids the
+ * till draws one row of portions by. */
+async function heldKeys(
+  tx: Transaction,
+  rows: readonly Row[],
+  dishIds: readonly string[],
+): Promise<string[]> {
+  const dishOf = new Map(
+    rows.flatMap((row) => {
+      const dish = row.parentLineId ?? row.id;
+      return dishIds.includes(dish) ? [[row.id, dish] as const] : [];
+    }),
+  );
+  const held = await tx
+    .select({ lineId: billDiscounts.lineId, givenTogether: billDiscounts.givenTogether })
+    .from(billDiscounts)
+    .where(inArray(billDiscounts.lineId, [...dishOf.keys()]));
+  return dishIds.map((dish) =>
+    canonical(
+      held
+        .filter(({ lineId }) => dishOf.get(lineId!) === dish)
+        .map(({ givenTogether }) => givenTogether)
+        .sort(),
+    ),
+  );
+}
+
 /**
  * The till row `ask.lineIds` names as one stand-in line, else `management.request_invalid` on
  * `lineIds`: each member a dish line of this bill bound to a whole, unmeasured portion, every one
- * of them in one filed group but for the cohort, with one note and one course (plan D31) — or one
- * extra of each such dish, the same extra on every one (D34). The stand-in's extras are the
- * members' extras, one per extra, each at the first member's extra's line number; its served
- * quantity is the members' sum and its kitchen facts the furthest member's (D32).
+ * of them in one filed group but for the cohort, holding the same discounts, with one note and
+ * one course (plan D31) — or one extra of each such dish, the same extra on every one (D34). The
+ * stand-in's extras are the members' extras, one per extra, each at the first member's extra's
+ * line number; its served quantity is the members' sum and its kitchen facts the furthest
+ * member's (D32).
  */
 export async function standInRow(
   tx: Transaction,
@@ -220,6 +248,7 @@ export async function standInRow(
   if (new Set(dishIds.map((id) => cohortFreeKey(groups, id))).size !== 1) {
     throw invalid("lineIds");
   }
+  if (new Set(await heldKeys(tx, rows, dishIds)).size !== 1) throw invalid("lineIds");
   // Filing groups dishes whatever their note or course; the till's row does not.
   if (new Set(members.map((member) => canonical([member.note, member.courseId]))).size !== 1) {
     throw invalid("lineIds");

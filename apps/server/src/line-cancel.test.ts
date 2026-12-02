@@ -1,5 +1,6 @@
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { cashPayment } from "./testing/bill-venue.js";
+import { billDiscountReads, crystallised } from "./testing/bill-discounts.js";
 import { ticketItemsWithBill } from "./testing/ticket-items-with-bill.js";
 import { kitchenTicketWords } from "./i18n/kitchen-ticket.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -190,6 +191,8 @@ async function startExtra(order: Fixture) {
   const ticket = order.tickets.find((row) => row.workingOrderLineId === order.extra!.id)!;
   await inTx(venue, (tx) => advanceTicketItem(tx, ticket.id, "preparing"));
 }
+
+const reads = billDiscountReads(() => venue);
 
 describe("Cancel item service command", () => {
   it.each(["keep_charge", "remove_charge"] as const)(
@@ -604,7 +607,7 @@ describe("Cancel item service command", () => {
     }
   });
 
-  it("keeps discounted money and records the original list value for a charged cancellation", async () => {
+  it("keeps a held discount's money and records a charged cancellation at the dish's charge (plan D11), and its list value as nominal", async () => {
     const order = await fixture();
     const original = await askFor(order);
     await inTx(venue, (tx) =>
@@ -635,12 +638,23 @@ describe("Cancel item service command", () => {
     expect(after.adjustments.filter((row) => row.action === "cancel")).toMatchObject([
       {
         lineListUnitPrice: 900,
-        beforeAmount: 1200,
-        afterAmount: 1200,
+        beforeAmount: 2400,
+        afterAmount: 2400,
         reduction: 0,
         nominalValue: 2400,
       },
     ]);
+    expect(
+      (await reads.held(order.billId)).map((row) => [row.lineId, row.action, row.percentBp]),
+    ).toEqual([[order.parent.id, "discount_percent", 5000]]);
+    expect(await reads.shown(order.billId)).toBe("18.00");
+
+    await crystallised(venue, order.billId);
+    expect(
+      (await snapshot(order)).adjustments
+        .filter((row) => row.action === "discount_percent")
+        .map((row) => [row.beforeAmount, row.afterAmount, row.reduction]),
+    ).toEqual([[3600, 1800, 1800]]);
   });
 
   it("keeps fired food charged when the waiter confirms preparation has started", async () => {

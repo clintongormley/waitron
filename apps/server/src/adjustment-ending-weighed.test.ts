@@ -14,6 +14,7 @@ import {
   rowsOf,
   type AdjustmentVenue,
 } from "./testing/adjustment-venue.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
 let venue: AdjustmentVenue;
@@ -26,9 +27,11 @@ useVenueDb({
   },
 });
 
-/** `percentBp` off the bill's Ham, as the comp window gives it. */
-function percentOff(billId: string, lineId: string, percentBp: number) {
-  return inTx(venue, async (tx) => {
+/** `percentBp` off the bill's Ham, as the comp window gives it, then written into its line and
+ * records as an invoice writes it, leaving a written record on an open bill, as a bill reopened to
+ * split holds. */
+async function percentOff(billId: string, lineId: string, percentBp: number) {
+  await inTx(venue, async (tx) => {
     const [order] = await tx
       .select({ revision: workingOrders.revision })
       .from(workingOrders)
@@ -52,6 +55,7 @@ function percentOff(billId: string, lineId: string, percentBp: number) {
       venue.venueLocale,
     );
   });
+  await crystallised(venue, billId);
 }
 
 async function ham(billId: string) {

@@ -46,6 +46,7 @@ import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-v
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { addPortionRound, portionBill } from "./testing/portion-bill.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { createTable } from "./testing/live-table.js";
 import { fireAll, openPartyTab } from "./testing/serve-line.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -494,6 +495,7 @@ describe("A803 portions: filing a bill of portions", () => {
         );
       });
     }
+    await crystallised(venue, billId);
 
     const receipt = await inTx(venue, async (tx) => {
       const stored = await readStoredOrder(tx, billId);
@@ -1072,6 +1074,7 @@ describe("A803 portion grouping: the dashboard's order detail", () => {
         );
       });
     }
+    await crystallised(venue, billId);
 
     const lines = await inTx(venue, async (tx) =>
       (await readOrderDetail(tx, billId, "all", false)).lines.map((line) => ({

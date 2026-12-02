@@ -230,7 +230,7 @@ import {
   wholeTabErrorOf,
 } from "./state/sale-refusals.js";
 import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
-import type { ChangedDishAnswer, KitchenNoteSnapshot } from "./api/order-types.js";
+import type { ChangedDishFields, KitchenNoteSnapshot } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import type { SaveKitchenNoteDetail, TillOrderKitchenNote } from "./widgets/order-kitchen-note.js";
@@ -1610,7 +1610,11 @@ export class TillApp extends LitElement {
     // Subscribed before any widget, so the marks this sets inside the basket's own notification
     // reach every later listener in that same notification.
     this.#store.subscribe(() => {
-      this.errorKey = parkInvoice.unlessWithinLimit(this.errorKey, this.#store.total);
+      this.errorKey = parkInvoice.unlessWithinLimit(
+        this.errorKey,
+        this.#store.expectedTotal,
+        this.#store.total,
+      );
       this.#evaluateBasket(false);
       this.#syncBasketDraft();
       this.#reconcileSavedDeviceZones();
@@ -5988,7 +5992,7 @@ export class TillApp extends LitElement {
     const id = this.#store.id;
     const refusal = parkInvoice.overLimitRefusal(
       this.#simplifiedInvoiceLimit,
-      this.#store.total,
+      this.#store.expectedTotal,
       this.fullInvoices,
       this.invoiceChoice?.orderId === id ||
         this.#storedFullInvoice(id) !== undefined ||
@@ -7430,6 +7434,11 @@ export class TillApp extends LitElement {
       const sentDish = code === undefined ? undefined : SENT_DISH_SAVE_REFUSALS.get(code);
       if (sentDish !== undefined) {
         await this.#reloadChangedOrder(id, sentDish, stationNameOf(error));
+        return false;
+      }
+      const overLimit = parkInvoice.boxOverLimitRefusal(error, this.fullInvoices);
+      if (overLimit !== undefined) {
+        this.errorKey = overLimit;
         return false;
       }
       if (await this.#recoverSettlingEdit(id, error, "counter", () => !movedOn())) return false;
@@ -16412,7 +16421,7 @@ export class TillApp extends LitElement {
     let outcome:
       | { saved: { revision: number; party: BillParty; invoice?: TillSaleResult } }
       | { error: unknown };
-    const answers = this.#changedDish.take();
+    const changed = this.#changedDish.taken();
     try {
       outcome = {
         saved: await composition.api.updateOrderLine(
@@ -16422,11 +16431,11 @@ export class TillApp extends LitElement {
           revision,
           change.expectedEdit,
           lateSend,
-          ...((answers !== undefined
-            ? [closedZoneId, answers]
+          ...((changed.changedDishDiscounts !== undefined
+            ? [closedZoneId, changed]
             : closedZoneId === undefined
               ? []
-              : [closedZoneId]) as [string?, ChangedDishAnswer[]?]),
+              : [closedZoneId]) as [string?, ChangedDishFields?]),
         ),
       };
     } catch (error) {

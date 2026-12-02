@@ -79,7 +79,7 @@ async function ownStanding(
         eq(given.setMenuRole, "set_menu"),
       ),
     )
-    .orderBy(asc(adjustments.createdAt), asc(adjustments.id));
+    .orderBy(asc(adjustments.createdAt), sql`${adjustments}.rowid`);
 }
 
 /** The ids of the comps or discounts given on `setMenuLineIds` that still take something off them
@@ -178,7 +178,7 @@ export async function endDiscountsCancelledWith(
   );
 }
 
-type Cancelling = () => Promise<Pick<Plan, "line" | "removed" | "removedPortions">>;
+type Cancelling = () => Promise<Pick<Plan, "line" | "removed" | "portions">>;
 
 /**
  * The dishes a comp-window cancel takes off whole. `plan` is asked only when a dish the cancel
@@ -192,8 +192,8 @@ async function dishesCancelledBy(
   if (ask.action !== "cancel" || ask.lineId === null) return [];
   const named = await setMenuDiscountsLeftBy(tx, ask.orderId, ask.lineIds ?? [ask.lineId]);
   if (named.broken.length === 0 && named.whole.every(({ own }) => own.length === 0)) return [];
-  const { line, removed, removedPortions } = await plan();
-  return removedPortions?.map(({ id }) => id) ?? (removed === null ? [line!.id] : []);
+  const { line, removed, portions } = await plan();
+  return portions?.map(({ id }) => id) ?? (removed === null ? [line!.id] : []);
 }
 
 /** For a comp-window cancel, {@link endDiscountsCancelledWith} before it is planned (D48). */

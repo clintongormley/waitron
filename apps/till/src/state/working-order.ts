@@ -11,7 +11,7 @@ import { addDecimal, compareDecimal, decimal, newRowId, sumDecimals } from "@wai
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import type { Decimal, Dining, OptionSelection, OptionSnapshot } from "@waitron/shared";
 import { lineGross, takesExtras } from "./order-line.js";
-import { savedOrderTotal } from "./bill-total.js";
+import { editedOrderTotal, savedOrderTotal } from "./bill-total.js";
 import { deriveOptionSelections } from "./held-options.js";
 import { orderLineMergeKey } from "./draft-lines.js";
 import { putBackLines, snapshotLines, type LinesSnapshot } from "./lines-snapshot.js";
@@ -558,6 +558,11 @@ export class WorkingOrderStore {
   /** The VAT-inclusive total: {@link savedOrderTotal} of each line's {@link lineGross} summed. */
   get total(): Decimal {
     return savedOrderTotal(this.#linesSum, this.#boxTotal, this);
+  }
+
+  /** {@link editedOrderTotal}: what the box would total this basket at if it were saved now. */
+  get expectedTotal(): Decimal {
+    return editedOrderTotal(this.#linesSum, this.#boxTotal, this);
   }
 
   get #linesSum(): Decimal {

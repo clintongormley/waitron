@@ -4,6 +4,7 @@ import type { InvoiceRecipientDetail } from "../widgets/invoice-details-screen.j
 import type { storedInvoiceOf } from "./bill-state.js";
 import type { CounterError } from "./counter-error.js";
 import type { WorkingOrderStore } from "./working-order.js";
+import { overLimitOf } from "./refusal-errors.js";
 import { definitelyRefused } from "./write-answer.js";
 import type { HeldOrder } from "../api/orders-api.js";
 import type { KitchenNoteSnapshot } from "../api/order-types.js";
@@ -26,6 +27,25 @@ export function overLimitRefusal(
   chosen: boolean,
 ): Extract<CounterError, { orderOverLimit: string }> | undefined {
   if (limit === null || chosen || compareDecimal(total, decimal(limit)) <= 0) return undefined;
+  return orderOverLimit(limit, fullInvoices);
+}
+
+/** The refusal {@link overLimitRefusal} gives, for the box's own refusal of a save as over the
+ * limit, which the till's figure for the basket can miss: an edit can end a held discount. */
+export function boxOverLimitRefusal(
+  error: unknown,
+  fullInvoices: boolean,
+): Extract<CounterError, { orderOverLimit: string }> | undefined {
+  const over = overLimitOf(error);
+  return over === undefined
+    ? undefined
+    : { ...orderOverLimit(over.overLimit, fullInvoices), byBox: true };
+}
+
+function orderOverLimit(
+  limit: string,
+  fullInvoices: boolean,
+): Extract<CounterError, { orderOverLimit: string }> {
   return fullInvoices ? { orderOverLimit: limit, fullInvoice: true } : { orderOverLimit: limit };
 }
 
@@ -42,14 +62,17 @@ export function savesWithoutRaise(
   );
 }
 
-/** `error`, unless it is the refusal {@link overLimitRefusal} gives and `total` is within its limit. */
+/** `error`, unless it is the refusal {@link overLimitRefusal} gives and the basket is within its
+ * limit: by `expected`, the till's estimate of the box's total, for the till's own refusal; by
+ * `total`, for the box's ({@link boxOverLimitRefusal}), which the estimate missed. */
 export function unlessWithinLimit(
   error: CounterError | undefined,
+  expected: Decimal,
   total: Decimal,
 ): CounterError | undefined {
   return typeof error === "object" &&
     "orderOverLimit" in error &&
-    compareDecimal(total, decimal(error.orderOverLimit)) <= 0
+    compareDecimal(error.byBox === true ? total : expected, decimal(error.orderOverLimit)) <= 0
     ? undefined
     : error;
 }

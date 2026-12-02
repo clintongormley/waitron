@@ -4,13 +4,16 @@ import {
   adjustmentEndingLines,
   adjustmentLines,
   adjustments,
+  billDiscounts,
   lineServiceCancellations,
+  workingOrderLines,
   type Transaction,
 } from "@waitron/db";
 import type { FrozenLineSources } from "@waitron/orders-sales/set-menu-grouping-plan.js";
 
 /**
- * What freezes `lineIds` by name (D30): `reduced`, what a comp or discount took something off;
+ * What freezes `lineIds` by name (D30): `reduced`, what a comp or discount took something off, or
+ * a dish holding a discount given on it;
  * `held`, what a kept-charge cancel or service cancellation names. By the line, not the bill: a comp
  * stays on its bill while its line moves. A price below the list price, the other source, is read
  * from the line itself by `frozenLinesOf`. `ending`'s adjustments are read as ended.
@@ -38,8 +41,21 @@ export async function frozenLineIdSources(
         .from(lineServiceCancellations)
         .where(inArray(lineServiceCancellations.lineId, ids)),
     );
+  const given = await tx
+    .select({ lineId: workingOrderLines.id })
+    .from(billDiscounts)
+    .innerJoin(workingOrderLines, eq(workingOrderLines.id, billDiscounts.lineId))
+    .where(
+      and(
+        inArray(billDiscounts.lineId, ids),
+        eq(billDiscounts.origin, "given"),
+        isNull(workingOrderLines.parentLineId),
+      ),
+    );
+  const reduced = await reducedLineIds(tx, lineIds, ending?.adjustmentIds);
+  for (const { lineId } of given) reduced.add(lineId);
   return {
-    reduced: await reducedLineIds(tx, lineIds, ending?.adjustmentIds),
+    reduced,
     held: new Set(held.flatMap(({ lineId }) => (lineId === null ? [] : [lineId]))),
   };
 }

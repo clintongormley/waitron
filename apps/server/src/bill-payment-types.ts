@@ -45,6 +45,7 @@ export interface CounterPaymentBasket {
   invoiceType?: unknown;
   recipient?: unknown;
   changedDishDiscounts?: UpdateHeldOrderRequest["changedDishDiscounts"];
+  discountApproverId?: string;
 }
 export type CounterPayment = CounterPaymentBasket & {
   lateSend?: LateSendConfirmation;

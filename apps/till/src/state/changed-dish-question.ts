@@ -8,7 +8,9 @@ import {
 } from "@waitron/shared";
 import { parseDecimalInput } from "@waitron/ui";
 import type { PendingDiscountView } from "@waitron/shared";
-import type { ChangedDishAnswer } from "../api/order-types.js";
+import type { TillApi } from "../api/client.js";
+import type { StaffMember } from "../api/device-session-api.js";
+import type { ChangedDishAnswer, ChangedDishFields, DiscountApprover } from "../api/order-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { checkWording, discountNames, discountValueText, money } from "./discount-check-words.js";
 import {
@@ -17,6 +19,8 @@ import {
   type PastLimits,
   type PastLimitWording,
 } from "./past-limit-words.js";
+import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
+import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 
 /** The refusal of a save that changes the price of a dish holding a fixed amount off of its own. */
 export const AMOUNT_ON_CHANGED_DISH = "adjustment.amount_on_changed_dish";
@@ -57,6 +61,17 @@ export interface ChangedDishView {
   ready: boolean;
   /** Why the box refused the answers as a whole. */
   refusal: string | null;
+  /** The button that asks for an approver's PIN, while the refusal is one an approver lifts. */
+  approve: string | null;
+  /** The approver's PIN step, while it is open. */
+  approval: ChangedDishApprovalView | null;
+}
+
+/** Who may approve the answers, a refused PIN, and why an approver is needed. */
+export interface ChangedDishApprovalView {
+  authorizers: StaffMember[];
+  error: ApproverRefusal | null;
+  prompt: string;
 }
 
 export interface ChangedDishChoiceDetail {
@@ -100,6 +115,9 @@ interface Asked extends ChangedDishRequest {
   discounts: readonly ChangedDish[];
   drafts: Map<string, Draft>;
   refusal: Refusal | null;
+  /** The approver's PIN step, open over the sheet, or "unread" when who may approve could not be
+   * read. */
+  approval: { authorizers: StaffMember[]; error: ApproverRefusal | null } | "unread" | null;
 }
 
 const PAST_WORDING: PastLimitWording = {
@@ -110,6 +128,12 @@ const PAST_WORDING: PastLimitWording = {
 };
 
 const TYPED_AMOUNT = /^\d{1,9}(\.\d{1,2})?$/;
+
+/** The permission a refusal names, when it is `authorization.not_permitted`. */
+function notPermittedFor(error: unknown): unknown {
+  const { code, permission } = (error ?? {}) as { code?: unknown; permission?: unknown };
+  return code === "authorization.not_permitted" ? permission : undefined;
+}
 
 function isDishName(value: unknown): value is DishName {
   const dish = value as DishName | null | undefined;
@@ -159,16 +183,20 @@ export function changedDishWords(changed: ChangedDish) {
   };
 }
 
+function whyRefused(refusal: Refusal): string {
+  return "exceeds" in refusal
+    ? t("discount_check.new_amount_too_large")
+    : "permitted" in refusal
+      ? t("discount_check.not_permitted")
+      : refusal.past === null
+        ? t("discount_check.past_limit")
+        : pastLimitWords(refusal.past, refusal.held, PAST_WORDING);
+}
+
 function refusalWords(refusal: Refusal): string {
-  const why =
-    "exceeds" in refusal
-      ? t("discount_check.new_amount_too_large")
-      : "permitted" in refusal
-        ? t("discount_check.not_permitted")
-        : refusal.past === null
-          ? t("discount_check.past_limit")
-          : pastLimitWords(refusal.past, refusal.held, PAST_WORDING);
-  return `${why} ${t("discount_check.keep_or_back")}`;
+  const next =
+    "exceeds" in refusal ? "discount_check.keep_or_back" : "discount_check.approve_or_keep";
+  return `${whyRefused(refusal)} ${t(next)}`;
 }
 
 /** A typed new total as the box takes it, or null while it is not one above zero and no more
@@ -206,15 +234,20 @@ function refusedEdit(error: unknown, asked: Asked): { discountId: string; limit:
  * request again, carrying the answers; Back sends nothing.
  */
 export class ChangedDishQuestion implements ReactiveController {
-  readonly #host: ReactiveControllerHost;
+  readonly #host: ReactiveControllerHost & { api?: Pick<TillApi, "listApprovers"> };
   #asked: Asked | null = null;
   /** Answers the next request takes. */
   #answers: ChangedDishAnswer[] | undefined;
+  /** The approver the next request takes with its answers, and the one the last request took. */
+  #approver: DiscountApprover | undefined;
+  #takenApprover: DiscountApprover | undefined;
   /** The question the request in flight answers, so its refusal can ask it again. */
   #carried: Asked | null = null;
   #view: { asked: Asked; locale: string; view: ChangedDishView } | null = null;
 
-  constructor(host: ReactiveControllerHost & EventTarget) {
+  constructor(
+    host: ReactiveControllerHost & EventTarget & { api?: Pick<TillApi, "listApprovers"> },
+  ) {
     this.#host = host;
     host.addController(this);
     host.addEventListener("changed-dish-choose", (event) =>
@@ -225,13 +258,21 @@ export class ChangedDishQuestion implements ReactiveController {
     );
     host.addEventListener("changed-dish-confirm", () => this.#confirm());
     host.addEventListener("changed-dish-close", () => this.reset());
+    host.addEventListener("changed-dish-approve", () => void this.#askApprover());
+    host.addEventListener("changed-dish-pin", (event) =>
+      this.#approve((event as CustomEvent<DiscountApprover>).detail),
+    );
+    host.addEventListener("changed-dish-pin-cancel", () => this.#closeApproval());
   }
 
   /**
    * Opens the sheet when `error` is the refusal it asks about; when the request carried answers,
    * asks again on `adjustment.exceeds_amount` (holding the box's limit on the amount it refused, or
    * saying so once when it cannot tell which), or with the answers as they were on
-   * `authorization.not_permitted` or `adjustment.approval_required`.
+   * `authorization.not_permitted` for changing discounts or `adjustment.approval_required`,
+   * offering an approver's PIN, or with the PIN step showing the refusal when the request carried an
+   * approver. The box refuses an approver's wrong PIN as not permitted to approve discounts, so a
+   * `pin.invalid` or `pin.throttled` is another PIN's in the same request, a late dish's.
    * False, leaving the refusal to its usual words, for any other.
    */
   ask(error: unknown, request: ChangedDishRequest): boolean {
@@ -246,29 +287,47 @@ export class ChangedDishQuestion implements ReactiveController {
           { choice: null, value: "", limit: null } as Draft,
         ]),
       );
-      this.#open({ ...request, discounts, drafts, refusal: null });
+      this.#open({ ...request, discounts, drafts, refusal: null, approval: null });
       return true;
     }
     if (carried === null) return false;
     const code = (error as { code?: unknown } | null | undefined)?.code;
-    if (code === "authorization.not_permitted") {
-      this.#open({ ...carried, ...request, refusal: { permitted: false } });
+    const permission = notPermittedFor(error);
+    const approver = this.#takenApprover;
+    if (
+      approver !== undefined &&
+      carried.approval !== null &&
+      carried.approval !== "unread" &&
+      (permission === "adjustment.approve" ||
+        permission === "adjustment.apply" ||
+        code === "adjustment.approval_required")
+    ) {
+      const error = {
+        ...approverRefusal({ code: "authorization.not_permitted" }, approver.personId),
+        message: t("discount_check.approver_refused"),
+      };
+      const approval = { ...carried.approval, error };
+      this.#open({ ...carried, ...request, approval });
+      return true;
+    }
+    if (permission === "adjustment.apply") {
+      this.#open({ ...carried, ...request, refusal: { permitted: false }, approval: null });
       return true;
     }
     if (code === "adjustment.approval_required") {
       const refusal = { past: refusedPastLimits(error), held: request.held() };
-      this.#open({ ...carried, ...request, refusal });
+      this.#open({ ...carried, ...request, refusal, approval: null });
       return true;
     }
     if (code === "adjustment.exceeds_amount") {
       const refused = refusedEdit(error, carried);
       if (refused === null) {
-        this.#open({ ...carried, ...request, refusal: { exceeds: true } });
+        this.#open({ ...carried, ...request, refusal: { exceeds: true }, approval: null });
         return true;
       }
       const drafts = new Map(carried.drafts);
       drafts.set(refused.discountId, { ...drafts.get(refused.discountId)!, limit: refused.limit });
-      this.#open({ ...carried, ...request, drafts, refusal: null });
+      this.#open({ ...carried, ...request, drafts, refusal: null, approval: null });
       return true;
     }
     return false;
@@ -278,14 +337,22 @@ export class ChangedDishQuestion implements ReactiveController {
   take(): ChangedDishAnswer[] | undefined {
     const answers = this.#answers;
     this.#answers = undefined;
+    this.#takenApprover = this.#approver;
+    this.#approver = undefined;
     if (answers === undefined) this.#carried = null;
     return answers;
   }
 
-  /** {@link take}, as the field a request spreads in. */
-  taken(): { changedDishDiscounts?: ChangedDishAnswer[] } {
+  /** {@link take}, with the approver the answers carry, as the fields a request spreads in. */
+  taken(): ChangedDishFields {
     const answers = this.take();
-    return answers === undefined ? {} : { changedDishDiscounts: answers };
+    const approver = this.#takenApprover;
+    return answers === undefined
+      ? {}
+      : {
+          changedDishDiscounts: answers,
+          ...(approver === undefined ? {} : { discountApprover: approver }),
+        };
   }
 
   /** The request that carried the answers was saved. */
@@ -297,6 +364,7 @@ export class ChangedDishQuestion implements ReactiveController {
   reset(): void {
     this.#asked = null;
     this.#answers = undefined;
+    this.#approver = undefined;
     this.#carried = null;
     this.#host.requestUpdate();
   }
@@ -332,7 +400,20 @@ export class ChangedDishQuestion implements ReactiveController {
       items,
       confirm: !single || items[0]!.choice === "edit",
       ready: this.#answersOf(asked) !== null,
-      refusal: asked.refusal === null ? null : refusalWords(asked.refusal),
+      refusal:
+        asked.refusal === null
+          ? null
+          : asked.approval === "unread"
+            ? `${whyRefused(asked.refusal)} ${t("discount_check.approvers_failed")}`
+            : refusalWords(asked.refusal),
+      approve:
+        asked.refusal === null || "exceeds" in asked.refusal
+          ? null
+          : t("discount_check.ask_approval"),
+      approval:
+        asked.approval === null || asked.approval === "unread" || asked.refusal === null
+          ? null
+          : { ...asked.approval, prompt: whyRefused(asked.refusal) },
     };
     this.#view = { asked, locale, view };
     return view;
@@ -378,12 +459,43 @@ export class ChangedDishQuestion implements ReactiveController {
     return answers;
   }
 
-  #confirm(): void {
+  /** Opens the PIN step with who may approve; a failed read says so beside the refusal. */
+  async #askApprover(): Promise<void> {
+    const asked = this.#asked;
+    const api = this.#host.api;
+    if (asked === null || (asked.approval ?? "unread") !== "unread" || api === undefined) return;
+    const limit = limited(TABLE_REQUEST_LIMIT_MS);
+    let authorizers: StaffMember[];
+    try {
+      authorizers = await api.listApprovers("adjustment.approve", { signal: limit.signal });
+    } catch {
+      if (this.#asked === asked) this.#open({ ...asked, approval: "unread" });
+      return;
+    } finally {
+      limit.done();
+    }
+    if (this.#asked === asked && asked.current())
+      this.#open({ ...asked, approval: { authorizers, error: null } });
+  }
+
+  #closeApproval(): void {
+    if (this.#asked !== null) this.#open({ ...this.#asked, approval: null });
+  }
+
+  /** Sends the same answers again with `approver`'s PIN. */
+  #approve(approver: DiscountApprover): void {
+    const approval = this.#asked?.approval;
+    if (approval == null || approval === "unread") return;
+    this.#confirm(approver);
+  }
+
+  #confirm(approver?: DiscountApprover): void {
     const asked = this.#asked;
     const answers = asked === null ? null : this.#answersOf(asked);
     if (asked === null || answers === null || !asked.current()) return;
     this.#asked = null;
     this.#answers = answers;
+    this.#approver = approver;
     this.#carried = asked;
     this.#host.requestUpdate();
     asked.resend();

@@ -11,9 +11,11 @@ To adjust the whole table bill, choose **Discount the bill** from **⋮** beside
 Choose **Review discount** to see the amount before you apply it. Use the back arrow to change the
 amount or reason.
 
-A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill, and a
-set menu's shows under the set menu in **Bill**. To take one off, choose **Remove** beside it before
-the bill is paid or printed. On a Counter order
+A discount on the whole bill shows as its own line under **Discounts** at the foot of the bill, a
+set menu's shows under the set menu in **Bill**, and a dish's 10% or 2.00 off shows under the dish.
+A percentage off a dish also covers extras added to it later. To take a discount off, choose
+**Remove** beside it before the bill is paid or printed. A dish with a discount of its own leaves its
+set menu and is charged at its own price; it rejoins the set menu when you remove the discount. On a Counter order
 sent before payment, you can remove it until the guest pays. If removing a discount, or giving a
 different one in its place, would take another discount past its reason's limit or the bill's
 discount limit, ask someone with **Approve discounts** to enter their PIN.
@@ -26,8 +28,10 @@ supervisors, managers and administrators can approve them.
 
 When a discount brings the bill to zero, Waitron closes the bill and issues the invoice straight away. Give the guest that invoice.
 
-If you change the extras of a discounted dish or its variant in a parked order, the discount comes
-off that dish.
+If you change the extras of a free dish or its variant in a parked order, it is no longer free.
+If you change the extras or variant of a dish with an amount off, choose **Keep**, **Change amount**
+or **Remove**. If you cannot change discounts, or the change would take a discount past its limit,
+choose **Ask for approval** and ask someone with **Approve discounts** to enter their PIN.
 
 In **Cancellations and discounts** under **Venue setup**, choose **Always** under **When it needs approval**
 so anyone who cannot approve discounts needs an approver’s PIN each time they use that reason.

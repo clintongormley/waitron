@@ -58,14 +58,18 @@ export function parseReason(value: unknown): string {
   }
   return value.trim();
 }
-/** A body's `override`, refused as `override` when it is present and not an object. */
-export function parseOverrideField(value: unknown): { personId: string; pin: string } | undefined {
+/** A body's `override`, or the approver named `field`, refused as `field` when it is present and
+ * not an object. */
+export function parseOverrideField(
+  value: unknown,
+  field = "override",
+): { personId: string; pin: string } | undefined {
   if (
     value !== undefined &&
     value !== null &&
     (typeof value !== "object" || Array.isArray(value))
   ) {
-    throw invalid("override");
+    throw invalid(field);
   }
   return parseDrawerOverride(value as { personId?: unknown; pin?: unknown } | null | undefined);
 }

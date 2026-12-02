@@ -506,8 +506,9 @@ Receipts moved on 2026-11-24 are in [conventions-ui](docs/developers/conventions
   is the whole of the enforcement, weaker than its name. Receipt: [conventions-data.md](docs/developers/conventions-data.md#a-write-of-a-table-scriptswrite-path-tablesjson-lists-lives-only-in-the-files-it-names).
 - **Only `apps/server/src/sent-order-open.ts` sets a placed order back to `open`: around Pay for
   items' move, which the database allows only for a Counter order in a pay-after-sending zone with
-  no sale; and to write a placed order's pending discounts at its invoice, which it allows for a
-  placed order with no sale holding one** (owner, 2026-11-27: "changing a discount changes what is
+  no sale; and to write a placed order's pending discounts at its invoice, or work its set menus out
+  again when a dish's held discount is removed or replaced, which it allows for a placed order with
+  no sale holding one** (owner, 2026-11-27: "changing a discount changes what is
   payed, which means we need to open/correct the original and issue a new one. so yes, we should be
   able to reopen it"). Guard: `scripts/sent-order-open.test.ts`, weaker than its name: it reads
   literals and named calls.

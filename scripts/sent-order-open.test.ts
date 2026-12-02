@@ -5,7 +5,8 @@
  * and a placed order with no sale holding a held discount; the database then allows anything an
  * open order allows. Only `apps/server/src/sent-order-open.ts` takes that step: `withSentOrderOpen`
  * around a Pay for items move, and `withPlacedOrderOpenForDiscounts` to write a placed order's held
- * discounts at its invoice; each is called only from the files `CALLERS` names.
+ * discounts at its invoice or to work its set menus out again when a dish's held discount is removed
+ * or replaced; each is called only from the files `CALLERS` names.
  *
  * Weaker than its name: it reads LITERALS. In every `.ts` file under `apps/` and `packages/` except
  * `.d.ts`, `*.test.ts` and files under `testing/`, it flags a `status` property (bare, quoted or a
@@ -32,7 +33,11 @@ const ROOT = join(import.meta.dirname, "..");
 const ALLOWED = "apps/server/src/sent-order-open.ts";
 /** The functions in {@link ALLOWED} that write the open status, and the product files calling each. */
 const CALLERS = {
-  withPlacedOrderOpenForDiscounts: ["apps/server/src/bill-discounts-crystallise.ts"],
+  withPlacedOrderOpenForDiscounts: [
+    "apps/server/src/bill-discounts-api.ts",
+    "apps/server/src/bill-discounts-crystallise.ts",
+    "apps/server/src/bill-discounts-give.ts",
+  ],
   withSentOrderOpen: [
     "apps/server/src/bill-payment-settlement.ts",
     "apps/server/src/pay-for-items.ts",

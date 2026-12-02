@@ -368,7 +368,13 @@ describe("the free list", () => {
       action: "discount_amount",
       amount: "10.00",
     });
-    expect(await freeOn(billId)).toEqual([
+    await crystallised(venue, billId);
+    // The invoice writes both records in one transaction, so both can carry the same millisecond,
+    // and the report breaks a tie in time by id: their order is not the order given.
+    const free = (await freeOn(billId)).sort((a, b) =>
+      String(a.item).localeCompare(String(b.item)),
+    );
+    expect(free).toEqual([
       row({ kind: "discount", note: "Birthday" }),
       row({
         kind: "discount",

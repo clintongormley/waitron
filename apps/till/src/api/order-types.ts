@@ -78,6 +78,19 @@ export type ChangedDishAnswer =
   | { discountId: string; choice: "keep" | "remove" }
   | { discountId: string; choice: "edit"; amount: string };
 
+/** An approver's PIN that lets a request's answers remove or lower a discount the person sending
+ * it may not. */
+export interface DiscountApprover {
+  personId: string;
+  pin: string;
+}
+
+/** A request's answers to the changed-dish question and the approver they carry. */
+export interface ChangedDishFields {
+  changedDishDiscounts?: ChangedDishAnswer[];
+  discountApprover?: DiscountApprover;
+}
+
 export type KitchenNoteScope = { workingOrderId: string } | { partyId: string };
 
 export interface KitchenNoteSnapshot {

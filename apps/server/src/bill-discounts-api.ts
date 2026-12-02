@@ -13,6 +13,7 @@ import { holds, readPersonAuthority, type PinThrottle } from "@waitron/identity"
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { approvedBy, type AdjustmentArgs } from "./adjustments-apply.js";
+import { refuseBelowAdvances } from "./bill-advances.js";
 import { invalid } from "./bill-allocation.js";
 import { namedAsHeld } from "./bill-discounts-crystallise.js";
 import { heldDiscountBillRevision } from "./bill-discounts-give.js";
@@ -23,6 +24,8 @@ import { parseBillEditExpected, requireOrderBillEditor } from "./bill-editing.js
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import type { Logger } from "./logger.js";
 import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
+import { withPlacedOrderOpenForDiscounts } from "./sent-order-open.js";
+import { regroupBills } from "./set-menu-regroup.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import {
   bumpPartyRevision,
@@ -38,6 +41,7 @@ import {
   requireRevision,
   requireTabParam,
 } from "./till-request-fields.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { captureOrderEdit, readOrderRevision } from "./working-order-context.js";
@@ -48,8 +52,8 @@ import "./errors.js";
 /**
  * The till's Remove on a held discount (plan A1621 D22), behind the till session: takes the
  * discount, every row given with it, off a bill that is open or placed with no sale, never
- * refused for the simplified-invoice limit. It writes no line, so a placed bill stays
- * placed (D23 point 2). Answers the bill's new revision and its party; a Remove sent again under
+ * refused for the simplified-invoice limit; a placed bill stays placed (D23 point 2). Answers the
+ * bill's new revision and its party; a Remove sent again under
  * its submission id is answered as it was the first time. One naming a discount the bill no longer
  * holds, sent against an older revision, is `working_order.out_of_date`, so the till reads again.
  * A Remove that would take another held discount past its limit needs an approver's PIN, as the
@@ -103,7 +107,7 @@ export function mountBillDiscountsApi(
               approverId: approver?.personId,
             },
             () =>
-              removeHeld(tx, deps, {
+              removeHeldDiscount(tx, deps, {
                 orderId,
                 discountId,
                 personId,
@@ -183,15 +187,23 @@ async function planRemoval(tx: Transaction, ask: RemoveAsk) {
   return { removed, gone, past };
 }
 
-async function removeHeld(
+/** Takes the discount off as {@link mountBillDiscountsApi} says, its checks made first, and works
+ * the bill's set menus out again, so a dish whose own discount goes rejoins one. */
+export async function removeHeldDiscount(
   tx: Transaction,
-  deps: TillApiDeps,
+  deps: Pick<TillApiDeps, "attendance" | "clock">,
   ask: RemoveAsk & { approver: AdjustmentArgs["approver"] },
 ) {
   const { orderId, personId, approver } = ask;
   const { removed, gone, past } = await planRemoval(tx, ask);
   const approved = past === null ? null : await approvedBy(tx, past.approval, approver, past.named);
-  await deletePendingDiscounts(tx, [...gone]);
+  // Regrouping writes lines, so a placed bill is opened for it while it still holds the discount.
+  await withPlacedOrderOpenForDiscounts(tx, orderId, async () => {
+    await deletePendingDiscounts(tx, [...gone]);
+    await regroupBills(tx, [orderId]);
+  });
+  // A dish back in a set menu can leave the bill cheaper than with its discount.
+  await refuseBelowAdvances(tx, orderId, () => storedOrderTotal(tx, orderId));
   await tx
     .update(workingOrders)
     .set({ revision: sql`${workingOrders.revision} + 1` })

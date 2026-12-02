@@ -517,6 +517,7 @@ describe("receiptLines", () => {
       action: "discount_percent",
       percentBp: 1000,
     });
+    await crystallised(venue, billId);
 
     expect(shown(await receiptOf(billId))).toEqual([
       [
@@ -596,6 +597,7 @@ describe("receiptLines", () => {
       amount: "3.00",
     });
     await adjust(billId, { ...(await todayLine(venue, billId, 3)), action: "comp" });
+    await crystallised(venue, billId);
     await adjust(billId, {
       ...(await todayLine(venue, billId, 1)),
       action: "cancel",
@@ -741,6 +743,7 @@ describe("receiptLines", () => {
         action: "discount_percent",
         percentBp: 5000,
       });
+      await crystallised(venue, billId);
       await adjust(billId, { ...(await todayLine(venue, billId, 1)), ...second });
 
       const { result, goods } = await payAndPrint(billId, "0.00");
@@ -879,17 +882,22 @@ describe("receiptLines", () => {
     const at80 = (label: string, amount: string) =>
       label + " ".repeat(42 - label.length - amount.length) + amount;
     const rule = printed.findIndex((line, at) => at > start && /^-+$/.test(line));
+    // The row's 1.00 is shared over its portions, the cent left over to the first (plan D10), so the
+    // first portion is the one priced apart and the discount prints beneath it.
     expect(printed.slice(start, rule)).toEqual([
+      at80("1  Ham croquettes", "3,33 A"),
+      at80("  Descuento 10,01%", "-1,00 A"),
       at80("2  Ham croquettes", "6,66 A"),
       "   3,33 € por unidad",
-      at80("  Descuento 10,01%", "-1,00 A"),
-      at80("1  Ham croquettes", "3,33 A"),
       at80("1  Country bread", "2,50 B"),
     ]);
   });
 
   it("marks both rows of a full invoice's line its own discount split into two prices as one family", async () => {
-    const billId = await bill([{ name: "Croquettes", quantity: "3" }]);
+    // Grouped, as an order stored before portions: a row of portions takes 10% of each, one price.
+    const { billId } = await billWith(venue, [{ name: "Croquettes", quantity: "3" }], {
+      shape: "grouped",
+    });
     await adjust(billId, {
       ...(await todayLine(venue, billId, 1)),
       action: "discount_percent",
@@ -923,6 +931,46 @@ describe("receiptLines", () => {
       ["Ham croquettes", "1", 0],
     ]);
     expect(lines[1]).not.toHaveProperty("dishFamily");
+  });
+
+  it("joins the burger a discount carved off three only to those three, not to a burger ordered on its own", async () => {
+    // Grouped, as an order stored before portions.
+    const { billId } = await billWith(
+      venue,
+      [{ name: "Burger" }, { name: "Burger", quantity: "3" }],
+      { shape: "grouped" },
+    );
+    await adjust(billId, {
+      ...(await todayLine(venue, billId, 2)),
+      action: "discount_percent",
+      percentBp: 1000,
+      quantity: "1",
+    });
+
+    const lines = await invoiceOf(billId);
+    expect(families(lines)).toEqual([
+      ["Beef burger", "1", undefined],
+      ["Beef burger", "2", 1],
+      ["Beef burger", "1", 1],
+    ]);
+    expect(lines[0]).not.toHaveProperty("dishFamily");
+  });
+
+  it("joins the burger a discount takes of a row of three only to that row, not to a burger ordered on its own", async () => {
+    const billId = await bill([{ name: "Burger" }, { name: "Burger", quantity: "3" }]);
+    await adjust(billId, {
+      ...(await todayLine(venue, billId, 2)),
+      action: "discount_percent",
+      percentBp: 1000,
+      quantity: "1",
+    });
+
+    const lines = await invoiceOf(billId);
+    expect(families(lines)).toEqual([
+      ["Beef burger", "1", undefined],
+      ["Beef burger", "2", 1],
+      ["Beef burger", "1", 1],
+    ]);
   });
 
   it("marks a family the discount on the bill split, and not a dish only its own discount touched", async () => {
@@ -962,7 +1010,10 @@ describe("receiptLines", () => {
   });
 
   it("marks no family on a simplified receipt", async () => {
-    const billId = await bill([{ name: "Croquettes", quantity: "3" }]);
+    // Grouped, as an order stored before portions: a row of portions takes 10% of each, one price.
+    const { billId } = await billWith(venue, [{ name: "Croquettes", quantity: "3" }], {
+      shape: "grouped",
+    });
     await adjust(billId, {
       ...(await todayLine(venue, billId, 1)),
       action: "discount_percent",
@@ -981,6 +1032,7 @@ describe("receiptLines", () => {
       action: "discount_percent",
       percentBp: 1000,
     });
+    await crystallised(venue, billId);
     await adjust(billId, {
       ...(await todayLine(venue, billId, 1)),
       action: "cancel",

@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
-import { readPendingDiscounts, type NewPendingDiscount } from "@waitron/adjustments";
+import {
+  readPendingDiscounts,
+  type NewPendingDiscount,
+  type PendingDiscount,
+} from "@waitron/adjustments";
 import { departments, workingOrderLines, workingOrders } from "@waitron/db";
 import { SimulatorPaymentProvider } from "@waitron/payments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -884,6 +888,23 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
     return { bill, soup, hake, lemonade };
   }
 
+  /** Holds `amount` off the dish `lineId` as a share of the bill `share` came from (D8), given
+   * before `share`, so it takes first; unlike a discount given on the dish, it keeps the dish in its
+   * set menu (spec 6.7). */
+  function holdShareOn(lineId: string, share: PendingDiscount, amount: number) {
+    return hold({
+      lineId,
+      action: "discount_amount",
+      percentBp: null,
+      amount,
+      origin: "bill_share",
+      sharedFrom: share.sharedFrom,
+      sharedFromBillName: share.sharedFromBillName,
+      sharedFromPercentBp: share.sharedFromPercentBp,
+      position: share.position - 1,
+    });
+  }
+
   it.each([
     ["nothing", null],
     ["3.10", "3.10"],
@@ -923,7 +944,7 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
     const { bill, soup, hake } = await lunchMovedOnto(4000);
     const [share] = await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.tabId]));
     // The Lemonade takes 3.50 of the 5.60 share; the Soup, 5.00 off its 6.00, 1.00 of the 2.10 left.
-    await hold({ lineId: soup, action: "discount_amount", percentBp: null, amount: 500 });
+    await holdShareOn(soup, share!, 500);
     await advance(bill, "2.00");
     const picks = [{ lineId: hake }];
     const notHolding = {
@@ -964,8 +985,8 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
   it("names the share it re-homes by the row held, where the home keeping the share cannot take its part", async () => {
     const { bill, soup, hake } = await lunchMovedOnto(6000);
     const [share] = await inTx(venue, (tx) => readPendingDiscounts(tx, [bill.tabId]));
-    // The Soup keeps 4.90 of the 8.40 share, more than its own 3.00 off leaves of its 6.00.
-    await hold({ lineId: soup, action: "discount_amount", percentBp: null, amount: 300 });
+    // The Soup keeps 4.90 of the 8.40 share, more than the 3.00 it holds leaves of its 6.00.
+    await holdShareOn(soup, share!, 300);
     await advance(bill, "2.00");
     const picks = [{ lineId: hake }];
 

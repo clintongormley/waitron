@@ -1,6 +1,7 @@
 /**
  * The two places a placed order goes back to `open`: Pay for items' move ({@link withSentOrderOpen})
- * and writing a placed order's held discounts at its invoice ({@link withPlacedOrderOpenForDiscounts}).
+ * and writing a placed order's held discounts at its invoice, or working its set menus out again when
+ * a dish's held discount is removed or replaced ({@link withPlacedOrderOpenForDiscounts}).
  * The database allows each by a status-only update (`working_orders_enforce_transition`'s two
  * placed-to-open branches), and then allows anything an open order allows; outside this file,
  * `scripts/sent-order-open.test.ts` finds no product write of a literal open status. A caller that

@@ -152,7 +152,7 @@ async function adjustmentsOn(tx: Transaction, billId: string) {
     })
     .from(adjustments)
     .where(eq(adjustments.workingOrderId, billId))
-    .orderBy(asc(adjustments.createdAt), asc(adjustments.id));
+    .orderBy(asc(adjustments.createdAt), sql`${adjustments}.rowid`);
 }
 
 /** Each adjustment record's before and after amounts and what it took off, in cents. */
@@ -165,7 +165,7 @@ async function recordAmounts(tx: Transaction, billId: string) {
     })
     .from(adjustments)
     .where(eq(adjustments.workingOrderId, billId))
-    .orderBy(asc(adjustments.createdAt), asc(adjustments.id));
+    .orderBy(asc(adjustments.createdAt), sql`${adjustments}.rowid`);
 }
 
 async function pendingOn(tx: Transaction, billId: string) {

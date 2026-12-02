@@ -37,16 +37,18 @@ export function askedPosition(
   return Math.max(0, ...held.map(({ position }) => position)) + 1;
 }
 
-/** What a discount the comp window holds is given on: the whole bill, or a set-menu row. */
-export type AskedTarget = { kind: "bill" } | { kind: "set_menu"; lineId: string };
+/** What a discount the comp window holds is given on: the whole bill, a set-menu row or a dish. */
+export type AskedTarget =
+  { kind: "bill" } | { kind: "set_menu"; lineId: string } | { kind: "line"; lineId: string };
 
 const WHOLE_BILL: AskedTarget = { kind: "bill" };
 
 /**
  * What a discount on `target` replaces among `held`. `named` is the row `replaces` names when a
- * discount on `target` may name it (on a set menu, only one given on that set menu), else the one
- * given on its set menu (one discount per set menu, spec 6.7). `rows` are the one `replaces` names
- * and, on a set menu, every one given on it, each with every row given together with it.
+ * discount on `target` may name it (on a set menu, only one given on that set menu; on a dish, one
+ * on that dish or on the whole bill), else the one given on its set menu (one discount per set
+ * menu, spec 6.7). `rows` are the one `replaces` names and, on a set menu, every one given on it,
+ * each with every row given together with it.
  */
 export function replacedBy(
   held: Iterable<PendingDiscount>,
@@ -56,9 +58,12 @@ export function replacedBy(
   const all = [...held];
   const onTarget = (row: PendingDiscount) =>
     target.kind === "set_menu" && row.setMenuLineId === target.lineId;
-  const named =
-    all.find((row) => row.id === replaces && (target.kind === "bill" || onTarget(row))) ??
-    all.find(onTarget);
+  const mayName = (row: PendingDiscount) =>
+    target.kind === "bill" ||
+    onTarget(row) ||
+    (target.kind === "line" &&
+      (row.lineId === target.lineId || (row.lineId === null && row.setMenuId === null)));
+  const named = all.find((row) => row.id === replaces && mayName(row)) ?? all.find(onTarget);
   const groups = new Set(
     all
       .filter((row) => row.id === replaces || onTarget(row))
@@ -150,7 +155,7 @@ export interface HeldTakes {
 }
 
 /** What `bill`'s discounts, worked out as `worked`, leave its lines at. */
-function linesLeft(bill: HeldBill, worked: WorkedBill): Pick<HeldTakes, "rowsLeft"> {
+export function linesLeft(bill: HeldBill, worked: WorkedBill): Pick<HeldTakes, "rowsLeft"> {
   const left = new Map<string, { quantity: number; total: number }[]>();
   for (const { lines } of worked.discounts) {
     for (const { lineId, rows } of lines) left.set(lineId, rows);
@@ -204,7 +209,7 @@ export interface AskedLine {
 }
 
 /**
- * A discount on the whole bill or a set menu as the held discounts' working-out
+ * A discount on the whole bill, a set menu or a dish as the held discounts' working-out
  * (`workOutHeldBill`) gives it. Its {@link HeldTakes} figures are the other held discounts', worked
  * out with it among them; its `rowsLeft` counts it too.
  */
@@ -227,7 +232,11 @@ export interface AskedDiscount extends HeldTakes {
 
 /** The lines `mine`, one of `worked`'s discounts, moves, each with what it takes off the line as
  * the discounts worked out before it left the line. */
-function linesMovedBy(bill: HeldBill, worked: WorkedBill, mine: WorkedBillDiscount): AskedLine[] {
+export function linesMovedBy(
+  bill: HeldBill,
+  worked: WorkedBill,
+  mine: WorkedBillDiscount,
+): AskedLine[] {
   const left = new Map(bill.input.lines.map((line) => [line.id, line.lineTotal]));
   for (const discount of worked.discounts) {
     if (discount === mine) break;

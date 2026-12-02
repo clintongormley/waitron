@@ -8,6 +8,12 @@ import type { RequestReaderStop } from "@waitron/payments";
 import { AppError, compareDecimal, decimal, diskFullIn } from "@waitron/shared";
 import { readRawJsonBody, requireString, requireUuidParam } from "@waitron/server-kit";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
+import type { Approver } from "./approver-pin.js";
+import {
+  checkChangedDishApprover,
+  countRecordedChangedDishApprover,
+  parseDiscountApprover,
+} from "./changed-dish-approver.js";
 import { requireDining } from "./order-dining.js";
 import { invalid, MONEY, ZERO } from "./bill-allocation.js";
 import {
@@ -437,6 +443,7 @@ export function mountBillPaymentsApi(
       let basket: CounterPaymentBasket | undefined;
       let lateSend: ReturnType<typeof parseLateSend>;
       let approval: ReturnType<typeof parseCustomItemApproval>;
+      let discountApprover: Approver | undefined;
       if (body.basket !== undefined) {
         assertProfileAction(device, "take-orders");
         const draft = asObject(body.basket);
@@ -457,6 +464,7 @@ export function mountBillPaymentsApi(
         request.dining = requireDining(body.dining);
         lateSend = parseLateSend(draft.lateSend);
         approval = parseCustomItemApproval(draft.customItemApproval);
+        discountApprover = parseDiscountApprover(draft.discountApprover);
         basket = {
           lines: draft.lines,
           revision,
@@ -479,10 +487,17 @@ export function mountBillPaymentsApi(
       }
       let customItemConfirmation: CustomItemConfirmation | undefined;
       if (basket !== undefined) {
-        // Without an approval a recorded payment's retry is answered before any confirmation runs.
+        // Without an approval or a discount approver, a recorded payment's retry is answered before
+        // any confirmation runs.
         const recorded =
-          approval !== undefined &&
+          (approval !== undefined || discountApprover !== undefined) &&
           (await findSubmission(deps.db, id, request.submissionId)).payment !== undefined;
+        basket.discountApproverId = await (
+          recorded ? countRecordedChangedDishApprover : checkChangedDishApprover
+        )(deps.db, session, pinThrottle, {
+          answers: basket.changedDishDiscounts,
+          approver: discountApprover,
+        });
         customItemConfirmation = await (
           recorded ? recordedCustomItemApproval : checkCustomItemApproval
         )(deps.db, session, pinThrottle, approval);

@@ -12,7 +12,7 @@ import { splitAfterPrint } from "./split-after-print.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { updateHeldOrder } from "./working-order-held-write.js";
 import { markServed } from "./working-order-serving.js";
-import { billDiscountReads, goneSetMenu } from "./testing/bill-discounts.js";
+import { billDiscountReads, crystallised, goneSetMenu } from "./testing/bill-discounts.js";
 import {
   cancelItemForTest,
   cancelReasonId,
@@ -330,6 +330,7 @@ it("leaves a dish's own discount alone when the comp window cancels the dish (3a
       venue.cfg.locale,
     ),
   );
+  await crystallised(venue, tabId);
   expect(await total(tabId)).toBe(2040);
 
   const cancel = await previewThenCancel(tabId, "Hake");

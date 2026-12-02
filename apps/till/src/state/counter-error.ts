@@ -62,8 +62,8 @@ export type CounterError =
   /** An order past the simplified-invoice limit, `overLimit` being the limit. */
   | { overLimit: string }
   /** Pay, Send or Hold of a Counter basket already over the limit, `orderOverLimit` being the limit;
-   * `fullInvoice` when the refusal offers Full invoice. */
-  | { orderOverLimit: string; fullInvoice?: true }
+   * `fullInvoice` when the refusal offers Full invoice; `byBox` when the box refused the save. */
+  | { orderOverLimit: string; fullInvoice?: true; byBox?: true }
   | { clockUnusable: { clockAt: string; offsetMinutes: number } }
   | { unsentBill: BillUnsent }
   | { takenOver: string; unsent?: true }

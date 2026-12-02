@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import {
+  activityLog,
+  billDiscounts,
   newId,
   orderEvents,
   parties,
@@ -21,6 +23,7 @@ import { attendanceDays, staffActivity } from "@waitron/workforce";
 import { recordAttendanceFact, type AttendanceRecorder } from "./attendance-capture.js";
 import { mountTillApi } from "./till-api.js";
 import { send } from "./testing/bill-venue.js";
+import { crystallised } from "./testing/bill-discounts.js";
 import { cancelItemRequest } from "./testing/cancel-line.js";
 import {
   billWith,
@@ -176,6 +179,28 @@ describe("adjustment order activity", () => {
       expect((await state()).facts.map((row) => [row.personId, row.lastAt])).toEqual([
         [v.supervisorId, "2026-01-05T16:40:00.000Z"],
       ]);
+      if (action === "discount_percent" || action === "discount_amount") {
+        const held = await suite.db
+          .select()
+          .from(billDiscounts)
+          .where(eq(billDiscounts.lineId, await lineIdOf(v, billId, 1)));
+        expect(held.map((row) => [row.action, row.requestedBy, row.givenAt])).toEqual([
+          [action, v.supervisorId, "2026-01-05T16:40:00.987Z"],
+        ]);
+        const given = await suite.db
+          .select()
+          .from(activityLog)
+          .where(eq(activityLog.kind, "discount.given"));
+        expect(
+          given.map((row) => [
+            row.subjectId,
+            row.personId,
+            row.at.toISOString(),
+            row.data["requestedBy"],
+          ]),
+        ).toEqual([[billId, v.supervisorId, "2026-01-05T16:40:00.987Z", v.supervisorId]]);
+        await crystallised(v, billId);
+      }
       const [recorded] = await suite.db
         .select()
         .from(adjustments)

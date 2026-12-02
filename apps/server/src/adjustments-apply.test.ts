@@ -58,6 +58,7 @@ import { applyAdjustment, previewAdjustment } from "./adjustments-apply.js";
 import { crystallised, discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { readBillDiscounts } from "./bill-discounts-read.js";
+import { removeHeldDiscount } from "./bill-discounts-api.js";
 import type { AdjustmentArgs } from "./adjustments-apply.js";
 import { splitBill } from "./testing/bill-action-fixture.js";
 import { moveBill } from "./testing/move-bill-fixture.js";
@@ -66,6 +67,7 @@ import { placeGroups } from "./testing/group-submit-fixture.js";
 import { formatReceipt } from "./receipt-ticket.js";
 import { printedLines } from "./testing/decode-ticket.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { closeZeroBill } from "./bill-payments.js";
 import { readSettledTicket, type TillSaleResult } from "./till-sale.js";
 import { splitLinesWithinOrder } from "./working-order-transfer.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
@@ -276,6 +278,31 @@ async function payAdjustedBill(billId: string, tendered: string) {
   );
 }
 
+/** Closes a bill whose total is nothing through Pay, filing its invoice. */
+async function closeAtZero(billId: string) {
+  const personId = venue.staffId;
+  const sessionId = await openTillSession(venue.db, {
+    deviceId: venue.cfg.origin.deviceId,
+    personId,
+  });
+  return closeZeroBill(
+    { admission: testTradingAdmission(), db: venue.db, backend: venue.backend, clock: venue.clock },
+    venue.cfg,
+    billId,
+    {
+      expectedEdit: await readBillEditState(venue.db, billId),
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: "0.00",
+      method: "cash",
+      tendered: "0.00",
+      applied: "0.00",
+      tip: "0.00",
+    },
+    { personId, sessionId },
+  );
+}
+
 /** Pays the whole bill in cash, filing its invoice; answers the sale and its lines. */
 async function payAll(billId: string) {
   const due = total(await rowsOf(venue, billId));
@@ -323,6 +350,7 @@ describe("comps by permission", () => {
       reasonId: venue.reasonId.staffMeal,
       operatorId: venue.staffId,
     });
+    const [staffMeal] = await heldOn(billId);
     const reason = await inTx(venue, (tx) =>
       createAdjustmentReason(tx, {
         ...REASONS.complaint,
@@ -340,21 +368,89 @@ describe("comps by permission", () => {
       ...ask,
       approver: approverPin(venue.supervisorId, PINS.supervisor),
     });
-    const recorded = await inTx(venue, (tx) =>
-      tx.select().from(adjustments).where(eq(adjustments.workingOrderId, billId)),
-    );
     expect(
-      recorded
-        .sort((a, b) => a.reduction - b.reduction)
-        .map((row) => ({
-          requestedBy: row.requestedBy,
-          approvedBy: row.approvedBy,
-          reduction: row.reduction,
-        })),
+      (await recordedOn(billId)).map((row) => ({
+        action: row.action,
+        requestedBy: row.requestedBy,
+        approvedBy: row.approvedBy,
+        reduction: row.reduction,
+      })),
     ).toEqual([
-      { requestedBy: venue.staffId, approvedBy: null, reduction: 100 },
-      { requestedBy: venue.staffId, approvedBy: venue.supervisorId, reduction: 1100 },
+      {
+        action: "comp",
+        requestedBy: venue.staffId,
+        approvedBy: venue.supervisorId,
+        reduction: 1200,
+      },
     ]);
+
+    await expect(closeAtZero(billId)).rejects.toMatchObject({
+      code: "adjustment.no_longer_applies",
+      params: {
+        discounts: [
+          {
+            discountId: staffMeal!.id,
+            why: "cut_down",
+            on: { kind: "dish", targetName: "Burger" },
+            action: "discount_amount",
+            amount: "1.00",
+          },
+        ],
+      },
+    });
+    await inTx(venue, async (tx) =>
+      removeHeldDiscount(
+        tx,
+        { attendance: undefined, clock: venue.clock },
+        {
+          orderId: billId,
+          discountId: staffMeal!.id,
+          personId: venue.staffId,
+          expectedRevision: await readOrderRevision(tx, billId),
+          expectedEdit: await readBillEditState(tx, billId),
+          approver: undefined,
+        },
+      ),
+    );
+    await closeAtZero(billId);
+    const [sale] = await inTx(venue, (tx) =>
+      tx.select().from(sales).where(eq(sales.workingOrderId, billId)),
+    );
+    expect(sale!.total).toBe(0);
+  });
+
+  it("judges a Free on a dish holding a staff meal on the whole 12.00 it takes", async () => {
+    const { billId } = await billWith(venue, [{ name: "Burger" }]);
+    const line = await todayLine(venue, billId, 1);
+    await adjust(billId, {
+      ...line,
+      action: "discount_amount",
+      amount: "1.00",
+      reasonId: venue.reasonId.staffMeal,
+      operatorId: venue.staffId,
+    });
+    const reason = await inTx(venue, (tx) =>
+      createAdjustmentReason(tx, {
+        ...REASONS.complaint,
+        name: randomUUID(),
+        maxAmount: decimal("11.50"),
+      }),
+    );
+
+    expect(
+      (
+        await preview(billId, {
+          ...line,
+          action: "comp",
+          reasonId: reason.id,
+          operatorId: venue.staffId,
+        })
+      ).needsApproval,
+    ).toEqual({
+      by: "limit",
+      permission: "adjustment.approve",
+      limit: { kind: "reason", amount: "11.50", percentBp: null },
+    });
   });
 });
 
@@ -608,6 +704,7 @@ describe("the extras rows a whole comp lowers with their dish (B11f)", () => {
     const { billId, pizza } = await pizzaWithOlives();
 
     await adjust(billId, { lineId: pizza, action: "discount_percent", percentBp: 1000 });
+    await crystallise(billId);
 
     expect(await recordedOn(billId)).toMatchObject([{ lineId: pizza, action: "discount_percent" }]);
   });
@@ -717,6 +814,7 @@ describe("a line discount (plan D4)", () => {
       action: "discount_percent",
       percentBp: 1000,
     });
+    await crystallise(billId);
 
     expect(await priced(billId)).toEqual([["Bottle", "1.000", "27.00", "30.00", "27.00"]]);
     const recorded = await recordedOn(billId);
@@ -736,9 +834,15 @@ describe("a line discount (plan D4)", () => {
     await adjust(billId, { lineId: bottle, action: "discount_percent", percentBp: 1000 });
 
     await adjust(billId, { lineId: bottle, action: "discount_amount", amount: "2.00" });
+    await crystallise(billId);
 
     expect(await priced(billId)).toEqual([["Bottle", "1.000", "25.00", "30.00", "25.00"]]);
-    expect((await recordedOn(billId))[1]).toMatchObject({
+    const recorded = await recordedOn(billId);
+    expect(recorded.map(({ action }) => action).sort()).toEqual([
+      "discount_amount",
+      "discount_percent",
+    ]);
+    expect(recorded.find(({ action }) => action === "discount_amount")).toMatchObject({
       beforeAmount: 2700,
       reduction: 200,
       lineListUnitPrice: 3000,
@@ -747,17 +851,17 @@ describe("a line discount (plan D4)", () => {
   });
 
   it("keeps whole cents a unit: 10% off Croquettes ×3 at €3.33 is 2 × €3.00 and 1 × €2.99, filed at €8.99", async () => {
-    const { billId } = await bill([{ name: "Croquettes", quantity: "3" }]);
+    const { billId } = await bill([{ name: "Croquettes", quantity: "3" }], { shape: "grouped" });
 
     await adjust(billId, {
       ...(await todayLine(venue, billId, 1)),
       action: "discount_percent",
       percentBp: 1000,
     });
+    await crystallise(billId);
 
     expect(await priced(billId)).toEqual([
-      ["Croquettes", "1.000", "3.00", "3.33", "3.00"],
-      ["Croquettes", "1.000", "3.00", "3.33", "3.00"],
+      ["Croquettes", "2.000", "3.00", "3.33", "6.00"],
       ["Croquettes", "1.000", "2.99", "3.33", "2.99"],
     ]);
     expect((await recordedOn(billId))[0]).toMatchObject({ reduction: 100 });
@@ -774,6 +878,7 @@ describe("a line discount (plan D4)", () => {
       action: "discount_percent",
       percentBp: 1000,
     });
+    await crystallise(billId);
 
     expect(await priced(billId)).toEqual([
       ["Pizza", "1.000", "8.10", "9.00", "8.10"],
@@ -806,7 +911,7 @@ describe("a line discount (plan D4)", () => {
   });
 
   it("discounts part of a line by splitting that part off first", async () => {
-    const { billId } = await bill([{ name: "Croquettes", quantity: "5" }]);
+    const { billId } = await bill([{ name: "Croquettes", quantity: "5" }], { shape: "grouped" });
 
     await adjust(billId, {
       ...(await todayLine(venue, billId, 1)),
@@ -814,20 +919,24 @@ describe("a line discount (plan D4)", () => {
       quantity: "3",
       amount: "1.00",
     });
+    await crystallise(billId);
 
     expect(await priced(billId)).toEqual([
-      ["Croquettes", "1.000", "3.33", "3.33", "3.33"],
-      ["Croquettes", "1.000", "3.33", "3.33", "3.33"],
-      ["Croquettes", "1.000", "3.00", "3.33", "3.00"],
-      ["Croquettes", "1.000", "3.00", "3.33", "3.00"],
+      ["Croquettes", "2.000", "3.33", null, "6.66"],
+      ["Croquettes", "2.000", "3.00", "3.33", "6.00"],
       ["Croquettes", "1.000", "2.99", "3.33", "2.99"],
     ]);
     const [row] = await recordedOn(billId);
-    expect(row).toMatchObject({ quantity: 3000, beforeAmount: 999, reduction: 100 });
-    const [first, third, fifth] = [1, 3, 5].map((lineNo) => lineIdOf(venue, billId, lineNo));
+    const [kept, taken, second] = [1, 2, 3].map((lineNo) => lineIdOf(venue, billId, lineNo));
+    expect(row).toMatchObject({
+      lineId: await taken,
+      quantity: 3000,
+      beforeAmount: 999,
+      reduction: 100,
+    });
     expect(row!.splits).toEqual([
-      { from: await first, to: await third },
-      { from: await third, to: await fifth },
+      { from: await taken, to: await second },
+      { from: await kept, to: await taken },
     ]);
   });
 });
@@ -955,9 +1064,9 @@ describe("a bill discount over a dish with extras", () => {
       [
         1,
         [
-          ["Pizza", "1.000", "9.00", "9.00", "9.00"],
-          ["Olives", "1.000", "1.50", null, "1.50"],
           ["Pizza", "1.000", "8.99", "9.00", "8.99"],
+          ["Olives", "1.000", "1.50", null, "1.50"],
+          ["Pizza", "1.000", "9.00", null, "9.00"],
           ["Olives", "1.000", "1.50", null, "1.50"],
         ],
       ],
@@ -1673,6 +1782,7 @@ describe("raising an adjusted line the kitchen does not have (ruling R12)", () =
     });
 
     await raise(billId, 1, "2");
+    await crystallise(billId);
 
     expect(await priced(billId)).toEqual([
       ["Bottle", "1.000", "27.00", "30.00", "27.00"],
@@ -2016,6 +2126,7 @@ describe("cumulative limits (plan D6)", () => {
     });
 
     await adjust(billId, off("1.00"));
+    await crystallise(billId);
 
     expect(
       (await recordedOn(billId)).map((row) => [row.reasonId, row.action, row.approvedBy]),
@@ -2040,9 +2151,14 @@ describe("cumulative limits (plan D6)", () => {
       approval: "limit",
     });
     await adjust(billId, await discount(MANAGER_PIN()));
-    expect((await recordedOn(billId)).map((row) => row.approvedBy)).toEqual([
-      null,
-      venue.managerId,
+    await crystallise(billId);
+    expect(
+      (await recordedOn(billId))
+        .map((row) => [row.beforeAmount, row.approvedBy])
+        .sort(([a], [b]) => Number(b) - Number(a)),
+    ).toEqual([
+      [1000, null],
+      [700, venue.managerId],
     ]);
   });
 
@@ -2134,8 +2250,8 @@ describe("cumulative limits (plan D6)", () => {
 
   it("lets staff take Crew meal 50% off one of two Burgers on one line, then 50% off the other, both straight through", async () => {
     const { billId } = await bill([{ name: "Burger", quantity: "2" }]);
-    const half = async (quantity?: string) => ({
-      ...(await todayLine(venue, billId, 1)),
+    const half = async (quantity?: string, target?: { lineId: string }) => ({
+      ...(target ?? (await todayLine(venue, billId, 1))),
       action: "discount_percent" as const,
       percentBp: 5000,
       reasonId: venue.reasonId.staffMeal,
@@ -2143,9 +2259,14 @@ describe("cumulative limits (plan D6)", () => {
       ...(quantity === undefined ? {} : { quantity }),
     });
     await adjust(billId, await half("1"));
-    expect(await preview(billId, await half())).toMatchObject({ needsApproval: null });
+    // The first 50% is held on the row's last portion, so the till names the other one on its own.
+    const other = { lineId: await lineIdOf(venue, billId, 1) };
+    expect(await preview(billId, await half(undefined, other))).toMatchObject({
+      needsApproval: null,
+    });
 
-    await adjust(billId, await half());
+    await adjust(billId, await half(undefined, other));
+    await crystallise(billId);
 
     expect(await priced(billId)).toEqual([
       ["Burger", "1.000", "6.00", "12.00", "6.00"],
@@ -2185,8 +2306,10 @@ describe("cumulative limits (plan D6)", () => {
 
     await adjust(billId, ask);
 
-    expect((await recordedOn(billId)).map((row) => row.approvedBy)).toEqual([null]);
-    expect((await heldTaking(billId)).held.map(([, , approvedBy]) => approvedBy)).toEqual([null]);
+    expect((await heldTaking(billId)).held.map(([, , approvedBy]) => approvedBy)).toEqual([
+      null,
+      null,
+    ]);
   });
 
   it("counts each row's earlier discount in its floor on a discount of the whole bill: 40% then 20% asks, 20% then 20% goes through", async () => {
@@ -2354,10 +2477,10 @@ describe("cumulative limits (plan D6)", () => {
       action: "cancel",
       quantity: "1",
     });
-    expect(await priced(billId)).toEqual([
-      ["Burger", "1.000", "10.79", "12.00", "10.79"],
-      ["Salad", "1.000", "9.99", "10.00", "9.99"],
-    ]);
+    expect(await heldTaking(billId)).toEqual({
+      held: [["discount_percent", 1000, null, 120]],
+      shown: "20.78",
+    });
 
     // €6.00 more leaves the €12.00 Burger at €4.79, below its floor.
     expect(
@@ -2371,6 +2494,11 @@ describe("cumulative limits (plan D6)", () => {
     ).toMatchObject({
       needsApproval: { by: "limit", permission: "adjustment.approve", limit: { kind: "reason" } },
     });
+    await crystallise(billId);
+    expect(await priced(billId)).toEqual([
+      ["Burger", "1.000", "10.79", "12.00", "10.79"],
+      ["Salad", "1.000", "9.99", "10.00", "9.99"],
+    ]);
   });
 
   it("counts what a bill discount took off a dish's extras in the dish's floor: €5.23 more goes through, €5.24 asks", async () => {
@@ -2457,7 +2585,12 @@ describe("cumulative limits (plan D6)", () => {
     ]);
     // Retargeted by hand: the bottle the cent came off is the third portion.
     const carved = { lineId: await lineIdOf(venue, billId, 3) };
-    expect((await recordedOn(billId))[1]).toMatchObject({
+    const recorded = await recordedOn(billId);
+    expect(recorded.map(({ action }) => action).sort()).toEqual([
+      "discount_amount",
+      "discount_percent",
+    ]);
+    expect(recorded.find(({ action }) => action === "discount_amount")).toMatchObject({
       lineId: null,
       splits: [{ from: bottles.lineId, to: carved.lineId }],
     });
@@ -2670,9 +2803,11 @@ describe("the bill's comp limit", () => {
     await adjust(billId, onBottle("14.00"));
     // Spec 7.2: a percentage off the whole bill is worked out after the dishes' own discounts, so
     // the held 20% now takes 20% of the 116.00 left after the Bottle's 14.00.
-    expect(await approvals(billId)).toEqual([["discount_amount", 1400, null]]);
     expect(await heldTaking(billId)).toEqual({
-      held: [["discount_percent", 2000, null, 2320]],
+      held: [
+        ["discount_percent", 2000, null, 2320],
+        ["discount_amount", 1400, null, 1400],
+      ],
       shown: "92.80",
     });
 
@@ -2682,7 +2817,7 @@ describe("the bill's comp limit", () => {
       tx.select({ total: sales.total }).from(sales).where(eq(sales.workingOrderId, billId)),
     );
     expect(sale).toEqual({ total: 9280 });
-    expect(await approvals(billId)).toEqual([
+    expect((await approvals(billId)).sort()).toEqual([
       ["discount_amount", 1400, null],
       ["discount_percent", 2320, null],
     ]);
@@ -2733,12 +2868,13 @@ describe("the bill's comp limit", () => {
 
     expect(await preview(billId, cancel)).toMatchObject({ needsApproval: null });
     await adjust(billId, cancel);
+    await crystallise(billId);
     expect(
       (await recordedOn(billId)).find((row) => row.action === "cancel")!.policySnapshot.maxBillComp,
     ).toBeNull();
-    expect((await recordedOn(billId)).map((row) => [row.action, row.approvedBy])).toEqual([
-      ["discount_amount", null],
+    expect((await recordedOn(billId)).map((row) => [row.action, row.approvedBy]).sort()).toEqual([
       ["cancel", null],
+      ["discount_amount", null],
     ]);
   });
 
@@ -2845,7 +2981,8 @@ describe("the bill's comp limit", () => {
     expect(await preview(billId, onSalads("25.01"))).toMatchObject(askedOfBill());
     await refusedWith(billId, onSalads("25.01"), "adjustment.approval_required", PAST_BILL);
     await adjust(billId, onSalads("25.00"));
-    expect(await approvals(billId)).toEqual([
+    await crystallise(billId);
+    expect((await approvals(billId)).sort()).toEqual([
       ["discount_amount", 1500, null],
       ["discount_amount", 2500, null],
     ]);
@@ -2869,6 +3006,7 @@ describe("the bill's comp limit", () => {
     expect(await preview(billId, onSalads("29.51"))).toMatchObject(askedOfBill());
     await refusedWith(billId, onSalads("29.51"), "adjustment.approval_required", PAST_BILL);
     await adjust(billId, onSalads("29.50"));
+    await crystallise(billId);
     expect((await recordedOn(billId)).map((row) => [row.action, row.approvedBy])).toEqual([
       ["comp", null],
       ["discount_amount", null],
@@ -2984,18 +3122,18 @@ describe("a cancel (menus §11.5)", () => {
     });
   });
 
-  it("records a part cancel of a discounted Pizza with olives at what the bill loses, and its list value as nominal", async () => {
+  it("records a part cancel of a discounted Pizza with olives at the dish's charge (plan D11), and its list value as nominal", async () => {
     const { billId } = await bill([{ name: "Pizza", quantity: "3", olives: 1 }]);
     const pizza = await todayLine(venue, billId, 1);
     await adjust(billId, { ...pizza, action: "discount_percent", percentBp: 1000 });
     expect(await priced(billId)).toEqual(
       portions(
         3,
-        ["Pizza", "1.000", "8.10", "9.00", "8.10"],
-        ["Olives", "1.000", "1.35", "1.50", "1.35"],
+        ["Pizza", "1.000", "9.00", null, "9.00"],
+        ["Olives", "1.000", "1.50", null, "1.50"],
       ),
     );
-    const before = total(await rowsOf(venue, billId));
+    expect((await heldTaking(billId)).shown).toBe("28.35");
     const ask = { ...pizza, action: "cancel", quantity: "1" } as const;
     const previewed = await preview(billId, ask);
 
@@ -3004,21 +3142,36 @@ describe("a cancel (menus §11.5)", () => {
     expect(await priced(billId)).toEqual(
       portions(
         2,
-        ["Pizza", "1.000", "8.10", "9.00", "8.10"],
-        ["Olives", "1.000", "1.35", "1.50", "1.35"],
+        ["Pizza", "1.000", "9.00", null, "9.00"],
+        ["Olives", "1.000", "1.50", null, "1.50"],
       ),
     );
-    const drop = subtractDecimal(decimal(before), decimal(total(await rowsOf(venue, billId))));
-    expect(drop).toBe("9.45");
-    expect((await recordedOn(billId))[1]).toMatchObject({
-      action: "cancel",
-      quantity: 1000,
-      beforeAmount: 945,
-      afterAmount: 0,
-      reduction: 945,
-      nominalValue: 1050,
+    expect(await heldTaking(billId)).toEqual({
+      held: [
+        ["discount_percent", 1000, null, 105],
+        ["discount_percent", 1000, null, 105],
+      ],
+      shown: "18.90",
     });
-    expect(previewed).toMatchObject({ reduction: "9.45", nominalValue: "10.50" });
+    expect(await recordedOn(billId)).toMatchObject([
+      {
+        action: "cancel",
+        quantity: 1000,
+        beforeAmount: 1050,
+        afterAmount: 0,
+        reduction: 1050,
+        nominalValue: 1050,
+      },
+    ]);
+    expect(previewed).toMatchObject({ reduction: "10.50", nominalValue: "10.50" });
+
+    await crystallise(billId);
+    expect(
+      (await recordedOn(billId))
+        .filter((row) => row.action === "discount_percent")
+        .map((row) => [row.beforeAmount, row.afterAmount, row.reduction]),
+    ).toEqual([[2100, 1890, 210]]);
+    expect(total(await rowsOf(venue, billId))).toBe("18.90");
   });
 });
 
@@ -3388,12 +3541,13 @@ describe("part of a dish with extras (B11d)", () => {
     const previewed = await preview(billId, ask);
 
     await adjust(billId, ask);
+    await crystallise(billId);
 
     expect(await priced(billId)).toEqual([
       ...portions(
         2,
-        ["Pizza", "1.000", "9.00", "9.00", "9.00"],
-        ["Olives", "2.000", "1.50", "1.50", "3.00"],
+        ["Pizza", "1.000", "9.00", null, "9.00"],
+        ["Olives", "2.000", "1.50", null, "3.00"],
       ),
       ["Pizza", "1.000", "8.10", "9.00", "8.10"],
       ["Olives", "2.000", "1.35", "1.50", "2.70"],
@@ -3403,7 +3557,7 @@ describe("part of a dish with extras (B11d)", () => {
       {
         action: "discount_percent",
         quantity: 1000,
-        lineQuantity: 3000,
+        lineQuantity: 1000,
         beforeAmount: 1200,
         afterAmount: 1080,
         reduction: 120,
@@ -3429,6 +3583,7 @@ describe("part of a dish with extras (B11d)", () => {
       const previewed = await preview(billId, full);
 
       await adjust(billId, full);
+      await crystallise(billId);
 
       const rows = await rowsOf(venue, billId);
       expect(rows.map((row) => [row.name, row.quantity])).toEqual(
@@ -3700,6 +3855,7 @@ describe("a weighed line (B11d)", () => {
     const previewed = await preview(billId, ask);
 
     await adjust(billId, ask);
+    await crystallise(billId);
 
     expect(before).toBe("7.99");
     expect(previewed.reduction).toBe("0.80");
@@ -4115,6 +4271,7 @@ describe("a counter order (B11c)", () => {
       action: "discount_percent",
       percentBp: 1000,
     });
+    await crystallise(billId);
 
     expect(await priced(billId)).toEqual([["Bottle", "1.000", "27.00", "30.00", "27.00"]]);
     expect(await recordedOn(billId)).toMatchObject([

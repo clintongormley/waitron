@@ -116,6 +116,7 @@ export async function removalPastLimits(
       note: held.note,
       replaces: undefined,
       asked,
+      heldDish: null,
       afterWrite: null,
     });
     const verdict = evaluateComp(reason, req);
@@ -144,7 +145,7 @@ export async function removalPastLimits(
 }
 
 /** {@link removalPastLimits} for `ask`, a discount held on `target` that replaces one held on its
- * bill, judged elsewhere itself, taking the others past their limits. A whole-bill discount
+ * bill, judged elsewhere itself, taking the others past their limits. A whole-bill or dish discount
  * replaces only the one it names; a set menu's, also the one given on that set menu. */
 export async function replacementPastLimits(
   tx: Transaction,
@@ -152,7 +153,7 @@ export async function replacementPastLimits(
   target: AskedTarget | null,
 ): Promise<RemovalPastLimits | null> {
   if (target === null) return null;
-  if (target.kind === "bill" && ask.replacesDiscountId === undefined) return null;
+  if (target.kind !== "set_menu" && ask.replacesDiscountId === undefined) return null;
   const before = (await gatherHeldBills(tx, [ask.orderId])).get(ask.orderId);
   if (before === undefined) return null;
   return removalPastLimits(tx, ask.orderId, {
@@ -167,15 +168,16 @@ export async function replacementPastLimits(
  * Refuses, `adjustment.approval_required`, a save whose answers to changed dishes' questions remove
  * or lower discounts so that another held discount passes its limit, as Remove would (plan A1621
  * D22): `kept` is each such discount's rows as a keep would have left them, and `orderId` holds
- * the save as written. The save takes no approver's PIN, so only someone who may approve passes.
+ * the save as written. Passes when `approvedBy`, the save's approver, is someone who may approve.
  */
 export async function refuseChangedDishRemovalsPastLimits(
   tx: Transaction,
   orderId: string,
   kept: readonly PendingDiscount[],
   operatorId: string | undefined,
+  approvedBy: string | null,
 ): Promise<void> {
-  if (kept.length === 0) return;
+  if (kept.length === 0 || approvedBy !== null) return;
   const after = (await gatherHeldBills(tx, [orderId])).get(orderId);
   if (after === undefined) return;
   const changed = new Set(kept.map(({ id }) => id));

@@ -41,7 +41,8 @@ export const workingOrderStatus = enumType([
   // and the fiscal issuance basis fixed. Not terminal: it still ends settled or abandoned. It may
   // go back to open by a status-only update (`working_orders_enforce_transition`) in two cases: a
   // Counter order in a pay-after-sending zone with no sale, for Pay for items' move; and an order
-  // with no sale holding a held discount, to write it at the invoice.
+  // with no sale holding a held discount, to write it at the invoice or to work its set menus out
+  // again when a dish's held discount is removed or replaced.
   "placed",
   "settled",
   "abandoned",

@@ -310,6 +310,24 @@ describe("A1621 bill_discounts: a discount held on an open bill until its invoic
     expect(await pendingIds()).toEqual([other]);
   });
 
+  it("names the line a dish's part was split off only on a row held on a line, and never that line itself", async () => {
+    const order = await bill();
+    const from = await burger(order);
+    const part = await burger(order);
+    const id = await give({ lineId: part, carvedFrom: from });
+    expect(await pending(id)).toMatchObject({ lineId: part, carvedFrom: from });
+    await refusedBy({ workingOrderId: order, carvedFrom: from }, "bill_discounts_carved_from_ck");
+    await refusedBy({ lineId: part, carvedFrom: part }, "bill_discounts_carved_from_ck");
+  });
+
+  it("keeps a dish's discount, naming no line it was split off, when that line is deleted", async () => {
+    const order = await bill();
+    const from = await burger(order);
+    const id = await give({ lineId: await burger(order), carvedFrom: from });
+    await db.delete(workingOrderLines).where(eq(workingOrderLines.id, from));
+    expect(await pending(id)).toMatchObject({ carvedFrom: null });
+  });
+
   it("keeps a set menu's discount, with no row, when its grouping is deleted", async () => {
     const order = await bill();
     const { lineId, menuId } = await setMenuRow(order);
@@ -374,6 +392,7 @@ describe("A1621 bill_discounts: a discount held on an open bill until its invoic
     expect(columns.sort()).toEqual(
       [
         "approved_by",
+        "carved_from",
         "line_id",
         "requested_by",
         "set_menu_id",
