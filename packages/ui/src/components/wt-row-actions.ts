@@ -4,6 +4,7 @@ import { baseStyles, disabledStyles } from "../base-styles.js";
 import { popupIndex, popupPlacement } from "../popup-helpers.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import { tabbables } from "../tabbable.js";
+import { menuPanelWide, placeMenuPanel } from "./menu-panel-placement.js";
 import {
   menuSheetForcedEdgeStyles,
   menuSheetHandleStyles,
@@ -429,10 +430,7 @@ export class WtRowActions extends LitElement {
 
   private positionPopup(): void {
     if (!this.popup.matches(":popover-open")) return;
-    const breakpoint = this.menuSheet
-      ? parseFloat(getComputedStyle(this).getPropertyValue("--wt-menu-sheet-panel-breakpoint"))
-      : innerWidth;
-    const panel = innerWidth > breakpoint;
+    const panel = this.menuSheet && menuPanelWide(this);
     this.toggleAttribute("data-sheet-panel", panel);
     if (!panel) {
       this.#openingPanelHeight = undefined;
@@ -485,39 +483,13 @@ export class WtRowActions extends LitElement {
   }
 
   #placeMenuPanel(): void {
-    const { style } = this.actions;
-    const trigger = this.trigger.getBoundingClientRect();
-    if (
-      trigger.width === 0 ||
-      trigger.height === 0 ||
-      getComputedStyle(this.trigger).visibility === "hidden"
-    ) {
-      this.actions.removeAttribute("style");
-      return;
-    }
-    const frame = this.popup.getBoundingClientRect();
-    const padding = getComputedStyle(this.popup);
-    const gap = parseFloat(padding.getPropertyValue("--wt-space-2"));
-    const start = Math.max(gap, parseFloat(padding.paddingLeft));
-    const end = frame.width - Math.max(gap, parseFloat(padding.paddingRight));
-    style.maxInlineSize = `${Math.max(0, end - start)}px`;
-    const width = this.actions.offsetWidth;
-    const left =
-      this.align === "end" ? trigger.right - frame.left - width : trigger.left - frame.left;
-    style.position = "absolute";
-    style.left = `${Math.max(start, Math.min(left, end - width))}px`;
-
-    const top = trigger.top - frame.top - gap;
-    const bottom = trigger.bottom - frame.top + gap;
-    const above = Math.max(0, top - parseFloat(padding.paddingTop) - gap);
-    const below = Math.max(0, frame.height - parseFloat(padding.paddingBottom) - gap - bottom);
     const rows = this.actions.querySelector<HTMLElement>(".rows")!;
     // Late rows can fill the panel's available room, but must not move its edge by the opener.
-    this.#openingPanelHeight ??= this.actions.offsetHeight + rows.scrollHeight - rows.clientHeight;
-    const opensAbove = this.#openingPanelHeight <= above || above >= below;
-    style.top = opensAbove ? "auto" : `${bottom}px`;
-    style.bottom = opensAbove ? `${frame.height - top}px` : "auto";
-    style.maxHeight = `${opensAbove ? above : below}px`;
+    placeMenuPanel(this.popup, this.actions, this.trigger, this.align, () => {
+      this.#openingPanelHeight ??=
+        this.actions.offsetHeight + rows.scrollHeight - rows.clientHeight;
+      return this.#openingPanelHeight;
+    });
   }
 
   /** While the popup is open, as in its `wt-row-actions-toggle` open event, how far the room under

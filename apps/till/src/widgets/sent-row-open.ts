@@ -8,6 +8,7 @@ import { quantityText, trimQuantity } from "./dish-format.js";
 import {
   type WtRowActions,
   actionChoiceStyles,
+  menuSheetGroupDividers,
 } from "@waitron/ui/src/components/wt-row-actions.js";
 import {
   menuSheetBackIconStyles,
@@ -240,14 +241,13 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
   </div>`;
 }
 
-/** Opens the open row's More sheet again, when the open row in `root` is `lineId`'s. */
-export function showOpenSheet(root: ParentNode, lineId: string): boolean {
+/** The open row's More, when the open row in `root` is `lineId`'s. */
+export function openRowMore(root: ParentNode, lineId: string): WtRowActions | null {
   const box = root.querySelector("li[data-open]");
-  const more = box?.querySelector<WtRowActions>("[data-sent-more]");
-  if (box?.querySelector("[data-sent-row]")?.getAttribute("data-sent-row") !== lineId || !more)
-    return false;
-  more.show();
-  return true;
+  const more = box?.querySelector<WtRowActions>("[data-sent-more]") ?? null;
+  return box?.querySelector("[data-sent-row]")?.getAttribute("data-sent-row") === lineId
+    ? more
+    : null;
 }
 
 export interface SentRowControls {
@@ -287,6 +287,7 @@ export function sentRowControls(controls: SentRowControls): TemplateResult {
 
 export const sentOpenStyles = css`
   ${actionChoiceStyles}
+  ${menuSheetGroupDividers}
   .sent-row[data-open] {
     ${openRowBox}
     /* The end column loses the box's margin and border, so the price keeps the closed rows' end. */
@@ -417,13 +418,6 @@ export const sentOpenStyles = css`
   }
   [data-sent-action] > wt-menu-row {
     --wt-menu-row-padding-start: 0;
-  }
-  /* A line above each action, as above each answer row; the divider is Cancel…'s. */
-  [data-sent-action] {
-    border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
-  }
-  hr + [data-sent-action] {
-    border-block-start: 0;
   }
   .sent-part-back {
     ${menuSheetBackStyles}

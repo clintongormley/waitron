@@ -11,7 +11,6 @@ import { quantityText } from "./dish-format.js";
 import { dietLabel } from "./nutrition-icons.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { mergeAllergenMaps } from "@waitron/menu/src/derivation.js";
-import { rowActionTail } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-answer-row.js";
 import "@waitron/ui/src/components/wt-dish-facts.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -154,7 +153,7 @@ function choice(view: SentDishSheetView, { action, act, keepOpen }: SentSheetCho
     @click=${act}
   >
     <wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>
-    <wt-menu-row label=${t(words)} ?chevron=${t(words).endsWith("…")}></wt-menu-row>
+    <wt-menu-row divider label=${t(words)} ?chevron=${t(words).endsWith("…")}></wt-menu-row>
   </button>`;
 }
 
@@ -190,9 +189,9 @@ function partBack(part: SentPartStep): TemplateResult {
   </button>`;
 }
 
-/** An opened sent row's More sheet: the dish's facts, then the actions the screen offers for it,
- * Cancel… last after a divider; or, once Cancel… or Discount… on a partly served row is tapped,
- * which part it takes. */
+/** An opened sent row's More sheet: the dish's facts, then the actions the screen offers for it in
+ * one group, Cancel… last in a group of its own; or, once Cancel… or Discount… on a partly served
+ * row is tapped, which part it takes. */
 export function sentDishSheet(view: SentDishSheetView): TemplateResult {
   if (view.part !== undefined)
     return html`${partBack(view.part)}${facts(view)}${parts(view, view.part)}`;
@@ -200,9 +199,9 @@ export function sentDishSheet(view: SentDishSheetView): TemplateResult {
     view.choices.filter((each) => each.action === action).map((each) => choice(view, each)),
   );
   const cancel = view.choices.find((each) => each.action === "void");
-  return html`${facts(view)}${ordinary}${rowActionTail(ordinary.length > 0, [
-    cancel === undefined ? nothing : choice(view, cancel),
-  ])}`;
+  return html`${facts(view)}${
+    ordinary.length === 0 ? nothing : html`<div data-sheet-group>${ordinary}</div>`
+  }${cancel === undefined ? nothing : html`<div data-sheet-group>${choice(view, cancel)}</div>`}`;
 }
 
 /** What the sheet may offer for its dish; `*Served` takes the served part of a partly served row. */

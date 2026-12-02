@@ -18,8 +18,9 @@ export interface MoveStationSheetView {
   /** Back to the dish's ⋮ sheet. */
   back: () => void;
   dismiss: () => void;
-  /** The order column's, so the sheet opens where the dish's ⋮ sheet was. */
+  /** The order column's, and the dish's ⋮, so the sheet opens where the dish's ⋮ sheet was. */
   insets: OrderSheetInsets;
+  anchor: Element | null;
 }
 
 /** A table's sent dish moving station: the stations as answers, the one making it now ticked; one
@@ -30,6 +31,7 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
     data-move-station-sheet
     open
     style=${styleMap(orderSheetPlacement(view.insets))}
+    .anchor=${view.anchor}
     heading=${t("table.move_station_heading")}
     back-label=${open.name}
     ?busy=${open.busy}

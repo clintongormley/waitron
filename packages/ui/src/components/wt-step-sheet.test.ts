@@ -255,6 +255,81 @@ test("takes the order screen's placement: the inline inset and the bottom bar's 
   expect(layer(el).getBoundingClientRect()).toMatchObject({ left: 0, width: 1280, bottom: 820 });
 });
 
+describe("continuing a menu sheet from its anchor", () => {
+  async function anchoredSheet(place: string, attributes = "") {
+    const el = (await mount(
+      `<wt-step-sheet heading="Move to station" ${attributes}>${ROWS}</wt-step-sheet>`,
+    )) as WtStepSheet;
+    const opener = document.createElement("button");
+    opener.textContent = "⋮";
+    opener.style.cssText = `position: fixed; width: 44px; height: 44px; ${place}`;
+    host.append(opener);
+    el.anchor = opener;
+    el.open = true;
+    await el.updateComplete;
+    return { el, opener: opener.getBoundingClientRect() };
+  }
+
+  afterEach(() => page.viewport(1280, 900));
+
+  it("on a wide window draws the menu's panel, lined up with the anchor's start and 8 px above it", async () => {
+    await page.viewport(1280, 900);
+    const { el, opener } = await anchoredSheet("left: 600px; top: 600px");
+    host.style.setProperty("--wt-radius-lg", "19px");
+    const box = sheet(el).getBoundingClientRect();
+    expect(el.hasAttribute("data-sheet-panel")).toBe(true);
+    expect(box.width).toBe(420);
+    expect(box.left).toBeCloseTo(opener.left, 0);
+    expect(box.bottom).toBeCloseTo(opener.top - 8, 0);
+    const drawn = getComputedStyle(sheet(el));
+    expect([drawn.borderTopLeftRadius, drawn.borderBottomLeftRadius]).toEqual(["19px", "19px"]);
+    expect(getComputedStyle(sheet(el), "::before").display).toBe("none");
+  });
+
+  it("lines up with the anchor's end when its align says so, and opens below an anchor near the top", async () => {
+    await page.viewport(1280, 900);
+    const { el, opener } = await anchoredSheet("left: 900px; top: 20px", 'align="end"');
+    const box = sheet(el).getBoundingClientRect();
+    expect(box.right).toBeCloseTo(opener.right, 0);
+    expect(box.top).toBeCloseTo(opener.bottom + 8, 0);
+  });
+
+  it("keeps inside the order column's inset and 8 px from the window's edge", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await anchoredSheet(
+      "right: 22px; top: 600px",
+      'style="--wt-row-actions-sheet-inline-inset: 860px 0px"',
+    );
+    const box = sheet(el).getBoundingClientRect();
+    expect([box.left, box.right]).toEqual([860, 1272]);
+  });
+
+  it("centres the panel while its anchor is not drawn", async () => {
+    await page.viewport(1280, 900);
+    const { el } = await anchoredSheet("left: 600px; top: 600px; visibility: hidden");
+    const { left, right, top, bottom } = sheet(el).getBoundingClientRect();
+    expect(right - left).toBe(420);
+    expect((left + right) / 2).toBeCloseTo(640, 0);
+    expect((top + bottom) / 2).toBeCloseTo(450, 0);
+  });
+
+  it("rises from the bottom across a phone, and follows the window between the two", async () => {
+    await page.viewport(390, 844);
+    const { el } = await anchoredSheet("right: 0; top: 300px");
+    const phone = () => {
+      const box = sheet(el).getBoundingClientRect();
+      return [box.left, box.width, Math.round(box.bottom)];
+    };
+    await expect.poll(phone).toEqual([0, 390, 844]);
+    expect(el.hasAttribute("data-sheet-panel")).toBe(false);
+    await page.viewport(1280, 900);
+    await expect.poll(() => sheet(el).getBoundingClientRect().width).toBe(420);
+    await page.viewport(390, 844);
+    await expect.poll(phone).toEqual([0, 390, 844]);
+    expect(el.hasAttribute("data-sheet-panel")).toBe(false);
+  });
+});
+
 describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (theme) => {
   it("draws the dimmed page, surface, corners, handle, heading and Back from tokens", async () => {
     const el = (await mountThemed(

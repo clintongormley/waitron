@@ -24091,6 +24091,10 @@ export class TillApp extends LitElement {
   }
 
   #renderMoveStationDialog(open: DishMove | WaitingOrderMove) {
+    const sentOrders = () =>
+      this.renderRoot
+        .querySelector("till-table-order-screen")
+        ?.shadowRoot?.querySelector("till-sent-orders");
     if (open.kind !== "waiting" && open.counter !== true)
       return moveStationSheet({
         open,
@@ -24103,10 +24107,7 @@ export class TillApp extends LitElement {
         back: () => {
           if (this.movingStation !== open || open.busy) return;
           this.movingStation = null;
-          this.renderRoot
-            .querySelector("till-table-order-screen")
-            ?.shadowRoot?.querySelector("till-sent-orders")
-            ?.showSheet(open.lineId);
+          sentOrders()?.openMore(open.lineId)?.show();
         },
         dismiss: () => {
           if (this.movingStation === open) this.movingStation = null;
@@ -24115,6 +24116,7 @@ export class TillApp extends LitElement {
           start: 0,
           end: 0,
         },
+        anchor: sentOrders()?.openMore(open.lineId) ?? null,
       });
     return html`<till-station-choice-dialog
       mode="move"

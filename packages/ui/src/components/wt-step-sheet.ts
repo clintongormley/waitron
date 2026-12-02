@@ -3,6 +3,7 @@ import { customElement, property, query } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 import { drawnElements, isTabbable, tabbables } from "../tabbable.js";
 import "./wt-icon.js";
+import { menuPanelWide, placeMenuPanel } from "./menu-panel-placement.js";
 import {
   menuSheetBackIconStyles,
   menuSheetBackStyles,
@@ -42,6 +43,9 @@ export class WtStepSheet extends LitElement {
       [popover]:is(:popover-open, .\\:popover-open) {
         ${sheetLayerOpenStyles}
       }
+      :host([data-sheet-panel]) [popover]:is(:popover-open, .\\:popover-open) {
+        place-items: center;
+      }
       .sheet {
         display: flex;
         flex-direction: column;
@@ -53,6 +57,23 @@ export class WtStepSheet extends LitElement {
       }
       .sheet::before {
         ${menuSheetHandleStyles}
+      }
+      /* As a wide menu sheet's panel, so a step opened from one keeps its place and size. */
+      :host([data-sheet-panel]) .sheet {
+        inline-size: var(--wt-menu-sheet-panel-width);
+        max-inline-size: 100%;
+        max-height: calc(
+          100dvh - var(--wt-keyboard-top) - var(--bottom-sheet-inset) - var(
+              --wt-row-actions-bottom
+            ) -
+            2 * var(--wt-space-2)
+        );
+        padding-block-start: var(--wt-space-4);
+        border-radius: var(--wt-radius-lg);
+        box-shadow: var(--wt-shadow-2);
+      }
+      :host([data-sheet-panel]) .sheet::before {
+        display: none;
       }
       h2 {
         ${menuSheetHeadingStyles}
@@ -80,9 +101,12 @@ export class WtStepSheet extends LitElement {
         .sheet {
           ${menuSheetForcedEdgeStyles}
         }
+        :host([data-sheet-panel]) .sheet {
+          border: var(--wt-field-line-width) solid CanvasText;
+        }
       }
       @media (prefers-reduced-motion: no-preference) {
-        [popover]:is(:popover-open, .\\:popover-open) .sheet {
+        :host(:not([data-sheet-panel])) [popover]:is(:popover-open, .\\:popover-open) .sheet {
           ${sheetEnterStyles}
         }
       }
@@ -96,12 +120,19 @@ export class WtStepSheet extends LitElement {
   /** While set, no row takes a tap or a key. */
   @property({ type: Boolean, reflect: true }) busy = false;
   @property() message = "";
+  /** The control whose menu sheet this step continues. Above the menu panel breakpoint the step is
+   * then drawn as that menu's panel, beside it, or centred while it is not drawn; without one the
+   * step rises from the bottom at every width. */
+  @property({ attribute: false }) anchor: Element | null = null;
+  /** The anchor's edge the wide panel lines up with, as that menu's `align`. */
+  @property() align: "start" | "end" = "start";
 
   @query("[popover]") private layer!: HTMLElement;
   @query(".sheet") private sheet!: HTMLElement;
   @query(".rows") private rows!: HTMLElement;
   #opener: HTMLElement | null = null;
   #focusing: Promise<void> = Promise.resolve();
+  #openingHeight?: number;
   // A step replaces its rows while `open` stays true; the removed row took focus with it.
   readonly #rowsWatch = new MutationObserver(() => {
     if (this.#isShown() && !this.#holdsFocus()) this.#focusStart(true);
@@ -117,6 +148,7 @@ export class WtStepSheet extends LitElement {
   override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.#rowsWatch.disconnect();
+    window.removeEventListener("resize", this.#place);
   }
 
   protected override async getUpdateComplete(): Promise<boolean> {
@@ -143,8 +175,28 @@ export class WtStepSheet extends LitElement {
     if (!this.isConnected || this.layer.matches(":popover-open")) return;
     this.#opener = deepActiveElement();
     this.layer.showPopover();
+    this.#openingHeight = undefined;
+    this.#place();
+    window.addEventListener("resize", this.#place);
     this.#focusStart();
   }
+
+  readonly #place = (): void => {
+    const panel = this.anchor !== null && menuPanelWide(this.layer);
+    this.toggleAttribute("data-sheet-panel", panel);
+    if (!panel) {
+      this.#openingHeight = undefined;
+      this.sheet.removeAttribute("style");
+      return;
+    }
+    // Kept from when it became a panel, as the menu's is: a message or rows added since do not
+    // move it to the anchor's other side when the window resizes.
+    placeMenuPanel(this.layer, this.sheet, this.anchor!, this.align, () => {
+      this.#openingHeight ??=
+        this.sheet.offsetHeight + this.rows.scrollHeight - this.rows.clientHeight;
+      return this.#openingHeight;
+    });
+  };
 
   /** Focuses the first enabled row control, else Back, else the sheet, once the slotted elements
    * have drawn: a row not yet drawn holds no control to find. With `unlessInside`, focus that has
@@ -161,6 +213,7 @@ export class WtStepSheet extends LitElement {
   }
 
   #hide(): void {
+    window.removeEventListener("resize", this.#place);
     const focusInside = this.#holdsFocus();
     if (this.layer.matches(":popover-open")) this.layer.hidePopover();
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();

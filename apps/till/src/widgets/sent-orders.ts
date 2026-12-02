@@ -5,7 +5,7 @@ import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import { keyed } from "lit/directives/keyed.js";
-import { Gestures, preventTouchContextMenu } from "@waitron/ui";
+import { Gestures, preventTouchContextMenu, type WtRowActions } from "@waitron/ui";
 import { scrollAncestors } from "@waitron/ui/src/reorder-table.js";
 import { decimal, formatMoney, type BillSetMenuState } from "@waitron/shared";
 import type {
@@ -46,7 +46,7 @@ import {
   rowPortions,
   sentRowControls,
   sentRowDrawn,
-  showOpenSheet,
+  openRowMore,
 } from "./sent-row-open.js";
 import { sentPortions, unfolds } from "../state/sent-portions.js";
 import { boxState, portionsBelow, unfoldArrow } from "./sent-row-unfold.js";
@@ -683,9 +683,10 @@ export class TillSentOrders extends LitElement {
     this.#releasePointer();
     if (this.#open.is(this.#opening, row.id)) void this.revealOpen();
   }
-  /** Opens the open row's More sheet again while the open row is `lineId`'s. */
-  showSheet(lineId: string): boolean {
-    return showOpenSheet(this.renderRoot, lineId);
+  /** The open row's More while the open row is `lineId`'s: a step from its sheet opens beside it,
+   * and Back opens its sheet again. */
+  openMore(lineId: string): WtRowActions | null {
+    return openRowMore(this.renderRoot, lineId);
   }
   /** The opened row's box, once drawn, above the bar at the foot of the area the list scrolls in,
    * by its last Serve button's clearance when it has one; a box too tall for that brings its last
