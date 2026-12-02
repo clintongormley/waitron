@@ -4,6 +4,8 @@ Status: the split, the order and the five measures below were decided with the o
 ("go"). Each design round adds its own decisions here, or in a spec of its own linked from here.
 Anything marked "builder's call" or "my call" is not the owner's.
 
+The owner's words: after the sweep, "yes, for all the groups, one by one. also come up with a plan for ensuring that we won't get into this situation in the future again"; to the proposed split, order and five measures, "go" (session `waitron-95`, 2026-12-02).
+
 ## Why
 
 After the drag work found seven drag looks
@@ -224,6 +226,18 @@ icon; a 1px `--wt-color-border` line between rows.
 - Each pull request shows each changed pop-up and sheet open, light and dark, at 390px for the till
   and at desktop width for the dashboard, beside `option-sheet-B.png` or the matching `today-*.png`.
 
+### Where the owner's answers are recorded
+
+The owner answered in the Claude Code session `waitron-95` on 2026-12-02, through the question picker.
+Each question below is quoted as the owner saw it, then the answer the owner picked, verbatim.
+
+- Question: "Round 1, question 1 of 2: what should every bottom sheet look like? The two pictures just above show both on the same two sheets: the till's Bill ⋮ menu (a list of choices) and "Check the discount" (a message with buttons). A: a pale grey sheet with its rows and content in white rounded blocks. This is the till's menu sheet today, written into the design rules, so the till's menus wouldn't change. B: a white sheet with rows running edge to edge, separated by lines. This is what the step sheet and the discount sheet look like today; it's lighter, and the till's menus would change."
+  Answer: **"B: white, edge to edge"**
+- Question: "Round 1, question 2 of 2: on a phone, should menus and choice panels become bottom sheets everywhere? […] A: on any screen up to 480px wide, in the till and the dashboard, every menu and choice panel (row menus, colour choice, calendar day box, hours painter, rota slot) rises as a sheet. A help bubble stays a small pop-up. B: keep pop-ups on the dashboard even on a phone. Only the till uses sheets, and the rota's phone sheet goes back to being a pop-up."
+  Answer: **"B: pop-ups on the dashboard"**
+- Decision 3 is the owner's own words, quoted above, given in another session about #4932 and relayed by the watcher.
+- The "calls stated to the owner" were listed in the message just before question 1, under "These are my calls unless you say otherwise"; the owner answered the questions without changing them.
+
 ## Round 2 — loading, couldn't load, nothing here (A1799)
 
 Decided with the owner on 2026-12-02. Pictures, never committed, are in
@@ -305,6 +319,19 @@ button here.
 - Each pull request shows each changed screen loading, failed and empty, light and dark, beside the
   matching `option-*.png`.
 
+### Where the owner's answers are recorded
+
+The owner answered in the Claude Code session `waitron-95` on 2026-12-02, through the question picker.
+Each question below is quoted as the owner saw it, then the answer the owner picked, verbatim.
+
+- Question: "Round 2, question 1 of 3: how should a dashboard page look while it loads? […] A: grey shapes stand where the list will be, as the till already does. After 5 seconds the till's "still waiting" notice appears over them. […] B: one quiet grey line with a small spinner, "Loading menus…", under the heading."
+  Answer: **"A: grey shapes (Recommended)"**
+- Question: "Round 2, question 2 of 3: how should "couldn't load" look? […] A: a pale red box with a warning sign, the message, and Try again inside it at the end. Floor plans looks like this today, and so does the till's failure notice. B: a red line of text with a Try again button under it."
+  Answer: **"A: notice box (Recommended)"**
+- Question: "Round 2, question 3 of 3: how should "nothing here" look? […] A: a grey sentence centred in the list's frame, with room around it, as the tables do today […]. B: a grey sentence at the start of the list's frame, like a first row […]. Either way it's the same grey and the same text size everywhere, and the till's "Basket is empty", "No open orders" and "No products match" take the same look."
+  Answer: **"A: centred (Recommended)"**
+- The calls were listed in the message just before question 1, under "My calls for round 2, stated before the questions"; the owner answered without changing them.
+
 ## Round 3 — how dates and times read (A1801)
 
 Decided with the owner on 2026-12-02, in words rather than pictures.
@@ -329,6 +356,17 @@ Decided with the owner on 2026-12-02, in words rather than pictures.
 - A date without a time takes the same shape: "3 Nov", "3 Nov 2025"; calendar and business-day
   helpers in `packages/dashboard-kit/src/date-format.ts` that already add a weekday keep it (builder's
   call to fold them into one module).
+
+### Where the owner's answers are recorded
+
+The owner answered in the Claude Code session `waitron-95` on 2026-12-02, through the question picker.
+Each question below is quoted as the owner saw it, then the answer the owner picked, verbatim.
+
+- Question: "Round 3, question 1 of 2: how should a date with a time read, in lists, history and details on every app? A: near dates say the day in words: "Today 13:09", "Yesterday 23:59", "3 Nov 13:09", and "3 Nov 2025 13:09" in another year. In Spanish: "Hoy 13:09", "Ayer 23:59", "3 nov 13:09". This is the dashboard's history today. B: always the full date: "2 Dec 2026, 13:09", as setup does today. C: always numeric: "02/12/2026 13:09", as the till does today."
+  Answer: **"A: Today / Yesterday / 3 Nov (Recommended)"**
+- Question: "Round 3, question 2 of 2: how should "how long ago" read? Past an hour it becomes "1 h 15 min" either way, instead of today's "75 min". A: short, with no "ago": "12 min", "Ready 12 min", "Fired 12 min", "Last contact 12 min". […] B: always with "ago": "12 min ago", "Ready 12 min ago", "Fired 12 min ago", "Last contact 12 min ago". Spanish: "hace 12 min", "Listo hace 12 min". A card payment's live countdown keeps minutes and seconds ("1:05") either way."
+  Answer: **"B: "Fired 12 min ago""**
+- The calls (24-hour clock, seconds, percentages) were listed in the message just before question 1 as "My calls"; the owner answered without changing them.
 
 ### Building it (builder's call, within the above)
 
