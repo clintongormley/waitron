@@ -309,7 +309,7 @@ const LONG_NAMES = [
 
 /** The counter at `scale` under content language `lang`, the long names on its tiles and the first,
  * second and fourth on its bill, with every break other than a hyphen switched off, in a phone's
- * font. */
+ * font; a Counter too narrow for the menu beside the order has its Menu sheet open. */
 async function mountLongNames(
   width: number,
   height: number,
@@ -337,7 +337,17 @@ async function mountLongNames(
     root.adoptedStyleSheets = [...root.adoptedStyleSheets, noBreak];
   }
   await inPhoneFont(el);
-  expectDrawnAt(el, scale);
+  if (el.wide) {
+    expectDrawnAt(el, scale);
+    return el;
+  }
+  await userEvent.click(
+    inShadow(el.shadowRoot!.querySelector("till-tender-pay"), '[data-foot="menu"]'),
+  );
+  await el.shadowRoot!.querySelector("till-menu-browser")!.updateComplete;
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expectDrawnAt(el, scale, "phone");
   return el;
 }
 
@@ -412,6 +422,7 @@ it.each([
   [800, 1280, 130],
   [844, 390, 100],
   [844, 390, 130],
+  [700, 1000, 130],
 ])(
   "at %ix%i and %i%, long names under Spanish stay inside their boxes, a bill line breaking a word only with a hyphen and a tile never",
   async (width, height, scale) => {
