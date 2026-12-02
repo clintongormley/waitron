@@ -205,7 +205,7 @@ y puedes volver a entrar al regresar. La pantalla ofrece **Entrar** cuando su pe
 ## Trabaja con la pantalla de estación {#kitchen-screen}
 
 En **Sala** o **Mostrador**, toca el nombre de la zona abajo. Elige tu estación en **Pantallas de cocina**.
-El número de **platos por hacer** incluye los que esperan y los que ya se están preparando.
+El número de platos **en cocina** incluye los que esperan y los que ya se están preparando.
 Su nombre aparece arriba. Toca otra estación encima del tablero para cambiar de estación o usa el
 botón de retroceso para volver a la misma zona.
 
