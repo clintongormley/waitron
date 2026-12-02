@@ -38,6 +38,9 @@ export class TillSetMenuFolder extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-2);
       }
+      .dishes span {
+        text-wrap: balance;
+      }
     `,
   ];
 

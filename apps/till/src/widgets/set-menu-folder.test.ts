@@ -152,6 +152,37 @@ it("wraps a greyed choice on a phone as one sentence, its notice after the name"
   }
 });
 
+it("balances a greyed choice's lines when it wraps, leaving no word alone on the last", async () => {
+  const roast = { ...daily.offers[1]!, name: "Roast chicken", unitPrice: "0.00" };
+  const { el } = await mountWidget<TillSetMenuFolder>("till-set-menu-folder", {
+    copy: { ...daily, offers: [roast] },
+    versionId: "lunch",
+    courseNames: courses,
+    choiceOf: filtered({ diets: ["no-meat"], exclude: {} }),
+  });
+  const button = el.shadowRoot!.querySelector("wt-button")!;
+  const label = button.querySelector("span")!;
+  expect(label.textContent!.replace(/\s+/g, " ").trim()).toBe(
+    "Roast chicken Included · Nothing matches the filter",
+  );
+  // Just too narrow for one line, as a phone's menu panel left it: greedy wrapping leaves "filter".
+  el.style.display = "block";
+  el.style.width = `${button.getBoundingClientRect().width - 20}px`;
+  await measured();
+  const lines = new Map<number, { left: number; right: number }>();
+  for (const rect of textRects(label)) {
+    const top = Math.round(rect.top);
+    const line = lines.get(top);
+    lines.set(top, {
+      left: Math.min(line?.left ?? rect.left, rect.left),
+      right: Math.max(line?.right ?? rect.right, rect.right),
+    });
+  }
+  const widths = [...lines.values()].map(({ left, right }) => right - left);
+  expect(widths).toHaveLength(2);
+  expect(Math.min(...widths)).toBeGreaterThan(Math.max(...widths) / 2);
+});
+
 it("shows a choice whose only variant the filter leaves is sold out as sold out", async () => {
   const base = daily.offers[0]!;
   const variant = (id: string, name: string, price: string, extra: object) => ({
