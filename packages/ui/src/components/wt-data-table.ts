@@ -1636,10 +1636,13 @@ export class WtDataTable<Row = unknown> extends LitElement {
     const dragged = rows[from]!;
     const height = dragged.bottom - dragged.top;
     const first = rows[0]!;
+    const nameEnd = dragged.row.querySelector(".column-text")!.getBoundingClientRect().right;
     placeDragCopy(
       drag.copy!,
       this.#columnPoint.y,
       new DOMRect(first.left, first.top, first.right - first.left, rows.at(-1)!.bottom - first.top),
+      nameEnd - first.left,
+      height,
     );
     const target = this.#columnDropIndex(rows);
     const to = target < 0 ? from : target;

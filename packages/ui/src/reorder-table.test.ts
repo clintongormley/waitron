@@ -362,6 +362,26 @@ it("keeps the move button's fuller label and shows just the name on the copy", a
   pointer(document, "pointerup", 1);
 });
 
+it("sizes the copy to the grip and name columns and ends the gap at the last cell", async () => {
+  const el = await mount();
+  const held = el.shadowRoot!.querySelector<HTMLTableRowElement>('tr[data-choice="a"]')!;
+  held.style.cssText = "display:grid;width:420px;grid-template-columns:48px 160px 120px";
+  held.insertCell().textContent = "Edit";
+  const bounds = held.getBoundingClientRect();
+  const name = held.cells[1]!.getBoundingClientRect();
+  const end = held.cells[2]!.getBoundingClientRect().right;
+  expect(bounds.right - end).toBeGreaterThan(80);
+  pointer(handle(el, "a"), "pointerdown", 1, rowCentre(el, "a"));
+  try {
+    expect.soft(dragCopy(el).offsetWidth).toBe(Math.round(name.right - bounds.left));
+    expect.soft(dragCopy(el).offsetHeight).toBe(Math.round(bounds.height));
+    const gap = getComputedStyle(held, "::after");
+    near(bounds.right - Number.parseFloat(gap.right), end - 8);
+  } finally {
+    pointer(document, "pointerup", 1);
+  }
+});
+
 it("draws the copy above a list in a modal owned by the same editor", async () => {
   const el = await mount();
   const root = el.shadowRoot!;

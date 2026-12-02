@@ -8,7 +8,6 @@ export const dragCopyStyles = css`
     display: flex;
     align-items: center;
     gap: var(--wt-space-2);
-    min-height: var(--wt-tap-min);
     box-sizing: border-box;
     padding: var(--wt-space-1) var(--wt-space-3);
     border-radius: var(--wt-radius-md);
@@ -29,6 +28,7 @@ export const dragGapStyles = css`
   content: "";
   position: absolute;
   inset: var(--wt-space-1) var(--wt-space-2);
+  right: calc(var(--wt-space-2) + var(--drag-gap-end, 0px));
   border: var(--wt-field-line-width-active) dashed var(--wt-color-border);
   border-radius: var(--wt-radius-md);
   background: var(--wt-color-bg);
@@ -49,9 +49,15 @@ export function createDragCopy(parent: ShadowRoot | HTMLElement, label: string):
   return copy;
 }
 
-export function placeDragCopy(copy: HTMLElement, y: number, bounds: DOMRectReadOnly): void {
+export function placeDragCopy(
+  copy: HTMLElement,
+  y: number,
+  bounds: DOMRectReadOnly,
+  width: number,
+  height: number,
+): void {
   copy.style.left = `${bounds.left}px`;
-  copy.style.maxWidth = `${bounds.width}px`;
-  const height = copy.offsetHeight;
+  copy.style.width = `${Math.min(width, bounds.width)}px`;
+  copy.style.height = `${height}px`;
   copy.style.top = `${Math.max(bounds.top, Math.min(y - height / 2, bounds.bottom - height))}px`;
 }

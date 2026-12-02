@@ -30,6 +30,8 @@ outside A1793.
    pointer hits. Mount the fixed copy inside the editor's modal when the editor owns one, or in the
    reorder host’s shadow root for other lists. In Customise, mount it beside `.columns-list` as a
    child of the `wt-dialog`. Remove it through existing drag cleanup.
+   Size the copy to the grip and name columns and the height of the grabbed row. The dashed gap
+   ends at the outline of the cells, including when a table stretches its rows farther.
    `wt-drag-copy.test.ts` checks token overrides and `wt-drag-copy.a11y.test.ts` checks the
    active copy in light and dark.
 3. **Keep the ordering paths.** In `packages/ui/src/reorder-table.ts`, keep `model.move` at each

@@ -421,6 +421,7 @@ export class ReorderController implements ReactiveController {
     const row = this.#draggedRow;
     if (row !== null) {
       row.removeAttribute("data-dragging");
+      row.style.removeProperty("--drag-gap-end");
       this.#before?.delete(row);
     }
     this.#draggedRow = null;
@@ -477,7 +478,14 @@ export class ReorderController implements ReactiveController {
       drag.copy.remove();
       return;
     }
-    placeDragCopy(drag.copy, drag.y, row.parentElement!.getBoundingClientRect());
+    const body = row.parentElement!.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    const cells = Array.from(row.cells, (cell) => cell.getBoundingClientRect());
+    const nameEnd = cells[1]?.right ?? box.right;
+    // Cells can end before the row's own box, as in the Extras editor.
+    const cellEnd = Math.max(box.left, ...cells.map((cell) => cell.right));
+    row.style.setProperty("--drag-gap-end", `${Math.max(0, box.right - cellEnd)}px`);
+    placeDragCopy(drag.copy, drag.y, body, nameEnd - body.left, box.height);
   }
 
   /** The row the dragged one should take the place of, or null. Moving onto a row below, the pointer

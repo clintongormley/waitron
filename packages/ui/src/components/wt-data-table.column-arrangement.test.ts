@@ -288,6 +288,9 @@ test("the column chooser shows its drag copy and landing gap inside the open mod
   expect(parents).toContain(modal);
   const drawn = copy!.getBoundingClientRect();
   expect(centre(drawn).y).toBeCloseTo(y, 0);
+  const name = columnRow(el, "m1").querySelector(".column-text")!.getBoundingClientRect();
+  expect(copy!.offsetWidth).toBe(Math.round(name.right - rest.m1!.left));
+  expect(copy!.offsetHeight).toBe(Math.round(rest.m1!.height));
   expect(getComputedStyle(copy!).pointerEvents).toBe("none");
   expect(getComputedStyle(columnRow(el, "m1"), "::after").borderTopStyle).toBe("dashed");
   expect(columnRow(el, "m1").getBoundingClientRect().top).toBeCloseTo(
