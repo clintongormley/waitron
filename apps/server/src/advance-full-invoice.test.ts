@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
+import { receiptLabelsFor } from "@waitron/country-packs";
 import { billAdvances, parties, sales, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
@@ -16,8 +17,10 @@ import { inTx, send } from "./testing/bill-venue.js";
 import { adminTillCookie, CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
-import { listAccountantExport } from "./accountant-export.js";
+import { listAccountantExport, readAccountantInvoices } from "./accountant-export.js";
 import { readInvoiceDocument, readReceiptEmailDocument } from "./invoice-document.js";
+import { layoutA4Invoice } from "./invoice-layout.js";
+import type { ReceiptDocumentInput } from "./receipt-document.js";
 import "./errors.js";
 
 // A payment on account whose payer had its receipt made a full invoice before the table's bill was
@@ -38,7 +41,9 @@ useVenueDb({
 });
 
 const venue = () => advanceVenue.venue;
-const { seated, payRest, restId, advanceFacts, readTicket } = advanceBills(() => advanceVenue);
+const { seated, seatedTakeaway, payRest, restId, advanceFacts, readTicket } = advanceBills(
+  () => advanceVenue,
+);
 
 // Europe/Madrid, UTC+1 in November.
 const ADVANCE_DAY = "2026-11-19T12:00:00.000Z";
@@ -258,6 +263,16 @@ async function renameBill(billId: string): Promise<void> {
   });
 }
 
+/** The A4 page's header texts after the order caption: the bill's heading and its order number
+ * as drawn, or nothing when the page draws no order pair. */
+function a4OrderPair(document: ReceiptDocumentInput): string[] {
+  const texts = layoutA4Invoice(document)[0]!.elements.flatMap((element) =>
+    element.kind === "text" ? [element.text] : [],
+  );
+  const at = texts.indexOf(receiptLabelsFor(document.invoiceLocale).order);
+  return at === -1 ? [] : [texts[at - 1]!, texts[at + 1]!];
+}
+
 describe("an advance made a full invoice: the receipt note, the heading and the workbook", () => {
   it("opening the full invoice after the table's invoice took the advance off names that invoice", async () => {
     const billId = await seated("Tasting menu");
@@ -304,6 +319,51 @@ describe("an advance made a full invoice: the receipt note, the heading and the 
     expect(creditCopy.result.orderLabel).toBe(label);
   });
 
+  it("the A4 copy of the advance's receipt, its full invoice and its credit names the bill's heading and order number, as the screen does", async () => {
+    const billId = await seated("Tasting menu");
+    const advanceId = await advanceOn19November(billId);
+    const label = await frozenLabel(billId);
+    const { creditSaleId, invoiceSaleId } = await swappedOn25November(advanceId);
+    const [bill] = await inTx(venue(), (tx) =>
+      tx
+        .select({ orderNumber: workingOrders.orderNumber })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, billId)),
+    );
+    expect(bill!.orderNumber).not.toBe(0);
+
+    const copies = await inTx(venue(), async (tx) => ({
+      [advanceId]: await readReceiptEmailDocument(venue().backend, tx, venue().cfg, advanceId),
+      [invoiceSaleId]: await readInvoiceDocument(venue().backend, tx, venue().cfg, invoiceSaleId),
+      [creditSaleId]: await readReceiptEmailDocument(
+        venue().backend,
+        tx,
+        venue().cfg,
+        creditSaleId,
+      ),
+    }));
+    for (const [saleId, copy] of Object.entries(copies)) {
+      const screen = await readTicket(saleId);
+      expect([screen.orderLabel, screen.orderNumber], saleId).toEqual([label, bill!.orderNumber]);
+      expect([copy.result.orderLabel, copy.result.orderNumber], saleId).toEqual([
+        label,
+        bill!.orderNumber,
+      ]);
+      expect(a4OrderPair(copy), saleId).toEqual([label, String(bill!.orderNumber)]);
+    }
+  });
+
+  it("the A4 copy of an advance's receipt on a takeaway bill says takeaway, as the screen does", async () => {
+    const billId = await seatedTakeaway("Salad bowl", "Wine case");
+    const advanceId = await advanceOn19November(billId);
+
+    const copy = await inTx(venue(), (tx) =>
+      readReceiptEmailDocument(venue().backend, tx, venue().cfg, advanceId),
+    );
+    expect((await readTicket(advanceId)).takeAway).toBe(true);
+    expect(copy.result.takeAway).toBe(true);
+  });
+
   it("the workbook's table invoice takes off the full invoice, whose row is paid by cash and taken off by the table's invoice", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advanceOn19November(billId);
@@ -321,5 +381,25 @@ describe("an advance made a full invoice: the receipt note, the heading and the 
       expect(byId.get(saleId), saleId).toMatchObject({
         advance: { paidBy: "cash", takenOffBy: final },
       });
+  });
+
+  it("a workbook read of the full invoice without the advance's receipt still gives the full invoice's row its payment-on-account cell", async () => {
+    const billId = await seated("Tasting menu");
+    const advanceId = await advanceOn19November(billId);
+    const { invoiceSaleId } = await swappedOn25November(advanceId);
+
+    // A range lists the full invoice under the receipt's day of operation, with the receipt (the
+    // last check); reading by sale ids, as the old box's workbook does, can leave the receipt out.
+    const invoices = await inTx(venue(), (tx) =>
+      readAccountantInvoices(tx, { saleIds: [invoiceSaleId] }),
+    );
+    expect(invoices.map((invoice) => invoice.id)).toEqual([invoiceSaleId]);
+    expect(invoices[0]).toMatchObject({ advance: { paidBy: "cash", takenOffBy: null } });
+    const listed = await inTx(venue(), (tx) =>
+      listAccountantExport(tx, { from: "2026-11-19", to: "2026-11-19" }),
+    );
+    expect(listed.invoices.map((invoice) => invoice.id)).toEqual(
+      expect.arrayContaining([advanceId, invoiceSaleId]),
+    );
   });
 });
