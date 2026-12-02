@@ -225,15 +225,16 @@ it("a phone's floor More menu offers My hours and My schedule, with Fix my hours
       const menu = shell.shadowRoot!.querySelector<
         HTMLElement & { updateComplete: Promise<unknown> }
       >("[data-floor-bar] [data-test=more-menu]");
-      expect(menu?.querySelector(row)).toBeTruthy();
+      expect(menu).toBeTruthy();
       return menu!;
     });
+    await menu.updateComplete;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await page.getByRole("button", { name: /^Your time/ }).click();
     expect(menu.querySelector("[data-fix-hours]")).toBeNull();
     expect(menu.querySelector<HTMLElementTagNameMap["wt-menu-row"]>(".schedule")?.label).toBe(
       "My schedule",
     );
-    await menu.updateComplete;
-    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     await userEvent.click(menu.querySelector<HTMLElement>(row)!);
     await vi.waitFor(() =>
       expect(f.el.shadowRoot!.querySelector("till-hours-screen")).not.toBeNull(),

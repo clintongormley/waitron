@@ -1269,9 +1269,9 @@ Cuando una mesa indique **Por mover**, muévela y elige **Marcar movida**.
 
 ## Elegir el equipo de este dispositivo {#equipment}
 
-Cuando **Más** esté en la barra inferior, elige **Este móvil** y luego **Equipo**. En la barra
-superior, abre **Más** y elige **Equipo** en los ajustes. En cada lista disponible, elige el equipo que quieres usar en este dispositivo,
-o **Heredar** para seguir la elección de su perfil.
+En la barra superior, abre **Más**, **Ajustes** y **Equipo**.
+En la barra inferior, abre **Más**, **Este móvil** y **Equipo**. En cada lista disponible,
+elige el equipo que quieres usar en este dispositivo, o **Heredar** para seguir la elección de su perfil.
 
 Si el lector del perfil indica **Disponible para elegir**, selecciona **Heredar**
 en el dispositivo con el que vas a cobrar. Si otro dispositivo tiene el lector, en **Equipo**
