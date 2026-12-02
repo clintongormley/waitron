@@ -125,7 +125,7 @@ it.each([
   },
 );
 
-it("Paid opens a full invoice’s handover even on a device that cannot print", async () => {
+it("Paid prompts for a full invoice’s handover even on a device that cannot print", async () => {
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["take-cash"] }),
     recordSale: vi.fn().mockResolvedValue({
@@ -142,7 +142,9 @@ it("Paid opens a full invoice’s handover even on a device that cannot print", 
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await payAtTable(el);
-  await page.getByRole("button", { name: "Invoice printed on Bar" }).click({ timeout: 2000 });
+  await page
+    .getByRole("button", { name: "Printing completed. Hand the original to the customer." })
+    .click({ timeout: 2000 });
   expect(documents(el)!.shadowRoot!.querySelector("[data-test=confirm-handover]")).not.toBeNull();
 });
 

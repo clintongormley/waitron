@@ -184,6 +184,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   }
 
   #paidReceiptText(): string {
+    if (this.receiptNeedsHandover) return t("invoice.print_done");
     const original = this.deliveries?.history.find(
       (attempt) => attempt.designation === "original" && attempt.status === "sent",
     );
