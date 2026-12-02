@@ -1589,10 +1589,12 @@ describe("What a cancel records for refunds", () => {
   it("a still-charge cancel of a dish comped to €0.00 is charge kept and a don't-charge one is not", async () => {
     const kept = await fixture();
     await adjust(kept, { action: "comp" });
+    await crystallised(venue, kept.billId);
     await startExtra(kept);
     await cancel(kept, await askFor(kept, "keep_charge", "1"));
     const dropped = await fixture();
     await adjust(dropped, { action: "comp" });
+    await crystallised(venue, dropped.billId);
     await startExtra(dropped);
     await cancel(dropped, {
       ...(await askFor(dropped, "remove_charge", "1")),

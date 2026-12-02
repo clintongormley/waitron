@@ -204,6 +204,43 @@ describe("a dish's own percentage or amount, held on the bill (spec 7.3)", () =>
     expect(await salesOf(venue, billId)).toEqual([{ total: 1570 }]);
   });
 
+  it.each([
+    ["10%", "a Pizza ×2 line", tenPercent, { shape: "grouped" as const }],
+    ["2.00", "a Pizza ×2 line", twoOff, { shape: "grouped" as const }],
+    ["10%", "a till row of two Pizzas", tenPercent, {}],
+    ["2.00", "a till row of two Pizzas", twoOff, {}],
+  ])(
+    "records %s off 1 of %s with Olives each with the Pizza's split and the Olives'",
+    async (_, __, terms, shape) => {
+      const { billId, dishId } = await billOf([{ name: "Pizza", quantity: "2", olives: 1 }], shape);
+      const pizzas = (await rowsOf(venue, billId)).filter(({ name }) => name === "Pizza");
+      const row = pizzas.length === 2 ? { lineIds: pizzas.map(({ id }) => id) } : {};
+
+      expect((await give(billId, { ...terms, lineId: dishId, ...row, quantity: "1" })).status).toBe(
+        200,
+      );
+      expect((await payInCash(billId)).status).toBe(200);
+
+      const lineNoOf = new Map((await rowsOf(venue, billId)).map(({ id, lineNo }) => [id, lineNo]));
+      const records = await inTx(venue, (tx) =>
+        tx
+          .select({ splits: adjustments.splits })
+          .from(adjustments)
+          .where(eq(adjustments.workingOrderId, billId)),
+      );
+      expect(
+        records.map(({ splits }) =>
+          splits.map(({ from, to }) => [lineNoOf.get(from), lineNoOf.get(to)]),
+        ),
+      ).toEqual([
+        [
+          [1, 3],
+          [2, 4],
+        ],
+      ]);
+    },
+  );
+
   it("asks for a PIN past the Crew meal's 50% floor on a 12.00 Burger, and not at it", async () => {
     const crew = { reasonId: venue.reasonId.staffMeal, action: "discount_amount" };
     const atLimit = await billOf([{ name: "Burger" }]);

@@ -316,6 +316,7 @@ async function soupWithBread() {
 it("a dish whose extra is comped moves alone, the extra still free (D34)", async () => {
   const { bill, other, soup, bread } = await soupWithBread();
   await adjust(bill.tabId, bread, { action: "comp" });
+  await crystallised(venue, bill.tabId);
   const state = await inTx(venue, (tx) => readBillSetMenus(tx, bill.tabId));
   expect(state!.dishes.find(({ lineId }) => lineId === soup)).toMatchObject({ movable: true });
 
@@ -336,6 +337,7 @@ async function recordOnSoup(
   reduction: number,
 ) {
   await adjust(bill.tabId, bread, { action: "comp" });
+  await crystallised(venue, bill.tabId);
   const [comped] = await venue.db
     .select({ adjustmentId: adjustmentLines.adjustmentId })
     .from(adjustmentLines)

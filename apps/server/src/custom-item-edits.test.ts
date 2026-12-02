@@ -231,6 +231,7 @@ describe("raising, lowering and adjusting a stored custom line", () => {
       reasonId: await inTx(v.venue, (tx) => reasonIdOf(tx, GIVE_AWAY_REASON)),
     });
     expect(comped.status, JSON.stringify(comped.json)).toBe(200);
+    await crystallised(v.venue, id);
     const [, free] = await linesOf(v, id);
     expect(free).toMatchObject({ unitPriceGross: 0, listUnitPriceGross: 2450 });
 

@@ -506,22 +506,26 @@ it.each([
   },
 );
 
-it("works out again a dish its row's comp names but took nothing off (D30)", async () => {
+it("works out again a dish its row's comp took nothing off, naming only the dish it took (D30)", async () => {
   const bill = await seated();
   const soupWithBread = { dish: "Soup" as const, extras: [spec.bread] };
   await send(bill, soupWithBread, soupWithBread, "Hake", "Hake");
   const soups = (await shape(bill.tabId)).filter(({ what }) => what === "Soup");
   const hakes = (await shape(bill.tabId)).filter(({ what }) => what === "Hake");
   expect(menuRows(await shape(bill.tabId))).toHaveLength(2);
-  // A part of a row records the row's first dish and takes the last.
+  // A part of a row takes the last dish, and its record names that dish alone.
   await adjust(
     bill.tabId,
     soups[0]!.id,
     { action: "comp" },
     { lineIds: soups.map(idOf), quantity: "1" },
   );
+  await crystallised(venue, bill.tabId);
   expect(
     await venue.db.select().from(adjustments).where(eq(adjustments.lineId, soups[0]!.id)),
+  ).toEqual([]);
+  expect(
+    await venue.db.select().from(adjustments).where(eq(adjustments.lineId, soups[1]!.id)),
   ).toHaveLength(1);
   expect(
     await venue.db.select().from(adjustmentLines).where(eq(adjustmentLines.lineId, soups[0]!.id)),
@@ -561,11 +565,12 @@ it("works out again a dish a cancel of part of its row names, which kept no char
   ]);
 });
 
-it("clears the stamp a part of a row's comp left on the dishes it did not take (D30)", async () => {
+it("leaves no stamp on the dishes a part of a row's comp did not take (D30)", async () => {
   const bill = await seated();
   await send(bill, "Soup", "Soup", "Soup", "Sirloin", "Sirloin", "Sirloin");
   const sirloins = (await shape(bill.tabId)).filter(({ what }) => what === "Sirloin").map(idOf);
   await adjust(bill.tabId, sirloins[0]!, { action: "comp" }, { lineIds: sirloins, quantity: "1" });
+  await crystallised(venue, bill.tabId);
   await regroup(bill.tabId);
   const after = new Map((await rows(bill.tabId)).map((row) => [row.id, row]));
   expect(
@@ -602,6 +607,7 @@ it("works out again a dish whose paid extra was discounted, keeping the extra's 
     { what: "Daily menu", price: 1400 },
   ]);
   expect(after.filter(({ setMenuLineId }) => setMenuLineId === daily!.id)).toHaveLength(2);
+  await crystallised(venue, bill.tabId);
   expect((await rows(bill.tabId)).find(({ id }) => id === bread.id)).toMatchObject({
     lineTotal: 135,
     listUnitPriceGross: 150,

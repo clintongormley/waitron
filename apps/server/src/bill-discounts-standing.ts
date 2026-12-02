@@ -37,7 +37,8 @@ export function askedPosition(
   return Math.max(0, ...held.map(({ position }) => position)) + 1;
 }
 
-/** What a discount the comp window holds is given on: the whole bill, a set-menu row or a dish. */
+/** What a discount the comp window holds is given on: the whole bill, a set-menu row, or a dish or
+ * an extra. */
 export type AskedTarget =
   { kind: "bill" } | { kind: "set_menu"; lineId: string } | { kind: "line"; lineId: string };
 

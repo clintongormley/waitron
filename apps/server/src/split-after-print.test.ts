@@ -1673,6 +1673,9 @@ describe("Reopen bill stopping the dishes that never came", () => {
     );
 
     expect(comped.status, JSON.stringify(comped.json)).toBe(200);
+    const reprinted = await printBill(party, newBill);
+    expect(reprinted.status, JSON.stringify(reprinted.json)).toBe(200);
+    expect(reprinted.json.total).toBe("3.00");
     expect(
       await inTx(venue, (tx) =>
         tx
@@ -1682,9 +1685,6 @@ describe("Reopen bill stopping the dishes that never came", () => {
           .where(eq(adjustmentLines.lineId, steak!.id)),
       ),
     ).toEqual([{ reduction: 2500, reasonId }]);
-    const reprinted = await printBill(party, newBill);
-    expect(reprinted.status, JSON.stringify(reprinted.json)).toBe(200);
-    expect(reprinted.json.total).toBe("3.00");
   });
 
   it("does not stop the dishes on a bill already part-paid, writing nothing", async () => {

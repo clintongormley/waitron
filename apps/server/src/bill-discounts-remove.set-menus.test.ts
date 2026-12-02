@@ -190,6 +190,41 @@ it("puts the Hake back in the Daily when its 10% is removed from a bill placed u
   expect(order!.status).toBe("placed");
 });
 
+it("keeps a Free Hake out of the Daily, charged a la carte, and puts it back when Free is removed", async () => {
+  const billId = await billOf(["Soup", "Hake"]);
+  await give(billId, await lineOf(billId, "Hake"), { action: "comp" });
+  expect(await held(billId)).toMatchObject([{ action: "comp", origin: "given" }]);
+  expect(await shape(billId)).toEqual([
+    { what: "Soup", price: 600, inSetMenu: false },
+    { what: "Hake", price: 1600, inSetMenu: false },
+  ]);
+  expect(await shown(billId)).toBe("6.00");
+  const [comp] = await held(billId);
+
+  await remove(billId, comp!.id);
+
+  expect(await held(billId)).toEqual([]);
+  expect(await shape(billId)).toEqual(daily);
+  expect(await shown(billId)).toBe("14.00");
+});
+
+it("puts a Free Hake back in the Daily when Free is removed from a bill placed unpaid, which stays placed", async () => {
+  const billId = await billOf(["Soup", "Hake"]);
+  await give(billId, await lineOf(billId, "Hake"), { action: "comp" });
+  const [comp] = await held(billId);
+  venue.db.run(sql`update working_orders set status = 'placed' where id = ${billId}`);
+
+  await remove(billId, comp!.id);
+
+  expect(await shape(billId)).toEqual(daily);
+  expect(await shown(billId)).toBe("14.00");
+  const [order] = await venue.db
+    .select({ status: workingOrders.status })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId));
+  expect(order!.status).toBe("placed");
+});
+
 it("puts the Hake back in the Daily when 10% off the whole bill replaces its own 10%, on an open bill and on one placed unpaid", async () => {
   for (const placed of [false, true]) {
     const billId = await billOf(["Soup", "Hake"]);
@@ -321,4 +356,19 @@ it("refuses removing the Hake's own 10% when the regrouped bill would fall below
 
   expect(await shown(billId)).toBe("20.40");
   expect(await held(billId)).toMatchObject([{ id: ten!.id }]);
+});
+
+it("keeps a Soup in the Daily when its Bread is given Free, where Free on the Soup itself takes it out", async () => {
+  const breadFree = await billOf([{ dish: "Soup", extras: [spec.bread] }, "Hake"]);
+  const soupFree = await billOf([{ dish: "Soup", extras: [spec.bread] }, "Hake"]);
+  expect(await soupsInSetMenus(breadFree)).toEqual([true]);
+
+  await give(breadFree, await lineOf(breadFree, "Bread"), { action: "comp" });
+  await give(soupFree, await lineOf(soupFree, "Soup"), { action: "comp" });
+
+  expect(await held(breadFree)).toMatchObject([
+    { lineId: await lineOf(breadFree, "Bread"), action: "comp", origin: "given" },
+  ]);
+  expect(await soupsInSetMenus(breadFree)).toEqual([true]);
+  expect(await soupsInSetMenus(soupFree)).toEqual([false]);
 });

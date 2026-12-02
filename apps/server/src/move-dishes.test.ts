@@ -1345,6 +1345,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
 
       await refusedUnchanged(p, ["Soup", "Sirloin"], choiceRequired(p));
       await moveNamed(p, ["Soup", "Sirloin"], KEEP_ACME);
+      await crystallised(spec.venue, p.bill2);
 
       expect(await specGrouping(spec, p.bill1)).toEqual(NONE);
       expect(await specGrouping(spec, p.bill2)).toEqual({
@@ -1368,6 +1369,7 @@ describe("A1519 moving every dish off a full-invoice bill", () => {
 
       await refusedUnchanged(p, ["Soup", "Hake"], choiceRequired(p));
       await moveNamed(p, ["Soup", "Hake"], KEEP_ACME);
+      await crystallised(spec.venue, p.bill2);
 
       expect(await specGrouping(spec, p.bill1)).toEqual(NONE);
       expect(await specGrouping(spec, p.bill2)).toEqual(DAILY);

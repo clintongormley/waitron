@@ -322,6 +322,7 @@ it.each(["takeaway", "eat_in"] as const)(
     expect(await outcome(printBill(printed.partyId, printed.tabId))).toBe("accepted");
 
     expect(await paymentsOf(venue, paid.tabId)).toHaveLength(1);
+    await crystallised(venue, comped.tabId);
     expect(
       await venue.db
         .select({ id: adjustments.id })

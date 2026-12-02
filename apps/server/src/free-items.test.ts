@@ -101,7 +101,7 @@ async function adjust(billId: string, ask: Ask) {
   });
 }
 
-/** Gives the whole-bill `ask` on `billId` and writes it into the lines, as the invoice will. */
+/** Gives `ask` on `billId` and writes what the bill holds into the lines, as the invoice will. */
 async function adjustWritten(billId: string, ask: Ask) {
   await adjust(billId, ask);
   await crystallised(venue, billId);
@@ -221,10 +221,10 @@ const number = (formatted: string) => {
 };
 
 describe("which adjustment a free row stands for", () => {
-  it("names, for a comp of part of a line, the line before the comp, and the comped part only in its splits", async () => {
+  it("names, for a comp of part of a line, the comped part, split from the line before the comp", async () => {
     const { billId } = await bill([{ name: "Burger", quantity: "3" }], { shape: "grouped" });
     const line = await lineIdOf(venue, billId, 1);
-    await adjust(billId, { lineId: line, action: "comp", quantity: "1" });
+    await adjustWritten(billId, { lineId: line, action: "comp", quantity: "1" });
     const comped = await lineIdOf(venue, billId, 2);
     const [recorded] = await inTx(venue, (tx) =>
       tx
@@ -232,7 +232,7 @@ describe("which adjustment a free row stands for", () => {
         .from(adjustments)
         .where(eq(adjustments.workingOrderId, billId)),
     );
-    expect(recorded).toEqual({ lineId: line, splits: [{ from: line, to: comped }] });
+    expect(recorded).toEqual({ lineId: comped, splits: [{ from: line, to: comped }] });
     // The part not comped cancelled away, the comped one is still listed.
     await cancel(billId, 1, "remove_charge");
     expect(await freeOn(billId)).toEqual([row({})]);
@@ -259,7 +259,7 @@ describe("which adjustment a free row stands for", () => {
   it("lists a comp of one of a row's portions, which its splits name", async () => {
     const { billId } = await bill([{ name: "Burger", quantity: "3" }]);
     const target = await todayLine(venue, billId, 1);
-    await adjust(billId, { ...target, action: "comp", quantity: "1" });
+    await adjustWritten(billId, { ...target, action: "comp", quantity: "1" });
     const comped = await lineIdOf(venue, billId, 3);
     const [recorded] = await inTx(venue, (tx) =>
       tx
@@ -268,7 +268,7 @@ describe("which adjustment a free row stands for", () => {
         .where(eq(adjustments.workingOrderId, billId)),
     );
     expect(recorded).toEqual({
-      lineId: target.lineId,
+      lineId: comped,
       splits: [{ from: target.lineId, to: comped }],
     });
     expect(await freeOn(billId)).toEqual([row({})]);
@@ -276,7 +276,7 @@ describe("which adjustment a free row stands for", () => {
 
   it("lists, for a comp of a dish's three portions, the two still on the bill", async () => {
     const { billId } = await bill([{ name: "Burger", quantity: "3" }]);
-    await adjust(billId, { ...(await todayLine(venue, billId, 1)), action: "comp" });
+    await adjustWritten(billId, { ...(await todayLine(venue, billId, 1)), action: "comp" });
     await cancel(billId, 1, "remove_charge");
     expect(
       (await rowsOf(venue, billId)).map(({ quantity, lineTotal }) => [quantity, lineTotal]),
@@ -299,7 +299,7 @@ describe("which adjustment a free row stands for", () => {
       release: "hold",
     });
     const line = await lineIdOf(venue, billId, 1);
-    await adjust(billId, { lineId: line, action: "comp" });
+    await adjustWritten(billId, { lineId: line, action: "comp" });
     await inTx(venue, async (tx) =>
       moveLinesToGroup(tx, venue.cfg, partyId, [{ lineId: line, quantity: "1.000" }], "new", {
         submissionId: randomUUID(),
@@ -351,7 +351,7 @@ describe("the free list", () => {
   it("lists a comp on a dish that reached the bill", async () => {
     const { billId } = await bill([{ name: "Burger" }, { name: "Salad" }]);
     await inTx(venue, (tx) => serveLine(tx, venue.cfg, billId, 1));
-    await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
+    await adjustWritten(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
     expect(await freeOn(billId)).toEqual([row({})]);
   });
 
@@ -415,7 +415,7 @@ describe("the free list", () => {
 
   it("lists a comped dish cancelled with its charge kept, and not the cancel", async () => {
     const { billId } = await bill([{ name: "Burger" }, { name: "Salad" }]);
-    await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
+    await adjustWritten(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
     await cancel(billId, 1, "keep_charge");
     expect((await recordedOn(billId)).map((entry) => entry.action)).toEqual(["comp", "cancel"]);
     expect(await freeOn(billId)).toEqual([row({})]);
@@ -427,7 +427,7 @@ describe("the free list", () => {
       { name: "Salad" },
       { name: "Water" },
     ]);
-    await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
+    await adjustWritten(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
     const moved = await inTx(venue, async (tx) => {
       const [party] = await tx
         .select({ revision: parties.revision })
@@ -445,7 +445,7 @@ describe("the free list", () => {
 
   it("lists a comp whose portions are now on two bills once per bill, each under its own invoice", async () => {
     const { partyId, billId } = await bill([{ name: "Burger", quantity: "2" }, { name: "Water" }]);
-    await adjust(billId, { ...(await todayLine(venue, billId, 1)), action: "comp" });
+    await adjustWritten(billId, { ...(await todayLine(venue, billId, 1)), action: "comp" });
     const moved = await inTx(venue, async (tx) =>
       splitBill(tx, venue.cfg, billId, [{ lineNo: 1, quantity: "1" }], {
         operatorId: venue.staffId,
@@ -581,7 +581,7 @@ describe("the free list", () => {
     });
     await cancel(billId, 2, "remove_charge");
     await cancel(billId, 1, "keep_charge");
-    await adjust(billId, { lineId: await lineIdOf(venue, billId, 3), action: "comp" });
+    await adjustWritten(billId, { lineId: await lineIdOf(venue, billId, 3), action: "comp" });
     expect(await freeOn(billId)).toEqual([
       row({ item: "Water", menuPrice: decimal("2.00"), amountTakenOff: decimal("2.00") }),
     ]);
@@ -591,7 +591,7 @@ describe("the free list", () => {
   });
   it("leaves out a bill opened on the first business day after the period", async () => {
     const { billId } = await bill([{ name: "Burger" }, { name: "Salad" }]);
-    await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
+    await adjustWritten(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
     const { next } = periodDays(today.year, { kind: "month", month: today.month });
     await inTx(venue, (tx) =>
       tx
@@ -648,7 +648,10 @@ describe("the estimated cost", () => {
     await takeawayRates(venue, { Bread: "10.00", Salad: "21.00" });
     const dish = await bill([{ name: "Bread" }, { name: "Salad" }], { dining: "takeaway" });
     await reprice(dish.billId, 1, 1100);
-    await adjust(dish.billId, { lineId: await lineIdOf(venue, dish.billId, 1), action: "comp" });
+    await adjustWritten(dish.billId, {
+      lineId: await lineIdOf(venue, dish.billId, 1),
+      action: "comp",
+    });
     const whole = await bill([{ name: "Bread" }, { name: "Salad" }], { dining: "takeaway" });
     await reprice(whole.billId, 1, 1100);
     await reprice(whole.billId, 2, 1210);
@@ -686,7 +689,7 @@ describe("the estimated cost", () => {
     ]);
     await reprice(billId, 1, 1100);
     await reprice(billId, 2, 1210);
-    await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
+    await adjustWritten(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
     expect(await freeOn(billId)).toEqual([
       row({
         item: "Pizza",
@@ -702,7 +705,7 @@ describe("the estimated cost", () => {
     const { billId } = await bill([{ name: "Bread" }, { name: "Salad" }]);
     await reprice(billId, 1, 1100);
     await reprice(billId, 2, 1210);
-    await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
+    await adjustWritten(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
     await adjustWritten(billId, { action: "discount_percent", percentBp: 10000 });
     expect(await freeOn(billId)).toEqual([
       row({
@@ -726,7 +729,7 @@ describe("the estimated cost", () => {
     await setMargin(departmentId, 3000);
     const { billId } = await bill([{ name: "Bread" }]);
     await reprice(billId, 1, 1100);
-    await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
+    await adjustWritten(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
     // 11.00 ÷ 1.10 × 0.70 = 7.00.
     expect(await freeOn(billId)).toEqual([
       row({
@@ -761,7 +764,7 @@ describe("the estimated cost", () => {
         .set({ unitPriceGross: 1100, lineTotal: 1100 })
         .where(eq(workingOrderLines.workingOrderId, billId));
     });
-    await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
+    await adjustWritten(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
     // 11.00 ÷ 1.21 × 0.70 = 6.36.
     expect(await freeOn(billId)).toEqual([
       row({
@@ -775,7 +778,7 @@ describe("the estimated cost", () => {
 
   it("is blank for a department with no margin and for a bill with no department", async () => {
     const noMargin = await bill([{ name: "Burger" }, { name: "Salad" }]);
-    await adjust(noMargin.billId, {
+    await adjustWritten(noMargin.billId, {
       lineId: await lineIdOf(venue, noMargin.billId, 1),
       action: "comp",
     });
@@ -816,7 +819,7 @@ describe("the estimated cost", () => {
           sql`${workingOrderLines.workingOrderId} = ${billId} and ${workingOrderLines.lineNo} = 1`,
         ),
     );
-    await adjust(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
+    await adjustWritten(billId, { lineId: await lineIdOf(venue, billId, 1), action: "comp" });
     expect(await freeOn(billId)).toEqual([
       row({
         item: "Bread",

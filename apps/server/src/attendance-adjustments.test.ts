@@ -179,7 +179,7 @@ describe("adjustment order activity", () => {
       expect((await state()).facts.map((row) => [row.personId, row.lastAt])).toEqual([
         [v.supervisorId, "2026-01-05T16:40:00.000Z"],
       ]);
-      if (action === "discount_percent" || action === "discount_amount") {
+      if (action !== "cancel") {
         const held = await suite.db
           .select()
           .from(billDiscounts)

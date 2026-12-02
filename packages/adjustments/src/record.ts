@@ -154,9 +154,10 @@ export interface BillAdjustment {
 }
 
 /**
- * The comps and discounts this bill's receipt shows, oldest first: each that still takes something
- * off a row now on this bill, wherever it was given, and each given on this bill that never took
- * anything off a row now elsewhere and has given nothing back. A record stays on the bill it was
+ * The comps and discounts this bill's receipt reads (it prints only those that took something off),
+ * oldest first: each that still takes something off a row now on this bill, wherever it was given,
+ * and each given on this bill that never took anything off a row now elsewhere and has given nothing
+ * back. A record stays on the bill it was
  * given on while its rows move (a set menu moved whole keeps its discount), so the rows decide.
  * Cancellations are not read.
  */

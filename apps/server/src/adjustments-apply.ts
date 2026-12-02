@@ -227,16 +227,17 @@ export interface Plan {
   /** What the subject cost before it: on the whole bill or a set menu, its shown total without the discount it
    * replaces. */
   before: Decimal;
-  /** What a comp or discount held on the bill is given on; null on a dish, an extra or a cancel. */
+  /** What a comp or discount held on the bill is given on; null on a cancel and on one giving an
+   * ended discount again on a dish or an extra. */
   held: HeldTarget | null;
   /** A held discount as the held discounts' working-out gives it; null when `held` is, and on a
-   * dish. */
+   * dish or an extra. */
   asked: AskedDiscount | null;
   /** A dish's held discount as holding it works out, which `reduction` and `approval` count, with
-   * what the save held for it (`given`). Null for anything but a discount held on a dish; where the
-   * dish is no till row and only part of its line is taken, on a bill that holds no discount and no
-   * set menu, so its own lines show what it takes; and where it had to be given to be worked out
-   * and there was no `cfg` to write with (`floorUntried`). */
+   * what the save held for it (`given`). Null for anything but a discount held on a dish or an
+   * extra; where the dish is no till row and only part of its line is taken, on a bill that holds
+   * no discount and no set menu, so its own lines show what it takes; and where it had to be given
+   * to be worked out and there was no `cfg` to write with (`floorUntried`). */
   dish: HeldDishFigures | null;
   stage: AdjustmentStage | null;
   /** Covers `pastLimits` too: one PIN approves both. */
@@ -349,8 +350,8 @@ export async function cancelRowMembers(
  * line, the amount and the reason's policy, and the rows it would change. A dish is
  * taken with its extras; part of one splits its extras in proportion, the part covered taking the
  * part of each. An extra is taken on its own, and only whole. `ending`'s adjustments are read as
- * ended (D59). It writes only to undo it, except with `giving`: with `cfg`, a comp or discount
- * written onto a dish or an extra ({@link heldTargetOf} holds the rest), under a percentage limit
+ * ended (D59). It writes only to undo it, except with `giving`: with `cfg`, a discount given again
+ * once ended, written onto its lines ({@link heldTargetOf} holds the rest), under a percentage limit
  * below 100% on a bill holding a discount, is written in a savepoint rolled back, for its reason's
  * floor to count what the held discounts take off the lines it leaves (spec 7.2); a dish's held
  * discount on a till row, or one that releases or splits its dish on a bill holding a discount or
@@ -862,10 +863,10 @@ export async function approvedBy(
 /**
  * Apply a cancellation, comp or discount to an open bill, a table's or a counter order, at most once
  * per submission id on the bill (plan D8): a cancel removes the part ({@link removeFromLine}),
- * telling the kitchen about a dish it had, or about the dish a cancelled extra came off; a comp or a
- * discount on a dish or an extra lowers the prices by plan D4 and D15, one on the whole bill or a
- * set menu is held on the bill ({@link giveHeldDiscount}), and neither tells the kitchen. It moves the bill's revision on, and its party's when it has one, and records one
- * adjustment. The PIN never enters the recorded command. `venueLocale` is the venue's display
+ * telling the kitchen about a dish it had, or about the dish a cancelled extra came off; a comp or
+ * discount {@link heldTargetOf} holds is held on the bill ({@link giveHeldDiscount}), any other
+ * lowers the prices by plan D4 and D15, and neither tells the kitchen. It moves the bill's revision
+ * on, and its party's when it has one; one not held records one adjustment. The PIN never enters the recorded command. `venueLocale` is the venue's display
  * language, which names the reason for an operator with no language of their own.
  */
 export async function applyAdjustment(
@@ -981,7 +982,10 @@ export async function applyAdjustment(
         );
       }
       const invoice = await complete?.();
-      return { adjustmentIds: [id], revision, ...(invoice == null ? {} : { invoice }) };
+      // Issuing writes the bill's held discounts onto its lines, moving the revision on again.
+      return invoice == null
+        ? { adjustmentIds: [id], revision }
+        : { adjustmentIds: [id], revision: await readOrderRevision(tx, args.orderId), invoice };
     },
     cfg.madeHereSink,
   );

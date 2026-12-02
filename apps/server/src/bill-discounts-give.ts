@@ -69,15 +69,15 @@ import {
 import "./errors.js";
 
 /** What a comp or discount held on the bill is given on: the whole bill, a set-menu row, or a
- * dish (`line`). */
+ * dish or an extra (`line`). */
 export type HeldTarget =
   | Extract<AskedTarget, { kind: "bill" }>
   | (Extract<AskedTarget, { kind: "set_menu" }> & { setMenuId: string; name: string })
-  | (Extract<AskedTarget, { kind: "line" }> & { name: string });
+  | (Extract<AskedTarget, { kind: "line" }> & { name: string; extra: boolean });
 
-/** What `ask` holds its comp or discount on; null for a cancel, and for Free on a dish, anything
- * on an extra or one giving an ended discount again, which are written onto their lines. A till
- * row of portions is named by its first dish. */
+/** What `ask` holds its comp or discount on; null for a cancel, and for one giving an ended
+ * discount again on a dish or an extra, which is written onto its lines. A till row of portions is
+ * named by its first dish or extra. */
 export async function heldTargetOf(
   tx: Transaction,
   ask: Pick<AdjustmentAsk, "orderId" | "lineId" | "lineIds" | "action" | "reapplies">,
@@ -99,11 +99,14 @@ export async function heldTargetOf(
   if (line?.setMenuRole === "set_menu" && line.setMenuId !== null) {
     return { kind: "set_menu", lineId: ask.lineId, setMenuId: line.setMenuId, name: line.name };
   }
-  if (ask.action === "comp" || ask.reapplies !== undefined) return null;
-  if (line === undefined || line.parentLineId !== null || line.setMenuRole === "set_menu") {
-    return null;
-  }
-  return { kind: "line", lineId: ask.lineId, name: staffPresentationName(line) };
+  if (ask.reapplies !== undefined) return null;
+  if (line === undefined || line.setMenuRole === "set_menu") return null;
+  return {
+    kind: "line",
+    lineId: ask.lineId,
+    name: staffPresentationName(line),
+    extra: line.parentLineId !== null,
+  };
 }
 
 /** The held discount on a set menu that `ask` on `target` replaces, as a preview names it, with
@@ -527,9 +530,9 @@ export async function replacingDishTotal(
 }
 
 /**
- * Holds the comp or discount `plan` judged on `target`, the whole bill, a set menu or a dish, as a
- * row of its own, the lines left at their prices, first deleting what it replaces in the same
- * transaction. A dish is first released from its set menu or has its part split off, as
+ * Holds the comp or discount `plan` judged on `target`, the whole bill, a set menu, or a dish or an
+ * extra, as a row of its own, the lines left at their prices, first deleting what it replaces in the
+ * same transaction. A dish is first released from its set menu or has its part split off, as
  * {@link heldDishLines} says, and the bill's set menus are worked out again around it; `before` is
  * the bill's total before, for the simplified-invoice limit a released dish can raise it past. The
  * plan has already refused an amount its target cannot take (`refuseExceedingAmount`, or the
@@ -583,7 +586,10 @@ export async function giveHeldDiscount(
       on:
         target.kind === "bill"
           ? { kind: "bill", targetName: null }
-          : { kind: target.kind === "line" ? "dish" : "set_menu", targetName: target.name },
+          : {
+              kind: target.kind === "set_menu" ? "set_menu" : target.extra ? "extra" : "dish",
+              targetName: target.name,
+            },
       action,
       percentBp: args.action === "discount_percent" ? args.percentBp! : null,
       amount: amount === undefined ? null : money(amount),
@@ -608,5 +614,8 @@ export async function giveHeldDiscount(
     );
   }
   const invoice = await opts.complete?.();
-  return { adjustmentIds: [], revision, ...(invoice == null ? {} : { invoice }) };
+  // Issuing writes the held discounts onto the lines, moving the revision on again.
+  return invoice == null
+    ? { adjustmentIds: [], revision }
+    : { adjustmentIds: [], revision: await readOrderRevision(tx, orderId), invoice };
 }
