@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, floorRoomControls } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
@@ -101,7 +101,9 @@ const menuOf = (el: TillFloorScreen) =>
   el.shadowRoot!.querySelector<TillFloorZoneMenu>(".actions till-floor-zone-menu");
 
 async function showZone(el: TillFloorScreen, zoneId: string): Promise<void> {
-  el.shadowRoot!.querySelector<HTMLElement>(`.tabs [data-zone="${zoneId}"]`)!.click();
+  (await floorRoomControls(el))
+    .querySelector<HTMLElement>(`[data-floor-zone="${zoneId}"]`)!
+    .click();
   await el.updateComplete;
 }
 

@@ -7,6 +7,7 @@ import {
   expectNoA11yViolations,
   mountWidget,
   toggleFloorView,
+  floorRoomControls,
 } from "../widgets/test-helpers.js";
 import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -738,7 +739,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
   });
 
   for (const reducedMotion of [false, true]) {
-    it(`has no violations with tabs in each family, ${reducedMotion ? "still" : "moving"}`, async () => {
+    it(`has no violations with room cues in each family, ${reducedMotion ? "still" : "moving"}`, async () => {
       const [owing] = partyTables as [TableState];
       const families: [string, Partial<TableState>][] = [
         ["Forgotten", { timingBand: "forgotten" }],
@@ -789,19 +790,17 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
         },
         theme,
       );
-      expect(
-        [...el.shadowRoot!.querySelectorAll(".zone-tab[data-zone-state]")].map((tab) =>
-          tab.getAttribute("data-zone-state"),
-        ),
-      ).toEqual(["forgotten", "fire", "bill", "ready", "table-warning"]);
-      expect(
-        [...el.shadowRoot!.querySelectorAll(".zone-tab .pulse")].map((pulse) =>
-          pulse.getAttribute("data-pulse"),
-        ),
-      ).toEqual(reducedMotion ? [] : ["forgotten", "fire"]);
-      expect(el.shadowRoot!.querySelectorAll(".zone-tab.filled-forgotten")).toHaveLength(
-        reducedMotion ? 1 : 0,
-      );
+      const marks = [
+        ...(await floorRoomControls(el)).querySelectorAll("[data-floor-zone] [data-mark]"),
+      ];
+      expect(marks.map((mark) => mark.getAttribute("data-mark"))).toEqual([
+        "ready",
+        "forgotten",
+        "fire",
+        "bill",
+        "ready",
+        "table-warning",
+      ]);
       await expectNoA11yViolations(host);
     });
   }
@@ -863,50 +862,6 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
       });
     }
   }
-
-  it("has no violations with an edge mark at 390 px", async () => {
-    const [owing] = partyTables as [TableState];
-    const names = ["Bar", "Upstairs lounge", "Garden terrace", "Patio", "Private room"];
-    const manyZones: FloorZone[] = [
-      zones[0]!,
-      ...names.map((name, i): FloorZone => ({
-        ...zones[1]!,
-        id: `e${i}`,
-        name,
-        displayOrder: i + 1,
-      })),
-    ];
-    const viewport = { width: window.innerWidth, height: window.innerHeight };
-    await page.viewport(390, 844);
-    try {
-      const { el, host } = await mountWidget<TillFloorScreen>(
-        "till-floor-screen",
-        {
-          zones: manyZones,
-          tables: [
-            { ...owing, zoneId: "z1" },
-            {
-              ...owing,
-              id: "te3",
-              label: "E3",
-              shortName: "E3",
-              zoneId: "e3",
-              timingBand: "forgotten",
-            },
-          ],
-          now: Date.parse("2026-09-29T20:00:00.000Z"),
-          reducedMotion: false,
-        },
-        theme,
-      );
-      await expect
-        .poll(() => el.shadowRoot!.querySelector('[data-tabs-edge="end"]'))
-        .not.toBeNull();
-      await expectNoA11yViolations(host);
-    } finally {
-      await page.viewport(viewport.width, viewport.height);
-    }
-  });
 });
 
 for (const locale of ["en-GB", "es-ES"]) {
@@ -936,11 +891,12 @@ for (const locale of ["en-GB", "es-ES"]) {
               },
               theme,
             );
-            const zoneTab = el.shadowRoot!.querySelector<HTMLElement>("[data-zone=z1]")!;
-            expect(zoneTab.textContent).toContain(
+            const zoneTab = (await floorRoomControls(el)).querySelector<HTMLElement>(
+              "[data-floor-zone=z1]",
+            )!;
+            expect(zoneTab.querySelector("wt-menu-row")!.getAttribute("label")).toContain(
               locale === "en-GB" ? "Terrace · Closed" : "Terraza · Cerrada",
             );
-            expect(zoneTab.getBoundingClientRect().right).toBeLessThanOrEqual(width);
             if (view === "map") {
               el.shadowRoot!.querySelector("wt-floor-map")!.dispatchEvent(
                 new CustomEvent("wt-table-tap", {

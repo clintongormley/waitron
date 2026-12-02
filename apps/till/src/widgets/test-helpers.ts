@@ -1,4 +1,6 @@
 import axe from "axe-core";
+import { render } from "lit";
+import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import { commands, page, userEvent } from "vitest/browser";
 import { beforeEach, expect, vi, type Mock } from "vitest";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
@@ -806,6 +808,30 @@ export function stylePlaceholder(el: HTMLElement, rule: string): void {
 export async function measured(): Promise<void> {
   for (let frame = 0; frame < 2; frame++)
     await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
+/** Uses the same room choices as a shell with this Floor mounted. */
+export async function floorRoomControls(floor: TillFloorScreen): Promise<HTMLElement> {
+  const controls = document.createElement("div");
+  render(
+    floor.footerControls({
+      choose: () => undefined,
+      counters: [],
+      kitchen: [],
+      openCounter: () => undefined,
+      openKitchen: () => undefined,
+    }),
+    controls,
+  );
+  floor.parentElement!.append(controls);
+  try {
+    await controls.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
+      "till-floor-menu-layers",
+    )!.updateComplete;
+    return controls;
+  } finally {
+    controls.remove();
+  }
 }
 
 /** Presses the floor's List/Map toggle: the toolbar's button, or on a phone the zone menu's item. */

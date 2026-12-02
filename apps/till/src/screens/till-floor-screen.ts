@@ -4,8 +4,8 @@ import {
   pendingFloorControls,
   floorScreenLayoutStyles,
   floorZoneControls,
-  zoneTabMarks,
-  type ZoneTabMark,
+  floorZoneMarks,
+  type ZoneJob,
   type FloorChooserActions,
 } from "../widgets/floor-bar.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
@@ -23,7 +23,7 @@ import {
   unsafeCSS,
 } from "lit";
 import { repeat } from "lit/directives/repeat.js";
-import { floorMapStyles, floorZoneTabStyles } from "./floor-map-styles.js";
+import { floorMapStyles } from "./floor-map-styles.js";
 import {
   floorAcceptsPaging,
   floorPagingDirection,
@@ -53,7 +53,6 @@ import {
   MAP_SEPARATOR,
   mergeLabel,
   renderFloorChips,
-  renderFloorPulse,
   renderFloorRing,
   resolveActiveTabKey,
   toFloorTable,
@@ -61,7 +60,6 @@ import {
 import type {
   FloorMapDrop,
   FloorMapTable,
-  FloorPulse,
   FloorRing,
   FloorTable,
   WtFloorMap,
@@ -134,7 +132,6 @@ import type { BillEditExpected } from "../api/order-types.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-sync.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
 import {
-  MAP_PRECEDENCE,
   fireBadgeWords,
   mapLook,
   nextMapJobMinute,
@@ -177,7 +174,6 @@ import {
   type Waiting,
   needsClearing,
   shownPartyName,
-  PULSE_OF,
   RING_OF,
   tableChips,
 } from "./floor-table-indicators.js";
@@ -285,26 +281,9 @@ function placedAt(table: TableState, pending: Map<string, TodayPlacement>): Tabl
     : { ...table, today: { ...table.today, placement } };
 }
 
-type TabsEdge = "start" | "end";
-
-/** The strip's padding box across, to the fraction of a pixel as the browser places tabs and as
- * its intersection observer measures; `clientWidth` is rounded to a whole pixel. */
-function stripSpan(strip: HTMLElement): { left: number; right: number } {
-  const box = strip.getBoundingClientRect();
-  const style = getComputedStyle(strip);
-  const borderLeft = parseFloat(style.borderLeftWidth);
-  const borderRight = parseFloat(style.borderRightWidth);
-  const scrollbar = Math.max(0, strip.offsetWidth - strip.clientWidth - borderLeft - borderRight);
-  return { left: box.left + borderLeft, right: box.right - borderRight - scrollbar };
-}
-
-const tabKey = (zoneTab: Element): string =>
-  zoneTab.querySelector<HTMLElement>("wt-button.tab")!.dataset.zone!;
-
 interface ZoneOnScreen {
   tabs: ZoneTab[];
-  /** Keyed by zone; the zone on screen and a zone with nothing urgent have none. */
-  marks: Map<string, ZoneTabMark>;
+  marks: ReadonlyMap<string, ZoneJob>;
   refusedZone: FloorZone | undefined;
   activeKey: string | undefined;
   planned: boolean;
@@ -327,7 +306,6 @@ export class TillFloorScreen extends LitElement {
     floorTablePressStyles,
     firstReadNoticeStyles,
     floorMapStyles,
-    floorZoneTabStyles,
     floorZonePagingStyles,
     floorRingStyles,
     signalChipStyles,
@@ -335,8 +313,7 @@ export class TillFloorScreen extends LitElement {
     warningCardStyles,
     helpAnchorStyles,
     css`
-      /* Isolated so nothing raised inside the Floor, the Ready bar included, paints over an overlay
-         the shell lays over it. */
+      /* Raised table controls stay under the shell's overlay. */
       :host {
         display: flex;
         flex-direction: column;
@@ -723,26 +700,6 @@ export class TillFloorScreen extends LitElement {
   /** The clock the last render was drawn by. */
   #drawnAt = 0;
   #reminderTimer?: ReturnType<typeof setTimeout>;
-  /** Zone keys of the tabs the strip does not show whole, by the end they are beyond. */
-  #hiddenTabs = new Map<string, TabsEdge>();
-  /** Whether the tabs, without room for the edges, are wider than the strip. */
-  #tabsOverflow = false;
-  /** The sides an edge was last drawn on: an edge drawn or removed covers or uncovers a tab without
-   * moving it, so no observer reports it. */
-  #drawnEdges = "";
-  #tabsObserver?: IntersectionObserver;
-  #stripResize?: ResizeObserver;
-  /** The strip being watched: `null` while there is none, `undefined` while not watching. */
-  #tabsStrip?: HTMLElement | null;
-  #tabsKeys?: string;
-  /** Whether an overflowing strip is still to be rested: set while the strip fits its tabs or is not
-   * drawn, cleared once one is rested or found already scrolled. */
-  #restDue = true;
-  /** Whether the selected zone's tab is still to be brought into sight: set at the start and when
-   * `selectedZoneId` changes, cleared at the first check once the strip overflows, or by a tap. */
-  #revealDue = true;
-  /** Where the screen last left the strip, so a scroll the person made is not undone. */
-  #placedAt: number | undefined;
   @property({ attribute: false }) live?: TillLiveConnection;
   #rereadTimer?: { stop(): void };
 
@@ -766,7 +723,6 @@ export class TillFloorScreen extends LitElement {
       this.#watchReminders();
       this.#watchFloor();
       this.requestUpdate();
-      this.#watchTabs();
     }
   }
 
@@ -780,7 +736,6 @@ export class TillFloorScreen extends LitElement {
     this.#rereadTimer = undefined;
     this.#counterWatch?.stop();
     this.#counterWatch = undefined;
-    this.#stopWatchingTabs();
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -792,7 +747,6 @@ export class TillFloorScreen extends LitElement {
       this.#clearJoin();
     if (changed.has("selectedZoneId")) {
       this.activeZone = this.selectedZoneId;
-      this.#revealDue = true;
     }
     if (this.seating !== null && !this.canChangeToday) {
       this.seating = null;
@@ -878,15 +832,6 @@ export class TillFloorScreen extends LitElement {
     }
     if (this.isConnected && this.useFloorFooter && this.refreshCounterWaiting)
       this.#counterWatch ??= watchCounterOrders(this.live, this.refreshCounterWaiting);
-    this.#watchTabs();
-    this.#restStrip();
-    const drawn = [...this.shadowRoot!.querySelectorAll<HTMLElement>("[data-tabs-edge]")]
-      .map((edge) => edge.dataset.tabsEdge)
-      .join();
-    if (drawn !== this.#drawnEdges) {
-      this.#drawnEdges = drawn;
-      if (this.#tabsStrip) this.#placeTabs();
-    }
   }
 
   #watchFloor(): void {
@@ -1182,7 +1127,6 @@ export class TillFloorScreen extends LitElement {
     this.refusal = null;
     this.setAllZones?.(key === null);
     if (key === null) return;
-    this.#revealDue = false;
     this.activeZone = key;
     this.#url.write({ "till-tab": this.#url.read("till-tab") ?? "floor", "till-zone": key });
   }
@@ -2116,13 +2060,7 @@ export class TillFloorScreen extends LitElement {
       (zone) => zone.id === this.refusedZoneId && (zone.closed || !seatsGuests(zone)),
     );
     const activeKey = resolveActiveTabKey(this.activeZone, tabs);
-    const marks = zoneTabMarks(
-      this.tables,
-      tabs,
-      this.useFloorFooter ? undefined : activeKey,
-      this.#drawnAt,
-      this.useFloorFooter,
-    );
+    const marks = floorZoneMarks(this.tables, tabs, this.#drawnAt);
     const visible = this.tables.filter((table): table is ZonedTable => table.zoneId === activeKey);
     const planned = visible.some((table) => table.today !== null);
     const roomKeys = this.#showAllZones
@@ -2216,15 +2154,11 @@ export class TillFloorScreen extends LitElement {
   }
 
   focusZoneToolbar(): void {
-    (
-      this.shadowRoot!.querySelector<HTMLElement>('[data-zone][variant="primary"]') ??
-      this.shadowRoot!.querySelector<HTMLElement>(".screen")
-    )?.focus();
+    this.shadowRoot!.querySelector<HTMLElement>(".screen")?.focus();
   }
 
   override render() {
-    const { tabs, marks, refusedZone, activeKey, planned, view, listed, onMap, unplaced } =
-      this.#zone;
+    const { refusedZone, activeKey, planned, view, listed, onMap, unplaced } = this.#zone;
     const transferZoneId = this.#showAllZones ? undefined : activeKey;
     const firstRead = this.firstRead;
     const knownZone =
@@ -2258,19 +2192,6 @@ export class TillFloorScreen extends LitElement {
         aria-label=${t("floor.title")}
       >
         <div class="zone-toolbar">
-          ${
-            !this.useFloorFooter && tabs.length > 1
-              ? html`${this.#tabsEdge("start", tabs, marks)}
-                  <nav
-                    class="tabs"
-                    aria-label=${t("floor.zones")}
-                    ?data-overflows=${this.#tabsOverflow}
-                  >
-                    ${tabs.map((tab) => this.#tab(tab, activeKey, marks.get(tab.key)))}
-                  </nav>
-                  ${this.#tabsEdge("end", tabs, marks)}`
-              : nothing
-          }
           <div class="actions help-anchor">
             ${
               this.useFloorFooter ||
@@ -2467,224 +2388,6 @@ export class TillFloorScreen extends LitElement {
         }}
       ></wt-table-token>
     </button>`;
-  }
-
-  /** The most urgent tab with a state beyond `side` of the strip, or nothing. */
-  #tabsEdge(
-    side: TabsEdge,
-    tabs: readonly ZoneTab[],
-    marks: Map<string, ZoneTabMark>,
-  ): TemplateResult | typeof nothing {
-    const rank = (mark: ZoneTabMark) => MAP_PRECEDENCE.indexOf(mark.kind);
-    const [top] = tabs
-      .flatMap((tab) => {
-        const mark = marks.get(tab.key);
-        return mark !== undefined && this.#hiddenTabs.get(tab.key) === side ? [{ tab, mark }] : [];
-      })
-      .sort((a, b) => rank(a.mark) - rank(b.mark));
-    if (top === undefined) return nothing;
-    const { tab, mark } = top;
-    const { pulse, moving, filled } = this.#tabLook(mark);
-    return html`<button
-      class="tabs-edge${filled}"
-      data-tabs-edge=${side}
-      data-zone-state=${mark.kind}
-      aria-label=${t("floor.show_zone").replace("{zone}", () => tab.name)}
-      @click=${() => {
-        this.#revealDue = false;
-        this.#showTab(tab.key, side);
-      }}
-    >
-      ${renderFloorPulse(pulse, moving)}${side === "start" ? html`<span aria-hidden="true">‹</span>` : nothing}${this.#markIcon(mark)}${side === "end" ? html`<span aria-hidden="true">›</span>` : nothing}
-    </button>`;
-  }
-
-  /** "nearest" leaves a tab wider than the room between the edges where it is once it sticks out
-   * of both ends, so such a tab is brought to the strip's start instead. */
-  #showTab(key: string, side: TabsEdge): void {
-    const strip = this.#tabsStrip!;
-    const tabs = [...strip.querySelectorAll<HTMLElement>(".zone-tab")];
-    const index = tabs.findIndex((zoneTab) => tabKey(zoneTab) === key);
-    const tab = tabs[index]!;
-    const style = getComputedStyle(strip);
-    const { left, right } = stripSpan(strip);
-    const clear = parseFloat(style.scrollPaddingInlineStart);
-    const box = tab.getBoundingClientRect();
-    if (box.width > right - left - clear - parseFloat(style.scrollPaddingInlineEnd)) {
-      const marked = (zoneTab: HTMLElement) => this.#zone.marks.has(tabKey(zoneTab));
-      const edgeBefore = tabs.slice(0, index).some(marked);
-      const edgeAfter = tabs.slice(index + 1).some(marked);
-      const ring = parseFloat(style.paddingBlockStart);
-      const spare = right - left - box.width;
-      const aim = edgeBefore || (side === "start" && spare >= 1 && !edgeAfter) ? clear : ring;
-      // Centred when the spare room is under a ring's at each end: the scroll lands on whole pixels,
-      // so a tab within a pixel of the strip's width lands as one wider than it.
-      const inset = spare < 1 ? aim : Math.min(aim, Math.max(spare / 2, spare - ring));
-      strip.scrollTo({ left: strip.scrollLeft + box.left - (left + inset), behavior: "instant" });
-    } else {
-      tab.scrollIntoView({ inline: "nearest", block: "nearest", behavior: "instant" });
-    }
-    // A tab wider than the strip can go from cut at both ends to cut at one with no callback.
-    this.#placeTabs();
-  }
-
-  /** Re-reads which tabs the strip cuts off whenever the strip or its tabs are redrawn anew. */
-  #watchTabs(): void {
-    const strip = this.shadowRoot!.querySelector<HTMLElement>("nav.tabs");
-    const keys = this.#zone.tabs.map((tab) => tab.key).join("\n");
-    if (strip === this.#tabsStrip && keys === this.#tabsKeys) return;
-    this.#stopWatchingTabs();
-    this.#tabsStrip = strip;
-    this.#tabsKeys = keys;
-    if (strip === null) return;
-    this.#tabsObserver = new IntersectionObserver(() => this.#placeTabs(), {
-      root: strip,
-      threshold: 1,
-    });
-    for (const tab of strip.querySelectorAll(".zone-tab")) this.#tabsObserver.observe(tab);
-    // A strip that widens until its tabs would fit can leave every tab's visibility as it was. Read
-    // a frame later: the padding that reading can change resizes the strip again.
-    this.#stripResize = new ResizeObserver(() =>
-      requestAnimationFrame(() => {
-        if (this.#tabsStrip === strip) this.#placeTabs();
-      }),
-    );
-    this.#stripResize.observe(strip, { box: "border-box" });
-    // The observer sees a tab the strip cuts, not one coming out from under an edge.
-    strip.addEventListener("scroll", this.#onStripScroll, { passive: true });
-  }
-
-  readonly #onStripScroll = () => this.#placeTabs();
-
-  /** The room kept at the start for a start edge stays reachable, but the strip first shows its
-   * first tab where it would sit if the tabs fitted. */
-  #restStrip(): void {
-    const strip = this.#tabsStrip;
-    if (!strip?.hasAttribute("data-overflows")) {
-      this.#restDue = true;
-      return;
-    }
-    if (!this.#restDue && !this.#revealDue) return;
-    const style = getComputedStyle(strip);
-    const room = parseFloat(style.paddingInlineStart) - parseFloat(style.paddingBlockStart);
-    // Tabs not yet drawn leave nothing to scroll; the next #placeTabs or update tries again.
-    if (strip.scrollWidth - strip.clientWidth < room) return;
-    if (this.#restDue) {
-      this.#restDue = false;
-      // A person may have scrolled it before its tabs were drawn.
-      if (strip.scrollLeft === 0) {
-        strip.scrollTo({ left: room, behavior: "instant" });
-        this.#placedAt = strip.scrollLeft;
-      } else this.#placedAt = undefined;
-    }
-    if (!this.#revealDue) return;
-    // Cleared first: #showTab comes back here through #placeTabs.
-    this.#revealDue = false;
-    if (strip.scrollLeft !== 0 && strip.scrollLeft !== this.#placedAt) return;
-    const activeKey = this.#zone.activeKey;
-    const tab = [...strip.querySelectorAll<HTMLElement>(".zone-tab")].find(
-      (zoneTab) => tabKey(zoneTab) === activeKey,
-    );
-    if (tab === undefined) return;
-    const span = stripSpan(strip);
-    const edge = (side: TabsEdge) =>
-      this.shadowRoot!.querySelector(`[data-tabs-edge="${side}"]`)?.getBoundingClientRect();
-    const left = Math.max(span.left, edge("start")?.right ?? span.left);
-    const right = Math.min(span.right, edge("end")?.left ?? span.right);
-    const box = tab.getBoundingClientRect();
-    if (box.left >= left && box.right <= right) return;
-    this.#showTab(activeKey!, box.left < left ? "start" : "end");
-    this.#placedAt = strip.scrollLeft;
-  }
-
-  #stopWatchingTabs(): void {
-    this.#tabsObserver?.disconnect();
-    this.#tabsObserver = undefined;
-    this.#stripResize?.disconnect();
-    this.#stripResize = undefined;
-    this.#tabsStrip?.removeEventListener("scroll", this.#onStripScroll);
-    this.#tabsStrip = undefined;
-    this.#hiddenTabs = new Map();
-  }
-
-  /** Reads from layout which tabs the strip cuts off or a shown edge covers, and beyond which end.
-   * The observer only says when to read: a tab one scroll jump carries from beyond one end to beyond
-   * the other gets no callback of its own. */
-  #placeTabs(): void {
-    this.#restStrip();
-    const strip = this.#tabsStrip!;
-    const span = stripSpan(strip);
-    const tabs = [...strip.querySelectorAll(".zone-tab")];
-    const first = tabs[0]!.getBoundingClientRect();
-    const last = tabs[tabs.length - 1]!.getBoundingClientRect();
-    // The block padding is the ring's room: the strip's inline padding too while the tabs fit.
-    const ring = parseFloat(getComputedStyle(strip).paddingBlockStart);
-    const overflows = last.right - first.left + 2 * ring > span.right - span.left;
-    // Once the tabs fit, the strip hides none of them, whatever edge is still drawn.
-    const edge = (side: TabsEdge) =>
-      overflows
-        ? this.shadowRoot!.querySelector(`[data-tabs-edge="${side}"]`)?.getBoundingClientRect()
-        : undefined;
-    const [start, end] = [edge("start"), edge("end")];
-    const left = Math.max(span.left, start?.right ?? span.left);
-    const right = Math.min(span.right, end?.left ?? span.right);
-    const edgeRoom = (start ?? end)?.width ?? 0;
-    const marked = tabs.map((tab) => this.#zone.marks.has(tabKey(tab)));
-    const [firstMarked, lastMarked] = [marked.indexOf(true), marked.lastIndexOf(true)];
-    const sides = new Map<string, TabsEdge>();
-    // A tab hidden at both ends goes to an end the strip itself cuts it at, if there is one.
-    for (const [i, tab] of tabs.entries()) {
-      const box = tab.getBoundingClientRect();
-      const under = box.left < left ? "start" : box.right > right ? "end" : undefined;
-      if (box.left < span.left) sides.set(tabKey(tab), "start");
-      else if (box.right > span.right) sides.set(tabKey(tab), "end");
-      else if (under !== undefined) {
-        // The edge over it, and one at the other end only if a tab beyond that end has a state:
-        // a whole tab too wide to clear those is shown.
-        const edges =
-          Number(under === "start" || firstMarked < i) + Number(under === "end" || lastMarked > i);
-        if (box.width <= span.right - span.left - 2 * ring - edges * edgeRoom)
-          sides.set(tabKey(tab), under);
-      }
-    }
-    const same =
-      sides.size === this.#hiddenTabs.size &&
-      [...sides].every(([key, side]) => this.#hiddenTabs.get(key) === side);
-    if (same && overflows === this.#tabsOverflow) return;
-    this.#hiddenTabs = sides;
-    this.#tabsOverflow = overflows;
-    this.requestUpdate();
-  }
-
-  #tabLook(mark: ZoneTabMark | undefined): {
-    pulse: FloorPulse | null;
-    moving: boolean;
-    filled: string;
-  } {
-    const moving = !this.#prefersReducedMotion();
-    const pulse = (mark === undefined ? undefined : PULSE_OF[mark.kind]) ?? null;
-    const filled = mark?.kind === "forgotten" && !moving ? " filled-forgotten" : "";
-    return { pulse, moving, filled };
-  }
-
-  #markIcon(mark: ZoneTabMark | undefined): TemplateResult | typeof nothing {
-    return mark?.icon ? html`<wt-icon name=${mark.icon} size="sm"></wt-icon>` : nothing;
-  }
-
-  #tab(tab: ZoneTab, activeKey: string | undefined, mark: ZoneTabMark | undefined): TemplateResult {
-    const active = tab.key === activeKey;
-    const { pulse, moving, filled } = this.#tabLook(mark);
-    return html`<span class="zone-tab${filled}" data-zone-state=${mark?.kind ?? nothing}
-      >${renderFloorPulse(pulse, moving)}<wt-button
-        class="tab"
-        data-zone=${tab.key}
-        variant=${active ? "primary" : "secondary"}
-        aria-label=${mark === undefined ? nothing : `${tab.name}, ${mark.words}`}
-        @click=${() => this.#selectZone(tab.key)}
-      >
-        ${tab.name} ${this.#markIcon(mark)}
-      </wt-button></span
-    >`;
   }
 
   #prefersReducedMotion(): boolean {

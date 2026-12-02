@@ -1889,13 +1889,8 @@ describe("a handheld's zones", () => {
     await floorZoneIds(el);
     await floor(el).updateComplete;
     await shell(el).updateComplete;
-    return (
-      zoneChooser(el)?.querySelector<HTMLElement>('[data-floor-zone][aria-checked="true"]')?.dataset
-        .floorZone ??
-      floor(el)
-        .shadowRoot!.querySelector('nav.tabs wt-button.tab[variant="primary"]')
-        ?.getAttribute("data-zone")
-    );
+    return zoneChooser(el)?.querySelector<HTMLElement>('[data-floor-zone][aria-checked="true"]')
+      ?.dataset.floorZone;
   }
 
   async function showZone(el: TillApp, zoneId: string) {
@@ -3097,38 +3092,44 @@ describe("a handheld's zones", () => {
     });
 
     it("a till's Floor does not move when a table opens over it", async () => {
-      const { el } = await mountTables(selection(all, "room"), "till");
-      const select = (screen: string) =>
-        shell(el).dispatchEvent(
-          new CustomEvent("screen-select", { detail: { screen }, bubbles: true, composed: true }),
+      await pageAt(1280, 844);
+      try {
+        const { el } = await mountTables(selection(all, "room"), "till");
+        const select = (screen: string) =>
+          shell(el).dispatchEvent(
+            new CustomEvent("screen-select", { detail: { screen }, bubbles: true, composed: true }),
+          );
+        select("floor");
+        expect(await activeTab(el)).toBe("room");
+        const roomCard = () => floor(el).shadowRoot!.querySelector('[data-table="table-room"]');
+        await vi.waitFor(() => expect(floor(el).wideFloor).toBe(true));
+        await vi.waitFor(() => expect(roomCard()).not.toBeNull());
+        const before = roomCard();
+        floor(el).dispatchEvent(
+          new CustomEvent("open-table", {
+            detail: { tableId: "table-garden", seated: true },
+            bubbles: true,
+            composed: true,
+          }),
         );
-      select("floor");
-      expect(await activeTab(el)).toBe("room");
-      const roomCard = () => floor(el).shadowRoot!.querySelector('[data-table="table-room"]');
-      await vi.waitFor(() => expect(roomCard()).not.toBeNull());
-      const before = roomCard();
-      floor(el).dispatchEvent(
-        new CustomEvent("open-table", {
-          detail: { tableId: "table-garden", seated: true },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-      await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
-      await el.updateComplete;
-      expect(floor(el).isConnected).toBe(true);
-      expect(roomCard()).toBe(before);
-      expect(zoneChooser(el)).toBeNull();
-      orderScreen(el)!.dispatchEvent(
-        new CustomEvent("back-to-floor", { bubbles: true, composed: true }),
-      );
-      await vi.waitFor(() => expect(orderScreen(el)).toBeNull());
-      expect(await activeTab(el)).toBe("room");
-      select("counter");
-      await vi.waitFor(() => expect(floor(el)).toBeNull());
-      select("floor");
-      expect(await activeTab(el)).toBe("room");
-      expect(location.pathname).not.toContain("garden");
+        await vi.waitFor(() => expect(orderScreen(el)?.draftStore).toBeTruthy());
+        await el.updateComplete;
+        expect(floor(el).isConnected).toBe(true);
+        expect(roomCard()).toBe(before);
+        expect(zoneChooser(el)).toBeNull();
+        orderScreen(el)!.dispatchEvent(
+          new CustomEvent("back-to-floor", { bubbles: true, composed: true }),
+        );
+        await vi.waitFor(() => expect(orderScreen(el)).toBeNull());
+        expect(await activeTab(el)).toBe("room");
+        select("counter");
+        await vi.waitFor(() => expect(floor(el)).toBeNull());
+        select("floor");
+        expect(await activeTab(el)).toBe("room");
+        expect(location.pathname).not.toContain("garden");
+      } finally {
+        await resetPage();
+      }
     });
   });
 

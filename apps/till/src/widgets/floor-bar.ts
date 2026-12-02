@@ -3,7 +3,6 @@ import {
   buildZoneTabs,
   menuSheetGroupDividers,
   menuSheetGroupHeadingStyles,
-  type FloorCueIcon,
   type WtRowActions,
   type ZoneTab,
 } from "@waitron/ui";
@@ -18,7 +17,6 @@ import { countText, t } from "../i18n/t.js";
 import type { TillClockAction } from "../state/clocking.js";
 import {
   floorJob,
-  kindCue,
   kindWords,
   mapKinds,
   readyJobWarns,
@@ -32,7 +30,7 @@ import { floorMenuLayers, floorMenuLayerStyles, type FloorMenuLayer } from "./fl
 
 import "@waitron/ui/src/components/wt-menu-row.js";
 
-type ZoneJob = {
+export type ZoneJob = {
   kind: MapKind;
   words: string;
   pill?: string;
@@ -535,7 +533,7 @@ export function floorControls(
       name: zone.closed ? `${zone.name} · ${t("floor.closed")}` : zone.name,
     })),
   );
-  const marks = zoneTabMarks(context?.tables ?? [], tabs, undefined, now, true);
+  const marks = floorZoneMarks(context?.tables ?? [], tabs, now);
   const select = (zoneId: string | null) => emit("select-floor-zone", zoneId);
   return html`<div class="floor-controls" ?data-counter-controls=${floor === undefined}>
     ${
@@ -809,33 +807,25 @@ function otherZoneJob(name: string, job: ZoneJob, open: () => void) {
   </wt-button>`;
 }
 
-/** What a hidden zone's tab shows: its tables' most urgent state. */
-export interface ZoneTabMark extends ZoneJob {
-  icon: FloorCueIcon | null;
-}
-
-export function zoneTabMarks(
+export function floorZoneMarks(
   tables: readonly TableState[],
   tabs: readonly ZoneTab[],
-  activeKey: string | undefined,
   now: number,
-  jobWords = false,
-): Map<string, ZoneTabMark> {
-  const hidden = new Set(tabs.map((tab) => tab.key).filter((key) => key !== activeKey));
+): Marks {
+  const shown = new Set(tabs.map((tab) => tab.key));
   const byZone = new Map<string, { table: TableState; kinds: MapKind[] }[]>();
   for (const table of tables) {
-    if (table.zoneId === null || !hidden.has(table.zoneId)) continue;
+    if (table.zoneId === null || !shown.has(table.zoneId)) continue;
     const rows = byZone.get(table.zoneId) ?? [];
     rows.push({ table, kinds: mapKinds(table, now) });
     byZone.set(table.zoneId, rows);
   }
-  const marks = new Map<string, ZoneTabMark>();
+  const marks = new Map<string, ZoneJob>();
   for (const [zoneId, rows] of byZone) {
     const kind = topTabKind(new Set(rows.flatMap((row) => row.kinds)));
     if (kind === null) continue;
     const members = rows.filter((row) => row.kinds.includes(kind)).map((row) => row.table);
-    const icon = kindCue(kind, members, now)?.icon ?? null;
-    const job = jobWords ? floorJob(kind, members, now) : null;
+    const job = floorJob(kind, members, now);
     const words = job
       ? [job.text, job.time].filter(Boolean).join(" ")
       : kindWords(kind, members, now);
@@ -845,7 +835,6 @@ export function zoneTabMarks(
         : undefined;
     marks.set(zoneId, {
       kind,
-      icon,
       cue: job,
       words,
       pill,

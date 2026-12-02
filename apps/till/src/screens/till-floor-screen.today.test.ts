@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { FloorMapDrop, WtDialog, WtFloorMap } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
-import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  toggleFloorView,
+  floorRoomControls,
+} from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillApi } from "../api/client.js";
@@ -323,7 +328,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
       if (change === "another operator") el.operatorSession = 2;
       if (change === "another selected zone") el.selectedZoneId = "z2";
       if (change === "a zone tab")
-        el.shadowRoot!.querySelector<HTMLElement>('[data-zone="z2"]')!.click();
+        (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
       if (change === "leaving the page") el.remove();
       await settle(el);
       dialog.dispatchEvent(
@@ -336,7 +341,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
       await settle(el);
       if (change === "another selected zone") el.selectedZoneId = "z1";
       if (change === "a zone tab")
-        el.shadowRoot!.querySelector<HTMLElement>('[data-zone="z1"]')!.click();
+        (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z1"]')!.click();
       if (change === "leaving the page") parent.append(el);
       await settle(el);
 
@@ -474,7 +479,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
 
     await drop(el, { tableId: "t1", x: 18, y: 3, targetId: "t3" });
     expect(refusal(el)).not.toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>('[data-zone="z2"]')!.click();
+    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
     await el.updateComplete;
     expect(refusal(el)).toBeNull();
   });
@@ -720,11 +725,11 @@ describe("till-floor-screen: the room's revision on today's plan", () => {
     );
     await drop(el, { tableId: "t1", x: 12, y: 5, targetId: null });
     await settle(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-zone="z2"]')!.click();
+    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
     await el.updateComplete;
     await drop(el, { tableId: "t3", x: 12, y: 5, targetId: null });
     await settle(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-zone="z1"]')!.click();
+    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z1"]')!.click();
     await el.updateComplete;
 
     await drop(el, { tableId: "t1", x: 14, y: 5, targetId: null });
@@ -746,7 +751,9 @@ describe("till-floor-screen: the room's revision on today's plan", () => {
     const el = await mount(at7(), api, [zone(), zone({ id: "z2", name: "Terrace" })]);
     const refreshes = countRefreshes(el);
     const choose = async (id: string) => {
-      el.shadowRoot!.querySelector<HTMLElement>(`[data-zone="${id}"]`)!.click();
+      (await floorRoomControls(el))
+        .querySelector<HTMLElement>(`[data-floor-zone="${id}"]`)!
+        .click();
       await el.updateComplete;
     };
 
@@ -784,13 +791,13 @@ describe("till-floor-screen: the room's revision on today's plan", () => {
         composed: true,
       }),
     );
-    el.shadowRoot!.querySelector<HTMLElement>('[data-zone="z2"]')!.click();
+    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z2"]')!.click();
     await el.updateComplete;
     answer({ zoneId: "z1", revision: 8 });
     await settle(el);
 
     expect(refreshes.count).toBe(1);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-zone="z1"]')!.click();
+    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z1"]')!.click();
     await el.updateComplete;
     await drop(el, { tableId: "t1", x: 12, y: 5, targetId: null });
     expect(api.moveToday).toHaveBeenCalledExactlyOnceWith("t1", { x: 12, y: 5 }, 8);

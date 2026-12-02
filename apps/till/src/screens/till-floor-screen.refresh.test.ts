@@ -1,5 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  mountWidget,
+  toggleFloorView,
+  floorRoomControls,
+} from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { TillSeatDialog } from "../widgets/seat-dialog.js";
@@ -378,11 +383,12 @@ describe("hierarchy deletion snapshots", () => {
         table({ id: "t2", zoneId: "z2", label: "Surviving table", today: today() }),
       ],
     });
-    await click(el, '[data-zone="z1"]');
+    (await floorRoomControls(el)).querySelector<HTMLElement>('[data-floor-zone="z1"]')!.click();
+    await el.updateComplete;
     el.zones = [zone({ id: "z2", name: "Terrace", displayOrder: 1 })];
     el.tables = [table({ id: "t2", zoneId: "z2", label: "Surviving table", today: today() })];
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector('[data-zone="z1"]')).toBeNull();
+    expect((await floorRoomControls(el)).querySelector('[data-floor-zone="z1"]')).toBeNull();
     expect(
       el.shadowRoot!.querySelector<HTMLElement & { fitKey: string }>("wt-floor-map")!.fitKey,
     ).toBe("z2");
