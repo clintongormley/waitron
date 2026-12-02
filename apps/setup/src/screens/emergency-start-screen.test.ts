@@ -72,13 +72,15 @@ it("requires all three factors and sends recovery codes in place of authenticato
   );
   await fill(el, "email", "nora@example.test");
   await fill(el, "password", " secret ");
-  el.shadowRoot!.querySelector<HTMLElement>("[name=password] wt-button")!.click();
-  await el.updateComplete;
+  const password = el.shadowRoot!.querySelector('wt-input[name="password"]')!;
+  const reveal = password.shadowRoot!.querySelector<HTMLElement>("wt-button")!;
+  reveal.click();
+  await password.updateComplete;
   expect(
     el.shadowRoot!.querySelector("[name=password]")!.shadowRoot!.querySelector("input")!.type,
   ).toBe("text");
-  el.shadowRoot!.querySelector<HTMLElement>("[name=password] wt-button")!.click();
-  await el.updateComplete;
+  reveal.click();
+  await password.updateComplete;
   expect(
     el.shadowRoot!.querySelector("[name=password]")!.shadowRoot!.querySelector("input")!.type,
   ).toBe("password");

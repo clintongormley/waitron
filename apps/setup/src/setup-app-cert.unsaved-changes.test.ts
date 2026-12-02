@@ -251,7 +251,7 @@ describe("setup certificate unsaved changes", () => {
     await edit(cert, "passphrase", "changed");
     expect(unload()).toBe(true);
     await edit(cert, "passphrase", "original-pass");
-    cert.shadowRoot!.querySelector<HTMLElement>("[data-test=toggle-passphrase]")!.click();
+    field(cert, "passphrase").shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
     await cert.updateComplete;
     expect(unload()).toBe(false);
     back(cert);

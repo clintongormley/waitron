@@ -209,8 +209,8 @@ describe.each(["light", "dark"] as const)("email settings in %s", (theme) => {
               const range = document.createRange();
               range.selectNodeContents(label);
               const text = range.getBoundingClientRect();
-              const reveal = form
-                .shadowRoot!.querySelector<HTMLElement>("[data-test=reveal]")!
+              const reveal = password
+                .shadowRoot!.querySelector<HTMLElement>("wt-button")!
                 .getBoundingClientRect();
               expect(text.right).toBeLessThanOrEqual(reveal.left);
             }

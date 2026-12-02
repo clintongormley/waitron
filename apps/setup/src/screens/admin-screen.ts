@@ -12,12 +12,11 @@ import { deriveDisplayName } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { passwordIcon } from "../password-icon.js";
 import { actionsStyles, fieldStyles, introStyles, pairStyles } from "../form-styles.js";
 import { dispatchSetupGoto, dispatchSetupPatch } from "../events.js";
 import type { DeepPartial } from "../setup-app.js";
 import type { ProvisionBody } from "../api/client.js";
-import { t } from "../i18n/t.js";
+import { passwordVisibility, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 
@@ -99,7 +98,6 @@ export class SetupAdminScreen extends LitElement {
     password: "",
     pin: "",
   };
-  @state() private visible = new Set<AdminField>();
   @state() private attempted = false;
 
   #seeded = false;
@@ -238,38 +236,14 @@ export class SetupAdminScreen extends LitElement {
       data-test=${key}
       name=${fieldPurpose.name}
       autocomplete=${fieldPurpose.autocomplete}
-      type=${this.visible.has(key) ? "text" : type}
+      type=${type}
+      .passwordVisibility=${key === "pin" ? { ...passwordVisibility(), show: t("admin.show_pin"), hide: t("admin.hide_pin") } : key === "password" ? passwordVisibility() : undefined}
       ?required=${this.#required(key)}
       error=${invalid ? t(text.error) : ""}
       ?invalid=${invalid}
       .value=${this.values[key]}
       @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onField(key, e)}
     >
-      ${
-        type === "password"
-          ? html`<wt-button
-              slot="end"
-              variant="ghost"
-              data-test=${`toggle-${key}`}
-              aria-label=${t(
-                key === "pin"
-                  ? this.visible.has(key)
-                    ? "admin.hide_pin"
-                    : "admin.show_pin"
-                  : this.visible.has(key)
-                    ? "admin.hide_password"
-                    : "admin.show_password",
-              )}
-              @click=${() => {
-                const visible = new Set(this.visible);
-                if (visible.has(key)) visible.delete(key);
-                else visible.add(key);
-                this.visible = visible;
-              }}
-              >${passwordIcon(this.visible.has(key))}</wt-button
-            >`
-          : nothing
-      }
     </wt-input>`;
   }
 

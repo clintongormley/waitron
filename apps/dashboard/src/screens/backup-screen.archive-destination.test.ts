@@ -915,13 +915,15 @@ describe("another S3-compatible bucket", () => {
     const secret = customField(el, "secret-access-key");
     expect(secret.type).toBe("password");
     expect(secret.autocomplete).toBe("new-password");
-    const reveal = secret.querySelector<Button>("wt-button[slot=end]")!;
+    const reveal = secret.shadowRoot!.querySelector<Button>("wt-button")!;
     expect(reveal.getAttribute("aria-label")).toBe(t("stream.form.show_secret"));
     expect(reveal.querySelector("svg[aria-hidden=true]")).not.toBeNull();
     expect(text(reveal).trim()).toBe("");
     reveal.click();
-    await el.updateComplete;
-    expect(customField(el, "secret-access-key").type).toBe("text");
+    await secret.updateComplete;
+    expect(customField(el, "secret-access-key").shadowRoot!.querySelector("input")!.type).toBe(
+      "text",
+    );
   });
 
   it("shows where in the bucket backups will be stored", async () => {
@@ -1943,19 +1945,27 @@ describe("a field refusal that answers after its field was hidden", () => {
 describe("the secret's reveal button", () => {
   it("is back to hidden when the editor is opened again after Cancel", async () => {
     const { el } = await openEdit(ON_CUSTOM);
-    await press(el, "toggle-archive-secret");
-    expect(customField(el, "secret-access-key").type).toBe("text");
+    const secret = customField(el, "secret-access-key");
+    secret.shadowRoot!.querySelector<Button>("wt-button")!.click();
+    await secret.updateComplete;
+    expect(customField(el, "secret-access-key").shadowRoot!.querySelector("input")!.type).toBe(
+      "text",
+    );
     await press(el, "cancel-edit");
     await vi.waitFor(() => expect(q(el, "[data-test=edit-settings]")).not.toBeNull());
     await press(el, "edit-settings");
     await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
     await typeCustom(el, "secret-access-key", "NEW-SECRET-2");
-    expect(customField(el, "secret-access-key").type).toBe("password");
+    expect(customField(el, "secret-access-key").shadowRoot!.querySelector("input")!.type).toBe(
+      "password",
+    );
   });
 
   it("is back to hidden when the editor is opened again after a save", async () => {
     const { el, api } = await openEdit(ON_CUSTOM);
-    await press(el, "toggle-archive-secret");
+    const secret = customField(el, "secret-access-key");
+    secret.shadowRoot!.querySelector<Button>("wt-button")!.click();
+    await secret.updateComplete;
     await typeCustom(el, "secret-access-key", "NEW-SECRET-1");
     await press(el, "save-settings");
     await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledOnce());
@@ -1963,7 +1973,9 @@ describe("the secret's reveal button", () => {
     await press(el, "edit-settings");
     await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
     await typeCustom(el, "secret-access-key", "NEW-SECRET-2");
-    expect(customField(el, "secret-access-key").type).toBe("password");
+    expect(customField(el, "secret-access-key").shadowRoot!.querySelector("input")!.type).toBe(
+      "password",
+    );
   });
 });
 

@@ -242,10 +242,11 @@ describe("SetupLiveSourceScreen", () => {
   it("lets the operator reveal and hide the export passphrase", async () => {
     const { el } = await mountWidget<SetupLiveSourceScreen>("setup-live-source-screen", {});
     const passphrase = el.shadowRoot!.querySelector("wt-input")!;
-    expect(passphrase.getAttribute("type")).toBe("password");
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=toggle-passphrase]")!.click();
-    await el.updateComplete;
-    expect(passphrase.getAttribute("type")).toBe("text");
+    const native = passphrase.shadowRoot!.querySelector("input")!;
+    expect(native.type).toBe("password");
+    passphrase.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+    await passphrase.updateComplete;
+    expect(native.type).toBe("text");
   });
 });
 

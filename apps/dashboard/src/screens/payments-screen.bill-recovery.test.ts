@@ -322,9 +322,14 @@ describe("bill payment recovery on the Payments screen", () => {
       const el = await mount(stubApi());
       q(el, `[data-test=${opener}]`)!.click();
       await flush(el);
-      const native = q(el, "[data-test=bill-attest-pin]")!.shadowRoot!.querySelector("input")!;
+      const pin = q(el, "[data-test=bill-attest-pin]")!.shadowRoot!;
+      const native = pin.querySelector("input")!;
       expect(native.type).toBe("password");
       expect(native.autocomplete).toBe("off");
+      const reveal = pin.querySelector<HTMLElement>('wt-button[aria-label="Show manager PIN"]');
+      expect(reveal).not.toBeNull();
+      reveal!.click();
+      await vi.waitFor(() => expect(native.type).toBe("text"));
     },
   );
 

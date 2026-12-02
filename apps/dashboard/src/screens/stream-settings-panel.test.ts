@@ -495,15 +495,18 @@ describe("stream-settings-panel: the bucket form", () => {
 
   it("shows and hides the secret access key", async () => {
     const { el } = await mount(stubApi());
-    expect(field(el, "bucket-secret-access-key").type).toBe("password");
-    await press(el, "toggle-secret");
-    expect(field(el, "bucket-secret-access-key").type).toBe("text");
-    expect(q(el, "[data-test=toggle-secret]")!.getAttribute("aria-label")).toBe(
-      t("stream.form.hide_secret"),
-    );
-    expect(text(el, "[data-test=toggle-secret]")).toBe("");
-    await press(el, "toggle-secret");
-    expect(field(el, "bucket-secret-access-key").type).toBe("password");
+    const secret = field(el, "bucket-secret-access-key");
+    const native = secret.shadowRoot!.querySelector("input")!;
+    const reveal = secret.shadowRoot!.querySelector<HTMLElement>("wt-button")!;
+    expect(native.type).toBe("password");
+    reveal.click();
+    await secret.updateComplete;
+    expect(native.type).toBe("text");
+    expect(reveal.getAttribute("aria-label")).toBe(t("stream.form.hide_secret"));
+    expect(reveal.textContent!.trim()).toBe("");
+    reveal.click();
+    await secret.updateComplete;
+    expect(native.type).toBe("password");
   });
 
   it("takes back the passed message once a field is changed after Test", async () => {

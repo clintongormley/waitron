@@ -3,7 +3,6 @@ import {
   BUCKET_FIELDS,
   missingBucketField,
   renderBucketField,
-  revealIcon,
   type BucketFieldRow,
 } from "./backup-bucket-fields.js";
 import { dashboardQuery } from "../api/live-queries.js";
@@ -30,7 +29,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { alertMessage } from "../i18n/alerts.js";
 import "./stream-settings-panel.js";
@@ -142,13 +141,6 @@ export class BackupScreen extends LitElement {
     css`
       :host {
         display: block;
-      }
-      .secret-toggle svg {
-        display: block;
-        width: var(--wt-font-size-lg);
-        height: var(--wt-font-size-lg);
-        fill: none;
-        stroke: currentColor;
       }
       .title {
         margin: 0 0 var(--wt-space-4);
@@ -284,7 +276,6 @@ export class BackupScreen extends LitElement {
   @state() private secretSentRefused = false;
   /** The server refused to keep the saved secret for this place. */
   @state() private secretDemanded = false;
-  @state() private secretVisible = false;
   /** A refusal naming no field the form shows, for the bottom message until the next submission;
    * `sentence` replaces the code's own message. */
   @state() private formRefusal: {
@@ -309,8 +300,6 @@ export class BackupScreen extends LitElement {
   @state() private submitting = false;
   @state() private configurationPassphrase = "";
   @state() private configurationConfirm = "";
-  @state() private configurationPassphraseVisible = false;
-  @state() private configurationConfirmVisible = false;
   readonly #configurationFeedback = new FormFeedback(this);
   @state() private configurationRequestFailed = false;
   @state() private exportingConfiguration = false;
@@ -450,7 +439,9 @@ export class BackupScreen extends LitElement {
     this.configurationPassphrase = "";
     this.configurationConfirm = "";
     this.custom = { ...this.custom, secretAccessKey: "" };
-    this.secretVisible = false;
+    this.shadowRoot
+      ?.querySelector('wt-input[name="archive-bucket-secret-access-key"]')
+      ?.maskPassword();
     this.editSettings = false;
     this.submitting = false;
     this.exportingConfiguration = false;
@@ -644,7 +635,9 @@ export class BackupScreen extends LitElement {
 
   #afterApply(status: BackupWriteAnswer, sent: BackupApplyBody): void {
     this.custom = { ...this.custom, secretAccessKey: "" };
-    this.secretVisible = false;
+    this.shadowRoot
+      ?.querySelector('wt-input[name="archive-bucket-secret-access-key"]')
+      ?.maskPassword();
     this.secretDemanded = false;
     this.reloadErrorCode = status.reloadErrorCode ?? null;
     const bucket = sent.destinations.find((d) => d.kind === "custom-s3");
@@ -734,7 +727,9 @@ export class BackupScreen extends LitElement {
       this.api.liveData.invalidate([{ type: "backup_status" }]);
       this.turnOffArmed = false;
       this.editSettings = false;
-      this.secretVisible = false;
+      this.shadowRoot
+        ?.querySelector('wt-input[name="archive-bucket-secret-access-key"]')
+        ?.maskPassword();
       await this.#openStoredOff(true);
     } catch (error) {
       if (generation !== this.#generation) return;
@@ -815,7 +810,9 @@ export class BackupScreen extends LitElement {
     this.cloudRefused = null;
     this.customRefused = null;
     this.formRefusal = null;
-    this.secretVisible = false;
+    this.shadowRoot
+      ?.querySelector('wt-input[name="archive-bucket-secret-access-key"]')
+      ?.maskPassword();
     if (this.status) this.#prefillFromStatus(this.status);
     this.editSettings = true;
   }
@@ -851,7 +848,9 @@ export class BackupScreen extends LitElement {
   async #leaveSettings(reason: "cancel" | "navigation"): Promise<void> {
     const proceed = () => {
       this.editSettings = false;
-      this.secretVisible = false;
+      this.shadowRoot
+        ?.querySelector('wt-input[name="archive-bucket-secret-access-key"]')
+        ?.maskPassword();
       this.errorKey = null;
       this.formRefusal = null;
     };
@@ -1034,7 +1033,8 @@ export class BackupScreen extends LitElement {
         <wt-input
           data-test="configuration-passphrase"
           name="configuration-passphrase"
-          type=${this.configurationPassphraseVisible ? "text" : "password"}
+          type="password"
+          .passwordVisibility=${passwordVisibility()}
           autocomplete="new-password"
           required
           error=${fieldMessage ?? ""}
@@ -1045,21 +1045,12 @@ export class BackupScreen extends LitElement {
             this.configurationPassphrase = event.detail.value;
           }}
         >
-          <wt-button
-            slot="end"
-            variant="ghost"
-            class="secret-toggle"
-            data-test="toggle-configuration-passphrase"
-            aria-label=${this.configurationPassphraseVisible ? t("login.hide_password") : t("login.show_password")}
-            @click=${() =>
-              (this.configurationPassphraseVisible = !this.configurationPassphraseVisible)}
-            >${revealIcon(this.configurationPassphraseVisible)}</wt-button
-          >
         </wt-input>
         <wt-input
           data-test="configuration-confirm"
           name="configuration-passphrase-confirmation"
-          type=${this.configurationConfirmVisible ? "text" : "password"}
+          type="password"
+          .passwordVisibility=${{ ...passwordVisibility(), show: t("account.show_password_confirmation"), hide: t("account.hide_password_confirmation") }}
           autocomplete="new-password"
           required
           error=${fieldMessage ?? ""}
@@ -1070,15 +1061,6 @@ export class BackupScreen extends LitElement {
             this.configurationConfirm = event.detail.value;
           }}
         >
-          <wt-button
-            slot="end"
-            variant="ghost"
-            class="secret-toggle"
-            data-test="toggle-configuration-confirm"
-            aria-label=${this.configurationConfirmVisible ? t("login.hide_password") : t("login.show_password")}
-            @click=${() => (this.configurationConfirmVisible = !this.configurationConfirmVisible)}
-            >${revealIcon(this.configurationConfirmVisible)}</wt-button
-          >
         </wt-input>
         <wt-form-actions data-test="configuration-actions" .error=${bottom}>
           <wt-button
@@ -1453,11 +1435,9 @@ export class BackupScreen extends LitElement {
     return renderBucketField(f, {
       namePrefix: "archive-bucket-",
       testPrefix: "archive-bucket-",
-      toggleTest: "toggle-archive-secret",
       value: this.custom[f.field],
       error: this.#customMessage(f),
       required,
-      visible: this.secretVisible,
       hint:
         f.field === "secretAccessKey" && !required && this.customRefused !== "secretAccessKey"
           ? t("backup.destination.secret_keep")
@@ -1472,7 +1452,6 @@ export class BackupScreen extends LitElement {
           if (this.customRefused === "secretAccessKey") this.customRefused = null;
         }
       },
-      toggle: () => (this.secretVisible = !this.secretVisible),
       keydown: (event) => this.#submitOnEnter(event),
     });
   }

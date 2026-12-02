@@ -510,11 +510,10 @@ describe("backup-screen", () => {
     await flush(el);
     const passphrase = q(el, "[data-test=configuration-passphrase]")!;
     const confirmation = q(el, "[data-test=configuration-confirm]")!;
-    q(el, "[data-test=toggle-configuration-passphrase]")!.click();
-    q(el, "[data-test=toggle-configuration-confirm]")!.click();
-    await el.updateComplete;
-    expect(passphrase.getAttribute("type")).toBe("text");
-    expect(confirmation.getAttribute("type")).toBe("text");
+    for (const field of [passphrase, confirmation]) {
+      field.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+      await vi.waitFor(() => expect(field.shadowRoot!.querySelector("input")!.type).toBe("text"));
+    }
   });
 
   it("loads and renders the status view (off, then on)", async () => {
@@ -2297,7 +2296,7 @@ describe("configuration export at phone width", () => {
         const field = q(el, `[data-test=${id}]`) as WtInput;
         await field.updateComplete;
         const label = field.shadowRoot!.querySelector(".field-label")!.getBoundingClientRect();
-        const button = q(el, `[data-test=toggle-${id}]`)!.getBoundingClientRect();
+        const button = field.shadowRoot!.querySelector("wt-button")!.getBoundingClientRect();
         expect(label.width).toBeGreaterThan(0);
         expect(label.right).toBeLessThanOrEqual(button.left);
       }

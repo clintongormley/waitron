@@ -143,6 +143,18 @@ const panel = (theme: "light" | "dark") => `
     <wt-card raised>
       <span slot="header">Ticket</span>
       <wt-input label="Weight (kg)" value="1.25"></wt-input>
+      <wt-input
+        name="demo-password"
+        label="Password"
+        type="password"
+        autocomplete="off"
+        .passwordVisibility=${{
+          show: "Show password",
+          hide: "Hide password",
+          shown: "Password shown",
+          hidden: "Password hidden",
+        }}
+      ></wt-input>
       <div class="row" style="margin-top:16px">
         <wt-switch label="Training mode"></wt-switch>
         <wt-switch label="Enabled" checked></wt-switch>

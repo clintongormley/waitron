@@ -8,7 +8,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { FreshSignInBody, OwnProfile } from "../api/account-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { passwordVisibility, t } from "../i18n/t.js";
 import {
   authenticateWithPasskey,
   classifyPasskeySignInError,
@@ -63,7 +63,6 @@ export class FreshSignIn extends LitElement {
   @state() private profileFailed = false;
   @state() private password = "";
   @state() private code = "";
-  @state() private revealed = false;
   @state() private errors: Partial<Record<Field, string>> = {};
   @state() private message = "";
 
@@ -246,7 +245,7 @@ export class FreshSignIn extends LitElement {
     this.#checked = null;
     this.password = "";
     this.code = "";
-    this.revealed = false;
+    this.shadowRoot?.querySelector('wt-input[name="current-password"]')?.maskPassword();
     this.errors = {};
     this.message = "";
   }
@@ -305,13 +304,13 @@ export class FreshSignIn extends LitElement {
   }
 
   #passwordField() {
-    const revealed = this.revealed;
     return html`<wt-input
       name="current-password"
       label=${t("fresh_sign_in.password")}
       required
       ?disabled=${this.disabled}
-      type=${revealed ? "text" : "password"}
+      type="password"
+      .passwordVisibility=${passwordVisibility()}
       autocomplete="current-password"
       .value=${this.password}
       error=${this.errors.password ?? ""}
@@ -320,20 +319,6 @@ export class FreshSignIn extends LitElement {
         this.#edit("password", event.detail.value);
       }}
     >
-      <wt-button
-        slot="end"
-        variant="ghost"
-        aria-label=${t(revealed ? "login.hide_password" : "login.show_password")}
-        @click=${() => {
-          this.revealed = !revealed;
-        }}
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="M1 8s2.5-4 7-4 7 4 7 4-2.5 4-7 4-7-4-7-4Z"></path>
-          <circle cx="8" cy="8" r="2"></circle>
-          ${revealed ? html`<path d="m2 2 12 12"></path>` : nothing}
-        </svg>
-      </wt-button>
     </wt-input>`;
   }
 

@@ -757,16 +757,18 @@ describe("dashboard-aeat-certificate-dialog", () => {
 
   it("shows and hides the passphrase", async () => {
     const { dialog } = await open({});
-    const reveal = q<HTMLElementTagNameMap["wt-button"]>(dialog, "[data-test=reveal]");
-    expect(reveal.slot).toBe("end");
+    const field = passField(dialog);
+    const native = field.shadowRoot!.querySelector("input")!;
+    const reveal = field.shadowRoot!.querySelector("wt-button")!;
+    expect(reveal.closest("slot")?.name).toBe("end");
     expect(reveal.getAttribute("aria-label")).toBe("Show certificate passphrase");
     await userEvent.click(reveal);
-    await dialog.updateComplete;
-    expect(passField(dialog).type).toBe("text");
+    await field.updateComplete;
+    expect(native.type).toBe("text");
     expect(reveal.getAttribute("aria-label")).toBe("Hide certificate passphrase");
     await userEvent.click(reveal);
-    await dialog.updateComplete;
-    expect(passField(dialog).type).toBe("password");
+    await field.updateComplete;
+    expect(native.type).toBe("password");
   });
 
   it("re-renders its words and the guides on a locale switch", async () => {

@@ -963,21 +963,19 @@ describe("login-screen", () => {
     field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "secret words" } }));
     await el.updateComplete;
 
-    const toggle = el.shadowRoot!.querySelector<HTMLElement & { ariaLabel: string }>(
-      "[data-test=toggle-password]",
-    )!;
-    expect(toggle.getAttribute("slot")).toBe("end");
+    const toggle = field.shadowRoot!.querySelector<HTMLElement>("wt-button")!;
+    expect(toggle.closest("slot")?.name).toBe("end");
     expect(toggle.ariaLabel).toBe(t("login.show_password"));
     expect(field.shadowRoot!.querySelector<HTMLInputElement>("input")!.type).toBe("password");
 
     toggle.click();
-    await el.updateComplete;
+    await field.updateComplete;
     expect(toggle.ariaLabel).toBe(t("login.hide_password"));
     expect(field.shadowRoot!.querySelector<HTMLInputElement>("input")!.type).toBe("text");
     expect(field.shadowRoot!.querySelector<HTMLInputElement>("input")!.value).toBe("secret words");
 
     toggle.click();
-    await el.updateComplete;
+    await field.updateComplete;
     expect(field.shadowRoot!.querySelector<HTMLInputElement>("input")!.type).toBe("password");
   });
 
@@ -1091,11 +1089,13 @@ describe("login-screen", () => {
       ["account.show_new_pin", "account.hide_new_pin"],
     ] as const;
     for (const [index, field] of fields.entries()) {
-      const toggle = field.querySelector<HTMLElement>("wt-button[slot=end]")!;
+      const toggle = field.shadowRoot!.querySelector<HTMLElement>("wt-button")!;
       expect(toggle.ariaLabel).toBe(t(labels[index]![0]));
       field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: `secret-${index}` } }));
-      toggle.click();
       await el.updateComplete;
+      await field.updateComplete;
+      toggle.click();
+      await field.updateComplete;
       expect(field.shadowRoot!.querySelector<HTMLInputElement>("input")!.type).toBe("text");
       expect(field.shadowRoot!.querySelector<HTMLInputElement>("input")!.value).toBe(
         `secret-${index}`,
@@ -1107,7 +1107,7 @@ describe("login-screen", () => {
         }
       }
       toggle.click();
-      await el.updateComplete;
+      await field.updateComplete;
     }
 
     const username = el.shadowRoot!.querySelector<HTMLInputElement>("[data-autofill-username]")!;

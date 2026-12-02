@@ -158,6 +158,18 @@ it("account change clears native candidate controls and old copy/evidence", asyn
     permissionContinuation: auth.hook,
     candidate: { file, passphrase: "PRIVATE_PASS", sourceGeneration: 3 },
   });
+  const passphrase = panel.shadowRoot!.querySelector(
+    'wt-input[name="diagnosis-certificate-passphrase"]',
+  )!;
+  await passphrase.updateComplete;
+  const native = passphrase.shadowRoot!.querySelector("input")!;
+  expect(native.type).toBe("password");
+  const reveal = passphrase.shadowRoot!.querySelector<HTMLElement>(
+    'wt-button[aria-label="Show certificate passphrase"]',
+  );
+  expect(reveal).not.toBeNull();
+  reveal!.click();
+  await vi.waitFor(() => expect(native.type).toBe("text"));
   await click(panel, "diagnosis-confirm");
   await click(panel, "diagnosis-inspect");
   await vi.waitFor(() => expect(q(panel, "diagnosis-copy")).not.toBeNull());

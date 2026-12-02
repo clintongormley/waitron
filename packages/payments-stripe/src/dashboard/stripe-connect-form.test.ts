@@ -137,12 +137,18 @@ describe("stripe-connect-form", () => {
   it("marks both secrets as new passwords, so the browser does not fill the sign-in into the page", async () => {
     const request = vi.fn() as unknown as DashboardRequest;
     const { el } = await mountWidget<StripeConnectForm>("stripe-connect-form", { request });
-    for (const field of ["secret-key", "webhook-secret"]) {
-      const native = el
-        .shadowRoot!.querySelector(`[data-test=${field}]`)!
-        .shadowRoot!.querySelector("input")!;
+    for (const [field, label] of [
+      ["secret-key", "Show secret key"],
+      ["webhook-secret", "Show signing secret"],
+    ]) {
+      const input = el.shadowRoot!.querySelector(`[data-test=${field}]`)!.shadowRoot!;
+      const native = input.querySelector("input")!;
       expect(native.type).toBe("password");
       expect(native.autocomplete).toBe("new-password");
+      const reveal = input.querySelector<HTMLElement>("wt-button[aria-label]");
+      expect(reveal?.getAttribute("aria-label")).toBe(label);
+      reveal!.click();
+      await vi.waitFor(() => expect(native.type).toBe("text"));
     }
   });
 

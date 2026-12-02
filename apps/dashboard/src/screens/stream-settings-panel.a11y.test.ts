@@ -210,10 +210,15 @@ describe.each(["light", "dark"] as const)("stream-settings-panel a11y (%s theme)
   it("a passed Test, with the secret shown as plain text", async () => {
     const { el, host } = await mount(OFF, true);
     fillRequired(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=toggle-secret]")!.click();
+    await el.updateComplete;
+    const secret = el.shadowRoot!.querySelector('wt-input[name="bucket-secret-access-key"]')!;
+    await secret.updateComplete;
+    secret.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
+    await secret.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=test]")!.click();
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=test-passed]")).not.toBeNull();
+    expect(secret.shadowRoot!.querySelector("input")!.type).toBe("text");
     await expectNoA11yViolations(host);
   });
 

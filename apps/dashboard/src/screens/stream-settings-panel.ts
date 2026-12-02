@@ -161,13 +161,6 @@ export class StreamSettingsPanel extends LitElement {
       .passed {
         color: var(--wt-color-text);
       }
-      .secret-toggle svg {
-        display: block;
-        width: var(--wt-font-size-lg);
-        height: var(--wt-font-size-lg);
-        fill: none;
-        stroke: currentColor;
-      }
     `,
   ];
 
@@ -193,7 +186,6 @@ export class StreamSettingsPanel extends LitElement {
   @state() private failure: Failure | null = null;
   /** A failed read of the settings; the next successful read takes it away. */
   @state() private readFailure: Failure | null = null;
-  @state() private secretVisible = false;
   @state() private turnOffArmed = false;
   @state() private busy = false;
 
@@ -268,7 +260,6 @@ export class StreamSettingsPanel extends LitElement {
     this.editing = false;
     this.submitting = false;
     this.busy = false;
-    this.secretVisible = false;
     this.readFailure = null;
     this.#resetForm();
     this.#clearMessages();
@@ -341,6 +332,7 @@ export class StreamSettingsPanel extends LitElement {
   }
 
   #resetForm(): void {
+    this.shadowRoot?.querySelector('wt-input[name="bucket-secret-access-key"]')?.maskPassword();
     this.#feedback.reset();
     this.refused = {};
   }
@@ -663,18 +655,15 @@ export class StreamSettingsPanel extends LitElement {
   #renderField(f: (typeof BUCKET_FIELDS)[number], error: string): TemplateResult {
     return renderBucketField(f, {
       namePrefix: "bucket-",
-      toggleTest: "toggle-secret",
       value: this.draft[f.field],
       error,
       required: f.requiredKey !== undefined,
-      visible: this.secretVisible,
       change: (value) => {
         this.draft = { ...this.draft, [f.field]: value };
         this.#scope?.changed();
         this.#feedback.dismiss(f.field);
         this.testPassed = false;
       },
-      toggle: () => (this.secretVisible = !this.secretVisible),
     });
   }
 }

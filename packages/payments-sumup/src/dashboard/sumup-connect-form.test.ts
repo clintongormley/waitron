@@ -240,11 +240,14 @@ describe("sumup-connect-form", () => {
   it("marks the API key as a new password, so the browser does not fill the sign-in into the page", async () => {
     const request = vi.fn() as unknown as DashboardRequest;
     const { el } = await mountWidget<SumUpConnectForm>("sumup-connect-form", { request });
-    const native = el
-      .shadowRoot!.querySelector("[data-test=api-key]")!
-      .shadowRoot!.querySelector("input")!;
+    const field = el.shadowRoot!.querySelector("[data-test=api-key]")!.shadowRoot!;
+    const native = field.querySelector("input")!;
     expect(native.type).toBe("password");
     expect(native.autocomplete).toBe("new-password");
+    const reveal = field.querySelector<HTMLElement>('wt-button[aria-label="Show API key"]');
+    expect(reveal).not.toBeNull();
+    reveal!.click();
+    await vi.waitFor(() => expect(native.type).toBe("text"));
   });
 
   it("refuses to re-submit an ambiguous key until a merchant is picked", async () => {

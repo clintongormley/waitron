@@ -225,6 +225,12 @@ export class SumUpConnectForm extends LitElement {
       <wt-input
         class="field"
         type="password"
+        .passwordVisibility=${{
+          show: t("payments.sumup.show_api_key"),
+          hide: t("payments.sumup.hide_api_key"),
+          shown: t("payments.sumup.secret_shown"),
+          hidden: t("payments.sumup.secret_hidden"),
+        }}
         autocomplete="new-password"
         name="apiKey"
         data-test="api-key"

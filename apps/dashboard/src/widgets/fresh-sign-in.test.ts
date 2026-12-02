@@ -193,16 +193,16 @@ describe("the sign-in body", () => {
   });
 
   it("draws the password field for the current password, with a reveal button", async () => {
-    const { el, root } = await mount(profile());
+    const { root } = await mount(profile());
     const password = field(root, "current-password")!;
     expect(password.required).toBe(true);
     expect(password.autocomplete).toBe("current-password");
     expect(password.type).toBe("password");
-    const reveal = password.querySelector<HTMLElement>('wt-button[slot="end"]')!;
+    const reveal = password.shadowRoot!.querySelector<HTMLElement>("wt-button")!;
     expect(reveal.getAttribute("aria-label")).toBe(t("login.show_password"));
     reveal.click();
-    await el.updateComplete;
-    expect(password.type).toBe("text");
+    await password.updateComplete;
+    expect(password.shadowRoot!.querySelector("input")!.type).toBe("text");
     expect(reveal.getAttribute("aria-label")).toBe(t("login.hide_password"));
   });
 
