@@ -1,4 +1,5 @@
 import { css, html, nothing } from "lit";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import type { OutsideCardDetails } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 
@@ -7,11 +8,6 @@ export const outsideCardStyles = css`
     display: flex;
     flex-direction: column;
     gap: var(--wt-space-2);
-  }
-  .outside-card-options {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-3);
   }
 `;
 
@@ -38,28 +34,23 @@ export function outsideCardFields(
   return html`<div class="outside-card">
     ${
       sumUpConnected
-        ? html`<div role="radiogroup" aria-label=${t("tender.outside_source")}>
-            <p>${t("tender.outside_source")}</p>
-            <div class="outside-card-options">
-              ${(["connected_account", "other"] as const).map(
-                (source) =>
-                  html`<label>
-                    <input
-                      type="radio"
-                      name="external-provider"
-                      value=${source}
-                      .checked=${outsideCardValues(value, sumUpConnected).externalProvider === source}
-                      .disabled=${disabled}
-                      @change=${(event: Event) => {
-                        event.stopPropagation();
-                        change({ ...value, externalProvider: source });
-                      }}
-                    />
-                    ${t(source === "connected_account" ? "tender.outside_sumup" : "tender.outside_other")}
-                  </label>`,
-              )}
-            </div>
-          </div>`
+        ? html`<wt-segmented-control
+            name="external-provider"
+            equal-width
+            .label=${t("tender.outside_source")}
+            .options=${[
+              { value: "connected_account", label: t("tender.outside_sumup") },
+              { value: "other", label: t("tender.outside_other") },
+            ]}
+            .value=${outsideCardValues(value, sumUpConnected).externalProvider ?? ""}
+            .disabled=${disabled}
+            @wt-change=${(
+              event: CustomEvent<{ value: OutsideCardDetails["externalProvider"] }>,
+            ) => {
+              event.stopPropagation();
+              change({ ...value, externalProvider: event.detail.value });
+            }}
+          ></wt-segmented-control>`
         : nothing
     }
     <wt-input

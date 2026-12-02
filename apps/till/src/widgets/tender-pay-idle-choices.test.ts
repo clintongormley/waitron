@@ -1,4 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { t } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { TillTenderPay } from "./tender-pay.js";
@@ -37,12 +39,22 @@ it("sends the captured simulator outcome once the operator switches back from de
   });
   const collected = vi.fn();
   el.addEventListener("collect-card", (e) => collected((e as CustomEvent).detail));
-  click(el, "[data-test=simulation-declined]");
-  await el.updateComplete;
-  click(el, "[data-test=simulation-captured]");
-  await el.updateComplete;
-  expect(query(el, "[data-test=simulation-captured]")!.getAttribute("aria-pressed")).toBe("true");
-  expect(query(el, "[data-test=simulation-declined]")!.getAttribute("aria-pressed")).toBe("false");
+  const picker = page
+    .elementLocator(el)
+    .getByRole("radiogroup", { name: t("card.simulation_result") });
+  const declined = picker.getByRole("radio", { name: t("card.simulation_declined") });
+  const captured = picker.getByRole("radio", { name: t("card.simulation_captured") });
+  const group = picker.element().getBoundingClientRect();
+  const help = query(el, ".simulation-options p")!.getBoundingClientRect();
+  expect([group.left, group.right]).toEqual([help.left, help.right]);
+  expect(captured.element().getBoundingClientRect().width).toBeCloseTo(
+    declined.element().getBoundingClientRect().width,
+    0,
+  );
+  await declined.click();
+  await captured.click();
+  await expect.element(captured).toBeChecked();
+  await expect.element(declined).not.toBeChecked();
   click(el, ".pay-card");
   expect(collected).toHaveBeenCalledWith({ simulationOutcome: "captured" });
 });

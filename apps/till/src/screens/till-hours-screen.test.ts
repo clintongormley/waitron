@@ -126,7 +126,7 @@ it("disables a day while attendance is blocked and keeps Back available", async 
   expect(back).toHaveBeenCalledTimes(1);
 });
 
-it("paints the selected My hours option with the till's primary colours", async () => {
+it("paints the selected My hours option in the till's text and surface colours", async () => {
   const { el, host } = await mount();
   host.style.setProperty("--wt-color-primary", "rgb(1, 2, 3)");
   host.style.setProperty("--wt-color-on-primary", "rgb(4, 5, 6)");
@@ -135,7 +135,7 @@ it("paints the selected My hours option with the till's primary colours", async 
   const control = el.shadowRoot!.querySelector("wt-segmented-control")!;
   await control.updateComplete;
   const selected = getComputedStyle(control.shadowRoot!.querySelector('[aria-checked="true"]')!);
-  expect([selected.backgroundColor, selected.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
+  expect([selected.backgroundColor, selected.color]).toEqual(["rgb(7, 8, 9)", "rgb(10, 11, 12)"]);
 });
 
 it("month navigation starts at day one before stepping across the year boundary", async () => {

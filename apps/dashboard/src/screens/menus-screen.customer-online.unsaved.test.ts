@@ -365,6 +365,17 @@ it("saves the layout and keeps the side panel tick across layout changes", async
   await expect.element(panel).toBeChecked();
 });
 
+it("draws the selected and unselected paper choices in bold", async () => {
+  await open();
+  await page.getByRole("radio", { name: t("customer_menu.print"), exact: true }).click();
+  const paper = page.getByRole("radiogroup", { name: t("customer_menu.print_paper") });
+  const selected = paper.getByRole("radio", { checked: true }).element();
+  const unselected = paper.getByRole("radio", { name: "A5", checked: false }).element();
+  const selectedStyle = getComputedStyle(selected);
+  const bold = selectedStyle.getPropertyValue("--wt-font-weight-bold").trim();
+  expect([selectedStyle.fontWeight, getComputedStyle(unselected).fontWeight]).toEqual([bold, bold]);
+});
+
 it.each(["en", "es"] as const)(
   "fits whole words in the print layout tiles in %s",
   async (locale) => {

@@ -1539,11 +1539,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   named theme colours in one chooser, a borderless two-column list saying what uses each; no custom
   colours, so the menu stores names. Brand and page colours take one square-plus-code field. Lane
   item; [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809).
-- **A1811. One of each, round 10: tabs, switches and top bars** (owner, 2026-12-02). Every
-  pick-one bar fills the chosen option with the text colour, the till and setup included; things
-  turned on several at a time are round pills, filled black with ✓ when on (a product's
-  allergens and diets, the till's diet filter); hand-made copies move onto the shared bar,
-  choice tiles and top bar. Lane item;
+- **A1811. One of each, round 10: tabs, switches and top bars** (owner, 2026-12-02). Move the
+  remaining station, kitchen, Calendar, language and theme switches to the joined bar, and the
+  Calendar's paint and zone rows to choice tiles. Use wrapping pills for allergens, diets and the
+  till's diet filter. Give Select days and Help the same selected colours. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-10--tabs-switches-and-top-bars-a1811).
 - **A1812. One of each, round 11: delete questions, date filters, a field per language, printers**
   (owner, 2026-12-02). A saved thing always asks before it is deleted, in the one delete dialog;

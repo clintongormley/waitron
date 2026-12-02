@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import "./find-bill-dialog.js";
 import type { TillFindBillDialog } from "./find-bill-dialog.js";
@@ -95,11 +95,10 @@ describe("Find a bill", () => {
     expect(input(el, "cash-received").error).toContain("30.00");
     await click(el, "[data-card]");
     await type(el, "terminal-reference", "123456");
-    const source = el.shadowRoot!.querySelector<HTMLInputElement>(
-      'input[name="external-provider"][value="other"]',
-    );
-    expect(source).not.toBeNull();
-    source!.click();
+    await page
+      .elementLocator(el)
+      .getByRole("radio", { name: t("tender.outside_other") })
+      .click();
     await el.updateComplete;
     await type(el, "externalMachine", "Bank counter");
     await click(el, "[data-collect]");

@@ -2254,11 +2254,8 @@ describe("till-bill-pay-dialog: on a handheld", () => {
     await pick(el, "method", "manual");
     expect(field(el, "externalRef")).not.toBeNull();
     await type(el, "externalRef", " 000123 ");
-    const source = root(el).querySelector<HTMLInputElement>(
-      'input[name="external-provider"][value="connected_account"]',
-    );
-    expect(source).not.toBeNull();
-    expect(source!.checked).toBe(true);
+    const source = page.elementLocator(el).getByRole("radio", { name: t("tender.outside_sumup") });
+    await expect.element(source).toBeChecked();
     await type(el, "externalMachine", " Spare Solo ");
     await click(el, "[data-pay-continue]");
 

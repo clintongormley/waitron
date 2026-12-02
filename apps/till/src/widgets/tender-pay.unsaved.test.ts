@@ -394,6 +394,22 @@ it("reverted extras are exempt, and page Discard restores extras without chargin
   expect(unload()).toBe(false);
 });
 
+it("protects a changed simulator result until it is set back to Approve", async () => {
+  const { form } = await mount();
+  form.cardProvider = "simulator";
+  await form.updateComplete;
+  const choices = page
+    .elementLocator(form)
+    .getByRole("radiogroup", { name: t("card.simulation_result") });
+  const decline = choices.getByRole("radio", { name: t("card.simulation_declined") });
+  const approve = choices.getByRole("radio", { name: t("card.simulation_captured") });
+  expect(unload()).toBe(false);
+  await decline.click();
+  expect(unload()).toBe(true);
+  await approve.click();
+  expect(unload()).toBe(false);
+});
+
 it("tracks the separate machine and source as a draft, ignoring blank machine text", async () => {
   const { form } = await mount();
   form.sumUpConnected = true;
@@ -403,9 +419,12 @@ it("tracks the separate machine and source as a draft, ignoring blank machine te
   expect(unload()).toBe(true);
   await fill(form, 'wt-input[name="externalMachine"]', "   ");
   expect(unload()).toBe(false);
-  await click(form, 'input[name="external-provider"][value="other"]');
+  const providers = page
+    .elementLocator(form)
+    .getByRole("radiogroup", { name: t("tender.outside_source") });
+  await providers.getByRole("radio", { name: t("tender.outside_other") }).click();
   expect(unload()).toBe(true);
-  await click(form, 'input[name="external-provider"][value="connected_account"]');
+  await providers.getByRole("radio", { name: t("tender.outside_sumup") }).click();
   expect(unload()).toBe(false);
 });
 

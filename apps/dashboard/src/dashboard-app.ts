@@ -450,8 +450,6 @@ export class DashboardApp extends LitElement {
     sidebarHeadingStyles,
     css`
       :host {
-        --wt-segmented-selected-fill: var(--wt-color-text);
-        --wt-segmented-selected-ink: var(--wt-color-surface);
         display: block;
         height: 100%;
         --dashboard-sidebar-width: 34ch;

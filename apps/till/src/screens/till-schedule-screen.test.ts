@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import type { WtButton, WtCombobox } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -391,11 +392,27 @@ describe("till-schedule-screen", () => {
     expect(acceptSwap).toHaveBeenCalledOnce();
   });
 
+  it("centres the schedule heading with Back at its leading edge", async () => {
+    const { el } = await mount(stubApi());
+    const screen = page.elementLocator(el);
+    const title = screen.getByRole("heading", { name: t("schedule.title"), exact: true }).element();
+    const header = title.closest("header")!.getBoundingClientRect();
+    const heading = title.getBoundingClientRect();
+    const back = screen.getByRole("button", { name: t("schedule.back"), exact: true }).element();
+    expect(
+      Math.abs(heading.left + heading.width / 2 - (header.left + header.width / 2)),
+    ).toBeLessThan(2);
+    expect(back.getBoundingClientRect().right).toBeLessThan(heading.left);
+  });
+
   it("emits back-to-counter when Back is tapped", async () => {
     const { el } = await mount(stubApi());
     const seen = vi.fn();
     el.addEventListener("back-to-counter", seen);
-    root(el).querySelector<HTMLElement>("wt-button.back")!.click();
+    await page
+      .elementLocator(el)
+      .getByRole("button", { name: t("schedule.back"), exact: true })
+      .click();
     expect(seen).toHaveBeenCalledOnce();
   });
 
@@ -411,7 +428,9 @@ describe("till-schedule-screen", () => {
       const { el } = await mount(stubApi());
       (el as TillScheduleScreen & { backKey: string }).backKey = backKey;
       await el.updateComplete;
-      expect(root(el).querySelector("wt-button.back")!.textContent!.trim()).toBe(words);
+      await expect
+        .element(page.elementLocator(el).getByRole("button", { name: words, exact: true }))
+        .toBeVisible();
     } finally {
       setLocale(previous);
     }

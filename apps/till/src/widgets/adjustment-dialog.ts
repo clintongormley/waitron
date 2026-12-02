@@ -1003,7 +1003,6 @@ export class TillAdjustmentDialog extends LitElement {
           ? html`<wt-segmented-control
               name="discountKind"
               equal-width
-              variant="dark"
               .label=${t("comp.how_much")}
               .options=${kinds.map((kind) => ({
                 value: kind,

@@ -43,7 +43,7 @@ import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import "./reader-picker.js";
 import "./modifier-picker.js";
 import type { ModifierConfirmDetail } from "./modifier-picker.js";
-import { segmentedOptionStyles } from "./segmented-control-styles.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import type { OrderFlow } from "../api/orders-api.js";
 import type { PayOutcome, Tender } from "../api/payments-api.js";
@@ -169,7 +169,6 @@ export class TillTenderPay extends LitElement {
     orderFootStyles,
     baseStyles,
     outsideCardStyles,
-    segmentedOptionStyles,
     formMessageStyles,
     helpAnchorStyles,
     css`
@@ -391,7 +390,7 @@ export class TillTenderPay extends LitElement {
   #tipOrderId?: string;
   @property({ type: Boolean }) sumUpConnected = false;
 
-  @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
+  @state() private simulationOutcome: CardDraft["simulation"] = "captured";
   /** Replayed by `#retryCard`: the idle screen's tip field is gone by the time
    * Retry is tapped. */
   #lastCollectDetail: CollectCardDetail = {};
@@ -1305,48 +1304,25 @@ export class TillTenderPay extends LitElement {
         ${this.#renderReaderControl()}
         ${
           this.cardProvider === "simulator" && this.chosenReaderId === undefined
-            ? html`<div
-                class="simulation-options"
-                role="group"
-                aria-label=${t("card.simulation_result")}
-              >
+            ? html`<div class="simulation-options">
                 <p>${t("card.simulation_help")}</p>
-                <button
-                  type="button"
-                  class="option"
-                  data-test="simulation-captured"
-                  aria-pressed=${this.simulationOutcome === "captured"}
-                  @click=${() => {
-                    this.simulationOutcome = "captured";
+                <wt-segmented-control
+                  name="simulationOutcome"
+                  hide-label
+                  equal-width
+                  .label=${t("card.simulation_result")}
+                  .options=${[
+                    { value: "captured", label: t("card.simulation_captured") },
+                    { value: "declined", label: t("card.simulation_declined") },
+                    { value: "attempting", label: t("card.simulation_attempting") },
+                  ]}
+                  .value=${this.simulationOutcome}
+                  @wt-change=${(event: CustomEvent<{ value: CardDraft["simulation"] }>) => {
+                    event.stopPropagation();
+                    this.simulationOutcome = event.detail.value;
                     this.#extrasScope?.changed();
                   }}
-                >
-                  ${t("card.simulation_captured")}
-                </button>
-                <button
-                  type="button"
-                  class="option"
-                  data-test="simulation-declined"
-                  aria-pressed=${this.simulationOutcome === "declined"}
-                  @click=${() => {
-                    this.simulationOutcome = "declined";
-                    this.#extrasScope?.changed();
-                  }}
-                >
-                  ${t("card.simulation_declined")}
-                </button>
-                <button
-                  type="button"
-                  class="option"
-                  data-test="simulation-attempting"
-                  aria-pressed=${this.simulationOutcome === "attempting"}
-                  @click=${() => {
-                    this.simulationOutcome = "attempting";
-                    this.#extrasScope?.changed();
-                  }}
-                >
-                  ${t("card.simulation_attempting")}
-                </button>
+                ></wt-segmented-control>
               </div>`
             : nothing
         }

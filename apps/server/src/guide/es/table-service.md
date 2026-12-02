@@ -124,9 +124,9 @@ cierre** si la impresora está apagada. Puedes reimprimir el justificante en
 ## Usar otro datáfono {#outside-card}
 
 Cobra primero la tarjeta en el otro datáfono. En **Cobrar**, elige **Tarjeta** u **Otro datáfono**,
-según lo que aparezca. Si tu local tiene SumUp conectado, **Esta cuenta de SumUp** aparece
-seleccionada. Elige **Cobrado fuera de
-Waitron** si el datáfono utiliza otra cuenta u otro proveedor. Si no hay una conexión con SumUp,
+según lo que aparezca. Si tu local tiene SumUp conectado, **Tarjeta cobrada en** muestra
+seleccionada **Esta cuenta de SumUp**. Elige **Cobrado fuera de Waitron** si el datáfono utiliza
+otra cuenta u otro proveedor. Si no hay una conexión con SumUp,
 Waitron registra el pago como **Cobrado fuera de Waitron**. Puedes indicar el número de operación
 y el nombre del datáfono para identificar el pago más adelante.
 

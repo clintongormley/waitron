@@ -144,7 +144,13 @@ it("swaps the Printer dropdown for the customer's email when Email it is chosen"
   const sent = confirmations(el);
   const delivery = named<HTMLElementTagNameMap["wt-segmented-control"]>(el, "delivery")!;
   expect(delivery.tagName).toBe("WT-SEGMENTED-CONTROL");
-  expect(delivery.variant).toBe("dark");
+  delivery.style.setProperty("--wt-font-size-md", "19px");
+  await delivery.updateComplete;
+  const selected = delivery.shadowRoot!.querySelector('[aria-checked="true"]')!;
+  const unselected = delivery.shadowRoot!.querySelector('[aria-checked="false"]')!;
+  const selectedStyle = getComputedStyle(selected);
+  expect(selectedStyle.backgroundColor).toBe(getComputedStyle(unselected).color);
+  expect(selectedStyle.fontSize).toBe("19px");
   expect(delivery.equalWidth).toBe(true);
   expect(delivery.hideLabel).toBe(true);
   expect(delivery.options.map((option) => option.label)).toEqual([

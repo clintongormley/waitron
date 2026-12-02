@@ -13,6 +13,7 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
+import "@waitron/ui/src/components/wt-top-bar.js";
 import { screenCardStyles } from "../widgets/screen-card-styles.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -90,18 +91,17 @@ export class TillScheduleScreen extends LitElement {
         display: block;
       }
 
-      .head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-3);
-        margin-bottom: var(--wt-space-4);
+      .screen {
+        padding-block-start: 0;
+        padding-inline: var(--wt-space-4);
       }
 
-      .title {
-        margin: 0;
-        font-size: var(--wt-font-size-xl);
-        font-weight: var(--wt-font-weight-bold);
+      wt-top-bar {
+        margin-block-end: var(--wt-space-4);
+        margin-inline: calc(-1 * var(--wt-space-4));
+        border-start-start-radius: inherit;
+        border-start-end-radius: inherit;
+        overflow: clip;
       }
 
       .notice {
@@ -520,12 +520,15 @@ export class TillScheduleScreen extends LitElement {
   override render() {
     return html`
       <div class="screen">
-        <header class="head">
-          <h1 class="title">${t("schedule.title")}</h1>
-          <wt-button class="back" variant="secondary" @click=${() => this.#back()}>
-            ${t(this.backKey)}
-          </wt-button>
-        </header>
+        <wt-top-bar
+          .heading=${t("schedule.title")}
+          .backLabel=${t(this.backKey)}
+          .backDisabled=${this.busy}
+          @wt-back=${(event: Event) => {
+            event.stopPropagation();
+            this.#back();
+          }}
+        ></wt-top-bar>
         ${
           this.noticeCode
             ? html`<p class="notice" role="alert">${codeMessage(this.noticeCode)}</p>`

@@ -124,13 +124,6 @@ const screens: [
     ".body.grid-body",
     TILL_SPACING,
   ],
-  [
-    "schedule",
-    async () =>
-      (await mountWidget<TillScheduleScreen>("till-schedule-screen", { api: pendingApi })).el,
-    ".head",
-    CARD_SPACING,
-  ],
 ];
 
 describe("device screens at phone width", () => {
@@ -151,6 +144,27 @@ describe("device screens at phone width", () => {
       expect(contentBox(el, wideSelector)).toEqual(wide);
     });
   }
+
+  it.each([
+    [411, { left: 24, width: 363 }, 0],
+    [1280, CARD_SPACING, 1],
+  ] as const)(
+    "insets schedule content under a full-width bar at %i px",
+    async (width, spacing, border) => {
+      await onPage(width);
+      const { el } = await mountWidget<TillScheduleScreen>("till-schedule-screen", {
+        api: pendingApi,
+      });
+      const frame = el.getBoundingClientRect();
+      const bar = el.shadowRoot!.querySelector("wt-top-bar")!.getBoundingClientRect();
+      expect.soft(contentBox(el, "[role=status]")).toEqual(spacing);
+      expect([bar.left, bar.top, bar.right]).toEqual([
+        frame.left + border,
+        frame.top + border,
+        frame.right - border,
+      ]);
+    },
+  );
 
   it.each(["till-station-screen", "till-pass-screen"])(
     "gives the signed-in %s a 16px inset under a full-width phone bar",

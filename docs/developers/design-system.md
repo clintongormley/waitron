@@ -974,7 +974,7 @@ its `link` slot. Its body is `--wt-form-max-width` wide, never wider than the pa
 margins, as the party name panel's fields are. Its fields come from the block `till-invoice-details-fields`
 (`apps/till/src/widgets/invoice-details-fields.ts`), which saves nothing itself: it checks the
 fields and hands them to the screen, which sends them on. It is a block of its own so another screen can reuse it. Under Send the invoice, Print it and
-Email it are a `wt-segmented-control` with `variant="dark"`, shown only when email is offered.
+Email it are a `wt-segmented-control`, shown only when email is offered.
 Its Printer dropdown lists the A4 printers under "A4 printers", the device's own invoice printer
 first with "This till's invoice printer" (or "This phone's…") as its second line, then the others
 in the server's name order; then, under "Receipt printers", the device's own invoice printer when
@@ -1071,17 +1071,19 @@ regular weight. It is never wider than three of the frames' 118px keys and their
 sits centred in a wider column. A screen that wants that look sets `compact` rather than the
 keypad's custom properties.
 
-`wt-segmented-control` shows a short single-choice list as joined buttons. Give it `name`,
+Use `wt-tabs` to switch between different parts of a screen, such as Open and Handled alerts.
+Use `wt-segmented-control` to show the same information another way, such as Week and Month,
+or to choose one of a few values. Give it `name`,
 `label`, `options` (`{ value, label }`), and `value`. Use `hide-label` in a labelled table column;
 the group keeps its accessible name. Set `equal-width` to fill the available row with equal
 segments. Use the `label` and `button` parts to adjust their spacing. To let the group follow
 a value, give it a first option with `value: ""` and `inherited: true`, the current
 `inheritedValue`, and a localised `inherited-suffix`. While Inherit is selected, the
 followed choice has an inset ring and the group description names that choice.
-The chosen button reads `--wt-segmented-selected-fill` and `--wt-segmented-selected-ink`.
-The default is the primary colour with `--wt-color-on-primary` words. The dashboard sets the
-pair to `--wt-color-text` and `--wt-color-surface`. `variant="dark"` uses that text and surface
-pair in every app. `disabled`, `hint` and `error` carry the group state. An enabled
+Every option is bold. The chosen button uses
+`--wt-color-text` for its fill and `--wt-color-surface` for its words. Override the pair with
+`--wt-segmented-selected-fill` and `--wt-segmented-selected-ink` where needed.
+`disabled`, `hint` and `error` carry the group state. An enabled
 group's Tab stop takes focus when `focusFirstInvalid` reaches its error.
 A different choice emits `wt-change` with
 `{ value }`. The chosen button also exposes `part="selected"` for styling. Tab reaches the selected choice, arrow keys move and select, and Home/End select

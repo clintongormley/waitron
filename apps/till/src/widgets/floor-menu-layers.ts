@@ -71,7 +71,6 @@ export const floorMenuLayerStyles = css`
     text-transform: uppercase;
   }
   .floor-menu wt-segmented-control::part(button) {
-    font-weight: var(--wt-font-weight-normal);
     font-size: var(--wt-font-size-md);
   }
   [data-floor-layer-heading] {

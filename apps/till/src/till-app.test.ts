@@ -15993,8 +15993,8 @@ describe("till-app", () => {
       await input.updateComplete;
       await userEvent.fill(input.shadowRoot!.querySelector("input")!, "Family visit");
       const originalUrl = window.location.href;
-      const back = owner.shadowRoot!.querySelector<HTMLElement>(".back")!;
-      back.click();
+      const back = page.elementLocator(owner).getByRole("button", { name: t("schedule.back") });
+      await back.click();
       await flush(el);
       const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
       await question.updateComplete;
@@ -16006,7 +16006,7 @@ describe("till-app", () => {
       expect(input.value).toBe("Family visit");
       expect(schedule(el)).toBe(owner);
       expect(window.location.href).toBe(originalUrl);
-      back.click();
+      await back.click();
       await expect.poll(() => question.open).toBe(true);
       question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
       await expect.poll(() => schedule(el)).toBeNull();

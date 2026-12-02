@@ -239,14 +239,6 @@ export const menuOnlineStyles = css`
   .print-settings wt-segmented-control::part(label) {
     font-size: var(--wt-font-size-md);
   }
-  .customer-menu-editor[data-print] .customer-menu-toolbar wt-segmented-control::part(button),
-  .print-settings wt-segmented-control::part(button) {
-    font-weight: var(--wt-font-weight-normal);
-  }
-  .customer-menu-editor[data-print] .customer-menu-toolbar wt-segmented-control::part(selected),
-  .print-settings wt-segmented-control::part(selected) {
-    font-weight: var(--wt-font-weight-bold);
-  }
   .print-settings wt-segmented-control::part(button) {
     padding-inline: var(--wt-space-2);
   }
