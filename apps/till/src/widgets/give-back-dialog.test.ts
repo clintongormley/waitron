@@ -1094,7 +1094,7 @@ describe("How it goes back", () => {
     const bar = root(el).querySelector("wt-top-bar")!;
     await bar.updateComplete;
     const back = bar.shadowRoot!.querySelector(".back-label")!;
-    expect(back.textContent).toBe("Un importe");
+    expect(back.textContent).toBe(es["give_back.goodwill"]);
     expect(back.scrollWidth).toBeLessThanOrEqual(back.clientWidth);
   });
 
