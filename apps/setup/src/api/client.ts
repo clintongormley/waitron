@@ -255,12 +255,6 @@ export interface RecoveryPreparationRequest {
   proposal: unknown;
 }
 export type RecoveryPreparationSource =
-  | {
-      kind: "archive";
-      artifact: Blob;
-      masterKey: string;
-      environment: "production" | "preproduction";
-    }
   | ({ kind: "bucket" } & BucketRestoreSource)
   | { kind: "cloud"; pointId: string; masterKey: string }
   | { kind: "staged"; stagedId: string };
@@ -375,7 +369,7 @@ async function apiError(res: Response): Promise<ApiError> {
 /** The box copies or reads the drive file while the request stays open, so a dropped connection
  * is answered as its own code. Each other field is a string or an object, as the box's drive
  * parser takes them. */
-async function upload(
+async function sendDriveRequest(
   fetchImpl: typeof fetch,
   url: string,
   body: { file: DriveFileChoice } & Record<string, unknown>,
@@ -389,10 +383,10 @@ async function upload(
       body: JSON.stringify(body),
     });
   } catch {
-    throw { code: "restore.upload_interrupted" } satisfies ApiError;
+    throw { code: "restore.connection_interrupted" } satisfies ApiError;
   }
   if (response.status === 408)
-    throw { code: "restore.upload_interrupted", status: 408 } satisfies ApiError;
+    throw { code: "restore.connection_interrupted", status: 408 } satisfies ApiError;
   return response;
 }
 
@@ -565,7 +559,7 @@ export class SetupApi {
     signIn: HandoverSignIn | undefined,
     masterKey?: string,
   ): Promise<void> {
-    const response = await upload(
+    const response = await sendDriveRequest(
       this.#fetchImpl,
       this.#baseUrl + "/api/node/handover/emergency/backup",
       { signIn, ...(masterKey === undefined ? {} : { masterKey }), file },
@@ -742,7 +736,7 @@ export class SetupApi {
     oldBoxGone: boolean,
     recovery: RecoveryRestoreCredentials,
   ): Promise<RestoreOutcome> {
-    const res = await upload(this.#fetchImpl, this.#baseUrl + "/setup-api/restore", {
+    const res = await sendDriveRequest(this.#fetchImpl, this.#baseUrl + "/setup-api/restore", {
       file,
       masterKey,
       environment,
@@ -766,24 +760,11 @@ export class SetupApi {
   ): Promise<RecoveryBackupPreview> {
     return this.#request("/setup-api/restore-bucket/preview", "POST", { ...source, oldBoxGone });
   }
-  async prepareRecovery(
+  prepareRecovery(
     source: RecoveryPreparationSource,
     preparation: RecoveryPreparationRequest,
   ): Promise<unknown> {
-    if (source.kind !== "archive")
-      return this.#request("/setup-api/recovery/preparation", "POST", { source, preparation });
-    const { artifact, ...metadata } = source;
-    const form = new FormData();
-    form.set("request", JSON.stringify({ source: metadata, preparation }));
-    form.set("artifact", artifact);
-    const fetchImpl = this.#fetchImpl;
-    const response = await fetchImpl(this.#baseUrl + "/setup-api/recovery/preparation", {
-      method: "POST",
-      credentials: "include",
-      body: form,
-    });
-    if (!response.ok) throw await apiError(response);
-    return response.json() as Promise<unknown>;
+    return this.#request("/setup-api/recovery/preparation", "POST", { source, preparation });
   }
 
   listRestoreDrives(): Promise<DriveBackupList> {
@@ -797,10 +778,14 @@ export class SetupApi {
     environment: "production" | "preproduction",
     eventId: string,
   ): Promise<{ stagedId: string }> {
-    const response = await upload(this.#fetchImpl, this.#baseUrl + "/setup-api/recovery/stage", {
-      file,
-      request: { eventId, source: { kind: "archive", masterKey, environment } },
-    });
+    const response = await sendDriveRequest(
+      this.#fetchImpl,
+      this.#baseUrl + "/setup-api/recovery/stage",
+      {
+        file,
+        request: { eventId, source: { kind: "archive", masterKey, environment } },
+      },
+    );
     if (!response.ok) throw await apiError(response);
     return (await response.json()) as { stagedId: string };
   }
@@ -818,11 +803,15 @@ export class SetupApi {
     masterKey: string,
     environment: "production" | "preproduction",
   ): Promise<RecoveryBackupPreview> {
-    const response = await upload(this.#fetchImpl, this.#baseUrl + "/setup-api/restore/preview", {
-      file,
-      masterKey,
-      environment,
-    });
+    const response = await sendDriveRequest(
+      this.#fetchImpl,
+      this.#baseUrl + "/setup-api/restore/preview",
+      {
+        file,
+        masterKey,
+        environment,
+      },
+    );
     if (!response.ok) throw await apiError(response);
     return (await response.json()) as RecoveryBackupPreview;
   }

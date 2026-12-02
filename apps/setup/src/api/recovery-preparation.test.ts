@@ -36,63 +36,27 @@ it.each([
     body: JSON.stringify({ source, preparation: input }),
   });
 });
-it("sends the actual archive with separate backup and node credentials in multipart fields", async () => {
-  const transport = vi.fn<typeof fetch>(async () => Response.json({ id: "clock-comparison" }));
-  const api = new SetupApi("", transport);
-  expect(
-    await api.prepareRecovery(
+it("preserves a cloud preparation refusal for the real form", async () => {
+  const transport = vi.fn<typeof fetch>(async () =>
+    Response.json(
       {
-        kind: "archive",
-        artifact: new Blob(["encrypted copy"]),
-        masterKey: "archive password",
-        environment: "production",
+        error: {
+          code: "setup.request_invalid",
+          params: { field: "nodeRecoverySecret" },
+        },
       },
-      input,
+      { status: 400 },
     ),
-  ).toEqual({ id: "clock-comparison" });
-  const [url, init] = transport.mock.calls[0]!;
-  expect(url).toBe("/setup-api/recovery/preparation");
-  expect(init?.credentials).toBe("include");
-  expect(init?.headers).toBeUndefined();
-  const form = init?.body as FormData;
-  expect(await (form.get("artifact") as Blob).text()).toBe("encrypted copy");
-  expect(JSON.parse(String(form.get("request")))).toEqual({
-    source: { kind: "archive", masterKey: "archive password", environment: "production" },
-    preparation: input,
+  );
+  const api = new SetupApi("", transport);
+  const source = {
+    kind: "cloud" as const,
+    masterKey: REVIEWED_BUCKET.masterKey,
+    pointId: "selected-point",
+  };
+  await expect(api.prepareRecovery(source, input)).rejects.toEqual({
+    code: "setup.request_invalid",
+    params: { field: "nodeRecoverySecret" },
+    status: 400,
   });
 });
-it.each(["archive", "cloud"])(
-  "preserves a %s preparation refusal for the real form",
-  async (kind) => {
-    const transport = vi.fn<typeof fetch>(async () =>
-      Response.json(
-        {
-          error: {
-            code: "setup.request_invalid",
-            params: { field: "nodeRecoverySecret" },
-          },
-        },
-        { status: 400 },
-      ),
-    );
-    const api = new SetupApi("", transport);
-    const source =
-      kind === "archive"
-        ? {
-            kind: "archive" as const,
-            artifact: new Blob(["copy"]),
-            masterKey: "password",
-            environment: "production" as const,
-          }
-        : {
-            kind: "cloud" as const,
-            masterKey: REVIEWED_BUCKET.masterKey,
-            pointId: "selected-point",
-          };
-    await expect(api.prepareRecovery(source, input)).rejects.toEqual({
-      code: "setup.request_invalid",
-      params: { field: "nodeRecoverySecret" },
-      status: 400,
-    });
-  },
-);

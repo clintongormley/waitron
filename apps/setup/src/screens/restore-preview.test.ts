@@ -336,6 +336,6 @@ it("explains an interrupted review and keeps the selected file for retry", async
   review(el);
   await expect
     .poll(() => child(el)!.shadowRoot!.querySelector("wt-form-actions")!.shadowRoot!.textContent)
-    .toContain(t("shell.restore.upload_interrupted"));
+    .toContain(t("shell.restore.connection_interrupted"));
   expect(child(el)!.shadowRoot!.querySelector("[data-test=selected-copy]")).toBeNull();
 });

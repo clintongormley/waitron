@@ -814,7 +814,7 @@ describe("SetupApi names a backup file on a drive the box reads", () => {
         () => api.restore(CHOICE, "k", "preproduction", false, CREDENTIALS),
         () => api.selectEmergencyBackup(CHOICE, undefined),
       ]) {
-        await expect(run()).rejects.toMatchObject({ code: "restore.upload_interrupted" });
+        await expect(run()).rejects.toMatchObject({ code: "restore.connection_interrupted" });
       }
     },
   );
@@ -947,7 +947,7 @@ describe("fileRefusal", () => {
     expect(fileRefusal({ code: "setup.request_invalid", params: { field: "masterKey" } })).toBe(
       undefined,
     );
-    expect(fileRefusal({ code: "restore.upload_interrupted" })).toBeUndefined();
+    expect(fileRefusal({ code: "restore.connection_interrupted" })).toBeUndefined();
     expect(fileRefusal(undefined)).toBeUndefined();
     expect(fileRefusal(null)).toBeUndefined();
   });

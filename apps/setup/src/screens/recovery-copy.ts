@@ -124,7 +124,7 @@ export class SetupRecoveryCopy extends LitElement {
         this.#endIfSetupConflict(cause);
         const error = cause as ApiError | undefined;
         const fileRefused = fileRefusal(error);
-        if (error?.code === "restore.upload_interrupted") this.error = "interrupted";
+        if (error?.code === "restore.connection_interrupted") this.error = "interrupted";
         else if (fileRefused !== undefined) {
           this.error = fileRefused;
           this.#notifyRefusal(error);
@@ -377,7 +377,7 @@ export class SetupRecoveryCopy extends LitElement {
             ? error.params?.reason === "unsupported"
               ? "unsupported"
               : "manifest"
-            : error?.code === "restore.upload_interrupted"
+            : error?.code === "restore.connection_interrupted"
               ? "interrupted"
               : fileRefusal(error) === "unreadable"
                 ? "unreadable"
@@ -392,7 +392,6 @@ export class SetupRecoveryCopy extends LitElement {
                         : error?.code === "backup.artifact_invalid" ||
                             error?.code === "backup.archive_invalid" ||
                             error?.code === "recovery.passphrase_invalid" ||
-                            field === "artifact" ||
                             fileRefusal(error) === "file"
                           ? "file"
                           : error?.code === "provisioning.database_ahead" ||
@@ -453,7 +452,7 @@ export class SetupRecoveryCopy extends LitElement {
       failed: "restore.preview_failed",
       noMasterKey: "restore.preview_no_master_key",
       capacity: "shell.restore.archive_resource_limit",
-      interrupted: "shell.restore.upload_interrupted",
+      interrupted: "shell.restore.connection_interrupted",
       unreadable: "shell.restore.drive_file_unreadable",
       version:
         this.bucket !== undefined
