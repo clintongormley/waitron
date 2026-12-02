@@ -15,7 +15,7 @@ import {
   taxpayer,
   workingOrders,
 } from "@waitron/db";
-import { listOutstandingSales, recordCorrection, recordCustomerCorrection } from "@waitron/core";
+import { listOutstandingSales, recordCorrection } from "@waitron/core";
 import {
   correctiveRecordsOf,
   filedInvoiceOf,
@@ -32,6 +32,7 @@ import { departments } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { creditWholeInvoice, readOrderInvoice } from "./cancel-credit.js";
 import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { correctCustomer } from "./testing/customer-fix.js";
 import { chooseFullInvoice, CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
 import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
@@ -493,24 +494,12 @@ describe("Reopen bill on a printed full invoice", () => {
   it("after a correction of the customer's details, starts the bill with the corrected customer and files its R4 by differences naming that correction", async () => {
     const party = await printedFull("Tarta");
     const invoice = await saleOf(party.tabId);
-    await inTx(venue, async (tx) => {
-      const session = await loginWithPin(tx, {
-        deviceId: venue.deviceId,
-        personId: venue.adminId,
-        pin: "1234",
-      });
-      await recordCustomerCorrection(tx, venue.backend, {
-        origin: venue.cfg.origin,
-        operationDescription: "Restaurante",
-        nodeId: venue.cfg.nodeId,
-        seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "full_corrective")),
-        correctsSaleId: brandSaleId(invoice.id),
-        counterparty: { taxId: CUSTOMER_TAX_ID, legalName: "Harbour Foods Ltd", countryCode: "ES" },
-        recipientAddress: "4 Quay Street, 28013 Madrid, Madrid",
-        authz: { sessionId: session.id },
-        clock: venue.clock,
-      });
-    });
+    await correctCustomer(
+      venue,
+      invoice.id,
+      { taxId: CUSTOMER_TAX_ID, legalName: "Harbour Foods Ltd", countryCode: "ES" },
+      "4 Quay Street, 28013 Madrid, Madrid",
+    );
 
     const billId = await reopened(party.tabId);
 

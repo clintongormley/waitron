@@ -1709,11 +1709,56 @@ describe("recordCorrection — a restatement", () => {
       expect(validate(fromRegistroRow(row!) as RegistroAlta, { now: laterDay })).toEqual([]);
     });
 
-    it("files the original's customer block unchanged when only the address was corrected", async () => {
+    it("restates an R1 by substitution's figures when it corrects the customer after one", async () => {
+      const original = await invoiceOf(twoRates, customer);
+      const lessened = figures("33.88", at("21.00", "18.00", "3.78"), at("10.00", "11.00", "1.10"));
+      const giveBack = await file(
+        {
+          correctsSaleId: original,
+          reason: "article_80",
+          rectifiesSaleId: original,
+          operationDate: "2026-03-01",
+          restatement: { replaced: twoRates, restated: lessened },
+        },
+        figures("-2.42", at("21.00", "-2.00", "-0.42")),
+        { counterparty: customer },
+      );
+      const [giveBackRow] = await stored(giveBack);
+
+      const fix = await customerFix(original, giveBack, lessened, renamed);
+
+      const [row] = await stored(fix);
+      expect({
+        tipoFactura: row!.tipo_factura,
+        tipoRectificativa: row!.tipo_rectificativa,
+        facturasRectificadas: row!.facturas_rectificadas,
+        desglose: row!.desglose,
+        importeTotal: row!.importe_total,
+        importeRectificacion: row!.importe_rectificacion,
+        destinatarios: row!.destinatarios,
+      }).toEqual({
+        tipoFactura: "R4",
+        tipoRectificativa: "S",
+        facturasRectificadas: names(giveBackRow!, "05-03-2026"),
+        desglose: giveBackRow!.desglose,
+        importeTotal: "33.88",
+        importeRectificacion: { BaseRectificada: "29.00", CuotaRectificada: "4.88" },
+        destinatarios: {
+          IDDestinatario: [{ NombreRazon: "Cliente Corregido SL", NIF: "B12345674" }],
+        },
+      });
+      expect(giveBackRow!.importe_total).toBe("33.88");
+      expect(validate(fromRegistroRow(row!) as RegistroAlta, { now: laterDay })).toEqual([]);
+    });
+
+    it("files the original's customer block unchanged when only the address was corrected, the tax number spelt another way", async () => {
       const original = await invoiceOf(twoRates, customer);
       const [originalRow] = await stored(original);
 
-      const fix = await customerFix(original, original, twoRates, { ...customer });
+      const fix = await customerFix(original, original, twoRates, {
+        ...customer,
+        taxId: " b12345674 ",
+      });
 
       const [row] = await stored(fix);
       expect(row!.tipo_factura).toBe("R4");

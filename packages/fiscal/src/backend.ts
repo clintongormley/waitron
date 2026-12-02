@@ -85,13 +85,13 @@ export type CorrectionRequest = {
   reason: "article_80" | "other";
   rectifiesSaleId?: SaleId;
   operationDate?: string;
-  /** A restatement whose figures stay as they were and whose `sale.counterparty` corrects the customer's details. */
-  customerChange?: true;
 } & (
-  | { replaces?: true; restatement?: never }
+  | { replaces?: true; restatement?: never; customerChange?: never }
   | {
       replaces?: never;
       restatement: { replaced: FiledVersionFigures; restated: FiledVersionFigures };
+      /** The restatement's `sale.counterparty` corrects the customer's details. */
+      customerChange?: true;
     }
 );
 

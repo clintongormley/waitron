@@ -445,6 +445,52 @@ it("uses a full invoice's recorded customer and domicile without inventing anoth
   expect((await print(row.id)).status).toBe(200);
   expect(await immutable()).toEqual(before);
 });
+it("names the customer as a correction of their details left them", async () => {
+  const source = await billlessSale(venue);
+  const [sale] = await store.db.select().from(sales).where(eq(sales.id, source));
+  const saleId = randomUUID();
+  const recorded = {
+    counterpartyTaxId: "B12345674",
+    counterpartyAddress: "Recorded customer address",
+    counterpartyCountryCode: "ES",
+    taxpayerDomicile: "Recorded issuer domicile",
+    fiscalState: "not_applicable" as const,
+  };
+  await inTx(venue, async (tx) => {
+    await tx.insert(sales).values({
+      ...sale!,
+      ...recorded,
+      id: saleId,
+      invoiceNumber: 900001,
+      workingOrderId: null,
+      counterpartyLegalName: "Recorded customer",
+    });
+    await tx
+      .insert(tenders)
+      .values({ saleId, method: "cash", amount: 1210, settledAt: "2026-10-15T11:00:00.000Z" });
+    await tx.insert(sales).values({
+      ...sale!,
+      ...recorded,
+      id: randomUUID(),
+      invoiceNumber: 900002,
+      workingOrderId: null,
+      total: 0,
+      vatBreakdown: [],
+      correctsSaleId: saleId,
+      correctionReason: "other",
+      restatesSaleId: saleId,
+      restatedTotal: sale!.total,
+      restatedVatBreakdown: sale!.vatBreakdown,
+      counterpartyLegalName: "Corrected customer",
+      counterpartyAddress: "Corrected customer address",
+    });
+  });
+  const row = await target({}, saleId);
+  expect(await get(row.id)).toMatchObject({
+    status: 200,
+    json: { invoiceNumber: "A/900001", customerName: "Corrected customer" },
+  });
+});
 it("refuses with receipt.no_printer, printing and auditing nothing, when the device has no active receipt printer", async () => {
   const row = await target();
   await inTx(venue, (tx) =>

@@ -1,6 +1,6 @@
 import "./errors.js";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
-import { correctionTargetFor, formatInvoiceNumber } from "@waitron/core";
+import { correctionTargetFor, formatInvoiceNumber, latestVersionOf } from "@waitron/core";
 import {
   invoiceCorrections,
   invoiceDeliveries,
@@ -117,27 +117,28 @@ async function readPreviousCorrectiveWay(
 }
 
 /** How the invoice `targetId` went (for a replacement that never went out, how the invoice it
- * replaced went), and the customer it names; instead, when one has a way, the way of the
+ * replaced went), and the customer its latest version names; instead, when one has a way, the way of the
  * corrective full invoices filed against it ({@link readPreviousCorrectiveWay}). */
 export async function readWayOf(
   tx: Transaction,
   targetId: string,
 ): Promise<{ way: OriginalWay | null; customerName: string | null }> {
   const [target] = await tx
-    .select({
-      corrects: sales.correctsSaleId,
-      replaces: sales.replacesOriginal,
-      customerName: sales.counterpartyLegalName,
-    })
+    .select({ corrects: sales.correctsSaleId, replaces: sales.replacesOriginal })
     .from(sales)
     .where(eq(sales.id, targetId));
+  // A correction of the customer's details restates the invoice: its latest version names them.
+  const [latest] = await tx
+    .select({ customerName: sales.counterpartyLegalName })
+    .from(sales)
+    .where(eq(sales.id, await latestVersionOf(tx, brandSaleId(targetId))));
   // A replacement is never itself replaced (packages/core/src/record-replacement.ts), so one
   // step back reaches the invoice it replaced.
   const way =
     (await readPreviousCorrectiveWay(tx, targetId)) ??
     (await readOriginalWay(tx, targetId)) ??
     (target!.replaces ? await readOriginalWay(tx, target!.corrects!) : null);
-  return { way, customerName: target!.customerName };
+  return { way, customerName: latest!.customerName };
 }
 
 /** Where a corrective full invoice goes. */
@@ -228,7 +229,8 @@ async function defaultCorrectiveWay(
 
 /** What the give-back form offers for the corrective full invoice of `originalSaleId`. */
 export interface CorrectiveChoice {
-  /** The customer the corrective full invoice names, as the invoice it corrects names them. */
+  /** The customer the corrective full invoice names, as the latest version of the invoice it
+   * corrects names them. */
   customerName: string | null;
   /** The way it goes unless staff choose another; the email address is null on a device that may
    * not print receipts, as the till's delivery read hides it. */

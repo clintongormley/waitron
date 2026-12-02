@@ -634,7 +634,7 @@ export class VerifactuBackend implements FiscalBackend {
     const { operationDate, restatement } = correction;
     refuseMalformedOperationDate(operationDate);
     const chart = await this.admitIssuance(tx, sale.nodeId);
-    // The type comes from the invoice corrected; the record names `named`, and its customer.
+    // The type comes from the invoice corrected; the record names `named`.
     const original = await newestAltaFor(tx, correction.correctsSaleId);
     if (original === undefined) {
       throw new AppError("fiscal.sale_not_recorded", { saleId: correction.correctsSaleId });
