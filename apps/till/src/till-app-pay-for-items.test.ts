@@ -181,6 +181,8 @@ describe("till-app: Pay for items on a bill of their own", () => {
     });
     await chooseItems(el, [4, 5]);
     await type(el, "tendered", "50");
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("30.00"));
+    expect(payForItems).not.toHaveBeenCalled();
     await press(el, "[data-pay-continue]");
 
     expect(api.previewItemPayment).toHaveBeenCalledWith(
@@ -195,11 +197,6 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(
       vi.mocked(api.previewBillPayment).mock.calls.filter(([, ask]) => ask.method === "cash"),
     ).toEqual([]);
-    expect(text(inDialog(el, "[data-pay-scope]"))).toBe(
-      fill(t("bill_pay.scope_items"), { items: "Tarta, Vino", amount: money("30.00") }),
-    );
-
-    await press(el, "[data-pay-confirm]");
     expect(payForItems).toHaveBeenCalledOnce();
     const [billId, body] = payForItems.mock.calls[0]! as unknown as [string, object];
     expect(billId).toBe("wo-4");
@@ -419,11 +416,11 @@ describe("till-app: Pay for items on a bill of their own", () => {
     });
     await choosePrintedItems(el, [4]);
     await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
     expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(
       "This cancels the existing receipt and reopens the bill.",
     );
-    await press(el, "[data-pay-confirm]");
+    expect(payForItems).not.toHaveBeenCalled();
+    await press(el, "[data-pay-continue]");
 
     expect(api.previewItemPayment).toHaveBeenCalledWith(
       "wo-4",
@@ -635,10 +632,9 @@ describe("till-app: Pay for items on a bill of their own", () => {
     await chooseItems(el, [4, 5]);
     await takeCash(el, { tendered: "50" });
     expect(payForItems).toHaveBeenCalledOnce();
-    expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-    expect(text(inDialog(el, "[data-pay-scope]"))).toBe(
-      fill(t("bill_pay.scope_items"), { items: "Tarta, Vino", amount: money("31.00") }),
-    );
+    expect(inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(text(inDialog(el, "[data-quiet-pay-amount]"))).toBe(money("31.00"));
+    expect(text(inDialog(el, "[data-cash-change]"))).toContain(money("19.00"));
     expect(inDialog(el, "[data-pay-own-receipt]")).toBeNull();
   });
 });
@@ -1159,9 +1155,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     });
     await chooseItems(el, [4, 5]);
     await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
     party = 4;
-    await press(el, "[data-pay-confirm]");
+    await press(el, "[data-pay-continue]");
     await expect
       .poll(() => formError(el) ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
@@ -1191,9 +1186,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     });
     await chooseItems(el, [4, 5]);
     await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
     party = 4;
-    await press(el, "[data-pay-confirm]");
+    await press(el, "[data-pay-continue]");
     await flush(el);
     expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
 
@@ -1532,10 +1526,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       });
       const lineId = await chooseFirst(el);
       const wholeReads = vi.mocked(api.previewBillPayment).mock.calls.length;
-      await press(el, "[data-pay-continue]");
       const orderReads = vi.mocked(api.retrieveWorkingOrder).mock.calls.length;
       const balanceReads = vi.mocked(api.getBillBalance).mock.calls.length;
-      await press(el, "[data-pay-confirm]");
+      await press(el, "[data-pay-continue]");
       await flush(el);
 
       expect(api.previewItemPayment).toHaveBeenCalledWith(
@@ -1570,7 +1563,10 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       );
       expect(dialog(el)!.balance).toEqual(table);
       expect(vi.mocked(api.getBillBalance).mock.calls.slice(balanceReads)).toEqual([]);
-      expect(vi.mocked(api.retrieveWorkingOrder).mock.calls.length).toBeGreaterThan(orderReads);
+      // The press reads the order once, and only after the items are paid.
+      const orderReadOrder = vi.mocked(api.retrieveWorkingOrder).mock.invocationCallOrder;
+      expect(orderReadOrder).toHaveLength(orderReads + 1);
+      expect(orderReadOrder.at(-1)).toBeGreaterThan(payForItems.mock.invocationCallOrder[0]!);
       expect(dialog(el)!.lines.map((row) => row.lineId)).toEqual(
         bill120.slice(1).map((dish) => dish.id),
       );
@@ -1588,9 +1584,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           payForItems: vi.fn().mockResolvedValue(paidOnWo9({}, onWo1)),
         });
         await chooseFirst(el);
-        await press(el, "[data-pay-continue]");
         expect(api.printReceipt).not.toHaveBeenCalled();
-        await press(el, "[data-pay-confirm]");
+        await press(el, "[data-pay-continue]");
         await flush(el);
 
         expect(text(inDialog(el, "[data-pay-taken]"))).toBe(
@@ -1944,7 +1939,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
 
       expect(api.getFindBill).toHaveBeenCalledTimes(3);
       expect(api.previewItemPayment).toHaveBeenCalledTimes(3);
-      await press(el, "[data-pay-confirm]");
       await flush(el);
       expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
         expectedEdits: [fresh],
@@ -1993,7 +1987,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       const before = vi.mocked(api.previewItemPayment).mock.calls.length;
       await press(el, "[data-pay-continue]");
       expect(api.previewItemPayment).toHaveBeenCalledTimes(before + 1);
-      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      expect(api.payForItems).toHaveBeenCalledOnce();
     });
 
     it("at the Counter an unanswered bill read at Continue lets Continue be pressed again once it reaches its time limit", async () => {
@@ -2049,7 +2043,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await flush(el);
       expect(getFindBill).toHaveBeenCalledTimes(finds + 1);
       expect(api.previewItemPayment).toHaveBeenCalledTimes(previews + 1);
-      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      expect(api.payForItems).toHaveBeenCalledOnce();
     });
 
     it("at the Counter an unanswered items preview lets Continue be pressed again once it reaches its time limit", async () => {
@@ -2090,7 +2084,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await press(el, "[data-pay-continue]");
       await flush(el);
       expect(previewItemPayment).toHaveBeenCalledTimes(asked + 1);
-      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      expect(api.payForItems).toHaveBeenCalledOnce();
     });
 
     it("at the Counter a bill read answered after its Pay window closed asks for no preview", async () => {
@@ -2115,30 +2109,37 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       expect(api.previewItemPayment).not.toHaveBeenCalled();
     });
 
-    it("at the Counter a change of tip asks again without reading the bill again, and pays with the edit state read at Continue", async () => {
+    it("at the Counter a tip from the change is read with the cash, and paid with the edit state read at Continue", async () => {
+      const fresh = { ...counterEdit, editorVersion: 3 };
+      const edits = [counterEdit];
       const el = await retrieved(
         {
-          previewItemPayment: vi
-            .fn()
-            .mockResolvedValueOnce(itemsPreview())
-            .mockResolvedValueOnce(itemsPreview())
-            .mockResolvedValueOnce(itemsPreview())
-            .mockResolvedValue(itemsPreview({ tip: "20.00", change: "0.00" })),
+          previewItemPayment: vi.fn(async (_id: string, ask: { addedTip?: string }) =>
+            ask.addedTip === undefined
+              ? itemsPreview()
+              : itemsPreview({ tip: "20.00", change: "0.00" }),
+          ),
           payForItems: vi.fn().mockResolvedValue(paidOnWo9({}, onWo1)),
         },
-        [counterEdit, counterEdit, counterEdit, { ...counterEdit, editorVersion: 3 }],
+        edits,
       );
       await chooseFirst(el);
-      await press(el, "[data-pay-continue]");
+      await expect.poll(() => inDialog(el, "[data-leave-tip]")).not.toBeNull();
       await press(el, 'input[name="leaveTip"][value="all"]');
       await flush(el);
 
-      expect(api.previewItemPayment).toHaveBeenCalledTimes(4);
-      expect(api.getFindBill).toHaveBeenCalledTimes(3);
-      await press(el, "[data-pay-confirm]");
+      expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![1]).toMatchObject({
+        addedTip: "20.00",
+      });
+      expect(text(inDialog(el, "[data-pay-continue]"))).toBe(`Took ${money("50.00")} · no change`);
+      const finds = vi.mocked(api.getFindBill).mock.calls.length;
+      edits.splice(0, edits.length, ...Array<typeof counterEdit>(finds).fill(counterEdit), fresh);
+      await press(el, "[data-pay-continue]");
       await flush(el);
+      expect(api.getFindBill).toHaveBeenCalledTimes(finds + 1);
       expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
-        expectedEdits: [counterEdit],
+        expectedEdits: [fresh],
+        addedTip: "20.00",
       });
     });
 
@@ -2167,7 +2168,6 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       await press(el, "[data-pay-continue]");
       expect(api.getFindBill).toHaveBeenCalledTimes(finds + 1);
       expect(api.previewItemPayment).toHaveBeenCalledTimes(previews + 1);
-      await press(el, "[data-pay-confirm]");
       await flush(el);
 
       expect(

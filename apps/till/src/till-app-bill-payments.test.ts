@@ -1528,12 +1528,12 @@ describe("till-app: the three ways to pay part of a bill", () => {
     expect(inDialog(el, "[data-print-payment-slip]")).toBeNull();
   });
 
-  it("leaves all the change as a tip when the guest says so, and takes it", async () => {
-    const previewTender = vi
-      .fn<TillApi["previewBillPayment"]>()
-      .mockResolvedValueOnce(cash("40.00", "10.00"))
-      .mockResolvedValueOnce(cash("40.00", "10.00"))
-      .mockResolvedValueOnce(cash("40.00", "0.00", "10.00"));
+  it("leaves all the change as a tip when the guest says so on the Cash screen, and takes it", async () => {
+    const previewTender = vi.fn<TillApi["previewBillPayment"]>(async (_id, ask) =>
+      ask.method === "cash" && ask.addedTip !== undefined
+        ? cash("40.00", "0.00", "10.00")
+        : cash("40.00", "10.00"),
+    );
     const takeBillPayment = vi
       .fn()
       .mockResolvedValue(
@@ -1553,15 +1553,18 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await openDialog(el, "contribution");
     await type(el, "amount", "40");
     await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
 
-    expect(text(inDialog(el, "[data-pay-change] dd"))).toBe(money("10.00"));
+    expect(text(inDialog(el, "[data-cash-change] strong"))).toBe(money("10.00"));
     await press(el, 'input[name="leaveTip"][value="all"]');
-    expect(text(inDialog(el, "[data-pay-change] dd"))).toBe(money("0.00"));
-    expect(text(inDialog(el, "[data-pay-tip] dd"))).toBe(money("10.00"));
-    await press(el, "[data-pay-confirm]");
+    await expect.poll(() => text(inDialog(el, "[data-cash-change] strong"))).toBe(money("0.00"));
+    expect(text(inDialog(el, "[data-cash-breakdown]"))).toBe(
+      `Bill ${money("40.00")} + tip ${money("10.00")}`,
+    );
+    expect(text(inDialog(el, "[data-pay-continue]"))).toBe(`Took ${money("50.00")} · no change`);
+    expect(takeBillPayment).not.toHaveBeenCalled();
+    await takeBillPaymentFromDialog(el);
 
-    expect(previewTender.mock.calls[2]![1]).toEqual({
+    expect(previewTender.mock.calls.at(-1)![1]).toEqual({
       expectedEdit: { billId: "wo-4", editorVersion: 0, draftId: null, draftRevision: null },
       kind: "contribution",
       amount: "40",

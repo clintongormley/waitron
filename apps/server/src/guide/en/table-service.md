@@ -1339,12 +1339,12 @@ answer before taking payment. **Yes** prints a separate receipt for that payment
 To see what took a part payment off, open the part payment's receipt in **Find a bill**.
 
 **Cash and change.** Choose **Cash**, then tap what the guest handed over, **Exact** or a round
-amount, or type it on the keypad. Check **Change to give**, then press the button that says what
-you took, such as **Took €90.00 · give €9.48**: that one press takes the payment. Give that change
-to the guest. If the venue takes tips and there is change, a confirmation asks first whether to
-return all the change, leave all of it as a tip, or leave an amount: check the change again, then
-press **Take payment**. If the bill changed meanwhile, the screen shows the new amounts and takes
-nothing; check them and press again.
+amount, or type it on the keypad. If the venue takes tips and there is change, choose under
+**Leave as a tip** whether the guest leaves none of it, **All of the change** or **An amount**.
+Check **Change to give**, then press the button that says what you took, such as
+**Took €90.00 · give €9.48**, or **Took €100.00 · no change** with all of it left as a tip: that
+one press takes the payment. Give that change to the guest. If the bill changed meanwhile, the
+screen shows the new amounts and takes nothing; check them and press again.
 
 **Card and reader.** The contactless icon at the top of Pay opens **Equipment**. Scan the Waitron
 labels of the reader and printers you are using with the camera, one after another, or choose them

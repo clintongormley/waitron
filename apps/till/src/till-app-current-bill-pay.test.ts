@@ -294,7 +294,11 @@ it("keeps a submitted preview intact, then shows refreshed items when staff go B
   await flush(el);
   await openDialog(el, "items");
   await pressPayDish(el, 1);
+  // The Cash screen's read of the cash goes unanswered, so the press asks the box and opens the
+  // window.
+  vi.mocked(api.previewItemPayment).mockRejectedValueOnce(new TypeError("Failed to fetch"));
   await type(el, "tendered", "50");
+  expect(text(inDialog(el, "[data-pay-continue]"))).toBe(t("bill_pay.continue"));
   await press(el, "[data-pay-continue]");
   const asked = dialog(el)!.asked;
   const preview = dialog(el)!.preview;

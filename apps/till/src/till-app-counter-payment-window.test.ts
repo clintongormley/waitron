@@ -131,10 +131,9 @@ it("persists the first Counter payment before opening the window, then offers th
   expect(inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(true);
   await answerOwnReceipt(el, "no");
   await enterCash(el, "20");
-  await press(el, "[data-pay-continue]");
-  expect(text(inDialog(el, "[data-pay-change]"))).toContain(money("10.00"));
+  expect(text(inDialog(el, "[data-cash-change]"))).toContain(money("10.00"));
   expect(api.takeBillPayment).not.toHaveBeenCalled();
-  await press(el, "[data-pay-confirm]");
+  await press(el, "[data-pay-continue]");
   expect(api.takeBillPayment).toHaveBeenCalledWith(
     id,
     expect.objectContaining({
@@ -493,7 +492,6 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   await pressPayDish(el, 1);
   await enterCash(el, "50");
   await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
   await flush(el, 6);
 
   expect(payForItems).toHaveBeenCalledWith(
@@ -1316,7 +1314,6 @@ it("paying Items on a sent Counter order lists Waiting again, with what is left 
   await pressPayDish(el, 1);
   await enterCash(el, "50");
   await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
   await flush(el, 8);
 
   expect(api.payForItems).toHaveBeenCalledOnce();
@@ -1361,7 +1358,6 @@ it.each(["waiting", "new"] as const)(
     if (entry === "waiting") expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
     await enterCash(el, "50");
     await press(el, "[data-pay-continue]");
-    await press(el, "[data-pay-confirm]");
     const documents = () => el.shadowRoot!.querySelector("till-settlement-document-dialog");
     await expect.poll(documents).not.toBeNull();
     expect(api.takeBillPayment).toHaveBeenCalledOnce();

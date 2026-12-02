@@ -15,9 +15,10 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type { AllocationPreview } from "../api/payments-api.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { moneyPlus, typedAmount, type PayMethod } from "../state/bill-payment.js";
+import { cashShort, moneyPlus, typedAmount, type PayMethod } from "../state/bill-payment.js";
+import type { TablePayQuote } from "../state/table-pay-quote.js";
 import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import "./numeric-pad.js";
@@ -40,13 +41,54 @@ export function changeAndTip(preview: CashPreview): Decimal {
 
 /** Why a tip typed from the change cannot be left, or null when it can. */
 export function tipAmountError(amount: string, cash: Cash): string | null {
-  const most = changeAndTip(cash.preview);
+  return tipFromChangeError(amount, changeAndTip(cash.preview));
+}
+
+/** Why a tip typed from the change cannot be left when `most` is the change and tip together. */
+export function tipFromChangeError(amount: string, most: Decimal): string | null {
   const tip = typedAmount(amount);
   return tip === null ||
     compareDecimal(decimal(tip), decimal("0")) <= 0 ||
     compareDecimal(decimal(tip), most) > 0
     ? t("bill_pay.tip_amount_invalid").replace("{amount}", () => money(most))
     : null;
+}
+
+/** What the box last left over from the cash chosen: its change and any tip together. */
+export interface CashLeft {
+  tendered: string;
+  left: Decimal;
+}
+
+/** The leftover a Cash screen read answered; none after the box refused a tip as more than is left
+ * over, so the cash is read again without it; otherwise `kept`. */
+export function cashLeftOf(quote: TablePayQuote | null, kept: CashLeft | null): CashLeft | null {
+  const pay = quote?.request.asked.pay;
+  if (pay?.method !== "cash") return kept;
+  const preview = quote!.preview;
+  if (preview?.change != null)
+    return { tendered: pay.tendered, left: moneyPlus(preview.change, preview.tip) };
+  return pay.addedTip !== undefined && cashShort(quote!.refusal) ? null : kept;
+}
+
+/** The Cash screen's tip from the change to ask the box for, and why a typed one cannot be left;
+ * null with no change known or none to leave. */
+export function cashTipAsked(
+  mode: TipMode,
+  amount: string,
+  cash: CashLeft | null,
+): { addedTip?: string; error: string | null } | null {
+  const left = cash?.left;
+  if (left === undefined || compareDecimal(left, decimal("0")) <= 0) return null;
+  if (mode === "none") return { error: null };
+  if (mode === "all") return { addedTip: left, error: null };
+  const error = tipFromChangeError(amount, left);
+  return error === null ? { addedTip: typedAmount(amount)!, error } : { error };
+}
+
+/** The tip an answer leaves from the change, when it leaves one. */
+export function tipOf(preview: AllocationPreview | null | undefined): string | null {
+  return preview && compareDecimal(decimal(preview.tip), decimal("0")) > 0 ? preview.tip : null;
 }
 
 /** The same cash asked for again with `addedTip` as the tip left from the change. */
@@ -186,6 +228,11 @@ export const cashPayStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
+  .cash-pay [data-leave-tip],
+  .cash-pay wt-input[name="tipAmount"] {
+    margin: 0 var(--wt-space-3) var(--wt-space-2);
+  }
+
   .cash-change strong.unknown {
     color: var(--wt-color-text-muted);
   }
@@ -261,8 +308,8 @@ export const cashPayStyles = css`
       line-height: calc(var(--wt-tap-min) - 2 * var(--wt-field-line-width-active));
     }
 
-    /* Nothing fills the breakdown here; as a flex item its gap would push the amount off centre. */
-    .cash-pay-figures wt-amount-block::part(breakdown) {
+    /* An empty breakdown as a flex item would push the amount off centre by its gap. */
+    .cash-pay-figures wt-amount-block:not(:has([data-cash-breakdown]))::part(breakdown) {
       display: none;
     }
 
@@ -283,6 +330,10 @@ export interface CashScreen {
   typed: boolean;
   /** The box's change for {@link tendered}; null until it has answered. */
   change: string | null;
+  /** The tip the box's answer leaves from the change, when it leaves one. */
+  tip?: string | null;
+  /** The tip choices, with tips on and change left. */
+  tipChoice?: TemplateResult;
   error: string;
   bottom: string;
   recovery: TemplateResult | typeof nothing;
@@ -329,7 +380,19 @@ export function cashPay(screen: CashScreen): TemplateResult {
       <div class="cash-pay-figures">
         <wt-amount-block>
           <span slot="label">${t("bill_pay.quiet_amount")}</span>
-          <span data-quiet-pay-amount>${screen.due === null ? "" : money(screen.due)}</span>
+          <span data-quiet-pay-amount
+            >${screen.due === null ? "" : money(screen.tip == null ? screen.due : moneyPlus(screen.due, screen.tip))}</span
+          >
+          ${
+            screen.due === null || screen.tip == null
+              ? nothing
+              : html`<span slot="breakdown" data-cash-breakdown
+                  >${fill(t("bill_pay.quiet_breakdown"), {
+                    amount: money(screen.due),
+                    tip: money(screen.tip),
+                  })}</span
+                >`
+          }
         </wt-amount-block>
         ${
           typed
@@ -371,6 +434,7 @@ export function cashPay(screen: CashScreen): TemplateResult {
               : html`<strong>${money(screen.change)}</strong>`
           }
         </div>
+        ${screen.tipChoice ?? nothing}
         <div class="cash-notices">${screen.notices}</div>
       </div>
       <till-numeric-pad

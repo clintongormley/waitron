@@ -525,7 +525,7 @@ describe("till-app: paying a table from a handheld", () => {
     expect(sent()).toEqual([]);
   });
 
-  it("keeps the receipt answer through a rejected cash tender and takes cash only at confirmation", async () => {
+  it("keeps the receipt answer through a rejected cash tender and takes the cash with it on the next press", async () => {
     const previewBillPayment = vi.fn().mockImplementation((_id, request) => {
       if (request.method === "card")
         return Promise.resolve({ ...wholeCard, applied: "30.00", charged: "30.00" });
@@ -559,14 +559,9 @@ describe("till-app: paying a table from a handheld", () => {
     await press(el, "[data-pay-continue]");
     expect(cashError(el)).toBe(t("bill_pay.tendered_short"));
     await type(el, "tendered", "40");
-    await press(el, "[data-pay-continue]");
     expect(sent()).toEqual([]);
-    expect(
-      dialog(el)?.shadowRoot?.querySelector<HTMLInputElement>(
-        'input[name="ownReceipt"][value="yes"]',
-      )?.checked,
-    ).toBe(true);
-    await userEvent.click(inDialog(el, "[data-pay-confirm]")!);
+    await press(el, "[data-pay-continue]");
+    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
     expect(sent()).toMatchObject([{ method: "cash", applied: "30.00", ownReceipt: true }]);
   });
 

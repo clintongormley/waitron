@@ -8172,12 +8172,17 @@ for that amount. Cash opens the Cash screen (`widgets/cash-pay.ts`, frame `ah` 3
 once a keypad key is pressed, with a 2 px primary border, 10 px corners and 40 px bold tabular
 figures; Exact and three round amounts as `check-position="hidden"` `wt-choice-tile`s two across
 (`state/cash-amounts.ts`: the next multiple above the amount of each euro note, then of €50); a
-lifted "Change to give" panel, 26 px bold change at the trailing edge; `till-numeric-pad`
+lifted "Change to give" panel, 26 px bold change at the trailing edge; with tips on and change
+left, the confirmation's "Leave as a tip" choices (None, All of the change, An amount with its
+field) under the change panel; `till-numeric-pad`
 `ascending compact`; and one button in `wt-foot-button-bar` reading "Took €90.00 · give €9.48" or
 "Took €80.52 · no change" once the box's change is in. The screen opens with nothing chosen,
 every time. A key clears the chosen tile and a tile clears the typed amount. Every figure is the
 box's: the screen reads the payment with the cash chosen, at once after a tile and 150 ms after the
-last key, and shows its amount and change; until then the change reads a muted "–" and the button is
+last key, and shows its amount and change. A tip chosen from the change is read with the cash
+(`addedTip`, once the box has said what is left over, 150 ms after a key in An amount); To pay then
+reads the bill and the tip together, with "Bill €80.52 + tip €19.48" under it, and a typed tip above
+what is left over shows its error under the field and disables the button; until then the change reads a muted "–" and the button is
 quiet and disabled, and an answer for cash chosen before is dropped. Before cash is chosen, To pay
 is the card figure without its tip. When To pay moves so that no tile offers the cash chosen, that
 cash shows in the typed-amount display, so the change always has its cash on screen; a key then
@@ -8197,9 +8202,9 @@ the payment with the box and takes it only if the box's figures equal those show
 meanwhile. Other figures, from the check or a take refused `bill.allocation_changed`, take nothing
 and show on the screen with its own bottom message, `bill_pay.cash_bill_changed` ("The bill changed.
 Check the new amounts"), since the next step is the foot, not a confirmation; the confirmation keeps
-the code's wording. The confirmation opens only for a tip from the
-change (tips on and change left), an own-receipt question newly needed, a press after a refused or
-unanswered read, or a lost answer, which offers Check again under the same submission.
+the code's wording. The confirmation opens only for an own-receipt
+question newly needed, a press after a refused or unanswered read, or a lost answer, which offers
+Check again under the same submission; it still shows the tip choices for cash with change left.
 Card and Other card machine open a form with the card tip (where tips are on) and the payment's details before confirmation. A presented bill uses its whole
 payment confirmation, with Pay in parts offered when it still has a balance and no issued invoice.
 Counter, retained whole-payment confirmations and zero-total completion use their existing windows.
