@@ -967,7 +967,8 @@ alert before marking it handled; later payments may not be listed there.
 ## Move dishes to another bill {#move-dishes}
 
 When one guest decides to pay for their own drinks, move those dishes onto a bill of their own. Open
-the **⋮** menu and choose **Move dishes**. It is there even when part of the bill is paid.
+the **⋮** menu and choose **Move dishes**. It is there for a table's bill that is still open, even
+when part of it is paid.
 
 Choose how many to move with **+** and **−**. Each row shows how many are on the bill. Extras go with
 their dish, and weighed dishes move whole. The till limits how many you can pick so the bill

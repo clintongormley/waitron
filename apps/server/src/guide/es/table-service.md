@@ -850,7 +850,7 @@ de la factura, elige **Factura completa** antes de **Imprimir la cuenta**. **Jun
 y **Mover esta cuenta** ocupan toda la pantalla en un móvil y se abren sobre el pedido en
 pantalla ancha. Pulsa **Atrás** arriba para volver.
 Una cuenta sin platos ni pagos ofrece **Cerrar esta cuenta** cuando la mesa tiene otra cuenta. La
-mesa sigue ocupada hasta que eliges **Cerrar mesa**.
+mesa sigue ocupada hasta que elijas **Cerrar mesa**.
 
 Unir una mesa, o mover clientes a otra, conserva todas las cuentas: las que llegan toman los
 siguientes números del grupo que las recibe. Para juntar dos cuentas, abre la cuenta que debe
@@ -1028,7 +1028,8 @@ posteriores no aparezcan en él.
 ## Mover platos a otra cuenta {#move-dishes}
 
 Cuando un cliente decide pagar sus propias bebidas, pasa esos platos a una cuenta suya. Abre el menú
-**⋮** y elige **Mover platos**. Está disponible aunque parte de la cuenta ya esté pagada.
+**⋮** y elige **Mover platos**. Está disponible en una cuenta de mesa que sigue abierta, aunque
+parte de ella ya esté pagada.
 
 Elige cuántos platos quieres mover con **+** y **−**. Cada fila muestra cuántos hay en la cuenta.
 Los extras van con su plato y los platos al peso pasan enteros. La caja limita cuántos puedes
