@@ -1,4 +1,4 @@
-import type { Transaction } from "@waitron/db";
+import { withRecoverableWrite, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 
 type SaleDocument =
@@ -6,6 +6,7 @@ type SaleDocument =
   | "enqueueCorrectiveReceipt"
   | "sendFiledCorrective"
   | "readSentCorrective"
+  | "sendFiledReplacement"
   | "reserveStagedInvoiceDelivery"
   | "refreshWaitingOriginal"
   | "deliverReissue";
@@ -27,31 +28,6 @@ export function reportOptionalDocumentFailure(event: OptionalDocumentDiagnostic)
     console.warn("receipt.optional_document_failed", event);
   } catch {
     // Reporting must not turn an omitted optional document into a sale or filing failure.
-  }
-}
-
-/**
- * Only a body failure whose savepoint was rolled back may be omitted; when the engine ended the
- * transaction the store throws a different error, and that one escapes.
- */
-export async function withRecoverableWrite<T, R>(
-  tx: Transaction,
-  body: () => Promise<T>,
-  recover: (error: unknown) => R,
-): Promise<T | R> {
-  let failure: { error: unknown } | undefined;
-  try {
-    return await tx.transaction(async () => {
-      try {
-        return await body();
-      } catch (error) {
-        failure = { error };
-        throw error;
-      }
-    });
-  } catch (error) {
-    if (failure === undefined || error !== failure.error) throw error;
-    return recover(error);
   }
 }
 

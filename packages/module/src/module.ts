@@ -26,6 +26,7 @@ import type {
 } from "@waitron/shared";
 import type { PartyAllergySnapshot, TicketAllergyCopy } from "./party-allergy.js";
 import type { BillIdentity } from "./bill-identity.js";
+import type { ReplacementDelivery } from "./replacement-delivery.js";
 import type { ModuleTimeRecordExport } from "./record-export.js";
 import type { ModulePersonalData } from "./personal-data.js";
 import semver from "semver";
@@ -130,6 +131,7 @@ export interface ModuleRouteContext {
    * with work was skipped for a missing tax-agency certificate, and a wake that ends the loop's
    * sleep. Absent on a host that runs no submission loop. */
   fiscalDrain?: { filing(): boolean; awaitingCertificate(): boolean; wake(): void };
+  replacementDelivery?: ReplacementDelivery;
 }
 
 /** Boot mounts every ENABLED module's routes in one generic loop; a disabled module mounts nothing. */

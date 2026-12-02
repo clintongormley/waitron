@@ -69,7 +69,7 @@ import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { serve } from "@hono/node-server";
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import type { Context, Hono } from "hono";
 import {
   installChangeFeed,
@@ -87,7 +87,6 @@ import {
   forgetCloudVenueId,
   type Database,
   type NodeDatabase,
-  type SingletonRole,
   type Transaction,
 } from "@waitron/db";
 import {
@@ -128,7 +127,6 @@ import {
   loadKeyRing,
   readNodeSigningKey,
   readPairSecret,
-  venueCredentials,
   type KeyRing,
 } from "@waitron/credentials";
 import { registerModulePermissions, withPassiveManagementRead } from "@waitron/identity";
@@ -146,10 +144,7 @@ import { closeAll } from "./close-all.js";
 import { createCardSimulatorSeat } from "./card-simulator.js";
 import { StripeReconciler } from "@waitron/payments-stripe";
 import {
-  type CardProviderContribution,
   type CardProviderRuntimeDeps,
-  type CollectionOwners,
-  type PaymentProvider,
   type ReaderStatus,
   refreshHeldAlert,
   runDue,
@@ -170,7 +165,6 @@ import {
 import type { AlertSource, ModuleOperationHost, ModuleRouteContext } from "@waitron/module";
 import { DEFAULT_MAX_UPLOAD_BYTES } from "@waitron/media";
 import { AppError, builtRelease, type BuiltRelease, readVariable } from "@waitron/shared";
-import type { NodeId } from "@waitron/shared";
 import {
   ALL_MODULES,
   ALL_MODULE_PERMISSIONS,
@@ -188,6 +182,7 @@ import {
   type ServerConfig,
 } from "./config.js";
 import { refuseUnreleasedBuild } from "./release-check.js";
+import { replacementDelivery } from "./replacement-delivery.js";
 import { assertDeploymentMatches } from "./deployment-guard.js";
 import { createDeploymentHolders } from "./deployment-holders.js";
 import { promoteMirrorToPrimary, type PromoteRunResult } from "./promote.js";
@@ -336,6 +331,7 @@ import { mountModulesApi } from "./modules-api.js";
 import { mountPaymentsApi } from "./payments-api.js";
 import { createCardProviderPool } from "./card-provider-pool.js";
 import type { CardProviderPool } from "./card-provider-pool.js";
+import { connectedCardProviderSweep, sweepOwners } from "./pending-card-sweep.js";
 import { mountVenueSettingsApi } from "./venue-settings-api.js";
 import { mountThemesApi } from "./themes-api.js";
 import { mountReceiptPreviewApi } from "./receipt-preview-api.js";
@@ -630,51 +626,6 @@ export const DEFAULT_STATE_ROOT = fileURLToPath(new URL("state", import.meta.url
  * buffer. A constant rather than config: it is a DoS ceiling, not an operator knob.
  */
 export const MAX_UPLOAD_BYTES = DEFAULT_MAX_UPLOAD_BYTES;
-
-/** The payments this box's card sweep may resolve: its own, those of the boxes it took over from
- * (`readTakenOverFrom`), and the rows naming no box only while it is the venue's singleton primary.
- *
- * Exported for a direct test (`boot-pending-sweep.test.ts`). */
-export function sweepOwners(
-  nodeId: NodeId,
-  role: SingletonRole,
-  takenOverFrom: readonly NodeId[],
-): CollectionOwners {
-  return { nodeId, takenOverFrom, unowned: role === "primary" };
-}
-
-/**
- * The card follow-up job enumerates the demo/prepare simulator (if one was built),
- * plus every pooled card provider this taxpayer has a sealed credential for. A provider with no sealed
- * credential is not swept: its `resolvePending` would only fail on the missing credential.
- *
- * Exported for a direct test (`boot-pending-sweep.test.ts`). */
-export function connectedCardProviderSweep(deps: {
-  db: Database;
-  pool: CardProviderPool;
-  contributions: readonly Pick<CardProviderContribution, "providerId" | "credentialPurpose">[];
-  simulator: PaymentProvider | undefined;
-}): () => Promise<readonly PaymentProvider[]> {
-  return async () => {
-    const out: PaymentProvider[] = [];
-    if (deps.simulator !== undefined) out.push(deps.simulator);
-    const purposes = [...new Set(deps.contributions.map((c) => c.credentialPurpose))];
-    if (purposes.length > 0) {
-      const held = await withTransaction(deps.db, async (tx) => {
-        const rows = await tx
-          .select({ purpose: venueCredentials.purpose })
-          .from(venueCredentials)
-          .where(inArray(venueCredentials.purpose, purposes));
-        return new Set(rows.map((r) => r.purpose));
-      });
-      for (const c of deps.contributions) {
-        if (!held.has(c.credentialPurpose)) continue;
-        out.push(await deps.pool.get(c.providerId));
-      }
-    }
-    return out;
-  };
-}
 
 const listenerBindFailures = new WeakMap<ReturnType<typeof serve>, Error>();
 
@@ -3421,6 +3372,9 @@ async function bootServer(
       awaitingCertificate: () => awaitingFiscalCert.current,
       wake: wakeFiscalDrain,
     },
+    replacementDelivery: replacementDelivery({
+      invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
+    }),
   };
   mountReturnRecordsApi(
     app,

@@ -185,6 +185,7 @@ export type { BusinessDayClockConflict } from "./module.js";
 export type * from "./party-allergy.js";
 export type { KitchenAllergyBlock, KitchenNoteChange } from "@waitron/shared";
 export type * from "./bill-identity.js";
+export type * from "./replacement-delivery.js";
 
 export type {
   InitialSetupContext,

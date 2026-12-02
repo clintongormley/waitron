@@ -23,6 +23,12 @@ export interface ReplacementInvoice {
   operationDate: string;
 }
 
+/** `sent` answers a replacement only: `"email"` while the box is emailing it, or has emailed it,
+ * to the customer. */
+export interface PutRightAnswer {
+  sent?: "email" | null;
+}
+
 export class FiscalFilingClient {
   readonly #request: DashboardRequest;
 
@@ -38,7 +44,7 @@ export class FiscalFilingClient {
       : this.#request<FilingOverviewAnswer>(PATH, "GET", undefined, { passive: true });
   }
 
-  putRight(body: DescriptionCorrection | ReplacementInvoice): Promise<unknown> {
-    return this.#request("/management-api/fiscal-records/remedy", "POST", body);
+  putRight(body: DescriptionCorrection | ReplacementInvoice): Promise<PutRightAnswer> {
+    return this.#request<PutRightAnswer>("/management-api/fiscal-records/remedy", "POST", body);
   }
 }

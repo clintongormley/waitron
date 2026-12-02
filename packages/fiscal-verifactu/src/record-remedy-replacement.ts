@@ -1,11 +1,14 @@
 import "./errors.js";
+import { eq } from "drizzle-orm";
 import { recordReplacement } from "@waitron/core";
-import { readLiveSeriesIdTx, type Transaction } from "@waitron/db";
+import { readLiveSeriesIdTx, withRecoverableWrite, type Transaction } from "@waitron/db";
 import type { ModuleRouteContext } from "@waitron/module";
+import { codeOf, type Logger } from "@waitron/server-kit";
 import { AppError, isCalendarDate, jobOrigin, localCalendarDate, seriesId } from "@waitron/shared";
 import { applyCorrectiveInvoice } from "./record-remedy-corrective.js";
 import { FULL_INVOICE_REPLACEMENT, type RemedyPolicy } from "./record-remedy.js";
 import { only, requestCaseRegistroId, text } from "./record-remedy-request.js";
+import { verifactuRecords } from "./schema/verifactu-records.js";
 import { FISCAL_SLOT, makeVerifactuBackend } from "./slot.js";
 
 function operationDateInvalid(): never {
@@ -25,11 +28,12 @@ function operationDateOf(value: unknown): string {
  */
 export async function applyReplacementInvoiceRequest(
   tx: Transaction,
-  ctx: Pick<ModuleRouteContext, "db">,
+  ctx: Pick<ModuleRouteContext, "db" | "replacementDelivery">,
   generation: NonNullable<ModuleRouteContext["recordGeneration"]>,
   token: string,
   enabledRemedies: RemedyPolicy,
   raw: Record<string, unknown>,
+  log: Logger,
 ) {
   only(raw, ["kind", "caseRegistroId", "registroId", "actionKey", "reason", "operationDate"]);
   const registroId = text(raw.registroId);
@@ -47,7 +51,8 @@ export async function applyReplacementInvoiceRequest(
     clock: generation.clock,
     environment: generation.environment,
   });
-  return applyCorrectiveInvoice(tx, {
+  const delivery = ctx.replacementDelivery;
+  const result = await applyCorrectiveInvoice(tx, {
     managementSessionId: token,
     generation,
     enabledRemedies,
@@ -60,6 +65,20 @@ export async function applyReplacementInvoiceRequest(
         filingCase.codigoError === "1112" &&
         (target.tipoFactura === "F2" ||
           (target.tipoFactura === "F1" && enabledRemedies.has(FULL_INVOICE_REPLACEMENT))),
+      ...(delivery !== undefined && {
+        async afterIssue(tx, { saleId, personId, target }) {
+          if (target.tipoFactura !== "F1") return;
+          await withRecoverableWrite(
+            tx,
+            () => delivery.sendReplacement(tx, { saleId, replacedSaleId: target.saleId, personId }),
+            (error) =>
+              log("warn", "fiscal.replacement_send_failed", {
+                saleId,
+                errorCode: codeOf(error),
+              }),
+          );
+        },
+      }),
       async issue(tx, { correctsSaleId, target, clock }) {
         const now = clock.now();
         // The replacement's own issue day, from the reading that dates it.
@@ -94,4 +113,24 @@ export async function applyReplacementInvoiceRequest(
       },
     },
   });
+  if (delivery === undefined) return { ...result, sent: null };
+  const [original] = await tx
+    .select({ tipoFactura: verifactuRecords.tipoFactura })
+    .from(verifactuRecords)
+    .where(eq(verifactuRecords.id, registroId));
+  const sent =
+    original?.tipoFactura === "F1"
+      ? await withRecoverableWrite(
+          tx,
+          () => delivery.replacementSent(tx, result.saleId),
+          (error) => {
+            log("warn", "fiscal.replacement_sent_unread", {
+              saleId: result.saleId,
+              errorCode: codeOf(error),
+            });
+            return null;
+          },
+        )
+      : null;
+  return { ...result, sent };
 }

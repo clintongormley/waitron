@@ -16,12 +16,10 @@ import {
   taxpayer,
 } from "@waitron/db";
 import { insertA4Printer, setPrinterListsForTest } from "@waitron/db/testing/printers.js";
-import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { columnsFor, createPrinter, MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { saleId as brandSaleId } from "@waitron/shared";
-import { departments } from "@waitron/venue-service";
 import type { Hono } from "hono";
 import { invoiceDeliveryAlertSource } from "./alert-sources.js";
 import { refundProvidersOf } from "./bill-refunds.js";
@@ -146,11 +144,7 @@ useVenueDb({
       officeId = await insertA4Printer(tx, { name: "Office", host: "10.0.0.9" });
       // Active, but not on this till's invoice list, so never offered to it.
       backOfficeId = await insertA4Printer(tx, { name: "Back office", host: "10.0.0.10" });
-      for (const department of await tx.select().from(departments))
-        await seedDepartmentReceipt(tx, department.id, {
-          operationDescription: "Restaurante",
-          email: "dining@example.test",
-        });
+      await fixture.setReceiptContact(tx, "dining@example.test");
       for (const profile of await tx.select().from(deviceProfiles))
         await tx
           .update(deviceProfiles)
@@ -199,23 +193,6 @@ const reusedCorrection = (body: unknown) => ({
 
 const give = (saleId: string, body: unknown, app: Hono = mailApp) =>
   send(app, adminCookie, "POST", `/api/transactions/${saleId}/give-back`, body);
-
-async function delivered(
-  saleId: string,
-  delivery: { medium: "email"; recipient: string } | { medium: "a4"; pagePrinterId: string },
-) {
-  const row = await inTx(venue, (tx) =>
-    reserveInvoiceDelivery(tx, saleId, {
-      requestKey: randomUUID(),
-      personId: venue.adminId,
-      ...delivery,
-    }),
-  );
-  await venue.db
-    .update(invoiceDeliveries)
-    .set({ status: "sent" })
-    .where(eq(invoiceDeliveries.id, row.id));
-}
 
 async function filedR1(answer: { json: Record<string, unknown> }) {
   const id = (answer.json as { parts: { correctionId?: string }[] }).parts.find(
@@ -309,7 +286,10 @@ async function useOwnA4() {
 describe("the give-back preview shows where the corrective full invoice will go", () => {
   it("shows email to the original's address when the original was emailed", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const shown = await preview(saleId, ask("goodwill", "10.00"));
     expect(shown.status, JSON.stringify(shown.json)).toBe(200);
     expect(shown.json.corrective).toEqual({
@@ -323,7 +303,10 @@ describe("the give-back preview shows where the corrective full invoice will go"
 
   it("asks once whether email can be sent when the original was emailed", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const asked = vi.fn(() => Promise.resolve(true));
     const shown = await preview(
       saleId,
@@ -340,7 +323,7 @@ describe("the give-back preview shows where the corrective full invoice will go"
 
   it("shows this till's A4 printer when the original went on A4", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     await useOwnA4();
     const shown = await preview(saleId, ask("goodwill", "10.00"), venue.app);
     expect(shown.json.corrective).toEqual({
@@ -357,7 +340,7 @@ describe("the give-back preview shows where the corrective full invoice will go"
 
   it("shows the A4 printer the original went on when this till is offered it but has no A4 printer of its own", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     const shown = await preview(saleId, ask("goodwill", "10.00"), venue.app);
     expect((shown.json.corrective as { default: unknown }).default).toEqual({
       medium: "a4",
@@ -398,7 +381,7 @@ describe("a second give-back on the same invoice shows the way an earlier correc
     saleId: string,
     chosen: { medium: "email"; recipient: string } | { medium: "print"; printerId: string },
   ) {
-    await delivered(saleId, { medium: "email", recipient: "old@example.com" });
+    await fixture.markDelivered(venue, saleId, { medium: "email", recipient: "old@example.com" });
     const answer = await give(saleId, await pressBody(saleId, { correctiveDelivery: chosen }));
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     return filedR1(answer);
@@ -429,7 +412,10 @@ describe("a second give-back on the same invoice shows the way an earlier correc
 
   it("shows the invoice's email when the first corrective stored no way and so was sent nothing", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const mayPrintAgain = await tillsMayNotPrint();
     const answer = await give(saleId, await pressBody(saleId, {}, venue.app), venue.app);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -448,12 +434,15 @@ describe("a second give-back on the same invoice shows the way an earlier correc
 
   it("shows the address a first corrective that stored no way was emailed to afterwards", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const mayPrintAgain = await tillsMayNotPrint();
     const answer = await give(saleId, await pressBody(saleId, {}, venue.app), venue.app);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const first = await filedR1(answer);
-    await delivered(first, { medium: "email", recipient: "new@example.com" });
+    await fixture.markDelivered(venue, first, { medium: "email", recipient: "new@example.com" });
     await mayPrintAgain();
     const shown = await preview(saleId, ask("goodwill", "10.00"));
     expect((shown.json.corrective as { default: unknown }).default).toEqual({
@@ -485,7 +474,10 @@ describe("a second give-back on the same invoice shows the way an earlier correc
 
   it("passes over an earlier corrective that went no way, showing the address the one before it was emailed to", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "original@example.com" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "original@example.com",
+    });
     const first = await give(
       saleId,
       await pressBody(saleId, {
@@ -526,7 +518,7 @@ describe("a second give-back on the same invoice shows the way an earlier correc
       const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
       const first = await firstCorrective(saleId, chosen());
       await failFilingSend(first);
-      await delivered(first, later());
+      await fixture.markDelivered(venue, first, later());
       const previewed = await preview(saleId, ask("goodwill", "10.00"));
       expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
       expect((previewed.json.corrective as { default: unknown }).default).toEqual(shown());
@@ -589,7 +581,7 @@ describe("a second give-back on the same invoice shows the way an earlier correc
     const r1 = await filedR1(answer);
     const part = (answer.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
     expect(part.corrective?.printedOnReceiptNotA4).toBe(true);
-    await delivered(first, { medium: "email", recipient: "later@example.com" });
+    await fixture.markDelivered(venue, first, { medium: "email", recipient: "later@example.com" });
     const again = await give(saleId, body);
     expect(again.status, JSON.stringify(again.json)).toBe(200);
     const resent = (again.json as { parts: { corrective?: Record<string, unknown> }[] }).parts[0]!;
@@ -599,7 +591,7 @@ describe("a second give-back on the same invoice shows the way an earlier correc
 
   it("does not take a till's claim that the way before went on A4", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "old@example.com" });
+    await fixture.markDelivered(venue, saleId, { medium: "email", recipient: "old@example.com" });
     const answer = await give(saleId, {
       ...(await pressBody(saleId)),
       correctiveDelivery: {
@@ -619,7 +611,7 @@ describe("a second give-back on the same invoice shows the way an earlier correc
 
   it("does not say the second printed on the receipt printer, not A4, when the first was emailed, though the invoice went on A4", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     const first = await give(
       saleId,
       await pressBody(saleId, {
@@ -633,7 +625,7 @@ describe("a second give-back on the same invoice shows the way an earlier correc
 
   it("shows the printer the corrective filed last went on, though the box's clock moved back before it was filed", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "old@example.com" });
+    await fixture.markDelivered(venue, saleId, { medium: "email", recipient: "old@example.com" });
     const reading = venue.clock.now();
     const clock = vi.spyOn(venue.clock, "now");
     onTestFinished(() => clock.mockRestore());
@@ -870,7 +862,10 @@ describe("a previous way on a receipt printer suggests that printer while this t
 describe("a give-back sends the corrective full invoice the way staff chose", () => {
   it("emails it to the address staff typed, not the original's", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const body = await pressBody(saleId, {
       correctiveDelivery: { medium: "email", recipient: "ana@example.com" },
     });
@@ -885,7 +880,10 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
 
   it("prints it on the A4 printer staff chose, though the original was emailed", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const body = await pressBody(saleId, {
       correctiveDelivery: { medium: "print", printerId: officeId },
     });
@@ -899,7 +897,7 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
 
   it("prints it on the receipt printer staff chose when the original went on A4, without saying it fell back", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     await useOwnA4();
     const body = await pressBody(saleId, {
       correctiveDelivery: { medium: "print", printerId: receiptPrinterId() },
@@ -965,7 +963,7 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
 
   it("lets Find a bill retry a failed chosen receipt print of the corrective only on the till's own invoice printer, as for any print request", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     await useOwnA4();
     const receipt = receiptPrinterId();
     const answer = await give(
@@ -1033,7 +1031,7 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
 
   it("refuses the same press sent again without the choice, and still says it did not fall back from A4 when it is sent again with it", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     await useOwnA4();
     const body = await pressBody(saleId, {
       correctiveDelivery: { medium: "print", printerId: receiptPrinterId() },
@@ -1055,7 +1053,7 @@ describe("a give-back sends the corrective full invoice the way staff chose", ()
 
   it("refuses the same press sent again naming the receipt printer, and still says it fell back from A4 when it is sent again as it was", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     await officeOffTheList();
     const body = await pressBody(saleId);
     const answer = await give(saleId, body);
@@ -1242,7 +1240,10 @@ async function officeOffTheList() {
 describe("the way staff chose is kept on the correction, and a corrective filed later goes that way", () => {
   it("sends a late card answer's R1 the way staff chose, not the way the original went", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { reader: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     const way = fixture.tenderOf(venue, saleId, "card");
     venue.card.scriptNextRefund({
       made: "completed",
@@ -1285,7 +1286,10 @@ describe("the way staff chose is kept on the correction, and a corrective filed 
 
   it("emails the R1 to the address staff chose when a till that may not print files it", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     await leftOpen(saleId, { medium: "email", recipient: "ana@example.com" });
     await tillsMayNotPrint();
     const r1 = await filedOnSecondTill(saleId);
@@ -1398,7 +1402,7 @@ describe("the way staff chose is kept on the correction, and a corrective filed 
 
   it("still says it printed on the receipt printer, not A4, when nobody chose, the original went on A4 and the till has no A4", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { card: "37.00" });
-    await delivered(saleId, { medium: "a4", pagePrinterId: officeId });
+    await fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId });
     await officeOffTheList();
     const resend = await give(saleId, await leftOpen(saleId, null));
     expect(resend.status, JSON.stringify(resend.json)).toBe(200);
@@ -1822,7 +1826,7 @@ describe("a press keeping the way the window showed is refused before anything i
 
   it("refuses the shown email once this box can no longer send it, though the press names it", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    await fixture.markDelivered(venue, saleId, { medium: "email", recipient: ORIGINAL });
     const shown = await preview(saleId, ask("goodwill", "10.00"));
     expect((shown.json.corrective as { default: unknown }).default).toEqual({
       medium: "email",
@@ -1861,7 +1865,7 @@ describe("a press keeping the way the window showed is refused before anything i
 
   it("refuses the shown email on a till that may not print receipts, as it refuses a chosen email there", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    await fixture.markDelivered(venue, saleId, { medium: "email", recipient: ORIGINAL });
     const body = await pressBody(saleId);
     await tillsMayNotPrint();
     const answer = await give(saleId, {
@@ -1897,7 +1901,7 @@ describe("a press keeping a way stores and sends it while this till is offered t
 
   it("emails it to the shown address, stores it as kept, and answers the same press sent again", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    await fixture.markDelivered(venue, saleId, { medium: "email", recipient: ORIGINAL });
     const kept = { medium: "email" as const, recipient: ORIGINAL, byDefault: true as const };
     const body = await pressBody(saleId, { correctiveDelivery: kept });
     const answer = await give(saleId, body);
@@ -1939,7 +1943,7 @@ describe("a press keeping a way stores and sends it while this till is offered t
     "refuses a resend carrying %s as a reused submission, keeping the stored way",
     async (_, change) => {
       const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-      await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+      await fixture.markDelivered(venue, saleId, { medium: "email", recipient: ORIGINAL });
       const kept = { medium: "email" as const, recipient: ORIGINAL, byDefault: true as const };
       const body: Record<string, unknown> = await pressBody(saleId, { correctiveDelivery: kept });
       const answer = await give(saleId, body);
@@ -1971,7 +1975,7 @@ describe("a press keeping a way stores and sends it while this till is offered t
 
   it("emails it to an address marked as kept though the window would now show another", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    await fixture.markDelivered(venue, saleId, { medium: "email", recipient: ORIGINAL });
     const kept = {
       medium: "email" as const,
       recipient: "ana@example.com",
@@ -1987,7 +1991,7 @@ describe("a press keeping a way stores and sends it while this till is offered t
 
   it("prints it on the shown receipt printer when the window could not read email and the press can", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: ORIGINAL });
+    await fixture.markDelivered(venue, saleId, { medium: "email", recipient: ORIGINAL });
     const brokenMail = venue.appWith({
       invoiceEmailAvailable: () => Promise.reject(new Error("email settings unreadable")),
     });
@@ -2185,7 +2189,11 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
         return Promise.resolve();
       },
       app,
-      (saleId) => delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" }),
+      (saleId) =>
+        fixture.markDelivered(venue, saleId, {
+          medium: "email",
+          recipient: "accounts@harbour.example",
+        }),
     );
     expect(await failedOf(r1)).toEqual([
       {
@@ -2254,7 +2262,7 @@ describe("a way chosen at the press that is gone when a reader's refund is filed
         });
       },
       mailApp,
-      (saleId) => delivered(saleId, { medium: "a4", pagePrinterId: officeId }),
+      (saleId) => fixture.markDelivered(venue, saleId, { medium: "a4", pagePrinterId: officeId }),
     );
     expect(await failedOf(r1)).toEqual([
       { medium: "receipt", recipient: null, printerId: null, failureCode: "printer_disabled" },
@@ -2512,7 +2520,10 @@ describe("a print press does not read the invoice's email contact", () => {
 
   it("prints it on the kept receipt printer this till's invoice list leaves out, the invoice having been emailed, though that read fails", async () => {
     const { saleId } = await fixture.fullInvoice(venue, { cash: "37.00" });
-    await delivered(saleId, { medium: "email", recipient: "accounts@harbour.example" });
+    await fixture.markDelivered(venue, saleId, {
+      medium: "email",
+      recipient: "accounts@harbour.example",
+    });
     await receiptOffTheList();
     const body = {
       ...(await pressBody(saleId)),
@@ -2529,20 +2540,8 @@ describe("a print press does not read the invoice's email contact", () => {
 describe("a box that can send email but has no receipt contact address offers no email, and says why", () => {
   /** Takes every department's receipt contact address away for the rest of the test. */
   async function withoutReceiptContact() {
-    const all = await venue.db.select({ id: departments.id }).from(departments);
-    await inTx(venue, async (tx) => {
-      for (const department of all)
-        await seedDepartmentReceipt(tx, department.id, { operationDescription: "Restaurante" });
-    });
-    onTestFinished(async () => {
-      await inTx(venue, async (tx) => {
-        for (const department of all)
-          await seedDepartmentReceipt(tx, department.id, {
-            operationDescription: "Restaurante",
-            email: "dining@example.test",
-          });
-      });
-    });
+    await inTx(venue, (tx) => fixture.setReceiptContact(tx));
+    onTestFinished(() => inTx(venue, (tx) => fixture.setReceiptContact(tx, "dining@example.test")));
   }
 
   it("previews email as needing a receipt contact address", async () => {

@@ -175,6 +175,9 @@ way an R1 filed against an R4 takes.
   `computeHuella`, chaining, numbering, `recordReplacement` or any record writer; the send runs
   after the record and case event are written, inside `optionalDocument`, so a failure cannot undo
   the filing. No migration.
+  _2026-12-02, as built: the fiscal module also runs both seats inside a savepoint
+  (`withRecoverableWrite`, moved to `packages/db/src/recoverable-write.ts`), so a failure the seat
+  raises leaves the filing in place; an error that ends the whole transaction still undoes it._
 - **Replacements filed before this lands** (pre-live test boxes only; switched on 2026-12-01) start
   showing a delivery panel, and one whose receipt original failed for good starts alerting
   (`alert-sources.ts:698-720`). A reset clears it; nothing to migrate.

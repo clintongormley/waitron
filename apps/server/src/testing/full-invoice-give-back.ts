@@ -2,11 +2,21 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { expect } from "vitest";
-import { adjustments, parties, sales, workingOrders, type Transaction } from "@waitron/db";
+import {
+  adjustments,
+  invoiceDeliveries,
+  parties,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
+import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { loginWithPin } from "@waitron/identity";
+import { departments } from "@waitron/venue-service";
 import { readBillEditState } from "../bill-editing.js";
 import { DEVICE_COOKIE } from "../device-session.js";
 import type { GiveBackPlan, GiveBackRequest } from "../give-back-plan.js";
+import { reserveInvoiceDelivery } from "../invoice-delivery.js";
 import { cancelItem } from "../line-cancel.js";
 import { readCancellationContext } from "../line-cancel-context.js";
 import { SESSION_COOKIE } from "../till-session.js";
@@ -119,6 +129,40 @@ export async function fullInvoice(venue: BillVenue, ...parts: Part[]) {
   await chooseFullInvoice(venue, billId);
   for (const part of parts) await payPart(venue, billId, part);
   return { billId, saleId: await saleOf(venue, billId) };
+}
+
+/** Every department's receipt contact address, which an invoice email needs; without `email`,
+ * none. */
+export async function setReceiptContact(tx: Transaction, email?: string): Promise<void> {
+  for (const department of await tx.select().from(departments))
+    await seedDepartmentReceipt(tx, department.id, {
+      operationDescription: "Restaurante",
+      ...(email !== undefined && { email }),
+    });
+}
+
+/** An earlier delivery of `saleId`'s invoice by `delivery.medium`, marked sent unless `failed`. */
+export async function markDelivered(
+  venue: BillVenue,
+  saleId: string,
+  delivery: { medium: "email"; recipient: string } | { medium: "a4"; pagePrinterId: string },
+  outcome: "sent" | "failed" = "sent",
+): Promise<void> {
+  const row = await inTx(venue, (tx) =>
+    reserveInvoiceDelivery(tx, saleId, {
+      requestKey: randomUUID(),
+      personId: venue.adminId,
+      ...delivery,
+    }),
+  );
+  await venue.db
+    .update(invoiceDeliveries)
+    .set(
+      outcome === "sent"
+        ? { status: "sent" }
+        : { status: "failed", failureCode: "transport_failed" },
+    )
+    .where(eq(invoiceDeliveries.id, row.id));
 }
 
 /** The sale's first payment by `method`. */

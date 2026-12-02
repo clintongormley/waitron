@@ -38,6 +38,12 @@ export interface InvoiceRemedy {
       clock: TrustedClock;
     },
   ) => Promise<{ saleId: string; fiscal: FiscalRecordRef }>;
+  /** Runs only when this request issued the invoice, never on a repeat answered from the saved
+   * decision. */
+  afterIssue?: (
+    tx: Transaction,
+    facts: { saleId: string; personId: string; target: typeof verifactuRecords.$inferSelect },
+  ) => Promise<void>;
 }
 
 export function correctiveRemedy(
@@ -195,5 +201,6 @@ export async function applyCorrectiveInvoice(
     remedyRegistroId: result.fiscal.recordId,
     now: result.fiscal.issuedAt,
   });
+  await remedy.afterIssue?.(tx, { saleId: result.saleId, personId, target });
   return { saleId: result.saleId, registroId: result.fiscal.recordId, actionKey: event.actionKey };
 }

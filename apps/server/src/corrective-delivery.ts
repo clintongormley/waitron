@@ -119,7 +119,7 @@ async function readPreviousCorrectiveWay(
 /** How the invoice `targetId` went (for a replacement that never went out, how the invoice it
  * replaced went), and the customer it names; instead, when one has a way, the way of the
  * corrective full invoices filed against it ({@link readPreviousCorrectiveWay}). */
-async function readWayOf(
+export async function readWayOf(
   tx: Transaction,
   targetId: string,
 ): Promise<{ way: OriginalWay | null; customerName: string | null }> {
@@ -265,7 +265,7 @@ interface EmailNow {
 
 /** Whether this box can send invoice email now, and whether it can email a corrective whose email
  * contact `contactSaleId` gives. */
-async function readEmailNow(
+export async function readEmailNow(
   tx: Transaction,
   deps: Pick<InvoiceCorrectionDeps, "invoiceEmailAvailable">,
   contactSaleId: string,

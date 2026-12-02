@@ -24,6 +24,7 @@ import {
   saleSettlements,
   sales,
   tenders,
+  withRecoverableWrite,
   withTransaction,
   workingOrders,
 } from "@waitron/db";
@@ -53,7 +54,6 @@ type TillSaleDeps = BaseTillSaleDeps & {
 };
 import { type DiskFullState } from "./disk-full-state.js";
 import { type DishesNotSent } from "./dish-not-sent-alert.js";
-import { withRecoverableWrite } from "./optional-document.js";
 import { readIssuedSales, type IssuedSale } from "./sale-due.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readReceiptOrder } from "./receipt-order.js";
