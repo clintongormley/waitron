@@ -70,12 +70,6 @@ function group(
   return shared.groupSetMenus({ discounts: [], previous: null, ...input });
 }
 
-function expectWithinHalfSecond(start: number) {
-  if (process.env.STRYKER_MUTATOR_WORKER === undefined) {
-    expect(performance.now() - start).toBeLessThan(500);
-  }
-}
-
 function checkOrdinaryTiming(check: () => void) {
   // Coverage instrumentation adds work inside the timed interval.
   const coverage = Reflect.get(globalThis, "__vitest_worker__")?.config?.coverage?.enabled;
@@ -456,12 +450,13 @@ function marked(setMenus: readonly ReturnType<typeof savedMenu>[], discounted: r
   );
 }
 
-function timedSolves(input: Parameters<typeof group>[0]) {
+function countedSolves(input: Parameters<typeof group>[0]) {
   const solve = vi.spyOn(placement, "solvePlacement");
   try {
-    const start = performance.now();
     const result = group(input);
-    return { result, start, solves: solve.mock.calls.length };
+    const solves = solve.mock.calls.length;
+    expect(solves).toBeGreaterThan(0);
+    return { result, solves };
   } finally {
     solve.mockRestore();
   }
@@ -484,20 +479,20 @@ it.each([
       ...fullIds.flatMap((id) => [savedDish(`${id}-s`, id, 0), savedDish(`${id}-m`, id, 1)]),
       ...brokenIds.map((id) => savedDish(`${id}-s`, id, 0)),
     ];
-    const plain = timedSolves({
+    const plain = countedSolves({
       offers: [daily],
       dishes,
       previous: { setMenus, dishes: savedDishes },
     });
-    const { result, start, solves } = timedSolves({
+    const { result, solves } = countedSolves({
       offers: [daily],
       dishes,
       previous: { setMenus: marked(setMenus, brokenIds), dishes: savedDishes },
     });
-    checkOrdinaryTiming(() => expectWithinHalfSecond(start));
     expect(result).toMatchObject({ exact: true, totalCents: full * 2300 + broken * 1200 });
     expect(result.setMenus.map(({ id }) => id)).toEqual(fullIds);
     expect(solves).toBe(plain.solves);
+    expect(solves).toBeLessThanOrEqual(6);
   },
   15_000,
 );
@@ -507,17 +502,17 @@ it("renames saved menus whose dishes all went to discounted ones without solving
   const discountedIds = rowIds("B", 30);
   const dishes = rowIds("N", 30).flatMap((id) => [soupFor(id), hakeFor(id)]);
   const setMenus = [...plainIds, ...discountedIds].map((id) => savedMenu(id, "daily"));
-  const plain = timedSolves({ offers: [daily], dishes, previous: { setMenus, dishes: [] } });
+  const plain = countedSolves({ offers: [daily], dishes, previous: { setMenus, dishes: [] } });
   expect(plain.result.setMenus.map(({ id }) => id)).toEqual(plainIds);
-  const { result, start, solves } = timedSolves({
+  const { result, solves } = countedSolves({
     offers: [daily],
     dishes,
     previous: { setMenus: marked(setMenus, discountedIds), dishes: [] },
   });
-  checkOrdinaryTiming(() => expectWithinHalfSecond(start));
   expect(result).toMatchObject({ exact: true, totalCents: plain.result.totalCents });
   expect(result.setMenus.map(({ id }) => id)).toEqual(discountedIds);
   expect(solves).toBe(plain.solves);
+  expect(solves).toBeLessThanOrEqual(4);
 }, 15_000);
 
 it("stops weighing discounts after a bounded number of solves, never at a cent more or a dish fewer kept in place (D16)", () => {
@@ -537,12 +532,12 @@ it("stops weighing discounts after a bounded number of solves, never at a cent m
       const old = savedDishes.find((saved) => saved.id === id)!.place;
       return old?.setMenuId === place?.setMenuId && old?.lineIndex === place?.lineIndex;
     }).length;
-  const plain = timedSolves({
+  const plain = countedSolves({
     offers: [daily],
     dishes,
     previous: { setMenus, dishes: savedDishes },
   });
-  const { result, solves } = timedSolves({
+  const { result, solves } = countedSolves({
     offers: [daily],
     dishes,
     previous: { setMenus: marked(setMenus, discountedIds), dishes: savedDishes },
@@ -557,11 +552,11 @@ it("stops weighing discounts after a bounded number of solves, never at a cent m
 }, 15_000);
 
 it.each([
-  [25, ["first", "second", "third"]],
-  [process.env.STRYKER_MUTATOR_WORKER === undefined ? 50 : 10, ["second"]],
+  [25, ["first", "second", "third"], 350],
+  process.env.STRYKER_MUTATOR_WORKER === undefined ? [50, ["second"], 55] : [10, ["second"], 15],
 ])(
   "keeps every discounted saved menu when each of %i diners' dishes sit in two saved menus, of kinds %j at the same price (D16)",
-  (count, kinds) => {
+  (count, kinds, solveLimit) => {
     const soup = dish("soup", "starter", 1200, "soup");
     const hake = dish("hake", "main", 1200, "hake");
     const diners = rowIds("D", count);
@@ -577,11 +572,10 @@ it.each([
       ]),
     };
     const offers = kinds.map((id) => offer(id, 2300, [soup, hake]));
-    const start = performance.now();
-    const result = group({ offers, dishes, previous });
-    checkOrdinaryTiming(() => expectWithinHalfSecond(start));
+    const { result, solves } = countedSolves({ offers, dishes, previous });
     expect(result).toMatchObject({ exact: true, totalCents: count * 2300 });
     expect(result.setMenus.map(({ id }) => id)).toEqual(diners.map((id) => `B-${id}`));
+    expect(solves).toBeLessThanOrEqual(solveLimit);
   },
   15_000,
 );
@@ -767,14 +761,13 @@ it("fits and repeats a five-course bill with eight diners and a percentage disco
     ...table(8, 4),
     discounts: [{ id: "grant", offerId: "offer-0", kind: "percent", basisPoints: 1000 }] as const,
   };
-  const start = performance.now();
-  const first = group(input);
-  expectWithinHalfSecond(start);
+  const { result: first, solves } = countedSolves(input);
   expect(first).toMatchObject({ exact: true, unusedDiscountIds: [] });
   expect(first.totalCents).toBeLessThan(36000);
-  const repeatStart = performance.now();
-  expect(group({ ...input, previous: first })).toEqual(first);
-  expectWithinHalfSecond(repeatStart);
+  const repeat = countedSolves({ ...input, previous: first });
+  expect(repeat.result).toEqual(first);
+  expect(solves).toBeLessThanOrEqual(20);
+  expect(repeat.solves).toBeLessThanOrEqual(20);
 });
 
 function compactCountLimitBill() {
@@ -786,15 +779,13 @@ function compactCountLimitBill() {
 }
 
 it("opens a useful menu at the limit and closes it after a cancellation without moving saved places", () => {
-  const input =
-    process.env.STRYKER_MUTATOR_WORKER === undefined ? table(40, 5) : compactCountLimitBill();
+  const underMutation = process.env.STRYKER_MUTATOR_WORKER !== undefined;
+  const input = underMutation ? compactCountLimitBill() : table(40, 5);
   const starter = dish("new-starter", "starter", 900);
   const main = dish("new-main", "main", 900);
   const dishes = [...input.dishes, starter, main];
   const offers = [...input.offers, offer("lunch", 1400, [starter, main])];
-  const start = performance.now();
-  const first = group({ offers, dishes });
-  checkOrdinaryTiming(() => expectWithinHalfSecond(start));
+  const { result: first, solves } = countedSolves({ offers, dishes });
   expect(first.exact).toBe(false);
   const lunch = first.setMenus.find(({ offerId }) => offerId === "lunch");
   expect(lunch?.baseCents).toBe(1400);
@@ -809,6 +800,7 @@ it("opens a useful menu at the limit and closes it after a cancellation without 
   expect(after.dishes.filter(({ id }) => id !== starter.id)).toEqual(
     first.dishes.filter(({ id }) => id !== starter.id && id !== main.id),
   );
+  expect(solves).toBeLessThanOrEqual(underMutation ? 130 : 260);
 }, 15_000);
 
 it("moves a released dish into a saved place immediately at the limit", () => {
