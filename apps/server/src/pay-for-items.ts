@@ -53,7 +53,6 @@ import {
   type BillPaymentResult,
 } from "./bill-payment-types.js";
 import { getBillBalance, readBillBalance, type BillBalance } from "./bill-balance.js";
-import { readOrderInvoice } from "./cancel-credit.js";
 import { refuseCoveredWhileInvoiceRefused } from "./bill-payment-rows.js";
 import { assertProfileAction, type DeviceBinding } from "./device-session.js";
 import { outsideCardDetails } from "./outside-card.js";
@@ -65,7 +64,7 @@ import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-
 import { setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
 import { renamingByOrigin, setMenusHeldWhole } from "./bill-discounts-moves.js";
 import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
-import { invoicedCustomer, reopenToSplitIn } from "./split-after-print.js";
+import { reopenToSplitIn } from "./split-after-print.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
@@ -79,6 +78,11 @@ import {
 import { type TillSaleDeps } from "./working-order-context.js";
 import type { BillRead } from "./working-order-counter.js";
 import { refuseChangedInvoice, type InvoiceIdentity } from "./merge-invoice.js";
+import {
+  applyItemsInvoice,
+  checkItemsInvoice,
+  type ItemsInvoiceChoice,
+} from "./pay-for-items-invoice.js";
 import "./errors.js";
 
 /** A dish chosen to pay for: the whole line, or `quantity` of it. */
@@ -322,6 +326,13 @@ export interface PayForItemsRequest {
   externalMachine?: string;
   /** The invoice the till showed for the source bill ({@link parseShownInvoice}). */
   shownInvoice?: InvoiceIdentity | null;
+  /** In place of the source's choice, on a printed full invoice or a bill reopened from one. */
+  invoice?: ItemsInvoiceChoice;
+}
+
+/** Whether invoice email can be sent now, for an `invoice` choice that emails it. */
+export interface ItemsInvoiceContext {
+  emailAvailable: boolean;
 }
 
 /** The request as its retry fingerprint reads it: amounts at the money scale, an absent added tip
@@ -422,10 +433,6 @@ async function reopenIfPrinted(
   assertProfileAction(device, "take-orders");
   await guardBillParty(tx, bill, { operatorId: operator.personId, ...sent.party }, { bump: false });
   await requireBillEditors(tx, [sent.fromBillId], operator.personId, sent.expectedEdits);
-  const printedInvoice = await readOrderInvoice(tx, sent.fromBillId);
-  const customer = printedInvoice && (await invoicedCustomer(tx, printedInvoice.id));
-  if (customer?.recipient)
-    throw new AppError("sale.correction_unsupported", { saleId: customer.saleId });
   const { billId, party, lineCopies } = await reopenToSplitIn(
     tx,
     deps,
@@ -462,13 +469,20 @@ async function itemsMove(
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
   holdSourceInvoice: boolean,
+  invoice: { choice?: ItemsInvoiceChoice; context: ItemsInvoiceContext },
   read?: BillRead,
 ): Promise<{ sourceId: string; move: () => Promise<{ billId: string }> }> {
+  const chosen =
+    invoice.choice &&
+    (await checkItemsInvoice(tx, deps.backend, cfg, sent.fromBillId, invoice.choice, {
+      personId: operator.personId,
+      emailAvailable: invoice.context.emailAvailable,
+    }));
   const source = await reopenIfPrinted(tx, deps, cfg, sent, operator, device, read);
   return {
     sourceId: source.fromBillId,
-    move: () =>
-      moveItemsToNewBill(
+    move: async () => {
+      const moved = await moveItemsToNewBill(
         tx,
         cfg,
         source.fromBillId,
@@ -481,7 +495,10 @@ async function itemsMove(
         },
         { deps, cfg },
         { holdSourceInvoice, sentOrder: source.sentOrder },
-      ),
+      );
+      if (chosen !== undefined) await applyItemsInvoice(tx, moved.billId, chosen);
+      return moved;
+    },
   };
 }
 
@@ -500,6 +517,7 @@ export async function payForItems(
   req: PayForItemsRequest,
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
+  invoiceContext: ItemsInvoiceContext = { emailAvailable: false },
 ): Promise<{ billId: string; payment: BillPaymentResult; sourceBalance: BillBalance }> {
   if (req.entry === "reader" && !("provider" in deps)) throw invalid("entry");
   if (req.method === "cash" ? req.tendered === undefined : req.tendered !== undefined)
@@ -546,6 +564,7 @@ export async function payForItems(
       operator,
       device,
       holdSourceInvoice,
+      { choice: req.invoice, context: invoiceContext },
     );
     const { billId } = await move();
     return { billId, sourceId, request: payment(await readBillEditState(tx, billId)) };
@@ -630,6 +649,7 @@ export interface PayForItemsAsk {
   tendered?: string;
   addedTip?: string;
   entry?: "reader";
+  invoice?: ItemsInvoiceChoice;
 }
 
 /** What a preview of Pay for items answers. */
@@ -659,6 +679,7 @@ export async function previewPayForItems(
   ask: PayForItemsAsk,
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
+  invoiceContext: ItemsInvoiceContext = { emailAvailable: false },
 ): Promise<ItemsPreview> {
   if (ask.method === "cash" ? ask.tendered === undefined : ask.tendered !== undefined)
     throw invalid("tendered");
@@ -668,7 +689,10 @@ export async function previewPayForItems(
   let answer: ItemsPreview | undefined;
   try {
     await withTransaction(deps.db, async (tx) => {
-      answer = await previewIn(tx, deps, cfg, fromBillId, ask, operator, device, diskFull);
+      answer = await previewIn(tx, deps, cfg, fromBillId, ask, operator, device, {
+        diskFull,
+        invoiceContext,
+      });
       throw new PreviewUndone();
     });
   } catch (error) {
@@ -685,7 +709,7 @@ async function previewIn(
   ask: PayForItemsAsk,
   operator: { personId: string; sessionId: string },
   device: DeviceBinding | null,
-  diskFull: () => boolean,
+  { diskFull, invoiceContext }: { diskFull: () => boolean; invoiceContext: ItemsInvoiceContext },
 ): Promise<ItemsPreview> {
   const [bill] = await tx
     .select({
@@ -713,6 +737,7 @@ async function previewIn(
     operator,
     device,
     ask.entry === "reader",
+    { choice: ask.invoice, context: invoiceContext },
     bill,
   );
   const { meal, preview } = await namingDiscountsAsBefore(tx, sourceId, fromBillId, async () => {
