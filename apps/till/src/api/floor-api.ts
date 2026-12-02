@@ -791,6 +791,13 @@ export class FloorApi extends InvoiceDeliveryApi {
       ...(invoiceChoice === undefined ? {} : { invoiceChoice }),
     });
   }
+  /** Closes an open bill holding no dish and no payment, filing nothing; the table stays seated. */
+  closeBill(
+    billId: string,
+    revisions: BillRevisions & { expectedEdits: BillEditExpected[] },
+  ): Promise<{ state: "bill_closed" }> {
+    return this.#request(`/api/bills/${billId}/close`, "POST", revisions);
+  }
   /** Moves the chosen dishes and answers with the bill they joined. A table destination always
    * starts a new bill. A null bill id starts one at the current table. */
   moveDishes(

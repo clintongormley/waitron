@@ -11,6 +11,7 @@ import type { StringKey } from "../i18n/strings.js";
 import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
 import { billLabel, billNumberLabel, shownBills } from "../state/bill-state.js";
 import { dropdownBoxChevron, dropdownBoxStyles } from "../widgets/dropdown-box-styles.js";
+import type { AdjustTarget } from "../widgets/adjustment-dialog.js";
 
 function owes(bill: PartyBill, amount: string | null = bill.outstanding): string | undefined {
   if (bill.deferred === true) return t("table.bill_deferred");
@@ -241,6 +242,19 @@ export function billActionRow(
   >
     <wt-menu-row label=${t(key)} ?chevron=${!direct} divider></wt-menu-row>
   </button>`;
+}
+
+/** Discount on the bill on screen, named as the bills list names it. */
+export function discountBillRow(
+  name: string,
+  total: string,
+  discount: (event: Event, target: AdjustTarget) => void,
+): TemplateResult {
+  return billActionRow(
+    "table.discount_bill_dialog",
+    (event) => discount(event, { lineId: null, name, quantity: null, total, unitTotal: null }),
+    { hook: "discount" },
+  );
 }
 
 export function billActions(

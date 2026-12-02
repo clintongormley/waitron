@@ -152,6 +152,17 @@ export function paidInPart(bill: { status?: PartyBill["status"]; hasPayments: bo
   return bill.hasPayments && (bill.status === undefined || bill.status === "open");
 }
 
+/** An open bill with nothing on it: a zero total, no dish sent or waiting to send, and nothing paid. */
+export function emptyOpenBill(bill: PartyBill, sentLines: number, draftLines: number): boolean {
+  return (
+    bill.status === "open" &&
+    !bill.hasPayments &&
+    isZeroDecimal(decimal(bill.total)) &&
+    sentLines === 0 &&
+    draftLines === 0
+  );
+}
+
 /** The zero-total close can reuse the bill's history once all its money has gone back. */
 export function canCloseRefundedZeroBill(bill: PartyBill, balance: BillBalance | null): boolean {
   if (

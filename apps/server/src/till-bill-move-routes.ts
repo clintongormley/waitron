@@ -6,6 +6,7 @@ import type { Hono } from "hono";
 import { captureKitchenActivity } from "./attendance-capture.js";
 import { guardPathParty, moveDishes, mergeBills } from "./bill-actions.js";
 import { invalid } from "./bill-allocation.js";
+import { closeEmptyBill } from "./bill-close.js";
 import {
   parseBillEditExpecteds,
   parseBillEditExpected,
@@ -173,6 +174,25 @@ export function mountTillBillMoveRoutes(
         await captureKitchenActivity(tx, attendance, personId, [intoBillId, fromBillId]);
       });
       return c.body(null, 204);
+    }),
+  );
+
+  app.post("/api/bills/:id/close", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const cfg = requestCfg(deps.cfg, session);
+      const billId = requireTabParam(c.req.param("id"));
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      const command = {
+        ...billCommand(session.personId, body),
+        expectedEdits: parseBillEditExpecteds(body.expectedEdits),
+        admission: deps.admission,
+      };
+      const closed = await withTransaction(deps.db, async (tx) => {
+        await checkZones(tx, session, [{ orderId: billId }]);
+        return closeEmptyBill(tx, cfg, billId, command);
+      });
+      return c.json(closed);
     }),
   );
 

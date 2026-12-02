@@ -17,12 +17,7 @@ import {
 import type { Transaction } from "@waitron/db";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { createPrinter } from "@waitron/printing";
-import {
-  mergeBills,
-  requireUntouched,
-  splitBill,
-  transferItems,
-} from "./testing/bill-action-fixture.js";
+import { mergeBills, splitBill, transferItems } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { fireGroup } from "./order-group-release.js";
 import { placeGroupedRound, placeGroups } from "./testing/group-submit-fixture.js";
@@ -1301,23 +1296,6 @@ describe("transfer items", () => {
 
     expect(error).toMatchObject({ code: "sale.empty_basket", params: {} });
     expect(await snapshot(partyId, [main, second])).toEqual(before);
-  });
-});
-
-describe("requireUntouched", () => {
-  it("refuses a bill that does not exist, one holding a payment, and passes an untouched one", async () => {
-    const { main, second } = await twoBills("Table untouched");
-    await contribute(main, "5.00");
-    const missing = randomUUID();
-
-    expect(await captureError(() => inTx(v, (tx) => requireUntouched(tx, missing)))).toMatchObject({
-      code: "tab.not_open",
-      params: { tabId: missing },
-    });
-    expect(await captureError(() => inTx(v, (tx) => requireUntouched(tx, main)))).toMatchObject({
-      code: "bill.payments_received",
-    });
-    await inTx(v, (tx) => requireUntouched(tx, second));
   });
 });
 

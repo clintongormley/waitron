@@ -216,6 +216,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | POST /api/department-transfers/:id/accept                 | body destination zone   | department-transfer-api.test.ts: refuses a receiving zone outside the designated profile |
  * | POST /api/department-transfers/:id/decline                | designated desk's department | department-transfer-api.test.ts: refuses decline from an undesignated profile in the destination |
  * | POST /api/bills/:id/merge                               | order; body order      | refuses POST /api/bills/:id/merge (into), (from)     |
+ * | POST /api/bills/:id/close                               | order                  | refuses POST /api/bills/:id/close                    |
  * | PUT  /api/bills/:id/name | bill's party; order when it has none | refuses PUT /api/bills/:id/name, (no number); "naming a paid bill after a party merge" |
  * | POST /api/bills/:id/move-dishes                         | order; body order/table | refuses POST /api/bills/:id/move-dishes (from), (to), (table) |
  * | POST /api/bills/:id/move                                | order; body table/zone | refuses POST /api/bills/:id/move (bill), (table), (counter) |
@@ -1271,6 +1272,15 @@ const ROUTES: readonly Row[] = [
       expectedEdits: [x.restTab, x.deliTab]
         .sort()
         .map((billId) => ({ billId, editorVersion: 0, draftId: null, draftRevision: null })),
+    }),
+    deliTableZone,
+  ],
+  [
+    "POST /api/bills/:id/close",
+    "POST",
+    (x) => `/api/bills/${x.deliTab}/close`,
+    (x) => ({
+      expectedEdits: [{ billId: x.deliTab, editorVersion: 0, draftId: null, draftRevision: null }],
     }),
     deliTableZone,
   ],

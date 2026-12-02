@@ -948,6 +948,10 @@ declare module "@waitron/shared" {
     "bill.presented": { workingOrderId: string };
     /** The bill is closed (paid, or closed as a deferred payment), so it takes no new order. */
     "bill.paid": { workingOrderId: string };
+    /** Close this bill is for a bill with no dishes on it; one was added since the till read it. */
+    "bill.not_empty": { workingOrderId: string };
+    /** Close this bill would leave the seated party no bill to show; Finish table frees the table. */
+    "bill.last_bill": { workingOrderId: string };
     /** An order named a bill that is not the party's: a bill of another party, or of none. */
     "bill.other_party": { workingOrderId: string };
     /**

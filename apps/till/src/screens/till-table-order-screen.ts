@@ -174,6 +174,7 @@ import {
   billName,
   billNumberLabel,
   canCloseRefundedZeroBill,
+  emptyOpenBill,
   finishBlocker,
   overpaidOf,
   owing,
@@ -308,6 +309,7 @@ import {
   billActions,
   billControlStyles,
   billSwitcher,
+  discountBillRow,
 } from "./table-bill-controls.js";
 import { dockSize } from "./table-order-footer-size.js";
 import {
@@ -2747,27 +2749,6 @@ export class TillTableOrderScreen extends LitElement {
   #adjust(kind: AdjustKind, target: AdjustTarget): void {
     const detail: AdjustDetail = { kind, target };
     this.dispatchEvent(new CustomEvent("adjust", { detail, bubbles: true, composed: true }));
-  }
-
-  /** Discount on the bill on screen, named as the bills list names it. */
-  #compBill(): TemplateResult | typeof nothing {
-    if (!this.#adjustable() || this.lines.length === 0) return nothing;
-    const shown = this.#shownBills().find((bill) => bill.workingOrderId === this.orderId);
-    const name = shown === undefined ? t("adjust.whole_bill") : this.#billName(shown);
-    return billActionRow(
-      "table.discount_bill_dialog",
-      (event) =>
-        this.#fromMenu(event, () =>
-          this.#adjust("discount", {
-            lineId: null,
-            name,
-            quantity: null,
-            total: this.#payStore!.total,
-            unitTotal: null,
-          }),
-        ),
-      { hook: "discount" },
-    );
   }
 
   #courseName(courseId: string | null, retainedCourse?: TillCourse): string {
@@ -6572,6 +6553,10 @@ export class TillTableOrderScreen extends LitElement {
     const verb = (name: ActionVerb, key: StringKey) =>
       action(name, key, () => this.#chooseVerb(name));
     const { invoice, receipt, cancelCredit, reopen } = this.#billDocumentItems(shown);
+    const empty = emptyOpenBill(shown, this.lines.length, this.#draftStore?.lines.length ?? 0);
+    // Closing never frees the table, so the party's only bill is not offered; the server refuses it
+    // too (`bill.last_bill`, apps/server/src/bill-close.ts).
+    const closable = empty && this.#shownBills().length > 1;
     const rows: (TemplateResult | typeof nothing)[] = [
       this.#printBillOffered(shown)
         ? billActionRow(
@@ -6585,15 +6570,15 @@ export class TillTableOrderScreen extends LitElement {
         : nothing,
       invoice,
       receipt,
-      ...(shown.status !== "open"
-        ? []
-        : [
-            verb("move-dishes", "table.action_move_dishes"),
-            verb("merge", "table.action_merge_bills"),
-          ]),
+      shown.status === "open" && !empty ? verb("move-dishes", "table.action_move_dishes") : nothing,
+      shown.status === "open" ? verb("merge", "table.action_merge_bills") : nothing,
       this.#movable() ? verb("move-bill", "table.action_move_bill") : nothing,
       action("name-bill", "table.action_name_bill", () => this.#openBillNaming()),
-      this.#compBill(),
+      this.#adjustable() && this.lines.length > 0
+        ? discountBillRow(this.#billName(shown), this.#payStore!.total, (event, target) =>
+            this.#fromMenu(event, () => this.#adjust("discount", target)),
+          )
+        : nothing,
       owing(shown) &&
       !shown.leftUnpaid &&
       compareDecimal(decimal(stillOwed(shown)), decimal("0")) > 0
@@ -6605,6 +6590,16 @@ export class TillTableOrderScreen extends LitElement {
         : nothing,
       cancelCredit,
       reopen,
+      closable
+        ? billActionRow(
+            "table.action_close_bill",
+            (event) =>
+              this.#fromMenu(event, () =>
+                this.#dispatch("close-bill", { workingOrderId: shown.workingOrderId }),
+              ),
+            { action: "close-bill", direct: true, disabled: this.busy },
+          )
+        : nothing,
     ];
     return billActions(
       shown,

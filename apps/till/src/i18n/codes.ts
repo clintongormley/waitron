@@ -377,6 +377,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "This bill has taken payments, so it cannot be merged into another bill.",
     es: "Esta cuenta ya ha recibido pagos, por lo que no se puede añadir a otra cuenta.",
   },
+  "bill.not_empty": {
+    en: "Dishes were added to this bill. Close it once they are moved or cancelled.",
+    es: "Se han añadido platos a esta cuenta. Ciérrala cuando los hayas movido o cancelado.",
+  },
+  "bill.last_bill": {
+    en: "This is now the table's only bill, so it stays open. Choose Finish table when the guests leave.",
+    es: "Ahora es la única cuenta de la mesa, así que sigue abierta. Elige Cerrar mesa cuando se vayan los clientes.",
+  },
   "bill.merge_invoice_choice_required": {
     en: "The bills' invoice details have changed. Check them and merge again.",
     es: "Los datos de factura de las cuentas han cambiado. Revísalos y vuelve a juntarlas.",
