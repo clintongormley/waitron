@@ -13,7 +13,7 @@ import {
 } from "./backup-env-writer.js";
 import { createTurns, type Turns } from "./backup-turns.js";
 import { isRecord } from "./boot-peer-check.js";
-import { currentDiskKeyId, writeDiskRoot } from "./disk-root.js";
+import { writeDiskRoot } from "./disk-root.js";
 import { isSecure } from "./encrypted-connection.js";
 import { peerKeyOf } from "./handover-signing.js";
 import type { Logger } from "./logger.js";
@@ -59,6 +59,7 @@ export function mountSpareSettingsApi(
     /** The turns the backup routes write `backup.env` in. */
     turns: Turns;
     diskTurns?: Turns;
+    readSpareDiskKeyId: () => Promise<string | undefined>;
   },
   log: Logger,
 ): void {
@@ -134,7 +135,7 @@ export function mountSpareSettingsApi(
             !/^[0-9a-f]{64}$/.test(body.root)
           )
             throw new AppError("spare.settings_invalid", { reason: "body" });
-          if ((await currentDiskKeyId(deps.db)) !== body.keyId)
+          if ((await deps.readSpareDiskKeyId()) !== body.keyId)
             throw new AppError("spare.settings_invalid", { reason: "key" });
           const root = Buffer.from(body.root, "hex");
           try {

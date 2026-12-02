@@ -1,11 +1,13 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { sql } from "drizzle-orm";
 import { SPARE_FOLLOW_DIR, VENUE_FILE } from "@waitron/store";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   deletePairLinkTx,
   loadKeyRing,
+  makeMasterKey,
   sealNodeSigningKeyTx,
   writePairLinkTx,
 } from "@waitron/credentials";
@@ -26,7 +28,9 @@ import {
   type Follower,
 } from "@waitron/stream";
 import { createMemoryObjectStore } from "@waitron/stream/testing/memory-store.js";
+import { diskKeyId } from "./disk-root.js";
 import { startSpareFollow } from "./spare-follow.js";
+import { mintMasterKey } from "./testing/master-key.js";
 const ring = loadKeyRing({
   WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
   WAITRON_CREDENTIALS_KEY_VERSION: "1",
@@ -102,12 +106,15 @@ async function setup(role: "serves" | "streams") {
 describe("spare following", () => {
   it("follows only a pinned signed generation into scratch and stops before replacing it", async () => {
     const deps = await setup("serves");
+    const copiedKey = makeMasterKey();
+    await mintMasterKey(suite.db, { bytes: copiedKey });
     const store = createMemoryObjectStore();
     const events: string[] = [];
     let observation: FollowProgress["state"] = "following";
     let exited: { exitCode: number | null; category: string } | null = null;
     const follow = vi.fn(async (args: FollowArgs) => {
       events.push(`start ${args.generation}`);
+      suite.db.run(sql`vacuum into ${args.outPath}`);
       exited = null;
       return {
         exit: () => exited,
@@ -154,8 +161,11 @@ describe("spare following", () => {
     await pointer(generation);
     await vi.waitFor(() => expect(running!.progress()).toEqual(progress));
     expect(follow.mock.calls[0]![0].outPath).toBe(join(dir, SPARE_FOLLOW_DIR, VENUE_FILE));
+    await mintMasterKey(suite.db);
+    await expect(running.readDiskKeyId()).resolves.toBe(diskKeyId(copiedKey));
     observation = "unknown";
     await vi.waitFor(() => expect(running!.progress()?.state).toBe("unknown"));
+    await expect(running.readDiskKeyId()).resolves.toBeUndefined();
     expect(events).toEqual([`start ${generation}`]);
     observation = "following";
     await vi.waitFor(() => expect(running!.progress()?.state).toBe("following"));

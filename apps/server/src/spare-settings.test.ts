@@ -40,7 +40,7 @@ import {
   writeBackupKey,
 } from "./backup-env-writer.js";
 import { createTurns } from "./backup-turns.js";
-import { diskKeyId, saveDiskRoot } from "./disk-root.js";
+import { currentDiskKeyId, diskKeyId, saveDiskRoot } from "./disk-root.js";
 import { WaitingMasterKeyHolder } from "./waiting-master-key.js";
 import { createLogger, type Logger } from "./logger.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
@@ -188,6 +188,7 @@ beforeEach(async () => {
       nodeId: spareId,
       stateDir: spareDir,
       turns: createTurns(),
+      readSpareDiskKeyId: () => currentDiskKeyId(spareBox.db),
     },
     logger(),
   );

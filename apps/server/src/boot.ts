@@ -2978,16 +2978,20 @@ async function bootServer(
   // staging name.
   const backupTurns = createTurns();
   const diskTurn = createTurns();
+  const spareDisk = {
+    stateDir: config.stateDir,
+    readSpareDiskKeyId: async () => spareFollow?.readDiskKeyId(),
+  };
   mountSpareSettingsApi(
     app,
-    { ...peerDeps, stateDir: config.stateDir, turns: backupTurns, diskTurns: diskTurn },
+    { ...peerDeps, ...spareDisk, turns: backupTurns, diskTurns: diskTurn },
     log,
   );
   if (isMirror && !fenced && localHost.writeDiskMasterSlot !== undefined) {
     jobRunner.add(
       spareDiskSlotJob({
-        ...peerDeps,
-        stateDir: config.stateDir,
+        ...spareDisk,
+        nodeId: tradingContext.nodeId,
         isMirror: () => holders.mode.current === "mirror",
         writeSlot: localHost.writeDiskMasterSlot,
         diskTurn,

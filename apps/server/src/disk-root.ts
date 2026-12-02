@@ -17,6 +17,19 @@ export async function currentDiskKeyId(db: Database): Promise<string | undefined
   return current === null ? undefined : masterKeyId(current.publicKey).toString("hex");
 }
 
+export async function diskKeyIdInCopy(databasePath: string): Promise<string | undefined> {
+  const opened = await openBackupQuery(databasePath);
+  try {
+    for await (const row of opened.query.rows(
+      "select public_key from master_keys order by number desc limit 1",
+    )) {
+      if (row.public_key instanceof Uint8Array) return masterKeyId(row.public_key).toString("hex");
+    }
+  } finally {
+    await opened.close();
+  }
+}
+
 export async function readDiskRoot(stateDir: string, keyId: string): Promise<Buffer | undefined> {
   try {
     const root = await readFile(join(stateDir, DISK_ROOT_DIR, keyId));
@@ -76,20 +89,8 @@ export async function readStagedDiskRoot(
   });
   if (staged === undefined) return undefined;
   try {
-    const opened = await openBackupQuery(databasePath);
-    try {
-      for await (const row of opened.query.rows(
-        "select public_key from master_keys order by number desc limit 1",
-      )) {
-        if (
-          row.public_key instanceof Uint8Array &&
-          matchesRestoreKey(staged, masterKeyId(row.public_key).toString("hex"))
-        )
-          return staged;
-      }
-    } finally {
-      await opened.close();
-    }
+    const keyId = await diskKeyIdInCopy(databasePath);
+    if (keyId !== undefined && matchesRestoreKey(staged, keyId)) return staged;
     throw new AppError("restore.flow_unreadable", {});
   } catch (error) {
     staged.fill(0);

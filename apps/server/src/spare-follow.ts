@@ -24,6 +24,7 @@ import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { boundObjectStore } from "./bounded-store.js";
 import type { Logger } from "./logger.js";
 import { readSpareGeneration } from "./spare-copy.js";
+import { diskKeyIdInCopy } from "./disk-root.js";
 import { sleep } from "./spare-join.js";
 import { spareStoreBucket, type SpareStore } from "./spare-store.js";
 
@@ -250,6 +251,14 @@ export function startSpareFollow(deps: SpareFollowDeps) {
     return { ...contextNow, cached };
   }
   return {
+    readDiskKeyId: () =>
+      turns(async () => {
+        if (stopped || local?.state !== "following" || follower?.exit() !== null) return undefined;
+        const { key } = await context();
+        if (!binding?.startsWith(`${key}:`)) return undefined;
+        // The normal read-only SQLite connection takes the locks the follower respects.
+        return diskKeyIdInCopy(outPath);
+      }),
     async facts(): Promise<SpareFollowFacts | null> {
       const { link, stream, cached } = await reading();
       if (link?.role !== "streams") return null;

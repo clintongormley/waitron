@@ -96,6 +96,7 @@ type BootOptions = {
   fromBox?: { current: boolean };
   silentMain?: boolean;
   installedDisk?: {
+    firstMaster: Uint8Array;
     master: Uint8Array;
     write: NonNullable<BoxHostRequests["diskMasterSlot"]>;
   };
@@ -179,7 +180,7 @@ async function boot(
       );
   }
   if (options.installedDisk) {
-    await mintMasterKey(suite.db, { bytes: options.installedDisk.master });
+    await mintMasterKey(suite.db, { bytes: options.installedDisk.firstMaster });
     await saveDiskRoot(stateDir, options.installedDisk.master);
   }
   return { ...(await startOn(stateDir, options)), stateDir };
@@ -222,6 +223,14 @@ async function startOn(
       : {}),
   };
   served.splice(0);
+  if (options.installedDisk) {
+    const installedDisk = options.installedDisk;
+    const follow = vi.mocked(startSpareFollow).getMockImplementation()!;
+    vi.mocked(startSpareFollow).mockImplementationOnce((deps) => ({
+      ...follow(deps),
+      readDiskKeyId: async () => diskKeyId(installedDisk.master),
+    }));
+  }
   const server = await startServer(
     {
       ...trading,
@@ -422,7 +431,7 @@ describe("a spare's network surface", () => {
     const write = vi.fn<NonNullable<BoxHostRequests["diskMasterSlot"]>>();
     write.mockResolvedValueOnce({ available: false, reason: "refused", refusal: "busy" });
     write.mockResolvedValue({ available: true });
-    const options = { installedDisk: { master, write } };
+    const options = { installedDisk: { firstMaster: makeMasterKey(), master, write } };
     const { server, stateDir } = await boot("mirror", options);
     let restarted: StartedServer | undefined;
     try {
