@@ -80,7 +80,8 @@ export interface LineEditPlan {
    * cannot be told from a change. A line not yet sent goes through `editUnsentLineOptions`. */
   keepRecordedAnswers?: true;
   /** The kitchen agreed to change a dish it has started: lifts `ticket.already_started` at
-   * {@link agreedStationOf}'s station only, in a per-line edit. */
+   * {@link agreedStationOf}'s station only, in a per-line edit, and the replacement work there is
+   * written started (when the box shows some of it started, only that). */
   kitchenAgreed?: true;
 }
 
@@ -161,6 +162,12 @@ export async function prepareLineEdits(
     plan.kitchenAgreed === true
       ? agreedStationOf(plan.edits.map(({ parent }) => parent))
       : undefined;
+  const agreedStarted = plan.edits.some(({ parent }) =>
+    [parent, ...parent.children].some(
+      ({ ticket }) =>
+        ticket !== null && ticket.stationId === agreedStation && isStarted(ticket.state),
+    ),
+  );
   /**
    * Refuses what the kitchen state forbids, the stations' choice only for a change; answers
    * which record first shows fired work. A bare raise leaves the started work alone, so it is not
@@ -606,5 +613,13 @@ export async function prepareLineEdits(
     zoneConfirmation,
     customItems,
   );
-  return { changes, priced, pricedAs, extrasChangedIds, chargesUnchanged, agreedStation };
+  return {
+    changes,
+    priced,
+    pricedAs,
+    extrasChangedIds,
+    chargesUnchanged,
+    agreedStation,
+    agreedStarted,
+  };
 }

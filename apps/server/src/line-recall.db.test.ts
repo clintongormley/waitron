@@ -587,7 +587,7 @@ describe("recallLine", () => {
       return bill;
     }
 
-    it("refuses a started dish without the kitchen's agreement", async () => {
+    it("refuses a started dish", async () => {
       const bill = await started();
       await expectRefused(bill, await askFor(bill, bill.dishes), "ticket.already_started");
     });
