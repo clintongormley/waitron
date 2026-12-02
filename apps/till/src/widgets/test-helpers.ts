@@ -30,6 +30,20 @@ import { png } from "@waitron/ui/test/venue-logo-fixture.js";
 import indexHtml from "../../index.html?raw";
 import type { TillShell } from "./till-shell.js";
 
+export async function openTillMore(shell: HTMLElement, layer?: "bills" | "phone" | "time") {
+  const menu = shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+    'wt-row-actions[data-test="more-menu"]',
+  )!;
+  if (!menu.shadowRoot!.querySelector("[popover]")?.matches(":popover-open"))
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  await menu.updateComplete;
+  if (layer !== undefined) {
+    const link = menu.querySelector<HTMLElement>(`[data-floor-layer-link="${layer}"]`);
+    if (link) await userEvent.click(link);
+  }
+  return menu;
+}
+
 export async function showCounterMenu(screen: HTMLElement): Promise<void> {
   const tender = screen.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;

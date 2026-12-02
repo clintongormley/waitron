@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { billOf, heldTable, offers, till, zone } from "../test/bill-pay-app.js";
 import "./till-app.js";
@@ -11,7 +12,12 @@ import { ServerRouter } from "./api/server-router.js";
 import { DRAFT_SAVE_DELAY_MS, TABLE_REQUEST_LIMIT_MS } from "./state/draft-sync.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
-import { cleanupWidgets, draftSnapshot, mountWidget } from "./widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  draftSnapshot,
+  mountWidget,
+  openTillMore,
+} from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 
 /** One request as the stub received it, after the client's own wrapping. */
@@ -359,7 +365,7 @@ function switchServer(router: ServerRouter): void {
 const lockScreen = (el: TillApp) => el.shadowRoot!.querySelector("till-lock-screen");
 const loggedOutLine = (el: TillApp) =>
   lockScreen(el)?.shadowRoot!.querySelector("[data-logged-out-by-other]") ?? null;
-const shellOf = (el: TillApp) => el.shadowRoot!.querySelector<HTMLElement>("till-shell");
+const shellOf = (el: TillApp) => el.shadowRoot!.querySelector("till-shell");
 
 /** `person` taps their name and keys `pin` on the real lock screen, then presses Log in. */
 async function keyIn(el: TillApp, person: typeof ANA, pin: string): Promise<void> {
@@ -762,7 +768,8 @@ describe("the till through its real client", () => {
     await before.sent;
     const tills = server.sentTo("GET /api/till").length;
 
-    shellOf(el)!.shadowRoot!.querySelector<HTMLElement>("wt-button.profile")!.click();
+    const menu = await openTillMore(shellOf(el)!, "phone");
+    await userEvent.click(menu.querySelector<HTMLElement>(".profile")!);
     await vi.waitFor(() =>
       expect(el.shadowRoot!.querySelector("till-profile-dialog")).not.toBeNull(),
     );

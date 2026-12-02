@@ -2,7 +2,7 @@ import { liveReadFixture } from "../test/live-connection.js";
 import { attendanceInbox, attendancePrompt } from "../test/attendance-fixtures.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanupWidgets, expectNoA11yViolations } from "./widgets/test-helpers.js";
+import { cleanupWidgets, expectNoA11yViolations, openTillMore } from "./widgets/test-helpers.js";
 import { SessionActivity } from "./session-activity.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -432,12 +432,13 @@ describe("till clocking integration", () => {
       await signIn(f.el);
       if (clock === "out") await pageButton(f.el, "[data-cancel]");
       await working(f.el);
-      await vi.waitFor(() =>
-        expect(
-          f.el.shadowRoot?.querySelector("till-shell")?.shadowRoot?.querySelector(".drawer-close"),
-        ).toBeTruthy(),
-      );
-      await shellAction(f.el, ".drawer-close");
+      const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!, "bills");
+      const drawerAction = await vi.waitFor(() => {
+        const row = menu.querySelector<HTMLElement>(".drawer-close");
+        expect(row).toBeTruthy();
+        return row!;
+      });
+      await userEvent.click(drawerAction);
       const close = f.el.shadowRoot!.querySelector("till-drawer-close")!;
       const action = (name: string) =>
         close.shadowRoot?.querySelector<HTMLElement>(`[data-drawer-action="${name}"]`);
@@ -501,10 +502,8 @@ describe("till clocking integration", () => {
     await Promise.resolve();
     await f.el.updateComplete;
     expect(f.el.shadowRoot!.querySelector("[data-clocked-out]")).toBeNull();
-    expect(
-      f.el.shadowRoot!.querySelector("till-shell")!.shadowRoot!.querySelector(".operator")!
-        .textContent,
-    ).toContain("Luis");
+    const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!);
+    expect(menu.querySelector(".floor-operator-name")!.textContent).toContain("Luis");
     expect(currentLocale()).toBe("es-ES");
   });
 
@@ -827,11 +826,9 @@ describe("till clocking integration", () => {
     old.resolve(clockState("working", "ana-in"));
     await Promise.resolve();
     await f.el.updateComplete;
-    const shell = f.el.shadowRoot!.querySelector("till-shell")!;
-    expect(shell.shadowRoot!.querySelector(".operator")!.textContent).toContain("Luis");
-    expect(shell.shadowRoot!.querySelector("[data-clock-state]")!.textContent).toBe(
-      t("clock.on_break"),
-    );
+    const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!);
+    expect(menu.querySelector(".floor-operator-name")!.textContent).toContain("Luis");
+    expect(menu.querySelector("[data-clock-state]")!.textContent!.trim()).toBe(t("clock.on_break"));
   });
 
   it("a profile change invalidates Clock out before the replacement profile finishes loading", async () => {
@@ -844,7 +841,8 @@ describe("till clocking integration", () => {
     await shellAction(f.el, '[data-clock-action="out"]');
     await userEvent.click(await clockOutButton(f.el, "[data-confirm-clock-out]"));
     f.api.getTill.mockReturnValueOnce(profile.promise);
-    await shellAction(f.el, ".profile");
+    const menu = await openTillMore(f.el.shadowRoot!.querySelector("till-shell")!, "phone");
+    await userEvent.click(menu.querySelector<HTMLElement>(".profile")!);
     const chooser = f.el.shadowRoot!.querySelector("till-profile-dialog")!;
     chooser.dispatchEvent(
       new CustomEvent("profile-switch", {

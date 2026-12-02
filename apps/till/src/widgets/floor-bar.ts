@@ -559,7 +559,7 @@ export function floorControls(
     }
     ${shell.clockAvailable ? floorBreakStrip(shell.clockState, now, shell.clockBusy, () => emit("clock-action", { action: "break-end" })) : nothing}
     ${floor?.pagingDots() ?? nothing}
-    <footer data-floor-bar class="floor-bar">
+    <footer data-floor-bar class="floor-bar" role="presentation">
       ${
         floor === undefined
           ? floorZoneControls(
@@ -583,7 +583,7 @@ export function floorControls(
 
 export function startingFloorControls(menu: TemplateResult): TemplateResult {
   return html`<div class="floor-controls">
-    <footer class="floor-bar">
+    <footer class="floor-bar" role="presentation">
       <wt-button variant="secondary" disabled>${t("floor.zones")}</wt-button>
       <wt-button variant="secondary" disabled data-view-toggle>${t("floor.view_list")}</wt-button>
       ${menu}

@@ -154,6 +154,7 @@ export function floorOperatorLine(
 export function floorShiftActions(
   state: "working" | "on_break",
   disabled: boolean,
+  clockOutOnBreak: boolean,
   press: (action: TillClockAction) => void,
 ) {
   const action = (kind: TillClockAction, label: string) =>
@@ -167,7 +168,7 @@ export function floorShiftActions(
   return html`<div class="floor-clock-actions">
     ${
       state === "on_break"
-        ? action("break-end", t("clock.break_end"))
+        ? html`${action("break-end", t("clock.break_end"))}${clockOutOnBreak ? action("out", t("clock.out")) : nothing}`
         : html`${action("break-start", t("clock.break_start"))}${action("out", t("clock.out"))}`
     }
   </div>`;

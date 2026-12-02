@@ -36,6 +36,7 @@ import {
   expectNoA11yViolations,
   draftServer,
   mountWidget,
+  openTillMore,
   pageAt,
   quantityButton,
   resetPage,
@@ -753,17 +754,7 @@ async function openParkedMove(list: HTMLElement) {
 }
 
 async function openMore(el: TillApp, layer?: "bills" | "phone" | "time") {
-  const menu = shell(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-    'wt-row-actions[data-test="more-menu"]',
-  )!;
-  if (!menu.shadowRoot!.querySelector("[popover]")?.matches(":popover-open"))
-    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-  await menu.updateComplete;
-  if (layer !== undefined) {
-    const link = menu.querySelector<HTMLElement>(`[data-floor-layer-link="${layer}"]`);
-    if (link) await userEvent.click(link);
-  }
-  return menu;
+  return openTillMore(shell(el)!, layer);
 }
 
 async function openEquipmentFromMore(el: TillApp) {

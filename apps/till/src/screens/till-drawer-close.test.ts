@@ -6,6 +6,7 @@ import {
   cleanupWidgets,
   expectNoA11yViolations,
   mountWidget,
+  openTillMore,
   pageAt,
   resetPage,
 } from "../widgets/test-helpers.js";
@@ -193,11 +194,13 @@ it("opens the close dialog through a signed-in till's More menu when the drawer 
       .mockResolvedValue({ roles: [], drawerPrinterId: "bar", opensDrawer: false }),
   });
   await signIn(el);
-  const menu = () =>
-    el.shadowRoot?.querySelector("till-shell")?.shadowRoot?.querySelector("[data-test=more-menu]");
-  await vi.waitFor(() => expect(menu()?.querySelector(".drawer-close")).toBeTruthy());
-  await userEvent.click(menu()!.shadowRoot!.querySelector("button")!);
-  await userEvent.click(menu()!.querySelector<HTMLElement>(".drawer-close")!);
+  const menu = await openTillMore(el.shadowRoot!.querySelector("till-shell")!, "bills");
+  const drawerAction = await vi.waitFor(() => {
+    const row = menu.querySelector<HTMLElement>(".drawer-close");
+    expect(row).toBeTruthy();
+    return row!;
+  });
+  await userEvent.click(drawerAction);
   await vi.waitFor(() =>
     expect(el.shadowRoot?.querySelector("till-drawer-close")?.shadowRoot?.textContent).toContain(
       "Open the drawer with the key",
