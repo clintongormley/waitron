@@ -577,7 +577,11 @@ border on a transparent fill, with a `plus` icon `--wt-font-size-xl` square in
 `--wt-color-text-muted` (`customItemTile`, `apps/till/src/widgets/menu-tiles.ts`). The dashboard's
 preview does not draw it.
 Each tile takes at least 15% of the grid within a 100–160px range, and the grid has up to seven
-columns. Empty tracks preserve the width of each tile when the last row is short. The till and
+columns. Where the Counter draws dish names whole rather than cut with "…" (a window matching
+`PHONE_WIDTH` or `LANDSCAPE_PHONE`, or a portrait one up to 900 px wide: `compactDishNameStyles`),
+no column is narrower than 100 px times the name size over 14 px (`--menu-tile-min-width`), so
+larger text gives fewer, wider tiles: beside the order at 844 × 390, three columns at 100% text and
+two at 130%. Empty tracks preserve the width of each tile when the last row is short. The till and
 preview use painted or neutral tiles with centred names. The owner removed tile photos and the nutrition mark
 on 24 November (“i think we drop the photos, and the icon”). You can still use the till's filter or
 long-press a product for its information. A folder identifies a section and the accessible name

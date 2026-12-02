@@ -169,6 +169,7 @@ export function indexDocument<P>(
   return index;
 }
 
-/** Keep empty tracks so a short last row uses the same width and order as the other rows. */
+/** Keep empty tracks so a short last row uses the same width and order as the other rows. A grid
+ * setting `--menu-tile-min-width` makes no column narrower than it. */
 export const HOME_GRID_COLUMNS =
-  "repeat(auto-fill, minmax(min(100%, max(clamp(100px, 15%, 160px), calc((100% - 6 * var(--wt-space-3)) / 7))), 1fr))";
+  "repeat(auto-fill, minmax(min(100%, max(clamp(100px, 15%, 160px), var(--menu-tile-min-width, 0px), calc((100% - 6 * var(--wt-space-3)) / 7))), 1fr))";

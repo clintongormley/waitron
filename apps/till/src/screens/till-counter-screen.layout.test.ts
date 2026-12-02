@@ -385,6 +385,7 @@ it.each([
   [1024, 768, 130],
   [800, 1280, 130],
   [844, 390, 100],
+  [844, 390, 130],
 ])(
   "at %ix%i and %i%, long names under Spanish stay inside their boxes, a bill line breaking a word only with a hyphen and a tile never",
   async (width, height, scale) => {

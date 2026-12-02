@@ -125,6 +125,12 @@ export const compactDishNameStyles: CSSResult = css`
   @media ${unsafeCSS(PHONE_WIDTH)},
     ${unsafeCSS(LANDSCAPE_PHONE)},
     (orientation: portrait) and (width <= 900px) {
+    /* A name drawn whole spills from a tile too narrow for its longest word, so the 100 px a
+       column may shrink to at 14 px text grows with the text. */
+    :host([wrap-dish-names]) .grid {
+      --menu-tile-min-width: calc(var(--wt-font-size-md) * 100 / 14);
+    }
+
     :host([wrap-dish-names]) [data-kind="product"] .name {
       --name-ellipsis-room: 0px;
       display: flow-root;
