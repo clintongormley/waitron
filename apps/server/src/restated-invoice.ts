@@ -16,9 +16,11 @@ type StoredLine = typeof saleLines.$inferSelect;
 
 /** The corrected bill a restatement prints. */
 export interface RestatedInvoice {
-  /** Every line of the invoice, at its quantity, with what the versions gave back on it: from 0 up
-   * to its whole gross. */
-  rows: { line: StoredLine; discount: Decimal }[];
+  /** Every line of the invoice, at its quantity. `discount` is what the versions gave back off its
+   * own price (its gross less any divided set menu's share it carries), from 0 up to that price;
+   * `setMenuPartTaken` is what they gave back off that share, from 0 up to it, which a document
+   * prints with the set menu. */
+  rows: { line: StoredLine; discount: Decimal; setMenuPartTaken: Decimal }[];
   /** By rate, what the versions gave back naming no line. */
   reductions: { rate: Decimal; gross: Decimal }[];
   total: Decimal;
@@ -33,9 +35,9 @@ type PrintedVersion = Pick<
 /**
  * The corrected bill of the restatement `sale`, null when `sale` restates nothing. It counts the
  * versions from the invoice up to `sale`, never a later one, and a correction by differences of the
- * invoice issued before `sale` (by issue time, then insertion order). Refused with
- * `sale.correction_history_unusable` when a counted row names a line not on the invoice, or the
- * lines' gross less discounts and reductions is not `sale`'s restated total.
+ * invoice written before `sale`. Refused with `sale.correction_history_unusable` when a counted row
+ * names a line not on the invoice, or the lines' gross less discounts, set-menu shares taken and
+ * reductions is not `sale`'s restated total.
  */
 export async function readRestatedInvoice(
   tx: Transaction,
@@ -66,18 +68,18 @@ export async function readRestatedInvoice(
       id: sales.id,
       restatesSaleId: sales.restatesSaleId,
       vatBreakdown: sales.vatBreakdown,
-      issuedAt: sales.issuedAt,
       rowid: sql<number>`${sales}.rowid`,
     })
     .from(sales)
-    .where(correctivesOf(sql`${sales}`, sql`${invoiceId}`));
+    .where(correctivesOf(sql`${sales}`, sql`${invoiceId}`))
+    .orderBy(sql`${sales}.rowid`);
   const printed = correctives.find((row) => row.id === sale.id);
   if (printed === undefined) unusable();
-  const before = (row: { issuedAt: string; rowid: number }) =>
-    row.issuedAt < printed.issuedAt ||
-    (row.issuedAt === printed.issuedAt && row.rowid < printed.rowid);
+  // Written order, not issue time, which a clock stepped back puts out of order; `rowid` is the
+  // order `sales` rows were written on this box (`standingAtReissue`, orders-sales'
+  // invoice-typing.ts).
   const counted = correctives.filter(
-    (row) => versions.has(row.id) || (row.restatesSaleId === null && before(row)),
+    (row) => versions.has(row.id) || (row.restatesSaleId === null && row.rowid < printed.rowid),
   );
 
   const [invoice] = await tx
@@ -102,9 +104,10 @@ export async function readRestatedInvoice(
               saleLines.saleId,
               sql`(select value from json_each(${JSON.stringify(counted.map((row) => row.id))}))`,
             ),
-          );
+          )
+          .orderBy(saleLines.saleId, saleLines.lineNo);
 
-  const taken = new Map<string, number>();
+  const taken = new Map<string, { sold: number; part: number }>();
   const reduced = new Map<number, number>();
   for (const corrective of counted) {
     const own = countedLines.filter((row) => row.saleId === corrective.id);
@@ -114,7 +117,10 @@ export async function readRestatedInvoice(
       if (row.correctsLineId === null) {
         reduced.set(row.vatRate, (reduced.get(row.vatRate) ?? 0) - gross);
       } else if (grossOf.has(row.correctsLineId)) {
-        taken.set(row.correctsLineId, (taken.get(row.correctsLineId) ?? 0) - gross);
+        // A give-back on a divided set menu's dish takes the share first and stores what it took.
+        const part = -(row.setMenuPart ?? 0);
+        const was = taken.get(row.correctsLineId) ?? { sold: 0, part: 0 };
+        taken.set(row.correctsLineId, { sold: was.sold - gross - part, part: was.part + part });
       } else {
         unusable();
       }
@@ -124,12 +130,23 @@ export async function readRestatedInvoice(
   let remaining = 0;
   const rows = lines.map((line) => {
     const gross = decimalToCents(grossOf.get(line.id)!);
-    const discount = Math.min(Math.max(taken.get(line.id) ?? 0, 0), Math.max(gross, 0));
-    remaining += gross - discount;
-    return { line, discount: centsToDecimal(discount) };
+    const share = Math.max(line.setMenuPart ?? 0, 0);
+    const { sold, part } = taken.get(line.id) ?? { sold: 0, part: 0 };
+    // The give-back flow refuses taking more than is left on a line (`sale.correction_amount_invalid`)
+    // and takes a share only up to what is left of it (core's `correctionLinesFor`); a stored row
+    // past a bound is refused by the sum check below when its version's total counted all of it.
+    const discount = clamp(sold, Math.max(gross - share, 0));
+    const setMenuPartTaken = clamp(part, share);
+    remaining += gross - discount - setMenuPartTaken;
+    return {
+      line,
+      discount: centsToDecimal(discount),
+      setMenuPartTaken: centsToDecimal(setMenuPartTaken),
+    };
   });
   const reductions = [...reduced]
     .filter(([, cents]) => cents !== 0)
+    .sort(([a], [b]) => a - b)
     .map(([rate, cents]) => {
       remaining -= cents;
       return { rate: basisPointsToDecimal(rate), gross: centsToDecimal(cents) };
@@ -145,6 +162,10 @@ export async function readRestatedInvoice(
       tax: decimal(group.tax),
     })),
   };
+}
+
+function clamp(cents: number, most: number): number {
+  return Math.min(Math.max(cents, 0), most);
 }
 
 function unusable(): never {
