@@ -752,19 +752,43 @@ async function openParkedMove(list: HTMLElement) {
   await userEvent.click(menu.querySelector<HTMLButtonElement>('[role="menuitem"]')!);
 }
 
-async function openMore(el: TillApp) {
+async function openMore(el: TillApp, layer?: "bills" | "phone" | "time") {
   const menu = shell(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
     'wt-row-actions[data-test="more-menu"]',
   )!;
-  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  if (!menu.shadowRoot!.querySelector("[popover]")?.matches(":popover-open"))
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
   await menu.updateComplete;
+  if (layer !== undefined) {
+    const link = menu.querySelector<HTMLElement>(`[data-floor-layer-link="${layer}"]`);
+    if (link) await userEvent.click(link);
+  }
+  return menu;
 }
 
-async function openEquipmentFromSettings(el: TillApp) {
-  await openMore(el);
-  await userEvent.click(shell(el)!.shadowRoot!.querySelector<HTMLElement>(".settings")!);
+async function openEquipmentFromMore(el: TillApp) {
+  const menu = await openMore(el, "phone");
+  const equipment = menu.querySelector<HTMLElement>(".equipment");
+  if (equipment) {
+    await userEvent.click(equipment);
+    return;
+  }
+  await userEvent.click(menu.querySelector<HTMLElement>(".settings")!);
   await flush(el);
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-settings-equipment]")!);
+}
+
+async function profileButtonInMore(el: TillApp) {
+  return (await openMore(el, "phone")).querySelector<HTMLElement>(".profile");
+}
+
+async function openProfileFromMore(el: TillApp) {
+  await userEvent.click((await profileButtonInMore(el))!);
+}
+
+async function openFindBillFromMore(el: TillApp) {
+  const menu = await openMore(el, "bills");
+  await userEvent.click(menu.querySelector<HTMLElement>(".find-bill")!);
 }
 
 /** A fake {@link SessionActivity} the app can be mounted with, so a till-app test asserts how the app
@@ -2231,14 +2255,20 @@ describe("till-app", () => {
     const c = await toCounter(el);
     c.store.addProduct(c.products[0]!, "1");
     await c.updateComplete;
-    const zoneMenu = shell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-counter-zones]")!;
-    await (zoneMenu as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
+    const zoneMenu = shell(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+      "[data-floor-zone-chooser]",
+    )!;
+    await zoneMenu.updateComplete;
     await userEvent.click(zoneMenu.shadowRoot!.querySelector("button")!);
-    await userEvent.click(zoneMenu.querySelector<HTMLElement>('[data-counter-zone="zone-deli"]')!);
+    await userEvent.click(
+      zoneMenu.querySelector<HTMLElement>('[data-floor-counter-zone="zone-deli"]')!,
+    );
     await flush(el);
 
     expect(
-      zoneMenu.querySelector('[data-counter-zone="zone-counter"]')!.getAttribute("aria-checked"),
+      zoneMenu
+        .querySelector('[data-floor-counter-zone="zone-counter"]')!
+        .getAttribute("aria-checked"),
     ).toBe("true");
     expect(c.selectedServiceZoneId).toBe("zone-counter");
     expect(listZoneOffers).not.toHaveBeenCalled();
@@ -13862,9 +13892,7 @@ describe("till-app", () => {
       const { el } = await mountApp({ getTransactionReceipt });
       await toCounter(el);
       const show = async () => {
-        el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-          .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-          .click();
+        await openFindBillFromMore(el);
         await el.updateComplete;
         return el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
       };
@@ -13906,9 +13934,7 @@ describe("till-app", () => {
       const getReceiptPrintStatus = vi.fn().mockResolvedValue({ status: "not_queued" });
       const { el } = await mountApp({ getTransactionReceipt, getReceiptPrintStatus });
       await toCounter(el);
-      el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-        .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-        .click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       const dialog = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
       dialog.dispatchEvent(
@@ -13941,9 +13967,7 @@ describe("till-app", () => {
         .mockResolvedValueOnce({ ...saleResult, invoiceType: "F1" });
       const { el } = await mountApp({ getTransactionReceipt });
       await toCounter(el);
-      el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-        .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-        .click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       const dialog = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
       const open = () =>
@@ -13985,9 +14009,7 @@ describe("till-app", () => {
     });
     async function openCollection(el: TillApp) {
       await toCounter(el);
-      el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-        .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-        .click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       return selectDebt(el);
     }
@@ -14024,9 +14046,7 @@ describe("till-app", () => {
       await toCounter(el);
       await vi.waitFor(() => expect(getDeviceEquipment).toHaveBeenCalled());
       await flush(el);
-      el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-        .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-        .click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       const view = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
       emit(view, "find-bill-open", { row: billRow({ workingOrderId: "wo-debt" }) });
@@ -14438,9 +14458,7 @@ describe("till-app", () => {
       );
       const { el } = await mountApp({ getFindBill });
       await toCounter(el);
-      el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-        .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-        .click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", {
         row: billRow({ workingOrderId: "wo-debt" }),
@@ -14557,8 +14575,7 @@ describe("till-app", () => {
       const waiting = vi.fn().mockResolvedValue([]);
       const { el } = await mountApp({ listCounterWaiting: waiting });
       await toCounter(el);
-      const shell = el.shadowRoot!.querySelector<HTMLElement>("till-shell")!;
-      shell.shadowRoot!.querySelector<HTMLElement>(".find-bill")!.click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       const dialog = await selectDebt(el);
       expect(dialog).not.toBeNull();
@@ -14592,8 +14609,7 @@ describe("till-app", () => {
     it("Find a bill sends no guests, so the server keeps its own", async () => {
       const { el } = await mountApp();
       await toCounter(el);
-      const shell = el.shadowRoot!.querySelector<HTMLElement>("till-shell")!;
-      shell.shadowRoot!.querySelector<HTMLElement>(".find-bill")!.click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       const dialog = await selectDebt(el);
       dialog.dispatchEvent(
@@ -14635,9 +14651,7 @@ describe("till-app", () => {
           getTill: vi.fn().mockResolvedValue({ ...till }),
         });
         await toCounter(el);
-        el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-          .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-          .click();
+        await openFindBillFromMore(el);
         await el.updateComplete;
         const dialog = await selectDebt(el);
         expect(lookup).toHaveBeenCalledWith("wo-debt", { signal: expect.any(AbortSignal) });
@@ -14681,9 +14695,7 @@ describe("till-app", () => {
         ),
       });
       await toCounter(el);
-      el.shadowRoot!.querySelector("till-shell")!
-        .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-        .click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       const form = await selectDebt(el);
       await form.updateComplete;
@@ -14733,9 +14745,7 @@ describe("till-app", () => {
         collectOrder: vi.fn().mockRejectedValue({ code: "fiscal.foreign_recipient_unsupported" }),
       });
       await toCounter(el);
-      el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-        .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-        .click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       const dialog = await selectDebt(el);
       dialog.dispatchEvent(
@@ -14764,9 +14774,7 @@ describe("till-app", () => {
         }),
       });
       await toCounter(el);
-      el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-        .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-        .click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       const dialog = await selectDebt(el);
       dialog.dispatchEvent(
@@ -14795,9 +14803,7 @@ describe("till-app", () => {
         }),
       });
       await toCounter(el);
-      el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-        .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-        .click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       const dialog = await selectDebt(el);
       dialog.dispatchEvent(
@@ -14819,9 +14825,7 @@ describe("till-app", () => {
     async function findBillPayRefused(refusal: unknown) {
       const { el } = await mountApp({ collectOrder: vi.fn().mockRejectedValue(refusal) });
       await toCounter(el);
-      el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-        .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-        .click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       const dialog = await selectDebt(el);
       dialog.dispatchEvent(
@@ -16404,16 +16408,15 @@ describe("till-app", () => {
       expect(lock(el)).not.toBeNull(); // still pre-login
     });
 
-    it("login switches the UI to the operator's stored locale — a DEEP shell child renders English", async () => {
-      // Venue default es-ES; the operator's stored locale is en-GB. On login the app resolves en-GB and
-      // `setLocale`s it; the `keyed(currentLocale(), …)` wrapper recreates the shell subtree, so a deep child
-      // (the logout button in the shell header) renders in English, not Spanish.
+    it("More renders in the signed-in operator's stored language", async () => {
       const { el } = await mountApp();
       await toCounterAs(el, "en-GB");
       expect(currentLocale()).toBe("en-GB");
-      const logout = shell(el)!.shadowRoot!.querySelector(".logout")!;
-      expect(logout.textContent).toContain(t("shell.logout", "en-GB")); // "Log out"
-      expect(logout.textContent).not.toContain(t("shell.logout", "es-ES")); // not "Salir"
+      const menu = await openMore(el);
+      const logout =
+        menu.querySelector<HTMLElementTagNameMap["wt-menu-row"]>("wt-menu-row.logout")!;
+      expect(logout.label).toBe(t("shell.logout", "en-GB"));
+      expect(logout.label).not.toBe(t("shell.logout", "es-ES"));
     });
 
     it("boot does NOT clobber an operator locale applied while getTill was still in flight (slow-link race)", async () => {
@@ -16562,15 +16565,15 @@ describe("till-app", () => {
     it("renders the language chooser in the shell alongside the API-backed counter", async () => {
       const { el } = await mountApp();
       const c = await toCounterAs(el, null);
+      const menu = await openMore(el, "phone");
       // The counter is still handed the app's api (threaded by the shell's tab body).
       expect(c.api).toBe(currentApi);
-      expect(shell(el)!.shadowRoot!.querySelector("wt-language-chooser")).not.toBeNull();
+      expect(menu.querySelector("wt-language-chooser")).not.toBeNull();
     });
 
     /** Opens a chooser by its trigger and picks `code` from the list, as a person does. */
     async function pickLanguage(chooser: Element, code: string): Promise<void> {
-      if (chooser.getAttribute("layout") !== "group")
-        chooser.shadowRoot!.querySelector<HTMLElement>('[data-test="lang-trigger"]')!.click();
+      chooser.shadowRoot!.querySelector<HTMLElement>('[data-test="lang-trigger"]')?.click();
       await vi.waitFor(() => {
         expect(chooser.shadowRoot!.querySelector(`[data-test="lang-${code}"]`)).not.toBeNull();
       });
@@ -16582,8 +16585,8 @@ describe("till-app", () => {
       const { el } = await mountApp({ putLocale });
       await toCounterAs(el, null);
       expect(currentLocale()).toBe("es-ES");
-      await openMore(el);
-      await pickLanguage(shell(el)!.shadowRoot!.querySelector("wt-language-chooser")!, "en-GB");
+      const menu = await openMore(el, "phone");
+      await pickLanguage(menu.querySelector("wt-language-chooser")!, "en-GB");
       await flush(el);
       expect(putLocale).toHaveBeenCalledWith("en-GB");
       expect(currentLocale()).toBe("en-GB");
@@ -17206,7 +17209,7 @@ describe("till-app", () => {
   });
 });
 
-it("keeps More reachable above the scrolling counter and its language group inside", async () => {
+it("keeps More reachable below the scrolling counter and its language choices inside", async () => {
   const width = window.innerWidth;
   const height = window.innerHeight;
   await page.viewport(390, 900);
@@ -17217,19 +17220,19 @@ it("keeps More reachable above the scrolling counter and its language group insi
     await flush(el);
     const menu = shell(el)!.shadowRoot!.querySelector('wt-row-actions[data-test="more-menu"]')!;
     const trigger = menu.shadowRoot!.querySelector<HTMLElement>("button")!;
-    const head = shell(el)!.shadowRoot!.querySelector<HTMLElement>("header")!;
+    const bar = shell(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-bar]")!;
     const body = shell(el)!.shadowRoot!.querySelector<HTMLElement>(".body")!;
     body.scrollTop = body.scrollHeight;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
     expect(trigger.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      head.getBoundingClientRect().top,
+      body.getBoundingClientRect().bottom,
     );
     expect(trigger.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      body.getBoundingClientRect().top,
+      bar.getBoundingClientRect().bottom,
     );
-    await openMore(el);
-    const language = shell(el)!.shadowRoot!.querySelector("wt-language-chooser")!;
-    expect(language.getAttribute("layout")).toBe("group");
+    const opened = await openMore(el, "phone");
+    const language = opened.querySelector("wt-language-chooser")!;
+    expect(language.getAttribute("layout")).toBe("segmented");
     expect(language.shadowRoot!.querySelectorAll("button")).toHaveLength(2);
     const foot = tenderPay(el).shadowRoot!.querySelector<HTMLElement>(".foot-bar")!;
     expect(foot.getBoundingClientRect().bottom).toBeLessThanOrEqual(
@@ -17913,15 +17916,21 @@ describe("the device profile decides which screens a device offers", () => {
 
   it("gives a handheld with a Pass profile only Pass and Schedule, despite both screen capabilities", async () => {
     const previousSize = { width: innerWidth, height: innerHeight };
-    // The narrow Floor puts Pass in the zone chooser instead of the header.
     await page.viewport(1280, 900);
     try {
       const el = await signIn("handheld", switches, true, floorOnly);
       expect((el as unknown as { handheldMode: boolean }).handheldMode).toBe(true);
       expect(affordances(el)).toEqual(["expo", "schedule", "find-bill"]);
-      expect(headerButton(el, "station")).toBeNull();
-      for (const name of ["expo", "schedule", "find-bill"])
-        expect(headerButton(el, name)).not.toBeNull();
+      const chooser = shell(el)!.shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
+      const boards = [
+        ...chooser.querySelectorAll<HTMLElementTagNameMap["wt-menu-row"]>(
+          "[data-floor-kitchen-row] wt-menu-row",
+        ),
+      ];
+      expect(boards.map(({ label }) => label)).toEqual([t("expo.open")]);
+      expect((await openMore(el, "time")).querySelector(".schedule")).not.toBeNull();
+      await userEvent.keyboard("{Escape}");
+      expect((await openMore(el, "bills")).querySelector(".find-bill")).not.toBeNull();
     } finally {
       await page.viewport(previousSize.width, previousSize.height);
     }
@@ -19744,9 +19753,7 @@ describe("a failed list refresh after a successful write", () => {
       const listCounterWaiting = unansweredAfterLogin<unknown[]>([]);
       const { el } = await mountApp({ listCounterWaiting });
       await toCounterFake(el);
-      el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-        .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-        .click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       emit(await selectDebt(el), "find-bill-pay", {
         workingOrderId: "wo-debt",
@@ -21656,7 +21663,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         collectOrder: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
         getDeviceEquipment,
       });
-      shell(el)!.shadowRoot!.querySelector<HTMLElement>(".find-bill")!.click();
+      await openFindBillFromMore(el);
       await el.updateComplete;
       const finder = await selectDebt(el, "wo-sent");
       emit(finder, "find-bill-pay", {
@@ -21697,7 +21704,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
     });
     await vi.waitFor(() => expect(getDeviceEquipment).toHaveBeenCalled());
     await flush(el);
-    shell(el)!.shadowRoot!.querySelector<HTMLElement>(".find-bill")!.click();
+    await openFindBillFromMore(el);
     await el.updateComplete;
     const view = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
 
@@ -21786,7 +21793,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
 
         const loadsBefore = retrievePlacedOrder.mock.calls.length;
         if (route === "Find a bill") {
-          shell(el)!.shadowRoot!.querySelector<HTMLElement>(".find-bill")!.click();
+          await openFindBillFromMore(el);
           await el.updateComplete;
           const view = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
           emit(view, "find-bill-open", { row: billRow({ workingOrderId: "wo-sent" }) });
@@ -21839,7 +21846,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
         getDeviceEquipment.mockResolvedValue({ roles: [], notices: [clockWaiting] });
         vi.advanceTimersByTime(15_000);
         await flush(el);
-        shell(el)!.shadowRoot!.querySelector<HTMLElement>(".find-bill")!.click();
+        await openFindBillFromMore(el);
         await el.updateComplete;
         const view = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
 
@@ -22679,7 +22686,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
   });
 });
 
-describe("the device's equipment, chosen from the header", () => {
+describe("the device's equipment, chosen from More", () => {
   const item = (id: string, name: string, extra: Partial<EquipmentItem> = {}): EquipmentItem => ({
     id,
     name,
@@ -22754,7 +22761,7 @@ describe("the device's equipment, chosen from the header", () => {
     });
     await toCounter(el);
     expect(equipmentDialog(el)).toBeNull();
-    await openEquipmentFromSettings(el);
+    await openEquipmentFromMore(el);
     await flush(el);
     return el;
   }
@@ -23155,7 +23162,7 @@ describe("the device's equipment, chosen from the header", () => {
   async function reopen(el: TillApp): Promise<void> {
     emit(equipmentDialog(el)!, "close");
     await flush(el);
-    await openEquipmentFromSettings(el);
+    await openEquipmentFromMore(el);
     await flush(el);
   }
 
@@ -23465,7 +23472,7 @@ describe("the device's equipment, chosen from the header", () => {
       .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
     const { el } = await mountApp({ getDeviceEquipment });
     await toCounter(el);
-    await openEquipmentFromSettings(el);
+    await openEquipmentFromMore(el);
     await flush(el);
     expect(getDeviceEquipment).toHaveBeenCalledTimes(2);
 
@@ -23689,7 +23696,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
       setDeviceEquipment,
     });
     await toCounter(el);
-    await openEquipmentFromSettings(el);
+    await openEquipmentFromMore(el);
     await flush(el);
     const dialog = equipmentDialog(el)!;
 
@@ -23954,7 +23961,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     expect(tenderPay(el).activeReaders.map((reader) => reader.name)).toEqual([R1.name]);
     const identityReads = getDeviceIdentity.mock.calls.length;
 
-    await openEquipmentFromSettings(el);
+    await openEquipmentFromMore(el);
     await flush(el);
     emit(equipmentDialog(el)!, "equipment-change", {
       role: "card_terminal",
@@ -24052,7 +24059,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
       setDeviceEquipment: vi.fn().mockResolvedValue(equipmentOn("held", R2)),
     });
     await toCounter(el);
-    await openEquipmentFromSettings(el);
+    await openEquipmentFromMore(el);
     await flush(el);
     emit(equipmentDialog(el)!, "equipment-change", {
       role: "card_terminal",
@@ -24144,7 +24151,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     await toCounter(el);
     await poll(el);
     expect(getDeviceEquipment).toHaveBeenCalledTimes(2);
-    shell(el)!.shadowRoot!.querySelector<HTMLElement>("wt-button.profile")!.click();
+    await openProfileFromMore(el);
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-profile-dialog")!, "profile-switch", {
       profileId: BAR.id,
@@ -24202,7 +24209,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     await flush(el);
     emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Sam", permissions: [] });
     await flush(el);
-    await openEquipmentFromSettings(el);
+    await openEquipmentFromMore(el);
     await flush(el);
 
     expect(setDeviceEquipment).not.toHaveBeenCalled();
@@ -24231,7 +24238,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
       getDeviceEquipment,
     });
     await toCounter(el);
-    shell(el)!.shadowRoot!.querySelector<HTMLElement>("wt-button.profile")!.click();
+    await openProfileFromMore(el);
     await flush(el);
     emit(el.shadowRoot!.querySelector("till-profile-dialog")!, "profile-switch", {
       profileId: BAR.id,
@@ -24245,7 +24252,7 @@ describe("the device's equipment: scanning, the pay screens, takeovers and sign-
     expect(tenderPay(el).activeReaders).toEqual([]);
 
     getDeviceEquipment.mockRejectedValue(new TypeError("Failed to fetch"));
-    await openEquipmentFromSettings(el);
+    await openEquipmentFromMore(el);
     await flush(el);
 
     const shown = equipmentDialog(el)!.equipment!;
@@ -24265,7 +24272,7 @@ it("shows a cash-sale ticket without technical clock notices", async () => {
   expect(ticket(el)).not.toBeNull();
 });
 
-describe("switching the device's profile from the header", () => {
+describe("switching the device's profile from More", () => {
   const COUNTER = { id: "pr-counter", name: "Counter till" };
   const BAR = { id: "pr-bar", name: "Bar till" };
   const identity = {
@@ -24296,8 +24303,6 @@ describe("switching the device's profile from the header", () => {
   );
   const profileDialog = (el: TillApp) =>
     el.shadowRoot!.querySelector<TillProfileDialog>("till-profile-dialog");
-  const profileButton = (el: TillApp) =>
-    shell(el)!.shadowRoot!.querySelector<HTMLElement>("wt-button.profile");
 
   async function openProfile(overrides: Record<string, unknown> = {}, theme?: "light" | "dark") {
     const { el } = await mountApp(
@@ -24311,7 +24316,7 @@ describe("switching the device's profile from the header", () => {
       theme,
     );
     const c = await toCounter(el);
-    profileButton(el)!.click();
+    await openProfileFromMore(el);
     await flush(el);
     return { el, c };
   }
@@ -24341,7 +24346,7 @@ describe("switching the device's profile from the header", () => {
     await input.updateComplete;
     if (note !== "") await userEvent.fill(input.shadowRoot!.querySelector("input")!, note);
     if (reverted) await userEvent.fill(input.shadowRoot!.querySelector("input")!, "");
-    profileButton(el)!.click();
+    await openProfileFromMore(el);
     await flush(el);
     return { el, c, owner, input, href: location.href };
   }
@@ -24557,7 +24562,7 @@ describe("switching the device's profile from the header", () => {
     expect(profileDialog(el)).toBeNull();
     expect(lock(el)).toBeNull();
     expect(counter(el)).not.toBeNull();
-    profileButton(el)!.click();
+    await openProfileFromMore(el);
     await flush(el);
     expect(profileDialog(el)!.busy).toBe(false);
     emit(profileDialog(el)!, "profile-switch", { profileId: BAR.id });
@@ -24665,7 +24670,7 @@ describe("switching the device's profile from the header", () => {
           finish = done;
         }),
     );
-    profileButton(el)!.click();
+    await openProfileFromMore(el);
     await flush(el);
     emit(shell(el)!, "logout");
     await flush(el);
@@ -24713,7 +24718,7 @@ describe("switching the device's profile from the header", () => {
       getDeviceIdentity: vi.fn().mockResolvedValue({ ...identity, approvedProfiles: [COUNTER] }),
     });
     await toCounter(el);
-    expect(profileButton(el)).toBeNull();
+    expect(await profileButtonInMore(el)).toBeNull();
   });
 
   it("opens on the approved profiles, read again, with the active one chosen", async () => {
@@ -24787,7 +24792,9 @@ describe("switching the device's profile from the header", () => {
     expect(profileDialog(el)).toBeNull();
     expect(getTill).toHaveBeenCalledTimes(2);
     expect((shell(el) as HTMLElement & { formFactor: string }).formFactor).toBe("till");
-    expect(shell(el)!.shadowRoot!.querySelectorAll(".tab")).toHaveLength(2);
+    const chooser = shell(el)!.shadowRoot!.querySelector("[data-floor-zone-chooser]")!;
+    expect(chooser.querySelector('[data-floor-zone="z1"]')).not.toBeNull();
+    expect(chooser.querySelector('[data-floor-counter-zone="zone-counter"]')).not.toBeNull();
     expect(vi.mocked(currentApi.listDefaultZoneOffers).mock.calls.length).toBe(zoneReads + 1);
     expect(counter(el)!.selectedMenuId).toBe("cat-food");
     expect(counter(el)).not.toBeNull();
@@ -24914,7 +24921,7 @@ describe("switching the device's profile from the header", () => {
     emit(counter(el)!, "counter-zone-selected", { zoneId: "zone-terrace" });
     await flush(el);
     expect(counter(el)!.selectedServiceZoneId).toBe("zone-terrace");
-    profileButton(el)!.click();
+    await openProfileFromMore(el);
     await flush(el);
 
     emit(profileDialog(el)!, "profile-switch", { profileId: BAR.id });
@@ -24969,15 +24976,15 @@ describe("switching the device's profile from the header", () => {
       offered = [COUNTER];
       const { el } = await mountApp({ getDeviceIdentity: identityReader() });
       await toCounter(el);
-      expect(profileButton(el)).toBeNull();
+      expect(await profileButtonInMore(el)).toBeNull();
 
       offered = [COUNTER, BAR];
       await poll(el);
-      expect(profileButton(el)).not.toBeNull();
+      expect(await profileButtonInMore(el)).not.toBeNull();
 
       offered = [COUNTER];
       await poll(el);
-      expect(profileButton(el)).toBeNull();
+      expect(await profileButtonInMore(el)).toBeNull();
     });
 
     it("is gone as soon as a person admitted to no other profile signs in", async () => {
@@ -24987,7 +24994,7 @@ describe("switching the device's profile from the header", () => {
       offered = [COUNTER];
       await toCounter(el);
       await flush(el);
-      expect(profileButton(el)).toBeNull();
+      expect(await profileButtonInMore(el)).toBeNull();
     });
 
     it("shows as soon as a person admitted to another profile signs in after one who was not", async () => {
@@ -24997,7 +25004,7 @@ describe("switching the device's profile from the header", () => {
       offered = [COUNTER];
       await toCounter(el);
       await flush(el);
-      expect(profileButton(el)).toBeNull();
+      expect(await profileButtonInMore(el)).toBeNull();
 
       emit(shell(el)!, "logout");
       await flush(el);
@@ -25005,7 +25012,7 @@ describe("switching the device's profile from the header", () => {
       emit(lock(el)!, "logged-in", { personId: "p2", displayName: "Sam", permissions: [] });
       await flush(el);
       await flush(el);
-      expect(profileButton(el)).not.toBeNull();
+      expect(await profileButtonInMore(el)).not.toBeNull();
     });
   });
 });
@@ -29211,9 +29218,8 @@ it("A773 Find a bill retains the debt and approved refusal when unsent dishes bl
   });
   await toCounter(el);
   setLocale("en");
-  el.shadowRoot!.querySelector<HTMLElement>("till-shell")!
-    .shadowRoot!.querySelector<HTMLElement>(".find-bill")!
-    .click();
+  await flush(el);
+  await openFindBillFromMore(el);
   await el.updateComplete;
   const collector = await selectDebt(el);
   emit(collector, "find-bill-pay", {

@@ -23186,12 +23186,15 @@ export class TillApp extends LitElement {
         restoreFloorZoneFocus(this.shadowRoot!.querySelector("till-shell")),
       );
     else if (fromFindBill)
-      void this.updateComplete.then(() => {
-        this.shadowRoot
-          ?.querySelector("till-shell")
-          ?.shadowRoot?.querySelector("[data-test=more-menu]")
-          ?.shadowRoot?.querySelector("button")
-          ?.focus();
+      void this.updateComplete.then(async () => {
+        const shell = this.shadowRoot?.querySelector("till-shell");
+        await shell?.updateComplete;
+        const more =
+          shell?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+            "[data-test=more-menu]",
+          );
+        await more?.updateComplete;
+        more?.focus();
       });
   }
 
