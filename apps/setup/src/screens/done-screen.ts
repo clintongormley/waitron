@@ -378,14 +378,16 @@ export class SetupDoneScreen extends LitElement {
 
   async #tick(): Promise<void> {
     if (!this.isConnected || this.ready) return;
-    await this.#pollOnce();
-    if (!this.isConnected || this.ready) return;
+    const answer = await this.#pollOnce();
+    if (!this.isConnected) return;
+    this.needsAttention = answer === "needs-attention";
+    if (this.ready) return;
     this.slowRestart = performance.now() - this.#openedAt >= this.lostAfterMs;
     this.#timer = setTimeout(() => void this.#tick(), this.pollIntervalMs);
   }
 
   // Check for restore clock confirmation and failed-start pages before interpreting health.
-  async #pollOnce(): Promise<void> {
+  async #pollOnce(): Promise<"needs-attention" | undefined> {
     const signal = AbortSignal.timeout(this.requestTimeoutMs);
     const confirmationsBefore = this.#confirmations;
     try {
@@ -422,17 +424,17 @@ export class SetupDoneScreen extends LitElement {
       if (health === "waiting" || !this.isConnected) return;
       this.startFailed = false;
       this.waitingForClock = false;
-      this.needsAttention = health === "needs-attention";
       this.ready = health === "ready";
       if (this.ready) this.nodeRecoveryKey = undefined;
+      if (health === "needs-attention") return health;
     }
+    return undefined;
   }
 
   /** A later start that waits for its time again is compared afresh. */
   #failed(): void {
     this.#life += 1;
     this.startFailed = true;
-    this.needsAttention = false;
     this.waitingForClock = false;
     this.clockTimes = undefined;
     this.confirmed = false;

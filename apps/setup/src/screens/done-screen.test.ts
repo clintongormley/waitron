@@ -187,9 +187,13 @@ describe("setup-done-screen", () => {
   });
 
   it("offers Box while it needs attention and opens the apps after it is ready", async () => {
-    const getStatus = vi.fn().mockRejectedValue({ code: "server.internal", status: 404 });
+    const getStatus = vi.fn().mockRejectedValue(WAITING_CONFIRMED);
     const getBoxHealth = vi.fn().mockResolvedValue("needs-attention");
     const el = await mountDone(getStatus, { api: apiWith(getStatus, { getBoxHealth }) });
+    await vi.waitFor(() =>
+      expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(CONFIRMED_EN),
+    );
+    getStatus.mockImplementation(readySetupRoute);
     await vi.waitFor(() =>
       expect(q(el, "[data-test=link-server]")?.getAttribute("href")).toBe("/"),
     );
@@ -197,7 +201,7 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=link-dashboard]")).toBeNull();
     expect(q(el, "[data-test=link-till]")).toBeNull();
     expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(
-      "The box is back. Open Box to see what it needs before you can take sales.",
+      "The box is back. It cannot take sales yet. Open Box to see its status.",
     );
     getBoxHealth.mockResolvedValue("ready");
     await vi.waitFor(() => expect(q(el, "[data-test=link-till]")).not.toBeNull());
@@ -205,20 +209,42 @@ describe("setup-done-screen", () => {
     expect(q(el, "[data-test=link-server]")).toBeNull();
   });
 
-  it("checks again when the Setup request never answers", async () => {
-    const fetchImpl = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      if (fetchImpl.mock.calls.length > 1) return Response.json({ provisioned: false });
-      return new Promise<Response>((_, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
-      });
-    });
-    const el = await mountDone(() => new Promise(() => {}), {
-      api: new SetupApi("", fetchImpl),
-      requestTimeoutMs: 30,
-    });
-    await vi.waitFor(() => expect(fetchImpl.mock.calls.length).toBeGreaterThan(1));
-    expect(q(el, "[data-test=link-dashboard]")).toBeNull();
+  it("returns to checking when the box goes offline after saying it cannot take sales", async () => {
+    const getStatus = vi.fn(readySetupRoute);
+    const getBoxHealth = vi.fn().mockResolvedValue("needs-attention");
+    const el = await mountDone(getStatus, { api: apiWith(getStatus, { getBoxHealth }) });
+    await vi.waitFor(() => expect(q(el, "[data-test=link-server]")).not.toBeNull());
+    getStatus.mockRejectedValue(new TypeError("Failed to fetch"));
+    await vi.waitFor(() => expect(q(el, "[data-test=link-server]")).toBeNull());
+    expect(q(el, "[data-test=status]")?.textContent?.trim()).toBe(RESTART_EN);
   });
+
+  it.each(["/setup-api/status", "/recovery-api/status", "/health"])(
+    "checks again when %s never answers",
+    async (stalledAddress) => {
+      let stalled = false;
+      const addresses: string[] = [];
+      const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        addresses.push(String(input));
+        init?.signal?.throwIfAborted();
+        if (input === stalledAddress && !stalled) {
+          stalled = true;
+          return new Promise<Response>((_, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), {
+              once: true,
+            });
+          });
+        }
+        return input === "/health" ? readyHealthResponse() : new Response(null, { status: 404 });
+      });
+      const el = await mountDone(readySetupRoute, {
+        api: new SetupApi("", fetchImpl),
+        requestTimeoutMs: 200,
+      });
+      await vi.waitFor(() => expect(q(el, "[data-test=link-dashboard]")).not.toBeNull());
+      expect(addresses[addresses.indexOf(stalledAddress) + 1]).toBe("/setup-api/status");
+    },
+  );
 
   it("keeps checking after it says a restart is taking longer", async () => {
     const getStatus = vi.fn().mockResolvedValue({ provisioned: false });

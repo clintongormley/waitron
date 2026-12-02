@@ -44,8 +44,7 @@ export const finishEn = {
     "The box is restarting. Keep this page open. It will tell you when the box is back.",
   "done.slow_restart":
     "This is taking longer than usual. Keep this page open. It will keep checking.",
-  "done.needs_attention":
-    "The box is back. Open Box to see what it needs before you can take sales.",
+  "done.needs_attention": "The box is back. It cannot take sales yet. Open Box to see its status.",
   "done.ready": "The box is ready. Open it here:",
   "done.start_failed": "The box did not start. Open it to see what went wrong and what you can do:",
   "done.waiting_for_clock":
@@ -168,7 +167,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.slow_restart":
     "Está tardando más de lo habitual. Mantén esta página abierta. Seguirá comprobándolo.",
   "done.needs_attention":
-    "El servidor vuelve a estar disponible. Abre Servidor para ver qué falta para poder cobrar.",
+    "El servidor vuelve a estar disponible. Todavía no puede cobrar. Abre Servidor para ver su estado.",
   "done.ready": "El servidor está listo. Ábrelo desde aquí:",
   "done.start_failed":
     "El servidor no ha arrancado. Ábrelo para ver qué ha fallado y qué puedes hacer:",
@@ -295,7 +294,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.slow_restart":
     "Està trigant més del que és habitual. Mantén aquesta pàgina oberta. Ho continuarà comprovant.",
   "done.needs_attention":
-    "El servidor torna a estar disponible. Obre Servidor per veure què falta per poder cobrar.",
+    "El servidor torna a estar disponible. Encara no pot cobrar. Obre Servidor per veure’n l’estat.",
   "done.ready": "El servidor està a punt. Obre’l aquí:",
   "done.start_failed":
     "El servidor no s’ha iniciat. Obre’l per veure què ha passat i què pots fer:",
@@ -407,7 +406,7 @@ export const finishValencia = {
   "done.slow_restart":
     "Està tardant més del que és habitual. Mantín esta pàgina oberta. Ho continuarà comprovant.",
   "done.needs_attention":
-    "El servidor torna a estar disponible. Obri Servidor per a vore què falta per a poder cobrar.",
+    "El servidor torna a estar disponible. Encara no pot cobrar. Obri Servidor per a vore’n l’estat.",
   "done.ready": "El servidor està a punt. Obri’l ací:",
   "done.start_failed":
     "El servidor no s’ha iniciat. Obri’l per a vore què ha passat i què pots fer:",
