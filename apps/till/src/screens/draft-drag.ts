@@ -106,7 +106,6 @@ export class DraftDrag implements ReactiveController {
   }
 
   readonly #pressDraft = (event: PointerEvent): void => {
-    if (this.#press?.grip && this.#press.grip.pointerId !== event.pointerId) return;
     this.end();
     this.#suppressClick = false;
     if (event.button !== 0) return;

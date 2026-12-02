@@ -857,6 +857,9 @@ describe("New order: course headings", () => {
     expect(draft.lines[2]!.place?.kind ?? "fire").toBe("fire");
     expect(heading(el, "fire").shadowRoot!.querySelector("button")).toBeNull();
     expect(heading(el, "new:1").shadowRoot!.activeElement).toBe(timing("new:1"));
+    draft.removeLine(0);
+    await el.updateComplete;
+    expect(root(el).querySelector("[data-draft-course-grip]")).toBeNull();
   });
 
   it("moves the whole split course above automatic Mains without changing timing until tapped", async () => {

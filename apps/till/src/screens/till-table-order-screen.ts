@@ -4413,14 +4413,8 @@ export class TillTableOrderScreen extends LitElement {
             ${
               this.tablePayFirst
                 ? nothing
-                : draftCourseHeading(
-                    this,
-                    store,
-                    group,
-                    layout[1],
-                    heading,
-                    () => this.#canDragDraft(store),
-                    layout.length > 1,
+                : draftCourseHeading(this, store, group, layout, heading, () =>
+                    this.#canDragDraft(store),
                   )
             }
             <div class="draft-group-rows">

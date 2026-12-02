@@ -1,3 +1,4 @@
+import { preventTouchContextMenu } from "@waitron/ui";
 import { css, html, nothing, type LitElement, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-course-heading.js";
 import { fill, t } from "../i18n/t.js";
@@ -22,14 +23,16 @@ export function draftCourseHeading(
   screen: LitElement,
   store: WorkingOrderStore,
   group: LayoutGroup,
-  next: LayoutGroup | undefined,
+  layout: readonly LayoutGroup[],
   { name, mark, markLabel }: FireGroupName,
   canEdit: () => boolean,
-  canMove: boolean,
 ): TemplateResult {
   const indexes = courseMoveIndexes(group);
   const lines = indexes.map((index) => store.lines[index]!);
   const actionable = group.kind !== "join" && indexes.length !== 0;
+  const canMove = layout.some(
+    (other) => other !== group && !other.invalidTarget && courseMoveIndexes(other).length !== 0,
+  );
   const switchTiming = async (event: Event) => {
     if (
       !actionable ||
@@ -48,7 +51,7 @@ export function draftCourseHeading(
     }
     const root = screen.renderRoot as ShadowRoot;
     const hadFocus = root.activeElement === event.currentTarget;
-    const position = gapAnchor(store.lines, next);
+    const position = gapAnchor(store.lines, layout[1]);
     store.setLinePlaces(
       indexes,
       { ...position, kind: "new", slot: 1, releaseOverride: "hold" },
@@ -83,6 +86,7 @@ export function draftCourseHeading(
             aria-label=${fill(t("table.group_reorder"), { name })}
             aria-keyshortcuts="ArrowUp ArrowDown"
             ?disabled=${!canEdit()}
+            @contextmenu=${preventTouchContextMenu}
           >
             <wt-icon name="column-grip" size="lg" aria-hidden="true"></wt-icon>
           </button>`

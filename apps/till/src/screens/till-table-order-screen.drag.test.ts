@@ -63,7 +63,7 @@ it("Move puts a new group at the end of firing order after the last unanchored s
   ]);
 });
 
-it.each(['[data-draft-select="0"]', '[data-draft-grip="0"]'])(
+it.each(['[data-draft-select="0"]', '[data-draft-grip="0"]', '[data-draft-course-grip="new:1"]'])(
   "keeps the browser menu off the draft press target %s",
   async (selector) => {
     const { el } = await open();
