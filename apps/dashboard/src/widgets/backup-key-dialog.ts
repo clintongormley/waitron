@@ -14,6 +14,7 @@ import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
+import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import type { DashboardApi } from "../api/client.js";
@@ -284,7 +285,7 @@ export class BackupKeyDialog extends LitElement {
                 ${done.warnings.join(" ")}
               </p>`
         }`;
-    const words = MASTER_KEY_FIELD_WORDS[currentLocale().startsWith("es") ? "es" : "en"];
+    const words = MASTER_KEY_FIELD_WORDS[packCoverLocaleFor(currentLocale())];
     return html`<p data-test="intro">
         ${fill("backup_key_dialog.text", { number: String(this.next) })}
       </p>

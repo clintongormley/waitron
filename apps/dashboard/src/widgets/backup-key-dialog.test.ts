@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import type { WtDialog, WtMasterKeyInput } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -111,6 +112,22 @@ describe.each([
     expect(button(el, "change-backup-key")!.disabled).toBe(false);
   });
 });
+
+it.each(["ca-ES", "ca-ES-valencia"] as const)(
+  "shows the shared master-key controls in %s",
+  async (locale) => {
+    setLocale(locale);
+    const { el } = await open(stubApi(vi.fn()));
+    const copy = MASTER_KEY_FIELD_WORDS[locale];
+    const input = field(el).shadowRoot!.querySelector("wt-input")!;
+    await input.updateComplete;
+    const nativeInput = input.shadowRoot!.querySelector("input")!;
+    expect(nativeInput.labels?.[0]?.textContent).toContain(copy.label);
+    for (const name of [copy.scan, copy.button, copy.visibility.show]) {
+      await expect.element(page.getByRole("button", { name, exact: true })).toBeVisible();
+    }
+  },
+);
 
 it.each([
   [
