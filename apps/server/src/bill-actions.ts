@@ -20,6 +20,7 @@ import type { BillEditExpected } from "./order-drafts.js";
 import {
   carryMergeInvoice,
   checkMergeInvoice,
+  copyInvoiceChoice,
   parseMergeInvoiceChoice,
   type MergeInvoices,
 } from "./merge-invoice.js";
@@ -433,6 +434,12 @@ export async function moveDishes(
       empties,
       command.invoiceChoice,
     );
+    const [source] = await tx
+      .select({ reopenedFrom: workingOrders.reopenedFrom, invoiceType: workingOrders.invoiceType })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, fromBillId));
+    if (source!.reopenedFrom !== null && source!.invoiceType === "F1")
+      await copyInvoiceChoice(tx, fromBillId, destinationId);
   }
   // Before the dishes move: their check of the simplified-invoice limit reads the kept invoice type.
   if (invoices !== null) await carryMergeInvoice(tx, destinationId, invoices);

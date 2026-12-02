@@ -407,6 +407,8 @@ print line and the `GiveBackView` fixtures; `give-back.test.ts:1121` (`not_simpl
 ## What this plan does not do
 
 - Cancel and credit, Reopen to split and the dashboard's fixes on a full invoice: refused as today.
+  _2026-12-02: Nothing was served and Reopen bill on a printed full invoice are built (A1643 PR 2,
+  [plan](2026-11-28-substitution-2-full-invoice-changes.md))._
 - A corrective of a full invoice AEAT refused with no fix, one refused while a give-back was under way
   included (Task 8), or of an F3.
 - A receipt's cancelled-dish corrective (the October decision); picking how many of a dish (A802).

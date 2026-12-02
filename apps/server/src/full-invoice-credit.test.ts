@@ -1,0 +1,558 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
+import {
+  invoiceDeliveries,
+  personRoles,
+  readLiveSeriesIdTx,
+  roles,
+  saleLines,
+  sales,
+  saleSettlements,
+  taxpayer,
+  workingOrders,
+} from "@waitron/db";
+import { listOutstandingSales, recordCorrection } from "@waitron/core";
+import {
+  correctiveRecordsOf,
+  filedInvoiceOf,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { hashPin, loginWithPin } from "@waitron/identity";
+import {
+  centsToDecimal,
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+  thousandthsToDecimal,
+} from "@waitron/shared";
+import { departments } from "@waitron/venue-service";
+import { readBillEditState } from "./bill-editing.js";
+import { creditWholeInvoice, readOrderInvoice } from "./cancel-credit.js";
+import { reserveInvoiceDelivery } from "./invoice-delivery.js";
+import { chooseFullInvoice, CUSTOMER_TAX_ID } from "./testing/full-invoice-give-back.js";
+import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-venue.js";
+import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import * as fixture from "./testing/split-after-print-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { offerProducts } from "./testing/zone-offers.js";
+import "./errors.js";
+
+let venue: OrderVenue;
+/** A person whose only role grants `sale.rectify`. */
+let rectifier: string;
+const PIN = "4321";
+const REASON = "Nothing was served";
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    venue = await provisionOrderVenue(db);
+    await inTx(venue, async (tx) => {
+      await offerProducts(tx, { zone: "tables" });
+      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+      // An invoice email needs the department's contact address as well as working mail.
+      for (const department of await tx.select().from(departments))
+        await seedDepartmentReceipt(tx, department.id, {
+          operationDescription: "Restaurante",
+          email: "dining@example.test",
+        });
+      const [person] = await seedPersons(tx, { displayName: "Rectifier", pinHash: hashPin(PIN) });
+      const [role] = await tx
+        .insert(roles)
+        .values({ name: "Only rectify", nameFolded: "only rectify", permissions: ["sale.rectify"] })
+        .returning({ id: roles.id });
+      await tx.delete(personRoles).where(eq(personRoles.personId, person!.id));
+      await tx.insert(personRoles).values({ personId: person!.id, roleId: role!.id });
+      rectifier = person!.id;
+    });
+    db.run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where name = 'Counter till'`);
+  },
+});
+
+type Party = { partyId: string; tabId: string };
+
+/** A party seated with the dishes, sent to the kitchen, none served, its bill printed anyway;
+ * with `full`, as a full invoice naming Harbour Foods. */
+async function printedUnserved(full: boolean, ...names: string[]): Promise<Party> {
+  const party = await seatedWith(venue, ...names);
+  if (full) await chooseFullInvoice(venue, party.tabId);
+  const ticket = await fixture.printBill(venue, party, party.tabId, true);
+  expect(ticket.status, JSON.stringify(ticket.json)).toBe(200);
+  return party;
+}
+
+/** Nothing was served, approved by the rectifier's PIN on the first till. */
+function cancel(billId: string, app = venue.app): Promise<Answer> {
+  return send(app, venue.cookie, "POST", `/api/working-orders/${billId}/cancel`, {
+    reason: REASON,
+    override: { personId: rectifier, pin: PIN },
+  });
+}
+
+const mailApp = () => venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+
+async function saleOf(billId: string) {
+  return fixture.invoiceOf(venue, billId);
+}
+
+function correctiveOf(saleId: string) {
+  return venue.db.all<{ id: string; reason: string | null; total: number }>(
+    sql`select id, correction_reason as reason, total from sales where corrects_sale_id = ${saleId}`,
+  );
+}
+
+function deliveriesOf(saleId: string) {
+  return inTx(venue, (tx) =>
+    tx
+      .select({
+        medium: invoiceDeliveries.medium,
+        recipient: invoiceDeliveries.recipient,
+        printerId: invoiceDeliveries.printerId,
+      })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, saleId)),
+  );
+}
+
+/** Everything a cancel writes: the cancellation, any corrective, records, deliveries and amendments. */
+function written() {
+  return venue.db.all(sql`
+    select
+      (select count(*) from sales) as sales,
+      (select count(*) from sale_voids) as voids,
+      (select count(*) from sale_settlements) as settlements,
+      (select count(*) from verifactu_records) as records,
+      (select count(*) from invoice_deliveries) as deliveries,
+      (select count(*) from order_amendments) as amendments,
+      (select count(*) from working_orders where status = 'abandoned') as abandoned,
+      (select group_concat(id || ':' || (select coalesce(max(sales.invoice_number), 0) + 1 from sales where sales.series_id = invoice_series.id), ',') from invoice_series) as series
+  `)[0];
+}
+
+/** A correction taking the receipt's line `lineNo` off whole, as a give-back would. */
+async function creditLine(saleId: string, lineNo: number): Promise<void> {
+  await inTx(venue, async (tx) => {
+    const [line] = await tx
+      .select()
+      .from(saleLines)
+      .where(sql`${saleLines.saleId} = ${saleId} and ${saleLines.lineNo} = ${lineNo}`);
+    const session = await loginWithPin(tx, {
+      deviceId: venue.deviceId,
+      personId: venue.adminId,
+      pin: "1234",
+    });
+    await recordCorrection(tx, venue.backend, {
+      operationDescription: "Restaurante",
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, venue.cfg.nodeId, "corrective")),
+      correctsSaleId: brandSaleId(saleId),
+      total: centsToDecimal(-line!.lineGross!),
+      lines: [
+        {
+          lineNo: 1,
+          name: line!.name,
+          descriptions: line!.descriptions,
+          quantity: thousandthsToDecimal(-line!.quantity),
+          unitPrice: centsToDecimal(line!.unitPrice),
+          vatRate: (line!.vatRate / 100).toFixed(2),
+          lineTotal: centsToDecimal(-line!.lineTotal),
+          lineGross: centsToDecimal(-line!.lineGross!),
+          productId: line!.productId,
+          correctsLineId: line!.id,
+        },
+      ],
+      authz: { sessionId: session.id },
+      clock: venue.clock,
+    });
+  });
+}
+
+describe("Nothing was served on a printed full invoice", () => {
+  it("files one R1 by differences to zero naming the customer in the full invoices' corrective series, settles the invoice owing nothing and abandons the bill", async () => {
+    const party = await printedUnserved(true, "Tarta");
+    const invoice = await saleOf(party.tabId);
+    expect(invoice.counterpartyTaxId).toBe(CUSTOMER_TAX_ID);
+
+    const answer = await cancel(party.tabId);
+
+    expect(answer).toEqual({ status: 200, json: { filed: "corrective" } });
+    expect(correctiveRecordsOf(venue.db, invoice.id)).toEqual([
+      {
+        type: "R1",
+        by: "differences",
+        purpose: "full_corrective",
+        customer: CUSTOMER_TAX_ID,
+        total: -invoice.total,
+      },
+    ]);
+    expect(correctiveOf(invoice.id).map((row) => row.reason)).toEqual(["article_80"]);
+    expect(
+      await inTx(venue, (tx) =>
+        tx.select().from(saleSettlements).where(eq(saleSettlements.saleId, invoice.id)),
+      ),
+    ).toHaveLength(1);
+    const outstanding = await inTx(venue, (tx) => listOutstandingSales(tx));
+    expect(outstanding.map((sale) => sale.saleId)).not.toContain(invoice.id);
+    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+    // Printed on the first till's receipt printer, the corrective is printed there too.
+    const [corrective] = correctiveOf(invoice.id);
+    const printedOn = (saleId: string) =>
+      venue.db.all(sql`select printer_id as printerId from print_jobs where sale_id = ${saleId}`);
+    expect(printedOn(invoice.id)).toEqual([{ printerId: venue.printerId }]);
+    expect(await deliveriesOf(corrective!.id)).toEqual([
+      { medium: "receipt", recipient: null, printerId: null },
+    ]);
+    expect(printedOn(corrective!.id)).toEqual([{ printerId: venue.printerId }]);
+  });
+
+  // Which way the give-back form would default to is tested way by way in
+  // corrective-delivery-choice.test.ts; this checks the cancel sends the corrective that way.
+  it("sends the corrective the way the invoice went: by email to the address it was emailed to", async () => {
+    const party = await printedUnserved(true, "Tarta");
+    const invoice = await saleOf(party.tabId);
+    // The printed bill's own print failed for good, so the invoice was emailed instead.
+    venue.db.run(
+      sql`update print_jobs set status = 'failed', attempts = 99 where sale_id = ${invoice.id}`,
+    );
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({ status: "failed", failureCode: "transport_failed" })
+      .where(eq(invoiceDeliveries.saleId, invoice.id));
+    const emailed = await inTx(venue, (tx) =>
+      reserveInvoiceDelivery(tx, invoice.id, {
+        requestKey: randomUUID(),
+        personId: venue.adminId,
+        medium: "email",
+        recipient: "accounts@harbour.example",
+      }),
+    );
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({ status: "sent" })
+      .where(eq(invoiceDeliveries.id, emailed.id));
+
+    const answer = await cancel(party.tabId, mailApp());
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const [corrective] = correctiveOf(invoice.id);
+    expect(await deliveriesOf(corrective!.id)).toEqual([
+      expect.objectContaining({ medium: "email", recipient: "accounts@harbour.example" }),
+    ]);
+  });
+
+  it("refuses with no registered business address, writing nothing", async () => {
+    const party = await printedUnserved(true, "Tarta");
+    venue.db.run(sql`update taxpayer set taxpayer_domicile = null`);
+    onTestFinished(() => {
+      venue.db.run(sql`update taxpayer set taxpayer_domicile = 'Calle Fiscal 8, Madrid'`);
+    });
+    const before = written();
+
+    const answer = await cancel(party.tabId);
+
+    expect({ status: answer.status, code: answer.json.code }).toEqual({
+      status: 409,
+      code: "fiscal.taxpayer_domicile_missing",
+    });
+    expect(written()).toEqual(before);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+  });
+
+  it("refuses when the regime does not admit a correction of the invoice, writing nothing and taking no corrective number", async () => {
+    const party = await printedUnserved(true, "Tarta");
+    const spy = vi
+      .spyOn(venue.backend, "correctionAdmissionFor")
+      .mockResolvedValue({ eligible: false, reason: "missing", fullInvoice: true });
+    onTestFinished(() => spy.mockRestore());
+    const before = written();
+
+    const answer = await cancel(party.tabId);
+
+    expect({ status: answer.status, code: answer.json.code, params: answer.json.params }).toEqual({
+      status: 409,
+      code: "sale.correction_not_admitted",
+      params: { reason: "missing" },
+    });
+    expect(spy).toHaveBeenCalled();
+    expect(written()).toEqual(before);
+    expect(await statusOf(venue, party.tabId)).toBe("placed");
+  });
+});
+
+describe("Reopen bill's whole credit of a full invoice", () => {
+  it("files an R4 by differences to zero naming the customer when the reason is other", async () => {
+    const party = await printedUnserved(true, "Tarta");
+    const invoice = await saleOf(party.tabId);
+
+    await inTx(venue, async (tx) => {
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      await creditWholeInvoice(
+        tx,
+        { ...venue, admission: testTradingAdmission() },
+        venue.cfg,
+        (await readOrderInvoice(tx, party.tabId))!,
+        { sessionId: session.id },
+        { reason: "other", personId: venue.adminId },
+      );
+    });
+
+    expect(correctiveRecordsOf(venue.db, invoice.id)).toEqual([
+      {
+        type: "R4",
+        by: "differences",
+        purpose: "full_corrective",
+        customer: CUSTOMER_TAX_ID,
+        total: -invoice.total,
+      },
+    ]);
+    expect(correctiveOf(invoice.id).map((row) => row.reason)).toEqual(["other"]);
+  });
+});
+
+describe("Nothing was served on a printed receipt", () => {
+  it("credits a receipt an earlier correction took a dish off for what is left of it", async () => {
+    const party = await printedUnserved(false, "Tarta", "House salad");
+    const invoice = await saleOf(party.tabId);
+    await creditLine(invoice.id, 1);
+    const [, salad] = await inTx(venue, (tx) =>
+      tx.select().from(saleLines).where(eq(saleLines.saleId, invoice.id)).orderBy(saleLines.lineNo),
+    );
+
+    const answer = await cancel(party.tabId);
+
+    expect(answer).toEqual({ status: 200, json: { filed: "corrective" } });
+    const records = correctiveRecordsOf(venue.db, invoice.id);
+    expect(records).toHaveLength(2);
+    expect(records[1]).toEqual({
+      type: "R5",
+      by: "differences",
+      purpose: "corrective",
+      customer: null,
+      total: -salad!.lineGross!,
+    });
+    const credit = correctiveOf(invoice.id).find((row) => row.total === -salad!.lineGross!)!;
+    expect(
+      await inTx(venue, (tx) =>
+        tx
+          .select({ correctsLineId: saleLines.correctsLineId, lineTotal: saleLines.lineTotal })
+          .from(saleLines)
+          .where(eq(saleLines.saleId, credit.id)),
+      ),
+    ).toEqual([{ correctsLineId: salad!.id, lineTotal: -salad!.lineTotal }]);
+    expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+  });
+
+  it("credits a receipt nothing corrected for its whole total, as before, ignoring the reason", async () => {
+    const party = await printedUnserved(false, "Tarta");
+    const invoice = await saleOf(party.tabId);
+
+    await inTx(venue, async (tx) => {
+      const session = await loginWithPin(tx, {
+        deviceId: venue.deviceId,
+        personId: venue.adminId,
+        pin: "1234",
+      });
+      await creditWholeInvoice(
+        tx,
+        { ...venue, admission: testTradingAdmission() },
+        venue.cfg,
+        (await readOrderInvoice(tx, party.tabId))!,
+        { sessionId: session.id },
+        { reason: "other", personId: venue.adminId },
+      );
+    });
+
+    expect(correctiveRecordsOf(venue.db, invoice.id)).toEqual([
+      {
+        type: "R5",
+        by: "differences",
+        purpose: "corrective",
+        customer: null,
+        total: -invoice.total,
+      },
+    ]);
+    expect(correctiveOf(invoice.id).map((row) => row.reason)).toEqual(["article_80"]);
+    const [credit] = await inTx(venue, (tx) =>
+      tx.select({ id: sales.id }).from(sales).where(eq(sales.correctsSaleId, invoice.id)),
+    );
+    expect(await deliveriesOf(credit!.id)).toEqual([]);
+  });
+});
+
+/** A party's served dishes printed as a full invoice naming Harbour Foods, staged for the first
+ * till's receipt printer. */
+async function printedFull(...names: string[]): Promise<Party> {
+  const party = await seatedWith(venue, ...names);
+  await chooseFullInvoice(venue, party.tabId);
+  venue.db.run(sql`update working_orders set invoice_delivery = ${JSON.stringify(PRINTED())}
+    where id = ${party.tabId}`);
+  await fixture.printed(venue, party);
+  return party;
+}
+
+/** Reopen bill on the printed bill; the reopened bill's id. */
+async function reopened(billId: string): Promise<string> {
+  const answer = await fixture.split(venue, billId, venue.cookie);
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  return answer.json.billId as string;
+}
+
+function choiceOf(billId: string) {
+  return venue.db.all<Record<string, unknown>>(sql`
+    select invoice_type as type, recipient_tax_id as taxId, recipient_legal_name as legalName,
+           recipient_address as address, recipient_country_code as countryCode,
+           json_extract(invoice_delivery, '$.medium') as medium,
+           json_extract(invoice_delivery, '$.printerId') as printerId
+    from working_orders where id = ${billId}`)[0];
+}
+
+const PRINTED = () => ({ medium: "receipt", printerId: venue.printerId });
+
+const HARBOUR = {
+  type: "F1",
+  taxId: CUSTOMER_TAX_ID,
+  legalName: "Harbour Foods",
+  address: "2 Main Street, 28013 Madrid, Madrid",
+  countryCode: "ES",
+};
+
+/** The first dish of the bill's `name`. */
+async function dishOf(billId: string, name: string) {
+  return (await fixture.dishesOf(venue, billId)).find((line) => line.name === name)!;
+}
+
+/** Move dishes of the bill's `name` to a new bill; the answer. */
+async function moveToNewBill(party: Party, billId: string, name: string): Promise<Answer> {
+  return send(venue.app, venue.cookie, "POST", `/api/bills/${billId}/move-dishes`, {
+    lineIds: [(await dishOf(billId, name)).id],
+    toBillId: null,
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, billId))],
+    partyId: party.partyId,
+    expectedPartyRevision: fixture.revisionOf(venue, party.partyId),
+  });
+}
+
+/** Sets the open bill's invoice to a receipt; the answer. */
+async function chooseReceipt(billId: string): Promise<Answer> {
+  const [order] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, billId));
+  return send(venue.app, venue.cookie, "PUT", `/api/working-orders/${billId}/invoice-choice`, {
+    revision: order!.revision,
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+    invoiceType: "F2",
+    recipient: null,
+  });
+}
+
+/** Pay for items: the bill's `name` paid in cash. */
+async function payForItem(party: Party, billId: string, name: string): Promise<Answer> {
+  const dish = await dishOf(billId, name);
+  const price = centsToDecimal(dish.lineTotal);
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/item-payments`, {
+    submissionId: randomUUID(),
+    picks: [{ lineId: dish.id }],
+    partyId: party.partyId,
+    expectedPartyRevision: fixture.revisionOf(venue, party.partyId),
+    expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, billId))],
+    method: "cash",
+    applied: price,
+    tendered: price,
+    tip: "0.00",
+  });
+}
+
+describe("Reopen bill on a printed full invoice", () => {
+  it("files an R4 by differences to zero naming the customer and opens a bill for the same customer and delivery", async () => {
+    const party = await printedFull("Tarta");
+    const invoice = await saleOf(party.tabId);
+
+    const billId = await reopened(party.tabId);
+
+    expect(correctiveRecordsOf(venue.db, invoice.id)).toEqual([
+      {
+        type: "R4",
+        by: "differences",
+        purpose: "full_corrective",
+        customer: CUSTOMER_TAX_ID,
+        total: -invoice.total,
+      },
+    ]);
+    expect(choiceOf(billId)).toEqual({ ...HARBOUR, ...PRINTED() });
+  });
+
+  it("Move dishes of some dishes from the reopened bill to a new bill gives that bill the same choice", async () => {
+    const party = await printedFull("Tarta", "House salad");
+    const billId = await reopened(party.tabId);
+
+    const moved = await moveToNewBill(party, billId, "House salad");
+
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    expect(choiceOf(moved.json.billId as string)).toEqual({ ...HARBOUR, ...PRINTED() });
+  });
+
+  it("Pay for items from the reopened bill gives the person paid out a full invoice for that customer", async () => {
+    const party = await printedFull("Tarta", "House salad");
+    const billId = await reopened(party.tabId);
+
+    const paid = await payForItem(party, billId, "House salad");
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const sold = await saleOf(paid.json.billId as string);
+    expect({
+      taxId: sold.counterpartyTaxId,
+      kind: filedInvoiceOf(venue.db, sold.id).kind,
+    }).toEqual({ taxId: CUSTOMER_TAX_ID, kind: "F1" });
+  });
+
+  it("a move from an ordinary open full-invoice bill to a new bill still carries nothing", async () => {
+    const party = await seatedWith(venue, "Tarta", "House salad");
+    await chooseFullInvoice(venue, party.tabId);
+
+    const moved = await moveToNewBill(party, party.tabId, "House salad");
+
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    expect(choiceOf(moved.json.billId as string)).toMatchObject({ type: "F2", taxId: null });
+  });
+
+  it("the reopened bill holding a payment carried from the printed bill keeps its full invoice; a bill moved to from it can become a receipt", async () => {
+    const party = await printedFull("Tarta", "House salad");
+    await fixture.payInCash(venue, party.tabId, "1.00");
+    const billId = await reopened(party.tabId);
+    const moved = await moveToNewBill(party, billId, "House salad");
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+
+    const locked = await chooseReceipt(billId);
+    const switched = await chooseReceipt(moved.json.billId as string);
+
+    expect({ status: locked.status, code: locked.json.code }).toEqual({
+      status: 409,
+      code: "invoice.choice_locked",
+    });
+    expect(switched.status, JSON.stringify(switched.json)).toBe(200);
+    expect(choiceOf(moved.json.billId as string)).toMatchObject({ type: "F2", taxId: null });
+  });
+
+  it("Pay for items on a printed full invoice still refuses, writing nothing", async () => {
+    const party = await printedFull("Tarta", "House salad");
+
+    await fixture.expectRefused(
+      venue,
+      party.tabId,
+      () => payForItem(party, party.tabId, "House salad"),
+      {
+        status: 409,
+        code: "sale.correction_unsupported",
+      },
+    );
+  });
+});

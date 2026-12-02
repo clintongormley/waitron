@@ -900,7 +900,7 @@ async function insertReceiptAttempt(tx: Transaction, sourceId: string): Promise<
 }
 
 describe("the invoice at full payment", () => {
-  it("refuses a filed F1 whole credit without changing its sale, settlement or series", async () => {
+  it("refuses a whole credit of a settled F1 as already settled, without changing its sale, settlement or series", async () => {
     const billId = await tabWith("Beer");
     await setOrderInvoiceChoice(suite.db, backend, venue.cfg, billId, {
       revision: 0,
@@ -950,9 +950,19 @@ describe("the invoice at full payment", () => {
         .from(invoiceSeries)
         .where(eq(invoiceSeries.purpose, "corrective")),
     );
+    // A full invoice's credit is numbered in the full invoices' corrective series.
+    const fullCorrectiveNext = () =>
+      inTx((tx) =>
+        tx
+          .select({ nextNumber: nextInvoiceNumberOf(invoiceSeries.id) })
+          .from(invoiceSeries)
+          .where(eq(invoiceSeries.purpose, "full_corrective")),
+      );
+    const fullCorrectiveBefore = await fullCorrectiveNext();
     expect(before).toEqual([]);
     expect(settledBefore).toHaveLength(1);
     expect(correctiveBefore).toBeDefined();
+    expect(fullCorrectiveBefore).toHaveLength(1);
 
     await expect(
       inTx((tx) =>
@@ -962,9 +972,10 @@ describe("the invoice at full payment", () => {
           venue.cfg,
           invoice,
           { sessionId: session.id },
+          { reason: "article_80", personId: session.personId },
         ),
       ),
-    ).rejects.toMatchObject({ code: "sale.correction_unsupported" });
+    ).rejects.toMatchObject({ code: "sale.already_settled" });
 
     expect(
       await inTx((tx) =>
@@ -983,6 +994,7 @@ describe("the invoice at full payment", () => {
         .where(eq(invoiceSeries.purpose, "corrective")),
     );
     expect(correctiveAfter).toEqual(correctiveBefore);
+    expect(await fullCorrectiveNext()).toEqual(fullCorrectiveBefore);
   });
 
   it("finds a settled F1 by its invoice number or saved customer name without changing sale or print rows", async () => {

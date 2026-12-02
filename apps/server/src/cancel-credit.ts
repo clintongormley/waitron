@@ -5,7 +5,15 @@ import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { eq } from "drizzle-orm";
 import { readLiveSeriesIdTx, saleLines, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { correctionTargetFor, recordCorrection, settleSale } from "@waitron/core";
+import {
+  correctionTargetFor,
+  correctionTargetNamesACustomer,
+  earlierCorrectionsOf,
+  readCorrectionAdmission,
+  recordCorrection,
+  settleSale,
+  standingCredit,
+} from "@waitron/core";
 import type { RecordCorrectionInput, RecordSaleLine } from "@waitron/core";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import {
@@ -17,6 +25,8 @@ import {
 } from "@waitron/shared";
 import { AppError, type SaleId } from "@waitron/shared";
 import { holdsPayment } from "./bill-payment-rows.js";
+import { readShownCorrectiveDelivery, sendFiledCorrective } from "./corrective-delivery.js";
+import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { servedOrCharged } from "./served-dishes.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
@@ -69,32 +79,57 @@ export async function refuseServedDishes(tx: Transaction, workingOrderId: string
 }
 
 /**
- * Credit the whole of an issued invoice with a corrective invoice in the node's live corrective
- * series, filed under the request's device, its lines the invoice's with their signs reversed
- * (`wholeInvoice`), then settle the invoice owing nothing.
+ * Credit what is left of an issued invoice (`standingCredit`), or all of it when nothing corrected
+ * it, with a corrective filed under the request's device, then settle the invoice owing nothing. A
+ * corrective the regime admits as a full invoice's goes in the full invoices' corrective series
+ * and to `sendFiledCorrective`, under `credit.personId`, the way the give-back form would default
+ * to (`readShownCorrectiveDelivery`), recorded as unsent when the form would show none.
  * `recordCorrection` checks `authz` and counts nothing, so an override in `authz` must already have
  * been checked under a wrong-PIN limit. Answers the corrective's id.
  */
 export async function creditWholeInvoice(
   tx: Transaction,
-  deps: { backend: FiscalBackend; clock: TrustedClock; admission: TradingAdmission },
+  deps: { backend: FiscalBackend; clock: TrustedClock; admission: TradingAdmission } & Pick<
+    InvoiceCorrectionDeps,
+    "invoiceEmailAvailable"
+  >,
   cfg: DeviceRequestConfig,
   invoice: IssuedInvoice,
   authz: RecordCorrectionInput["authz"],
+  credit: { reason: "article_80" | "other"; personId: string },
 ): Promise<SaleId> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   const target = await correctionTargetFor(tx, invoice.id);
+  let fullInvoice = false;
+  if (await correctionTargetNamesACustomer(tx, invoice.id)) {
+    const admission = await readCorrectionAdmission(tx, deps.backend, invoice.id, cfg.nodeId);
+    if (!admission.eligible)
+      throw new AppError("sale.correction_not_admitted", { reason: admission.reason });
+    fullInvoice = admission.fullInvoice === true;
+  }
+  const way = fullInvoice ? await readShownCorrectiveDelivery(tx, deps, cfg, invoice.id) : null;
   const clock = await prepareIssueClock(tx, cfg, deps.clock);
-  const seriesId = brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "corrective"));
-  const total = centsToDecimal(-invoice.total);
-  const lines = reversedLines(
-    await tx.select().from(saleLines).where(eq(saleLines.saleId, target)).orderBy(saleLines.lineNo),
+  const seriesId = brandSeriesId(
+    await readLiveSeriesIdTx(tx, cfg.nodeId, fullInvoice ? "full_corrective" : "corrective"),
   );
+  const { total, lines } =
+    (await earlierCorrectionsOf(tx, target)).corrections.length > 0
+      ? await standingCredit(tx, target)
+      : {
+          total: centsToDecimal(-invoice.total),
+          lines: reversedLines(
+            await tx
+              .select()
+              .from(saleLines)
+              .where(eq(saleLines.saleId, target))
+              .orderBy(saleLines.lineNo),
+          ),
+        };
   const operationDescription = await readSaleOperationDescription(tx, cfg, {
     kind: "sale",
     saleId: invoice.id,
   });
-  const credit = await recordCorrection(tx, deps.backend, {
+  const corrective = await recordCorrection(tx, deps.backend, {
     operationDescription,
     origin: cfg.origin,
     nodeId: cfg.nodeId,
@@ -105,9 +140,19 @@ export async function creditWholeInvoice(
     wholeInvoice: true,
     authz,
     clock,
+    ...(fullInvoice && { fullInvoice: true as const, reason: credit.reason }),
   });
   await settleSale(tx, { saleId: invoice.id, tenders: [] });
-  return credit.saleId;
+  if (fullInvoice)
+    await sendFiledCorrective(
+      tx,
+      deps,
+      cfg,
+      { id: corrective.saleId, requestedBy: credit.personId },
+      corrective.saleId,
+      way ?? undefined,
+    );
+  return corrective.saleId;
 }
 
 export function reversedLines(rows: (typeof saleLines.$inferSelect)[]): RecordSaleLine[] {

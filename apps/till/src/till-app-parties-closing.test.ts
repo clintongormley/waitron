@@ -3108,3 +3108,125 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
   });
 });
+
+describe("till-app: a printed full invoice naming a customer", () => {
+  const recipient = {
+    taxId: "B12345678",
+    legalName: "Acme SL",
+    address: "Calle 1",
+    countryCode: "ES",
+  };
+  const fullInvoice: PartyBill = {
+    ...checkBill,
+    status: "placed",
+    receiptAvailable: true,
+    invoiceType: "F1",
+    recipient,
+    invoiceNumber: "F/7",
+    correctives: [],
+  };
+  const credited: PartyBill = {
+    ...fullInvoice,
+    billNumber: null,
+    status: "abandoned",
+    outstanding: "0.00",
+    correctives: ["FR/4"],
+  };
+  const reopened: PartyBill = {
+    ...checkBill,
+    workingOrderId: "wo-split",
+    billNumber: 3,
+    invoiceType: "F1",
+    recipient,
+    reopenedFrom: "wo-check",
+  };
+  const dialog = (el: TillApp) =>
+    el.shadowRoot!.querySelector<TillCancelCreditDialog>("till-cancel-credit-dialog");
+  const said = (el: TillApp, selector: string) =>
+    dialog(el)!.shadowRoot!.querySelector(selector)?.textContent?.replace(/\s+/g, " ").trim() ??
+    null;
+  const menuItem = (el: TillApp, selector: string) =>
+    tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-table-menu] ${selector}`);
+
+  function server(printed: PartyBill = fullInvoice) {
+    let bills: PartyBill[] = [tabBill, printed];
+    return {
+      getPartyBills: vi.fn(async () => bills),
+      cancelOrder: vi.fn(async () => {
+        bills = [tabBill, credited];
+        return { filed: "corrective" as const };
+      }),
+      splitAfterPrint: vi.fn(async () => {
+        bills = [tabBill, credited, reopened];
+        return { billId: "wo-split", correctiveNumber: "FR/4" };
+      }),
+    };
+  }
+
+  async function openBill(printed: PartyBill = fullInvoice) {
+    const mounted = await mountApp({
+      listCancelCreditAuthorizers: vi
+        .fn()
+        .mockResolvedValue([{ personId: "sup-1", displayName: "Luis" }]),
+      ...server(printed),
+    });
+    await openPartyTable(mounted.el);
+    const order = tableOrder(mounted.el)!;
+    if (order.orderId !== "wo-check") await switchToBill(order, "wo-check");
+    await flush(mounted.el);
+    return mounted;
+  }
+
+  it("with no payment, the bill's menu offers Nothing was served and Reopen bill", async () => {
+    const { el } = await openBill();
+
+    expect(menuItem(el, "[data-cancel-credit]")).not.toBeNull();
+    expect(menuItem(el, "[data-split-after-print]")).not.toBeNull();
+  });
+
+  it("holding a payment, the bill's menu offers Reopen bill and no Nothing was served", async () => {
+    const { el } = await openBill({ ...fullInvoice, hasPayments: true });
+
+    expect(menuItem(el, "[data-cancel-credit]")).toBeNull();
+    expect(menuItem(el, "[data-split-after-print]")).not.toBeNull();
+  });
+
+  it("Nothing was served names the customer, and when done the corrective invoice's number", async () => {
+    const { el } = await openBill();
+    menuItem(el, "[data-cancel-credit]")!.click();
+    await flush(el);
+
+    expect(said(el, "[data-cancel-credit-scope]")).toBe(
+      "Only when nothing was served. Acme SL gets a corrective invoice that cancels this invoice.",
+    );
+    expect(said(el, "[data-cancel-credit-next]")).toBe(t("cancel_credit.approval_full"));
+    const input = dialog(el)!
+      .shadowRoot!.querySelector('wt-input[name="reason"]')!
+      .shadowRoot!.querySelector("input")!;
+    input.value = "Wrong customer";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await flush(el);
+    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+    await flush(el, 6);
+
+    await expect
+      .poll(() => said(el, "[data-cancel-credit-done]"))
+      .toBe("Corrective invoice FR/4 for Acme SL issued. The bill is cancelled.");
+  });
+
+  it("Reopen bill names the customer, and when done the corrective invoice's number it was answered", async () => {
+    const { el } = await openBill();
+    menuItem(el, "[data-split-after-print]")!.click();
+    await flush(el);
+
+    expect(said(el, "[data-cancel-credit-scope]")).toBe(
+      "This cancels the invoice to Acme SL with a corrective invoice and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to Acme SL.",
+    );
+    dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-cancel-credit-confirm]")!.click();
+    await flush(el, 8);
+
+    expect(said(el, "[data-cancel-credit-done]")).toBe(
+      "Corrective invoice FR/4 for Acme SL issued. The bill is reopened.",
+    );
+  });
+});

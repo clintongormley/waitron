@@ -53,6 +53,7 @@ import {
   type BillPaymentResult,
 } from "./bill-payment-types.js";
 import { getBillBalance, readBillBalance, type BillBalance } from "./bill-balance.js";
+import { readOrderInvoice } from "./cancel-credit.js";
 import { refuseCoveredWhileInvoiceRefused } from "./bill-payment-rows.js";
 import { assertProfileAction, type DeviceBinding } from "./device-session.js";
 import { outsideCardDetails } from "./outside-card.js";
@@ -64,7 +65,7 @@ import { sentCounterOrderWithoutReceipt, withSentOrderOpen } from "./sent-order-
 import { setMenuDiscountsLeftBy } from "./set-menu-discount-ending.js";
 import { renamingByOrigin, setMenusHeldWhole } from "./bill-discounts-moves.js";
 import { refuseMovingFrozenDishes } from "./set-menu-moves.js";
-import { reopenToSplitIn } from "./split-after-print.js";
+import { invoicedCustomer, reopenToSplitIn } from "./split-after-print.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
@@ -421,6 +422,10 @@ async function reopenIfPrinted(
   assertProfileAction(device, "take-orders");
   await guardBillParty(tx, bill, { operatorId: operator.personId, ...sent.party }, { bump: false });
   await requireBillEditors(tx, [sent.fromBillId], operator.personId, sent.expectedEdits);
+  const printedInvoice = await readOrderInvoice(tx, sent.fromBillId);
+  const customer = printedInvoice && (await invoicedCustomer(tx, printedInvoice.id));
+  if (customer?.recipient)
+    throw new AppError("sale.correction_unsupported", { saleId: customer.saleId });
   const { billId, party, lineCopies } = await reopenToSplitIn(
     tx,
     deps,

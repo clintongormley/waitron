@@ -347,3 +347,30 @@ it("the data protection guide marks placeholders and never says whether to notif
     }
   }
 });
+
+it.each(GUIDE_LANGUAGES)(
+  "the %s table service guide keeps its Print the bill and Full invoice sections",
+  (lang) => {
+    const ids = rendered(lang, "table-service")!.sections.map(({ id }) => id);
+    expect(ids).toContain("print-bill");
+    expect(ids).toContain("full-invoice");
+  },
+);
+
+it("the table service guide offers Nothing was served and Reopen bill on a full invoice", () => {
+  const guide = english("table-service");
+  const text = (id: string) => {
+    const start = guide.html.indexOf(`<section id="${id}"`);
+    expect(start, id).toBeGreaterThanOrEqual(0);
+    return guide.html.slice(start, guide.html.indexOf("</section>", start)).replace(/\s+/g, " ");
+  };
+  expect(text("print-bill")).toContain("offered on a printed bill that has taken no payment.");
+  expect(text("print-bill")).toContain("Issue corrective receipts and invoices");
+  expect(text("print-bill")).toContain(
+    "the reopened bill, and each new bill you move its dishes to, starts as a full invoice to the same customer",
+  );
+  expect(text("print-bill")).toContain(
+    "its invoice type cannot change until it is reopened with <strong>Reopen bill</strong>",
+  );
+  expect(text("full-invoice")).toContain("unless it is reopened with <strong>Reopen bill</strong>");
+});

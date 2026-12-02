@@ -774,7 +774,7 @@ describe("Table and bill actions", () => {
     expect(billActionsOf(el).items).toContain("No se sirvió nada");
   });
 
-  it("a presented full invoice naming a customer offers no Nothing was served, which the server would refuse", async () => {
+  it("a presented full invoice naming a customer offers Nothing was served and Reopen bill, each asking for that bill", async () => {
     const named = partyBill("wo-2", 2, "54.00", {
       status: "placed",
       receiptAvailable: true,
@@ -789,7 +789,12 @@ describe("Table and bill actions", () => {
     const el = await mountScreen({ bills: [named] });
 
     expect(item(el, "[data-bill-receipt]")).not.toBeNull();
-    expect(item(el, "[data-cancel-credit]")).toBeNull();
+    const credit = capture(el, "cancel-credit-bill");
+    item(el, "[data-cancel-credit]")!.click();
+    expect(credit).toEqual([{ workingOrderId: "wo-2" }]);
+    const split = capture(el, "split-after-print-bill");
+    item(el, "[data-split-after-print]")!.click();
+    expect(split).toEqual([{ workingOrderId: "wo-2" }]);
   });
 
   it("a presented full invoice naming no customer still offers Nothing was served", async () => {
@@ -841,10 +846,12 @@ describe("Table and bill actions", () => {
     expect(split).toEqual([{ workingOrderId: "wo-3" }]);
   });
 
-  it("offers no Reopen bill wherever it offers no Nothing was served", async () => {
-    const named = partyBill("wo-2", 2, "54.00", {
+  it("offers no Reopen bill on an unprinted bill, and on a printed full invoice holding a payment offers Reopen bill alone", async () => {
+    const named = partyBill("wo-2", 2, "20.00", {
       status: "placed",
+      total: "54.00",
       receiptAvailable: true,
+      hasPayments: true,
       invoiceType: "F1",
       recipient: {
         taxId: "B12345678",
@@ -854,11 +861,15 @@ describe("Table and bill actions", () => {
       },
     });
     const unprinted = partyBill("wo-4", 4, "54.00", { status: "placed", receiptAvailable: false });
-    for (const bill of [named, unprinted]) {
-      const el = await mountScreen({ bills: [bill], orderId: bill.workingOrderId });
-      expect(item(el, "[data-cancel-credit]")).toBeNull();
-      expect(item(el, "[data-split-after-print]")).toBeNull();
-    }
+    const unprintedEl = await mountScreen({ bills: [unprinted], orderId: "wo-4" });
+    expect(item(unprintedEl, "[data-cancel-credit]")).toBeNull();
+    expect(item(unprintedEl, "[data-split-after-print]")).toBeNull();
+
+    const el = await mountScreen({ bills: [named], orderId: "wo-2" });
+    expect(item(el, "[data-cancel-credit]")).toBeNull();
+    const split = capture(el, "split-after-print-bill");
+    item(el, "[data-split-after-print]")!.click();
+    expect(split).toEqual([{ workingOrderId: "wo-2" }]);
   });
 
   it("a presented bill with an invoice number offers no Full invoice", async () => {

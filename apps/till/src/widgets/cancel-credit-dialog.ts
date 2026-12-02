@@ -87,6 +87,11 @@ const REFUSALS: Record<string, StringKey> = {
   "authorization.not_permitted": "cancel_credit.refused_not_permitted",
 };
 
+/** A refusal's wording on a full invoice, where it says receipt on a receipt. */
+const FULL_INVOICE: Partial<Record<StringKey, StringKey>> = {
+  "cancel_credit.refused_payments": "cancel_credit.refused_payments_full",
+};
+
 const TEXT = {
   cancel: {
     title: "cancel_credit.title",
@@ -155,6 +160,8 @@ export class TillCancelCreditDialog extends LitElement {
   @property({ attribute: false }) mode: CancelCreditMode = "cancel";
   @property({ attribute: false }) canMarkServed = false;
   @property({ attribute: false }) invoiceNumber: string | null = null;
+  /** The legal name of the customer a full invoice names; null on a receipt. */
+  @property({ attribute: false }) customer: string | null = null;
   @property({ attribute: false }) refusal: CancelCreditRefusal | null = null;
   @property({ attribute: false }) done: CancelCreditDone | null = null;
   @property({ type: Boolean }) busy = false;
@@ -228,9 +235,9 @@ export class TillCancelCreditDialog extends LitElement {
     const recovery = recoveryRefusalText(refusal);
     if (recovery !== null) return recovery;
     const refusals: Record<string, StringKey> = TEXT[this.mode].refusals;
-    return Object.hasOwn(refusals, refusal.code)
-      ? t(refusals[refusal.code]!)
-      : codeMessage(refusal.code);
+    if (!Object.hasOwn(refusals, refusal.code)) return codeMessage(refusal.code);
+    const key = refusals[refusal.code]!;
+    return t(this.customer === null ? key : (FULL_INVOICE[key] ?? key));
   }
 
   #bottomMessage(fieldError: string | null): string {
@@ -286,8 +293,20 @@ export class TillCancelCreditDialog extends LitElement {
   }
 
   #doneText(done: CancelCreditDone): string {
-    if (this.mode === "split")
-      return t(done.creditedElsewhere ? "split.credited_elsewhere" : "split.done");
+    if (this.mode === "split" && done.creditedElsewhere)
+      return t(
+        this.customer === null ? "split.credited_elsewhere" : "split.credited_elsewhere_full",
+      );
+    if (this.customer !== null) {
+      const [numbered, unnumbered] =
+        this.mode === "split"
+          ? (["split.done_full", "split.done_full_unnumbered"] as const)
+          : (["cancel_credit.done_full", "cancel_credit.done_full_unnumbered"] as const);
+      return done.corrective === null
+        ? fill(t(unnumbered), { customer: this.customer })
+        : fill(t(numbered), { number: done.corrective, customer: this.customer });
+    }
+    if (this.mode === "split") return t("split.done");
     if (done.filed === "corrective")
       return done.corrective === null
         ? t("cancel_credit.done_unnumbered")
@@ -320,8 +339,9 @@ export class TillCancelCreditDialog extends LitElement {
   }
 
   #servedBody(dishes: readonly ServedDish[]) {
+    const words = this.customer === null ? "cancel_credit.served" : "cancel_credit.served_full";
     return html`<div class="unserved" role="alert" data-cancel-credit-served>
-      <span>${t("cancel_credit.served")}</span>
+      <span>${t(words)}</span>
       <ul>
         ${dishes.map((dish) => html`<li data-served-dish>${unservedDishText(dish)}</li>`)}
       </ul>
@@ -403,22 +423,30 @@ export class TillCancelCreditDialog extends LitElement {
     ></wt-input>`;
   }
 
+  #scopeText(): string {
+    const split = this.mode === "split";
+    if (this.customer === null) return t(split ? "split.scope" : "cancel_credit.scope");
+    return fill(t(split ? "split.scope_full" : "cancel_credit.scope_full"), {
+      customer: this.customer,
+    });
+  }
+
   #formBody() {
     const own = this.attempted ? this.#ownError() : null;
     const fieldError = this.#reasonError(own);
     const unserved = this.#unservedShown();
     const served = this.shownRefusal?.served;
     return html`<div class="body">
-      <p data-cancel-credit-scope>
-        ${t(this.mode === "split" ? "split.scope" : "cancel_credit.scope")}
-      </p>
+      <p data-cancel-credit-scope>${this.#scopeText()}</p>
       ${this.mode === "split" ? nothing : this.#reasonField(fieldError)}
       ${unserved === null ? nothing : this.#unservedBody(unserved)}
       ${served === undefined ? nothing : this.#servedBody(served)}
       ${
         this.mode === "split"
           ? nothing
-          : html`<p class="muted" data-cancel-credit-next>${t("cancel_credit.approval_next")}</p>`
+          : html`<p class="muted" data-cancel-credit-next>
+              ${t(this.customer === null ? "cancel_credit.approval_next" : "cancel_credit.approval_full")}
+            </p>`
       }
       <wt-form-actions .error=${this.#bottomMessage(fieldError)}
         >${recoveryLink(this.shownRefusal)}

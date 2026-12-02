@@ -312,12 +312,14 @@ series, taxpayer domicile, filed receipt data and replay, original/duplicate pri
 status and retry, staff handover confirmation, invoice lookup, and reporting. Paper and till
 omit the venue address when an F1 shows its filed taxpayer domicile; phone/email and the
 F2/absent-domicile controls remain. Refund on an F1 files an R1 by differences (CORRECT-FULL-INVOICE
-PR 2a), and a dish's money given back with Cancel and refund goes on that R1 too (PR 2b); cancelling a
-whole F1 and reopening one to split it are still refused. (2026-11-28, [design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md): the R1 becomes
+PR 2a), and a dish's money given back with Cancel and refund goes on that R1 too (PR 2b). Since A1643
+PR 2, **Nothing was served** on a printed F1 files an R1 to zero and **Reopen bill** an R4 to zero,
+the reopened bill starting as a full invoice for the same customer; **Pay for items** on a printed
+F1 is still refused until A1643 PR 3. (2026-11-28, [design](../superpowers/specs/2026-11-28-corrections-by-substitution-design.md): the R1 becomes
 by substitution when it leaves the invoice above zero (D1), and cancelling or splitting a printed F1
 is to be built by differences to zero, an R4 for a split and an R1 for a cancel, best guesses the
 adviser is to confirm (D4). Since A1643 PR 1a every corrective stores why it was issued
-(`sales.correction_reason`; on a full invoice "article_80" files an R1 and "other" an R4), and core credits a full invoice to zero when its caller states one of the two; no route does yet. Since A1643 PR 1b core also takes a whole credit of an invoice that already holds corrections, at what it stands at (`standingCredit`, `packages/core/src/standing-credit.ts`), and the papers, the tax office list and the till call a customer-naming corrective R4 when its stored reason is "other" and R1 otherwise; no route sends such a credit yet.)
+(`sales.correction_reason`; on a full invoice "article_80" files an R1 and "other" an R4), and core credits a full invoice to zero when its caller states one of the two. Since A1643 PR 1b core also takes a whole credit of an invoice that already holds corrections, at what it stands at (`standingCredit`, `packages/core/src/standing-credit.ts`), and the papers, the tax office list and the till call a customer-naming corrective R4 when its stored reason is "other" and R1 otherwise.)
 
 The owner approved the historical-export fixture's current artifact
 refusal, including its could-not-open operator advice; provenance, HTTP400/domain-error,
@@ -810,6 +812,9 @@ _2026-11-26 (CANCEL-UNSERVED PR 3): when the departed bill never held a payment 
 was served, the cancel files a cancellation of its receipt under `sale.void` instead; when anything
 was served it is refused (`bill.served_dishes`), and when AEAT refused its receipt and nothing replaced
 it, it is refused (`fiscal.original_refused`)._
+_2026-12-02 (A1643 PR 2): on a full invoice naming a customer, the cancel files an R1 to zero in the
+full invoices' corrective series; an invoice already corrected is credited for what it
+stands at._
 
 - **C126 (cancelling an order whose invoice was issued credits it; owner, 2026-10-02, option b,
   decided without the asesor) — landed as #1030.** `POST /api/working-orders/:id/cancel` (`cancelPlacedOrder`,
@@ -864,14 +869,7 @@ it, it is refused (`fiscal.original_refused`)._
     "Task 2, as written" for the dropped mark; its Task 1 voided-bill case still lists
     `invoiceNotCredited: false` with no pointer to the drop; and #1034 did not write its planned
     test that a cancelled bill with an invoice shows its credit note.
-  - **An invoice whose corrections changed its total cannot be cancelled.** One that lowered it leaves
-    less than the whole credit takes back, so the cancel is refused
-    `sale.correction_exceeds_total`; one that raised it is refused `sale.correction_not_whole`,
-    because the cancel asks to take off the invoice's original total, and core takes a whole credit
-    of a corrected invoice only at what it stands at (A1643 PR 1b). Both are cases in
-    `apps/server/src/cancel-invoiced-order.test.ts`. No route issues a credit note other than this
-    one.
-  - **The credit note is not printed** for the customer (asesor Q32 (b)).
+  - **A receipt's credit note is not printed** for the customer (asesor Q32 (b)).
 
 ## Uncertain receipt delivery
 

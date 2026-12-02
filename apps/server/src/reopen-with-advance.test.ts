@@ -29,7 +29,10 @@ import {
   resolveVenueClock,
 } from "@waitron/reporting";
 import { addDecimal, centsToDecimal, decimal, nodeId as brandNodeId } from "@waitron/shared";
-import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import {
+  correctiveRecordsOf,
+  filedInvoicesOf,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { listAccountantExport } from "./accountant-export.js";
 import { advancesTakenOff } from "./advance-taken-off.js";
 import { readBillAdvances } from "./bill-advances.js";
@@ -1034,7 +1037,7 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
     expect(await refundsOf(advanceId)).toEqual([{ state: "completed", appliedAmount: 2000 }]);
   });
 
-  it("a printed bill whose receipt is a full invoice naming a customer cannot be reopened, so Refund a payment still gives the advance back plainly", async () => {
+  it("RA-D4 on a printed full invoice: Refund a payment on the advance says to reopen the bill, the reopen files an R4 naming the customer, and the advance is given back on the reopened bill", async () => {
     const x = await seated("Grill for two");
     const advanceId = await advance(x, "20.00");
     const [bill] = await inTx(venue(), (tx) =>
@@ -1061,16 +1064,29 @@ describe("Giving back an advance on a bill printed, or reopened, after it was ta
       },
     );
     expect(chosen.status, JSON.stringify(chosen.json)).toBe(200);
-    await print(x);
-    expect((await fixture.invoiceOf(venue(), x)).counterpartyTaxId).toBe("B12345674");
-    const reopened = await fixture.split(venue(), x, venue().cookie);
-    expect(reopened.status, JSON.stringify(reopened.json)).toBe(409);
-    expect(reopened.json).toMatchObject({ code: "sale.correction_unsupported" });
+    const xInvoice = await print(x);
+    const invoice = await fixture.invoiceOf(venue(), x);
+    expect(invoice.counterpartyTaxId).toBe("B12345674");
 
-    const given = await plainRefund(advanceId, "20.00");
+    const refused = await plainRefund(advanceId, "20.00");
 
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(refused.status, JSON.stringify(refused.json)).toBe(409);
+    expect(refused.json).toEqual(await reopenFirst(advanceId, xInvoice));
+
+    const y = await reopen(x);
+
+    expect(correctiveRecordsOf(venue().db, xInvoice)).toEqual([
+      {
+        type: "R4",
+        by: "differences",
+        purpose: "full_corrective",
+        customer: "B12345674",
+        total: -invoice.total,
+      },
+    ]);
+    await givenBack(advanceId, "20.00");
     expect(await refundsOf(advanceId)).toEqual([{ state: "completed", appliedAmount: 2000 }]);
+    expect(await balanceOf(y.billId)).toMatchObject({ received: "0.00", outstanding: "72.00" });
   });
 
   it("on the reopened bill the advance is given back from the bill's payments and from its own ticket found in Find a bill, by a till that serves only the bill's zone", async () => {

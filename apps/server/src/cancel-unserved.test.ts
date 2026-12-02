@@ -646,45 +646,4 @@ describe("Nothing was served files the corrective, as before, on any other print
     expect(await fixture.creditsOf(venue, replacementId)).toHaveLength(1);
     expect(await voidsOf(saleId)).toEqual([]);
   });
-
-  it("one naming a customer, which is refused as today", async () => {
-    venue.db.run(sql`update taxpayer set taxpayer_domicile = 'Calle Fiscal 8, Madrid'`);
-    onTestFinished(() => {
-      venue.db.run(sql`update taxpayer set taxpayer_domicile = null`);
-    });
-    const party = await seatedWith(venue, "Tarta");
-    const [bill] = await inTx(venue, (tx) =>
-      tx
-        .select({ revision: workingOrders.revision })
-        .from(workingOrders)
-        .where(eq(workingOrders.id, party.tabId)),
-    );
-    const { editorVersion, draftId, draftRevision } = await inTx(venue, (tx) =>
-      readBillEditState(tx, party.tabId),
-    );
-    const chosen = await send(
-      venue.app,
-      venue.cookie,
-      "PUT",
-      `/api/working-orders/${party.tabId}/invoice-choice`,
-      {
-        revision: bill!.revision,
-        invoiceType: "F1",
-        recipient: {
-          taxId: "B12345674",
-          legalName: "Harbour Foods",
-          address: "2 Main Street, 28013 Madrid, Madrid",
-          countryCode: "ES",
-        },
-        expectedEdit: { billId: party.tabId, editorVersion, draftId, draftRevision },
-      },
-    );
-    expect(chosen.status, JSON.stringify(chosen.json)).toBe(200);
-    await printAnyway(party);
-
-    await expectRefused(party.tabId, () => cancelApprovedBy(party.tabId, rectifier), {
-      status: 409,
-      code: "sale.correction_unsupported",
-    });
-  });
 });

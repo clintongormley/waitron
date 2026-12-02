@@ -359,6 +359,8 @@ Unless an example names the document it starts from, it starts from one ticket, 
     2. FR/3, R1 "I", 20 March, to Acme SL: −€9.00 (base −€8.18, VAT −€0.82). Names F/12.
 
   *Is R4 right for a split, and R1 for a cancellation? May the new bills be tickets, or must they stay full invoices to the same customer?*
+
+  > **2026-12-02:** built (A1643 PR 2): **Nothing was served** files the R1 and **Reopen bill** the R4. The reopened bill, and each new bill its dishes are moved to, starts as a full invoice to the same customer; staff may change the customer, or make one a ticket while it holds no payment. Paying for some items straight from a printed full invoice is still refused until a later change.
 - **Changing a full invoice's customer (our best guesses).** If the customer's details were wrong, such as a misspelt company name or the wrong address for the same company, Waitron issues an R4 by substitution with the same amounts and the corrected details. The tax agency's R4 covers the case «Cuando se haya consignado erróneamente algún dato no monetario de la factura». If the details and the amounts both change, Waitron issues one R1 by substitution carrying both. If the meal is to be invoiced to a different customer altogether, Waitron issues an R4 by differences that takes the invoice to zero, naming the old customer, and then a new full invoice to the new customer. For example, the meal was invoiced on 20 March, and the change is made on 5 April:
   - The name was misspelt "Acne SL", under Acme SL's own tax number:
     1. F/12, F1, 20 March, to Acne SL (NIF B12345674): €9.00 (base €8.18, VAT €0.82).
@@ -645,6 +647,8 @@ Salvo que un ejemplo indique el documento del que parte, parte de un mismo tique
     2. FR/3, R1 "I", 20 de marzo, a Acme SL: −9,00 € (base −8,18 €, cuota −0,82 €). Identifica F/12.
 
   *¿Es correcta la R4 para una división y la R1 para una cancelación? ¿Pueden ser tiques las cuentas nuevas, o deben seguir siendo facturas completas al mismo cliente?*
+
+  > **02-12-2026:** ya está hecho (A1643 PR 2): **No se sirvió nada** expide la R1 y **Reabrir cuenta** la R4. La cuenta reabierta, y cada cuenta nueva a la que se pasen sus platos, empieza como factura completa al mismo cliente; el personal puede cambiar el cliente, o convertirla en tique mientras no tenga ningún pago. Pagar algunos platos directamente desde una factura completa impresa sigue rechazándose hasta un cambio posterior.
 - **Cambiar el cliente de una factura completa (nuestras mejores interpretaciones).** Si los datos del cliente eran erróneos, por ejemplo la razón social mal escrita o una dirección equivocada de la misma empresa, Waitron expide una R4 por sustitución con los mismos importes y los datos corregidos. La R4 de la AEAT recoge el caso «Cuando se haya consignado erróneamente algún dato no monetario de la factura». Si cambian a la vez los datos y los importes, Waitron expide una sola R1 por sustitución que recoge ambas cosas. Si la comida debe facturarse a otro cliente distinto, Waitron expide una R4 por diferencias que deja la factura a cero, a nombre del cliente anterior, y después una factura completa nueva al nuevo cliente. Por ejemplo, la comida se facturó el 20 de marzo y el cambio se hace el 5 de abril:
   - La razón social se escribió mal, «Acne SL», con el NIF de Acme SL:
     1. F/12, F1, 20 de marzo, a Acne SL (NIF B12345674): 9,00 € (base 8,18 €, cuota 0,82 €).

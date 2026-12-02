@@ -194,9 +194,16 @@ describe("reports of a takeaway set menu divided between 10% and 21%", () => {
     await printSpecBill(spec, bill.partyId, bill.tabId);
     const start = await reports();
     await inTx(venue, async (tx) =>
-      creditWholeInvoice(tx, specDeps(spec), venue.cfg, (await readOrderInvoice(tx, bill.tabId))!, {
-        sessionId: venue.operator.sessionId,
-      }),
+      creditWholeInvoice(
+        tx,
+        specDeps(spec),
+        venue.cfg,
+        (await readOrderInvoice(tx, bill.tabId))!,
+        {
+          sessionId: venue.operator.sessionId,
+        },
+        { reason: "article_80", personId: venue.operator.personId },
+      ),
     );
 
     expect(moved(start, await reports())).toEqual({

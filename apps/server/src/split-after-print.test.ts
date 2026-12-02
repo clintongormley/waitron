@@ -576,7 +576,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
     });
   });
 
-  it("refuses a full invoice naming a customer before its unserved dishes", async () => {
+  it("refuses a printed full invoice naming a customer at its unserved dishes, as a receipt", async () => {
     venue.db.run(sql`update taxpayer set taxpayer_domicile = 'Calle Fiscal 8, Madrid'`);
     onTestFinished(() => {
       venue.db.run(sql`update taxpayer set taxpayer_domicile = null`);
@@ -609,7 +609,7 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
 
     await expectRefused(party.tabId, () => split(party.tabId, venue.cookie), {
       status: 409,
-      code: "sale.correction_unsupported",
+      code: "bill.unserved_dishes",
     });
   });
 

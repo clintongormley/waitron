@@ -378,9 +378,16 @@ it("a credit of a comped set-menu dish keeps its row, at 0.00, with no comp", as
   const bill = await compedSurchargeBill();
   await printSpecBill(spec, bill.partyId, bill.tabId);
   const creditId = await inTx(venue, async (tx) =>
-    creditWholeInvoice(tx, specDeps(spec), venue.cfg, (await readOrderInvoice(tx, bill.tabId))!, {
-      sessionId: venue.operator.sessionId,
-    }),
+    creditWholeInvoice(
+      tx,
+      specDeps(spec),
+      venue.cfg,
+      (await readOrderInvoice(tx, bill.tabId))!,
+      {
+        sessionId: venue.operator.sessionId,
+      },
+      { reason: "article_80", personId: venue.operator.personId },
+    ),
   );
   const credit = await inTx(venue, (tx) =>
     readTransactionReceipt(venue.backend, tx, venue.cfg, creditId),

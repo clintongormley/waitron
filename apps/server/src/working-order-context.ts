@@ -69,6 +69,8 @@ export interface TillSaleDeps {
   attendance?: AttendanceRecorder;
   /** Where a failure that must not undo the sale or attempt around it is logged. */
   log?: Logger;
+  /** Whether this box can send invoice email now; absent, it cannot. */
+  invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
 }
 
 export async function isOpenOrder(tx: Transaction, orderId: string): Promise<boolean> {

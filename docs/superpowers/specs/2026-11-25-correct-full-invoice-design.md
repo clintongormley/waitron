@@ -283,6 +283,8 @@ the plan's sections 1, 5 and 6):
   for a cancel), then new bills
   that start as full invoices for that customer (best guess; [corrections by substitution](2026-11-28-corrections-by-substitution-design.md),
   D4)._
+  _2026-12-02: built for Nothing was served and Reopen bill (A1643 PR 2); Pay for items on a printed
+  full invoice follows in A1643 PR 3._
 - The dashboard's fix for a full invoice AEAT refused: unchanged (A1407's R4).
 
 - A full invoice made later from tickets (AEAT's F3): no till route issues one today

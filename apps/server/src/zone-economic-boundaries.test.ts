@@ -309,9 +309,16 @@ describe("direct economic orchestration before startup admission", () => {
               venue.operatorId,
               admission,
             );
-          return creditWholeInvoice(tx, deps, venue.cfg, (await readOrderInvoice(tx, id))!, {
-            sessionId: actor.sessionId,
-          });
+          return creditWholeInvoice(
+            tx,
+            deps,
+            venue.cfg,
+            (await readOrderInvoice(tx, id))!,
+            {
+              sessionId: actor.sessionId,
+            },
+            { reason: "article_80", personId: actor.personId },
+          );
         });
       };
       const outcome = await write().then(
@@ -686,9 +693,16 @@ it.each([
         return;
       }
       if (operation === "credit") {
-        await creditWholeInvoice(tx, deps, venue.cfg, (await readOrderInvoice(tx, id))!, {
-          sessionId: actor.sessionId,
-        });
+        await creditWholeInvoice(
+          tx,
+          deps,
+          venue.cfg,
+          (await readOrderInvoice(tx, id))!,
+          {
+            sessionId: actor.sessionId,
+          },
+          { reason: "article_80", personId: actor.personId },
+        );
         return;
       }
       if (operation === "line")

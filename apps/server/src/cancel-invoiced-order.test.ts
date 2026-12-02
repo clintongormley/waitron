@@ -524,7 +524,7 @@ describe("cancelling a placed order whose invoice was issued", () => {
     ).toEqual([]);
   });
 
-  it("refuses an invoice already partly credited, writing nothing", async () => {
+  it("refuses an invoice partly credited by a correction naming no invoice line, writing nothing", async () => {
     const id = await placed([{ name: "Small beer", quantity: "1" }]);
     const original = await invoiceOf(id);
     await creditPartly(original.id);
@@ -536,14 +536,14 @@ describe("cancelling a placed order whose invoice was issued", () => {
 
     expect({ status: answer.status, code: answer.json.code }).toEqual({
       status: 409,
-      code: "sale.correction_exceeds_total",
+      code: "sale.correction_history_unusable",
     });
     expect(fiscalSnapshot()).toEqual(before);
     expect(await statusOf(venue, id)).toBe("placed");
     expect(await creditsOf(original.id)).toEqual(partial);
   });
 
-  it("refuses an invoice already credited upwards, writing nothing", async () => {
+  it("refuses an invoice credited upwards by a correction naming no invoice line, writing nothing", async () => {
     const id = await placed([{ name: "Small beer", quantity: "1" }]);
     const original = await invoiceOf(id);
     const series = await activeCorrective();
@@ -578,7 +578,7 @@ describe("cancelling a placed order whose invoice was issued", () => {
 
     expect({ status: answer.status, code: answer.json.code }).toEqual({
       status: 409,
-      code: "sale.correction_not_whole",
+      code: "sale.correction_history_unusable",
     });
     expect(fiscalSnapshot()).toEqual(before);
     expect(await statusOf(venue, id)).toBe("placed");
@@ -947,10 +947,11 @@ describe("cancelling an invoiced order on a supervisor's PIN derives its key out
 
     const answer = await cancelWithSupervisor(id, operator);
 
-    // The credit is refused after the PIN check: the invoice has already been partly credited.
+    // The credit is refused after the PIN check: a correction naming no invoice line leaves a
+    // history what the invoice stands at cannot be read from.
     expect({ status: answer.status, code: answer.json.code }).toEqual({
       status: 409,
-      code: "sale.correction_exceeds_total",
+      code: "sale.correction_history_unusable",
     });
     expect(await watchedOrder()).toEqual(["writer", "derived"]);
   });
@@ -972,7 +973,7 @@ describe("cancelling an invoiced order on a supervisor's PIN derives its key out
     expect(credited).toBe(true);
     expect({ status: answer.status, code: answer.json.code }).toEqual({
       status: 409,
-      code: "sale.correction_exceeds_total",
+      code: "sale.correction_history_unusable",
     });
     expect(await watchedOrder()).toEqual(["writer", "derived"]);
     expect(await voidsOf(original.id)).toEqual([]);

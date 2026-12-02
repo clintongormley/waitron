@@ -223,8 +223,9 @@ abono del ticket y, después, la factura completa en su lugar, y abre la factura
 devolución posterior va en la factura completa.
 
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
-**Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**. Cuando la cuenta ya está impresa o tiene un pago, sigue
-siendo factura completa; un pago parcial con su propio ticket no cuenta.
+**Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**. Cuando la cuenta ya está impresa, sigue siendo
+factura completa salvo que se reabra con **Reabrir cuenta**; una cuenta con un pago también sigue
+siéndolo, aunque un pago parcial con su propio ticket no cuenta.
 
 En el mostrador, elige **Factura completa**, o **Factura completa en su lugar** en **Cobrar**. Si el
 pedido supera el límite de factura simplificada, **Cobrar**, **Enviar** y **Aparcar** lo avisan: elige
@@ -957,7 +958,7 @@ dispositivo imprime las facturas. Cada cuenta de la mesa se imprime por separado
 clientes de otra cuenta pueden seguir comiendo.
 
 Elige **Factura completa** antes de imprimir: una vez impresa la cuenta, su tipo de factura no puede
-cambiar.
+cambiar hasta que se reabra con **Reabrir cuenta**, y una factura completa con un pago sigue siéndolo incluso entonces.
 
 Primero envía o quita los platos que aún no se han enviado. Si hay platos de la cuenta sin marcar
 como servidos, la caja abre un panel con la lista **Aún sin servir**. Elige **Atrás** para volver a
@@ -972,7 +973,9 @@ nueva**.
 
 Si después los clientes quieren pagar por separado, abre **⋮** y elige **Reabrir cuenta**. Esto
 anula el ticket y reabre la cuenta, lista para [**Mover platos**](table-service.md#move-dishes).
-Lo ya pagado cuenta para ella.
+Lo ya pagado cuenta para ella. En una factura completa, una factura rectificativa la anula; la
+cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa al
+mismo cliente.
 Si **Reabrir cuenta** muestra platos sin servir, elige **Marcar como servidos** para los que
 llegaron. Cuando algo de la cuenta ya se ha servido y no se ha pagado nada, **Parar estos platos y
 reabrir** para cada plato que siga en la lista y lo deja fuera de la cuenta reabierta, salvo uno que
@@ -981,10 +984,12 @@ el plato entre los platos enviados, arriba del pedido, pulsa **Más** (⋮) al f
 **Descuento…** en el menú **Más** de la ventana.
 
 Si los clientes se van antes de que se sirva nada, abre **⋮** y elige **No se sirvió nada**. Se
-ofrece en una cuenta impresa que no ha recibido ningún pago y no lleva el nombre de un cliente.
+ofrece en una cuenta impresa que no ha recibido ningún pago.
 Recupera el ticket en papel, indica el motivo y confirma. Waitron anula el ticket y avisa a cocina
 para que pare los platos de la cuenta. Necesitas **Anular ventas**; si no lo tienes, elige a alguien
-que lo tenga y pídele que introduzca su PIN. Si algo de la cuenta se ha servido, la caja muestra esos
+que lo tenga y pídele que introduzca su PIN. En una factura completa, el cliente se queda el papel:
+una factura rectificativa a su nombre la anula, y necesitas **Emitir tickets y facturas
+rectificativos** en lugar de **Anular ventas**. Si algo de la cuenta se ha servido, la caja muestra esos
 platos: cobra la cuenta o, si se ofrece, usa **Reabrir cuenta**.
 
 Cuando un cliente ya ha pagado una parte de la cuenta con

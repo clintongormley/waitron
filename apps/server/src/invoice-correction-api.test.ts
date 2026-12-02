@@ -635,6 +635,7 @@ describe("a replaced bill is corrected through its replacement", () => {
         venue.cfg,
         { id: saleId, total: bill!.total },
         { sessionId: session.id },
+        { reason: "article_80", personId: venue.adminId },
       );
     });
 

@@ -208,7 +208,10 @@ export async function cancelPlacedOrder(
       if (permission === "sale.void") {
         await recordVoid(tx, deps.backend, invoice!.id, reason, authz, cfg.nodeId);
       } else if (invoice !== undefined) {
-        await creditWholeInvoice(tx, deps, cfg, invoice, authz);
+        await creditWholeInvoice(tx, deps, cfg, invoice, authz, {
+          reason: "article_80",
+          personId: operator.personId,
+        });
       }
       await abandonPlacedOrder(tx, cfg, id);
       if (partyId !== null && (await ensureFamilyBill(tx, cfg, partyId))) {

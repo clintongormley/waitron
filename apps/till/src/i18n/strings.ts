@@ -2761,10 +2761,26 @@ export const en = {
   "cancel_credit.voided": "Receipt {number} cancelled.",
   "cancel_credit.voided_unnumbered": "The receipt is cancelled.",
   "cancel_credit.done_action": "Done",
-  // Reopen bill: a printed receipt is credited in full and its dishes go onto a new open bill
+  "cancel_credit.scope_full":
+    "Only when nothing was served. {customer} gets a corrective invoice that cancels this invoice.",
+  "cancel_credit.approval_full":
+    "If you cannot issue corrective invoices yourself, someone who can approves it with their PIN next.",
+  "cancel_credit.done_full":
+    "Corrective invoice {number} for {customer} issued. The bill is cancelled.",
+  "cancel_credit.done_full_unnumbered":
+    "A corrective invoice for {customer} was issued. The bill is cancelled.",
+  "cancel_credit.refused_payments_full":
+    "This bill holds a payment, so its invoice cannot be cancelled.",
+  "cancel_credit.served_full":
+    "These dishes were served or charged, so the invoice can't be cancelled. Take payment, or use Reopen bill where it is offered.",
   "split.action": "Reopen bill",
   "split.title": "Reopen bill",
   "split.scope": "This cancels the existing receipt and reopens the bill.",
+  "split.scope_full":
+    "This cancels the invoice to {customer} with a corrective invoice and reopens the bill. The reopened bill, and each new bill you move its dishes to, starts as a full invoice to {customer}.",
+  "split.done_full": "Corrective invoice {number} for {customer} issued. The bill is reopened.",
+  "split.done_full_unnumbered":
+    "A corrective invoice for {customer} was issued. The bill is reopened.",
   "split.confirm": "Reopen bill",
   "split.unserved":
     "Some dishes on this bill are not marked served, so it cannot be reopened yet. If the guests have had them, choose Mark served to reopen it.",
@@ -2789,6 +2805,7 @@ export const en = {
   "split.done":
     "Receipt cancelled and the bill reopened. Move each guest's dishes to their own bill, then print each one.",
   "split.credited_elsewhere": "This bill's receipt was already cancelled on another device.",
+  "split.credited_elsewhere_full": "This bill's invoice was already cancelled on another device.",
   "bill_refund.done_cash": "Refunded: {amount}. Hand it over in cash.",
   "bill_refund.done_card": "Refunded: {amount} to the card.",
   "bill_refund.done_terminal": "The refund of {amount} on the card terminal is recorded.",
@@ -5788,9 +5805,27 @@ export const es: Record<StringKey, string> = {
   "cancel_credit.voided": "Ticket {number} anulado.",
   "cancel_credit.voided_unnumbered": "El ticket queda anulado.",
   "cancel_credit.done_action": "Hecho",
+  "cancel_credit.scope_full":
+    "Solo si no se sirvió nada. {customer} recibe una factura rectificativa que anula esta factura.",
+  "cancel_credit.approval_full":
+    "Si no puedes emitir facturas rectificativas, alguien que pueda lo aprueba después con su PIN.",
+  "cancel_credit.done_full":
+    "Factura rectificativa {number} para {customer} emitida. La cuenta está anulada.",
+  "cancel_credit.done_full_unnumbered":
+    "Se emitió una factura rectificativa para {customer}. La cuenta está anulada.",
+  "cancel_credit.refused_payments_full":
+    "Esta cuenta tiene un pago, así que no se puede anular su factura.",
+  "cancel_credit.served_full":
+    "Estos platos se sirvieron o se cobran, así que la factura no se puede anular. Cobra la cuenta o, si se ofrece, usa Reabrir cuenta.",
   "split.action": "Reabrir cuenta",
   "split.title": "Reabrir cuenta",
   "split.scope": "Esto anula el ticket y reabre la cuenta.",
+  "split.scope_full":
+    "Esto anula la factura a {customer} con una factura rectificativa y reabre la cuenta. La cuenta reabierta, y cada cuenta nueva a la que muevas sus platos, empieza como factura completa a {customer}.",
+  "split.done_full":
+    "Factura rectificativa {number} para {customer} emitida. La cuenta está reabierta.",
+  "split.done_full_unnumbered":
+    "Se emitió una factura rectificativa para {customer}. La cuenta está reabierta.",
   "split.confirm": "Reabrir cuenta",
   "split.unserved":
     "Algunos platos de esta cuenta no están marcados como servidos, así que aún no se puede reabrir. Si los clientes ya los han tomado, pulsa Marcar como servidos para reabrirla.",
@@ -5815,6 +5850,7 @@ export const es: Record<StringKey, string> = {
   "split.done":
     "Ticket anulado y cuenta reabierta. Pasa los platos de cada cliente a su propia cuenta y después imprime cada una.",
   "split.credited_elsewhere": "El ticket de esta cuenta ya se anuló en otro dispositivo.",
+  "split.credited_elsewhere_full": "La factura de esta cuenta ya se anuló en otro dispositivo.",
   "bill_refund.done_cash": "Devuelto: {amount}. Entrégalo en efectivo.",
   "bill_refund.done_card": "Devuelto: {amount} a la tarjeta.",
   "bill_refund.done_terminal": "La devolución de {amount} en el datáfono queda registrada.",

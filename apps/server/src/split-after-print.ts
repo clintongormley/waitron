@@ -4,12 +4,13 @@ import {
   insertInChunks,
   lineServiceCancellations,
   orderGroups,
+  sales,
   workingOrderLines,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { withIssuanceTransaction } from "@waitron/core";
-import { AppError, stringToThousandths } from "@waitron/shared";
+import { correctionTargetFor, withIssuanceTransaction } from "@waitron/core";
+import { AppError, stringToThousandths, type SaleId } from "@waitron/shared";
 import { holdsPayment } from "./bill-payment-rows.js";
 import { billReopenRefusal } from "./bill-reopen-state.js";
 import { creditWholeInvoice, type IssuedInvoice } from "./cancel-credit.js";
@@ -115,12 +116,16 @@ export async function reopenToSplitIn(
   stopUnserved = false,
 ): Promise<ReopenedBill> {
   const { partyId, invoice, unserved } = await refuseReopen(tx, deps, cfg, id, read, stopUnserved);
-  const opened = await openSplitBill(tx, cfg, id, partyId);
+  const opened = await openSplitBill(tx, cfg, id, partyId, invoice.id);
   const started = await stopHeldDishes(tx, cfg, id, unserved);
-  const correctiveId = await creditWholeInvoice(tx, deps, cfg, invoice, {
-    reopenedBillId: opened.billId,
-    tillSessionId: operator.sessionId,
-  });
+  const correctiveId = await creditWholeInvoice(
+    tx,
+    deps,
+    cfg,
+    invoice,
+    { reopenedBillId: opened.billId, tillSessionId: operator.sessionId },
+    { reason: "other", personId: operator.personId },
+  );
   await abandonPlacedOrder(tx, cfg, id);
   await carryReceivedPayments(tx, id, opened.billId);
   await takeOffCopies(tx, cfg, opened, unserved, started, operator.personId);
@@ -321,15 +326,46 @@ async function takeOffCopies(
   for (const { lineId, quantity } of stopped) await takeOff(lineId, stringToThousandths(quantity));
 }
 
-/** A new open bill of the party, made as Move dishes makes one, holding copies of the bill's dishes. */
+/**
+ * The customer the printed invoice `invoiceId`'s corrections are filed for, as the bill's
+ * `recipient*` columns name one; null when it names none.
+ */
+export async function invoicedCustomer(
+  tx: Transaction,
+  invoiceId: SaleId,
+): Promise<{ saleId: SaleId; recipient: Partial<typeof workingOrders.$inferInsert> | null }> {
+  const saleId = await correctionTargetFor(tx, invoiceId);
+  const [sale] = await tx
+    .select({
+      recipientTaxId: sales.counterpartyTaxId,
+      recipientLegalName: sales.counterpartyLegalName,
+      recipientAddress: sales.counterpartyAddress,
+      recipientCountryCode: sales.counterpartyCountryCode,
+      recipientIdentifierType: sales.counterpartyIdentifierType,
+      recipientIdentifierCountryCode: sales.counterpartyIdentifierCountryCode,
+    })
+    .from(sales)
+    .where(eq(sales.id, saleId));
+  return { saleId, recipient: sale!.recipientTaxId === null ? null : sale! };
+}
+
+/**
+ * A new open bill of the party, made as Move dishes makes one, holding copies of the bill's dishes;
+ * a full invoice for the printed invoice's customer, staged as the printed bill was, when it names
+ * one.
+ */
 async function openSplitBill(
   tx: Transaction,
   cfg: DeviceRequestConfig,
   fromBillId: string,
   partyId: string,
+  invoiceId: SaleId,
 ): Promise<{ billId: string; billNumber: number; lineCopies: Map<string, string> }> {
   const [from] = await tx
-    .select({ receiptLocale: workingOrders.receiptLocale })
+    .select({
+      receiptLocale: workingOrders.receiptLocale,
+      invoiceDelivery: workingOrders.invoiceDelivery,
+    })
     .from(workingOrders)
     .where(eq(workingOrders.id, fromBillId));
   const billId = newId();
@@ -346,9 +382,15 @@ async function openSplitBill(
       ...(from!.receiptLocale === null ? {} : { receiptLocale: from!.receiptLocale }),
     },
   );
+  const { recipient } = await invoicedCustomer(tx, invoiceId);
   await tx
     .update(workingOrders)
-    .set({ reopenedFrom: fromBillId })
+    .set({
+      reopenedFrom: fromBillId,
+      ...(recipient === null
+        ? {}
+        : { invoiceType: "F1", ...recipient, invoiceDelivery: from!.invoiceDelivery }),
+    })
     .where(eq(workingOrders.id, billId));
   const lineCopies = await copyBillDishes(tx, fromBillId, billId);
   return { billId, billNumber: billNumber!, lineCopies };

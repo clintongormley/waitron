@@ -204,3 +204,16 @@ export async function carryMergeInvoice(
   if (Object.keys(set).length === 0) return;
   await tx.update(workingOrders).set(set).where(eq(workingOrders.id, intoBillId));
 }
+
+/**
+ * Gives `toBillId` the invoice choice of `fromBillId` as {@link carryMergeInvoice} keeps a
+ * merged-away bill's: its type, customer and delivery, and its receipt language when it has one.
+ */
+export async function copyInvoiceChoice(
+  tx: Transaction,
+  fromBillId: string,
+  toBillId: string,
+): Promise<void> {
+  const { into, from } = await readMergeInvoices(tx, toBillId, fromBillId);
+  await carryMergeInvoice(tx, toBillId, { into, from, keepFrom: true });
+}

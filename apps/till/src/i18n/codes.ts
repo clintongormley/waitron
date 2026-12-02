@@ -526,8 +526,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Los platos elegidos no están en este ticket. Cierra esta ventana y vuelve a abrir Devolución.",
   },
   "sale.correction_history_unusable": {
-    en: "This receipt's earlier refunds cannot be read, so dishes or goodwill cannot be refunded from it.",
-    es: "No se pueden leer las devoluciones anteriores de este ticket, así que no se puede devolver desde él dinero de platos o por cortesía.",
+    en: "The earlier corrections to this receipt or invoice cannot be read, so it cannot be refunded, cancelled or reopened.",
+    es: "No se pueden leer las rectificaciones anteriores de este ticket o factura, así que no se puede devolver, anular ni reabrir.",
   },
   "give_back.changed": {
     en: "What can be refunded on this receipt changed since it was checked. Nothing has been refunded. Check the new amounts and press Refund again.",
@@ -558,8 +558,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     es: "Es más de lo que queda de este ticket después del dinero ya devuelto.",
   },
   "sale.correction_not_whole": {
-    en: "This invoice has already been corrected, so it cannot be credited in full",
-    es: "Esta factura ya se ha rectificado, así que no se puede abonar por completo",
+    en: "This invoice was corrected while you were working. Open the bill again to see what is left, then try again.",
+    es: "Esta factura se ha rectificado mientras trabajabas. Vuelve a abrir la cuenta para ver lo que queda e inténtalo de nuevo.",
   },
   "sale.correction_unsupported": {
     en: "The till cannot cancel or credit this invoice this way. If it has been paid, use Refund.",
