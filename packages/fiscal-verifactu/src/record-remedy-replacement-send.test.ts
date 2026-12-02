@@ -319,12 +319,12 @@ it("answers that nothing was sent when reading how the replacement went throws, 
     {
       level: "warn",
       event: "fiscal.replacement_sent_unread",
-      fields: { saleId: result.saleId, errorCode: null },
+      fields: { saleId: result.saleId, errorCode: "unknown" },
     },
     {
       level: "warn",
       event: "fiscal.replacement_sent_unread",
-      fields: { saleId: result.saleId, errorCode: null },
+      fields: { saleId: result.saleId, errorCode: "unknown" },
     },
   ]);
 });

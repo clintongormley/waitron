@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { recordReplacement } from "@waitron/core";
 import { readLiveSeriesIdTx, withRecoverableWrite, type Transaction } from "@waitron/db";
 import type { ModuleRouteContext } from "@waitron/module";
-import type { Logger } from "@waitron/server-kit";
+import { codeOf, type Logger } from "@waitron/server-kit";
 import { AppError, isCalendarDate, jobOrigin, localCalendarDate, seriesId } from "@waitron/shared";
 import { applyCorrectiveInvoice } from "./record-remedy-corrective.js";
 import { FULL_INVOICE_REPLACEMENT, type RemedyPolicy } from "./record-remedy.js";
@@ -19,8 +19,6 @@ function operationDateOf(value: unknown): string {
   if (typeof value !== "string" || !isCalendarDate(value)) operationDateInvalid();
   return value;
 }
-
-const errorCode = (error: unknown) => (error instanceof AppError ? error.code : null);
 
 /**
  * Puts right an invoice AEAT refused for a future issue date (`1112`) with a replacement corrective
@@ -76,7 +74,7 @@ export async function applyReplacementInvoiceRequest(
             (error) =>
               log("warn", "fiscal.replacement_send_failed", {
                 saleId,
-                errorCode: errorCode(error),
+                errorCode: codeOf(error),
               }),
           );
         },
@@ -128,7 +126,7 @@ export async function applyReplacementInvoiceRequest(
           (error) => {
             log("warn", "fiscal.replacement_sent_unread", {
               saleId: result.saleId,
-              errorCode: errorCode(error),
+              errorCode: codeOf(error),
             });
             return null;
           },
