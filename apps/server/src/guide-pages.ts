@@ -88,9 +88,11 @@ margin: var(--wt-space-4) 0;
 padding-block: var(--wt-space-2);
 border-radius: var(--wt-radius-md);
 }
+section[id][aria-labelledby]:not(:target) { padding-block: 0; }
 section:target {
 scroll-margin-top: var(--wt-space-4);
-margin-inline-start: calc(-1 * var(--wt-space-1));
+margin-inline: calc(-1 * (var(--wt-space-1) + var(--wt-space-2))) calc(-1 * var(--wt-space-2));
+padding-inline: var(--wt-space-2);
 background: var(--wt-color-highlight);
 color: var(--wt-color-on-highlight);
 border-inline-start: var(--wt-space-1) solid var(--wt-color-primary);
