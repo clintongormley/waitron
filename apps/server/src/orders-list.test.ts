@@ -224,14 +224,14 @@ describe("each status, from the product's own write paths", () => {
     });
   });
 
-  it("refuses to cancel a bill whose correctives already bring its invoice to nothing, leaving its row as it was", async () => {
+  it("refuses to cancel a bill whose correctives naming no invoice line already bring its invoice to nothing, leaving its row as it was", async () => {
     const id = await placedIssuedBill(venue, "Small beer");
     await credit(venue, id, "2.73", "-3.00");
     const before = await rowOf(id);
     expect(before).toMatchObject({ credited: "in_full", correctives: [expect.any(String)] });
     expect(await cancel(id)).toMatchObject({
       status: 409,
-      json: { code: "sale.correction_exceeds_total" },
+      json: { code: "sale.correction_history_unusable" },
     });
     expect(await rowOf(id)).toEqual(before);
   });
