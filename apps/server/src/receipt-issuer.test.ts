@@ -459,12 +459,13 @@ describe("the version a correction filed through recordCorrection names", () => 
     const third = await giveBack(sale.saleId, false);
     const [original, firstTicket, secondTicket, thirdTicket] = await withTransaction(
       v.db,
-      async (tx) =>
-        Promise.all(
-          [sale.saleId, first, second, third].map((id) =>
-            readTransactionReceipt(v.backend, tx, v.cfg, id),
-          ),
-        ),
+      async (tx) => {
+        const tickets = [];
+        for (const id of [sale.saleId, first, second, third]) {
+          tickets.push(await readTransactionReceipt(v.backend, tx, v.cfg, id));
+        }
+        return tickets;
+      },
     );
     expect(firstTicket.invoiceType).toBe("R5");
     expect(firstTicket.corrects).toEqual({

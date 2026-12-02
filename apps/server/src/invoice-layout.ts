@@ -276,7 +276,8 @@ export function layoutInvoiceHeader(
   if (corrects !== undefined) {
     const heading = corrects.inFull ? labels.replacesInvoiceInFull : labels.correctsInvoice;
     bodyLines(wrapInvoiceText(`${heading} ${dated(corrects)}`, TEXT_WIDTH, BODY_SIZE), MARGIN);
-    // Invoicing regulation art. 15.5: a replacement states the rectification's amount, zero.
+    // Invoicing regulation art. 15.5: a correction in full states the rectification's amount; zero is
+    // a replacement's, and a restatement's own amount prints from A1642 Task 14.
     if (corrects.inFull) {
       const amount = `${labels.rectificationAmount}: ${formatMoney("0.00", locale)}`;
       bodyLines(wrapInvoiceText(amount, TEXT_WIDTH, BODY_SIZE), MARGIN);
