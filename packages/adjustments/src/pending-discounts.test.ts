@@ -132,6 +132,7 @@ async function values(row: Partial<NewPendingDiscount>): Promise<NewPendingDisco
     policySnapshot: policySnapshotOf(reason, { maxBillComp: null }),
     requestedBy: WAITER,
     givenAt: "2026-11-27T12:00:00.000Z",
+    givenStage: row.lineId != null && (row.origin ?? "given") === "given" ? "fired" : null,
     ...row,
   };
 }

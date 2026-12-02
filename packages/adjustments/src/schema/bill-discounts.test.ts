@@ -106,6 +106,7 @@ async function give(row: Partial<Pending>): Promise<string> {
     policySnapshot: policySnapshotOf(reason, { maxBillComp: null }),
     requestedBy: WAITER,
     givenAt: new Date().toISOString(),
+    givenStage: row.lineId != null && (row.origin ?? "given") === "given" ? "fired" : null,
     ...row,
   });
   return id;
@@ -253,6 +254,37 @@ describe("A1621 bill_discounts: a discount held on an open bill until its invoic
     await refusedBy(
       { workingOrderId: order, origin: "moved" as never },
       "bill_discounts_origin_ck",
+    );
+  });
+
+  it("keeps the stage a dish's own discount was given at, and only on such a row", async () => {
+    const order = await bill();
+    const line = await burger(order);
+    const { lineId, menuId } = await setMenuRow(order);
+    const share = {
+      lineId: line,
+      origin: "bill_share",
+      sharedFromBillName: "Table 4",
+      action: "discount_amount",
+      percentBp: null,
+      amount: 100,
+    } as const;
+    const setMenu = { workingOrderId: order, setMenuLineId: lineId, setMenuId: menuId };
+    const target = "bill_discounts_given_stage_target_ck";
+    for (const givenStage of ["unsent", "held", "fired", "served"] as const) {
+      const id = await give({ lineId: line, givenStage });
+      expect((await pending(id))!.givenStage).toBe(givenStage);
+    }
+    await give(share);
+    await give({ workingOrderId: order });
+    await give({ ...setMenu, setMenuName: "Daily" });
+    await refusedBy({ lineId: line, givenStage: null }, target);
+    await refusedBy({ ...share, givenStage: "fired" }, target);
+    await refusedBy({ workingOrderId: order, givenStage: "fired" }, target);
+    await refusedBy({ ...setMenu, setMenuName: "Daily", givenStage: "fired" }, target);
+    await refusedBy(
+      { lineId: line, givenStage: "cooked" as never },
+      "bill_discounts_given_stage_ck",
     );
   });
 

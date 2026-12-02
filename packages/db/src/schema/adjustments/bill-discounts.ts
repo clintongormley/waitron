@@ -16,6 +16,7 @@ import {
 import { persons } from "../identity/persons.js";
 import { menus } from "../menus.js";
 import { workingOrderLines, workingOrders } from "../orders.js";
+import { adjustmentStage } from "./adjustments.js";
 import type { AdjustmentPolicySnapshot } from "@waitron/shared";
 
 const billDiscountAction = enumType(["comp", "discount_percent", "discount_amount"]);
@@ -49,6 +50,8 @@ export const billDiscounts = table(
     // No foreign key: it only groups the portions of one till row.
     givenTogether: id("given_together").notNull(),
     position: count("position").notNull(),
+    // How far a dish's or an extra's dish had got when this was given, which its record keeps.
+    givenStage: adjustmentStage("given_stage"),
     // No foreign key, as on `adjustments.reason_id`: a reason can be deleted while the bill is open.
     reasonId: id("reason_id").notNull(),
     reasonName: label("reason_name").notNull(),
@@ -109,6 +112,11 @@ export const billDiscounts = table(
     index("bill_discounts_approved_by_idx").on(t.approvedBy),
     check("bill_discounts_action_ck", enumCheck(t.action)),
     check("bill_discounts_origin_ck", enumCheck(t.origin)),
+    check("bill_discounts_given_stage_ck", enumCheck(t.givenStage)),
+    check(
+      "bill_discounts_given_stage_target_ck",
+      sql`(${t.givenStage} is not null) = (${t.lineId} is not null and ${t.origin} = 'given')`,
+    ),
     check("bill_discounts_reason_name_ck", sql`length(trim(${t.reasonName})) > 0`),
     check(
       "bill_discounts_position_ck",

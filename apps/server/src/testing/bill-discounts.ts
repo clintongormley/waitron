@@ -16,6 +16,7 @@ import {
   workingOrderLines,
   type Transaction,
 } from "@waitron/db";
+import { dishOf, readRows, stageOf } from "../adjustment-rows.js";
 import {
   crystalliseBillDiscounts,
   refuseDiscountsNotHolding,
@@ -49,7 +50,9 @@ export async function holdDiscount(
   row: Partial<NewPendingDiscount>,
 ): Promise<string> {
   const reason = await findAdjustmentReason(tx, venue.reasonId.complaint);
+  const given = (row.origin ?? "given") === "given" && row.lineId != null;
   return insertPendingDiscount(tx, {
+    givenStage: given ? await stageNow(tx, row.lineId!) : null,
     action: "discount_percent",
     percentBp: 1000,
     origin: "given",
@@ -62,6 +65,21 @@ export async function holdDiscount(
     givenAt: new Date().toISOString(),
     ...row,
   });
+}
+
+/** The stage of line `lineId`'s dish as it stands, as the till's give saves it. */
+async function stageNow(tx: Transaction, lineId: string) {
+  const [line] = await tx
+    .select({ billId: workingOrderLines.workingOrderId })
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.id, lineId));
+  const rows = await readRows(tx, line!.billId);
+  return stageOf(
+    dishOf(
+      rows.find(({ id }) => id === lineId)!,
+      rows,
+    ),
+  );
 }
 
 /** 10% off the whole of `billId`, under the complaint reason `complaint`, asked for by the venue's

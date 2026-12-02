@@ -356,7 +356,8 @@ async function recordGiven(tx: Transaction, billId: string, given: Given): Promi
             quantity: thousandthsToDecimal(quantity),
             listUnitPriceGross: centsToDecimal(line.list ?? line.unit),
             creditedTo: line.creditedTo,
-            stage: stageOf(dish!),
+            // Only a bill's share on a line, or a set menu's row, has no stage of its own.
+            stage: held.givenStage ?? stageOf(dish!),
           },
     splits: [...given.written.flatMap(({ splits }) => splits), ...given.splits],
     quantity: line === null ? null : thousandthsToDecimal(quantity),

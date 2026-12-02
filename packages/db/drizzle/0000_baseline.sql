@@ -2610,6 +2610,7 @@ CREATE TABLE `bill_discounts` (
 	`shared_from_percent_bp` integer,
 	`given_together` text NOT NULL,
 	`position` integer NOT NULL,
+	`given_stage` text,
 	`reason_id` text NOT NULL,
 	`reason_name` text NOT NULL,
 	`policy_snapshot` text NOT NULL,
@@ -2627,6 +2628,8 @@ CREATE TABLE `bill_discounts` (
 	FOREIGN KEY (`approved_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "bill_discounts_action_ck" CHECK("bill_discounts"."action" in ('comp', 'discount_percent', 'discount_amount')),
 	CONSTRAINT "bill_discounts_origin_ck" CHECK("bill_discounts"."origin" in ('given', 'bill_share')),
+	CONSTRAINT "bill_discounts_given_stage_ck" CHECK("bill_discounts"."given_stage" in ('unsent', 'held', 'fired', 'served')),
+	CONSTRAINT "bill_discounts_given_stage_target_ck" CHECK(("bill_discounts"."given_stage" is not null) = ("bill_discounts"."line_id" is not null and "bill_discounts"."origin" = 'given')),
 	CONSTRAINT "bill_discounts_reason_name_ck" CHECK(length(trim("bill_discounts"."reason_name")) > 0),
 	CONSTRAINT "bill_discounts_position_ck" CHECK(typeof("bill_discounts"."position") = 'integer' and "bill_discounts"."position" >= 0),
 	CONSTRAINT "bill_discounts_target_ck" CHECK(("bill_discounts"."line_id" is not null and "bill_discounts"."working_order_id" is null

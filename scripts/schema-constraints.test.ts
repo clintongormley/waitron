@@ -505,6 +505,8 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "bill_discounts_action_ck",
   "bill_discounts_bill_level_ck",
   "bill_discounts_carved_from_ck",
+  "bill_discounts_given_stage_ck",
+  "bill_discounts_given_stage_target_ck",
   "bill_discounts_origin_ck",
   "bill_discounts_position_ck",
   "bill_discounts_reason_name_ck",

@@ -7,6 +7,7 @@ import {
   insertPendingDiscount,
   policySnapshotOf,
   readPendingDiscounts,
+  type AdjustmentStage,
   type PendingDiscount,
   type WorkedBill,
 } from "@waitron/adjustments";
@@ -30,7 +31,7 @@ import {
   sumDecimals,
   type Decimal,
 } from "@waitron/shared";
-import type { Row } from "./adjustment-rows.js";
+import { dishOf, readRows, stageOf, type Row } from "./adjustment-rows.js";
 import type {
   AdjustmentArgs,
   AdjustmentAsk,
@@ -209,6 +210,7 @@ export type GivingPlan = Pick<
   | "line"
   | "carve"
   | "rowSplits"
+  | "stage"
 >;
 
 /** The lines a discount on a dish is held on, first written out of their set menus at their a la
@@ -280,6 +282,26 @@ function givenTerms(args: AdjustmentAsk, plan: GivingPlan) {
   };
 }
 
+/** How far the dish of `lineId`, the line a dish's discount is held on, had got when given: the
+ * plan's, unless a part was split off for it, whose own stage it is. That part is what the
+ * discount covers, so its stage is kept even where the written path records the line before the
+ * split (#4972's decision 1). */
+async function givenStage(
+  tx: Transaction,
+  orderId: string,
+  plan: GivingPlan,
+  lineId: string,
+): Promise<AdjustmentStage> {
+  if (plan.carve === null || plan.portions !== null) return plan.stage!;
+  const rows = await readRows(tx, orderId);
+  return stageOf(
+    dishOf(
+      rows.find(({ id }) => id === lineId)!,
+      rows,
+    ),
+  );
+}
+
 /** Holds the discount {@link giveHeldDiscount} gives, with its refusals, and nothing else: `held`
  * is what the bill holds before it. */
 async function holdDiscount(
@@ -319,6 +341,7 @@ async function holdDiscount(
     percentBp: args.action === "discount_percent" ? args.percentBp! : null,
     amount: amount === undefined ? null : decimalToCents(amount),
     origin: "given",
+    givenStage: lineId === null ? null : await givenStage(tx, orderId, plan, lineId),
     givenTogether: randomUUID(),
     position,
     ...reason,

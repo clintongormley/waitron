@@ -1613,7 +1613,10 @@ lowered price and stamp included, and its reductions (`carryLineReductions`,
 **The change.** Copies at list prices; each of the printed bill's comp and discount records given
 again as a pending row on the mapped target; `recordAdjustment` writes `reapplies_adjustment_id` when
 it crystallises; `packages/adjustments/src/reports.ts` and `free-items.ts` count only the last of a
-chain.
+chain. A given row on a dish or an extra line carries `given_stage`, and every
+other row leaves it empty (`bill_discounts_given_stage_target_ck`): a dish's or an extra's discount
+given again saves the stage its first record holds (`adjustments.stage`), so the report counts it
+where the first invoice did (the owner's "When given", 2026-12-02).
 
 **Tests (failing first).** A printed bill with 10% off reopened: the new bill holds 10% (a
 percentage), covers a dish added there, and its invoice's record names the first; the report counts
