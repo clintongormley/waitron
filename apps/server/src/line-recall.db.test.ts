@@ -327,6 +327,61 @@ describe("recallLine", () => {
       }
     });
 
+    it("as its group's only dish, keeps New order's groups placed before and after that group in order", async () => {
+      const bill = await billWith(venue, []);
+      await inTx(venue, async (tx) =>
+        placeGroups(tx, venue.cfg, bill.partyId, {
+          expectedEdit: await readBillEditState(tx, bill.billId),
+          groups: [
+            { lines: [{ menuItemId: venue.item("Burger"), quantity: "1" }], release: "hold" },
+            { lines: [{ menuItemId: venue.item("Steak"), quantity: "1" }], release: "hold" },
+          ],
+          operatorId: venue.staffId,
+          billId: bill.billId,
+        }),
+      );
+      const [burger, steak] = await dishesOf(bill.billId);
+      const saved = await inTx(venue, async (tx) =>
+        saveDraft(tx, bill.partyId, venue.staffId, {
+          expectedEdit: await readBillEditState(tx, bill.billId),
+          billId: bill.billId,
+          draftId: null,
+          revision: 0,
+          lines: [
+            {
+              menuItemId: venue.item("Burger"),
+              quantity: "1",
+              slot: 1,
+              afterGroupId: steak!.groupId!,
+            },
+            {
+              menuItemId: venue.item("Pizza"),
+              quantity: "1",
+              slot: 2,
+              beforeGroupId: steak!.groupId!,
+            },
+          ],
+        }),
+      );
+      const [afterId, beforeId] = saved.draft!.lines.map(({ id }) => id);
+
+      const answer = await recall(bill, await askFor(bill, [steak!]));
+
+      const placeOf = (id: string) => {
+        const line = answer.draft!.lines.find((candidate) => candidate.id === id)!;
+        return {
+          slot: line.slot,
+          joinGroupId: line.joinGroupId,
+          afterGroupId: line.afterGroupId,
+          beforeGroupId: line.beforeGroupId,
+        };
+      };
+      const after = { joinGroupId: null, afterGroupId: burger!.groupId, beforeGroupId: undefined };
+      expect(placeOf(beforeId!)).toEqual({ slot: 1, ...after });
+      expect(placeOf(answer.recalledLineId)).toEqual({ slot: 2, ...after });
+      expect(placeOf(afterId!)).toEqual({ slot: 3, ...after });
+    });
+
     it("as the only held group, with no neighbour, goes at the end", async () => {
       const bill = await order([{ name: "Burger" }], "hold");
       const answer = await recall(bill, await askFor(bill, bill.dishes));

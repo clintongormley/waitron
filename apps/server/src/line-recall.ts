@@ -107,12 +107,7 @@ export async function recallLine(
 
   const draft = (await readDrafts(tx, partyId)).find((open) => open.id === expectedEdit.draftId);
   const kept = draft?.lines ?? [];
-  const place = await placeOf(tx, partyId, group, kept);
-  // The removal ended the dish's held group: New order's dishes joined to it go into its new one.
-  const moved =
-    place.slot === 0
-      ? kept
-      : kept.map((line) => (line.joinGroupId === group!.id ? { ...line, ...place } : line));
+  const { place, lines: moved } = await placeOf(tx, partyId, group, kept);
   const quantity = dishes.reduce((sum, dish) => sum + decimalToThousandths(dish.quantity), 0);
   const saved = await saveDraft(
     tx,
@@ -255,33 +250,68 @@ function voidTargetOf(dish: EditableParent): VoidTarget {
   };
 }
 
+type Place = Pick<DraftLine, "slot" | "joinGroupId" | "afterGroupId" | "beforeGroupId">;
+
 /**
  * Where the dish goes in New order so a held dish stays held: back into its held group while the
  * group has dishes; else a new held group in the emptied group's place among the party's held
- * groups. A fired or ungrouped dish sends now (slot 0).
+ * groups, which New order's lines that named the emptied group now name. A fired or ungrouped dish
+ * sends now (slot 0).
  */
 async function placeOf(
   tx: Transaction,
   partyId: string,
   group: typeof orderGroups.$inferSelect | undefined,
   kept: readonly DraftLine[],
-): Promise<Pick<DraftLine, "slot" | "joinGroupId" | "afterGroupId" | "beforeGroupId">> {
+): Promise<{ place: Place; lines: readonly DraftLine[] }> {
   const sendNow = { slot: 0, joinGroupId: null, afterGroupId: null };
-  if (group === undefined) return sendNow;
+  if (group === undefined) return { place: sendNow, lines: kept };
   const held = await tx
     .select({ id: orderGroups.id, position: orderGroups.position })
     .from(orderGroups)
     .where(and(eq(orderGroups.partyId, partyId), eq(orderGroups.state, "held")))
     .orderBy(orderGroups.position);
-  if (held.some(({ id }) => id === group.id)) return { ...sendNow, joinGroupId: group.id };
-  const slot = Math.max(0, ...kept.map((line) => line.slot)) + 1;
+  if (held.some(({ id }) => id === group.id))
+    return { place: { ...sendNow, joinGroupId: group.id }, lines: kept };
   const before = held.filter(({ position }) => position < group.position).at(-1);
-  if (before !== undefined) return { slot, joinGroupId: null, afterGroupId: before.id };
   const after = held.find(({ position }) => position > group.position);
+  const anchor: Pick<Place, "afterGroupId" | "beforeGroupId"> =
+    before !== undefined
+      ? { afterGroupId: before.id }
+      : { afterGroupId: null, ...(after === undefined ? {} : { beforeGroupId: after.id }) };
+  // Slots are renumbered in the order the till lays the new groups out (`draft-place.ts`'s
+  // `placeAmongGroups`), the new group standing where the emptied one stood, so moving the
+  // anchors of what named the emptied group to its neighbour keeps every group's order.
+  const slotsWhere = (test: (line: DraftLine) => boolean) =>
+    [...new Set(kept.filter((line) => line.slot > 0 && test(line)).map(({ slot }) => slot))].sort(
+      (a, b) => a - b,
+    );
+  const recalled = -1;
+  const groupIds = new Set([...held.map(({ id }) => id), group.id]);
+  const order = [
+    ...[...held, group]
+      .sort((a, b) => a.position - b.position)
+      .flatMap(({ id }) => [
+        ...slotsWhere((line) => line.beforeGroupId === id),
+        ...(id === group.id ? [recalled] : []),
+        ...slotsWhere((line) => line.beforeGroupId === undefined && line.afterGroupId === id),
+      ]),
+    ...slotsWhere((line) => !groupIds.has(line.beforeGroupId ?? line.afterGroupId ?? "")),
+  ];
+  const slotOf = (slot: number) => order.indexOf(slot) + 1;
+  const moved = (line: DraftLine, slot: number): DraftLine => {
+    const next: DraftLine = { ...line, slot, joinGroupId: null, ...anchor };
+    if (anchor.beforeGroupId === undefined) delete next.beforeGroupId;
+    return next;
+  };
   return {
-    slot,
-    joinGroupId: null,
-    afterGroupId: null,
-    ...(after === undefined ? {} : { beforeGroupId: after.id }),
+    place: { slot: slotOf(recalled), joinGroupId: null, ...anchor },
+    lines: kept.map((line) => {
+      if (line.joinGroupId === group.id) return moved(line, slotOf(recalled));
+      if (line.slot === 0) return line;
+      if ((line.beforeGroupId ?? line.afterGroupId) === group.id)
+        return moved(line, slotOf(line.slot));
+      return { ...line, slot: slotOf(line.slot) };
+    }),
   };
 }
