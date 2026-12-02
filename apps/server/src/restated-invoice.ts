@@ -19,8 +19,9 @@ export interface RestatedInvoice {
   /** Every line of the invoice, at its quantity. `discount` is what the versions gave back off its
    * own price (its gross less any divided set menu's share it carries), from 0 up to that price;
    * `setMenuPartTaken` is what they gave back off that share, from 0 up to it, which a document
-   * prints with the set menu. */
-  rows: { line: StoredLine; discount: Decimal; setMenuPartTaken: Decimal }[];
+   * prints with the set menu. `baseTaken` is the base the versions' rows naming it took off, so
+   * its filed base after them is its own less this. */
+  rows: { line: StoredLine; discount: Decimal; setMenuPartTaken: Decimal; baseTaken: Decimal }[];
   /** By rate, what the versions gave back naming no line. */
   reductions: { rate: Decimal; gross: Decimal }[];
   total: Decimal;
@@ -107,7 +108,7 @@ export async function readRestatedInvoice(
           )
           .orderBy(saleLines.saleId, saleLines.lineNo);
 
-  const taken = new Map<string, { sold: number; part: number }>();
+  const taken = new Map<string, { sold: number; part: number; base: number }>();
   const reduced = new Map<number, number>();
   for (const corrective of counted) {
     const own = countedLines.filter((row) => row.saleId === corrective.id);
@@ -119,8 +120,12 @@ export async function readRestatedInvoice(
       } else if (grossOf.has(row.correctsLineId)) {
         // A give-back on a divided set menu's dish takes the share first and stores what it took.
         const part = -(row.setMenuPart ?? 0);
-        const was = taken.get(row.correctsLineId) ?? { sold: 0, part: 0 };
-        taken.set(row.correctsLineId, { sold: was.sold - gross - part, part: was.part + part });
+        const was = taken.get(row.correctsLineId) ?? { sold: 0, part: 0, base: 0 };
+        taken.set(row.correctsLineId, {
+          sold: was.sold - gross - part,
+          part: was.part + part,
+          base: was.base - row.lineTotal,
+        });
       } else {
         unusable();
       }
@@ -131,7 +136,7 @@ export async function readRestatedInvoice(
   const rows = lines.map((line) => {
     const gross = decimalToCents(grossOf.get(line.id)!);
     const share = Math.max(line.setMenuPart ?? 0, 0);
-    const { sold, part } = taken.get(line.id) ?? { sold: 0, part: 0 };
+    const { sold, part, base } = taken.get(line.id) ?? { sold: 0, part: 0, base: 0 };
     // The give-back flow refuses taking more than is left on a line (`sale.correction_amount_invalid`)
     // and takes a share only up to what is left of it (core's `correctionLinesFor`); a stored row
     // past a bound is refused by the sum check below when its version's total counted all of it.
@@ -142,6 +147,7 @@ export async function readRestatedInvoice(
       line,
       discount: centsToDecimal(discount),
       setMenuPartTaken: centsToDecimal(setMenuPartTaken),
+      baseTaken: centsToDecimal(base),
     };
   });
   const reductions = [...reduced]

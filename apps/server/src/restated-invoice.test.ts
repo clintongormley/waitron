@@ -5,6 +5,8 @@ import type { RecordSaleLine } from "@waitron/core";
 import {
   allocateInvoiceNumber,
   invoiceSeries,
+  readLiveSeriesIdTx,
+  taxpayer,
   saleLines,
   sales,
   withTransaction,
@@ -16,12 +18,15 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   decimal,
   negateDecimal,
+  sumDecimals,
   saleId as brandSaleId,
   seriesId as brandSeriesId,
   type SaleId,
 } from "@waitron/shared";
 import { AS_ADMITTED } from "./invoice-correction-legs.js";
 import { readRestatedInvoice } from "./restated-invoice.js";
+import { receiptFigures } from "./receipt-facts.js";
+import type { TillSaleResult } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 import { giveBackCash } from "./testing/invoice-correction.js";
@@ -30,6 +35,7 @@ let v: BillVenue;
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 beforeEach(async () => {
   v = await provisionBillVenue(suite.db);
+  await v.db.update(taxpayer).set({ taxpayerDomicile: "Calle Mayor 1, Madrid" });
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -64,12 +70,19 @@ const BEER_AND_CHIPS = [
   line(2, "Chips", "2", "2.725", "10.00", "5.45", "6.00"),
 ];
 
-async function issue(lines: RecordSaleLine[], total: string): Promise<SaleId> {
-  const { saleId } = await withTransaction(v.db, (tx) =>
+/** Issues `lines`; with `full`, as a full invoice to a customer. */
+async function issue(lines: RecordSaleLine[], total: string, full = false): Promise<SaleId> {
+  const { saleId } = await withTransaction(v.db, async (tx) =>
     recordSale(tx, v.backend, {
       origin: v.cfg.origin,
       nodeId: v.cfg.nodeId,
-      seriesId: v.seriesId,
+      seriesId: full
+        ? brandSeriesId(await readLiveSeriesIdTx(tx, v.cfg.nodeId, "full"))
+        : v.seriesId,
+      ...(full && {
+        counterparty: { taxId: "12345678Z", legalName: "Harbour Foods SL", countryCode: "ES" },
+        recipientAddress: "Calle del Puerto 3, Valencia",
+      }),
       locale: "en-GB",
       invoiceLocales: ["en-GB"],
       operationDescription: "Restaurant service",
@@ -86,11 +99,16 @@ async function issue(lines: RecordSaleLine[], total: string): Promise<SaleId> {
   return saleId;
 }
 
-async function correctiveSeries(tx: Transaction) {
+async function correctiveSeries(tx: Transaction, full = false) {
   const [series] = await tx
     .select({ id: invoiceSeries.id })
     .from(invoiceSeries)
-    .where(and(eq(invoiceSeries.nodeId, v.cfg.nodeId), eq(invoiceSeries.purpose, "corrective")));
+    .where(
+      and(
+        eq(invoiceSeries.nodeId, v.cfg.nodeId),
+        eq(invoiceSeries.purpose, full ? "full_corrective" : "corrective"),
+      ),
+    );
   return brandSeriesId(series!.id);
 }
 
@@ -113,12 +131,14 @@ async function giveBack(saleId: SaleId, gross: string, lineIds: string[]): Promi
       { gross: decimal(gross), lineIds },
       AS_ADMITTED,
     );
+    const full = preview.fullInvoice === true;
     const session = await signedIn(tx);
     const { saleId: corrective } = await recordCorrection(tx, v.backend, {
       operationDescription: "Restaurant service",
       origin: v.cfg.origin,
       nodeId: v.cfg.nodeId,
-      seriesId: await correctiveSeries(tx),
+      seriesId: await correctiveSeries(tx, full),
+      ...(full && { fullInvoice: true as const }),
       correctsSaleId: saleId,
       total: negateDecimal(preview.gross),
       lines: preview.lines,
@@ -655,6 +675,24 @@ async function receipt(saleId: SaleId) {
   };
 }
 
+/** The rows a full invoice's table prints before VAT, as `receiptFigures` lays them out. */
+function filedRows(result: TillSaleResult) {
+  return receiptFigures({
+    result,
+    issuer: result.issuer!,
+    receipt: result.receiptTrim,
+    invoiceLocale: result.locale,
+    namesLocale: result.namesLocale,
+  })
+    .sections.flatMap((section) => (section.kind === "filed" ? section.rows : []))
+    .map(({ kind, unitPrice, amountExVat, chargedWithVat }) => ({
+      kind,
+      ...(unitPrice === undefined ? {} : { unitPrice }),
+      amountExVat,
+      chargedWithVat,
+    }));
+}
+
 /** Lunch to go divided over a burger (8.00 of the set menu's price and `ownBurger` of its own) and
  * a drink (3.63). */
 function lunchToGo(burgerGross: string, burgerUnit: string): RecordSaleLine[] {
@@ -855,6 +893,77 @@ describe("readTransactionReceipt of a restatement", () => {
         { rate: "21.00", base: "4.65", tax: "0.98" },
       ],
     });
+  });
+
+  it("gives a full invoice's line given back in part the base and VAT of what is left, adding up to the split", async () => {
+    const invoice = await issue(BEER_AND_CHIPS, "9.00", true);
+    const [beer] = await linesOf(invoice);
+    const restated = await giveBack(invoice, "1.00", [beer!.id]);
+    const result = await withTransaction(v.db, (tx) =>
+      readTransactionReceipt(v.backend, tx, v.cfg, restated),
+    );
+    expect(
+      result.lines.map(({ gross, listGross, keepsUnitPrice, adjustments, net }) => ({
+        gross,
+        listGross,
+        keepsUnitPrice,
+        adjustments,
+        net,
+      })),
+    ).toEqual([
+      {
+        gross: "2.00",
+        listGross: "3.00",
+        keepsUnitPrice: true,
+        adjustments: [{ kind: "discount", amount: "1.00" }],
+        net: {
+          unitPrice: "2.73",
+          priceQuantity: "1.000",
+          base: "1.82",
+          rate: "10.00",
+          tax: "0.18",
+        },
+      },
+      {
+        gross: "6.00",
+        listGross: undefined,
+        keepsUnitPrice: undefined,
+        adjustments: undefined,
+        net: {
+          unitPrice: "2.73",
+          priceQuantity: "1.000",
+          base: "5.45",
+          rate: "10.00",
+          tax: "0.55",
+        },
+      },
+    ]);
+    expect(result.total).toBe("8.00");
+    expect(result.vatBreakdown).toEqual([{ rate: "10.00", base: "7.27", tax: "0.73" }]);
+    expect(filedRows(result)).toEqual([
+      { kind: "line", unitPrice: "2.73", amountExVat: "2.73", chargedWithVat: "3.00" },
+      { kind: "discount", amountExVat: "-0.91", chargedWithVat: "-1.00" },
+      { kind: "line", unitPrice: "2.73", amountExVat: "5.45", chargedWithVat: "6.00" },
+    ]);
+    // The printed amounts come to the restated base, as an invoice's do to its own.
+    expect(sumDecimals(filedRows(result).map((row) => decimal(row.amountExVat!)))).toBe("7.27");
+  });
+
+  it("on a full invoice, prints a set menu's dish given back in full, its share included, as a full discount off its filed figures", async () => {
+    const invoice = await issue(lunchToGo("9.00", "8.18"), "12.63", true);
+    const [, burger] = await linesOf(invoice);
+    const restated = await giveBack(invoice, "9.00", [burger!.id]);
+    const result = await withTransaction(v.db, (tx) =>
+      readTransactionReceipt(v.backend, tx, v.cfg, restated),
+    );
+    expect(filedRows(result)).toEqual([
+      { kind: "line", amountExVat: undefined, chargedWithVat: undefined },
+      { kind: "line", unitPrice: "8.18", amountExVat: "8.18", chargedWithVat: "9.00" },
+      { kind: "discount", amountExVat: "-8.18", chargedWithVat: "-9.00" },
+      { kind: "line", unitPrice: "3.00", amountExVat: "3.00", chargedWithVat: "3.63" },
+    ]);
+    expect(result.lines[1]!.net).toMatchObject({ base: "0.00", tax: "0.00" });
+    expect(result.vatBreakdown).toEqual([{ rate: "21.00", base: "3.00", tax: "0.63" }]);
   });
 
   it("prints a correction by differences' own rows, as before", async () => {
