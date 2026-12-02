@@ -73,13 +73,16 @@ describe("till-device-chooser", () => {
     expect(text).not.toContain("kds_station");
   });
 
-  it("labels a POS device in Spanish in the device list", async () => {
+  it.each([
+    ["pos", "Dispositivo TPV"],
+    ["till", "Caja registradora"],
+  ] as const)("labels the %s device in Spanish in the device list", async (kind, label) => {
     setLocale("es-ES");
     const { el } = await mountWidget<TillDeviceChooser>("till-device-chooser", {
-      list: { devices: [{ id: "front", kind: "pos", label: "Front", active: true }] },
+      list: { devices: [{ id: "front", kind, label: "Front", active: true }] },
     });
     const row = el.shadowRoot!.querySelector('[data-device="front"]')!;
-    expect(row.querySelector(".meta")?.textContent?.trim()).toBe("· Dispositivo TPV");
+    expect(row.querySelector(".meta")?.textContent?.trim()).toBe(`· ${label}`);
   });
 
   it("uses a pre-fetched `list` without re-reading getDevDevices", async () => {
