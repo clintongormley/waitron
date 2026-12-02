@@ -73,15 +73,13 @@ export interface PayItemsInvoice {
   invoice?: ItemsInvoice;
 }
 
-/** The full invoice the box gives the items by default, as Pay for items' line reads it: a printed
- * full invoice, or an open bill reopened from one, keeping its customer; null on any other bill. */
+/** The full invoice the box gives the items by default, as Pay for items' line reads it: the
+ * bill's own, where the box says the items start as one; null on any other bill. */
 function defaultItemsInvoice(
   bill: PartyBill | undefined,
 ): (ItemsInvoice & { invoiceType: "F1" }) | null {
-  if (bill?.invoiceType !== "F1" || bill.recipient === null) return null;
-  if (bill.status === "open") {
-    if (bill.reopenedFromFullInvoice !== true) return null;
-  } else if (bill.status !== "placed") return null;
+  if (bill?.itemsStartAsFullInvoice !== true) return null;
+  if (bill.invoiceType !== "F1" || bill.recipient === null) return null;
   return { invoiceType: "F1", recipient: bill.recipient, delivery: bill.invoiceDelivery };
 }
 

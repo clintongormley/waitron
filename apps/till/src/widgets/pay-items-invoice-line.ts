@@ -12,9 +12,9 @@ export interface PayInvoiceChoiceView {
 }
 
 /** Pay's invoice choice. Pay for items puts the items on a bill of their own, printed in this bill's
- * language: from a printed full invoice it offers that invoice's choice for this payment alone,
- * raised as `pay-items-choose-invoice` and `pay-items-receipt-instead`; from any other bill the
- * items get a receipt. `items` is false once every item is picked, which is the whole bill, paid
+ * language: where the box starts them as the bill's full invoice it offers that choice for this
+ * payment alone, raised as `pay-items-choose-invoice` and `pay-items-receipt-instead`; from any
+ * other bill the items get a receipt. `items` is false once every item is picked, which is the whole bill, paid
  * with the bill's own invoice. */
 export function renderPayInvoiceChoice(
   items: boolean,

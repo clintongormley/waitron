@@ -10965,6 +10965,7 @@ export class TillApp extends LitElement {
         @pay-choose-receipt-language=${() => this.#onPayChooseReceiptLanguage(open)}
         @pay-receipt-instead=${() => void this.#onPayReceiptInstead(open)}
         .itemsInvoice=${this.#payItems.lineFor(open)}
+        .printedCustomer=${this.#payItems.printedCustomer(open)}
         @pay-items-choose-invoice=${() => void this.#payItems.change(open)}
         @pay-items-receipt-instead=${() => this.#payItems.receiptInstead(open)}
         .itemsBarred=${this.#itemsBarredFor(open)}

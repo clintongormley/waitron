@@ -270,8 +270,10 @@ export class TillBillPayDialog extends LitElement {
   /** Pay offers Full invoice instead, or shows {@link invoice} once one is saved. */
   @property({ type: Boolean }) invoiceChoiceOffered = false;
   @property({ attribute: false }) invoice: PayInvoice | null = null;
-  /** Pay for items' choice on a printed full invoice or a bill reopened from one; null elsewhere. */
+  /** Pay for items' choice where the box says the items start as a full invoice; null elsewhere. */
   @property({ attribute: false }) itemsInvoice: PayItemsInvoice | null = null;
+  /** The customer a printed bill's full invoice names; null for a receipt or a bill not printed. */
+  @property({ attribute: false }) printedCustomer: string | null = null;
   /** The language the bill prints in, while the venue offers more than one. */
   @property({ attribute: false }) receiptLanguage: string | null = null;
   /** The answer to the own-receipt question; null while unanswered. */
@@ -2368,7 +2370,11 @@ export class TillBillPayDialog extends LitElement {
   #itemsReceiptWarning(preview: AllocationPreview): TemplateResult | typeof nothing {
     if (!paysOnNewBill(preview) || this.balance?.status !== "placed" || this.sentWithoutReceipt)
       return nothing;
-    return html`<p class="own-bill" data-pay-own-bill>${t("bill_pay.items_own_bill_printed")}</p>`;
+    const said =
+      this.printedCustomer === null
+        ? t("bill_pay.items_own_bill_printed")
+        : fill(t("bill_pay.items_own_bill_printed_full"), { customer: this.printedCustomer });
+    return html`<p class="own-bill" data-pay-own-bill>${said}</p>`;
   }
 
   #confirmStep(asked: PayRequest, preview: AllocationPreview): SheetView {

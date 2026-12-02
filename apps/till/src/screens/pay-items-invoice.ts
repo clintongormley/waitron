@@ -38,7 +38,7 @@ interface Open {
 }
 
 /**
- * Pay for items' invoice on a printed full invoice or a bill reopened from one: Change opens the
+ * Pay for items' invoice where the box starts the items as the bill's full invoice: Change opens the
  * full invoice's screen for this payment only, and neither it nor Receipt instead writes to the
  * bill; the choice rides on the Pay window and goes with the items' preview and payment.
  */
@@ -54,6 +54,13 @@ export class PayItemsInvoiceFlow {
   #bill(open: BillPaying): PartyBill | undefined {
     if (open.surface !== "table") return undefined;
     return this.#deps.bills().find((row) => row.workingOrderId === open.billId);
+  }
+
+  /** The customer the printed bill's full invoice names, as Pay for items' warning words it. */
+  printedCustomer(open: BillPaying): string | null {
+    const bill = this.#bill(open);
+    if (bill?.status !== "placed" || bill.invoiceType !== "F1") return null;
+    return bill.recipient?.legalName ?? null;
   }
 
   lineFor(open: BillPaying): PayItemsInvoice | null {

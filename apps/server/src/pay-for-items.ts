@@ -327,7 +327,7 @@ export interface PayForItemsRequest {
   externalMachine?: string;
   /** The invoice the till showed for the source bill ({@link parseShownInvoice}). */
   shownInvoice?: InvoiceIdentity | null;
-  /** In place of the source's choice, on a printed full invoice or a bill reopened from one. */
+  /** In place of the full invoice the items start as (`itemsStartAsFullInvoice`). */
   invoice?: ItemsInvoiceChoice;
 }
 

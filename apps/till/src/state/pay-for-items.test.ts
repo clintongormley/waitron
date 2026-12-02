@@ -692,19 +692,20 @@ describe("Pay for items on a printed full invoice", () => {
     address: "Calle Mayor 1, 28001 Madrid",
     countryCode: "ES",
   };
-  const printed = partyBillOf("v1", "wo-4", 1, {
+  const unmarked = partyBillOf("v1", "wo-4", 1, {
     status: "placed",
     invoiceType: "F1",
     recipient,
     invoiceDelivery: { medium: "email", recipient: "accounts@example.com" },
   });
+  const printed = { ...unmarked, itemsStartAsFullInvoice: true as const };
   const reopened = partyBillOf("v1", "wo-5", 2, {
     invoiceType: "F1",
     recipient,
     invoiceDelivery: { medium: "email", recipient: "accounts@example.com" },
     reopenedFrom: "wo-4",
   });
-  const reopenedFromFull = { ...reopened, reopenedFromFullInvoice: true as const };
+  const reopenedFromFull = { ...reopened, itemsStartAsFullInvoice: true as const };
   const other: ItemsInvoice = {
     invoiceType: "F1",
     recipient: { ...recipient, taxId: "B76543213", legalName: "Other Trading SL" },
@@ -718,26 +719,38 @@ describe("Pay for items on a printed full invoice", () => {
       });
   });
 
-  it("shows no line on any other bill", () => {
-    const receipt = { ...printed, invoiceType: "F2" as const, recipient: null };
+  it("shows no line on a bill the box does not say starts the items as a full invoice", () => {
+    const receipt = { ...unmarked, invoiceType: "F2" as const, recipient: null };
     const cases = [
       undefined,
-      { ...printed, status: "open" as const },
+      { ...unmarked, status: "open" as const },
       receipt,
       { ...reopened, invoiceType: "F2" as const, recipient: null },
-      { ...printed, status: "settled" as const },
+      { ...unmarked, status: "settled" as const },
+      unmarked,
+      // Set for a full invoice, but the box gives its items a receipt: never printed, or moved.
+      reopened,
     ];
     for (const bill of cases) expect(payItemsInvoiceOf(bill, undefined, null)).toBeNull();
-    // A bill reopened from a printed receipt and set to a full invoice afterwards.
-    expect(payItemsInvoiceOf(reopened, undefined, null)).toBeNull();
   });
 
-  it("decides a reopened bill by what the bills read says of the bill it was reopened from, which another table may hold", () => {
+  it("shows the line wherever the box says the items start as a full invoice, a bill reopened from a printed receipt and switched to one included", () => {
     expect(payItemsInvoiceOf(reopenedFromFull, undefined, null)).toEqual({
       line: { name: "Example Trading SL", delivery: emailed, receiptAllowed: true },
     });
     // Reopened from a printed receipt, set to a full invoice afterwards, then moved to another table.
-    expect(payItemsInvoiceOf(reopened, undefined, null)).toBeNull();
+    const fromReceipt = {
+      ...reopened,
+      reopenedFrom: "wo-9",
+      itemsStartAsFullInvoice: true as const,
+    };
+    expect(payItemsInvoiceOf(fromReceipt, undefined, null)).toEqual({
+      line: { name: "Example Trading SL", delivery: emailed, receiptAllowed: true },
+    });
+    expect(payItemsInvoiceOf(fromReceipt, { invoiceType: "F2" }, null)).toEqual({
+      line: null,
+      invoice: { invoiceType: "F2" },
+    });
   });
 
   it("shows the choice made for this payment and carries it", () => {

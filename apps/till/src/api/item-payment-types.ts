@@ -9,7 +9,7 @@ import type { InvoiceDeliveryChoice } from "./invoice-delivery-api.js";
 import type { OrdersApi } from "./orders-api.js";
 
 /** The invoice the items paid for get when it is not the bill's own choice; the box takes it only
- * on a printed full invoice or a bill reopened from one. */
+ * on a bill marked `itemsStartAsFullInvoice`. */
 export type ItemsInvoice =
   | { invoiceType: "F2" }
   | {

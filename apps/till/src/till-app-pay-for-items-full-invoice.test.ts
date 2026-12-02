@@ -16,6 +16,7 @@ import {
   takeBillPaymentFromDialog,
   takenOf,
   tableOrder,
+  text,
   till,
   type,
 } from "../test/bill-pay-app.js";
@@ -27,7 +28,7 @@ import {
 } from "../test/invoice-choice-requests-app.js";
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
-import { setLocale, t } from "./i18n/t.js";
+import { fill as fillIn, setLocale, t } from "./i18n/t.js";
 import "./till-app.js";
 import type { TillApp } from "./till-app.js";
 import type { TillApi } from "./api/client.js";
@@ -54,6 +55,7 @@ const printedFullInvoice = billOf({
   invoiceNumber: "F-1/12",
   invoiceType: "F1",
   recipient: customer,
+  itemsStartAsFullInvoice: true,
 });
 
 const paid: ItemPaymentResult = {
@@ -296,7 +298,7 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       invoiceType: "F1",
       recipient: customer,
       reopenedFrom: "wo-4",
-      reopenedFromFullInvoice: true,
+      itemsStartAsFullInvoice: true,
     });
     const opened = await payForTarta(
       () => (paid ? [credited, reopenedBill] : [printedFullInvoice]),
@@ -349,6 +351,50 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       expect(vi.mocked(api.payForItems).mock.calls[1]![1]).not.toHaveProperty("invoice");
     },
   );
+
+  it.each(["en", "es"] as const)(
+    "the confirm step says in %s that a corrective invoice cancels the printed full invoice",
+    async (locale) => {
+      const { el } = await payForTarta();
+      await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeTruthy());
+      setLocale(locale);
+      await flush(el);
+      await type(el, "tendered", "50");
+      await press(el, "[data-pay-continue]");
+      const warning = fillIn(t("bill_pay.items_own_bill_printed_full"), {
+        customer: "Example Trading SL",
+      });
+      expect(warning).not.toBe(t("bill_pay.items_own_bill_printed"));
+      if (locale === "en")
+        expect(warning).toBe(
+          "This cancels the invoice to Example Trading SL with a corrective invoice and reopens the bill.",
+        );
+      expect(text(inDialog(el, "[data-pay-own-bill]"))).toBe(warning);
+    },
+  );
+
+  it("on a bill reopened from a printed receipt and switched to a full invoice, shows that full invoice with Change and Receipt instead, as the box issues it", async () => {
+    const switched = billOf({
+      workingOrderId: "wo-4",
+      invoiceType: "F1",
+      recipient: customer,
+      reopenedFrom: "wo-1",
+      itemsStartAsFullInvoice: true,
+    });
+    const { el, api } = await payForTarta([switched], {
+      getBillBalance: vi.fn().mockResolvedValue(balanceOf({ status: "open" })),
+    });
+    await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeTruthy());
+    expect(lineText(el)).toMatch(/^Full invoice · Example Trading SL/);
+    expect(inDialog(el, "[data-pay-items-receipt]")).toBeNull();
+    payInvoiceLine(el)!.shadowRoot!.querySelector<HTMLElement>("[data-receipt-instead]")!.click();
+    await flush(el);
+    await vi.waitFor(() => expect(payInvoiceLine(el)?.invoice).toBeNull());
+    await payCash(el);
+    expect(vi.mocked(api.payForItems).mock.calls[0]![1]).toMatchObject({
+      invoice: { invoiceType: "F2" },
+    });
+  });
 
   it("shows no such line on a printed receipt", async () => {
     const { el } = await payForTarta([billOf({ status: "placed", invoiceNumber: "A-1/405" })]);

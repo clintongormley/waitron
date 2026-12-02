@@ -1,9 +1,16 @@
-import { eq } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/sqlite-core";
 import type { RecipientIdentifierType } from "@waitron/country";
-import { withTransaction, workingOrders, type Database, type Transaction } from "@waitron/db";
+import {
+  saleReissues,
+  sales,
+  withTransaction,
+  workingOrders,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { invalid } from "./bill-allocation.js";
-import { readOrderInvoice } from "./cancel-credit.js";
 import { readInvoicePrinterChoices } from "./document-printer-offers.js";
 import {
   checkedInvoiceChoiceDelivery,
@@ -11,7 +18,6 @@ import {
   type InvoiceChoiceDeliveryContext,
 } from "./invoice-choice-delivery.js";
 import { checkedInvoiceRecipient } from "./invoice-selection.js";
-import { invoicedCustomer } from "./split-after-print.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import "./errors.js";
 
@@ -44,27 +50,63 @@ export type CheckedItemsInvoice = Pick<
   | "recipientIdentifierCountryCode"
 >;
 
-/** Whether the printed bill `printedId` was issued as a full invoice. */
-export async function printedFullInvoice(tx: Transaction, printedId: string): Promise<boolean> {
-  const invoice = await readOrderInvoice(tx, printedId);
-  return invoice !== undefined && (await invoicedCustomer(tx, invoice.id)).recipient !== null;
-}
-
-/** Whether `billId` is a printed full invoice, or open and reopened from one. */
-async function fromFullInvoice(tx: Transaction, billId: string): Promise<boolean> {
-  const [bill] = await tx
-    .select({ status: workingOrders.status, reopenedFrom: workingOrders.reopenedFrom })
+/**
+ * The bills of `billIds` whose items Pay for items moves to a new bill that starts as a full
+ * invoice to their customer: a printed bill whose invoice names a customer, which is reopened as
+ * a full invoice to that customer first (`invoicedCustomer`), and an open bill reopened from a
+ * printed one and set for a full invoice, whose choice `moveDishes` copies to the new bill. One
+ * statement whatever the number of bills, writing nothing.
+ */
+export async function itemsStartAsFullInvoice(
+  tx: Transaction,
+  billIds: readonly string[],
+): Promise<Set<string>> {
+  if (billIds.length === 0) return new Set();
+  const target = alias(sales, "target");
+  const replacement = alias(sales, "replacement");
+  const rows = await tx
+    .select({
+      id: workingOrders.id,
+      status: workingOrders.status,
+      reopenedFrom: workingOrders.reopenedFrom,
+      invoiceType: workingOrders.invoiceType,
+      printed: sales.id,
+      customer: sql<
+        string | null
+      >`coalesce(${replacement.counterpartyTaxId}, ${target.counterpartyTaxId})`,
+    })
     .from(workingOrders)
-    .where(eq(workingOrders.id, billId));
-  const printedId =
-    bill?.status === "placed" ? billId : bill?.status === "open" ? bill.reopenedFrom : null;
-  if (printedId === null || printedId === undefined) return false;
-  return printedFullInvoice(tx, printedId);
+    .leftJoin(sales, eq(sales.workingOrderId, workingOrders.id))
+    // As `correctionTargetFor`: a reissued receipt answers its full invoice, then its replacement.
+    .leftJoin(
+      saleReissues,
+      eq(
+        saleReissues.originalSaleId,
+        sql`case when ${sales.replacesOriginal} = 1 then ${sales.correctsSaleId} else ${sales.id} end`,
+      ),
+    )
+    .leftJoin(target, eq(target.id, sql`coalesce(${saleReissues.invoiceSaleId}, ${sales.id})`))
+    .leftJoin(
+      replacement,
+      and(eq(replacement.correctsSaleId, target.id), eq(replacement.replacesOriginal, true)),
+    )
+    .where(inArray(workingOrders.id, [...billIds]));
+  return new Set(
+    rows.flatMap((bill) => {
+      const full =
+        bill.status === "placed" && bill.printed !== null
+          ? bill.customer !== null
+          : (bill.status === "open" || bill.status === "placed") &&
+            bill.reopenedFrom !== null &&
+            bill.invoiceType === "F1";
+      return full ? [bill.id] : [];
+    }),
+  );
 }
 
 /**
- * `choice` checked before anything moves; refused as `management.request_invalid` unless
- * `fromBillId` is a printed full invoice or a bill reopened from one.
+ * `choice` checked before anything moves; refused as `management.request_invalid` unless the items
+ * of `fromBillId` start as a full invoice ({@link itemsStartAsFullInvoice}).
  */
 export async function checkItemsInvoice(
   tx: Transaction,
@@ -74,7 +116,7 @@ export async function checkItemsInvoice(
   choice: ItemsInvoiceChoice,
   context: InvoiceChoiceDeliveryContext,
 ): Promise<CheckedItemsInvoice> {
-  if (!(await fromFullInvoice(tx, fromBillId))) throw invalid("invoice");
+  if (!(await itemsStartAsFullInvoice(tx, [fromBillId])).has(fromBillId)) throw invalid("invoice");
   const recipient =
     choice.invoiceType === "F1" ? checkedInvoiceRecipient(backend, choice.recipient) : null;
   const invoiceDelivery = await checkedInvoiceChoiceDelivery(tx, {
