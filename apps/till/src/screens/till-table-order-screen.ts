@@ -3568,8 +3568,8 @@ export class TillTableOrderScreen extends LitElement {
     );
   }
 
-  /** What Discount… takes off the window's dish and its priced extras; undefined when the window may
-   * not comp it or nothing on it still costs anything. A count of the cancelled portions comps
+  /** What Discount… takes off the open sent dish and its priced extras; undefined when it may not be
+   * discounted or nothing on it still costs anything. A count of the cancelled portions comps
    * exactly those: the server's split moves cancelled portions first (`splitLineServiceState`).
    * A grouped cancelled row comps whole only, as the server takes part of a row from its portions
    * not cancelled (`takenPortions`). */
@@ -3693,7 +3693,7 @@ export class TillTableOrderScreen extends LitElement {
       voidServed: apart !== undefined && this.#canVoidSent(apart[0]!),
     };
     const asked = this.sentPart?.pending === pending ? this.sentPart.action : undefined;
-    // Asked only while both parts may still take it, as `sentChoices` decides when to ask.
+    // Asked only while the action may still take either part, by the rule `sentChoices` asks by.
     const part =
       asked !== undefined && offers[asked] && offers[asked === "void" ? "voidServed" : "compServed"]
         ? asked

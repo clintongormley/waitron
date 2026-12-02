@@ -7292,7 +7292,7 @@ also draws one row per portion, whose Serve 1 serves that portion; Undo served i
 many members; Move to station… takes every member; Change… changes every member; Move dishes picks the row's first members whole
 ([The dish picker](#the-dish-picker)); Discount… and Cancel… act on the row, all of it
 or a count of it. On a sent row that joins served portion lines to lines with dishes left, Cancel… and
-Discount… first ask which part, where both parts may take them, "2 not served yet" (the lines left) or "1 served" (the served lines
+Discount… first ask which part, when both parts can be taken, "2 not served yet" (the lines left) or "1 served" (the served lines
 alone, named by their own lines). A single line partly served is one line, so there Discount… takes the whole line and Cancel… the whole
 line on an open bill (on a settled bill Cancel…'s count leaves the served portions out), and neither
 asks which part. Fire now releases every member of the row with its extras in one group.

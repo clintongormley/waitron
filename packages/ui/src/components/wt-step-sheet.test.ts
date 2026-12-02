@@ -304,7 +304,7 @@ describe("continuing a menu sheet from its anchor", () => {
     expect([box.left, box.right]).toEqual([860, 1272]);
   });
 
-  it("centres the panel while its anchor is not drawn", async () => {
+  it("centres the panel when its anchor is not drawn as it opens", async () => {
     await page.viewport(1280, 900);
     const { el } = await anchoredSheet("left: 600px; top: 600px; visibility: hidden");
     const { left, right, top, bottom } = sheet(el).getBoundingClientRect();

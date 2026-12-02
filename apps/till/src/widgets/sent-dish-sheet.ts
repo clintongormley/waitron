@@ -196,8 +196,8 @@ function partBack(part: SentPartStep): TemplateResult {
 }
 
 /** An opened sent row's More sheet: the dish's facts, then the actions the screen offers for it in
- * one group, Cancel… last in a group of its own; or, once Cancel… or Discount… on a partly served
- * row is tapped, which part it takes. */
+ * one group, Cancel… last in a group of its own; or, where Cancel… or Discount… may take either part
+ * of a partly served row and is tapped, which part it takes. */
 export function sentDishSheet(view: SentDishSheetView): TemplateResult {
   if (view.part !== undefined)
     return html`${partBack(view.part)}${facts(view)}${parts(view, view.part)}`;
