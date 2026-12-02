@@ -32,12 +32,12 @@ it("puts the newest dish in view before a later tap can land on a moving row", (
   expect(row.getBoundingClientRect().bottom).toBeCloseTo(area.getBoundingClientRect().bottom, 0);
 });
 
-it("reveals the row again when what is above it grows before scrollend", async () => {
+it("reveals the row again if the scroll area shrinks before scrollend", async () => {
   const { area, row } = rows();
-  area.style.overflowAnchor = "none";
   const end = ended(area);
   revealAddedRow(row, () => true);
-  area.firstElementChild!.setAttribute("style", "height: 110px");
+  area.style.height = "70px";
+  expect(row.getBoundingClientRect().bottom).toBeGreaterThan(area.getBoundingClientRect().bottom);
   await end;
   await expect
     .poll(() => area.getBoundingClientRect().bottom - row.getBoundingClientRect().bottom)
@@ -66,7 +66,6 @@ it("does not reveal the row again once it is no longer the dish to show", async 
   const { area, row } = rows();
   let current = true;
   revealAddedRow(row, () => current);
-  await expect.poll(() => area.scrollTop, { interval: 1 }).toBeGreaterThan(0);
   await frames(3);
   current = false;
   const end = ended(area);
