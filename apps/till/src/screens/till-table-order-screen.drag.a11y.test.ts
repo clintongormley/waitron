@@ -5,6 +5,7 @@ import { DraftStore } from "../state/draft-sync.js";
 import type { TillBasket } from "../widgets/basket.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
+import { point, pointer } from "./till-table-order-screen.drag.test-helpers.js";
 import { beer, flan, resized, showView } from "./till-table-order-screen.test-helpers.js";
 import { TillTableOrderScreen } from "./till-table-order-screen.js";
 import "../till-app.js";
@@ -148,7 +149,7 @@ it("a real held mouse press ticks the row once, and the release click does not u
 });
 
 it.each(["light", "dark"] as const)(
-  "a real touch takes a row by its grip, which stays out of the reading order, %s",
+  "a real touch takes a row by its grip, and the grip and + New course stay out of the reading order, %s",
   async (theme) => {
     await page.viewport(390, 1800);
     const { el, host, draft } = await open(theme);
@@ -160,16 +161,24 @@ it.each(["light", "dark"] as const)(
       .closest(".entry")!;
     expect(grip.getBoundingClientRect().left).toBeCloseTo(row.getBoundingClientRect().left, 0);
     expect(grip.getBoundingClientRect().width).toBeCloseTo(36, 0);
-    expect(grip.checkVisibility()).toBe(true);
-    expect(grip.getAttribute("aria-hidden")).toBe("true");
-    expect(grip.tabIndex).toBe(-1);
-    expect(grip.querySelector("button, [tabindex]")).toBeNull();
+    const start = point(grip);
+    pointer(grip, "pointerdown", start);
+    pointer(window, "pointermove", { x: start.x, y: start.y + 10 });
+    await el.updateComplete;
+    for (const target of [grip, root.querySelector<HTMLElement>("[data-draft-new-course]")!]) {
+      expect(target.checkVisibility()).toBe(true);
+      expect(target.getAttribute("aria-hidden")).toBe("true");
+      expect(target.tabIndex).toBe(-1);
+      expect(target.querySelector("button, [tabindex]")).toBeNull();
+    }
+    await expectNoA11yViolations(host);
+    pointer(window, "pointercancel", start);
+    await el.updateComplete;
     await commands.touchGesture({
       at: '[data-draft-grip="0"]',
       moveTo: '[data-draft-group="new:1"] [data-draft-group-name]',
     });
     await el.updateComplete;
     expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 1 });
-    await expectNoA11yViolations(host);
   },
 );

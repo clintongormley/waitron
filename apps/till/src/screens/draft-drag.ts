@@ -244,6 +244,10 @@ export class DraftDrag implements ReactiveController {
       },
     );
     this.#setDragging(true);
+    // The drop targets added by the drag cannot be hit until the screen renders them.
+    void this.#host.updateComplete.then(() => {
+      if (this.#press === press) this.#light(this.#target(this.#at));
+    });
   }
 
   #hover(at: { x: number; y: number }): void {

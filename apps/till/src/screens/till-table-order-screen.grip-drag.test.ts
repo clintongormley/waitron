@@ -501,10 +501,6 @@ it("+ New course lights only under the dragged dish and disappears on cancellati
   const start = point(grip(el, 0));
   await take(el, 0, { x: start.x, y: start.y + 10 });
   const end = q(el, "[data-draft-new-course]");
-  expect(end.checkVisibility()).toBe(true);
-  expect(end.getAttribute("aria-hidden")).toBe("true");
-  expect(end.tabIndex).toBe(-1);
-  expect(end.querySelector("button, [tabindex]")).toBeNull();
   end.scrollIntoView({ block: "center" });
   const at = point(end);
   const lifted = resolved(el, "background-color", "var(--wt-color-surface-lifted)");
@@ -532,13 +528,11 @@ it("+ New course lights only under the dragged dish and disappears on cancellati
   expect(end.hasAttribute("dropping")).toBe(false);
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
-  await take(el, 0, { x: start.x, y: start.y + 10 });
+  await take(el, 0, at);
   const next = q(el, "[data-draft-new-course]");
-  next.scrollIntoView({ block: "center" });
-  const drop = point(next);
-  pointer(window, "pointermove", drop);
+  expect(next.contains(el.shadowRoot!.elementFromPoint(at.x, at.y))).toBe(true);
   expect(next.hasAttribute("dropping")).toBe(true);
-  await release(el, drop);
+  await release(el, at);
   expect(draft.lines[0]!.place).toEqual({ kind: "new", slot: 3, afterGroupId: "g3" });
   await baskets(el);
   expect(el.shadowRoot!.querySelector("[data-draft-new-course]")).toBeNull();
