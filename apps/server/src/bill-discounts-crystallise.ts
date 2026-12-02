@@ -335,16 +335,18 @@ function splitsGiven(given: Given, lineOf: ReadonlyMap<string, Row>): Adjustment
  * Records `given` once over every line and part its parts covered (plan D5). On a bill whose
  * filed rows round apart from its lines, what the discount takes off the invoice differs from what
  * the lines' own totals fell by, so the record's after amount is what the lines it covered cost
- * now, never below nothing, and its before amount that plus what it took off.
+ * now, never below nothing, and its before amount that plus what it took off. One that takes
+ * nothing, as a 10% after Free on its dish, is not recorded, or the receipt would print it at 0.00.
  */
 async function recordGiven(tx: Transaction, billId: string, given: Given): Promise<void> {
   const { held, line, dish, quantity } = given;
+  const lines = given.written.flatMap((one) => one.lines);
+  const takes = lines.reduce((sum, { reduction }) => sum + reduction, 0);
+  if (takes === 0) return;
   const covered = given.written.flatMap((one) => one.covered);
   const after =
     decimalToCents(sumDecimals(covered.map((row) => lineGross(row, row.quantity)))) -
     given.written.reduce((sum, { fell }) => sum + fell, 0);
-  const lines = given.written.flatMap((one) => one.lines);
-  const takes = lines.reduce((sum, { reduction }) => sum + reduction, 0);
   const id = await recordAdjustment(tx, {
     workingOrderId: billId,
     line:

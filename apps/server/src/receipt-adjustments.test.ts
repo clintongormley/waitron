@@ -2,7 +2,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { readBillEditState } from "./bill-editing.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -15,7 +15,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import type { AdjustmentAction } from "@waitron/adjustments";
+import { adjustments, type AdjustmentAction } from "@waitron/adjustments";
 import { decimal, decimalToCents, workingOrderId } from "@waitron/shared";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { recordSale } from "@waitron/core";
@@ -781,6 +781,73 @@ describe("receiptLines", () => {
         at80("  Descuento 50%", "-6,00"),
         at80("  Descuento 100%", "-6,00"),
       ]);
+    });
+
+    /** The bill's records as `[action, percentBp, reduction]`, in the order they were written. */
+    async function recordsOf(billId: string) {
+      const rows = await inTx(venue, (tx) =>
+        tx
+          .select({
+            action: adjustments.action,
+            percentBp: adjustments.percentBp,
+            reduction: adjustments.reduction,
+          })
+          .from(adjustments)
+          .where(eq(adjustments.workingOrderId, billId))
+          .orderBy(sql`${adjustments}.rowid`),
+      );
+      return rows.map(({ action, percentBp, reduction }) => [action, percentBp, reduction]);
+    }
+
+    it("prints Free on a Burger already holding 10% and nothing for the 10%, which Free leaves nothing to take, recording only the Free", async () => {
+      const billId = await bill([{ name: "Burger" }, { name: "Bread" }]);
+      const burger = await todayLine(venue, billId, 1);
+      await adjust(billId, { ...burger, action: "discount_percent", percentBp: 1000 });
+      await adjust(billId, { ...burger, action: "comp" });
+
+      const { goods } = await payAndPrint(billId, "2.50");
+
+      expect(goods).toEqual([
+        at80("1  Beef burger", "12,00"),
+        at80("  Descuento 100%", "-12,00"),
+        at80("1  Country bread", "2,50"),
+      ]);
+      expect(await recordsOf(billId)).toEqual([["comp", null, 1200]]);
+    });
+
+    it("prints and records 10% on a Burger beside Free on the Bread, as the 10% takes 1.20", async () => {
+      const billId = await bill([{ name: "Burger" }, { name: "Bread" }]);
+      await adjust(billId, {
+        ...(await todayLine(venue, billId, 1)),
+        action: "discount_percent",
+        percentBp: 1000,
+      });
+      await adjust(billId, { ...(await todayLine(venue, billId, 2)), action: "comp" });
+
+      const { goods } = await payAndPrint(billId, "10.80");
+
+      expect(goods).toEqual([
+        at80("1  Beef burger", "12,00"),
+        at80("  Descuento 10%", "-1,20"),
+        at80("1  Country bread", "2,50"),
+        at80("  Descuento 100%", "-2,50"),
+      ]);
+      expect(await recordsOf(billId)).toEqual([
+        ["discount_percent", 1000, 120],
+        ["comp", null, 250],
+      ]);
+    });
+
+    it("prints nothing for 10% on the whole bill once Free on its one Burger leaves nothing to take, recording only the Free", async () => {
+      const billId = await bill([{ name: "Burger" }]);
+      await adjust(billId, { action: "discount_percent", percentBp: 1000 });
+      await adjust(billId, { ...(await todayLine(venue, billId, 1)), action: "comp" });
+
+      const { result, goods } = await payAndPrint(billId, "0.00");
+
+      expect(result.billAdjustments).toBeUndefined();
+      expect(goods).toEqual([at80("1  Beef burger", "12,00"), at80("  Descuento 100%", "-12,00")]);
+      expect(await recordsOf(billId)).toEqual([["comp", null, 1200]]);
     });
 
     it("prints an amount on the whole bill as Descuento 100% only when it left the bill at zero", async () => {
