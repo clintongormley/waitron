@@ -3633,9 +3633,9 @@ describe("menu-screen", () => {
         table.shadowRoot!.querySelector<HTMLInputElement>(`[data-test="select-${id}"]`)!.click();
         await flush(el);
       }
-      const button = browser.shadowRoot!.querySelector<HTMLElement>(
-        '[data-test="mark-unavailable"]',
-      );
+      const button = browser
+        .shadowRoot!.querySelector("wt-selecting-header")!
+        .shadowRoot!.querySelector<HTMLElement>('[data-test="mark-unavailable"]');
       await userEvent.click(button!);
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector('[data-test="products-retry"]')).not.toBeNull(),

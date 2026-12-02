@@ -39,6 +39,7 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
+import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
@@ -313,27 +314,6 @@ export class MenusScreen extends LitElement {
         .heading-status .version,
         .review-publish {
           white-space: nowrap;
-        }
-      }
-      .selection-bar {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: var(--wt-space-2);
-        padding: var(--wt-space-3) 0;
-      }
-      .selection-move-short {
-        display: none;
-      }
-      @container (width <= 440px) {
-        .selection-bar {
-          column-gap: var(--wt-space-1);
-        }
-        .selection-move-full {
-          display: none;
-        }
-        .selection-move-short {
-          display: inline;
         }
       }
       /* Padding on an inline link makes its tap target a tap target tall without making its line
@@ -2321,6 +2301,10 @@ export class MenusScreen extends LitElement {
         .busy=${busy}
         .reordering=${true}
         .search=${this.structureSearch}
+        @keydown=${(event: KeyboardEvent) => {
+          if (this.structureSelecting && !busy)
+            selectionEscape(event, () => void this.#leaveSelecting());
+        }}
         .selecting=${this.structureSelecting}
         .selected=${this.structureSelected}
         .dragSelection=${(key: string, visible: ReadonlySet<string>) =>
@@ -2458,7 +2442,7 @@ export class MenusScreen extends LitElement {
             this.structureSearch = event.detail.value;
           }}
         ></wt-input>
-        ${this.structureSelecting ? this.#renderSelectionBar() : nothing}
+        ${this.#renderSelectionBar()}
       </dashboard-menu-structure-table>`;
   }
 
@@ -2467,33 +2451,33 @@ export class MenusScreen extends LitElement {
     const { sent } = this.#sentSelection();
     const removable = sent.length > 0;
     const busy = this.busy || this.#structureSave.saving;
-    return html`<div
+    return html`<wt-selecting-header
       slot="toolbar-bottom"
-      class="selection-bar"
       data-test="selection-bar"
-      role="group"
-      aria-label=${t("folders.select")}
-    >
-      <span data-test="selected-count" aria-live="polite"
-        >${countOf("folders.selected", count)}</span
-      >
-      <wt-button
-        data-test="selection-move"
-        variant="secondary"
-        .disabled=${count === 0 || busy}
-        @click=${() => {
-          if (count === 0 || this.busy || this.#structureSave.saving) return;
+      layout="dashboard"
+      .open=${this.structureSelecting}
+      .label=${countOf("folders.selected", count)}
+      .cancelLabel=${t("action.cancel")}
+      .cancelDisabled=${busy}
+      .actions=${[
+        { id: "selection-move", label: t("menus.move_selected"), disabled: count === 0 || busy },
+        {
+          id: "selection-remove",
+          label: t("menus.remove_selected_confirm"),
+          destructive: true,
+          disabled: !removable || busy,
+        },
+      ]}
+      @wt-selecting-cancel=${(event: Event) => {
+        event.stopPropagation();
+        if (!this.busy && !this.#structureSave.saving) void this.#leaveSelecting();
+      }}
+      @wt-selecting-action=${(event: CustomEvent<{ action: string }>) => {
+        event.stopPropagation();
+        if (this.busy || this.#structureSave.saving) return;
+        if (event.detail.action === "selection-move") {
           this.#openMove(this.#sentKeys(this.#inTreeOrder(this.structureSelected)));
-        }}
-        ><span class="selection-move-full">${t("menus.move_selected")}</span
-        ><span class="selection-move-short">${t("menus.move_selected_short")}</span></wt-button
-      >
-      <wt-button
-        data-test="selection-remove"
-        variant="secondary"
-        .disabled=${!removable || busy}
-        @click=${() => {
-          if (!removable || this.busy || this.#structureSave.saving) return;
+        } else if (event.detail.action === "selection-remove" && removable) {
           if (
             sent.some((key) => {
               const node = nodeAt(this.structure, key.split("/"));
@@ -2502,19 +2486,9 @@ export class MenusScreen extends LitElement {
           )
             this.removingSelected = sent;
           else this.#removeRows(sent, true);
-        }}
-        >${t("menus.remove_selected_confirm")}</wt-button
-      >
-      <wt-button
-        data-test="selection-done"
-        variant="secondary"
-        .disabled=${busy}
-        @click=${() => {
-          if (!this.busy && !this.#structureSave.saving) void this.#leaveSelecting();
-        }}
-        >${t("action.done")}</wt-button
-      >
-    </div>`;
+        }
+      }}
+    ></wt-selecting-header>`;
   }
 
   /** Keeps the selection, and an open Remove or Delete confirm or Move dialog, to the rows the menu

@@ -463,7 +463,10 @@ describe.each(["light", "dark"] as const)("named extras archive warnings (%s)", 
                 )!
                 .click();
               await browser.updateComplete;
-              browser.shadowRoot!.querySelector<HTMLElement>('[data-test="delete"]')!.click();
+              browser
+                .shadowRoot!.querySelector("wt-selecting-header")!
+                .shadowRoot!.querySelector<HTMLElement>('[data-test="delete"]')!
+                .click();
               await browser.updateComplete;
               if (entry === "folder") {
                 await vi.waitFor(() =>

@@ -702,7 +702,16 @@ async function mountLunch(client: Api = api()) {
 }
 
 function q<T extends Element = HTMLElement>(el: MenusScreen, selector: string): T | null {
-  return el.shadowRoot!.querySelector<T>(selector);
+  const root = el.shadowRoot!;
+  const bar = root.querySelector("wt-selecting-header");
+  if (selector === '[data-test="selection-bar"]')
+    return root.querySelector<T>("wt-selecting-header[open]");
+  const control =
+    {
+      '[data-test="selection-done"]': '[part="cancel"]',
+      '[data-test="selected-count"]': '[part="count"]',
+    }[selector] ?? selector;
+  return root.querySelector<T>(selector) ?? bar?.shadowRoot?.querySelector<T>(control) ?? null;
 }
 
 type Table = HTMLElement & { updateComplete: Promise<unknown>; shadowRoot: ShadowRoot };
@@ -4010,20 +4019,22 @@ describe("the Structure tree", () => {
         "Seleccionar",
       );
       await pressMode(el);
-      expect(text(q(el, '[data-test="selection-done"]'))).toBe("Listo");
+      inStructure<HTMLInputElement>(el, '[data-test="select-m-burger"]')!.click();
+      await settleStructure(el);
+      expect(text(q(el, '[data-test="selection-done"]'))).toBe("Cancelar");
     });
 
-    it("leaves the mode by Done, handing focus back to the toggle, and by a second press", async () => {
+    it("leaves the mode by Cancel, handing focus back to the toggle, and by a second press", async () => {
       const el = await mountLunch();
       await pressMode(el);
+      inStructure<HTMLInputElement>(el, '[data-test="select-m-burger"]')!.click();
+      await settleStructure(el);
       const done = q(el, '[data-test="selection-done"]')!;
       expect(done.localName).toBe("wt-button");
-      expect(done.closest('[data-test="selection-bar"]')!.getAttribute("slot")).toBe(
-        "toolbar-bottom",
-      );
-      expect(done.closest('[data-test="selection-bar"]')!.assignedSlot).not.toBeNull();
+      expect(q(el, '[data-test="selection-bar"]')!.getAttribute("slot")).toBe("toolbar-bottom");
+      expect(q(el, '[data-test="selection-bar"]')!.assignedSlot).not.toBeNull();
       expect(done.getBoundingClientRect().width).toBeGreaterThan(0);
-      expect(text(done)).toBe("Done");
+      expect(text(done)).toBe("Cancel");
       expect(grips(el).length).toBeGreaterThan(0);
       done.focus();
       await userEvent.keyboard("{Enter}");
@@ -4180,7 +4191,7 @@ describe("the Structure tree", () => {
       await el.updateComplete;
     }
 
-    it("holds Select and its Move, Remove and Done actions until Structure Save finishes", async () => {
+    it("holds Select and its Move, Remove and Cancel actions until Structure Save finishes", async () => {
       const pending = deferred<{ dropped: [] }>();
       const client = api({ saveMenuStructure: vi.fn(() => pending.promise) });
       const el = await mountLunch(client);
@@ -4212,27 +4223,41 @@ describe("the Structure tree", () => {
     });
 
     it.each([
-      ["en-GB", "Move…"],
-      ["es-ES", "Mover…"],
+      ["en-GB", "Move to section…"],
+      ["es-ES", "Mover a una sección…"],
     ])(
-      "fits the count and all three actions on one phone Select line in %s",
+      "puts the count and Cancel above the Structure actions on a phone in %s",
       async (locale, moveLabel) => {
         await at([390, 844], locale, async () => {
           const el = await mountLunch();
           await pressSelect(el);
           await tick(el, "m-burger");
           const move = q(el, '[data-test="selection-move"]')!;
-          const visibleLabel = [...move.children].find((label) => label.getClientRects().length);
-          expect(visibleLabel?.textContent ?? text(move)).toBe(moveLabel);
-          const count = q(el, '[data-test="selected-count"]')!.getBoundingClientRect();
-          for (const action of [move, removeButton(el), q(el, '[data-test="selection-done"]')!]) {
-            const rect = action.getBoundingClientRect();
-            expect(rect.top).toBeLessThan(count.bottom);
-            expect(rect.bottom).toBeGreaterThan(count.top);
-          }
+          expect(text(move)).toBe(moveLabel);
+          await vi.waitFor(() => {
+            const count = q(el, '[data-test="selected-count"]')!.getBoundingClientRect();
+            const cancel = q(el, '[data-test="selection-done"]')!.getBoundingClientRect();
+            const action = move.getBoundingClientRect();
+            const remove = removeButton(el).getBoundingClientRect();
+            expect(action.top).toBeGreaterThanOrEqual(cancel.bottom);
+            expect(remove.left).toBeGreaterThan(action.left);
+            expect(cancel.top).toBeLessThan(count.bottom);
+          });
         });
       },
     );
+
+    it("Escape on a ticked Structure row clears the selection and focuses Select", async () => {
+      const el = await mountLunch();
+      await pressSelect(el);
+      await tick(el, "m-burger");
+      inStructure<HTMLInputElement>(el, '[data-test="select-m-burger"]')!.focus();
+      await userEvent.keyboard("{Escape}");
+      await settleStructure(el);
+      expect(structure(el).selected).toEqual([]);
+      expect(selectToggle(el).getAttribute("aria-pressed")).toBe("false");
+      expect(el.shadowRoot!.activeElement).toBe(modeHost(el));
+    });
 
     it("offers Select as the only mode icon button; pressed, rows carry boxes and the bar shows", async () => {
       const el = await mountLunch();
@@ -4259,17 +4284,22 @@ describe("the Structure tree", () => {
         "select-m-drinks",
         "select-m-fav",
       ]);
-      expect(bar(el)!.getAttribute("slot")).toBe("toolbar-bottom");
-      expect(bar(el)!.getBoundingClientRect().width).toBeGreaterThan(0);
-      expect(text(q(el, '[data-test="selected-count"]'))).toBe("0 selected");
-      expect(q(el, '[data-test="selected-count"]')!.getAttribute("aria-live")).toBe("polite");
+      const header = el.shadowRoot!.querySelector("wt-selecting-header")!;
+      const status = header.shadowRoot!.querySelector('[role="status"]')!;
+      expect(status.textContent!.trim()).toBe("0 selected");
+      expect(bar(el)).toBe(header);
       expect(removeButton(el).disabled).toBe(true);
-      expect(removeButton(el).variant).toBe("secondary");
+      const height = header.getBoundingClientRect().height;
 
       await tick(el, "m-burger");
+      expect(header.getBoundingClientRect().height).toBe(height);
+      expect(bar(el)).toBe(header);
+      expect(header.getAttribute("slot")).toBe("toolbar-bottom");
+      expect(header.getBoundingClientRect().width).toBeGreaterThan(0);
+      expect(header.shadowRoot!.querySelector('[role="status"]')).toBe(status);
       expect(text(q(el, '[data-test="selected-count"]'))).toBe("1 selected");
       expect(removeButton(el).disabled).toBe(false);
-      expect(removeButton(el).variant).toBe("secondary");
+      expect(removeButton(el).variant).toBe("danger");
       expect(allInStructure(el, '[data-test^="drag-"]').map((grip) => grip.dataset.test)).toEqual([
         "drag-m-burger",
         "drag-m-drinks",
@@ -4292,7 +4322,7 @@ describe("the Structure tree", () => {
       await tick(el, "m-fav");
       expect(text(q(el, '[data-test="selected-count"]'))).toBe("2 seleccionados");
       expect(text(removeButton(el))).toBe("Quitar");
-      expect(text(q(el, '[data-test="selection-done"]'))).toBe("Listo");
+      expect(text(q(el, '[data-test="selection-done"]'))).toBe("Cancelar");
     });
 
     it("removes a dish and a nonempty section together after one confirmation", async () => {
@@ -4430,12 +4460,12 @@ describe("the Structure tree", () => {
       expect(modal(el, "remove-selected").getAttribute("heading")).toBe("¿Quitar 2 elementos?");
     });
 
-    it("leaves the mode by Done, clearing the selection and handing focus back to Select", async () => {
+    it("leaves the mode by Cancel, clearing the selection and handing focus back to Select", async () => {
       const el = await mountLunch();
       await pressSelect(el);
       await tick(el, "m-burger");
       const done = q(el, '[data-test="selection-done"]')!;
-      expect(text(done)).toBe("Done");
+      expect(text(done)).toBe("Cancel");
       done.focus();
       await userEvent.keyboard("{Enter}");
       await settleStructure(el);
@@ -5209,19 +5239,19 @@ describe("the Structure tree", () => {
         expect(writeCalls(client)).toEqual([]);
       });
 
-      it("sits before Remove, disabled until something is selected and secondary throughout", async () => {
+      it("sits before Remove, disabled until something is selected and outlined throughout", async () => {
         const el = await mountLunch();
         await pressSelect(el);
         expect(moveButton(el).nextElementSibling).toBe(removeButton(el));
-        expect(text(moveButton(el).querySelector(".selection-move-full"))).toBe("Move to section…");
+        expect(text(moveButton(el))).toBe("Move to section…");
         expect(moveButton(el).disabled).toBe(true);
-        expect(moveButton(el).variant).toBe("secondary");
+        expect(moveButton(el).variant).toBe("ghost");
         moveButton(el).click();
         await el.updateComplete;
         expect(modal(el, "move-selected").open).toBe(false);
         await tick(el, "m-drinks");
         expect(moveButton(el).disabled).toBe(false);
-        expect(moveButton(el).variant).toBe("secondary");
+        expect(moveButton(el).variant).toBe("ghost");
       });
 
       it("stages a move from two lists, in tree order, then opens the destination", async () => {
@@ -5372,9 +5402,7 @@ describe("the Structure tree", () => {
         await pressSelect(el);
         await tick(el, "m-burger");
         await tick(el, "m-fav");
-        expect(text(moveButton(el).querySelector(".selection-move-full"))).toBe(
-          "Mover a una sección…",
-        );
+        expect(text(moveButton(el))).toBe("Mover a una sección…");
         await openMove(el);
         expect(modal(el, "move-selected").getAttribute("heading")).toBe("Mover 2 elementos");
         expect(labels(el)[0]).toBe("Nivel principal");

@@ -257,6 +257,19 @@ const panel = (theme: "light" | "dark") => `
       <wt-button slot="end" variant="secondary">Fire</wt-button>
     </wt-course-heading>
     <wt-selecting-header open label="3 selected" cancel-label="Cancel" style="margin-top: 16px"></wt-selecting-header>
+    <wt-selecting-header
+      layout="dashboard"
+      open
+      label="3 selected"
+      cancel-label="Cancel"
+      more-label="More actions"
+      .actions=${[
+        { id: "move", label: "Move to…" },
+        { id: "available", label: "Mark available" },
+        { id: "unavailable", label: "Mark unavailable" },
+        { id: "delete", label: "Delete", destructive: true },
+      ]}
+    ></wt-selecting-header>
     <div class="row" style="margin-top:16px; flex-direction:column; align-items:stretch">
       <wt-disclosure heading="Kitchen" summary="No options">
         <wt-input label="Kitchen note"></wt-input>

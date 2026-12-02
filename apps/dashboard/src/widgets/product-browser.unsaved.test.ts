@@ -37,6 +37,11 @@ afterEach(() => {
   setLocale("en-GB");
 });
 const counts = { id: "d", folders: 1, products: 3, activeProducts: 2, routes: 1, ownRoutes: 1 };
+function selectionAction(browser: ProductBrowser, action: string) {
+  return browser
+    .shadowRoot!.querySelector("wt-selecting-header")!
+    .shadowRoot!.querySelector<HTMLElement>(`[data-test="${action}"]`)!;
+}
 async function fixture(
   operation: "move" | "delete",
   overrides: Partial<DashboardApi> = {},
@@ -76,7 +81,7 @@ async function fixture(
         composed: true,
       }),
     );
-  else browser.shadowRoot!.querySelector<HTMLElement>(`[data-test=${operation}]`)!.click();
+  else selectionAction(browser, operation).click();
   await expect.poll(() => browser.shadowRoot!.querySelector("wt-modal")?.open).toBe(true);
   await browser.updateComplete;
   const modal = browser.shadowRoot!.querySelector("wt-modal")!;
@@ -161,7 +166,10 @@ it.each(["cancel", "escape"] as const)(
     await closed;
     expect(f.api.moveProductItems).not.toHaveBeenCalled();
     expect(
-      f.browser.shadowRoot!.querySelector("[data-test=selected-count]")!.textContent!.trim(),
+      f.browser
+        .shadowRoot!.querySelector("wt-selecting-header")!
+        .shadowRoot!.querySelector('[part="count"]')!
+        .textContent!.trim(),
     ).toBe("1 selected");
   },
 );
@@ -189,7 +197,10 @@ for (const operation of ["move", "delete"] as const) {
       expect(f.api.deleteProductItems).not.toHaveBeenCalled();
       expect(protectedUnload()).toBe(false);
       expect(
-        f.browser.shadowRoot!.querySelector("[data-test=selected-count]")!.textContent!.trim(),
+        f.browser
+          .shadowRoot!.querySelector("wt-selecting-header")!
+          .shadowRoot!.querySelector('[part="count"]')!
+          .textContent!.trim(),
       ).toBe("1 selected");
     });
   }
@@ -309,7 +320,7 @@ it("departed move controls cannot change or submit a replacement operation", asy
   await cancel(f, "cancel");
   await choose(f, "discard");
   await expect.poll(() => f.browser.shadowRoot!.querySelector("wt-modal")).toBeNull();
-  f.browser.shadowRoot!.querySelector<HTMLElement>("[data-test=move]")!.click();
+  selectionAction(f.browser, "move").click();
   await f.browser.updateComplete;
   const replacement = f.browser.shadowRoot!.querySelector("wt-modal")!;
   oldCombo.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "f" } }));
@@ -342,7 +353,7 @@ for (const route of ["cancel", "close-report"] as const) {
     const oldCancel = f.modal.querySelector<HTMLElement>("wt-button[slot=cancel]")!;
     await cancel(f, "cancel");
     await expect.poll(() => f.browser.shadowRoot!.querySelector("wt-modal")).toBeNull();
-    f.browser.shadowRoot!.querySelector<HTMLElement>("[data-test=move]")!.click();
+    selectionAction(f.browser, "move").click();
     await f.browser.updateComplete;
     const replacement = f.browser.shadowRoot!.querySelector("wt-modal")!;
     if (route === "cancel") oldCancel.click();

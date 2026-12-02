@@ -424,14 +424,14 @@ it("Select shows a grip and a checkbox on every category and product row, and a 
     ),
   );
 });
-it("Done hides the grips and checkboxes, a drag moves nothing again, and focus returns to Select", async () => {
+it("Cancel hides the grips and checkboxes, a drag moves nothing again, and focus returns to Select", async () => {
   const el = await mountBrowser();
-  await press(el, "select");
+  await selectKeys(el, ["bread"]);
   expect((await grips(el)).length).toBeGreaterThan(0);
-  el.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel-selection"]')!.focus();
+  selectionControl(el, "cancel-selection")!.focus();
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector('[data-test="cancel-selection"]')).toBeNull();
+  expect(selectionControl(el, "cancel-selection")).toBeNull();
   expect((await grips(el)).length).toBe(0);
   expect((await checkboxes(el)).length).toBe(0);
   const select = el.shadowRoot!.querySelector('[data-test="select"]')!;
@@ -442,33 +442,44 @@ it("Done hides the grips and checkboxes, a drag moves nothing again, and focus r
   expect(dialog(el)).toBeNull();
   expect(el.api.moveProductItems).not.toHaveBeenCalled();
 });
-it("keeps Done focused when Products shrinks to its phone layout", async () => {
+it("Escape on a ticked product clears the selection and focuses Select", async () => {
+  const el = await mountBrowser();
+  await selectKeys(el, ["bread"]);
+  const box = (await tableOf(el)).shadowRoot!.querySelector<HTMLInputElement>(
+    '[data-test="select-bread"]',
+  )!;
+  box.focus();
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(selectButton(el).getAttribute("aria-pressed")).toBe("false"));
+  expect(el.shadowRoot!.activeElement).toBe(selectHost(el));
+  expect(await checkboxes(el)).toHaveLength(0);
+});
+
+it("keeps Cancel focused when Products shrinks to its phone layout", async () => {
   const el = await mountBrowser();
   el.style.inlineSize = "600px";
   await vi.waitFor(() => expect(viewControl(el).slot).toBe("toolbar-search"));
-  await press(el, "select");
-  const done = () => el.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel-selection"]');
+  await selectKeys(el, ["bread"]);
+  const done = () => selectionControl(el, "cancel-selection");
   done()!.focus();
-  expect(el.shadowRoot!.activeElement).toBe(done());
+  expect(focusChain()).toContain(done());
 
   el.style.inlineSize = "390px";
   await vi.waitFor(() => expect(viewControl(el).slot).toBe("above-table"));
-  expect(el.shadowRoot!.activeElement).toBe(done());
+  expect(focusChain()).toContain(done());
   await userEvent.keyboard("{Enter}");
   await el.updateComplete;
   expect(done()).toBeNull();
   expect(el.shadowRoot!.activeElement).toBe(selectHost(el));
 });
 it.each([
-  ["en-GB", "Done"],
-  ["es", "Listo"],
-])("the selection bar's leave button reads Done (%s)", async (locale, words) => {
+  ["en-GB", "Cancel"],
+  ["es", "Cancelar"],
+])("the selection bar's leave button reads Cancel (%s)", async (locale, words) => {
   setLocale(locale);
   const el = await mountBrowser();
-  await press(el, "select");
-  expect(el.shadowRoot!.querySelector('[data-test="cancel-selection"]')!.textContent!.trim()).toBe(
-    words,
-  );
+  await selectKeys(el, ["bread"]);
+  expect(selectionControl(el, "cancel-selection")!.textContent!.trim()).toBe(words);
 });
 it("a dragged product stays in place, faded, under a lifted copy until the drop opens Move", async () => {
   const el = await mountBrowser();
@@ -765,6 +776,9 @@ it("a toolbar move uses its own selection after a folder drop was cancelled", as
 });
 
 it("refuses a folder over itself or its descendants but highlights a sibling", async () => {
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(viewport[0], 1024);
   const el = await mountBrowser({ categories: [...CATEGORIES, folder("s", "Soft drinks", null)] });
   await toggleCategory(el, "d");
   await press(el, "select");
@@ -2171,8 +2185,24 @@ const selectHost = (el: ProductBrowser) =>
   el.shadowRoot!.querySelector('wt-icon-button[data-test="select"]')!;
 const selectButton = (el: ProductBrowser) => selectHost(el).shadowRoot!.querySelector("button")!;
 
+function focusChain(): Element[] {
+  const chain: Element[] = [];
+  for (let at = document.activeElement; at; at = at.shadowRoot?.activeElement ?? null)
+    chain.push(at);
+  return chain;
+}
+
+const selectionHeader = (el: ProductBrowser) =>
+  el.shadowRoot!.querySelector("wt-selecting-header")!;
+export const selectionControl = (el: ProductBrowser, action: string) =>
+  selectionHeader(el).shadowRoot!.querySelector<HTMLElement>(
+    action === "cancel-selection" ? '[part="cancel"]' : `[data-test="${action}"]`,
+  );
+
 export async function press(el: ProductBrowser, action: string) {
-  const button = el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${action}"]`);
+  const button =
+    el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${action}"]`) ??
+    selectionControl(el, action);
   expect(button, action).not.toBeNull();
   (action === "select" ? selectButton(el) : button)!.click();
   await el.updateComplete;
@@ -2189,7 +2219,20 @@ export async function selectKeys(el: ProductBrowser, keys: string[]) {
   }
 }
 const bulkButton = (el: ProductBrowser, action: "available" | "unavailable") =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test="mark-${action}"]`);
+  selectionControl(el, `mark-${action}`) as HTMLElementTagNameMap["wt-button"] | null;
+async function clickSelectionControl(el: ProductBrowser, id: string): Promise<void> {
+  const button = () => selectionControl(el, id)!;
+  await selectionHeader(el).updateComplete;
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  const menu = button().closest("wt-row-actions");
+  if (menu) {
+    const trigger = menu.shadowRoot!.querySelector("button")!;
+    if (trigger.getAttribute("aria-expanded") !== "true")
+      await page.getByRole("button", { name: menu.label, exact: true }).click();
+    await page.getByRole("menuitem", { name: button().textContent!.trim(), exact: true }).click();
+  } else await userEvent.click(button());
+}
 const batchRefusal = (el: ProductBrowser) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>(
     '[data-test="batch-availability-notice"]',
@@ -2233,12 +2276,12 @@ it.each(["List", "Tree"] as const)(
     await userEvent.keyboard(" ");
     expect(api.setProductsAvailability).toHaveBeenCalledExactlyOnceWith(["bread", "cola"], false);
     expect(button!.loading).toBe(true);
-    expect(el.shadowRoot!.activeElement).toBe(button);
+    expect(focusChain()).toContain(button);
     expect(bulkButton(el, "available")?.disabled).toBe(true);
     saved.resolve();
     await vi.waitFor(() => expect(count(el)).toBe("0 selected"));
     expect(bulkButton(el, "unavailable")?.disabled).toBe(true);
-    expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("cancel-selection");
+    expect(focusChain()).toContain(selectionControl(el, "cancel-selection") ?? selectHost(el));
     expect(batchRefusal(el)?.open).toBe(false);
   },
 );
@@ -2299,7 +2342,7 @@ it("marks products inside hidden category ticks once and announces the count aft
       once: true,
     });
   });
-  await userEvent.click(bulkButton(el, "unavailable")!);
+  await clickSelectionControl(el, "mark-unavailable");
   expect(api.setProductsAvailability).toHaveBeenCalledTimes(1);
   expect(api.setProductsAvailability.mock.calls[0]![0].toSorted()).toEqual([
     "bread",
@@ -2316,7 +2359,7 @@ it("marks products inside hidden category ticks once and announces the count aft
   toast.shadowRoot!.querySelector<HTMLButtonElement>("button.close")!.focus();
   await userEvent.keyboard(" ");
   expect(toast.open).toBe(false);
-  expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("cancel-selection");
+  expect(focusChain()).toContain(selectionControl(el, "cancel-selection") ?? selectHost(el));
 });
 
 it.each(["all", "folder:d"])("marks products from %s in filtered Tree", async (selection) => {
@@ -2336,7 +2379,7 @@ it.each(["all", "folder:d"])("marks products from %s in filtered Tree", async (s
   const checkbox = (key: string) =>
     table.shadowRoot!.querySelector<HTMLInputElement>(`[data-test="select-${key}"]`)!;
   await userEvent.click(checkbox(selection));
-  await userEvent.click(bulkButton(el, "unavailable")!);
+  await clickSelectionControl(el, "mark-unavailable");
   expect(api.setProductsAvailability).toHaveBeenCalledExactlyOnceWith(
     selection === "all" ? ["cola"] : ["cola", "water", "stout"],
     false,
@@ -2346,7 +2389,7 @@ it.each(["all", "folder:d"])("marks products from %s in filtered Tree", async (s
   expect(checkbox("all").disabled).toBe(true);
   await chooseFilter(el, "modifiers", "");
   await userEvent.click(checkbox("all"));
-  await userEvent.click(bulkButton(el, "available")!);
+  await clickSelectionControl(el, "mark-available");
   expect(api.setProductsAvailability).toHaveBeenLastCalledWith(["cola", "water", "stout"], true);
 });
 
@@ -2393,9 +2436,12 @@ it.each([
 
     const { left: x, top: y, width: w, height: h } = tick("cola").getBoundingClientRect();
     const followingTap = () => root.elementFromPoint(x + w / 2, y + h / 2);
-    await userEvent.click(bulkButton(el, "unavailable")!);
+    await clickSelectionControl(el, "mark-unavailable");
     await tableOf(el);
-    expect(bulkButton(el, "unavailable")?.loading).toBe(true);
+    expect(
+      bulkButton(el, "unavailable")?.loading ||
+        bulkButton(el, "unavailable")?.getAttribute("aria-busy") === "true",
+    ).toBe(true);
     expect(followingTap()).toBe(tick("cola"));
     saved.reject({ code: "authorization.not_permitted" });
     await vi.waitFor(() =>
@@ -2436,7 +2482,7 @@ it.each(availabilityTicks)("keeps a new tick during a batch for %s", async (sele
   single.resolve();
   await vi.waitFor(() => expect(bulkButton(el, "unavailable")?.disabled).toBe(false));
 
-  await userEvent.click(bulkButton(el, "unavailable")!);
+  await clickSelectionControl(el, "mark-unavailable");
   const burger = await availabilitySwitch(el, "burger");
   await userEvent.click(burger);
   await userEvent.click(memberSwitch);
@@ -2471,7 +2517,7 @@ it.each(["Done", "view switch"])(
     api.setProductsAvailability.mockReturnValue(saved.promise);
     const el = await mountBrowser({ api: api as unknown as DashboardApi });
     await selectKeys(el, ["folder:d", "bread"]);
-    await userEvent.click(bulkButton(el, "unavailable")!);
+    await clickSelectionControl(el, "mark-unavailable");
     if (exit === "Done") {
       await press(el, "cancel-selection");
       await selectKeys(el, ["bread"]);
@@ -2505,7 +2551,7 @@ it.each(["bread", "cola"])("keeps only unrelated switch refusals for %s", async 
   const name = id === "bread" ? "Bread" : "Cola";
   await vi.waitFor(() => expect(refusal()?.textContent).toContain(name));
   await selectKeys(el, ["folder:d"]);
-  await userEvent.click(bulkButton(el, "available")!);
+  await clickSelectionControl(el, "mark-available");
   await vi.waitFor(() => expect(batchRefusal(el)?.message).toBe("Marked 1 product available."));
   if (id === "bread") {
     expect(refusal()?.textContent).toContain(name);
@@ -2534,18 +2580,18 @@ it.each(["cola", "folder:d"])("refreshes a deleted product from %s", async (sele
       "Nothing was changed. Cola was deleted and can no longer be changed.",
     ),
   );
-  expect(el.shadowRoot!.activeElement).toBe(bulkButton(el, "available"));
+  expect(focusChain()).toContain(bulkButton(el, "available"));
   expect(api.liveData.invalidate).toHaveBeenCalledExactlyOnceWith([{ type: "products" }]);
   expect(count(el)).toBe("1 selected");
   el.products = PRODUCTS.filter(({ id }) => id !== "cola");
   await vi.waitFor(() => expect(bulkButton(el, "available")?.disabled).toBe(true));
   expect(count(el)).toBe(selected === "cola" ? "0 selected" : "1 selected");
-  expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("cancel-selection");
+  expect(focusChain()).toContain(selectionControl(el, "cancel-selection") ?? selectHost(el));
   (await tableOf(el))
     .shadowRoot!.querySelector<HTMLInputElement>('[data-test="select-bread"]')!
     .click();
   await el.updateComplete;
-  await userEvent.click(bulkButton(el, "unavailable")!);
+  await clickSelectionControl(el, "mark-unavailable");
   await vi.waitFor(() =>
     expect(notice()?.textContent?.trim()).toBe(
       `Nothing was changed. ${codeMessage("authorization.not_permitted")}`,
@@ -2573,7 +2619,10 @@ it.each(["Close", "the next change", "Done", "leaving Products"])(
     await chooseView(el, "List");
     await selectKeys(el, ["bread", "cola"]);
     await vi.waitFor(() => expect(viewControl(el).slot).toBe("above-table"));
-    await userEvent.click(bulkButton(el, "unavailable")!);
+    await vi.waitFor(() =>
+      expect(selectionHeader(el).shadowRoot!.querySelector("wt-row-actions")).not.toBeNull(),
+    );
+    await clickSelectionControl(el, "mark-unavailable");
     await vi.waitFor(() => expect(batchRefusal(el)?.open).toBe(true));
     const toast = batchRefusal(el)!;
     await toast.updateComplete;
@@ -2599,11 +2648,11 @@ it.each(["Close", "the next change", "Done", "leaving Products"])(
     if (dismiss === "Close") {
       close.focus();
       await userEvent.keyboard(" ");
-      expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("cancel-selection");
+      expect(focusChain()).toContain(selectionControl(el, "cancel-selection") ?? selectHost(el));
     } else if (dismiss === "Done") {
-      await userEvent.click(bar.querySelector<HTMLElement>('[data-test="cancel-selection"]')!);
+      await userEvent.click(selectionControl(el, "cancel-selection")!);
     } else {
-      await userEvent.click(bulkButton(el, "available")!);
+      await clickSelectionControl(el, "mark-available");
       expect(api.setProductsAvailability).toHaveBeenCalledTimes(2);
     }
     await vi.waitFor(() => expect(batchRefusal(el)?.open).toBe(false));
@@ -2622,7 +2671,7 @@ it("reports a lost availability reply without saying the box changed nothing", a
   api.setProductsAvailability.mockRejectedValueOnce({ code: "connection.failed" });
   const el = await mountBrowser({ api: api as unknown as DashboardApi });
   await selectKeys(el, ["bread"]);
-  await userEvent.click(bulkButton(el, "unavailable")!);
+  await clickSelectionControl(el, "mark-unavailable");
   await vi.waitFor(() => expect(batchRefusal(el)?.message).toBe(codeMessage("connection.failed")));
 });
 
@@ -2640,11 +2689,15 @@ it("keeps the phone action bar in place while Delete reads a category", async ()
   await vi.waitFor(() => expect(viewControl(el).slot).toBe("above-table"));
   const bar = el.shadowRoot!.querySelector('[data-test="selection-bar"]')!;
   const before = bar.getBoundingClientRect().height;
-  await userEvent.click(bar.querySelector<HTMLElement>('[data-test="delete"]')!);
-  await vi.waitFor(() => expect(bar.querySelector("wt-spinner")).not.toBeNull());
+  await userEvent.click(selectionControl(el, "delete")!);
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector('wt-spinner[slot="toolbar-bottom"]')).not.toBeNull(),
+  );
   expect(bar.getBoundingClientRect().height).toBeCloseTo(before, 0);
   summary.resolve();
-  await vi.waitFor(() => expect(bar.querySelector("wt-spinner")).toBeNull());
+  await vi.waitFor(() =>
+    expect(el.shadowRoot!.querySelector('wt-spinner[slot="toolbar-bottom"]')).toBeNull(),
+  );
 });
 
 export const dialog = (el: ProductBrowser) => el.shadowRoot!.querySelector("wt-modal");
@@ -2657,7 +2710,7 @@ async function confirmDrop(el: ProductBrowser) {
   await userEvent.click(confirm);
 }
 const count = (el: ProductBrowser) =>
-  el.shadowRoot!.querySelector('[data-test="selected-count"]')?.textContent?.trim();
+  selectionHeader(el).shadowRoot!.querySelector('[part="count"]')?.textContent?.trim() || undefined;
 export async function destination(el: ProductBrowser, value: string) {
   el.shadowRoot!.querySelector("wt-combobox")!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value } }),
@@ -2764,7 +2817,7 @@ it.each(["search", "filter"])(
       expect(count(el)).toBe(trigger === "filter" ? "1 selected, 1 hidden" : "1 selected"),
     );
     expect((await tableOf(el)).selectable).toBe(true);
-    expect(el.shadowRoot!.querySelector("[data-test=move]")!.getAttribute("disabled")).toBeNull();
+    expect(selectionControl(el, "move")!.getAttribute("disabled")).toBeNull();
   },
 );
 it("requires a move destination, excludes selected folders and descendants, and clears after success", async () => {
@@ -2872,7 +2925,7 @@ it("draws Delete quiet while its summary loads, then red", async () => {
   expect(confirm.variant).toBe("danger");
 });
 const toolbarButton = (el: ProductBrowser, test: string) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(`[data-test="${test}"]`)!;
+  selectionControl(el, test) as HTMLElementTagNameMap["wt-button"];
 const buttonFill = (host: Element) =>
   getComputedStyle(host.shadowRoot!.querySelector("button")!).backgroundColor;
 it.each(["light", "dark"])(
@@ -2883,6 +2936,7 @@ it.each(["light", "dark"])(
     el.parentElement!.style.background = "var(--wt-color-bg)";
     el.parentElement!.style.color = "var(--wt-color-text)";
     await press(el, "select");
+    await selectionHeader(el).updateComplete;
     const remove = toolbarButton(el, "delete");
     const doneFill = buttonFill(toolbarButton(el, "cancel-selection"));
     expect(remove.getAttribute("disabled")).not.toBeNull();
@@ -3127,7 +3181,7 @@ it("deletes only completely summarised empty folders without asking", async () =
     ),
   );
   expect(dialog(el)).toBeNull();
-  expect(count(el)).toBe("0 selected");
+  await vi.waitFor(() => expect(count(el)).toBe("0 selected"));
 });
 it.each([
   ["en-GB", 1, "Delete Food?", "This can't be undone."],
@@ -4118,9 +4172,7 @@ it.each([1, 2])(
     const el = await mountBrowser();
     await toggleCategory(el, "d");
     await selectKeys(el, number === 1 ? ["bread"] : ["bread", "cola"]);
-    expect(el.shadowRoot!.querySelector('[data-test="delete"]')!.textContent!.trim()).toBe(
-      "Delete",
-    );
+    expect(selectionControl(el, "delete")!.textContent!.trim()).toBe("Delete");
     await press(el, "delete");
     expect(dialog(el)!.heading).toBe(number === 1 ? "Delete Bread?" : "Delete 2 products?");
     expect(el.shadowRoot!.textContent).toContain("past sales");
@@ -4344,9 +4396,7 @@ it("says Delete for products alone and with categories in Spanish", async () => 
   const el = await mountBrowser();
   await toggleCategory(el, "d");
   await selectKeys(el, ["bread", "cola"]);
-  expect(el.shadowRoot!.querySelector('[data-test="delete"]')!.textContent!.trim()).toBe(
-    "Eliminar",
-  );
+  expect(selectionControl(el, "delete")!.textContent!.trim()).toBe("Eliminar");
   await press(el, "delete");
   expect(dialog(el)!.heading).toBe("¿Eliminar 2 productos?");
   expect(el.shadowRoot!.textContent).toContain(
@@ -4359,9 +4409,7 @@ it("says Delete for products alone and with categories in Spanish", async () => 
   const mixed = await mountBrowser();
   await toggleCategory(mixed, "d");
   await selectKeys(mixed, ["bread", "folder:d"]);
-  expect(mixed.shadowRoot!.querySelector('[data-test="delete"]')!.textContent!.trim()).toBe(
-    "Eliminar",
-  );
+  expect(selectionControl(mixed, "delete")!.textContent!.trim()).toBe("Eliminar");
 });
 it.each(["move", "delete"])(
   "keeps %s refusal open at bottom of body and blocks Escape while busy",
@@ -5058,16 +5106,19 @@ it("at phone width fits Select controls beneath the final search and Customise l
   try {
     const el = await mountBrowser();
     await vi.waitFor(() => expect(viewControl(el).slot).toBe("above-table"));
-    await press(el, "select");
+    await selectKeys(el, ["bread"]);
     const table = await tableOf(el);
     const bar = el.shadowRoot!.querySelector('[data-test="selection-bar"]')!;
-    const controls = bar.querySelectorAll("[data-test]");
-    expect(controls).toHaveLength(6);
-    const count = bar.querySelector('[data-test="selected-count"]')!.getBoundingClientRect();
-    const done = bar.querySelector('[data-test="cancel-selection"]')!.getBoundingClientRect();
-    const move = bar.querySelector('[data-test="move"]')!.getBoundingClientRect();
+    const more = () => selectionHeader(el).shadowRoot!.querySelector("wt-row-actions");
+    await vi.waitFor(() => expect(more()).not.toBeNull());
+    const controls = ["move", "delete", "cancel-selection"].map((id) => selectionControl(el, id)!);
+    const count = selectionHeader(el)
+      .shadowRoot!.querySelector('[part="count"]')!
+      .getBoundingClientRect();
+    const done = selectionControl(el, "cancel-selection")!.getBoundingClientRect();
+    const move = selectionControl(el, "move")!.getBoundingClientRect();
     expect((count.top + count.bottom) / 2).toBeCloseTo((done.top + done.bottom) / 2, 0);
-    expect(done.right).toBeCloseTo(bar.getBoundingClientRect().right, 0);
+    expect(done.right).toBeLessThan(bar.getBoundingClientRect().right);
     expect(move.top).toBeGreaterThanOrEqual(done.bottom);
     const toolbar = table.shadowRoot!.querySelector(".table-toolbar")!.getBoundingClientRect();
     const header = table.shadowRoot!.querySelector("thead")!.getBoundingClientRect();
@@ -5231,34 +5282,52 @@ it("A462 Products root reopening leaves product variants closed", async () => {
 it.each([390, 1280])(
   "puts selection actions in a separate bar below Search at %s px",
   async (width) => {
-    const { page } = await import("vitest/browser");
+    const viewport = [innerWidth, innerHeight] as const;
+    onTestFinished(() => page.viewport(...viewport));
     await page.viewport(width, 844);
     const el = await mountBrowser();
-    await press(el, "select");
+    const bar = selectionHeader(el);
+    const status = bar.shadowRoot!.querySelector('[role="status"]')!;
     const search = el.shadowRoot!.querySelector<HTMLElement>('wt-input[name="menu-search"]')!;
-    const bar = el.shadowRoot!.querySelector<HTMLElement>('[data-test="selection-bar"]');
-    expect(bar).not.toBeNull();
-    expect(bar!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    await selectKeys(el, ["bread"]);
+    await bar.updateComplete;
+    expect(bar.open).toBe(true);
+    expect(bar.getBoundingClientRect().top).toBeGreaterThanOrEqual(
       search.getBoundingClientRect().bottom,
     );
-    for (const test of ["selected-count", "move", "delete", "cancel-selection"])
-      expect(
-        el
-          .shadowRoot!.querySelector(`[data-test="${test}"]`)!
-          .closest('[data-test="selection-bar"]'),
-      ).toBe(bar);
-    expect(count(el)).toBe("0 selected");
-    const box = (await tableOf(el)).shadowRoot!.querySelector<HTMLInputElement>(
-      '[data-test="select-bread"]',
-    )!;
-    box.click();
-    await el.updateComplete;
+    expect(bar.shadowRoot!.querySelector('[role="status"]')).toBe(status);
     expect(count(el)).toBe("1 selected");
+    for (const action of ["move", "delete", "cancel-selection"])
+      expect(selectionControl(el, action)).not.toBeNull();
     await press(el, "cancel-selection");
-    expect(el.shadowRoot!.querySelector('[data-test="selection-bar"]')).toBeNull();
-    expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector('[data-test="select"]'));
+    await bar.updateComplete;
+    expect(bar.open).toBe(false);
+    expect(el.shadowRoot!.activeElement).toBe(selectHost(el));
   },
 );
+
+it("keeps the selection bar above the products as the surrounding pane scrolls", async () => {
+  const el = await mountBrowser({
+    products: Array.from({ length: 30 }, (_, index) =>
+      product(`item-${index}`, `Product ${index}`, null),
+    ),
+    categories: [],
+  });
+  const pane = el.parentElement!;
+  pane.style.blockSize = "260px";
+  pane.style.overflowY = "auto";
+  pane.style.setProperty("--wt-table-max", "none");
+  await chooseView(el, "List");
+  await selectKeys(el, ["item-1"]);
+  const bar = selectionHeader(el);
+  await bar.updateComplete;
+  const top = pane.getBoundingClientRect().top + pane.clientTop;
+  const initialBarTop = bar.getBoundingClientRect().top;
+  expect(initialBarTop).toBeGreaterThan(top);
+  pane.scrollTop = initialBarTop - top + 60;
+  expect(pane.scrollTop).toBeGreaterThan(initialBarTop - top);
+  expect(bar.getBoundingClientRect().top).toBeCloseTo(top, 0);
+});
 
 const routingLine = (el: ProductBrowser) =>
   el.shadowRoot!.querySelector<HTMLElement>('[data-test="routing-unavailable"]');
@@ -5687,10 +5756,9 @@ it("A461 deleting a selected category during its summary read keeps the operatio
   expect(count(el)).toBe("0 selected");
   answer([{ id: "d", folders: 1, products: 2, activeProducts: 2, routes: 1, ownRoutes: 1 }]);
   await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="move"]')!
-        .disabled,
-    ).toBe(true),
+    expect((selectionControl(el, "move") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(
+      true,
+    ),
   );
   await el.updateComplete;
   expect(dialog(el)?.open ?? false).toBe(false);
@@ -6110,9 +6178,7 @@ it("retries a failed folder preview without saving and lets a refused destinatio
 });
 
 const takeawayVatButton = (el: ProductBrowser) =>
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-    '[data-test="change-takeaway-vat"]',
-  );
+  selectionControl(el, "change-takeaway-vat") as HTMLElementTagNameMap["wt-button"] | null;
 const takeawayVatDialog = (el: ProductBrowser) =>
   el.shadowRoot!.querySelector("dashboard-takeaway-vat-change-dialog")!;
 const takeawayVariant = (id: string, name: string, ownTakeawayVatRate: boolean) => ({
@@ -6155,7 +6221,7 @@ async function mountTakeawayVat(overrides: Partial<ProductBrowser> = {}) {
 }
 /** Opens Change takeaway VAT and chooses 21% from the day it offers. */
 async function chooseTakeawayVat(el: ProductBrowser) {
-  await userEvent.click(takeawayVatButton(el)!);
+  await clickSelectionControl(el, "change-takeaway-vat");
   const vat = takeawayVatDialog(el);
   await vi.waitFor(() => expect(vat.open).toBe(true));
   await vat.updateComplete;
@@ -6308,7 +6374,7 @@ it("offers Change takeaway VAT only where the area has takeaway VAT, and only wi
 it("opens the change with Save held and the venue's date called unknown when the box cannot read its time zone", async () => {
   const { el, api } = await mountTakeawayVat({ takeawayVatToday: null });
   await selectKeys(el, ["bread"]);
-  await userEvent.click(takeawayVatButton(el)!);
+  await clickSelectionControl(el, "change-takeaway-vat");
   const vat = takeawayVatDialog(el);
   await vi.waitFor(() => expect(vat.open).toBe(true));
   await vat.updateComplete;
@@ -6363,7 +6429,7 @@ it("sends one request when Save is pressed again while the change is being sent"
   const saved = pendingAvailability();
   api.scheduleTakeawayVatRates.mockReturnValue(saved.promise);
   await selectKeys(el, ["bread"]);
-  await userEvent.click(takeawayVatButton(el)!);
+  await clickSelectionControl(el, "change-takeaway-vat");
   const vat = takeawayVatDialog(el);
   await vi.waitFor(() => expect(vat.open).toBe(true));
   await vat.updateComplete;
@@ -6437,12 +6503,6 @@ it("names a selected product's unavailable variant with its own rate, which keep
 
 it("hands focus to Done once a takeaway VAT change saves, and back to its button after Cancel", async () => {
   const { el, api } = await mountTakeawayVat();
-  const focusChain = () => {
-    const chain: Element[] = [];
-    for (let at = document.activeElement; at; at = at.shadowRoot?.activeElement ?? null)
-      chain.push(at);
-    return chain;
-  };
   // A disabled control loses focus when the page is next drawn, so look after two frames.
   const twoFrames = async () => {
     await new Promise(requestAnimationFrame);
@@ -6475,13 +6535,13 @@ it("hands focus to Done once a takeaway VAT change saves, and back to its button
   // Checked in the same turn as the update that disables the button, before the dialog's later
   // close report can move focus on by itself.
   await el.updateComplete;
-  const done = el.shadowRoot!.querySelector('[data-test="cancel-selection"]');
-  expect(el.shadowRoot!.activeElement).toBe(done);
+  const done = selectionControl(el, "cancel-selection");
+  expect(focusChain()).toContain(done ?? selectHost(el));
   await saved;
   await el.updateComplete;
   await twoFrames();
   expect(count(el)).toBe("0 selected");
-  expect(focusChain()).toContain(done);
+  expect(focusChain()).toContain(done ?? selectHost(el));
 });
 
 it("sends nothing when a list update changes the selected products while the change is open, and sends the new ones at the next Save", async () => {
@@ -6751,7 +6811,7 @@ it("keeps the recorded-correction notice and its button after Done until Close, 
   await recordTakeawayVat(el);
   await press(el, "cancel-selection");
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector('[data-test="cancel-selection"]')).toBeNull();
+  expect(selectionControl(el, "cancel-selection")).toBeNull();
   const notice = batchRefusal(el)!;
   expect(notice.open).toBe(true);
   expect(notice.matches(":popover-open")).toBe(true);
@@ -6798,7 +6858,7 @@ it("keeps the recorded-correction notice across a row's availability change and 
   await el.updateComplete;
   expect(batchRefusal(el)?.message).toBe(RECORDED);
   await selectKeys(el, ["bread"]);
-  await userEvent.click(takeawayVatButton(el)!);
+  await clickSelectionControl(el, "change-takeaway-vat");
   const vat = takeawayVatDialog(el);
   await vi.waitFor(() => expect(vat.open).toBe(true));
   await userEvent.click(
