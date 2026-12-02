@@ -145,7 +145,13 @@ async function giveBackFive(saleId: string, day = GIVE_BACK_DAY): Promise<void> 
 }
 
 /** The advance's payment as the Pay window lists it on the bill's payments. */
-async function payWindowAdvance(billId: string): Promise<{ ticket?: unknown; left?: unknown }> {
+type PayWindowPayment = {
+  saleId?: unknown;
+  fullInvoiceSaleId?: unknown;
+  ticket?: unknown;
+  left?: unknown;
+};
+async function payWindowAdvance(billId: string): Promise<PayWindowPayment> {
   const read = await send(
     venue().app,
     venue().cookie,
@@ -153,7 +159,7 @@ async function payWindowAdvance(billId: string): Promise<{ ticket?: unknown; lef
     `/api/working-orders/${billId}/payments`,
   );
   expect(read.status, JSON.stringify(read.json)).toBe(200);
-  const advances = (read.json.payments as { ticket?: unknown; left?: unknown }[]).filter(
+  const advances = (read.json.payments as PayWindowPayment[]).filter(
     (payment) => payment.ticket !== undefined,
   );
   expect(advances).toHaveLength(1);
@@ -215,17 +221,30 @@ describe("an advance made a full invoice before the table's bill is printed", ()
     expect(filedBreakdown(rest)).toEqual([["10.00", "81.82", "8.18"]]);
   });
 
-  it("the Pay window lists the full invoice, 25/11/2026, €30.00", async () => {
+  it("the Pay window lists the full invoice, 25/11/2026, €30.00, and names its sale beside the receipt's", async () => {
     const billId = await seated("Tasting menu");
     const advanceId = await advanceOn19November(billId);
-    const { invoiceNumber: fullInvoice } = await swappedOn25November(advanceId);
+    const { invoiceNumber: fullInvoice, invoiceSaleId } = await swappedOn25November(advanceId);
 
-    expect((await payWindowAdvance(billId)).ticket).toMatchObject({
+    const advance = await payWindowAdvance(billId);
+
+    expect(advance.ticket).toMatchObject({
       invoiceNumber: fullInvoice,
       issuedOn: "2026-11-25",
       total: "30.00",
       vatBreakdown: [{ rate: "10.00", base: "27.27", tax: "2.73" }],
     });
+    expect([advance.saleId, advance.fullInvoiceSaleId]).toEqual([advanceId, invoiceSaleId]);
+  });
+
+  it("control: without the swap the Pay window names only the receipt's sale", async () => {
+    const billId = await seated("Tasting menu");
+    const advanceId = await advanceOn19November(billId);
+
+    const advance = await payWindowAdvance(billId);
+
+    expect(advance.saleId).toBe(advanceId);
+    expect(advance).not.toHaveProperty("fullInvoiceSaleId");
   });
 
   it("with €5.00 given back on the receipt before the swap, the Pay window lists the full invoice at €25.00", async () => {

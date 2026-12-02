@@ -10096,6 +10096,52 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
     expect(api.refundBillPayment).not.toHaveBeenCalled();
   });
 
+  it("opens Give money back on the full invoice the ticket was made, not on the receipt it credited", async () => {
+    const swapped = withAdvance();
+    swapped.getBillBalance = vi.fn().mockResolvedValue(
+      balanceOf({
+        received: "30.00",
+        outstanding: "90.00",
+        payments: [
+          paymentOf({
+            applied: "30.00",
+            hasTicket: true,
+            saleId: "advance-sale",
+            fullInvoiceSaleId: "full-invoice-sale",
+            ticket: {
+              invoiceNumber: "F/13",
+              issuedOn: "2026-11-25",
+              total: "30.00",
+              vatBreakdown: [{ rate: "10.00", base: "27.27", tax: "2.73" }],
+            },
+          }),
+        ],
+      }),
+    );
+    swapped.getTransactionReceipt = vi.fn(async (saleId: string) =>
+      saleId === "full-invoice-sale"
+        ? { ...invoiceOf("30.00"), invoiceNumber: "F/13", invoiceType: "F1" as const }
+        : { ...invoiceOf("30.00"), invoiceNumber: "S/90", invoiceType: "F2" as const },
+    );
+    const { el } = await mountApp(swapped);
+    await openTable(el);
+    await openDialog(el, "rest");
+
+    await press(el, '[data-payment-refund="pay-1"]');
+
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-give-back-dialog")).not.toBeNull(),
+    );
+    const giveBack = el.shadowRoot!.querySelector("till-give-back-dialog")!;
+    expect([giveBack.saleId, giveBack.invoiceNumber, giveBack.fullInvoice]).toEqual([
+      "full-invoice-sale",
+      "F/13",
+      true,
+    ]);
+    expect(api.getTransactionReceipt).not.toHaveBeenCalledWith("advance-sale", expect.anything());
+    expect(api.refundBillPayment).not.toHaveBeenCalled();
+  });
+
   it("keeps the bill refund once the table's invoice exists", async () => {
     const { el } = await mountApp(withAdvance({ invoiceNumber: "F-0007", status: "placed" }));
     await openTable(el);

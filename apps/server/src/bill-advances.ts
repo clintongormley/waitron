@@ -240,6 +240,9 @@ export interface AdvanceTicket {
 export interface AdvancePaymentMoney {
   /** The advance's own sale. */
   saleId: string;
+  /** Once the advance's receipt was made a full invoice: that invoice's sale, which `ticket`
+   * shows and Refund opens; the money stays on `saleId`. */
+  fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
   /** What is left of its advance: the advance's total plus its correctives. */
   left: Decimal;
@@ -281,6 +284,7 @@ export async function readBillAdvances(
       total: sales.total,
       vatBreakdown: sales.vatBreakdown,
       fullInvoice: {
+        saleId: fullInvoiceSales.id,
         number: fullInvoiceSales.invoiceNumber,
         issuedAt: fullInvoiceSales.issuedAt,
         issuedOffsetMinutes: fullInvoiceSales.issuedOffsetMinutes,
@@ -375,6 +379,7 @@ export async function readBillAdvances(
     const givenBack = refundsBack.find((row) => row.billPaymentId === advance.billPaymentId);
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
+      ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {
         invoiceNumber,
         issuedOn: localCalendarDate(new Date(paper.issuedAt), paper.issuedOffsetMinutes),
