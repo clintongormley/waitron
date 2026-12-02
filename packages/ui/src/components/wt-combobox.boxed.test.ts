@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanup, host, mount } from "../test-helpers.js";
 import "./wt-combobox.js";
 import type { WtCombobox } from "./wt-combobox.js";
@@ -127,4 +127,32 @@ test("an above label names the compact boxed trigger and marks it required", asy
   expect(field.getBoundingClientRect().height).toBe(48);
   await userEvent.click(label);
   expect(trigger.getAttribute("aria-expanded")).toBe("true");
+});
+
+test("keeps a filled field's label inside the field and still names its options", async () => {
+  const { el, field, trigger } = await boxed("label-above");
+  el.variant = "filled";
+  el.ariaLabel = "Payment equipment";
+  await el.updateComplete;
+  expect(field.querySelector("label")?.textContent?.trim()).toBe("Card reader");
+  expect(el.shadowRoot!.querySelectorAll("label")).toHaveLength(1);
+  await userEvent.click(trigger);
+  await expect
+    .element(page.getByRole("listbox", { name: "Card reader", exact: true }))
+    .toBeVisible();
+});
+
+test("a field without a visible label still names the trigger and option list", async () => {
+  const { el, trigger } = await boxed("label-above hide-label");
+  expect(el.shadowRoot!.querySelector("label")).toBeNull();
+  await expect.element(page.getByRole("combobox", { name: "Card reader Reader 2" })).toBeVisible();
+  el.label = "";
+  el.ariaLabel = "Payment equipment";
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("label")).toBeNull();
+  await expect
+    .element(page.getByRole("combobox", { name: "Payment equipment Reader 2" }))
+    .toBeVisible();
+  await userEvent.click(trigger);
+  await expect.element(page.getByRole("listbox", { name: "Payment equipment" })).toBeVisible();
 });

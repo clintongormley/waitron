@@ -68,11 +68,13 @@ it("keeps the vacant shortcut slot and divides the menu from shortcuts", () => {
   );
   const divider = root.querySelector('[data-region="structure"] .divider')!;
   expect(divider.textContent).toBe("Full menu");
+  expect(page.getByRole("region", { name: "Full menu" }).element()).toBe(divider.parentElement);
   expect(getComputedStyle(divider).display).toBe("flex");
   expect(getComputedStyle(divider, "::before").borderBlockStartWidth).toBe("1px");
   expect(getComputedStyle(divider, "::after").borderBlockStartWidth).toBe("1px");
   expect(root.querySelector('[data-region="shortcuts"] .divider')).toBeNull();
   expect(root.querySelector('[data-region="shortcuts"] .kind')).toBeNull();
+  expect(root.querySelector('[data-region="shortcuts"] [data-filtered]')).toBeNull();
   expect(root.querySelector('[data-kind="section"][disabled] .kind')?.textContent).toBe(
     "Filtered out",
   );
@@ -83,6 +85,41 @@ it("keeps the vacant shortcut slot and divides the menu from shortcuts", () => {
     root.querySelector('[data-region="shortcuts"] .grid[data-editing] button')?.textContent,
   ).toBe("Add shortcuts");
   expect(root.querySelector('[data-region="structure"] .grid[data-editing]')).toBeNull();
+});
+
+it("keeps a partly populated menu without drawing a row of empty shortcuts", () => {
+  const root = menuRoot();
+  render(
+    menuHome(
+      "home_first",
+      { menu: "Full menu", shortcuts: "Shortcuts" },
+      [nothing, nothing],
+      [nothing, menuSectionTile("Drinks", "Section", () => {})],
+    ),
+    root,
+  );
+  expect(page.getByRole("region", { name: "Shortcuts" }).query()).toBeNull();
+  const menu = page.getByRole("region", { name: "Full menu" }).element();
+  expect(menu.querySelector(".name")?.textContent).toBe("Drinks");
+  expect(menu.querySelector("h2")).toBeNull();
+  expect(menu.querySelector(".grid")?.hasAttribute("data-editing")).toBe(false);
+});
+
+it("shows the configured shortcuts alone when the menu has no orderable dish", () => {
+  const root = menuRoot();
+  render(
+    menuHome(
+      "home_first",
+      { menu: "Full menu", shortcuts: "Shortcuts" },
+      [menuSectionTile("Coffee", "Section", () => {})],
+      [nothing],
+    ),
+    root,
+  );
+  expect(page.getByRole("region", { name: "Full menu" }).query()).toBeNull();
+  expect(
+    page.getByRole("region", { name: "Shortcuts" }).element().querySelector(".name")?.textContent,
+  ).toBe("Coffee");
 });
 
 it("renders the menu's search and path with their supplied words and actions", async () => {
