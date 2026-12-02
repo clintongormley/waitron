@@ -59,12 +59,6 @@ export const floorToastStyles = css`
     );
     z-index: 10;
   }
-  .app:has(till-floor-screen[ready-bar]) .submitted-toast {
-    bottom: calc(
-      var(--wt-page-padding) + var(--wt-tap-min) + 2 * var(--wt-space-3) +
-        env(safe-area-inset-bottom)
-    );
-  }
 `;
 
 export const floorScreenLayoutStyles = css`

@@ -269,15 +269,9 @@ describe("till-floor-screen's guest count and re-read", () => {
   });
 
   describe("a handheld on a list-view zone", () => {
-    const readyBar = (el: TillFloorScreen) => el.shadowRoot!.querySelector("[data-ready-bar]");
-    const entries = (el: TillFloorScreen) =>
-      [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-ready-table]")].map((entry) =>
-        entry.textContent!.replace(/\s+/g, " ").trim(),
-      );
-    const lastCardBottom = (el: TillFloorScreen) =>
-      [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-table]")]
-        .at(-1)!
-        .getBoundingClientRect().bottom;
+    const readyJobs = (el: TillFloorScreen) => [
+      ...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-job="ready"][data-job-table]'),
+    ];
 
     /** Answers each `floor-refresh` with the next of `answers`, as `TillApp` sets `tables`. */
     function answerRefreshes(el: TillFloorScreen, answers: TableState[][]): void {
@@ -287,39 +281,33 @@ describe("till-floor-screen's guest count and re-read", () => {
     }
 
     async function listHandheld(): Promise<TillFloorScreen> {
-      const el = await mount({ handheld: true, tables: [table(), table2(0)] });
+      const el = await mount({
+        handheld: true,
+        useFloorFooter: true,
+        allZones: true,
+        tablesAnswered: true,
+        tables: [table(), table2(0)],
+      });
       expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
       return el;
     }
 
-    it("the bar appears once a re-read brings food ready", async () => {
+    it("adds and removes ready jobs as the floor re-reads", async () => {
       const el = await listHandheld();
-      answerRefreshes(el, [[table(), table2(3)]]);
-      expect(readyBar(el)).toBeNull();
-
-      vi.advanceTimersByTime(15_000);
-      await el.updateComplete;
-      expect(entries(el)).toEqual(["Table 2 · 3"]);
-    });
-
-    it("the bar and its space go once a re-read has nothing ready", async () => {
-      const el = await listHandheld();
-      const before = lastCardBottom(el);
-      const height = el.getBoundingClientRect().height;
       answerRefreshes(el, [
         [table(), table2(3)],
         [table(), table2(0)],
       ]);
-      vi.advanceTimersByTime(15_000);
-      await el.updateComplete;
-      expect(readyBar(el)).not.toBeNull();
-      expect(el.getBoundingClientRect().height).toBeGreaterThan(height);
+      expect(readyJobs(el)).toHaveLength(0);
 
       vi.advanceTimersByTime(15_000);
       await el.updateComplete;
-      expect(readyBar(el)).toBeNull();
-      expect(lastCardBottom(el)).toBe(before);
-      expect(el.getBoundingClientRect().height).toBe(height);
+      expect(readyJobs(el)).toHaveLength(1);
+      expect(readyJobs(el)[0]!.textContent).toContain("3 ready");
+
+      vi.advanceTimersByTime(15_000);
+      await el.updateComplete;
+      expect(readyJobs(el)).toHaveLength(0);
     });
 
     it("stops when the screen leaves", async () => {

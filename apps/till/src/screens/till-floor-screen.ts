@@ -32,7 +32,6 @@ import {
   swipeRoom,
 } from "./floor-zone-paging.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
-import { edgeFadeStyles, markOverflow, oncePerFrame } from "../widgets/edge-fade.js";
 import type { FloorView, FloorViewChoices } from "../state/floor-view-memory.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import type { FirstReadView } from "../state/first-read.js";
@@ -142,16 +141,7 @@ import {
   readyText,
   reminderClock,
 } from "../state/floor-look.js";
-import {
-  nextReadyBarChange,
-  readyBar,
-  readyTables,
-  signalOf,
-  tableWarning,
-  type TableWarning,
-  type ReadyBarTable,
-  type ReadyTable,
-} from "../state/table-signals.js";
+import { signalOf, tableWarning, type TableWarning } from "../state/table-signals.js";
 import { chipState, signalChipStyles } from "../widgets/signal-chips.js";
 import {
   snoozeWarningDetail,
@@ -331,7 +321,6 @@ export class TillFloorScreen extends LitElement {
   static override styles = [
     baseStyles,
     servicePeriodStyles,
-    edgeFadeStyles,
     floorTrayStyles,
     floorScreenLayoutStyles,
     floorJobListStyles,
@@ -347,7 +336,7 @@ export class TillFloorScreen extends LitElement {
     helpAnchorStyles,
     css`
       /* Isolated so nothing raised inside the Floor, the Ready bar included, paints over an overlay
-         the shell lays over it; at least the scrolling area's height so the bar sits at its foot. */
+         the shell lays over it. */
       :host {
         display: flex;
         flex-direction: column;
@@ -363,10 +352,6 @@ export class TillFloorScreen extends LitElement {
         padding: var(--wt-space-4);
       }
 
-      .screen:has(> .ready-bar) {
-        padding-block-end: 0;
-      }
-
       @media ${unsafeCSS(PHONE_WIDTH)} {
         .screen {
           padding-inline: 0;
@@ -374,8 +359,7 @@ export class TillFloorScreen extends LitElement {
 
         /* Room for the badge hanging past the trailing edge, whether help is on or off. */
         .actions,
-        .layout-due,
-        .ready-bar {
+        .layout-due {
           margin-inline-end: calc(var(--wt-help-badge-target) / 2);
         }
       }
@@ -627,97 +611,6 @@ export class TillFloorScreen extends LitElement {
         min-width: 0;
         overflow-wrap: anywhere;
       }
-
-      /* Above the cards' raised parts (z-index 1), which scroll under it. */
-      .ready-bar {
-        position: sticky;
-        bottom: 0;
-        z-index: 2;
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        margin-block-start: auto;
-        padding: var(--wt-space-2) var(--wt-space-3);
-        border: 1px solid var(--wt-color-success);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-raised);
-      }
-
-      .ready-bar h2,
-      .ready-bar [data-ready-open],
-      .ready-tables wt-button {
-        flex: none;
-        white-space: nowrap;
-      }
-
-      /* Narrower than a small button's own, so three short names fit beside a two-digit warning
-         heading on a phone. */
-      .ready-bar wt-button::part(button) {
-        padding-inline: var(--wt-space-2);
-      }
-
-      .ready-tables wt-button::part(button) {
-        border-radius: var(--wt-radius-full);
-      }
-
-      /* The inset shadow doubles the edge without changing the bar's size. */
-      .ready-bar[data-warning] {
-        border-color: var(--wt-color-warning);
-        box-shadow: inset 0 0 0 1px var(--wt-color-warning);
-      }
-
-      .ready-bar.pulsing {
-        animation: ready-warning var(--wt-duration-pulse-slow) ease-in-out infinite;
-      }
-
-      @keyframes ready-warning {
-        50% {
-          border-color: var(--wt-color-warning-pulse-dim);
-          box-shadow: inset 0 0 0 1px var(--wt-color-warning-pulse-dim);
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        .ready-bar.pulsing {
-          animation: none;
-        }
-      }
-
-      .ready-bar h2 wt-icon {
-        color: inherit;
-      }
-
-      .ready-bar[data-warning] h2 {
-        color: var(--wt-color-warning);
-      }
-
-      .ready-tables wt-button[data-warning]::part(button) {
-        color: var(--wt-color-warning);
-        border-color: var(--wt-color-warning);
-      }
-
-      /* The shared hover cue, which the part rule above would otherwise override. */
-      .ready-tables wt-button[data-warning]::part(button):hover:not(:disabled) {
-        border-color: var(--wt-color-primary-text);
-      }
-
-      .ready-bar h2 {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-1);
-        margin: 0;
-        font-size: var(--wt-font-size-md);
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      .ready-tables {
-        display: flex;
-        flex: 1;
-        gap: var(--wt-space-1);
-        min-width: 0;
-        overflow-x: auto;
-        --fade-width: var(--wt-space-6);
-      }
     `,
   ];
 
@@ -839,8 +732,6 @@ export class TillFloorScreen extends LitElement {
   #drawnEdges = "";
   #tabsObserver?: IntersectionObserver;
   #stripResize?: ResizeObserver;
-  #readyStrip?: HTMLElement;
-  #readyResize?: ResizeObserver;
   /** The strip being watched: `null` while there is none, `undefined` while not watching. */
   #tabsStrip?: HTMLElement | null;
   #tabsKeys?: string;
@@ -876,7 +767,6 @@ export class TillFloorScreen extends LitElement {
       this.#watchFloor();
       this.requestUpdate();
       this.#watchTabs();
-      this.#watchReadyStrip();
     }
   }
 
@@ -891,7 +781,6 @@ export class TillFloorScreen extends LitElement {
     this.#counterWatch?.stop();
     this.#counterWatch = undefined;
     this.#stopWatchingTabs();
-    this.#stopWatchingReadyStrip();
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -981,7 +870,6 @@ export class TillFloorScreen extends LitElement {
       if (zone !== this.#shownZone && zone !== undefined) this.onZoneShown(zone);
       this.#shownZone = zone;
     }
-    this.toggleAttribute("ready-bar", this.shadowRoot!.querySelector("[data-ready-bar]") !== null);
     this.#watchReminders();
     this.#watchFloor();
     if (changed.has("live") || changed.has("refreshCounterWaiting") || !this.useFloorFooter) {
@@ -991,7 +879,6 @@ export class TillFloorScreen extends LitElement {
     if (this.isConnected && this.useFloorFooter && this.refreshCounterWaiting)
       this.#counterWatch ??= watchCounterOrders(this.live, this.refreshCounterWaiting);
     this.#watchTabs();
-    this.#watchReadyStrip();
     this.#restStrip();
     const drawn = [...this.shadowRoot!.querySelectorAll<HTMLElement>("[data-tabs-edge]")]
       .map((edge) => edge.dataset.tabsEdge)
@@ -1047,8 +934,6 @@ export class TillFloorScreen extends LitElement {
         : dueAt;
       if (at < next) next = at;
     }
-    if (this.handheld)
-      next = Math.min(next, nextReadyBarChange(this.#readyEntries(), this.#drawnAt));
     if (next === Number.POSITIVE_INFINITY) return;
     this.#reminderTimer = setTimeout(() => this.requestUpdate(), delayUntil(next));
   }
@@ -2502,7 +2387,6 @@ export class TillFloorScreen extends LitElement {
         ${this.useFloorFooter ? nothing : this.pagingDots()} ${this.#seatDialog()}
         ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")} ${this.#detailsSheet()}
         ${this.#seatsPrompt()} ${this.#splitJoined()} ${this.#renameWindow()} ${this.#joinWith()}
-        ${this.useFloorFooter ? nothing : this.#readyBar()}
       </section>
     `;
   }
@@ -3084,96 +2968,6 @@ export class TillFloorScreen extends LitElement {
       } else marks.push({ kind, mark: renderFloorChips([chip])[0]! });
     }
     return marks;
-  }
-
-  #readyEntries(): ReadyTable[] {
-    return readyTables(this.tables, new Set(this.zones.map((zone) => zone.id)));
-  }
-
-  /**
-   * The tables with food ready in the zones this Floor shows: warning tables first, then the rest,
-   * each longest-waiting first; Open opens the first listed.
-   */
-  #readyBar(): TemplateResult | typeof nothing {
-    if (!this.handheld) return nothing;
-    const { tables: ready, waitedMinutes } = readyBar(this.#readyEntries(), this.#drawnAt);
-    const first = ready[0];
-    if (first === undefined) return nothing;
-    const pulsing = waitedMinutes !== null && !this.#prefersReducedMotion();
-    return html`<section
-      class="ready-bar help-anchor${pulsing ? " pulsing" : ""}"
-      data-ready-bar
-      ?data-warning=${waitedMinutes !== null}
-      aria-labelledby="ready-bar-title"
-    >
-      <h2 id="ready-bar-title">
-        <wt-icon name="floor-ready" size="sm"></wt-icon>${
-          waitedMinutes === null
-            ? t("floor.ready_title")
-            : t("floor.ready_bar_waited").replace("{n}", String(waitedMinutes))
-        }
-      </h2>
-      <div class="ready-tables edge-fade" @scroll=${this.#readyScroll.schedule}>
-        ${ready.map((entry) => this.#readyEntry(entry))}
-      </div>
-      <wt-button
-        size="sm"
-        variant="secondary"
-        data-ready-open
-        aria-label=${t("floor.ready_bar_open_label").replace("{table}", () => first.name)}
-        @click=${() => this.#openReady(first)}
-        >${t("floor.ready_bar_open")}</wt-button
-      >
-      ${helpBadge("help.floor.ready_bar", t("floor.ready_title"), {
-        guide: "table-service.ready-bar",
-      })}
-    </section>`;
-  }
-
-  /** Keeps the fade on whichever end of the Ready bar's strip hides an entry as the strip resizes,
-   * and once a redraw's entries have drawn, since entries added to the strip do not resize it. */
-  #watchReadyStrip(): void {
-    const strip = this.shadowRoot!.querySelector<HTMLElement>("[data-ready-bar] .ready-tables");
-    if (strip !== this.#readyStrip) {
-      this.#stopWatchingReadyStrip();
-      this.#readyStrip = strip ?? undefined;
-      if (strip !== null) {
-        this.#readyResize = new ResizeObserver(this.#markReadyOverflow);
-        this.#readyResize.observe(strip);
-      }
-    }
-    if (strip === null) return;
-    const entries = [...strip.children] as Partial<LitElement>[];
-    void Promise.all(entries.map((entry) => entry.updateComplete)).then(this.#markReadyOverflow);
-  }
-
-  #stopWatchingReadyStrip(): void {
-    this.#readyResize?.disconnect();
-    this.#readyResize = undefined;
-    this.#readyStrip = undefined;
-    this.#readyScroll.cancel();
-  }
-
-  readonly #markReadyOverflow = () => {
-    if (this.#readyStrip !== undefined) markOverflow(this.#readyStrip);
-  };
-
-  readonly #readyScroll = oncePerFrame(this.#markReadyOverflow);
-
-  #readyEntry(entry: ReadyBarTable): TemplateResult {
-    return html`<wt-button
-      size="sm"
-      variant="secondary"
-      data-ready-table=${entry.tableId}
-      ?data-warning=${entry.warning}
-      @click=${() => this.#openReady(entry)}
-      >${fill(t("floor.ready_bar_table"), { table: entry.name, n: String(entry.count) })}</wt-button
-    >`;
-  }
-
-  #openReady(entry: ReadyTable): void {
-    const table = this.tables.find((candidate) => candidate.id === entry.tableId);
-    if (table !== undefined) this.#openTable(table);
   }
 
   #partyName(table: TableState): TemplateResult | typeof nothing {

@@ -808,63 +808,7 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
 
   for (const locale of ["en", "es"]) {
     for (const width of [390, 1024]) {
-      it(`has no violations with the Ready bar, on the list, in ${locale} at ${width} px`, async () => {
-        const [owing, paid] = partyTables as [TableState, TableState];
-        const readyAt = (table: TableState): TableState => ({
-          ...table,
-          signals: [
-            {
-              kind: "ready",
-              byStation: [
-                {
-                  stationId: "bar",
-                  stationName: "Bar",
-                  count: 2,
-                  oldestReadyAt: null,
-                  readyWarningAfterMinutes: 3,
-                },
-              ],
-            },
-          ],
-        });
-        const previous = currentLocale();
-        const viewport = { width: window.innerWidth, height: window.innerHeight };
-        try {
-          setLocale(locale);
-          await page.viewport(width, 844);
-          const { el, host } = await mountWidget<TillFloorScreen>(
-            "till-floor-screen",
-            { zones, tables: [readyAt(owing), readyAt(paid)], handheld: true },
-            theme,
-          );
-          const bar = el.shadowRoot!.querySelector<HTMLElement>("[data-ready-bar]")!;
-          const entries = [...bar.querySelectorAll<HTMLElement>("[data-ready-table]")];
-          expect(entries).toHaveLength(2);
-          const native = (button: HTMLElement) => button.shadowRoot!.querySelector("button")!;
-          for (const entry of entries) {
-            await expect
-              .element(native(entry))
-              .toHaveAccessibleName(entry.textContent!.replace(/\s+/g, " ").trim());
-          }
-          const open = bar.querySelector<HTMLElement>("[data-ready-open]")!;
-          const first = entries[0]!.textContent!.trim().split(" · ")[0]!;
-          await expect
-            .element(native(open))
-            .toHaveAccessibleName(
-              (locale === "es" ? es : en)["floor.ready_bar_open_label"].replace("{table}", first),
-            );
-          await expectNoA11yViolations(host);
-        } finally {
-          setLocale(previous);
-          await page.viewport(viewport.width, viewport.height);
-        }
-      });
-    }
-  }
-
-  for (const locale of ["en", "es"]) {
-    for (const width of [390, 1024]) {
-      it(`has no violations with a warning Ready bar, in ${locale} at ${width} px`, async () => {
+      it(`has no violations with ready jobs including a warning, in ${locale} at ${width} px`, async () => {
         const [owing, paid] = partyTables as [TableState, TableState];
         const now = Date.parse("2026-09-30T20:00:00.000Z");
         const readyFor = (table: TableState, minutes: number): TableState => ({
@@ -895,14 +839,22 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
               zones,
               tables: [readyFor(owing, 2), readyFor(paid, 4)],
               handheld: true,
+              allZones: true,
+              useFloorFooter: true,
+              tablesAnswered: true,
               now,
               reducedMotion: true,
             },
             theme,
           );
-          const bar = el.shadowRoot!.querySelector<HTMLElement>("[data-ready-bar]")!;
-          expect(bar.hasAttribute("data-warning")).toBe(true);
-          expect(bar.querySelectorAll("[data-ready-table][data-warning]")).toHaveLength(1);
+          const jobs = el.shadowRoot!.querySelector("[data-floor-job-list]")!;
+          const entries = [...jobs.querySelectorAll<HTMLElement>('[data-job="ready"] button')];
+          expect(entries).toHaveLength(2);
+          expect(jobs.querySelectorAll('[data-job="ready"][data-job-warning]')).toHaveLength(1);
+          for (const entry of entries)
+            await expect
+              .element(entry)
+              .toHaveAccessibleName(entry.textContent!.replace(/\s+/g, " ").trim());
           await expectNoA11yViolations(host);
         } finally {
           setLocale(previous);
