@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
-import { cdp } from "vitest/browser";
-import { cleanup, loadPhoneFont, mount, PHONE_FONT } from "../test-helpers.js";
+import { cdp, page, userEvent } from "vitest/browser";
+import { cleanup, loadPhoneFont, mount, mountInShadowRoot, PHONE_FONT } from "../test-helpers.js";
 import type { WtCourseHeading } from "./wt-course-heading.js";
 import "./wt-course-heading.js";
 import "./wt-button.js";
@@ -222,6 +222,38 @@ it("paints the timing button with the venue font and the pill’s typography", a
     "11px",
     "800",
   ]);
+});
+
+it("returns focus to the timing action and tells the surrounding order which timing was chosen", async () => {
+  const el = (await mountInShadowRoot(
+    '<wt-course-heading mark="held" mark-label="Held" mark-action>Mains</wt-course-heading>',
+  )) as WtCourseHeading;
+  const order = (el.getRootNode() as ShadowRoot).host;
+  const choices: unknown[] = [];
+  const clicks: Event[] = [];
+  order.addEventListener("wt-mark-action", (event) => choices.push((event as CustomEvent).detail));
+  order.addEventListener("click", (event) => clicks.push(event));
+  const action = page.getByRole("button", { name: "Held Mains" });
+  await expect.element(action).toBeVisible();
+  await expect.element(action).not.toHaveAttribute("aria-describedby");
+  expect(el.shadowRoot!.querySelector("#mark-hint")).toBeNull();
+  await expect.element(page.getByRole("heading", { name: "Mains", exact: true })).toBeVisible();
+  el.focusMark();
+  expect(el.shadowRoot!.activeElement).toBe(action.element());
+  await userEvent.keyboard("{Enter}");
+  expect(choices).toEqual([{ mark: "held" }]);
+  expect(clicks).toEqual([]);
+});
+
+it("keeps a sent course's timing as text when its order enables timing actions", async () => {
+  const el = (await mount(
+    '<wt-course-heading mark="sent" mark-label="Sent" mark-action>Drinks</wt-course-heading>',
+  )) as WtCourseHeading;
+  expect(page.getByRole("button").query()).toBeNull();
+  expect(heading(el).textContent!.trim()).toBe("Sent");
+  expect(mark(el)?.textContent?.trim()).toBe("Sent");
+  el.focusMark();
+  expect(el.shadowRoot!.activeElement).toBeNull();
 });
 
 it("reflects dropping, and paints it from tokens as a dashed outline inside a lifted wash", async () => {

@@ -187,21 +187,39 @@ it("refits when a growing frame overtakes the zoom and lets room swipes resume",
 
 it("pages from the background only at fit, with enough travel towards an offered room", async () => {
   const el = await map([t1]);
-  applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
+  const outside = (el.getRootNode() as ShadowRoot).host as HTMLElement;
+  applyTokens(outside);
+  el.style.setProperty("--wt-tap-min", "44px");
+  el.style.setProperty("--wt-duration-move", "900ms");
+  el.reducedMotion = false;
   el.swipeZones = { next: { name: "Patio", tables: [t2] }, previous: undefined };
   const pages = vi.fn();
-  el.addEventListener("wt-floor-map-page", (event) => {
+  outside.addEventListener("wt-floor-map-page", (event) => {
     pages(event);
     event.preventDefault();
   });
+  await el.updateComplete;
+  const content = el.shadowRoot!.querySelector<HTMLElement>(".map-content")!;
   drag(el, [300, 150], [200, 150]);
   expect(pages).not.toHaveBeenCalled();
-  drag(el, [140, 25], [120, 25]);
+  drag(el, [140, 25], [96, 25]);
+  drag(el, [140, 25], [45, 120]);
   drag(el, [50, 25], [140, 25]);
   expect(pages).not.toHaveBeenCalled();
   down(el, 140, 25);
   move(el, 45, 25);
+  await el.updateComplete;
+  expect(content.style.transform).toBe("translateX(-95px)");
+  const preview = content.querySelector<HTMLElement>("[data-swipe-preview]")!;
+  expect(preview.inert).toBe(true);
+  expect(preview.hasAttribute("data-preview-previous")).toBe(false);
+  const next = preview.querySelector("wt-floor-map")!;
+  expect(next.reducedMotion).toBe(true);
+  await expect.poll(() => button(next, "t2")?.getAttribute("aria-label")).toContain("T2");
   pointer(window, "pointercancel", at(el, 45, 25), {});
+  await el.updateComplete;
+  expect(content.querySelector("[data-swipe-preview]")).toBeNull();
+  expect(content.style.transform).toBe("");
   expect(pages).not.toHaveBeenCalled();
   wheel(el, 300, 150, { deltaY: -100, ctrlKey: true });
   drag(el, [140, 25], [45, 25]);
@@ -210,24 +228,111 @@ it("pages from the background only at fit, with enough travel towards an offered
   drag(el, [140, 25], [45, 25]);
   expect(pages.mock.calls[0]?.[0].detail).toEqual({ direction: 1 });
   expect(pages).toHaveBeenCalledOnce();
+  expect(content.style.transform).toBe("");
   el.fitKey = "next-room";
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector(".map-content")!.getAnimations()).toHaveLength(1);
+  const [slide, ...extra] = content.getAnimations();
+  expect(extra).toEqual([]);
+  const effect = slide!.effect as KeyframeEffect;
+  expect(effect.getKeyframes().map((frame) => frame.transform)).toEqual([
+    "translateX(505px)",
+    "none",
+  ]);
+  expect(effect.getTiming()).toMatchObject({ duration: 900, easing: "ease-out" });
 });
 
-it("shows the name of a neighbour without a map and clears the preview after a short swipe", async () => {
+it.each([
+  { outcome: "short", travel: 20, offersPage: false },
+  { outcome: "declined", travel: 90, offersPage: true },
+])(
+  "shows the neighbouring room name and returns the map after a $outcome swipe",
+  async ({ travel, offersPage }) => {
+    const el = await map([t1]);
+    applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
+    const pages = vi.fn();
+    el.addEventListener("wt-floor-map-page", pages);
+    el.style.setProperty("--wt-tap-min", "44px");
+    el.reducedMotion = false;
+    el.swipeZones = { next: undefined, previous: { name: "Patio", tables: [] } };
+    await el.updateComplete;
+    down(el, 50, 25);
+    move(el, 50 + travel, 25);
+    await el.updateComplete;
+    const preview = () => el.shadowRoot!.querySelector("[data-swipe-preview]");
+    expect(preview()?.textContent?.trim()).toBe("Patio");
+    expect(preview()?.hasAttribute("data-preview-previous")).toBe(true);
+    up(el, 50 + travel, 25);
+    expect(pages).toHaveBeenCalledTimes(offersPage ? 1 : 0);
+    const slide = el.shadowRoot!.querySelector(".map-content")!.getAnimations()[0]!;
+    expect((slide.effect as KeyframeEffect).getKeyframes().map((frame) => frame.transform)).toEqual(
+      [`translateX(${travel}px)`, "none"],
+    );
+    await slide.finished;
+    await expect.poll(preview).toBeNull();
+  },
+);
+
+it("offers a swipe in reduced motion without moving the map or drawing a preview", async () => {
   const el = await map([t1]);
-  applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
-  el.swipeZones = { next: undefined, previous: { name: "Patio", tables: [] } };
-  down(el, 50, 25);
-  move(el, 70, 25);
+  const outside = (el.getRootNode() as ShadowRoot).host as HTMLElement;
+  applyTokens(outside);
+  el.reducedMotion = true;
+  el.swipeZones = { next: undefined, previous: { name: "Bar", tables: [] } };
+  const pages = vi.fn((event: Event) => event.preventDefault());
+  outside.addEventListener("wt-floor-map-page", pages);
   await el.updateComplete;
-  const preview = () => el.shadowRoot!.querySelector("[data-swipe-preview]");
-  expect(preview()?.textContent?.trim()).toBe("Patio");
-  up(el, 70, 25);
-  const slide = el.shadowRoot!.querySelector(".map-content")!.getAnimations()[0]!;
-  await slide.finished;
-  await expect.poll(preview).toBeNull();
+
+  down(el, 50, 25);
+  move(el, 145, 25);
+  await el.updateComplete;
+  const content = el.shadowRoot!.querySelector<HTMLElement>(".map-content")!;
+  expect(content.style.transform).toBe("");
+  expect(content.querySelector("[data-swipe-preview]")).toBeNull();
+  up(el, 145, 25);
+  expect(pages).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ detail: { direction: -1 } }),
+  );
+  el.fitKey = "previous-room";
+  await el.updateComplete;
+  expect(content.getAnimations()).toEqual([]);
+});
+
+it("fits around the room arrows at phone width, hiding them while zoomed", async () => {
+  const el = await map([t1], true, "width: 160px; height: 200px");
+  const outside = (el.getRootNode() as ShadowRoot).host as HTMLElement;
+  applyTokens(outside);
+  const layout = document.createElement("style");
+  layout.textContent = `
+    wt-floor-map[data-room-paging] { --wt-floor-map-page-gap: 24px; }
+    wt-floor-map::part(page-hint) { display: inline-flex; }
+  `;
+  el.getRootNode().appendChild(layout);
+  el.style.setProperty("--wt-space-2", "8px");
+  el.style.setProperty("--wt-space-4", "16px");
+  const arrows = () =>
+    Array.from(el.shadowRoot!.querySelectorAll('[part="page-hint"]'), (arrow) =>
+      arrow.getAttribute("name"),
+    );
+  const room = { name: "Bar", tables: [] };
+  expect(arrows()).toEqual([]);
+  expect((await boxOf(el, "t1")).width).toBeCloseTo(106.67, 1);
+  el.swipeZones = { next: room, previous: undefined };
+  await el.updateComplete;
+  expect(arrows()).toEqual(["chevron-right"]);
+  expect((await boxOf(el, "t1")).width).toBeCloseTo(42.67, 1);
+  el.swipeZones = { next: undefined, previous: room };
+  await el.updateComplete;
+  expect(arrows()).toEqual(["chevron-left"]);
+  wheel(el, 80, 100, { deltaY: -100, ctrlKey: true });
+  await el.updateComplete;
+  expect(arrows()).toEqual([]);
+  wheel(el, 80, 100, { deltaY: 100, ctrlKey: true });
+  await el.updateComplete;
+  expect(arrows()).toEqual(["chevron-left"]);
+  el.swipeZones = null;
+  await el.updateComplete;
+  expect(arrows()).toEqual([]);
+  expect((await boxOf(el, "t1")).width).toBeCloseTo(106.67, 1);
 });
 
 it("dragging empty space pans the map", async () => {

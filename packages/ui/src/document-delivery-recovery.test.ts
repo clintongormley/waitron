@@ -508,6 +508,51 @@ describe("durability and replay authority", () => {
       }),
     ).rejects.toThrow("identity");
   });
+  it("refuses a delivery result with the right request key but the wrong sale or appliance", async () => {
+    const store = await qualified();
+    const pending = operation();
+    await store.retainOperation(pending);
+    for (const mismatch of [{ saleId: second }, { applianceId: second }]) {
+      await expect(
+        store.recordOutcome(pending, {
+          state: "accepted",
+          result: result({ requestKey: pending.operation.key, ...mismatch }),
+        }),
+      ).rejects.toThrow("result identity");
+    }
+    expect(await store.readPreference("receipt")).toBeNull();
+    expect(store.canSubmit(subject)).toBe(false);
+  });
+  it("refuses an invoice printer save for the wrong device even when the save key matches", async () => {
+    const store = await qualified();
+    const save = { ...operation(), kind: "invoice-save" as const };
+    await store.retainOperation(save);
+    await expect(
+      store.recordOutcome(save, {
+        state: "accepted",
+        result: {
+          origin,
+          saveId: save.operation.key,
+          deviceId: second,
+          revision: 1,
+          chosenId: printer,
+          resolvedId: printer,
+        },
+      }),
+    ).rejects.toThrow("result identity");
+    expect(store.canSubmit({ kind: "device", id: save.subjectId })).toBe(false);
+  });
+  it("replays a delivery without remembering its printer when the till did not ask to", async () => {
+    const store = await qualified();
+    const pending = { ...operation(), rememberPreference: false };
+    await store.retainOperation(pending);
+    const accepted = result({ requestKey: pending.operation.key });
+    const recovered = await store.recordOutcome(pending, { state: "accepted", result: accepted });
+    expect(recovered.outcome).toEqual({ state: "accepted", result: accepted });
+    expect(await store.readPreference("receipt")).toBeNull();
+    await store.acknowledgeRecovered(recovered, api());
+    expect(await store.readPreference("receipt")).toBeNull();
+  });
   it("does not acknowledge when persisting a known result fails", async () => {
     const store = await qualified();
     const pending = operation();
@@ -564,9 +609,16 @@ describe("browser storage boundaries", () => {
   it("requires explicit provenance and a fingerprint without customer payload", async () => {
     const store = await qualified();
     await expect(store.qualifyOrigin({ ...origin, applianceId: second })).rejects.toThrow("origin");
-    await expect(
-      store.retainOperation({ ...operation(), fingerprint: "guest@example.com" }),
-    ).rejects.toThrow("fingerprint");
+    const hash = "a".repeat(64);
+    for (const fingerprint of [
+      "guest@example.com",
+      `${hash} guest@example.com`,
+      `guest@example.com ${hash}`,
+    ]) {
+      await expect(store.retainOperation({ ...operation(), fingerprint })).rejects.toThrow(
+        "fingerprint",
+      );
+    }
   });
   it("can reopen with warned memory when the browser refuses an obsolete database version", async () => {
     const db = await new Promise<IDBDatabase>((resolve, reject) => {

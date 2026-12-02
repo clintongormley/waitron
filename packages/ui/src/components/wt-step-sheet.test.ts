@@ -67,6 +67,32 @@ describe("opening and closing", () => {
       opener.remove();
     }
   });
+
+  it("reopens and focuses the first choice when an open sheet is put back on the page", async () => {
+    const el = await openSheet();
+    el.remove();
+    expect(layer(el).matches(":popover-open")).toBe(false);
+    host.append(el);
+    await expect.element(page.getByRole("dialog", { name: "Why?" })).toBeVisible();
+    await expect.poll(deepActive).toBe(el.querySelectorAll("button")[2]);
+    el.open = false;
+    await el.updateComplete;
+    el.remove();
+    host.append(el);
+    await el.updateComplete;
+    expect(layer(el).matches(":popover-open")).toBe(false);
+  });
+
+  it("keeps focus on a different control when the page closes the sheet", async () => {
+    const el = await openSheet();
+    host.insertAdjacentHTML("afterbegin", '<button id="continue">Continue editing</button>');
+    const next = host.querySelector<HTMLButtonElement>("#continue")!;
+    next.focus();
+    el.open = false;
+    await el.updateComplete;
+    expect(layer(el).matches(":popover-open")).toBe(false);
+    expect(document.activeElement).toBe(next);
+  });
 });
 
 describe("events", () => {
@@ -74,12 +100,13 @@ describe("events", () => {
     const el = (await mountInShadowRoot(
       `<wt-step-sheet heading="Why?" ${attributes}><button>Entry error</button></wt-step-sheet>`,
     )) as WtStepSheet;
-    applyTokens((el.getRootNode() as ShadowRoot).host as HTMLElement);
+    const outside = (el.getRootNode() as ShadowRoot).host as HTMLElement;
+    applyTokens(outside);
     el.open = true;
     await el.updateComplete;
     const events: CustomEvent[] = [];
     for (const type of ["wt-step-sheet-dismiss", "wt-step-sheet-back"])
-      document.addEventListener(type, (event) => events.push(event as CustomEvent));
+      outside.addEventListener(type, (event) => events.push(event as CustomEvent));
     const clicks: Event[] = [];
     el.parentNode!.addEventListener("click", (event) => clicks.push(event));
     return { el, events, clicks };
@@ -117,7 +144,8 @@ describe("events", () => {
   it("sends wt-step-sheet-dismiss for Escape, claiming the key, and stays open until its page closes it", async () => {
     const { el, events } = await openInShadow();
     const keys: KeyboardEvent[] = [];
-    document.addEventListener("keydown", (event) => keys.push(event));
+    const outside = (el.getRootNode() as ShadowRoot).host;
+    outside.addEventListener("keydown", (event) => keys.push(event as KeyboardEvent));
     await userEvent.keyboard("{Escape}");
     expect(events.map((event) => [event.type, event.detail])).toEqual([
       ["wt-step-sheet-dismiss", { reason: "escape" }],
@@ -128,13 +156,46 @@ describe("events", () => {
   });
 
   it("sends wt-step-sheet-dismiss for a tap on the dimmed page, and nothing for a tap on the sheet", async () => {
-    const { el, events } = await openInShadow();
+    const { el, events, clicks } = await openInShadow();
     await userEvent.click(sheet(el), { position: { x: 40, y: 20 } });
     expect(events).toEqual([]);
     await userEvent.click(layer(el), { position: { x: 10, y: 10 } });
     expect(events.map((event) => [event.type, event.detail])).toEqual([
       ["wt-step-sheet-dismiss", { reason: "backdrop" }],
     ]);
+    expect(clicks).toHaveLength(1);
+  });
+
+  it.each(["claimed by a row", "used for text composition"])(
+    "leaves Escape alone when it is %s",
+    async (reason) => {
+      const { el, events } = await openInShadow();
+      const keyboard = new KeyboardEvent("keydown", {
+        key: "Escape",
+        bubbles: true,
+        composed: true,
+        cancelable: true,
+        isComposing: reason === "used for text composition",
+      });
+      const row = el.querySelector("button")!;
+      if (reason === "claimed by a row")
+        row.addEventListener("keydown", (event) => event.preventDefault(), { once: true });
+      row.dispatchEvent(keyboard);
+      expect(events).toEqual([]);
+      expect(layer(el).matches(":popover-open")).toBe(true);
+    },
+  );
+
+  it("prevents the browser's Escape action when the sheet handles the key", async () => {
+    const { el, events } = await openInShadow();
+    const keyboard = new KeyboardEvent("keydown", {
+      key: "Escape",
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    });
+    expect(el.querySelector("button")!.dispatchEvent(keyboard)).toBe(false);
+    expect(events.map((event) => event.detail)).toEqual([{ reason: "escape" }]);
   });
 });
 
