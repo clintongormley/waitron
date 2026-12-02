@@ -79,6 +79,9 @@ export interface LineEditPlan {
   /** A sent line keeps its options answers while the edit names none it does not hold: a rename
    * cannot be told from a change. A line not yet sent goes through `editUnsentLineOptions`. */
   keepRecordedAnswers?: true;
+  /** The kitchen agreed to change a dish it has started: lifts `ticket.already_started` for the
+   * dish's own station only, in a per-line edit. */
+  kitchenAgreed?: true;
 }
 
 type Action = "free" | "change" | "raise" | "drop";
@@ -141,11 +144,19 @@ export async function prepareLineEdits(
    * which record first shows fired work. A bare raise leaves the started work alone, so it is not
    * refused as started.
    */
-  const firedWork = (line: EditableParent, change: boolean, bareRaise = false) => {
+  const firedWork = (
+    line: EditableParent,
+    change: boolean,
+    bareRaise = false,
+    kitchenAgreed = false,
+  ) => {
     const records = [line, ...line.children].flatMap((part) =>
       part.ticket === null ? [] : [part.ticket],
     );
-    const started = records.find((record) => isStarted(record.state));
+    const started = records.find(
+      (record) =>
+        isStarted(record.state) && !(kitchenAgreed && record.stationId === line.ticket?.stationId),
+    );
     if (started !== undefined && !bareRaise) {
       throw new AppError("ticket.already_started", {
         ticketItemId: started.id,
@@ -399,7 +410,12 @@ export async function prepareLineEdits(
       chargesUnchanged = false;
     const refusedDrop = rise < 0 && plan.refuseSentDrop === true;
     if (changed || refusedDrop) refuseServed(parent);
-    const fired = firedWork(parent, changed || rise > 0, !changed && rise > 0);
+    const fired = firedWork(
+      parent,
+      changed || rise > 0,
+      !changed && rise > 0,
+      plan.kitchenAgreed === true,
+    );
     if (refusedDrop) refuseSent(parent, fired);
     const action: Action =
       fired === undefined ? "free" : changed ? "change" : rise > 0 ? "raise" : "drop";

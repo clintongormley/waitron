@@ -181,11 +181,13 @@ export function mountTillOrderLineRoutes(
         closedZoneId,
         changedDishDiscounts: answersBody,
         discountApprover: approverBody,
+        kitchenAgreed,
         ...patch
       } = await readJsonBody<
         OrderLinePatch & {
           revision?: unknown;
           expectedEdit: BillEditExpected | null;
+          kitchenAgreed?: unknown;
           lateSend?: unknown;
           closedZoneId?: unknown;
           changedDishDiscounts?: unknown;
@@ -193,6 +195,8 @@ export function mountTillOrderLineRoutes(
         }
       >(c);
       const copy = requireRevision(revision);
+      if (kitchenAgreed !== undefined && typeof kitchenAgreed !== "boolean")
+        throw invalid("kitchenAgreed");
       const lateSend = parseLateSend(lateSendBody);
       const changedDishDiscounts = parseChangedDishDiscounts(answersBody);
       const discountApprover = parseDiscountApprover(approverBody);
@@ -221,6 +225,7 @@ export function mountTillOrderLineRoutes(
               late,
               parseClosedZoneConfirmation(closedZoneId, personId),
               { answers: changedDishDiscounts, approverId: discountApproverId },
+              kitchenAgreed === true,
             );
             const invoice = await issueIfFullyPaid(tx, fiscal, sendCfg, id, personId);
             return {

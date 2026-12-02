@@ -279,11 +279,15 @@ export async function updateOrderLine(
   lateSend?: LateSendConfirmation,
   zoneConfirmation?: ClosedZoneConfirmation,
   changedDishes?: ChangedDishSettlement,
+  /** The kitchen agreed to change the dish it has started; see `LineEditPlan.kitchenAgreed`. */
+  kitchenAgreed = false,
 ): Promise<number> {
   // Admission follows the writing node.
   await requireEconomicWrite(tx, { nodeId: cfg.nodeId }, authority.admission);
   await requireEditableOrder(tx, orderId, revision);
   await requireOrderBillEditor(tx, orderId, authority);
+  // So an agreed change of a started dish can never issue an invoice.
+  if (kitchenAgreed) await refuseBillHoldingMoney(tx, [orderId]);
   const operatorId = authority.operatorId;
   const order = await readEditableOrder(tx, orderId);
   const line = order.lines.find((candidate) => candidate.lineNo === lineNo);
@@ -316,6 +320,7 @@ export async function updateOrderLine(
       removed: [],
       fresh: [],
       changedDishes,
+      ...(kitchenAgreed ? { kitchenAgreed: true as const } : {}),
     },
     operatorId,
     attendance,

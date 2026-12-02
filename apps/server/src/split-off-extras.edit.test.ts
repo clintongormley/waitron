@@ -9,7 +9,7 @@ import {
   updateOrderLine,
 } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   printJobs,
@@ -473,6 +473,38 @@ describe("editing split-off extras", () => {
         code: "ticket.already_fired",
         params: { workingOrderId: venue.party.tabId, stationName: "Fryer" },
       });
+    });
+  });
+
+  it("refuses changing a burger whose chips started at another station, even with the kitchen's agreement", async () => {
+    const venue = await setupSplitExtrasVenue();
+    const id = venue.party.tabId;
+    await withTransaction(db, async (tx) => {
+      await addTabRound(tx, venue.cfg, id, [line(venue, "burger", "1", 1)]);
+      const { items } = await state(tx, id);
+      const burger = items.find((item) => item.stationId === venue.stations.grill)!;
+      const chips = items.find((item) => item.stationId === venue.stations.fryer)!;
+      await tx
+        .update(ticketItems)
+        .set({ state: "preparing" })
+        .where(inArray(ticketItems.id, [burger.id, chips.id]));
+      await expect(
+        updateOrderLine(
+          tx,
+          venue.cfg,
+          id,
+          1,
+          { portionLineNos: [], note: "No salt" },
+          await revision(tx, id),
+          OPERATOR,
+          undefined,
+          true,
+        ),
+      ).rejects.toMatchObject({
+        code: "ticket.already_started",
+        params: { ticketItemId: chips.id, stationName: "Fryer" },
+      });
+      expect((await state(tx, id)).lines.find((row) => row.parentLineId === null)?.note).toBeNull();
     });
   });
 

@@ -1,4 +1,5 @@
 import "./errors.js";
+import { isStarted } from "./kitchen-ticket-state.js";
 import { refuseChangedDishRemovalsPastLimits } from "./bill-discounts-remove-limits.js";
 import {
   carryChangedDishDiscounts,
@@ -98,7 +99,7 @@ async function correctKitchenBeforeLineEdits(
     workingOrderLineId: part.id,
     stationId: part.ticket!.stationId,
     quantity,
-    wasStarted: false,
+    wasStarted: isStarted(part.ticket!.state),
   });
   const recalled = changes
     .filter(({ action }) => action === "change")
