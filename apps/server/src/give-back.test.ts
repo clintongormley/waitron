@@ -1424,6 +1424,7 @@ describe("planGiveBack: counted dishes", () => {
       );
     }
     expect(await preview(saleId, ask("dishes", "18.51", picks))).toEqual(invalidField("amount"));
+    // One cent cannot give both counted dishes a positive share.
     expect(await preview(saleId, ask("dishes", "0.01", picks))).toEqual(invalidField("amount"));
   });
 });
