@@ -1,11 +1,17 @@
 import { css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import type { WtDialog } from "@waitron/ui";
+import { deliveryWords } from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
+import { billLabel, stillOwed } from "../state/bill-state.js";
+import type { PaidPayment } from "../state/paid-payment.js";
+import type { PaidTable } from "../state/paid-settlement.js";
 import { trackDialog } from "./track-dialog.js";
+import "./paid-screen.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 
@@ -14,6 +20,72 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   static override styles = [
     ...TillTicketView.styles,
     css`
+      .paid-facts {
+        margin: var(--wt-space-3) var(--wt-space-5);
+        border-block-start: 1px solid var(--wt-color-border);
+        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-lg)) / 2);
+      }
+
+      .paid-facts div {
+        display: flex;
+        justify-content: space-between;
+        gap: var(--wt-space-3);
+        padding: var(--wt-space-3) var(--wt-space-1);
+        border-block-end: 1px solid var(--wt-color-border);
+      }
+
+      .paid-facts dt {
+        color: var(--wt-color-text-muted);
+      }
+
+      .paid-facts dd {
+        margin: 0;
+        text-align: end;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .paid-receipt {
+        margin: 0 var(--wt-space-3);
+        color: var(--wt-color-text-muted);
+        text-align: center;
+        font-size: var(--wt-font-size-sm);
+      }
+
+      .paid-receipt[data-delivery-failed] .receipt-status {
+        color: var(--wt-color-danger);
+        --wt-action-text: var(--wt-color-danger);
+      }
+
+      .paid-receipt p {
+        margin: 0;
+      }
+
+      .paid-receipt p.receipt-status {
+        font-size: var(--wt-font-size-md);
+      }
+
+      .paid-receipt p.simulation-notice {
+        margin-block-end: var(--wt-space-2);
+      }
+
+      .bill-check {
+        display: grid;
+        gap: var(--wt-space-2);
+      }
+
+      .bill-check p {
+        margin: 0;
+      }
+
+      .paid-delivery {
+        margin: var(--wt-space-3);
+      }
+
+      .paid-delivery [data-test="retry-receipt"] {
+        inline-size: 100%;
+        margin-block-end: var(--wt-space-2);
+      }
+
       .payment-slip {
         margin-block: var(--wt-space-2);
       }
@@ -32,6 +104,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
   @property({ attribute: false }) cashChange: string | null = null;
 
+  @property({ attribute: false }) paid: PaidPayment | null = null;
+  @property({ attribute: false }) panelInset?: number;
+  @property({ attribute: false }) paidTable?: PaidTable;
+  @property({ type: Boolean }) newSale = false;
+
+  @state() private paidDelivery = false;
   @state() private choice: "receipt" | "invoice" = "receipt";
 
   constructor() {
@@ -73,22 +151,25 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     return undefined;
   }
 
+  #closingText(state: "prints" | "switched-off" | "no-printer" | "not-allowed") {
+    const email = this.emailAction() !== null;
+    return state === "not-allowed"
+      ? t("settlement.closing_not_allowed")
+      : state === "no-printer"
+        ? t(email ? "settlement.closing_no_printer" : "settlement.closing_no_printer_no_email")
+        : state === "switched-off"
+          ? t("settlement.closing_switched_off").replace(
+              "{printer}",
+              () => this.receiptEquipment!.resolved!.name,
+            )
+          : t(email ? "settlement.closing_prints" : "settlement.closing_prints_no_email");
+  }
+
   #closingLine() {
     const state = this.#closingState();
-    if (state === null) return nothing;
-    const email = this.emailAction() !== null;
-    const text =
-      state === "not-allowed"
-        ? t("settlement.closing_not_allowed")
-        : state === "no-printer"
-          ? t(email ? "settlement.closing_no_printer" : "settlement.closing_no_printer_no_email")
-          : state === "switched-off"
-            ? t("settlement.closing_switched_off").replace(
-                "{printer}",
-                () => this.receiptEquipment!.resolved!.name,
-              )
-            : t(email ? "settlement.closing_prints" : "settlement.closing_prints_no_email");
-    return html`<p data-settlement-closing=${state}>${text}</p>`;
+    return state === null
+      ? nothing
+      : html`<p data-settlement-closing=${state}>${this.#closingText(state)}</p>`;
   }
 
   #tapped = false;
@@ -112,15 +193,256 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     this.readInvoicePrinters();
   }
 
-  #close(): void {
-    this.dispatchEvent(new CustomEvent("settlement-close", { bubbles: true, composed: true }));
+  #close(next?: string): void {
+    this.dispatchEvent(
+      new CustomEvent("settlement-close", {
+        detail: next,
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
-  override render() {
+  #paidReceiptStatus(): { text: string; state?: "done" | "failed" | "pending" } {
+    if (this.receiptNeedsHandover) return { text: t("invoice.print_done") };
+    const original = this.deliveries?.history.find(
+      (attempt) => attempt.designation === "original" && attempt.status === "sent",
+    );
+    const receipt = this.originalReceiptPrint;
+    const invoice = this.result.invoiceType === "F1";
+    const printed = (printer?: string) =>
+      printer === undefined
+        ? t(invoice ? "paid.invoice_printed_unnamed" : "paid.receipt_printed_unnamed")
+        : fill(t(invoice ? "paid.invoice_printed" : "paid.receipt_printed"), { printer });
+    if (original !== undefined)
+      return {
+        text: deliveryWords(original, false) ?? printed(original.printerName),
+        state: "done",
+      };
+    if (receipt?.status === "done") return { text: printed(receipt.printerName), state: "done" };
+    const current = this.deliveries?.current;
+    if (current?.designation === "original") {
+      const text = deliveryWords(current, false);
+      if (text !== undefined) {
+        const status = current.status;
+        if ((status === "queued" || status === "sending") && current.printerHold === null)
+          return { text, state: "pending" };
+        return {
+          text,
+          state: status === "sent" ? "done" : status === "failed" ? "failed" : undefined,
+        };
+      }
+    }
+    if (receipt?.status === "queued" || receipt?.status === "printing")
+      return {
+        text: t(invoice ? `invoice.print_${receipt.status}` : "paid.receipt_printing"),
+        state: "pending",
+      };
+    if (receipt?.status === "failed")
+      return { text: t(invoice ? "invoice.print_failed" : "paid.receipt_failed"), state: "failed" };
+    if (this.originalReceiptReadFailed || this.deliveriesReadFailed) {
+      return {
+        text: t(
+          this.autoRefreshDelivery ? "invoice.delivery_rechecking" : "paid.receipt_read_failed",
+        ),
+      };
+    }
+    if (this.originalReceiptBusy || this.invoicePrinterLoading)
+      return { text: t("paid.delivery_loading"), state: "pending" };
+    const closing = this.#closingState();
+    if (closing === "no-printer") return { text: t("paid.receipt_no_printer") };
+    return {
+      text:
+        closing === null
+          ? t(invoice ? "invoice.not_delivered" : "paid.receipt_not_sent")
+          : this.#closingText(closing),
+    };
+  }
+
+  #practiceNotice() {
+    if (!this.simulated) return nothing;
     const labels = receiptLabelsFor(this.result.locale ?? this.invoiceLocale);
+    return html`<p class="simulation-notice" data-test="simulation-notice">
+      ${labels.practice} ${this.simulatedCardPayment ? html`<br />${labels.noRealCharge}` : nothing}
+    </p>`;
+  }
+
+  #paidReceipt() {
+    const { text, state } = this.#paidReceiptStatus();
+    return html`<div
+      slot="receipt"
+      class="paid-receipt"
+      ?data-delivery-failed=${state === "failed"}
+    >
+      ${this.#practiceNotice()}
+      ${
+        state !== "done" &&
+        state !== "pending" &&
+        (this.canPrintReceipt || this.receiptNeedsHandover)
+          ? html`<wt-button
+              variant="link"
+              class="receipt-status"
+              aria-label=${`${text} — ${t("paid.open_delivery")}`}
+              data-paid-delivery
+              @click=${() => {
+                this.paidDelivery = true;
+              }}
+              >${text}</wt-button
+            >`
+          : html`<p class="receipt-status" role="status">${text}</p>`
+      }
+    </div>`;
+  }
+
+  #deliveryScreen(heading: string) {
+    const title = t(
+      this.result.invoiceType === "F1" ? "settlement.full_invoice" : "document.receipt",
+    );
+    return html`<wt-dialog
+      ${trackDialog()}
+      open
+      full-screen
+      .panelInset=${this.panelInset}
+      aria-label=${title}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.paidDelivery = false;
+      }}
+    >
+      <wt-full-screen-panel .bodyLabel=${title}>
+        <wt-top-bar
+          slot="header"
+          .heading=${title}
+          .backLabel=${heading}
+          @wt-back=${(event: Event) => {
+            event.stopPropagation();
+            const bar = event.currentTarget as HTMLElement;
+            void bar.closest<WtDialog>("wt-dialog")?.requestClose("navigation");
+          }}
+        ></wt-top-bar>
+        <div class="paid-delivery">${this.#deliveryControls()}</div>
+      </wt-full-screen-panel>
+    </wt-dialog>`;
+  }
+
+  #paid(payment: PaidPayment) {
+    const money = (amount: string) => formatMoney(amount, currentLocale());
+    const heading = t("paid.title");
+    if (this.paidDelivery) return this.#deliveryScreen(heading);
+    const { table = "", bill = "", next, checking, retry } = this.paidTable ?? {};
+    const billsUnconfirmed = checking || retry !== undefined;
+    const back =
+      table !== ""
+        ? fill(t("paid.back_to"), { place: table })
+        : t(this.newSale ? "action.new_sale" : "action.back");
+    const paidBy = t(payment.method === "cash" ? "tender.cash" : "tender.card");
+    return html`<wt-dialog
+      ${trackDialog()}
+      open
+      full-screen
+      .panelInset=${this.panelInset}
+      aria-label=${heading}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.#close();
+      }}
+    >
+      <till-paid-screen
+        .heading=${heading}
+        .subtitle=${bill}
+        .backLabel=${table || t("action.back")}
+        .sentence=${fill(t(payment.method === "cash" ? "paid.in_cash" : "paid.by_card"), { amount: money(payment.amount) })}
+        .next=${billsUnconfirmed ? null : next === undefined ? back : fill(t("paid.pay_bill"), { bill: billLabel(next) })}
+        .backToTable=${billsUnconfirmed || next !== undefined ? back : null}
+        .slip=${this.paymentSlip ?? null}
+        @paid-next=${() => this.#close(next?.workingOrderId)}
+        @paid-back=${() => this.#close()}
+      >
+        ${this.#paidReceipt()}
+        <dl class="paid-facts">
+          <div>
+            <dt>${t("bill_pay.method")}</dt>
+            <dd>${payment.reader === undefined ? paidBy : `${paidBy} · ${payment.reader}`}</dd>
+          </div>
+          ${
+            payment.tip === "0.00"
+              ? nothing
+              : html`<div>
+                  <dt>${t("bill_pay.tip")}</dt>
+                  <dd>${money(payment.tip)}</dd>
+                </div>`
+          }
+          ${
+            payment.change === null || payment.change === "0.00"
+              ? nothing
+              : html`<div data-settlement-change>
+                  <dt>${t("label.change")}</dt>
+                  <dd>${money(payment.change)}</dd>
+                </div>`
+          }
+          ${
+            next === undefined
+              ? nothing
+              : html`<div>
+                  <dt>${fill(t("paid.owed_on_table"), { table })}</dt>
+                  <dd>${billLabel(next)} ${money(stillOwed(next))}</dd>
+                </div>`
+          }
+        </dl>
+        ${
+          checking
+            ? html`<div slot="message" class="bill-check">
+                <p role="status">${t("paid.checking_bills")}</p>
+              </div>`
+            : retry === undefined
+              ? nothing
+              : html`<div slot="message" class="bill-check">
+                  <p role="alert">
+                    ${fill(t("paid.bills_read_failed"), { table: table.replace(/ (?=\S+$)/, "\u00a0") })}
+                  </p>
+                  <wt-button variant="secondary" @click=${retry}>${t("bill_pay.retry")}</wt-button>
+                </div>`
+        }
+      </till-paid-screen>
+    </wt-dialog>`;
+  }
+
+  #deliveryControls() {
     const receipt = this.choice === "receipt" || this.result.invoiceType !== "F1";
     const designation = this.receiptDesignation();
     const printer = this.receiptEquipment?.resolved;
+    return html`
+      ${this.renderInvoicePrinter()}
+      ${
+        receipt
+          ? designation === null || !this.canPrintReceipt
+            ? nothing
+            : html`<wt-button
+                  data-test=${designation === "original" ? "print-receipt" : "reprint"}
+                  variant="primary"
+                  ?disabled=${!printer?.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
+                  @click=${() => this.dispatchEvent(new CustomEvent(designation === "original" ? "print-receipt" : "reprint", { bubbles: true, composed: true }))}
+                  >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => printer?.name ?? t("equipment.none"))}</wt-button
+                >${this.renderReceiptPrinterNote(designation)}`
+          : this.savedA4Retry === undefined
+            ? this.renderInvoicePrint()
+            : nothing
+      }
+      ${this.renderOriginalDelivery({ includeRetry: true, retryFirst: this.paidDelivery })}
+      ${
+        this.emailOpen && this.canPrintReceipt
+          ? html`<till-invoice-email-dialog
+              .copy=${this.deliveries?.actions.email?.designation === "duplicate"}
+              .busy=${this.deliveryBusy}
+              .refusal=${this.emailRefusal}
+            ></till-invoice-email-dialog>`
+          : nothing
+      }
+    `;
+  }
+
+  override render() {
+    if (this.paid !== null) return this.#paid(this.paid);
     return html`<wt-dialog
       ${trackDialog()}
       open
@@ -130,14 +452,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         this.#close();
       }}
     >
-      ${
-        this.simulated
-          ? html`<p class="simulation-notice" data-test="simulation-notice">
-              ${labels.practice}
-              ${this.simulatedCardPayment ? html`<br />${labels.noRealCharge}` : nothing}
-            </p>`
-          : nothing
-      }
+      ${this.#practiceNotice()}
       ${
         this.cashChange !== null && this.cashChange !== "0.00"
           ? html`<p data-settlement-change>
@@ -181,39 +496,13 @@ export class TillSettlementDocumentDialog extends TillTicketView {
             </p>`
           : nothing
       }
-      ${this.renderInvoicePrinter()}
-      ${
-        receipt
-          ? designation === null || !this.canPrintReceipt
-            ? nothing
-            : html`<wt-button
-                  data-test=${designation === "original" ? "print-receipt" : "reprint"}
-                  variant="primary"
-                  ?disabled=${!printer?.available || this.invoicePrinterLoading || this.invoicePrinterBlocked || this.originalReceiptBusy || this.deliveryBusy}
-                  @click=${() => this.dispatchEvent(new CustomEvent(designation === "original" ? "print-receipt" : "reprint", { bubbles: true, composed: true }))}
-                  >${t(designation === "original" ? "invoice.print_on" : "invoice.print_on_copy").replace("{printer}", () => printer?.name ?? t("equipment.none"))}</wt-button
-                >${this.renderReceiptPrinterNote(designation)}`
-          : this.savedA4Retry === undefined
-            ? this.renderInvoicePrint()
-            : nothing
-      }
-      ${this.renderOriginalDelivery({ includeRetry: true })}
+      ${this.#deliveryControls()}
       ${
         this.paymentSlip === undefined
           ? nothing
           : html`<div class="payment-slip">${paymentSlipButton(this.paymentSlip)}</div>`
       }
-      ${this.renderDrawer()}
-      ${
-        this.emailOpen && this.canPrintReceipt
-          ? html`<till-invoice-email-dialog
-              .copy=${this.deliveries?.actions.email?.designation === "duplicate"}
-              .busy=${this.deliveryBusy}
-              .refusal=${this.emailRefusal}
-            ></till-invoice-email-dialog>`
-          : nothing
-      }
-      ${this.#closingLine()}
+      ${this.renderDrawer()} ${this.#closingLine()}
       <wt-form-actions slot="footer">
         <wt-button
           data-settlement-done

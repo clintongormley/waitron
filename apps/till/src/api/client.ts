@@ -17,6 +17,7 @@ import type { StationMoveBody, StationMoveAnswer } from "./kitchen-api.js";
 import type {
   BillPaymentRequest,
   BillPaymentResult,
+  BillPaymentView,
   BillBalance,
   TillSaleResult,
   ShownInvoice,
@@ -145,6 +146,10 @@ type WholeBillResult =
   BillPaymentResult | { outcome: "settled"; balance: BillBalance; invoice: TillSaleResult };
 
 type InvoiceChoiceBody = Parameters<OrdersApi["setOrderInvoiceChoice"]>[1];
+
+function receivedPayment(payment: BillPaymentView | undefined): Pick<TillSaleResult, "payment"> {
+  return payment?.state === "received" ? { payment } : {};
+}
 
 export class TillApi extends FindBillApi {
   #madeHereListener?: (items: MadeHereItem[], source: string | symbol) => void;
@@ -420,7 +425,12 @@ export class TillApi extends FindBillApi {
       const slipPaymentId = result.payment?.state === "received" ? result.payment.id : undefined;
       const slip = slipPaymentId === undefined ? {} : { slipPaymentId };
       if (result.invoice !== undefined)
-        return { ...facts, ...print, outcome: "captured", ticket: { ...result.invoice, ...slip } };
+        return {
+          ...facts,
+          ...print,
+          outcome: "captured",
+          ticket: { ...result.invoice, ...slip, ...receivedPayment(result.payment) },
+        };
       if (result.outcome === "received")
         return { ...facts, ...print, ...slip, outcome: "partial", balance: result.balance };
       if (result.outcome === "pending" || result.outcome === "timeout")
@@ -539,6 +549,7 @@ export class TillApi extends FindBillApi {
     return {
       ...result.invoice,
       ...(result.slipPrintFailed === true ? { slipPrintFailed: true } : {}),
+      ...receivedPayment(result.payment),
       ...(result.payment?.state === "received" ? { slipPaymentId: result.payment.id } : {}),
     };
   }

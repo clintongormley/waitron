@@ -543,7 +543,27 @@ describe("TillApi", () => {
       tender: { method: "cash", change: "0.00" },
       qr: "x",
     };
-    const fetchStub = wholeBillReplies("open", "3.00", { outcome: "received", invoice: ticket });
+    const payment = {
+      id: "last-card-payment",
+      submissionId: "submission",
+      kind: "share" as const,
+      shareOf: 1,
+      method: "card" as const,
+      entry: "reader" as const,
+      applied: "1.50",
+      tip: "0.50",
+      tendered: null,
+      change: null,
+      state: "received" as const,
+      createdAt: ticket.issuedAt,
+      receivedAt: ticket.issuedAt,
+      refunds: [],
+    };
+    const fetchStub = wholeBillReplies("open", "3.00", {
+      outcome: "received",
+      invoice: ticket,
+      payment,
+    });
     const api = new TillApi("", fetchStub);
 
     const out = await api.pay({
@@ -570,7 +590,10 @@ describe("TillApi", () => {
         basket: { lines: [{ menuItemId: "mi-cafe", quantity: "2" }] },
       },
     ]);
-    expect(out).toEqual({ outcome: "captured", ticket });
+    expect(out).toEqual({
+      outcome: "captured",
+      ticket: { ...ticket, slipPaymentId: payment.id, payment },
+    });
   });
 
   it("sends a walk-up full-invoice request with its recipient in the first card request", async () => {
@@ -1418,7 +1441,16 @@ describe("TillApi", () => {
       tip: "0.00",
       submissionId: expect.any(String),
     });
-    expect(r).toEqual({ ...ticket, slipPaymentId: "cash-payment" });
+    expect(r).toEqual({
+      ...ticket,
+      slipPaymentId: "cash-payment",
+      payment: expect.objectContaining({
+        id: "cash-payment",
+        applied: "1.50",
+        change: "0.50",
+        tendered: "2.00",
+      }),
+    });
     fetchStub.mockResolvedValueOnce(jsonResponse({}));
     await api.printPaymentSlip("wo1", r.slipPaymentId!);
     expect(fetchStub.mock.calls.at(-1)![0]).toBe("/api/working-orders/wo1/payment-slip");

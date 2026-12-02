@@ -2,9 +2,11 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OWED_RECEIPT_WAIT_MS, SIGN_OUT_ANSWER_WAIT_MS, TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import { page, userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import {
   balanceOf,
+  paymentOf,
   emit,
   flush,
   invoiceOf,
@@ -89,6 +91,82 @@ it("emails an F2 receipt only after Send and offers paper as a copy afterwards",
   expect(chooser.shadowRoot!.querySelector("till-invoice-email-dialog")).toBeNull();
   expect(chooser.shadowRoot!.querySelector("[data-test=print-receipt]")).toBeNull();
   expect(chooser.shadowRoot!.querySelector("[data-test=reprint]")).not.toBeNull();
+});
+
+it.each([
+  ["done", "Receipt printed on Bar"],
+  ["queued", "Receipt printing"],
+  ["failed", "Receipt could not print"],
+] as const)(
+  "shows the %s original on Paid and offers repair only when needed",
+  async (status, wording) => {
+    const api = stubApi({
+      recordSale: vi.fn().mockResolvedValue({
+        ...invoiceOf("120.00"),
+        invoiceType: "F2",
+        payment: paymentOf({ applied: "120.00", tendered: "120.00" }),
+      }),
+      getReceiptPrintStatus: vi.fn().mockResolvedValue({
+        status,
+        jobId: "print-1",
+        printerName: "Bar",
+        canRetry: status === "failed",
+      }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await payAtTable(el);
+    const chooser = documents(el)!;
+    expect(chooser.shadowRoot!.querySelector("till-paid-screen")).not.toBeNull();
+    expect(chooser.shadowRoot!.querySelector("[data-settlement-choice]")).toBeNull();
+    if (status !== "failed") {
+      const printed = page.getByText(wording, { exact: true });
+      await expect.element(printed).toBeVisible();
+      expect(getComputedStyle(printed.element()).fontSize).toBe("14px");
+      expect(chooser.shadowRoot!.querySelector("[data-paid-delivery]")).toBeNull();
+      expect(getComputedStyle(chooser.shadowRoot!.querySelector(".paid-facts dt")!).fontSize).toBe(
+        "15px",
+      );
+      return;
+    }
+    const deliveryAction = page.getByRole("button", {
+      name: `${wording} — Open delivery options`,
+    });
+    const nativeButton = await deliveryAction.element();
+    expect(getComputedStyle(nativeButton).textDecorationLine).toContain("underline");
+    await deliveryAction.click({ timeout: 2000 });
+    await flush(el);
+    await expect.element(page.getByRole("dialog", { name: "Receipt", exact: true })).toBeVisible();
+    const delivery = chooser.shadowRoot!.querySelector("[data-test=original-delivery]");
+    expect(delivery).not.toBeNull();
+    const retry = delivery!.querySelector("[data-test=retry-receipt]")!;
+    const check = delivery!.querySelector("[data-test=refresh-receipt]")!;
+    expect(retry.getAttribute("variant")).toBe("primary");
+    expect(retry.compareDocumentPosition(check) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(api.printReceipt).not.toHaveBeenCalled();
+  },
+);
+
+it("Paid prompts for a full invoice’s handover even on a device that cannot print", async () => {
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["take-cash"] }),
+    recordSale: vi.fn().mockResolvedValue({
+      ...invoiceOf("120.00"),
+      invoiceType: "F1",
+      payment: paymentOf({ applied: "120.00", tendered: "120.00" }),
+    }),
+    getReceiptPrintStatus: vi.fn().mockResolvedValue({
+      status: "done",
+      jobId: "invoice-1",
+      printerName: "Bar",
+      canRetry: false,
+    }),
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await payAtTable(el);
+  await page
+    .getByRole("button", { name: "Printing completed. Hand the original to the customer." })
+    .click({ timeout: 2000 });
+  expect(documents(el)!.shadowRoot!.querySelector("[data-test=confirm-handover]")).not.toBeNull();
 });
 
 it("offers documents to the active editor when changing a line settles its bill", async () => {
@@ -386,14 +464,23 @@ it.each([
         onboardingIntent,
         cardProvider: simulatedCardPayment ? "simulator" : "none",
       }),
-      recordSale: vi
-        .fn()
-        .mockResolvedValue({ ...invoiceOf("120.00"), simulatedCardPayment: false }),
+      recordSale: vi.fn().mockResolvedValue({
+        ...invoiceOf("120.00"),
+        simulatedCardPayment: false,
+        payment: paymentOf({ applied: "120.00", tendered: "120.00" }),
+      }),
       pay: vi.fn().mockResolvedValue({
         outcome: "captured",
         ticket: {
           ...invoiceOf("120.00"),
           simulatedCardPayment,
+          payment: paymentOf({
+            method: "card",
+            entry: "reader",
+            applied: "120.00",
+            tendered: null,
+            change: null,
+          }),
           tender: {
             method: "card",
             charged: "120.00",
@@ -426,6 +513,7 @@ it.each([
     } else emit(order, "pay-tab", { method: "cash", amount: "120.00" });
     await flush(el);
     const dialog = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+    expect(dialog.shadowRoot!.querySelector("till-paid-screen")).not.toBeNull();
     const notice = dialog.shadowRoot!.querySelector("[data-test=simulation-notice]");
     expect(notice !== null).toBe(practice);
     if (practice) {
@@ -490,6 +578,29 @@ function closingApi(overrides: Record<string, unknown> = {}): TillApi {
     ...overrides,
   });
 }
+
+it.each(["Back to Table 4", "Escape"])(
+  "leaving Paid by %s requests the owed receipt once",
+  async (way) => {
+    const api = closingApi({
+      recordSale: vi.fn().mockResolvedValue({
+        ...invoiceOf("120.00"),
+        payment: paymentOf({ applied: "120.00", tendered: "120.00" }),
+      }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    const id = await payAtTable(el);
+    const closed = new Promise<Event>((resolve) =>
+      documents(el)!.addEventListener("settlement-close", resolve, { once: true }),
+    );
+    if (way === "Escape") await userEvent.keyboard("{Escape}");
+    else await page.getByRole("button", { name: way }).click({ timeout: 2000 });
+    await closed;
+    await flush(el);
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, { ifOwed: true });
+    expect(documents(el)).toBeNull();
+  },
+);
 
 const surfaces = [
   ["a counter sale", payAtCounter],

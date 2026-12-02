@@ -205,6 +205,8 @@ export interface TransactionReceipt extends TillSaleResult {
 }
 /** The recorded ticket carried by payment answers and receipt reads. */
 export interface TillSaleResult extends ReceiptPresentation {
+  /** The payment returned by this action. Ticket reads have no payment from the current action. */
+  payment?: BillPaymentView;
   slipPaymentId?: string;
   slipPrintFailed?: true;
   receiptPreview?: readonly ReceiptElement[];

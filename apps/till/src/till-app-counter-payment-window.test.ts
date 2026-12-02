@@ -1365,9 +1365,12 @@ it.each(["waiting", "new"] as const)(
     expect(api.takeBillPayment).toHaveBeenCalledOnce();
     if (entry === "waiting")
       await expect.poll(() => waitingShown(el)).toEqual([[7, "settled", "35.00"]]);
-    await userEvent.click(
-      documents()!.shadowRoot!.querySelector<HTMLElement>("[data-settlement-done]")!,
-    );
+    const newSale = () =>
+      documents()
+        ?.shadowRoot?.querySelector("till-paid-screen")
+        ?.shadowRoot?.querySelector<HTMLElement>("[data-pay-next]");
+    await expect.poll(() => text(newSale())).toBe(t("action.new_sale"));
+    await userEvent.click(newSale()!);
     await expect.poll(documents).toBeNull();
 
     const counter = el.shadowRoot!.querySelector<TillCounterScreen>("till-counter-screen");

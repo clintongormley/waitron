@@ -35,7 +35,7 @@ import type { PresentedPayDetail, TillPresentedPayDialog } from "./widgets/prese
 import type { TillTenderPay } from "./widgets/tender-pay.js";
 import type { TillSplitEqually } from "./widgets/split-equally.js";
 import { FakeNdefReader, installNfc, PRINTER_ID, READER_ID } from "../test/equipment-nfc.js";
-import { billOptions, billRow, listPage } from "../test/find-bill-fixtures.js";
+import { billOptions, billRow, listPage, transactionRow } from "../test/find-bill-fixtures.js";
 import { cameraFilming, cameraShowing } from "@waitron/ui/test/qr-camera.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import type { BillRow } from "./api/find-bill-types.js";
@@ -212,8 +212,18 @@ const ticketView = (el: TillApp) => el.shadowRoot!.querySelector("till-ticket-vi
 const documentChoice = (el: TillApp) =>
   el.shadowRoot!.querySelector("till-settlement-document-dialog");
 
+function documentsBack(el: TillApp): HTMLElementTagNameMap["wt-button"] {
+  const choice = documentChoice(el)!.shadowRoot!;
+  const paid = choice.querySelector("till-paid-screen")?.shadowRoot;
+  return (
+    paid?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-pay-close]") ??
+    paid?.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-pay-next]") ??
+    choice.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-settlement-done]")!
+  );
+}
+
 async function closeDocuments(el: TillApp): Promise<void> {
-  documentChoice(el)!.shadowRoot!.querySelector<HTMLElement>("[data-settlement-done]")!.click();
+  documentsBack(el).click();
   await flush(el);
 }
 
@@ -926,6 +936,32 @@ describe("a presented bill on a handheld", () => {
     });
     await takeOnReader(el);
     expect(vi.mocked(api.pay).mock.calls[0]![0].dining).toBe("takeaway");
+  });
+
+  it("Paid shows the presented reader payment after an earlier cash payment", async () => {
+    const { el } = await openPresented({
+      getPartyBills: vi
+        .fn()
+        .mockResolvedValue([{ ...placedBill, outstanding: "45.00", hasPayments: true }]),
+      pay: vi.fn().mockResolvedValue({
+        outcome: "captured",
+        ticket: {
+          ...ticket(),
+          payment: paymentOf({
+            applied: "45.00",
+            tip: "3.00",
+            method: "card",
+            entry: "reader",
+            tendered: null,
+            change: null,
+          }),
+        },
+      }),
+    });
+    await takeOnReader(el);
+    await expect
+      .element(page.getByText(`${money("48.00")} by card`), { timeout: 2000 })
+      .toBeVisible();
   });
 
   it("a full invoice's presented bill paid on the reader names the invoice's customer", async () => {
@@ -4266,7 +4302,7 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(getFiledTicket).toHaveBeenCalledTimes(1);
   });
 
-  it("a received card that settles a simplified invoice's bill shows the document choice, with the read's payments", async () => {
+  it("a received card that settles a simplified invoice's bill shows Paid with the read's payment", async () => {
     const getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("120.00", "F2"));
     const el = await settlingCard(getFiledTicket);
 
@@ -4276,6 +4312,9 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     expect(ticketView(el)).toBeNull();
     expect(dialog(el)).toBeNull();
     expect(documentChoice(el)!.result.total).toBe("120.00");
+    await expect
+      .element(page.getByText(`${money("120.00")} by card`), { timeout: 2000 })
+      .toBeVisible();
     expect(getFiledTicket).toHaveBeenCalledOnce();
   });
 
@@ -4571,6 +4610,12 @@ describe("the document choice on a handheld", () => {
   const full = () => invoiceOf("120.00", "F1");
   const inChoice = (el: TillApp, selector: string) =>
     documentChoice(el)!.shadowRoot!.querySelector<HTMLElement>(selector);
+  async function openDelivery(el: TillApp): Promise<void> {
+    await vi.waitFor(() => expect(inChoice(el, "[data-paid-delivery]")).not.toBeNull());
+    inChoice(el, "[data-paid-delivery]")!.click();
+    await flush(el);
+  }
+
   const sharePaid = (n: number) =>
     paymentOf({
       id: `pay-${n}`,
@@ -4726,6 +4771,7 @@ describe("the document choice on a handheld", () => {
     const { el } = await threeShares(simplified(), {
       getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
     });
+    await openDelivery(el);
     await vi.waitFor(() => expect(inChoice(el, '[data-test="print-receipt"]')).not.toBeNull());
 
     inChoice(el, '[data-test="print-receipt"]')!.click();
@@ -4743,6 +4789,7 @@ describe("the document choice on a handheld", () => {
         .fn()
         .mockResolvedValue({ status: "failed", jobId: "job-1", canRetry: true }),
     });
+    await openDelivery(el);
     await vi.waitFor(() => expect(inChoice(el, '[data-test="retry-receipt"]')).not.toBeNull());
 
     inChoice(el, '[data-test="retry-receipt"]')!.click();
@@ -4765,6 +4812,7 @@ describe("the document choice on a handheld", () => {
     );
     await vi.waitFor(() => expect(documentChoice(el)?.originalReceiptPrint).not.toBeNull());
     expect(documentChoice(el)!.canPrintReceipt).toBe(false);
+    expect(inChoice(el, "[data-paid-delivery]")).toBeNull();
     expect(inChoice(el, '[data-test="print-receipt"]')).toBeNull();
     expect(inChoice(el, '[data-test="retry-receipt"]')).toBeNull();
     expect(inChoice(el, '[data-test="reprint"]')).toBeNull();
@@ -4777,6 +4825,10 @@ describe("the document choice on a handheld", () => {
       .mockResolvedValue(printed);
     const { el } = await threeShares(simplified(), { getReceiptPrintStatus });
     await vi.waitFor(() => expect(documentChoice(el)?.originalReceiptReadFailed).toBe(true));
+    expect(text(inChoice(el, "[data-paid-delivery]"))).toBe(
+      "Could not check the receipt’s delivery.",
+    );
+    await openDelivery(el);
     expect(text(inChoice(el, '[data-test="original-delivery"]'))).toContain(
       t("invoice.print_status_failed"),
     );
@@ -4791,15 +4843,42 @@ describe("the document choice on a handheld", () => {
     );
   });
 
-  it("Reimprimir queues a copy of the ticket", async () => {
-    const { el } = await threeShares(simplified());
-    await vi.waitFor(() => expect(inChoice(el, '[data-test="reprint"]')).not.toBeNull());
+  it("on a handheld, the printed receipt is plain on Paid and Find a bill prints its copy", async () => {
+    const receipt = simplified();
+    const row = transactionRow({
+      saleId: "sale-paid",
+      transactionId: "sale-paid",
+      workingOrderId: "wo-4",
+      invoiceNumber: receipt.invoiceNumber,
+      type: "sale",
+    });
+    const { el } = await threeShares(receipt, {
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listInvoiceCorrections: vi.fn().mockResolvedValue([]),
+      listBills: vi.fn().mockResolvedValue(listPage([])),
+      listTransactions: vi.fn().mockResolvedValue(listPage([row])),
+      getTransactionReceipt: vi.fn().mockResolvedValue(receipt),
+      reprintTransaction: vi.fn().mockResolvedValue(undefined),
+    });
+    expect(inChoice(el, "[data-paid-delivery]")).toBeNull();
+    await userEvent.click(documentsBack(el));
+    await flush(el);
+    emit(shell(el), "find-bill");
+    await flush(el);
+    emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-transaction-open", { row });
+    await flush(el);
+    const ticket = ticketView(el)!;
+    const ticketAction = (action: string) =>
+      ticket.shadowRoot!.querySelector<HTMLElement>(`[data-test="${action}"]`)!;
+    await userEvent.click(ticketAction("document-print-toggle"));
+    await flush(el);
+    await vi.waitFor(() => expect(ticketAction("reprint")).not.toBeNull());
 
-    inChoice(el, '[data-test="reprint"]')!.click();
+    await userEvent.click(ticketAction("reprint"));
     await flush(el);
 
-    expect(vi.mocked(api.reprint)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(api.reprint).mock.calls[0]![0]).toBe("wo-4");
+    expect(api.getTransactionReceipt).toHaveBeenCalledWith("sale-paid", expect.any(Object));
+    expect(api.reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-paid", undefined);
   });
 
   it("Finish table finishes the table once", async () => {
@@ -4812,14 +4891,14 @@ describe("the document choice on a handheld", () => {
     expect(vi.mocked(api.finishTable).mock.calls[0]![0]).toBe("v1");
   });
 
-  it("Done returns to the table's order without a new history entry", async () => {
+  it("Back returns to the table's order without a new history entry", async () => {
     const { el } = await threeShares(simplified());
     await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
     const reads = vi.mocked(api.getPartyBills).mock.calls.length;
     const push = vi.spyOn(history, "pushState");
     const replace = vi.spyOn(history, "replaceState");
     try {
-      inChoice(el, "[data-settlement-done]")!.click();
+      documentsBack(el).click();
       await flush(el);
 
       expect(documentChoice(el)).toBeNull();
@@ -4835,7 +4914,7 @@ describe("the document choice on a handheld", () => {
     }
   });
 
-  it("after Done, Finish table refused because another bill still owes shows the table's refusal", async () => {
+  it("after Back, Finish table refused because another bill still owes shows the table's refusal", async () => {
     const { el } = await threeShares(simplified(), {
       finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
     });
@@ -4861,7 +4940,7 @@ describe("the document choice on a handheld", () => {
     ["not permitted", { code: "authorization.not_permitted" }],
     ["unanswered", new TypeError("Failed to fetch")],
   ] as const)(
-    "after Done, Finish table refused (%s) says so where it can be seen",
+    "after Back, Finish table refused (%s) says so where it can be seen",
     async (_, refusal) => {
       const { el } = await threeShares(simplified(), {
         finishTable: vi.fn().mockRejectedValue(refusal),
@@ -4957,7 +5036,7 @@ describe("the document choice on a handheld", () => {
     expect(text(alert)).toBe(t("table.finish_bill_holds_money"));
   }
 
-  it("after Done, Finish table with unserved paid dishes opens confirmation; refusing it because a bill owes shows the table's refusal", async () => {
+  it("after Back, Finish table with unserved paid dishes opens confirmation; refusing it because a bill owes shows the table's refusal", async () => {
     const el = await refusedAfterUnserved({ code: "party.bill_outstanding" });
 
     expect(documentChoice(el)).toBeNull();
@@ -4994,7 +5073,7 @@ describe("the document choice on a handheld", () => {
     },
   );
 
-  it("after Done, Finish table refused because a bill holds money keeps the instruction on the table", async () => {
+  it("after Back, Finish table refused because a bill holds money keeps the instruction on the table", async () => {
     const { el } = await threeShares(simplified(), {
       finishTable: vi.fn().mockRejectedValue({ code: "bill.payments_received" }),
     });
@@ -5012,16 +5091,14 @@ describe("the document choice on a handheld", () => {
     holdsMoneyOnOrder(el);
   });
 
-  it("an unanswered print-status read leaves Done usable, then Finish table sends once", async () => {
+  it("an unanswered print-status read leaves Back usable, then Finish table sends once", async () => {
     const { el } = await threeShares(simplified(), {
       getReceiptPrintStatus: vi.fn(() => new Promise(() => {})),
       finishTable: vi.fn(() => new Promise(() => {})),
     });
     await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
     await documentChoice(el)!.updateComplete;
-    expect(
-      inChoice(el, "[data-settlement-done]")!.shadowRoot!.querySelector("button")!.disabled,
-    ).toBe(false);
+    expect(documentsBack(el).shadowRoot!.querySelector("button")!.disabled).toBe(false);
 
     await finishFromTable(el);
     await openPartyMenu(tableOrder(el));
@@ -5391,7 +5468,6 @@ describe("the document choice on a handheld", () => {
       status: "settled",
       outstanding: "0.00",
     });
-    const backButton = (el: TillApp) => inChoice(el, "[data-settlement-done]")!;
     const firstDrawn = async (el: TillApp) => {
       await vi.waitFor(() => expect(documentChoice(el)).not.toBeNull());
       await documentChoice(el)!.updateComplete;
@@ -5436,7 +5512,7 @@ describe("the document choice on a handheld", () => {
       const { el } = await payBillOne(threeBills);
       await firstDrawn(el);
 
-      backButton(el).click();
+      documentsBack(el).click();
       await flush(el);
 
       expect(documentChoice(el)).toBeNull();
@@ -5450,7 +5526,7 @@ describe("the document choice on a handheld", () => {
       const { el } = await payBillOne([billThree, billOne, overpaidTwo]);
       await firstDrawn(el);
 
-      backButton(el).click();
+      documentsBack(el).click();
       await flush(el);
 
       expect(tableOrder(el).orderId).toBe("wo-5");
@@ -5460,7 +5536,7 @@ describe("the document choice on a handheld", () => {
       const { el } = await payBillOne(threeBills);
       await firstDrawn(el);
 
-      backButton(el).click();
+      documentsBack(el).click();
       await flush(el);
 
       expect(tableOrder(el).orderId).toBe("wo-5");
@@ -5482,7 +5558,7 @@ describe("the document choice on a handheld", () => {
         () => new Promise((resolve) => (answerFloor = resolve as (tables: unknown) => void)),
       );
 
-      backButton(el).click();
+      documentsBack(el).click();
       await flush(el);
 
       expect(tableOrder(el).orderId).toBe("wo-5");
@@ -5503,7 +5579,7 @@ describe("the document choice on a handheld", () => {
         heldTable({ billCount: 3, outstanding: "50.00" }),
       ]);
 
-      backButton(el).click();
+      documentsBack(el).click();
       await flush(el);
 
       expect(text(inOrder(tableOrder(el), "[data-party-outstanding]"))).toBe(money("50.00"));
@@ -5514,7 +5590,7 @@ describe("the document choice on a handheld", () => {
       await firstDrawn(el);
       vi.mocked(api.getTablesState).mockRejectedValue(new TypeError("Failed to fetch"));
 
-      backButton(el).click();
+      documentsBack(el).click();
       await flush(el);
 
       expect(tableOrder(el).orderId).toBe("wo-5");
@@ -5523,7 +5599,7 @@ describe("the document choice on a handheld", () => {
       );
     });
 
-    describe("Finish table refused after Done", () => {
+    describe("Finish table refused after Back", () => {
       const billOnePaidAndRest = threeBills.map((bill) =>
         bill === billOne ? settled(bill) : bill,
       );
@@ -5599,7 +5675,7 @@ describe("the document choice on a handheld", () => {
       });
       await firstDrawn(el);
 
-      backButton(el).click();
+      documentsBack(el).click();
       await vi.waitFor(() => expect(tableOrder(el).orderId).toBe("wo-5"));
       await flush(el);
 
@@ -5617,7 +5693,7 @@ describe("the document choice on a handheld", () => {
       });
       await firstDrawn(el);
 
-      backButton(el).click();
+      documentsBack(el).click();
       await vi.waitFor(() => expect(tableOrder(el).orderId).toBe("wo-5"));
       await flush(el);
 
@@ -5643,7 +5719,7 @@ describe("the document choice on a handheld", () => {
       });
       tableOrder(el).draftStore!.appendLines([{ product: beer, quantity: "1" }]);
 
-      backButton(el).click();
+      documentsBack(el).click();
       await flush(el);
       expect(tableOrder(el).orderId).toBe("wo-4");
       answer();
@@ -5879,17 +5955,25 @@ describe("the document choice on a handheld", () => {
       expect(text(alert(el))).toBe(t("table.reread_failed"));
     });
 
-    it("a refused Open drawer stays when the document choice's read succeeds", async () => {
+    it("a refused Open drawer stays when the compact document choice's read succeeds", async () => {
       const read = heldRead();
-      const { el } = await payBillOneAfter(
-        readFailed,
-        () => read.answered,
-        {
-          openDrawer: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
-          getDeviceEquipment: vi.fn().mockResolvedValue(drawerEquipment),
-        },
-        { capabilities: [...phoneCapabilities, "open-cash-drawer"] },
+      const recordSale = vi.fn().mockResolvedValue(simplified());
+      const { el } = await mountApp(
+        onPhone(
+          {
+            recordSale,
+            getPartyBills: vi.fn(async () =>
+              recordSale.mock.calls.length > 0 ? read.answered : threeBills,
+            ),
+            openDrawer: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+            getDeviceEquipment: vi.fn().mockResolvedValue(drawerEquipment),
+          },
+          { capabilities: [...phoneCapabilities, "open-cash-drawer"] },
+        ),
       );
+      const order = await openPhoneTable(el);
+      emit(order, "pay-tab", { method: "cash", amount: "120.00" });
+      await firstDrawn(el);
 
       await userEvent.click(inChoice(el, '[data-test="open-drawer"]')!);
       await flush(el);
@@ -5915,7 +5999,7 @@ describe("the document choice on a handheld", () => {
       const { el } = await payBillOneAfter(readFailed, afterLast);
       vi.mocked(api.getTablesState).mockRejectedValue(new TypeError("Failed to fetch"));
 
-      backButton(el).click();
+      documentsBack(el).click();
       await flush(el);
       expect(documentChoice(el)).toBeNull();
       expect(text(alert(el))).toBe(t("table.reread_failed"));
@@ -5983,7 +6067,7 @@ describe("the document choice on a handheld", () => {
       vi.mocked(api.getTablesState).mockResolvedValue([
         heldTable({ billCount: 1, outstanding: "0.00" }),
       ]);
-      backButton(el).click();
+      documentsBack(el).click();
       await flush(el);
 
       expect(tableOrder(el).orderId).toBe("wo-4");
@@ -5997,7 +6081,7 @@ describe("the document choice on a handheld", () => {
       vi.mocked(api.saveDraft).mockRejectedValue(new TypeError("Failed to fetch"));
       tableOrder(el).draftStore!.appendLines([{ product: beer, quantity: "1" }]);
 
-      backButton(el).click();
+      documentsBack(el).click();
       await flush(el);
 
       expect(api.saveDraft).toHaveBeenCalled();

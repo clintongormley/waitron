@@ -8090,15 +8090,14 @@ and a primary Issue invoice and close (Close bill when the invoice is already is
 
 ### Final payment documents
 
-Final payment and an initiating edit that settles a bill open a transient document dialog with
-Receipt and Full invoice; a full-invoice sale starts on Full invoice, any other sale on Receipt. Print names the chosen printer; selecting a document
-prints nothing. An existing F1 keeps its recorded recipient. Both receipt and full-invoice delivery
-offer Email separately when available, using the existing address form and Send action. An email
-original in progress holds paper delivery; after email succeeds, paper is a copy. F2's
-Full invoice choice explains that replacement is unavailable and retains the Receipt actions.
-Cash change stays beside the document choice. Failed originals keep Retry and Check; a completed F1
-keeps Confirm handover. None, closing or disconnecting dismisses the choice; table closure remains
-separate. A later order-linked receipt uses the server's print status to offer its original or a copy.
+A confirmed payment that settles the current bill opens the full-screen **Paid** panel. Use the confirmed
+payment for the amount, method, tip and change. The document line shows completed delivery as
+text and opens delivery controls when a document can still be sent, checked or handed over.
+The foot offers the next payable bill and Back to the table, or starts a new Counter sale when
+closing releases its basket. The slip link uses the payment’s own id. Back and Escape request the
+original if it is still owed. The compact Customer document dialog opens after Pay for items
+makes and settles a separate bill, after a settling edit or after a settlement with no confirmed payment. It follows the issued
+document, and a full invoice keeps its recorded recipient.
 
 ### Departments and zones
 
