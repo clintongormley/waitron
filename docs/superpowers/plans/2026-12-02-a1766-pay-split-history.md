@@ -1,39 +1,45 @@
 # Pay and Split history (A1766 slice 2)
 
-Browser and till Back return from Split equally to Pay, then to Order or Counter. Keep editing
-preserves the amount, screen and address. Discard takes one step back. The final receipt replaces
-Pay and Done replaces the entry with the usual return screen. Slice 3 covers other dialogs.
-[Design decisions 4–6](../specs/2026-12-01-till-browser-back-design.md)
+Browser and till Back return from Split to Pay and then to Order or Counter. Keep editing
+preserves the amount, screen and address. The receipt replaces Pay. Done replaces its entry
+with the usual return screen. [Design decisions 4–6](../specs/2026-12-01-till-browser-back-design.md)
 
-1. **Record payment steps.** Extend `apps/till/src/navigation.ts` and `till-navigation.ts` with a
-   `/payment/pay`, `/payment/split` or `/payment/receipt` child under `/pos/tabs`. Reuse
-   `TillNavigation`’s step map, `back()`, `UrlStateController` and `NavigationGuard`. Match the
-   exact bill or Counter basket and sign-in before restoring an entry. Preserve the parent’s
-   table, bill, pane and zone. The app’s Back traverses a recorded parent or replaces the entry.
-   Reuse draft scopes and payment’s busy checks before either Back can leave.
-2. **Open Pay after its existing checks.** In `till-app.ts`, wire the table’s `#openBillPaying`
-   and `#openPresented`, Counter’s `#onCounterBillPay` and the collect stage after Place or Waiting.
-   Forward rechecks the exact unpaid bill and the operator’s access, even if the table is already
-   open. Reuse `#loadPlacedCounterOrder` for placed Counter reads. Ignore replies overtaken by
-   navigation or sign-out. Links, reloads and stale entries replace to the nearest valid Order,
-   Counter, Floor or device home. Traversal never places an order or sends a payment.
-3. **Keep Split and settlement with their screens.** Reuse `SplitOpening` and `ShareRun` in
-   `widgets/bill-pay-dialog.ts`. Back and Start leave the chooser at Pay, keeping the existing guest
-   and tender behavior. A partial share or item payment can leave the source bill payable even
-   when it earns its own receipt. On final settlement, use `#showTicket` and `settlementFlow` to
-   replace the matching Pay entry and keep Done’s existing return behavior. Back from the receipt
-   and traversal to any surviving Split entry skip closed Pay. Stay within the app and widget caps.
-   Update `docs/developers/design-system.md` and `apps/server/src/guide/{en,es}/table-service.md`.
+The watcher’s 2 December 06:37 note in Lane K `questions.md` cites the owner’s approval of the
+address proposal on 1 December at 14:26:48, “ok … all as proposed” (waitron-4b,
+`634843c1-c90d-4865-8df4-6df4ace8ef74.jsonl`). Slice 2 awaits watcher clearance.
 
-**Checks.** Run each new case red before implementing it. Under `apps/till/src/`,
-`till-app-handheld-pay.test.ts` covers real Back and Forward, Keep and Discard, partial and final
-shares, the receipt address and Done without a push. `till-app-counter-payment-window.test.ts`
-covers collect, refused opening, stale Forward and no sale or payment calls on traversal.
-`till-app-open-table.test.ts` covers reload and late reads. Update the last-menu-through-payment
-case in `till-app.test.ts` and preserve its menu checks. Spy on `pushState` and `replaceState`.
-Run the changed browser files and `widgets/bill-pay-dialog.unsaved.test.ts` with
-`pnpm --filter @waitron/till exec vitest run`, then till typecheck. Record the five Back presses
-from Split to Floor at 390 px, along with Counter Keep, Discard and receipt Done, using simulated payment.
+1. **Table Pay, Split and receipt.** Reuse `TillNavigation`, `UrlStateController` and
+   `NavigationGuard` in `apps/till/src/{navigation,till-navigation}.ts` for bill-bound
+   `/payment/pay`, `/payment/split`, `/payment/share` and `/payment/receipt` steps. Keep the
+   preceding screen and its address. Use the existing draft checks and keep the current entry
+   while tender is in flight or confirmation is locked. Start from Split adds the share step
+   because the share’s own Back returns to Split. Reuse `SplitOpening` and `ShareRun` and move
+   the chooser wiring from `widgets/bill-pay-dialog.ts` to its existing `split-equally-pay.ts`
+   so the dialog stays within its cap. Other inner payment screens remain for slice 3.
+2. **Close payment steps.** Add hooks at the existing open and close paths in `till-app.ts`.
+   Keep history rules in `till-navigation.ts`. Apply them to presented Pay, Parts, ordinary
+   Pay and Pay next. Parts replaces the payment step. Pay next replaces the receipt with the
+   next bill before pushing Pay. Escape, refusal and programmatic closure retire the open
+   payment entry. `#showTicket` replaces only a matching payment step, including an items
+   receipt that closes Pay while the source bill stays open. Skip its old Pay and Split
+   steps on Back. Use `settlementFlow` for the established Done destination. A partial share
+   that keeps Pay open keeps its payment entry. A receipt without a payment step keeps its
+   current route. Forward, reload and direct links to payment steps replace them with a valid
+   parent. History sends no order or payment writes.
+3. **Counter collect and Pay.** Add collect after Place or Waiting and include Find a bill’s
+   collection or Pay window. If a separate window opens from collect, Back closes it to
+   collect. Back from collect uses `#releaseCounterOrder` and returns to the preceding
+   Counter view. The placed order stays in Waiting. A payment of selected items that leaves
+   Counter Pay open keeps its entry. The wide in-screen tender panel keeps its existing behavior.
 
-**Estimate.** 140–210 production lines and 160–230 test lines. Budget three hours to open the PR,
-including focused checks, the run-it review and the normal push hook.
+Run the new cases red first. `till-app-handheld-pay.test.ts` covers real Back and Forward,
+Keep and Discard, a share, the two receipt outcomes and Done. Keep the no-push assertion and
+check replacement in its paid-screen Back case. `till-app-counter-payment-window.test.ts` covers
+collect from Place and Waiting, return without a write and refused or stale Pay.
+Keep the wide-panel menu and history checks in `till-app.test.ts`. Run these files and
+`widgets/bill-pay-dialog.unsaved.test.ts` with `pnpm --filter @waitron/till exec vitest run`,
+then till typecheck. Record the 390 px table sequence and Counter Back. Update the design
+system and both `table-service.md` guides under `apps/server/src/guide/` with each change.
+
+Budget three hours per PR. Estimate 160–220 production and 180–240 test lines for table Pay,
+then 70–110 production and 90–140 test lines for Counter, with the usual review and push checks.
