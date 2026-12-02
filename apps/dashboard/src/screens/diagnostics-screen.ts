@@ -1,5 +1,6 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { foldForSearch } from "@waitron/shared";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -298,7 +299,7 @@ export class DiagnosticsScreen extends LitElement {
       const clock = time.format(timestamp);
       return day === today ? clock : `${day} ${clock}`;
     };
-    const query = this.search.trim().toLowerCase();
+    const query = foldForSearch(this.search.trim());
     const rows =
       this.recent?.lines.flatMap(({ at, level, event, requestId, ...fields }) => {
         const localTime = formatAt(at);
@@ -308,8 +309,9 @@ export class DiagnosticsScreen extends LitElement {
             ([key, value]) => `${key}=${typeof value === "string" ? value : JSON.stringify(value)}`,
           )
           .join(" · ");
-        if (![localTime, level, event, request, details].join(" ").toLowerCase().includes(query))
-          return [];
+        const logText = [localTime, level, event, request, details].join(" ");
+        // Punctuated fragments such as b2-c3 can match inside request IDs.
+        if (query && !foldForSearch(logText).includes(query)) return [];
         return html`<li class="lvl-${level}">
           <time datetime=${at}>${localTime}</time> <span class="level">${level}</span>
           <span class="event">${event}</span>${

@@ -1,5 +1,7 @@
 import {
   expandDietaryDeclarations,
+  foldForSearch,
+  textSearch,
   type GuestDeclarations,
   type GuestMember,
 } from "@waitron/shared";
@@ -34,17 +36,17 @@ function excludesDish(dish: Dish, excluded: readonly string[]) {
 export function filterCustomerMenu(
   members: GuestMember[],
   query: string,
-  language: string,
   diet: string,
   excluded: readonly string[],
 ) {
+  const search = textSearch(query);
   let dishes = 0;
   const match = (member: GuestMember): GuestMember[] => {
     if (member.kind === "section") {
       const children = member.members.flatMap(match);
       return children.length ? [{ ...member, members: children }] : [];
     }
-    if (query && !member.name.toLocaleLowerCase(language).includes(query)) return [];
+    if (search && search.rank(foldForSearch(member.name)) === undefined) return [];
     if (member.kind === "set_menu") return [member];
     if (diet && !expandDietaryDeclarations(member.dietary).some((label) => label === diet))
       return [];

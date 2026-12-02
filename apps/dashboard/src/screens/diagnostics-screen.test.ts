@@ -16,7 +16,7 @@ const SEED: DiagnosticsLine[] = [
     at: "2026-08-31T10:00:01Z",
     level: "error",
     event: "db.timeout",
-    requestId: "r2",
+    requestId: "a1b2-c3d4",
     reason: "Timed out",
   },
 ];
@@ -64,7 +64,7 @@ describe("diagnostics-screen", () => {
     expect(log.textContent).toContain("db.timeout");
     expect(log.textContent).toContain("19:00:01");
     expect(log.textContent).toContain("reason=Timed out");
-    expect(log.textContent).toContain("r2");
+    expect(log.textContent).toContain("a1b2-c3d4");
     expect(el.shadowRoot!.querySelectorAll("h1").length).toBe(1);
   });
 
@@ -87,7 +87,7 @@ describe("diagnostics-screen", () => {
     });
 
     const search = q(el, "wt-input[name=log-search]")!.shadowRoot!.querySelector("input")!;
-    for (const term of ["timed OUT", "r2", "outside this log"]) {
+    for (const term of ["timed OUT", "b2-c3", "outside this log"]) {
       search.value = term;
       search.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       await el.updateComplete;
@@ -99,6 +99,17 @@ describe("diagnostics-screen", () => {
         expect(text).not.toContain("http.request");
       }
     }
+  });
+
+  it("finds an accented log detail without accents", async () => {
+    const api = stubApi({}, [{ ...SEED[1]!, reason: "Café" }]);
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
+    await flush(el);
+    const input = q(el, "wt-input[name=log-search]")!.shadowRoot!.querySelector("input")!;
+    input.value = "cafe";
+    input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await el.updateComplete;
+    expect(q(el, "[data-test=log]")?.textContent ?? "").toContain("reason=Café");
   });
 
   it("keeps a late response for the old level out of the current log", async () => {

@@ -586,21 +586,19 @@ export class CustomerMenuPage extends LitElement {
     const titleTag = this.standalone ? literal`h1` : literal`h2`;
     const subtitleTag = this.standalone ? literal`h2` : literal`h3`;
     const words = guestMenuWords(menu.language, this.defaultLanguage);
-    const query = this.query.trim().toLocaleLowerCase(menu.language);
+    const hasQuery = this.query.trim() !== "";
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
-      query,
-      menu.language,
+      this.query,
       this.diet,
       this.excluded,
     );
     const sections = visible.filter(({ member }) => member.kind === "section");
     const filtered = this.excluded.length > 0 || this.diet !== "";
-    const noResults =
-      (filtered && dishes === 0) || (!filtered && query.length > 0 && visible.length === 0);
+    const noResults = (filtered && dishes === 0) || (!filtered && hasQuery && visible.length === 0);
     const emptyMessage = !filtered
       ? words.text.noDishes
-      : query
+      : hasQuery
         ? words.text.noDishesSearchAndFilters
         : words.text.noFilteredDishes;
     const money = (value: string) => formatMoney(value, menu.language);

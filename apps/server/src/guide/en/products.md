@@ -470,8 +470,9 @@ that menu. To delete the venue default, first make another style the default.
 
 In the customer menu preview, choose **Computer** for a wider view or **Phone** to review the list.
 On a phone, scroll the **Computer** preview sideways to see the full menu width.
-Use **Language** to check the words for each language you offer. Use **Search dishes**
-to find a dish or set menu by name, or choose a section to jump to it. Open **Allergies and diets**
+Use **Language** to check the words for each language you offer. **Search dishes** finds dishes
+and set menus by the words in their names, in any order. Accents and capitals make no difference,
+so **cafe** finds **Café con leche**. Choose a section to jump to it. Open **Allergies and diets**
 to select allergens to exclude or choose a diet. Open a dish or set menu to see which choices are
 marked. Find the allergen key below the dishes.
 Open a dish to check its variants, options and extras. Check the dish's **Allergens** and
