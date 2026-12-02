@@ -400,6 +400,64 @@ async function scrollStill(box: Element): Promise<void> {
   }
 }
 
+describe("Counter on a till with the keyboard up", () => {
+  // Full invoice takes a row above Pay and Send, as on a till that issues them: under the till's
+  // header the ticket then had 4 px left for its rows.
+  it("at 1280 × 640 with 256 px showing covers the header, shows the dish just added whole above the foot, and gives the header back when the keyboard goes", async () => {
+    const store = new WorkingOrderStore();
+    for (const dish of dishes) store.addMerging(dish, "1");
+    const { el, shell, host } = await inCounterShell(1280, 640, "till", {
+      ...sending,
+      products: dishes,
+      menus: dishMenus,
+      store,
+      fullInvoices: true,
+    });
+    const before = rect(header(shell)!);
+    const field = searchField(el);
+    field.focus();
+    const keyboard = await keyboardShows(host, 256);
+    await userEvent.type(field, "dish 1");
+    await settled(el);
+    const tile = [
+      ...inShadow(el, "till-menu-browser")!.shadowRoot!.querySelectorAll<HTMLElement>(
+        '[data-kind="product"]',
+      ),
+    ].find((each) => /Dish 1(?!\d)/.test(each.textContent!))!;
+    await userEvent.click(tile);
+    await settled(el);
+    await scrollStill(basketCell(el));
+    expect(store.lines[0]!.quantity).toBe("2");
+    const row = entryOf(el, "Dish 1");
+    const cell = rect(basketCell(el));
+    const foot = rect(inShadow(el, ".payment-cell")!);
+    expect(foot.bottom, "the foot's bottom").toBeLessThanOrEqual(256);
+    expect(rect(row).top, "Dish 1's top, in the ticket").toBeGreaterThanOrEqual(cell.top - 0.5);
+    expect(rect(row).bottom, "Dish 1's foot, above the foot").toBeLessThanOrEqual(
+      Math.min(cell.bottom, foot.top) + 0.5,
+    );
+    expect(hitsCentre(row), "a tap on Dish 1's centre").toBe(true);
+
+    keyboard.height = innerHeight;
+    keyboard.dispatchEvent(new Event("resize"));
+    await settled(el);
+    expect(rect(header(shell)!).top, "the header's top").toBe(before.top);
+    expect(hitsCentre(header(shell)!), "a tap on the header's centre").toBe(true);
+    expect(rect(basketCell(el)).top, "the ticket under the header").toBe(before.bottom);
+  });
+
+  it("at 800 × 1280 with 950 px showing leaves the header showing", async () => {
+    const { el, shell, host } = await inCounterShell(800, 1280, "till", sending);
+    searchField(el).focus();
+    await keyboardShows(host, 950);
+    await settled(el);
+    expect(hitsCentre(header(shell)!), "a tap on the header's centre").toBe(true);
+    expect(rect(basketCell(el)).top, "the ticket under the header").toBe(
+      rect(header(shell)!).bottom,
+    );
+  });
+});
+
 describe.each<[string, "till" | "tablet-landscape"]>([
   ["a till", "till"],
   ["a handheld tablet", "tablet-landscape"],

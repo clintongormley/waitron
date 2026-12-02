@@ -6,8 +6,11 @@ export const PHONE_WIDTH = "(max-width: 40rem)";
 /** A phone on its side. */
 export const LANDSCAPE_PHONE = "(max-height: 480px) and (orientation: landscape)";
 
-/** A window under 500 px tall. */
-export const SHORT_WINDOW = "(max-height: 499.98px)";
+/** The height a window is short under. */
+export const SHORT_HEIGHT = 500;
+
+/** A window under {@link SHORT_HEIGHT} tall. */
+export const SHORT_WINDOW = `(max-height: ${SHORT_HEIGHT - 0.02}px)`;
 
 /**
  * The till's placement of `wt-language-chooser`: `.language-corner` holds it, after the theme

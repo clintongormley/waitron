@@ -10,7 +10,7 @@ import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { KEYBOARD_EVENT, type KeyboardInsets } from "../state/keyboard-inset.js";
-import { SHORT_WINDOW } from "../widgets/chooser-styles.js";
+import { SHORT_HEIGHT, SHORT_WINDOW } from "../widgets/chooser-styles.js";
 import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH } from "./table-action-panel-placement.js";
 
 /** Whether the window is under 500 px tall, where the side-by-side order draws its head inside the
@@ -246,6 +246,9 @@ export interface BandParts {
    * the rows too little room, and always where `short` matches. `fixed` is the room it takes from
    * the rows while fixed, undefined where there is no head. */
   head?: { fixed: (grid: Element) => number | undefined; short?: ShortWindow };
+  /** Whether, while the keyboard leaves less than {@link SHORT_HEIGHT} showing, the grid is held
+   * from the top of what shows, over what the shell draws above the screen. */
+  coversAbove?: boolean;
 }
 
 /** While the device's keyboard is up, the side-by-side grid is held to the part of the window the
@@ -431,7 +434,8 @@ export class KeyboardBand implements ReactiveController {
     const box = grid.getBoundingClientRect();
     grid.style.setProperty("--band-left", `${box.left}px`);
     grid.style.setProperty("--band-width", `${box.width}px`);
-    grid.style.setProperty("--band-top", `${box.top}px`);
+    const covers = this.parts.coversAbove && innerHeight - top - bottom < SHORT_HEIGHT;
+    grid.style.setProperty("--band-top", `${covers ? 0 : box.top}px`);
     grid.toggleAttribute("data-keyboard-band", true);
     this.#held = grid;
   }
