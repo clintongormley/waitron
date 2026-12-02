@@ -99,7 +99,9 @@ const remaining: Record<string, number> = {
   "packages/fiscal-verifactu/src/dashboard/fiscal-filing-screen.ts": 1,
   "packages/fiscal-verifactu/src/declaration/source.ts": 1,
   "packages/fiscal-verifactu/src/setup/clock-wait.ts": 1,
-  "packages/fiscal-verifactu/src/setup/recovery-hour.ts": 1,
+  // timeZoneLabel formats a zone name with dateTimeFormat. The device-zone note reads the
+  // browser's zone identifier with resolvedOptions().
+  "packages/fiscal-verifactu/src/setup/recovery-hour.ts": 2,
   "packages/media/src/dashboard/image-library.ts": 3,
   "packages/orders-sales/src/receipt-dates.ts": 2,
   "packages/recovery-pack/src/render-pack.ts": 3,
