@@ -8086,13 +8086,13 @@ and a primary Issue invoice and close (Close bill when the invoice is already is
 
 ### Final payment documents
 
-A confirmed payment that settles a bill opens the full-screen **Paid** panel. Use the confirmed
+A confirmed payment that settles the current bill opens the full-screen **Paid** panel. Use the confirmed
 payment for the amount, method, tip and change. The document line shows completed delivery as
 text and opens delivery controls when a document can still be sent, checked or handed over.
 The foot offers the next payable bill and Back to the table, or starts a new Counter sale when
 closing releases its basket. The slip link uses the payment’s own id. Back and Escape request the
-original if it is still owed. The compact Customer document dialog opens after a settling edit
-or any other settlement with no confirmed payment from that action. It follows the issued
+original if it is still owed. The compact Customer document dialog opens after Pay for items
+makes and settles a separate bill, after a settling edit or after a settlement with no confirmed payment. It follows the issued
 document, and a full invoice keeps its recorded recipient.
 
 ### Departments and zones

@@ -22678,7 +22678,7 @@ export class TillApp extends LitElement {
     this.#showTicket(paidOn ?? open.billId, open.printed !== true, {
       surface: open.surface,
       cashChange: payment.change,
-      paid: paidPayment(payment, reader),
+      paid: paidOn === undefined ? paidPayment(payment, reader) : undefined,
       slipPaymentId,
       ...(paidOn === undefined ? {} : { returnTo }),
     });

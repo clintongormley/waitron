@@ -24,9 +24,6 @@ export function owesPayment(bill: PartyBill): boolean {
   return stillToPay(bill) && compareDecimal(decimal(stillOwed(bill)), decimal("0")) > 0;
 }
 
-export function nextPaidBill(bills: PartyBill[], paidId?: string, returnTo?: string) {
-  const owing = shownBills(bills).filter(
-    (bill) => bill.workingOrderId !== paidId && owesPayment(bill),
-  );
-  return owing.find((bill) => bill.workingOrderId === returnTo) ?? owing[0];
+export function nextPaidBill(bills: PartyBill[], paidId?: string) {
+  return shownBills(bills).find((bill) => bill.workingOrderId !== paidId && owesPayment(bill));
 }

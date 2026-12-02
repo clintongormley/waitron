@@ -165,7 +165,7 @@ devolución. Ese caso aún no se ha probado con SumUp.
 
 ## Elegir documentos después de cobrar {#settlement-document}
 
-Tras el último pago de una cuenta, **Pagado** muestra lo que acabas de cobrar y adónde se envió el
+Tras el último pago de la cuenta actual, **Pagado** muestra lo que acabas de cobrar y adónde se envió el
 documento. Pulsa el enlace de entrega para comprobarla, reintentar el envío, elegir otra impresora
 o enviarlo por correo si está disponible. Para obtener una copia de un ticket impreso, ábrelo en
 **Buscar cuenta** y elige **Imprimir/Reimprimir**. Si queda otra cuenta pendiente, pulsa **Pagar** con su

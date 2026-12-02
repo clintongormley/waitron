@@ -145,8 +145,7 @@ export function settlementFlow(host: LitElement, actions: SettlementActions) {
       return {
         table: table ? actions.tableTitle() : "",
         bill: paid === undefined ? "" : billLabel(paid),
-        next:
-          table && billsStatus === "ready" ? nextPaidBill(bills, id, document.returnTo) : undefined,
+        next: table && billsStatus === "ready" ? nextPaidBill(bills, id) : undefined,
         checking: table && billsStatus === "loading",
         retry: table && billsStatus === "failed" ? () => void readBills() : undefined,
       };
