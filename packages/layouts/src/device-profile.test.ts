@@ -125,7 +125,8 @@ describe("profileAllows", () => {
 
   it("derives the shared display from the kds form factor alone", () => {
     expect(isSharedDisplay("kds")).toBe(true);
-    expect(isSharedDisplay("pos")).toBe(false);
+    for (const formFactor of ["pos", "till", "phone-portrait", "tablet-landscape"] as const)
+      expect(isSharedDisplay(formFactor)).toBe(false);
   });
 });
 
@@ -206,6 +207,7 @@ describe("DEFAULT_PROFILE_CAPABILITIES", () => {
     }
   });
   it("gives POS the reader + drawer + receipt + screen + cash defaults and the kds act-as-kds", () => {
+    expect(DEFAULT_PROFILE_CAPABILITIES.till).toEqual(DEFAULT_PROFILE_CAPABILITIES.pos);
     expect(DEFAULT_PROFILE_CAPABILITIES.pos).toEqual([
       "integrated-card-payment",
       "open-cash-drawer",
@@ -239,6 +241,10 @@ describe("DEFAULT_PROFILE_CAPABILITIES", () => {
       "hand-over-orders",
       "clock-in",
     ]);
+    expect(DEFAULT_PROFILE_CAPABILITIES["phone-portrait"]).toEqual(
+      DEFAULT_DEVICE_PROFILES.find(({ starter }) => starter === "waiter")?.capabilities,
+    );
+    expect(DEFAULT_PROFILE_CAPABILITIES["tablet-landscape"]).toEqual([]);
     expect(validateCapabilities(["take-cash"])).toEqual(["take-cash"]);
   });
 });

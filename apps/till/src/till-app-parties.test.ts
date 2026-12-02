@@ -9510,9 +9510,9 @@ describe("till-app: Current orders", () => {
   });
 
   describe("native sent rows integration", () => {
-    for (const formFactor of ["till", "phone-portrait"] as const) {
+    for (const presentation of ["wide", "narrow"] as const) {
       it.each(["row", "all", "fire"] as const)(
-        `native ${formFactor} repeated Sent %s presses wait for the accepted reply`,
+        `native ${presentation} POS repeated Sent %s presses wait for the accepted reply`,
         async (action) => {
           const state = structuredClone(orders);
           state.reminder = null;
@@ -9553,7 +9553,7 @@ describe("till-app: Current orders", () => {
           });
           const send = vi.fn(() => pending);
           const { el } = await mountApp({
-            getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+            getTill: vi.fn().mockResolvedValue(till),
             readCurrentOrders: vi.fn(async () => structuredClone(state)),
             listGroups: vi.fn(async () => ({
               revision: state.revision,
@@ -9566,7 +9566,7 @@ describe("till-app: Current orders", () => {
               printProblems: [],
             })),
             [action === "fire" ? "fireGroup" : "markServed"]: send,
-            smallScreen: formFactor === "phone-portrait",
+            smallScreen: presentation === "narrow",
           });
           const order = await openPartyTable(el);
           const panel = await visiblePanel(order);
@@ -10161,7 +10161,7 @@ describe("till-app: Current orders", () => {
           ],
         });
         const { el } = await mountApp({
-          getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+          getTill: vi.fn().mockResolvedValue(till),
           readCurrentOrders: vi.fn(async () => read()),
           listGroups: vi.fn(async () => ({
             revision: read().revision,
@@ -10207,7 +10207,7 @@ describe("till-app: Current orders", () => {
       "a native %s opened row's Serve 1 serves once and Undo sends that accepted quantity",
       async (formFactor) => {
         const { el } = await mountApp({
-          getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+          getTill: vi.fn().mockResolvedValue(till),
           readCurrentOrders: vi.fn().mockResolvedValue(orders),
           smallScreen: formFactor === "phone-portrait",
         });

@@ -2241,59 +2241,49 @@ describe("the invoice lookup", () => {
   });
 });
 
-it.each(["pos"] as const)(
-  "%s cannot start a counter order with only a selected floor zone",
-  async (formFactor) => {
-    const profileId = await profile();
-    await inTx(v, async (tx) => {
-      await tx.update(deviceProfiles).set({ formFactor }).where(eq(deviceProfiles.id, profileId));
-      await setProfileServiceAccess(tx, profileId, {
-        departmentId: await departmentOf(tx, f.restTables),
-        allowedZoneIds: [f.restTables, f.counter],
+it("POS cannot start a counter order with only a selected floor zone", async () => {
+  const profileId = await profile();
+  await inTx(v, async (tx) => {
+    await setProfileServiceAccess(tx, profileId, {
+      departmentId: await departmentOf(tx, f.restTables),
+      allowedZoneIds: [f.restTables, f.counter],
+      startingZoneId: f.restTables,
+    });
+  });
+  const cookie = await signIn(profileId);
+  const current = await send(cookie, "GET", "/api/device/zones");
+  expect(
+    (
+      await send(cookie, "PUT", "/api/device/zones", {
+        ...current.body,
+        selectedZoneIds: [f.restTables],
         startingZoneId: f.restTables,
-      });
-    });
-    const cookie = await signIn(profileId);
-    const current = await send(cookie, "GET", "/api/device/zones");
-    expect(
-      (
-        await send(cookie, "PUT", "/api/device/zones", {
-          ...current.body,
-          selectedZoneIds: [f.restTables],
-          startingZoneId: f.restTables,
-        })
-      ).status,
-    ).toBe(200);
-    expect(await send(cookie, "GET", "/api/default-service-zone/offers")).toEqual({
-      status: 409,
-      body: { error: { code: "device_profile.no_service_zone", params: { profileId } } },
-    });
-  },
-);
+      })
+    ).status,
+  ).toBe(200);
+  expect(await send(cookie, "GET", "/api/default-service-zone/offers")).toEqual({
+    status: 409,
+    body: { error: { code: "device_profile.no_service_zone", params: { profileId } } },
+  });
+});
 
-it.each(["pos"] as const)(
-  "%s opens its saved counter and lists only selected counters",
-  async (formFactor) => {
-    const profileId = await profile();
-    await inTx(v, (tx) =>
-      tx.update(deviceProfiles).set({ formFactor }).where(eq(deviceProfiles.id, profileId)),
-    );
-    const cookie = await signIn(profileId);
-    const current = await send(cookie, "GET", "/api/device/zones");
-    expect(
-      (
-        await send(cookie, "PUT", "/api/device/zones", {
-          ...current.body,
-          selectedZoneIds: [f.restTables, f.counter, f.deliCounter],
-          startingZoneId: f.deliCounter,
-        })
-      ).status,
-    ).toBe(200);
-    const answer = await send(cookie, "GET", "/api/default-service-zone/offers");
-    expect(answer.status).toBe(200);
-    expect(answer.body.context).toMatchObject({ zoneId: f.deliCounter });
-    expect(answer.body.offers).toContainEqual(expect.objectContaining({ id: f.deliItem }));
-    const zoneIds = (answer.body.zones as { id: string }[]).map((zone) => zone.id);
-    expect(new Set(zoneIds)).toEqual(new Set([f.counter, f.deliCounter]));
-  },
-);
+it("POS opens its saved counter and lists only selected counters", async () => {
+  const profileId = await profile();
+  const cookie = await signIn(profileId);
+  const current = await send(cookie, "GET", "/api/device/zones");
+  expect(
+    (
+      await send(cookie, "PUT", "/api/device/zones", {
+        ...current.body,
+        selectedZoneIds: [f.restTables, f.counter, f.deliCounter],
+        startingZoneId: f.deliCounter,
+      })
+    ).status,
+  ).toBe(200);
+  const answer = await send(cookie, "GET", "/api/default-service-zone/offers");
+  expect(answer.status).toBe(200);
+  expect(answer.body.context).toMatchObject({ zoneId: f.deliCounter });
+  expect(answer.body.offers).toContainEqual(expect.objectContaining({ id: f.deliItem }));
+  const zoneIds = (answer.body.zones as { id: string }[]).map((zone) => zone.id);
+  expect(new Set(zoneIds)).toEqual(new Set([f.counter, f.deliCounter]));
+});

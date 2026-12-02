@@ -122,7 +122,7 @@ describe("A1211 the bottom messages sit above the order's dock", () => {
     await page.viewport(width, height);
     try {
       const { el, host } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+        getTill: vi.fn().mockResolvedValue(till),
         readCurrentOrders: vi.fn(async () => structuredClone(orders)),
         markServed: vi.fn().mockResolvedValue({ revision: 4 }),
         smallScreen: formFactor === "phone-portrait",
@@ -211,7 +211,7 @@ describe("the table order top bar", () => {
       await page.viewport(width, width === 390 ? 844 : 800);
       try {
         const { el, host } = await mountApp({
-          getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+          getTill: vi.fn().mockResolvedValue(till),
           getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["bar"], ["z1"])),
           smallScreen: formFactor === "phone-portrait",
         });
@@ -770,7 +770,7 @@ describe("the order's dock reaches the window's edges", () => {
     async (width, height, formFactor) => {
       await page.viewport(width, height);
       const { el, host } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+        getTill: vi.fn().mockResolvedValue(till),
         readCurrentOrders: vi.fn(async () => sentRows(30)),
         smallScreen: formFactor === "phone-portrait",
       });
@@ -888,7 +888,7 @@ describe("the order's last dish scrolls clear of its dock", () => {
       await page.viewport(width, height);
       font = await loadPhoneFont();
       const { el, host } = await mountApp({
-        getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+        getTill: vi.fn().mockResolvedValue(till),
         readCurrentOrders: vi.fn(async () => ({
           ...structuredClone(orders),
           groups: kind === "sent" ? structuredClone(orders.groups) : [],

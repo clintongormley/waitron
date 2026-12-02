@@ -363,8 +363,8 @@ export const PAGE_PADDING = 24;
 
 /**
  * The screen in the real `till-shell` filling a `width` × `height` window with the page's padding:
- * as a till opens a table, in the shell's drill box, or, `handheld`, as a tablet's Order tab, inside
- * the shell's body and `embedded`, with the narrow POS presentation unless `formFactor` names another presentation.
+ * in the wide POS drill box, or with `handheld` in the narrow POS Order tab inside the shell’s body.
+ * Pass `formFactor` to select the shell presentation explicitly.
  */
 export async function inWideShell(
   width: number,

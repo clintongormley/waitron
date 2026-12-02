@@ -15,6 +15,7 @@ describe("kindOfFormFactor mirror", () => {
     expect(kindOfFormFactor("till")).toBe("till");
     expect(kindOfFormFactor("kds")).toBe("kds_station");
     expect(kindOfFormFactor("phone-portrait")).toBe("handheld");
+    expect(kindOfFormFactor("tablet-landscape")).toBe("handheld");
   });
 
   it("returns undefined for an unknown form factor (graceful widening)", () => {

@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { deferred } from "../../test/clock-app.js";
-import { mountEquipmentApp, signIn, till } from "../../test/equipment-app.js";
+import { mountEquipmentApp, signIn } from "../../test/equipment-app.js";
 import { TillApi } from "../api/client.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -35,11 +35,11 @@ async function enterAmount(dialog: HTMLElement, amount: string) {
 }
 
 it.each([
-  ["till", true],
-  ["phone-portrait", false],
+  ["wide", true],
+  ["narrow", false],
 ])(
-  "records cash out with one action on a signed-in Spanish %s (opens drawer: %s)",
-  async (formFactor, opensDrawer) => {
+  "records cash out with one action on signed-in Spanish POS (%s layout, opens drawer: %s)",
+  async (presentation, opensDrawer) => {
     const openDrawer = vi.fn();
     const bodies: unknown[] = [];
     const api = new TillApi("", async (url, init) => {
@@ -48,33 +48,36 @@ it.each([
       bodies.push(JSON.parse(String(init?.body)));
       return Response.json({ id: "entry", printerId: "bar" });
     });
-    const { el } = await mountEquipmentApp({
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
-      getDeviceEquipment: vi.fn().mockResolvedValue({
-        roles: [
-          {
-            role: "cash_drawer",
-            selection: "default",
-            chosenId: null,
-            resolved: { id: "bar", name: "Bar", available: opensDrawer },
-            chosen: null,
-            default: {
-              id: "bar",
-              name: "Bar",
-              available: opensDrawer,
-              portable: false,
-              busy: false,
-              heldBy: null,
+    const { el } = await mountEquipmentApp(
+      {
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          roles: [
+            {
+              role: "cash_drawer",
+              selection: "default",
+              chosenId: null,
+              resolved: { id: "bar", name: "Bar", available: opensDrawer },
+              chosen: null,
+              default: {
+                id: "bar",
+                name: "Bar",
+                available: opensDrawer,
+                portable: false,
+                busy: false,
+                heldBy: null,
+              },
+              choices: [],
             },
-            choices: [],
-          },
-        ],
-        drawerPrinterId: "bar",
-        opensDrawer,
-      }),
-      openDrawer,
-      saveDrawerEntry: api.saveDrawerEntry.bind(api),
-    });
+          ],
+          drawerPrinterId: "bar",
+          opensDrawer,
+        }),
+        openDrawer,
+        saveDrawerEntry: api.saveDrawerEntry.bind(api),
+      },
+      undefined,
+      presentation === "narrow",
+    );
     await signIn(el, "es-ES");
     const menu = () =>
       el

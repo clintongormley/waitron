@@ -938,7 +938,7 @@ describe("till-app: the bill a bar button opens (slice 11, D5–D7)", () => {
         ...twoBills,
         getDeviceIdentity: vi
           .fn()
-          .mockResolvedValue({ deviceId: `floor-${view}`, formFactor: phone }),
+          .mockResolvedValue({ deviceId: `floor-${view}`, formFactor: "pos" }),
         getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(undefined, ["z1", "z2"])),
         getTablesState: vi.fn().mockResolvedValue([
           {

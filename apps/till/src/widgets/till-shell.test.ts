@@ -2712,7 +2712,6 @@ describe("till-shell above phone width", () => {
 it.each([
   ["till", ["Counter", "Floor"], "counter", "floor"],
   ["phone-portrait", ["Floor"], "floor", null],
-  ["phone-portrait", ["Floor"], "floor", null],
 ] as const)(
   "fixed primary screens for %s work without an authored tab list",
   async (formFactor, labels, _home, second) => {

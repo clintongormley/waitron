@@ -107,6 +107,7 @@ export async function mountWidget<T extends HTMLElement>(
   mounted.push(host);
 
   const el = document.createElement(tag) as T;
+  if (tag === "till-app") Object.assign(el, { smallScreen: false });
   Object.assign(el, props);
   if (tag === "till-app" && "api" in el && typeof el.api === "object" && el.api !== null)
     idleLiveReadFor(el.api);

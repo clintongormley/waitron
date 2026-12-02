@@ -6886,23 +6886,26 @@ describe("own card payment and idle sign-out (A532)", () => {
 it.each([
   ["till", "till-counter-screen"],
   ["phone-portrait", "till-floor-screen"],
-] as const)("boots fixed %s screens without canvas configuration", async (formFactor, screen) => {
-  const { el } = await mountApp(
-    {
-      getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
-      getDeviceIdentity: vi
-        .fn()
-        .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor: "pos" }),
-    },
-    { smallScreen: formFactor === "phone-portrait" },
-  );
-  await flush(el);
-  expect(lock(el)).not.toBeNull();
-  emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
-  await flush(el);
-  expect(el.shadowRoot!.querySelector(screen)).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("till-shell")).not.toBeNull();
-});
+] as const)(
+  "boots the %s POS presentation without canvas configuration",
+  async (formFactor, screen) => {
+    const { el } = await mountApp(
+      {
+        getTill: vi.fn().mockResolvedValue(till),
+        getDeviceIdentity: vi
+          .fn()
+          .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor: "pos" }),
+      },
+      { smallScreen: formFactor === "phone-portrait" },
+    );
+    await flush(el);
+    expect(lock(el)).not.toBeNull();
+    emit(lock(el)!, "logged-in", { personId: "p1", displayName: "Ana", permissions: [] });
+    await flush(el);
+    expect(el.shadowRoot!.querySelector(screen)).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("till-shell")).not.toBeNull();
+  },
+);
 
 it.each([["till", "floor", "till-floor-screen"]] as const)(
   "navigates the fixed %s primary screen to %s",
@@ -6933,7 +6936,7 @@ it.each(["phone-portrait"] as const)(
     try {
       const { el } = await mountApp(
         {
-          getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+          getTill: vi.fn().mockResolvedValue(till),
           getDeviceIdentity: vi
             .fn()
             .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor: "pos" }),
@@ -6971,7 +6974,7 @@ it.each(["phone-portrait"] as const)(
     try {
       const { el } = await mountApp(
         {
-          getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+          getTill: vi.fn().mockResolvedValue(till),
           getDeviceIdentity: vi
             .fn()
             .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor: "pos" }),
@@ -7046,7 +7049,7 @@ it.each([
     try {
       const { el } = await mountApp(
         {
-          getTill: vi.fn().mockResolvedValue({ ...till, formFactor }),
+          getTill: vi.fn().mockResolvedValue(till),
           getDeviceIdentity: vi
             .fn()
             .mockResolvedValue({ deviceId: "fixed-device", name: "Fixed", formFactor: "pos" }),

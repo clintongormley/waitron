@@ -148,11 +148,11 @@ describe("NFC throughout the till", () => {
       const identity = {
         deviceId: "nfc-till",
         name: "Terrace handheld",
-        formFactor: "handheld",
+        formFactor: "pos",
         profileId: "counter",
         approvedProfiles: [
-          { id: "counter", name: "Counter", formFactor: "handheld" },
-          { id: "terrace", name: "Terrace", formFactor: "handheld" },
+          { id: "counter", name: "Counter", formFactor: "pos" },
+          { id: "terrace", name: "Terrace", formFactor: "pos" },
         ],
       };
       const { el, api, requests } = await mountEquipmentApp({

@@ -84,7 +84,7 @@ async function display(
 
 /** A till running a station screen at Bar, with the operator signed in on it. */
 async function tillAtBar(): Promise<string> {
-  const till = await display(stationScreen(bar), ["take-orders", "prepare-orders"], "till");
+  const till = await display(stationScreen(bar), ["take-orders", "prepare-orders"], "pos");
   const session = await inTx(venue, (tx) =>
     loginWithPin(tx, { deviceId: till.id, personId: venue.operatorId, pin: "5555" }),
   );

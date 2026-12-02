@@ -134,8 +134,6 @@ function stubApi(overrides: Record<string, unknown> = {}): TillApi {
   } as unknown as TillApi;
 }
 
-const counterFormFactor = "till";
-
 async function flush(el: TillApp): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
@@ -247,7 +245,6 @@ describe.each(["light", "dark"] as const)("till-app a11y (%s theme)", (theme) =>
   });
 
   it("has no violations on the floor while it says what a completed draft sent", async () => {
-    const floorFormFactor = "till";
     const party = {
       kitchenNote: { scope: { partyId: "v1" }, note: null, revision: 0, ownerRevision: 3 },
       id: "v1",
@@ -270,7 +267,7 @@ describe.each(["light", "dark"] as const)("till-app a11y (%s theme)", (theme) =>
         orderFlow: "prepay",
         courses: [],
         capabilities: [],
-        formFactor: floorFormFactor,
+        formFactor: "pos",
       }),
       listZoneOffers: base.listDefaultZoneOffers,
       listZones: vi
@@ -358,7 +355,7 @@ describe.each(["light", "dark"] as const)(
               orderFlow: "prepay",
               courses: [],
               capabilities: [],
-              formFactor: counterFormFactor,
+              formFactor: "pos",
             }),
           }),
         },

@@ -3145,9 +3145,6 @@ describe("till-app", () => {
   });
 
   describe("a till whose device profile decides whether it is offered the card reader", () => {
-    const tillCounterTab: FormFactor = "till";
-
-    const tillSaleTab: FormFactor = "till";
     const readers = [
       {
         printsOwnSlipAutomatically: false,
@@ -3162,11 +3159,10 @@ describe("till-app", () => {
         ? tenderPay(el)
         : activeTabGrid(el)!.shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
 
-    async function toTill(formFactor: FormFactor, capabilities: string[]): Promise<TillApp> {
+    async function toTill(capabilities: string[]): Promise<TillApp> {
       const { el } = await mountApp({
         getTill: vi.fn().mockResolvedValue({
           ...till,
-          formFactor: formFactor,
           capabilities,
           cardProvider: "stripe_terminal",
           activeReaders: readers,
@@ -3183,27 +3179,24 @@ describe("till-app", () => {
     it.each([
       {
         tab: "counter",
-        formFactor: tillCounterTab,
         capabilities: withReader,
         offered: "stripe_terminal",
       },
       {
         tab: "counter",
-        formFactor: tillCounterTab,
         capabilities: ["print-receipt"],
         offered: "none",
       },
       {
         tab: "sale",
-        formFactor: tillSaleTab,
         capabilities: withReader,
         offered: "stripe_terminal",
       },
-      { tab: "sale", formFactor: tillSaleTab, capabilities: ["print-receipt"], offered: "none" },
+      { tab: "sale", capabilities: ["print-receipt"], offered: "none" },
     ])(
       "on its $tab tab, gives the pay card the reader $offered when its profile's capabilities are $capabilities",
-      async ({ tab, formFactor, capabilities, offered }) => {
-        const el = await toTill(formFactor, capabilities);
+      async ({ tab, capabilities, offered }) => {
+        const el = await toTill(capabilities);
         selectTab(el, tab);
         await flush(el);
         await startCounterBasket(el);

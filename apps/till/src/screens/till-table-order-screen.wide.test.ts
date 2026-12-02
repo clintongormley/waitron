@@ -45,7 +45,7 @@ afterEach(async () => {
 
 const kinds = [
   ["a till", false],
-  ["a handheld tablet", true],
+  ["the narrow POS presentation", true],
 ] as const;
 
 const dishesOf = (count: number) =>
@@ -456,8 +456,7 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
 
 const shortKinds = [
   ["a till", { handheld: false }],
-  ["a handheld tablet", { handheld: true }],
-  ["a phone held sideways", { handheld: true, formFactor: "phone-portrait" }],
+  ["the narrow POS presentation", { handheld: true }],
 ] as const;
 
 const allergic: PartyAllergyRead = {
