@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { BUSY_COUNTER, cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { BUSY_COUNTER, cleanupWidgets, mountWidget, showShellDrill } from "./test-helpers.js";
 import "./till-shell.js";
 import type { TillShell } from "./till-shell.js";
 
@@ -56,7 +56,7 @@ it.each([
   ["zone menu", "ltr"],
   ["zone menu", "rtl"],
 ] as const)(
-  "keeps the counter's %s focus outline inside its scroll clippers in %s",
+  "keeps the till drill header's %s focus outline inside its scroll clippers in %s",
   async (kind, dir) => {
     const before = { width: innerWidth, height: innerHeight };
     await page.viewport(1280, 800);
@@ -65,6 +65,7 @@ it.each([
         ...BUSY_COUNTER,
         ...(kind === "native" ? { counterZones: [] } : {}),
       });
+      await showShellDrill(el);
       host.dir = dir;
       const root = el.shadowRoot!;
       const first =

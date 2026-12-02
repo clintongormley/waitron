@@ -132,6 +132,14 @@ export async function mountWidget<T extends HTMLElement>(
   return { el, host };
 }
 
+export async function showShellDrill(shell: TillShell): Promise<void> {
+  const drill = document.createElement("section");
+  drill.slot = "drill";
+  shell.append(drill);
+  await shell.updateComplete;
+  await shell.updateComplete;
+}
+
 /**
  * Paints the page canvas as `index.html` does in the app. The harness themes only `host`, and axe
  * composites any element it cannot trace back to `host` (one pushed off-viewport, say) against the page

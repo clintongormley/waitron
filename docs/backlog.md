@@ -559,8 +559,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   "(pass 2)"). Phone first, layout by screen width, one order screen
   for counter and tables, full-screen panels instead of dialogs, a guest-facing bill with a tip
   question. The bill picker shows the current bill’s position beside its amount and uses the
-  shared sheet on narrow screens. The narrow floor has the zone chooser, Map/List and ☰ at the
-  bottom.
+  shared sheet on narrow screens. Floor has the zone chooser, Map/List and ☰ at the bottom at
+  every width. Counter has the same zone chooser and ☰ there.
   The zone and More sheets dock against that bar on a phone. On a wider window they open as
   panels by their buttons. Pending work appears first in More. Bills and cash, Your time and This
   phone open a second layer when they hold several actions. The zone chooser opens today's layout
@@ -615,8 +615,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   Send these now.
   The Floor map fills its space, fits the whole room, and pages between table zones with a swipe
   or Left and Right. The wide All zones overview is still open.
-  Floor and Counter share the bottom navigation. The wide All zones grid, Counter To do, order,
-  menu, table-move and bill action panels, and Send and move allergy prompts remain.
+  The wide All zones grid, Counter To do, order, menu, table-move and bill action panels, and
+  Send and move allergy prompts remain.
   The presented whole payment follows Table Pay.
   Table and Counter Pay show the
   checked amount and receipt questions, start the reader from **Charge**, record a separate-machine

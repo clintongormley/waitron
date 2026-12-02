@@ -15,7 +15,12 @@ import lightLockup from "../../../../packages/ui/brand/waitron-lockup.svg?raw";
 import { FIXTURE_ANSWER } from "@waitron/ui/test/venue-theme-fixture.js";
 import { nextLogoLoad, png } from "@waitron/ui/test/venue-logo-fixture.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { BUSY_COUNTER as BUSY, cleanupWidgets, mountWidget } from "./test-helpers.js";
+import {
+  BUSY_COUNTER as BUSY,
+  cleanupWidgets,
+  mountWidget,
+  showShellDrill,
+} from "./test-helpers.js";
 import { lockupFileInks } from "@waitron/ui/src/test-helpers.js";
 import "../screens/till-floor-screen.js";
 import "./till-shell.js";
@@ -378,9 +383,7 @@ describe("Powered by Waitron at the foot of a cash register's More", () => {
         const loads = nextLogoLoad();
         const el = await mountWithLogo(undefined, BUSY);
         await loads;
-        const drill = document.createElement("section");
-        drill.slot = "drill";
-        el.append(drill);
+        await showShellDrill(el);
         await settle(el);
         expect(el.shadowRoot!.querySelector(".head .till-strip")).not.toBeNull();
         const logoShown = () => counterLogo(el)!.checkVisibility({ visibilityProperty: true });
