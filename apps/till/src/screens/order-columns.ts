@@ -665,7 +665,7 @@ async function settled(root: ParentNode): Promise<void> {
   await nextFrame();
 }
 
-/** The order column's width, 420 px (400 upright), the frame's 56 px foot buttons and the keyboard
+/** The order column's width, 420 px (400 upright), the frame's 56 px foot buttons with 16 px words, and the keyboard
  * band, for the table order and the Counter alike, so the two cannot drift. `column` names the box
  * whose children read `--order-column-width`; `foot` names the order's `wt-foot-button-bar`; `grid`
  * names {@link KeyboardBand}'s grid, as specific as the grid's own rules. */
@@ -684,6 +684,8 @@ export function orderColumnShared(column: string, foot: string, grid: string) {
     ${unsafeCSS(foot)} {
       --wt-foot-action-height: var(--wt-field-height);
       --wt-foot-padding-bottom: var(--wt-space-3);
+      /* 16 px: no font-size token holds it. */
+      --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     }
 
     /* Held to the band the keyboard leaves, as a full-screen window is. */

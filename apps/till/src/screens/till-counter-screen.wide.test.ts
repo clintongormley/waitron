@@ -351,6 +351,13 @@ describe("Counter's order column drawn as the table's (frame m)", () => {
     const uncounted = tiles.find((tile) => !tile.hasAttribute("data-in-order"))!;
     expect(look(counted)).toEqual(look(uncounted));
   });
+
+  it("draws Pay's and Send's words 16 px, as the table order's foot does", async () => {
+    const { el } = await inCounterShell(1280, 800, "till", sending);
+    const size = (name: "pay" | "send") =>
+      getComputedStyle(footButton(el, name).shadowRoot!.querySelector("button")!).fontSize;
+    expect([size("pay"), size("send")]).toEqual(["16px", "16px"]);
+  });
 });
 
 describe("Counter under the till's header", () => {
