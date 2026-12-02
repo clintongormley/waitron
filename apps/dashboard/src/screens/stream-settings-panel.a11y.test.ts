@@ -211,7 +211,9 @@ describe.each(["light", "dark"] as const)("stream-settings-panel a11y (%s theme)
     const { el, host } = await mount(OFF, true);
     fillRequired(el);
     await el.updateComplete;
-    const secret = el.shadowRoot!.querySelector('wt-input[name="bucket-secret-access-key"]')!;
+    const secret = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      'wt-input[name="bucket-secret-access-key"]',
+    )!;
     await secret.updateComplete;
     secret.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
     await secret.updateComplete;

@@ -229,7 +229,9 @@ describe("wizard Email step", () => {
 
 it("reveals the password only after an explicit action", async () => {
   const { el } = await mount();
-  const field = el.shadowRoot!.querySelector('wt-input[name="smtp-password"]')!;
+  const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+    'wt-input[name="smtp-password"]',
+  )!;
   const native = field.shadowRoot!.querySelector("input")!;
   const reveal = field.shadowRoot!.querySelector<HTMLElement>("wt-button")!;
   expect(native.type).toBe("password");

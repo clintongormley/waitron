@@ -439,9 +439,7 @@ export class BackupScreen extends LitElement {
     this.configurationPassphrase = "";
     this.configurationConfirm = "";
     this.custom = { ...this.custom, secretAccessKey: "" };
-    this.shadowRoot
-      ?.querySelector('wt-input[name="archive-bucket-secret-access-key"]')
-      ?.maskPassword();
+    this.#maskArchiveSecret();
     this.editSettings = false;
     this.submitting = false;
     this.exportingConfiguration = false;
@@ -633,11 +631,17 @@ export class BackupScreen extends LitElement {
     };
   }
 
+  #maskArchiveSecret(): void {
+    this.shadowRoot
+      ?.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        'wt-input[name="archive-bucket-secret-access-key"]',
+      )
+      ?.maskPassword();
+  }
+
   #afterApply(status: BackupWriteAnswer, sent: BackupApplyBody): void {
     this.custom = { ...this.custom, secretAccessKey: "" };
-    this.shadowRoot
-      ?.querySelector('wt-input[name="archive-bucket-secret-access-key"]')
-      ?.maskPassword();
+    this.#maskArchiveSecret();
     this.secretDemanded = false;
     this.reloadErrorCode = status.reloadErrorCode ?? null;
     const bucket = sent.destinations.find((d) => d.kind === "custom-s3");
@@ -727,9 +731,7 @@ export class BackupScreen extends LitElement {
       this.api.liveData.invalidate([{ type: "backup_status" }]);
       this.turnOffArmed = false;
       this.editSettings = false;
-      this.shadowRoot
-        ?.querySelector('wt-input[name="archive-bucket-secret-access-key"]')
-        ?.maskPassword();
+      this.#maskArchiveSecret();
       await this.#openStoredOff(true);
     } catch (error) {
       if (generation !== this.#generation) return;
@@ -810,9 +812,7 @@ export class BackupScreen extends LitElement {
     this.cloudRefused = null;
     this.customRefused = null;
     this.formRefusal = null;
-    this.shadowRoot
-      ?.querySelector('wt-input[name="archive-bucket-secret-access-key"]')
-      ?.maskPassword();
+    this.#maskArchiveSecret();
     if (this.status) this.#prefillFromStatus(this.status);
     this.editSettings = true;
   }
@@ -848,9 +848,7 @@ export class BackupScreen extends LitElement {
   async #leaveSettings(reason: "cancel" | "navigation"): Promise<void> {
     const proceed = () => {
       this.editSettings = false;
-      this.shadowRoot
-        ?.querySelector('wt-input[name="archive-bucket-secret-access-key"]')
-        ?.maskPassword();
+      this.#maskArchiveSecret();
       this.errorKey = null;
       this.formRefusal = null;
     };

@@ -100,7 +100,7 @@ async function mount(api: DashboardApi, props: Partial<StreamSettingsPanel> = {}
 
 const q = (el: StreamSettingsPanel, sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel);
 const field = (el: StreamSettingsPanel, name: string) =>
-  q(el, `wt-input[name=${name}]`) as HTMLElement & { error: string; value: string; type: string };
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`wt-input[name=${name}]`)!;
 const text = (el: StreamSettingsPanel, sel: string) => q(el, sel)?.textContent?.trim();
 async function bottomOf(el: StreamSettingsPanel): Promise<string> {
   const actions = q(el, "wt-form-actions") as HTMLElement & { updateComplete: Promise<unknown> };

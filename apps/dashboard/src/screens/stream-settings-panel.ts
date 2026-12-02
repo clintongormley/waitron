@@ -332,7 +332,11 @@ export class StreamSettingsPanel extends LitElement {
   }
 
   #resetForm(): void {
-    this.shadowRoot?.querySelector('wt-input[name="bucket-secret-access-key"]')?.maskPassword();
+    this.shadowRoot
+      ?.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        'wt-input[name="bucket-secret-access-key"]',
+      )
+      ?.maskPassword();
     this.#feedback.reset();
     this.refused = {};
   }

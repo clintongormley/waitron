@@ -144,7 +144,11 @@ export class AeatCertificateDialog extends LitElement {
       this.#sourceGeneration++;
       this.#diagnosisCandidate = null;
       this.draft = { file: null, passphrase: "" };
-      this.shadowRoot?.querySelector('wt-input[name="certificate-passphrase"]')?.maskPassword();
+      this.shadowRoot
+        ?.querySelector<HTMLElementTagNameMap["wt-input"]>(
+          'wt-input[name="certificate-passphrase"]',
+        )
+        ?.maskPassword();
       this.refusal = undefined;
       this.feedback.reset();
       this.#scope?.commit({ ...this.draft });

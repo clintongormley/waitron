@@ -245,7 +245,9 @@ export class FreshSignIn extends LitElement {
     this.#checked = null;
     this.password = "";
     this.code = "";
-    this.shadowRoot?.querySelector('wt-input[name="current-password"]')?.maskPassword();
+    this.shadowRoot
+      ?.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="current-password"]')
+      ?.maskPassword();
     this.errors = {};
     this.message = "";
   }

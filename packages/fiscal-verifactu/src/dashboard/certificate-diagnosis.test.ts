@@ -158,7 +158,7 @@ it("account change clears native candidate controls and old copy/evidence", asyn
     permissionContinuation: auth.hook,
     candidate: { file, passphrase: "PRIVATE_PASS", sourceGeneration: 3 },
   });
-  const passphrase = panel.shadowRoot!.querySelector(
+  const passphrase = panel.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
     'wt-input[name="diagnosis-certificate-passphrase"]',
   )!;
   await passphrase.updateComplete;

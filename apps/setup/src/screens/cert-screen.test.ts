@@ -108,7 +108,9 @@ describe("setup-cert-screen", () => {
 
   it("lets the operator reveal and hide the certificate passphrase", async () => {
     const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {});
-    const field = el.shadowRoot!.querySelector('wt-input[name="certificate-passphrase"]')!;
+    const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+      'wt-input[name="certificate-passphrase"]',
+    )!;
     const native = field.shadowRoot!.querySelector("input")!;
     const reveal = field.shadowRoot!.querySelector<HTMLElement>("wt-button")!;
     expect(native.type).toBe("password");

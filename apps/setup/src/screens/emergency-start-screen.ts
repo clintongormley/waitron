@@ -113,7 +113,9 @@ export class EmergencyStartScreen extends LitElement {
     this.feedback.reset();
     this.session = session;
     this.values = { email: "", password: "", code: "" };
-    this.shadowRoot?.querySelector('wt-input[name="password"]')?.maskPassword();
+    this.shadowRoot
+      ?.querySelector<HTMLElementTagNameMap["wt-input"]>('wt-input[name="password"]')
+      ?.maskPassword();
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       this.session = undefined;
