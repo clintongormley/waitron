@@ -295,7 +295,7 @@ export class CourseList extends LitElement {
     target?.focus();
   }
 
-  async #focusName(id: string): Promise<void> {
+  async #focusRow(id: string): Promise<void> {
     if (id === NEW && !this.showAddButton) {
       await this.updateComplete;
       this.dispatchEvent(new Event("focus-add-course", { bubbles: true, composed: true }));
@@ -368,7 +368,7 @@ export class CourseList extends LitElement {
     edit.done = true;
     if (this.edit !== edit) return;
     this.edit = null;
-    if (refocus) void this.#focusName(edit.id);
+    if (refocus) void this.#focusRow(edit.id);
   }
 
   #commit(edit: Edit, via: "enter" | "leave"): void {
@@ -584,9 +584,9 @@ export class CourseList extends LitElement {
       const at = this.courses.findIndex((row) => row.id === id);
       const focusId = (this.courses[at + 1] ?? this.courses[at - 1])?.id ?? NEW;
       this.#courseGone(id, false);
-      await this.#focusName(focusId);
+      await this.#focusRow(focusId);
       await this.#load();
-      if (!this.courses.some((row) => row.id === focusId)) await this.#focusName(NEW);
+      if (!this.courses.some((row) => row.id === focusId)) await this.#focusRow(NEW);
     });
   }
 
@@ -861,7 +861,7 @@ export class CourseList extends LitElement {
             @course-names-closed=${(event: CustomEvent<{ saved: boolean }>) => {
               const id = this.editingNames!.id;
               this.editingNames = null;
-              void this.#focusName(id);
+              void this.#focusRow(id);
               if (event.detail.saved) void this.#load();
             }}
           ></dashboard-course-names-dialog>`

@@ -404,7 +404,7 @@ describe("renaming", () => {
     expect(el.shadowRoot!.activeElement).toBe(control);
   });
 
-  it("opens from the keyboard: Enter on the name", async () => {
+  it("opens from the keyboard: Enter on the row's button", async () => {
     const { el } = await mount(stubApi());
     rowButton(el, "c2")!.focus();
     await userEvent.keyboard("{Enter}");
@@ -412,7 +412,7 @@ describe("renaming", () => {
     expect(field(el)!.value).toBe("Mains");
   });
 
-  it("saves a changed, trimmed name on Enter, refreshes, and puts focus back on the name", async () => {
+  it("saves a changed, trimmed name on Enter, refreshes, and puts focus back on the row's button", async () => {
     const api = stubApi();
     const { el } = await mount(api);
     await openRename(el, "c1");
@@ -471,7 +471,7 @@ describe("renaming", () => {
     expect(courseName(el, "c1")!.textContent!.trim()).toBe("Starters");
   });
 
-  it("reverts on Escape without saving, keeps the Escape to itself, and puts focus back on the name", async () => {
+  it("reverts on Escape without saving, keeps the Escape to itself, and puts focus back on the row's button", async () => {
     const api = stubApi();
     const { el, host } = await mount(api);
     const escapes = vi.fn();
