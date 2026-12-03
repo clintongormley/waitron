@@ -13,7 +13,7 @@ import {
   type DriveFileChoice,
 } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { SetupRecoveryAllocation } from "./recovery-allocation.js";
+import { SetupRecoveryAllocation, moduleRecovery } from "./recovery-allocation.js";
 import { t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { fileRefusal, sameDriveFile } from "../api/client.js";
@@ -436,6 +436,18 @@ export class SetupRecoveryCopy extends LitElement {
                 <dd>${preview.venueName}</dd>
                 <dt>${t("restore.preview_date")}</dt>
                 <dd><time datetime=${preview.createdAt}>${preview.createdAt}</time></dd>
+                ${
+                  moduleRecovery(preview)
+                    ? nothing
+                    : html`<dt>${t("restore.preview_environment")}</dt>
+                        <dd>
+                          ${t(
+                            preview.environment === "production"
+                              ? "restore.environment_production"
+                              : "restore.environment_preproduction",
+                          )}
+                        </dd>`
+                }
                 <dt>${t("restore.preview_node")}</dt>
                 <dd>${shortNodeId(preview.nodeId)}</dd>
                 ${

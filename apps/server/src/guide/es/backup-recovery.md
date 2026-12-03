@@ -131,9 +131,6 @@ Introduce la **Clave maestra** de la copia o elige su paquete de recuperación. 
 se buscan copias en las carpetas que contiene directamente. Si aparecen varias copias, elige la carpeta que
 usaba el servidor anterior y vuelve a revisar la copia.
 
-Tras **Revisar copia**, **Comprueba este local** muestra el **Entorno** de la copia, **Producción** o
-**Preproducción**, y el servidor restaurado funciona como tal.
-
 Para Waitron Cloud, elige **Iniciar la recuperación desde Cloud**, introduce el código que
 muestra la página en tu cuenta de Waitron Cloud (**Abrir Waitron Cloud**) y aprueba allí la
 solicitud. En el servidor, elige **Comprobar la aprobación**. El servidor selecciona la copia
@@ -153,7 +150,8 @@ memoria. Si la página se cierra antes de que termine la copia, el servidor deja
 restaura nada: abre la página y vuelve a restaurar.
 
 Después elige **Revisar copia**. La página muestra la copia elegida: su origen, el negocio, el
-local, la fecha, el nodo y la clave maestra. Compruébalos antes de continuar.
+local, la fecha, el nodo y la clave maestra, y el **Entorno** de la copia, **Producción** o
+**Preproducción**. El servidor restaurado funciona como tal. Compruébalos antes de continuar.
 Mantén separados producción y preproducción. Si el manifiesto está dañado o incompleto, elige otra
 copia completa. Si el formato no es compatible, instala una versión de Waitron que lo admita antes
 de volver a intentarlo.

@@ -122,9 +122,6 @@ provider. Enter its storage address if you use a provider other than Amazon S3. 
 If the folder you enter has no copy, **Review backup** looks in the folders directly inside it.
 If it finds several copies, choose the folder the old box used and review it again.
 
-After **Review backup**, **Check this venue** shows the copy's **Environment**, **Production** or
-**Preproduction**, and the restored box runs as that.
-
 For Waitron Cloud, choose **Start Cloud recovery**, enter the code the page shows in your Waitron Cloud account
 (**Open Waitron Cloud**) and approve the request there. Back on the box, choose **Check approval**.
 The box selects the copy named in Cloud approval or the latest checked copy if approval named
@@ -142,7 +139,8 @@ the page closes before the copy finishes, the box stops copying and restores not
 page and restore again.
 
 Then choose **Review backup**. The page shows the selected backup: its source, business, venue,
-date, node and master key. Check those details before continuing. Keep production and
+date, node and master key, and the copy's **Environment**, **Production** or **Preproduction**.
+The restored box runs as that. Check those details before continuing. Keep production and
 preproduction separate. If the manifest is damaged or incomplete, choose another complete backup.
 If the format is unsupported, install a Waitron version that supports it before trying again.
 

@@ -53,6 +53,19 @@ function text(value: unknown): value is string {
   );
 }
 
+/**
+ * The module recovery entry `setup-recovery-allocation` draws for `preview` once it is given a
+ * `prepare`. That entry shows the copy's environment under Check this venue.
+ */
+export function moduleRecovery(preview: RecoveryBackupPreview | undefined) {
+  const selection = preview?.fiscalSelection;
+  const keyName = preview?.nodeRecoveryKeyName;
+  const contribution = SETUP_MODULES.find((module) => module.module === selection?.module);
+  return selection && keyName && contribution?.createRecovery
+    ? { selection, keyName, create: contribution.createRecovery.bind(contribution) }
+    : undefined;
+}
+
 @customElement("setup-recovery-allocation")
 export class SetupRecoveryAllocation extends LitElement {
   static override styles = [
@@ -121,23 +134,21 @@ export class SetupRecoveryAllocation extends LitElement {
     ) {
       this.#clear();
       const preview = this.preview;
-      const contribution = SETUP_MODULES.find(
-        (module) => module.module === preview?.fiscalSelection?.module,
-      );
+      const recovery = moduleRecovery(preview);
       this.#recoveryEntry =
-        preview?.fiscalSelection && preview.nodeRecoveryKeyName && this.prepare
-          ? contribution?.createRecovery?.({
+        preview && recovery && this.prepare
+          ? recovery.create({
               locale: currentLocale(),
               selection: {
-                ...preview.fiscalSelection,
+                ...recovery.selection,
                 sourceId: preview.sourceId,
                 taxId: preview.taxpayer.taxId,
                 environment: preview.environment,
                 nodeId: preview.nodeId,
-                keyName: preview.nodeRecoveryKeyName,
+                keyName: recovery.keyName,
               },
               binding: this.binding ?? {
-                module: preview.fiscalSelection.module,
+                module: recovery.selection.module,
                 action: "restore",
                 eventId: crypto.randomUUID(),
                 sourceId: preview.activationSourceId ?? preview.sourceId,

@@ -262,6 +262,65 @@ it("shows a backup that files nothing and holds no master key without a key row"
   );
   expect(copy.textContent).not.toContain("master key");
 });
+it.each([
+  ["production", "en-GB", "Environment", "Production"],
+  ["preproduction", "en-GB", "Environment", "Preproduction"],
+  ["production", "es-ES", "Entorno", "Producción"],
+  ["preproduction", "es-ES", "Entorno", "Preproducción"],
+  ["production", "ca-ES", "Entorn", "Producció"],
+  ["preproduction", "ca-ES", "Entorn", "Preproducció"],
+] as const)(
+  "shows a %s backup that files nothing with its environment once under Selected backup, in %s",
+  async (environment, locale, label, value) => {
+    setLocale(locale);
+    const { el } = await mount(async () => new Response(JSON.stringify({ ...saved, environment })));
+    await fill(el);
+    review(el);
+    await vi.waitFor(() => expect(child(el)!.shadowRoot!.textContent).toContain("Saved venue"));
+    const copy = child(el)!.shadowRoot!.querySelector("[data-test=selected-copy]")!;
+    const terms = [...copy.querySelectorAll("dt")];
+    const rows = terms.filter((term) => term.textContent!.trim() === label);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.nextElementSibling!.textContent!.trim()).toBe(value);
+    const allocation = copy.querySelector<LitElement>("setup-recovery-allocation")!;
+    await allocation.updateComplete;
+    expect(allocation.shadowRoot!.querySelector("vf-recovery-hour")).toBeNull();
+  },
+);
+it("shows a filing backup's environment once, under Check this venue, and not under Selected backup", async () => {
+  const { el } = await mount(
+    async () =>
+      new Response(
+        JSON.stringify({
+          ...saved,
+          fiscalSelection: {
+            module: "fiscal-verifactu",
+            country: "ES",
+            fiscalTerritory: "common",
+            timeZone: "Europe/Madrid",
+          },
+        }),
+      ),
+  );
+  await fill(el);
+  review(el);
+  await vi.waitFor(() => expect(child(el)!.shadowRoot!.textContent).toContain("Amber Hill"));
+  const copy = child(el)!.shadowRoot!.querySelector("[data-test=selected-copy]")!;
+  const allocation = copy.querySelector<LitElement>("setup-recovery-allocation")!;
+  await allocation.updateComplete;
+  const entry = allocation.shadowRoot!.querySelector<LitElement>("vf-recovery-hour")!;
+  await entry.updateComplete;
+  const terms = [
+    ...copy.querySelectorAll("dt"),
+    ...allocation.shadowRoot!.querySelectorAll("dt"),
+    ...entry.shadowRoot!.querySelectorAll("dt"),
+  ].filter((term) => term.textContent!.trim() === "Environment");
+  expect(terms).toHaveLength(1);
+  expect(entry.shadowRoot!.querySelector("[data-test=venue-review]")!.contains(terms[0]!)).toBe(
+    true,
+  );
+  expect(terms[0]!.nextElementSibling!.textContent!.trim()).toBe("Production");
+});
 it("shows a refusal beside the review action and allows another attempt", async () => {
   const transport = vi
     .fn()
