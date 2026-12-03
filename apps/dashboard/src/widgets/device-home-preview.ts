@@ -169,6 +169,7 @@ export class DeviceHomePreview extends LitElement {
         position: relative;
         display: grid;
         min-width: 0;
+        transition: none;
       }
 
       .shortcut-paint > .tile,
@@ -309,6 +310,7 @@ export class DeviceHomePreview extends LitElement {
     memberId: string;
     name: string;
     grip: HTMLElement;
+    grid: HTMLElement;
     pointerId: number;
     x: number;
     y: number;
@@ -445,6 +447,7 @@ export class DeviceHomePreview extends LitElement {
       memberId,
       name,
       grip,
+      grid: grip.closest<HTMLElement>(".grid")!,
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
@@ -475,6 +478,8 @@ export class DeviceHomePreview extends LitElement {
     if (!press.dragging) {
       if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < DRAG_THRESHOLD_PX) return;
       press.dragging = true;
+      // Fix the hit areas while the moving faces take the heights of their destination rows.
+      press.grid.style.gridTemplateRows = getComputedStyle(press.grid).gridTemplateRows;
       holdPageCursor();
       this.requestUpdate();
       this.#edgeScroll.start(press.grip, this.#pointer, () => this.#trackDrop());
@@ -530,7 +535,10 @@ export class DeviceHomePreview extends LitElement {
     this.#edgeScroll.stop();
     this.#press = null;
     releasePointer(press.grip, press.pointerId);
-    if (press.dragging) releasePageCursor();
+    if (press.dragging) {
+      press.grid.style.removeProperty("grid-template-rows");
+      releasePageCursor();
+    }
     this.dropOn = null;
     this.requestUpdate();
     document.removeEventListener("pointermove", this.#onPointerMove);
@@ -539,9 +547,9 @@ export class DeviceHomePreview extends LitElement {
     document.removeEventListener("keydown", this.#onDragKey, true);
   }
 
-  #slideOffsets(ids: string[]): Map<string, string> {
-    const offsets = new Map<string, string>();
-    if (this.dropOn === null || this.#press === null) return offsets;
+  #slideStyles(ids: string[]): Map<string, { translate: string; blockSize: string }> {
+    const styles = new Map<string, { translate: string; blockSize: string }>();
+    if (this.dropOn === null || this.#press === null) return styles;
     const preview = reorder(ids, ids.indexOf(this.#press.memberId), ids.indexOf(this.dropOn));
     const cells = new Map(
       [...this.shadowRoot!.querySelectorAll<HTMLElement>(".shortcut")].map((cell) => [
@@ -554,10 +562,13 @@ export class DeviceHomePreview extends LitElement {
       const from = cells.get(id);
       const to = cells.get(ids[slot]);
       if (from && to) {
-        offsets.set(id, `${to.offsetLeft - from.offsetLeft}px ${to.offsetTop - from.offsetTop}px`);
+        styles.set(id, {
+          translate: `${to.offsetLeft - from.offsetLeft}px ${to.offsetTop - from.offsetTop}px`,
+          blockSize: `${to.getBoundingClientRect().height}px`,
+        });
       }
     }
-    return offsets;
+    return styles;
   }
 
   #hiddenReason(ref: DocumentTile, placed: Placed): string {
@@ -617,7 +628,7 @@ export class DeviceHomePreview extends LitElement {
     tile: HomeTile,
     index: PreviewIndex,
     placed: Placed,
-    translate?: string,
+    slide?: { translate: string; blockSize: string },
   ): TemplateResult {
     const { memberId } = tile;
     const { face, name, paint } = this.#shortcutFace(tile, index, placed);
@@ -630,7 +641,7 @@ export class DeviceHomePreview extends LitElement {
     >
       <div
         class="shortcut-paint"
-        style=${styleMap({ translate })}
+        style=${styleMap(slide ?? {})}
         data-drag-gap=${dragging ? "tile" : nothing}
       >
         ${face}${this.#shortcutControls(name, memberId)}
@@ -673,11 +684,11 @@ export class DeviceHomePreview extends LitElement {
 
   #editCells(list: HomeTile[], index: PreviewIndex, placed: Placed): TemplateResult {
     const tiles = this.#editable(list);
-    const offsets = this.#slideOffsets(tiles.map((tile) => tile.memberId));
+    const slides = this.#slideStyles(tiles.map((tile) => tile.memberId));
     return html`${repeat(
         tiles,
         (tile) => tile.memberId,
-        (tile) => this.#editCell(tile, index, placed, offsets.get(tile.memberId)),
+        (tile) => this.#editCell(tile, index, placed, slides.get(tile.memberId)),
       )}<wt-button
         class="add"
         variant="secondary"

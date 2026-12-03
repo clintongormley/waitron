@@ -1364,19 +1364,34 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       const sourceGrip = grip(el, "sc-lemonade");
       sourceGrip.focus();
       document.body.style.cursor = "help";
-      expect(centre(third).y).toBeGreaterThan(centre(source).y);
+      const sourceBox = source.getBoundingClientRect();
+      const secondBox = second.getBoundingClientRect();
+      const thirdBox = third.getBoundingClientRect();
+      expect(thirdBox.top).toBeGreaterThan(sourceBox.top);
+      expect(Math.abs(thirdBox.height - secondBox.height)).toBeGreaterThan(1);
       await hold(el, "sc-lemonade", third);
+      const movedTile = motionOf(third).querySelector(".tile")!.getBoundingClientRect();
+      expect(Math.abs(movedTile.height - secondBox.height)).toBeLessThan(1);
+      expect(second.getBoundingClientRect().top).toBe(secondBox.top);
+      expect(third.getBoundingClientRect().top).toBe(thirdBox.top);
       const copy = copyOf(el)!;
       expect(copy).not.toBeNull();
       expect(copy.textContent).toContain("Lemonade");
       expect(copy.inert).toBe(true);
       expect(copy.querySelector("[data-test]")).toBeNull();
       expect(copy.offsetWidth).toBe(source.offsetWidth);
-      expect(parseFloat(getComputedStyle(copy).top)).toBeGreaterThan(centre(third).y);
+      expect(copy.getBoundingClientRect().top).toBeGreaterThan(centre(third).y);
+      expect(Math.abs(centre(copy).x - centre(third).x)).toBeLessThan(1);
+      pointer(el, "sc-lemonade", "pointermove", { x: thirdBox.left + 1, y: centre(third).y });
+      expect(copy.getBoundingClientRect().left).toBeGreaterThanOrEqual(
+        frame(el).getBoundingClientRect().left,
+      );
       const gap = gapOf(el)!.getBoundingClientRect();
-      const target = third.getBoundingClientRect();
-      expect(Math.abs(gap.top - target.top)).toBeLessThan(1);
-      expect(Math.abs(gap.left - target.left)).toBeLessThan(1);
+      expect(Math.abs(gap.top - thirdBox.top)).toBeLessThan(1);
+      expect(Math.abs(gap.left - thirdBox.left)).toBeLessThan(1);
+      expect(Math.abs(gap.width - thirdBox.width)).toBeLessThan(1);
+      expect(Math.abs(gap.height - thirdBox.height)).toBeLessThan(1);
+      expect(getComputedStyle(motionOf(source).querySelector(".tile")!).opacity).toBe("0");
       expect(Math.abs(centre(motionOf(third)).x - centre(second).x)).toBeLessThan(1);
       expect(root(el).activeElement).toBe(sourceGrip);
       expect(document.body.style.cursor).toBe("grabbing");
@@ -1391,9 +1406,12 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
         { type: "wt-shortcut-move", detail: { memberId: "sc-lemonade", to: 1 } },
       ]);
       expect(readingOrder(el, "shortcuts")).toEqual(["Drinks para clientes", "Lemonade", "Ham"]);
-      expect(centre(motionOf(source)).x).toBeCloseTo(centre(source).x);
+      for (const cell of [source, second, third]) {
+        expect(centre(motionOf(cell))).toEqual(centre(cell));
+      }
       expect(copyOf(el)).toBeNull();
       expect(gapOf(el)).toBeNull();
+      expect(source.closest<HTMLElement>(".grid")!.style.gridTemplateRows).toBe("");
       expect(root(el).activeElement).toBe(sourceGrip);
       expect(document.body.style.cursor).toBe("help");
       expect(status(el)).toBe("Lemonade moved to position 2 of 3");
@@ -1422,10 +1440,14 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       expect(copyOf(el)).toBeNull();
     });
 
-    it("moves the last tile to the front, marking the first tile before it", async () => {
+    it("moves the last tile to the front, opening the first slot", async () => {
       const { el, host } = await mount({ shortcuts: LIST });
+      host.style.setProperty("--wt-duration-move", "0s");
       const events = heard(host);
-      await hold(el, "sc-ham", cellOf(el, "sc-lemonade"));
+      const first = cellOf(el, "sc-lemonade");
+      await hold(el, "sc-ham", first);
+      expect(Math.abs(centre(gapOf(el)!).x - centre(first).x)).toBeLessThan(1);
+      expect(Math.abs(centre(gapOf(el)!).y - centre(first).y)).toBeLessThan(1);
       await release(el, "sc-ham", cellOf(el, "sc-lemonade"));
       expect(events).toEqual([{ type: "wt-shortcut-move", detail: { memberId: "sc-ham", to: 0 } }]);
       expect(names(tiles(el, "shortcuts"))).toEqual(["Ham", "Lemonade", "Drinks para clientes"]);
