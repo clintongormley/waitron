@@ -68,6 +68,7 @@ export const productRowStyles = css`
     text-indent: calc(var(--wt-space-2) - var(--wt-table-cell-padding-inline));
   }
   wt-data-table[data-phone]::part(unavailable-label) {
+    --wt-lozenge-plain: true;
     margin-inline-start: 0;
     max-inline-size: 100%;
   }

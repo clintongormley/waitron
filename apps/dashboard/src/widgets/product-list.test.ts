@@ -1846,7 +1846,7 @@ describe("product-list", () => {
     },
   );
 
-  it("keeps the desktop availability badge's spacing when only the scrolling area is phone-sized", async () => {
+  it("keeps the desktop availability badge padded when only the scrolling area is phone-sized", async () => {
     const { el, root, table } = await mountTree({
       view: "list",
       products: [product({ id: "ham", name: "Cabrales", available: false })],
@@ -1855,7 +1855,29 @@ describe("product-list", () => {
     await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(true));
     expect(table.hasAttribute("data-phone")).toBe(false);
     const label = root.querySelector('[data-test="availability-badge"]')!;
-    expect(parseFloat(getComputedStyle(label).marginInlineStart)).toBeGreaterThan(0);
+    expect(
+      parseFloat(getComputedStyle(label.shadowRoot!.querySelector("span")!).paddingLeft),
+    ).toBeGreaterThan(0);
+  });
+
+  it("draws the availability badge as plain text on a phone", async () => {
+    await page.viewport(390, 844);
+    const { el, root, table } = await mountTree({
+      view: "list",
+      products: [product({ id: "ham", name: "Cabrales", available: false })],
+    });
+    el.parentElement!.style.width = "374px";
+    await vi.waitFor(() => expect(table.hasAttribute("data-phone")).toBe(true));
+    const label = root.querySelector<HTMLElement & { tone?: string }>(
+      '[data-test="availability-badge"]',
+    )!;
+    expect([label.localName, label.tone]).toEqual(["wt-lozenge", "neutral"]);
+    const words = getComputedStyle(label.shadowRoot!.querySelector("span")!);
+    expect([words.paddingLeft, words.paddingTop, words.borderTopWidth]).toEqual([
+      "0px",
+      "0px",
+      "0px",
+    ]);
   });
 
   it("names a stored unit with no translated abbreviation by its staff abbreviation, and a variant by its product's unit", async () => {

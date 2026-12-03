@@ -10,4 +10,11 @@ describe.each(["light", "dark"] as const)("wt-lozenge a11y (%s theme)", (theme) 
     await mountThemed(`<wt-lozenge tone="${tone}">Needs a look</wt-lozenge>`, theme);
     await expectNoA11yViolations(host);
   });
+  test.each(["neutral", "current", "success", "warning", "danger"])("%s, plain", async (tone) => {
+    await mountThemed(
+      `<wt-lozenge tone="${tone}" style="--wt-lozenge-plain: true">Needs a look</wt-lozenge>`,
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
 });

@@ -84,6 +84,23 @@ test("a badge is fully rounded, small bold text, padded, with no border, and nev
   expect(style.textOverflow).toBe("ellipsis");
 });
 
+for (const [tone, [, text]] of Object.entries(TONES)) {
+  test(`--wt-lozenge-plain draws the ${tone} badge as plain ${text} text`, async () => {
+    const el = (await mount(`<wt-lozenge tone="${tone}">Words</wt-lozenge>`)) as WtLozenge;
+    const painted = paintTokens(el);
+    el.style.setProperty("--wt-font-size-sm", "13px");
+    el.style.setProperty("--wt-font-weight-normal", "400");
+    el.style.setProperty("--wt-lozenge-plain", "true");
+    const style = getComputedStyle(chipOf(el));
+    expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect([style.paddingTop, style.paddingLeft]).toEqual(["0px", "0px"]);
+    expect(style.borderTopLeftRadius).toBe("0px");
+    expect(style.color).toBe(painted.get(text));
+    expect([style.fontSize, style.fontWeight]).toEqual(["13px", "400"]);
+    expect(style.textOverflow).toBe("ellipsis");
+  });
+}
+
 test("the words are slotted, so the badge shows whatever the page puts inside it", async () => {
   const el = (await mount("<wt-lozenge>Breakfast</wt-lozenge>")) as WtLozenge;
   expect(chipOf(el).querySelector("slot")).not.toBeNull();

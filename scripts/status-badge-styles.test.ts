@@ -25,7 +25,8 @@ const allowed: Record<string, { count: number; reason: string }> = {
   },
   "apps/dashboard/src/widgets/product-list-layout.ts": {
     count: 1,
-    reason: "not in the A1802 plan: the products table's ordering and allergen marks",
+    reason:
+      "to move: the ordering mark moves in A1802 PR 2; the allergen mark stays (A1817-3 settles its look)",
   },
   "apps/dashboard/src/screens/themes-card.ts": { count: 4, reason: "to move in A1802 PR 2" },
   "apps/dashboard/src/widgets/theme-text.ts": { count: 1, reason: "to move in A1802 PR 2" },

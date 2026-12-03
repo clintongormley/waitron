@@ -46,6 +46,16 @@ export class WtLozenge extends LitElement {
         background: var(--wt-color-notice-danger-tint);
         color: var(--wt-color-danger);
       }
+      /* Set by a row too tight for a badge (Products on a phone): the words alone, in the tone's text. */
+      @container style(--wt-lozenge-plain: true) {
+        :host span,
+        :host([tone]) span {
+          padding: 0;
+          border-radius: 0;
+          background: none;
+          font-weight: var(--wt-font-weight-normal);
+        }
+      }
     `,
   ];
 
