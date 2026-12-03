@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
 import { invoiceSeries, saleReissues, sales, withTransaction } from "@waitron/db";
 import { correctionReasonFor } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { Counterparty, SaleForFiscalRecord } from "@waitron/fiscal";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
+import { decodeRegistroRow } from "@waitron/fiscal-verifactu/src/registro-row.js";
 import { seedTaxpayerWithSif } from "@waitron/fiscal-verifactu/test/fixtures.js";
 import { filedKindsBySale, refuseRecord } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { steadyClock } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
@@ -219,23 +220,23 @@ const sum = (split: Split) =>
   );
 
 /**
- * A receipt of 9.00 sold on 1 March, food 6.00 at 10 % and a drink 3.00 at 21 %, then, on 2 March,
- * a restatement taking the drink off (6.00, the 21 % rate netting to zero), a restatement taking
- * 1.00 of food off (5.00), and a correction by differences taking the rest (−5.00), each filed
- * through the Veri*Factu backend as core files it.
+ * Files the versions of one receipt through the Veri*Factu backend as core stores them: first the
+ * receipt, then each corrective of it, by differences, by `restated` figures (restating the latest
+ * version) or, with `replaces`, Q37's replacement repeating `change` in full. `recordOf` holds each
+ * one's record id.
  */
-async function restatedReceipt() {
+function invoiceLine() {
   let previous: { saleId: SaleId; split: Split } | null = null;
-  const versions: SaleId[] = [];
+  let target: SaleId | undefined;
+  const recordOf = new Map<SaleId, string>();
   const corrective = async (
     issuedAt: string,
     change: Split,
-    restated: Split | null,
-    supplyDay: string | null,
+    how: { restated?: Split; supplyDay?: string; replaces?: true } = {},
   ) => {
+    const { restated, supplyDay, replaces } = how;
     const id = saleId(randomUUID());
     const invoiceNumber = nextNumber++;
-    const target = versions[0];
     await suite.db.insert(sales).values({
       id,
       ...jobOrigin("readiness_test"),
@@ -250,12 +251,13 @@ async function restatedReceipt() {
       invoiceLocales: ["en-GB"],
       fiscalBackend: "verifactu",
       fiscalState: "recorded",
-      supplyDay,
+      supplyDay: supplyDay ?? null,
       ...(target !== undefined && {
         correctsSaleId: target,
-        correctionReason: "article_80" as const,
+        correctionReason: replaces === true ? ("other" as const) : ("article_80" as const),
+        replacesOriginal: replaces === true,
       }),
-      ...(restated !== null && {
+      ...(restated !== undefined && {
         restatesSaleId: previous!.saleId,
         restatedTotal: stringToCents(sum(restated)),
         restatedVatBreakdown: asFiled(restated),
@@ -275,55 +277,88 @@ async function restatedReceipt() {
       vatBreakdown: asFiled(change),
       counterparty: null,
     };
-    await file((tx) =>
-      target === undefined
+    const corrected = target;
+    const { recordId } = await file((tx) =>
+      corrected === undefined
         ? backend.recordSale(tx, filed)
-        : backend.recordCorrection(tx, filed, {
-            correctsSaleId: target,
-            reason: "article_80",
-            rectifiesSaleId: previous!.saleId,
-            ...(restated !== null && {
-              operationDate: "2026-03-01",
-              restatement: {
-                replaced: { total: sum(previous!.split), vatBreakdown: asFiled(previous!.split) },
-                restated: { total: sum(restated), vatBreakdown: asFiled(restated) },
-              },
+        : replaces === true
+          ? backend.recordCorrection(tx, filed, {
+              correctsSaleId: corrected,
+              reason: "other",
+              replaces: true,
+            })
+          : backend.recordCorrection(tx, filed, {
+              correctsSaleId: corrected,
+              reason: "article_80",
+              rectifiesSaleId: previous!.saleId,
+              ...(restated !== undefined && {
+                operationDate: "2026-03-01",
+                restatement: {
+                  replaced: { total: sum(previous!.split), vatBreakdown: asFiled(previous!.split) },
+                  restated: { total: sum(restated), vatBreakdown: asFiled(restated) },
+                },
+              }),
             }),
-          }),
     );
-    versions.push(id);
-    if (restated !== null || target === undefined)
+    recordOf.set(id, recordId);
+    if (corrected === undefined) target = id;
+    if (restated !== undefined || corrected === undefined)
       previous = { saleId: id, split: restated ?? change };
     return id;
   };
-  const receipt = await corrective(
-    "2026-03-01T12:00:00.000Z",
-    [
-      ["10.00", "5.45", "0.55"],
-      ["21.00", "2.48", "0.52"],
-    ],
-    null,
-    null,
-  );
-  const lessDrink = await corrective(
-    "2026-03-02T12:00:00.000Z",
-    [["21.00", "-2.48", "-0.52"]],
-    [["10.00", "5.45", "0.55"]],
-    "2026-03-01",
-  );
-  const lessFood = await corrective(
-    "2026-03-02T12:01:00.000Z",
-    [["10.00", "-0.90", "-0.10"]],
-    [["10.00", "4.55", "0.45"]],
-    "2026-03-01",
-  );
-  const toZero = await corrective(
-    "2026-03-02T12:02:00.000Z",
-    [["10.00", "-4.55", "-0.45"]],
-    null,
-    null,
-  );
+  return { corrective, recordOf };
+}
+
+/**
+ * A receipt of 9.00 sold on 1 March, food 6.00 at 10 % and a drink 3.00 at 21 %, then, on 2 March,
+ * a restatement taking the drink off (6.00, the 21 % rate netting to zero), a restatement taking
+ * 1.00 of food off (5.00), and a correction by differences taking the rest (−5.00).
+ */
+async function restatedReceipt() {
+  const { corrective } = invoiceLine();
+  const receipt = await corrective("2026-03-01T12:00:00.000Z", [
+    ["10.00", "5.45", "0.55"],
+    ["21.00", "2.48", "0.52"],
+  ]);
+  const lessDrink = await corrective("2026-03-02T12:00:00.000Z", [["21.00", "-2.48", "-0.52"]], {
+    restated: [["10.00", "5.45", "0.55"]],
+    supplyDay: "2026-03-01",
+  });
+  const lessFood = await corrective("2026-03-02T12:01:00.000Z", [["10.00", "-0.90", "-0.10"]], {
+    restated: [["10.00", "4.55", "0.45"]],
+    supplyDay: "2026-03-01",
+  });
+  const toZero = await corrective("2026-03-02T12:02:00.000Z", [["10.00", "-4.55", "-0.45"]]);
   return { receipt, lessDrink, lessFood, toZero };
+}
+
+/** Each sale's stored record: the number it names as rectified, its ImporteTotal and Desglose. */
+async function filedFigures(saleIds: readonly SaleId[]) {
+  const { rows } = await suite.db.execute<Record<string, unknown>>(
+    sql`select * from verifactu_records where sale_id in (${sql.join(
+      saleIds.map((id) => sql`${id}`),
+      sql`, `,
+    )})`,
+  );
+  return new Map(
+    rows.map((raw) => {
+      const row = decodeRegistroRow(raw);
+      return [
+        row.sale_id,
+        {
+          corrects: (row.facturas_rectificadas?.IDFacturaRectificada ?? []).map(
+            (named) => named.NumSerieFactura,
+          ),
+          total: row.importe_total,
+          vat: (row.desglose ?? []).map((line) => ({
+            rate: line.TipoImpositivo,
+            base: line.BaseImponibleOimporteNoSujeto,
+            tax: line.CuotaRepercutida,
+          })),
+        },
+      ];
+    }),
+  );
 }
 
 const listed = (filter: Partial<TaxOfficeFilter> = {}) =>
@@ -369,6 +404,33 @@ it("lists a restatement as filed: R5, its restated total and split, naming the v
   ]);
   const filed = await filedKindsBySale(suite.db, [lessDrink, lessFood, toZero]);
   expect([lessDrink, lessFood, toZero].map((id) => filed.get(id))).toEqual(["R5", "R5", "R5"]);
+  const records = await filedFigures([lessDrink, lessFood, toZero]);
+  expect(
+    [lessDrink, lessFood, toZero].map((id) => {
+      const { corrects, total, vat } = byId.get(id)!;
+      return { corrects, total, vat };
+    }),
+  ).toEqual([lessDrink, lessFood, toZero].map((id) => records.get(id)));
+});
+
+it("names the original on its replacement, as its record does, though a restatement replaced the original first", async () => {
+  const { corrective, recordOf } = invoiceLine();
+  const receipt = await corrective("2026-03-01T12:00:00.000Z", [["10.00", "8.18", "0.82"]]);
+  await refuseRecord(suite.db, recordOf.get(receipt)!, "1112");
+  const restatement = await corrective("2026-03-02T12:00:00.000Z", [["10.00", "-2.73", "-0.27"]], {
+    restated: [["10.00", "5.45", "0.55"]],
+    supplyDay: "2026-03-01",
+  });
+  const replacement = await corrective("2026-03-02T12:01:00.000Z", [["10.00", "8.18", "0.82"]], {
+    replaces: true,
+    supplyDay: "2026-03-01",
+  });
+
+  const byId = new Map((await listed()).rows.map((row) => [row.id, row]));
+  const records = await filedFigures([restatement, replacement]);
+  expect(byId.get(replacement)!.corrects).toEqual([byId.get(receipt)!.number]);
+  expect(byId.get(replacement)!.corrects).toEqual(records.get(replacement)!.corrects);
+  expect(byId.get(restatement)!.corrects).toEqual(records.get(restatement)!.corrects);
 });
 
 it("finds a restatement by the amounts and rates it filed, not by its change", async () => {
