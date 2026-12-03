@@ -300,7 +300,7 @@ it("keeps a submitted preview intact, then shows refreshed items when staff go B
   const preview = dialog(el)!.preview;
   getTabLines.mockResolvedValue({ lines: dishes.slice(1), revision: 1 });
   stream.event("change", '[{"type":"working_orders"}]');
-  await flush(el, 8);
+  await expect.poll(() => (el as unknown as { tabRevision: number }).tabRevision).toBe(1);
   expect(dialog(el)!.asked).toBe(asked);
   expect(dialog(el)!.preview).toBe(preview);
   expect(text(inDialog(el, "[data-pay-scope]"))).toContain("Dessert");
