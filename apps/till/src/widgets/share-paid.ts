@@ -26,6 +26,8 @@ export interface PaidContinuation {
   readonly place: string;
   readonly back?: () => void;
   readonly slip: PaymentSlipAction | null;
+  /** Whether the bill is set for a full invoice now: a payment without its own receipt goes on it. */
+  readonly fullInvoice: boolean;
   /** Above the list: warnings and notices that stay whatever the screen. */
   readonly notices: TemplateResult;
   /** A refusal other than the slip's, which the screen's link shows itself. */
@@ -64,29 +66,31 @@ export function paidFeedback(
  * queues it on the device's receipt printer only if that printer is switched on then. If the
  * device's equipment was not read when the payment was received, it says nothing. On a bill set
  * for a full invoice, the own invoice goes the bill's invoice's way, which is that printer when it
- * names none or names it. */
+ * names none or names it; another printer it names may be switched off, so the line says only
+ * where it goes. A payment without its own receipt goes on the bill's final document, so that line
+ * follows `billFullInvoice`, the bill's choice now, not the one kept with the payment. */
 export function receiptLine(
   share: Pick<PaidShare, "ownReceipt" | "printer" | "state" | "invoice">,
+  billFullInvoice: boolean,
 ): string {
-  const fullInvoice = share.invoice !== undefined;
-  const delivery = share.invoice?.delivery ?? null;
   if (share.ownReceipt !== true)
-    return t(fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
+    return t(billFullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
+  const delivery = share.invoice?.delivery ?? null;
   const printer = share.printer;
-  const off =
-    printer?.kind === "switched_off" &&
+  const onDevicePrinter =
     delivery?.by === "print" &&
+    (printer?.kind === "ready" || printer?.kind === "switched_off") &&
     delivery.printerId === printer.id;
-  if (delivery !== null && !off) {
+  if (delivery !== null && !onDevicePrinter) {
     if (share.state === "card") return t("paid.own_invoice_after_card");
     if (delivery.by === "email")
       return fill(t("paid.own_invoice_emailed"), { address: delivery.address });
     return delivery.printer === null
       ? t("paid.own_invoice_a4")
-      : fill(t("paid.own_invoice_sent"), { printer: delivery.printer });
+      : fill(t("paid.own_invoice_goes_to"), { printer: delivery.printer });
   }
   if (printer === undefined) return "";
-  const own = fullInvoice ? "paid.own_invoice" : "paid.own_receipt";
+  const own = share.invoice !== undefined ? "paid.own_invoice" : "paid.own_receipt";
   if (printer.kind === "switched_off")
     return fill(t(`${own}_printer_off`), { printer: printer.name });
   if (printer.kind !== "ready") return t(`${own}_no_printer`);
@@ -116,7 +120,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     .sentence=${fill(t(last.method === "card" ? "paid.by_card" : "paid.in_cash"), {
       amount: money(moneyPlus(last.amount, last.tip)),
     })}
-    .receiptLine=${receiptLine(last)}
+    .receiptLine=${receiptLine(last, paid.fullInvoice)}
     .extraLine=${
       paid.change === null || compareDecimal(decimal(paid.change), decimal("0")) <= 0
         ? null

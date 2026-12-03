@@ -1523,6 +1523,7 @@ export class TillBillPayDialog extends LitElement {
       billName: this.billName,
       place: this.openingBack || this.tableName || t("action.back"),
       back: this.#paidStep ? () => this.#backFromChild("paid") : undefined,
+      fullInvoice: this.savedInvoice !== null,
       notices: this.#notices(),
       close: () => this.#requestClose(),
     };

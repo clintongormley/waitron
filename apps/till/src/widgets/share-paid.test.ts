@@ -94,6 +94,7 @@ function drawn(run: ShareRun, over: Partial<SharePaid> = {}): TillPaidScreen {
       billName: "Bill 1",
       place: "Table 4",
       slip: null,
+      fullInvoice: false,
       change: null,
       result: nothing,
       notices: html``,
@@ -126,6 +127,7 @@ function styled(over: Partial<SharePaid> = {}): ShadowRoot {
       billName: "Bill 1",
       place: "Table 4",
       slip: null,
+      fullInvoice: false,
       change: null,
       result: nothing,
       notices: html``,
@@ -196,7 +198,7 @@ describe("sharePaidScreen", () => {
     expect(
       shown({ ownReceipt: true, invoice: invoicedBy({ by: "print", printer: "Office" }) })
         .receiptLine,
-    ).toBe(fill(es["paid.own_invoice_sent"], { printer: "Office" }));
+    ).toBe(fill(es["paid.own_invoice_goes_to"], { printer: "Office" }));
   });
 
   it.each([
@@ -205,6 +207,7 @@ describe("sharePaidScreen", () => {
       "Own invoice is being emailed to acme@example.es",
     ],
     [{ by: "print", printer: null, printerId: "a4-1" }, "Own invoice goes to the A4 printer"],
+    [{ by: "print", printer: "Office", printerId: "a4-1" }, "Own invoice goes to Office"],
   ] as const)(
     "on a full-invoice bill, says where the own invoice goes without saying it went (%o)",
     (delivery, line) => {
@@ -388,11 +391,12 @@ describe("sharePaidScreen", () => {
     ["en", "Receipt at the end, with the bill", "Full invoice at the end, with the bill"],
     ["es", es["paid.receipt_at_end"], es["paid.invoice_at_end"]],
   ] as const)(
-    "names the bill's document for a share without its own receipt in %s",
+    "names the bill's document as it is set now for a share without its own receipt in %s",
     (locale, receipt, invoice) => {
       setLocale(locale);
       expect(shown().receiptLine).toBe(receipt);
-      expect(shown({ invoice: invoicedBy(null) }).receiptLine).toBe(invoice);
+      expect(shown({}, { fullInvoice: true }).receiptLine).toBe(invoice);
+      expect(shown({ invoice: invoicedBy(null) }).receiptLine).toBe(receipt);
     },
   );
 });

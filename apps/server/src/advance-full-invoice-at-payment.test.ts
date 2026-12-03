@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import {
   billAdvances,
@@ -164,6 +164,13 @@ async function refusingReceiptDeliveries<T>(fn: () => Promise<T>): Promise<T> {
   } finally {
     venue().db.run(sql`drop trigger refuse_receipt_delivery`);
   }
+}
+
+/** Silences and records the warnings a refused optional document reports. */
+function warnings() {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  onTestFinished(() => warn.mockRestore());
+  return warn;
 }
 
 /** Prints what is owed once the advance's original is overdue, and says which sales it queued. */
@@ -332,6 +339,7 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
       },
     );
     expect(card.status).toBe(500);
+    const warn = warnings();
 
     const pass = await refusingReceiptDeliveries(() =>
       settlePendingBillPayments({
@@ -345,6 +353,11 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
 
     expect(pass).toMatchObject({ received: 1, pending: 0, errors: [] });
     const advanceId = await advanceOf(billId);
+    expect(warn).toHaveBeenCalledWith("receipt.optional_document_failed", {
+      operation: "enqueueAdvanceReceipt",
+      saleId: advanceId,
+      code: "receipt.document_failed",
+    });
     expect(await filedKind(advanceId)).toBe("F1");
     expect(await jobsOf(advanceId)).toEqual([]);
     expect(await deliveriesOf(advanceId)).toEqual([]);
@@ -356,11 +369,17 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
     const chosenId = await chosenReceiptPrinter();
     const billId = await fullInvoiceBill("Tasting menu");
     await stage(billId, { medium: "receipt", printerId: chosenId, deviceId: venue().deviceId });
+    const warn = warnings();
 
     const paid = await refusingReceiptDeliveries(() => cash(billId, "30.00", { ownReceipt: true }));
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     const advanceId = await advanceOf(billId);
+    expect(warn).toHaveBeenCalledWith("receipt.optional_document_failed", {
+      operation: "enqueueAdvanceReceipt",
+      saleId: advanceId,
+      code: "receipt.document_failed",
+    });
     expect(await filedKind(advanceId)).toBe("F1");
     expect(await jobsOf(advanceId)).toEqual([]);
     expect(await printOwedAfter(advanceId)).toContain(advanceId);

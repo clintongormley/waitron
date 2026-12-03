@@ -252,7 +252,7 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
       { by: "email", address: "acme@example.es" },
       "Own invoice is being emailed to acme@example.es",
     ],
-    [{ by: "print", printer: "Office" }, "Own invoice sent to Office"],
+    [{ by: "print", printer: "Office" }, "Own invoice goes to Office"],
     [{ by: "print", printer: null }, "Own invoice goes to the A4 printer"],
   ] as const)(
     "on a full-invoice bill, says how the payer's own invoice was sent (%o)",
@@ -280,6 +280,17 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
     await settle(el);
 
     expect(paid(el)?.receiptLine).toBe("Own invoice is being emailed to first@example.es");
+  });
+
+  it("follows the bill's invoice choice for a payment without its own receipt", async () => {
+    const { el, quotes } = await started(false);
+    await takeAmount(el, quotes);
+    expect(paid(el)?.receiptLine).toBe("Receipt at the end, with the bill");
+
+    el.savedInvoice = { name: "Acme SL", delivery: null, receiptAllowed: true };
+    await settle(el);
+
+    expect(paid(el)?.receiptLine).toBe("Full invoice at the end, with the bill");
   });
 
   it("leaves Paid when another card holds the rest of the bill", async () => {
@@ -491,6 +502,17 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     await settle(el);
 
     expect(paid(el)!.receiptLine).toBe("Own invoice is being emailed to first@example.es");
+  });
+
+  it("follows the bill's invoice choice for Guest 1's share without its own receipt", async () => {
+    const { el, quotes } = await started(false);
+    await firstPaid(el, quotes);
+    expect(paid(el)!.receiptLine).toBe("Receipt at the end, with the bill");
+
+    el.savedInvoice = { name: "Acme SL", delivery: null, receiptAllowed: true };
+    await settle(el);
+
+    expect(paid(el)!.receiptLine).toBe("Full invoice at the end, with the bill");
   });
 
   it("on a till, Paid and the guest's row show what the reader captured, and Next is the bill's next share", async () => {
