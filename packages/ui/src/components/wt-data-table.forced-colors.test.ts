@@ -105,7 +105,9 @@ test("joined rows keep a side mark and still open from their second cell", async
       y: box.top + box.height / 2 - rowBox.top,
     },
   });
-  expect(opened).toHaveBeenCalledExactlyOnceWith(el.rows[1], joined.querySelector(".row-activate"));
+  const activator = joined.querySelector(".row-activate");
+  expect(opened).toHaveBeenCalledExactlyOnceWith(el.rows[1], expect.anything());
+  expect(opened.mock.calls[0]![1]).toBe(activator);
   const second = joined.querySelectorAll("td")[1]!.getBoundingClientRect();
   await userEvent.click(joined, {
     position: {
@@ -114,5 +116,6 @@ test("joined rows keep a side mark and still open from their second cell", async
     },
   });
   expect(opened).toHaveBeenCalledTimes(2);
-  expect(opened).toHaveBeenLastCalledWith(el.rows[1], joined.querySelector(".row-activate"));
+  expect(opened).toHaveBeenLastCalledWith(el.rows[1], expect.anything());
+  expect(opened.mock.calls[1]![1]).toBe(activator);
 });

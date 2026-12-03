@@ -2493,7 +2493,8 @@ case per dashboard table in its own suite, most built on `expectRowMenusOnScreen
 button, check it by hand — and `scripts/pinned-actions-column.test.ts`. In a table with
 `rowClick`, a click on a pinned cell's empty space opens the row while its `rowActivation` is unset
 or answers `"click"` (in a tree, a `"toggle"` branch opens or closes instead), passing the row's
-activator as the opener, and a click on anything inside the cell does not (the pinned-click and
+activator as the opener, or the pinned cell itself in a tree row spanning its unpinned columns
+that draws no activator, and a click on anything inside the cell does not (the pinned-click and
 opener cases in `wt-data-table.test.ts`).
 
 Cost: most tables put the menu past a phone's right edge.

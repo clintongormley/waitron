@@ -1434,28 +1434,33 @@ test("a tree row passes its own activator as the opener, from the activator and 
   const box = pinned.getBoundingClientRect();
   expect(el.shadowRoot!.elementFromPoint(box.right - 2, box.y + 2)).toBe(pinned);
   await userEvent.click(pinned, { position: { x: box.width - 2, y: 2 } });
-  expect(opened).toEqual([
-    ["eggs", activator],
-    ["eggs", activator],
+  expect(opened.map(([id, opener]) => [id, opener === activator])).toEqual([
+    ["eggs", true],
+    ["eggs", true],
   ]);
 });
 
-test("a spanning tree row that draws no activator passes its pinned cell as the opener", async () => {
+test("a spanning tree row that draws no activator passes its pinned cell as the opener, not markup of the activator's class nested in a cell", async () => {
   const opened: [string, HTMLElement][] = [];
   const el = await treeTable({
     rowClick: (row: TreeRow, opener: HTMLElement) => opened.push([row.id, opener]),
     rowSpansUnpinnedColumns: (row: TreeRow) => row.id === "eggs",
     columns: [
-      { ...treeColumns[0]!, activatesRow: false },
+      {
+        ...treeColumns[0]!,
+        activatesRow: false,
+        cell: (row: TreeRow) => html`${row.name}<span class="row-activate"></span>`,
+      },
       { key: "note", label: "Note", cell: () => "" },
       { key: "action", label: "Actions", pinned: "end", cell: () => "" },
     ],
   });
   const row = el.shadowRoot!.querySelector('tr[data-row-key="eggs"]')!;
-  expect(row.querySelector(".row-activate")).toBeNull();
+  expect(row.querySelector("button.row-activate")).toBeNull();
+  expect(row.querySelector("span.row-activate")).not.toBeNull();
   const pinned = row.querySelector<HTMLElement>('td[data-pinned="end"]')!;
   await userEvent.click(pinned, { position: { x: 2, y: 2 } });
-  expect(opened).toEqual([["eggs", pinned]]);
+  expect(opened.map(([id, opener]) => [id, opener === pinned])).toEqual([["eggs", true]]);
 });
 
 /** A resize is reported after layout and before the next paint, and the table sets `narrow` a frame
@@ -6247,10 +6252,32 @@ test("a flat row passes its own activator as the opener, from the activator and 
   expect(el.shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(activator);
   await userEvent.click(cell, { position: { x: 2, y: 2 } });
   await clickPinnedPadding(el);
-  expect(opened).toEqual([
-    ["b", activator],
-    ["b", activator],
+  expect(opened.map(([id, opener]) => [id, opener === activator])).toEqual([
+    ["b", true],
+    ["b", true],
   ]);
+});
+
+test("a flat row passes its own activator from a row-heading cell, not markup of the activator's class nested in an earlier cell", async () => {
+  const opened: [string, HTMLElement][] = [];
+  const el = await table({
+    rowClick: (row: Row, opener: HTMLElement) => opened.push([row.id, opener]),
+    columns: [
+      {
+        key: "note",
+        label: "Note",
+        activatesRow: false,
+        cell: () => html`<span><span class="row-activate"></span></span>`,
+      },
+      { key: "name", label: "Name", rowHeader: true, cell: (row) => row.name },
+      { key: "action", label: "Actions", pinned: "end", cell: () => "" },
+    ],
+  });
+  const row = el.shadowRoot!.querySelector('tr[data-row-key="b"]')!;
+  const activator = row.querySelector<HTMLElement>('th[scope="row"] > button.row-activate')!;
+  expect(activator).not.toBeNull();
+  row.querySelector<HTMLElement>('td[data-pinned="end"]')!.click();
+  expect(opened.map(([id, opener]) => [id, opener === activator])).toEqual([["b", true]]);
 });
 
 test("a real click on a pinned cell's empty space opens nothing in a row whose rowActivation is 'none'", async () => {

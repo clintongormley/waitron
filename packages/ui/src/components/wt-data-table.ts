@@ -120,11 +120,13 @@ type SortDirection = "ascending" | "descending";
 /** Tree indentation and dense row padding share the scroll box's width cutoff, in px. */
 const NARROW_TABLE_WIDTH = 440;
 
-/** The row's activator, for a click on it or on a cell of its row. A tree row spanning its unpinned
+/** The row's activator, for a click on it or on a cell of its row. Only a cell's own child is read,
+ * so markup nested in a cell's content is not taken for it. A tree row spanning its unpinned
  * columns can lack one; then the clicked cell stands in. */
 function rowOpener(event: Event): HTMLElement {
   const target = event.currentTarget as HTMLElement;
-  return target.closest("tr")?.querySelector<HTMLElement>(".row-activate") ?? target;
+  const row = target.closest("tr");
+  return row?.querySelector<HTMLElement>(":scope > :is(td, th) > .row-activate") ?? target;
 }
 
 /** A key function for `repeat`, which needs keys unique where `rowKey` may repeat one: rows that
