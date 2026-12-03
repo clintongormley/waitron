@@ -319,8 +319,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "clock.unusable": {
-    en: "The box's clock reads a date before 28 October 2024 ({clockAt:minute}), so no sale can be recorded for the tax agency. If the box's time service is running, it puts the clock right by itself once it reaches a time server over the internet. Until then, or if the service is not running, an administrator can usually set it on the Box status page.",
-    es: "El servidor marca una fecha anterior al 28 de octubre de 2024 ({clockAt:minute}), así que no se puede registrar ninguna venta en Hacienda. Si el servicio de hora del servidor funciona, corrige la hora solo en cuanto contacta con un servidor de hora por internet. Mientras tanto, o si el servicio no funciona, un administrador normalmente puede ponerla en hora en Estado del servidor.",
+    en: "The box's clock reads {clockAt:minute}, before 28 October 2024, so no sale can be recorded for the tax agency. If the box's time service is running, it puts the clock right by itself once it reaches a time server over the internet. Until then, or if the service is not running, an administrator can usually set it on the Box status page.",
+    es: "El servidor marca {clockAt:minute}, antes del 28 de octubre de 2024, así que no se puede registrar ninguna venta en Hacienda. Si el servicio de hora del servidor funciona, corrige la hora solo en cuanto contacta con un servidor de hora por internet. Mientras tanto, o si el servicio no funciona, un administrador normalmente puede ponerla en hora en Estado del servidor.",
   },
   "clock.peer_disagrees": {
     en: "A connected device's clock and this box's clock differ by {differenceMs:duration}. Check the date and time on this box and the connected devices.",
@@ -334,8 +334,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "clock.disagrees": {
-    en: "{count} devices agree on the time, but the box's clock differs. Devices: {deviceAt:minute}. Box: {boxAt:minute}. Check the box's date and time on the Box status page.",
-    es: "{count} dispositivos coinciden en la hora, pero el reloj del servidor marca otra. Dispositivos: {deviceAt:minute}. Servidor: {boxAt:minute}. Comprueba la fecha y la hora del servidor en Estado del servidor.",
+    en: "{count} devices agree that the time is {deviceAt:minute}, but the box's clock reads {boxAt:minute}. Check the box's date and time on the Box status page.",
+    es: "{count} dispositivos coinciden en que marcan {deviceAt:minute}, pero el servidor marca {boxAt:minute}. Comprueba la fecha y la hora del servidor en Estado del servidor.",
   },
   "clock.unconfirmed": {
     en: "{cause:clock_unconfirmed}",

@@ -29,7 +29,6 @@ import {
   reportVenueLogoFailure,
   reportVenueLogoLoaded,
   setHelpMode,
-  ChangeObserver,
   type WtInput,
   type WtToast,
 } from "@waitron/ui";
@@ -37,7 +36,6 @@ import {
   isDashboardPath,
   FALLBACK_LOCALE,
   resolveActiveLocale,
-  subscribeLocalDay,
   type LegalAbout,
 } from "@waitron/shared";
 import { navMatches, destinationMatches, type NavSearchDestination } from "./nav-search.js";
@@ -1326,7 +1324,6 @@ export class DashboardApp extends LitElement {
 
   constructor() {
     super();
-    new ChangeObserver(this, subscribeLocalDay);
     this.addEventListener(THEME_SELECTED_EVENT, applyThemePick);
     // The screen's answer counts as seen: it can arrive before this sign-in's first read, which
     // would otherwise be taken as old news, and it can be the only sight of a build a restart ends.
