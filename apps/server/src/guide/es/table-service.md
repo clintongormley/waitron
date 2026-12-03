@@ -123,8 +123,8 @@ cierre** si la impresora está apagada. Puedes reimprimir el justificante en
 
 ## Usar otro datáfono {#outside-card}
 
-Cobra primero la tarjeta en el otro datáfono. En **Cobrar**, elige **Tarjeta** u **Otro datáfono**,
-según lo que aparezca. Si tu local tiene SumUp conectado, **Tarjeta cobrada en** muestra
+Cobra primero la tarjeta en el otro datáfono. En **Cobrar**, elige **Otro datáfono**, o **Tarjeta**
+en un dispositivo sin lector de tarjetas. Si tu local tiene SumUp conectado, **Tarjeta cobrada en** muestra
 seleccionada **Esta cuenta de SumUp**. Elige **Cobrado fuera de Waitron** si el datáfono utiliza
 otra cuenta u otro proveedor. Si no hay una conexión con SumUp,
 Waitron registra el pago como **Cobrado fuera de Waitron**. Puedes indicar el número de operación
@@ -1026,9 +1026,15 @@ cuenta** no responde nada, y la caja vuelve a preguntar la próxima vez.
   registrar ningún pago ni emitir un ticket nuevo.
 
 Si los clientes solo pagaron una parte de la cuenta en el servidor anterior, elige **No ha pagado**.
-Después, en **Cobrar**, registra a mano lo que pagaron allí, el efectivo como **Efectivo** y la
-tarjeta como un pago en [otro datáfono](table-service.md#outside-card), y cobra el resto como
-siempre.
+Después, en **Cobrar**, registra a mano lo que pagaron allí: el efectivo como **Efectivo**, y la
+tarjeta como **Otro datáfono**, o como **Tarjeta** en un dispositivo sin lector de tarjetas. Rellena
+el pago como en [otro datáfono](table-service.md#outside-card), pero sin volver a cobrar la
+tarjeta. Si Cobrar no ofrece Otro datáfono y este dispositivo cobra con lector de tarjetas,
+regístralo en otra caja. Cobra el resto como siempre.
+
+Si la caja dice que una cuenta que ya tiene un pago no se puede cerrar como pagada en el servidor
+anterior, elige **Atrás** y después **No ha pagado**, y registra del mismo modo lo que los clientes
+pagaron en el servidor anterior. No lo cobres otra vez: pagarían dos veces.
 
 ## Falló la comprobación de un cobro con tarjeta {#card-check-failed}
 

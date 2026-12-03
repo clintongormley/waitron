@@ -41,11 +41,10 @@ Open for the watcher or owner:
    it already sold". Recommended: keep. It also stops a close when the old box moved or split dishes
    off the bill before taking payment.
 2. **New, found while revising, and piece 2's, not piece 3's:** a bill split before the switch (one
-   guest paid here in the copy) and finished on the old box keeps asking (Decision 1). Staff who
-   answer "Paid on the old box" are refused with "Choose Not paid and take what is left, or refund
-   the payment first" (`apps/till/src/i18n/strings.ts:1745-1746`), which steers them towards taking
-   the old box's payment a second time. That wording belongs to piece 2 (#4835) or piece 4's list;
-   the watcher should decide which.
+   guest paid here in the copy) and finished on the old box keeps asking (Decision 1). The refusal
+   staff met on "Paid on the old box" steered them towards taking the old box's payment a second
+   time. The rewording is done (2026-12-02, branch `fix/a1660-held-payment-refusal`); the bill that
+   keeps asking is still open for the watcher.
 
 ## Goal
 
