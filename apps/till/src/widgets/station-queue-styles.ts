@@ -6,9 +6,7 @@ export const stationQueueStyles = css`
   }
 
   .column-tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wt-space-3) var(--wt-space-2);
+    max-width: none;
     margin-block-end: var(--wt-space-3);
   }
 
@@ -32,7 +30,7 @@ export const stationQueueStyles = css`
     gap: var(--wt-space-3);
   }
 
-  .column-tab[data-late] {
+  .column-tabs::part(attention) {
     box-shadow: 0 var(--wt-space-1) 0 var(--wt-color-danger);
   }
 

@@ -193,6 +193,22 @@ test.each([
   expect(buttons(el).filter((button) => button.tabIndex === 0)).toHaveLength(1);
 });
 
+test("manual activation moves focus before committing one native button action", async () => {
+  const el = await setup();
+  el.setAttribute("manual-activation", "");
+  await el.updateComplete;
+  const changes = vi.fn();
+  el.addEventListener("wt-change", changes);
+  el.focus();
+  await userEvent.keyboard("{ArrowRight}");
+  expect(el.shadowRoot!.activeElement).toBe(buttons(el)[1]);
+  expect(el.value).toBe("public");
+  expect(changes).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Enter}");
+  expect(el.value).toBe("staff_only");
+  expect(changes).toHaveBeenCalledTimes(1);
+});
+
 test("disabled choices cannot change by click or keyboard", async () => {
   const el = await setup();
   el.disabled = true;
@@ -417,6 +433,86 @@ test("when whole words cannot fit side by side, the choices break inside words r
   for (const button of buttons(el)) {
     expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
   }
+});
+
+test("a scrolling choice row keeps its labels whole and brings a focused choice into view", async () => {
+  const el = await setupNarrow(200, PASS_ES);
+  el.setAttribute("scroll-overflow", "");
+  await el.updateComplete;
+  const row = group(el);
+  expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+  expect(buttons(el).map(lineCount)).toEqual([1, 1, 1]);
+  el.value = "2";
+  await el.updateComplete;
+  expect(row.scrollLeft).toBeGreaterThan(0);
+  expect(el.shadowRoot!.activeElement).toBeNull();
+
+  el.value = "0";
+  await el.updateComplete;
+  expect(row.scrollLeft).toBe(0);
+  el.focus();
+  await userEvent.keyboard("{End}");
+  expect(el.shadowRoot!.activeElement).toBe(buttons(el).at(-1));
+  expect(row.scrollLeft).toBeGreaterThan(0);
+  el.options = [...el.options];
+  await el.updateComplete;
+  expect(row.scrollLeft).toBeGreaterThan(0);
+  host.style.width = "400px";
+  await expect.poll(() => row.scrollWidth).toBe(row.clientWidth);
+});
+
+test("a scrolling choice row fades the trailing edge only while it hides choices", async () => {
+  const el = await setupNarrow(200, PASS_ES);
+  el.scrollOverflow = true;
+  await el.updateComplete;
+  const row = group(el);
+  const edge = () => getComputedStyle(row).maskImage;
+  expect(edge()).toContain("linear-gradient");
+  row.scrollLeft = row.scrollWidth;
+  await expect.poll(edge).toBe("none");
+  row.scrollLeft = 0;
+  await expect.poll(edge).toContain("linear-gradient");
+  host.style.width = "300px";
+  await expect.poll(edge).toBe("none");
+  expect(row.scrollWidth).toBe(row.clientWidth);
+  expect(lineCount(buttons(el)[0]!)).toBeGreaterThan(1);
+});
+
+test("a revealed choice leaves room for the fade over the following choices", async () => {
+  const el = await setupNarrow(200, [
+    "A long introductory choice",
+    "Waiting",
+    "Preparing for service",
+    "Ready to serve",
+  ]);
+  el.style.setProperty("--wt-space-3", "16px");
+  el.scrollOverflow = true;
+  await el.updateComplete;
+  el.value = "1";
+  await el.updateComplete;
+  const row = group(el);
+  expect(getComputedStyle(row).maskImage).toContain("linear-gradient");
+  expect(
+    row.getBoundingClientRect().right - buttons(el)[1]!.getBoundingClientRect().right,
+  ).toBeGreaterThanOrEqual(15);
+});
+
+test("revealing a label wider than the clear area shows its start", async () => {
+  const el = await setupNarrow(200, PASS_ES);
+  el.style.setProperty("--wt-space-3", "16px");
+  el.scrollOverflow = true;
+  await el.updateComplete;
+  const [first] = buttons(el);
+  host.style.width = `${first!.offsetWidth + 6}px`;
+  const row = group(el);
+  expect(row.clientWidth - first!.offsetWidth).toBe(6);
+  expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+  el.value = "2";
+  await el.updateComplete;
+  expect(row.scrollLeft).toBeGreaterThan(0);
+  el.value = "0";
+  await el.updateComplete;
+  expect(row.scrollLeft).toBe(0);
 });
 
 test("widening the space back brings whole words back, and each state then holds", async () => {

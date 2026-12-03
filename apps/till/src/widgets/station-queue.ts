@@ -5,7 +5,7 @@ import {
 } from "./kitchen-allergy-block.js";
 import { groupName } from "./group-name.js";
 import { queueCrossRefs } from "./queue-crossrefs.js";
-import { ContentLanguageController } from "@waitron/ui";
+import { ContentLanguageController, type WtSegmentedControl } from "@waitron/ui";
 import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { CLOSE_ICON_PATH, TickingClock, baseStyles, registerIcons } from "@waitron/ui";
@@ -41,11 +41,9 @@ import {
   dishNote,
   heldPart,
   kitchenBoardStyles,
-  lateWords,
   measureBoard,
   overviewList,
 } from "./kitchen-board-parts.js";
-import { segmentedOptionStyles } from "./segmented-control-styles.js";
 import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
 import { helpText } from "../i18n/help-strings.js";
 import type {
@@ -197,7 +195,6 @@ export class TillStationQueue extends LitElement {
     kitchenAllergyStyles,
     orderNumberStyles,
     takeAwayMarkStyles,
-    segmentedOptionStyles,
     kitchenHelpStyles,
     kitchenBoardStyles,
     stationQueueStyles,
@@ -244,7 +241,8 @@ export class TillStationQueue extends LitElement {
     const focused = (this.renderRoot as ShadowRoot).activeElement;
     const focusedKey =
       focused instanceof HTMLElement
-        ? ((focused.dataset.columnToggle ?? focused.dataset.columnTab) as ColumnKey | undefined)
+        ? ((focused.dataset.columnToggle ?? this.#tabPicker?.focusedOption) as
+            ColumnKey | undefined)
         : undefined;
     if (focusedKey !== undefined && (tabs !== this.#drewTabs || !shown.includes(focusedKey))) {
       this.#refocus = shown.includes(focusedKey) ? focusedKey : shown[0];
@@ -256,10 +254,21 @@ export class TillStationQueue extends LitElement {
   }
 
   override updated(): void {
-    if (this.#refocus === undefined) return;
-    const target = this.#drewTabs ? "data-column-tab" : "data-column-toggle";
-    this.renderRoot.querySelector<HTMLElement>(`[${target}="${this.#refocus}"]`)?.focus();
+    const key = this.#refocus;
+    if (key === undefined) return;
     this.#refocus = undefined;
+    const picker = this.#tabPicker;
+    if (picker) {
+      void picker.updateComplete.then(() => {
+        if (!this.shadowRoot?.activeElement) picker.focusOption(key);
+      });
+    } else {
+      this.renderRoot.querySelector<HTMLElement>(`[data-column-toggle="${key}"]`)?.focus();
+    }
+  }
+
+  get #tabPicker(): WtSegmentedControl | null {
+    return this.renderRoot.querySelector<WtSegmentedControl>("[data-column-tabs]");
   }
 
   /** The columns this board can draw that are not hidden, in the layout's order. */
@@ -614,6 +623,12 @@ export class TillStationQueue extends LitElement {
     );
   }
 
+  #columnTitle(key: ColumnKey, shown: readonly ColumnKey[]): string {
+    const drawn = DRAWN[key];
+    if (drawn === undefined) return t("station.overview");
+    return key === "waiting" && shown.includes("waitingOnly") ? drawn.name() : drawn.title();
+  }
+
   /** One column at a time, under a tab per shown column; a collapsed column opens in its tab. */
   #tabs(cards: readonly KitchenCard[]): TemplateResult {
     const shown = this.#shown();
@@ -623,33 +638,32 @@ export class TillStationQueue extends LitElement {
     const inColumn = (drawn: DrawnColumn) => cards.filter(drawn.holds);
     const now = this.#clockNow();
     const chosenDrawn = DRAWN[chosen];
-    return html`<div
+    const options = shown.map((key) => {
+      const drawn = DRAWN[key];
+      const title = this.#columnTitle(key, shown);
+      const columnCards = drawn === undefined ? [] : inColumn(drawn);
+      const count = drawn === undefined ? rowsToMake(rows) : columnCards.length;
+      const late = lateCards(columnCards, now);
+      const lateLabel = late > 0 ? `, ${fill(t("station.late"), { n: String(late) })}` : "";
+      return {
+        value: key,
+        label: `${title} · ${count}`,
+        accessibleLabel: `${title} ${count}${lateLabel}`,
+        attention: late > 0,
+      };
+    });
+    return html`<wt-segmented-control
         class="column-tabs"
         data-column-tabs
-        role="group"
-        aria-label=${t("station.columns")}
-      >
-        ${shown.map((key) => {
-          const drawn = DRAWN[key];
-          const title = drawn === undefined ? t("station.overview") : drawn.title();
-          const count = drawn === undefined ? rowsToMake(rows) : inColumn(drawn).length;
-          const late = drawn === undefined ? 0 : lateCards(inColumn(drawn), now);
-          return html`<button
-            type="button"
-            class="option column-tab"
-            data-column-tab=${key}
-            ?data-late=${late > 0}
-            aria-pressed=${key === chosen ? "true" : "false"}
-            @click=${() => (this.chosenTab = key)}
-          >
-            ${title}<span aria-hidden="true"> ·</span>
-            <span aria-hidden=${late > 0 ? "true" : nothing}>${count}</span>${lateWords(
-              count,
-              late,
-            )}
-          </button>`;
-        })}
-      </div>
+        name="column"
+        hide-label
+        scroll-overflow
+        .label=${t("station.columns")}
+        .value=${chosen}
+        .options=${options}
+        @wt-change=${(event: CustomEvent<{ value: ColumnKey }>) =>
+          (this.chosenTab = event.detail.value)}
+      ></wt-segmented-control>
       <section
         class="tab-panel"
         data-tab-panel=${chosen}
@@ -675,7 +689,7 @@ export class TillStationQueue extends LitElement {
             class="column column-overview ${collapsed ? "collapsed" : ""}"
             data-column="overview"
           >
-            ${columnHeading(key, t("station.overview"), rowsToMake(rows), collapsed, () =>
+            ${columnHeading(key, this.#columnTitle(key, shown), rowsToMake(rows), collapsed, () =>
               this.#toggleColumn(key),
             )}
             ${collapsed ? nothing : overviewList(rows)}
@@ -689,7 +703,7 @@ export class TillStationQueue extends LitElement {
         >
           ${columnHeading(
             key,
-            drawn.title(),
+            this.#columnTitle(key, shown),
             inColumn.length,
             collapsed,
             () => this.#toggleColumn(key),

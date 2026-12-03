@@ -8,6 +8,7 @@ import {
   resetPage,
   textRects,
   toggleFloorView,
+  segmentedButton,
 } from "../widgets/test-helpers.js";
 import "./till-floor-screen.js";
 import "../widgets/station-queue.js";
@@ -269,7 +270,7 @@ it.each(
     const cards: (readonly [string, string])[] = [];
     if (el.shadowRoot!.querySelector("[data-column-tabs]")) {
       for (const key of ["waiting", "preparing", "ready"]) {
-        el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-column-tab="${key}"]`)!.click();
+        segmentedButton(el.shadowRoot!, "[data-column-tabs]", key)!.click();
         await el.updateComplete;
         cards.push(...shown());
       }

@@ -1,8 +1,8 @@
 import { es } from "../i18n/strings.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { StationThresholds } from "@waitron/shared";
-import { setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { page, userEvent } from "vitest/browser";
 import type { WtDialog } from "@waitron/ui";
@@ -12,6 +12,8 @@ import {
   pageAt,
   panelBackButton,
   resetPage,
+  segmentedButton,
+  segmentedButtons,
 } from "../widgets/test-helpers.js";
 import { STATION_COLUMNS } from "../state/kitchen-columns.js";
 import type { TillKitchenColumnsDialog } from "../widgets/kitchen-columns-dialog.js";
@@ -172,6 +174,8 @@ async function flush(el: TillStationScreen): Promise<void> {
   await el.updateComplete;
 }
 
+const pick = (el: TillStationScreen, id: string) => segmentedButton(el.shadowRoot!, ".picker", id);
+
 const queueWidget = (el: TillStationScreen) =>
   el.shadowRoot!.querySelector<TillStationQueue>("till-station-queue");
 
@@ -249,7 +253,7 @@ describe("till-station-screen", () => {
     });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    expect(el.shadowRoot!.querySelectorAll("[data-station]")).toHaveLength(0);
+    expect(segmentedButtons(el.shadowRoot!, ".picker")).toHaveLength(0);
     expect(el.shadowRoot!.textContent).toContain(t("station.no_stations"));
     expect(api.getStationQueue).not.toHaveBeenCalled();
   });
@@ -267,12 +271,64 @@ describe("till-station-screen", () => {
     const api = stubApi();
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    const picks = el.shadowRoot!.querySelectorAll("[data-station]");
+    const picks = segmentedButtons(el.shadowRoot!, ".picker");
     expect(picks).toHaveLength(2);
-    expect(el.shadowRoot!.querySelector('[data-station="st-1"]')!.classList).toContain("active");
-    expect(el.shadowRoot!.querySelector('[data-station="st-2"]')!.classList).not.toContain(
-      "active",
+    expect(pick(el, "st-1")!.getAttribute("aria-checked")).toBe("true");
+    expect(pick(el, "st-2")!.getAttribute("aria-checked")).toBe("false");
+  });
+
+  it.each(["en", "es"])("keeps six kitchen choices reachable on a phone (%s)", async (locale) => {
+    const previousLocale = currentLocale();
+    onTestFinished(() => setLocale(previousLocale));
+    setLocale(locale);
+    await pageAt(390, 844);
+    const crowded = [
+      ...stations,
+      ...["Grill", "Desserts", "Pass", "Appetizers"].map((name, index) => ({
+        ...stations[1]!,
+        id: `st-${index + 3}`,
+        name,
+      })),
+    ];
+    const api = stubApi({
+      listStations: vi.fn().mockResolvedValue(crowded),
+      getDeviceIdentity: vi.fn().mockResolvedValue({
+        deviceId: "dev-1",
+        formFactor: "pos",
+        name: "Till",
+        kitchenScreens: [
+          {
+            kind: "station",
+            available: true,
+            zones: null,
+            showNonPassStations: true,
+            stations: crowded.map(({ id, name }) => ({ id, name, available: true })),
+          },
+        ],
+      }),
+    });
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
+    await flush(el);
+    await openColumns(el);
+    await pressInWindow(el, '[data-column-show="waitingOnly"]');
+    await pressInWindow(el, '[data-column-show="held"]');
+    await pressInWindow(el, "[data-columns-done]");
+    await vi.waitFor(() => expect(columnsWindow(el)).toBeNull());
+
+    const stationButtons = segmentedButtons(el.shadowRoot!, ".picker");
+    const columnButtons = segmentedButtons(queueWidget(el)!.shadowRoot!, "[data-column-tabs]");
+    expect(stationButtons).toHaveLength(6);
+    expect(columnButtons).toHaveLength(6);
+    expect(columnButtons.find((button) => button.value === "waiting")!.textContent).toContain(
+      t("station.columns_waiting_held"),
     );
+    expect(columnButtons.find((button) => button.value === "waitingOnly")!.textContent).toContain(
+      t("station.state.queued"),
+    );
+    for (const [first] of [stationButtons, columnButtons]) {
+      const row = first!.parentElement!;
+      expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+    }
   });
 
   it("picking another station loads its queue and shows its saved name even when closed", async () => {
@@ -285,11 +341,11 @@ describe("till-station-screen", () => {
     });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    pick(el, "st-2")!.click();
     await flush(el);
     expect(api.getStationQueue).toHaveBeenLastCalledWith("st-2");
     expect(queueWidget(el)!.groups).toEqual(barQueue);
-    expect(el.shadowRoot!.querySelector('[data-station="st-2"]')!.classList).toContain("active");
+    expect(pick(el, "st-2")!.getAttribute("aria-checked")).toBe("true");
     await expect.element(page.getByRole("heading", { name: "Barra", exact: true })).toBeVisible();
   });
 
@@ -588,7 +644,7 @@ describe("till-station-screen", () => {
     bump(el);
     await flush(el);
     expect(alertText(el)).toEqual([codeMessage("storage.disk_full")]);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    pick(el, "st-2")!.click();
     await flush(el);
     expect(alertText(el)).toEqual([]);
   });
@@ -767,7 +823,7 @@ describe("till-station-screen", () => {
     });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-1"]')!.click();
+    pick(el, "st-1")!.click();
     await el.updateComplete;
     expect(api.getStationQueue).toHaveBeenCalledTimes(2);
     expect(queueWidget(el)!.groups).toEqual(kitchenQueue);
@@ -784,7 +840,7 @@ describe("till-station-screen", () => {
     });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    pick(el, "st-2")!.click();
     await el.updateComplete;
     expect(queueWidget(el)!.groups).toEqual([]);
   });
@@ -796,7 +852,7 @@ describe("till-station-screen", () => {
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
     // The station picker still renders (stations loaded), but the queue stays empty.
-    expect(el.shadowRoot!.querySelector('[data-station="st-1"]')).not.toBeNull();
+    expect(pick(el, "st-1")).not.toBeNull();
     expect(queueWidget(el)!.groups).toEqual([]);
   });
 
@@ -893,7 +949,7 @@ describe("till-station-screen device mode", () => {
     expect(queueWidget(el)!.groups).toEqual(kitchenQueue);
     expect(queueWidget(el)!.stationId).toBe("st-dev");
     // The station is fixed by enrolment: NO picker nav, and the session station-list/queue are never read.
-    expect(el.shadowRoot!.querySelector("[data-station]")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".picker")).toBeNull();
     expect(api.listStations).not.toHaveBeenCalled();
     expect(api.getStationQueue).not.toHaveBeenCalled();
   });
@@ -2231,9 +2287,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
   }
 
   const picks = (el: TillStationScreen) =>
-    [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-station]")].map(
-      (pick) => pick.dataset.station,
-    );
+    segmentedButtons(el.shadowRoot!, ".picker").map((pick) => pick.value);
   const lines = (el: TillStationScreen) =>
     [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-station-unavailable]")].map((line) =>
       line.textContent!.trim(),
@@ -2270,7 +2324,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
     expect(picks(el)).toEqual(["st-g"]);
     expect(lines(el)).toEqual([t("station.unavailable").replace("{name}", "Fryer")]);
     const line = el.shadowRoot!.querySelector("[data-station-unavailable]")!;
-    const picker = el.shadowRoot!.querySelector("nav.picker")!;
+    const picker = el.shadowRoot!.querySelector(".picker")!;
     expect(line.compareDocumentPosition(picker) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -2315,7 +2369,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
     );
     expect(lines(el)).toEqual([t("station.unavailable").replace("{name}", "Fryer")]);
     expect(picks(el)).toEqual([]);
-    expect(el.shadowRoot!.querySelector("nav.picker, till-station-queue, .empty")).toBeNull();
+    expect(el.shadowRoot!.querySelector(".picker, till-station-queue, .empty")).toBeNull();
     expect(api.getStationQueue).not.toHaveBeenCalled();
   });
 
@@ -2343,7 +2397,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
           line.textContent!.trim(),
         ),
       ).toEqual([text]);
-      expect(el.shadowRoot!.querySelector("nav.picker, till-station-queue, .empty")).toBeNull();
+      expect(el.shadowRoot!.querySelector(".picker, till-station-queue, .empty")).toBeNull();
       expect(api.getStationQueue).not.toHaveBeenCalled();
     } finally {
       setLocale("en-GB");
@@ -2455,7 +2509,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
             ]),
           ),
       );
-      el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-f"]')!.click();
+      pick(el, "st-f")!.click();
       await flush(el);
       await vi.advanceTimersByTimeAsync(15_000);
       await el.updateComplete;
@@ -2487,7 +2541,7 @@ describe("till-station-screen follows its device's station screen choice (A366 d
       await vi.advanceTimersByTimeAsync(15_000);
       await el.updateComplete;
       expect(lines(el)).toEqual([t("station.unavailable").replace("{name}", "Fryer")]);
-      expect(el.shadowRoot!.querySelector("nav.picker, till-station-queue")).toBeNull();
+      expect(el.shadowRoot!.querySelector(".picker, till-station-queue")).toBeNull();
       await vi.advanceTimersByTimeAsync(15_000);
       expect(api.getStationQueue).not.toHaveBeenCalled();
     } finally {
@@ -2656,6 +2710,28 @@ describe("till-station-screen follows its device's station screen choice (A366 d
 });
 
 describe("station destination history", () => {
+  it("commits a keyboard station choice with one history entry and one queue read", async () => {
+    history.replaceState(null, "", "/pos/tabs/counter/view/station/station/st-1");
+    const api = stubApi();
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
+    await flush(el);
+    const push = vi.spyOn(history, "pushState");
+    vi.mocked(api.getStationQueue).mockClear();
+    try {
+      pick(el, "st-1")!.focus();
+      await userEvent.keyboard("{ArrowRight}");
+      expect(api.getStationQueue).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+      await userEvent.keyboard(" ");
+      await flush(el);
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(location.pathname).toBe("/pos/tabs/counter/view/station/station/st-2");
+      expect(api.getStationQueue).toHaveBeenCalledExactlyOnceWith("st-2");
+    } finally {
+      push.mockRestore();
+    }
+  });
+
   it("drops a requested station from the address when the venue has no stations", async () => {
     history.replaceState(null, "", "/pos/tabs/counter/view/station/station/st-2");
     const api = stubApi({ listStations: vi.fn().mockResolvedValue([]) });
@@ -2699,7 +2775,7 @@ describe("station destination history", () => {
       }),
     });
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    pick(el, "st-2")!.click();
     await flush(el);
     history.replaceState(null, "", "/pos/tabs/counter/view/station/station/st-1");
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -2717,7 +2793,7 @@ describe("station destination history", () => {
       embedded: true,
     });
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    pick(el, "st-2")!.click();
     await flush(el);
     expect(queueWidget(el)!.stationId).toBe("st-2");
     expect(location.pathname).toBe("/pos/tabs/kitchen/view/schedule");
@@ -2842,7 +2918,7 @@ describe("till-station-screen kitchen notices", () => {
     });
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    pick(el, "st-2")!.click();
     await flush(el);
     expect(queueWidget(el)!.notices).toEqual([]);
     answerBar({ printersDown: [], items: barQueue, notices: [] });
@@ -3068,12 +3144,10 @@ describe("till-station-screen 15-second refresh", () => {
       await flush(el);
       const board = queueWidget(el)!;
       const pressed = () =>
-        [
-          ...board.shadowRoot!.querySelectorAll<HTMLElement>(
-            '[data-column-tab][aria-pressed="true"]',
-          ),
-        ].map((button) => button.dataset.columnTab);
-      board.shadowRoot!.querySelector<HTMLButtonElement>('[data-column-tab="preparing"]')!.click();
+        segmentedButtons(board.shadowRoot!, "[data-column-tabs]")
+          .filter((button) => button.getAttribute("aria-checked") === "true")
+          .map((button) => button.value);
+      segmentedButton(board.shadowRoot!, "[data-column-tabs]", "preparing")!.click();
       await board.updateComplete;
       expect(pressed()).toEqual(["preparing"]);
       vi.advanceTimersByTime(15_000);
@@ -3446,7 +3520,7 @@ describe("till-station-screen 15-second refresh", () => {
     await flush(el);
     vi.advanceTimersByTime(15_000); // a Cocina refresh sets out
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    pick(el, "st-2")!.click();
     await flush(el);
     answerKitchen(answerNumber(2));
     await flush(el);
@@ -4170,7 +4244,7 @@ describe("till-station-screen out-of-date banner", () => {
     expect(banner(el)!.textContent!.trim()).toBe("No updates since 10:19, less than a minute ago");
     vi.advanceTimersByTime(20_000); // 10:20:10 — the 10:20:05 Cocina refresh also failed
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    pick(el, "st-2")!.click();
     await flush(el);
     expect(banner(el)).toBeNull();
     failBar({ code: "server.internal" });
@@ -4258,13 +4332,13 @@ describe("till-station-screen out-of-date banner", () => {
     const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
     await flush(el);
     expect(banner(el)!.getAttribute("role")).toBe("status");
-    expect(el.shadowRoot!.querySelectorAll("[data-station]")).toHaveLength(0);
+    expect(segmentedButtons(el.shadowRoot!, ".picker")).toHaveLength(0);
     expect(queueWidget(el)).toBeNull();
     expect(api.getStationQueue).not.toHaveBeenCalled();
 
     await tick(el, 15_000);
     expect(api.listStations).toHaveBeenCalledTimes(2);
-    expect(el.shadowRoot!.querySelectorAll("[data-station]")).toHaveLength(2);
+    expect(segmentedButtons(el.shadowRoot!, ".picker")).toHaveLength(2);
     expect(api.getStationQueue).toHaveBeenCalledWith("st-1");
     expect(queueWidget(el)!.groups).toEqual(kitchenQueue);
     expect(banner(el)).toBeNull();
@@ -4713,7 +4787,7 @@ describe("operator station-today controls", () => {
     const control = () => el.shadowRoot!.querySelector<TillStationToday>("till-station-today");
     const line = () => control()?.shadowRoot?.querySelector("[data-status]")?.textContent?.trim();
     const pickBar = async () => {
-      el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+      pick(el, "st-2")!.click();
       await flush(el);
       await control()?.updateComplete;
     };
@@ -4740,8 +4814,8 @@ describe("operator station-today controls", () => {
   ])("marks the closed picker in %s", async (locale, label) => {
     setLocale(locale);
     const { el } = await mountToday(true);
-    expect(el.shadowRoot!.querySelector('[data-station="st-2"]')!.textContent!.trim()).toBe(label);
-    expect(el.shadowRoot!.querySelector('[data-station="st-1"]')!.textContent!.trim()).toBe("Pass");
+    expect(pick(el, "st-2")!.textContent!.trim()).toBe(label);
+    expect(pick(el, "st-1")!.textContent!.trim()).toBe("Pass");
   });
   it("resolves the stored destination id to its station name", async () => {
     const { line, pickBar } = await mountToday(true);
@@ -4762,9 +4836,7 @@ describe("operator station-today controls", () => {
     dialog.shadowRoot!.querySelector<HTMLElement>("[data-submit]")!.click();
     await expect.poll(line).toBe("Closed for today → Pass");
     expect(writes).toEqual([{ state: "closed", sendsToStationId: "st-1" }]);
-    expect(el.shadowRoot!.querySelector('[data-station="st-2"]')!.textContent!.trim()).toBe(
-      "Bar · Closed",
-    );
+    expect(pick(el, "st-2")!.textContent!.trim()).toBe("Bar · Closed");
     expect(queueWidget(el)!.groups).toEqual(barQueue);
     expect(escaped).not.toHaveBeenCalled();
   });
@@ -4774,7 +4846,7 @@ describe("operator station-today controls", () => {
     control()!.shadowRoot!.querySelector<HTMLElement>("[data-action]")!.click();
     await expect.poll(line).toBe("Open");
     expect(writes).toEqual([{ state: "open" }]);
-    expect(el.shadowRoot!.querySelector('[data-station="st-2"]')!.textContent!.trim()).toBe("Bar");
+    expect(pick(el, "st-2")!.textContent!.trim()).toBe("Bar");
   });
   it("a failed refresh keeps the saved dialog closed and the last queue, with a stale warning", async () => {
     const { el, control, pickBar, failRefresh, writes } = await mountToday(true);
@@ -5697,10 +5769,10 @@ describe("the device's kitchen columns", () => {
   it("the device's kitchen columns: each station picked on the till keeps its own columns", async () => {
     const { el } = await mountOperator();
     await tapColumn(el, "ready");
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!.click();
+    pick(el, "st-2")!.click();
     await flush(el);
     expect(isCollapsed(queueWidget(el)!, "ready")).toBe(false);
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-1"]')!.click();
+    pick(el, "st-1")!.click();
     await flush(el);
     expect(isCollapsed(queueWidget(el)!, "ready")).toBe(true);
   });
@@ -6018,7 +6090,7 @@ describe("the Columns window on the till", () => {
     history.replaceState(null, "", "/pos/tabs/counter/view/station/station/st-2");
     const { el } = await mountOperator();
     expect(queueWidget(el)!.stationId).toBe("st-2");
-    el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-1"]')!.click();
+    pick(el, "st-1")!.click();
     await flush(el);
     expect(queueWidget(el)!.stationId).toBe("st-1");
     await openColumns(el);

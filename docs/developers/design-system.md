@@ -1089,14 +1089,22 @@ Every option is bold. The chosen button uses
 `disabled`, `hint` and `error` carry the group state. An enabled
 group's Tab stop takes focus when `focusFirstInvalid` reaches its error.
 A different choice emits `wt-change` with
-`{ value }`. The chosen button also exposes `part="selected"` for styling. Tab reaches the selected choice, arrow keys move and select, and Home/End select
-the first/last choice. Enter and Space activate without reaching an enclosing form's save handler.
+`{ value }`. The chosen button exposes `part="selected"` for styling. Tab reaches the selected choice.
+By default, the arrows and Home/End move focus and emit `wt-change` when the choice changes.
+Enter and Space activate without reaching an enclosing form's save handler.
 Set `reselect` to send `wt-change` when a click, Enter or Space activates the current choice.
-Moving focus with the arrow keys or Home/End emits only when the choice changes.
-A choice too wide for its share of the row wraps between words, never inside one, while the
+Set `manual-activation` when opening a choice takes a read or changes the address. The arrows
+and Home/End move focus. A click, Enter or Space commits the choice. Use `focusedOption` and
+`focusOption(value)` to return focus to a choice after replacing its layout. Use `accessibleLabel`
+when a choice needs a spoken label with more detail, and `attention` to expose a part for a visual
+cue.
+By default, a choice too wide for its share of the row wraps between words, never inside one, while the
 choices' longest words fit side by side. When they do not, the choices shrink to the control's
 space and break inside words; each stays at least the tap target wide, so only choices too many for
 their tap targets run past the control's edge.
+Use `scroll-overflow` in place of squeezing or `equal-width` when a crowded row should scroll
+sideways. In a scrolling row each label stays on one line, and the trailing edge fades while more
+choices are out of view. A changed choice scrolls into view without taking focus.
 
 A `wt-row-actions` containing exactly one directly slotted button marked `data-action="delete"`
 uses its trigger as a trash button. Give that action a localized `aria-label` naming the row,

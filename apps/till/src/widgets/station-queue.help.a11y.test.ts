@@ -12,6 +12,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
+  segmentedButton,
 } from "./test-helpers.js";
 import "./station-queue.js";
 import type { TillStationQueue } from "./station-queue.js";
@@ -114,9 +115,7 @@ describe.each(["light", "dark"] as const)(
         await vi.waitFor(() =>
           expect(el.shadowRoot!.querySelector("[data-column-tabs]")).not.toBeNull(),
         );
-        await userEvent.click(
-          el.shadowRoot!.querySelector<HTMLButtonElement>('[data-column-tab="waiting"]')!,
-        );
+        await userEvent.click(segmentedButton(el.shadowRoot!, "[data-column-tabs]", "waiting")!);
         await el.updateComplete;
       }
       return mounted;

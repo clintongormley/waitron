@@ -33,15 +33,6 @@ const coffee: TillProduct = {
   allergens: null,
 };
 
-function interactiveButton(control: HTMLElement): HTMLButtonElement {
-  const button =
-    control instanceof HTMLButtonElement
-      ? control
-      : control.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-  expect(button).not.toBeNull();
-  return button;
-}
-
 afterEach(async () => {
   cleanupWidgets();
   setLocale(originalLocale);
@@ -52,7 +43,7 @@ for (const locale of ["en", "es"]) {
   for (const theme of ["light", "dark"] as const) {
     describe(`${locale} ${theme}`, () => {
       for (const width of [390, 1280]) {
-        it(`station picker exposes pressed state on the interactive button at ${width}`, async () => {
+        it(`station picker exposes the selected radio at ${width}`, async () => {
           setLocale(locale);
           await page.viewport(width, 900);
           expect(window.innerWidth).toBe(width);
@@ -78,25 +69,24 @@ for (const locale of ["en", "es"]) {
             { api },
             theme,
           );
-          await vi.waitFor(() =>
-            expect(el.shadowRoot!.querySelectorAll("[data-station]")).toHaveLength(2),
-          );
-          const first = interactiveButton(
-            el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-1"]')!,
-          );
-          const second = interactiveButton(
-            el.shadowRoot!.querySelector<HTMLElement>('[data-station="st-2"]')!,
-          );
-          expect(first.getAttribute("aria-pressed")).toBe("true");
-          expect(second.getAttribute("aria-pressed")).toBe("false");
+          const picker = page
+            .elementLocator(el)
+            .getByRole("radiogroup", { name: t("station.pick") });
+          await expect.poll(() => picker.getByRole("radio").elements()).toHaveLength(2);
+          const first = picker
+            .getByRole("radio", { name: stations[0]!.name })
+            .element() as HTMLButtonElement;
+          const second = picker.getByRole("radio", { name: stations[1]!.name }).element();
+          expect(first.getAttribute("aria-checked")).toBe("true");
+          expect(second.getAttribute("aria-checked")).toBe("false");
           await expectNoA11yViolations(host);
           await userEvent.click(second);
-          await vi.waitFor(() => expect(second.getAttribute("aria-pressed")).toBe("true"));
-          expect(first.getAttribute("aria-pressed")).toBe("false");
+          await vi.waitFor(() => expect(second.getAttribute("aria-checked")).toBe("true"));
+          expect(first.getAttribute("aria-checked")).toBe("false");
           first.focus();
           await userEvent.keyboard("{Enter}");
-          await vi.waitFor(() => expect(first.getAttribute("aria-pressed")).toBe("true"));
-          expect(second.getAttribute("aria-pressed")).toBe("false");
+          await vi.waitFor(() => expect(first.getAttribute("aria-checked")).toBe("true"));
+          expect(second.getAttribute("aria-checked")).toBe("false");
           await expectNoA11yViolations(host);
           await page.screenshot({
             path: `../../__screenshots__/a608/${locale}-${theme}-${width}-station.png`,

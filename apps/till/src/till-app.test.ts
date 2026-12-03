@@ -40,6 +40,7 @@ import {
   pageAt,
   quantityButton,
   resetPage,
+  segmentedButton,
   servedMenus,
   showCounterMenu,
   startCounterBasket,
@@ -17728,7 +17729,7 @@ describe("persistent till destinations", () => {
     await toCounter(el);
     emit(el.shadowRoot!.querySelector("till-shell")!, "show-station");
     await flush(el);
-    station(el)!.shadowRoot!.querySelector<HTMLElement>('[data-station="st-bar"]')!.click();
+    segmentedButton(station(el)!.shadowRoot!, ".picker", "st-bar")!.click();
     await flush(el);
     expect(location.pathname).toBe("/pos/tabs/counter/view/station/station/st-bar");
     await traverse("back", el);
@@ -17856,7 +17857,11 @@ describe("persistent till destinations", () => {
     });
     await flush(el);
     expect(station(el)!.deviceMode).toBe(true);
-    expect(station(el)!.shadowRoot!.querySelector("[data-station]")).toBeNull();
+    await expect
+      .element(
+        page.elementLocator(station(el)!).getByRole("radiogroup", { name: t("station.pick") }),
+      )
+      .not.toBeInTheDocument();
     expect(currentApi.listStations).not.toHaveBeenCalled();
     expect(location.pathname).toBe("/pos/tabs/kitchen");
   });

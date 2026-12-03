@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
+import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
 import "./wt-icon.js";
@@ -8,6 +9,8 @@ export interface SegmentedOption {
   value: string;
   label: string;
   inherited?: true;
+  accessibleLabel?: string;
+  attention?: boolean;
 }
 
 @customElement("wt-segmented-control")
@@ -43,6 +46,29 @@ export class WtSegmentedControl extends LitElement {
       [role="radiogroup"] {
         display: inline-flex;
         max-width: 100%;
+      }
+      :host([scroll-overflow]) [role="radiogroup"] {
+        overflow-x: auto;
+        scroll-padding-inline-end: var(--wt-space-3);
+        padding-block-end: var(--wt-space-1);
+        margin-block-end: calc(-1 * var(--wt-space-1));
+      }
+      [data-scroll-labels]:not([data-measuring-scroll]) button {
+        text-wrap: nowrap;
+      }
+      [data-more-choices] {
+        --fade-towards: to right;
+        mask-image: linear-gradient(
+          var(--fade-towards),
+          var(--wt-color-bg) calc(100% - var(--wt-space-3)),
+          transparent
+        );
+      }
+      [data-more-choices]:dir(rtl) {
+        --fade-towards: to left;
+      }
+      :host([scroll-overflow]) button:focus-visible {
+        outline-offset: calc(-1 * var(--wt-focus-offset));
       }
       :host([equal-width]) [role="radiogroup"] {
         display: grid;
@@ -149,7 +175,9 @@ export class WtSegmentedControl extends LitElement {
   @property({ type: Boolean, attribute: "hide-label" }) hideLabel = false;
   @property() value = "";
   @property({ type: Boolean }) reselect = false;
+  @property({ type: Boolean, attribute: "manual-activation" }) manualActivation = false;
   @property({ type: Boolean, attribute: "equal-width", reflect: true }) equalWidth = false;
+  @property({ type: Boolean, attribute: "scroll-overflow", reflect: true }) scrollOverflow = false;
   @property({ attribute: false }) options: readonly SegmentedOption[] = [];
   @property({ attribute: false }) inheritedValue?: string;
   @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";
@@ -177,7 +205,10 @@ export class WtSegmentedControl extends LitElement {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
-    if (changed.has("options") || changed.has("equalWidth")) this.#fit();
+    if (changed.has("options") || changed.has("equalWidth") || changed.has("scrollOverflow"))
+      this.#fit();
+    if (this.scrollOverflow && changed.has("value"))
+      this.#revealOption(this.#optionButton(this.value));
   }
 
   #group(): HTMLElement {
@@ -197,6 +228,20 @@ export class WtSegmentedControl extends LitElement {
    */
   #fit(): void {
     const group = this.#group();
+    if (this.scrollOverflow) {
+      group.removeAttribute("data-squeezed");
+      // Measure with wrapping allowed so a row that already fits keeps its layout.
+      const offset = group.scrollLeft;
+      group.setAttribute("data-measuring-scroll", "");
+      const scrolls = group.scrollWidth > group.clientWidth;
+      group.removeAttribute("data-measuring-scroll");
+      group.toggleAttribute("data-scroll-labels", scrolls);
+      if (scrolls) group.scrollLeft = offset;
+      this.#showScrollCue(group);
+      return;
+    }
+    group.removeAttribute("data-scroll-labels");
+    group.removeAttribute("data-more-choices");
     if (this.equalWidth) {
       group.removeAttribute("data-squeezed");
       return;
@@ -210,8 +255,43 @@ export class WtSegmentedControl extends LitElement {
     group.toggleAttribute("data-squeezed", wholeWords > space + 0.5);
   }
 
+  #showScrollCue(group: HTMLElement): void {
+    const remaining = group.scrollWidth - group.clientWidth - Math.abs(group.scrollLeft);
+    group.toggleAttribute("data-more-choices", remaining >= 1);
+  }
+
   override focus(options?: FocusOptions): void {
     this.shadowRoot?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus(options);
+  }
+
+  get focusedOption(): string | undefined {
+    const focused = this.shadowRoot?.activeElement;
+    return focused instanceof HTMLButtonElement ? focused.value : undefined;
+  }
+
+  focusOption(value: string): void {
+    const button = this.#optionButton(value);
+    button?.focus();
+    if (this.scrollOverflow) this.#revealOption(button);
+  }
+
+  #optionButton(value: string): HTMLButtonElement | null {
+    return (
+      this.shadowRoot?.querySelector<HTMLButtonElement>(`button[value="${CSS.escape(value)}"]`) ??
+      null
+    );
+  }
+
+  #revealOption(button: HTMLButtonElement | null): void {
+    if (!button) return;
+    const group = this.#group();
+    const endPadding = parseFloat(getComputedStyle(group).scrollPaddingInlineEnd) || 0;
+    const position = {
+      block: "nearest",
+      inline: button.offsetWidth > group.clientWidth - endPadding ? "start" : "nearest",
+      container: "nearest",
+    } as const;
+    button.scrollIntoView(position);
   }
 
   private choose(value: string, reselect = false): void {
@@ -254,8 +334,9 @@ export class WtSegmentedControl extends LitElement {
     }
     event.preventDefault();
     event.stopPropagation();
-    this.choose(this.options[next]!.value);
-    this.shadowRoot!.querySelectorAll<HTMLButtonElement>("button")[next]!.focus();
+    const value = this.options[next]!.value;
+    if (!this.manualActivation) this.choose(value);
+    this.focusOption(value);
   }
 
   override render() {
@@ -279,13 +360,18 @@ export class WtSegmentedControl extends LitElement {
         aria-label=${this.label}
         aria-describedby=${describedBy || nothing}
         aria-invalid=${this.error ? "true" : nothing}
+        @scroll=${this.scrollOverflow ? () => this.#showScrollCue(this.#group()) : nothing}
       >
-        ${this.options.map(
+        ${repeat(
+          this.options,
+          (option) => option.value,
           (option, index) =>
             html`<button
-              part=${index === selected ? "button selected" : "button"}
+              part="button${index === selected ? " selected" : ""}${option.attention ? " attention" : ""}"
               type="button"
               role="radio"
+              value=${option.value}
+              aria-label=${option.accessibleLabel ?? nothing}
               aria-checked=${option.value === this.value}
               ?data-followed=${option === followed}
               aria-invalid=${this.error && index === tabbable ? "true" : nothing}

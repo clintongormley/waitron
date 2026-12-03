@@ -1,7 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page } from "vitest/browser";
 import type { StationThresholds } from "@waitron/shared";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget, resetPage } from "./test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  resetPage,
+  segmentedButtons,
+  segmentedButton,
+} from "./test-helpers.js";
 import "./station-queue.js";
 import type { TillStationQueue } from "./station-queue.js";
 import type { KitchenNotice, StationQueueGroup } from "../api/client.js";
@@ -624,7 +631,7 @@ describe.each(["light", "dark"] as const)("till-station-queue a11y (%s theme)", 
       },
       theme,
     );
-    el.shadowRoot!.querySelector<HTMLElement>('[data-column-tab="waiting"]')!.click();
+    segmentedButton(el.shadowRoot!, "[data-column-tabs]", "waiting")!.click();
     await el.updateComplete;
     const panel = el.shadowRoot!.querySelector<HTMLElement>("[data-tab-panel]")!;
     expect(panel.dataset.tabPanel).toBe("waiting");
@@ -652,7 +659,7 @@ describe.each(["light", "dark"] as const)("till-station-queue a11y (%s theme)", 
     page390.append(first.host, second.host);
     await Promise.all([first.el.updateComplete, second.el.updateComplete]);
     for (const { el } of [first, second]) {
-      expect(el.shadowRoot!.querySelectorAll('[role="group"][data-column-tabs]')).toHaveLength(1);
+      expect(segmentedButtons(el.shadowRoot!, "[data-column-tabs]")).toHaveLength(4);
     }
     try {
       await expectNoA11yViolations(page390);
@@ -672,7 +679,11 @@ describe.each(["light", "dark"] as const)("till-station-queue a11y (%s theme)", 
       }) satisfies Partial<TillStationQueue>;
     await page.viewport(390, 844);
     const narrow = await mountWidget<TillStationQueue>("till-station-queue", props([]), theme);
-    expect(narrow.el.shadowRoot!.querySelector("[data-column-tab][data-late]")).not.toBeNull();
+    expect(
+      segmentedButtons(narrow.el.shadowRoot!, "[data-column-tabs]").some((button) =>
+        button.part.contains("attention"),
+      ),
+    ).toBe(true);
     await expectNoA11yViolations(narrow.host);
     cleanupWidgets();
     await page.viewport(1280, 900);

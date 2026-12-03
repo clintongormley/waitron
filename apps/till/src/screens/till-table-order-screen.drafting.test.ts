@@ -289,6 +289,21 @@ describe("till-table-order-screen: Split quantity on a draft line", () => {
     expect(rows(el)).toEqual(["Beer ×1 apart", "Beer ×1 apart", "Beer ×1 apart", "Beer ×2"]);
   });
 
+  it("keeps the expanded portions' fold button styled as a till control", async () => {
+    const { el } = await mount();
+    await tap(el, "Beer");
+    await tap(el, "Beer");
+    split(el, 0)!.click();
+    await el.updateComplete;
+
+    const button = el.shadowRoot!.querySelector("[data-fold-draft-family]")!;
+    const style = getComputedStyle(button);
+    expect(style.borderTopStyle).toBe("solid");
+    expect(style.fontFamily).toBe(getComputedStyle(el).fontFamily);
+    expect(style.fontWeight).toBe("600");
+    expect(style.cursor).toBe("pointer");
+  });
+
   it("is offered only on a line of more than one whole unit", async () => {
     const { el } = await mount();
     await tap(el, "Flan");

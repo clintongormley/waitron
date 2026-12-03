@@ -66,7 +66,7 @@ export function draftFamilyHeader(
   return html`<button
     type="button"
     slot=${`before-${index}`}
-    class="option draft-family-header"
+    class="draft-family-header"
     data-fold-draft-family
     data-draft-family=${index}
     aria-expanded="true"

@@ -205,8 +205,10 @@ y puedes volver a entrar al regresar. La pantalla ofrece **Entrar** cuando su pe
 ## Trabaja con la pantalla de estación {#kitchen-screen}
 
 En **Sala** o **Mostrador**, toca el nombre de la zona abajo. Elige tu estación en **Pantallas de cocina**.
-Su nombre aparece arriba. Toca otra estación encima del tablero para cambiar de estación o usa el
-botón de retroceso para volver a la misma zona.
+Su nombre aparece arriba. Toca otra estación encima del tablero para cambiar o usa el botón de
+retroceso para volver a la misma zona. Si el borde de una fila se difumina, deslízala hacia un lado
+para ver más estaciones o columnas. Si usas el teclado, busca la estación con las
+flechas y pulsa Intro o la barra espaciadora para abrirla.
 
 Si en una estación hay platos en espera o en preparación, el selector muestra cuántos están
 **en cocina**.
@@ -260,10 +262,11 @@ columnas). Toca **Columnas** para ordenar las columnas. Lista **Resumen**, **Esp
 espera**, **Esperando**, **En espera**, **Preparando** y **Listo**: las flechas suben o bajan una
 columna en la lista, que es el orden en que la pantalla las muestra, y **Mostrar** la muestra o la
 oculta. Al principio la pantalla muestra Resumen, Esperando + En espera (con la cabecera
-**Esperando** en la pantalla), Preparando y Listo. Una pantalla lo bastante ancha puede mostrar
-**Esperando** y **En espera** como dos columnas: activa las dos y desactiva **Esperando + En
-espera**. Mientras la pantalla tenga alguna tarjeta, una columna activada se muestra aunque esté
-vacía. Dos columnas activadas que contienen las mismas tarjetas las muestran las dos: con
+**Esperando** en la pantalla), Preparando y Listo. Si también muestras la columna **Esperando**
+por separado, busca **Esperando + En espera** en la columna combinada. Una pantalla lo bastante
+ancha puede mostrar **Esperando** y **En espera** como dos columnas: activa las dos y desactiva
+**Esperando + En espera**. Mientras la pantalla tenga alguna tarjeta, una columna activada se
+muestra aunque esté vacía. Dos columnas activadas que contienen las mismas tarjetas las muestran las dos: con
 **Esperando + En espera** y **En espera** activadas, una tarjeta en espera aparece en ambas. Cada
 cambio se ve al momento; **Hecho** cierra la ventana. Este dispositivo guarda el orden, las columnas
 que se muestran y las plegadas, para cada tablero, incluso después de reiniciarse la pantalla. Las

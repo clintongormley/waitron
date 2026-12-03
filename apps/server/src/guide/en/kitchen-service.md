@@ -182,7 +182,9 @@ The display offers **Log in** when its profile admits staff.
 
 On **Floor** or **Counter**, tap the zone name at the bottom. Under **Kitchen screens**, choose your
 station. Its name appears at the top. Tap another station above the board to switch, or use the
-back button to return to the same zone.
+back button to return to the same zone. Swipe a row with a faded edge sideways to see more stations
+or columns. With a keyboard, use the arrows to find the station and
+press Enter or Space to open it.
 
 When a station has dishes waiting or being prepared, the chooser shows how many are **cooking**.
 
@@ -230,10 +232,11 @@ longer available: then the line above its columns names it). Tap **Columns** to 
 It lists **Overview**, **Waiting + Held**, **Waiting**, **Held**, **Preparing** and **Ready**: the
 arrows move a column up or down the list, which is the order the screen shows them in, and **Show**
 shows or hides it. At first the screen shows Overview, Waiting + Held (headed **Waiting** on the
-screen), Preparing and Ready. A screen wide enough can show **Waiting** and **Held** as two columns
-instead: switch both on and switch **Waiting + Held** off. While the screen has any card, a column
-switched on is drawn even when it is empty. Two columns switched on that hold the same cards both
-show them: with **Waiting + Held** and **Held** both on, a held card shows in both. Each change
+screen), Preparing and Ready. If you also show the separate **Waiting** column, look for
+**Waiting + Held** on the combined column. A screen wide enough can show **Waiting** and **Held**
+as two columns instead: switch both on and switch **Waiting + Held** off. While the screen has any
+card, a column switched on is drawn even when it is empty. Two columns switched on that hold the
+same cards both show them: with **Waiting + Held** and **Held** both on, a held card shows in both. Each change
 shows at once; **Done** closes the window. This device keeps the order, the columns shown and the
 collapsed ones, for each board, even after the screen restarts. A hidden column's cards still count
 in the row. With every column hidden, the row and **Columns** stay, so you can bring a column back.
