@@ -600,7 +600,8 @@ Once printed, the link becomes muted text, "Slip printed", and does nothing. Wit
 owed on the table, the foot holds "Back to Table 4" (filled) and the slip link; the table is freed by
 Finish table, never here.
 
-On 3 December 2026 the owner removed the guidance line under **Print payment slip**.
+The owner asked to remove the guidance under **Print payment slip** on 3 December 2026 at 12:26.
+The request is recorded in [PR #5045](https://github.com/clintongormley/waitron/pull/5045).
 
 ### 7.12 (pass 3) After payment: Find a bill, the receipt, refunds and corrections
 

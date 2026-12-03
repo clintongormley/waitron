@@ -8272,8 +8272,8 @@ sentence's place, 16 px under the top bar and 12 px in from the sides, and is an
 that status, not as a status of its own. Then comes whatever the host slots under it, and a foot
 with the next step (primary), Back to the table (secondary) where the host names it, and Print
 payment slip as the foot's link. Once the slip is queued, the link becomes the muted text "Slip
-printed". A failed print keeps the link and shows the alert. On a phone held sideways the tick and amount sit beside what
-the host slots and stay in view while it scrolls; in the foot, the next step and Back to the
+printed", which does nothing. A failed print keeps the link and shows the alert. On a phone held
+sideways the tick and amount sit beside what the host slots and stay in view while it scrolls; in the foot, the next step and Back to the
 table sit side by side with any refusal on its own line above them, and the slip sits in a
 narrower column beside them.
 
