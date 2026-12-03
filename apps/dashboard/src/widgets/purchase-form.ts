@@ -527,7 +527,6 @@ export class PurchaseForm extends LitElement {
         ?disabled=${this.busy}
         fixed-unit
         locale=${currentLocale()}
-        format-money
         name=${`line-${index}-base`}
         data-test=${`line-base-${index}`}
         label=${t("purchase.line_base")}
@@ -542,7 +541,6 @@ export class PurchaseForm extends LitElement {
         ?disabled=${this.busy}
         fixed-unit
         locale=${currentLocale()}
-        format-money
         name=${`line-${index}-tax`}
         data-test=${`line-tax-${index}`}
         label=${t("purchase.line_tax")}
@@ -684,7 +682,6 @@ export class PurchaseForm extends LitElement {
           ?disabled=${this.busy}
           fixed-unit
           locale=${currentLocale()}
-          format-money
           name="total"
           data-test="total"
           required

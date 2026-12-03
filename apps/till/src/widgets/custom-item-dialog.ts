@@ -15,14 +15,13 @@ import {
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-price-input.js";
 import { stringToBasisPoints } from "@waitron/shared";
 import type { Station } from "../api/kitchen-api.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { percentText } from "../state/discount-check-words.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { trackDialog } from "./track-dialog.js";
-import "./numeric-pad.js";
+import { amountEntry } from "./till-amount-entry.js";
 
 export interface CustomItemDetail {
   name: string;
@@ -268,7 +267,7 @@ export class TillCustomItemDialog extends LitElement {
 
   override render() {
     const nameError = this.attempted ? this.#nameError() : "";
-    const priceError = this.attempted ? this.#priceError() : "";
+    const priceError = this.attempted || this.draft.price !== "" ? this.#priceError() : "";
     const rateError = this.attempted ? this.#rateError() : "";
     const marked = nameError !== "" || priceError !== "" || rateError !== "";
     const noRates = this.#noRates();
@@ -283,6 +282,19 @@ export class TillCustomItemDialog extends LitElement {
         ? t("form.fix_fields")
         : this.refusal;
     const pressAdd = () => pressIfEnabled(this.renderRoot.querySelector("[data-custom-add]"));
+    const price = amountEntry({
+      name: "price",
+      label: t("custom_item.price"),
+      required: true,
+      value: this.draft.price,
+      error: priceError,
+      change: (event) => {
+        event.stopPropagation();
+        this.#change({ price: event.detail.value });
+      },
+      keydown: (event) => submitOnEnter(event, this.renderRoot.querySelector("[data-custom-add]")),
+      enter: pressAdd,
+    });
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
@@ -324,30 +336,7 @@ export class TillCustomItemDialog extends LitElement {
           ${this.#rateField(rateError)}
         </div>
         <div class="pad-wrap" tabindex="-1" role="group" aria-label=${t("custom_item.price")}>
-          <wt-price-input
-            name="price"
-            fixed-unit
-            align-amount-end
-            required
-            .label=${t("custom_item.price")}
-            .locale=${currentLocale()}
-            .value=${live(this.draft.price)}
-            .error=${priceError}
-            @wt-change=${(event: CustomEvent<{ value: string }>) => {
-              event.stopPropagation();
-              this.#change({ price: event.detail.value });
-            }}
-            @keydown=${(event: KeyboardEvent) =>
-              submitOnEnter(event, this.renderRoot.querySelector("[data-custom-add]"))}
-          ></wt-price-input>
-          <till-numeric-pad
-            .value=${this.draft.price}
-            @wt-change=${(event: CustomEvent<{ value: string }>) => {
-              event.stopPropagation();
-              this.#change({ price: event.detail.value });
-            }}
-            @pad-enter=${pressAdd}
-          ></till-numeric-pad>
+          ${price.field} ${price.pad}
         </div>
       </div>
       <wt-form-actions slot="footer" .error=${footer}>

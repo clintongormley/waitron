@@ -6,12 +6,10 @@ import {
   baseStyles,
   formMessage,
   formMessageStyles,
-  formatDecimalInput,
   parseDecimalInput,
   submitOnEnter,
   type WtDialog,
 } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-dialog.js";
@@ -25,7 +23,7 @@ import type { DrawerCloseRead, FinishedDrawerClose, SavedDrawerCount } from "../
 import { currentLocale, named, t } from "../i18n/t.js";
 import { firstReadFailed, startFirstRead, type FirstReadView } from "../state/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../widgets/first-read-notice.js";
-import "../widgets/numeric-pad.js";
+import { amountEntry } from "../widgets/till-amount-entry.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
 type DrawerCloseApi = Pick<
@@ -107,8 +105,7 @@ export class TillDrawerClose extends LitElement {
         font-variant-numeric: tabular-nums;
       }
 
-      .short,
-      .amount-error {
+      .short {
         color: var(--wt-color-danger);
       }
 
@@ -124,10 +121,6 @@ export class TillDrawerClose extends LitElement {
         font-size: calc(var(--wt-font-size-sm) + var(--wt-space-1) / 4);
       }
 
-      wt-amount-block::part(amount) {
-        font-size: calc(var(--wt-font-size-payment-amount) + var(--wt-space-1) / 2);
-      }
-
       .left-hint {
         margin-block-start: calc(var(--wt-space-1) + var(--wt-space-1) / 2);
       }
@@ -140,7 +133,9 @@ export class TillDrawerClose extends LitElement {
         font-size: var(--wt-font-size-md);
       }
 
-      till-numeric-pad {
+      .amount-entry {
+        display: grid;
+        gap: var(--wt-space-2);
         margin-block-start: auto;
       }
 
@@ -423,34 +418,33 @@ export class TillDrawerClose extends LitElement {
     ></wt-price-input>`;
   }
 
-  #countScreen(amount: ReturnType<typeof cashAmount>, error: string) {
+  #countScreen(error: string) {
+    const label = t("drawer_close.count_all");
+    const entry = amountEntry({
+      name: "counted",
+      label,
+      value: this.input,
+      error,
+      compact: true,
+      disabled: this.busy,
+      change: (event) => this.#changeAmount(event.detail.value),
+      keydown: (event) =>
+        submitOnEnter(event, this.renderRoot.querySelector('[data-drawer-action="count"]')),
+      enter: () => void this.#save(true),
+    });
     return html`
       <p class="note">${t(this.manual ? "drawer_close.use_key" : "drawer_close.key_if_needed")}</p>
       <div
+        class="amount-entry"
         data-stage-focus
         tabindex="-1"
         role="group"
-        aria-labelledby="count-label"
-        aria-describedby=${error ? "count-note count-error" : "count-note"}
-        aria-invalid=${error ? "true" : nothing}
+        aria-label=${label}
+        aria-describedby="count-note"
       >
-        <wt-amount-block>
-          <span id="count-label" slot="label">${t("drawer_close.count_all")}</span>
-          ${amount !== null || this.input === "" ? money(amount ?? "0.00") : formatDecimalInput(this.input, currentLocale())}
-          <span id="count-note" class="blind-note" slot="breakdown"
-            >${t("drawer_close.blind_note")}</span
-          >
-          ${error ? html`<span id="count-error" class="amount-error" slot="breakdown">${error}</span>` : nothing}
-        </wt-amount-block>
+        <p id="count-note" class="blind-note">${t("drawer_close.blind_note")}</p>
+        ${entry.field} ${entry.pad}
       </div>
-      <till-numeric-pad
-        ascending
-        compact
-        .value=${this.input}
-        .disabled=${this.busy}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#changeAmount(event.detail.value)}
-        @pad-enter=${() => void this.#save(true)}
-      ></till-numeric-pad>
     `;
   }
 
@@ -643,7 +637,7 @@ export class TillDrawerClose extends LitElement {
               saved && finished
                 ? this.#summary(saved, finished)
                 : counting
-                  ? this.#countScreen(amount, error)
+                  ? this.#countScreen(error)
                   : saved
                     ? this.#review(saved, amount, error, stale)
                     : this.#loading()

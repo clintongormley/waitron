@@ -2432,7 +2432,11 @@ describe("A803 table pay", () => {
       expect(event.detail).toEqual({});
       expect(event.bubbles && event.composed).toBe(true);
       expect(started).not.toHaveBeenCalled();
-      expect(query(el, ".tendered")).toBeNull();
+      expect(
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+          'wt-price-input[name="tendered"]',
+        ),
+      ).toBeNull();
       expect(query(el, ".pay")).not.toBeNull();
       expect(query(el, ".pay-card")).not.toBeNull();
     },
@@ -2465,7 +2469,12 @@ describe("A803 table pay", () => {
       expect(quiet).toHaveBeenCalledOnce();
       expect(confirmed).not.toHaveBeenCalled();
       expect(query(el, ".confirm")).not.toBeNull();
-      if (opener === ".pay") expect(query(el, ".tendered")!.textContent).toContain("5");
+      if (opener === ".pay")
+        expect(
+          el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+            'wt-price-input[name="tendered"]',
+          )!.value,
+        ).toBe("5");
       else expect((query(el, ".ref-input") as HTMLElement & { value: string }).value).toBe("OP-1");
 
       el.payQuiet = false;
@@ -2686,7 +2695,7 @@ describe("typing cash and weights with a keyboard", () => {
     return { el, store };
   }
 
-  it("in Spanish, 20,5 shows as 20,5 and Enter pays only once the total is covered", async () => {
+  it("in Spanish, 20,5 shows as 20,50 at rest and Enter pays only once the total is covered", async () => {
     setLocale("es-ES");
     onTestFinished(() => setLocale("en"));
     const { el, confirmed } = await paying();
@@ -2697,10 +2706,33 @@ describe("typing cash and weights with a keyboard", () => {
     expect(confirmed).not.toHaveBeenCalled();
     await userEvent.keyboard("0,5");
     await el.updateComplete;
-    expect(query(el, ".tendered")!.textContent!.trim()).toBe("20,5");
+    const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+      'wt-price-input[name="tendered"]',
+    )!;
+    await field.updateComplete;
+    expect(field.shadowRoot!.querySelector("input")!.value).toBe("20,50");
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
     expect(confirmed).toHaveBeenCalledExactlyOnceWith({ method: "cash", amount: "20.5" });
+  });
+
+  it("keeps Counter cash invalid and holds Confirm until the entered amount is valid", async () => {
+    const { el, confirmed } = await paying();
+    const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+      'wt-price-input[name="tendered"]',
+    );
+    expect(field).not.toBeNull();
+    const input = field!.shadowRoot!.querySelector("input")!;
+    input.focus();
+    await userEvent.fill(input, "20.55,");
+    expect(query(el, ".confirm")).toHaveProperty("disabled", true);
+    await userEvent.fill(input, "20.555");
+    await el.updateComplete;
+    expect(field!.error).toBe(t("bill_pay.tendered_invalid"));
+    expect(query(el, ".confirm")).toHaveProperty("disabled", true);
+    await userEvent.keyboard("{Backspace}{Enter}");
+    await el.updateComplete;
+    expect(confirmed).toHaveBeenCalledExactlyOnceWith({ method: "cash", amount: "20.55" });
   });
 
   it("Enter with a weight adds that much of the product", async () => {
@@ -2740,10 +2772,12 @@ describe("typing cash and weights with a keyboard", () => {
     expect(store.lines).toEqual([]);
   });
 
-  it("draws one editable amount for weight and keeps the cash pad field-free", async () => {
+  it("draws one editable amount above each cash and weight pad", async () => {
     const cash = await paying();
     expect(query(cash.el, "till-numeric-pad")).not.toBeNull();
-    expect(textFieldsIn(cash.el.shadowRoot!)).toEqual([]);
+    const cashInputs = textFieldsIn(cash.el.shadowRoot!);
+    expect(cashInputs).toHaveLength(1);
+    expect(cashInputs[0]).toMatchObject({ name: "tendered", readOnly: false });
     const weight = await weighing();
     expect(query(weight.el, "till-numeric-pad")).not.toBeNull();
     const inputs = textFieldsIn(weight.el.shadowRoot!);

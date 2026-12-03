@@ -505,7 +505,7 @@ export async function typeCash(el: TillApp, value: string, answered = true): Pro
       () =>
         dialog(el) === null ||
         inDialog(el, "[data-pay-continue]")?.disabled === false ||
-        inDialog(el, "[data-cash-error]") !== null ||
+        cashError(el) !== "" ||
         (said() !== "" && said() !== before) ||
         dialog(el)!.refusal !== refusal,
     )
@@ -514,7 +514,8 @@ export async function typeCash(el: TillApp, value: string, answered = true): Pro
 
 /** What the Cash screen says beside the cash chosen; empty when it says nothing. */
 export const cashError = (el: TillApp) =>
-  (inDialog(el, "[data-cash-error]")?.textContent ?? "").trim();
+  inDialog(el, '[data-cash-pay] wt-price-input[name="tendered"]')?.error ||
+  (inDialog(el, "[data-cash-pay] #cash-error")?.textContent ?? "").trim();
 
 export async function type(el: TillApp, name: string, value: string): Promise<void> {
   if (inDialog(el, `wt-input[name="${name}"]`) === null) {

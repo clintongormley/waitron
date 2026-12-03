@@ -14,7 +14,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   FormFeedback,
   submitOnEnter,
-  formatDecimalInput,
   formMessage,
   formMessageStyles,
   baseStyles,
@@ -29,6 +28,7 @@ import {
   compareDecimal,
   decimal,
   formatMoney,
+  MAX_MONEY_INTEGER_DIGITS,
   PARTY_NAME_MAX,
   subtractDecimal,
   type Decimal,
@@ -37,8 +37,7 @@ import { typedAmount } from "../state/bill-payment.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { receiptLanguageLabel } from "./receipt-language.js";
-import "./numeric-pad.js";
-import "@waitron/ui/src/components/wt-price-input.js";
+import { amountEntry } from "./till-amount-entry.js";
 import { padInputFor, pressIfEnabled } from "../state/pad-keys.js";
 import "./reader-picker.js";
 import "./modifier-picker.js";
@@ -649,11 +648,16 @@ export class TillTenderPay extends LitElement {
     );
   }
 
-  /** A trailing dot (`"0."`, mid-entry) and an empty pad are the two shapes `decimal()` would
-   * reject. */
-  #enteredDecimal(): Decimal {
-    const trimmed = this.entry.endsWith(".") ? this.entry.slice(0, -1) : this.entry;
-    return decimal(trimmed === "" ? "0" : trimmed);
+  #enteredDecimal(): Decimal | null {
+    const trimmed = this.entry
+      .trim()
+      .replace(/^(\d+)[.,]$/, "$1")
+      .replace(",", ".");
+    if (this.entry === "") return decimal("0");
+    if (!/^\d+(?:\.\d{1,2})?$/.test(trimmed)) return null;
+    const whole = trimmed.split(".")[0]!;
+    if (whole.length > MAX_MONEY_INTEGER_DIGITS) return null;
+    return decimal(trimmed.replace(/^0+(?=\d)/, ""));
   }
 
   #onPadChange(event: Event): void {
@@ -892,12 +896,13 @@ export class TillTenderPay extends LitElement {
    * disabled state. */
   #confirm(): void {
     if (!this.isConnected || this.busy || this.view !== "paying") return;
-    if (compareDecimal(this.#enteredDecimal(), this.store.total) < 0) return;
+    const amount = this.#enteredDecimal();
+    if (amount === null || compareDecimal(amount, this.store.total) < 0) return;
     this.#finishEntry();
     this.#resetTip();
     const detail: ConfirmPaymentDetail = {
       method: "cash",
-      amount: this.#enteredDecimal(),
+      amount,
     };
     this.dispatchEvent(
       new CustomEvent<ConfirmPaymentDetail>(this.#tenderEventName(), {
@@ -968,10 +973,6 @@ export class TillTenderPay extends LitElement {
     }
   }
 
-  #entryDisplay(): string {
-    return formatDecimalInput(this.entry === "" ? "0" : this.entry, currentLocale());
-  }
-
   #quantityFitsUnit(product: TillProduct, quantity: string): boolean {
     const { precision } = productUnit(product);
     if (precision === 0 && !/^\d+$/.test(this.entry)) return false;
@@ -983,14 +984,14 @@ export class TillTenderPay extends LitElement {
     }
   }
 
-  #onQuantityKey(event: KeyboardEvent): void {
+  #onAmountKey(event: KeyboardEvent, action: ".add" | ".confirm"): void {
     if (event.defaultPrevented || event.repeat) return;
     if (padInputFor(event, "decimal")?.kind === "escape") {
       event.preventDefault();
       event.stopPropagation();
       pressIfEnabled(this.#button(".cancel"));
     } else {
-      submitOnEnter(event, this.#button(".add"));
+      submitOnEnter(event, this.#button(action));
     }
   }
 
@@ -1588,7 +1589,18 @@ export class TillTenderPay extends LitElement {
   #renderPaying() {
     const total = this.store.total;
     const entered = this.#enteredDecimal();
-    const short = compareDecimal(entered, total) < 0;
+    const canConfirm = entered !== null && compareDecimal(entered, total) >= 0 && !this.busy;
+    const cash = amountEntry({
+      name: "tendered",
+      label: t("label.tendered"),
+      value: this.entry,
+      error: entered === null ? t("bill_pay.tendered_invalid") : "",
+      disabled: this.busy,
+      change: (event) => this.#onPadChange(event),
+      keydown: (event) => this.#onAmountKey(event, ".confirm"),
+      enter: () => pressIfEnabled(this.#button(".confirm")),
+      escape: () => pressIfEnabled(this.#button(".cancel")),
+    });
     return html`
       <div class="summary">
         <p class="tender-kind">${t("tender.cash")}</p>
@@ -1596,12 +1608,9 @@ export class TillTenderPay extends LitElement {
           <span class="label">${t("label.total")}</span>
           <span class="amount total">${formatMoney(total, currentLocale())}</span>
         </div>
-        <div class="row">
-          <span class="label">${t("label.tendered")}</span>
-          <span class="amount tendered">${this.#entryDisplay()}</span>
-        </div>
+        ${cash.field}
         ${
-          short
+          entered === null || compareDecimal(entered, total) < 0
             ? nothing
             : html`
                 <div class="row change">
@@ -1613,18 +1622,13 @@ export class TillTenderPay extends LitElement {
               `
         }
       </div>
-      <till-numeric-pad
-        .value=${this.entry}
-        @wt-change=${(event: Event) => this.#onPadChange(event)}
-        @pad-enter=${() => pressIfEnabled(this.#button(".confirm"))}
-        @pad-escape=${() => pressIfEnabled(this.#button(".cancel"))}
-      ></till-numeric-pad>
+      ${cash.pad}
       <div class="actions">
         <wt-button
           class="confirm"
           variant=${this.payQuiet ? "secondary" : "primary"}
           size="lg"
-          ?disabled=${short || this.busy}
+          ?disabled=${!canConfirm}
           @click=${() => {
             if (!this.#quietTap()) this.#confirm();
           }}
@@ -1646,29 +1650,22 @@ export class TillTenderPay extends LitElement {
     const blocked = this.#quantityBlocked();
     const canAdd = !invalid && !blocked;
     const showError = invalid && quantity !== "" && quantity !== "0";
+    const weight = amountEntry({
+      name: "quantity",
+      label: lineProductName(product),
+      unit: unitName(product),
+      value: this.entry,
+      placeholder: " ",
+      required: true,
+      error: showError ? t("line.quantity_invalid") : "",
+      disabled: blocked,
+      change: (event) => this.#onPadChange(event),
+      keydown: (event) => this.#onAmountKey(event, ".add"),
+      enter: () => pressIfEnabled(this.#button(".add")),
+      escape: () => pressIfEnabled(this.#button(".cancel")),
+    });
     return html`
-      <wt-price-input
-        name="quantity"
-        label=${lineProductName(product)}
-        unit=${unitName(product)}
-        fixed-unit
-        align-amount-end
-        placeholder=" "
-        required
-        decimal-locale=${currentLocale()}
-        .value=${this.entry}
-        .error=${showError ? t("line.quantity_invalid") : ""}
-        ?disabled=${blocked}
-        @wt-change=${(event: Event) => this.#onPadChange(event)}
-        @keydown=${this.#onQuantityKey}
-      ></wt-price-input>
-      <till-numeric-pad
-        .value=${this.entry}
-        ?inert=${blocked}
-        @wt-change=${(event: Event) => this.#onPadChange(event)}
-        @pad-enter=${() => pressIfEnabled(this.#button(".add"))}
-        @pad-escape=${() => pressIfEnabled(this.#button(".cancel"))}
-      ></till-numeric-pad>
+      ${weight.field} ${weight.pad}
       <div class="actions">
         <wt-button
           class="add"

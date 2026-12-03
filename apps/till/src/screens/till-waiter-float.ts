@@ -1,8 +1,13 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatMoney, formatWholeEuros } from "@waitron/shared";
-import { baseStyles, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-amount-block.js";
+import {
+  baseStyles,
+  formMessage,
+  formMessageStyles,
+  submitOnEnter,
+  type WtDialog,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -17,7 +22,7 @@ import type {
 } from "../api/waiter-float-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { clockTime, countText, currentLocale, t } from "../i18n/t.js";
-import "../widgets/numeric-pad.js";
+import { amountEntry } from "../widgets/till-amount-entry.js";
 import type { WaiterFloatIntent } from "../widgets/till-waiter-float-menu.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 
@@ -82,21 +87,14 @@ export class TillWaiterFloat extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-3);
         font-size: var(--wt-font-size-md);
       }
-      wt-amount-block {
-        margin-block-start: var(--wt-space-2);
-      }
-      wt-amount-block::part(amount) {
-        font-size: calc(var(--wt-font-size-payment-amount) + var(--wt-space-1) / 2);
-      }
-      [slot="breakdown"] {
-        font-size: var(--wt-font-size-md);
-      }
       small {
         display: block;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      till-numeric-pad {
+      .amount-entry {
+        display: grid;
+        gap: var(--wt-space-2);
         margin-block-start: auto;
       }
       .result {
@@ -175,15 +173,19 @@ export class TillWaiterFloat extends LitElement {
   }
 
   #type(value: string) {
-    if (!/^\d{0,12}(?:\.\d{0,2})?$/.test(value)) return;
     this.quick = undefined;
     this.input = value;
     this.error = "";
   }
 
   #entered() {
-    if (this.input === "" || (this.stage === "withdraw" && !/[1-9]/.test(this.input))) return null;
-    const [whole, fraction = ""] = this.input.split(".");
+    const value = this.input.trim().replace(",", ".");
+    if (
+      !/^\d{1,12}(?:\.\d{0,2})?$/.test(value) ||
+      (this.stage === "withdraw" && !/[1-9]/.test(value))
+    )
+      return null;
+    const [whole, fraction = ""] = value.replace(/^0+(?=\d)/, "").split(".");
     return `${whole}.${fraction.padEnd(2, "0")}`;
   }
 
@@ -269,19 +271,28 @@ export class TillWaiterFloat extends LitElement {
   #entry(withdrawal: boolean) {
     const hint = withdrawal ? "" : t("drawer_close.blind_note");
     const label = t(withdrawal ? "drawer_entry.amount" : "waiter_float.count_amount");
+    const entry = amountEntry({
+      name: "amount",
+      label,
+      value: this.input,
+      padValue: this.quick === undefined ? this.input : "",
+      error: this.input !== "" && this.#entered() === null ? t("drawer_close.amount") : "",
+      compact: true,
+      disabled: this.busy,
+      change: (event) => {
+        const { value } = event.detail;
+        if (
+          (event.currentTarget as HTMLElement).localName === "till-numeric-pad" &&
+          value.length >= (this.quick === undefined ? this.input.length : 0) &&
+          !/^\d{0,12}(?:\.\d{0,2})?$/.test(value)
+        )
+          return;
+        this.#type(value);
+      },
+      keydown: (event) => submitOnEnter(event, this.renderRoot.querySelector("[data-float-save]")),
+      enter: () => void this.#save(),
+    });
     return html` ${withdrawal ? nothing : html`<p class="note">${t("waiter_float.count_note")}</p>`}
-      <div
-        data-float-focus
-        tabindex="-1"
-        role="group"
-        aria-labelledby="float-amount"
-        aria-describedby=${hint ? "float-hint" : nothing}
-      >
-        <wt-amount-block>
-          <span id="float-amount" slot="label">${label}</span>${money(this.input || "0.00")}
-          ${hint ? html`<span slot="breakdown" id="float-hint">${hint}</span>` : nothing}
-        </wt-amount-block>
-      </div>
       ${
         withdrawal
           ? html`<div class="quick" role="group" aria-label=${label}>
@@ -298,14 +309,16 @@ export class TillWaiterFloat extends LitElement {
             </div>`
           : nothing
       }
-      <till-numeric-pad
-        ascending
-        compact
-        .value=${this.quick === undefined ? this.input : ""}
-        .disabled=${this.busy}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => this.#type(event.detail.value)}
-        @pad-enter=${() => void this.#save()}
-      ></till-numeric-pad>`;
+      <div
+        class="amount-entry"
+        data-float-focus
+        tabindex="-1"
+        role="group"
+        aria-label=${label}
+        aria-describedby=${hint ? "float-hint" : nothing}
+      >
+        ${hint ? html`<p id="float-hint">${hint}</p>` : nothing} ${entry.field} ${entry.pad}
+      </div>`;
   }
 
   #review({ count, summary, timeZone }: SavedWaiterFloatCount) {
@@ -372,8 +385,9 @@ export class TillWaiterFloat extends LitElement {
         : [this.operatorName, ...(stage === "review" ? [] : [this.printerName]), t(step)]
             .filter(Boolean)
             .join(" · ");
+    const entered = this.#entered();
     const action = withdrawal
-      ? t("waiter_float.take_amount").replace("{amount}", () => money(this.input || "0.00"))
+      ? t("waiter_float.take_amount").replace("{amount}", () => money(entered ?? "0.00"))
       : t(
           stage === "review"
             ? "waiter_float.finish"
@@ -384,7 +398,7 @@ export class TillWaiterFloat extends LitElement {
                 : "drawer_close.save_count",
         );
     const actionable =
-      stage === "start" || stage === "review" || stage === "finished" || this.#entered() !== null;
+      stage === "start" || stage === "review" || stage === "finished" || entered !== null;
     return html` <wt-dialog
       ${trackDialog()}
       full-screen
@@ -425,6 +439,7 @@ export class TillWaiterFloat extends LitElement {
           ${formMessage(this.error)}
           ${this.switchOperator ? html`<wt-button variant="secondary" @click=${() => this.dispatchEvent(new CustomEvent("logout", { bubbles: true, composed: true }))}>${t("action.logout")}</wt-button>` : nothing}
           <wt-button
+            data-float-save
             variant=${actionable || this.busy ? "primary" : "secondary"}
             .disabled=${!actionable || this.busy}
             .loading=${this.busy}

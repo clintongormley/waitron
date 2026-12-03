@@ -3713,9 +3713,8 @@ separators to editable values. A single comma or point is a decimal mark. Multip
 inside the number are refused beside the field, with a localized message, rather than interpreted
 as grouping. Keep the field's existing limits on sign, precision and range.
 
-Use `wt-price-input` with `locale` for money. Dashboard money fields take `format-money` so a
-valid price shows two decimals after you leave it and while it is inherited. Add
-`align-amount-end` in table columns. The display leaves the draft string alone and keeps invalid
+Use `wt-price-input` with `locale` for money. A valid price shows two decimals after you leave
+it and while it is inherited. Add `align-amount-end` in table columns. The display leaves the draft string alone and keeps invalid
 precision visible for correction. For a percentage, use `wt-price-input` with `fixed-unit`,
 `unit="%"` and `decimal-locale=${currentLocale()}`. Keep the percent sign out of the label.
 For another decimal without a currency sign, give
@@ -3725,6 +3724,12 @@ your form's checks. Decimal mode uses a text control with a decimal keyboard. Pr
 selection when converting a mark during typing. `parseDecimalInput` and `formatDecimalInput` from `@waitron/ui-core` (also
 exported by `@waitron/ui`) share this conversion. The server still receives its exact dot-decimal
 format. Keep the conversion in the browser so a Spanish keyboard does not change the amount stored.
+
+On the till, use [`amountEntry`](shared-pieces.md#fields-and-forms) to put the keypad with an
+amount field. Its first row is **1 2 3**. The field uses `input-mode="none"` to keep the device
+keyboard shut and accepts physical keys in the editable text box. Tapping the keypad keeps the
+amount as entered. A valid money amount shows two decimal places once you leave both controls.
+
 Server code that prints a quantity imports `formatDecimalInput` from `@waitron/ui-core/decimal-input`,
 which loads no component.
 

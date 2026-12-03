@@ -285,7 +285,6 @@ const panel = (theme: "light" | "dark") => `
         class="demo-price"
         label="Price (comma decimal)"
         name="price-comma"
-        format-money
         value="1,8"
         unit="ea"
         locale="es-ES"
@@ -295,7 +294,6 @@ const panel = (theme: "light" | "dark") => `
         class="demo-price"
         label="Price"
         name="price"
-        format-money
         placeholder="1.8"
         unit="ea"
         locale="en-GB"

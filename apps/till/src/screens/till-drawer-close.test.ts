@@ -460,9 +460,11 @@ it("refuses an amount with more than two decimal places without saving", async (
   await vi.waitFor(() => expect(action(el, "count")).toBeTruthy());
   await fill(el, "counted", "4.567");
   await vi.waitFor(() =>
-    expect(el.shadowRoot?.querySelector("#count-error")?.textContent).toBe(
-      "Enter a cash amount with up to two decimal places.",
-    ),
+    expect(
+      el.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        'wt-price-input[name="counted"]',
+      )?.error,
+    ).toBe("Enter a cash amount with up to two decimal places."),
   );
   expect(footerError(el)).toBe("Check the cash amount above.");
   expect((action(el, "count") as HTMLElementTagNameMap["wt-button"]).disabled).toBe(true);

@@ -181,41 +181,41 @@ export class WtPriceInput extends WtInput {
         }
       }
 
-      :host([align-amount-end]:not([format-money])) .fixed .amount-box {
+      :host([align-amount-end]) .fixed .amount-box:not(.before, .after) {
         --amount-end-inset: 0px;
         flex: 1;
         min-inline-size: var(--wt-tap-min);
       }
 
-      :host([align-amount-end]:not([format-money])) .fixed .field-control {
+      :host([align-amount-end]) .fixed .amount-box:not(.before, .after) .field-control {
         flex: 1;
         min-width: 0;
         max-width: none;
         text-align: end;
       }
 
-      :host([align-amount-end]:not([format-money])) .fixed span.unit {
+      :host([align-amount-end]) .fixed:has(.amount-box:not(.before, .after)) span.unit {
         margin-inline-start: auto;
         padding-inline-start: var(--wt-space-2);
       }
 
-      :host([format-money][align-amount-end]) .fixed {
+      :host([align-amount-end]) .fixed:has(.amount-box:is(.before, .after)) {
         justify-content: flex-end;
       }
 
-      :host([format-money][align-amount-end]) .fixed .amount-box {
+      :host([align-amount-end]) .fixed .amount-box:is(.before, .after) {
         --amount-end-inset: var(--wt-space-1);
       }
 
-      :host([format-money][align-amount-end]) .field-control {
+      :host([align-amount-end]) .amount-box:is(.before, .after) .field-control {
         text-align: end;
       }
 
-      :host([format-money]:not([align-amount-end])) .after .field-control {
+      :host(:not([align-amount-end])) .after .field-control {
         text-align: start;
       }
 
-      :host([format-money]:not([align-amount-end])) .after .inherit-cue {
+      :host(:not([align-amount-end])) .after .inherit-cue {
         justify-content: flex-start;
       }
 
@@ -335,7 +335,7 @@ export class WtPriceInput extends WtInput {
   @property({ attribute: "unit-haspopup" }) unitHasPopup = "";
   /** Draws the euro sign in the amount box as this locale writes it; empty draws none. */
   @property() locale = "";
-  @property({ type: Boolean, attribute: "format-money", reflect: true }) formatMoney = false;
+  @property({ type: Boolean, attribute: "keep-editing" }) keepEditing = false;
   @state() private editing = false;
 
   private readonly unitId = uniqueId("wt-price-input-unit");
@@ -445,18 +445,20 @@ export class WtPriceInput extends WtInput {
   }
 
   private formatMoneyValue(value: string): string {
-    if (!this.formatMoney || !this.locale || !/^-?(?:0|[1-9]\d*)(?:[.,]\d{1,2})?$/.test(value))
+    if (!this.locale || !/^-?(?:0|[1-9]\d*)(?:[.,]\d{1,2})?$/.test(value))
       return super.formatInputValue(value);
     const [whole, fraction = ""] = value.split(/[.,]/);
     return super.formatInputValue(`${whole}.${fraction.padEnd(2, "0")}`);
   }
 
   protected override formatInputValue(value: string): string {
-    return this.editing ? super.formatInputValue(value) : this.formatMoneyValue(value);
+    return this.editing || this.keepEditing
+      ? super.formatInputValue(value)
+      : this.formatMoneyValue(value);
   }
 
   protected override afterInput(): void {
-    this.editing = this.formatMoney && this.shadowRoot?.activeElement instanceof HTMLInputElement;
+    this.editing = !!this.locale && this.shadowRoot?.activeElement instanceof HTMLInputElement;
   }
 
   private get displayPlaceholder(): string {
@@ -485,9 +487,7 @@ export class WtPriceInput extends WtInput {
   protected override renderInheritedCue(): TemplateResult {
     const after = this.locale && currencySymbol(this.locale).side === "after";
     const widthText =
-      after && this.inherited && (!this.formatMoney || this.alignAmountEnd)
-        ? this.displayPlaceholder
-        : undefined;
+      after && this.inherited && this.alignAmountEnd ? this.displayPlaceholder : undefined;
     return inheritArrow(widthText);
   }
 
@@ -501,8 +501,7 @@ export class WtPriceInput extends WtInput {
     const sign = currency
       ? html`<span id=${this.currencyId} class="currency" part="currency">${currency.symbol}</span>`
       : nothing;
-    const moveSign =
-      this.formatMoney && currency && (currency.side === "before") === this.alignAmountEnd;
+    const moveSign = currency && (currency.side === "before") === this.alignAmountEnd;
     return html`
       ${fixed ? label : nothing}<span class="amount-box ${currency?.side ?? ""}"
         >${fixed ? nothing : label}${input}${

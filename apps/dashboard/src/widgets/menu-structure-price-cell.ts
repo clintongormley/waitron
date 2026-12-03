@@ -123,7 +123,6 @@ export function structurePriceCell(
       label=${fill("menu_prices.override_label", { name })}
       hide-label
       fixed-unit
-      format-money
       align-amount-end
       ?readonly=${busy}
       ?overriding=${value !== ""}

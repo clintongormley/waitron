@@ -1068,7 +1068,6 @@ export class AdjustmentReasonsScreen extends LitElement {
         <wt-price-input
           name="maxBillComp"
           fixed-unit
-          format-money
           locale=${currentLocale()}
           label=${t("adjustments.limit.field")}
           placeholder=${t("adjustments.no_limit")}
@@ -1262,7 +1261,6 @@ export class AdjustmentReasonsScreen extends LitElement {
                 <wt-price-input
                   name="maxAmount"
                   fixed-unit
-                  format-money
                   locale=${currentLocale()}
                   label=${t("adjustments.field.max_amount")}
                   placeholder=${t("adjustments.no_limit")}

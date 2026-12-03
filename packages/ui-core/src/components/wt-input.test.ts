@@ -1182,6 +1182,16 @@ for (const locale of ["en", "es"]) {
   });
 }
 
+test("an amount entered with a custom keypad keeps its editable decimal field with inputmode none", async () => {
+  const el = await mount('<wt-input decimal-locale="es" input-mode="none"></wt-input>');
+  const input = el.shadowRoot!.querySelector("input")!;
+  expect(input.inputMode).toBe("none");
+  input.focus();
+  await userEvent.keyboard("3,5");
+  expect(input.value).toBe("3,5");
+  expect((el as WtInput).value).toBe("3.5");
+});
+
 test("decimal input uses a text control even when number type is requested", async () => {
   const el = await mount('<wt-input decimal-locale="es" type="number" value="6.50"></wt-input>');
   const input = parts(el).input;

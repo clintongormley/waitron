@@ -449,7 +449,11 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       cash: shareOf3,
       refusal: { code: "management.request_invalid", field: "tendered" },
     });
-    expect(el.shadowRoot!.querySelector("[data-cash-error]")).not.toBeNull();
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        'wt-price-input[name="tendered"]',
+      )?.error,
+    ).toBe(t("bill_pay.tendered_short"));
     await expectNoA11yViolations(host);
   });
 
