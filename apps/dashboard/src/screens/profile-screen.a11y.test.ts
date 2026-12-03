@@ -92,14 +92,28 @@ describe.each(["light", "dark"] as const)("profile-screen a11y (%s theme)", (the
       for (const action of ["remove-passkey", "change-password"]) {
         el.shadowRoot!.querySelector<HTMLElement>(`[data-test=${action}]`)!.click();
         await el.updateComplete;
-        await el.shadowRoot!.querySelector("wt-modal")!.updateComplete;
+        const question =
+          action === "remove-passkey" ? el.shadowRoot!.querySelector("wt-delete-dialog") : null;
+        await question?.updateComplete;
+        const modal = (question?.shadowRoot ?? el.shadowRoot)!.querySelector("wt-modal")!;
+        await modal.updateComplete;
+        expect(modal.open).toBe(true);
         expect(el.shadowRoot!.querySelector("wt-input[name=currentPassword]")).toBeNull();
         await expectNoA11yViolations(host);
         await page.screenshot({
           path: `__screenshots__/look/a1437-${locale}-${theme}-${width}-${action}.png`,
         });
-        el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
-        await expect.poll(() => el.shadowRoot!.querySelector("wt-modal")!.open).toBe(false);
+        const cancelled = new Promise((resolve) =>
+          (question ?? modal).addEventListener("wt-close", resolve, { once: true }),
+        );
+        const root = question?.shadowRoot ?? el.shadowRoot!;
+        root
+          .querySelector<HTMLElement>(
+            question ? "[data-test=delete-cancel]" : "[data-test=cancel]",
+          )!
+          .click();
+        await cancelled;
+        await expect.poll(() => modal.open).toBe(false);
       }
     } finally {
       setLocale(previous);

@@ -45,7 +45,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
-import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -843,6 +843,8 @@ export class DeviceProfilesScreen extends LitElement {
   @state() private saving = false;
 
   @state() private deleteTarget: DeviceProfile | null = null;
+  @state() private deleting = false;
+  @state() private deleteError = "";
 
   #draftScope?: DraftScope<ProfileDraft>;
   /** The card readers are read after the editor opens, so their draft is a scope of its own under
@@ -2029,19 +2031,34 @@ export class DeviceProfilesScreen extends LitElement {
       (event.currentTarget as HTMLElement)
         .closest("wt-row-actions")
         ?.shadowRoot?.querySelector("button") ?? null;
+    this.deleteError = "";
     this.deleteTarget = profile;
   }
 
-  #confirmDelete(): void {
+  async #confirmDelete(): Promise<void> {
     const target = this.deleteTarget;
-    if (target === null) return;
-    const id = target.id;
+    if (target === null || this.deleting || this.deleteError === "device_profile.in_use") return;
+    this.deleting = true;
+    this.deleteError = "";
+    this.#showError(null);
+    try {
+      await this.api.deleteDeviceProfile(target.id);
+    } catch (error) {
+      this.deleteError = codeOf(error);
+      return;
+    } finally {
+      this.deleting = false;
+    }
     this.deleteTarget = null;
-    void this.#mutate(() => this.api.deleteDeviceProfile(id)).then(async () => {
-      if (this.profiles.some((profile) => profile.id === id)) return;
-      await this.updateComplete;
-      this.renderRoot.querySelector<HTMLElement>('[data-test="create"]')?.focus();
-    });
+    try {
+      this.profiles = await this.api.listDeviceProfiles();
+    } catch (error) {
+      this.#showReadError(error, "profiles");
+      return;
+    }
+    if (this.profiles.some((profile) => profile.id === target.id)) return;
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>('[data-test="create"]')?.focus();
   }
 
   // ── Renderers ────────────────────────────────────────────────────────────────────────────────────
@@ -2147,24 +2164,40 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #renderDeleteDialog(): TemplateResult {
-    return html`<wt-dialog
-      heading=${t("device_profiles.delete_title")}
-      .open=${this.deleteTarget !== null}
+    const target = this.deleteTarget;
+    const blocked = this.deleteError === "device_profile.in_use";
+    return html`<wt-delete-dialog
+      .open=${target !== null}
       .opener=${this.#deleteOpener}
+      .impact=${
+        target && {
+          target,
+          ends: [],
+          removes: [],
+          refusals: blocked ? [{ code: this.deleteError, params: {}, targets: [] }] : [],
+        }
+      }
+      .copy=${{
+        heading: fill("device_profiles.delete_title", { name: target?.name ?? "" }),
+        summary: () => ({
+          sentence: "",
+          ends: [],
+          irreversible: blocked ? undefined : t("action.delete_warning"),
+        }),
+        ends: "",
+        refusals: t("action.delete_blocked"),
+        cancel: t("action.cancel"),
+        confirm: t("action.delete"),
+        retry: "",
+        loading: "",
+        refusal: ({ code }: { code: string }) => codeMessage(code),
+      }}
+      .submitting=${this.deleting}
+      .confirmDisabled=${blocked}
+      .actionError=${target && this.deleteError && !blocked ? codeMessage(this.deleteError) : ""}
       @wt-close=${() => (this.deleteTarget = null)}
-    >
-      <p data-test="delete-message">${t("device_profiles.delete_message")}</p>
-      <wt-button slot="footer" data-test="cancel-delete" @click=${() => (this.deleteTarget = null)}
-        >${t("action.cancel")}</wt-button
-      >
-      <wt-button
-        slot="footer"
-        variant="danger"
-        data-test="confirm-delete"
-        @click=${() => this.#confirmDelete()}
-        >${t("action.delete")}</wt-button
-      >
-    </wt-dialog>`;
+      @wt-delete-confirm=${() => void this.#confirmDelete()}
+    ></wt-delete-dialog>`;
   }
 
   #renderList(): TemplateResult {

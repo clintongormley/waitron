@@ -1077,23 +1077,50 @@ const listRow = (el: FloorPlanEditor, key: string) =>
   el
     .shadowRoot!.querySelector("floor-plan-tables-panel")!
     .shadowRoot!.querySelector<HTMLElement>(`li[data-table="${key}"]`)!;
-const deleteDialog = (el: FloorPlanEditor) =>
-  el.shadowRoot!.querySelector<WtModal>("wt-modal[data-dialog=delete-table]");
+const deleteDialog = (el: FloorPlanEditor) => el.shadowRoot!.querySelector("wt-delete-dialog");
 
-async function askDelete(el: FloorPlanEditor, key: string): Promise<WtModal> {
+async function askDelete(el: FloorPlanEditor, key: string) {
   listRow(el, key).querySelector<HTMLElement>("wt-button[data-action=delete]")!.click();
   await el.updateComplete;
   const dialog = deleteDialog(el)!;
   await dialog.updateComplete;
+  await dialog.shadowRoot!.querySelector("wt-modal")!.updateComplete;
   return dialog;
 }
 
-const closeOf = (dialog: WtModal) =>
+const closeOf = (dialog: HTMLElement) =>
   new Promise((resolve) => dialog.addEventListener("wt-close", resolve, { once: true }));
 
+const deleteButton = (dialog: NonNullable<ReturnType<typeof deleteDialog>>, kind: string) =>
+  dialog.shadowRoot!.querySelector<WtButton>(`[data-test="delete-${kind}"]`)!;
+
+const deleteText = (dialog: NonNullable<ReturnType<typeof deleteDialog>>) =>
+  [".summary", "[data-irreversible]"]
+    .map((selector) => dialog.shadowRoot!.querySelector(selector)!.textContent!.trim())
+    .join(" ");
+
+async function confirmDelete(el: FloorPlanEditor): Promise<void> {
+  const dialog = deleteDialog(el)!;
+  deleteButton(dialog, "confirm").click();
+  await el.updateComplete;
+  await dialog.updateComplete;
+}
+
 it.each([
-  ["en-GB", "Delete T2?", "It leaves the tables list and the plan.", "Cancel", "Delete"],
-  ["es-ES", "¿Eliminar T2?", "Sale de la lista de mesas y del plano.", "Cancelar", "Eliminar"],
+  [
+    "en-GB",
+    "Delete T2?",
+    "It leaves the tables list and the plan. This table will be removed when you press Save.",
+    "Cancel",
+    "Delete",
+  ],
+  [
+    "es-ES",
+    "¿Eliminar T2?",
+    "Sale de la lista de mesas y del plano. Esta mesa se eliminará al pulsar Guardar.",
+    "Cancelar",
+    "Eliminar",
+  ],
 ])(
   "the bin asks before deleting, in a compact dialog (%s)",
   async (locale, head, text, no, yes) => {
@@ -1102,13 +1129,14 @@ it.each([
     expect(deleteDialog(el)?.open ?? false).toBe(false);
     const dialog = await askDelete(el, "m2");
     expect(dialog.open).toBe(true);
-    expect(dialog.getAttribute("size")).toBe("compact");
-    expect(dialog.heading).toBe(head);
-    expect(dialog.querySelector("[data-delete-text]")!.textContent!.trim()).toBe(text);
-    expect(button(el, "delete-cancel").textContent!.trim()).toBe(no);
-    expect(button(el, "delete-confirm").textContent!.trim()).toBe(yes);
-    expect(button(el, "delete-confirm").variant).toBe("danger");
-    expect(button(el, "delete-confirm").disabled).toBe(false);
+    const modal = dialog.shadowRoot!.querySelector("wt-modal")!;
+    expect(modal.getAttribute("size")).toBe("compact");
+    expect(modal.heading).toBe(head);
+    expect(deleteText(dialog)).toBe(text);
+    expect(deleteButton(dialog, "cancel").textContent!.trim()).toBe(no);
+    expect(deleteButton(dialog, "confirm").textContent!.trim()).toBe(yes);
+    expect(deleteButton(dialog, "confirm").variant).toBe("danger");
+    expect(deleteButton(dialog, "confirm").disabled).toBe(false);
     expect(canvas(el).tables.map((t) => t.key)).toEqual(["m1"]);
     expectSaveQuiet(el);
   },
@@ -1118,7 +1146,7 @@ it("Cancel on the delete question changes nothing and closes it", async () => {
   const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(terrace()) }));
   const dialog = await askDelete(el, "m2");
   const closed = closeOf(dialog);
-  await press(el, "delete-cancel");
+  deleteButton(dialog, "cancel").click();
   await closed;
   await el.updateComplete;
   expect(dialog.open).toBe(false);
@@ -1149,10 +1177,7 @@ it("Delete on the question removes the table as one step, clears its selection a
   const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(terrace()) }));
   await fromCanvas(el, "wt-table-select", { key: "m1" });
   const dialog = await askDelete(el, "m1");
-  const closed = closeOf(dialog);
-  await press(el, "delete-confirm");
-  await closed;
-  await el.updateComplete;
+  await confirmDelete(el);
   expect(dialog.open).toBe(false);
   const panel = el.shadowRoot!.querySelector("floor-plan-tables-panel")!;
   expect(panel.draft.tables.map((t) => t.key)).toEqual(["m2"]);
@@ -1166,11 +1191,8 @@ it("Delete on the question removes the table as one step, clears its selection a
 it("Delete on the question keeps the selection of another table", async () => {
   const el = await open();
   await fromCanvas(el, "wt-table-select", { key: "m1" });
-  const dialog = await askDelete(el, "m2");
-  const closed = closeOf(dialog);
-  await press(el, "delete-confirm");
-  await closed;
-  await el.updateComplete;
+  await askDelete(el, "m2");
+  await confirmDelete(el);
   expect(canvas(el).selected).toBe("m1");
   expect(el.shadowRoot!.querySelector("floor-plan-tables-panel")!.draft.tables).toHaveLength(1);
 });
@@ -1400,27 +1422,32 @@ it("placing Long table over its standing parts takes them off, and one Undo puts
 });
 
 it.each([
-  ["en-GB", "Delete Counter 4?", "It leaves the tables list and Long table."],
-  ["es-ES", "¿Eliminar Counter 4?", "Sale de la lista de mesas y de Long table."],
+  [
+    "en-GB",
+    "Delete Counter 4?",
+    "It leaves the tables list and Long table. This table will be removed when you press Save.",
+  ],
+  [
+    "es-ES",
+    "¿Eliminar Counter 4?",
+    "Sale de la lista de mesas y de Long table. Esta mesa se eliminará al pulsar Guardar.",
+  ],
 ])(
   "the delete question for a part says it leaves its joined table (%s)",
   async (locale, head, text) => {
     setLocale(locale);
     const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(counters()) }));
     const dialog = await askDelete(el, "c4");
-    expect(dialog.heading).toBe(head);
-    expect(dialog.querySelector("[data-delete-text]")!.textContent!.trim()).toBe(text);
+    expect(dialog.shadowRoot!.querySelector("wt-modal")!.heading).toBe(head);
+    expect(deleteText(dialog)).toBe(text);
   },
 );
 
 it("Delete on a part takes it out of Long table as one step, and Undo puts it back in", async () => {
   const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(counters()) }));
   const panel = () => el.shadowRoot!.querySelector("floor-plan-tables-panel")!;
-  const dialog = await askDelete(el, "c4");
-  const closed = closeOf(dialog);
-  await press(el, "delete-confirm");
-  await closed;
-  await el.updateComplete;
+  await askDelete(el, "c4");
+  await confirmDelete(el);
   expect(panel().draft.tables.map((t) => t.key)).toEqual(["c1", "c3", "c5", "long"]);
   expect(panel().draft.tables.find((t) => t.key === "long")!.parts).toEqual(["c3", "c5"]);
   expectSaveAwake(el);
@@ -1435,7 +1462,7 @@ it("Undo of a Delete brings back the table", async () => {
   const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(terrace()) }));
   await fromCanvas(el, "wt-table-select", { key: "m1" });
   await askDelete(el, "m1");
-  await press(el, "delete-confirm");
+  await confirmDelete(el);
   expect(canvas(el).tables.map((t) => t.key)).toEqual([]);
   expect(canvas(el).selected).toBeNull();
   expect(tablePanel(el)).toBeNull();

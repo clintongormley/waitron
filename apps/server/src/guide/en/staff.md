@@ -192,7 +192,8 @@ roles before choosing again.
 ## Find a device profile {#device-profiles}
 
 In **Hardware**, open **Device profiles**. Search for the profile you need, then select its row to
-edit. Use its **⋮** menu to duplicate or delete it.
+edit. Use its **⋮** menu to duplicate or delete it. If the confirmation says a device still uses
+this profile, give that device another profile before trying again.
 
 When adding a profile, choose **POS device** for a till, phone or tablet, or **Prep station
 display** for a kitchen screen. Use **Counter** for a fixed counter or **Waiter** for staff who

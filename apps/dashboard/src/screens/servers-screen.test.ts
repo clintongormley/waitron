@@ -123,11 +123,20 @@ function inTable(el: ServersScreen, testId: string): HTMLElement | null {
   return tableRoot(el).querySelector<HTMLElement>(`[data-test="${testId}"]`);
 }
 
-function dialog(el: ServersScreen): HTMLElementTagNameMap["wt-dialog"] {
-  return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
-    "wt-dialog[data-test=remove-dialog]",
+type DeleteDialog = HTMLElementTagNameMap["wt-delete-dialog"];
+
+function deletion(el: ServersScreen, action: "remove" | "clear"): DeleteDialog {
+  return el.shadowRoot!.querySelector<DeleteDialog>(
+    `wt-delete-dialog[data-test=${action}-dialog]`,
   )!;
 }
+
+const dialog = (el: ServersScreen) => deletion(el, "remove");
+const modalOf = (question: DeleteDialog) => question.shadowRoot!.querySelector("wt-modal")!;
+const deleteButton = (question: DeleteDialog, kind: "confirm" | "cancel") =>
+  question.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    `[data-test=delete-${kind}]`,
+  )!;
 
 function rowMenu(
   el: ServersScreen,
@@ -141,8 +150,11 @@ function menuTrigger(el: ServersScreen, nodeId: string): HTMLButtonElement {
 }
 
 /** A confirmation's one message about a refused action, from the action row in its footer. */
-async function messageIn(confirmation: HTMLElementTagNameMap["wt-dialog"]): Promise<string | null> {
-  return (await formMessageOf(confirmation.querySelector("wt-form-actions")!))?.textContent ?? null;
+async function messageIn(confirmation: DeleteDialog): Promise<string | null> {
+  return (
+    (await formMessageOf(modalOf(confirmation).querySelector("wt-form-actions")!))?.textContent ??
+    null
+  );
 }
 
 async function openRemove(el: ServersScreen, nodeId = STANDBY): Promise<void> {
@@ -153,7 +165,7 @@ async function openRemove(el: ServersScreen, nodeId = STANDBY): Promise<void> {
 }
 
 async function confirmRemove(el: ServersScreen): Promise<void> {
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-remove]")!.click();
+  deleteButton(dialog(el), "confirm").click();
   await flush(el);
   await flush(el);
 }
@@ -297,7 +309,8 @@ describe("servers screen list", () => {
       const el = await mount();
       const item = rowMenu(el, STANDBY)!.querySelector(`[data-test="remove-${STANDBY}"]`)!;
       await openRemove(el);
-      const confirm = el.shadowRoot!.querySelector("[data-test=confirm-remove]")!;
+      expect(dialog(el).open).toBe(true);
+      const confirm = deleteButton(dialog(el), "confirm");
       expect(item.textContent!.trim()).toBe(t("servers.remove"));
       expect(confirm.textContent!.trim()).toBe(t("servers.remove"));
     },
@@ -506,7 +519,7 @@ describe("servers screen removal", () => {
   it("returns focus to the row's menu when the confirmation is cancelled or dismissed", async () => {
     const el = await mount();
     for (const close of [
-      () => el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-remove]")!.click(),
+      () => deleteButton(dialog(el), "cancel").click(),
       () =>
         dialog(el).dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true })),
     ]) {
@@ -536,7 +549,7 @@ describe("servers screen removal", () => {
     vi.mocked(api.listServers).mockImplementation(
       () => new Promise((resolve) => setTimeout(() => resolve(afterRemoval), 200)),
     );
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-remove]")!);
+    await userEvent.click(deleteButton(dialog(el), "confirm"));
     await vi.waitFor(async () => {
       await flush(el);
       expect(dialog(el).open).toBe(false);
@@ -549,7 +562,7 @@ describe("servers screen removal", () => {
     const api = stubApi();
     const el = await mount(api);
     await openRemove(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-remove]")!.click();
+    deleteButton(dialog(el), "cancel").click();
     await flush(el);
     await closeReportsDelivered();
     await flush(el);
@@ -581,10 +594,10 @@ describe("servers screen removal", () => {
     await openRemove(el);
     await confirmRemove(el);
     expect(dialog(el).open).toBe(true);
-    const actions = dialog(el).querySelector("wt-form-actions")!;
+    const actions = modalOf(dialog(el)).querySelector("wt-form-actions")!;
     const message = await formMessageOf(actions);
     expect(message?.textContent).toBe(codeMessage(code));
-    expect(dialog(el).shadowRoot!.querySelector(".footer")!.contains(message)).toBe(true);
+    expect(modalOf(dialog(el)).shadowRoot!.querySelector(".footer")!.contains(message)).toBe(true);
     expect(actions.shadowRoot!.querySelector("[data-error]")).toBeNull();
     expect(dialog(el).textContent).not.toContain(codeMessage(code));
     expect(codeMessage(code)).not.toBe(codeMessage("server.internal"));
@@ -618,7 +631,7 @@ describe("servers screen removal", () => {
     });
     const el = await mount(api);
     await openRemove(el);
-    const confirm = el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-remove]")!;
+    const confirm = deleteButton(dialog(el), "confirm");
     confirm.click();
     confirm.click();
     await flush(el);
@@ -639,12 +652,12 @@ describe("servers screen removal", () => {
     });
     const el = await mount(api);
     await openRemove(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-remove]")!.click();
+    deleteButton(dialog(el), "confirm").click();
     await flush(el);
     await userEvent.keyboard("{Escape}");
     await closeReportsDelivered();
     await flush(el);
-    const native = dialog(el).shadowRoot!.querySelector("dialog")!;
+    const native = modalOf(dialog(el)).shadowRoot!.querySelector("dialog")!;
     expect(native.open).toBe(true);
     refuse({ code: "membership.standby_joined" });
     await flush(el);
@@ -661,7 +674,7 @@ describe("servers screen removal", () => {
     await openRemove(el);
     await confirmRemove(el);
     expect(await messageIn(dialog(el))).not.toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-remove]")!.click();
+    deleteButton(dialog(el), "cancel").click();
     await flush(el);
     await openRemove(el);
     expect(await messageIn(dialog(el))).toBeNull();
@@ -688,7 +701,7 @@ describe("servers screen retiring a joined spare", () => {
   }
 
   function confirmButton(el: ServersScreen): HTMLElementTagNameMap["wt-button"] {
-    return dialog(el).querySelector("wt-button[data-test=confirm-remove]")!;
+    return deleteButton(dialog(el), "confirm");
   }
 
   it.each([
@@ -754,7 +767,7 @@ describe("servers screen retiring a joined spare", () => {
     const el = await mount(api);
     await openRemove(el);
     for (const name of DECLARATIONS) await declare(el, name);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-remove]")!.click();
+    deleteButton(dialog(el), "cancel").click();
     await flush(el);
     await openRemove(el);
     expect(DECLARATIONS.map((name) => declaration(el, name)?.checked)).toEqual([false, false]);
@@ -798,11 +811,7 @@ describe("servers screen clearing", () => {
     });
   }
 
-  function clearDialog(el: ServersScreen): HTMLElementTagNameMap["wt-dialog"] {
-    return el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
-      "wt-dialog[data-test=clear-dialog]",
-    )!;
-  }
+  const clearDialog = (el: ServersScreen) => deletion(el, "clear");
 
   async function openClear(el: ServersScreen, nodeId = REMOVED): Promise<void> {
     menuTrigger(el, nodeId).click();
@@ -811,7 +820,8 @@ describe("servers screen clearing", () => {
   }
 
   async function confirmClear(el: ServersScreen): Promise<void> {
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-clear]")!.click();
+    expect(clearDialog(el).open).toBe(true);
+    deleteButton(clearDialog(el), "confirm").click();
     await flush(el);
     await flush(el);
   }
@@ -856,7 +866,7 @@ describe("servers screen clearing", () => {
     await openClear(el);
     expect(clearDialog(el).open).toBe(true);
     expect(dialog(el).open).toBe(false);
-    expect(clearDialog(el).getAttribute("heading")).toBe(t("servers.clear_title"));
+    expect(modalOf(clearDialog(el)).heading).toBe(t("servers.clear_title"));
     const body = clearDialog(el).textContent!.replace(/\s+/g, " ");
     expect(body).toContain(t("servers.no_address"));
     expect(body).not.toContain("44444444");
@@ -873,22 +883,24 @@ describe("servers screen clearing", () => {
     expect(inTable(el, `role-${REMOVED}`)).toBeNull();
   });
 
-  it("says in both languages that clearing frees the place and this main box refuses the machine's return", () => {
+  it("says in both languages that clearing frees the place and the main box refuses the old identity", () => {
+    expect(en["servers.clear_title"]).toBe("Clear this removed box from the list?");
+    expect(es["servers.clear_title"]).toBe("¿Quitar este servidor retirado de la lista?");
     expect(en["servers.clear_explanation"]).toContain("frees the place");
     expect(en["servers.clear_explanation"]).toContain(
       "If it tries to come back under its old identity, this main box refuses it",
     );
     for (const key of ["servers.clear_explanation"] as const) {
-      expect(en[key]).toContain("To use that machine again, reset it and add it as a new spare.");
+      expect(en[key]).toContain("To use that box again, reset it and add it as a new spare.");
       expect(es[key]).toContain(
-        "Para volver a usar esa máquina, restablécela y añádela como un nuevo servidor de reserva.",
+        "Para volver a usar ese servidor, restablécelo y añádelo como un nuevo servidor de reserva.",
       );
       expect(en[key]).not.toContain("join from scratch");
       expect(es[key]).not.toContain("unirse de nuevo desde el principio");
     }
     expect(es["servers.clear_explanation"]).toContain("libera el sitio");
     expect(es["servers.clear_explanation"]).toContain(
-      "Si intenta volver con su identidad anterior, este servidor principal la rechaza",
+      "Si intenta volver con su identidad anterior, este servidor principal lo rechaza",
     );
   });
 
@@ -899,10 +911,14 @@ describe("servers screen clearing", () => {
       const el = await mount(clearApi());
       const item = rowMenu(el, REMOVED)!.querySelector(`[data-test="clear-${REMOVED}"]`)!;
       await openClear(el);
-      const confirm = el.shadowRoot!.querySelector("[data-test=confirm-clear]")!;
+      const confirm = deleteButton(clearDialog(el), "confirm");
       expect(item.textContent!.trim()).toBe(t("servers.clear"));
       expect(confirm.textContent!.trim()).toBe(t("servers.clear"));
       expect(t("servers.clear")).not.toBe(t("servers.remove"));
+      const warning = clearDialog(el).shadowRoot!.querySelector("[data-irreversible]");
+      expect(warning?.textContent).toBe(
+        locale === "en" ? "This can't be undone." : "No se puede deshacer.",
+      );
     },
   );
 
@@ -922,10 +938,12 @@ describe("servers screen clearing", () => {
     await openClear(el);
     await confirmClear(el);
     expect(clearDialog(el).open).toBe(true);
-    const actions = clearDialog(el).querySelector("wt-form-actions")!;
+    const actions = modalOf(clearDialog(el)).querySelector("wt-form-actions")!;
     const message = await formMessageOf(actions);
     expect(message?.textContent).toBe(codeMessage(code));
-    expect(clearDialog(el).shadowRoot!.querySelector(".footer")!.contains(message)).toBe(true);
+    expect(modalOf(clearDialog(el)).shadowRoot!.querySelector(".footer")!.contains(message)).toBe(
+      true,
+    );
     expect(actions.shadowRoot!.querySelector("[data-error]")).toBeNull();
     expect(clearDialog(el).textContent).not.toContain(codeMessage(code));
     expect(codeMessage(code)).not.toBe(codeMessage("server.internal"));
@@ -955,7 +973,7 @@ describe("servers screen clearing", () => {
     await userEvent.click(inTable(el, `clear-${REMOVED}`)!);
     await flush(el);
     expect(clearDialog(el).open).toBe(true);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-clear]")!.click();
+    deleteButton(clearDialog(el), "cancel").click();
     await flush(el);
     await new Promise((resolve) => requestAnimationFrame(resolve));
     expect(clearDialog(el).open).toBe(false);
@@ -972,7 +990,7 @@ describe("servers screen clearing", () => {
     vi.mocked(api.listServers).mockImplementation(
       () => new Promise((resolve) => setTimeout(() => resolve(afterClearing), 200)),
     );
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-clear]")!);
+    await userEvent.click(deleteButton(clearDialog(el), "confirm"));
     await vi.waitFor(async () => {
       await flush(el);
       expect(clearDialog(el).open).toBe(false);
@@ -993,7 +1011,7 @@ describe("servers screen clearing", () => {
     });
     const el = await mount(api);
     await openClear(el);
-    const confirm = el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-clear]")!;
+    const confirm = deleteButton(clearDialog(el), "confirm");
     confirm.click();
     confirm.click();
     await flush(el);
@@ -1010,7 +1028,7 @@ describe("servers screen clearing", () => {
     await openRemove(el);
     await confirmRemove(el);
     expect(await messageIn(dialog(el))).not.toBeNull();
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-remove]")!.click();
+    deleteButton(dialog(el), "cancel").click();
     await flush(el);
     await openClear(el);
     expect(clearDialog(el).open).toBe(true);
@@ -1021,13 +1039,15 @@ describe("servers screen clearing", () => {
     const el = await mount(clearApi());
     await openRemove(el);
     const removeReported = new Promise((resolve) =>
-      dialog(el).addEventListener("wt-close", resolve, { once: true }),
+      modalOf(dialog(el)).addEventListener("wt-close", resolve, { once: true }),
     );
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-remove]")!.click();
-    // The browser reports a dialog's close in a later task, so no report has arrived yet.
+    deleteButton(dialog(el), "cancel").click();
     await el.updateComplete;
     await openClear(el);
     await removeReported;
+    modalOf(dialog(el)).dispatchEvent(
+      new CustomEvent("wt-close", { bubbles: true, composed: true }),
+    );
     await flush(el);
     expect(clearDialog(el).open).toBe(true);
   });
@@ -1267,9 +1287,9 @@ it("Cancel pressed while the removal is in flight keeps the confirmation open fo
   });
   const el = await mount(api);
   await openRemove(el);
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-remove]")!.click();
+  deleteButton(dialog(el), "confirm").click();
   await flush(el);
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-remove]")!.click();
+  deleteButton(dialog(el), "cancel").click();
   await flush(el);
   expect(dialog(el).open).toBe(true);
   refuse({ code: "membership.standby_joined" });

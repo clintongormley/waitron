@@ -1,5 +1,5 @@
 import { DashboardQueries } from "../api/query-controller.js";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -33,6 +33,8 @@ import { linkedCodeMessage, passkeyParams } from "../passkey-errors.js";
 import { sendAcceptedPasskeys } from "../passkey-signals.js";
 import { beginAuthenticator } from "../authenticator-enrolment.js";
 import { saveFile } from "../save-file.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
+import { profileScreenStyles } from "./profile-screen.styles.js";
 
 type Mode =
   | "view"
@@ -78,137 +80,12 @@ const emptyFields = (): Record<Field, string> => ({
   setupCode: "",
 });
 
+const passkeyName = (key: OwnProfile["passkeys"][number], index: number): string =>
+  key.provider ?? fill("profile.passkey_number", { number: String(index + 1) });
+
 @customElement("dashboard-profile-screen")
 export class ProfileScreen extends LitElement {
-  static override styles = [
-    baseStyles,
-    css`
-      :host {
-        display: block;
-      }
-      section {
-        margin-block: var(--wt-space-6);
-      }
-      .fields {
-        display: grid;
-        gap: var(--wt-space-4);
-      }
-      .button-group {
-        display: flex;
-        gap: var(--wt-space-2);
-      }
-      /* Each passkey is a member of the "Passkeys" row above it, not a setting in its own right —
-         inset and in the muted/normal-weight voice (vs. the bold field-value every other row here
-         uses) so the list reads as subordinate detail. */
-      .passkey-item {
-        padding-left: var(--wt-space-5);
-      }
-      .passkey-text {
-        font-weight: var(--wt-font-weight-normal);
-        color: var(--wt-color-text-muted);
-      }
-      /* When the row is too narrow, the last-use phrase moves to the next line whole. */
-      .passkey-use {
-        display: inline-block;
-      }
-      .row,
-      .action-row {
-        padding-block: var(--wt-space-3);
-      }
-      .action-row:not(:first-child) {
-        border-top: 1px solid var(--wt-color-border);
-      }
-      /* Between individual keys the divider is inset to align with .passkey-item's own indent
-         (a plain border-top would span the full row, edge to edge, like every other divider in
-         this card) — a pseudo-element rather than padding/margin so the row itself stays full
-         width for its flex layout and the right-aligned Remove button. */
-      .passkey-item + .passkey-item {
-        position: relative;
-        border-top: none;
-      }
-      .passkey-item + .passkey-item::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: var(--wt-space-5);
-        right: 0;
-        border-top: 1px solid var(--wt-color-border);
-      }
-      .action-row.passkeys-row {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-      }
-      .passkeys-row .hint,
-      .passkeys-row .error {
-        grid-column: 1 / -1;
-        margin: 0;
-      }
-      .row {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-1);
-      }
-      .action-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-4);
-      }
-      .action-row .text {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-1);
-        min-width: 0;
-      }
-      .action-row .labelled {
-        position: relative;
-        align-self: flex-start;
-        /* Half a badge of room after the label, so the badge starts where the words end. */
-        padding-inline-end: calc(var(--wt-help-badge-target) / 2);
-      }
-      .field-label {
-        font-size: var(--wt-font-size-sm);
-        color: var(--wt-color-text-muted);
-      }
-      .field-value {
-        font-weight: var(--wt-font-weight-bold);
-        overflow-wrap: anywhere;
-      }
-      a {
-        color: var(--wt-color-primary-text);
-      }
-      .field-meta {
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-normal);
-        color: var(--wt-color-text-muted);
-      }
-      .card-action {
-        min-width: 12ch;
-      }
-      .card-action.accent-primary::part(button):hover {
-        border-color: var(--wt-color-primary);
-        color: var(--wt-color-primary-text);
-      }
-      .card-action.accent-danger::part(button):hover {
-        border-color: var(--wt-color-danger);
-        color: var(--wt-color-danger);
-      }
-      .hint {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-      }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
-      .authenticator-qr {
-        display: block;
-        width: min(var(--wt-authenticator-qr-size), 100%);
-        height: auto;
-        margin: var(--wt-space-4) auto;
-      }
-    `,
-  ];
+  static override styles = [baseStyles, profileScreenStyles];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) venueCountry?: string;
   readonly #queries = new DashboardQueries(
@@ -420,8 +297,10 @@ export class ProfileScreen extends LitElement {
     }
   }
   #closeSaved(): void {
-    this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
-    this.#closingModal = true;
+    if (this.mode !== "remove") {
+      this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
+      this.#closingModal = true;
+    }
     this.busy = false;
     this.#edit("view");
   }
@@ -586,7 +465,9 @@ export class ProfileScreen extends LitElement {
 
   #focusFirstInvalid(): void {
     void this.updateComplete.then(() => {
-      const dialog = this.isConnected ? this.shadowRoot!.querySelector("wt-modal") : null;
+      const dialog = this.isConnected
+        ? this.shadowRoot!.querySelector(this.mode === "remove" ? "wt-delete-dialog" : "wt-modal")
+        : null;
       if (dialog) void this.#feedback.focus(dialog);
     });
   }
@@ -825,7 +706,7 @@ export class ProfileScreen extends LitElement {
       case "email":
         return t("profile.confirm_email");
       case "remove":
-        return t("profile.remove_passkey");
+        return "";
     }
   }
   #selectTab(event: CustomEvent<{ value: string }>): void {
@@ -968,8 +849,7 @@ export class ProfileScreen extends LitElement {
             ${p.passkeys.length === 0 ? html`<span class="field-meta hint">${t("profile.no_passkeys")}</span>` : nothing}
           </div>
           ${p.passkeys.map((key, index) => {
-            const name =
-              key.provider ?? t("profile.passkey_number").replace("{number}", String(index + 1));
+            const name = passkeyName(key, index);
             const created = fill("profile.passkey_added", {
               date: formatRecentDate(key.createdAt, currentLocale()),
             });
@@ -1158,7 +1038,7 @@ export class ProfileScreen extends LitElement {
       <wt-modal
         size=${this.mode === "details" || this.mode === "totp" ? "standard" : "compact"}
         heading=${this.#modalHeading()}
-        .open=${this.mode !== "view"}
+        .open=${this.mode !== "view" && this.mode !== "remove"}
         .dismissible=${!this.busy}
         .beforeClose=${this.#leave ? this.requestLeave : undefined}
         @wt-close=${(e: Event) => {
@@ -1168,11 +1048,11 @@ export class ProfileScreen extends LitElement {
             this.#closingModal = false;
             return;
           }
-          this.#edit("view");
+          if (this.mode !== "remove") this.#edit("view");
         }}
       >
         <div class="fields">
-          ${this.mode === "codes" ? this.#renderCodesBody() : this.mode === "view" ? nothing : this.#renderEditBody(p)}
+          ${this.mode === "codes" ? this.#renderCodesBody() : this.mode === "view" || this.mode === "remove" ? nothing : this.#renderEditBody(p)}
         </div>
         <wt-form-actions slot="footer" .error=${form.bottom}>
           <wt-button
@@ -1195,12 +1075,49 @@ export class ProfileScreen extends LitElement {
                   data-test="save"
                   ?disabled=${s.unchanged || this.busy || form.blocked}
                   @click=${() => void this.#save()}
-                  >${t(this.mode === "remove" || this.mode === "unlink-google" ? "action.remove" : this.mode === "passkey" ? "action.add" : "action.save")}</wt-button
+                  >${t(this.mode === "unlink-google" ? "action.remove" : this.mode === "passkey" ? "action.add" : "action.save")}</wt-button
                 >`
           }
         </wt-form-actions>
       </wt-modal>
+      ${this.#renderPasskeyDelete(p, form.bottom, s.unchanged || form.blocked)}
     `;
+  }
+
+  #renderPasskeyDelete(p: OwnProfile, actionError: string, confirmDisabled: boolean) {
+    const removing = this.mode === "remove";
+    const index = p.passkeys.findIndex((key) => key.id === this.removingId);
+    const key = p.passkeys[index];
+    const name = key ? passkeyName(key, index) : "";
+    return html`<wt-delete-dialog
+      .open=${removing}
+      .impact=${removing ? { target: { id: this.removingId, name }, ends: [], removes: [], refusals: [] } : null}
+      .copy=${{
+        heading: fill("profile.remove_passkey", { name }),
+        summary: () => ({
+          sentence: "",
+          ends: [],
+          irreversible: t("action.delete_warning"),
+        }),
+        ends: "",
+        refusals: "",
+        cancel: t("action.cancel"),
+        confirm: t("action.remove"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
+      .beforeClose=${this.#leave ? this.requestLeave : undefined}
+      .confirmDisabled=${confirmDisabled}
+      .submitting=${this.busy}
+      .actionError=${removing ? actionError : ""}
+      @wt-close=${() => {
+        if (this.mode === "remove") this.#edit("view");
+      }}
+      @wt-delete-confirm=${() => void this.#save()}
+    >
+      ${removing && p.hasTotp ? html`<div class="passkey-proof">${this.#input("totp", "profile.totp", "text", "one-time-code")}</div>` : nothing}
+    </wt-delete-dialog>`;
   }
   #renderEmailStatus() {
     const status = this.emailStatus;

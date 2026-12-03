@@ -1205,6 +1205,9 @@ export const en = {
   "suggestions.open_cloud": "Open Waitron Cloud",
   "action.close": "Close",
   "action.delete": "Delete",
+  "action.delete_blocked": "Why it can't be deleted",
+  "action.delete_changes": "What changes",
+  "action.delete_warning": "This can't be undone.",
   "action.delete_dialog": "Delete…",
   "delete.deleted": "deleted",
   "action.add": "Add",
@@ -1803,7 +1806,7 @@ export const en = {
   "action.download": "Download",
   "profile.passkeys": "Passkeys",
   "profile.no_passkeys": "You haven’t added a passkey yet.",
-  "profile.remove_passkey": "Remove this passkey?",
+  "profile.remove_passkey": "Remove {name}?",
   "profile.password_recovery":
     "To set a password, sign out and choose “I’ve forgotten my password” when logging in.",
   "fresh_sign_in.password": "Password",
@@ -2150,6 +2153,7 @@ export const en = {
   "floor_plan_editor.no_room": "No room on the plan.",
   "floor_plan_editor.delete_question": "Delete {name}?",
   "floor_plan_editor.delete_text": "It leaves the tables list and the plan.",
+  "floor_plan_editor.delete_on_save": "This table will be removed when you press Save.",
   "floor_plan_editor.unnamed": "Unnamed",
   "floor_plan_editor.reload": "Reload",
   "floor_plan_editor.fixed": "Fixed",
@@ -2697,9 +2701,9 @@ export const en = {
   "servers.reset_caution_no_backups":
     "Backups are not set up, so the records recovered from the old main box will exist only on the new main box.",
   "servers.clear": "Clear from list",
-  "servers.clear_title": "Clear this removed machine from the list?",
+  "servers.clear_title": "Clear this removed box from the list?",
   "servers.clear_explanation":
-    "Clearing frees the place it takes on the list of boxes. If it tries to come back under its old identity, this main box refuses it. To use that machine again, reset it and add it as a new spare. This cannot be undone.",
+    "Clearing frees the place it takes on the list of boxes. If it tries to come back under its old identity, this main box refuses it. To use that box again, reset it and add it as a new spare.",
   "backup.title": "Backups",
   "backup.guide": "Backups guide",
   "backup.configuration.title": "Configuration export",
@@ -3485,8 +3489,7 @@ export const en = {
   "device_profiles.empty": "No device profiles yet",
   "device_profiles.duplicate": "Duplicate",
   "device_profiles.copy_suffix": " (copy)",
-  "device_profiles.delete_title": "Delete profile",
-  "device_profiles.delete_message": "Delete this device profile? This cannot be undone.",
+  "device_profiles.delete_title": "Delete {name}?",
   "device_profiles.name": "Name",
   "device_profiles.where_serves": "Where it serves",
   "device_profiles.setting_unavailable":
@@ -4015,8 +4018,7 @@ export const en = {
   "menus.filter_published": "Published",
   "menus.filter_attention": "Requiring attention",
   "menus.filter_all": "All",
-  "menus.delete_heading": "Delete {name}",
-  "menus.delete_warning": "This can't be undone.",
+  "menus.delete_heading": "Delete {name}?",
   "menus.delete_product_count": "This menu has {count} products.",
   "menus.delete_product_count_one": "This menu has 1 product.",
   "menus.delete_starting": "New main menu for {name}",
@@ -4025,12 +4027,11 @@ export const en = {
   "menus.delete_period_blocked":
     "No replacement is available for {name}. Set up another full menu for this period before deleting this one.",
   "menus.delete_period_publish": "Publish another full menu for {name} before deleting this one.",
-  "menus.delete_default_reason": "New departments start with this menu.",
+  "menus.delete_default_reason": "New departments start with the venue default menu.",
   "menus.delete_default_blocked": "Publish another full menu, then delete this one.",
   "menus.delete_default_choice": "New venue default menu",
-  "menus.delete_dependants": "These menus will drop this menu the next time you publish them:",
-  "menus.delete_set_menu_dependants":
-    "These menus will drop this set menu the next time you publish them:",
+  "menus.delete_dependant": "{name} will drop this menu the next time you publish it.",
+  "menus.delete_set_menu_dependant": "{name} will drop this set menu the next time you publish it.",
   "menus.delete_permission":
     "Sign in with permission to manage menus and their periods to continue.",
   "menus.actions": "Actions",
@@ -6460,6 +6461,9 @@ export const es: Record<StringKey, string> = {
   "suggestions.open_cloud": "Abrir Waitron Cloud",
   "action.close": "Cerrar",
   "action.delete": "Eliminar",
+  "action.delete_blocked": "Por qué no se puede eliminar",
+  "action.delete_changes": "Qué cambia",
+  "action.delete_warning": "No se puede deshacer.",
   "action.delete_dialog": "Eliminar…",
   "delete.deleted": "eliminado",
   "action.add": "Añadir",
@@ -7070,7 +7074,7 @@ export const es: Record<StringKey, string> = {
   "action.download": "Descargar",
   "profile.passkeys": "Passkeys",
   "profile.no_passkeys": "Todavía no has añadido ninguna passkey.",
-  "profile.remove_passkey": "¿Eliminar esta passkey?",
+  "profile.remove_passkey": "¿Eliminar {name}?",
   "profile.password_recovery":
     "Para crear una contraseña, cierra la sesión y elige «¿Has olvidado tu contraseña?» al iniciar sesión.",
   "fresh_sign_in.password": "Contraseña",
@@ -7427,6 +7431,7 @@ export const es: Record<StringKey, string> = {
   "floor_plan_editor.no_room": "No hay sitio en el plano.",
   "floor_plan_editor.delete_question": "¿Eliminar {name}?",
   "floor_plan_editor.delete_text": "Sale de la lista de mesas y del plano.",
+  "floor_plan_editor.delete_on_save": "Esta mesa se eliminará al pulsar Guardar.",
   "floor_plan_editor.unnamed": "Sin nombre",
   "floor_plan_editor.reload": "Recargar",
   "floor_plan_editor.fixed": "Fija",
@@ -7992,9 +7997,9 @@ export const es: Record<StringKey, string> = {
   "servers.reset_caution_no_backups":
     "No hay copias de seguridad configuradas, así que los registros recuperados del servidor principal anterior solo existirán en el nuevo servidor principal.",
   "servers.clear": "Quitar de la lista",
-  "servers.clear_title": "¿Quitar esta máquina retirada de la lista?",
+  "servers.clear_title": "¿Quitar este servidor retirado de la lista?",
   "servers.clear_explanation":
-    "Quitarla libera el sitio que ocupa en la lista de servidores. Si intenta volver con su identidad anterior, este servidor principal la rechaza. Para volver a usar esa máquina, restablécela y añádela como un nuevo servidor de reserva. No se puede deshacer.",
+    "Quitarlo libera el sitio que ocupa en la lista de servidores. Si intenta volver con su identidad anterior, este servidor principal lo rechaza. Para volver a usar ese servidor, restablécelo y añádelo como un nuevo servidor de reserva.",
   "backup.title": "Copias de seguridad",
   "backup.guide": "Guía de copias de seguridad",
   "backup.configuration.title": "Exportar la configuración",
@@ -8790,9 +8795,7 @@ export const es: Record<StringKey, string> = {
   "device_profiles.empty": "Todavía no hay perfiles de dispositivo",
   "device_profiles.duplicate": "Duplicar",
   "device_profiles.copy_suffix": " (copia)",
-  "device_profiles.delete_title": "Eliminar perfil",
-  "device_profiles.delete_message":
-    "¿Eliminar este perfil de dispositivo? Esta acción no se puede deshacer.",
+  "device_profiles.delete_title": "¿Eliminar {name}?",
   "device_profiles.name": "Nombre",
   "device_profiles.where_serves": "Dónde atiende",
   "device_profiles.setting_unavailable":
@@ -9326,8 +9329,7 @@ export const es: Record<StringKey, string> = {
   "menus.filter_published": "Publicadas",
   "menus.filter_attention": "Requieren atención",
   "menus.filter_all": "Todas",
-  "menus.delete_heading": "Eliminar {name}",
-  "menus.delete_warning": "Esta acción no se puede deshacer.",
+  "menus.delete_heading": "¿Eliminar {name}?",
   "menus.delete_product_count": "Incluye {count} productos.",
   "menus.delete_product_count_one": "Incluye 1 producto.",
   "menus.delete_starting": "Nueva carta principal para {name}",
@@ -9336,12 +9338,13 @@ export const es: Record<StringKey, string> = {
   "menus.delete_period_blocked":
     "No hay otra carta disponible para {name}. Configura otra carta completa para este periodo antes de eliminar esta.",
   "menus.delete_period_publish": "Publica otra carta completa para {name} antes de eliminar esta.",
-  "menus.delete_default_reason": "Los nuevos departamentos empiezan con esta carta.",
+  "menus.delete_default_reason":
+    "Los nuevos departamentos empiezan con la carta predeterminada del local.",
   "menus.delete_default_blocked": "Publica otra carta completa y luego elimina esta.",
   "menus.delete_default_choice": "Nueva carta predeterminada del local",
-  "menus.delete_dependants": "Estas cartas dejarán de incluirla la próxima vez que las publiques:",
-  "menus.delete_set_menu_dependants":
-    "Estas cartas dejarán de incluirlo la próxima vez que las publiques:",
+  "menus.delete_dependant": "{name} dejará de incluir esta carta la próxima vez que la publiques.",
+  "menus.delete_set_menu_dependant":
+    "{name} dejará de incluir este menú la próxima vez que la publiques.",
   "menus.delete_permission":
     "Para continuar, identifícate con permiso para gestionar las cartas y sus periodos.",
   "menus.actions": "Acciones",

@@ -10289,9 +10289,12 @@ it("marks Delete as destructive and removes the chosen menu after confirmation",
   const listMenus = vi.fn().mockResolvedValue(menus);
   const client = api({
     listMenus,
-    getMenuDeleteImpact: vi
-      .fn()
-      .mockResolvedValue({ periods: [], dependants: [], defaultChoices: null, productCount: 0 }),
+    getMenuDeleteImpact: vi.fn().mockResolvedValue({
+      periods: [],
+      dependants: [{ id: "menu-dinner", name: "Dinner" }],
+      defaultChoices: null,
+      productCount: 0,
+    }),
     deleteMenu: vi.fn(async () => {
       listMenus.mockResolvedValue(menus.filter(({ id }) => id !== "menu-lunch"));
     }),
@@ -10307,9 +10310,15 @@ it("marks Delete as destructive and removes the chosen menu after confirmation",
   const dialog = el.shadowRoot!.querySelector("dashboard-menu-delete-dialog")!;
   expect(dialog.menu.id).toBe("menu-lunch");
   await vi.waitFor(() => expect(client.getMenuDeleteImpact).toHaveBeenCalledWith("menu-lunch"));
-  const confirm =
-    dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="delete"]')!;
+  const question = dialog.shadowRoot!.querySelector("wt-delete-dialog")!;
+  await question.updateComplete;
+  const confirm = question.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    '[data-test="delete-confirm"]',
+  )!;
   await vi.waitFor(() => expect(confirm.disabled).toBe(false));
+  const changes = question.shadowRoot!.querySelector('[data-group="ends"]');
+  expect(changes?.querySelector("h3")?.textContent).toBe(t("action.delete_changes"));
+  expect(changes?.querySelector("li")?.textContent).toContain("Dinner");
   await userEvent.click(page.elementLocator(confirm.shadowRoot!.querySelector("button")!));
   await vi.waitFor(() =>
     expect(table(el).shadowRoot.querySelector('tr[data-row-key="menu-lunch"]')).toBeNull(),

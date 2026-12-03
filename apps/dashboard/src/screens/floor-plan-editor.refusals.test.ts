@@ -1252,7 +1252,10 @@ it("a table saved new while other edits were made comes back when its delete is 
   await tablePanel(el).updateComplete;
   panelRow(el, "m5")!.querySelector<HTMLElement>("wt-button[data-action=delete]")!.click();
   await el.updateComplete;
-  await press(el, "delete-confirm");
+  const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+  await dialog.updateComplete;
+  dialog.shadowRoot!.querySelector<WtButton>("[data-test=delete-confirm]")!.click();
+  await flush(el);
   expect(drawn(el, "m5")).toBeUndefined();
   await press(el, "save");
   expect(drawn(el, "m5")?.refused).toBe("Booked 12 Oct, 21:00");

@@ -148,6 +148,10 @@ it("has a sentence for each roster/shift/convenio code (shift-planning slice 1)"
   }
 });
 
+it.each(["en", "es"])("finishes the device-profile refusal with a full stop in %s", (locale) => {
+  expect(codeMessage("device_profile.in_use", locale)).toMatch(/\.$/);
+});
+
 it("has a sentence for each in-use delete code (device-profile follow-ons)", () => {
   const GENERIC_ES = codeMessage("test.unmapped_code", "es");
   const GENERIC_EN = codeMessage("test.unmapped_code", "en");

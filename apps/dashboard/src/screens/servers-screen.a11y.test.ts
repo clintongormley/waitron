@@ -98,15 +98,22 @@ function rowMenu(el: ServersScreen, nodeId: string): HTMLElementTagNameMap["wt-r
     .shadowRoot!.querySelector(`tr[data-row-key="${nodeId}"] wt-row-actions`)!;
 }
 
+const deletion = (el: ServersScreen, action: "remove" | "clear") =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-delete-dialog"]>(
+    `wt-delete-dialog[data-test=${action}-dialog]`,
+  )!;
+const deleteModal = (el: ServersScreen, action: "remove" | "clear") =>
+  deletion(el, action).shadowRoot!.querySelector("wt-modal")!;
+
 async function openRemove(el: ServersScreen, nodeId = STANDBY): Promise<void> {
   rowMenu(el, nodeId).shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
   rowMenu(el, nodeId).querySelector<HTMLElement>(`[data-test="remove-${nodeId}"]`)!.click();
   await flush(el);
-  const dialog = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
-    "wt-dialog[data-test=remove-dialog]",
-  )!;
+  const dialog = deletion(el, "remove");
   expect(dialog.open).toBe(true);
-  expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+  expect(
+    dialog.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector("dialog")!.open,
+  ).toBe(true);
 }
 
 const REMOVED = "44444444-4444-4444-8444-444444444444";
@@ -121,11 +128,11 @@ async function openClear(el: ServersScreen): Promise<void> {
   rowMenu(el, REMOVED).shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
   rowMenu(el, REMOVED).querySelector<HTMLElement>(`[data-test="clear-${REMOVED}"]`)!.click();
   await flush(el);
-  const dialog = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
-    "wt-dialog[data-test=clear-dialog]",
-  )!;
+  const dialog = deletion(el, "clear");
   expect(dialog.open).toBe(true);
-  expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
+  expect(
+    dialog.shadowRoot!.querySelector("wt-modal")!.shadowRoot!.querySelector("dialog")!.open,
+  ).toBe(true);
 }
 
 afterEach(cleanupWidgets);
@@ -195,9 +202,7 @@ describe.each(["light", "dark"] as const)("servers-screen a11y (%s theme)", (the
     );
     await flush(el);
     await openRemove(el);
-    expect(
-      el.shadowRoot!.querySelectorAll("wt-dialog[data-test=remove-dialog] wt-switch"),
-    ).toHaveLength(2);
+    expect(deletion(el, "remove").querySelectorAll("wt-switch")).toHaveLength(2);
     await expectNoA11yViolations(host);
   });
 
@@ -209,12 +214,12 @@ describe.each(["light", "dark"] as const)("servers-screen a11y (%s theme)", (the
     );
     await flush(el);
     await openRemove(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-remove]")!.click();
+    deletion(el, "remove")
+      .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!
+      .click();
     await flush(el);
     await flush(el);
-    const actions = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
-      "wt-dialog[data-test=remove-dialog] wt-form-actions",
-    )!;
+    const actions = deleteModal(el, "remove").querySelector("wt-form-actions")!;
     expect(await formMessageOf(actions)).not.toBeNull();
     await expectNoA11yViolations(host);
   });
@@ -277,12 +282,12 @@ describe.each(["light", "dark"] as const)("servers-screen a11y (%s theme)", (the
     );
     await flush(el);
     await openClear(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-clear]")!.click();
+    deletion(el, "clear")
+      .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!
+      .click();
     await flush(el);
     await flush(el);
-    const actions = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>(
-      "wt-dialog[data-test=clear-dialog] wt-form-actions",
-    )!;
+    const actions = deleteModal(el, "clear").querySelector("wt-form-actions")!;
     expect(await formMessageOf(actions)).not.toBeNull();
     await expectNoA11yViolations(host);
   });
@@ -367,9 +372,12 @@ describe.each(["light", "dark"] as const)("a former main box's row and dialogs (
     rowMenu(el, FORMER).shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
     rowMenu(el, FORMER).querySelector<HTMLElement>(`[data-test="${action}-${FORMER}"]`)!.click();
     await flush(el);
-    const dialog = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
-      `wt-dialog[data-test=${action}-dialog]`,
-    )!;
+    const dialog =
+      action === "remove"
+        ? deleteModal(el, "remove")
+        : el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
+            `wt-dialog[data-test=${action}-dialog]`,
+          )!;
     expect(dialog.shadowRoot!.querySelector("dialog")!.open).toBe(true);
   }
 

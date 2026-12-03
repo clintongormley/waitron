@@ -110,6 +110,7 @@ it("says menú in Spanish only for an on-screen menu or a set menu, never a rest
     "kitchen.delete_course_set_menu_lines_one",
     "menus.add_set_menu",
     "menus.choose_set_menu",
+    "menus.delete_set_menu_dependant",
     "menus.place_set_menu",
     "menus.set_menu_cannot_add_measured",
     "menus.set_menu_copy_dishes",

@@ -162,6 +162,11 @@ async function flush(el: DeviceProfilesScreen) {
   await el.updateComplete;
 }
 
+const deleteConfirm = (el: HTMLElementTagNameMap["dashboard-device-profiles-screen"]) =>
+  el
+    .shadowRoot!.querySelector("wt-delete-dialog")!
+    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]")!;
+
 async function mount(api = stubApi()) {
   const { el } = await mountWidget<DeviceProfilesScreen>("dashboard-device-profiles-screen", {
     api,
@@ -542,15 +547,17 @@ describe("device-profiles-screen list mode", () => {
     const menu = profileListRoot(el)
       .querySelector('[data-test="delete-p1"]')!
       .closest("wt-row-actions")!;
-    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-    const cancel = el.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel-delete"]');
+    const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    const cancel = dialog.shadowRoot!.querySelector<HTMLElement>('[data-test="delete-cancel"]');
     expect(cancel).not.toBeNull();
     const closed = new Promise((resolve) =>
       dialog.addEventListener("wt-close", resolve, { once: true }),
     );
     await userEvent.click(cancel!);
     await closed;
-    expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+    await expect
+      .poll(() => menu.shadowRoot!.activeElement)
+      .toBe(menu.shadowRoot!.querySelector("button"));
     expect(el.shadowRoot!.querySelector('[data-test="editor-form"]')).toBeNull();
     expect(api.deleteDeviceProfile).not.toHaveBeenCalled();
   });
@@ -561,9 +568,7 @@ describe("device-profiles-screen list mode", () => {
     });
     const el = await mount(api);
     await profileAction(el, "delete-p1");
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLElement>('[data-test="confirm-delete"]')!,
-    );
+    await userEvent.click(deleteConfirm(el));
     await vi.waitFor(() =>
       expect(profileListRoot(el).querySelector('[data-row-key="p1"]')).toBeNull(),
     );
@@ -623,7 +628,8 @@ describe("device-profiles-screen list mode", () => {
     expect(remove.textContent!.trim()).toBe(t("action.delete_dialog"));
     await profileAction(el, "delete-p1");
     await el.updateComplete;
-    const confirm = el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!;
+    expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.open).toBe(true);
+    const confirm = deleteConfirm(el);
     expect(confirm.textContent!.trim()).toBe(t("action.delete"));
     confirm.click();
     await flush(el);
@@ -631,16 +637,28 @@ describe("device-profiles-screen list mode", () => {
     expect(api.listDeviceProfiles).toHaveBeenCalledTimes(2);
   });
 
-  it("shows a mutation error in a banner when a delete fails", async () => {
-    const api = stubApi({
-      deleteDeviceProfile: vi.fn().mockRejectedValue({ code: "device_profile.not_found" }),
-    });
+  it.each([
+    { code: "device_profile.in_use", blocked: true },
+    { code: "device_profile.not_found", blocked: false },
+  ])("keeps a failed delete in its confirmation ($code)", async ({ code, blocked }) => {
+    const api = stubApi({ deleteDeviceProfile: vi.fn().mockRejectedValue({ code }) });
     const el = await mount(api);
     await profileAction(el, "delete-p1");
-    await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+    await userEvent.click(deleteConfirm(el));
     await flush(el);
-    expect(inScreenOrRow(el, "[role=alert]")).toBeTruthy();
+    const confirmation = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    expect(confirmation.open).toBe(true);
+    await expect.element(page.getByText(codeMessage(code), { exact: true })).toBeVisible();
+    const reason = confirmation.shadowRoot!.querySelector('[data-group="refusals"] li');
+    expect(reason?.textContent ?? "").toBe(blocked ? codeMessage(code) : "");
+    expect(deleteConfirm(el).disabled).toBe(blocked);
+    if (blocked)
+      await expect
+        .poll(() => confirmation.shadowRoot!.activeElement?.getAttribute("data-test"))
+        .toBe("delete-cancel");
+    expect(confirmation.shadowRoot!.querySelector("[data-irreversible]") === null).toBe(blocked);
+    expect(inScreenOrRow(el, "[role=alert]")).toBeNull();
+    expect(api.listDeviceProfiles).toHaveBeenCalledOnce();
   });
 
   it("Duplicate creates a copy from the same capabilities under a '(copy)' name", async () => {
@@ -1192,7 +1210,7 @@ describe("device-profiles-screen remaining edges", () => {
     const el = await mount(api);
     await profileAction(el, "delete-p1");
     await el.updateComplete;
-    const confirm = el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!;
+    const confirm = deleteConfirm(el);
 
     confirm.click();
     confirm.click();
@@ -4046,7 +4064,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     expect(noPrinters(el)).toBeNull();
   });
 
-  it("shows a read failure a refused delete was covering once the editor opens", async () => {
+  it("keeps a delete refusal in its dialog through a printer read failure", async () => {
     const liveData = new LiveData();
     const listPrinters = vi
       .fn()
@@ -4061,13 +4079,21 @@ describe("the printer lists while the venue's printers are not read", () => {
     );
     const alert = () => inScreenOrRow(el, "[role=alert]")?.textContent?.trim();
     await profileAction(el, "delete-p1");
-    await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
-    await vi.waitFor(() => expect(alert()).toBe(codeMessage("device_profile.not_found")));
+    await userEvent.click(deleteConfirm(el));
+    const refusal = page.getByRole("dialog").getByText(codeMessage("device_profile.not_found"));
+    await expect.element(refusal).toBeVisible();
     liveData.refresh();
-    await vi.waitFor(() => expect(listPrinters).toHaveBeenCalledTimes(2));
-    await flush(el);
-    expect(alert()).toBe(codeMessage("device_profile.not_found"));
+    await vi.waitFor(() => expect(alert()).toBe(codeMessage("connection.failed")));
+    expect(listPrinters).toHaveBeenCalledTimes(2);
+    await expect.element(refusal).toBeVisible();
+    const confirmation = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    const closed = new Promise((resolve) =>
+      confirmation.addEventListener("wt-close", resolve, { once: true }),
+    );
+    await userEvent.click(
+      confirmation.shadowRoot!.querySelector<HTMLElement>('[data-test="delete-cancel"]')!,
+    );
+    await closed;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
     await flush(el);
     expect(bottom(el)).toBe(codeMessage("connection.failed"));
