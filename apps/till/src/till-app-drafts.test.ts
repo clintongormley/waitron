@@ -7656,7 +7656,7 @@ describe("A773 Pay saves the bill's New order before payment", () => {
     await flush(el);
     expect(takeBillPayment).toHaveBeenCalledOnce();
     emit(payDialog()!, "bill-pay-close");
-    await flush(el);
+    await expect.poll(payDialog).toBeNull();
     await tap(el, "Beer");
     const saves = api.saveDraft.mock.calls.length;
 
