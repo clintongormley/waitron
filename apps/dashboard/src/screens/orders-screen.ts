@@ -90,6 +90,9 @@ export class OrdersScreen extends LitElement {
       .filters wt-combobox {
         width: calc(var(--wt-cell-name-max-width) + var(--wt-space-4));
       }
+      .filters wt-input[name="q"] {
+        min-inline-size: min(100%, calc(var(--wt-tap-min) * 7));
+      }
       wt-data-table::part(owed) {
         font-weight: var(--wt-font-weight-bold);
       }

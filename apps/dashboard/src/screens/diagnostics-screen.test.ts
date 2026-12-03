@@ -1,6 +1,6 @@
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -53,6 +53,29 @@ const errorKey = (el: DiagnosticsScreen): string | null =>
   (el as unknown as { errorKey: string | null }).errorKey;
 
 describe("diagnostics-screen", () => {
+  it("keeps the log search in the same row when its clear button appears on a phone", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    await page.viewport(390, 800);
+    try {
+      const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+        api: stubApi(),
+      });
+      const search = page.getByRole("searchbox", { name: t("diagnostics.filter.search") });
+      await expect.element(search).toBeVisible();
+      const { top } = search.element().getBoundingClientRect();
+      await search.fill("timeout");
+      await expect
+        .element(page.getByRole("button", { name: t("home.clear_search") }))
+        .toBeVisible();
+      expect(search.element().getBoundingClientRect().top).toBe(top);
+      expect(el.shadowRoot!.querySelector("wt-input")!.shadowRoot!.activeElement).toBe(
+        search.element(),
+      );
+    } finally {
+      await page.viewport(...viewport);
+    }
+  });
+
   it("polls recent logs on connect and renders lines", async () => {
     const api = stubApi();
     const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", { api });
