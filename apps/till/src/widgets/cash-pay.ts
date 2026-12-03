@@ -205,12 +205,18 @@ export class SidewaysTipReveal implements ReactiveController {
   #column: Element | null = null;
   /** Whether the row was above the foot after the column's last scroll, reveal or change of size. */
   #inView = false;
+  /** Where the last reveal scrolled the column to, until its scroll event arrives. That event comes a
+   * frame later, so it can measure a layout that changed size since, and must not count as the
+   * waiter scrolling the row away. */
+  #revealedTo: number | null = null;
   readonly #resized = new ResizeObserver(() => {
     if (this.#inView) this.#reveal();
-    else this.#scrolled();
+    else this.#measure();
   });
   readonly #scrolled = () => {
-    this.#inView = this.#rowBelow() <= 1;
+    const revealed = this.#column?.scrollTop === this.#revealedTo;
+    this.#revealedTo = null;
+    if (!revealed) this.#measure();
   };
 
   constructor(
@@ -255,6 +261,11 @@ export class SidewaysTipReveal implements ReactiveController {
     this.#column = null;
     this.#field = null;
     this.#shown = null;
+    this.#revealedTo = null;
+  }
+
+  #measure(): void {
+    this.#inView = this.#rowBelow() <= 1;
   }
 
   #rowBelow(): number {
@@ -265,7 +276,10 @@ export class SidewaysTipReveal implements ReactiveController {
 
   #reveal(): void {
     const below = this.#rowBelow();
-    if (below > 0) this.#column!.scrollTop += Math.ceil(below);
+    if (below > 0) {
+      this.#column!.scrollTop += Math.ceil(below);
+      this.#revealedTo = this.#column!.scrollTop;
+    }
     this.#inView = true;
   }
 }

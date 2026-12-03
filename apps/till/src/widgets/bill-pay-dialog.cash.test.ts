@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html, nothing } from "lit";
 import { formatMoney, formatWholeEuros } from "@waitron/shared";
@@ -1379,6 +1379,33 @@ for (const locale of ["en", "es"] as const) {
     expect(find(el, "[data-cash-pay] [data-quiet-pay-breakdown]")).not.toBeNull();
     await frames();
     expect(column.scrollTop).toBe(0);
+  });
+
+  it(`keeps the tip amount field above the foot when the box's answer adds the tip under To pay before the column's scroll from bringing the field back has been reported, on a phone on its side (${locale})`, async () => {
+    const { el, seen, inView, column } = await tipOfFiveSideways(locale);
+    // Everything up to the answer runs in microtasks, so no frame can deliver the scroll event
+    // early; only the read's own timer would leave the task, so it is run by hand.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const parent = el.parentNode!;
+    el.remove();
+    parent.append(el);
+    await el.updateComplete;
+    await find<HTMLElement & { updateComplete: Promise<unknown> }>(
+      el,
+      'wt-input[name="tipAmount"]',
+    )!.updateComplete;
+    expect(column.scrollTop, "the field was brought back, by a scroll").toBeGreaterThan(0);
+    const asked = seen.length;
+    vi.advanceTimersByTime(0);
+    vi.useRealTimers();
+    expect(seen.length).toBe(asked + 1);
+
+    await answer(el, seen.at(-1)!, { preview: tipped("80.52", "5.00", "14.48") });
+    expect(find(el, "[data-cash-pay] [data-quiet-pay-breakdown]")).not.toBeNull();
+    expect(inView(), "the new line pushed the field under the foot").toBe(false);
+
+    await expect.poll(inView).toBe(true);
   });
 }
 
