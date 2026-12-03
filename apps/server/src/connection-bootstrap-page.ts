@@ -51,7 +51,6 @@ a { color: var(--wt-color-primary-text); overflow-wrap: anywhere; }
 nav { display: flex; gap: var(--wt-space-4); margin-block: var(--wt-space-4); }
 button, .button { display: inline-block; box-sizing: border-box; max-width: 100%; border: 0; border-radius: var(--wt-radius-md); padding: var(--wt-space-3) var(--wt-space-4); background: var(--wt-color-primary); color: var(--wt-color-on-primary); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 button:disabled { cursor: wait; }
-details { border: 1px solid var(--wt-color-border); border-radius: var(--wt-radius-md); padding-inline: var(--wt-space-4); margin-block: var(--wt-space-3); }
 ${BOX_PAGE_DISCLOSURE_STYLE}
 li { margin-block: var(--wt-space-2); }
 .note { color: var(--wt-color-text-muted); }
@@ -74,7 +73,7 @@ const TOUCH_HELP_SCRIPT = `
 if (${TOUCH_FIRST_CONDITION}) for (const id of ${JSON.stringify(helpOrder("android"))}) {
   const details = document.querySelector('[data-device="' + id + '"]');
   details.open = id === "android";
-  document.getElementById("connection-help").append(details);
+  document.querySelector("#connection-help .device-guides").append(details);
 }`;
 
 export function renderConnectionPage(
@@ -212,7 +211,7 @@ ${repairOffered ? `<button id="connection-repair" type="button" hidden>${words.r
 <section${hidden(!operator)}><div id="trust-retained"${hidden(status.trust === "retained")}><h2>${words.retained}</h2><p>${words.retainedHelp}</p></div>
 <div id="trust-new"${hidden(status.trust === "new-required")}><h2>${words.newTrust}</h2><p>${words.newTrustHelp}</p></div>
 <div id="connection-download"${hidden(status.caAvailable)}>${input.notSetUp ? `<p class="warning-words">${escape(NOT_SET_UP_WORDS[locale])}</p>` : ""}<p id="connection-identity-unavailable"${hidden(status.trust === "new-required" && !previous)}>${labels.unavailable}</p><p><a id="connection-certificate" class="button" href="${escape(input.caDownloadPath)}" download="waitron-ca.crt">${words.download}</a></p><p class="note">${words.downloadHelp}</p><p>${labels.current}<br /><span id="connection-certificate-name">${escape(status.certificateName ?? "")}</span> <code id="connection-fingerprint">${escape(status.fingerprint ?? "")}</code></p></div>
-<div id="connection-help"${hidden(status.caAvailable)}><h2>${words.install}</h2><p class="note">${words.managed}</p>${details}</div></section>
+<div id="connection-help"${hidden(status.caAvailable)}><h2>${words.install}</h2><p class="note">${words.managed}</p><div class="device-guides">${details}</div></div></section>
 <section id="connection-actions">${ready && retry && !operator && !elsewhere ? `<button id="connection-reconnect" type="button" hidden>${words.reconnect}</button>` : ""}<p>${words.warning}</p><a id="connection-continue" class="button" href="${escape(input.httpsUrl)}" target="_blank" rel="noopener noreferrer"${hidden((ready && !retry) || operator)}>${words.continue}</a><ul>${input.reachUrls.map((url) => `<li><a href="${escape(url)}">${escape(url)}</a></li>`).join("")}</ul></section>
 </div>
 <p id="connection-choice-help" class="note">${words.choiceHelp}</p>

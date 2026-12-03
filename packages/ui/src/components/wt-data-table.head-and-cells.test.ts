@@ -1120,8 +1120,9 @@ test("a tree row that spans the unpinned columns draws its heading across them a
       td.getAttribute("colspan"),
     ]);
   expect(offered[0]).toEqual(["name", "status", "price"]);
+  expect(el.isExpanded("food")).toBe(true);
   expect(cells("food")).toEqual([
-    ["▾ Food", "3"],
+    ["Food", "3"],
     ["edit food", null],
   ]);
   expect(cells("eggs")).toEqual([
@@ -1133,7 +1134,7 @@ test("a tree row that spans the unpinned columns draws its heading across them a
   el.rowSpansUnpinnedColumns = (row: Row) => row.id === "eggs";
   await el.updateComplete;
   expect(cells("food")).toEqual([
-    ["▾ Food", null],
+    ["Food", null],
     ["active", null],
     ["1", null],
     ["edit food", null],

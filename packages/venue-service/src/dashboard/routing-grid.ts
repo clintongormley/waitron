@@ -286,7 +286,7 @@ export class RoutingGrid extends LitElement {
       }
       .arrow wt-icon {
         flex: none;
-        color: inherit;
+        color: var(--wt-color-text-muted);
         rotate: -90deg;
       }
       .toggle[aria-expanded="true"] .arrow wt-icon {
@@ -329,10 +329,6 @@ export class RoutingGrid extends LitElement {
       @container (max-width: 40rem) {
         .arrow {
           inline-size: var(--wt-space-3);
-        }
-        .arrow wt-icon {
-          inline-size: var(--wt-space-3);
-          block-size: var(--wt-space-3);
         }
         .name {
           overflow-wrap: normal;
@@ -1032,7 +1028,7 @@ export class RoutingGrid extends LitElement {
       }}
     >
       <span class="arrow" aria-hidden="true"
-        ><wt-icon name="chevron-down" size="lg"></wt-icon
+        ><wt-icon name="chevron-down" size="sm"></wt-icon
       ></span>
       ${name}
     </button>`;

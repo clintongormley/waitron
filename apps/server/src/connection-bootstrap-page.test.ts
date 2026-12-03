@@ -614,7 +614,7 @@ async function expectHelpOpenedFor(
         : [opened, ...DEVICE_ORDER.filter((device) => device !== opened)];
     expect(
       await page
-        .locator("#connection-help > details")
+        .locator("#connection-help .device-guides > details")
         .evaluateAll((nodes) =>
           nodes.map((node) => [
             node.querySelector("summary")!.textContent,

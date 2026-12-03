@@ -67,7 +67,7 @@ function closedText(option: ComboboxOption): string {
 /** With `search="auto"`, the search box shows only when there are more options than this. */
 export const SEARCH_THRESHOLD = 7;
 
-/** The icons the combobox draws, which its consuming app registers. */
+/** The icon paths for the combobox. */
 export const DROPDOWN_ICONS: Record<string, string> = {
   "chevron-down": CHEVRON_DOWN_PATH,
   check: CHECK_ICON_PATH,

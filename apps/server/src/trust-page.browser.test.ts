@@ -79,54 +79,47 @@ async function withPage(
   }
 }
 
-it.each(["trust", "connection"] as const)(
-  "keeps the %s disclosure usable by keyboard without app assets or motion",
-  (surface) =>
-    withPage(
-      {
-        ...DESKTOP,
-        javaScriptEnabled: false,
-        reducedMotion: "reduce",
-        viewport: { width: 390, height: 844 },
-      },
-      surface === "trust"
-        ? base
-        : {
-            ...base,
-            connection: { state: "repair-required", trust: "retained", caAvailable: true },
-          },
-      async (page) => {
-        const details = page.locator(
-          surface === "trust" ? "details.others" : "details[data-device=linux]",
-        );
-        const heading = details.locator(":scope > summary");
-        const marker = () =>
-          heading.evaluate((summary) => {
-            const style = getComputedStyle(summary, "::after");
-            return {
-              display: getComputedStyle(summary).display,
-              rotate: style.rotate,
-              duration: style.transitionDuration,
-            };
-          });
-        const open = () => details.evaluate((item: HTMLDetailsElement) => item.open);
-        const startsOpen = surface === "connection";
-        expect(await open()).toBe(startsOpen);
-        expect(await marker()).toEqual({
-          display: "flex",
-          rotate: startsOpen ? "180deg" : "0deg",
-          duration: "0s",
+it.each(["trust", "recovery"])(
+  "opens and closes the %s guide by keyboard with scripts off",
+  (surface) => {
+    const recovery = surface === "recovery";
+    const connection = { state: "repair-required", trust: "retained", caAvailable: true } as const;
+    const viewport = { width: 390, height: 844 };
+    const options = {
+      ...DESKTOP,
+      viewport,
+      javaScriptEnabled: false,
+      reducedMotion: "reduce",
+    } as const;
+    const selector = recovery ? "details[data-device=linux] > summary" : "details.others > summary";
+    return withPage(options, recovery ? { ...base, connection } : base, async (page) => {
+      const heading = page.locator(selector);
+      async function check(open: boolean) {
+        const marker = await heading.evaluate((summary) => {
+          const style = getComputedStyle(summary, "::after");
+          const visible =
+            style.content === '""' &&
+            style.maskImage.includes("data:image/svg+xml") &&
+            style.backgroundColor !== "rgba(0, 0, 0, 0)";
+          return [
+            summary.parentElement!.hasAttribute("open"),
+            style.rotate,
+            style.transitionDuration,
+            visible,
+          ];
         });
-        await heading.press("Enter");
-        expect(await open()).toBe(!startsOpen);
-        expect((await marker()).rotate).toBe(startsOpen ? "0deg" : "180deg");
-        await heading.press("Space");
-        expect(await open()).toBe(startsOpen);
-        expect(await heading.evaluate((summary) => getComputedStyle(summary).outlineStyle)).toBe(
-          "solid",
-        );
-      },
-    ),
+        expect(marker).toEqual([open, open ? "180deg" : "0deg", "0s", true]);
+      }
+      await check(recovery);
+      await heading.press("Enter");
+      await check(!recovery);
+      await heading.press("Space");
+      await check(recovery);
+      expect(await heading.evaluate((summary) => getComputedStyle(summary).outlineStyle)).toBe(
+        "solid",
+      );
+    });
+  },
 );
 
 async function expectStepsFor(page: Page, device: DeviceId, other: DeviceId): Promise<void> {

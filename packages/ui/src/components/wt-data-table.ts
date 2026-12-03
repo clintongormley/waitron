@@ -747,7 +747,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
       }
 
       :is(.tree-arrow, .tree-toggle) > wt-icon {
-        color: inherit;
+        color: var(--wt-color-text-muted);
         rotate: -90deg;
         vertical-align: middle;
       }
@@ -3422,7 +3422,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                                           class="tree-arrow"
                                           part="tree-indent"
                                           aria-hidden="true"
-                                          ><wt-icon name="chevron-down" size="lg"></wt-icon
+                                          ><wt-icon name="chevron-down" size="sm"></wt-icon
                                         ></span>`
                                       : html`<button
                                           class="tree-toggle"
@@ -3436,7 +3436,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                                         >
                                           <wt-icon
                                             name="chevron-down"
-                                            size="lg"
+                                            size="sm"
                                             aria-hidden="true"
                                           ></wt-icon>
                                         </button>`
