@@ -1,9 +1,9 @@
 import { sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { formatInvoiceNumber, latestVersionOf } from "@waitron/core";
+import { formatInvoiceNumber } from "@waitron/core";
 import { sales, type Transaction } from "@waitron/db";
 import { validatedRangeWindow } from "@waitron/reporting";
-import { rawCentsToDecimal, saleId, type Decimal, type SaleId } from "@waitron/shared";
+import { rawCentsToDecimal, type Decimal } from "@waitron/shared";
 import { invoiceTypeSql } from "./invoice-typing.js";
 import { INVOICE_SEARCH } from "./orders-list.js";
 
@@ -195,32 +195,30 @@ function toInvoice(row: RawRow): TaxOfficeInvoice {
 }
 
 /**
- * The number of the latest version of each invoice in `targets` that a restatement has replaced.
- * A correction by differences names its invoice's latest version: the database refuses a
- * restatement once the invoice holds one (`sales_restatement_names_latest`), so that version is
- * the one it named when filed.
+ * The number of the latest version of each invoice in `targets` that a restatement has replaced:
+ * the restatement of it that no sale restates. Every restatement of an invoice corrects that
+ * invoice (`sales_restatement_names_latest` admits one only naming the invoice or a restatement
+ * correcting it), and a correction by differences names its invoice's latest version: the same
+ * trigger refuses a restatement once the invoice holds one, so the version found is the one it
+ * named when filed.
  */
 async function latestVersionNumbers(
   tx: Transaction,
   targets: readonly string[],
 ): Promise<Map<string, string>> {
-  const latest = new Map<string, SaleId>();
-  for (const target of new Set(targets)) {
-    const version = await latestVersionOf(tx, saleId(target));
-    if (version !== target) latest.set(target, version);
-  }
-  if (latest.size === 0) return new Map();
-  const { rows } = await tx.execute<{ id: string; code: string; invoice_number: number }>(sql`
-    select v.id as id, vs.code as code, v.invoice_number as invoice_number
-    from sales v join invoice_series vs on vs.id = v.series_id
-    where v.id in (${sql.join(
-      [...latest.values()].map((id) => sql`${id}`),
-      sql`, `,
-    )})`);
-  const numbers = new Map(
-    rows.map((row) => [row.id, formatInvoiceNumber(row.code, row.invoice_number)]),
+  if (targets.length === 0) return new Map();
+  const { rows } = await tx.execute<{ target: string; code: string; invoice_number: number }>(sql`
+    select r.corrects_sale_id as target, rs.code as code, r.invoice_number as invoice_number
+    from sales r join invoice_series rs on rs.id = r.series_id
+    where r.restates_sale_id is not null
+      and r.corrects_sale_id in (${sql.join(
+        [...new Set(targets)].map((id) => sql`${id}`),
+        sql`, `,
+      )})
+      and not exists (select 1 from sales later where later.restates_sale_id = r.id)`);
+  return new Map(
+    rows.map((row) => [row.target, formatInvoiceNumber(row.code, row.invoice_number)]),
   );
-  return new Map([...latest].map(([target, version]) => [target, numbers.get(version)!]));
 }
 
 export async function listTaxOfficeInvoices(
