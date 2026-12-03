@@ -128,6 +128,13 @@ import {
   type CashPay,
   type TipMode,
 } from "./cash-pay.js";
+import {
+  comparablePayment,
+  paymentDraftScope,
+  tipDraftScope,
+  type PaymentDraft,
+  type TipDraft,
+} from "./bill-pay-draft.js";
 import { refusalField, type Field, type Method } from "./bill-pay-refusal-field.js";
 
 export type { PayRefusal } from "./pay-refusal.js";
@@ -189,28 +196,8 @@ export interface RefundNotice {
   terminal: boolean;
 }
 
-interface PaymentDraft {
-  way: PayWay;
-  picks: [number, number][];
-  amount: string;
-  people: string;
-  method: Method;
-  tendered: string;
-  cardTip: string;
-  externalRef: string;
-  outside: OutsideCardDetails;
-  simulationOutcome: "captured" | "declined" | "attempting";
-}
-interface TipDraft {
-  mode: TipMode;
-  amount: string;
-}
 function quoteKeyOf(request: TablePayQuoteRequest | null): string {
   return request === null ? "" : JSON.stringify(request);
-}
-
-function amountKey(value: string): string | { invalid: string } {
-  return typedMoney(value) ?? { invalid: value };
 }
 
 /**
@@ -444,29 +431,13 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #comparable(value: PaymentDraft): string {
-    const choice =
-      value.way === "whole"
-        ? null
-        : value.way === "items"
-          ? [...value.picks].sort((a, b) => a[0] - b[0])
-          : value.way === "contribution"
-            ? amountKey(value.amount)
-            : PEOPLE.test(value.people.trim())
-              ? Number(value.people.trim())
-              : { invalid: value.people };
-    const pay =
-      value.method === "cash"
-        ? { tendered: amountKey(value.tendered) }
-        : {
-            tip: this.tipsEnabled ? amountKey(value.cardTip) : null,
-            card: this.#keyed(value.method)
-              ? {
-                  reference: value.externalRef.trim(),
-                  ...outsideCardValues(value.outside, this.sumUpConnected),
-                }
-              : { simulation: this.cardReader === "simulator" ? value.simulationOutcome : null },
-          };
-    return JSON.stringify({ way: value.way, choice, method: value.method, pay });
+    return comparablePayment(
+      value,
+      this.tipsEnabled,
+      this.#keyed(value.method),
+      this.sumUpConnected,
+      this.cardReader === "simulator",
+    );
   }
 
   #restore(value: PaymentDraft): void {
@@ -488,16 +459,13 @@ export class TillBillPayDialog extends LitElement {
     this.#leave ??= leaveCoordinatorFor(this);
     if (!this.#entry) {
       this.#entryBaseline ??= this.#draft();
-      this.#entry = this.#leave?.register<PaymentDraft>({
-        id: this,
-        current: () => this.#draft(),
-        snapshot: (value) => ({
-          ...value,
-          picks: value.picks.map(([line, units]) => [line, units]),
-        }),
-        equal: (a, b) => this.#comparable(a) === this.#comparable(b),
-        restore: (value) => this.#restore(value),
-      });
+      this.#entry = paymentDraftScope(
+        this.#leave,
+        this,
+        () => this.#draft(),
+        (value) => this.#comparable(value),
+        (value) => this.#restore(value),
+      );
       this.#entry?.commit(this.#entryBaseline);
     }
     if (this.#cashScreen)
@@ -513,21 +481,17 @@ export class TillBillPayDialog extends LitElement {
     if (this.asked && this.preview && this.asked.pay.method === "cash") {
       if (!this.#tip) {
         this.#tipBaseline ??= { mode: this.tipMode, amount: this.tipAmount };
-        this.#tip = this.#leave?.register<TipDraft>({
-          id: this.#tipId,
-          parent: this,
-          current: () => ({ mode: this.tipMode, amount: this.tipAmount }),
-          snapshot: (value) => ({ ...value }),
-          equal: (a, b) =>
-            a.mode === b.mode &&
-            (a.mode !== "part" ||
-              JSON.stringify(amountKey(a.amount)) === JSON.stringify(amountKey(b.amount))),
-          restore: (value) => {
+        this.#tip = tipDraftScope(
+          this.#leave,
+          this.#tipId,
+          this,
+          () => ({ mode: this.tipMode, amount: this.tipAmount }),
+          (value) => {
             this.tipMode = value.mode;
             this.tipAmount = value.amount;
             this.tipAttempted = false;
           },
-        });
+        );
         this.#tip?.commit(this.#tipBaseline);
       }
     } else {
