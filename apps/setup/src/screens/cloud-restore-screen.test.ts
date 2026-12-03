@@ -14,6 +14,7 @@ import "./cloud-restore-screen.js";
 import { oldBoxProblem } from "./old-box-question.js";
 
 afterEach(cleanupWidgets);
+afterEach(() => vi.useRealTimers());
 afterEach(() => setLocale("en-GB"));
 const q = (el: SetupCloudRestoreScreen, selector: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(selector);
@@ -707,11 +708,17 @@ describe("Cloud restore screen in Spanish", () => {
 });
 
 describe("Cloud restore screen times", () => {
-  it.each(["en-GB", "es-ES"])(
-    "shows the deadline and capture time as %s date-times",
-    async (lang) => {
+  it.each([
+    ["en-GB", "Today 12:00", "Yesterday 10:00"],
+    ["es-ES", "Hoy 12:00", "Ayer 10:00"],
+  ])(
+    "shows the deadline today and the capture yesterday as local date-times in %s",
+    async (lang, expires, captured) => {
       setLocale(lang);
+      vi.setSystemTime(new Date(2026, 8, 24, 11));
       const view = approvedView();
+      view.expiresAt = new Date(2026, 8, 24, 12).toISOString();
+      view.point.capturedAt = new Date(2026, 8, 23, 10).toISOString();
       const { el } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
         view,
       });
@@ -719,11 +726,9 @@ describe("Cloud restore screen times", () => {
         text: time.textContent,
         datetime: time.getAttribute("datetime"),
       }));
-      const local = (iso: string) =>
-        new Date(iso).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" });
       expect(shown).toEqual([
-        { text: local(view.expiresAt), datetime: view.expiresAt },
-        { text: local(view.point.capturedAt), datetime: view.point.capturedAt },
+        { text: expires, datetime: view.expiresAt },
+        { text: captured, datetime: view.point.capturedAt },
       ]);
       expect(shown.map((time) => time.text)).not.toContain(view.expiresAt);
     },

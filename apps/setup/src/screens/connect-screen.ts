@@ -105,7 +105,7 @@ function fullWords(
 ) {
   const details: Partial<Record<FullDetail, string | number>> = {};
   if (typeof retryAt === "string" && retryAt !== "")
-    details.retryAt = localTime(retryAt) ?? retryAt;
+    details.retryAt = localTime(retryAt, "absolute") ?? retryAt;
   if (typeof max === "number") details.max = max;
   if (typeof minutes === "number") details.minutes = minutes;
   return needs.every((name) => details[name] !== undefined) ? format(key, details) : undefined;
@@ -123,8 +123,8 @@ function refusalWords({ code, params }: Refusal): string | undefined {
     typeof standbyAt === "string"
   )
     return format("connect.refusal.clocks_apart", {
-      primaryAt: localTime(primaryAt) ?? primaryAt,
-      standbyAt: localTime(standbyAt) ?? standbyAt,
+      primaryAt: localTime(primaryAt, "absolute") ?? primaryAt,
+      standbyAt: localTime(standbyAt, "absolute") ?? standbyAt,
     });
   const key = typeof code === "string" ? REFUSAL_WORDS[code] : undefined;
   return key === undefined ? undefined : t(key);

@@ -57,12 +57,10 @@ it("asks about the old server in Spanish", () => {
 });
 
 it("writes the time the old server wrote in the wizard's language", () => {
-  const iso = "2026-09-29T10:15:00.000Z";
+  const iso = new Date(2026, 8, 29, 10, 15).toISOString();
   setLocale("es-ES");
   const host = mount({ liveSince: iso, liveUnknown: false });
-  expect(text(host.querySelector("time")!)).toBe(
-    new Date(iso).toLocaleString("es-ES", { dateStyle: "medium", timeStyle: "short" }),
-  );
+  expect(text(host.querySelector("time")!)).toBe("29 sept 2026 10:15");
 });
 
 it.each(["ca-ES", "ca-ES-valencia"])(

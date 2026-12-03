@@ -6,7 +6,7 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 
 const context = {
   accountUrl: "https://cloud.example.test/account",
-  copyExpiresAt: "2026-11-17T22:30:00.000Z",
+  copyExpiresAt: new Date(2026, 10, 17, 22, 30).toISOString(),
 };
 const session = {
   personId: "owner",
@@ -20,6 +20,7 @@ const session = {
 afterEach(() => {
   cleanupWidgets();
   setLocale("en-GB");
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
@@ -271,12 +272,16 @@ it("shows the source contact and reason after retrying an unavailable status rea
 
 it("shows an unknown source contact and a known closure in Spanish", async () => {
   setLocale("es-ES");
+  vi.setSystemTime(new Date(2026, 10, 17, 22));
   const { el } = await mount("management_session.required", true, () =>
     Response.json({ sourceLastHeardAt: null, reason: "no_payment_method" }),
   );
   await vi.waitFor(() => {
     expect(el.shadowRoot!.textContent).toContain(startEs["emergency.source_contact_unknown"]);
     expect(el.shadowRoot!.textContent).toContain(startEs["emergency.status_no_payment_method"]);
+    expect(
+      el.shadowRoot!.querySelector("[data-copy-expiry]")?.parentElement?.textContent?.trim(),
+    ).toBe("Esta copia se detiene como máximo el 17 nov 2026 22:30.");
   });
 });
 

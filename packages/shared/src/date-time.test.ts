@@ -100,6 +100,12 @@ it("keeps full dates at their stated day and projects timestamps into the select
   expect(
     formatAbsoluteTime("2026-01-01T04:59:07Z", "es-ES", { timeZone: zone, seconds: true }),
   ).toBe("31 dic 2025 23:59:07");
+  expect(
+    formatAbsoluteTime("1970-01-01T00:00:07Z", "en-GB", {
+      timeZone: "Africa/Monrovia",
+      seconds: true,
+    }),
+  ).toBe("31 Dec 1969 23:15:37");
   expect(formatNumericMinute(new Date(2026, 0, 1, 0, 5), "ja")).toBe("2026/01/01 00:05");
 });
 

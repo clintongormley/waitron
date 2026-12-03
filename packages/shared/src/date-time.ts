@@ -43,16 +43,20 @@ function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.D
   return formatter;
 }
 
-function calendarMinute(at: Date, timeZone: string | undefined): { day: string; time: string } {
+function calendarMinute(
+  at: Date,
+  timeZone: string | undefined,
+  seconds = false,
+): { day: string; time: string } {
   if (timeZone === undefined) {
     // Date reads the current local zone. Intl formatters capture it when they are created.
     const pad = (value: number, width = 2) => String(value).padStart(width, "0");
     return {
       day: `${pad(at.getFullYear(), 4)}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`,
-      time: `${pad(at.getHours())}:${pad(at.getMinutes())}`,
+      time: `${pad(at.getHours())}:${pad(at.getMinutes())}${seconds ? `:${pad(at.getSeconds())}` : ""}`,
     };
   }
-  const { year, month, day, hour, minute } = Object.fromEntries(
+  const { year, month, day, hour, minute, second } = Object.fromEntries(
     dateFormat("en-US", {
       timeZone,
       year: "numeric",
@@ -61,11 +65,15 @@ function calendarMinute(at: Date, timeZone: string | undefined): { day: string; 
       hour: "2-digit",
       minute: "2-digit",
       hourCycle: "h23",
+      second: seconds ? "2-digit" : undefined,
     })
       .formatToParts(at)
       .map(({ type, value }) => [type, value]),
   );
-  return { day: `${year!.padStart(4, "0")}-${month}-${day}`, time: `${hour}:${minute}` };
+  return {
+    day: `${year!.padStart(4, "0")}-${month}-${day}`,
+    time: `${hour}:${minute}${second === undefined ? "" : `:${second}`}`,
+  };
 }
 
 type DateDisplay = { now?: Date; timeZone?: string };
@@ -144,12 +152,8 @@ export function formatAbsoluteTime(
   locale: string,
   { timeZone, seconds = false }: { timeZone?: string; seconds?: boolean } = {},
 ): string {
-  const at = new Date(instant);
-  const { day, time } = calendarMinute(at, timeZone);
-  const date = formatAbsoluteDate(day, locale);
-  return seconds
-    ? `${date} ${time}:${String(at.getSeconds()).padStart(2, "0")}`
-    : `${date} ${time}`;
+  const { day, time } = calendarMinute(new Date(instant), timeZone, seconds);
+  return `${formatAbsoluteDate(day, locale)} ${time}`;
 }
 
 export function formatZoneName(
