@@ -1902,6 +1902,9 @@ it("drags a member below a sibling, leaving an empty source box and a drop line,
   expect(row(el, "m-burger")!.part.contains("dragging")).toBe(true);
   expect(row(el, "m-burger")!.getAttribute("aria-disabled")).toBe("true");
   expect(ghost(el)!.textContent!.trim()).toBe("Burger");
+  expect(getComputedStyle(ghost(el)!.querySelector("strong")!).fontWeight).toBe(
+    getComputedStyle(nameAt(el, "m-burger")).fontWeight,
+  );
   const source = row(el, "m-burger")!;
   expect(parseFloat(getComputedStyle(ghost(el)!).left)).toBeCloseTo(
     source.getBoundingClientRect().left,

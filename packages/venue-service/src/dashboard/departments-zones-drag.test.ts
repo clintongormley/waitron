@@ -96,6 +96,8 @@ it("keeps the zone copy at the visible table edge after scrolling sideways", asy
   pointer(document, "pointermove", point(target));
   const copy = el.shadowRoot!.querySelector(".drag-copy")!;
   expect(parseFloat(getComputedStyle(copy).left)).toBeCloseTo(tableLeft);
+  const nameRight = grip.closest("td")!.getBoundingClientRect().right;
+  expect(parseFloat(getComputedStyle(copy).maxWidth)).toBeCloseTo(nameRight - tableLeft);
   pointer(document, "pointercancel", point(target));
 });
 it("a Control-click on a grip, a Mac's context-menu click, lifts no row and writes no move", async () => {
@@ -185,6 +187,7 @@ it.each(["Enter", " "])(
     expect(table.shadowRoot!.activeElement).toBe(grip);
     expect(getComputedStyle(grip).visibility).toBe("visible");
     const source = grip.closest("tr")!;
+    expect(getComputedStyle(source).isolation).toBe("isolate");
     const box = getComputedStyle(source, "::after");
     expect(Number(getComputedStyle(grip).zIndex)).toBeGreaterThan(Number(box.zIndex));
     const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;

@@ -237,7 +237,7 @@ export class DepartmentsZonesDrag {
       drag.copy,
       drag.point.y,
       visibleLeft,
-      name.getBoundingClientRect().width,
+      Math.max(0, name.getBoundingClientRect().right - visibleLeft),
     );
   }
   private track() {

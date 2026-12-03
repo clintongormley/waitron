@@ -87,6 +87,7 @@ export class DepartmentsList extends LitElement {
       }
       wt-data-table::part(dragging) {
         position: relative;
+        isolation: isolate;
       }
       wt-data-table::part(dragging)::after {
         ${dragGapStyles}

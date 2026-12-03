@@ -22,6 +22,7 @@ export interface TreeDragCopy {
   folder: boolean;
   swatch?: string | null;
   mediaSize?: number;
+  nameWeight?: string;
   arrow?: { label: string; width: number; fontSize: string };
   count?: string;
 }
@@ -93,7 +94,7 @@ export const treeDragStyles = css`
     line-height: 1;
   }
   .drag-copy-name strong {
-    font-weight: var(--wt-font-weight-bold);
+    font-weight: var(--drag-copy-name-weight, var(--wt-font-weight-bold));
   }
   .drag-copy-name {
     min-width: 0;
@@ -113,7 +114,10 @@ export function treeDragCopy(copy: TreeDragCopy | null) {
     class="drag-copy"
     aria-hidden="true"
     inert
-    style=${styleMap({ "--drag-copy-media-size": mediaSize })}
+    style=${styleMap({
+      "--drag-copy-media-size": mediaSize,
+      "--drag-copy-name-weight": copy.nameWeight,
+    })}
   >
     <wt-icon name="grip"></wt-icon>${
       arrow
@@ -142,7 +146,7 @@ export function treeDragCopy(copy: TreeDragCopy | null) {
 export function treeDragDetails(
   row: HTMLElement | null,
   grouped: boolean,
-): Pick<TreeDragCopy, "arrow" | "count" | "mediaSize"> {
+): Pick<TreeDragCopy, "arrow" | "count" | "mediaSize" | "nameWeight"> {
   const media =
     row?.querySelector<HTMLElement>('[part~="thumbnail"]') ??
     row?.querySelector<HTMLElement>('[part~="color-swatch"]');
@@ -152,8 +156,12 @@ export function treeDragDetails(
   const count = row?.querySelector(
     '[part~="drag-count"], [part~="count"], [part~="variant-count"]',
   );
+  const name = row?.querySelector(
+    '[part~="name"], [part~="product-name"], [part~="set-menu-link"], [part~="folder-name"] strong',
+  );
   return {
     mediaSize,
+    nameWeight: name ? getComputedStyle(name).fontWeight : undefined,
     arrow: arrow
       ? {
           label: arrow.textContent!.trim(),

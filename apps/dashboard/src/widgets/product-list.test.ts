@@ -3227,6 +3227,11 @@ describe("the product list as a tree", () => {
       getComputedStyle(source.querySelector("strong")!).fontWeight,
     );
     expect(copy.querySelector('wt-icon[name="grip"]')).not.toBeNull();
+    const arrow = source.querySelector<HTMLElement>(".tree-arrow, .tree-toggle")!;
+    const copiedArrow = copy.querySelector<HTMLElement>(".drag-copy-arrow")!;
+    expect(copiedArrow.textContent?.trim()).toBe(arrow.textContent?.trim());
+    expect(copiedArrow.offsetWidth).toBe(arrow.offsetWidth);
+    expect(getComputedStyle(copiedArrow).fontSize).toBe(getComputedStyle(arrow).fontSize);
     const count = grip.closest("tr")!.querySelector('[part~="count"]')!.textContent!.trim();
     expect(count).not.toBe("");
     expect(copy.textContent).toContain(count);
@@ -5160,6 +5165,9 @@ describe("a refresh during a drag", () => {
     press(nameOf(root, "bread"), "pointerdown");
     press(nameOf(root, "folder:f"), "pointermove");
     await el.updateComplete;
+    const name = root.querySelector('tr[data-row-key="bread"] [part~="product-name"]')!;
+    const copy = el.shadowRoot!.querySelector(".drag-copy strong")!;
+    expect(getComputedStyle(copy).fontWeight).toBe(getComputedStyle(name).fontWeight);
     const target = nameOf(root, "folder:f").closest("tr")!;
     const other = nameOf(root, "folder:d").closest("tr")!;
     const fills = (row: HTMLElement) =>
