@@ -13,12 +13,8 @@ import {
 } from "@waitron/ui";
 import { sameValue } from "../widgets/product-editor-model.js";
 import { isValidVenueTelephone } from "@waitron/country-packs";
-import {
-  deriveDisplayName,
-  isValidEmail,
-  formatRecentDate,
-  formatRecentMinute,
-} from "@waitron/shared";
+import { deriveDisplayName, formatRecentDate, isValidEmail } from "@waitron/shared";
+import { formatRecentMinute } from "../date-utils.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -981,7 +977,7 @@ export class ProfileScreen extends LitElement {
                 ? t("profile.passkey_never_used")
                 : t("profile.passkey_last_used").replace(
                     "{time}",
-                    formatRecentMinute(key.lastUsedAt, currentLocale()),
+                    formatRecentMinute(key.lastUsedAt),
                   );
             return html`<div class="action-row passkey-item">
               <div class="text">
