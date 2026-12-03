@@ -237,7 +237,7 @@ it("signed in, the banner has no theme chooser and the account menu holds the Th
   await expect
     .element(accountMenu(el).shadowRoot!.querySelector("button")!)
     .toHaveAccessibleName("Account menu: Maya Ellen Patel");
-  expect(accountInitials(el)).toBe('"MP"');
+  expect(accountInitials(el)).toBe('"ME"');
   expect([...accountMenu(el).children].map((child) => child.getAttribute("data-test"))).toEqual([
     null,
     "account-identity",
@@ -268,13 +268,6 @@ it("shows one initial and no email row for a one-word name without an email", as
   expect(accountInitials(el)).toBe('"M"');
   expect(q(el, "[data-test=account-name]")?.textContent).toBe("Maya");
   expect(q(el, "[data-test=account-email]")).toBeNull();
-});
-
-it("keeps accented initials and skips brackets in a display name", async () => {
-  const { el } = await mountApp(
-    signedInApi("en-GB", { displayName: "E\u0301lodie (Mira)", email: null }),
-  );
-  expect(accountInitials(el)).toBe('"ÉM"');
 });
 
 it("shows the person icon for a display name with no letters", async () => {

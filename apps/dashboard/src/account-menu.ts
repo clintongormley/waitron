@@ -1,5 +1,6 @@
 import {
   chooseTheme,
+  personInitials,
   themeChoices,
   type ThemeChoice,
   type WtRowActions,
@@ -72,16 +73,6 @@ export const accountMenuStyles = css`
   }
 `;
 
-function initials(name: string): string {
-  const letters = name
-    .normalize("NFC")
-    .split(/\s+/u)
-    .flatMap((word) => word.match(/\p{L}\p{M}*/u)?.[0] ?? []);
-  const first = letters[0] ?? "";
-  const last = letters.length > 1 ? letters.at(-1)! : "";
-  return `${first}${last}`.toLocaleUpperCase(currentLocale());
-}
-
 export function accountMenu(options: {
   displayName: string | undefined;
   email: string | null | undefined;
@@ -94,7 +85,7 @@ export function accountMenu(options: {
   onLogout: () => void;
 }): TemplateResult {
   const name = options.displayName?.trim();
-  const badge = name ? initials(name) : "";
+  const badge = name ? personInitials(name, currentLocale()) : "";
   return html`<wt-row-actions
     icon="account-person"
     align="end"

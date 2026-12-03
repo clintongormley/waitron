@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
+import { personInitials } from "../person-initials.js";
 
 @customElement("wt-initials")
 export class WtInitials extends LitElement {
@@ -40,12 +41,7 @@ export class WtInitials extends LitElement {
   @property({ reflect: true }) size: "md" | "lg" = "md";
 
   override render() {
-    const initials = this.name
-      .trim()
-      .split(/\s+/u, 2)
-      .map((word) => Array.from(word)[0])
-      .join("")
-      .toLocaleUpperCase(this.locale);
+    const initials = personInitials(this.name, this.locale);
     return initials ? html`<span aria-hidden="true">${initials}</span>` : nothing;
   }
 }
