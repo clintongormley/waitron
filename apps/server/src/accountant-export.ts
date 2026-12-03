@@ -473,8 +473,8 @@ export async function renderAccountantWorkbook(
 
 /**
  * The civil date `"YYYY-MM-DD"` the accountant workbook lists a sale under: the `supply_day` of the
- * replacement that repeats it, else its own `supply_day`, else its filed issue date. Where a sale's
- * VAT counts in a return is `vatMovements`'s rule, not this.
+ * replacement that repeats it, else the `supply_day` passed for it, else its filed issue date.
+ * Where a sale's VAT counts in a return is `vatMovements`'s rule, not this.
  */
 function saleVatDay(sale: {
   replacementSupplyDay: SQLWrapper;
