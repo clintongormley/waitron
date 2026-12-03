@@ -174,7 +174,11 @@ describe("dashboard-sales-screen", () => {
       const details = root.querySelector('wt-data-table[data-test="outside-payments"]')?.shadowRoot;
       expect(details).toBeDefined();
       const row = details!.querySelector('[data-row-key="p1"]')!;
-      expect(details!.querySelectorAll("thead th[data-numeric]")).toHaveLength(2);
+      expect(
+        [...details!.querySelectorAll("thead th[data-numeric]")].map((cell) =>
+          cell.getAttribute("part"),
+        ),
+      ).toEqual(["column-amount", "column-refunded"]);
       expect(row.querySelectorAll("td[data-numeric]")).toHaveLength(2);
       const text = row.textContent!;
       for (const value of ["#77", "A/1", "Backup 001", "00042", "12.34", "3.03"]) {
