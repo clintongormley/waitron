@@ -334,7 +334,7 @@ test("the sheet ends above the bar and paints a border under every full-width ac
   await page.viewport(390, 844);
   try {
     const { el, popup } = await menuSheet(
-      "<div data-sheet-heading>Service</div><wt-menu-row action label='Edit'></wt-menu-row><div><wt-menu-row action label='Join'></wt-menu-row></div>",
+      "<div data-sheet-heading>Service</div><wt-menu-row action label='Edit'></wt-menu-row><button style='padding:0'><wt-menu-row label='Join'></wt-menu-row></button>",
       'sheet-heading="Table actions" style="--wt-menu-sheet-bottom-offset: 80px"',
     );
     host.style.setProperty("--wt-color-scrim", "rgb(1, 2, 3)");
@@ -352,6 +352,7 @@ test("the sheet ends above the bar and paints a border under every full-width ac
       const box = sheet.getBoundingClientRect();
       expect(getComputedStyle(sheet).backgroundColor).toBe("rgb(10, 11, 12)");
       expect(getComputedStyle(sheet).borderTopLeftRadius).toBe("19px");
+      expect(getComputedStyle(el.querySelector("button")!).borderBlockEndWidth).toBe("0px");
       for (const row of el.querySelectorAll("wt-menu-row")) {
         expect(row.getBoundingClientRect().left).toBeCloseTo(box.left, 1);
         expect(row.getBoundingClientRect().right).toBeCloseTo(box.right, 1);

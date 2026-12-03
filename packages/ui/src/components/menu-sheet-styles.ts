@@ -57,7 +57,6 @@ export const menuSheetRowsStyles = css`
   padding-bottom: calc(var(--wt-space-5) + env(safe-area-inset-bottom));
 `;
 
-/** For the surface's `::before`. */
 export const menuSheetHandleStyles = css`
   content: "";
   flex: none;

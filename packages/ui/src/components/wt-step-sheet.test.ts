@@ -645,7 +645,6 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
       probe.style.color = `var(${token})`;
       return getComputedStyle(probe).color;
     };
-    const ground = read("--wt-color-surface");
     const primaryText = read("--wt-color-primary-text");
     const muted = read("--wt-color-text-muted");
     const text = read("--wt-color-text");
@@ -657,7 +656,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     host.style.setProperty("--wt-radius-lg", "19px");
     expect(getComputedStyle(layer(el)).backgroundColor).toBe("rgb(1, 2, 3)");
     const drawn = getComputedStyle(sheet(el));
-    expect(drawn.backgroundColor).toBe(ground);
+    expect(drawn.backgroundColor).toBe(read("--wt-color-surface"));
     expect([drawn.borderTopLeftRadius, drawn.borderTopRightRadius]).toEqual(["19px", "19px"]);
     expect(drawn.borderBottomLeftRadius).toBe("0px");
     const grip = getComputedStyle(handle(el));

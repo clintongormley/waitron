@@ -418,7 +418,6 @@ export const sentOpenStyles = css`
   }
   .sent-part-back {
     ${menuSheetBackStyles}
-    border-block-end: 0;
   }
   .sent-part-back > wt-icon {
     ${menuSheetBackIconStyles}
