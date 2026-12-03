@@ -27,9 +27,6 @@ export class SlotPicker extends LitElement {
         min-width: 0;
         max-width: calc(var(--wt-tap-min) * 8);
       }
-      :host([sheet]) {
-        max-width: none;
-      }
       .foot {
         display: flex;
         align-items: center;
@@ -94,9 +91,7 @@ export class SlotPicker extends LitElement {
   @property({ attribute: false }) ruleset: WorkTimeRuleset | null = null;
   @property({ type: Boolean }) busy = false;
   @property() error = "";
-  /** On a phone the picker is a sheet, which ends with Cancel; beside a slot a click outside
-   *  closes it. */
-  @property({ type: Boolean, reflect: true }) sheet = false;
+  @property({ type: Boolean, attribute: false }) showCancel = false;
   @state() private everyone = false;
   /** Free, on leave, or working at that time ("working 18:00–00:00"). */
   #status(personId: string, start: number, end: number): { busy: boolean; words: string } {
@@ -197,7 +192,7 @@ export class SlotPicker extends LitElement {
               >`
         }
         ${
-          this.sheet
+          this.showCancel
             ? html`<wt-button
                 variant="secondary"
                 data-test="cancel"

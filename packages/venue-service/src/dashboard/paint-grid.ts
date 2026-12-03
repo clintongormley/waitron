@@ -1,3 +1,4 @@
+import { showAnchoredPopup } from "@waitron/ui/src/popup-helpers.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { ifDefined } from "lit/directives/if-defined.js";
@@ -15,7 +16,6 @@ import {
   hourLines,
   isDeleteKey,
   paintGridStyles,
-  placePopover,
   timeRuler,
 } from "./paint-grid-parts.js";
 import { clockAt, stepSpan } from "../day-paint.js";
@@ -255,6 +255,13 @@ export class PaintGrid extends LitElement {
     },
   });
 
+  override disconnectedCallback(): void {
+    this.#closeMenu();
+    this.#chooser.close(false);
+    this.#addHours.close(false);
+    super.disconnectedCallback();
+  }
+
   protected override willUpdate(changes: PropertyValues<this>): void {
     if (changes.has("days") && this.selected !== null && this.#selectedIndex() < 0)
       this.#closeMenu();
@@ -303,14 +310,19 @@ export class PaintGrid extends LitElement {
     return this.periods.find(({ id }) => id === periodId)?.colour;
   }
 
+  #stopWatchingMenu?: () => void;
+
   async #select(key: string, startsAt: string, trigger: HTMLElement): Promise<void> {
     if (this.#stroke.takeDraggedClick()) return;
     this.selected = { key, startsAt };
     await this.updateComplete;
-    placePopover(this.menu, trigger, false, "side");
+    this.#stopWatchingMenu?.();
+    this.#stopWatchingMenu = showAnchoredPopup(this.menu, trigger, "side");
     this.menu.querySelector<HTMLElement>("wt-button:not([disabled])")?.focus();
   }
   #closeMenu(): void {
+    this.#stopWatchingMenu?.();
+    this.#stopWatchingMenu = undefined;
     if (this.menu?.matches(":popover-open")) this.menu.hidePopover();
     this.selected = null;
   }
@@ -562,7 +574,7 @@ export class PaintGrid extends LitElement {
       }
       @keydown=${(event: KeyboardEvent) => this.#onMenuKeydown(event)}
       @toggle=${(event: ToggleEvent) => {
-        if (event.newState === "closed") this.selected = null;
+        if (event.newState === "closed") this.#closeMenu();
       }}
     >
       ${

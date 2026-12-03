@@ -399,7 +399,7 @@ describe("filling the rota from Everyone", () => {
       .getBoundingClientRect();
     const at = add.getBoundingClientRect();
     expect(Math.abs(popup.top - at.top)).toBeLessThanOrEqual(1);
-    expect(Math.abs(popup.left - at.right) <= 1 || Math.abs(popup.right - at.left) <= 1).toBe(true);
+    expect(Math.max(popup.left - at.right, at.left - popup.right)).toBeCloseTo(4, 0);
     found.shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!.click();
     await vi.waitFor(() => expect(el.shadowRoot!.querySelector("rota-open-slots")).toBeNull());
     expect(request).toHaveBeenCalledWith("/management-api/staffing/rota/shifts", "POST", {

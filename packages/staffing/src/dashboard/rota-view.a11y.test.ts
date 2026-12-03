@@ -48,8 +48,8 @@ type Phone =
   | "phone area"
   | "phone everyone"
   | "phone closed day"
-  | "phone picker sheet"
-  | "phone open-slots sheet";
+  | "phone picker pop-up"
+  | "phone open-slots pop-up";
 describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => {
   test.each([
     "draft",
@@ -74,8 +74,8 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
     "phone area",
     "phone everyone",
     "phone closed day",
-    "phone picker sheet",
-    "phone open-slots sheet",
+    "phone picker pop-up",
+    "phone open-slots pop-up",
   ])("%s", async (state) => {
     setLocale("en");
     const phone = state.startsWith("phone");
@@ -141,7 +141,7 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
       state === "open-slots" ||
       state === "everyone-empty" ||
       state === "phone everyone" ||
-      state === "phone open-slots sheet"
+      state === "phone open-slots pop-up"
     )
       el.params = { area: "everyone" };
     if (state === "draft" || state === "unpainted") el.canOpenStaffing = true;
@@ -158,8 +158,8 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
         "phone area": 4,
         "phone everyone": 1,
         "phone closed day": 0,
-        "phone picker sheet": 4,
-        "phone open-slots sheet": 4,
+        "phone picker pop-up": 4,
+        "phone open-slots pop-up": 4,
       }[state as Phone];
       await userEvent.click(
         el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=strip] button")[shown]!,
@@ -175,10 +175,10 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
         expect(day.shadowRoot!.querySelector("[data-test=person]")).toBeTruthy();
       if (state === "phone closed day")
         expect(day.shadowRoot!.querySelector("[data-day-head]")!.textContent).toContain("Closed");
-      if (state === "phone picker sheet" || state === "phone open-slots sheet") {
+      if (state === "phone picker pop-up" || state === "phone open-slots pop-up") {
         await userEvent.click(
           day.shadowRoot!.querySelector<HTMLElement>(
-            state === "phone picker sheet"
+            state === "phone picker pop-up"
               ? "[data-slot=empty]"
               : "[data-person=marc] [data-test=person]",
           )!,
@@ -187,10 +187,9 @@ describe.each(["light", "dark"] as const)("Rota accessibility (%s)", (theme) => 
         await vi.waitFor(() => {
           expect(
             el.shadowRoot!.querySelector(
-              state === "phone picker sheet" ? "slot-picker" : "rota-open-slots",
+              state === "phone picker pop-up" ? "slot-picker" : "rota-open-slots",
             ),
           ).toBeTruthy();
-          expect(popup.sheet).toBe(true);
           expect(popup.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
         });
       }

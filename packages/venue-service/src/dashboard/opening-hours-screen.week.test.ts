@@ -580,9 +580,7 @@ describe("from the Week to the Month, the Year and the day box", () => {
     await box.updateComplete;
     const popup = () => box.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
     const anchor = button.getBoundingClientRect();
-    expect(
-      Math.abs(popup().top - anchor.bottom) <= 1 || Math.abs(popup().bottom - anchor.top) <= 1,
-    ).toBe(true);
+    expect(Math.max(popup().top - anchor.bottom, anchor.top - popup().bottom)).toBeCloseTo(4, 0);
     expect(boxButtons(el)).toEqual(["Edit Winter's standard week", "Make a special day"]);
   });
 

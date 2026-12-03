@@ -13,7 +13,6 @@ export {
   paintGridStyles,
   OverflowFade,
   columnMenu,
-  placePopover,
   ColumnStroke,
   CopyChooser,
   isDeleteKey,

@@ -30,9 +30,6 @@ export class OpenSlotsMenu extends LitElement {
         min-width: 0;
         max-width: calc(var(--wt-tap-min) * 8);
       }
-      :host([sheet]) {
-        max-width: none;
-      }
       .title,
       section,
       p {
@@ -100,8 +97,7 @@ export class OpenSlotsMenu extends LitElement {
   @property() businessDay = "";
   @property({ type: Boolean }) busy = false;
   @property() error = "";
-  /** On a phone the menu is a sheet, which ends with Cancel. */
-  @property({ type: Boolean, reflect: true }) sheet = false;
+  @property({ type: Boolean, attribute: false }) showCancel = false;
   #emit(name: string, detail: unknown) {
     if (!this.busy)
       this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
@@ -161,7 +157,7 @@ export class OpenSlotsMenu extends LitElement {
         >${t("staffing.rota.another_shift")}</wt-button
       >
       ${
-        this.sheet
+        this.showCancel
           ? html`<wt-button
               variant="secondary"
               data-test="cancel"

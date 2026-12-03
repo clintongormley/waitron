@@ -5,23 +5,10 @@ import { expect, test } from "vitest";
 
 const ROOT = join(import.meta.dirname, "..");
 const UI = "packages/ui/src/components";
-const VENUE = "packages/venue-service/src/dashboard";
-const STAFFING = "packages/staffing/src/dashboard";
 const DASHBOARD_SHELL = "apps/dashboard/src/dashboard-app.ts";
 
 const SHARED_PLACEMENT = new Set([`${UI}/wt-row-actions.ts`, "packages/ui/src/popup-helpers.ts"]);
-const COORDINATE_WRITES = new Map([
-  [`${UI}/wt-combobox.ts`, 2],
-  [`${STAFFING}/rota-popup.ts`, 4],
-  [`${VENUE}/paint-grid-parts.ts`, 4],
-]);
-const LEGACY_IMPORTS = new Set([
-  `${STAFFING}/rota-popup.ts`,
-  `${STAFFING}/staffing-grid.ts`,
-  `${VENUE}/calendar-day-box.ts`,
-  `${VENUE}/paint-grid-add-hours.ts`,
-  `${VENUE}/paint-grid.ts`,
-]);
+const COORDINATE_WRITES = new Map([[`${UI}/wt-combobox.ts`, 2]]);
 
 function sourceFilesIn(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -99,5 +86,5 @@ test("new anchored pop-ups use shared placement", () => {
       imports.add(name);
   }
   expect(writes).toEqual(COORDINATE_WRITES);
-  expect(imports).toEqual(LEGACY_IMPORTS);
+  expect(imports).toEqual(new Set());
 });

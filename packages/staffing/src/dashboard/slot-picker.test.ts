@@ -194,15 +194,15 @@ describe("the slot picker", () => {
       tf("staffing.rota.picker_sub", { area: "Kitchen" }, "es"),
     );
   });
-  it("has no Close button beside a slot, and Cancel in a sheet", async () => {
-    const el = (await mount()) as Picker & { sheet: boolean };
+  it("shows the Cancel button only when requested", async () => {
+    const el = (await mount()) as Picker & { showCancel: boolean };
     const buttons = () =>
       [...el.shadowRoot!.querySelectorAll("wt-button")].map((b) => b.textContent!.trim());
     expect(buttons()).toEqual(["Everyone"]);
     expect(el.shadowRoot!.textContent).not.toContain("Close");
     const close = vi.fn();
     el.addEventListener("close-picker", close);
-    el.sheet = true;
+    el.showCancel = true;
     await el.updateComplete;
     expect(buttons()).toEqual(["Everyone", "Cancel"]);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();

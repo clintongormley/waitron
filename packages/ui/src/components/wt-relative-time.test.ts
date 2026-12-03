@@ -320,7 +320,7 @@ describe("the exact time", () => {
 
   test("a pinned tooltip follows its phrase while visible and closes once the phrase is hidden", async () => {
     const box = await mount(
-      `<div style="height: 100px; overflow: auto"><div style="height: 40px"></div><wt-relative-time datetime="${AT}" locale="en-GB"></wt-relative-time><div style="height: 400px"></div></div>`,
+      `<div style="height: 100px; overflow: auto"><div style="height: 40px"></div><span style="display: contents; overflow: hidden"><wt-relative-time datetime="${AT}" locale="en-GB"></wt-relative-time></span><div style="height: 400px"></div></div>`,
     );
     const el = box.querySelector("wt-relative-time") as WtRelativeTime;
     await el.updateComplete;

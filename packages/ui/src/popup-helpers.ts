@@ -22,6 +22,9 @@ const VIEWPORT_MARGIN = 8;
 interface PopupPlacementOptions {
   gap?: number;
   blockMargin?: number;
+  topBoundary?: number;
+  point?: { x: number; y: number };
+  trySide?: boolean;
   inline?: {
     anchor: { left: number; right: number };
     width: number;
@@ -29,6 +32,7 @@ interface PopupPlacementOptions {
     alignRight?: boolean;
     centered?: boolean;
     leftMargin?: number;
+    rtl?: boolean;
   };
 }
 
@@ -36,37 +40,60 @@ export function popupPlacement(
   anchor: { top: number; bottom: number },
   height: number,
   viewportHeight: number,
-  mode: "below" | "above" | "right",
-  { gap = 0, blockMargin = VIEWPORT_MARGIN, inline }: PopupPlacementOptions = {},
+  mode: "below" | "above" | "right" | "side",
+  {
+    gap = 0,
+    blockMargin = VIEWPORT_MARGIN,
+    topBoundary,
+    point,
+    trySide,
+    inline,
+  }: PopupPlacementOptions = {},
 ): { top: number; maxHeight: number; left?: number; bottom?: number } {
   const viewportBottom = viewportHeight - blockMargin;
-  if (mode === "right" && inline) {
+  const viewportTop = Math.min(viewportBottom, Math.max(blockMargin, topBoundary ?? blockMargin));
+  const belowTop = Math.max(
+    viewportTop,
+    Math.min(viewportBottom, (point ? anchor.top + point.y : anchor.bottom) + gap),
+  );
+  const aboveBottom = Math.max(
+    viewportTop,
+    Math.min(viewportBottom, anchor.top + (point?.y ?? 0) - gap),
+  );
+  const below = viewportBottom - belowTop;
+  const above = aboveBottom - viewportTop;
+  if (
+    inline &&
+    (mode === "right" || mode === "side" || (trySide && height > Math.max(above, below)))
+  ) {
     const minLeft = inline.leftMargin ?? VIEWPORT_MARGIN;
     const maxLeft = inline.viewportWidth - inline.width - VIEWPORT_MARGIN;
     const right = inline.anchor.right + gap;
     const left = inline.anchor.left - inline.width - gap;
-    const wanted = right > maxLeft && left >= minLeft ? left : right;
-    const maxHeight = Math.max(0, viewportBottom - blockMargin);
-    return {
-      top: Math.max(blockMargin, Math.min(anchor.top, viewportBottom - height)),
-      left: Math.max(minLeft, Math.min(wanted, maxLeft)),
-      maxHeight,
-    };
+    const end = right <= maxLeft ? right : undefined;
+    const start = left >= minLeft ? left : undefined;
+    const wanted = inline.rtl ? (start ?? end) : (end ?? start);
+    if (mode === "right" || wanted !== undefined) {
+      return {
+        top: Math.max(viewportTop, Math.min(anchor.top, viewportBottom - height)),
+        left: Math.max(minLeft, Math.min(wanted ?? right, maxLeft)),
+        maxHeight: Math.max(0, viewportBottom - viewportTop),
+      };
+    }
   }
-  const belowTop = Math.max(blockMargin, Math.min(viewportBottom, anchor.bottom + gap));
-  const aboveBottom = Math.max(blockMargin, Math.min(viewportBottom, anchor.top - gap));
-  const below = Math.max(0, viewportBottom - belowTop);
-  const above = aboveBottom - blockMargin;
-  const opensAbove = mode === "above" && height > below && above > below;
+  const opensAbove = (mode === "above" || mode === "side") && height > below && above > below;
   const placement = opensAbove
-    ? { top: Math.max(blockMargin, aboveBottom - height), maxHeight: above }
+    ? { top: Math.max(viewportTop, aboveBottom - height), maxHeight: above }
     : { top: belowTop, maxHeight: below };
   if (!inline) return placement;
-  const wanted = inline.centered
-    ? (inline.anchor.left + inline.anchor.right - inline.width) / 2
-    : inline.alignRight
-      ? inline.anchor.right - inline.width
-      : inline.anchor.left;
+  const pointLeft = point === undefined ? undefined : inline.anchor.left + point.x;
+  const wanted =
+    pointLeft ??
+    (inline.centered
+      ? (inline.anchor.left + inline.anchor.right - inline.width) / 2
+      : inline.alignRight
+        ? inline.anchor.right - inline.width
+        : inline.anchor.left);
   const left = Math.max(
     inline.leftMargin ?? VIEWPORT_MARGIN,
     Math.min(wanted, inline.viewportWidth - inline.width - VIEWPORT_MARGIN),
@@ -103,42 +130,113 @@ export function positionTooltip(anchor: HTMLElement, popup: HTMLElement, gap: nu
   });
 }
 
+export function positionAnchoredPopup(
+  popup: HTMLElement,
+  trigger: HTMLElement,
+  mode: "above" | "side",
+  options: Pick<PopupPlacementOptions, "point" | "topBoundary" | "trySide"> & {
+    alignRight?: boolean;
+  } = {},
+): void {
+  if (!popup.matches(":popover-open")) return;
+  const anchor = trigger.getBoundingClientRect();
+  const { width, height } = popup.getBoundingClientRect();
+  const naturalHeight = Math.max(
+    height,
+    popup.scrollHeight + popup.offsetHeight - popup.clientHeight,
+  );
+  const gap = parseFloat(getComputedStyle(popup).getPropertyValue("--wt-space-1")) || 0;
+  const placement = popupPlacement(anchor, naturalHeight, innerHeight, mode, {
+    ...options,
+    gap,
+    inline: {
+      anchor,
+      width,
+      viewportWidth: document.documentElement.clientWidth,
+      alignRight: options.alignRight,
+      rtl: getComputedStyle(trigger).direction === "rtl",
+    },
+  });
+  popup.style.maxHeight = `${placement.maxHeight}px`;
+  setPopupPosition(popup, placement);
+}
+
+export function popupAnchorVisible(
+  anchor: HTMLElement,
+  ancestors = scrollAncestors(anchor),
+): boolean {
+  if (!anchor.isConnected) return false;
+  const root = document.documentElement;
+  const rect = anchor.getBoundingClientRect();
+  let top = 0,
+    bottom = root.clientHeight,
+    left = 0,
+    right = root.clientWidth;
+  for (const ancestor of ancestors) {
+    if (!(ancestor instanceof Element) || ancestor === root || ancestor === document.body) continue;
+    const { display, overflowX, overflowY } = getComputedStyle(ancestor);
+    if (display === "contents" || display === "inline") continue;
+    if (overflowX !== "visible" || overflowY !== "visible") {
+      const box = ancestor.getBoundingClientRect();
+      if (overflowY !== "visible") {
+        const y = box.top + ancestor.clientTop;
+        top = Math.max(top, y);
+        bottom = Math.min(bottom, y + ancestor.clientHeight);
+      }
+      if (overflowX !== "visible") {
+        const x = box.left + ancestor.clientLeft;
+        left = Math.max(left, x);
+        right = Math.min(right, x + ancestor.clientWidth);
+      }
+    }
+    // A native pop-up or modal still clips its own contents, but leaves its outer ancestors.
+    if (ancestor.matches(":popover-open") || ancestor.matches(":is(dialog:modal)")) break;
+  }
+  const verticallyVisible = bottom > top && rect.bottom > top && rect.top < bottom;
+  return verticallyVisible && right > left && rect.right > left && rect.left < right;
+}
+
 /** Track the flattened tree so a scroll in a shadow root can move the same pop-up as page scroll. */
 export function watchPopupAnchor(
   anchor: HTMLElement,
   reposition: () => void,
   dismiss: () => void,
+  { resize = false, batch = false } = {},
 ): () => void {
-  const targets = scrollAncestors(anchor);
-  const onScroll = (event: Event): void => {
-    const root = document.documentElement;
-    const scroller = event.currentTarget;
-    const { top, bottom, left, right } = anchor.getBoundingClientRect();
-    let bounds = { top: 0, bottom: root.clientHeight, left: 0, right: root.clientWidth };
-    if (scroller instanceof Element && scroller !== root && scroller !== document.body) {
-      const box = scroller.getBoundingClientRect();
-      const y = box.top + scroller.clientTop;
-      const x = box.left + scroller.clientLeft;
-      bounds = {
-        top: Math.max(bounds.top, y),
-        bottom: Math.min(bounds.bottom, y + scroller.clientHeight),
-        left: Math.max(bounds.left, x),
-        right: Math.min(bounds.right, x + scroller.clientWidth),
-      };
-    }
-    if (
-      bottom <= bounds.top ||
-      top >= bounds.bottom ||
-      right <= bounds.left ||
-      left >= bounds.right
-    )
-      dismiss();
-    else reposition();
+  const ancestors = scrollAncestors(anchor).slice(1);
+  const targets = [...ancestors, window];
+  let frame: number | undefined;
+  const update = (): void => {
+    frame = undefined;
+    if (popupAnchorVisible(anchor, ancestors)) reposition();
+    else dismiss();
   };
+  const onScroll = batch
+    ? () => {
+        frame ??= requestAnimationFrame(update);
+      }
+    : update;
   for (const target of targets) target.addEventListener("scroll", onScroll, { passive: true });
+  if (resize) window.addEventListener("resize", onScroll, { passive: true });
   return () => {
+    if (frame !== undefined) cancelAnimationFrame(frame);
     for (const target of targets) target.removeEventListener("scroll", onScroll);
+    if (resize) window.removeEventListener("resize", onScroll);
   };
+}
+
+export function showAnchoredPopup(
+  popup: HTMLElement,
+  trigger: HTMLElement,
+  mode: "above" | "side",
+  options?: () => Parameters<typeof positionAnchoredPopup>[3],
+): () => void {
+  const position = () => positionAnchoredPopup(popup, trigger, mode, options?.());
+  if (!popup.matches(":popover-open")) popup.showPopover({ source: trigger });
+  position();
+  return popup.matches(":popover-open")
+    ? watchPopupAnchor(trigger, position, () => popup.hidePopover(), { resize: true, batch: true })
+    : () => {};
 }
 
 export function dismissPickerPopup(popup: HTMLElement, trigger: HTMLElement): void {

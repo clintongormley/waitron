@@ -53,7 +53,7 @@ describe("calendar-day-box", () => {
     expect(isOpen()).toBe(true);
     expect(popup().getAttribute("role")).toBe("dialog");
     expect(
-      Math.abs(popup().getBoundingClientRect().top - anchor.getBoundingClientRect().bottom),
+      Math.abs(popup().getBoundingClientRect().top - anchor.getBoundingClientRect().bottom - 4),
     ).toBeLessThanOrEqual(1);
     expect(below.getBoundingClientRect().top).toBe(before);
     const heading = box.shadowRoot!.querySelector("h2")!;
@@ -230,7 +230,7 @@ describe("calendar-day-box", () => {
     await expect.poll(() => popup().getBoundingClientRect().right).toBeLessThanOrEqual(390 - 8);
     const placed = popup().getBoundingClientRect();
     expect(placed.left).toBeGreaterThanOrEqual(8);
-    expect(Math.abs(placed.top - anchor.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(placed.top - anchor.getBoundingClientRect().bottom - 4)).toBeLessThanOrEqual(1);
   });
 
   const scrolled = (target: EventTarget) =>
@@ -241,12 +241,12 @@ describe("calendar-day-box", () => {
     anchor.style.marginTop = "300px";
     box.show(anchor);
     const gap = () => popup().getBoundingClientRect().top - anchor.getBoundingClientRect().bottom;
-    expect(Math.abs(gap())).toBeLessThanOrEqual(1);
+    expect(Math.abs(gap() - 4)).toBeLessThanOrEqual(1);
     const scroll = scrolled(window);
     window.scrollBy(0, 150);
     await scroll;
     expect(anchor.getBoundingClientRect().top).toBeLessThan(300);
-    expect(Math.abs(gap())).toBeLessThanOrEqual(1);
+    expect(Math.abs(gap() - 4)).toBeLessThanOrEqual(1);
     expect(box.shown).toBe(true);
   });
 
@@ -265,11 +265,11 @@ describe("calendar-day-box", () => {
     root.append(scroller);
     box.show(inner);
     const gap = () => popup().getBoundingClientRect().top - inner.getBoundingClientRect().bottom;
-    expect(Math.abs(gap())).toBeLessThanOrEqual(1);
+    expect(Math.abs(gap() - 4)).toBeLessThanOrEqual(1);
     const scroll = scrolled(scroller);
     scroller.scrollTop = 100;
     await scroll;
-    expect(Math.abs(gap())).toBeLessThanOrEqual(1);
+    expect(Math.abs(gap() - 4)).toBeLessThanOrEqual(1);
     expect(box.shown).toBe(true);
   });
 
@@ -406,7 +406,6 @@ describe("calendar-day-box", () => {
     box.show(anchor);
     end();
     expect(box.shown).toBe(false);
-    // Placing it again would show it: placement opens a closed popover.
     const scroll = scrolled(window);
     window.scrollBy(0, 100);
     await scroll;
@@ -423,7 +422,7 @@ describe("calendar-day-box", () => {
     box.show(anchor);
     const placed = popup().getBoundingClientRect();
     const date = anchor.getBoundingClientRect();
-    expect(Math.abs(placed.bottom - date.top)).toBeLessThanOrEqual(1);
+    expect(Math.abs(placed.bottom - date.top + 4)).toBeLessThanOrEqual(1);
     expect(placed.bottom <= date.top + 1 || placed.top >= date.bottom - 1).toBe(true);
     insideViewport(placed);
   });
@@ -436,7 +435,7 @@ describe("calendar-day-box", () => {
     insideViewport(popup().getBoundingClientRect());
     // Too tall to fit below the anchor, so it sits above it.
     expect(
-      Math.abs(popup().getBoundingClientRect().bottom - anchor.getBoundingClientRect().top),
+      Math.abs(popup().getBoundingClientRect().bottom - anchor.getBoundingClientRect().top + 4),
     ).toBeLessThanOrEqual(1);
     box.rows = Array.from({ length: 12 }, (_, i) => ({
       name: `Zone ${i}`,
@@ -534,16 +533,19 @@ it("opens at an anchor-relative point, follows it on scroll and keeps keyboard p
   box.show(anchor, { x: 200, y: 20 });
   const before = anchor.getBoundingClientRect();
   expect(popup().getBoundingClientRect().left).toBeCloseTo(before.left + 200, 0);
-  expect(popup().getBoundingClientRect().top).toBeCloseTo(before.top + 20, 0);
+  expect(popup().getBoundingClientRect().top).toBeCloseTo(before.top + 24, 0);
   anchor.style.marginTop = "120px";
   window.dispatchEvent(new Event("scroll"));
   expect(popup().getBoundingClientRect().top).toBeCloseTo(
-    anchor.getBoundingClientRect().top + 20,
+    anchor.getBoundingClientRect().top + 24,
     0,
   );
   box.show(anchor);
   expect(popup().getBoundingClientRect().left).toBeCloseTo(before.left, 0);
-  expect(popup().getBoundingClientRect().top).toBeCloseTo(anchor.getBoundingClientRect().bottom, 0);
+  expect(popup().getBoundingClientRect().top).toBeCloseTo(
+    anchor.getBoundingClientRect().bottom + 4,
+    0,
+  );
 });
 
 it("wraps a 390 px station group between whole station names", async () => {

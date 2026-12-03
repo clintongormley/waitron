@@ -5,7 +5,8 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import { clockAt, stepSpan } from "../day-paint.js";
 import type { Paint } from "../paint-model.js";
 import type { PaintColumn, PaintGrid } from "./paint-grid.js";
-import { placePopover } from "./paint-grid-parts.js";
+import { popupSurfaceStyles } from "@waitron/ui";
+import { showAnchoredPopup } from "@waitron/ui/src/popup-helpers.js";
 import { t } from "./strings.js";
 
 const DAY = 1440;
@@ -29,12 +30,8 @@ export const addHoursStyles = css`
     inline-size: min(calc(var(--wt-space-6) * 9.5), calc(100% - var(--wt-space-4)));
     max-block-size: calc(100% - var(--wt-space-4));
     overflow: auto;
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
+    ${popupSurfaceStyles}
     --wt-form-actions-surface: var(--wt-color-surface);
-    color: var(--wt-color-text);
-    box-shadow: var(--wt-shadow-2);
   }
   .add-hours h3 {
     margin: 0 0 var(--wt-space-2);
@@ -59,6 +56,7 @@ type AddDraft = {
 
 export class AddHours {
   #draft: AddDraft | undefined;
+  #stopWatching?: () => void;
 
   constructor(
     private host: PaintGrid,
@@ -92,10 +90,13 @@ export class AddHours {
     await this.host.updateComplete;
     if (this.#draft !== draft) return;
     const popup = this.#popup!;
-    const headingBottom = this.host.renderRoot
-      .querySelector(`.heading[data-column="${column.key}"]`)
-      ?.getBoundingClientRect().bottom;
-    placePopover(popup, trigger, false, true, { x: trigger.offsetWidth, y: 0 }, headingBottom);
+    this.#stopWatching?.();
+    this.#stopWatching = showAnchoredPopup(popup, trigger, "above", () => ({
+      point: { x: trigger.offsetWidth, y: 0 },
+      topBoundary: this.host.renderRoot
+        .querySelector(`.heading[data-column="${column.key}"]`)
+        ?.getBoundingClientRect().bottom,
+    }));
     popup.querySelector<HTMLElement>("wt-combobox")?.focus({ preventScroll: true });
   }
 
@@ -103,6 +104,8 @@ export class AddHours {
     const draft = this.#draft;
     if (!draft) return;
     this.#draft = undefined;
+    this.#stopWatching?.();
+    this.#stopWatching = undefined;
     if (this.#popup?.matches(":popover-open")) this.#popup.hidePopover();
     this.host.requestUpdate();
     if (refocus) draft.trigger.focus({ preventScroll: true });

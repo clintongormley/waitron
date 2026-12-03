@@ -195,12 +195,12 @@ describe("a day's open slots", () => {
     another.dispatchEvent(new MouseEvent("click"));
     expect(sent).toBe(0);
   });
-  it("beside a day it has no Cancel; in a sheet it ends with Cancel, which sends close-menu unless busy", async () => {
+  it("only shows Cancel when requested and sends close-menu unless busy", async () => {
     const { el, root } = await mount("marc");
     const buttons = () =>
       [...root.querySelectorAll("wt-button")].map((b) => normal(b.textContent!));
     expect(buttons()).toEqual(["Another shift…"]);
-    el.sheet = true;
+    el.showCancel = true;
     el.error = "Could not fill the slot. Try again.";
     await el.updateComplete;
     expect(buttons()).toEqual(["Another shift…", "Cancel"]);

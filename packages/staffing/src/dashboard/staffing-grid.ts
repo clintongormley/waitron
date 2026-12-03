@@ -1,3 +1,4 @@
+import { showAnchoredPopup } from "@waitron/ui/src/popup-helpers.js";
 import { compareNamedLabels } from "@waitron/shared";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
@@ -18,7 +19,6 @@ import {
   isDeleteKey,
   paintGridStyles,
   periodColourStyles,
-  placePopover,
   timeRuler,
   type Stretch,
 } from "@waitron/venue-service/painter";
@@ -197,6 +197,7 @@ export class StaffingGrid extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#closeMenu();
     super.disconnectedCallback();
     this.#guideResize.disconnect();
     this.#stopAwaitingRelease();
@@ -353,6 +354,8 @@ export class StaffingGrid extends LitElement {
       this.#emit(stretch.key, blocks);
   }
 
+  #stopWatchingMenu?: () => void;
+
   async #select(key: string, index: number, trigger: HTMLElement): Promise<void> {
     if (this.#stroke.takeDraggedClick() || this.#takeDroppedClick()) return;
     const block = this.#day(key)[index]!;
@@ -361,7 +364,7 @@ export class StaffingGrid extends LitElement {
     if (this.selected?.key === key && this.selected.index === index) {
       // A press on the menu's own block light-dismisses it before this click; showing it again
       // in the same task keeps the draft, as the close's toggle event then reads "open".
-      if (!this.menu.matches(":popover-open")) placePopover(this.menu, trigger, false, "side");
+      if (!this.menu.matches(":popover-open")) this.#showMenu(trigger);
       return;
     }
     this.selected = { key, index, block };
@@ -370,10 +373,16 @@ export class StaffingGrid extends LitElement {
       headcount: block.headcount,
     };
     await this.updateComplete;
-    placePopover(this.menu, trigger, false, "side");
+    this.#showMenu(trigger);
     this.menu.querySelector<HTMLElement>("wt-combobox")?.focus();
   }
+  #showMenu(trigger: HTMLElement): void {
+    this.#stopWatchingMenu?.();
+    this.#stopWatchingMenu = showAnchoredPopup(this.menu, trigger, "side");
+  }
   #closeMenu(): void {
+    this.#stopWatchingMenu?.();
+    this.#stopWatchingMenu = undefined;
     if (this.menu?.matches(":popover-open")) this.menu.hidePopover();
     this.selected = null;
     this.draft = null;
@@ -638,9 +647,7 @@ export class StaffingGrid extends LitElement {
       @keydown=${(event: KeyboardEvent) => this.#onMenuKeydown(event)}
       @focusout=${(event: FocusEvent) => this.#onFocusout(event)}
       @toggle=${(event: ToggleEvent) => {
-        if (event.newState !== "closed") return;
-        this.selected = null;
-        this.draft = null;
+        if (event.newState === "closed") this.#closeMenu();
       }}
     >
       ${
