@@ -1488,9 +1488,6 @@ _Formerly parts of B9 and Track C._ Open work:
 - **The default browser floor rose, and no BROWSER floor is stated anywhere in the repo.**
   [Detail](backlog/dependencies.md#the-default-browser-floor-rose-and-no-browser-floor-is-stated-anywhere-in-the-repo)
 
-- **The till's QR pin compares the code against itself, not an authority.**
-  [Detail](backlog/dependencies.md#the-tills-qr-pin-compares-the-code-against-itself-not-an-authority)
-
 ### Modules, data and code health
 
 _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._ Detail: [backlog/architecture.md](backlog/architecture.md).

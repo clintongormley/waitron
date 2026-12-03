@@ -19,6 +19,7 @@ it("renders a box label whose QR opens that box's switch page", async () => {
   const image = container.querySelector("img")!;
   await image.decode();
   expect(image.naturalWidth).toBe(320);
+  expect(image.alt).toBe("Switch box");
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;
@@ -29,4 +30,10 @@ it("renders a box label whose QR opens that box's switch page", async () => {
     "https://box-41aa.waitron.local:8443/handover/emergency",
   );
   expect(container.querySelector(".name")?.textContent).toBe("box-41aa.waitron.local");
+  expect(container.querySelector("code")?.textContent).toBe(
+    "https://box-41aa.waitron.local:8443/handover/emergency",
+  );
+  expect(container.querySelector("[data-test=label-words]")?.textContent).toBe(
+    "Scan if the main box fails",
+  );
 });
