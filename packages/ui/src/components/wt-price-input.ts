@@ -319,6 +319,10 @@ export class WtPriceInput extends WtInput {
         border-start-start-radius: var(--wt-radius-md);
         pointer-events: none;
       }
+
+      :host([overriding]) .field[data-invalid]::before {
+        background: var(--wt-color-danger);
+      }
     `,
   ];
 

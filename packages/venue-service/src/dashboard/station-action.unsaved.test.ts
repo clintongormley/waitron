@@ -56,7 +56,7 @@ async function editTiming(screen: PrepStationsScreen) {
   const editor = screen.shadowRoot!.querySelector("prep-station-editor")!;
   await editor.updateComplete;
   editor
-    .shadowRoot!.querySelector('wt-input[name="warmAfterMinutes"]')!
+    .shadowRoot!.querySelector('wt-number-stepper[name="warmAfterMinutes"]')!
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "7" } }));
   await editor.updateComplete;
   return editor;

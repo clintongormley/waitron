@@ -329,8 +329,7 @@ Si tu cuenta tiene una dirección de correo y tu local usa su propio servidor de
 un recordatorio el día anterior al cierre si faltan fichajes por revisar o hay solicitudes
 pendientes. Abre **Horas** desde el correo y elige el mes indicado.
 
-Si puedes gestionar los ajustes del sistema, cambia **Días laborables antes del cierre** y
-pulsa **Guardar**. Por defecto tienes tres días laborables para revisar las horas. Los fines
+Si puedes gestionar los ajustes del sistema, cambia **Días laborables antes del cierre** con − o +, o escribe el número, y pulsa **Guardar**. Por defecto tienes tres días laborables para revisar las horas. Los fines
 de semana y los festivos del calendario del local no consumen ese plazo. Elige cero para
 cerrar a la hora de cambio de día del local el primer día del mes siguiente.
 

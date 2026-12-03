@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale, codeMessage } from "@waitron/dashboard-kit";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -164,4 +165,26 @@ it("puts local correction text in the dialog footer above Save", async () => {
     "Correct the highlighted fields to continue.",
   );
   expect(row!.contains(el.shadowRoot!.querySelector("[data-test=confirm]"))).toBe(true);
+});
+
+it("flags a fractional party size on leaving and allows stepping after correction", async () => {
+  setLocale("en");
+  const el = await mount();
+  await change(el, "booking-time", "20:00");
+  await change(el, "contact-name", "Morgan");
+  const party = field(el, "party-size");
+  await party.updateComplete;
+  const input = party.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "2.5");
+  expect(party.error).toBe("");
+  input.blur();
+  await el.updateComplete;
+  expect(party.error).toBe(codeMessage("booking.party_invalid"));
+  await expectDisabled(el, true);
+  await userEvent.fill(input, "4");
+  expect(party.error).toBe("");
+  await expectDisabled(el, false);
+  party.shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="1"]')!.click();
+  await el.updateComplete;
+  expect(input.value).toBe("5");
 });

@@ -169,7 +169,7 @@ estación** y, en **Marcado en la pantalla**, elige **Un plato cada vez** o
 la tarjeta que están en la misma fase.
 Para fijar cuándo la estación marca un plato con **Demora**, **Con retraso** u **Olvidado**, edita la
 estación en **Estaciones de preparación** y abre **Pantalla de la estación**. Pon cada tiempo por
-encima del anterior. **Listo sin recoger** cuenta desde que el plato está listo. Al alcanzar ese tiempo, se resalta la fila de la mesa en **Para recoger**. Consulta
+encima del anterior. Usa − o +, o escribe los minutos. **Listo sin recoger** cuenta desde que el plato está listo. Al alcanzar ese tiempo, se resalta la fila de la mesa en **Para recoger**. Consulta
 [Ver qué mesas tienen comida lista](table-service.md#ready-bar).
 
 Para configurar una estación nueva, abre **Estaciones de preparación** y elige **Añadir una

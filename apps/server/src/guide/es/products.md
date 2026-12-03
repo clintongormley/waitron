@@ -421,7 +421,7 @@ incluyes. Indica el suplemento junto a cada plato que cueste más y pulsa **Guar
 En **Variantes**, deja el importe en blanco para usar el suplemento del plato que aparece
 junto a la flecha. Escribe un importe para fijarlo en esa variante.
 
-En **Qué incluye cada menú**, indica cuántos platos ofreces de cada orden de plato.
+En **Qué incluye cada menú**, usa − o + o escribe cuántos platos ofreces de cada orden de plato.
 Por ejemplo, usa una línea para un entrante y otra para un principal. Pon dos órdenes de plato en
 la misma línea para que el cliente elija entre ambos.
 

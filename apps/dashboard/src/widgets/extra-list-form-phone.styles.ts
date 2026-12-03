@@ -13,11 +13,15 @@ export const extraListFormPhoneStyles = css`
       display: none;
     }
     tbody tr {
-      --price-width: calc(var(--wt-price-field-width) + var(--wt-space-6));
+      --product-min-width: var(--wt-stepper-field-width);
+      --price-width: max(
+        calc(var(--wt-price-field-width) + var(--wt-space-6)),
+        calc(8 * var(--wt-font-size-md))
+      );
       display: grid;
       reading-flow: grid-rows;
       grid-template-columns:
-        var(--wt-tap-min) minmax(var(--wt-stepper-field-width), 1fr) minmax(0, max-content)
+        var(--wt-tap-min) minmax(var(--product-min-width), 1fr) minmax(min-content, max-content)
         var(--remove-button-width);
       gap: var(--wt-space-1) var(--wt-space-2);
       align-items: end;
@@ -70,14 +74,12 @@ export const extraListFormPhoneStyles = css`
     .table-wrap tbody td:nth-child(4) {
       grid-area: 1 / 3;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: end;
       align-self: start;
       min-block-size: var(--wt-tap-min);
       gap: var(--wt-space-2);
-    }
-    .table-wrap tbody td:nth-child(4) .card-label {
-      overflow-wrap: anywhere;
     }
     .table-wrap tbody td:nth-child(4) wt-switch {
       flex-shrink: 0;
@@ -108,21 +110,45 @@ export const extraListFormPhoneStyles = css`
       align-self: start;
     }
     wt-price-input {
-      --wt-space-3: var(--wt-space-2);
       inline-size: 100%;
+    }
+    wt-price-input::part(field) {
+      flex-wrap: nowrap;
     }
     wt-price-input::part(amount) {
       width: calc(var(--wt-space-6) * 3 + var(--wt-space-4));
       min-width: 0;
     }
+    @supports (field-sizing: content) {
+      wt-price-input::part(amount) {
+        field-sizing: content;
+        width: auto;
+        min-width: calc(var(--wt-space-6) * 2 + var(--wt-space-4));
+        max-width: calc(var(--price-width) - var(--wt-space-3));
+      }
+    }
     wt-price-input::part(unit) {
       flex: 1 1 0;
       min-width: 0;
-      padding-inline: 0;
-      overflow-wrap: anywhere;
+      padding-inline: var(--wt-space-2);
+      contain: inline-size;
+      display: block;
+      align-content: center;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
   }
   @container (max-width: 350px) {
+    tbody tr {
+      --product-min-width: var(--wt-tap-min);
+    }
+    wt-price-input::part(amount) {
+      width: calc(var(--wt-space-6) * 3);
+    }
+    wt-price-input::part(unit) {
+      padding-inline: var(--wt-space-1);
+    }
     .table-wrap tbody td:nth-child(5) {
       grid-area: 4 / 2 / 5 / 5;
       grid-template-rows: auto;

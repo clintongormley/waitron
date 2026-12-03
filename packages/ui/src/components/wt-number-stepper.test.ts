@@ -854,3 +854,19 @@ test("a three-digit number fits between the buttons at double browser text size"
     else document.documentElement.setAttribute("style", rootStyle);
   }
 });
+
+test("keeps the duration unit named and the step buttons stable as the value grows", async () => {
+  const el = (await mount(
+    '<wt-number-stepper label="Late after" value="9" unit="min"></wt-number-stepper>',
+  )) as HTMLElementTagNameMap["wt-number-stepper"];
+  const { input, plus } = parts(el);
+  const unit = el.shadowRoot!.getElementById(input.getAttribute("aria-describedby")!)!;
+  const buttonLeft = plus.getBoundingClientRect().left;
+  expect(unit).toBeVisible();
+  expect(unit.textContent?.trim()).toBe("min");
+  expect(unit.getBoundingClientRect().right).toBeLessThanOrEqual(buttonLeft);
+  plus.click();
+  await el.updateComplete;
+  expect(input.value).toBe("10");
+  expect(plus.getBoundingClientRect().left).toBe(buttonLeft);
+});

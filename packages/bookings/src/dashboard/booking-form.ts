@@ -15,9 +15,10 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-number-stepper.js";
 import { t } from "./strings.js";
 import { currentLocale, codeMessage } from "@waitron/dashboard-kit";
-import { createLabelComparator, isValidGuestCount } from "@waitron/shared";
+import { createLabelComparator, isValidGuestCount, MAX_GUEST_COUNT } from "@waitron/shared";
 import type { Booking, BookingInput, BookingPatch, DashboardTable } from "./client.js";
 
 export function tablesInNumberOrder(tables: readonly DashboardTable[]): DashboardTable[] {
@@ -233,6 +234,7 @@ export class BookingForm extends LitElement {
     ) {
       this.#feedback.dismiss("tableId");
     }
+    if (field === "partySize") this.#feedback.editNumber(field);
     this[field] = event.detail.value;
     this.#scope?.changed();
   }
@@ -320,7 +322,7 @@ export class BookingForm extends LitElement {
   override render() {
     const opening = this.#opening;
     const save = saveActionState(this.#scope);
-    const errors = this.#feedback.attempted ? this.#ownErrors() : {};
+    const errors = this.#feedback.validation(this.#ownErrors());
     const invalid = Object.keys(errors).length > 0;
     const tableError = this.#tableError();
     const fields = new Set(Object.keys(errors));
@@ -362,17 +364,21 @@ export class BookingForm extends LitElement {
             .error=${errors.time ?? ""}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "time", opening)}
           ></wt-input>
-          <wt-input
+          <wt-number-stepper
             class="field"
-            type="number"
             data-test="party-size"
+            min="1"
+            .max=${MAX_GUEST_COUNT}
+            .decreaseLabel=${() => t("booking.party_decrease")}
+            .increaseLabel=${() => t("booking.party_increase")}
             label=${t("booking.party_size")}
             .value=${this.partySize}
             name="party-size"
             required
             .error=${errors.partySize ?? ""}
+            @focusout=${() => this.#feedback.leaveNumber("partySize")}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "partySize", opening)}
-          ></wt-input>
+          ></wt-number-stepper>
           <wt-input
             class="field"
             data-test="contact-name"

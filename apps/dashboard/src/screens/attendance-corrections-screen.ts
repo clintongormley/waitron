@@ -45,6 +45,7 @@ import {
   managerAttendanceHistory,
 } from "../widgets/attendance-history.js";
 import "../widgets/attendance-proposal-dialog.js";
+import "@waitron/ui/src/components/wt-number-stepper.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -433,9 +434,13 @@ export class AttendanceCorrectionsScreen extends LitElement {
                   this.renderRoot.querySelector<HTMLElement>("[data-save-close-grace]"),
                 )}
             >
-              <wt-input
+              <wt-number-stepper
                 name="closeGraceDays"
-                type="number"
+                min="0"
+                max="10"
+                unit=${t("hours.close_grace_unit")}
+                .decreaseLabel=${(label: string) => fill("action.decrease", { label })}
+                .increaseLabel=${(label: string) => fill("action.increase", { label })}
                 required
                 .label=${t("hours.close_grace")}
                 .value=${grace}
@@ -445,7 +450,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
                   event.stopPropagation();
                   this.#editCloseGrace(event.detail.value, close.graceDays);
                 }}
-              ></wt-input>
+              ></wt-number-stepper>
               <wt-form-actions .error=${error ? t("form.fix_fields") : this.closeGraceError}>
                 <wt-button
                   data-save-close-grace

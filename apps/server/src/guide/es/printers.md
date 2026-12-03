@@ -60,7 +60,7 @@ impresora** en los detalles de la impresora la repite.
 Elige el nombre de una impresora en la pestaña **Impresoras** o en la **Cola de impresión** para
 abrir sus detalles. En una impresora de recibos, elige **Editar** para cambiar el nombre,
 el ancho del papel, la resolución de impresión, el cajón o la portabilidad. Si es de red,
-también puedes cambiar la dirección y el puerto. Activa **Impresora portátil** para elegir
+también puedes cambiar la dirección y escribir el número de puerto. Activa **Impresora portátil** para elegir
 qué imprime **Al recogerla**. Elige **Calibrar impresora** para medir el papel o probar el cajón.
 En el menú de la fila de una impresora de recibos, **Imprimir página de prueba** imprime un recibo
 de muestra con la cabecera del local pero con un nombre de empresa y un NIF inventados, en el

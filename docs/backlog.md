@@ -1537,8 +1537,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   shared tick list. Retire the unused allergen picker. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
 - **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).
-  Remaining dashboard work is the − number + count box, its duration unit and the check against
-  native number arrows. Every amount typed on the till uses the till's keypad, 1 2 3 on top. Lane item;
+  Every amount typed on the till uses the till's keypad, 1 2 3 on top. Lane O;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807).
 - **A1809. One of each, round 9: colour pickers** (owner, 2026-12-02). Menu categories, sections
   and product tiles still need to move to the shared list and store palette names. Brand and page

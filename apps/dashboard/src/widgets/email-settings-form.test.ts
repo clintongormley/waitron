@@ -60,8 +60,15 @@ it("opens quiet with redacted server details and empty credentials", async () =>
   await el.updateComplete;
   expect(client.saveEmailSettings).not.toHaveBeenCalled();
 });
-it("turns off autocorrect, the capital first letter and spellcheck on the server and user name", async () => {
+it("sets native keyboard hints for the mail server fields", async () => {
   const { el } = await mount();
+  const from = field(el, "from");
+  const port = field(el, "port");
+  await Promise.all([from.updateComplete, port.updateComplete]);
+  const address = from.shadowRoot!.querySelector("input")!;
+  expect(address.type).toBe("email");
+  expect(address.hasAttribute("inputmode")).toBe(false);
+  expect(port.shadowRoot!.querySelector("input")!.inputMode).toBe("numeric");
   for (const name of ["server", "user"]) {
     await field(el, name).updateComplete;
     const input = field(el, name).shadowRoot!.querySelector("input")!;

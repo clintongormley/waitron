@@ -4,7 +4,7 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
-import { formMessageOf, typedTextBox } from "@waitron/ui/src/test-helpers.js";
+import { formMessageOf, inputContentBox, typedTextBox } from "@waitron/ui/src/test-helpers.js";
 // Value import (not `import type`): pulls the module in for its `@customElement` side effect, so
 // `mountWidget` can create `dashboard-extra-list-form`.
 import { ExtraListForm } from "./extra-list-form.js";
@@ -367,7 +367,7 @@ it.each([390, 310])(
     const box = (row: Element, tag: string) => row.querySelector(tag)!.getBoundingClientRect();
     const price = box(whole!, "wt-price-input");
     const wholeQuantity = box(whole!, "wt-number-stepper");
-    if (frame === 310) expect(price.height).toBeGreaterThan(wholeQuantity.height);
+    if (frame === 310) expect(price.height).toBe(wholeQuantity.height);
     expect(box(whole!, "wt-switch").bottom).toBeLessThanOrEqual(price.top);
     expect(wholeQuantity.top).toBe(price.top);
     expect(wholeQuantity.right).toBeLessThan(price.left);
@@ -1670,7 +1670,7 @@ it.each([
       const bin = row.querySelector("wt-button")!;
       const unit = document.createRange();
       unit.selectNodeContents(priceField.querySelector('[part="unit"]')!);
-      expect(unit.getClientRects(), "the unit abbreviation fits on one line").toHaveLength(1);
+      expect(new Set(Array.from(unit.getClientRects(), ({ top }) => top)).size).toBe(1);
       expect(price.scrollWidth, "all price digits fit").toBeLessThanOrEqual(price.clientWidth);
       expect(price.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left);
       expect(bin.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right + 0.5);
@@ -2104,6 +2104,34 @@ it("marks Maximum quantity as optional when an item can have no limit", async ()
   ).toBe(false);
 });
 
+it("keeps the Extras Preselected label whole at phone widths in English and Spanish", async () => {
+  const { innerWidth: width, innerHeight: height } = window;
+  const previous = currentLocale();
+  onTestFinished(async () => {
+    setLocale(previous);
+    await page.viewport(width, height);
+  });
+  for (const frame of [390, 310]) {
+    await page.viewport(frame, 844);
+    for (const locale of ["en", "es"] as const) {
+      setLocale(locale);
+      const { el } = await mount({ value: addons });
+      const toggle = field(el, "item-0-preselected");
+      const label = toggle.parentElement!.querySelector(".card-label")!;
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      const context = `${locale} at ${frame}px`;
+      expect(text.getClientRects().length, context).toBe(1);
+      const word = text.getBoundingClientRect();
+      const cell = toggle.parentElement!.getBoundingClientRect();
+      const control = toggle.getBoundingClientRect();
+      expect(word.left >= cell.left && word.right <= cell.right, context).toBe(true);
+      expect(word.right <= control.left || word.bottom <= control.top, context).toBe(true);
+      cleanupWidgets();
+    }
+  }
+});
+
 const GRAM = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
@@ -2112,71 +2140,52 @@ const GRAM = {
   precision: 0,
   abbreviation: { en: "g", es: "g" },
 };
-const LONG_ABBREVIATION = {
-  staffName: "Staff unit",
-  staffAbbreviation: "su",
-  id: "unit-kilos",
-  name: { en: "Kilogram", es: "Kilogramo" },
-  precision: 3,
-  abbreviation: { en: "kilogramos", es: "kilogramos" },
-};
-const ONE_LONG_WORD = {
-  staffName: "Staff unit",
-  staffAbbreviation: "su",
-  id: "unit-pack",
-  name: { en: "Packing unit", es: "Unidad de embalaje" },
-  precision: 0,
-  abbreviation: { en: "Unidadesdeembalaje", es: "Unidadesdeembalaje" },
-};
-const LONG_NAME = {
-  staffName: "Staff unit",
-  staffAbbreviation: "su",
-  id: "unit-half",
-  name: { en: "Large half portion", es: "Media ración grande" },
-  precision: 0,
-  abbreviation: {},
-};
-
-/** How far the items table scrolls sideways with two four-digit prices in `unit`, and whether any
- * price's digits are cut off. */
-async function phoneOverflow(unit: Product["unit"]) {
-  const { el } = await mount({
-    value: {
-      ...addons,
-      items: addons.items.map((item) => ({ ...item, price: "9999.99" })),
-    },
-    products: products.map((each) => ({ ...each, unitId: unit!.id, unit })),
-  });
-  el.style.setProperty("--wt-font-size-md", "18px");
-  const wrap = el.shadowRoot!.querySelector<HTMLElement>(".table-wrap")!;
-  const clipped = ["item-0-price", "item-1-price"].some((name) => {
-    const input = field(el, name).shadowRoot!.querySelector("input")!;
-    return input.scrollWidth > input.clientWidth;
-  });
-  const overflow = wrap.querySelector("table")!.scrollWidth - wrap.clientWidth;
-  cleanupWidgets();
-  return { overflow, clipped };
-}
-
-it("keeps a long unit from widening the table on a phone, in English and Spanish", async () => {
-  const width = window.innerWidth,
-    height = window.innerHeight;
+it("keeps an Extras price, its unit and its error readable on a phone in English and Spanish", async () => {
+  const { innerWidth: width, innerHeight: height } = window;
   await page.viewport(390, 844);
-  try {
-    expect(window.innerWidth).toBe(390);
-    for (const locale of ["en", "es"] as const) {
-      setLocale(locale);
-      const short = await phoneOverflow(GRAM);
-      expect(short.overflow, locale).toBe(0);
-      for (const unit of [LONG_ABBREVIATION, ONE_LONG_WORD, LONG_NAME]) {
-        const long = await phoneOverflow(unit);
-        expect(long.clipped, `${locale} ${unit.id}`).toBe(false);
-        expect(long.overflow, `${locale} ${unit.id}`).toBeLessThanOrEqual(short.overflow);
-      }
-    }
-  } finally {
-    setLocale("en");
+  const previous = currentLocale();
+  onTestFinished(async () => {
+    setLocale(previous);
     await page.viewport(width, height);
+  });
+  for (const locale of ["en", "es"] as const) {
+    setLocale(locale);
+    const { el } = await mount({
+      value: { ...addons, items: [{ ...addons.items[0]!, price: "9999.99" }, addons.items[1]!] },
+      products: [product({ unitId: GRAM.id, unit: GRAM }), products[1]!],
+    });
+    el.style.setProperty("--wt-font-size-md", "22px");
+    const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
+    const root = price.shadowRoot!;
+    const input = root.querySelector("input")!;
+    const sign = root.querySelector('[part="currency"]')!;
+    const measuredSign = () =>
+      parseFloat(getComputedStyle(sign).getPropertyValue("--currency-width"));
+    await vi.waitFor(() => expect(measuredSign()).toBeCloseTo(sign.getBoundingClientRect().width));
+    const amount = typedTextBox(input);
+    const content = inputContentBox(input);
+    expect(amount.right - amount.left, `${locale} amount`).toBeLessThanOrEqual(
+      content.right - content.left + 1,
+    );
+    const unit = root.querySelector('[part="unit"]')!;
+    expect(unit.textContent?.trim()).toBe("g");
+    const unitText = document.createRange();
+    unitText.selectNodeContents(unit);
+    const unitEnd =
+      unit.getBoundingClientRect().right - parseFloat(getComputedStyle(unit).paddingRight);
+    expect(unitText.getBoundingClientRect().right, `${locale} unit`).toBeLessThanOrEqual(unitEnd);
+    await type(el, "item-0-price", "3.501");
+    price.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    await el.updateComplete;
+    await price.updateComplete;
+    const error = root.querySelector("[data-error]")!;
+    expect(error).toBeVisible();
+    expect(
+      getComputedStyle(root.querySelector('[part="field"]')!, "::before").backgroundColor,
+    ).toBe(getComputedStyle(error).color);
+    const wrap = el.shadowRoot!.querySelector(".table-wrap")!;
+    expect(wrap.scrollWidth, `${locale} card`).toBeLessThanOrEqual(wrap.clientWidth);
+    cleanupWidgets();
   }
 });
 

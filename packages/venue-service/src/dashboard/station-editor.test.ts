@@ -100,7 +100,7 @@ async function flipWaits(el: StationEditor, checked: boolean) {
 const saveButton = (el: StationEditor) =>
   $<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save-station-edit]")!;
 const timingField = (el: StationEditor, name: string) =>
-  $<HTMLElementTagNameMap["wt-input"]>(el, `wt-input[name=${name}]`)!;
+  $<HTMLElementTagNameMap["wt-number-stepper"]>(el, `wt-number-stepper[name=${name}]`)!;
 const formMessage = (el: StationEditor) =>
   $<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error;
 const fold = (el: StationEditor, name: string) =>
@@ -388,7 +388,8 @@ it("marks Overdue as it is typed below Late and holds Save until corrected", asy
   expect(body.scrollTop).toBeGreaterThan(0);
   expect(title.getBoundingClientRect().top).toBe(top);
   const input = overdue.shadowRoot!.querySelector("input")!;
-  expect(getComputedStyle(input).appearance).toBe("textfield");
+  expect(input.type).toBe("text");
+  expect(input.inputMode).toBe("numeric");
   await userEvent.fill(input, "4");
   expect(overdue.error).toBe("Make it longer than Late (5).");
   expect(formMessage(el)).toBe("Correct the highlighted fields to continue.");
@@ -459,14 +460,15 @@ it("opens on the station's own minutes, each required, with no placeholder and n
     "",
   ]);
   expect(STATION_MINUTES.map((name) => timingField(el, name).label)).toEqual([
-    "Late after (min)",
-    "Overdue after (min)",
-    "Forgotten after (min)",
-    "Ready warning after (min)",
+    "Late after",
+    "Overdue after",
+    "Forgotten after",
+    "Ready warning after",
   ]);
   for (const name of STATION_MINUTES) {
     expect(timingField(el, name).required).toBe(true);
-    expect(timingField(el, name).type).toBe("number");
+    expect(timingField(el, name).unit).toBe("min");
+    expect(timingField(el, name).shadowRoot!.querySelector("input")!.type).toBe("text");
     expect(timingField(el, name).hint).toBe("");
   }
   expect($(el, "#timing-inheritance")).toBeNull();
@@ -1334,12 +1336,7 @@ it.each([
     }
     expect(fields.map((field) => field.label)).toEqual(
       locale === "en"
-        ? [
-            "Late after (min)",
-            "Overdue after (min)",
-            "Forgotten after (min)",
-            "Ready warning after (min)",
-          ]
+        ? ["Late after", "Overdue after", "Forgotten after", "Ready warning after"]
         : [
             VENUE_SERVICE_STRINGS.es["prep.warm"],
             VENUE_SERVICE_STRINGS.es["prep.overdue"],
@@ -1408,4 +1405,17 @@ it("A1319 reads each switch's visible hint to screen readers as its description"
     );
     expect($(el, `[data-test=${hint}]`)!.getAttribute("aria-hidden"), hint).toBe("true");
   }
+});
+
+it("preserves malformed minutes and marks the field after leaving it", async () => {
+  const el = await mount();
+  await openFold(el, "station-screen");
+  const field = timingField(el, "warmAfterMinutes");
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "1e0");
+  input.blur();
+  await el.updateComplete;
+  expect(field.error).toBe(VENUE_SERVICE_STRINGS.en["prep.threshold_invalid"]);
+  expect(input.value).toBe("1e0");
 });

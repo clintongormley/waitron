@@ -337,6 +337,8 @@ const panel = (theme: "light" | "dark") => `
         max="1"
       >
       </wt-number-stepper>
+      <wt-number-stepper label="Late after" name="late-after" value="15" min="1" unit="min">
+      </wt-number-stepper>
     </div>
     <div class="row" style="margin-top:16px">
       <wt-stepper label="Burger" value="2" min="1"></wt-stepper>

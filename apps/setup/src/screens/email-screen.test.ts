@@ -204,8 +204,17 @@ describe("wizard Email step", () => {
     expect(el.shadowRoot!.querySelector("[data-test=from]")!.getAttribute("error")).toBeTruthy();
     expect(button(el, "test").disabled).toBe(false);
   });
-  it("turns off autocorrect, the capital first letter and spellcheck on the server and user name", async () => {
+  it("sets native keyboard hints for the mail server fields", async () => {
     const { el } = await mount();
+    const from =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-test=from]")!;
+    const port =
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-test=port]")!;
+    await Promise.all([from.updateComplete, port.updateComplete]);
+    const address = from.shadowRoot!.querySelector("input")!;
+    expect(address.type).toBe("email");
+    expect(address.hasAttribute("inputmode")).toBe(false);
+    expect(port.shadowRoot!.querySelector("input")!.inputMode).toBe("numeric");
     for (const name of ["server", "user"]) {
       const field = el.shadowRoot!.querySelector<SetupEmailScreen>(`[data-test=${name}]`)!;
       await field.updateComplete;

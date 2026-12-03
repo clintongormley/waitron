@@ -129,7 +129,7 @@ const copy = (draft: Draft): Draft => ({ ...draft, printerIds: [...draft.printer
 /** "05" reads as "5"; text that is not a number stays as typed, so it counts as a change. */
 const timingText = (value: string) => {
   const text = value.trim();
-  return text === "" || !Number.isFinite(Number(text)) ? text : String(Number(text));
+  return /^\d+$/.test(text) ? String(Number(text)) : text;
 };
 const equal = (a: Draft, b: Draft) =>
   a.name.trim() === b.name.trim() &&
@@ -155,15 +155,15 @@ const timingMessage = (field: TimingField) =>
 /** Each timing's own check, then the order of the three late flags; the ready warning has none. */
 function timingErrors(
   draft: Draft,
-  includeIncomplete: boolean,
+  checksField: (field: TimingField) => boolean,
 ): Partial<Record<TimingField, string>> {
   const errors: Partial<Record<TimingField, string>> = {};
   const minutes: Partial<Record<TimingField, number>> = {};
   for (const field of TIMING_FIELDS) {
     const text = draft[field].trim();
     const value = Number(text);
-    if (text !== "" && isWholeMinutes(value)) minutes[field] = value;
-    else if (includeIncomplete) errors[field] = timingMessage(field);
+    if (/^\d+$/.test(text) && isWholeMinutes(value)) minutes[field] = value;
+    else if (checksField(field)) errors[field] = timingMessage(field);
   }
   const {
     warmAfterMinutes: warm,
@@ -393,6 +393,7 @@ export class StationEditor extends LitElement {
         equal,
         restore: (value) => {
           this.draft = copy(value);
+          this.feedback.reset();
         },
       });
       this.scope = scope;
@@ -455,7 +456,10 @@ export class StationEditor extends LitElement {
       ...(includeIncomplete && this.draft.name.trim() === ""
         ? { name: t("prep.name_required") }
         : {}),
-      ...timingErrors(this.draft, includeIncomplete),
+      ...timingErrors(
+        this.draft,
+        (field) => includeIncomplete || this.feedback.checksNumber(field),
+      ),
     };
   }
 
@@ -841,7 +845,12 @@ export class StationEditor extends LitElement {
                   draft,
                   (field) => errors[field] || (refusedField === field ? fieldMessage : ""),
                   (field, value) => {
-                    if (current()) this.changed({ ...this.draft, [field]: value }, field);
+                    if (!current()) return;
+                    this.feedback.editNumber(field);
+                    this.changed({ ...this.draft, [field]: value }, field);
+                  },
+                  (field) => {
+                    if (current()) this.feedback.leaveNumber(field);
                   },
                   (event) =>
                     submitOnEnter(

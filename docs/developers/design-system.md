@@ -3728,6 +3728,11 @@ format. Keep the conversion in the browser so a Spanish keyboard does not change
 Server code that prints a quantity imports `formatDecimalInput` from `@waitron/ui-core/decimal-input`,
 which loads no component.
 
+Use the editable count box for dashboard counts. Its − and + buttons step within the field’s
+bounds, and its text input preserves what you type for the form to check. Set the trailing unit
+for durations, such as **15 min**. Use a text field with a digits keyboard for a network port.
+Keep time-of-day entry in the browser’s time control inside the shared filled field.
+
 A form says nothing about errors until the operator first presses its primary action (owner rule,
 2026-09-28). A dashboard number field also shows its own error when someone edits it and leaves
 it with an invalid value (A1807). Give `FormFeedback` the field's edit and focus-out events. Use its

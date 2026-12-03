@@ -89,7 +89,9 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
       ).toBe("Choose active printers.");
     }
     const timing = (name: string) =>
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(`wt-input[name=${name}]`)!;
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+        `wt-number-stepper[name=${name}]`,
+      )!;
     if (state === "timing refused") {
       timing("warmAfterMinutes").dispatchEvent(
         new CustomEvent("wt-change", { detail: { value: "4" } }),
@@ -179,7 +181,7 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
         .split(" ")
         .map((id) => root.getElementById(id)?.textContent ?? "");
       expect(description.filter((text) => text !== "")).toEqual(
-        timing(name).error ? [timing(name).error] : [],
+        timing(name).error ? ["min", timing(name).error] : ["min"],
       );
       const group = timing(name).closest("fieldset")!;
       expect(group.hasAttribute("aria-describedby")).toBe(false);

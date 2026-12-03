@@ -278,14 +278,14 @@ it("keeps the line added by a dish when saving an already edited inclusion count
   const lineForm = page.elementLocator(
     el.shadowRoot!.querySelector("dashboard-set-menu-lines-form")!,
   );
-  await lineForm.getByRole("spinbutton", { name: "Number of dishes" }).fill("2");
+  await lineForm.getByRole("textbox", { name: "Number of dishes" }).fill("2");
 
   await openAdd();
   await page.getByRole("checkbox", { name: "Coffee" }).click();
   await page.getByRole("button", { name: "Add selected" }).click();
   await expect.element(page.getByText("Added a line: 1 × Drinks")).toBeVisible();
 
-  const count = lineForm.getByRole("spinbutton", { name: "Number of dishes" }).first();
+  const count = lineForm.getByRole("textbox", { name: "Number of dishes" }).first();
   await count.fill("1");
   await expect.element(lineForm.getByRole("button", { name: "Save" })).toBeDisabled();
   await count.fill("2");

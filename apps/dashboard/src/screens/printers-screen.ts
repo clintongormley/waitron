@@ -3770,7 +3770,7 @@ export class PrintersScreen extends LitElement {
               <wt-input
                 name="printer-detail-port"
                 label=${t("printers.port")}
-                type="number"
+                inputmode="numeric"
                 ?disabled=${draft.saving}
                 .value=${draft.port}
                 .invalid=${errors.port !== ""}

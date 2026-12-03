@@ -309,7 +309,7 @@ If your account has an email address and your venue uses its own mail server, yo
 the day before close when the month has missing times to check or requests waiting for review.
 Open **Hours** from the email and choose the month it names.
 
-If you manage system settings, change **Working days before close** and choose **Save**. The default
+If you manage system settings, use − or + to change **Working days before close**, or type the number, then choose **Save**. The default
 gives you three working days to check the hours. Weekends and public holidays on the venue's calendar
 do not use up that time. Set it to zero to close when the venue’s day changes on the first of the next month.
 

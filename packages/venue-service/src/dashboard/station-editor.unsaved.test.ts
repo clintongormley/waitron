@@ -185,7 +185,7 @@ it("busy and disconnected editors refuse a retained close guard", async () => {
 });
 
 async function setTiming(el: StationEditor, name: string, value: string) {
-  el.shadowRoot!.querySelector(`wt-input[name=${name}]`)!.dispatchEvent(
+  el.shadowRoot!.querySelector(`wt-number-stepper[name=${name}]`)!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value } }),
   );
   await el.updateComplete;
@@ -206,7 +206,7 @@ it("keeps a timing edit across removal and reconnect", async () => {
   await reconnect(el);
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-      "wt-input[name=warmAfterMinutes]",
+      "wt-number-stepper[name=warmAfterMinutes]",
     )!.value,
   ).toBe("4");
   expect(save(el).variant).toBe("primary");
@@ -365,4 +365,29 @@ it("A1510: a changed when-closed choice asks before closing, and choosing back t
   await pickWhenClosed("");
   expect(unload()).toBe(false);
   expect(await modal(el).requestClose("escape")).toBe(true);
+});
+
+it("clears the visited timing error when the coordinator discards the station draft", async () => {
+  const el = await mount();
+  const field =
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+      "[name=warmAfterMinutes]",
+    )!;
+  await setTiming(el, "warmAfterMinutes", "2.5");
+  field.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  await el.updateComplete;
+  expect(field.error).not.toBe("");
+
+  const decision = app.leave.coordinator.request({
+    scopes: "all",
+    reason: "navigation",
+    proceed: () => undefined,
+  });
+  await choose("discard");
+  await decision;
+  await el.updateComplete;
+  expect(field.value).toBe("3");
+
+  await setTiming(el, "warmAfterMinutes", "2.5");
+  expect(field.error).toBe("");
 });
