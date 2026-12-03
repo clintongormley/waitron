@@ -2385,6 +2385,7 @@ export const en = {
   "table.still_to_pay": "Still to pay at this table",
   "table.being_paid_on": "Being paid on {bill}",
   "table.overpaid": "Paid {amount} more than this bill comes to",
+  "table.overpaid_counts": "Counts towards anything they order next.",
   "table.give_back": "Refund {amount}",
   "table.keep_as_tip": "Keep {amount} as tip",
   "table.finish_overpaid":
@@ -2392,7 +2393,7 @@ export const en = {
   "table.finish_overpaid_give_back":
     "{bill} was paid {amount} more than it comes to. Refund the extra on that bill before finishing the table",
   "table.go_to_bill": "Go to {bill}",
-  "table.bill_overpaid": "{amount} over",
+  "table.bill_overpaid": "{amount} overpaid",
   "table.finish": "Finish table",
   "table.finish_bill_holds_money":
     "A bill on this table owes nothing but still holds money. Refund it before finishing the table",
@@ -2480,7 +2481,7 @@ export const en = {
   "bill_pay.reading": "Reading the bill's payments…",
   "bill_pay.total": "Total",
   "bill_pay.received": "Paid so far",
-  "bill_pay.overpaid": "Paid over the total",
+  "bill_pay.overpaid": "Overpaid",
   "bill_pay.reserved": "Card payment in progress",
   "bill_pay.outstanding": "Still to pay",
   "bill_pay.quiet_amount": "To pay",
@@ -5456,6 +5457,7 @@ export const es: Record<StringKey, string> = {
   "table.still_to_pay": "Pendiente de pago en la mesa",
   "table.being_paid_on": "Se está cobrando en la {bill}",
   "table.overpaid": "Se ha pagado {amount} más de lo que suma esta cuenta",
+  "table.overpaid_counts": "Vale para lo que pidan después.",
   "table.give_back": "Devolver {amount}",
   "table.keep_as_tip": "Dejar {amount} de propina",
   "table.finish_overpaid":

@@ -13,6 +13,7 @@ import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { CurrentOrders, OrderGroup, TabLine } from "../api/kitchen-api.js";
 import { currentGroup, row } from "./till-table-order-screen.current-orders.test-helpers.js";
+import { resized, showView } from "./till-table-order-screen.test-helpers.js";
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 const text = (node: Element | null) => (node?.textContent ?? "").replace(/\s+/g, " ").trim();
@@ -371,6 +372,47 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
     outstanding: "-5.00",
     overpaid: "5.00",
   });
+  const totalsOf = (el: TillTableOrderScreen) =>
+    [...el.shadowRoot!.querySelectorAll("[data-bill-totals] dt, [data-bill-totals] dd")].map(text);
+
+  it("shows the part payment and the amount still owed on the selected bill", async () => {
+    const el = await mountScreen({ bills: [partlyPaid], billBalance: balance() });
+
+    expect(totalsOf(el)).toEqual([
+      "Total",
+      money("45.00"),
+      "Paid",
+      money("6.00"),
+      "Still to pay",
+      money("39.00"),
+    ]);
+    expect(el.shadowRoot!.querySelector("[data-pay-sheet]")).not.toBeNull();
+  });
+
+  it("shows a reserved card payment separately before offering an overpayment to settle", async () => {
+    const el = await mountScreen({
+      bills: [overpaidBill],
+      billBalance: balance({
+        total: "10.00",
+        received: "5.00",
+        reserved: "10.00",
+        outstanding: "-5.00",
+        overpaid: "5.00",
+      }),
+      tipsEnabled: true,
+    });
+
+    expect(totalsOf(el)).toEqual([
+      "Total",
+      money("10.00"),
+      "Paid",
+      money("5.00"),
+      "Card payment in progress",
+      money("10.00"),
+    ]);
+    expect(el.shadowRoot!.querySelector("[data-give-back]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-keep-as-tip]")).toBeNull();
+  });
 
   it("an open bill being paid elsewhere says which bill", async () => {
     const el = await mountScreen({
@@ -408,8 +450,19 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
       fullInvoices: true,
     });
 
+    expect(totalsOf(el)).toEqual([
+      "Total",
+      money("10.00"),
+      "Paid",
+      money("15.00"),
+      "Overpaid",
+      money("5.00"),
+    ]);
+    expect(text(el.shadowRoot!.querySelector("[data-bill-switcher] .bill-switcher-caption"))).toBe(
+      `Bill 1 · ${money("5.00")} overpaid`,
+    );
     expect(text(el.shadowRoot!.querySelector("[data-overpaid] p"))).toBe(
-      `Paid ${money("5.00")} more than this bill comes to`,
+      "Counts towards anything they order next.",
     );
     expect(text(el.shadowRoot!.querySelector("[data-give-back]"))).toBe(`Refund ${money("5.00")}`);
     expect(text(el.shadowRoot!.querySelector("[data-keep-as-tip]"))).toBe(
@@ -426,6 +479,45 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
 
     expect(el.shadowRoot!.querySelector("[data-give-back]")).not.toBeNull();
     expect(el.shadowRoot!.querySelector("[data-keep-as-tip]")).toBeNull();
+  });
+
+  it("stacks the two refund choices on a phone and fits equal buttons side by side at till width", async () => {
+    const viewport = [innerWidth, innerHeight] as const;
+    setLocale("es");
+    try {
+      for (const width of [390, 1024]) {
+        await page.viewport(width, 860);
+        const el = await mountScreen({
+          bills: [{ ...overpaidBill, overpaid: "10.00" }],
+          billBalance: balance({
+            total: "10.00",
+            received: "20.00",
+            outstanding: "-10.00",
+            overpaid: "10.00",
+          }),
+          handheld: width === 390,
+          tipsEnabled: true,
+        });
+        await resized(el);
+        await showView(el, "order", { ifShown: true });
+        const boxOf = (selector: string) =>
+          el
+            .shadowRoot!.querySelector(selector)!
+            .shadowRoot!.querySelector("button")!
+            .getBoundingClientRect();
+        const refund = boxOf("[data-give-back]");
+        const tip = boxOf("[data-keep-as-tip]");
+        expect(refund.width).toBeCloseTo(tip.width);
+        expect(refund.height).toBeGreaterThanOrEqual(44);
+        expect(refund.height).toBeCloseTo(tip.height);
+        if (width === 390) expect(tip.top).toBeGreaterThan(refund.bottom);
+        else expect(tip.top).toBeCloseTo(refund.top);
+        cleanupWidgets();
+      }
+    } finally {
+      setLocale("en");
+      await page.viewport(...viewport);
+    }
   });
 
   it("a bill that comes to nothing is offered Give back but not Keep as tip", async () => {

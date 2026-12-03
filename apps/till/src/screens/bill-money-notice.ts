@@ -1,6 +1,6 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-button.js";
-import { decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney, isZeroDecimal } from "@waitron/shared";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -32,28 +32,76 @@ export function overpaidNotice(notice: OverpaidNotice): TemplateResult | typeof 
   const amount = formatMoney(decimal(excess), currentLocale());
   return html`<div class="bill-money-notice" role="status" data-overpaid>
     <p>${fill(t("table.overpaid"), { amount })}</p>
-    <div class="bill-money-actions">
-      <wt-button
-        variant="secondary"
-        size="sm"
-        data-give-back
-        ?disabled=${notice.busy}
-        @click=${() => notice.onGiveBack(excess)}
-        >${fill(t("table.give_back"), { amount })}</wt-button
-      >
+    ${overpaidActions(notice, excess)}
+  </div>`;
+}
+
+export function billOrderTotals(
+  notice: Omit<OverpaidNotice, "balance"> & { balance: BillBalance | null },
+): TemplateResult | typeof nothing {
+  const { balance } = notice;
+  if (balance === null) return nothing;
+  const pending = !isZeroDecimal(decimal(balance.reserved));
+  const paid = !isZeroDecimal(decimal(balance.received));
+  if (!paid && !pending) return nothing;
+  const excess = pending ? null : overpaidOf(balance);
+  const owes = compareDecimal(decimal(balance.outstanding), decimal("0")) > 0;
+  return html`<div class="bill-order-totals" ?data-overpaid=${excess !== null}>
+    <dl data-bill-totals>
+      ${totalRow(t("bill_pay.total"), balance.total)}
+      ${paid ? totalRow(t("paid.title"), balance.received) : nothing}
+      ${pending ? totalRow(t("bill_pay.reserved"), balance.reserved) : nothing}
       ${
-        notice.tipsEnabled && !isZeroDecimal(decimal(notice.balance!.total))
-          ? html`<wt-button
-              variant="secondary"
-              size="sm"
-              data-keep-as-tip
-              ?disabled=${notice.busy}
-              @click=${() => notice.onKeepAsTip(excess)}
-              >${fill(t("table.keep_as_tip"), { amount })}</wt-button
-            >`
-          : nothing
+        excess !== null
+          ? totalRow(t("bill_pay.overpaid"), excess, true)
+          : owes
+            ? totalRow(t("bill_pay.outstanding"), balance.outstanding, true)
+            : nothing
       }
-    </div>
+    </dl>
+    ${
+      excess === null
+        ? nothing
+        : html`<p>${t("table.overpaid_counts")}</p>
+            ${overpaidActions(notice, excess, "md")}`
+    }
+  </div>`;
+}
+
+function totalRow(label: string, value: string, last = false): TemplateResult {
+  return html`<div ?data-last=${last}>
+    <dt>${label}</dt>
+    <dd>${formatMoney(decimal(value), currentLocale())}</dd>
+  </div>`;
+}
+
+function overpaidActions(
+  notice: OverpaidNotice,
+  excess: string,
+  size: "sm" | "md" = "sm",
+): TemplateResult {
+  const amount = formatMoney(decimal(excess), currentLocale());
+  return html`<div class="bill-money-actions">
+    <wt-button
+      variant="secondary"
+      size=${size}
+      data-give-back
+      ?disabled=${notice.busy}
+      @click=${() => notice.onGiveBack(excess)}
+      >${fill(t("table.give_back"), { amount })}</wt-button
+    >
+    ${
+      notice.tipsEnabled && !isZeroDecimal(decimal(notice.balance!.total))
+        ? html`<wt-button
+            variant="secondary"
+            size=${size}
+            data-keep-as-tip
+            ?disabled=${notice.busy}
+            @click=${() => notice.onKeepAsTip(excess)}
+            >${fill(t("table.keep_as_tip"), { amount })}</wt-button
+          >`
+        : nothing
+    }
   </div>`;
 }
 
@@ -118,5 +166,57 @@ export const billMoneyNoticeStyles = css`
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: var(--wt-space-2);
+  }
+
+  .bill-order-totals {
+    border-block-start: 1px solid var(--wt-color-border);
+    margin-block-start: var(--wt-space-2);
+    padding-block: var(--wt-space-2);
+  }
+
+  .bill-order-totals dl {
+    margin: 0;
+  }
+
+  .bill-order-totals dl > div {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--wt-space-2);
+    padding-block: var(--wt-space-1);
+    font-weight: var(--wt-font-weight-bold);
+  }
+
+  .bill-order-totals dt {
+    color: var(--wt-color-text-muted);
+  }
+
+  .bill-order-totals dd {
+    margin: 0;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bill-order-totals [data-last] {
+    border-block-start: 1px solid var(--wt-color-border);
+  }
+
+  .bill-order-totals[data-overpaid] [data-last] dt {
+    color: var(--wt-color-text);
+  }
+
+  .bill-order-totals[data-overpaid] [data-last] dd {
+    font-size: var(--wt-font-size-xl);
+  }
+
+  .bill-order-totals p {
+    color: var(--wt-color-text-muted);
+    margin: 0 0 var(--wt-space-2);
+  }
+
+  .bill-order-totals .bill-money-actions {
+    --wt-button-padding-inline: var(--wt-space-2);
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21ch), 1fr));
   }
 `;

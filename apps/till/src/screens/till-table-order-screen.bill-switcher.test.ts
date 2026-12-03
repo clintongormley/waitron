@@ -178,8 +178,8 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     ];
     const el = await mountScreen(bills, "wo-1");
 
-    expect(closedLabel(el)).toBe("Bill 1 · €5.00 over · 1 of 2");
-    expect(items(el)).toEqual(["Bill 1 €5.00 over", "Bill 2 €30.00", "New bill"]);
+    expect(closedLabel(el)).toBe("Bill 1 · €5.00 overpaid · 1 of 2");
+    expect(items(el)).toEqual(["Bill 1 €5.00 overpaid", "Bill 2 €30.00", "New bill"]);
   });
 
   it("says Paid for a paid bill on screen", async () => {

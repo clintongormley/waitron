@@ -339,7 +339,7 @@ import {
   beingPaidNotice,
   billMoneyNoticeStyles,
   finishOverpaidRefusal,
-  overpaidNotice,
+  billOrderTotals,
 } from "./bill-money-notice.js";
 
 /** The screen's own width, in CSS pixels, from which browsing and the order show side by side.
@@ -2541,9 +2541,10 @@ export class TillTableOrderScreen extends LitElement {
 
   #orderSummary(draft: WorkingOrderStore | null): TemplateResult {
     const docked = draft !== null || this.#footPays();
-    return html`${this.#finishRefusal()} ${this.#mealEndOutcome()} ${this.#billMoneyNotices()}
+    return html`${this.#finishRefusal()} ${this.#mealEndOutcome()}
+      ${beingPaidNotice(this.#balanceShown())}
       ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
-      ${this.#billAmount(draft)} ${this.#stillToPay(draft)}
+      ${this.#billAmount(draft)} ${this.#stillToPay(draft)} ${this.#billTotals()}
       <div data-bill-actions>
         ${this.#payOffered() && !this.#selecting.active ? this.#paySection(docked) : nothing}
       </div>`;
@@ -4254,17 +4255,15 @@ export class TillTableOrderScreen extends LitElement {
     return this.canSettle && this.#chargeable() && overpaidOf(this.#balanceShown()) === null;
   }
 
-  #billMoneyNotices(): TemplateResult {
-    const balance = this.#balanceShown();
-    return html`${beingPaidNotice(balance)}
-    ${overpaidNotice({
-      balance,
+  #billTotals(): TemplateResult | typeof nothing {
+    return billOrderTotals({
+      balance: this.#balanceShown(),
       // The server's keep-as-tip route needs `payment.take` (bill-payments-api.ts).
       tipsEnabled: this.tipsEnabled && this.takesPayment,
       busy: this.overpaidBusy,
       onGiveBack: (excess) => this.#dispatch("refund-excess", { excess }),
       onKeepAsTip: (overpaid) => this.#dispatch("keep-as-tip", { overpaid }),
-    })}`;
+    });
   }
 
   #billHasUnsent(): boolean {

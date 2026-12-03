@@ -151,13 +151,14 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
           ${
             amount === undefined
               ? nothing
-              : html`<span class="bill-switcher-amount"
-                  >${amount}${
-                    isPaid(shown)
-                      ? html`<span data-paid-mark aria-hidden="true"> ✓</span>`
-                      : nothing
-                  }</span
-                >`
+              : html`${shown?.overpaid === undefined ? nothing : html`<span aria-hidden="true">·</span>`}
+                  <span class="bill-switcher-amount"
+                    >${amount}${
+                      isPaid(shown)
+                        ? html`<span data-paid-mark aria-hidden="true"> ✓</span>`
+                        : nothing
+                    }</span
+                  >`
           }
         </span>
         ${
