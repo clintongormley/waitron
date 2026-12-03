@@ -184,8 +184,6 @@ export class MenuPatchDialog extends LitElement {
   @state() private newer: PatchDraftAnswer | null = null;
 
   #draft: MenuPatchDraft | null = null;
-  /** Whether Review has been pressed since the dialog opened: until then no field shows its own
-   * check's error. */
   readonly #feedback = new FormFeedback(this);
   /** What each field shows, keyed `<target key>/<field>`, once the person has edited it, with its
    * error and, for a translated field, the language the error belongs under. A refresh never
@@ -236,7 +234,6 @@ export class MenuPatchDialog extends LitElement {
     });
   }
 
-  /** The staged changes, as a save would send them. */
   get changes(): MenuPatchChange[] {
     return this.#draft?.changes() ?? [];
   }
@@ -415,7 +412,6 @@ export class MenuPatchDialog extends LitElement {
     this.live = answer;
   }
 
-  /** Checks the draft against the shown version with the venue's content languages as they are. */
   #revalidate(clearIfEmpty = false): void {
     const { document } = this.live!;
     const { dropped, trimmed, fixed } = this.#draft!.rebase(document, currentContentLanguages());
@@ -541,15 +537,15 @@ export class MenuPatchDialog extends LitElement {
     return lost;
   }
 
-  /** The sentence a field shows: a refusal's at once, its own check's once Review was pressed. */
-  #shownError(typed: Typed | undefined): string {
-    return typed !== undefined && (typed.refused || this.#feedback.attempted) ? typed.error : "";
+  #shownError(key: string, typed: Typed | undefined): string {
+    return typed !== undefined && (typed.refused || this.#feedback.checksNumber(key))
+      ? typed.error
+      : "";
   }
 
-  /** The target keys of the items holding a field that shows an error, in the order edited. */
   #keysToCorrect(): string[] {
     const keys = [...this.#typed]
-      .filter(([, typed]) => this.#shownError(typed) !== "")
+      .filter(([key, typed]) => this.#shownError(key, typed) !== "")
       .map(([key]) => targetOf(key));
     return [...new Set(keys)];
   }
@@ -563,7 +559,6 @@ export class MenuPatchDialog extends LitElement {
     this.open = false;
   }
 
-  /** The fields failing the form's own check, in the order edited; a refusal is not one. */
   #failing(): [string, Typed][] {
     return [...this.#typed].filter(([, typed]) => typed.error !== "" && !typed.refused);
   }
@@ -572,10 +567,10 @@ export class MenuPatchDialog extends LitElement {
     return this.#failing().length > 0;
   }
 
-  /** Review is held back only by an unchanged draft or, once pressed, by the form's own checks. */
   #reviewBlocked(): boolean {
     return (
-      saveActionState(this.#scope).unchanged || (this.#feedback.attempted && this.#hasErrors())
+      saveActionState(this.#scope).unchanged ||
+      this.#failing().some(([key]) => this.#feedback.checksNumber(key))
     );
   }
 
@@ -1159,8 +1154,9 @@ export class MenuPatchDialog extends LitElement {
 
   #renderField(target: MenuPatchTarget, field: string): TemplateResult {
     const value = this.#shown(target, field);
-    const typed = this.#typed.get(`${targetKey(target)}/${field}`);
-    const error = this.#shownError(typed);
+    const fieldKey = `${targetKey(target)}/${field}`;
+    const typed = this.#typed.get(fieldKey);
+    const error = this.#shownError(fieldKey, typed);
     const languages = currentContentLanguages();
     const name = INPUT_NAMES[field];
     const errorKey =
@@ -1216,7 +1212,14 @@ export class MenuPatchDialog extends LitElement {
           this.#shown(target, "name") as string,
         );
       case "price":
-        return priceField(context, "price", t("editor.price"), value as string, change, true);
+        return priceField(
+          { ...context, numberFeedback: this.#feedback, numberKey: fieldKey },
+          "price",
+          t("editor.price"),
+          value as string,
+          change,
+          true,
+        );
       case "declarations":
         return this.#renderDeclarations(target, error);
       default:

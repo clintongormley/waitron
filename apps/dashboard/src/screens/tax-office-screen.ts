@@ -2,17 +2,24 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
 import {
+  FormFeedback,
   UrlStateController,
   baseStyles,
   belongsToComposition,
   pageTitleStyles,
   type DataTableColumn,
 } from "@waitron/ui";
-import { formatBytes, formatMoney, isCalendarDate } from "@waitron/shared";
+import {
+  formatBytes,
+  formatMoney,
+  isCalendarDate,
+  TAX_OFFICE_NUMBER_PATTERNS,
+} from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-price-input.js";
 import { type DashboardApi } from "../api/client.js";
 import {
   TAX_OFFICE_KINDS,
@@ -40,6 +47,7 @@ import { pdfFileName } from "../widgets/order-detail-dialog.js";
 type Filter = Omit<TaxOfficeQuery, "after">;
 const TEXT_FIELDS = ["q", "rate", "amount"] as const;
 type TextField = (typeof TEXT_FIELDS)[number];
+type NumericFilter = Exclude<TextField, "q">;
 
 const FILTER_KEYS = [
   "from",
@@ -210,7 +218,10 @@ export class TaxOfficeScreen extends LitElement {
       const address = this.#readAddress();
       const fields = this.#query(this.filter);
       // The address this screen just wrote leaves the fields' own spelling, such as a space still being typed, alone.
-      if (fields === null || keyOf(fields) !== keyOf(address)) this.filter = address;
+      if (fields === null || keyOf(fields) !== keyOf(address)) {
+        this.#feedback.reset();
+        this.filter = address;
+      }
       void this.#load(address);
     },
     dashboardPath,
@@ -256,6 +267,8 @@ export class TaxOfficeScreen extends LitElement {
     return query;
   }
 
+  readonly #feedback = new FormFeedback(this);
+
   #edit(key: keyof Filter, value: string): void {
     const next: Filter = { ...this.filter };
     if (value === "") delete next[key];
@@ -273,6 +286,7 @@ export class TaxOfficeScreen extends LitElement {
   }
 
   #text(key: TextField, value: string, immediate = false): void {
+    if (key !== "q" && !immediate) this.#feedback.editNumber(key);
     this.#edit(key, value);
     clearTimeout(this.#textTimer);
     if (immediate) this.#send(true);
@@ -629,20 +643,46 @@ export class TaxOfficeScreen extends LitElement {
     ></wt-input>`;
   }
 
-  #textField(key: TextField, label: StringKey, hint: StringKey | null, decimal: boolean) {
+  #submitText(key: TextField, event: KeyboardEvent): void {
+    if (event.key === "Enter" && !belongsToComposition(event))
+      this.#text(key, (event.currentTarget as HTMLElementTagNameMap["wt-input"]).value, true);
+  }
+
+  #textField(key: "q", label: StringKey, hint: StringKey) {
     return html`<wt-input
       name=${key}
       label=${t(label)}
-      placeholder=${hint === null ? "" : t(hint)}
-      decimal-locale=${decimal ? currentLocale() : ""}
+      placeholder=${t(hint)}
       .error=${this.refusal?.field === key ? this.refusal.message : ""}
       .value=${this.filter[key] ?? ""}
       @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text(key, event.detail.value)}
-      @keydown=${(event: KeyboardEvent) => {
-        if (event.key === "Enter" && !belongsToComposition(event))
-          this.#text(key, (event.currentTarget as HTMLElement & { value: string }).value, true);
-      }}
+      @keydown=${(event: KeyboardEvent) => this.#submitText(key, event)}
     ></wt-input>`;
+  }
+
+  #numberField(key: NumericFilter, label: StringKey, hint?: StringKey) {
+    const value = this.filter[key] ?? "";
+    const refused = this.refusal?.field === key ? this.refusal.message : "";
+    const text = value.trim();
+    const invalid =
+      this.#feedback.checksNumber(key) &&
+      text !== "" &&
+      !TAX_OFFICE_NUMBER_PATTERNS[key].test(text);
+    return html`<wt-price-input
+      name=${key}
+      label=${t(label)}
+      placeholder=${hint === undefined ? "" : t(hint)}
+      fixed-unit
+      unit=${key === "rate" ? "%" : ""}
+      locale=${key === "amount" ? currentLocale() : ""}
+      decimal-locale=${currentLocale()}
+      ?format-money=${key === "amount"}
+      .error=${invalid ? t(FIELD_OF[key]!.message) : refused}
+      .value=${value}
+      @focusout=${() => this.#feedback.leaveNumber(key)}
+      @wt-change=${(event: CustomEvent<{ value: string }>) => this.#text(key, event.detail.value)}
+      @keydown=${(event: KeyboardEvent) => this.#submitText(key, event)}
+    ></wt-price-input>`;
   }
 
   override render() {
@@ -654,9 +694,9 @@ export class TaxOfficeScreen extends LitElement {
       <div class="filters">
         ${this.#dateField("from", "tax_office.issued_from", true)}
         ${this.#dateField("to", "tax_office.issued_to", true)} ${this.#monthAction()}
-        ${this.#textField("q", "tax_office.search", "tax_office.search_hint", false)}
-        ${this.#textField("amount", "tax_office.amount", "tax_office.amount_hint", true)}
-        ${this.#textField("rate", "tax_office.rate", null, true)}
+        ${this.#textField("q", "tax_office.search", "tax_office.search_hint")}
+        ${this.#numberField("amount", "tax_office.amount", "tax_office.amount_hint")}
+        ${this.#numberField("rate", "tax_office.rate")}
         <wt-combobox
           ?preserve-order=${true /* The book's own order of kinds. */}
           name="kind"

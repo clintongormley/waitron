@@ -84,7 +84,8 @@ the **Pricing unit** window, which lists **Each** first and then your units, sor
 dashboard language. **Add unit** there creates a new unit without leaving the product.
 
 Once you choose a unit, the price is for one of that unit, and the field's label says so, such as
-**Price per kg**. Choose **Sold by weight or volume** for a unit you sell by
+**Price per kg**. Enter the price with up to two decimals. If a message appears below it when you
+leave the field, correct the price before saving. Choose **Sold by weight or volume** for a unit you sell by
 amount. The till asks for the amount when you tap the product. It also asks for amounts in weight
 units or units whose **Decimal places** allow a fraction. Type the amount into the product's
 field or use the till keypad. If the unit has no decimal places, type digits without separators.

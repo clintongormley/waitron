@@ -1524,9 +1524,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   list for Add products and its twins. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-7--search-boxes-and-pick-several-lists-a1806).
 - **A1807. One of each, round 8: number, money, percentage and time entry** (owner, 2026-12-02).
-  Money shows two decimals, on the left in forms and on the right in table columns; "%" after every
-  percentage; every dashboard count is the − number + box; times stay the browser's time box; every
-  amount typed on the till uses the till's keypad, 1 2 3 on top. Lane item;
+  Remaining dashboard work is the − number + count box, its duration unit and the check against
+  native number arrows. Every amount typed on the till uses the till's keypad, 1 2 3 on top. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-8--number-money-percentage-and-time-of-day-entry-a1807).
 - **A1809. One of each, round 9: colour pickers** (owner, 2026-12-02). Things marked apart (menu
   categories, sections, product tiles, staff roles, stations, periods, seasons) pick from the 16

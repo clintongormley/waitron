@@ -1,5 +1,5 @@
 import { html } from "lit";
-import { currentContentLanguages } from "@waitron/ui";
+import { currentContentLanguages, type FormFeedback } from "@waitron/ui";
 import { contentLanguageCode, contentLanguageTag, formatMoney } from "@waitron/shared";
 import { MAX_MODIFIER_INTEGER, isProductPrice } from "@waitron/menu/src/modifier-limits.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -10,6 +10,8 @@ import "@waitron/ui/src/components/wt-switch.js";
 export interface FieldContext {
   busy: boolean;
   fallbackAsInherited?: boolean;
+  numberFeedback?: FormFeedback;
+  numberKey?: string;
   /** The content languages a translated name is entered in. */
   locales: readonly string[];
   /** The message for a field key, or "" when it is valid. */
@@ -122,10 +124,12 @@ export function priceField(
   placeholder = "",
   hint = "",
 ) {
+  const numberKey = context.numberKey ?? key;
   return html`<wt-price-input
     name=${key}
     label=${label}
     fixed-unit
+    format-money
     locale=${currentLocale()}
     placeholder=${context.fallbackAsInherited ? "" : placeholder}
     .inherited=${context.fallbackAsInherited ? inheritedValue(placeholder) : undefined}
@@ -134,8 +138,10 @@ export function priceField(
     .required=${required}
     .disabled=${context.busy}
     .error=${context.error(key)}
+    @focusout=${() => context.numberFeedback?.leaveNumber(numberKey)}
     @wt-change=${(event: CustomEvent<{ value: string }>) => {
       event.stopPropagation();
+      context.numberFeedback?.editNumber(numberKey);
       change(event.detail.value);
     }}
   ></wt-price-input>`;

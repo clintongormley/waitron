@@ -284,6 +284,8 @@ describe("the tax office's invoice list", () => {
     ["a malformed day", "from=2026-11-31&to=2026-12-01", "from"],
     ["a malformed rate", `${NOVEMBER}&rate=abc`, "rate"],
     ["a malformed amount", `${NOVEMBER}&amount=1.234`, "amount"],
+    ["a rate with an extra zero at the start", `${NOVEMBER}&rate=07`, "rate"],
+    ["an amount with an extra zero at the start", `${NOVEMBER}&amount=07`, "amount"],
     ["an unknown kind", `${NOVEMBER}&kind=F9`, "kind"],
     ["a malformed operation day", `${NOVEMBER}&operationFrom=2026-13-01`, "operationFrom"],
     [

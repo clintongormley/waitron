@@ -1,7 +1,7 @@
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
-import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { formMessageOf, typedTextBox } from "@waitron/ui/src/test-helpers.js";
 import type { VariantForm } from "./variant-form.js";
 import "./variant-form.js";
 import type { ImageUploader } from "./image-upload.js";
@@ -157,10 +157,10 @@ it.each([
     const signBox = sign.getBoundingClientRect();
     const amount = price.shadowRoot!.querySelector("input")!;
     expect(amount.value).toBe(locale.startsWith("es") ? "6,50" : "6.50");
-    const box = amount.getBoundingClientRect();
-    const middle = (box.left + box.right) / 2;
-    if (side === "before") expect(signBox.right).toBeLessThan(middle);
-    else expect(signBox.left).toBeGreaterThan(middle);
+    const box = typedTextBox(amount);
+    const gap = side === "before" ? box.left - signBox.right : signBox.left - box.right;
+    expect(gap).toBeGreaterThanOrEqual(-1);
+    expect(gap).toBeLessThan(12);
   } finally {
     setLocale("es-ES");
   }

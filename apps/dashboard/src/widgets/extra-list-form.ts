@@ -237,6 +237,7 @@ export class ExtraListForm extends LitElement {
   @state() private items: DraftItem[] = [];
   @state() private addedMessage = "";
   readonly #feedback = new FormFeedback(this);
+  @state() private portionEditing?: string;
   /** `fieldErrors` with each path turned into one of this form's own keys. An item's message is
    * held against the item's ID rather than the position the server named, so moving an item
    * carries its message with it. */
@@ -319,7 +320,7 @@ export class ExtraListForm extends LitElement {
   }
 
   protected override updated(changes: PropertyValues<this>): void {
-    if (changes.has("fieldErrors") && this.#messages().fieldKeys.size > 0)
+    if (changes.has("fieldErrors") && this.#messages(this.#visibleValidation()).fieldKeys.size > 0)
       void this.#focusFirstInvalid();
   }
 
@@ -350,6 +351,7 @@ export class ExtraListForm extends LitElement {
     }));
     this.addedMessage = "";
     this.#feedback.reset();
+    this.portionEditing = undefined;
   }
 
   #productById = new Map<string, ExtraProductChoice>();
@@ -480,7 +482,10 @@ export class ExtraListForm extends LitElement {
    * and an item's preselection (`wt-switch` draws no error text) name nothing this form shows a
    * message under.
    */
-  #messages(): { errors: Record<string, string>; fieldKeys: Set<string> } {
+  #messages(validation: Partial<Record<string, string>>): {
+    errors: Record<string, string>;
+    fieldKeys: Set<string>;
+  } {
     const errors: Record<string, string> = {};
     const fieldKeys = new Set<string>();
     const shown = new Set([
@@ -509,12 +514,25 @@ export class ExtraListForm extends LitElement {
       if (rowShown.has(held[2]!)) fieldKeys.add(`item-${index}-${held[2]}`);
     }
     if (removed.length > 0 && errors.items === undefined) errors.items = removed.at(-1)!;
-    if (this.#feedback.attempted)
-      for (const [key, message] of Object.entries(this.#validate())) {
-        errors[key] = message;
-        fieldKeys.add(key);
-      }
+    for (const [key, message] of Object.entries(validation)) {
+      if (!message) continue;
+      errors[key] = message;
+      fieldKeys.add(key);
+    }
     return { errors, fieldKeys };
+  }
+
+  #portionValue(item: DraftItem): string {
+    const value = item.portion ?? "";
+    if (item.id === this.portionEditing || !/^\d+\.\d+$/.test(value)) return value;
+    return value.replace(/0+$/, "").replace(/\.$/, "");
+  }
+
+  #visibleValidation() {
+    return this.#feedback.validation(this.#validate(), (key) => {
+      const row = /^item-(\d+)-(.+)$/.exec(key);
+      return row ? `item:${this.items[Number(row[1])]!.id}:${row[2]}` : key;
+    });
   }
 
   #edit(change: () => void, ...keys: string[]): void {
@@ -856,10 +874,17 @@ export class ExtraListForm extends LitElement {
                   required
                   hint=${this.#unitLabel(item.productId)}
                   .disabled=${this.busy}
-                  .value=${item.portion ?? ""}
+                  .value=${this.#portionValue(item)}
                   .error=${errors[`item-${index}-portion`] ?? ""}
+                  @focusout=${() => {
+                    this.portionEditing = undefined;
+                    this.#feedback.leaveNumber(`item:${item.id}:portion`);
+                  }}
                   @wt-change=${(event: CustomEvent<{ value: string }>) => {
                     event.stopPropagation();
+                    if ((event.currentTarget as HTMLElement).matches(":focus-within"))
+                      this.portionEditing = item.id;
+                    this.#feedback.editNumber(`item:${item.id}:portion`);
                     this.#editItem(item.id, { portion: event.detail.value }, "portion");
                   }}
                 ></wt-input>`
@@ -886,13 +911,17 @@ export class ExtraListForm extends LitElement {
           hide-label
           fixed-unit
           unit=${this.#unitLabel(item.productId)}
+          format-money
+          align-amount-end
           locale=${currentLocale()}
           .inherited=${inheritedValue(this.#inheritedPrice(item), true)}
           .disabled=${this.busy}
           .value=${item.price}
           .error=${errors[`item-${index}-price`] ?? ""}
+          @focusout=${() => this.#feedback.leaveNumber(`item:${item.id}:price`)}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
+            this.#feedback.editNumber(`item:${item.id}:price`);
             this.#editItem(item.id, { price: event.detail.value }, "price");
           }}
         ></wt-price-input>
@@ -1029,7 +1058,8 @@ export class ExtraListForm extends LitElement {
   }
 
   override render() {
-    const { errors, fieldKeys } = this.#messages();
+    const validation = this.#visibleValidation();
+    const { errors, fieldKeys } = this.#messages(validation);
     const fields = this.#fields(errors);
     // The items table shows its own message, even one that marks no field.
     const bottom = this.#feedback.message(
@@ -1037,7 +1067,7 @@ export class ExtraListForm extends LitElement {
       fieldKeys,
       t("form.fix_fields"),
     );
-    const invalid = this.#feedback.attempted && Object.keys(this.#validate()).length > 0;
+    const invalid = Object.keys(validation).length > 0;
     const saveAction = saveActionState(this.#scope);
     return html`<wt-modal
       size="wide"

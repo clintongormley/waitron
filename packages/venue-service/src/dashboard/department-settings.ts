@@ -20,6 +20,7 @@ import {
   type TabItem,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -351,7 +352,7 @@ export class DepartmentSettings extends LitElement {
     return this.busy || this.refreshing || !!this.receipt?.saving;
   }
   private get shownErrors(): Partial<Record<Field, string>> {
-    return { ...(this.feedback.attempted ? this.fieldErrors(this.receipt) : {}), ...this.refused };
+    return { ...this.feedback.validation(this.fieldErrors(this.receipt)), ...this.refused };
   }
   /** Focuses the description on Details once the receipt editor offers it; a tab change, a click or
    * edit on Details, or another department cancels the request. */
@@ -893,7 +894,7 @@ export class DepartmentSettings extends LitElement {
         ${ref(this.saveRef)}
         data-test="save-editor"
         variant=${this.refreshing ? "secondary" : state.variant}
-        ?disabled=${this.busy || this.refreshing || state.unchanged || (this.feedback.attempted && Object.keys(this.fieldErrors(this.receipt)).length > 0)}
+        ?disabled=${this.busy || this.refreshing || state.unchanged || Object.keys(this.feedback.validation(this.fieldErrors(this.receipt))).length > 0}
         @click=${() => void this.save()}
         >${t("venue.save")}</wt-button
       ></wt-form-actions
@@ -999,19 +1000,23 @@ export class DepartmentSettings extends LitElement {
               this.changed("tradingName", e.detail.value);
             }}
           ></wt-input>
-          <wt-input
+          <wt-price-input
             name="estimatedMargin"
             label=${t("venue.estimated_margin")}
             hint=${t("venue.estimated_margin_hint")}
+            fixed-unit
+            unit="%"
             decimal-locale=${currentLocale()}
             .value=${draft.estimatedMargin}
             error=${errors.estimatedMargin ?? ""}
             ?disabled=${disabled}
+            @focusout=${() => this.feedback.leaveNumber("estimatedMargin")}
             @wt-change=${(e: CustomEvent<{ value: string }>) => {
               e.stopPropagation();
+              this.feedback.editNumber("estimatedMargin");
               this.changed("estimatedMargin", e.detail.value);
             }}
-          ></wt-input>
+          ></wt-price-input>
           ${
             draft.operationDescription === undefined
               ? nothing

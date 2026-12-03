@@ -173,14 +173,21 @@ export class MenuStructureSave implements ReactiveController {
   }
 
   get priceErrors(): Map<string, string> {
-    return new Map([
-      ...this.#refusedPrices,
-      ...(this.#feedback.attempted ? this.invalidPrices : []),
-    ]);
+    return new Map([...this.#refusedPrices, ...this.#visibleInvalidPrices()]);
+  }
+
+  #visibleInvalidPrices(): [string, string][] {
+    return [...this.invalidPrices].filter(([key]) => this.#feedback.checksNumber(key));
+  }
+
+  leavePrice(key: string): void {
+    this.#feedback.leaveNumber(key);
   }
 
   typePrice(productId: string, variantId: string | undefined, value: string): void {
-    this.#refusedPrices.delete(structurePriceKey(productId, variantId));
+    const key = structurePriceKey(productId, variantId);
+    this.#feedback.editNumber(key);
+    this.#refusedPrices.delete(key);
     this.draft.setPrice(productId, variantId, value);
     this.changed();
   }
@@ -272,7 +279,7 @@ export class MenuStructureSave implements ReactiveController {
       ><wt-button
         variant=${action.variant}
         data-test="structure-save"
-        .disabled=${disabled || (this.#feedback.attempted && this.invalidPrices.size > 0)}
+        .disabled=${disabled || this.#visibleInvalidPrices().length > 0}
         @click=${save}
         >${t("action.save")}</wt-button
       ></wt-form-actions

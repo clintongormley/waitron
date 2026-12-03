@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanup, host, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
@@ -369,20 +369,17 @@ describe.each(["light", "dark"] as const)("department-settings estimated margin 
             destinationDepartmentIds: ["d2"],
           }) as DashboardRequest);
     await el.updateComplete;
-    const control = () =>
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-        "wt-input[name=estimatedMargin]",
-      )!;
-    await expect.poll(() => control()).not.toBeNull();
-    expect(control().checkVisibility()).toBe(true);
-    if (state === "margin-filled") expect(control().value).toBe("30.50");
+    const control = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+      "wt-price-input[name=estimatedMargin]",
+    )!;
+    await control.updateComplete;
+    const input = control.shadowRoot!.querySelector("input")!;
+    expect(control.checkVisibility()).toBe(true);
+    if (state === "margin-filled") expect(input.value).toBe("30.50");
     if (state === "margin-refused") {
-      control().dispatchEvent(
-        new CustomEvent("wt-change", { detail: { value: "101" }, bubbles: true, composed: true }),
-      );
-      await el.updateComplete;
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-editor]")!.click();
-      await expect.poll(() => control().error).not.toBe("");
+      await userEvent.fill(page.elementLocator(input), "101");
+      await userEvent.tab();
+      await expect.poll(() => control.error).not.toBe("");
       await expect
         .poll(
           async () =>

@@ -12,7 +12,7 @@ La lista se abre con el mes actual. Para encontrar una factura, cambia **Emitida
 
 - **Buscar**: el número de factura, el nombre del cliente o su NIF
 - **Importe**: el total, la base o la cuota de IVA de una factura
-- **Tipo de IVA (%)**
+- **Tipo de IVA**
 - **Tipo de factura**
 - **Operación desde** y **Operación hasta**
 
@@ -74,5 +74,5 @@ La hoja **Tipos de IVA erróneos** recoge las ventas para llevar cobradas con un
 [se registró como erróneo](products.md#vat), con el IVA que falta o que se pagó de más en cada una.
 
 Pon el margen de un departamento en **Departamentos y zonas**: abre el departamento y rellena
-**Margen estimado (%)** en su pestaña **Datos**. El libro usa los márgenes guardados cuando lo
+**Margen estimado** en su pestaña **Datos**. El libro usa los márgenes guardados cuando lo
 descargas, así que cambiar uno también cambia las estimaciones de periodos anteriores.

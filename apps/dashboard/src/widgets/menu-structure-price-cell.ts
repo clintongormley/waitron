@@ -15,6 +15,7 @@ export interface StructurePricing {
   draft: MenuStructureDraft;
   offers: ReadonlyMap<string, CombinedOffer>;
   errors: ReadonlyMap<string, string>;
+  leavePrice?: (key: string) => void;
 }
 
 export function priceSetting(
@@ -122,6 +123,8 @@ export function structurePriceCell(
       label=${fill("menu_prices.override_label", { name })}
       hide-label
       fixed-unit
+      format-money
+      align-amount-end
       ?readonly=${busy}
       ?overriding=${value !== ""}
       locale=${locale}
@@ -129,6 +132,7 @@ export function structurePriceCell(
       .error=${pricing.errors.get(key) ?? ""}
       placeholder=${inheritedValue === null ? t("menu_prices.clash_placeholder") : formatDecimalInput(inheritedValue, locale)}
       hint=${clash || (inheritedValue === null ? t("menu_prices.override_help_clash") : fill("menu_prices.override_help", { price: inheritedText }))}
+      @focusout=${() => pricing.leavePrice?.(key)}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         event.stopPropagation();
         change(event.detail.value);

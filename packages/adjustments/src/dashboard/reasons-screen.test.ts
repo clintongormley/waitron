@@ -9,7 +9,7 @@ import {
 } from "@waitron/dashboard-kit";
 import type { DeleteImpact, DeleteImpactRefusal } from "@waitron/shared";
 import { applyTokens, setContentLanguages } from "@waitron/ui";
-import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption, formMessageOf, typedTextBox } from "@waitron/ui/src/test-helpers.js";
 import type { AdjustmentReason, AdjustmentsApi } from "./client.js";
 import type { AdjustmentReasonsScreen } from "./reasons-screen.js";
 import "./reasons-screen.js";
@@ -1661,10 +1661,12 @@ describe("the editor", () => {
       const sign = money.shadowRoot!.querySelector("[part=currency]");
       expect(sign?.textContent).toBe("€");
       expect(money.shadowRoot!.querySelector("button")).toBeNull();
-      const amount = money.shadowRoot!.querySelector("[part=amount]")!;
-      const box = amount.getBoundingClientRect();
-      const signLeft = sign!.getBoundingClientRect().left;
-      expect(signLeft < box.left + box.width / 2 ? "before" : "after").toBe(side);
+      const amount = money.shadowRoot!.querySelector<HTMLInputElement>("[part=amount]")!;
+      const box = typedTextBox(amount);
+      const signBox = sign!.getBoundingClientRect();
+      const gap = side === "before" ? box.left - signBox.right : signBox.left - box.right;
+      expect(gap).toBeGreaterThanOrEqual(-1);
+      expect(gap).toBeLessThan(12);
       expect(helpTip(el, "maxAmount").textContent!.trim()).toBe(
         locale === "en"
           ? "Counts the discounts with this reason on the bill."

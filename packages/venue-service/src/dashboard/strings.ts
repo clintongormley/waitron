@@ -636,7 +636,7 @@ const en = {
   "inherit.value": "Inherit: {value}",
   "venue.name": "Department name",
   "venue.trading_name": "Trading name",
-  "venue.estimated_margin": "Estimated margin (%)",
+  "venue.estimated_margin": "Estimated margin",
   "venue.estimated_margin_hint": "Used to estimate the cost of free items",
   "venue.estimated_margin_invalid": "Enter a percentage from 0 to 100 with at most two decimals.",
   "venue.operation_description": "Invoice operation description",
@@ -1780,7 +1780,7 @@ const es: Record<keyof typeof en, string> = {
   "inherit.value": "Heredar: {value}",
   "venue.name": "Nombre del departamento",
   "venue.trading_name": "Nombre comercial",
-  "venue.estimated_margin": "Margen estimado (%)",
+  "venue.estimated_margin": "Margen estimado",
   "venue.estimated_margin_hint": "Para estimar el coste de las invitaciones",
   "venue.estimated_margin_invalid":
     "Introduce un porcentaje de 0 a 100 con dos decimales como máximo.",

@@ -1,3 +1,4 @@
+import { typedTextBox } from "@waitron/ui/src/test-helpers.js";
 import { allergensFromChoices } from "./allergen-choices.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -625,10 +626,10 @@ it.each([
     const sign = shadow.querySelector<HTMLElement>('[part~="currency"]')!;
     expect(sign.textContent).toBe("€");
     const signBox = sign.getBoundingClientRect();
-    const amountBox = shadow.querySelector("input")!.getBoundingClientRect();
-    const middle = (amountBox.left + amountBox.right) / 2;
-    if (side === "before") expect(signBox.right).toBeLessThan(middle);
-    else expect(signBox.left).toBeGreaterThan(middle);
+    const amount = typedTextBox(shadow.querySelector("input")!);
+    const gap = side === "before" ? amount.left - signBox.right : signBox.left - amount.right;
+    expect(gap).toBeGreaterThanOrEqual(-1);
+    expect(gap).toBeLessThan(12);
   } finally {
     setLocale("es-ES");
   }

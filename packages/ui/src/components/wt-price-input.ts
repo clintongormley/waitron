@@ -1,8 +1,7 @@
 import { css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
-import { customElement, property } from "lit/decorators.js";
+import { customElement, property, state } from "lit/decorators.js";
 import { currencySymbol } from "@waitron/shared";
 import { WtInput, type InputFieldDecoration } from "@waitron/ui-core/components/wt-input";
-import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import { inheritArrow } from "@waitron/ui-core/field-styles";
 import { disabledStyles } from "../base-styles.js";
 import { uniqueId } from "../interactive.js";
@@ -153,6 +152,10 @@ export class WtPriceInput extends WtInput {
         color: var(--wt-color-text-muted);
       }
 
+      .percent[data-label="rest"] .field-control {
+        width: var(--wt-tap-min);
+      }
+
       /* Compact cells keep the same amount width across rows, including when the unit wraps. */
       @supports (field-sizing: content) {
         .fixed[data-label="float"]:not([data-compact]) .amount-box {
@@ -178,22 +181,75 @@ export class WtPriceInput extends WtInput {
         }
       }
 
-      :host([align-amount-end]) .fixed .amount-box {
+      :host([align-amount-end]:not([format-money])) .fixed .amount-box {
         --amount-end-inset: 0px;
         flex: 1;
         min-inline-size: var(--wt-tap-min);
       }
 
-      :host([align-amount-end]) .fixed .field-control {
+      :host([align-amount-end]:not([format-money])) .fixed .field-control {
         flex: 1;
         min-width: 0;
         max-width: none;
         text-align: end;
       }
 
-      :host([align-amount-end]) .fixed span.unit {
+      :host([align-amount-end]:not([format-money])) .fixed span.unit {
         margin-inline-start: auto;
         padding-inline-start: var(--wt-space-2);
+      }
+
+      :host([format-money][align-amount-end]) .fixed {
+        justify-content: flex-end;
+      }
+
+      :host([format-money][align-amount-end]) .fixed .amount-box {
+        --amount-end-inset: var(--wt-space-1);
+      }
+
+      :host([format-money][align-amount-end]) .field-control {
+        text-align: end;
+      }
+
+      :host([format-money]:not([align-amount-end])) .after .field-control {
+        text-align: start;
+      }
+
+      :host([format-money]:not([align-amount-end])) .after .inherit-cue {
+        justify-content: flex-start;
+      }
+
+      /* Keep the editable area full-width while moving the sign next to the displayed digits. */
+      .currency-position {
+        position: absolute;
+        inset: 0 var(--amount-end-inset) 0 var(--wt-space-3);
+        display: flex;
+        gap: var(--wt-space-1);
+        pointer-events: none;
+      }
+
+      .before .currency-position {
+        flex-direction: row-reverse;
+      }
+
+      .currency-position .currency {
+        position: static;
+        flex: none;
+      }
+
+      .currency-position-text {
+        visibility: hidden;
+        overflow: hidden;
+        text-wrap: nowrap;
+        font-size: var(--wt-text-control-font-size);
+      }
+
+      :host([overriding]) .currency-position-text {
+        font-weight: var(--wt-font-weight-bold);
+      }
+
+      .after:has(.field-control:placeholder-shown + .inherit-cue) .currency-position {
+        padding-inline-start: calc(var(--wt-font-size-sm) + var(--wt-space-1));
       }
 
       /* A unit too long for the field gives up width before the amount does; its text is cut with
@@ -275,6 +331,8 @@ export class WtPriceInput extends WtInput {
   @property({ attribute: "unit-haspopup" }) unitHasPopup = "";
   /** Draws the euro sign in the amount box as this locale writes it; empty draws none. */
   @property() locale = "";
+  @property({ type: Boolean, attribute: "format-money", reflect: true }) formatMoney = false;
+  @state() private editing = false;
 
   private readonly unitId = uniqueId("wt-price-input-unit");
   private readonly currencyId = uniqueId("wt-price-input-currency");
@@ -282,10 +340,9 @@ export class WtPriceInput extends WtInput {
   private currencyFrame = 0;
   private readonly currencyObserver = new ResizeObserver((entries) => {
     for (const { target, contentRect } of entries) {
-      (target.parentElement as HTMLElement).style.setProperty(
-        "--currency-width",
-        `${contentRect.width}px`,
-      );
+      target
+        .closest<HTMLElement>(".amount-box")!
+        .style.setProperty("--currency-width", `${contentRect.width}px`);
     }
     cancelAnimationFrame(this.currencyFrame);
     // Text padding is needed before paint; growing the field must wait for a new frame.
@@ -293,10 +350,9 @@ export class WtPriceInput extends WtInput {
       this.currencyFrame = 0;
       for (const { target, contentRect } of entries) {
         if (target !== this.observedCurrency || !this.isConnected) continue;
-        (target.parentElement as HTMLElement).style.setProperty(
-          "--currency-space",
-          `${contentRect.width}px`,
-        );
+        target
+          .closest<HTMLElement>(".amount-box")!
+          .style.setProperty("--currency-space", `${contentRect.width}px`);
       }
     });
   });
@@ -309,13 +365,20 @@ export class WtPriceInput extends WtInput {
     if (currency) {
       queueCurrencyMeasurement(currency, (width) => {
         if (currency !== this.observedCurrency || !this.isConnected) return;
-        const box = currency.parentElement as HTMLElement;
+        const box = currency.closest<HTMLElement>(".amount-box")!;
         box.style.setProperty("--currency-width", `${width}px`);
         box.style.setProperty("--currency-space", `${width}px`);
       });
       this.currencyObserver.observe(currency);
     }
     this.observedCurrency = currency;
+  }
+
+  constructor() {
+    super();
+    this.addEventListener("focusout", () => {
+      this.editing = false;
+    });
   }
 
   override connectedCallback(): void {
@@ -325,6 +388,7 @@ export class WtPriceInput extends WtInput {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.editing = false;
     this.currencyObserver.disconnect();
     cancelAnimationFrame(this.currencyFrame);
     this.currencyFrame = 0;
@@ -376,20 +440,35 @@ export class WtPriceInput extends WtInput {
     return this.decimalLocale || this.locale || "en";
   }
 
+  private formatMoneyValue(value: string): string {
+    if (!this.formatMoney || !this.locale || !/^-?(?:0|[1-9]\d*)(?:[.,]\d{1,2})?$/.test(value))
+      return super.formatInputValue(value);
+    const [whole, fraction = ""] = value.split(/[.,]/);
+    return super.formatInputValue(`${whole}.${fraction.padEnd(2, "0")}`);
+  }
+
+  protected override formatInputValue(value: string): string {
+    return this.editing ? super.formatInputValue(value) : this.formatMoneyValue(value);
+  }
+
+  protected override afterInput(): void {
+    this.editing = this.formatMoney && this.shadowRoot?.activeElement instanceof HTMLInputElement;
+  }
+
+  private get displayPlaceholder(): string {
+    return this.formatMoneyValue(this.inherited?.value || this.placeholder || this.hint);
+  }
+
   private get showsFixedUnit(): boolean {
     return this.fixedUnit && this.unit !== "" && !this.hasEnd;
   }
 
   protected override get fieldDecoration(): InputFieldDecoration {
     return {
-      fieldClass: this.showsFixedUnit ? "fixed" : undefined,
+      fieldClass: this.showsFixedUnit ? (this.unit === "%" ? "fixed percent" : "fixed") : undefined,
       inputPart: "amount",
       autocomplete: "off",
-      placeholder:
-        formatDecimalInput(
-          this.inherited?.value || this.placeholder || this.hint,
-          this.inputLocale,
-        ) || nothing,
+      placeholder: this.displayPlaceholder || nothing,
       extraDescriptionIds: [
         ...(this.locale ? [this.currencyId] : []),
         ...(this.showsFixedUnit ? [this.unitId] : []),
@@ -402,8 +481,8 @@ export class WtPriceInput extends WtInput {
   protected override renderInheritedCue(): TemplateResult {
     const after = this.locale && currencySymbol(this.locale).side === "after";
     const widthText =
-      after && this.inherited
-        ? formatDecimalInput(this.inherited.value, this.inputLocale)
+      after && this.inherited && (!this.formatMoney || this.alignAmountEnd)
+        ? this.displayPlaceholder
         : undefined;
     return inheritArrow(widthText);
   }
@@ -415,14 +494,21 @@ export class WtPriceInput extends WtInput {
   ): TemplateResult {
     const fixed = this.showsFixedUnit;
     const currency = this.locale ? currencySymbol(this.locale) : null;
+    const sign = currency
+      ? html`<span id=${this.currencyId} class="currency" part="currency">${currency.symbol}</span>`
+      : nothing;
+    const moveSign =
+      this.formatMoney && currency && (currency.side === "before") === this.alignAmountEnd;
     return html`
       ${fixed ? label : nothing}<span class="amount-box ${currency?.side ?? ""}"
         >${fixed ? nothing : label}${input}${
-          currency
-            ? html`<span id=${this.currencyId} class="currency" part="currency"
-                >${currency.symbol}</span
+          moveSign
+            ? html`<span class="currency-position"
+                ><span class="currency-position-text" aria-hidden="true"
+                  >${this.formatInputValue(this.value) || this.displayPlaceholder}</span
+                >${sign}</span
               >`
-            : nothing
+            : sign
         }</span
       >${end}
     `;

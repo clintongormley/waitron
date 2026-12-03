@@ -890,7 +890,7 @@ export class ProductEditor extends LitElement {
     if (this.suspended || this.submitted) return;
     if (saveActionState(this.#draftScope).unchanged) return;
     const errors = this.validate();
-    if (this.feedback.attempted && Object.keys(errors).length) return;
+    if (Object.keys(this.feedback.validation(errors)).length) return;
     this.feedback.press(...Object.keys(this.fieldErrors));
     this.#variantProblems = new Map();
     if (Object.keys(errors).length) {
@@ -1542,6 +1542,7 @@ export class ProductEditor extends LitElement {
         unit=${unitLabel ? fill("editor.per_unit", { unit: unitLabel }) : t("editor.unit_each")}
         ?fixed-unit=${parent !== null}
         unit-haspopup="dialog"
+        format-money
         locale=${currentLocale()}
         .inherited=${inheritedValue(parent?.unitPrice ?? "")}
         ?required=${parent === null}
@@ -1550,8 +1551,10 @@ export class ProductEditor extends LitElement {
         .error=${[this.error("unit-price"), parent === null ? this.error("unit") : ""]
           .filter((message) => message !== "")
           .join(" ")}
+        @focusout=${() => this.feedback.leaveNumber("unit-price")}
         @wt-change=${(event: CustomEvent<{ value: string }>) => {
           event.stopPropagation();
+          this.feedback.editNumber("unit-price");
           this.change("unitPrice", event.detail.value);
         }}
         @wt-unit-click=${(event: Event) => {
@@ -1863,7 +1866,7 @@ export class ProductEditor extends LitElement {
   }
 
   override render() {
-    const local = this.feedback.attempted ? this.validate() : {};
+    const local = this.feedback.validation(this.validate());
     const { errors, fieldKeys, rows, bottom } = this.assess(local);
     const invalid = Object.keys(local).length > 0;
     const saveAction = saveActionState(this.#draftScope);
