@@ -1036,7 +1036,7 @@ rectificativos** en lugar de **Anular ventas**. Si algo de la cuenta se ha servi
 platos: cobra la cuenta o, si se ofrece, usa **Reabrir cuenta**.
 
 Cuando un cliente ya ha pagado una parte de la cuenta con
-[un ticket propio](table-service.md#pay-window), la cuenta muestra los platos y después descuenta
+[un ticket o factura propios](table-service.md#pay-window), la cuenta muestra los platos y después descuenta
 ese pago con su número, su fecha y su importe.
 
 Cobra con **Cobrar** como siempre, de una vez o por partes.

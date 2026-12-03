@@ -970,7 +970,7 @@ instead. If anything on the bill was served, the till lists those
 dishes instead: take payment, or use **Reopen bill** where it is offered.
 
 When a guest has already paid part of the bill with
-[a receipt of their own](table-service.md#pay-window), the bill lists the dishes, then that payment
+[a receipt or invoice of their own](table-service.md#pay-window), the bill lists the dishes, then that payment
 taken off by its number, date and amount.
 
 Take payment with **Pay** as usual, in one go or in parts.
