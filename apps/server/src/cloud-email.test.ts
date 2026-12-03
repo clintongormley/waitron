@@ -94,6 +94,52 @@ it("shares the signed paid failure read across callers for one minute", async ()
   }
 });
 
+it.each([
+  ["", 200, "resumed"],
+  ["conflict", 400, "changed"],
+  ["permission_denied", 403, "changed"],
+] as const)(
+  "refreshes the paid pause after a signed resume reply (%s %s)",
+  async (code, status, result) => {
+    const pauseId = randomUUID();
+    const pause = { pauseId, operatorRequired: false };
+    const feed = { entries: [], olderCount: 0 };
+    const authority = { ...grant(), paid: true };
+    const f = await installationFixture(undefined, {
+      emailConfiguration: true,
+      paidMailFailures: true,
+      resumePaidMail: pauseId,
+    });
+    try {
+      f.patch({
+        emailRelay: { version: 1, grant: authority, paidFailures: feed, paidPause: pause },
+      });
+      await f.client.refresh();
+      expect(await f.client.paidMailFailures()).toEqual({ ...feed, pause });
+      const before = f.requests.at(-1)!;
+      if (code) f.fail(code, status);
+      expect(await f.client.resumePaidMail(pauseId)).toEqual({ status: result });
+      const request = f.requests.at(-1)!;
+      expect(request[2]).toBe("configuration");
+      expect(request[4]).not.toBe(before[4]);
+      expect(request[7]).toBe(`{"servicesVersion":2,"resumePaidMail":"${pauseId}"}`);
+      f.fail("");
+      f.patch({
+        emailRelay: {
+          version: 1,
+          grant: code === "permission_denied" ? null : authority,
+          paidFailures: feed,
+        },
+      });
+      const count = f.requests.length;
+      expect(await f.client.paidMailFailures()).toEqual(feed);
+      expect(f.requests.slice(count).map((v) => v[2])).toEqual(["configuration"]);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
 it("hands the signed configuration request to the paired Cloud approval page", async () => {
   const managementOrigin = "https://waitron.local:3000";
   const f = await installationFixture(undefined, { emailConfiguration: true, managementOrigin });
@@ -675,6 +721,49 @@ it("records an explicit refusal when older Cloud refuses the v2 submission", asy
   }
 });
 
+it.each(["submit", "status"] as const)("reports a paid send paused at %s", async (stage) => {
+  const messageId = randomUUID();
+  const expiresAt = message().expiresAt;
+  const f = await installationFixture(undefined, {
+    email: async (request, _saved, _req, res) => {
+      if (stage === "submit") {
+        res.writeHead(403);
+        res.end('{"error":"paid_mail_paused"}');
+        return;
+      }
+      const queued = request[2] === "email-submit";
+      res.end(
+        JSON.stringify({
+          version: 1,
+          messageId,
+          state: queued ? "queued" : "cancelled",
+          statusRevision: queued ? 1 : 2,
+          expiresAt,
+          reason: queued ? null : "paid_mail_paused",
+        }),
+      );
+    },
+  });
+  try {
+    expect(
+      await f.client.sendEmail({ ...grant(), paid: true }, messageId, {
+        class: "attendance_question",
+        recipient: "manager@example.test",
+        displayName: "Corner Bistro",
+        locale: "en-GB",
+        timeZone: "Europe/Madrid",
+        expiresAt,
+        facts: { businessDay: "2026-11-09", missing: "both" },
+      }),
+    ).toEqual({ status: "paused" });
+    expect(f.requests.filter((v) => String(v[2]).startsWith("email-")).map((v) => v[2])).toEqual(
+      stage === "submit" ? ["email-submit"] : ["email-submit", "email-status"],
+    );
+  } finally {
+    await f.close();
+  }
+});
+
 it.each([
   [201, null, { status: "queued" }],
   [409, "retry_blocked", { status: "blocked" }],
@@ -682,7 +771,7 @@ it.each([
   [429, "retry_cooldown", { status: "cooldown", retryAfterSeconds: 86400 }, "86400"],
   [429, "retry_cooldown", { status: "refused" }],
   [429, "rate_limited", { status: "refused" }],
-  [403, "paid_mail_paused", { status: "refused" }],
+  [403, "paid_mail_paused", { status: "paused" }],
   [400, "invalid_input", { status: "refused" }],
   [408, "invalid_input", { status: "refused" }],
   [413, "invalid_input", { status: "refused" }],
@@ -771,6 +860,7 @@ it.each([
 it.each([
   ["accepted", "queued"],
   ["failed", "refused"],
+  ["cancelled", "paused"],
   [null, "unknown"],
 ] as const)("checks a typed attempt once when Cloud reports %s", async (state, expected) => {
   const messageId = randomUUID();
@@ -787,7 +877,7 @@ it.each([
                 state,
                 statusRevision: 2,
                 expiresAt: message().expiresAt,
-                reason: null,
+                reason: state === "cancelled" ? "paid_mail_paused" : null,
               },
         ),
       );

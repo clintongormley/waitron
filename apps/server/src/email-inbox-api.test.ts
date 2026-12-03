@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
 // The management-session permission gate over a migrated venue database: a real session row, a real
 // person row and a real permission lookup, with only the Mailpit client faked.
@@ -119,6 +120,7 @@ function mount(
   mailpit = inbox(),
   paidMailFailures = vi.fn().mockResolvedValue(null),
   retry?: EmailInboxApiDeps["retry"],
+  resumePaidMail?: EmailInboxApiDeps["resumePaidMail"],
 ): { app: Hono; mailpit: MailpitClient } {
   const app = new Hono();
   mountEmailInboxApi(
@@ -129,6 +131,7 @@ function mount(
       mailpit,
       paidMailFailures,
       retry,
+      resumePaidMail,
     },
     noopLog,
   );
@@ -139,7 +142,35 @@ const get = (app: Hono, path: string, cookie?: string) =>
   app.request(path, { headers: cookie === undefined ? {} : { cookie } });
 
 describe("mountEmailInboxApi", () => {
-  it.each(["refused", "queued", "unknown"] as const)(
+  it("shows the pause with delivery failures and lets only the existing administrator resume its ID", async () => {
+    const venue = await setupVenue();
+    const pauseId = randomUUID();
+    const pause = { pauseId, operatorRequired: false };
+    const entry = {
+      messageId: randomUUID(),
+      class: "invoice",
+      failedAt: "2026-12-01T10:00:00Z",
+      reason: "complaint",
+    };
+    const read = vi.fn().mockResolvedValue({ entries: [entry], olderCount: 0, pause });
+    const resume = vi.fn().mockResolvedValue({ status: "resumed" });
+    const { app } = mount("unconfigured", inbox(), read, undefined, resume);
+    const feed = "/management-api/email/failures";
+    const post = (cookie: string, id: string = pauseId) =>
+      app.request(`${feed}/resume`, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ pauseId: id }),
+      });
+    expect(await (await get(app, feed, venue.admin)).json()).toMatchObject({ pause });
+    expect((await post(venue.staff)).status).toBe(403);
+    expect((await post(venue.admin, "invalid")).status).toBe(400);
+    expect(resume).not.toHaveBeenCalled();
+    expect(await (await post(venue.admin)).json()).toEqual({ status: "resumed" });
+    expect(resume).toHaveBeenCalledExactlyOnceWith(pauseId);
+  });
+
+  it.each(["refused", "queued", "unknown", "paused"] as const)(
     "checks an uncertain attempt before a new send when Cloud replies %s",
     async (status) => {
       const venue = await setupVenue();
@@ -241,6 +272,13 @@ describe("mountEmailInboxApi", () => {
         expect(send).toHaveBeenCalledTimes(1);
         now = new Date("2026-12-03T10:00:00.000Z");
         check.mockClear();
+      }
+      if (status === "paused") {
+        expect(await (await post(retry, { recipient: address })).json()).toEqual({ status });
+        expect(await (await get(app, feed, venue.admin)).json()).toMatchObject({
+          entries: [{ retry: "available" }],
+        });
+        expect(send).toHaveBeenCalledOnce();
       }
       expect(await (await post(retry, { recipient: address })).json()).toEqual({
         status: status === "queued" ? "already_queued" : "queued",

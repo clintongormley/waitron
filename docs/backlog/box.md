@@ -302,7 +302,8 @@ Production delivery also needs provider qualification and the processor terms.
 
 Slice 1b covers the replaced-box, unusable-clock and full-disk alerts. Extend the typed retry on
 **Couldn't deliver** to attendance questions and monthly Hours reminders, and include those attempts
-in the staff data export (A1785 PR 2).
+in the staff data export (A1785 PR 2). Add a way to resend paid mail held during a pause,
+after **Resume sending** (A1787).
 [Box plan](../superpowers/plans/2026-11-29-a1679-paid-venue-email-box.md)
 
 ## A box in first setup still sends a test email through a mail server whose login the caller holds (A987 review, 2026-10-22) — OPEN

@@ -12,6 +12,7 @@ export async function installationFixture(
     setupEmail?: MachineHandler;
     emailConfiguration?: true;
     paidMailFailures?: true;
+    resumePaidMail?: string;
     managementOrigin?: string;
     environment?: "test" | "production";
     billing?: MachineHandler;
@@ -46,6 +47,9 @@ export async function installationFixture(
         "{}",
         '{"servicesVersion":2}',
         ...(options.paidMailFailures ? ['{"servicesVersion":2,"paidMailFailures":true}'] : []),
+        ...(options.resumePaidMail
+          ? [JSON.stringify({ servicesVersion: 2, resumePaidMail: options.resumePaidMail })]
+          : []),
         ...(options.managementOrigin
           ? [JSON.stringify({ servicesVersion: 2, managementOrigin: options.managementOrigin })]
           : []),

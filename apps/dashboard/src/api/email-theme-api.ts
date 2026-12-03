@@ -39,12 +39,19 @@ export interface EmailFailures {
     retry?: "available" | "unknown" | "queued";
   }[];
   olderCount: number;
+  pause?: { pauseId: string; operatorRequired: boolean };
 }
 
 export type EmailRetryResult =
   | {
       status:
-        "queued" | "already_queued" | "refused" | "blocked" | "unknown" | "allowance_exhausted";
+        | "queued"
+        | "already_queued"
+        | "refused"
+        | "paused"
+        | "blocked"
+        | "unknown"
+        | "allowance_exhausted";
     }
   | { status: "cooldown"; retryAfterSeconds: number };
 
@@ -137,6 +144,9 @@ export class EmailThemeApi extends TranslationsApi {
   }
   getEmailFailures(): Promise<EmailFailures | null> {
     return this.#request("/management-api/email/failures", "GET");
+  }
+  resumePaidMail(pauseId: string): Promise<{ status: "resumed" | "changed" }> {
+    return this.#request("/management-api/email/failures/resume", "POST", { pauseId });
   }
   retryEmailFailure(id: string, recipient: string): Promise<EmailRetryResult> {
     return this.#request(`/management-api/email/failures/${encodeURIComponent(id)}/retry`, "POST", {

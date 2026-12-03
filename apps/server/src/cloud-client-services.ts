@@ -9,6 +9,7 @@ import {
   fetchPaidMailFailures,
   fetchStaffEmailApproval,
   fetchStaffEmailStatus,
+  resumePaidCloudMail,
   sendCloudEmail,
   sendCloudMailRetry,
   type CloudEmail,
@@ -239,6 +240,13 @@ export function createCloudClientServices({
     },
     async paidMailFailures() {
       return (await paidFailureConfiguration())?.feed ?? null;
+    },
+    async resumePaidMail(pauseId: string) {
+      const { used, result } = await staffEmailAction((state) =>
+        resumePaidCloudMail(state, pauseId, recordRefusal),
+      );
+      if (failuresRead?.registration === registrationOf(used)) failuresRead = undefined;
+      return result;
     },
     async openPaidMailRetry(sourceId: string) {
       const configuration = await paidFailureConfiguration();

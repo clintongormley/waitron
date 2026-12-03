@@ -45,6 +45,15 @@ export class EmailScreen extends LitElement {
         background: var(--wt-color-surface);
         padding: var(--wt-space-4);
       }
+      .pause {
+        display: grid;
+        justify-items: start;
+        gap: var(--wt-space-3);
+        margin-block-end: var(--wt-space-3);
+      }
+      .pause p {
+        margin: 0;
+      }
       .toolbar {
         margin: var(--wt-space-3) 0;
       }
@@ -136,6 +145,8 @@ export class EmailScreen extends LitElement {
   );
   @state() private failureError?: string;
   @state() private failures: EmailFailures | null = null;
+  @state() private resumeRequest?: symbol;
+  @state() private resumeFeedback?: "resumed" | "changed" | "failed";
   @state() private retryDraft?: { id: string; recipient: string };
   @state() private retryBusy?: string;
   @state() private retryError?: { id: string; code: string };
@@ -179,18 +190,39 @@ export class EmailScreen extends LitElement {
     this.retryDraft = this.retryError = undefined;
     this.retryBusy = undefined;
     this.#retryResults.clear();
-    if (!this.canReadCaptured) return;
-    void this.#failureQueries
-      .watch(
-        "getEmailFailures",
-        [],
-        (value) => {
-          this.failures = value;
-          this.failureError = undefined;
-        },
-        { passive: true },
-      )
-      .catch(() => undefined);
+    this.resumeRequest = this.resumeFeedback = undefined;
+    if (this.canReadCaptured) void this.#observeFailures().catch(() => undefined);
+  }
+
+  #observeFailures(): Promise<void> {
+    return this.#failureQueries.watch(
+      "getEmailFailures",
+      [],
+      (value) => {
+        this.failures = value;
+        this.failureError = undefined;
+      },
+      { passive: true },
+    );
+  }
+
+  async #resumePaidMail(pauseId: string): Promise<void> {
+    if (this.resumeRequest || !this.canReadCaptured) return;
+    const request = Symbol();
+    this.resumeRequest = request;
+    this.resumeFeedback = undefined;
+    const current = () =>
+      this.isConnected && this.canReadCaptured && this.resumeRequest === request;
+    try {
+      const { status } = await this.api.resumePaidMail(pauseId);
+      if (!current()) return;
+      await this.#observeFailures().catch(() => undefined);
+      if (current()) this.resumeFeedback = status;
+    } catch {
+      if (current()) this.resumeFeedback = "failed";
+    } finally {
+      if (current()) this.resumeRequest = undefined;
+    }
   }
 
   async #openRetry(id: string): Promise<void> {
@@ -431,9 +463,28 @@ export class EmailScreen extends LitElement {
     if (!this.canReadCaptured) return nothing;
     const failed = this.failureError;
     const feed = failed ? null : this.failures;
-    if (!failed && !feed) return nothing;
+    const pause = feed?.pause;
+    const feedback = this.resumeFeedback;
+    if (!failed && !feed && !feedback) return nothing;
     return html`<section>
       <h2>${t("email.failures.title")}</h2>
+      ${
+        pause
+          ? html`<div class="status">
+              <p>${t("email.pause.notice")}</p>
+              ${
+                pause.operatorRequired
+                  ? html`<p>${t("email.pause.operator")}</p>`
+                  : html`<wt-button
+                      .loading=${this.resumeRequest !== undefined}
+                      @click=${() => void this.#resumePaidMail(pause.pauseId)}
+                      >${t("email.pause.resume")}</wt-button
+                    >`
+              }
+            </div>`
+          : nothing
+      }
+      ${feedback ? html`<p><wt-notice duration="0" class=${feedback === "failed" ? "error" : ""}>${t(`email.pause.${feedback}`)}</wt-notice></p>` : nothing}
       ${failed ? html`<p class="error" role="status">${codeMessage(failed)}</p>` : nothing}
       ${
         feed?.entries.length

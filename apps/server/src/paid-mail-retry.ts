@@ -55,6 +55,7 @@ export async function retryPaidMail(
       return checked;
     const outcome = await settleRetry(db, existing.id, checked, true);
     if (outcome.status === "queued") return { status: "already_queued" };
+    if (outcome.status === "paused") return outcome;
   }
   const opened = await deps.open(sourceId);
   if (!opened || opened.entry.class !== source.kind) throw unavailable();

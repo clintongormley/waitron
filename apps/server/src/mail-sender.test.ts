@@ -1,3 +1,5 @@
+import { decimal } from "@waitron/shared";
+import type { CloudStaffNotice } from "./cloud-email.js";
 import { createJobRunner } from "./job-runner.js";
 import { runTestJob } from "./testing/run-job.js";
 import { realSleep } from "./loop.js";
@@ -1075,6 +1077,99 @@ describe("one mail sender", () => {
     await runMailPass(relayDeps);
     expect(sendCloudEmail).toHaveBeenCalledOnce();
   });
+  it.each(["daily_report", "invoice"] as const)(
+    "finishes a paused %s without retrying",
+    async (kind) => {
+      await queue("one", { kind });
+      const details = {
+        displayName: "Corner Bistro",
+        locale: "en-GB",
+        timeZone: "Europe/Madrid",
+        expiresAt: new Date(Date.now() + 1800000).toISOString(),
+      };
+      const zero = decimal("0.00");
+      const staffNotice: CloudStaffNotice =
+        kind === "invoice"
+          ? {
+              ...details,
+              class: kind,
+              facts: { invoiceNumber: "F/1", invoiceType: "F1", total: "12.00", duplicate: true },
+              pdf: { filename: "F-1.pdf", bytes: Buffer.from("%PDF-1.7") },
+            }
+          : {
+              ...details,
+              class: kind,
+              facts: {
+                businessDay: "2026-11-09",
+                salesUrl: "https://box.test/sales",
+                totals: {
+                  received: zero,
+                  deferredPayments: zero,
+                  billsClosed: { count: 0, total: zero },
+                  tips: "0.00",
+                  gross: "0.00",
+                },
+                counts: { sales: 0, corrections: 0, voids: 0 },
+                vat: { baseTotal: zero, taxTotal: zero, byRate: [] },
+                byOrigin: [],
+                outsidePayments: [],
+                drawerCloses: [],
+                drawerReminders: [],
+                openFloats: [],
+                departments: [],
+                topSellers: [],
+              },
+            };
+      const grant = {
+        id: randomUUID(),
+        revision: 1,
+        enabled: true,
+        paid: true,
+        expiresAt: details.expiresAt,
+      };
+      const sendCloudEmail = vi
+        .fn<NonNullable<MailSenderDeps["sendCloudEmail"]>>()
+        .mockResolvedValue({ status: "paused" });
+      const pass = () =>
+        runMailPass({
+          ...deps,
+          owners: [
+            {
+              ...owner,
+              kind,
+              deliveryRule: kind === "invoice" ? "invoice" : "venue_smtp",
+              retryDelaysMs: kind === "invoice" ? [] : owner.retryDelaysMs,
+              compose: async () => ({ subject: "Venue mail", text: "Message", staffNotice }),
+            },
+          ],
+          resolveDelivery: async () => ({ mode: "unconfigured" }),
+          paidRelayAllowed: async () => true,
+          resolveAccountRelay: async () => grant,
+          sendCloudEmail,
+        });
+      await pass();
+      const finishedAt = time.toISOString();
+      time = new Date(time.getTime() + 5001);
+      await pass();
+      expect(sendCloudEmail).toHaveBeenCalledOnce();
+      expect(await row()).toMatchObject({
+        status: "rejected",
+        failureCode: "mail.relay_refused",
+        finishedAt,
+        attempts: 1,
+        recipient: "private@example.test",
+        claimToken: sendCloudEmail.mock.calls[0]![1],
+      });
+      if (kind === "invoice")
+        expect(owner.settle).toHaveBeenCalledExactlyOnceWith(
+          expect.anything(),
+          expect.objectContaining({ kind: "invoice" }),
+          { status: "rejected", failureCode: "mail.relay_refused", serverRefused: true },
+          new Date(finishedAt),
+          {},
+        );
+    },
+  );
   it("logs a relay availability failure once until recovery", async () => {
     await queue("account", { kind: "account_action" });
     deps.owners = [{ ...owner, kind: "account_action" }];

@@ -3342,6 +3342,15 @@ async function bootServer(
       mailpit: createMailpitClient("http://127.0.0.1:8025"),
       paidMailFailures: () => cloudConnection?.paidMailFailures() ?? Promise.resolve(null),
       retry: paidMailRetry,
+      resumePaidMail:
+        !fencedOrMirror && cloudConnection
+          ? async (pauseId) => {
+              await assertAccountMailPrimary();
+              if (!(await paidMail.paidRelayAllowed(db)))
+                throw new AppError("cloud.unavailable", {});
+              return cloudConnection.resumePaidMail(pauseId);
+            }
+          : undefined,
     },
     log,
   );

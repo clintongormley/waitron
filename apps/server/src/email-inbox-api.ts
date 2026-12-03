@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
 import { inArray } from "drizzle-orm";
-import type { PaidMailFailures } from "./cloud-email.js";
+import type { PaidMailFailures, PaidMailResume } from "./cloud-email.js";
 import { outgoingMail, withTransaction, type Database } from "@waitron/db";
 import { authorizeManager, holds, type Permission } from "@waitron/identity";
 import { AppError, isUuid, isValidEmail } from "@waitron/shared";
@@ -23,9 +23,11 @@ export interface EmailInboxApiDeps {
   mailpit: MailpitClient;
   paidMailFailures(): Promise<PaidMailFailures | null>;
   retry?: PaidMailRetryDeps;
+  resumePaidMail?(pauseId: string): Promise<PaidMailResume>;
 }
 
 const STATUS = {
+  "management.request_invalid": 400,
   "management_session.required": 401,
   "management_session.expired": 401,
   "person.suspended": 403,
@@ -106,7 +108,19 @@ export function mountEmailInboxApi(app: Hono, deps: EmailInboxApiDeps, log: Logg
           };
         }),
         olderCount: feed.olderCount,
+        ...(feed.pause && { pause: feed.pause }),
       });
+    }),
+  );
+
+  app.post("/management-api/email/failures/resume", (c) =>
+    run(c, log, async () => {
+      await authorize(c, "person.admin");
+      const { pauseId } = await readJsonBody<{ pauseId?: unknown }>(c);
+      if (typeof pauseId !== "string" || !isUuid(pauseId))
+        throw new AppError("management.request_invalid", { field: "pauseId" });
+      if (!deps.resumePaidMail) throw new AppError("cloud.unavailable", {});
+      return c.json(await deps.resumePaidMail(pauseId));
     }),
   );
 

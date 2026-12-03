@@ -548,6 +548,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     emailRelayEnabled: services.emailRelayEnabled,
     paidEmailRelayEnabled: services.paidEmailRelayEnabled,
     paidMailFailures: services.paidMailFailures,
+    resumePaidMail: services.resumePaidMail,
     openPaidMailRetry: services.openPaidMailRetry,
     checkPaidMailRetry: services.checkPaidMailRetry,
     emailRelay: services.emailRelay,

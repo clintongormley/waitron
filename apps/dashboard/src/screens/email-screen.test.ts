@@ -208,6 +208,52 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
   expect(q(el, "[role=status]")).toBeNull();
 });
 
+it.each(["resumed", "changed", "operator", "failed"] as const)(
+  "shows the email status after Resume (%s)",
+  async (scenario) => {
+    const pauseId = "e9c7d27b-0fb1-4566-a400-9f3a5b88af45";
+    const feed = { entries: [], olderCount: 0 };
+    const client = api({ mode: "unconfigured", count: 0, messages: [] });
+    const read = vi
+      .fn()
+      .mockResolvedValueOnce({ ...feed, pause: { pauseId, operatorRequired: false } })
+      .mockResolvedValue(
+        scenario === "operator" ? { ...feed, pause: { pauseId, operatorRequired: true } } : feed,
+      );
+    const send = vi
+      .fn()
+      .mockResolvedValue({ status: scenario === "resumed" ? "resumed" : "changed" });
+    if (scenario === "failed") send.mockRejectedValueOnce({ code: "cloud.unavailable" });
+    await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: Object.assign(client, {
+        liveData: new LiveData(),
+        background: { ...client, getEmailFailures: read },
+        resumePaidMail: send,
+      }),
+      canReadCaptured: true,
+    });
+    const resume = page.getByRole("button", { name: "Resume sending" });
+    await expect.element(resume).toBeVisible();
+    await resume.click();
+    expect(send).toHaveBeenCalledExactlyOnceWith(pauseId);
+    if (scenario === "failed") {
+      await expect
+        .element(page.getByText("Waitron Cloud could not resume sending. Try again."))
+        .toBeVisible();
+      await expect.element(resume).toBeEnabled();
+      return;
+    }
+    await expect.element(resume).not.toBeInTheDocument();
+    expect(read).toHaveBeenCalledTimes(2);
+    const operator = page.getByText("Only Waitron can resume sending for this venue.");
+    if (scenario === "operator") await expect.element(operator).toBeVisible();
+    else await expect.element(operator).not.toBeInTheDocument();
+    const resumed = page.getByText("Waitron Cloud resumed sending.");
+    if (scenario === "resumed") await expect.element(resumed).toBeVisible();
+    else await expect.element(resumed).not.toBeInTheDocument();
+  },
+);
+
 it.each([
   ["queued", "Waitron Cloud queued the email.", null],
   ["already_queued", "Waitron Cloud already queued the email.", null],
@@ -215,6 +261,7 @@ it.each([
   ["cooldown", "once every 30 days", 3600],
   ["unknown", "Use Retry email to check the previous attempt", null],
   ["refused", "Waitron Cloud did not queue the email", null],
+  ["paused", "Waitron Cloud has paused paid email", null],
   ["allowance_exhausted", "used its email allowance in Waitron Cloud", null],
 ] as const)(
   "shows the %s typed retry reply (%j, delay %s)",

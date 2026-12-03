@@ -124,6 +124,16 @@ async function fetchEmailConfiguration(
     }),
     signal,
   );
+  const reply = await readEmailConfiguration(state, response, value, onRefusal);
+  return { reply, envelope };
+}
+
+async function readEmailConfiguration(
+  state: CloudInstallationCredentials,
+  response: Response,
+  value: unknown,
+  onRefusal?: OnRefusal,
+) {
   const used = JSON.stringify(state.lifecycle!.lease);
   if (!response.ok) {
     const code = record(value) ? value.error : undefined;
@@ -141,7 +151,30 @@ async function fetchEmailConfiguration(
     await onRefusal?.("revoked", used, state.publicKey);
     throw new AppError("cloud.unavailable", {});
   }
-  return { reply: value as Record<string, unknown>, envelope };
+  return value as Record<string, unknown>;
+}
+
+export type PaidMailResume = { status: "resumed" | "changed" };
+
+export async function resumePaidCloudMail(
+  state: CloudInstallationCredentials,
+  pauseId: string,
+  onRefusal: OnRefusal,
+): Promise<PaidMailResume> {
+  const { response, value } = await emailExchange(
+    state,
+    "configuration",
+    randomUUID(),
+    JSON.stringify({ servicesVersion: 2, resumePaidMail: pauseId }),
+  );
+  const code = record(value) ? value.error : undefined;
+  if (
+    (response.status === 400 && code === "conflict") ||
+    (response.status === 403 && code === "permission_denied")
+  )
+    return { status: "changed" };
+  await readEmailConfiguration(state, response, value, onRefusal);
+  return { status: "resumed" };
 }
 
 export async function fetchCloudEmailGrant(
@@ -172,6 +205,7 @@ export interface PaidMailFailures {
   }[];
   olderCount: number;
   typedRetry?: true;
+  pause?: { pauseId: string; operatorRequired: boolean };
 }
 
 export async function fetchPaidMailFailures(
@@ -179,7 +213,8 @@ export async function fetchPaidMailFailures(
   onRefusal: OnRefusal,
 ): Promise<{ feed: PaidMailFailures; grant: CloudEmailGrant | null } | null> {
   const { reply } = await fetchEmailConfiguration(state, undefined, undefined, onRefusal, true);
-  const feed = record(reply.emailRelay) ? reply.emailRelay.paidFailures : undefined;
+  const relay = record(reply.emailRelay) ? reply.emailRelay : undefined;
+  const feed = relay?.paidFailures;
   if (feed === undefined) return null;
   if (
     !record(feed) ||
@@ -207,8 +242,25 @@ export async function fetchPaidMailFailures(
     return { messageId, class: messageClass, failedAt, reason };
   });
   const typedRetry = feed.typedRetry === true;
+  const pause = relay?.paidPause;
+  let paidPause: PaidMailFailures["pause"];
+  if (pause !== undefined) {
+    if (
+      !record(pause) ||
+      typeof pause.pauseId !== "string" ||
+      !isUuid(pause.pauseId) ||
+      typeof pause.operatorRequired !== "boolean"
+    )
+      throw new AppError("cloud.unavailable", {});
+    paidPause = { pauseId: pause.pauseId, operatorRequired: pause.operatorRequired };
+  }
   return {
-    feed: { entries, olderCount: feed.olderCount, ...(typedRetry && { typedRetry: true }) },
+    feed: {
+      entries,
+      olderCount: feed.olderCount,
+      ...(typedRetry && { typedRetry: true }),
+      ...(paidPause && { pause: paidPause }),
+    },
     grant: typedRetry ? readGrant(reply.emailRelay) : null,
   };
 }
@@ -388,11 +440,12 @@ export type CloudEmail = CloudAccountEmail | (CloudStaffNotice & { recipient: st
 
 export type CloudEmailOutcome =
   | { status: "sent" }
+  | { status: "paused" }
   | { status: "rejected"; failureCode: "mail.relay_refused"; serverRefused: true }
   | { status: "unknown"; failureCode: "mail.relay_unknown" };
 export type PaidMailRetryOutcome =
   | {
-      status: "queued" | "refused" | "blocked" | "unknown" | "allowance_exhausted";
+      status: "queued" | "refused" | "paused" | "blocked" | "unknown" | "allowance_exhausted";
     }
   | { status: "cooldown"; retryAfterSeconds: number };
 const unknown = (): CloudEmailOutcome => ({ status: "unknown", failureCode: "mail.relay_unknown" });
@@ -401,6 +454,7 @@ const refused = (): CloudEmailOutcome => ({
   failureCode: "mail.relay_refused",
   serverRefused: true,
 });
+const PAID_MAIL_PAUSED = "paid_mail_paused";
 const REFUSALS: Record<number, readonly string[]> = {
   400: ["invalid_message"],
   401: ["invalid_proof"],
@@ -447,19 +501,21 @@ function emailReceipt(value: unknown, messageId: string, revision = 1) {
     !Number.isFinite(Date.parse(value.expiresAt))
   )
     return undefined;
-  return { state: value.state, revision: value.statusRevision };
+  return { state: value.state, revision: value.statusRevision, reason: value.reason };
 }
 
 function retryReceipt(value: unknown, messageId: string): PaidMailRetryOutcome {
-  switch (emailReceipt(value, messageId)?.state) {
+  const receipt = emailReceipt(value, messageId);
+  switch (receipt?.state) {
     case "accepted":
     case "queued":
     case "sending":
       return { status: "queued" };
     case "failed":
     case "expired":
-    case "cancelled":
       return { status: "refused" };
+    case "cancelled":
+      return { status: receipt.reason === PAID_MAIL_PAUSED ? "paused" : "refused" };
     default:
       return { status: "unknown" };
   }
@@ -479,7 +535,7 @@ function retryRefusal(response: Response, value: unknown): PaidMailRetryOutcome 
     return { status: "refused" };
   }
   if (response.status === 429 && code === "allowance_exhausted") return { status: code };
-  if (response.status === 403 && code === "paid_mail_paused") return { status: "refused" };
+  if (response.status === 403 && code === PAID_MAIL_PAUSED) return { status: "paused" };
   if (code === "invalid_input" && [400, 408, 413].includes(response.status))
     return { status: "refused" };
   return { status: code && REFUSALS[response.status]?.includes(code) ? "refused" : "unknown" };
@@ -507,6 +563,7 @@ export async function sendCloudEmail(
 ): Promise<CloudEmailOutcome> {
   const { status } = await sendCloudMail(state, grant, messageId, message, false, signal);
   if (status === "queued") return { status: "sent" };
+  if (status === "paused") return { status };
   return status === "refused" ? refused() : unknown();
 }
 
@@ -591,17 +648,20 @@ async function sendCloudMail(
       );
       if (typedRetry)
         return response.ok ? retryReceipt(value, messageId) : retryRefusal(response, value);
-      if (!response.ok)
+      if (!response.ok) {
+        if (!submit || !record(value)) return { status: "unknown" };
+        if (paid && response.status === 403 && value.error === PAID_MAIL_PAUSED)
+          return { status: "paused" };
         return {
-          status:
-            submit && record(value) && REFUSALS[response.status]?.includes(String(value.error))
-              ? "refused"
-              : "unknown",
+          status: REFUSALS[response.status]?.includes(String(value.error)) ? "refused" : "unknown",
         };
+      }
       const receipt = emailReceipt(value, messageId, Math.max(1, revision));
       if (!receipt) return { status: "unknown" };
       revision = receipt.revision;
       if (receipt.state === "accepted") return { status: "queued" };
+      if (paid && receipt.state === "cancelled" && receipt.reason === PAID_MAIL_PAUSED)
+        return { status: "paused" };
       if (["failed", "expired", "cancelled"].includes(String(receipt.state)))
         return { status: "refused" };
       if (!["queued", "sending"].includes(String(receipt.state))) return { status: "unknown" };

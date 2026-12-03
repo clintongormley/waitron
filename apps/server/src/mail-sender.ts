@@ -176,8 +176,9 @@ function retryPatch(
   owner: MailKindOwner,
   now: Date,
   failureCode: OutgoingMailFailureCode,
+  retry = true,
 ) {
-  const delay = owner.retryDelaysMs[mail.attempts - 1];
+  const delay = retry ? owner.retryDelaysMs[mail.attempts - 1] : undefined;
   return {
     status: "rejected" as const,
     failureCode,
@@ -461,6 +462,7 @@ export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult>
   if (claimed === undefined) return result;
   const { mail, owner, prepared, delivery } = claimed;
   let outcome: Exclude<MailSettlement, { status: "expired" }>;
+  let paused = false;
   let message: MailMessage | undefined;
   try {
     message = await owner.compose(prepared, mail);
@@ -496,12 +498,17 @@ export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult>
       outcome = { status: "rejected", failureCode: "mail.compose_failed", serverRefused: false };
     } else {
       try {
-        outcome = await deps.sendCloudEmail!(
+        const sent = await deps.sendCloudEmail!(
           delivery.grant,
           mail.claimToken!,
           payload,
           deps.signal,
         );
+        paused = sent.status === "paused";
+        outcome =
+          sent.status === "paused"
+            ? { status: "rejected", failureCode: "mail.relay_refused", serverRefused: true }
+            : sent;
       } catch {
         outcome = { status: "unknown", failureCode: "mail.relay_unknown" };
       }
@@ -530,7 +537,7 @@ export async function runMailPass(deps: MailSenderDeps): Promise<MailPassResult>
       .update(outgoingMail)
       .set(
         settled.status === "rejected"
-          ? retryPatch(mail, owner, now, settled.failureCode)
+          ? retryPatch(mail, owner, now, settled.failureCode, !paused)
           : {
               status: settled.status,
               finishedAt: now.toISOString(),
