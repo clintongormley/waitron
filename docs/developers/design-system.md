@@ -3359,7 +3359,10 @@ chips, plain-text details such as "Credited in part", and the floor's warning ch
 
 `scripts/status-badge-styles.test.ts` refuses a `.pill`, `.badge` or `.tag` class, or a `pill`,
 `badge` or `tag` part, in a `css` rule outside `wt-lozenge`, bar the files it lists with a reason.
-It is weaker than its name: it reads source text, and a badge drawn under another class name passes.
+It is weaker than its name: it reads only templates tagged `css` in product `.ts` files under
+`apps/` and `packages/`, as text, skipping tests and `src/testing/`; a badge drawn under another
+class name, in a `style` attribute, a `<style>` element, a `.css` file or a template with another
+tag passes.
 
 ### Icon buttons with a tooltip (`wt-icon-button`)
 

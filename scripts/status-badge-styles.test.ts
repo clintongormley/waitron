@@ -4,8 +4,7 @@ import ts from "typescript";
 import { expect, it } from "vitest";
 import { decodeEscapes, sourceFilesIn } from "./no-till-as-issuer.mjs";
 
-// Weaker than its name: it reads selectors in `css` templates as text, not rendered pages, and a
-// badge drawn under another class name (`.chip`, `.state`, `.mode-pill`, `li`) passes.
+// Weaker than its name; its limits are in docs/developers/design-system.md, "Status badges".
 
 const BADGE = "packages/ui/src/components/wt-lozenge.ts";
 
@@ -32,7 +31,7 @@ const allowed: Record<string, { count: number; reason: string }> = {
   "apps/dashboard/src/widgets/theme-text.ts": { count: 1, reason: "to move in A1802 PR 2" },
   "apps/dashboard/src/widgets/theme-advanced.ts": { count: 1, reason: "to move in A1802 PR 2" },
   "apps/dashboard/src/widgets/purchase-list.ts": { count: 1, reason: "to move in A1802 PR 2" },
-  "apps/till/src/screens/till-hours-screen.ts": { count: 2, reason: "to move in A1802 PR 2" },
+  "packages/workforce/src/hours-ui/hours-view.ts": { count: 3, reason: "to move in A1802 PR 2" },
 };
 
 const NAMES = /\b(?:pill|badge|tag)\b/;
@@ -72,6 +71,18 @@ it("reads badge classes and parts in css rules only", () => {
     "const a = css`.badges { display: flex; } .badge { padding: 0; }`;\n" +
     "const b = html`<wt-count-badge .badge=${x}></wt-count-badge>`;";
   expect(badgeSelectors("apps/dashboard/src/screens/sample.ts", source)).toEqual([".badge"]);
+});
+
+it.each([
+  [
+    "css`wt-row::part(unavailable-label badge) { padding: 0; }`",
+    ["wt-row::part(unavailable-label badge)"],
+  ],
+  ["css`wt-row::part(badges) { padding: 0; }`", []],
+  ["css`.\\u0062adge { padding: 0; }`", [".badge"]],
+  ["css`@container row (min-width: 30rem) { .grid { gap: 0; } .tag { padding: 0; } }`", [".tag"]],
+])("judges badge selectors in %s", (source, expected) => {
+  expect(badgeSelectors("apps/dashboard/src/screens/sample.ts", source)).toEqual(expected);
 });
 
 it("draws status badges only through wt-lozenge", () => {
