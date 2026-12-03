@@ -10,6 +10,7 @@ import { renderInvoicePdf } from "../src/invoice-pdf.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "../src/testing/full-invoice-fixture.js";
 import type { ReceiptDocumentInput } from "../src/receipt-document.js";
 import type { BankAccount } from "@waitron/db";
+import { RESTATEMENTS } from "./receipt-look-restatements.js";
 
 const { default: sharp } = await import("sharp");
 const args = process.argv.slice(2);
@@ -806,3 +807,22 @@ for (const locale of ["es-ES", "en-GB"])
       `${name}-80mm-180.png`,
     );
   }
+
+// A1642: the restatements and a Q37 replacement, as the till prints them.
+for (const [name, ticket] of Object.entries(RESTATEMENTS)) {
+  for (const locale of ["es-ES", "en-GB"])
+    for (const [paper, printer] of Object.entries(PRINTERS))
+      await ticketPng(
+        formatReceipt({
+          result: ticket,
+          issuer: ticket.issuer!,
+          receipt: ticket.receiptTrim,
+          venueAddress: ticket.venueAddress,
+          venueAddressLine: ticket.venueAddressLine,
+          invoiceLocale: locale,
+          namesLocale: ticket.namesLocale ?? ticket.locale,
+          printer,
+        }),
+        `restatement-${name}-${locale}-${paper}.png`,
+      );
+}
