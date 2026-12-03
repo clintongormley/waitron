@@ -319,7 +319,12 @@ export async function planWithRights(
   const owedHere = (line: GiveBackLine) => (facts.fullInvoice ? 0 : owedOf(line));
 
   const owing = ticked.filter((line) => owedOf(line) > 0);
-  const cancellationOnly = owing.some((line) => owedOf(line) < cents(line.left));
+  const cancellationOnly = owing.some(
+    (line) =>
+      line.cancelled !== null &&
+      compareDecimal(decimal(line.cancelled.quantity), decimal(line.quantity)) < 0 &&
+      owedOf(line) < cents(line.left),
+  );
   if (cancellationOnly) {
     if (request.portionCounts !== undefined) throw invalid("portionCounts");
     if (amount > owing.reduce((total, line) => total + owedOf(line), 0)) throw invalid("amount");

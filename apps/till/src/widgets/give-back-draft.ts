@@ -66,11 +66,13 @@ export function refundsCancellationFirst(
   lineIds: readonly string[],
 ) {
   return lines.some((line) => {
-    const owed = line.cancelled?.owed ?? "0.00";
+    const { cancelled } = line;
     return (
       lineIds.includes(line.id) &&
-      positive(owed) &&
-      compareDecimal(decimal(owed), decimal(line.left)) < 0
+      cancelled !== null &&
+      positive(cancelled.owed) &&
+      compareDecimal(decimal(cancelled.quantity), decimal(line.quantity)) < 0 &&
+      compareDecimal(decimal(cancelled.owed), decimal(line.left)) < 0
     );
   });
 }
