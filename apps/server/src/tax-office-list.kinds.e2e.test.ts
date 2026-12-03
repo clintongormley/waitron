@@ -332,7 +332,7 @@ async function restatedReceipt() {
   return { receipt, lessDrink, lessFood, toZero };
 }
 
-/** Each sale's stored record: the number it names as rectified, its ImporteTotal and Desglose. */
+/** Each sale's stored record: the number it names as corrected, its total and its VAT split. */
 async function filedFigures(saleIds: readonly SaleId[]) {
   const { rows } = await suite.db.execute<Record<string, unknown>>(
     sql`select * from verifactu_records where sale_id in (${sql.join(

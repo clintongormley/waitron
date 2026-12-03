@@ -107,6 +107,10 @@ export const KEEPS_NON_ENGLISH: Readonly<Record<string, Keep>> = {
     reason: VERIFACTU_NAMES,
     findings: 14,
   },
+  "apps/server/src/tax-office-list.kinds.e2e.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 11,
+  },
   "apps/server/src/return-records.real.test.ts": {
     reason: VERIFACTU_NAMES,
     findings: 88,
