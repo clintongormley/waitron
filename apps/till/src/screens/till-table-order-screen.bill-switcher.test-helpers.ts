@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { leaveMenuSheet } from "./till-table-order-screen.test-helpers.js";
@@ -85,7 +85,7 @@ const partyMenu = (el: TillTableOrderScreen) => el.shadowRoot!.querySelector("[d
 export async function openPartyMenu(el: TillTableOrderScreen): Promise<void> {
   await leaveMenuSheet(el);
   const menu = partyMenu(el);
-  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  await userEvent.click(page.elementLocator(menu).getByRole("button"));
   expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
 }
 
