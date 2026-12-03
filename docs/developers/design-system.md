@@ -2363,8 +2363,8 @@ first line's box, so a control up to about half a line off still passes. For a o
 shared table's case checks only that the handle's icon has its middle inside the line; only the
 Product editor's and the option list form's check that the text shares one centre line with
 controls beside it (the option list form's checks the radio and the row menu, not the grip), to
-within half a pixel and one pixel respectively. The option list form's one-line case still passes with
-its name's padding removed; only its wrapping-name cases fail.
+within half a pixel and one pixel respectively. With the option list form's name padding removed, both
+its one-line cases and its wrapping-name cases fail.
 
 **The Menus list says beside a menu's state when it was published, and links its unpublished
 changes and its price clashes under that.** Status says what is live: "Unpublished" for a menu
