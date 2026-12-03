@@ -166,7 +166,7 @@ it.each(["a rectangular table", "joined seats"] as const)(
               id: "extra",
               label: "Extra",
               joinId: "party",
-              placement: { ...middle!.placement, x: middle!.placement.x + 3 },
+              placement: { ...middle!.placement, x: middle!.placement.x + 2 },
             },
           ];
     const el = await map([left!, ...mixed, right!], 800, 60);
