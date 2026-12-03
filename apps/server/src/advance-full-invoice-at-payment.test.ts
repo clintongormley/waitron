@@ -20,6 +20,7 @@ import {
   filedInvoiceOf,
   filedInvoicesOf,
   filedKindsBySale,
+  filedRecipientsOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
@@ -117,13 +118,6 @@ function deliveriesOf(saleId: string) {
   );
 }
 
-function filedCustomers(saleId: string) {
-  const [row] = venue().db.all<{ customers: string }>(
-    sql`select destinatarios as customers from verifactu_records where sale_id = ${saleId}`,
-  );
-  return (JSON.parse(row!.customers) as { IDDestinatario: unknown[] }).IDDestinatario;
-}
-
 async function filedKind(saleId: string) {
   return (await filedKindsBySale(venue().db, [saleId])).get(saleId);
 }
@@ -211,8 +205,8 @@ describe("an own-receipt payment on a bill set for a full invoice", () => {
     expect(filedInvoiceOf(venue().db, advanceId).number).toBe(
       formatInvoiceNumber(series!.code, series!.number),
     );
-    expect(filedCustomers(advanceId)).toEqual([
-      { NombreRazon: "Harbour Foods", NIF: CUSTOMER_TAX_ID },
+    expect(filedRecipientsOf(venue().db, advanceId)).toEqual([
+      { name: "Harbour Foods", taxId: CUSTOMER_TAX_ID },
     ]);
     expect(filedInvoicesOf(venue().db, advanceId, new Date())).toMatchObject([
       { kind: "F1", errors: [] },
