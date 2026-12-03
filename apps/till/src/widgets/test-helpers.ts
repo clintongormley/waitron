@@ -55,17 +55,21 @@ export const quantityButton = (stepper: Element, step: -1 | 1 = 1) =>
   stepper.shadowRoot!.querySelector<HTMLButtonElement>(`button[data-step="${step}"]`)!;
 
 /** The Pay screens' "Leave as a tip" choice for `mode`, a radio in its segmented control; null
- * when no tip choice is on screen. */
+ * when no tip choice is on screen. Throws when the control offers no such choice. */
 export function leaveTipChoice(
   root: ParentNode,
   mode: "none" | "all" | "part",
 ): HTMLButtonElement | null {
-  const control = root.querySelector<HTMLElement & { options: { value: string }[] }>(
+  const control = root.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
     'wt-segmented-control[name="leaveTip"]',
   );
   if (control === null) return null;
   const index = control.options.findIndex((each) => each.value === mode);
-  return control.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[role="radio"]')[index]!;
+  const choice =
+    control.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[role="radio"]')[index];
+  if (index === -1 || choice === undefined)
+    throw new Error(`The tip choice offers no "${mode}" button`);
+  return choice;
 }
 
 declare module "vitest/browser" {

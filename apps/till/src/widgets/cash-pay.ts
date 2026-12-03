@@ -253,14 +253,36 @@ export const cashPayStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
+  /* With tips on, cash typed sits beside the amount to pay, one tap high, so the tip choice and
+     every key stay above the foot. */
+  .cash-pay[data-tips] .cash-pay-figures:has(> .cash-typed) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .cash-pay[data-tips] .cash-pay-figures:has(> .cash-typed) > :not(wt-amount-block, .cash-typed) {
+    grid-column: 1 / -1;
+  }
+
+  .cash-pay[data-tips] .cash-typed {
+    box-sizing: border-box;
+    block-size: var(--wt-tap-min);
+    margin-block: 0;
+    padding-block: 0;
+    font-size: var(--wt-font-size-xl);
+    line-height: calc(var(--wt-tap-min) - 2 * var(--wt-field-line-width-active));
+  }
+
   /* The keypad types into one field at a time, and only that one carries the active line. */
   .cash-pay[data-keypad="tip"] .cash-typed {
     border-color: var(--wt-color-border);
   }
 
+  /* Outside the box, so the field's own red line still shows while it is invalid. */
   .cash-pay[data-keypad="tip"] wt-input[name="tipAmount"]::part(field) {
     outline: var(--wt-field-line-width-active) solid var(--wt-color-primary);
-    outline-offset: calc(-1 * var(--wt-field-line-width-active));
+    outline-offset: 0;
   }
 
   .cash-tiles {

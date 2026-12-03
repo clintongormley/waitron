@@ -261,6 +261,46 @@ it("keeps every key whole above the foot on a till while the cash is short", asy
   );
 });
 
+it("keeps every key, the tip choices and the tip amount above the foot on a till with cash typed and a tip from it", async () => {
+  await page.viewport(1024, 768);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await pressKeys(el, ["1", "0", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "100" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "19.48") });
+  leaveTipChoice(root(el), "part")!.click();
+  await el.updateComplete;
+  find(el, 'wt-input[name="tipAmount"]')!.shadowRoot!.querySelector("input")!.focus();
+  await el.updateComplete;
+  const aboveFoot = () => {
+    const footTop = find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+    const keys = [...find(el, "till-numeric-pad")!.shadowRoot!.querySelectorAll("[data-key]")];
+    return [
+      Math.max(...keys.map((key) => key.getBoundingClientRect().bottom)),
+      find(el, "[data-leave-tip]")!.getBoundingClientRect().bottom,
+      find(el, 'wt-input[name="tipAmount"]')!.getBoundingClientRect().bottom,
+    ].every((bottom) => bottom <= footTop);
+  };
+
+  await pressKeys(el, ["5"]);
+  await expect
+    .poll(() => seen.at(-1)?.asked.pay)
+    .toEqual({ method: "cash", tendered: "100", addedTip: "5" });
+  await answer(el, seen.at(-1)!, { preview: tipped("80.52", "5.00", "14.48") });
+  expect(text(find(el, "[data-cash-typed]"))).toBe("100");
+  expect(aboveFoot()).toBe(true);
+
+  // A tip above the change: its error under the field and the message above the foot.
+  await pressKeys(el, ["backspace", "2", "0"]);
+  expect(find<HTMLElement & { error: string }>(el, "[data-cash-pay] wt-form-actions")!.error).toBe(
+    t("form.fix_fields"),
+  );
+  await el.updateComplete;
+  expect(aboveFoot()).toBe(true);
+});
+
 it("keeps the change whole above the foot on a phone on its side", async () => {
   await page.viewport(844, 390);
   onTestFinished(() => page.viewport(414, 896));
@@ -617,10 +657,13 @@ async function cashColumn(el: TillBillPayDialog) {
     left: Math.min(...boxes.map((each) => each.left)),
     right: Math.max(...boxes.map((each) => each.right)),
   });
+  const typed = box(find(el, "[data-cash-typed]")!);
+  const amount = box(find(el, "wt-amount-block")!);
   return {
     tiles: edges(tiles),
     change: edges([box(find(el, "[data-cash-change]")!)]),
-    typed: edges([box(find(el, "[data-cash-typed]")!)]),
+    typed: edges([typed]),
+    typedBesideAmount: typed.left >= amount.right && typed.bottom <= amount.bottom,
     keys: edges(keys),
     keyWidth: keys[0]!.width,
   };
@@ -629,19 +672,31 @@ async function cashColumn(el: TillBillPayDialog) {
 it("lines the keypad's keys and the typed amount up with the tiles on a phone", async () => {
   await page.viewport(390, 844);
   onTestFinished(() => page.viewport(414, 896));
-  const column = await cashColumn(await mount());
+  const column = await cashColumn(await mount({ tipsEnabled: false }));
 
   expect(column.tiles).toEqual({ left: 12, right: 378 });
   expect(column.change).toEqual(column.tiles);
   expect(column.typed).toEqual(column.tiles);
+  expect(column.typedBesideAmount).toBe(false);
   expect(column.keys).toEqual(column.tiles);
   expect(column.keyWidth).toBe(118);
+});
+
+it("puts the typed amount beside the amount to pay, ending with the tiles, with tips on", async () => {
+  await page.viewport(390, 844);
+  onTestFinished(() => page.viewport(414, 896));
+  const column = await cashColumn(await mount({ tipsEnabled: true }));
+
+  expect(column.tiles).toEqual({ left: 12, right: 378 });
+  expect(column.typedBesideAmount).toBe(true);
+  expect(column.typed.right).toBe(column.tiles.right);
+  expect(column.keys).toEqual(column.tiles);
 });
 
 it("keeps the cash column a phone's width in the middle of a till's screen", async () => {
   await page.viewport(1024, 768);
   onTestFinished(() => page.viewport(414, 896));
-  const column = await cashColumn(await mount());
+  const column = await cashColumn(await mount({ tipsEnabled: false }));
 
   expect(column.tiles).toEqual({ left: 329, right: 695 });
   expect(column.change).toEqual(column.tiles);
@@ -862,9 +917,10 @@ it("offers today's three tip choices under the change on the Cash screen, with t
 
   await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
 
-  const row = find<
-    HTMLElement & { options: { value: string }[]; updateComplete: Promise<boolean> }
-  >(el, "[data-cash-pay] [data-leave-tip]")!;
+  const row = find<HTMLElementTagNameMap["wt-segmented-control"]>(
+    el,
+    "[data-cash-pay] [data-leave-tip]",
+  )!;
   await row.updateComplete;
   expect(text(row.shadowRoot!.querySelector('[part="label"]'))).toBe(t("bill_pay.leave_tip"));
   const choices = row.shadowRoot!.querySelectorAll('button[role="radio"]');
@@ -1177,6 +1233,38 @@ function keypadMarked(element: Element): boolean {
 const tipBox = (el: TillBillPayDialog) =>
   tipField(el)!.shadowRoot!.querySelector('[part="field"]')!;
 
+/** The colour `token` resolves to beside `element`, as `getComputedStyle` writes it. */
+function tokenColour(element: Element, token: string): string {
+  const probe = document.createElement("span");
+  probe.style.color = `var(${token})`;
+  element.parentNode!.appendChild(probe);
+  const colour = getComputedStyle(probe).color;
+  probe.remove();
+  return colour;
+}
+
+/** The colours painted on screen down the middle of `element`'s bottom two CSS pixels, as
+ * `rgb(r, g, b)`. The runner scales its page to fit its window, so a CSS pixel need not be one
+ * pixel of the picture. */
+async function bottomLineColours(element: Element): Promise<string[]> {
+  const shot = await page.screenshot({ element, save: false });
+  const image = new Image();
+  image.src = `data:image/png;base64,${shot}`;
+  await image.decode();
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext("2d")!;
+  context.drawImage(image, 0, 0);
+  const scale = image.height / element.getBoundingClientRect().height;
+  const rows = Math.ceil(2 * scale) + 1;
+  return Array.from({ length: rows }, (_, row) => {
+    const y = image.height - rows + row;
+    const [r, g, b] = context.getImageData(Math.floor(image.width / 2), y, 1, 1).data;
+    return `rgb(${r}, ${g}, ${b})`;
+  });
+}
+
 it("marks the field the keypad types into: the tip amount after a tap in it, the cash after a tap on the cash", async () => {
   const el = await mount();
   const seen = reads(el);
@@ -1199,6 +1287,18 @@ it("marks the field the keypad types into: the tip amount after a tap in it, the
   expect(tipField(el)!.value).toBe("5");
   expect(keypadMarked(tipBox(el))).toBe(true);
   expect(keypadMarked(find(el, "[data-cash-typed]")!)).toBe(false);
+
+  // A tip above the change: the mark stays, and leaves the field's red line showing.
+  await userEvent.click(padKey(el, "0"));
+  await el.updateComplete;
+  expect(tipField(el)!.error).not.toBe("");
+  expect(keypadMarked(tipBox(el))).toBe(true);
+  expect(await bottomLineColours(tipBox(el))).toContain(
+    tokenColour(tipBox(el), "--wt-color-danger"),
+  );
+  await userEvent.click(padKey(el, "backspace"));
+  await el.updateComplete;
+  expect(tipField(el)!.value).toBe("5");
 
   await userEvent.click(page.elementLocator(find(el, "[data-cash-typed]")!));
   await el.updateComplete;

@@ -455,8 +455,18 @@ function backToPay(form: TillBillPayDialog) {
     .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
 }
 
-const tipChosen = (form: TillBillPayDialog) =>
-  form.shadowRoot!.querySelector<HTMLElement & { value: string }>("[data-leave-tip]")?.value;
+/** The tip choice the control draws as chosen, read from its buttons rather than its value. */
+async function tipChosen(form: TillBillPayDialog): Promise<string | undefined> {
+  const control =
+    form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+      "[data-leave-tip]",
+    );
+  if (control === null) return undefined;
+  await control.updateComplete;
+  const buttons = [...control.shadowRoot!.querySelectorAll('button[role="radio"]')];
+  const checked = buttons.filter((each) => each.getAttribute("aria-checked") === "true");
+  return checked.length === 1 ? control.options[buttons.indexOf(checked[0]!)]?.value : undefined;
+}
 
 it("on the Cash screen, Back with a tip chosen from the change leaves nothing unsaved and drops the tip", async () => {
   const { app, form } = await mount({ quiet: true });
@@ -475,5 +485,5 @@ it("on the Cash screen, Back with a tip chosen from the change leaves nothing un
   click(form, "[data-quiet-pay-cash]");
   await form.updateComplete;
   await cashWithChange(form);
-  expect(tipChosen(form)).toBe("none");
+  expect(await tipChosen(form)).toBe("none");
 });
