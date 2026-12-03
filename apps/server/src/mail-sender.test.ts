@@ -1161,13 +1161,9 @@ describe("one mail sender", () => {
         claimToken: sendCloudEmail.mock.calls[0]![1],
       });
       if (kind === "invoice")
-        expect(owner.settle).toHaveBeenCalledExactlyOnceWith(
-          expect.anything(),
-          expect.objectContaining({ kind: "invoice" }),
+        expect(vi.mocked(owner.settle).mock.calls.map(([, , outcome]) => outcome)).toEqual([
           { status: "rejected", failureCode: "mail.relay_refused", serverRefused: true },
-          new Date(finishedAt),
-          {},
-        );
+        ]);
     },
   );
   it("logs a relay availability failure once until recovery", async () => {

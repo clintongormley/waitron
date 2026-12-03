@@ -247,6 +247,7 @@ it.each(["resumed", "changed", "operator", "failed"] as const)(
     }
     await expect.element(resume).not.toBeInTheDocument();
     expect(read).toHaveBeenCalledTimes(2);
+    expect(q(el, "section")?.textContent).not.toContain("Waitron Cloud did not resume sending.");
     const operator = page.getByText("Cloud alerts the venue owner and Waitron.");
     if (scenario === "operator") await expect.element(operator).toBeVisible();
     else await expect.element(operator).not.toBeInTheDocument();

@@ -144,6 +144,10 @@ const get = (app: Hono, path: string, cookie?: string) =>
 describe("mountEmailInboxApi", () => {
   it("shows the pause with delivery failures and lets only the existing administrator resume its ID", async () => {
     const venue = await setupVenue();
+    await suite.db
+      .update(roles)
+      .set({ permissions: ["person.manage"] })
+      .where(eq(roles.builtInKey, "manager"));
     const pauseId = randomUUID();
     const pause = { pauseId, operatorRequired: false };
     const entry = {
@@ -163,7 +167,7 @@ describe("mountEmailInboxApi", () => {
         body: JSON.stringify({ pauseId: id }),
       });
     expect(await (await get(app, feed, venue.admin)).json()).toMatchObject({ pause });
-    expect((await post(venue.staff)).status).toBe(403);
+    expect((await post(venue.manager)).status).toBe(403);
     expect((await post(venue.admin, "invalid")).status).toBe(400);
     expect(resume).not.toHaveBeenCalled();
     expect(await (await post(venue.admin)).json()).toEqual({ status: "resumed" });

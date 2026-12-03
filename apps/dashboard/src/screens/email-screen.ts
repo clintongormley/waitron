@@ -146,7 +146,7 @@ export class EmailScreen extends LitElement {
   @state() private failureError?: string;
   @state() private failures: EmailFailures | null = null;
   @state() private resumeRequest?: symbol;
-  @state() private resumeFeedback?: "resumed" | "changed" | "failed";
+  @state() private resumeFeedback?: "resumed" | "failed";
   @state() private retryDraft?: { id: string; recipient: string };
   @state() private retryBusy?: string;
   @state() private retryError?: { id: string; code: string };
@@ -217,7 +217,7 @@ export class EmailScreen extends LitElement {
       const { status } = await this.api.resumePaidMail(pauseId);
       if (!current()) return;
       await this.#observeFailures().catch(() => undefined);
-      if (current()) this.resumeFeedback = status;
+      if (current() && status === "resumed") this.resumeFeedback = status;
     } catch {
       if (current()) this.resumeFeedback = "failed";
     } finally {

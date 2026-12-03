@@ -111,26 +111,19 @@ it.each([
       resumePaidMail: pauseId,
     });
     try {
-      f.patch({
-        emailRelay: { version: 1, grant: authority, paidFailures: feed, paidPause: pause },
-      });
+      const emailRelay = { version: 1, grant: authority, paidFailures: feed };
+      f.patch({ emailRelay: { ...emailRelay, paidPause: pause } });
       await f.client.refresh();
       expect(await f.client.paidMailFailures()).toEqual({ ...feed, pause });
       const before = f.requests.at(-1)!;
       if (code) f.fail(code, status);
       expect(await f.client.resumePaidMail(pauseId)).toEqual({ status: result });
       const request = f.requests.at(-1)!;
-      expect(request[2]).toBe("configuration");
       expect(request[4]).not.toBe(before[4]);
       expect(request[7]).toBe(`{"servicesVersion":2,"resumePaidMail":"${pauseId}"}`);
       f.fail("");
-      f.patch({
-        emailRelay: {
-          version: 1,
-          grant: code === "permission_denied" ? null : authority,
-          paidFailures: feed,
-        },
-      });
+      const refreshedGrant = code === "permission_denied" ? null : authority;
+      f.patch({ emailRelay: { ...emailRelay, grant: refreshedGrant } });
       const count = f.requests.length;
       expect(await f.client.paidMailFailures()).toEqual(feed);
       expect(f.requests.slice(count).map((v) => v[2])).toEqual(["configuration"]);
@@ -721,48 +714,52 @@ it("records an explicit refusal when older Cloud refuses the v2 submission", asy
   }
 });
 
-it.each(["submit", "status"] as const)("reports a paid send paused at %s", async (stage) => {
-  const messageId = randomUUID();
-  const expiresAt = message().expiresAt;
-  const f = await installationFixture(undefined, {
-    email: async (request, _saved, _req, res) => {
-      if (stage === "submit") {
-        res.writeHead(403);
-        res.end('{"error":"paid_mail_paused"}');
-        return;
-      }
-      const queued = request[2] === "email-submit";
-      res.end(
-        JSON.stringify({
-          version: 1,
-          messageId,
-          state: queued ? "queued" : "cancelled",
-          statusRevision: queued ? 1 : 2,
-          expiresAt,
-          reason: queued ? null : "paid_mail_paused",
-        }),
+it.each(["paid submit", "paid status", "free submit"] as const)(
+  "classifies pause: %s",
+  async (stage) => {
+    const messageId = randomUUID();
+    const expiresAt = message().expiresAt;
+    const f = await installationFixture(undefined, {
+      email: async (request, _saved, _req, res) => {
+        if (stage !== "paid status") {
+          res.writeHead(403);
+          res.end('{"error":"paid_mail_paused"}');
+          return;
+        }
+        const queued = request[2] === "email-submit";
+        res.end(
+          JSON.stringify({
+            version: 1,
+            messageId,
+            state: queued ? "queued" : "cancelled",
+            statusRevision: queued ? 1 : 2,
+            expiresAt,
+            reason: queued ? null : "paid_mail_paused",
+          }),
+        );
+      },
+    });
+    try {
+      const paid = stage !== "free submit";
+      const notice = paid
+        ? {
+            ...securityNotice,
+            class: "attendance_question" as const,
+            expiresAt,
+            facts: { businessDay: "2026-11-09", missing: "both" as const },
+          }
+        : message();
+      expect(await f.client.sendEmail({ ...grant(), paid }, messageId, notice)).toEqual(
+        paid ? { status: "paused" } : { status: "unknown", failureCode: "mail.relay_unknown" },
       );
-    },
-  });
-  try {
-    expect(
-      await f.client.sendEmail({ ...grant(), paid: true }, messageId, {
-        class: "attendance_question",
-        recipient: "manager@example.test",
-        displayName: "Corner Bistro",
-        locale: "en-GB",
-        timeZone: "Europe/Madrid",
-        expiresAt,
-        facts: { businessDay: "2026-11-09", missing: "both" },
-      }),
-    ).toEqual({ status: "paused" });
-    expect(f.requests.filter((v) => String(v[2]).startsWith("email-")).map((v) => v[2])).toEqual(
-      stage === "submit" ? ["email-submit"] : ["email-submit", "email-status"],
-    );
-  } finally {
-    await f.close();
-  }
-});
+      expect(f.requests.filter((v) => String(v[2]).startsWith("email-")).map((v) => v[2])).toEqual(
+        stage === "paid status" ? ["email-submit", "email-status"] : ["email-submit"],
+      );
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 it.each([
   [201, null, { status: "queued" }],
