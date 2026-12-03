@@ -1,15 +1,36 @@
-# A1809 PR 1 — Named colours for menus and the dashboard
+# A1809 PR 1a — The colour list for staff roles, stations, periods and seasons
 
-Staff can choose from the 16 named colours, see who already uses each one, and save a category colour explicitly. The same saved name paints the Dashboard and Till in their current themes. Follow [Round 9](../specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809) and the A1 desktop and phone pictures. Brand and page colours follow in PR 2.
+Staff can pick any of the 16 named colours, read who already uses each one, and choose a colour
+on a phone without the list covering the dialog's buttons. Use the existing
+[Round 9](../specs/2026-12-02-one-of-each-ui-design.md#round-9--colour-pickers-a1809)
+A1 desktop and phone frames. Menu colours and the brand and page field follow in 1b and 2.
 
-1. **Store and serve names.** Reuse `CALENDAR_COLOURS` and `CalendarColour` from `packages/shared/src/calendar-colours.ts`. In `packages/db/src/schema/menus.ts` and `menu/sections.ts`, type and check the three nullable colour columns and the included folder's `folderColor`. Keep the flag that distinguishes an inherited folder colour from an explicit no-colour override. Update menu write and import checks in `packages/menu/src/{categories,sections,include-folder,product-editor-input,operations,settings,configuration-transfer}.ts`; keep hex validation for page styles. Carry the name through the menu document, default-colour setting, published offer and Till API, including provisioning and demo data. Rebuild the core baseline with `pnpm --filter @waitron/server migration-baseline rebuild --set core`. The PR starts with “Venue reset”.
-2. **Choose and save.** Rework `packages/ui/src/components/wt-colour-chooser.ts` in place, keeping its controlled value, keyboard and focus behavior. Use borderless rows with a tick and tint for the selected colour, up to two columns in palette order, and one scrolling column within the dialog on phones. Reuse the token and inherited-value patterns. Move the category colour and create forms, section details, included folder and product editor from `color-field.ts` to the shared chooser. The Dashboard supplies translated names and other users from the editor's existing category, structure or product data. Use the existing source of inherited colour, with an explicit No colour option where appropriate. Preserve per-folder inheritance versus explicit clearing. In `product-browser.ts` and `category-color-form.ts`, stage the choice, enable Save only for a change, and preserve the draft on a refusal. Staff role and station use the new list in place. Move the Period and Season fields out of their square layouts in `packages/venue-service/src/dashboard/{period-dialog,seasons-window}.ts`.
-3. **Paint existing surfaces.** Use the named fill and ink tokens in `packages/ui/src/menu-tile-styles.ts` and Dashboard consumers of `swatch-styles.ts`, including `classification-fields.ts`, `product-media.ts`, product and menu trees and Device Home preview. Use named palette defaults in `menus-screen.ts`. Till section tiles stay neutral as pinned by `menu-tiles.test.ts`. Check the public guest projection and rendering for existing section colour consumers. `PublicGuestMenu` currently carries no section colour, so the public page keeps its existing heading colour. Keep the older grid and hex utilities only for their remaining Appearance or other hex callers until PR 2.
+1. In `packages/ui/src/components/wt-colour-chooser.ts`, replace the tile grid with two columns
+   in palette order down the first column and then the second. Give each borderless row a square,
+   its name, usage names aligned at the end and a tick and tint when selected. Keep full usage
+   names in the accessible label. Keep the existing radio navigation, controlled value, focus
+   return and forced-colour focus and selection cues. On a phone, use one scrolling column, fit
+   it within the dialog body and fade the last visible row while more rows are below. Reuse
+   `popup-helpers.ts` and the scrolling-box lookup used by `wt-combobox`.
+2. Drop the square-button option when `packages/venue-service/src/dashboard/period-dialog.ts`
+   moves onto the full field. Remove the enlarged swatch in `seasons-window.ts`. Roles and
+   stations already use the full field. Keep each caller's saved values, usage names and
+   translations. Move the literal palette token map and the pure choice builder from
+   `period-colour-styles.ts` and `calendar-colours.ts` into `@waitron/ui` for their existing
+   callers. Keep locale caching in venue-service and preserve the callers' fill overrides.
+3. Start with a failing desktop and 390 px modal layout test in `wt-colour-chooser.test.ts`.
+   Confirm row order, the selected mark, the complete accessible name of a truncated usage
+   list and that the last choice scrolls into view above the buttons. Keep existing focus and
+   keyboard checks and update the chooser axe and forced-colour cases. Run the existing
+   `period-dialog.test.ts` and `seasons-window.test.ts` for full fields, save and inline errors,
+   and `station-editor.test.ts` and `staff-role-dialog.test.ts` for wiring. Run the four Lane H
+   queue suites covering unchanged fiscal behavior, published sales and menu refresh.
+4. Update the design system, shared catalogue, and affected EN and ES guides. Compare each
+   changed dialog closed and open at 390 px and desktop in both languages and both themes, and
+   send Lane P the comparison. Two Claude run-it reviews cover the shared component contract.
 
-## First failing checks and proof
-
-- `packages/menu/src/{operations,sections.db,include-folder.db,configuration-transfer.db,menu-document}.test.ts` cover writes that accept `teal` and refuse hex, fixed null versus inherited folder colour, import and the existing own/category/default/variant rules in the published offer. Add a direct schema refusal for a colour outside the palette and use existing Server cases for route answers.
-- `packages/ui/src/components/wt-colour-chooser{,.a11y,.forced-colors}.test.ts` cover column order, phone containment, long usage labels, selected and inherited rows and keyboard dismissal. Retain the existing popup placement and focus assertions. `apps/dashboard/src/widgets/category-color-form.test.ts` checks that choosing sends no save, Cancel discards and Save submits once. Use that form's unsaved test for the staged draft and the other forms' existing tests for their specific values.
-- `apps/till/src/widgets/menu-tiles.test.ts` checks the same named tile's fill and ink in both themes and keeps the neutral section case. Run the existing public-menu snapshot, Till menu-refresh and Server published-sale cases, both untouched fiscal cases and the repository's five baseline checks. Compare every changed chooser open and closed with A1 at 390 px and desktop, both themes and languages, then send Lane P the comparison. Update the design system, shared catalogue, changed EN and ES guides and the backlog. Add the guard against the old grid returning to named menus here. PR 2 can restrict native colour inputs after it provides the shared code field.
-
-**Size.** About 570 product lines and 330 test or fixture lines added or materially rewritten, plus the generated baseline and short guide edits. Reuse existing validation, choice, inheritance and placement code. The menu writers, published values and readers change in one PR so a new named colour works from Save through to the Till.
+About 180 product lines and 125 test lines added or materially rewritten, plus short guide edits.
+The first PR changes the shared chooser and its existing users together. The menu slice will add
+the inherited and No colour choices with its first users, change writers, published values and
+painters together, rebuild the core baseline, and cover the frozen Madrid fixture through its
+existing test adapter. The settings and exports that still carry menu hex values move there too.
