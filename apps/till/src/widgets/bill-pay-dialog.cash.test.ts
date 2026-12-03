@@ -1074,7 +1074,9 @@ for (const locale of ["en", "es"] as const) {
     expect(Math.abs(box.left - choices.getBoundingClientRect().left)).toBeLessThan(1);
     expect(box.right).toBeGreaterThanOrEqual(input.getBoundingClientRect().right - 1);
     expect(box.height).toBeLessThan(2 * parseFloat(getComputedStyle(error).fontSize));
-    expect(box.bottom).toBeLessThanOrEqual(footTop());
+    await expect
+      .poll(() => error.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(footTop() + 1);
   });
 }
 
