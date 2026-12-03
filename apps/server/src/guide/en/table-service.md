@@ -1374,11 +1374,12 @@ that amount. If the venue takes tips, **Keep €5.00 as tip** keeps it as a tip 
 If the bill comes to €0.00, choose **Close** after you see the refund confirmation. Back on the
 bill, choose **Cash** or **Card** and **Confirm payment** for €0.00 to close it.
 
-**A receipt of their own.** When a guest pays part of a bill that has no invoice yet and is set for
-a receipt, ask whether they want their own receipt for that amount. On the opening Pay screen,
+**A receipt of their own.** When a guest pays part of a bill that has no invoice yet, ask whether
+they want their own receipt for that amount. On the opening Pay screen,
 answer before choosing **Charge** or **Cash**. If the question appears on the confirmation,
-answer before taking payment. **Yes** prints a separate receipt for that payment.
-**No** lists it on the bill's final receipt.
+answer before taking payment. **Yes** prints a separate receipt for that payment. On a bill set
+for a full invoice, **Yes** gives them a full invoice for that amount to the bill's customer, sent
+the way the bill's invoice is set to go. **No** lists it on the bill's final receipt or invoice.
 To see what took a part payment off, open the part payment's receipt in **Find a bill**.
 
 **Cash and change.** Choose **Cash**, then tap what the guest handed over, **Exact** or a round

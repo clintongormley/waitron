@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "./paid-screen.js";
 import type { TillPaidScreen } from "./paid-screen.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
+import type { PayInvoiceDelivery } from "./pay-invoice-line.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
@@ -27,6 +28,8 @@ export interface PaidContinuation {
   readonly back?: () => void;
   readonly slip: PaymentSlipAction | null;
   readonly fullInvoice: boolean;
+  /** Where a full-invoice bill's invoice goes, which is where a payer's own invoice goes too. */
+  readonly invoiceDelivery?: PayInvoiceDelivery;
   /** Above the list: warnings and notices that stay whatever the screen. */
   readonly notices: TemplateResult;
   /** A refusal other than the slip's, which the screen's link shows itself. */
@@ -63,13 +66,23 @@ export function paidFeedback(
 
 /** Only what the till knows: the server issues an own receipt once the card is received, and
  * queues it on the device's receipt printer only if that printer is switched on then. If the
- * device's equipment was not read when the payment was received, it says nothing. */
+ * device's equipment was not read when the payment was received, it says nothing. On a bill set
+ * for a full invoice with a delivery, the own invoice goes that way instead. */
 export function receiptLine(
   share: Pick<PaidShare, "ownReceipt" | "printer" | "state">,
   fullInvoice: boolean,
+  delivery: PayInvoiceDelivery = null,
 ): string {
   if (share.ownReceipt !== true)
     return t(fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
+  if (delivery !== null) {
+    if (share.state === "card") return t("paid.own_invoice_after_card");
+    if (delivery.by === "email")
+      return fill(t("paid.own_invoice_emailed"), { address: delivery.address });
+    return delivery.printer === null
+      ? t("paid.own_invoice_a4")
+      : fill(t("paid.own_invoice_sent"), { printer: delivery.printer });
+  }
   const printer = share.printer;
   if (printer === undefined) return "";
   if (printer.kind === "switched_off")
@@ -101,7 +114,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     .sentence=${fill(t(last.method === "card" ? "paid.by_card" : "paid.in_cash"), {
       amount: money(moneyPlus(last.amount, last.tip)),
     })}
-    .receiptLine=${receiptLine(last, paid.fullInvoice)}
+    .receiptLine=${receiptLine(last, paid.fullInvoice, paid.invoiceDelivery)}
     .extraLine=${
       paid.change === null || compareDecimal(decimal(paid.change), decimal("0")) <= 0
         ? null

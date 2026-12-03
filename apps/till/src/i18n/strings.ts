@@ -2555,6 +2555,10 @@ export const en = {
   "bill_pay.own_receipt": "Does this payer want their own receipt for this amount?",
   "bill_pay.own_receipt_yes": "Yes, a separate receipt. The final receipt deducts this payment.",
   "bill_pay.own_receipt_no": "No, include it on the final receipt",
+  "bill_pay.own_invoice": "Does this payer want their own receipt or invoice for this amount?",
+  "bill_pay.own_invoice_yes":
+    "Yes, a separate receipt or invoice. The final invoice deducts this payment.",
+  "bill_pay.own_invoice_no": "No, include it on the final invoice",
   "bill_pay.tip_none": "Nothing: give it all as change",
   "bill_pay.tip_all": "All of the change",
   "bill_pay.tip_part": "An amount",
@@ -2625,6 +2629,10 @@ export const en = {
     "Own receipt not printed: no receipt printer is assigned to this device",
   "paid.own_receipt_printer_off": "Own receipt not printed: {printer} is switched off",
   "paid.own_receipt_after_card": "Own receipt prints when the card goes through",
+  "paid.own_invoice_sent": "Own invoice sent to {printer}",
+  "paid.own_invoice_a4": "Own invoice printed on A4",
+  "paid.own_invoice_emailed": "Own invoice emailed to {address}",
+  "paid.own_invoice_after_card": "Own invoice is sent when the card goes through",
   "bill_pay.unconfirmed":
     "This payment could not be confirmed. Check again continues this same payment: if it was not recorded, it may charge the card or record the cash payment.",
   "bill_pay.unconfirmed_elsewhere":
@@ -5625,6 +5633,10 @@ export const es: Record<StringKey, string> = {
   "bill_pay.own_receipt": "¿Quiere quien paga su propio ticket por este importe?",
   "bill_pay.own_receipt_yes": "Sí, un ticket propio. El ticket final descuenta este pago.",
   "bill_pay.own_receipt_no": "No, inclúyelo en el ticket final",
+  "bill_pay.own_invoice": "¿Quiere quien paga su propio ticket o factura por este importe?",
+  "bill_pay.own_invoice_yes":
+    "Sí, un ticket o factura propios. La factura final descuenta este pago.",
+  "bill_pay.own_invoice_no": "No, inclúyelo en la factura final",
   "bill_pay.tip_none": "Nada: devolver todo el cambio",
   "bill_pay.tip_all": "Todo el cambio",
   "bill_pay.tip_part": "Una cantidad",
@@ -5694,6 +5706,10 @@ export const es: Record<StringKey, string> = {
     "Ticket propio sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",
   "paid.own_receipt_printer_off": "Ticket propio sin imprimir: {printer} está desactivada",
   "paid.own_receipt_after_card": "El ticket propio se imprime cuando se acepte la tarjeta",
+  "paid.own_invoice_sent": "Factura propia enviada a {printer}",
+  "paid.own_invoice_a4": "Factura propia impresa en A4",
+  "paid.own_invoice_emailed": "Factura propia enviada por correo a {address}",
+  "paid.own_invoice_after_card": "La factura propia se envía cuando se acepte la tarjeta",
   "bill_pay.unconfirmed":
     "No se ha podido confirmar este cobro. Comprobar de nuevo continúa ese mismo cobro: si no estaba registrado, puede cobrar la tarjeta o registrar el efectivo.",
   "bill_pay.unconfirmed_elsewhere":

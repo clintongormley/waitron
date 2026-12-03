@@ -247,6 +247,22 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
     expect(paid(el)?.receiptLine).toBe("Own receipt sent to Bar");
   });
 
+  it.each([
+    [{ by: "email", address: "acme@example.es" }, "Own invoice emailed to acme@example.es"],
+    [{ by: "print", printer: "Office" }, "Own invoice sent to Office"],
+    [{ by: "print", printer: null }, "Own invoice printed on A4"],
+  ] as const)(
+    "on a full-invoice bill, says how the payer's own invoice was sent (%o)",
+    async (delivery, line) => {
+      const { el, quotes } = await started(false, {
+        equipment: { roles: [roleOf("receipt", equipmentItem("printer-1", "Bar"), [])] },
+        invoice: { name: "Acme SL", delivery, receiptAllowed: true },
+      });
+      await takeAmount(el, quotes, "p1", { hasTicket: true });
+      expect(paid(el)?.receiptLine).toBe(line);
+    },
+  );
+
   it("leaves Paid when another card holds the rest of the bill", async () => {
     const { el, quotes } = await started(true);
     await takeAmount(el, quotes);

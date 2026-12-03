@@ -173,6 +173,27 @@ describe("sharePaidScreen", () => {
     );
   });
 
+  it("on a full-invoice bill, says the own invoice waits for the card, and how it went in Spanish", () => {
+    const invoiced = {
+      fullInvoice: true,
+      invoiceDelivery: { by: "email", address: "acme@example.es" },
+    } as const;
+    const pending = { ownReceipt: true, taken: { pending: "24.44" } };
+    expect(shown(pending, invoiced).receiptLine).toBe(
+      "Own invoice is sent when the card goes through",
+    );
+    setLocale("es");
+    expect(shown({ ownReceipt: true }, invoiced).receiptLine).toBe(
+      "Factura propia enviada por correo a acme@example.es",
+    );
+    expect(
+      shown(
+        { ownReceipt: true },
+        { ...invoiced, invoiceDelivery: { by: "print", printer: "Oficina" } },
+      ).receiptLine,
+    ).toBe("Factura propia enviada a Oficina");
+  });
+
   it("names the printer the device has when the guest's card goes through", () => {
     const taken: ShareTaken = { pending: "24.44" };
     const run = recorded({ ownReceipt: true, taken });

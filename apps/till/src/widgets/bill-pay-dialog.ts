@@ -216,7 +216,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) readerStop: BillReaderStopStatus | null = null;
   @property({ attribute: false }) readerStopRefusal: PayRefusal | null = null;
   @property({ attribute: false }) paymentSlip?: PaymentSlipAction;
-  /** The bill has no invoice and is set for a simplified one, so a part payment may have its own. */
+  /** The bill has no invoice yet, so a part payment may have its own. */
   @property({ type: Boolean }) ownReceiptOffered = false;
   /** Pay offers Full invoice instead, or shows {@link invoice} once one is saved. */
   @property({ type: Boolean }) invoiceChoiceOffered = false;
@@ -1520,6 +1520,7 @@ export class TillBillPayDialog extends LitElement {
       place: this.openingBack || this.tableName || t("action.back"),
       back: this.#paidStep ? () => this.#backFromChild("paid") : undefined,
       fullInvoice: this.invoice !== null,
+      invoiceDelivery: this.invoice?.delivery ?? null,
       notices: this.#notices(),
       close: () => this.#requestClose(),
     };
@@ -2349,14 +2350,13 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #ownReceiptChoice(): TemplateResult {
+    const key = this.invoice === null ? "bill_pay.own_receipt" : "bill_pay.own_invoice";
     const answers = [
-      { value: "yes", answer: true, label: t("bill_pay.own_receipt_yes") },
-      { value: "no", answer: false, label: t("bill_pay.own_receipt_no") },
+      { value: "yes", answer: true, label: t(`${key}_yes`) },
+      { value: "no", answer: false, label: t(`${key}_no`) },
     ];
     return html`<fieldset class="choice" data-pay-own-receipt ?disabled=${this.busy}>
-      <legend>
-        ${t("bill_pay.own_receipt")}<span class="required" aria-hidden="true">&#8288;*</span>
-      </legend>
+      <legend>${t(key)}<span class="required" aria-hidden="true">&#8288;*</span></legend>
       <div class="options">
         ${answers.map(({ value, answer, label }) =>
           this.#radio("ownReceipt", value, label, this.ownReceipt === answer, () => {

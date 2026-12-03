@@ -1471,11 +1471,13 @@ como propina.
 Si la cuenta suma 0,00 €, pulsa **Cerrar** cuando veas la confirmación de la devolución. En la
 cuenta, elige **Efectivo** o **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
 
-**Un ticket propio.** Cuando un cliente paga una parte de una cuenta que aún no tiene factura y que
-va con ticket, pregúntale si quiere su propio ticket por ese importe. En la primera pantalla de
+**Un ticket propio.** Cuando un cliente paga una parte de una cuenta que aún no tiene factura,
+pregúntale si quiere su propio ticket por ese importe. En la primera pantalla de
 **Cobrar**, responde antes de elegir **Cobrar** o **Efectivo**. Si la pregunta aparece en la
-confirmación, responde antes de cobrar. **Sí** imprime un ticket separado para ese pago.
-**No** lo incluye en el ticket final de la cuenta.
+confirmación, responde antes de cobrar. **Sí** imprime un ticket separado para ese pago. En una
+cuenta con factura completa, **Sí** le da una factura completa por ese importe a nombre del cliente
+de la cuenta, enviada como esté previsto enviar la factura de la cuenta. **No** lo incluye en el
+ticket o la factura final de la cuenta.
 Para ver dónde se descontó un pago parcial, abre el ticket de ese pago en **Buscar cuenta**.
 
 **Efectivo y cambio.** Elige **Efectivo** y toca lo que te ha entregado el cliente, **Exacto** o un

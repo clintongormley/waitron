@@ -10601,6 +10601,13 @@ it("says a table bill's last payment's slip could not print", async () => {
   expect(text(el.shadowRoot!.querySelector('.error[role="alert"]'))).toBe(SLIP_FAILED);
 });
 
+const acme = {
+  taxId: "B12345678",
+  legalName: "Acme SL",
+  address: "1 Main Street, 28013 Madrid, Madrid",
+  countryCode: "ES",
+};
+
 describe("till-app: a part payer's own receipt", () => {
   function partPaid(bill: Partial<PartyBill> = {}) {
     return {
@@ -10640,16 +10647,24 @@ describe("till-app: a part payer's own receipt", () => {
     else expect(sent()[0]).not.toHaveProperty("ownReceipt");
   });
 
-  it.each([
-    ["has an invoice", { invoiceNumber: "F-0007" }],
-    ["is set for a full invoice", { invoiceType: "F1" as const }],
-  ])("asks nothing on a bill that %s", async (_, bill) => {
-    const { el } = await mountApp(partPaid(bill));
+  it("asks nothing on a bill that has an invoice", async () => {
+    const { el } = await mountApp(partPaid({ invoiceNumber: "F-0007" }));
     await toTake(el);
 
     expect(inDialog(el, "[data-pay-own-receipt]")).toBeNull();
     expect(sent()).toHaveLength(1);
     expect(sent()[0]).not.toHaveProperty("ownReceipt");
+  });
+
+  it("asks on a bill set for a full invoice, and Yes sends ownReceipt", async () => {
+    const { el } = await mountApp(partPaid({ invoiceType: "F1", recipient: acme }));
+    await toTake(el);
+
+    await answerOwnReceipt(el, "yes");
+    await press(el, "[data-pay-confirm]");
+
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]).toMatchObject({ ownReceipt: true });
   });
 });
 
@@ -10790,6 +10805,29 @@ describe("till-app: Refund on a payment that has its own ticket", () => {
       true,
     ]);
     expect(api.getTransactionReceipt).not.toHaveBeenCalledWith("advance-sale", expect.anything());
+    expect(api.refundBillPayment).not.toHaveBeenCalled();
+  });
+
+  it("opens Give money back on the full invoice of an advance on a full-invoice bill", async () => {
+    const invoiced = withAdvance({ invoiceType: "F1", recipient: acme });
+    invoiced.getTransactionReceipt = vi
+      .fn()
+      .mockResolvedValue({ ...invoiceOf("30.00"), invoiceNumber: "F/14", invoiceType: "F1" });
+    const { el } = await mountApp(invoiced);
+    await openTable(el);
+    await openDialog(el, "rest");
+
+    await press(el, '[data-payment-refund="pay-1"]');
+
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.querySelector("till-give-back-dialog")).not.toBeNull(),
+    );
+    const giveBack = el.shadowRoot!.querySelector("till-give-back-dialog")!;
+    expect([giveBack.saleId, giveBack.invoiceNumber, giveBack.fullInvoice]).toEqual([
+      "advance-sale",
+      "F/14",
+      true,
+    ]);
     expect(api.refundBillPayment).not.toHaveBeenCalled();
   });
 
