@@ -318,7 +318,7 @@ describe("the exact time", () => {
     expect(parts(el).button.getAttribute("aria-expanded")).toBe("false");
   });
 
-  test("closes when a container it sits in scrolls, so it never sits beside another row", async () => {
+  test("a pinned tooltip follows its phrase while visible and closes once the phrase is hidden", async () => {
     const box = await mount(
       `<div style="height: 100px; overflow: auto"><div style="height: 40px"></div><wt-relative-time datetime="${AT}" locale="en-GB"></wt-relative-time><div style="height: 400px"></div></div>`,
     );
@@ -328,16 +328,17 @@ describe("the exact time", () => {
     await userEvent.click(button);
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(true));
 
-    const scrolled = new Promise((resolve) =>
-      box.addEventListener("scroll", resolve, { once: true }),
-    );
-    box.scrollTop = 30;
-    await scrolled;
+    await commands.parkPointer();
+    await scrollBy(box, 30);
+    expect(tip.matches(":popover-open")).toBe(true);
+    expect(tip.getBoundingClientRect().top).toBeCloseTo(button.getBoundingClientRect().bottom, 0);
+    expect(el.shadowRoot!.activeElement).toBe(button);
+    await scrollBy(box, 70);
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(false));
     await vi.waitFor(() => expect(button.getAttribute("aria-expanded")).toBe("false"));
   });
 
-  test("closes when the table it sits in scrolls its rows inside its own box", async () => {
+  test("closes when its table scrolls the phrase out of sight", async () => {
     const { el, scroll } = await timesInTable();
     const { button, tip } = parts(el);
     await userEvent.click(button);
@@ -345,11 +346,11 @@ describe("the exact time", () => {
     // Off the table, so a scroll brings no other row's time under the mouse to open in its place.
     await commands.parkPointer();
     expect(tip.matches(":popover-open")).toBe(true);
-    await scrollBy(scroll, 40);
+    await scrollBy(scroll, 120);
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(false));
   });
 
-  test("closes when a box around the table it sits in scrolls", async () => {
+  test("closes when a box around its table scrolls the phrase out of sight", async () => {
     const { el } = await timesInTable();
     const table = (el.getRootNode() as ShadowRoot).host;
     const box = document.createElement("div");
@@ -361,11 +362,11 @@ describe("the exact time", () => {
     await userEvent.click(button);
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(true));
     await commands.parkPointer();
-    await scrollBy(box, 40);
+    await scrollBy(box, 120);
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(false));
   });
 
-  test("closes when the body of a dialog it is slotted into scrolls", async () => {
+  test("closes when the dialog body scrolls its slotted phrase out of sight", async () => {
     const dialogHost = await mount(
       `<wt-dialog open heading="Devices"><wt-relative-time datetime="${AT}" locale="en-GB"></wt-relative-time><div style="height: ${innerHeight * 2}px"></div></wt-dialog>`,
     );
@@ -378,11 +379,11 @@ describe("the exact time", () => {
     await userEvent.click(button);
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(true));
     await commands.parkPointer();
-    await scrollBy(body, 40);
+    await scrollBy(body, 120);
     await vi.waitFor(() => expect(tip.matches(":popover-open")).toBe(false));
   });
 
-  test("closes when the page scrolls", async () => {
+  test("closes when the page scrolls the phrase out of sight", async () => {
     const el = await shown(MINUTE);
     const tall = document.createElement("div");
     tall.style.height = `${innerHeight * 3}px`;
@@ -621,7 +622,7 @@ describe("as the clock moves on", () => {
 describe("paints from tokens", () => {
   test("the exact time's box", async () => {
     const el = await shown(MINUTE);
-    host.style.setProperty("--wt-color-surface-raised", "rgb(1, 2, 3)");
+    host.style.setProperty("--wt-color-surface", "rgb(1, 2, 3)");
     host.style.setProperty("--wt-color-border", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-color-text", "rgb(7, 8, 9)");
     const { button, tip } = parts(el);

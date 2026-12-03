@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
+import { positionTooltip, watchPopupAnchor } from "../popup-helpers.js";
 
 const UNITS = [
   ["day", 86_400_000],
@@ -133,7 +134,6 @@ export class WtRelativeTime extends LitElement {
         cursor: help;
       }
 
-      /* Fixed, because place() writes viewport coordinates onto it. */
       [popover] {
         position: fixed;
         margin: 0;
@@ -141,7 +141,7 @@ export class WtRelativeTime extends LitElement {
         padding: var(--wt-space-2) var(--wt-space-3);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface-raised);
+        background: var(--wt-color-surface);
         color: var(--wt-color-text);
         box-shadow: var(--wt-shadow-2);
       }
@@ -167,7 +167,7 @@ export class WtRelativeTime extends LitElement {
   #pinned = false;
   #timer: ReturnType<typeof setTimeout> | undefined;
   #reading: Reading | null = null;
-  #scrollTargets: EventTarget[] = [];
+  #stopWatchingAnchor?: () => void;
 
   private readonly tipId = uniqueId("wt-relative-time");
 
@@ -250,17 +250,7 @@ export class WtRelativeTime extends LitElement {
     this.open = true;
     document.addEventListener("keydown", this.onDocumentKeydown, { capture: true });
     document.addEventListener("focusin", this.onDocumentFocusin, { capture: true });
-    // A scroll closes it rather than placing it again: words scrolled out of their container would
-    // leave a re-placed box held inside the window, beside some other row. An element's scroll does
-    // not bubble or leave its shadow root, so each ancestor in the flattened tree is listened on;
-    // the document hears the page.
-    this.#scrollTargets = [document];
-    for (let at = this.#flatParent(this); at !== null; at = this.#flatParent(at)) {
-      this.#scrollTargets.push(at);
-    }
-    for (const target of this.#scrollTargets) {
-      target.addEventListener("scroll", this.onScroll, { passive: true });
-    }
+    this.#stopWatchingAnchor = watchPopupAnchor(this.trigger, this.onResize, () => this.#hide());
     window.addEventListener("resize", this.onResize, { passive: true });
   }
 
@@ -293,9 +283,8 @@ export class WtRelativeTime extends LitElement {
   #stopWatching(): void {
     document.removeEventListener("keydown", this.onDocumentKeydown, { capture: true });
     document.removeEventListener("focusin", this.onDocumentFocusin, { capture: true });
-    for (const target of this.#scrollTargets.splice(0)) {
-      target.removeEventListener("scroll", this.onScroll);
-    }
+    this.#stopWatchingAnchor?.();
+    this.#stopWatchingAnchor = undefined;
     window.removeEventListener("resize", this.onResize);
   }
 
@@ -308,34 +297,17 @@ export class WtRelativeTime extends LitElement {
     this.trigger?.focus();
   };
 
-  #flatParent(at: Element): Element | null {
-    const parent = at.parentNode;
-    return (
-      at.assignedSlot ?? at.parentElement ?? (parent instanceof ShadowRoot ? parent.host : null)
-    );
-  }
-
-  private readonly onScroll = (): void => {
-    this.#hide();
-  };
-
   private readonly onResize = (): void => {
-    this.#place();
+    if (this.#isOpen()) this.#place();
   };
 
   private readonly onDocumentFocusin = (event: FocusEvent): void => {
     if (!event.composedPath().includes(this)) this.#hide();
   };
 
-  /** Below the phrase and centred on it, above it where the window has no room below, and always
-   * 8px inside the window. No gap, so the mouse can move onto it without leaving. */
   #place(): void {
-    const anchor = this.trigger.getBoundingClientRect();
-    const box = this.popup.getBoundingClientRect();
-    const centred = anchor.left + anchor.width / 2 - box.width / 2;
-    const below = anchor.bottom + box.height <= innerHeight - 8;
-    this.popup.style.left = `${Math.max(8, Math.min(centred, innerWidth - box.width - 8))}px`;
-    this.popup.style.top = `${Math.max(8, below ? anchor.bottom : anchor.top - box.height)}px`;
+    // The pointer can cross from the phrase to the tooltip without leaving the host.
+    positionTooltip(this.trigger, this.popup, 0);
   }
 
   override render() {

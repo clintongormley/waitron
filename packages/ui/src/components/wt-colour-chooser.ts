@@ -1,4 +1,11 @@
-import { popupIndex, popupPlacement, scrollingBox } from "../popup-helpers.js";
+import {
+  dismissPickerPopup,
+  popupIndex,
+  popupPlacement,
+  scrollingBox,
+  setPopupPosition,
+  watchPopupAnchor,
+} from "../popup-helpers.js";
 import { LitElement, type PropertyValues, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -235,6 +242,7 @@ export class WtColourChooser extends LitElement {
   private readonly generatedTriggerId = uniqueId("wt-colour-chooser-trigger");
   private readonly panelId = uniqueId("wt-colour-chooser-panel");
   private readonly errorId = uniqueId("wt-colour-chooser-error");
+  private stopWatchingAnchor?: () => void;
 
   /** Opens the panel. Does nothing while disabled, before the first render, while the host is off
    * the page (where a popover cannot open), or while it is already open. */
@@ -243,6 +251,13 @@ export class WtColourChooser extends LitElement {
     if (this.disabled || !popup || !this.isConnected || popup.matches(":popover-open")) return;
     popup.showPopover();
     this.positionPopup();
+    window.addEventListener("resize", this.onWindowResize);
+    this.stopWatchingAnchor?.();
+    this.stopWatchingAnchor = watchPopupAnchor(
+      this.trigger,
+      () => this.positionPopup(true),
+      () => dismissPickerPopup(popup, this.trigger),
+    );
     this.tabStop()?.focus();
   }
 
@@ -253,8 +268,7 @@ export class WtColourChooser extends LitElement {
   override disconnectedCallback(): void {
     // A popover removed from the page closes without a toggle event.
     this.expanded = false;
-    this.releasePopupRoom();
-    window.removeEventListener("resize", this.onPopupBoundsChange);
+    this.stopWatching();
     super.disconnectedCallback();
   }
 
@@ -287,7 +301,6 @@ export class WtColourChooser extends LitElement {
     if (this.popupBox !== dialogBody) {
       this.releasePopupRoom();
       this.popupBox = dialogBody;
-      this.popupBox?.addEventListener("scroll", this.onPopupBoundsChange);
     }
 
     const width = this.trigger.getBoundingClientRect().width;
@@ -320,10 +333,16 @@ export class WtColourChooser extends LitElement {
       placement = this.placementIn(dialogBody, naturalHeight, gap, "below");
     }
     popup.style.maxHeight = `${placement.maxHeight}px`;
-    const { left } = this.trigger.getBoundingClientRect();
-    const maxLeft = Math.max(0, innerWidth - popup.getBoundingClientRect().width - 8);
-    popup.style.left = `${Math.max(0, Math.min(left, maxLeft))}px`;
-    popup.style.top = `${placement.top}px`;
+    const anchor = this.trigger.getBoundingClientRect();
+    const popupBounds = popup.getBoundingClientRect();
+    const { left } = popupPlacement(anchor, popupBounds.height, innerHeight, "above", {
+      inline: {
+        anchor,
+        width: popupBounds.width,
+        viewportWidth: document.documentElement.clientWidth,
+      },
+    });
+    setPopupPosition(popup, { top: placement.top, left });
     popup.scrollTop = scrollTop;
     if (changedColumns) this.tabStop()?.scrollIntoView({ block: "nearest" });
     this.markRemainingRows();
@@ -349,7 +368,6 @@ export class WtColourChooser extends LitElement {
   }
 
   private releasePopupRoom(): void {
-    this.popupBox?.removeEventListener("scroll", this.onPopupBoundsChange);
     this.popupBox = null;
     this.popupRoom?.style.removeProperty("block-size");
   }
@@ -362,8 +380,8 @@ export class WtColourChooser extends LitElement {
     );
   }
 
-  private readonly onPopupBoundsChange = (event: Event): void => {
-    if (this.popup?.matches(":popover-open")) this.positionPopup(event.type === "scroll");
+  private readonly onWindowResize = (): void => {
+    if (this.popup?.matches(":popover-open")) this.positionPopup();
   };
 
   private closeAndReturnFocus(): void {
@@ -372,10 +390,11 @@ export class WtColourChooser extends LitElement {
   }
 
   private onTriggerKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || this.popup!.matches(":popover-open")) return;
+    if (event.defaultPrevented || this.disabled || this.popup!.matches(":popover-open")) return;
     if (!["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) return;
     // Prevented, or Enter and Space would also click the trigger and close what this opens.
     event.preventDefault();
+    this.trigger.scrollIntoView({ block: "nearest", inline: "nearest" });
     this.show();
   }
 
@@ -416,11 +435,14 @@ export class WtColourChooser extends LitElement {
   private onToggle(): void {
     // Not the event's newState: an open event queued before a removal arrives after it.
     this.expanded = this.popup!.matches(":popover-open");
-    if (this.expanded) window.addEventListener("resize", this.onPopupBoundsChange);
-    else {
-      window.removeEventListener("resize", this.onPopupBoundsChange);
-      this.releasePopupRoom();
-    }
+    if (!this.expanded) this.stopWatching();
+  }
+
+  private stopWatching(): void {
+    window.removeEventListener("resize", this.onWindowResize);
+    this.stopWatchingAnchor?.();
+    this.stopWatchingAnchor = undefined;
+    this.releasePopupRoom();
   }
 
   private onTileClick(choice: ColourChoice, event: MouseEvent): void {
