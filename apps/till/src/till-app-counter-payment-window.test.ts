@@ -14,16 +14,19 @@ import {
   balanceOf,
   choosePayWay,
   money,
+  payDishCheckbox,
   text,
   cash,
   dialog,
   emit,
+  equipmentWith,
   flush,
   line,
   lock,
   press,
   resetBillPayDrafts,
   reviewItems,
+  SECOND_READER,
   shell,
   stubApi,
   takenOf,
@@ -493,7 +496,10 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   expect(items.disabled).toBe(false);
   expect(dialog(el)!.shadowRoot!.querySelector("[data-pay-items-reason]")).toBeNull();
   await choosePayWay(el, "items");
+  expect(location.pathname).toBe(`${collectPath}/payment/items`);
   await pressPayDish(el, 1);
+  await reviewItems(el);
+  expect(location.pathname).toBe(`${collectPath}/payment/items-review`);
   await enterCash(el, "50");
   expect(location.pathname).toBe(`${collectPath}/payment/cash`);
   await press(el, "[data-pay-continue]");
@@ -517,7 +523,7 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   onTestFinished(() => go.mockRestore());
   await press(el, "[data-pay-close]");
   await expect.poll(() => dialog(el)).toBeNull();
-  expect(go).toHaveBeenCalledExactlyOnceWith(-3);
+  expect(go).toHaveBeenCalledExactlyOnceWith(-5);
   expect(location.pathname).toBe(collectPath);
 });
 
@@ -1434,6 +1440,139 @@ it.each(["Cash Back", "Escape"])("%s returns to the Counter Pay entry", async (l
   await expect.poll(() => location.pathname).toBe(payPath);
   await expect.poll(() => inDialog(el, "[data-quiet-pay]")).not.toBeNull();
   expect(push).toHaveBeenCalledTimes(1);
+});
+
+it("separate Counter Pay unwinds Cash, dish review and Items one screen at a time", async () => {
+  const { el } = await sentWaitingOrder(() => "no", {
+    previewItemPayment: vi
+      .fn()
+      .mockResolvedValue({ total: "30.00", applied: "30.00", tip: "0.00", change: "20.00" }),
+  });
+  const payPath = location.pathname;
+  expect(payPath).toMatch(/^\/pos\/.*\/payment\/pay$/);
+  await choosePayWay(el, "items");
+  await pressPayDish(el, 1);
+  await enterCash(el, "50");
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
+
+  history.back();
+  const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => question()?.open).toBe(true);
+  question().shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
+  await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "items-review"));
+  expect(inDialog(el, "[data-items-review]")).not.toBeNull();
+
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "items"));
+  expect(payDishCheckbox(dialog(el)!, 1).checked).toBe(true);
+  emit(inDialog(el, "wt-top-bar")!, "wt-back");
+  await expect.poll(() => inDialog(el, '[data-quiet-pay-way="items"]')).not.toBeNull();
+  expect(location.pathname).toBe(payPath);
+
+  const replace = vi.spyOn(history, "replaceState");
+  onTestFinished(() => replace.mockRestore());
+  history.forward();
+  await expect.poll(() => replace.mock.calls.length).toBe(1);
+  expect(location.pathname).toBe(payPath);
+  history.back();
+  await expect.poll(() => dialog(el)).toBeNull();
+  expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
+});
+
+it("separate Counter Pay retires review when a chosen dish disappears under Cash", async () => {
+  const { el } = await sentWaitingOrder(() => "no");
+  const payPath = location.pathname;
+  await choosePayWay(el, "items");
+  await pressPayDish(el, 1);
+  await pressPayDish(el, 2);
+  await enterCash(el, "50");
+
+  const form = dialog(el)!;
+  form.lines = form.lines.filter((dish) => dish.lineNo !== 1);
+  await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "items"));
+  expect(payDishCheckbox(form, 2).checked).toBe(true);
+  history.back();
+  await expect.poll(() => inDialog(el, '[data-quiet-pay-way="items"]')).not.toBeNull();
+  expect(location.pathname).toBe(payPath);
+});
+
+it.each(["review", "cash confirmation"] as const)(
+  "separate Counter Pay retires barred Items from %s",
+  async (screen) => {
+    const { el } = await sentWaitingOrder(() => "no", {
+      previewItemPayment: vi
+        .fn()
+        .mockResolvedValue({ total: "30.00", applied: "30.00", tip: "0.00", change: "20.00" }),
+    });
+    const payPath = location.pathname;
+    await choosePayWay(el, "items");
+    await pressPayDish(el, 1);
+
+    if (screen === "cash confirmation") {
+      await enterCash(el, "50");
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+      await press(el, "[data-pay-continue]");
+      await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
+    } else await reviewItems(el);
+    dialog(el)!.itemsBarred = "bill_pay.items_barred_counter_receipt";
+    await expect.poll(() => inDialog(el, "[data-pay-items-reason]")).not.toBeNull();
+    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+    expect(location.pathname).toBe(payPath);
+    history.back();
+    await expect.poll(() => dialog(el) === null).toBe(true);
+    expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
+  },
+);
+
+it("paying from Counter dish review leaves Back at the order after the paid screen", async () => {
+  let paid: "no" | "items" = "no";
+  const { el, api } = await sentWaitingOrder(() => paid, {
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      capabilities: [...till.capabilities, "integrated-card-payment"],
+      cardProvider: "sumup_cloud",
+      activeReaders: [{ id: SECOND_READER.id, name: SECOND_READER.name, provider: "sumup_cloud" }],
+      defaultReaderId: SECOND_READER.id,
+    }),
+    getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(SECOND_READER)),
+    previewItemPayment: vi
+      .fn()
+      .mockResolvedValue({ total: "30.00", applied: "30.00", charged: "30.00", tip: "0.00" }),
+    payForItems: vi.fn(async () => {
+      paid = "items";
+      return {
+        billId: "wo-paid",
+        payment: takenOf(
+          { method: "card", entry: "reader", applied: "30.00", tendered: null, change: null },
+          { workingOrderId: "wo-paid", status: "settled", total: "30.00", outstanding: "0.00" },
+          invoiceOf("30.00"),
+        ),
+        sourceBalance: balanceOf({
+          workingOrderId: "placed-order",
+          total: "5.00",
+          outstanding: "5.00",
+        }),
+      };
+    }),
+  });
+  const payPath = location.pathname;
+  await choosePayWay(el, "items");
+  await pressPayDish(el, 1);
+  await reviewItems(el);
+  const reviewPath = location.pathname;
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-card]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-card]");
+  await expect.poll(() => inDialog(el, "[data-pay-taken]")).not.toBeNull();
+  expect(api.payForItems).toHaveBeenCalledOnce();
+  expect(reviewPath).toBe(payPath.replace(/pay$/, "items-review"));
+  expect(location.pathname).toBe(payPath);
+  history.back();
+  await expect.poll(() => dialog(el)).toBeNull();
+  expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
 });
 
 it("Other card machine and confirmation each take one step in separate Counter Pay", async () => {

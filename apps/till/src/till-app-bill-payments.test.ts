@@ -4101,7 +4101,7 @@ describe("till-app: the bill payment dialog's own steps", () => {
     await press(el, "[data-pay-continue]");
     await press(el, "[data-pay-back]");
 
-    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).toBeNull();
     await press(el, "[data-pay-continue]");
     expect(
       vi.mocked(api.previewBillPayment).mock.calls.filter(([, ask]) => ask.tendered === "50"),

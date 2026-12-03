@@ -13,6 +13,8 @@ import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { portionGroups } from "../state/portion-groups.js";
+import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
+import { paysOnNewBill } from "../state/pay-for-items.js";
 import type { PayLine } from "./bill-pay-dialog.js";
 
 const money = (value: string): string => formatMoney(value, currentLocale());
@@ -60,6 +62,42 @@ export function pickedDishCount(picks: ReadonlyMap<number, number>): number {
   return [...picks.values()].reduce((count, units) => count + units, 0);
 }
 
+export function reconcileItemPicks(
+  before: readonly PayLine[],
+  lines: readonly PayLine[],
+  held: ReadonlyMap<number, number>,
+): Map<number, number> {
+  // A line moved back from a failed Pay for items keeps its id but takes a new line number.
+  const known = new Set(before.map((line) => line.lineNo));
+  const unitsById = new Map(
+    before.flatMap((line) => {
+      const units = held.get(line.lineNo);
+      return units === undefined ? [] : [[line.lineId, units] as const];
+    }),
+  );
+  const picks = new Map<number, number>();
+  for (const line of lines) {
+    const units = known.has(line.lineNo) ? held.get(line.lineNo) : unitsById.get(line.lineId);
+    if (units !== undefined) picks.set(line.lineNo, Math.min(units, pickableUnits(line)));
+  }
+  return picks;
+}
+
+export function pickedDishNames(picked: PayLine[], picks: ReadonlyMap<number, number>): string {
+  return portionGroups(
+    picked,
+    (line) => line.portionKey ?? null,
+    (line) => line.lineNo,
+  )
+    .map((group) => {
+      const line = group[0]!;
+      const shown =
+        group.length > 1 ? String(group.length) : shownPickQuantity(line, picks.get(line.lineNo)!);
+      return shown === "1" ? line.name : `${line.name} ×${shown}`;
+    })
+    .join(", ");
+}
+
 export function itemsContinue(
   count: number,
   amount: string | null,
@@ -88,6 +126,26 @@ export function shownPickQuantity(line: PayLine, units: number): string {
   return line.unitTotal === null
     ? formatDecimalInput(line.quantity, currentLocale())
     : String(units);
+}
+
+export function itemsReceiptWarning(
+  preview: AllocationPreview,
+  {
+    balance,
+    sentWithoutReceipt,
+    printedCustomer,
+  }: {
+    balance: BillBalance | null;
+    sentWithoutReceipt: boolean;
+    printedCustomer: string | null;
+  },
+): TemplateResult | typeof nothing {
+  if (!paysOnNewBill(preview) || balance?.status !== "placed" || sentWithoutReceipt) return nothing;
+  const said =
+    printedCustomer === null
+      ? t("bill_pay.items_own_bill_printed")
+      : fill(t("bill_pay.items_own_bill_printed_full"), { customer: printedCustomer });
+  return html`<p class="own-bill" data-pay-own-bill>${said}</p>`;
 }
 
 interface ItemsField {

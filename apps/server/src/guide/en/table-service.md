@@ -1318,8 +1318,8 @@ Counter, enter how many people are still to pay, including this guest.
 
 In **Items**, tap a row to choose all its portions. Use **−** and **+** below it to change the
 count. A dish sold by weight is paid whole. Tap **Pay for …** when it shows the price, then check
-the dishes before taking payment. Go back to **Items** to change the selection or back to **Pay**
-to see all the payment choices.
+the dishes before taking payment. Use **Back** from the review to change your picks in **Items**.
+Use it again to see all the payment choices. Your picks stay selected if you return to **Items**.
 Choosing every dish pays the whole bill. When an Items payment at a table confirms straight away,
 **Paid** shows the guest's dishes and what remains. Choose **Next guest: choose dishes** to pick
 the next guest's dishes, **Pay the rest** to take the remaining balance, or **Back to Table** to
@@ -1364,9 +1364,9 @@ to the guest. If the venue takes tips and there is change, a confirmation asks f
 return all the change, leave all of it as a tip, or leave an amount: check the change again, then
 press **Take payment**. If the bill changed meanwhile, the screen shows the new amounts and takes
 nothing; check them and press again. From the confirmation, use **Back** to return to **Cash** or
-**Other card machine**. Use **Back** again to return to **Pay** or the same guest's share. If you
-edited the payment details on that screen, choose **Discard changes** to leave those details
-behind and keep your choices on **Pay**.
+**Other card machine**. Use **Back** again to return to the dish review, **Pay** or the same
+guest's share, wherever you chose the method. If you edited the payment details, choose
+**Discard changes** to go back and keep the choices you made before choosing the method.
 
 **Card and reader.** The contactless icon at the top of Pay opens **Equipment**. Scan the Waitron
 labels of the reader and printers you are using with the camera, one after another, or choose them
