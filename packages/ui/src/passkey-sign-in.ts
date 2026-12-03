@@ -13,8 +13,8 @@ export function requestPasskeyAssertion(
   return startAuthentication({
     optionsJSON: options as PublicKeyCredentialRequestOptionsJSON,
     useBrowserAutofill: mode === "autofill",
-    // The calling form renders its eligible input in a shadow root.
-    verifyBrowserAutofillInput: false,
+    // Autofill callers render the input in a shadow root, outside the library's document search.
+    verifyBrowserAutofillInput: mode !== "autofill",
   });
 }
 
