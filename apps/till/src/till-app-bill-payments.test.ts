@@ -10732,7 +10732,7 @@ describe("till-app: the Cash screen's read of the cash chosen", () => {
     expect(paymentStart(el)!.disabled).toBe(false);
   });
 
-  it("forgets the cash read still out when Back is pressed, and Cash then opens clean", async () => {
+  it("forgets the cash read still out when Cash is discarded, and Cash then opens clean", async () => {
     const out = deferred<AllocationPreview>();
     const previewBillPayment = vi.fn(async (_id: string, ask: BillPaymentAsk) =>
       ask.method === "cash" ? out.promise : cardFigure,
@@ -10743,6 +10743,8 @@ describe("till-app: the Cash screen's read of the cash chosen", () => {
     await expect.poll(() => cashAsks(previewBillPayment)).toEqual(["130.00"]);
 
     await back(el);
+    await discardUnsavedLeave(el);
+    await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
     out.reject({ code: "server.internal", status: 500 });
     await flush(el);
 
