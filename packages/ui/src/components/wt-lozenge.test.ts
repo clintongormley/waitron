@@ -121,6 +121,7 @@ for (const parent of ["display: block", "display: flex", "display: grid; justify
     expect(host.right).toBeLessThanOrEqual(outer.right);
     expect(drawn.right).toBeLessThanOrEqual(host.right);
     expect(chip.scrollWidth).toBeGreaterThan(chip.clientWidth);
+    expect(getComputedStyle(chip).textOverflow).toBe("ellipsis");
     // Chromium draws an ellipsis only at the end of a block container's own line, never a flex one's.
     expect(getComputedStyle(chip).display).toBe("block");
   });

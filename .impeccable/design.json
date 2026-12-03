@@ -726,7 +726,7 @@
       "name": "Lozenge",
       "kind": "chip",
       "refersTo": "lozenge",
-      "description": "A status badge: a short word or two in a fully rounded soft tint, in its meaning's colour, with no border.",
+      "description": "A status badge: a short word or two in a fully rounded soft tint, in its meaning's colour, with no border (a thin edge in the text colour under a Windows contrast theme).",
       "html": "<span class=\"ds-lozenge\">Unavailable</span> <span class=\"ds-lozenge ds-lozenge-danger\">Refund</span>",
       "css": ".ds-lozenge { display: inline-flex; align-items: center; padding: var(--wt-space-1, 4px) var(--wt-space-2, 8px); border-radius: var(--wt-radius-full, 9999px); background: var(--wt-color-badge-neutral-tint, #e8eaef); color: var(--wt-color-text, #231f20); font-family: var(--wt-font-family, system-ui, -apple-system, 'Segoe UI', sans-serif); font-size: var(--wt-font-size-sm, 0.75rem); font-weight: var(--wt-font-weight-bold, 600); text-wrap: nowrap; } .ds-lozenge-danger { background: var(--wt-color-notice-danger-tint, #f5e5e4); color: var(--wt-color-danger, #b3261e); }"
     },
