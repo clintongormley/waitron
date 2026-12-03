@@ -26,10 +26,11 @@ export class MenuDeleteDialog extends LitElement {
       .body {
         display: grid;
         gap: var(--wt-space-3);
-        padding-block: var(--wt-space-3);
       }
-      p,
-      ul {
+      .body:has(> *) {
+        margin-block-end: var(--wt-space-3);
+      }
+      p {
         margin: 0;
       }
     `,
@@ -156,6 +157,7 @@ export class MenuDeleteDialog extends LitElement {
     return html`<wt-combobox
       name=${key === "default" ? "default-menu" : "period-menu"}
       label=${label}
+      placeholder=${t("menus.choose_menu")}
       variant="boxed"
       label-above
       search="auto"
@@ -181,8 +183,24 @@ export class MenuDeleteDialog extends LitElement {
       .impact=${impact ? { target: this.menu, refusals: [], ends: [], removes: [] } : null}
       .copy=${{
         heading: fill("menus.delete_heading", { name: this.menu.name }),
-        summary: () => ({ sentence: "", ends: [], irreversible: t("menus.delete_warning") }),
-        ends: "",
+        summary: () => ({
+          sentence: !impact
+            ? ""
+            : impact.productCount === 1
+              ? t("menus.delete_product_count_one")
+              : fill("menus.delete_product_count", { count: String(impact.productCount) }),
+          ends:
+            impact?.dependants.map(({ name }) =>
+              fill(
+                this.menu.kind === "set_menu"
+                  ? "menus.delete_set_menu_dependant"
+                  : "menus.delete_dependant",
+                { name },
+              ),
+            ) ?? [],
+          irreversible: t("action.delete_warning"),
+        }),
+        ends: t("action.delete_changes"),
         refusals: "",
         cancel: t("action.cancel"),
         confirm: t("action.delete"),
@@ -207,17 +225,6 @@ export class MenuDeleteDialog extends LitElement {
       }}
     >
       <div class="body">
-        ${
-          impact
-            ? html`<p data-test="delete-product-count">
-                ${
-                  impact.productCount === 1
-                    ? t("menus.delete_product_count_one")
-                    : fill("menus.delete_product_count", { count: String(impact.productCount) })
-                }
-              </p>`
-            : nothing
-        }
         ${impact?.periods.map((period) => {
           const name = `${period.departmentName} · ${period.name}`;
           if (period.replacement === null)
@@ -240,7 +247,6 @@ export class MenuDeleteDialog extends LitElement {
         ${
           impact?.defaultChoices != null
             ? html`
-                <p>${t("menus.delete_default_reason")}</p>
                 ${
                   impact.defaultChoices.length === 0
                     ? html`<p>${t("menus.delete_default_blocked")}</p>`
@@ -250,21 +256,8 @@ export class MenuDeleteDialog extends LitElement {
                         impact.defaultChoices,
                       )
                 }
+                <p>${t("menus.delete_default_reason")}</p>
               `
-            : nothing
-        }
-        ${
-          impact?.dependants.length
-            ? html`<p>
-                  ${t(
-                    this.menu.kind === "set_menu"
-                      ? "menus.delete_set_menu_dependants"
-                      : "menus.delete_dependants",
-                  )}
-                </p>
-                <ul>
-                  ${impact.dependants.map(({ name }) => html`<li>${name}</li>`)}
-                </ul>`
             : nothing
         }
       </div>

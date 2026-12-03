@@ -343,7 +343,8 @@ allergens and dietary suitability in **Products**.
 ## Put a new product on your menus {#menus}
 
 To remove a menu permanently, find it under **Menus** or **Set menus**. Choose **Delete…** from
-its row menu, check the product count and choose any replacements the window asks for.
+its row menu, check the product count and choose any replacements the window asks for. Under
+**What changes**, check which menus will stop including it when you next publish them.
 
 Under **Filters**, **Status** starts on **All**. Choose **Published** or **Requiring attention** to narrow the list.
 

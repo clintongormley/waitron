@@ -370,7 +370,8 @@ alérgenos y la aptitud dietética de los productos los gestionas en **Productos
 
 Para eliminar una carta o un menú definitivamente, búscalo en **Cartas** o **Menús**. Elige
 **Eliminar…** en el menú de su fila, revisa cuántos productos contiene y elige las sustituciones
-que te pida la ventana.
+que te pida la ventana. En **Qué cambia**, revisa qué cartas dejarán de incluirlo la próxima
+vez que las publiques.
 
 En **Filtros**, **Estado** empieza en **Todas**. Elige **Publicadas** o **Requieren atención** para acotar la lista.
 

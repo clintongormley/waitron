@@ -637,16 +637,24 @@ describe("device-profiles-screen list mode", () => {
     expect(api.listDeviceProfiles).toHaveBeenCalledTimes(2);
   });
 
-  it("shows a mutation error in a banner when a delete fails", async () => {
-    const api = stubApi({
-      deleteDeviceProfile: vi.fn().mockRejectedValue({ code: "device_profile.not_found" }),
-    });
+  it.each([
+    { code: "device_profile.in_use", blocked: true },
+    { code: "device_profile.not_found", blocked: false },
+  ])("keeps a failed delete in its confirmation ($code)", async ({ code, blocked }) => {
+    const api = stubApi({ deleteDeviceProfile: vi.fn().mockRejectedValue({ code }) });
     const el = await mount(api);
     await profileAction(el, "delete-p1");
-    await el.updateComplete;
-    deleteConfirm(el).click();
+    await userEvent.click(deleteConfirm(el));
     await flush(el);
-    expect(inScreenOrRow(el, "[role=alert]")).toBeTruthy();
+    const confirmation = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    expect(confirmation.open).toBe(true);
+    await expect.element(page.getByText(codeMessage(code), { exact: true })).toBeVisible();
+    const reason = confirmation.shadowRoot!.querySelector('[data-group="refusals"] li');
+    expect(reason?.textContent ?? "").toBe(blocked ? codeMessage(code) : "");
+    expect(deleteConfirm(el).disabled).toBe(blocked);
+    expect(confirmation.shadowRoot!.querySelector("[data-irreversible]") === null).toBe(blocked);
+    expect(inScreenOrRow(el, "[role=alert]")).toBeNull();
+    expect(api.listDeviceProfiles).toHaveBeenCalledOnce();
   });
 
   it("Duplicate creates a copy from the same capabilities under a '(copy)' name", async () => {
@@ -4052,7 +4060,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     expect(noPrinters(el)).toBeNull();
   });
 
-  it("shows a read failure a refused delete was covering once the editor opens", async () => {
+  it("keeps a delete refusal in its dialog through a printer read failure", async () => {
     const liveData = new LiveData();
     const listPrinters = vi
       .fn()
@@ -4067,13 +4075,21 @@ describe("the printer lists while the venue's printers are not read", () => {
     );
     const alert = () => inScreenOrRow(el, "[role=alert]")?.textContent?.trim();
     await profileAction(el, "delete-p1");
-    await flush(el);
-    deleteConfirm(el).click();
-    await vi.waitFor(() => expect(alert()).toBe(codeMessage("device_profile.not_found")));
+    await userEvent.click(deleteConfirm(el));
+    const refusal = page.getByRole("dialog").getByText(codeMessage("device_profile.not_found"));
+    await expect.element(refusal).toBeVisible();
     liveData.refresh();
-    await vi.waitFor(() => expect(listPrinters).toHaveBeenCalledTimes(2));
-    await flush(el);
-    expect(alert()).toBe(codeMessage("device_profile.not_found"));
+    await vi.waitFor(() => expect(alert()).toBe(codeMessage("connection.failed")));
+    expect(listPrinters).toHaveBeenCalledTimes(2);
+    await expect.element(refusal).toBeVisible();
+    const confirmation = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    const closed = new Promise((resolve) =>
+      confirmation.addEventListener("wt-close", resolve, { once: true }),
+    );
+    await userEvent.click(
+      confirmation.shadowRoot!.querySelector<HTMLElement>('[data-test="delete-cancel"]')!,
+    );
+    await closed;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=create]")!.click();
     await flush(el);
     expect(bottom(el)).toBe(codeMessage("connection.failed"));

@@ -102,6 +102,11 @@ it.each(signInCases)("requires a replacement through Delete (%s)", async (signIn
   expect(submit().disabled).toBe(true);
   const picker = form.shadowRoot!.querySelector("wt-combobox")!;
   expect(picker.search).toBe("auto");
+  expect(picker.placeholder).toBe("Choose a menu");
+  const defaultPicker = form.shadowRoot!.querySelector('wt-combobox[name="default-menu"]')!;
+  const defaultNote = defaultPicker.nextElementSibling;
+  expect(defaultNote?.textContent).toBe("New departments start with the venue default menu.");
+  await expect.element(page.elementLocator(defaultNote!)).toBeVisible();
   await vi.waitFor(() =>
     expect(
       picker
@@ -112,9 +117,7 @@ it.each(signInCases)("requires a replacement through Delete (%s)", async (signIn
   expect(shared(form).shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(
     "This can't be undone.",
   );
-  expect(
-    form.shadowRoot!.querySelector('[data-test="delete-product-count"]')!.textContent!.trim(),
-  ).toBe("This menu has 3 products.");
+  await expect.element(page.getByText("This menu has 3 products.", { exact: true })).toBeVisible();
   form.shadowRoot!.querySelector('wt-combobox[name="default-menu"]')!.dispatchEvent(
     new CustomEvent("wt-change", {
       detail: { value: "spring" },
@@ -247,12 +250,13 @@ it.each([false, true])(
 );
 
 it.each([
-  ["menu", "incluirla"],
-  ["set_menu", "incluirlo"],
-] as const)("uses the Spanish dependant warning for %s", async (kind, wording) => {
+  ["menu", "menus.delete_dependant"],
+  ["set_menu", "menus.delete_set_menu_dependant"],
+] as const)("uses the Spanish dependant warning for %s", async (kind, message) => {
   const locale = currentLocale();
   setLocale("es-ES");
   onTestFinished(() => setLocale(locale));
+  const wording = fill(message, { name: "Spring" });
   const { el: form } = await mountWidget<HTMLElementTagNameMap["dashboard-menu-delete-dialog"]>(
     "dashboard-menu-delete-dialog",
     {
@@ -268,7 +272,10 @@ it.each([
       },
     },
   );
-  await vi.waitFor(() => expect(form.shadowRoot!.textContent).toContain(wording));
+  const changes = () => shared(form).shadowRoot!.querySelector('[data-group="ends"]');
+  await vi.waitFor(() => expect(changes()?.querySelector("li")?.textContent).toBe(wording));
+  expect(changes()!.querySelector("h3")?.textContent).toBe(t("action.delete_changes"));
+  await expect.element(page.elementLocator(changes()!.querySelector("li")!)).toBeVisible();
 });
 
 it.each(["cancel", "escape"] as const)("discards the staged choice on %s", async (reason) => {

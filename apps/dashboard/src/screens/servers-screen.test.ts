@@ -883,22 +883,24 @@ describe("servers screen clearing", () => {
     expect(inTable(el, `role-${REMOVED}`)).toBeNull();
   });
 
-  it("says in both languages that clearing frees the place and this main box refuses the machine's return", () => {
+  it("says in both languages that clearing frees the place and the main box refuses the old identity", () => {
+    expect(en["servers.clear_title"]).toBe("Clear this removed box from the list?");
+    expect(es["servers.clear_title"]).toBe("¿Quitar este servidor retirado de la lista?");
     expect(en["servers.clear_explanation"]).toContain("frees the place");
     expect(en["servers.clear_explanation"]).toContain(
       "If it tries to come back under its old identity, this main box refuses it",
     );
     for (const key of ["servers.clear_explanation"] as const) {
-      expect(en[key]).toContain("To use that machine again, reset it and add it as a new spare.");
+      expect(en[key]).toContain("To use that box again, reset it and add it as a new spare.");
       expect(es[key]).toContain(
-        "Para volver a usar esa máquina, restablécela y añádela como un nuevo servidor de reserva.",
+        "Para volver a usar ese servidor, restablécelo y añádelo como un nuevo servidor de reserva.",
       );
       expect(en[key]).not.toContain("join from scratch");
       expect(es[key]).not.toContain("unirse de nuevo desde el principio");
     }
     expect(es["servers.clear_explanation"]).toContain("libera el sitio");
     expect(es["servers.clear_explanation"]).toContain(
-      "Si intenta volver con su identidad anterior, este servidor principal la rechaza",
+      "Si intenta volver con su identidad anterior, este servidor principal lo rechaza",
     );
   });
 
@@ -915,7 +917,7 @@ describe("servers screen clearing", () => {
       expect(t("servers.clear")).not.toBe(t("servers.remove"));
       const warning = clearDialog(el).shadowRoot!.querySelector("[data-irreversible]");
       expect(warning?.textContent).toBe(
-        locale === "en" ? "This cannot be undone." : "No se puede deshacer.",
+        locale === "en" ? "This can't be undone." : "No se puede deshacer.",
       );
     },
   );

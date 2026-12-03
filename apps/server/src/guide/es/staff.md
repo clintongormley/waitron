@@ -205,7 +205,8 @@ ver sus puestos actuales antes de elegir de nuevo.
 ## Buscar un perfil de dispositivo {#device-profiles}
 
 En **Hardware**, abre **Perfiles de dispositivo**. Busca el perfil que necesitas y selecciona su
-fila para editarlo. Usa su menú **⋮** para duplicarlo o eliminarlo.
+fila para editarlo. Usa su menú **⋮** para duplicarlo o eliminarlo. Si la confirmación indica
+que un dispositivo aún usa ese perfil, asígnale otro perfil antes de volver a intentarlo.
 
 Al añadir un perfil, elige **Dispositivo TPV** para una caja, un teléfono o una tableta, o
 **Pantalla de estación** para una pantalla de cocina. Usa **Mostrador** para un puesto fijo o

@@ -1227,7 +1227,7 @@ export class ProfileScreen extends LitElement {
         summary: () => ({
           sentence: "",
           ends: [],
-          irreversible: t("profile.remove_passkey_warning"),
+          irreversible: t("action.delete_warning"),
         }),
         ends: "",
         refusals: "",

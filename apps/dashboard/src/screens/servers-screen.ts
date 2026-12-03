@@ -1275,7 +1275,7 @@ export class ServersScreen extends LitElement {
         summary: () => ({
           sentence: "",
           ends: [],
-          irreversible: action === "clear" ? t("servers.clear_warning") : undefined,
+          irreversible: action === "clear" ? t("action.delete_warning") : undefined,
         }),
         ends: "",
         refusals: "",

@@ -780,22 +780,37 @@ export class MenuCustomerStyleDialog extends LitElement {
   #deleteQuestion() {
     const target = this.managing === "delete" ? this.#selected : undefined;
     const code = codeOf(this.refusal);
+    const blocked =
+      code === "customer_menu.style_in_use" || code === "customer_menu.style_is_default";
     return html`<wt-delete-dialog
       .open=${target !== undefined}
-      .impact=${target ? { target, ends: [], removes: [], refusals: [] } : null}
+      .impact=${
+        target
+          ? {
+              target,
+              ends: [],
+              removes: [],
+              refusals: blocked ? [{ code, params: {}, targets: [] }] : [],
+            }
+          : null
+      }
       .copy=${{
         heading: fill("customer_menu.style.delete_prompt", { name: target?.name ?? "" }),
-        summary: () => ({ sentence: "", ends: [], irreversible: t("menus.delete_warning") }),
+        summary: () => ({
+          sentence: "",
+          ends: [],
+          irreversible: blocked ? undefined : t("action.delete_warning"),
+        }),
         ends: "",
-        refusals: "",
+        refusals: t("action.delete_blocked"),
         cancel: t("action.cancel"),
         confirm: t("action.delete"),
         retry: "",
         loading: "",
-        refusal: () => "",
+        refusal: () => this.#formRefusal(),
       }}
-      .actionError=${target && this.refusal ? this.#formRefusal() : ""}
-      .confirmDisabled=${code === "customer_menu.style_in_use" || code === "customer_menu.style_is_default"}
+      .actionError=${target && this.refusal && !blocked ? this.#formRefusal() : ""}
+      .confirmDisabled=${blocked}
       .submitting=${this.busy}
       @wt-close=${() => this.#reset(this.choice)}
       @wt-delete-confirm=${() => void this.#manage()}
@@ -804,7 +819,8 @@ export class MenuCustomerStyleDialog extends LitElement {
 
   #editor() {
     const action = saveActionState(this.#scope);
-    const refusalField = this.refusal ? fieldOf(this.refusal) : undefined;
+    const editorRefusal = this.managing === "delete" ? undefined : this.refusal;
+    const refusalField = editorRefusal ? fieldOf(editorRefusal) : undefined;
     const colorRefusal = colors.find((key) => key === refusalField);
     const fontField = CUSTOMER_MENU_FONT_FIELDS.find((key) => key === refusalField);
     const fontError =
@@ -834,7 +850,7 @@ export class MenuCustomerStyleDialog extends LitElement {
         ? logoError
         : fontError && fontHidden
           ? fontError
-          : this.refusal &&
+          : editorRefusal &&
               !colorRefusal &&
               !logoError &&
               !fontField &&

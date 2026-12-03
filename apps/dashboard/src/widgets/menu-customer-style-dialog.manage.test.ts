@@ -249,10 +249,18 @@ it.each([
     await button("Delete…").click();
     await button("Delete").click();
     const modal = deleteQuestion(el).shadowRoot!.querySelector("wt-modal")!;
-    await vi.waitFor(async () => expect(await dialogMessageOf(modal)).toBe(words));
     await expect.element(deleteDialog()).toBeVisible();
-    if (blocked) await expect.element(button("Delete")).toBeDisabled();
-    else await expect.element(button("Delete")).toBeEnabled();
+    if (blocked) {
+      await expect.element(button("Delete")).toBeDisabled();
+      expect.soft(deleteQuestion(el).shadowRoot!.querySelector("[data-irreversible]")).toBeNull();
+      expect.soft(await messageOf(el)).toBe("");
+      const reason = deleteQuestion(el).shadowRoot!.querySelector('[data-group="refusals"] li')!;
+      expect(reason.textContent).toBe(words);
+      await expect.element(page.elementLocator(reason)).toBeVisible();
+    } else {
+      await vi.waitFor(async () => expect(await dialogMessageOf(modal)).toBe(words));
+      await expect.element(button("Delete")).toBeEnabled();
+    }
   },
 );
 
