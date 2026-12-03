@@ -269,14 +269,12 @@ describe("till-paid-screen", () => {
     expect(footButtons(el)).toEqual(["Next: Guest 3 · €24.43"]);
   });
 
-  it("offers the payment slip once, with its note, and then says it printed", async () => {
+  it("shows only the print action until the payment slip is queued", async () => {
     const printed: string[] = [];
     const slip: PaymentSlipAction = { print: () => printed.push("slip") };
     const el = await mount({ slip });
     expect(text(slipButton(el))).toBe("Print payment slip");
-    const note = root(el).querySelector("[data-paid-slip-note]")!;
-    expect(text(note)).toBe("Only if the guest asks. It prints once.");
-    expect(getComputedStyle(note).fontSize).toBe("13px");
+    expect(text(root(el).querySelector('[slot="link"]'))).toBe("Print payment slip");
     slipButton(el)!.shadowRoot!.querySelector("button")!.click();
     expect(printed).toEqual(["slip"]);
 
@@ -302,7 +300,7 @@ describe("till-paid-screen", () => {
   it("offers no slip when the host gives none", async () => {
     const el = await mount();
     expect(slipButton(el)).toBeNull();
-    expect(root(el).querySelector("[data-paid-slip-note]")).toBeNull();
+    expect(root(el).querySelector('[slot="link"]')).toBeNull();
   });
 
   it("sends Next once, and back once from the top bar and once from Back to the table", async () => {

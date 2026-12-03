@@ -28,7 +28,6 @@ function slipLink(action: PaymentSlipAction | null) {
       @click=${action.print}
       >${t("payment_slip.request")}</wt-button
     >
-    <p class="slip-note" data-paid-slip-note>${t("payment_slip.link_note")}</p>
     ${
       action.state === "failed"
         ? html`<p role="alert">${t("payment_slip.capture_failed")}</p>`
@@ -103,16 +102,10 @@ export class TillPaidScreen extends LitElement {
         justify-items: center;
       }
 
-      .slip-note,
       .slip-printed,
       [role="alert"] {
         margin: 0;
         text-align: center;
-      }
-
-      .slip-note {
-        color: var(--wt-color-text-muted);
-        font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
       }
 
       .slip-printed {

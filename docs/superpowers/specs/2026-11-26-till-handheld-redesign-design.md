@@ -595,10 +595,12 @@ the label muted at the left and the value at the right end: how it was paid ("Ca
 any tip, and "Still to pay on Table 4" with "Bill 2 · Ana €21.90". On a part payment the bill box of
 §7.10 (`bc` 2) or the share list (`ba` 4) takes the list's place. The foot holds the next step
 (filled: "Pay Bill 2 · Ana", "Next: Guest 3 · €24.43", "Pay the rest · €35.50"), then "Back to Table
-4" (plain) where the next step is not already that, then "Print payment slip" as a centred text link
-with a muted 13px note under it, "Only if the guest asks. It prints once." Once printed, the link
-becomes muted text, "Slip printed", and does nothing. With nothing left owed on the table, the foot
-holds "Back to Table 4" (filled) and the slip link; the table is freed by Finish table, never here.
+4" (plain) where the next step is not already that, then "Print payment slip" as a centred text link.
+Once printed, the link becomes muted text, "Slip printed", and does nothing. With nothing left
+owed on the table, the foot holds "Back to Table 4" (filled) and the slip link; the table is freed by
+Finish table, never here.
+
+On 3 December 2026 the owner removed the guidance line under **Print payment slip**.
 
 ### 7.12 (pass 3) After payment: Find a bill, the receipt, refunds and corrections
 
