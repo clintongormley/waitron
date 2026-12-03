@@ -180,6 +180,7 @@ it.each(["Enter", " "])(
     el.model = { ...el.model!, departments: [el.model!.departments[0]!] };
     await el.updateComplete;
     await table.updateComplete;
+    await expect.poll(() => table.hasAttribute("narrow")).toBe(true);
     const grip = table.shadowRoot!.querySelector<HTMLElement>('[data-test="zone-grip-z1"]')!;
     grip.focus();
     await userEvent.keyboard("{Enter}");
