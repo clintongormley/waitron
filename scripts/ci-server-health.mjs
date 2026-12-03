@@ -847,7 +847,7 @@ export async function main(command, env = process.env, request = githubRequest) 
     appendFileSync(env.GITHUB_STEP_SUMMARY, line + "\n");
   };
   let capacity = () => JSON.parse(env.CAPACITY);
-  if (command === "route" || command === "recover-planners") {
+  if (command === "route" || command === "recover-planners" || command === "check") {
     let source = "snapshot (no read token)";
     if (env.CAPACITY_READ_TOKEN) {
       try {
