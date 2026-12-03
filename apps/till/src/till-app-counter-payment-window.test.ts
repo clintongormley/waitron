@@ -1510,12 +1510,7 @@ it("docked Counter Pay keeps only its existing Cash history step", async () => {
   const { innerWidth, innerHeight } = window;
   onTestFinished(() => page.viewport(innerWidth, innerHeight));
   await page.viewport(1440, 900);
-  const { el } = await sentWaitingOrder(() => "no", {
-    getTill: vi.fn().mockResolvedValue({
-      ...till,
-      capabilities: [...till.capabilities, "hand-keyed-card-payment"],
-    }),
-  });
+  const { el } = await sentWaitingOrder(() => "no");
   const form = dialog(el)!;
   await expect.poll(() => form.panelInset).toBeGreaterThan(0);
   const payPath = location.pathname;

@@ -531,7 +531,7 @@ export class TillBillPayDialog extends LitElement {
         this.#entry?.commit(this.#entryBaseline);
       }
     }
-    if (this.#beforeManual && !this.busy && !this.confirmationLocked && !this.takesManualCard)
+    if (this.#beforeManual && !this.busy && !this.confirmationLocked && !this.#canKeyCard)
       this.#retireTender();
     if (
       changed.has("preview") &&
@@ -810,6 +810,10 @@ export class TillBillPayDialog extends LitElement {
    * a till's card when the till has no reader. */
   #keyed(method: Method): boolean {
     return method === "manual" || (!this.handheld && this.cardReader === "none");
+  }
+
+  get #canKeyCard(): boolean {
+    return this.takesManualCard || (!this.handheld && this.cardReader === "none");
   }
 
   /** The methods a handheld offers, in the order shown. */
@@ -1212,7 +1216,7 @@ export class TillBillPayDialog extends LitElement {
           : includingTip(base);
     const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
     const errors = this.#fieldErrors(own);
-    const manual = this.takesManualCard || (!this.handheld && this.cardReader === "none");
+    const manual = this.#canKeyCard;
     const sharePay = this.#sharePay;
     const reviewItems = this.#itemsOnScreen && this.itemsReview && !emptyItems;
     const partItems = reviewItems && this.#choice().kind === "items";
