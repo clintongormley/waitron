@@ -726,7 +726,9 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
     q(el, '[data-test="selection-remove"]').click();
     await vi.waitFor(() =>
       expect(
-        (q(el, 'wt-modal[data-test="remove-selected"]') as HTMLElement & { open: boolean }).open,
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-delete-dialog"]>(
+          '[data-test="remove-selected"]',
+        )?.open,
       ).toBe(true),
     );
     await expectNoA11yViolations(host);
@@ -746,13 +748,15 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
     q(el, '[data-test="selection-remove"]').click();
     await vi.waitFor(() =>
       expect(
-        (q(el, 'wt-modal[data-test="remove-selected"]') as HTMLElement & { open: boolean }).open,
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-delete-dialog"]>(
+          '[data-test="remove-selected"]',
+        )?.open,
       ).toBe(true),
     );
     await vi.waitFor(() =>
       expect(
-        q(el, 'wt-modal[data-test="remove-selected"]')
-          .querySelectorAll('[data-test="remove-selected-items"] li')[0]
+        q(el, 'wt-delete-dialog[data-test="remove-selected"]')
+          .shadowRoot?.querySelector('[data-group="ends"] li')
           ?.textContent?.trim(),
       ).toBe("Drinks, de Lunch Menu"),
     );

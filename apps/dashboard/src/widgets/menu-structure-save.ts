@@ -202,6 +202,8 @@ export class MenuStructureSave implements ReactiveController {
     label: (drop: Drop) => string,
   ): Promise<boolean> {
     if (this.saving || !this.draft.dirty) return false;
+    this.draft.clearRemoval();
+    this.host.requestUpdate();
     this.#clearMessages();
     const input = this.draft.input();
     const invalid = this.invalidPrices;

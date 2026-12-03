@@ -367,7 +367,11 @@ In **Structure**, open a product’s row menu and choose **Edit product**. Choos
 
 In **Structure**, open the menu or section’s row actions to add dishes or sections. Drag a row
 by its handle to move it. To move or remove several at once, choose **Select** and tick their
-rows. Choose a section row and copy the address if you need to link back to that section.
+rows. Confirm before removing a saved section, even if it is empty. The removal takes effect
+when you choose **Save**. When you remove dishes, links to other menus or new sections from the draft,
+choose **Undo** before making another edit or saving.
+
+Choose a section row and copy the address if you need to link back to that section.
 When naming a menu or section, leave a customer-facing name blank to use the name beside the
 arrow. Type the name to fix it for that language.
 

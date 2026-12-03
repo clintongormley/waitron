@@ -222,3 +222,22 @@ it("refreshes an included menu's children while holding a dirty draft's existing
   expect(draft.structure?.nodes[0]?.children).toEqual([]);
   expect(draft.input().prices).toEqual([{ productId: "coffee", price: "4.00" }]);
 });
+
+it("undoes only the last removal, restoring its price and position", () => {
+  const draft = new MenuStructureDraft();
+  const tea = { memberId: "tea-row", ref: { kind: "product", productId: "tea" } } as const;
+  const water = { memberId: "water-row", ref: { kind: "product", productId: "water" } } as const;
+  draft.accept(tree(product("coffee-row"), tea, included, water), [
+    { ...coffee("2.00"), productId: "tea" },
+    coffee("4.00"),
+  ]);
+  draft.remove([{ listId: "root", memberId: "tea-row" }]);
+  draft.remove([{ listId: "root", memberId: "include" }]);
+  draft.remove([{ listId: "root", memberId: "coffee-row" }]);
+  expect(draft.input().prices).toEqual([]);
+
+  draft.undoRemoval();
+
+  expect(draft.input().rootMembers.map(({ id }) => id)).toEqual(["coffee-row", "water-row"]);
+  expect(draft.input().prices).toEqual([{ productId: "coffee", price: "4.00" }]);
+});
