@@ -4,7 +4,7 @@ The owner chose the badge look in `waitron-95` on 2026-12-02 (picker answer "A: 
 (Recommended)").
 [Round 4 decisions](../specs/2026-12-02-one-of-each-ui-design.md#round-4--status-badges-a1802).
 Approved picture, never committed: `~/waitron-campaign-shared/mockups/2026-12-02-badges/option-pills-A.png`.
-Plan written by lane C on 2026-12-03; waits for the watcher's review.
+Plan written by lane C on 2026-12-03; cleared by the watcher at 01:01 with six changes, applied below.
 
 **What staff will be able to do when it lands:** read every status badge the same way on every
 screen, by its colour and words: grey for plain facts, blue for what is current or in use, green
@@ -28,8 +28,8 @@ its three users and the catalogue line keep working.
   the plan's read: light `--wt-color-success` #1a7f5a on `--wt-color-tab-ready-tint` #d6e8e1 is
   3.9:1, below 4.5:1, so success text is a new `--wt-color-badge-success-text` (a darker green in
   light, `--wt-color-success`'s value in dark); light blue #007392 on #d2effb is 4.52:1, kept. All
-  five pairs, both themes, are pinned at 4.5:1 or more in `packages/ui-core/src/tokens/colors.test.ts`
-  as its calendar-day and hover cases are.
+  five pairs, both themes, go in as one group in `packages/ui-core/src/theme/contrast-rules.ts`
+  (watcher, 01:01), held at 4.5:1 or more.
 - Fully rounded, `--wt-font-size-sm` at `--wt-font-weight-bold` (600), `--wt-space-1` above and below, `--wt-space-2` at the sides, no border, no icon, never
   wrapping (ellipsis, as today).
 - The `color` property (a category hex) goes: no screen passes one (`rg 'wt-lozenge' apps packages`
@@ -38,7 +38,10 @@ its three users and the catalogue line keep working.
   (line 552) and its table row (line 1121) stop saying `wt-lozenge` takes a colour.
 - Tests: `wt-lozenge.test.ts` checks each tone paints its two tokens (token-painting test) and an
   unknown tone falls back to neutral; `wt-lozenge.a11y.test.ts` runs axe on all five tones in both
-  themes.
+  themes. Screen tests check a badge's `tone` only; only `wt-lozenge.test.ts` checks the colours it
+  paints (watcher, 01:01).
+- The comment at `packages/ui/src/category-color.test.ts:91-92` describes the code this deletes, so
+  it goes too.
 - `design-system.md` gains a "Status badges" section: the five meanings, when to use each (the
   meaning comes from what the badge says, never from the screen), what is not a badge (count
   badges, pill-shaped buttons, plain-text details, the floor chips below). `shared-pieces.md`'s line
@@ -58,18 +61,20 @@ kinds, each with a one-line reason: **kept for good** (count badges' `::part(bad
 count, which only shrinks and is empty after PR 2. Named limits: it reads text, not rendered pages;
 a badge drawn under another class name (`.chip`, `.state`, `.mode-pill`, `li`) passes, so those
 moved here are moved by hand and new ones are caught only by review. Proved once by adding a
-`.badge {}` rule in a disposable copy; the result goes in the PR, no test of the guard is kept.
+`.badge {}` rule in a disposable copy; the result goes in the PR. The guard keeps one small
+fixed-text case (watcher, 01:01): a `.badges` container and a `.badge=${x}` property pass, a
+`.badge {}` rule is refused.
 
 ## What moves, and what stays
 
 Moves. The tone in brackets is my call from the badge's words, which the watcher may change; the
 owner chose only the look:
 
-- Till **floor card** (`till-floor-screen.ts`): "N to serve" (neutral, the fix) and "Reserved 20:30"
-  (current). The file is at 2,732 lines against its 2,750 cap
-  (`scripts/product-file-size-limits.json`): the change keeps it level or shrinks it, deleting the
-  "Mirrors wt-table-token" note at line 501. The PR says the map token's Reserved now looks
-  different from the card's.
+- Till **floor card** (`till-floor-screen.ts`): "N to serve" (neutral, the fix) only. "Reserved
+  20:30" keeps its current look, which matches the map's reserved table
+  (`--wt-color-table-reserved`, `till-floor-screen.ts:501`; watcher, 01:01). The file is at 2,732
+  lines against its 2,750 cap (`scripts/product-file-size-limits.json`): the change keeps it level
+  or shrinks it.
 - Till **Find a bill** (`find-bill-row.ts` `.tag`): Refund (danger), the other document kinds
   (neutral).
 - **My hours**: Working now (success), Clocked out automatically (warning), Not approved yet and each
@@ -83,7 +88,8 @@ owner chose only the look:
 - Dashboard **Purchases** (`purchase-list.ts` `.badge`): the regime (neutral).
 - Dashboard **Products** (`product-list-row-parts.ts` `part="badge unavailable-label"`, styled in
   `product-list-row-parts.ts:43` and `product-list-layout.ts:88`): Unavailable (neutral, the same as
-  an option's "Unavailable", since the words are the same).
+  an option's "Unavailable", since the words are the same; red today). In PR 1, because its
+  pictures show it (watcher, 01:01).
 - **Rota** (`packages/staffing/src/dashboard/rota-view.ts` `.state`): Draft (neutral), Published
   (success).
 - **Setup** (`apps/setup/src/mode-pill.ts`): Demo, Prepare (neutral), Live (success).
@@ -92,8 +98,8 @@ owner chose only the look:
 
 Stays, said in the PR and the guard's list (my calls, the watcher may change them):
 
-- The floor card's warning marks (Forgotten and fire due with icons, N ready and not sent with
-  coloured edges), `wt-table-token`'s map badges and `floor-chips.ts` (the table sheet's chips and
+- The floor card's "Reserved" (matches the map), its warning marks (Forgotten and fire due with
+  icons, N ready and not sent with coloured edges), `wt-table-token`'s map badges and `floor-chips.ts` (the table sheet's chips and
   the order's Eat in / Takeaway label): the floor's warning family, drawn to the till redesign's
   approved frames. Lane N owns that screen; moving them would change approved frames.
 - `wt-count-badge`, `device-sheet.ts`'s dot, colour swatches (`look-card.ts`, `color-field.ts`),
@@ -105,20 +111,23 @@ Stays, said in the PR and the guard's list (my calls, the watcher may change the
 
 ## Pull requests
 
-1. **The badge, its guard and the till** (product 110–170, test 90–140). The component, the two
-   tokens and their contrast pins, the two docs, the guard, the floor card's two badges and Find a
-   bill. Run `wt-lozenge.test.ts`, `wt-lozenge.a11y.test.ts`, `packages/ui-core/src/tokens/colors.test.ts`,
-   `till-floor-screen*.test.ts`, `till-find-bill-screen*.test.ts`, the new guard,
+1. **The badge, its guard, the till and Products** (product 110–170, test 90–140). The component,
+   the two tokens and their contrast group, the two docs, the guard, the floor card's "to serve",
+   Find a bill and Products' Unavailable. Run `wt-lozenge.test.ts`, `wt-lozenge.a11y.test.ts`,
+   `packages/ui-core/src/tokens/colors.test.ts`, `hand-warnings.test.ts`, `brand.sweep.test.ts`,
+   `random.sweep.test.ts`, `reference-cases.test.ts`, `till-floor-screen*.test.ts`,
+   `till-find-bill-screen*.test.ts`, the product list suites, the new guard,
    `scripts/shared-ui-users.test.ts`, `scripts/product-file-size.test.ts`,
    `packages/ui/src/no-hardcoded-chrome.test.ts`, `scripts/no-hardcoded-chrome-views.test.ts` and
    `scripts/style-token-names.test.ts`.
 2. **My hours, dashboard, setup and modules** (product 100–160, test 50–90). My hours, Appearance
-   (all five files), Purchases, Products, Rota, Setup's mode pill and the two existing users; the
+   (all five files), Purchases, Rota, Setup's mode pill and the two existing users; the
    guard's "still to move" list ends empty. Run the hours suites where the pills then live,
-   `themes-card.test.ts`, `themes-card.actions.test.ts`, the look card, purchases, product list,
+   `themes-card.test.ts`, `themes-card.actions.test.ts`, the look card, purchases,
    rota, setup mode and reasons suites, and the guard.
 
 Each PR shows each changed badge, light and dark, beside `option-pills-A.png` (pictures in lane C's
-folder, never committed), then lane P's read, then the owner's OK before landing. A test that pins a
+folder, never committed); PR 1's for the owner include one floor card with "3 to serve" beside a
+mark that keeps its old look ("2 ready" or fire due), and Products' Unavailable (red to grey), then lane P's read, then the owner's OK before landing. A test that pins a
 moved badge's old class or colour changes to check the new tone at least as strictly, listed in the
 PR's "Changed test checks". `docs/backlog.md` loses A1802 when PR 2 lands.
