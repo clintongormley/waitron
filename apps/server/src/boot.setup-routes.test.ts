@@ -1828,6 +1828,84 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     }
   }, 60_000);
 
+  it("a drive restore with no environment stages the copy's own", async () => {
+    beforeServerStarts();
+    const venue = await freshVenue();
+    const source = await freshVenue();
+    await seedPersons(source.store.venue, {
+      displayName: "Backup administrator",
+      role: "admin",
+      passwordHash: hashPassword("fixture-restore-password"),
+    });
+    const dumpDir = await mkdtemp(join(tmpdir(), "waitron-boot-copy-environment-"));
+    let drive: Awaited<ReturnType<typeof driveHolding>> | undefined;
+    try {
+      const dump = join(dumpDir, "venue.db");
+      await source.store.venue.archiveTo(dump);
+      const artifact = masterKeyArchiveBytes(
+        packSealedArchive(
+          [
+            {
+              name: "manifest.json",
+              bytes: Buffer.from(
+                JSON.stringify({
+                  manifestVersion: 1,
+                  createdAt: "2026-10-12T00:00:00.000Z",
+                  environment: "preproduction",
+                  modules: {},
+                }),
+              ),
+            },
+            { name: "db.dump", bytes: await readFile(dump) },
+            await nodeDumpEntry(source.store.node, dumpDir),
+            {
+              name: "secrets/trading.env",
+              bytes: Buffer.from(
+                ["WAITRON_NODE_ID=c0000000-0000-4000-8000-000000000008", ""].join("\n"),
+              ),
+            },
+          ],
+          SEALING_MASTER_KEY,
+        ),
+        SEALING_MASTER_KEY,
+      );
+      drive = await driveHolding(artifact);
+      const file = drive.file;
+      // A production box, so a record taking the box's environment would not read preproduction.
+      await withSetupBoot(
+        venue.directory,
+        {
+          WAITRON_ENV: "production",
+          WAITRON_MANAGEMENT_RP_ID: "dashboard.example.com",
+          WAITRON_MANAGEMENT_ORIGIN: "https://dashboard.example.com",
+        },
+        async ({ post, stateDir, kills }) => {
+          const response = await post("/setup-api/restore", {
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ file, masterKey: SEALING_MASTER_KEY_TEXT, oldBoxGone: "1" }),
+          });
+          expect(response.status).toBe(202);
+          const record = JSON.parse(
+            await readFile(join(stateDir, "flows/restore/record.json"), "utf8"),
+          ) as { request: { environment: string } };
+          expect(record.request.environment).toBe("preproduction");
+          await poll(() => (kills.length > 0 ? kills.length : undefined));
+        },
+        {
+          base: OPERATION_FILE_BASE,
+          seams: { drivesRoot: drive.root, boxHostRequests: noRelease },
+        },
+      );
+    } finally {
+      if (drive) await rm(drive.root, { recursive: true, force: true });
+      await venue.store.close();
+      await source.store.close();
+      await rm(venue.directory, { recursive: true, force: true });
+      await rm(source.directory, { recursive: true, force: true });
+      await rm(dumpDir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
   /** A drives folder holding `bytes` as a backup file on drive sda1, and that file's name. */
   async function driveHolding(
     bytes: Uint8Array,
@@ -1851,7 +1929,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
   ): RequestInit {
     return {
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ file, masterKey, environment: "preproduction", ...fields }),
+      body: JSON.stringify({ file, masterKey, ...fields }),
     };
   }
 
@@ -1935,7 +2013,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
               body: JSON.stringify({
                 file: drive.file,
                 masterKey: SEALING_MASTER_KEY_TEXT,
-                environment: "preproduction",
                 oldBoxGone: "1",
               }),
             });
@@ -2005,7 +2082,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
             body: JSON.stringify({
               file: drive.file,
               masterKey: SEALING_MASTER_KEY_TEXT,
-              environment: "preproduction",
               recoveryOperation: operation,
               nodeRecoverySecret: "node-paper-key",
             }),
@@ -2014,7 +2090,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           expect(stage).toHaveBeenCalledOnce();
           expect(stage.mock.calls[0]![1]).toMatchObject({
             kind: "archive-file",
-            environment: "preproduction",
+            environment: "copy",
             recoveryOperation: operation,
             nodeRecoverySecret: "node-paper-key",
           });
@@ -2073,7 +2149,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
               body: JSON.stringify({
                 bucket: { ...SILENT_BUCKET, bucket: "" },
                 masterKey: TEST_MASTER_KEY,
-                environment: "preproduction",
               }),
             });
             expect(unreadable.status).toBe(400);
@@ -2086,7 +2161,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
                 bucket: { ...SILENT_BUCKET, endpoint },
                 masterKey: TEST_MASTER_KEY,
                 selectedSourceId: "stream:reviewed-copy",
-                environment: "preproduction",
               }),
               signal: AbortSignal.timeout(20_000),
             });
@@ -2138,7 +2212,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
                   bucket: { ...SILENT_BUCKET, endpoint },
                   masterKey: TEST_MASTER_KEY,
                   selectedSourceId: "stream:reviewed-copy",
-                  environment: "preproduction",
                 }),
               });
               expect(response.status).toBe(502);
@@ -2256,7 +2329,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
                   bucket: { ...SILENT_BUCKET, endpoint },
                   masterKey: TEST_MASTER_KEY,
                   selectedSourceId: "stream:reviewed-copy",
-                  environment: "preproduction",
                 }),
               });
               expect(response.status).toBe(400);

@@ -113,9 +113,6 @@ function restoreFields(
   const answer = form.get("oldBoxGone");
   if (answer != null && answer !== "0" && answer !== "1") invalidRequest("oldBoxGone");
   const masterKey = asMasterKey(form.get("masterKey"), "masterKey");
-  const rawEnvironment = form.get("environment");
-  if (rawEnvironment !== "production" && rawEnvironment !== "preproduction")
-    invalidRequest("environment");
   const oldBoxGone = answer === "1";
   let suppliedOperation: unknown;
   const rawOperation = form.get("recoveryOperation");
@@ -142,7 +139,7 @@ function restoreFields(
       }
     })(),
   );
-  return { masterKey, rawEnvironment, oldBoxGone, credentials } as const;
+  return { masterKey, oldBoxGone, credentials } as const;
 }
 export const MAX_CONFIGURATION_UPLOAD_BYTES = 64 * 1024 * 1024;
 // Finish joining reads nothing from its body, so every resend counts as the same request.
@@ -708,19 +705,15 @@ export function mountSetupOperationRoutes(
         const body = await readJsonBody<{
           bucket?: unknown;
           masterKey?: unknown;
-          environment?: unknown;
           oldBoxGone?: unknown;
         }>(c);
         const source = bucketRestoreSource(body);
-        const environment = body.environment;
-        if (environment !== "production" && environment !== "preproduction")
-          invalidRequest("environment");
         if (body.oldBoxGone !== undefined && typeof body.oldBoxGone !== "boolean")
           invalidRequest("oldBoxGone");
         c.header("Cache-Control", "no-store");
         return c.json(
           await preview(
-            { ...source, environment, oldBoxGone: body.oldBoxGone === true },
+            { ...source, environment: "copy", oldBoxGone: body.oldBoxGone === true },
             c.req.raw.signal,
           ),
           200,
@@ -774,7 +767,6 @@ export function mountSetupOperationRoutes(
           upload = await deps.receiveArchive!(c.req.raw, {
             fields: [
               "masterKey",
-              "environment",
               "oldBoxGone",
               "recoveryOperation",
               "nodeRecoverySecret",
@@ -787,11 +779,9 @@ export function mountSetupOperationRoutes(
               checked = readFields(fields);
             },
           });
-          const { masterKey, rawEnvironment, oldBoxGone, credentials } =
-            checked ?? readFields(upload.fields);
+          const { masterKey, oldBoxGone, credentials } = checked ?? readFields(upload.fields);
           c.header("Cache-Control", "no-store");
           const hash = createHash("sha256")
-            .update(rawEnvironment)
             .update(oldBoxGone ? "\0confirmed\0" : "\0")
             .update(masterKey)
             .update("\0");
@@ -806,7 +796,7 @@ export function mountSetupOperationRoutes(
                 signal: c.req.raw.signal,
                 recoveryKey: await openingKeyFor(upload!, masterKey),
                 masterKey,
-                environment: rawEnvironment,
+                environment: "copy",
                 ...credentials,
               },
               { oldBoxGone, ...(deps.writeDiskMasterKey === undefined ? {} : { masterKey }) },
@@ -859,7 +849,6 @@ export function mountSetupOperationRoutes(
             bucket?: unknown;
             masterKey?: unknown;
             selectedSourceId?: unknown;
-            environment?: unknown;
             oldBoxGone?: unknown;
             venueConfirmed?: unknown;
             recoveryOperation?: unknown;
@@ -869,10 +858,6 @@ export function mountSetupOperationRoutes(
           const source = bucketRestoreSource(body);
           const selectedSourceId = asString(body.selectedSourceId, "selectedSourceId");
           if (Buffer.byteLength(selectedSourceId) > 4096) invalidRequest("selectedSourceId");
-          const environment = body.environment;
-          if (environment !== "production" && environment !== "preproduction") {
-            invalidRequest("environment");
-          }
           if (body.oldBoxGone !== undefined && typeof body.oldBoxGone !== "boolean") {
             invalidRequest("oldBoxGone");
           }
@@ -890,7 +875,7 @@ export function mountSetupOperationRoutes(
             ...credentials,
             ...source,
             selectedSourceId,
-            environment,
+            environment: "copy",
             oldBoxGone: body.oldBoxGone === true,
             venueConfirmed: typeof body.venueConfirmed === "string" ? body.venueConfirmed : null,
           };
@@ -898,7 +883,6 @@ export function mountSetupOperationRoutes(
             .update(
               JSON.stringify([
                 "bucket",
-                environment,
                 input.oldBoxGone,
                 input.venueConfirmed,
                 source,

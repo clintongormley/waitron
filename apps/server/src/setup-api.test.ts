@@ -21,7 +21,7 @@ import {
   decodeMasterKeyCode,
   encodeMasterKeyCode,
 } from "@waitron/shared";
-import type { VenueResult } from "@waitron/provisioning";
+import { createFirstSetupCoordinator, type VenueResult } from "@waitron/provisioning";
 import { verifyPassword, verifyPin } from "@waitron/identity";
 import type { Database } from "@waitron/db";
 import {
@@ -2540,7 +2540,6 @@ function sealedRestore(plaintext: Uint8Array): Buffer {
 async function postRestore(
   app: Hono,
   plaintext: Uint8Array,
-  environment = "production",
   env?: Record<string, unknown>,
   fields: Record<string, string> = {},
 ): Promise<Response> {
@@ -2552,7 +2551,6 @@ async function postRestore(
       body: JSON.stringify({
         file: await receiveArchive.onDrive(sealedRestore(plaintext)),
         masterKey: RESTORE_MASTER_KEY_TEXT,
-        environment,
         ...fields,
       }),
     },
@@ -2918,7 +2916,7 @@ describe("POST /setup-api/restore", () => {
           signal: expect.any(AbortSignal),
           recoveryKey: RESTORE_OPENING_KEY,
           masterKey: RESTORE_MASTER_KEY_TEXT,
-          environment: "production",
+          environment: "copy",
         },
         { oldBoxGone: false },
       );
@@ -2930,7 +2928,7 @@ describe("POST /setup-api/restore", () => {
     }
   });
 
-  it("refuses an invalid target environment without staging", async () => {
+  it("refuses an environment, as an older page sent, as body without staging", async () => {
     const stageRestore = vi.fn(async () => {});
     const app = new Hono();
     mountSetup(
@@ -2938,8 +2936,13 @@ describe("POST /setup-api/restore", () => {
       { environment: "preproduction", stageRestore, requestRestart: vi.fn() },
       noopLog,
     );
-    const response = await postRestore(app, Uint8Array.from([1]), "dev");
+    const response = await postRestore(app, Uint8Array.from([1]), undefined, {
+      environment: "production",
+    });
     expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      error: { code: "setup.request_invalid", params: { field: "body" } },
+    });
     expect(stageRestore).not.toHaveBeenCalled();
   });
 });
@@ -2962,6 +2965,66 @@ async function postBucketRestore(
   );
 }
 
+it("bucket preview, preparation and restore send their checks no environment", async () => {
+  const previewBucketRestore = vi.fn<NonNullable<SetupDeps["previewBucketRestore"]>>();
+  const prepareRecovery = vi.fn<NonNullable<SetupDeps["prepareRecovery"]>>(async () => ({}));
+  const stageBucketRestore = vi.fn(async () => {});
+  const app = new Hono();
+  mountSetup(
+    app,
+    {
+      environment: "production",
+      previewBucketRestore,
+      prepareRecovery,
+      firstSetup: {
+        coordinator: createFirstSetupCoordinator(),
+        assertOtherAllowed: async () => {},
+      },
+      stageBucketRestore,
+      requestRestart: vi.fn(),
+    },
+    noopLog,
+  );
+  const source = { bucket: TEST_BUCKET, masterKey: TEST_MASTER_KEY };
+  const preparation = {
+    binding: {
+      module: "test-regime",
+      action: "restore",
+      eventId: "interactive-restore",
+      sourceId: "stream:reviewed-copy",
+      targetNodeId: "d0000000-0000-4000-8000-000000000001",
+    },
+    context: { selectedSourceId: "stream:reviewed-copy", oldBoxGone: true, soleRecovery: true },
+    nodeRecoverySecret: "matching named key",
+    proposal: { action: "clock-challenge" },
+  };
+  const answers = [
+    (await fromOwnPage(app, "/setup-api/restore-bucket/preview", { body: source })).status,
+    (
+      await fromOwnPage(app, "/setup-api/recovery/preparation", {
+        body: { source: { kind: "bucket", ...source }, preparation },
+      })
+    ).status,
+    (await postBucketRestore(app, bucketSource)).status,
+  ];
+  expect(answers).toEqual([200, 200, 202]);
+  expect(previewBucketRestore).toHaveBeenCalledWith(
+    expect.objectContaining({ environment: "copy" }),
+    expect.any(AbortSignal),
+  );
+  expect(prepareRecovery).toHaveBeenCalledWith(
+    expect.objectContaining({ environment: "copy" }),
+    expect.any(Object),
+    expect.any(Object),
+    expect.any(Object),
+    expect.any(AbortSignal),
+  );
+  expect(stageBucketRestore).toHaveBeenCalledWith(
+    expect.objectContaining({ environment: "copy" }),
+    expect.any(AbortSignal),
+  );
+});
+
 describe("POST /setup-api/restore-bucket", () => {
   it("stages the rebuild under the persistent operation lease and restarts", async () => {
     const dir = mkdtempSync(join(tmpdir(), "waitron-setup-bucket-"));
@@ -2977,14 +3040,13 @@ describe("POST /setup-api/restore-bucket", () => {
       );
       const response = await postBucketRestore(app, {
         ...bucketSource,
-        environment: "production",
       });
       expect(response.status).toBe(202);
       expect(await response.json()).toEqual({ restoreStaged: true, restarting: true });
       expect(stageBucketRestore).toHaveBeenCalledWith(
         {
           ...bucketSource,
-          environment: "production",
+          environment: "copy",
           oldBoxGone: false,
           venueConfirmed: null,
         },
@@ -3018,7 +3080,7 @@ describe("POST /setup-api/restore-bucket", () => {
         },
         noopLog,
       );
-      const first = await postBucketRestore(app, { ...bucketSource, environment: "production" });
+      const first = await postBucketRestore(app, bucketSource);
       expect(first.status).toBe(409);
       expect(await first.json()).toEqual({
         error: {
@@ -3028,14 +3090,13 @@ describe("POST /setup-api/restore-bucket", () => {
       });
       const second = await postBucketRestore(app, {
         ...bucketSource,
-        environment: "production",
         oldBoxGone: true,
       });
       expect(second.status).toBe(202);
       expect(stageBucketRestore).toHaveBeenLastCalledWith(
         {
           ...bucketSource,
-          environment: "production",
+          environment: "copy",
           oldBoxGone: true,
           venueConfirmed: null,
         },
@@ -3057,26 +3118,21 @@ describe("POST /setup-api/restore-bucket", () => {
       { environment: "preproduction", stageBucketRestore, requestRestart: vi.fn() },
       noopLog,
     );
-    expect(
-      (await postBucketRestore(app, { ...bucketSource, environment: "production" })).status,
-    ).toBe(409);
+    expect((await postBucketRestore(app, bucketSource)).status).toBe(409);
     const retry = await postBucketRestore(app, {
       ...bucketSource,
-      environment: "production",
       oldBoxGone: true,
     });
     expect(retry.status).toBe(202);
   });
 
   it.each<[string, Record<string, unknown>]>([
-    ["region", { environment: "production" }],
-    ["masterKey", { ...bucketSource, masterKey: "", environment: "production" }],
-    ["masterKey", { ...bucketSource, masterKey: 7, environment: "production" }],
-    ["masterKey", { ...bucketSource, masterKey: "k".repeat(4097), environment: "production" }],
-    ["environment", { ...bucketSource, environment: "dev" }],
-    ["environment", { ...bucketSource }],
-    ["oldBoxGone", { ...bucketSource, environment: "production", oldBoxGone: "yes" }],
-    ["venueConfirmed", { ...bucketSource, environment: "production", venueConfirmed: 89890001 }],
+    ["region", {}],
+    ["masterKey", { ...bucketSource, masterKey: "" }],
+    ["masterKey", { ...bucketSource, masterKey: 7 }],
+    ["masterKey", { ...bucketSource, masterKey: "k".repeat(4097) }],
+    ["oldBoxGone", { ...bucketSource, oldBoxGone: "yes" }],
+    ["venueConfirmed", { ...bucketSource, venueConfirmed: 89890001 }],
   ])("refuses a request with a bad %s without staging (%#)", async (field, body) => {
     const stageBucketRestore = vi.fn(async () => {});
     const app = new Hono();
@@ -3092,9 +3148,7 @@ describe("POST /setup-api/restore-bucket", () => {
     });
     expect(stageBucketRestore).not.toHaveBeenCalled();
     // A refused request releases the latch, so a corrected one is accepted.
-    expect(
-      (await postBucketRestore(app, { ...bucketSource, environment: "production" })).status,
-    ).toBe(202);
+    expect((await postBucketRestore(app, bucketSource)).status).toBe(202);
   });
 
   it.each(["stageBucketRestore", "requestRestart"] as const)(
@@ -3111,7 +3165,7 @@ describe("POST /setup-api/restore-bucket", () => {
         },
         noopLog,
       );
-      const res = await postBucketRestore(app, { ...bucketSource, environment: "production" });
+      const res = await postBucketRestore(app, bucketSource);
       expect(res.status).toBe(503);
       expect(await res.json()).toEqual({ error: { code: "setup.not_ready", params: {} } });
     },
@@ -3179,7 +3233,7 @@ describe("POST /setup-api/restore-bucket", () => {
         },
         noopLog,
       );
-      const res = await postBucketRestore(app, { ...bucketSource, environment: "production" });
+      const res = await postBucketRestore(app, bucketSource);
       expect((await res.json()) as unknown).toMatchObject({ error: { code: error.code } });
       seen.push([error.code, res.status]);
     }
@@ -3206,21 +3260,20 @@ describe("POST /setup-api/restore-bucket", () => {
         },
         noopLog,
       );
-      const first = await postBucketRestore(app, { ...bucketSource, environment: "production" });
+      const first = await postBucketRestore(app, bucketSource);
       expect(first.status).toBe(409);
       expect(await first.json()).toEqual({
         error: { code: "restore.stream_venue_unconfirmed", params: venue },
       });
       const second = await postBucketRestore(app, {
         ...bucketSource,
-        environment: "production",
         venueConfirmed: "89890001K",
       });
       expect(second.status).toBe(202);
       expect(stageBucketRestore).toHaveBeenLastCalledWith(
         {
           ...bucketSource,
-          environment: "production",
+          environment: "copy",
           oldBoxGone: false,
           venueConfirmed: "89890001K",
         },
@@ -3246,7 +3299,7 @@ describe("POST /setup-api/restore-bucket", () => {
       noopLog,
     );
     const send = (fields: Record<string, string>) =>
-      postRestore(app, Uint8Array.from([1]), "production", undefined, fields);
+      postRestore(app, Uint8Array.from([1]), undefined, fields);
     const first = await send({});
     expect(first.status).toBe(409);
     expect(await first.json()).toEqual({
@@ -3273,7 +3326,7 @@ describe("POST /setup-api/restore-bucket", () => {
         signal: expect.any(AbortSignal),
         recoveryKey: RESTORE_OPENING_KEY,
         masterKey: RESTORE_MASTER_KEY_TEXT,
-        environment: "production",
+        environment: "copy",
       },
       { oldBoxGone: true },
     );
@@ -3308,13 +3361,9 @@ describe("POST /setup-api/restore-bucket", () => {
         },
         noopLog,
       );
-      const confirmed = await postRestore(
-        restarted,
-        Uint8Array.from([1]),
-        "production",
-        undefined,
-        { oldBoxGone: "1" },
-      );
+      const confirmed = await postRestore(restarted, Uint8Array.from([1]), undefined, {
+        oldBoxGone: "1",
+      });
       expect(confirmed.status).toBe(409);
       expect(await confirmed.json()).toMatchObject({ error: { code: "setup.operation_conflict" } });
       expect((await operations.read())?.requestHash).toBe(hash);
@@ -3335,7 +3384,7 @@ describe("POST /setup-api/restore-bucket", () => {
     );
     const archive = postRestore(app, Uint8Array.from([1]));
     await vi.waitFor(() => expect(stageRestore).toHaveBeenCalledOnce());
-    const bucket = await postBucketRestore(app, { ...bucketSource, environment: "production" });
+    const bucket = await postBucketRestore(app, bucketSource);
     expect(bucket.status).toBe(409);
     expect(await bucket.json()).toMatchObject({ error: { code: "setup.already_provisioning" } });
     expect(stageBucketRestore).not.toHaveBeenCalled();
@@ -3365,13 +3414,11 @@ describe("the restore routes restart only once their reply has been written", ()
   const routes = [
     [
       "archive restore",
-      (app: Hono, env: Record<string, unknown>) =>
-        postRestore(app, Uint8Array.from([1]), "production", env),
+      (app: Hono, env: Record<string, unknown>) => postRestore(app, Uint8Array.from([1]), env),
     ],
     [
       "bucket restore",
-      (app: Hono, env: Record<string, unknown>) =>
-        postBucketRestore(app, { ...bucketSource, environment: "production" }, env),
+      (app: Hono, env: Record<string, unknown>) => postBucketRestore(app, bucketSource, env),
     ],
     [
       "Cloud restore",
@@ -3828,11 +3875,7 @@ describe("POST /setup-api/adopt — Finish joining: adopt + restart, sharing pro
     it.each([
       ["provision", (app: Hono) => postProvision(app, demoBody()), 200],
       ["restore", (app: Hono) => postRestore(app, Uint8Array.from([1])), 202],
-      [
-        "restore-bucket",
-        (app: Hono) => postBucketRestore(app, { ...bucketSource, environment: "production" }),
-        202,
-      ],
+      ["restore-bucket", (app: Hono) => postBucketRestore(app, bucketSource), 202],
       [
         "cloud-recovery/restore",
         (app: Hono) =>
@@ -4363,37 +4406,31 @@ describe("setup routes — remaining refusals and resumption paths", () => {
     });
 
     it.each<[string, (file: object) => Record<string, unknown>, string]>([
-      [
-        "no file",
-        () => ({ masterKey: RESTORE_MASTER_KEY_TEXT, environment: "production" }),
-        "file",
-      ],
+      ["no file", () => ({ masterKey: RESTORE_MASTER_KEY_TEXT }), "file"],
       [
         "a file outside the drive",
         (file) => ({
           file: { ...file, path: `../sdb1/${(file as { path: string }).path}` },
           masterKey: RESTORE_MASTER_KEY_TEXT,
-          environment: "production",
         }),
         "file",
       ],
-      ["no master key", (file) => ({ file, environment: "production" }), "masterKey"],
+      ["no master key", (file) => ({ file }), "masterKey"],
       [
         "a backup key in place of the master key",
-        (file) => ({ file, recoveryKey: "a backup key", environment: "production" }),
+        (file) => ({ file, recoveryKey: "a backup key" }),
         "body",
       ],
       [
-        "an unknown environment",
-        (file) => ({ file, masterKey: RESTORE_MASTER_KEY_TEXT, environment: "dev" }),
-        "environment",
+        "an environment, as an older page sent",
+        (file) => ({ file, masterKey: RESTORE_MASTER_KEY_TEXT, environment: "production" }),
+        "body",
       ],
       [
         "an oldBoxGone that is not 0 or 1",
         (file) => ({
           file,
           masterKey: RESTORE_MASTER_KEY_TEXT,
-          environment: "production",
           oldBoxGone: "yes",
         }),
         "oldBoxGone",
@@ -4403,7 +4440,6 @@ describe("setup routes — remaining refusals and resumption paths", () => {
         (file) => ({
           file,
           masterKey: RESTORE_MASTER_KEY_TEXT,
-          environment: "production",
           extra: "x",
         }),
         "body",
@@ -4436,22 +4472,21 @@ describe("setup routes — remaining refusals and resumption paths", () => {
     });
 
     it.each<[string, Record<string, unknown>, string]>([
-      ["no master key", { environment: "production" }, "masterKey"],
+      ["no master key", {}, "masterKey"],
       [
-        "an unknown environment",
-        { masterKey: RESTORE_MASTER_KEY_TEXT, environment: "dev" },
-        "environment",
+        "an environment, as an older page sent",
+        { masterKey: RESTORE_MASTER_KEY_TEXT, environment: "production" },
+        "body",
       ],
       [
         "an oldBoxGone that is not 0 or 1",
-        { masterKey: RESTORE_MASTER_KEY_TEXT, environment: "production", oldBoxGone: "yes" },
+        { masterKey: RESTORE_MASTER_KEY_TEXT, oldBoxGone: "yes" },
         "oldBoxGone",
       ],
       [
         "recovery details that do not parse",
         {
           masterKey: RESTORE_MASTER_KEY_TEXT,
-          environment: "production",
           recoveryOperation: "not json",
         },
         "recoveryOperation",
@@ -4498,7 +4533,6 @@ describe("setup routes — remaining refusals and resumption paths", () => {
           body: JSON.stringify({
             file: { drive: "sda1", path: name },
             masterKey: RESTORE_MASTER_KEY_TEXT,
-            environment: "production",
           }),
         });
         expect([res.status, await res.json()]).toEqual([
@@ -4546,7 +4580,7 @@ describe("setup routes — remaining refusals and resumption paths", () => {
         },
         noopLog,
       );
-      const res = await postRestore(app, Uint8Array.from([4, 5]), "preproduction");
+      const res = await postRestore(app, Uint8Array.from([4, 5]));
       expect(res.status).toBe(installed ? 502 : 202);
       if (!installed) expect(await res.json()).toEqual({ restoreStaged: true, restarting: true });
       expect(deps.stageRestore).toHaveBeenCalledWith(
@@ -4556,7 +4590,7 @@ describe("setup routes — remaining refusals and resumption paths", () => {
           signal: expect.any(AbortSignal),
           recoveryKey: RESTORE_OPENING_KEY,
           masterKey: RESTORE_MASTER_KEY_TEXT,
-          environment: "preproduction",
+          environment: "copy",
         },
         { oldBoxGone: false, ...(installed ? { masterKey: RESTORE_MASTER_KEY_TEXT } : {}) },
       );
@@ -4745,10 +4779,7 @@ describe("the setup latch after a request refused before its work starts", () =>
 
   it.each([
     ["restore", (app: Hono) => postRestore(app, Uint8Array.from([1]))],
-    [
-      "restore-bucket",
-      (app: Hono) => postBucketRestore(app, { ...bucketSource, environment: "production" }),
-    ],
+    ["restore-bucket", (app: Hono) => postBucketRestore(app, bucketSource)],
   ] as const)(
     "%s: a request refused for another recorded operation leaves the next one free",
     async (_route, post) => {

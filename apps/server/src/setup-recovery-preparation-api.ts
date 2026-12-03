@@ -63,10 +63,6 @@ function text(value: unknown, field: string, limit: number): string {
     invalid(field);
   return value;
 }
-function environment(value: unknown): "production" | "preproduction" {
-  if (value !== "production" && value !== "preproduction") invalid("environment");
-  return value;
-}
 function preparation(value: unknown): RecoveryPreparationRequest {
   const input = exact(value, ["binding", "context", "nodeRecoverySecret", "proposal"]);
   const operation = parseRecoveryOperationInput({ binding: input.binding, input: null });
@@ -131,10 +127,9 @@ export function mountRecoveryPreparationApi(
         }
         const body = exact(payload, ["eventId", "source"]);
         const eventId = text(body.eventId, "eventId", 256);
-        const raw = exact(body.source, ["kind", "masterKey", "environment"]);
+        const raw = exact(body.source, ["kind", "masterKey"]);
         if (raw.kind !== "archive") invalid("body");
         const masterKey = asMasterKey(raw.masterKey, "masterKey");
-        const checkedEnvironment = environment(raw.environment);
         const stageRecovery = deps.stageRecovery;
         const received = upload;
         const staged = await readingDriveFile(received.artifactPath, async () =>
@@ -143,7 +138,7 @@ export function mountRecoveryPreparationApi(
             artifactPath: received.artifactPath,
             recoveryKey: await openingKeyFor(received, masterKey),
             masterKey,
-            environment: checkedEnvironment,
+            environment: "copy",
           }),
         );
         return c.json(staged);
@@ -183,12 +178,8 @@ export function mountRecoveryPreparationApi(
         const raw = exact(rawSource, ["kind", "stagedId"]);
         source = { kind: "staged", stagedId: stagedId(raw.stagedId) };
       } else if (rawSource?.kind === "bucket") {
-        const raw = exact(rawSource, ["kind", "bucket", "masterKey", "environment"]);
-        source = {
-          kind: "bucket",
-          ...bucketRestoreSource(raw),
-          environment: environment(raw.environment),
-        };
+        const raw = exact(rawSource, ["kind", "bucket", "masterKey"]);
+        source = { kind: "bucket", ...bucketRestoreSource(raw), environment: "copy" };
       } else {
         const raw = exact(rawSource, ["kind", "pointId", "masterKey"]);
         if (raw.kind !== "cloud" || typeof raw.pointId !== "string" || !isUuid(raw.pointId))

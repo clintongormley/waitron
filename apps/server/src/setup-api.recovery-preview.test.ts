@@ -1,5 +1,7 @@
 import { useSetupArchiveUpload } from "./testing/setup-archive-upload.js";
 import { Hono } from "hono";
+import { Socket } from "node:net";
+import { TLSSocket } from "node:tls";
 import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,6 +12,8 @@ import { decryptArtifactUnderBackupKey } from "./artifact-cipher.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { receiveRestoreArchive } from "./drive-backup-files.js";
 import { mountSetup } from "./setup-api.js";
+import type { SetupDeps } from "./setup-api-deps.js";
+import { createFirstSetupCoordinator } from "@waitron/provisioning";
 import type { RecoveryBackupPreview } from "./recovery-backup-preview.js";
 import { heldBackupKey, heldBackupKeyName } from "./testing/backup-key.js";
 import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
@@ -38,11 +42,72 @@ async function request(fields: Record<string, unknown> = {}) {
     body: JSON.stringify({
       file: await receiveArchive.onDrive(ARCHIVE),
       masterKey: MASTER_KEY_TEXT,
-      environment: "preproduction",
       ...fields,
     }),
   };
 }
+it("preview, stage and restore send their checks no environment", async () => {
+  const app = new Hono();
+  const read = vi.fn(async () => preview);
+  const stageRecovery = vi.fn(async () => ({ stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" }));
+  const stageRestore = vi.fn<NonNullable<SetupDeps["stageRestore"]>>(async () => {});
+  mountSetup(
+    app,
+    {
+      environment: "production",
+      receiveArchive,
+      previewRestore: read,
+      stageRecovery,
+      stageRestore,
+      requestRestart: () => {},
+      recoveryOperationPath: "/run/recovery-operation.json",
+      firstSetup: {
+        coordinator: createFirstSetupCoordinator(),
+        assertOtherAllowed: async () => {},
+      },
+    },
+    () => {},
+  );
+  const file = await receiveArchive.onDrive(ARCHIVE);
+  const post = (path: string, body: object, init?: object) =>
+    app.request(
+      path,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ file, ...body }),
+      },
+      init,
+    );
+  const socket = new TLSSocket(new Socket());
+  onTestFinished(() => void socket.destroy());
+  const answers = [
+    (await post("/setup-api/restore/preview", { masterKey: MASTER_KEY_TEXT })).status,
+    (
+      await post(
+        "/setup-api/recovery/stage",
+        {
+          request: {
+            eventId: "interactive-restore",
+            source: { kind: "archive", masterKey: MASTER_KEY_TEXT },
+          },
+        },
+        { incoming: { socket } },
+      )
+    ).status,
+    (await post("/setup-api/restore", { masterKey: MASTER_KEY_TEXT })).status,
+  ];
+  expect(answers).toEqual([200, 200, 202]);
+  expect(read).toHaveBeenCalledWith(expect.objectContaining({ environment: "copy" }));
+  expect(stageRecovery).toHaveBeenCalledWith(
+    "interactive-restore",
+    expect.objectContaining({ environment: "copy" }),
+  );
+  expect(stageRestore).toHaveBeenCalledWith(
+    expect.objectContaining({ environment: "copy" }),
+    expect.any(Object),
+  );
+});
 it("returns selected-copy metadata without staging or restarting and keeps it out of caches", async () => {
   const app = new Hono();
   const stage = vi.fn();
@@ -69,7 +134,7 @@ it("returns selected-copy metadata without staging or restarting and keeps it ou
     artifactPath: expect.stringMatching(/\/drives\/sda1\/backups\/waitron-[^/]+\.backup\.enc$/),
     recoveryKey: OPENING_KEY,
     masterKey: MASTER_KEY_TEXT,
-    environment: "preproduction",
+    environment: "copy",
   });
   expect(stage).not.toHaveBeenCalled();
   expect(restart).not.toHaveBeenCalled();
@@ -97,7 +162,7 @@ it("preview takes a drive file where it lies", async () => {
   const response = await app.request("/setup-api/restore/preview", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction" }),
+    body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT }),
   });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual(preview);
@@ -106,7 +171,7 @@ it("preview takes a drive file where it lies", async () => {
     artifactPath: join(root, file.drive, file.path),
     recoveryKey: OPENING_KEY,
     masterKey: MASTER_KEY_TEXT,
-    environment: "preproduction",
+    environment: "copy",
   });
   expect(await readdir(staging)).toEqual([]);
 });
@@ -138,7 +203,7 @@ it("preview answers restore.drive_file_unreadable for a stick pulled during its 
     const response = await app.request("/setup-api/restore/preview", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction" }),
+      body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT }),
     });
     answers.push([response.status, await response.json()]);
   }
@@ -199,30 +264,29 @@ it("refuses a master key over 4,096 bytes as masterKey before opening any copy",
   expect(read).not.toHaveBeenCalled();
 });
 it.each<[string, (file: object) => Record<string, unknown>, string]>([
-  ["no file", () => ({ masterKey: MASTER_KEY_TEXT, environment: "preproduction" }), "file"],
+  ["no file", () => ({ masterKey: MASTER_KEY_TEXT }), "file"],
   [
     "a file outside the drive",
     (file) => ({
       file: { ...file, path: `../sdb1/${(file as { path: string }).path}` },
       masterKey: MASTER_KEY_TEXT,
-      environment: "preproduction",
     }),
     "file",
   ],
-  ["no master key", (file) => ({ file, environment: "preproduction" }), "masterKey"],
+  ["no master key", (file) => ({ file }), "masterKey"],
   [
     "a backup key in place of the master key",
-    (file) => ({ file, recoveryKey: OPENING_KEY, environment: "preproduction" }),
+    (file) => ({ file, recoveryKey: OPENING_KEY }),
     "body",
   ],
   [
-    "an unknown environment",
-    (file) => ({ file, masterKey: MASTER_KEY_TEXT, environment: "dev" }),
-    "environment",
+    "an environment, as an older page sent",
+    (file) => ({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction" }),
+    "body",
   ],
   [
     "a key the route does not take",
-    (file) => ({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction", extra: "x" }),
+    (file) => ({ file, masterKey: MASTER_KEY_TEXT, extra: "x" }),
     "body",
   ],
 ])("refuses a drive preview with %s before opening any copy", async (_label, body, field) => {
@@ -256,14 +320,14 @@ it.each<[string, (file: object) => Record<string, unknown>, string]>([
   expect(await readdir(staging)).toEqual([]);
 });
 it.each([
-  ["a blank master key", { masterKey: "  ", environment: "preproduction" }, "masterKey"],
-  ["a master key that is not text", { masterKey: 7, environment: "preproduction" }, "masterKey"],
+  ["a blank master key", { masterKey: "  " }, "masterKey"],
+  ["a master key that is not text", { masterKey: 7 }, "masterKey"],
+  ["a master key over 4,096 bytes", { masterKey: "x".repeat(4097) }, "masterKey"],
   [
-    "a master key over 4,096 bytes",
-    { masterKey: "x".repeat(4097), environment: "preproduction" },
-    "masterKey",
+    "an environment, as an older page sent",
+    { masterKey: MASTER_KEY_TEXT, environment: "preproduction" },
+    "body",
   ],
-  ["an unknown environment", { masterKey: MASTER_KEY_TEXT, environment: "dev" }, "environment"],
 ])("refuses a drive preview with %s before looking for its file", async (_label, fields, field) => {
   const dir = await mkdtemp(join(tmpdir(), "setup-preview-drive-gone-"));
   onTestFinished(() => rm(dir, { recursive: true, force: true }));
@@ -323,10 +387,7 @@ it("previews the received file and disposes it after validation", async () => {
   const received = {
     artifactPath: join(dir, "artifact"),
     byteLength: 2,
-    fields: new Map([
-      ["masterKey", MASTER_KEY_TEXT],
-      ["environment", "preproduction"],
-    ]),
+    fields: new Map([["masterKey", MASTER_KEY_TEXT]]),
     dispose,
   };
   const read = vi.fn(async () => preview);
@@ -346,7 +407,7 @@ it("previews the received file and disposes it after validation", async () => {
     artifactPath: received.artifactPath,
     recoveryKey: OPENING_KEY,
     masterKey: MASTER_KEY_TEXT,
-    environment: "preproduction",
+    environment: "copy",
   });
   expect(dispose).toHaveBeenCalledOnce();
 });

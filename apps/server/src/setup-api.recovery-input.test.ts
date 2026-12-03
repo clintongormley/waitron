@@ -106,7 +106,6 @@ async function request(kind: string, supplied: Record<string, unknown> = credent
         body: JSON.stringify({
           file: await receiveArchive.onDrive(ARCHIVE),
           masterKey: MASTER_KEY_TEXT,
-          environment: "preproduction",
           oldBoxGone: "1",
           ...supplied,
         }),
@@ -120,7 +119,7 @@ async function request(kind: string, supplied: Record<string, unknown> = credent
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         ...(kind === "bucket"
-          ? { ...bucketSource, environment: "preproduction", venueConfirmed: "89890001K" }
+          ? { ...bucketSource, venueConfirmed: "89890001K" }
           : { pointId, masterKey: MASTER_KEY_TEXT }),
         oldBoxGone: true,
         ...supplied,
@@ -142,7 +141,7 @@ it.each(["archive", "bucket", "cloud"])(
       expect(stageBucketRestore).toHaveBeenCalledWith(
         {
           ...bucketSource,
-          environment: "preproduction",
+          environment: "copy",
           oldBoxGone: true,
           venueConfirmed: "89890001K",
           ...credentials,
@@ -161,7 +160,7 @@ it.each(["archive", "bucket", "cloud"])(
             : { kind: "archive-file", artifactPath: "/fixture/cloud-archive" }),
           recoveryKey: kind === "archive" ? OPENING_KEY : "archive-cloud-key",
           masterKey: MASTER_KEY_TEXT,
-          environment: "preproduction",
+          environment: kind === "archive" ? "copy" : "preproduction",
           ...credentials,
         },
         { oldBoxGone: true },
@@ -201,7 +200,9 @@ it("Restore backup stages backup key N, never the master key", async () => {
       {
         environment: "preproduction",
         receiveArchive,
-        stageRestore: (request) => stageRestoreRequest(stateDir, request),
+        // Staged unchecked, so the record needs a named environment in place of the copy's.
+        stageRestore: (request) =>
+          stageRestoreRequest(stateDir, { ...request, environment: "preproduction" }),
         requestRestart: vi.fn(),
       },
       () => {},
@@ -495,7 +496,6 @@ it("refuses a master key over 4,096 bytes before looking for the drive file", as
     body: JSON.stringify({
       file: await absentDriveFile(),
       masterKey: "A".repeat(4097),
-      environment: "preproduction",
     }),
   });
   expect(response.status).toBe(400);
@@ -512,7 +512,7 @@ it("refuses a drive restore before looking for its file when the box has no oper
     const response = await app.request("/setup-api/restore", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction" }),
+      body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT }),
     });
     expect(response.status).toBe(400);
     expect(await response.json()).toEqual({
@@ -547,7 +547,7 @@ it.each([false, true])(
     const response = await app.request("/setup-api/restore", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction" }),
+      body: JSON.stringify({ file, masterKey: MASTER_KEY_TEXT }),
     });
     expect(response.status).toBe(refused ? 422 : 202);
     expect(path).toMatch(/\/drive-[^/]+\/archive$/);

@@ -107,7 +107,7 @@ export interface SetupDeps {
   firstSetup?: { coordinator: FirstSetupCoordinator; assertOtherAllowed(): Promise<void> };
   receiveArchive?: ReceiveArchive;
   stageRestore?: (
-    request: ArchiveRequest,
+    request: ArchiveRequest<RestoreTarget>,
     options: { oldBoxGone: boolean; masterKey?: string },
   ) => Promise<void>;
   drives?: DriveHost;
@@ -120,7 +120,7 @@ export interface SetupDeps {
   clearStagedRecovery?: () => Promise<void>;
   /** Whether a request came from a browser on the box itself; tests replace it. */
   requestFromBox?: (c: Context) => boolean;
-  previewRestore?: (request: ArchiveRequest) => Promise<RecoveryBackupPreview>;
+  previewRestore?: (request: ArchiveRequest<RestoreTarget>) => Promise<RecoveryBackupPreview>;
   previewBucketRestore?: (
     input: BucketRestorePreviewInput,
     signal?: AbortSignal,
