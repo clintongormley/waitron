@@ -315,6 +315,7 @@ import "./widgets/attendance-correction-dialog.js";
 import "./widgets/attendance-day-dialog.js";
 import "./screens/till-counter-screen.js";
 import "./screens/till-ticket-view.js";
+import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import "./widgets/settlement-document-dialog.js";
 import { paidPayment } from "./state/paid-payment.js";
 import { settlementFlow, settlementForTicket } from "./state/paid-settlement.js";
@@ -3084,6 +3085,11 @@ export class TillApp extends LitElement {
       restoreTable: (address) => void this.#restoreAddressedTable(address),
       replaceInvalidTable: () => this.#replaceInvalidTable(),
       tableOpening: () => this.tableOpening,
+      closeTablePay: () => {
+        if (this.billPaying?.surface === "table") this.#closeBillPaying();
+        if (this.presentedPaying !== null) this.#closePresented();
+      },
+      closePayReceipt: (next) => this.#settlement.close(next),
     },
     {
       isDirty: () =>
@@ -3713,6 +3719,11 @@ export class TillApp extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
+    this.#navigation.settleTablePay(
+      this.#paySheetOpen(),
+      this.settlementDocument,
+      this.ticketWorkingOrderId,
+    );
     // A screen out of the page cannot say it left the panel: its event no longer reaches this app.
     // Unless it holds a refusal: that waits for it to be put back, when the panel reopens.
     if (
@@ -10797,6 +10808,7 @@ export class TillApp extends LitElement {
     const reason = this.#payReaderReason();
     const choice = this.#payInvoiceChoice(open);
     return html`<till-bill-pay-dialog
+        .payHistory=${open.surface === "table" ? this.#navigation : undefined}
         .panelInset=${this.#payOrderPanePlacement(open).start}
         .quiet=${quiet}
         .billName=${open.counterPayPanel ? (this.#counterBillName() ?? this.#store.label ?? "") : bill === undefined ? "" : billLabel(bill)}
@@ -10873,6 +10885,7 @@ export class TillApp extends LitElement {
         @bill-pay-deferred=${() => this.#onBillPayDeferred()}
         @bill-pay-close=${() => {
           const open = this.billPaying;
+          if (open?.surface === "table") return this.#navigation.dismissTablePay();
           this.#closeBillPaying();
           if (open !== null) this.#releaseFoundCounterBill(open);
         }}
@@ -11677,7 +11690,7 @@ export class TillApp extends LitElement {
         void this.#openBillPaying("contribution", this.#payLinesOnScreen());
       }}
       @presented-pay-deferred=${() => this.#onPresentedPayDeferred()}
-      @presented-pay-close=${() => this.#closePresented(open.id)}
+      @presented-pay-close=${() => this.#navigation.dismissTablePay()}
     ></till-presented-pay-dialog>`;
   }
 
@@ -21003,8 +21016,6 @@ export class TillApp extends LitElement {
     void this.#openPresented(workingOrderId);
   }
 
-  /** A whole payment already sent and unanswered reopens locked on it while payments are paused;
-   * otherwise a bill from the copy is asked about first. */
   async #openPresented(workingOrderId: string): Promise<void> {
     const sent = this.#unansweredWholePayments.has(workingOrderId);
     if (!sent && this.#paymentsPaused()) return;
@@ -21019,6 +21030,7 @@ export class TillApp extends LitElement {
       session: this.#operatorSession,
       refusal: null,
     };
+    this.#navigation.openTablePay(workingOrderId);
     const id = this.presentedPaying.id;
     if (this.handheldMode)
       void this.#readForSheet(() => {
@@ -21563,9 +21575,6 @@ export class TillApp extends LitElement {
       this.billPaying = { ...open, lines: this.#counterPayLines() };
   }
 
-  /** The bill payment dialog on the bill on screen, unless one is open already; the balance last
-   * read shows at once and is read again. While payments are paused it opens only to show a
-   * payment already sent, or for a refund. */
   async #openBillPaying(
     way: PayWay,
     lines: PayLine[],
@@ -21619,6 +21628,7 @@ export class TillApp extends LitElement {
       ...(out === undefined ? {} : { ...out.shown, busy: true, refusal: { code: "sending" } }),
     };
     this.billPaying = open;
+    if (open.surface === "table" && !refunding) this.#navigation.openTablePay(billId);
     if (open.surface === "table" && this.#draftSync === undefined && this.#splitPanel === undefined)
       this.#scheduleBillDraftRefresh();
     void this.#readForSheet(() => {
@@ -24645,7 +24655,10 @@ export class TillApp extends LitElement {
                 @invoice-printer-open=${(event: CustomEvent<{ role: "receipt" | "invoice" }>) => void this.#readInvoicePrinters(event.detail.role)}
                 @equipment-change=${this.#onInvoiceEquipmentChange}
                 @invoice-printer-retry=${this.#onInvoicePrinterRetry}
-                @settlement-close=${(event: CustomEvent<string | null>) => this.#settlement.close(event.detail ?? null)}
+                @settlement-close=${({ detail }: CustomEvent<SettlementDocumentClose>) =>
+                  typeof detail === "string"
+                    ? this.#navigation.closePayReceipt(detail)
+                    : this.#navigation.closePayReceipt(null, detail?.done)}
               ></till-settlement-document-dialog>`
         }
         ${this.movingStation === null ? nothing : this.#renderMoveStationDialog(this.movingStation)}

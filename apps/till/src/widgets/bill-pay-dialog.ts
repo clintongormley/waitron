@@ -74,7 +74,8 @@ import {
 import type { PayNotice } from "./pay-equipment.js";
 import { trackDialog } from "./track-dialog.js";
 import { nextShareLabel } from "./next-share-label.js";
-import { SplitOpening, splitEquallyScreen } from "./split-equally-pay.js";
+import { PEOPLE, SplitOpening, focusPayWay, splitEquallyScreen } from "./split-equally-pay.js";
+import type { TablePayHistory } from "./split-equally-pay.js";
 import { paymentsList } from "./bill-payments-list.js";
 import { holdsOtherPayments, shareGivenBack, shareList, shareTitle } from "./share-pay.js";
 import { sharePaidScreen, sharePaidStyles, type PaidContinuation } from "./share-paid.js";
@@ -203,8 +204,6 @@ function quoteKeyOf(request: TablePayQuoteRequest | null): string {
 function amountKey(value: string): string | { invalid: string } {
   return typedMoney(value) ?? { invalid: value };
 }
-
-const PEOPLE = /^[1-9]\d{0,2}$/;
 
 /**
  * Takes part of a bill: chosen items, an amount, or an equal share among the people still to pay,
@@ -369,8 +368,8 @@ export class TillBillPayDialog extends LitElement {
   /** After a payment that leaves money owing: a handheld's sheet offers the next guest in place of
    * the form, and on a phone or a till a guest's equal share shows Paid. */
   @state() private nextOffered = false;
-  /** Split equally is open over the form. */
   @state() private splitShown: SplitOpening | null = null;
+  @property({ attribute: false }) payHistory?: TablePayHistory;
   /** Back from Split equally shows the ways, the share still chosen. */
   @state() private shareWays = false;
   #rowWanted = false;
@@ -1451,14 +1450,19 @@ export class TillBillPayDialog extends LitElement {
     return this.#splitsOnScreen && this.chosenWay === "share" && !this.shareWays && this.#canAsk();
   }
 
-  /** Back to the share already chosen keeps its count; from another way, the starting rule. */
   #openSplit(): void {
-    const people = this.people.trim();
-    const kept = this.chosenWay === "share" && PEOPLE.test(people) ? Number(people) : null;
-    this.splitShown = new SplitOpening(
-      () => ({ balance: this.balance, receiptGuests: this.receiptGuests, run: this.#run }),
-      kept,
-    );
+    if (!this.payHistory?.enterSplit()) this.showSplit(true);
+  }
+
+  showSplit(open: boolean): void {
+    if (!open) this.shareWays = this.chosenWay === "share";
+    this.splitShown = open
+      ? new SplitOpening(
+          () => ({ balance: this.balance, receiptGuests: this.receiptGuests, run: this.#run }),
+          this.chosenWay === "share" ? this.people.trim() : "",
+        )
+      : null;
+    if (!open) focusPayWay(this);
   }
 
   /** `guests` counts the guests the record has paid, so the share is among the rest. */
@@ -1480,11 +1484,9 @@ export class TillBillPayDialog extends LitElement {
       this,
       opening,
       this.billName,
-      () => {
-        this.shareWays = this.chosenWay === "share";
-        this.splitShown = null;
-      },
+      () => this.showSplit(false),
       ({ guests }) => this.#startSplit(guests),
+      this.payHistory,
     );
   }
 

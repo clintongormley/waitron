@@ -15,6 +15,8 @@ import "./paid-screen.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 
+export type SettlementDocumentClose = string | { done: true } | null;
+
 @customElement("till-settlement-document-dialog")
 export class TillSettlementDocumentDialog extends TillTicketView {
   static override styles = [
@@ -193,10 +195,10 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     this.readInvoicePrinters();
   }
 
-  #close(next?: string): void {
+  #close(detail: SettlementDocumentClose = null): void {
     this.dispatchEvent(
-      new CustomEvent("settlement-close", {
-        detail: next,
+      new CustomEvent<SettlementDocumentClose>("settlement-close", {
+        detail,
         bubbles: true,
         composed: true,
       }),
@@ -508,7 +510,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
           data-settlement-done
           slot="cancel"
           variant="secondary"
-          @click=${() => this.#close()}
+          @click=${() => this.#close({ done: true })}
           >${t("settlement.done")}</wt-button
         >
       </wt-form-actions>

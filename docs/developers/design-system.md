@@ -7050,8 +7050,12 @@ can return to Order for the same bill. An automatic return to Order uses the pre
 it already holds the same bill on Order and no edits are waiting. The table's Floor or Counter
 button returns to the screen that opened it. After a reload or direct link, that button replaces
 the current entry.
+At a table, Pay, Split equally and the guest's share add steps under `/payment/`. Back from
+the share returns to Split equally, then to Pay and the bill. Leaving Pay with an edited amount
+asks whether to keep editing. After payment, the receipt takes the current payment entry and Back
+returns to the bill. Reloading a payment address opens the bill.
 The [till navigation design](../superpowers/specs/2026-12-01-till-browser-back-design.md) also
-covers payment and dialogs. Draft edits leave the address alone. Menu choices belong to the
+covers Counter payments and dialogs. Draft edits leave the address alone. Menu choices belong to the
 device and zone within one service-period occurrence. For example, choosing Drinks during Lunch
 keeps Drinks when you return to that zone or another operator signs in on the same device. A new
 occurrence expires that choice, even when its name and default menu are unchanged. Counter and

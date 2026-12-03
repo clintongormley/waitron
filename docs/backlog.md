@@ -632,11 +632,15 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the displayed finished days. Staff can close the drawer in two steps and open the clock-out
   confirmation from the saved close.
 
-- **A1761. One kind of staff device, the POS device (owner, 1 December 2026).** New staff
-  profiles use POS device and its live connection. The old device kinds are retired. Move the
-  Point of Sale address to `/pos/` to finish slice 2. In slice 3, make the remaining screens follow
-  the device's available width, update the till's wording and retire the handheld payment refresh timers.
+- **A1761. Point of Sale screens that follow the available width.** In slice 3, adapt the remaining
+  screens to the device's available width, update the Point of Sale wording and retire the handheld
+  payment refresh timers.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
+
+- **A1766. Back through Counter payments and till dialogs.** Tables have bill, Order, menu and
+  payment addresses. Give Counter collect and Pay their own Back steps, then make Back close the
+  top dialog or full-screen page.
+  [Design](superpowers/specs/2026-12-01-till-browser-back-design.md)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
   The till offers the cash choice for a card in both refund windows, including an open correction.

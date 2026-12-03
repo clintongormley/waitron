@@ -11,6 +11,7 @@ export const tillPath: UrlPathConfig = {
       "till-table": "table",
       "till-bill": "bill",
       "till-pane": "pane",
+      "till-payment": "payment",
     },
   },
 };

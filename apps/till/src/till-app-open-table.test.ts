@@ -2380,6 +2380,17 @@ describe("A803 opening bill", () => {
     expect(pushes).not.toHaveBeenCalled();
   });
 
+  it("opens the bill under a Split address after sign-in", async () => {
+    const billPath = "/pos/tabs/floor/table/t4/bill/wo-4";
+    history.replaceState(null, "", `${billPath}/payment/split`);
+    const { el } = await mountApp();
+    await signIn(el);
+
+    await expect.poll(() => location.pathname).toBe(billPath);
+    expect(tableOrder(el)?.orderId).toBe("wo-4");
+    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
+  });
+
   it("replaces a stale bill link with Floor without reading that bill", async () => {
     history.replaceState(null, "", "/pos/tabs/floor/zone/z1/table/t4/bill/wo-gone");
     const pushes = vi.spyOn(history, "pushState");
