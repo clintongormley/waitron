@@ -1,6 +1,7 @@
+import { createPrivateKey, createPublicKey, generateKeyPairSync } from "node:crypto";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { copyFile, cp, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -80,6 +81,10 @@ const RING: KeyRing = loadKeyRing({
   WAITRON_CREDENTIALS_KEY_VERSION: "1",
 });
 const FINAL_STATE_EVENT = HANDOVER_EVENT.finalState;
+const CLOUD_KEY = generateKeyPairSync("ed25519")
+  .publicKey.export({ format: "der", type: "spki" })
+  .toString("base64url");
+const TUNNEL_KEY = Buffer.alloc(32, 1).toString("base64");
 const OP = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const OTHER_OP = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const AUTHORISER = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
@@ -289,6 +294,33 @@ describe("the old box's acceptance route", () => {
 
       expect(later.status).toBe(200);
       expect(await later.text()).toBe(first);
+    });
+
+    it("pins the accepted Cloud keys and refuses a different acceptance", async () => {
+      const r = await rig();
+      const sent = r.acceptance(await r.indicatorDigest());
+      const cloudKeys = {
+        successorCloudPublicKey: CLOUD_KEY,
+        successorTunnelPublicKey: TUNNEL_KEY,
+      };
+      const accept = (successorTunnelPublicKey: string) =>
+        signEnvelope(
+          "acceptance",
+          { ...sent.body, cloudKeys: { ...cloudKeys, successorTunnelPublicKey } },
+          r.destinationSigner,
+        );
+      const first = accept(TUNNEL_KEY);
+      const response = await r.post(first);
+      expect(response.status).toBe(200);
+      expect((await r.stored())?.detail).toEqual({ cloudKeys });
+      expect((await response.json()).body.acceptanceDigest).toBe(envelopeDigest(first));
+      expect((await r.post(first)).status).toBe(200);
+      const changed = await r.post(accept(Buffer.alloc(32, 9).toString("base64")));
+      expect(changed.status).toBe(409);
+      expect(await errorCode(changed)).toBe("handover.indicator_mismatch");
+      const omitted = await r.post(sent);
+      expect(omitted.status).toBe(409);
+      expect(await errorCode(omitted)).toBe("handover.indicator_mismatch");
     });
 
     it("answers the text as stored, not an object written out again", async () => {
@@ -868,14 +900,34 @@ describe("two real starts: the old box restricted, the spare a mirror", () => {
       OP,
     );
     const received = join(spareState, "received.db");
+    const acceptancePath = acceptedCopyPath(spareState, OP);
+    await mkdir(dirname(acceptancePath), { recursive: true });
+    const candidatePath = join(dirname(acceptancePath), "cloud-keys.json");
+    await writeFile(`${candidatePath}.tmp`, "", { mode: 0o600 });
+    const deps = { node: spareBox.node, ring, nodeId: boxes.spareId, stateDir: spareState };
+    const operation = (await readHandoverOperation(spareBox.node, boxes.spareId, OP))!;
+    await expect(acceptFinalCopy(deps, operation, indicator, received)).rejects.toMatchObject({
+      code: "ENOENT",
+      path: received,
+    });
+    const beforeRetry = await readFile(candidatePath, "utf8");
+    expect((await stat(candidatePath)).mode & 0o777).toBe(0o600);
     await copyFile(finalCopyPath(mainState, OP), received);
-    await mkdir(dirname(acceptedCopyPath(spareState, OP)), { recursive: true });
-    await acceptFinalCopy(
-      { node: spareBox.node, ring, nodeId: boxes.spareId, stateDir: spareState },
-      (await readHandoverOperation(spareBox.node, boxes.spareId, OP))!,
-      indicator,
-      received,
-    );
+    await acceptFinalCopy(deps, operation, indicator, received);
+    const keys = JSON.parse(beforeRetry);
+    expect(Object.keys(keys).sort()).toEqual(["cloudPrivateKey", "tunnelPrivateKey"]);
+    const publicKey = (key: string) =>
+      createPublicKey(
+        createPrivateKey({ key: Buffer.from(key, "base64url"), format: "der", type: "pkcs8" }),
+      ).export({ format: "der", type: "spki" });
+    const successorCloudPublicKey = publicKey(keys.cloudPrivateKey).toString("base64url");
+    const successorTunnelPublicKey = publicKey(keys.tunnelPrivateKey)
+      .subarray(-32)
+      .toString("base64");
+    expect(await readFile(candidatePath, "utf8")).toBe(beforeRetry);
+    expect(
+      JSON.parse((await event(spareBox.node, boxes.spareId, "copy_accepted"))!.envelope!).body,
+    ).toMatchObject({ cloudKeys: { successorCloudPublicKey, successorTunnelPublicKey } });
     beforeServerStarts();
     const restrictionBefore = await readHandoverRestriction(mainBox.node, boxes.mainId);
     const acceptance = (await event(spareBox.node, boxes.spareId, "copy_accepted"))!.envelope!;

@@ -1,3 +1,10 @@
+import { generateKeyPairSync } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { verifyPlannedHandoverConfirmation } from "@waitron/contract";
+import { CLOUD_CONNECTION_FILE } from "@waitron/store";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import {
@@ -19,8 +26,9 @@ import {
   type NodeStanding,
   type SignedMembershipDocument,
 } from "@waitron/membership";
-import { NODE_MIGRATIONS, recordHandoverRestrictionTx } from "@waitron/node-db";
+import { NODE_MIGRATIONS, readHandoverEvents, recordHandoverRestrictionTx } from "@waitron/node-db";
 import { askPeerStatus } from "./boot-peer-check.js";
+import { bootReader } from "./boot-reader.js";
 import { advanceHandover, beginHandover } from "./handover-store.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { mountPeerStatusApi, type PeerStatusBody } from "./peer-status-api.js";
@@ -38,7 +46,7 @@ function chart(
   signerNodeId: string,
   privateKey: string,
   nodes: readonly [string, NodeStanding][],
-  endorsements: Endorsement[],
+  endorsements: readonly Endorsement[],
 ): SignedMembershipDocument {
   const body: MembershipDocumentBody = {
     term: 4,
@@ -70,6 +78,7 @@ describe("POST /api/node/peer-status", () => {
     peerStanding: NodeStanding = "serving-secondary",
     joining?: boolean,
     follow?: import("@waitron/stream").FollowProgress,
+    cloud?: Parameters<typeof mountPeerStatusApi>[3],
   ): Promise<Boxes> {
     const db = suite.db;
     await seedVenue(db, {
@@ -104,6 +113,7 @@ describe("POST /api/node/peer-status", () => {
         ...(follow === undefined ? {} : { readFollow: () => follow }),
       },
       () => {},
+      cloud,
     );
     return { db, self, peer, selfKey, peerKey, held, app };
   }
@@ -254,6 +264,124 @@ describe("POST /api/node/peer-status", () => {
     });
     expect(body.openOperation).toEqual(operation);
     expect(body.requestedOperation).toEqual(operation);
+  });
+
+  it("signs for the promoted successor only after saving its hold, without extending a retry", async () => {
+    const cloud = await installationFixture();
+    try {
+      const { stateDir, options, venueId, installationId } = cloud;
+      const { origin } = options;
+      const { db, self, peer, selfKey, peerKey, held, app } = await boxes(
+        undefined,
+        undefined,
+        undefined,
+        {
+          config: { stateDir, environment: "preproduction" },
+          origin,
+          venue: options,
+        },
+      );
+      const deps = { node: suite.node, nodeId: self };
+      await beginHandover(
+        deps,
+        {
+          operationId: OP,
+          scenario: "controlled",
+          sourceNodeId: self,
+          destinationNodeId: peer,
+          venue: { country: "ES", taxId: "B12345678", environment: "preproduction" },
+          membership: { term: 3, digest: "a".repeat(64) },
+        },
+        "source",
+      );
+      const { publicKey } = JSON.parse(
+        await readFile(join(stateDir, CLOUD_CONNECTION_FILE), "utf8"),
+      );
+      const cloudKeys = {
+        successorCloudPublicKey: generateKeyPairSync("ed25519")
+          .publicKey.export({ format: "der", type: "spki" })
+          .toString("base64url"),
+        successorTunnelPublicKey: Buffer.alloc(32, 2).toString("base64"),
+      };
+      await advanceHandover(deps, OP, "source_stepped_down", {});
+      await advanceHandover(deps, OP, "filing_relinquished", { cloudKeys });
+      await withNodeTransaction(suite.node, (tx) =>
+        recordHandoverRestrictionTx(tx, {
+          nodeId: self,
+          operationId: OP,
+          kind: "handed-over",
+          successorNodeId: peer,
+          membershipTerm: 3,
+        }),
+      );
+      const nonce = Buffer.alloc(32, 3).toString("base64url");
+      const body = { operationId: OP, nonce, atMs: 1, purpose: "cloud-handover", ...cloudKeys };
+      const successor = { nodeId: peer, privateKey: peerKey };
+      const confirm = (fields = body) => ask(app, query(successor, fields));
+      expect((await confirm()).status).toBe(400);
+      await writeNodeMembership(
+        db,
+        chart(
+          peer,
+          peerKey,
+          [
+            [peer, "serving-primary"],
+            [self, "evicted"],
+          ],
+          held.endorsements,
+        ),
+      );
+      expect((await ask(app, query(successor))).status).toBe(200);
+      expect((await ask(app, query({ nodeId: peer, privateKey: selfKey }, body))).status).toBe(401);
+      const production = new Hono();
+      mountPeerStatusApi(production, { db, ...deps, ring: RING }, () => {}, {
+        config: { stateDir, environment: "production" },
+        origin,
+        venue: options,
+      });
+      expect((await ask(production, query(successor, body))).status).toBe(400);
+      const wrongKey = Buffer.alloc(32, 9).toString("base64");
+      expect((await confirm({ ...body, successorTunnelPublicKey: wrongKey })).status).toBe(400);
+      const events = () => readHandoverEvents(suite.node, self, OP, "cloud_handover_hold");
+      expect(await events()).toEqual([]);
+      suite.node.run(
+        sql`create temp trigger refuse_hold before insert on node_handover_events begin select raise(abort, 'cannot save hold'); end`,
+      );
+      try {
+        expect((await confirm()).status).toBe(500);
+      } finally {
+        suite.node.run(sql`drop trigger refuse_hold`);
+      }
+      const clock = bootReader();
+      const before = { boot: clock.readBoot(), process: performance.now() };
+      const answer = await confirm();
+      const after = { boot: clock.readBoot(), process: performance.now() };
+      expect(answer.status).toBe(200);
+      const proof = await answer.json();
+      expect(verifyPlannedHandoverConfirmation(proof, publicKey, origin)).toEqual({
+        origin,
+        venueId,
+        sourceInstallationId: installationId,
+        operationId: OP,
+        successorNodeId: peer,
+        challengeNonce: nonce,
+        ...cloudKeys,
+      });
+      const saved = await events();
+      expect(saved).toHaveLength(1);
+      const { bootId, untilMs } = saved[0]!.detail;
+      expect(bootId).toBe(before.boot.id);
+      expect(untilMs).toBeGreaterThanOrEqual(
+        (bootId === null ? before.process : before.boot.ms) + 20_000,
+      );
+      expect(untilMs).toBeLessThanOrEqual(
+        (bootId === null ? after.process : after.boot.ms) + 20_000,
+      );
+      expect(await (await confirm()).json()).toEqual(proof);
+      expect(await events()).toEqual(saved);
+    } finally {
+      await cloud.close();
+    }
   });
 
   it("a query naming a closed operation gets its closed state in requestedOperation", async () => {

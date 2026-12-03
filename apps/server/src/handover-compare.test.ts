@@ -1954,10 +1954,11 @@ describe("the spare's duty runs the real comparison", () => {
       const r = await dutyRig();
       await mkdir(dirname(r.path), { recursive: true });
       await copyFile(finalCopyPath(r.m1State, OP), r.path);
-      const folder = dirname(acceptedCopyPath(r.m2State, OP));
+      const accepted = acceptedCopyPath(r.m2State, OP);
       const recordedAtFlush: unknown[] = [];
       fileFlushes.seen = async (path) => {
-        if (path === folder) recordedAtFlush.push(await acceptedEvent(r));
+        if (path === dirname(accepted) && existsSync(accepted))
+          recordedAtFlush.push(await acceptedEvent(r));
       };
       try {
         const deps = { node: suite.node, ring: RING, nodeId: r.m2.nodeId, stateDir: r.m2State };

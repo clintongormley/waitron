@@ -18,6 +18,9 @@ import {
 } from "@waitron/node-db";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
+import { plannedHandoverSourceReader } from "./cloud-client.js";
+import { confirmCloudHandover } from "./cloud-handover-confirmation.js";
+import { readCloudHandoverKeys, type CloudHandoverKeys } from "./cloud-handover-keys.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import type { FollowProgress } from "@waitron/stream";
 import type { Logger } from "./logger.js";
@@ -46,6 +49,14 @@ export interface PeerQueryBody {
    */
   purpose?: PeerQueryPurpose;
 }
+
+type CloudHandoverQuery = {
+  purpose: "cloud-handover";
+  operationId: string;
+  nonce: string;
+  atMs: number;
+  cloudKeys: CloudHandoverKeys;
+};
 
 export interface PeerOperationStatus {
   operationId: string;
@@ -78,16 +89,22 @@ const STATUS = {
 } as const;
 
 const QUERY_KEYS = new Set(["nonce", "atMs", "operationId", "purpose"]);
+const CLOUD_QUERY_KEYS = new Set([
+  ...QUERY_KEYS,
+  "successorCloudPublicKey",
+  "successorTunnelPublicKey",
+]);
 
 function isPurpose(value: unknown): value is PeerQueryPurpose {
   return value === "status" || value === "indicator" || value === "final-copy";
 }
 
-function parseQuery(body: unknown): PeerQueryBody {
+function parseQuery(body: unknown): PeerQueryBody | CloudHandoverQuery {
   if (body === null || typeof body !== "object" || Array.isArray(body)) refuseRequest("body");
   const fields = body as Record<string, unknown>;
-  if (Object.keys(fields).some((key) => !QUERY_KEYS.has(key))) refuseRequest("body");
   const { nonce, atMs, operationId, purpose } = fields;
+  const keys = purpose === "cloud-handover" ? CLOUD_QUERY_KEYS : QUERY_KEYS;
+  if (Object.keys(fields).some((key) => !keys.has(key))) refuseRequest("body");
   if (typeof nonce !== "string" || nonce.length < 16 || nonce.length > 64) refuseRequest("nonce");
   if (typeof atMs !== "number" || !Number.isFinite(atMs)) refuseRequest("atMs");
   if (operationId === undefined) {
@@ -95,6 +112,13 @@ function parseQuery(body: unknown): PeerQueryBody {
     return { nonce, atMs };
   }
   if (!isOperationId(operationId)) refuseRequest("operationId");
+  if (purpose === "cloud-handover") {
+    const cloudKeys = readCloudHandoverKeys(fields);
+    if (!cloudKeys) refuseRequest("cloudKeys");
+    const bytes = Buffer.from(nonce, "base64url");
+    if (bytes.length !== 32 || bytes.toString("base64url") !== nonce) refuseRequest("nonce");
+    return { nonce, atMs, operationId, purpose, cloudKeys };
+  }
   if (!isPurpose(purpose)) refuseRequest("purpose");
   return { nonce, atMs, operationId, purpose };
 }
@@ -107,7 +131,7 @@ function parseQuery(body: unknown): PeerQueryBody {
 export async function verifiedPeerQuery(
   c: Context,
   deps: PeerStatusApiDeps,
-): Promise<{ signerNodeId: string; query: PeerQueryBody }> {
+): Promise<{ signerNodeId: string; query: PeerQueryBody | CloudHandoverQuery }> {
   const raw = await readRawJsonBody<unknown>(c);
   const verdict = verifyEnvelope<unknown>(raw, "query", await peerKeyOf(deps));
   if (!verdict.valid) {
@@ -135,13 +159,26 @@ function operationStatus(row: HandoverOperation | null): PeerOperationStatus | n
  * operation with a query signed by its own node key. The chart is answered only to a signer this
  * box's stored keys and held chart vouch for, never to an unsigned caller.
  */
-export function mountPeerStatusApi(app: Hono, deps: PeerStatusApiDeps, log: Logger): void {
+export function mountPeerStatusApi(
+  app: Hono,
+  deps: PeerStatusApiDeps,
+  log: Logger,
+  cloud?: {
+    config: Parameters<typeof plannedHandoverSourceReader>[0];
+    origin: string | undefined;
+    venue: Parameters<typeof plannedHandoverSourceReader>[2];
+  },
+): void {
+  const readCloudSource =
+    cloud && plannedHandoverSourceReader(cloud.config, cloud.origin, cloud.venue);
   const run = createErrorBoundary(STATUS, "peer-status.failed");
 
   app.use("/api/node/peer-status", peerBodyLimit(65536));
   app.post("/api/node/peer-status", (c) =>
     run(c, log, async () => {
-      const { query } = await verifiedPeerQuery(c, deps);
+      const { signerNodeId, query } = await verifiedPeerQuery(c, deps);
+      if (query.purpose === "cloud-handover")
+        return c.json(await confirmCloudHandover(deps, signerNodeId, query, readCloudSource), 200);
       if (query.operationId !== undefined && query.purpose !== "status") refuseRequest("purpose");
       const held = await readNodeMembership(deps.db);
       const restriction = await readHandoverRestriction(deps.node, deps.nodeId);

@@ -506,6 +506,23 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     requestPairing,
   });
   return {
+    async plannedHandoverSource() {
+      const state = await read();
+      const registration = state?.view?.registration;
+      if (
+        state?.environment !== "test" ||
+        !registration ||
+        state.lifecycle?.revoked ||
+        registration.venueId !== state.venueId
+      )
+        return;
+      return {
+        origin: state.origin,
+        venueId: registration.venueId,
+        sourceInstallationId: registration.installationId,
+        sign: (bytes: Uint8Array) => signCloudPayload(bytes, state.privateKey),
+      };
+    },
     setupSignInAvailable: signIn.setupSignInAvailable,
     addressLookup: services.addressLookup,
     setupAddressLookup: signIn.setupAddressLookup,
@@ -955,3 +972,16 @@ export function createCloudConnection(options: CloudConnectionOptions) {
   };
 }
 export type CloudConnection = ReturnType<typeof createCloudConnection>;
+
+export function plannedHandoverSourceReader(
+  config: { stateDir: string; environment: string },
+  origin: string | undefined,
+  venue: Pick<
+    CloudConnectionOptions,
+    "readVenueId" | "readVenueName" | "recordVenueId" | "forgetVenueId"
+  >,
+): CloudConnection["plannedHandoverSource"] | undefined {
+  if (!origin || config.environment !== "preproduction") return;
+  return createCloudConnection({ ...venue, stateDir: config.stateDir, origin, environment: "test" })
+    .plannedHandoverSource;
+}

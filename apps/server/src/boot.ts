@@ -2030,6 +2030,7 @@ async function bootServer(
             restrictedApp,
             { db, node: store.node, ring, nodeId: node.nodeId },
             log,
+            { config, origin: cloudOrigin, venue: cloudVenue },
           ),
         (restrictedApp) =>
           mountNodeMembershipApi(restrictedApp, { db, node: store.node, nodeId: node.nodeId }, log),

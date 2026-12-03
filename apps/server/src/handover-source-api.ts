@@ -12,9 +12,10 @@ import {
   type HandoverBinding,
 } from "@waitron/handover";
 import type { CanonicalValue } from "@waitron/membership";
-import { readHandoverOperation, type HandoverOperation } from "@waitron/node-db";
+import { readHandoverEvent, readHandoverOperation, type HandoverOperation } from "@waitron/node-db";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
+import { readCloudHandoverKeys } from "./cloud-handover-keys.js";
 import { errnoOf } from "./errno.js";
 import {
   isOperationsBinding,
@@ -31,7 +32,7 @@ import {
   type CaptureDeps,
 } from "./handover-capture.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
-import { advanceHandoverTx, findHandoverEnvelope, HANDOVER_EVENT } from "./handover-store.js";
+import { advanceHandoverTx, readHandoverEnvelope, HANDOVER_EVENT } from "./handover-store.js";
 import type { Logger } from "./logger.js";
 import { verifiedPeerQuery, type PeerQueryPurpose } from "./peer-status-api.js";
 import "./errors.js";
@@ -172,7 +173,12 @@ async function acceptanceOf(
   deps: CaptureDeps,
   operationId: string,
   raw: unknown,
-): Promise<{ operation: HandoverOperation; binding: HandoverBinding; indicatorDigest: string }> {
+): Promise<{
+  operation: HandoverOperation;
+  binding: HandoverBinding;
+  indicatorDigest: string;
+  cloudKeys: ReturnType<typeof readCloudHandoverKeys>;
+}> {
   const verdict = verifyEnvelope<unknown>(
     raw,
     "acceptance",
@@ -194,6 +200,7 @@ async function acceptanceOf(
   const fields = (typeof body === "object" && body !== null ? body : {}) as {
     binding?: unknown;
     indicatorDigest?: unknown;
+    cloudKeys?: unknown;
   };
   if (typeof fields.indicatorDigest !== "string") {
     throw new AppError("handover.request_invalid", { field: "body" });
@@ -201,7 +208,11 @@ async function acceptanceOf(
   if (!isOperationsBinding(fields.binding, operation)) {
     throw new AppError("handover.indicator_mismatch", { field: "binding" });
   }
-  return { operation, binding, indicatorDigest: fields.indicatorDigest };
+  const cloudKeys = readCloudHandoverKeys(fields.cloudKeys);
+  if (fields.cloudKeys !== undefined && cloudKeys === undefined) {
+    throw new AppError("handover.request_invalid", { field: "cloudKeys" });
+  }
+  return { operation, binding, indicatorDigest: fields.indicatorDigest, cloudKeys };
 }
 
 /**
@@ -214,7 +225,11 @@ async function relinquishFiling(
   operationId: string,
   raw: unknown,
 ): Promise<string> {
-  const { operation, binding, indicatorDigest } = await acceptanceOf(deps, operationId, raw);
+  const { operation, binding, indicatorDigest, cloudKeys } = await acceptanceOf(
+    deps,
+    operationId,
+    raw,
+  );
   const indicator = await readFinalState(deps.node, deps.nodeId, operationId);
   if (indicator === null) {
     throw new AppError("handover.indicator_mismatch", { field: HANDOVER_EVENT.finalState });
@@ -223,18 +238,36 @@ async function relinquishFiling(
   if (indicatorDigest !== held) {
     throw new AppError("handover.indicator_mismatch", { field: "indicatorDigest" });
   }
-  const stored = await readRelinquishment(deps, operationId);
+  const acceptanceDigest = envelopeDigest(raw as Parameters<typeof envelopeDigest>[0]);
+  const readStored = async (node: NodeDatabase | NodeTransaction): Promise<string | null> => {
+    const event = await readHandoverEvent(
+      node,
+      deps.nodeId,
+      operationId,
+      HANDOVER_EVENT.filingRelinquished,
+    );
+    if (event === null) return null;
+    if (event.envelope === null) throw new Error("Stored relinquishment has no envelope");
+    if (
+      (cloudKeys || event.detail.cloudKeys) &&
+      (JSON.parse(event.envelope).body as RelinquishmentBody).acceptanceDigest !== acceptanceDigest
+    ) {
+      throw new AppError("handover.indicator_mismatch", { field: "acceptanceDigest" });
+    }
+    return event.envelope;
+  };
+  const stored = await readStored(deps.node);
   if (stored !== null) return stored;
   const relinquishment = await signAsThisBox(deps, "relinquishment", {
     binding: binding as unknown as CanonicalValue,
     indicatorDigest: held,
-    acceptanceDigest: envelopeDigest(raw as Parameters<typeof envelopeDigest>[0]),
+    acceptanceDigest,
     filingAssignedTo: operation.destinationNodeId,
     authorisedBy: await offeredAuthoriser(deps, operationId),
   } satisfies RelinquishmentBody);
   return withNodeTransaction(deps.node, async (tx) => {
     // Checked again inside the write: another post may have recorded one since the read above.
-    const recorded = await readRelinquishment({ node: tx, nodeId: deps.nodeId }, operationId);
+    const recorded = await readStored(tx);
     if (recorded !== null) return recorded;
     const row = await readHandoverOperation(tx, deps.nodeId, operationId);
     if (row?.state !== "source_stepped_down") {
@@ -245,19 +278,16 @@ async function relinquishFiling(
       deps.nodeId,
       operationId,
       "filing_relinquished",
-      {},
+      cloudKeys ? { cloudKeys: { ...cloudKeys } } : {},
       relinquishment,
     );
     // Read back so the first answer is the stored text too.
-    return (await readRelinquishment({ node: tx, nodeId: deps.nodeId }, operationId))!;
+    return readHandoverEnvelope(
+      { node: tx, nodeId: deps.nodeId },
+      operationId,
+      HANDOVER_EVENT.filingRelinquished,
+    );
   });
-}
-
-function readRelinquishment(
-  deps: { node: NodeDatabase | NodeTransaction; nodeId: string },
-  operationId: string,
-): Promise<string | null> {
-  return findHandoverEnvelope(deps, operationId, HANDOVER_EVENT.filingRelinquished);
 }
 
 /**
