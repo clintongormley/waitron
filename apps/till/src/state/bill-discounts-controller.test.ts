@@ -197,6 +197,29 @@ describe("BillDiscountsController", () => {
     expect(controller.removing).toBeNull();
   });
 
+  it.each(["before", "during"] as const)(
+    "a Remove refusal says nothing after the person leaves %s the bill reread",
+    async (when) => {
+      let here = true;
+      const { removal, ports, controller } = setUp({ current: () => here });
+      vi.mocked(removal.api.removeDiscount).mockImplementation(async () => {
+        if (when === "before") here = false;
+        throw { code: "working_order.out_of_date" };
+      });
+      vi.mocked(removal.reread).mockImplementation(async () => {
+        here = false;
+      });
+
+      expect(
+        await controller.remove({ discountId: "d-10", removed: "10% removed", counter: false }),
+      ).toBe(false);
+
+      expect(removal.reread).toHaveBeenCalledTimes(when === "before" ? 0 : 1);
+      expect(ports.refused).not.toHaveBeenCalled();
+      expect(ports.removed).not.toHaveBeenCalled();
+    },
+  );
+
   it("keeps the counter order's discounts for that order only", () => {
     const { controller } = setUp();
 
@@ -669,6 +692,32 @@ describe("BillDiscountsController: the Check the discount sheet", () => {
       expect(controller.approval).toBeNull();
       expect(controller.removing).toBeNull();
       expect(removal.api.removeDiscount).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not ask for a PIN when the approver list answers after leaving the bill", async () => {
+      let here = true;
+      const { removal, ports, controller } = refusedOnce();
+      removal.current = () => here;
+      vi.mocked(removal.api.listApprovers).mockImplementation(async () => {
+        here = false;
+        return [martha];
+      });
+
+      const done = controller.remove({
+        discountId: "d-10",
+        removed: "10% removed",
+        counter: false,
+      });
+      try {
+        await expect.poll(() => controller.removing).toBeNull();
+        expect(await done).toBe(false);
+        expect(controller.approval).toBeNull();
+        expect(ports.removed).not.toHaveBeenCalled();
+        expect(ports.refused).not.toHaveBeenCalled();
+        expect(removal.api.removeDiscount).toHaveBeenCalledOnce();
+      } finally {
+        controller.reset();
+      }
     });
 
     it("asks someone who can approve discounts for their PIN, saying which discount would go over and by how much, then sends the Remove again with it", async () => {

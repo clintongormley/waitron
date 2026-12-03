@@ -1034,6 +1034,27 @@ describe("delivery after payment", () => {
     return el;
   }
 
+  it("explains when a paid receipt still needs a printer and when closing will print it", async () => {
+    const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        result: { ...invoiceOf("30.00"), invoiceType: "F2" },
+        paid: { amount: "30.00", method: "cash", change: null, tip: "0.00" },
+        canPrintReceipt: true,
+        originalReceiptAvailable: true,
+        originalReceiptPrint: { status: "not_queued" },
+        receiptEquipment: roleOf("receipt", null, [bar]),
+      },
+    );
+
+    const status = () => el.shadowRoot!.querySelector("[data-paid-delivery]")?.textContent?.trim();
+    expect(status()).toBe("No receipt printer selected");
+    el.receiptEquipment = roleOf("receipt", bar, [bar]);
+    await el.updateComplete;
+    expect(status()).toBe("Closing prints the receipt.");
+  });
+
   it("keeps the original's waiting status quiet and offers delivery when the printer needs paper", async () => {
     const el = await mountPaid(original);
     const receipt = () => el.shadowRoot!.querySelector('[slot="receipt"]')!;

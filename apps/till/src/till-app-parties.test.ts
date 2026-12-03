@@ -12217,6 +12217,40 @@ describe("till-app: table relocation editing observations", () => {
     },
   );
 
+  it.each(["on the table", "in the picker"] as const)(
+    "refuses a move %s when both table reads name the same bill",
+    async (surface) => {
+      const read = observations();
+      const { el } = await mountApp({
+        listDrafts: vi.fn(async (partyId: string) => {
+          const result = await read(partyId);
+          if (partyId !== "v7") return result;
+          return {
+            ...result,
+            billEdits: [
+              ...result.billEdits,
+              { ...sourceEdits[0]!, editorId: null, editorName: null },
+            ],
+          };
+        }),
+      });
+      const order = await openPartyTable(el);
+      if (surface === "in the picker") {
+        await relocationPrompt(el, "move-bill");
+        const panel = order.shadowRoot!.querySelector("[data-action-panel]")!;
+        await expect
+          .element(page.elementLocator(panel).getByRole("alert"), { timeout: 2000 })
+          .toHaveTextContent(codeMessage("draft.out_of_date"));
+      } else {
+        emit(order, "move-bill", { to: { tableId: "t7", seated: { id: "v7", revision: 9 } } });
+        await expect
+          .poll(() => banner(el)?.textContent ?? "")
+          .toContain(codeMessage("draft.out_of_date"));
+      }
+      expect(api.moveBill).not.toHaveBeenCalled();
+    },
+  );
+
   it("Move bill to the counter sends only that bill's observation", async () => {
     const { el } = await mountApp({ listDrafts: observations() });
     const order = await openPartyTable(el);

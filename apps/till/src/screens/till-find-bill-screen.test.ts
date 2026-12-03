@@ -1284,7 +1284,8 @@ it("a new visit after Show more reads every page shown again in turn, with the s
   await vi.waitFor(() => expect(shown(el).map((b) => b.dataset.transaction)).toEqual(ids));
   expect(el.shadowRoot!.querySelector("[data-list-more]")).toBeNull();
 });
-it("a visit ended while its pages are read again ignores their late answers, and the next visit reads them all again", async () => {
+const lateRereadResults = ["success", "failure"] as const;
+it.each(lateRereadResults)("a closed visit ignores a late %s", async (late) => {
   const pending: {
     page: number;
     resolve: (response: Response) => void;
@@ -1313,10 +1314,14 @@ it("a visit ended while its pages are read again ignores their late answers, and
   el.active = false;
   await el.updateComplete;
   expect(pending[1]!.signal!.aborted).toBe(true);
-  pending[1]!.resolve(json(pagedAnswer(1)));
+  pending[1]!.resolve(
+    late === "success" ? json(pagedAnswer(1)) : json({ error: { code: "server.internal" } }, 500),
+  );
   await new Promise((resolve) => setTimeout(resolve, 30));
   await el.updateComplete;
   expect(pending).toHaveLength(2);
+  expect(shown(el)).toEqual([]);
+  expect(el.shadowRoot!.querySelector("[data-list-error]")).toBeNull();
   hold = false;
   const before = requests(fetcher).length;
   el.active = true;
