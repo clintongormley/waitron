@@ -38,7 +38,7 @@ export function moveStationSheet(view: MoveStationSheetView): TemplateResult {
     message=${open.refusal === null ? "" : moveRefusalText(open.refusal, false, open.stationName ?? "")}
     @wt-step-sheet-back=${view.back}
     @wt-step-sheet-dismiss=${view.dismiss}
-    ><div data-sheet-group>
+    ><div>
       ${view.stations.map((station) => {
         const current = station.id === open.stationId;
         return html`<wt-answer-row

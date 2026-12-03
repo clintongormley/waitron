@@ -78,7 +78,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     const el = (await mountThemed(FACTS, theme)) as WtDishFacts;
     const probe = document.createElement("span");
     host.append(probe);
-    probe.style.color = "var(--wt-color-menu-sheet-ground)";
+    probe.style.color = "var(--wt-color-surface)";
     const ground = getComputedStyle(probe).color;
     const fill = getComputedStyle(el.querySelector('[slot="pills"]')!).backgroundColor;
     expect(fill).not.toBe(ground);

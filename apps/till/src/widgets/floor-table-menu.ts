@@ -1,5 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
-import { floorMapFillStyles, menuSheetGroupDividers } from "@waitron/ui";
+import { floorMapFillStyles } from "@waitron/ui";
 import { decimal, formatMoney } from "@waitron/shared";
 import type { TillApi } from "../api/client.js";
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
@@ -165,7 +165,6 @@ export function floorTableMenuPrimary(primary: FloorMenuPrimary | undefined, clo
 export const floorTableMenuStyles = css`
   ${floorMapFillStyles}
   ${tableWarningBandStyles}
-  ${menuSheetGroupDividers}
 
   .floor-table-menu::part(trigger) {
     display: none;

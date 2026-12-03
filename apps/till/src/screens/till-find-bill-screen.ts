@@ -302,11 +302,10 @@ export class TillFindBillScreen extends LitElement {
             ?data-counter-orders=${counterOrders}
           >
             <div data-section-heading aria-hidden="true">${heading}</div>
-            <div data-sheet-group>
-              ${rows.map((row, index) =>
+            <div>
+              ${rows.map((row) =>
                 findBillSheetRow(
                   billLines(row, timeZone),
-                  index < rows.length - 1,
                   this.busy,
                   () => this.#emit("find-bill-open", { row }),
                   { bill: row.workingOrderId },
@@ -391,11 +390,10 @@ export class TillFindBillScreen extends LitElement {
               ),
               detail: this.#correctionDetail(corrections[0]!),
               heading: label("corrections"),
-              rows: html`<div role="menu" data-sheet-group aria-label=${label("corrections")}>
-                ${corrections.map((correction, index) =>
+              rows: html`<div role="menu" aria-label=${label("corrections")}>
+                ${corrections.map((correction) =>
                   findBillSheetRow(
                     refundLines(correction, timeZone),
-                    index < corrections.length - 1,
                     this.busy,
                     () => this.#emit("find-correction-open", { correction }),
                     { correction: correction.id },

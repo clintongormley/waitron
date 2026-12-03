@@ -1,10 +1,7 @@
 import { type TemplateResult, css, html, nothing } from "lit";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
-import {
-  actionChoiceStyles,
-  menuSheetGroupDividers,
-} from "@waitron/ui/src/components/wt-row-actions.js";
+import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { decimal, formatMoney, TABLE_SEPARATOR } from "@waitron/shared";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -139,7 +136,6 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
     class="bill-switcher dropdown-box table-action-sheet"
     data-bill-switcher
     bottom-sheet
-    sheet-variant="menu"
     sheet-heading=${heading}
     label=${label}
     @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
@@ -176,7 +172,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
           : html`<span class="bill-unsent-mark" data-unsent-mark>${unsentIcon}${words}</span>`
       }
     </span>
-    <div role="menu" class="bill-switcher-menu" aria-label=${heading} data-sheet-group>
+    <div role="menu" class="bill-switcher-menu" aria-label=${heading}>
       ${bills.map(
         (bill) =>
           html`<button
@@ -240,7 +236,7 @@ export function billActionRow(
     ?disabled=${disabled}
     @click=${choose}
   >
-    <wt-menu-row label=${t(key)} ?chevron=${!direct} divider></wt-menu-row>
+    <wt-menu-row label=${t(key)} ?chevron=${!direct}></wt-menu-row>
   </button>`;
 }
 
@@ -269,7 +265,6 @@ export function billActions(
     class="bill-menu table-action-sheet"
     data-table-menu
     bottom-sheet
-    sheet-variant="menu"
     iconSize="lg"
     label=${t("table.bill_actions")}
     sheet-heading=${owed === undefined ? billLabel(bill) : `${billLabel(bill)} · ${owed}`}
@@ -278,20 +273,18 @@ export function billActions(
       if (event.detail.open) place();
     }}
   >
-    <div data-table-menu-bill data-sheet-group>${items}</div>
+    <div data-table-menu-bill>${items}</div>
   </wt-row-actions>`;
 }
 
 export const billControlStyles = css`
   ${actionChoiceStyles}
   ${dropdownBoxStyles}
-  ${menuSheetGroupDividers}
   .bill-switcher {
     --dropdown-box-padding-end: var(--wt-space-2);
   }
   .bill-switcher-menu {
     --wt-bill-row-text-size: max(var(--wt-menu-row-label-size), var(--wt-font-size-md));
-    --wt-bill-switcher-row-height: var(--wt-menu-row-height);
   }
   .bill-switcher[data-sheet-panel] .bill-switcher-menu {
     --wt-menu-row-gap: var(--wt-space-4);
@@ -309,14 +302,6 @@ export const billControlStyles = css`
   }
   .bill-switcher .bill-switcher-menu [data-row-choice] {
     padding-inline-end: var(--wt-space-1);
-  }
-  .bill-switcher-menu [data-switch-bill] {
-    border-block-end-width: var(--wt-field-line-width);
-    border-block-end-color: var(--wt-color-border);
-    border-radius: 0;
-  }
-  .bill-switcher-menu [data-switch-bill] wt-menu-row {
-    --wt-menu-row-height: calc(var(--wt-bill-switcher-row-height) - var(--wt-field-line-width));
   }
   .bill-switcher-menu [data-switch-bill][aria-checked="true"]:not(:hover, :active) {
     background: transparent;

@@ -6,9 +6,7 @@ import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import { scrollAncestors } from "../reorder-table.js";
 import { tabbables } from "../tabbable.js";
 import {
-  menuSheetGroupStyles,
   menuSheetHeadingStyles,
-  menuSheetLayerStyles,
   sheetLayerOpenStyles,
   sheetLayerStyles,
 } from "./menu-sheet-styles.js";
@@ -46,16 +44,7 @@ export const actionDividerStyles = css`
   border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
 `;
 
-export { menuSheetGroupStyles };
-
-export const menuSheetGroupDividers = css`
-  [data-sheet-group] > wt-menu-row:last-child,
-  [data-sheet-group] > button:last-child > wt-menu-row {
-    border-block-end-color: transparent;
-  }
-`;
-
-export const menuSheetGroupHeadingStyles = css`
+export const menuSheetSectionHeadingStyles = css`
   ${menuSheetHeadingStyles}
   padding-block-start: var(--wt-space-4);
 `;
@@ -75,6 +64,11 @@ export function actionChoiceCheck(): TemplateResult {
 export const actionChoiceStyles = css`
   [data-row-choice] {
     ${actionRowStyles}
+    --wt-menu-row-outer-divider: var(--wt-sheet-row-divider-width, 0px);
+    border-block-end: var(--wt-menu-row-outer-divider) solid var(--wt-color-border);
+  }
+  [data-row-choice] > wt-menu-row {
+    --wt-sheet-row-divider-width: 0px;
   }
   [data-row-choice]:has(> wt-menu-row[label]) {
     padding: 0;
@@ -166,9 +160,6 @@ export class WtRowActions extends LitElement {
       :host([bottom-sheet]) [popover]:is(:popover-open, .\\:popover-open) {
         ${sheetLayerOpenStyles}
       }
-      :host([bottom-sheet][sheet-variant="menu"]) [popover] {
-        ${menuSheetLayerStyles}
-      }
       :host([bottom-sheet][data-sheet-panel]) [popover] {
         place-items: center;
         box-shadow: none;
@@ -198,6 +189,14 @@ export class WtRowActions extends LitElement {
       }
       ::slotted(wt-button) {
         width: 100%;
+      }
+      :host([bottom-sheet]) ::slotted(:is(button, a[href])) {
+        border-radius: 0;
+        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+      }
+      :host([bottom-sheet]) ::slotted(wt-button) {
+        --wt-action-radius: 0;
+        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
       ::slotted(hr) {
         ${actionDividerStyles}
@@ -237,7 +236,6 @@ export class WtRowActions extends LitElement {
   /** Makes the anchored popup as wide as its trigger, within the usual maximum width. */
   @property({ type: Boolean, attribute: "fit-trigger", reflect: true }) fitTrigger = false;
   @property({ type: Boolean, attribute: "bottom-sheet", reflect: true }) bottomSheet = false;
-  @property({ attribute: "sheet-variant", reflect: true }) sheetVariant: "menu" | "" = "";
   @property({ attribute: "sheet-heading" }) sheetHeading = "";
   @property({ attribute: "sheet-label" }) sheetLabel = "";
   @property({ type: Boolean, attribute: "focus-sheet" }) focusSheet = false;
@@ -261,10 +259,6 @@ export class WtRowActions extends LitElement {
 
   private get trigger(): HTMLElement {
     return this.openers[0] ?? this.nativeTrigger;
-  }
-
-  private get menuSheet(): boolean {
-    return this.bottomSheet && this.sheetVariant === "menu";
   }
 
   readonly #resize = new ResizeObserver(() => {
@@ -395,7 +389,7 @@ export class WtRowActions extends LitElement {
 
   private readonly onWindowResize = (): void => {
     this.positionPopup();
-    if (!this.menuSheet) return;
+    if (!this.bottomSheet) return;
     const focused = this.menuRows().find((row) => row.matches(":focus-within"));
     if (focused !== this.#openedOn) focused?.scrollIntoView({ block: "nearest" });
   };
@@ -445,7 +439,7 @@ export class WtRowActions extends LitElement {
   override updated(changed: PropertyValues<this>): void {
     if (changed.has("disabled") && this.disabled) this.hide();
     if (!this.popup.matches(":popover-open")) return;
-    if (!changed.has("bottomSheet") && !changed.has("sheetVariant")) return;
+    if (!changed.has("bottomSheet")) return;
     const sheet = this.stepSheet;
     if (sheet) {
       void sheet.updateComplete.then(() => {
@@ -665,7 +659,7 @@ export class WtRowActions extends LitElement {
       return;
     }
     if (this.menuContent() === undefined) {
-      if (!this.menuSheet || event.key !== "Tab") return;
+      if (!this.bottomSheet || event.key !== "Tab") return;
       const controls = this.sheetControls();
       const target = event.composedPath()[0] as HTMLElement;
       const current = controls.indexOf(target);
@@ -705,7 +699,7 @@ export class WtRowActions extends LitElement {
           part="trigger"
           aria-label=${this.directDelete?.getAttribute("aria-label") ?? this.label}
           aria-expanded=${this.directDelete ? nothing : this.expanded}
-          aria-haspopup=${this.directDelete ? nothing : this.menuSheet ? "dialog" : this.isMenu ? "menu" : nothing}
+          aria-haspopup=${this.directDelete ? nothing : this.bottomSheet ? "dialog" : this.isMenu ? "menu" : nothing}
           popovertarget=${this.directDelete ? nothing : "actions"}
           ?disabled=${this.disabled}
         >
@@ -727,7 +721,6 @@ export class WtRowActions extends LitElement {
           this.bottomSheet
             ? html`<wt-step-sheet
                 action-sheet
-                ?plain=${!this.menuSheet}
                 .align=${this.align}
                 .heading=${this.sheetHeading}
                 .ariaLabel=${this.sheetLabel || this.label}

@@ -131,9 +131,9 @@ describe("busy and disabled", () => {
   });
 });
 
-it("in a sheet group, draws a line under each answer but the last, and none above", async () => {
+it("draws a line under each answer and none above", async () => {
   await mount(
-    '<div data-sheet-group><wt-answer-row label="Kitchen"></wt-answer-row><wt-answer-row label="Bar"></wt-answer-row></div>',
+    '<div><wt-answer-row label="Kitchen"></wt-answer-row><wt-answer-row label="Bar"></wt-answer-row></div>',
   );
   const rows = [...host.querySelectorAll<WtAnswerRow>("wt-answer-row")];
   await Promise.all(rows.map((each) => each.updateComplete));
@@ -143,7 +143,8 @@ it("in a sheet group, draws a line under each answer but the last, and none abov
     "solid",
     "1px",
   ]);
-  expect([last!.borderTopStyle, last!.borderBottomColor]).toEqual(["none", "rgba(0, 0, 0, 0)"]);
+  expect(last!.borderTopStyle).toBe("none");
+  expect(last!.borderBottomColor).toBe(first!.borderBottomColor);
   expect(first!.minHeight).toBe(last!.minHeight);
 });
 
@@ -204,7 +205,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     expect(getComputedStyle(part(el, "check")!).color).toBe("rgb(10, 11, 12)");
   });
 
-  it("fills its mark in a colour that stands out from the sheet group it sits in", async () => {
+  it("fills its mark in a colour that stands out from the sheet it sits in", async () => {
     const el = (await mountThemed(
       '<wt-answer-row label="Manager special" mark="Manager"></wt-answer-row>',
       theme,

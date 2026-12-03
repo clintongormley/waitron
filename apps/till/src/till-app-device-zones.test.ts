@@ -2588,7 +2588,7 @@ describe("a handheld's zones", () => {
       expect(root.querySelector(".head") === null).toBe(true);
       expect(root.querySelector(".body")!.hasAttribute("inert")).toBe(true);
       const more = root.querySelector<HTMLElement>('footer wt-row-actions[data-test="more-menu"]')!;
-      expect(more.getAttribute("sheet-variant")).toBe("menu");
+      expect(more.hasAttribute("bottom-sheet")).toBe(true);
       await userEvent.click(more.shadowRoot!.querySelector("button")!);
       await vi.waitFor(() =>
         expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),

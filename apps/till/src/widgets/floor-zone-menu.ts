@@ -177,7 +177,6 @@ export class TillFloorZoneMenu extends LitElement {
           label=${label}
           .value=${empty ? t("floor.no_tables_in_layout") : value}
           .chevron=${!empty}
-          divider
         ></wt-menu-row>
       </button>`;
     };
@@ -191,7 +190,7 @@ export class TillFloorZoneMenu extends LitElement {
           ? description
           : `${description}, ${t("floor.zone_layout_set").replace("{set}", () => setName)}`,
       rows: html`<span data-sheet-heading aria-hidden="true">${heading}</span>
-        <div data-sheet-group role="group" aria-label=${heading}>
+        <div role="group" aria-label=${heading}>
           ${row("spares", t("floor.add_spare"), sparesOf(this.tables).length)}
           ${row("taken-off", t("floor.taken_off_service"), takenOffOf(this.tables).length)}
           ${

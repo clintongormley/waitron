@@ -202,10 +202,8 @@ describe("Table and bill actions", () => {
         expect(actions.right).toBeCloseTo(warning.right);
         expect
           .soft(getComputedStyle(actionSheetPart(popup, "sheet")).backgroundColor)
-          .toBe(tokenColour(el.shadowRoot!, "--wt-color-menu-sheet-ground"));
-        expect(getComputedStyle(card).backgroundColor).toBe(
-          tokenColour(el.shadowRoot!, "--wt-color-surface"),
-        );
+          .toBe(tokenColour(el.shadowRoot!, "--wt-color-surface"));
+        expect(getComputedStyle(card).backgroundColor).toBe("rgba(0, 0, 0, 0)");
         expect(
           page.getByRole("button", { name: "Open the order", exact: true }).query(),
         ).toBeNull();

@@ -8,11 +8,10 @@ import { quantityText, trimQuantity } from "./dish-format.js";
 import {
   type WtRowActions,
   actionChoiceStyles,
-  menuSheetGroupDividers,
 } from "@waitron/ui/src/components/wt-row-actions.js";
 import {
   menuSheetBackIconStyles,
-  menuSheetSlottedBackStyles,
+  menuSheetBackStyles,
 } from "@waitron/ui/src/components/menu-sheet-styles.js";
 import { OPEN_INSET, OPEN_LEAD, openRowBox } from "./row-text.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -228,7 +227,6 @@ export function sentOpenControls(view: SentOpenView): TemplateResult {
     )}<wt-row-actions
       data-sent-more
       bottom-sheet
-      sheet-variant="menu"
       label=${t("table.sent_more").replace("{name}", name)}
       sheet-label=${`${quantityText(row.quantity)} ${name}`}
       ?disabled=${view.busy}
@@ -287,7 +285,6 @@ export function sentRowControls(controls: SentRowControls): TemplateResult {
 
 export const sentOpenStyles = css`
   ${actionChoiceStyles}
-  ${menuSheetGroupDividers}
   .sent-row[data-open] {
     ${openRowBox}
     /* The end column loses the box's margin and border, so the price keeps the closed rows' end. */
@@ -420,10 +417,14 @@ export const sentOpenStyles = css`
     --wt-menu-row-padding-start: 0;
   }
   .sent-part-back {
-    ${menuSheetSlottedBackStyles}
+    ${menuSheetBackStyles}
+    border-block-end: 0;
   }
   .sent-part-back > wt-icon {
     ${menuSheetBackIconStyles}
+  }
+  [data-sent-facts] {
+    padding-inline: var(--wt-space-3);
   }
   /* This tree's own strong rule would otherwise win over the facts' slotted weight. */
   [data-sent-facts] strong {

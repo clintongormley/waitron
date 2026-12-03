@@ -18,7 +18,7 @@ import "./wt-row-actions.js";
 import "./wt-menu-row.js";
 import "./wt-icon.js";
 import { css } from "lit";
-import { menuSheetBackIconStyles, menuSheetSlottedBackStyles } from "./menu-sheet-styles.js";
+import { menuSheetBackIconStyles, menuSheetBackStyles } from "./menu-sheet-styles.js";
 import "./wt-step-sheet.js";
 import "./wt-answer-row.js";
 import "./wt-count-row.js";
@@ -429,17 +429,17 @@ describe("continuing a menu sheet from its anchor", () => {
       (_, index) => `<wt-answer-row label="Station ${index + 1}"></wt-answer-row>`,
     ).join("");
   const menuRows = (count: number) =>
-    `<div data-sheet-group>${Array.from(
+    `${Array.from(
       { length: count },
       (_, index) => `<wt-menu-row action label="Action ${index + 1}"></wt-menu-row>`,
-    ).join("")}</div>`;
+    ).join("")}`;
 
   /** A ⋮ low on a 1280 × 800 till, its menu panel open and settled over it against the bottom
    * margin, and a step sheet not yet opened from it. */
   async function fromLowMenu() {
     await page.viewport(1280, 800);
     const menu = (await mount(
-      `<wt-row-actions label="Dish" bottom-sheet sheet-variant="menu" align="end" style="position: fixed; top: 349px; right: 30px">${menuRows(9)}</wt-row-actions>`,
+      `<wt-row-actions label="Dish" bottom-sheet align="end" style="position: fixed; top: 349px; right: 30px">${menuRows(9)}</wt-row-actions>`,
     )) as WtRowActions;
     const panel = actionSheetPart(menu.shadowRoot!, "sheet");
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
@@ -528,7 +528,7 @@ describe("continuing a menu sheet from its anchor", () => {
   it("opened from its anchor's menu panel above the anchor, keeps that panel's bottom edge", async () => {
     await page.viewport(1280, 800);
     const menu = (await mount(
-      `<wt-row-actions label="Dish" bottom-sheet sheet-variant="menu" align="end" style="position: fixed; top: 349px; right: 30px">${menuRows(2)}</wt-row-actions>`,
+      `<wt-row-actions label="Dish" bottom-sheet align="end" style="position: fixed; top: 349px; right: 30px">${menuRows(2)}</wt-row-actions>`,
     )) as WtRowActions;
     const panel = actionSheetPart(menu.shadowRoot!, "sheet");
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
@@ -632,7 +632,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     );
   });
 
-  it("draws the dimmed page, the menu sheet ground, corners, handle, heading and Back from tokens", async () => {
+  it("draws the dimmed page, the sheet surface, corners, handle, heading and Back from tokens", async () => {
     const el = (await mountThemed(
       '<wt-step-sheet heading="Why?" back-label="Void 1 Croquettes" message="Try again."><button>Entry error</button></wt-step-sheet>',
       theme,
@@ -645,7 +645,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
       probe.style.color = `var(${token})`;
       return getComputedStyle(probe).color;
     };
-    const ground = read("--wt-color-menu-sheet-ground");
+    const ground = read("--wt-color-surface");
     const primaryText = read("--wt-color-primary-text");
     const muted = read("--wt-color-text-muted");
     const text = read("--wt-color-text");
@@ -653,7 +653,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     const bold = getComputedStyle(probe).fontWeight;
 
     host.style.setProperty("--wt-color-scrim", "rgb(1, 2, 3)");
-    host.style.setProperty("--wt-color-menu-sheet-handle", "rgb(4, 5, 6)");
+    host.style.setProperty("--wt-color-border", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-radius-lg", "19px");
     expect(getComputedStyle(layer(el)).backgroundColor).toBe("rgb(1, 2, 3)");
     const drawn = getComputedStyle(sheet(el));
@@ -684,29 +684,27 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     expect(getComputedStyle(page.getByRole("alert").element()).color).toBe(text);
   });
 
-  it("draws its rows in white rounded groups 12 px in from its sides, as the menu sheet does", async () => {
+  it("draws each answer and its separator across the full width of the sheet", async () => {
     await page.viewport(390, 844);
     try {
       const el = (await mountThemed(
-        '<wt-step-sheet heading="Move to station"><div data-sheet-group><wt-answer-row label="Kitchen"></wt-answer-row><wt-answer-row label="Bar"></wt-answer-row></div><div data-sheet-group><wt-answer-row label="Terrace"></wt-answer-row></div></wt-step-sheet>',
+        '<wt-step-sheet heading="Move to station"><wt-answer-row label="Kitchen"></wt-answer-row><wt-answer-row label="Terrace"></wt-answer-row></wt-step-sheet>',
         theme,
       )) as WtStepSheet;
       el.open = true;
       await el.updateComplete;
       const probe = document.createElement("span");
       host.append(probe);
-      probe.style.color = "var(--wt-color-surface)";
-      const surface = getComputedStyle(probe).color;
-      host.style.setProperty("--wt-radius-lg", "19px");
-      const [first, second] = [...el.querySelectorAll("[data-sheet-group]")];
-      const group = getComputedStyle(first!);
-      expect([group.backgroundColor, group.borderTopLeftRadius]).toEqual([surface, "19px"]);
+      probe.style.color = "var(--wt-color-border)";
+      const border = getComputedStyle(probe).color;
       const box = sheet(el).getBoundingClientRect();
-      const inner = first!.getBoundingClientRect();
-      expect([inner.left - box.left, box.right - inner.right]).toEqual([12, 12]);
-      expect(second!.getBoundingClientRect().top - inner.bottom).toBe(8);
-      const heading = sheet(el).querySelector("h2")!;
-      expect(parseFloat(getComputedStyle(heading).paddingLeft)).toBe(32);
+      for (const answer of el.querySelectorAll("wt-answer-row")) {
+        const row = answer.shadowRoot!.querySelector("button")!;
+        expect(row.getBoundingClientRect().left).toBe(box.left);
+        expect(row.getBoundingClientRect().right).toBe(box.right);
+        const line = getComputedStyle(row);
+        expect([line.borderBlockEndWidth, line.borderBlockEndColor]).toEqual(["1px", border]);
+      }
     } finally {
       await page.viewport(1280, 900);
     }
@@ -946,12 +944,12 @@ test("a Back a page puts in a menu sheet's rows starts where a step's own Back d
     await step.updateComplete;
 
     const menu = await mountInShadowRoot(
-      '<wt-row-actions label="Dish" bottom-sheet sheet-variant="menu"><button class="back"><wt-icon name="chevron-left" size="sm"></wt-icon><span>Cancel…</span></button></wt-row-actions>',
+      '<wt-row-actions label="Dish" bottom-sheet><button class="back"><wt-icon name="chevron-left" size="sm"></wt-icon><span>Cancel…</span></button></wt-row-actions>',
     );
     const sheetStyles = new CSSStyleSheet();
     sheetStyles.replaceSync(css`
       .back {
-        ${menuSheetSlottedBackStyles}
+        ${menuSheetBackStyles}
       }
       .back wt-icon {
         ${menuSheetBackIconStyles}

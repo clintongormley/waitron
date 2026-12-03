@@ -529,7 +529,6 @@ export class TillDeviceSheet extends LitElement {
       icon="pay-contactless"
       panel
       bottom-sheet
-      sheet-variant="menu"
       focus-sheet
       label=${t(this.badge ? "device_sheet.label_problem" : "device_sheet.label")}
       sheet-label=${t("device_sheet.label")}
@@ -539,7 +538,7 @@ export class TillDeviceSheet extends LitElement {
       @wt-row-actions-toggle=${this.#toggled}
     >
       ${this.badge ? html`<span slot="badge" class="badge" data-device-sheet-badge></span>` : nothing}
-      <div class="content" data-sheet-group data-keep-open>
+      <div class="content" data-keep-open>
         <div class="scroll">
           ${
             filming

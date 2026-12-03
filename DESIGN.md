@@ -293,7 +293,8 @@ below, and add a token rather than an inline value when a new step is needed.
   icons opens, and its phone drawer.
 - **Shadow 2** (`box-shadow: 0 8px 24px rgb(0 0 0 / 0.16)`): dialogs, popover menus, dropdown
   lists, tooltips, toasts, a row being dragged.
-- **Scrim** (`rgb(0 0 0 / 0.4)`): the dimming behind a modal.
+- **Till sheet shadow** (`0 -8px 24px rgb(0 0 0 / 0.2)`, `--wt-menu-sheet-shadow`) rises above the sheet.
+- **Scrim** (`rgb(0 0 0 / 0.4)`, `--wt-color-scrim`) dims the page behind a modal or till sheet.
 
 ## Shapes
 

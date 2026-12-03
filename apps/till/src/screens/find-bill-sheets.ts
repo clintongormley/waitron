@@ -10,10 +10,7 @@ import type { BillRow } from "../api/find-bill-types.js";
 import type { OpenInvoiceCorrection } from "../api/invoice-correction-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import {
-  menuSheetGroupStyles,
-  menuSheetGroupHeadingStyles,
-} from "@waitron/ui/src/components/wt-row-actions.js";
+import { menuSheetSectionHeadingStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -73,13 +70,10 @@ export const findBillSheetStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   [data-section-heading] {
-    ${menuSheetGroupHeadingStyles}
+    ${menuSheetSectionHeadingStyles}
     position: sticky;
     top: 0;
-    background: var(--wt-color-menu-sheet-ground);
-  }
-  .strip [role="group"] [data-sheet-group] {
-    ${menuSheetGroupStyles}
+    background: var(--wt-color-surface);
   }
   [data-page-row] {
     justify-content: center;
@@ -111,16 +105,15 @@ export function findBillChip<Key extends string>(options: {
     class="chip"
     data-sheet=${options.name}
     bottom-sheet
-    sheet-variant="menu"
     label=${options.label}
     sheet-heading=${options.heading}
   >
     <span slot="trigger"
       >${options.chipText ?? shown?.label}<wt-icon name="chevron-down" aria-hidden="true"></wt-icon
     ></span>
-    <div role="menu" data-sheet-group aria-label=${options.heading}>
+    <div role="menu" aria-label=${options.heading}>
       ${options.choices.map(
-        (choice, index) =>
+        (choice) =>
           html`<button
             type="button"
             role="menuitemradio"
@@ -132,7 +125,6 @@ export function findBillChip<Key extends string>(options: {
             <wt-menu-row
               label=${choice.label}
               .check=${choice.key === options.chosen}
-              ?divider=${index < options.choices.length - 1}
             ></wt-menu-row>
           </button>`,
       )}
@@ -154,7 +146,6 @@ export function findBillStrip(options: {
     class="strip"
     data-sheet=${options.name}
     bottom-sheet
-    sheet-variant="menu"
     ?opens-below=${options.opensBelow}
     label=${fill(t("find_page.strip_label"), { title: options.title, detail: options.detail })}
     sheet-heading=${ifDefined(options.heading)}
@@ -172,7 +163,6 @@ export function findBillStrip(options: {
 
 export function findBillSheetRow(
   row: { label: string; value: string },
-  divider: boolean,
   disabled: boolean,
   open: () => void,
   data: { correction?: string; bill?: string },
@@ -186,7 +176,7 @@ export function findBillSheetRow(
     ?disabled=${disabled}
     @click=${open}
   >
-    <wt-menu-row label=${row.label} value=${row.value} chevron ?divider=${divider}></wt-menu-row>
+    <wt-menu-row label=${row.label} value=${row.value} chevron></wt-menu-row>
   </button>`;
 }
 

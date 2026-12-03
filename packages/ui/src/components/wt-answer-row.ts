@@ -38,9 +38,6 @@ export class WtAnswerRow extends LitElement {
         text-align: start;
         cursor: pointer;
       }
-      :host(:last-child) button {
-        border-block-end-color: transparent;
-      }
       button:not(:disabled):is(:hover, :active) {
         background: var(--wt-color-field-fill);
       }

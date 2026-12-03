@@ -11,7 +11,7 @@ afterEach(async () => {
 
 test("the sheet edge stays visible when forced colours remove its shadow", async () => {
   const el = await mount(
-    '<wt-row-actions label="Choices" bottom-sheet sheet-variant="menu"><button>Edit</button></wt-row-actions>',
+    '<wt-row-actions label="Choices" bottom-sheet><button>Edit</button></wt-row-actions>',
   );
   await userEvent.click(el.shadowRoot!.querySelector("button")!);
   const dialog = page.getByRole("dialog", { name: "Choices" });

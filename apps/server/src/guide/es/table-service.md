@@ -886,7 +886,7 @@ Las alergias registradas aparecen encima de los platos.
 
 Pulsa **⋮** junto al selector para abrir el panel de acciones de la cuenta que tienes en pantalla.
 Comprueba el nombre y el saldo de la cuenta en la parte superior. En el móvil, desliza hacia abajo
-desde el tirador para cerrar el panel. Si necesitas introducir los datos
+desde el tirador o el encabezado para cerrar el panel. Si necesitas introducir los datos
 de la factura, elige **Factura completa** antes de **Imprimir la cuenta**. **Juntar cuentas**
 y **Mover esta cuenta** ocupan toda la pantalla en un móvil y se abren sobre el pedido en
 pantalla ancha. Pulsa **Atrás** arriba para volver.

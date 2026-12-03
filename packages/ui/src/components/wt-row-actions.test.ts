@@ -220,7 +220,7 @@ describe("an anchored menu at a scroll boundary", () => {
 
 test.each([
   { mode: "anchored menu", sheet: "", open: false },
-  { mode: "bottom sheet", sheet: 'bottom-sheet sheet-variant="menu"', open: true },
+  { mode: "bottom sheet", sheet: "bottom-sheet", open: true },
 ])("scrolls the page with an open $mode", async ({ sheet, open }) => {
   const pageContent = await mount(`<div style="height:${innerHeight + 400}px;padding-top:100px">
     <wt-row-actions label="Menu" ${sheet}><button>Edit</button></wt-row-actions>
@@ -273,7 +273,7 @@ test.each([
 
 async function menuSheet(contents: string, attributes = "") {
   const el = await mount(
-    `<wt-row-actions label="Table 4" bottom-sheet sheet-variant="menu" ${attributes}>${contents}</wt-row-actions>`,
+    `<wt-row-actions label="Table 4" bottom-sheet ${attributes}>${contents}</wt-row-actions>`,
   );
   const trigger = el.shadowRoot!.querySelector("button")!;
   const popup = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
@@ -285,7 +285,7 @@ test("swiping down from a phone sheet heading closes it and returns focus to its
   await page.viewport(390, 844);
   try {
     const el = (await mount(
-      '<wt-row-actions label="Table 4" bottom-sheet sheet-variant="menu" sheet-heading="Table actions"><button>Edit</button></wt-row-actions>',
+      '<wt-row-actions label="Table 4" bottom-sheet sheet-heading="Table actions"><button>Edit</button></wt-row-actions>',
     )) as WtRowActions;
     const trigger = el.shadowRoot!.querySelector("button")!;
     await userEvent.click(trigger);
@@ -316,7 +316,6 @@ test("show leaves the menu closed before its sheet has drawn", async () => {
   const place = await mount("<div></div>");
   const menu = document.createElement("wt-row-actions");
   menu.bottomSheet = true;
-  menu.sheetVariant = "menu";
   place.append(menu);
   menu["performUpdate"]();
   const popup = menu.shadowRoot!.querySelector("[popover]")!;
@@ -331,38 +330,38 @@ test("show leaves the menu closed before its sheet has drawn", async () => {
   expect(popup.matches(":popover-open")).toBe(true);
 });
 
-test("the menu sheet and its scrim stop above the bottom bar and read their paint from tokens", async () => {
+test("the sheet ends above the bar and paints a border under every full-width action", async () => {
   await page.viewport(390, 844);
   try {
     const { el, popup } = await menuSheet(
-      "<div data-sheet-heading>Service</div><div data-sheet-group><wt-menu-row action label='Edit'></wt-menu-row></div><div data-sheet-group><wt-menu-row action label='Join'></wt-menu-row></div>",
+      "<div data-sheet-heading>Service</div><wt-menu-row action label='Edit'></wt-menu-row><div><wt-menu-row action label='Join'></wt-menu-row></div>",
       'sheet-heading="Table actions" style="--wt-menu-sheet-bottom-offset: 80px"',
     );
     host.style.setProperty("--wt-color-scrim", "rgb(1, 2, 3)");
-    host.style.setProperty("--wt-color-menu-sheet-handle", "rgb(4, 5, 6)");
+    host.style.setProperty("--wt-color-border", "rgb(4, 5, 6)");
     host.style.setProperty("--wt-color-surface", "rgb(10, 11, 12)");
     host.style.setProperty("--wt-radius-lg", "19px");
     const sheet = actionSheetPart(popup);
-    const exposed = () => sheet.getBoundingClientRect();
-    await expect.poll(() => exposed().bottom).toBeCloseTo(764, 0);
-    expect(exposed().width).toBe(390);
+    await expect.poll(() => sheet.getBoundingClientRect().bottom).toBeCloseTo(764, 0);
+    expect(sheet.getBoundingClientRect().width).toBe(390);
     expect(popup.getBoundingClientRect().bottom).toBe(764);
     expect(getComputedStyle(popup).backgroundColor).toBe("rgb(1, 2, 3)");
-    expect(getComputedStyle(sheet).backgroundColor).toBe("rgb(241, 243, 246)");
-    host.style.setProperty("--wt-color-menu-sheet-ground", "rgb(7, 8, 9)");
-    expect(getComputedStyle(sheet).backgroundColor).toBe("rgb(7, 8, 9)");
-    expect(getComputedStyle(sheet).borderTopLeftRadius).toBe("19px");
-    const [first, second] = el.querySelectorAll("[data-sheet-group]");
-    const group = getComputedStyle(first!);
-    expect([group.backgroundColor, group.borderTopLeftRadius]).toEqual(["rgb(10, 11, 12)", "19px"]);
-    expect(second!.getBoundingClientRect().top - first!.getBoundingClientRect().bottom).toBe(8);
-    const handle = getComputedStyle(actionSheetPart(popup, "handle"));
-    expect([handle.width, handle.height, handle.backgroundColor]).toEqual([
-      "40px",
-      "5px",
-      "rgb(4, 5, 6)",
-    ]);
-    expect(handle.marginBlockEnd).toBe("2px");
+    for (const width of [390, 1280]) {
+      await page.viewport(width, 844);
+      await expect.poll(() => sheet.getBoundingClientRect().width).toBe(width === 390 ? 390 : 420);
+      const box = sheet.getBoundingClientRect();
+      expect(getComputedStyle(sheet).backgroundColor).toBe("rgb(10, 11, 12)");
+      expect(getComputedStyle(sheet).borderTopLeftRadius).toBe("19px");
+      for (const row of el.querySelectorAll("wt-menu-row")) {
+        expect(row.getBoundingClientRect().left).toBeCloseTo(box.left, 1);
+        expect(row.getBoundingClientRect().right).toBeCloseTo(box.right, 1);
+        const line = getComputedStyle(row);
+        expect([line.borderBlockEndWidth, line.borderBlockEndColor]).toEqual([
+          "1px",
+          "rgb(4, 5, 6)",
+        ]);
+      }
+    }
     const heading = getComputedStyle(sheet.querySelector("h2")!);
     expect([heading.paddingTop, heading.paddingBottom]).toEqual(["10px", "4px"]);
     const section = getComputedStyle(el.querySelector("[data-sheet-heading]")!);
@@ -373,22 +372,24 @@ test("the menu sheet and its scrim stop above the bottom bar and read their pain
 });
 
 describe.each(["light", "dark"] as const)("the menu sheet's grab handle (%s theme)", (theme) => {
-  test("stands out from the sheet's ground, and is the sunken surface in light", async () => {
+  test("uses the theme border and sits 12 px below the top edge", async () => {
     await page.viewport(390, 844);
     try {
       const el = await mountThemed(
-        '<wt-row-actions label="Table 4" bottom-sheet sheet-variant="menu"><button>Edit</button></wt-row-actions>',
+        '<wt-row-actions label="Table 4" bottom-sheet><button>Edit</button></wt-row-actions>',
         theme,
       );
       await userEvent.click(el.shadowRoot!.querySelector("button")!);
       const sheet = actionSheetPart(el.shadowRoot!);
+      const handle = actionSheetPart(el.shadowRoot!, "handle");
       const probe = document.createElement("span");
       host.append(probe);
-      probe.style.color = "var(--wt-color-surface-sunken)";
-      const sunken = getComputedStyle(probe).color;
-      const handle = getComputedStyle(actionSheetPart(el.shadowRoot!, "handle")).backgroundColor;
-      expect(handle).not.toBe(getComputedStyle(sheet).backgroundColor);
-      if (theme === "light") expect(handle).toBe(sunken);
+      probe.style.color = "var(--wt-color-border)";
+      const border = getComputedStyle(probe).color;
+      const drawn = getComputedStyle(handle);
+      expect([drawn.width, drawn.height, drawn.backgroundColor]).toEqual(["40px", "5px", border]);
+      expect(drawn.backgroundColor).not.toBe(getComputedStyle(sheet).backgroundColor);
+      expect(handle.getBoundingClientRect().top - sheet.getBoundingClientRect().top).toBe(12);
     } finally {
       await page.viewport(1280, 900);
     }
@@ -503,10 +504,10 @@ test("rows arriving stay on the opening side until the menu reopens or changes m
 
 describe("a panel taller than the room on either side of its trigger", () => {
   const group = (count: number) =>
-    `<div data-sheet-group>${Array.from(
+    `${Array.from(
       { length: count },
       (_, index) => `<wt-menu-row action label="Action ${index + 1}"></wt-menu-row>`,
-    ).join("")}</div>`;
+    ).join("")}`;
 
   afterEach(() => page.viewport(1280, 900));
 
@@ -585,7 +586,7 @@ describe("a panel taller than the room on either side of its trigger", () => {
   async function lateRows(count: number) {
     await page.viewport(1280, 800);
     const el = (await mount(
-      '<wt-row-actions label="Dish" bottom-sheet sheet-variant="menu" align="end" style="position: fixed; top: 349px; right: 30px"></wt-row-actions>',
+      '<wt-row-actions label="Dish" bottom-sheet align="end" style="position: fixed; top: 349px; right: 30px"></wt-row-actions>',
     )) as WtRowActions;
     el.addEventListener("wt-row-actions-toggle", (event) => {
       const { open } = (event as CustomEvent<{ open: boolean }>).detail;
@@ -671,7 +672,7 @@ test.each(["display", "visibility"])(
   "a hidden opener (%s) centres the panel in its pane",
   async (hiddenBy) => {
     await page.viewport(1280, 900);
-    const el = (await mount(`<wt-row-actions bottom-sheet sheet-variant="menu" label="Table"
+    const el = (await mount(`<wt-row-actions bottom-sheet label="Table"
     style="--wt-row-actions-sheet-inline-inset: 520px 0px">
     <button>Edit</button></wt-row-actions>`)) as WtRowActions;
     const trigger = el.shadowRoot!.querySelector("button")!;
@@ -1534,7 +1535,7 @@ describe("opens-below", () => {
   }
 
   it("docks a long menu above the keyboard and restores the anchor when undocked", async () => {
-    await page.viewport(540, 360);
+    await page.viewport(480, 360);
     const resizeErrors: string[] = [];
     const onError = (event: ErrorEvent) => {
       if (event.message.includes("ResizeObserver")) resizeErrors.push(event.message);
@@ -1562,8 +1563,9 @@ describe("opens-below", () => {
       });
       expect(getComputedStyle(sheet).backgroundColor).toBe("rgb(12, 13, 14)");
       expect(getComputedStyle(popup).backgroundColor).toBe("rgb(9, 10, 11)");
-      expect(sheet.scrollHeight).toBeGreaterThan(sheet.clientHeight);
-      host.style.setProperty("--wt-row-actions-bottom-offset", "72px");
+      const rows = actionSheetPart(popup, "rows");
+      expect(rows.scrollHeight).toBeGreaterThan(rows.clientHeight);
+      el.style.setProperty("--wt-menu-sheet-bottom-offset", "36px");
       await vi.waitFor(() => {
         expect(sheet.getBoundingClientRect().bottom).toBeCloseTo(innerHeight - 72, 0);
       });
@@ -1584,27 +1586,6 @@ describe("opens-below", () => {
       window.removeEventListener("error", onError);
       await page.viewport(1280, 900);
     }
-  });
-
-  it("docks a fit-trigger menu at form width in the middle of the window", async () => {
-    const { el, trigger, popup } = await mountActions();
-    el.fitTrigger = true;
-    await el.updateComplete;
-    await userEvent.click(trigger);
-    expect(popup.getBoundingClientRect().width).toBeCloseTo(
-      trigger.getBoundingClientRect().width,
-      1,
-    );
-    el.setAttribute("bottom-sheet", "");
-    await el.updateComplete;
-    const sheet = actionSheetPart(popup);
-    await vi.waitFor(() => {
-      expect(popup.getBoundingClientRect().width).toBe(innerWidth);
-      const box = sheet.getBoundingClientRect();
-      expect(box.width).toBe(576);
-      expect(box.left + box.width / 2).toBe(innerWidth / 2);
-    });
-    expect(popup.style.width).toBe("");
   });
 
   it("dismisses a bottom sheet without tapping the covered control", async () => {
@@ -1664,7 +1645,6 @@ describe("opens-below", () => {
         const { el, trigger, popup, actions } = await longMenu(15);
         el.opensBelow = placement === "below";
         el.bottomSheet = placement === "sheet";
-        el.sheetVariant = el.bottomSheet ? "menu" : "";
         const menu = document.createElement("div");
         menu.setAttribute("role", "menu");
         for (const action of actions) action.setAttribute("role", "menuitem");

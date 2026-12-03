@@ -1,6 +1,6 @@
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { menuSheetGroupHeadingStyles, menuSheetGroupStyles, type WtRowActions } from "@waitron/ui";
+import { menuSheetSectionHeadingStyles, type WtRowActions } from "@waitron/ui";
 import { helpText } from "../i18n/help-strings.js";
 import { t } from "../i18n/t.js";
 
@@ -16,34 +16,14 @@ export const floorMenuLayerStyles = css`
   till-floor-menu-layers {
     display: block;
   }
-  till-floor-menu-layers [data-sheet-group] {
-    ${menuSheetGroupStyles}
-  }
-  till-floor-menu-layers [data-sheet-group] + [data-sheet-group] {
-    margin-block-start: var(--wt-space-4);
-  }
   till-floor-menu-layers [data-sheet-heading] {
-    ${menuSheetGroupHeadingStyles}
+    ${menuSheetSectionHeadingStyles}
     display: block;
   }
   .floor-menu :is(.floor-operator, .floor-clock-actions) {
     padding-inline: 0;
   }
-  .floor-menu till-floor-menu-layers > section + [data-sheet-group],
-  .floor-menu [data-floor-waiting] + [data-sheet-group]:not([data-floor-waiting]) {
-    margin-block-start: var(--wt-space-6);
-  }
-  .floor-menu till-floor-menu-layers > [data-sheet-group]:has(> .logout) {
-    margin-block-start: var(--wt-space-5);
-  }
   @media (max-height: 680px) {
-    .floor-menu[data-sheet-panel] till-floor-menu-layers > section + [data-sheet-group],
-    .floor-menu[data-sheet-panel]
-      [data-floor-waiting]
-      + [data-sheet-group]:not([data-floor-waiting]),
-    .floor-menu[data-sheet-panel] till-floor-menu-layers > [data-sheet-group]:has(> .logout) {
-      margin-block-start: var(--wt-space-4);
-    }
     .floor-menu[data-sheet-panel] [data-sheet-heading] {
       padding-block-start: var(--wt-space-1);
     }
@@ -54,9 +34,6 @@ export const floorMenuLayerStyles = css`
     border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
     border-radius: 0;
     font-size: var(--wt-menu-row-label-size);
-  }
-  [data-floor-layer-link]:last-child {
-    border-block-end-color: transparent;
   }
   [data-floor-layer-copy] {
     flex: 1;
@@ -257,7 +234,7 @@ export function floorMoreLayers(options: {
     key,
     label,
     description: description.join(", "),
-    rows: html`<div data-sheet-group>${rows}</div>`,
+    rows: html`${rows}`,
   });
   const billCopy = (
     [
@@ -278,8 +255,7 @@ export function floorMoreLayers(options: {
     key: "phone",
     label: t("floor.menu_device"),
     description: t("floor.menu_device_subtitle"),
-    rows: html`<div data-sheet-group>${options.settings}</div>
-      <div data-sheet-group>${options.information}</div>`,
+    rows: html`${options.settings}${options.information}`,
   };
   const approvals = options.approvals ?? 0;
   const approval =
@@ -296,22 +272,19 @@ export function floorMoreLayers(options: {
       ${
         pending
           ? html`<span data-sheet-heading>${t("floor.waiting_for_you")}</span>
-              <div data-sheet-group data-floor-waiting>
+              <div data-floor-waiting>
                 ${approvals > 0 ? approval : nothing}
                 ${options.incoming > 0 ? waitingRow(t("floor.incoming_transfers"), options.incoming, () => options.open("open-transfers"), true) : nothing}
               </div>`
           : nothing
       }
-      ${options.approvals === undefined ? html`<div data-sheet-group data-floor-waiting>${approval}</div>` : nothing}
-      <div data-sheet-group>
-        ${bills.length > 1 ? link(billsLayer) : (bills[0] ?? nothing)}
-        ${time.length > 1 ? link(timeLayer) : (time[0] ?? nothing)} ${link(phone)}<wt-menu-row
-          .label=${helpText("help.label")}
-          >${options.help}</wt-menu-row
-        >
-      </div>
-      <div data-sheet-group>${options.logout}</div>
-      ${options.poweredBy}
+      ${options.approvals === undefined ? html`<div data-floor-waiting>${approval}</div>` : nothing}
+      ${bills.length > 1 ? link(billsLayer) : (bills[0] ?? nothing)}
+      ${time.length > 1 ? link(timeLayer) : (time[0] ?? nothing)} ${link(phone)}<wt-menu-row
+        .label=${helpText("help.label")}
+        >${options.help}</wt-menu-row
+      >
+      ${options.logout} ${options.poweredBy}
     `,
   );
 }
@@ -325,7 +298,7 @@ function waitingRow(label: string, count: number, open: () => void, transfers = 
     aria-label=${count > 0 ? `${label} ${count}` : label}
     @click=${open}
   >
-    <wt-menu-row label=${label} chevron divider>
+    <wt-menu-row label=${label} chevron>
       ${count > 0 ? html`<wt-count-badge tone="warning" .count=${count}></wt-count-badge>` : nothing}
     </wt-menu-row>
   </button>`;
