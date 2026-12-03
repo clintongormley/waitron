@@ -49,8 +49,23 @@ export class WtSegmentedControl extends LitElement {
       }
       :host([scroll-overflow]) [role="radiogroup"] {
         overflow-x: auto;
+        scroll-padding-inline-end: var(--wt-space-3);
         padding-block-end: var(--wt-space-1);
         margin-block-end: calc(-1 * var(--wt-space-1));
+      }
+      [data-scroll-labels]:not([data-measuring-scroll]) button {
+        white-space: nowrap;
+      }
+      [data-more-choices] {
+        --fade-towards: to right;
+        mask-image: linear-gradient(
+          var(--fade-towards),
+          var(--wt-color-bg) calc(100% - var(--wt-space-3)),
+          transparent
+        );
+      }
+      [data-more-choices]:dir(rtl) {
+        --fade-towards: to left;
       }
       :host([scroll-overflow]) button:focus-visible {
         outline-offset: calc(-1 * var(--wt-focus-offset));
@@ -213,7 +228,21 @@ export class WtSegmentedControl extends LitElement {
    */
   #fit(): void {
     const group = this.#group();
-    if (this.equalWidth || this.scrollOverflow) {
+    if (this.scrollOverflow) {
+      group.removeAttribute("data-squeezed");
+      // Measure with wrapping allowed so a row that already fits keeps its layout.
+      const offset = group.scrollLeft;
+      group.setAttribute("data-measuring-scroll", "");
+      const scrolls = group.scrollWidth > group.clientWidth;
+      group.removeAttribute("data-measuring-scroll");
+      group.toggleAttribute("data-scroll-labels", scrolls);
+      if (scrolls) group.scrollLeft = offset;
+      this.#showScrollCue(group);
+      return;
+    }
+    group.removeAttribute("data-scroll-labels");
+    group.removeAttribute("data-more-choices");
+    if (this.equalWidth) {
       group.removeAttribute("data-squeezed");
       return;
     }
@@ -224,6 +253,11 @@ export class WtSegmentedControl extends LitElement {
     const wholeWords = group.getBoundingClientRect().width;
     group.toggleAttribute("data-measuring", false);
     group.toggleAttribute("data-squeezed", wholeWords > space + 0.5);
+  }
+
+  #showScrollCue(group: HTMLElement): void {
+    const remaining = group.scrollWidth - group.clientWidth - Math.abs(group.scrollLeft);
+    group.toggleAttribute("data-more-choices", remaining >= 1);
   }
 
   override focus(options?: FocusOptions): void {
@@ -249,8 +283,12 @@ export class WtSegmentedControl extends LitElement {
   }
 
   #revealOption(button: HTMLButtonElement | null): void {
-    const nearest = { block: "nearest", inline: "nearest", container: "nearest" } as const;
-    button?.scrollIntoView(nearest);
+    if (!button) return;
+    button.scrollIntoView({
+      block: "nearest",
+      inline: button.offsetWidth > this.#group().clientWidth ? "start" : "nearest",
+      container: "nearest",
+    });
   }
 
   private choose(value: string, reselect = false): void {
@@ -319,6 +357,7 @@ export class WtSegmentedControl extends LitElement {
         aria-label=${this.label}
         aria-describedby=${describedBy || nothing}
         aria-invalid=${this.error ? "true" : nothing}
+        @scroll=${this.scrollOverflow ? () => this.#showScrollCue(this.#group()) : nothing}
       >
         ${repeat(
           this.options,

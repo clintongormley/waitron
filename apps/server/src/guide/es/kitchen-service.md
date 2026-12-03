@@ -206,8 +206,8 @@ y puedes volver a entrar al regresar. La pantalla ofrece **Entrar** cuando su pe
 
 En **Sala** o **Mostrador**, toca el nombre de la zona abajo. Elige tu estación en **Pantallas de cocina**.
 Su nombre aparece arriba. Toca otra estación encima del tablero para cambiar o usa el botón de
-retroceso para volver a la misma zona. Si no caben todas las opciones, desliza la fila de
-estaciones o columnas hacia un lado para ver más. Si usas el teclado, busca la estación con las
+retroceso para volver a la misma zona. Si el borde de una fila se difumina, deslízala hacia un lado
+para ver más estaciones o columnas. Si usas el teclado, busca la estación con las
 flechas y pulsa Intro o la barra espaciadora para abrirla.
 
 Si en una estación hay platos en espera o en preparación, el selector muestra cuántos están

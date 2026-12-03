@@ -632,9 +632,11 @@ export class TillStationQueue extends LitElement {
     const inColumn = (drawn: DrawnColumn) => cards.filter(drawn.holds);
     const now = this.#clockNow();
     const chosenDrawn = DRAWN[chosen];
+    const showWaitingOnly = shown.includes("waitingOnly");
     const options = shown.map((key) => {
       const drawn = DRAWN[key];
-      const title = drawn === undefined ? t("station.overview") : drawn.title();
+      const distinctWaiting = key === "waiting" && showWaitingOnly;
+      const title = (distinctWaiting ? drawn?.name() : drawn?.title()) ?? t("station.overview");
       const columnCards = drawn === undefined ? [] : inColumn(drawn);
       const count = drawn === undefined ? rowsToMake(rows) : columnCards.length;
       const late = lateCards(columnCards, now);

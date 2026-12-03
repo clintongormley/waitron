@@ -4,7 +4,12 @@ import type { PartyAllergyRead } from "@waitron/module";
 import type { StationQueueGroup, TillApi } from "../api/client.js";
 import type { PassBoard } from "../api/kitchen-api.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
+import {
+  cleanupWidgets,
+  expectNoA11yViolations,
+  mountWidget,
+  segmentedButton,
+} from "../widgets/test-helpers.js";
 import type { TillPartyAllergyDialog } from "../widgets/party-allergy-dialog.js";
 import type { TillPassBoard } from "../widgets/pass-board.js";
 import { TillStationScreen } from "./till-station-screen.js";
@@ -317,9 +322,9 @@ describe("station allergy boundary after changing stations", () => {
     await fire(el, "group");
     await settle(el);
     expect(api.previewPartyAllergy).not.toHaveBeenCalled();
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-station="station-2"]')!);
+    await userEvent.click(segmentedButton(el.shadowRoot!, ".picker", "station-2")!);
     await settle(el);
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-station="station-1"]')!);
+    await userEvent.click(segmentedButton(el.shadowRoot!, ".picker", "station-1")!);
     await settle(el);
     expect(api.previewPartyAllergy).not.toHaveBeenCalled();
     expect(api.fireGroup).not.toHaveBeenCalled();

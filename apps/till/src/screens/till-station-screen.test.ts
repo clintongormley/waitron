@@ -1,8 +1,8 @@
 import { es } from "../i18n/strings.js";
 import { liveConnectionFixture } from "../../test/live-connection.js";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { StationThresholds } from "@waitron/shared";
-import { setLocale, t } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { page, userEvent } from "vitest/browser";
 import type { WtDialog } from "@waitron/ui";
@@ -277,7 +277,10 @@ describe("till-station-screen", () => {
     expect(pick(el, "st-2")!.getAttribute("aria-checked")).toBe("false");
   });
 
-  it("keeps all six stations and columns reachable on a phone", async () => {
+  it.each(["en", "es"])("keeps six kitchen choices reachable on a phone (%s)", async (locale) => {
+    const previousLocale = currentLocale();
+    onTestFinished(() => setLocale(previousLocale));
+    setLocale(locale);
     await pageAt(390, 844);
     const crowded = [
       ...stations,
@@ -316,6 +319,12 @@ describe("till-station-screen", () => {
     const columnButtons = segmentedButtons(queueWidget(el)!.shadowRoot!, "[data-column-tabs]");
     expect(stationButtons).toHaveLength(6);
     expect(columnButtons).toHaveLength(6);
+    expect(columnButtons.find((button) => button.value === "waiting")!.textContent).toContain(
+      t("station.columns_waiting_held"),
+    );
+    expect(columnButtons.find((button) => button.value === "waitingOnly")!.textContent).toContain(
+      t("station.state.queued"),
+    );
     for (const [first] of [stationButtons, columnButtons]) {
       const row = first!.parentElement!;
       expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);

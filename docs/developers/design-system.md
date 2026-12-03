@@ -1103,7 +1103,8 @@ choices' longest words fit side by side. When they do not, the choices shrink to
 space and break inside words; each stays at least the tap target wide, so only choices too many for
 their tap targets run past the control's edge.
 Use `scroll-overflow` in place of squeezing or `equal-width` when a crowded row should scroll
-sideways and keep whole words. A changed choice scrolls into view without taking focus.
+sideways. In a scrolling row each label stays on one line, and the trailing edge fades while more
+choices are out of view. A changed choice scrolls into view without taking focus.
 
 A `wt-row-actions` containing exactly one directly slotted button marked `data-action="delete"`
 uses its trigger as a trash button. Give that action a localized `aria-label` naming the row,

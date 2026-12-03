@@ -441,9 +441,7 @@ test("a scrolling choice row keeps its labels whole and brings a focused choice 
   await el.updateComplete;
   const row = group(el);
   expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
-  expect(buttons(el).flatMap((button) => Object.values(wordLines(button)))).toEqual([
-    1, 1, 1, 1, 1, 1, 1,
-  ]);
+  expect(buttons(el).map(lineCount)).toEqual([1, 1, 1]);
   el.value = "2";
   await el.updateComplete;
   expect(row.scrollLeft).toBeGreaterThan(0);
@@ -461,6 +459,23 @@ test("a scrolling choice row keeps its labels whole and brings a focused choice 
   expect(row.scrollLeft).toBeGreaterThan(0);
   host.style.width = "400px";
   await expect.poll(() => row.scrollWidth).toBe(row.clientWidth);
+});
+
+test("a scrolling choice row fades the trailing edge only while it hides choices", async () => {
+  const el = await setupNarrow(200, PASS_ES);
+  el.scrollOverflow = true;
+  await el.updateComplete;
+  const row = group(el);
+  const edge = () => getComputedStyle(row).maskImage;
+  expect(edge()).toContain("linear-gradient");
+  row.scrollLeft = row.scrollWidth;
+  await expect.poll(edge).toBe("none");
+  row.scrollLeft = 0;
+  await expect.poll(edge).toContain("linear-gradient");
+  host.style.width = "300px";
+  await expect.poll(edge).toBe("none");
+  expect(row.scrollWidth).toBe(row.clientWidth);
+  expect(lineCount(buttons(el)[0]!)).toBeGreaterThan(1);
 });
 
 test("widening the space back brings whole words back, and each state then holds", async () => {
