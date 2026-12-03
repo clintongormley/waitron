@@ -20,6 +20,7 @@ it.each(["pending", "refused", "offline"])(
   "offers reporting over plain HTTP while discovery is %s",
   async (state) => {
     vi.stubGlobal("isSecureContext", false);
+    vi.stubGlobal("crypto", { getRandomValues: crypto.getRandomValues.bind(crypto) });
     let finish!: (value: { caDownloadAvailable: boolean }) => void;
     const discovery = new Promise<{ caDownloadAvailable: boolean }>((resolve) => {
       finish = resolve;
@@ -71,8 +72,10 @@ it.each(["pending", "refused", "offline"])(
     const dialog = report!.shadowRoot!.querySelector<WtReportDialog>("wt-report-dialog")!;
     await dialog.updateComplete;
     expect(dialog.open).toBe(true);
-    expect(JSON.parse(dialog.preview.split("```json\n")[1]!.split("\n```")[0]!).client.online).toBe(
-      state !== "offline",
+    const reportData = JSON.parse(dialog.preview.split("```json\n")[1]!.split("\n```")[0]!);
+    expect(reportData.client.online).toBe(state !== "offline");
+    expect(reportData.id).toMatch(
+      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/,
     );
     finish({ caDownloadAvailable: false });
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -165,9 +168,23 @@ it("downloading from the real setup shell preserves its unfinished venue details
   await report.updateComplete;
   const dialog = report.shadowRoot!.querySelector<WtReportDialog>("wt-report-dialog")!;
   await dialog.updateComplete;
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const field = dialog.shadowRoot!.querySelector("wt-textarea")!;
+  await field.updateComplete;
+  await userEvent.fill(field.shadowRoot!.querySelector("textarea")!, "The wizard stalled.");
+  await expect.poll(() => dialog.description).toBe("The wizard stalled.");
+  const visible = dialog.shadowRoot!.querySelector("pre")!.textContent!;
+  const reportId = JSON.parse(visible.split("```json\n")[1]!.split("\n```")[0]!).id;
+  const create = vi.spyOn(URL, "createObjectURL");
+  const files: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    files.push(this.download);
+  });
   await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-download]")!);
   await expect.poll(() => dialog.open).toBe(false);
+  expect(await (create.mock.calls[0]![0] as Blob).text()).toBe(visible);
+  expect(files).toEqual([`problem-report-${reportId}.md`]);
   expect(
     (app as unknown as { draft: { venue: { legalName: string } } }).draft.venue.legalName,
   ).toBe("Unfinished restaurant");

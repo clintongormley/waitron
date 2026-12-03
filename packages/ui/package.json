@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@oddbird/popover-polyfill": "0.7.3",
+    "@waitron/diagnostics": "workspace:*",
     "@waitron/shared": "workspace:*",
     "@waitron/ui-core": "workspace:*",
     "jsqr": "^1.4.0",
