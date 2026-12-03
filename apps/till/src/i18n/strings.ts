@@ -5550,7 +5550,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.title_table": "Cobrar · {table}",
   "bill_pay.balance": "Esta cuenta",
   "bill_pay.reading": "Leyendo los pagos de la cuenta…",
-  "bill_pay.balance_unavailable": "No se pudieron leer los pagos de la cuenta.",
+  "bill_pay.balance_unavailable": "No se pudieron cargar los pagos de la cuenta.",
   "bill_pay.total": "Total",
   "bill_pay.saved_total": "Total guardado",
   "bill_pay.received": "Pagado hasta ahora",

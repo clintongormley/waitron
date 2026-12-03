@@ -2706,11 +2706,12 @@ export class TillTableOrderScreen extends LitElement {
   ): TemplateResult | typeof nothing {
     if (this.canSettle || !this.#chargeable() || this.#overpaidHere() !== null) return nothing;
     const pay = this.#payAmount(draft);
+    const outstanding = totalsShown ? this.#balanceShown()?.outstanding : undefined;
     if (
-      totalsShown &&
       pay !== null &&
-      compareDecimal(decimal(pay), decimal("0")) > 0 &&
-      pay === this.#balanceShown()?.outstanding
+      outstanding !== undefined &&
+      compareDecimal(decimal(outstanding), decimal("0")) > 0 &&
+      compareDecimal(decimal(pay), decimal(outstanding)) === 0
     )
       return nothing;
     return html`<div class="total-row" data-order-summary>

@@ -394,7 +394,11 @@ describe("till-table-order-screen: a bill paid elsewhere or paid too much", () =
   });
 
   it("shows one amount still to pay on a device that cannot take payment", async () => {
-    const el = await mountScreen({ bills: [partlyPaid], billBalance: balance(), canSettle: false });
+    const el = await mountScreen({
+      bills: [partlyPaid],
+      billBalance: balance({ outstanding: "39.0" }),
+      canSettle: false,
+    });
 
     expect(totalsOf(el)).toContain(money("39.00"));
     expect(el.shadowRoot!.querySelector("[data-order-amount], [data-pay-sheet]")).toBeNull();

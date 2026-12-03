@@ -177,6 +177,20 @@ describe("the bill actions below Sent and New order", () => {
     expect(q(el, "[data-order-amount]")!.textContent!.trim()).toBe("€16.00");
   });
 
+  it("keeps the amount including unsent dishes beside the saved balance on a device that cannot settle", async () => {
+    const draft = new DraftStore();
+    draft.appendLines([{ product: beer, quantity: "2" }]);
+    const { el } = await mountFooter({
+      canSettle: false,
+      draftStore: draft,
+      bills: [{ ...footerBill, hasPayments: true, outstanding: "8.00" }],
+      billBalance: footerBalance,
+    });
+    await resized(el);
+    expect(q(el, "[data-bill-totals] [data-last] dd")!.textContent).toBe("€8.00");
+    expect(q(el, "[data-order-amount]")!.textContent!.trim()).toBe("€14.00");
+  });
+
   it.each(["settled", "abandoned"] as const)(
     "offers no new payment or Discount on a %s bill",
     async (status) => {
