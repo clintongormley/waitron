@@ -10,11 +10,15 @@ import { expect, it } from "vitest";
 it("renders English sample identities and dishes while retaining the Spanish invoice presentation", async () => {
   const out = mkdtempSync(join(tmpdir(), "waitron-receipt-look-"));
   try {
-    execFileSync(process.execPath, ["--import", "tsx", "scripts/receipt-look.ts", out], {
-      cwd: new URL("..", import.meta.url),
-      timeout: 90_000,
-      stdio: "pipe",
-    });
+    execFileSync(
+      process.execPath,
+      ["--import", "tsx", "scripts/receipt-look.ts", out, "--skip-a4-pictures"],
+      {
+        cwd: new URL("..", import.meta.url),
+        timeout: 90_000,
+        stdio: "pipe",
+      },
+    );
     const files = readdirSync(out);
     const texts: Record<string, string> = {};
     for (const file of files.filter((name) => name.endsWith(".pdf"))) {
