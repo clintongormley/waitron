@@ -910,7 +910,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
   @property() searchLabel = "Search";
   /** Placeholder text for the search box; empty means it repeats `searchLabel`. */
   @property() searchPlaceholder = "";
-  @property() searchClearLabel = "";
   @property() noMatchesMessage = "Nothing matches your search or filters.";
   /** The placeholder of a column filter's search box, which a filter shows above seven rows, its all row included. */
   @property() filterSearchPlaceholder = "Search";
@@ -2864,7 +2863,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 name="search"
                 label=${this.searchLabel}
                 placeholder=${this.searchPlaceholder || this.searchLabel}
-                clear-label=${this.searchClearLabel || searchClearText(document.documentElement.lang)}
+                clear-label=${searchClearText(document.documentElement.lang)}
                 .value=${this.searchText}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {
                   event.stopPropagation();

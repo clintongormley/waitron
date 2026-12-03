@@ -13,6 +13,7 @@ import {
 } from "../field-styles.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 import { formatDecimalInput, readDecimalInput } from "../decimal-input.js";
+import { belongsToComposition } from "../submit-on-enter.js";
 import "./wt-icon.js";
 
 /** A password field that names no purpose holds a secret other than the person's sign-in, so the
@@ -283,7 +284,8 @@ export class WtInput extends LitElement {
 
   private onSearchKeydown(event: KeyboardEvent): void {
     const input = event.target as HTMLInputElement;
-    if (event.key !== "Escape" || event.isComposing || input.readOnly || !input.value) return;
+    if (event.key !== "Escape" || belongsToComposition(event) || input.readOnly || !input.value)
+      return;
     event.preventDefault();
     this.clearSearch(event);
   }

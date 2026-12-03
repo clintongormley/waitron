@@ -2687,8 +2687,8 @@ the toolbar available so you can change the choice.
 
 The search box appears only when `searchable` is set. It uses the outlined `wt-input` search
 field. Set `searchLabel` to name what you can find and `searchPlaceholder` when a different hint
-helps. `searchClearLabel` can supply the clear action’s wording. Server paging emits the table’s
-query change when you type or clear the search. **Filters sits at the toolbar's start and
+helps. The clear action follows the page language. Server paging emits the table’s query change
+when you type or clear the search. **Filters sits at the toolbar's start and
 opens its panel beside the rows.** It is an icon button (a funnel) drawn before the `toolbar-start`
 slot and the search box, named by `filtersLabel`, with the shared tooltip ("Icon buttons with a
 tooltip", below). Its count badge counts each filter whose current choice is not "all", including

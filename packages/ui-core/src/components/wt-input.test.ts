@@ -116,25 +116,26 @@ test("search Escape clears once and bubbles when empty or composing", async () =
   const changes = vi.fn();
   el.addEventListener("wt-change", changes);
   input.focus();
-  input.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key: "Escape",
-      isComposing: true,
-      composed: true,
-      bubbles: true,
-      cancelable: true,
-    }),
-  );
-  expect(input.value).toBe("Coffee");
-  expect(keydown).toHaveBeenCalledOnce();
+  const escape = { key: "Escape", composed: true, bubbles: true, cancelable: true };
+  const composing = new KeyboardEvent("keydown", { ...escape, isComposing: true });
+  const finishingComposition = new KeyboardEvent("keydown", escape);
+  Object.defineProperty(finishingComposition, "keyCode", { value: 229 });
+  for (const event of [composing, finishingComposition]) {
+    expect(input.dispatchEvent(event)).toBe(true);
+    expect(input.value).toBe("Coffee");
+  }
+  expect(keydown).toHaveBeenCalledTimes(2);
+  const clearingKey = vi.fn<(event: KeyboardEvent) => void>();
+  input.addEventListener("keydown", clearingKey, { once: true });
   await userEvent.keyboard("{Escape}");
+  expect(clearingKey.mock.calls[0]?.[0].defaultPrevented).toBe(true);
   expect(input.value).toBe("");
   expect(changes).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({ detail: { value: "" } }),
   );
-  expect(keydown).toHaveBeenCalledOnce();
-  await userEvent.keyboard("{Escape}");
   expect(keydown).toHaveBeenCalledTimes(2);
+  await userEvent.keyboard("{Escape}");
+  expect(keydown).toHaveBeenCalledTimes(3);
   expect(changes).toHaveBeenCalledOnce();
 });
 
