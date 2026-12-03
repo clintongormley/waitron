@@ -852,7 +852,7 @@ it("does not open an option when a pointer gesture ends in another cell of its r
   expect(el.shadowRoot!.querySelector(`tr[data-label="${RARE}"]`)).toBe(row);
 });
 
-it("does not open an option when text selection ends over its Default cell", async () => {
+it("does not open an option when a pointer gesture from its name ends on its Default radio", async () => {
   const { el } = await mount({ value: cooked });
   const row = el.shadowRoot!.querySelector<HTMLTableRowElement>(`tr[data-label="${RARE}"]`)!;
   const name = row.querySelector<HTMLElement>('[data-test="label-0-name"]')!;
@@ -1549,17 +1549,21 @@ it.each([1280, 390])(
     try {
       const { el } = await mount({ value: cooked });
       const row = el.shadowRoot!.querySelector(`tr[data-label="${RARE}"]`)!;
-      const middle = (node: Element) => {
-        const box = node.getBoundingClientRect();
-        return box.top + box.height / 2;
-      };
-      const name = middle(row.querySelector('[data-test="label-0-name"]')!);
-      const pick = middle(row.querySelector('[data-test="label-0-default"]')!);
+      const middle = (box: DOMRect) => box.top + box.height / 2;
+      const lines = textLines(row.querySelector('[data-test="label-0-name"]')!);
+      const name = middle(lines[0]!);
+      const pick = middle(
+        row.querySelector('[data-test="label-0-default"]')!.getBoundingClientRect(),
+      );
       const menu = middle(
-        row.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!,
+        row
+          .querySelector("wt-row-actions")!
+          .shadowRoot!.querySelector("button")!
+          .getBoundingClientRect(),
       );
 
       expect(window.innerWidth).toBe(frame);
+      expect(lines.length, "the name fits one line").toBe(1);
       expect(Math.abs(pick - name), "radio").toBeLessThanOrEqual(1);
       expect(Math.abs(menu - name), "menu").toBeLessThanOrEqual(1);
     } finally {

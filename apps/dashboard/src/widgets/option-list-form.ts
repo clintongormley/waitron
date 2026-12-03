@@ -118,8 +118,8 @@ export class OptionListForm extends LitElement {
       }
       /* Not the shared baseline, under which CI's Linux Chromium drew the radio 1.5px off the name's
          centre. The cells start at their top and the name pads its first line to the centre
-         of a tap target, where the grip, radio and menu have their middles. Guard: the
-         wrapping-name row test in option-list-form.test.ts. */
+         of a tap target, where the grip, radio and menu have their middles. Guards: the
+         one-line and wrapping-name row tests in option-list-form.test.ts. */
       tbody td {
         vertical-align: top;
       }
@@ -143,7 +143,6 @@ export class OptionListForm extends LitElement {
         margin: 0;
       }
       .option-label {
-        min-height: var(--wt-tap-min);
         padding: calc((var(--wt-tap-min) - 1lh) / 2) 0;
         overflow-wrap: anywhere;
       }
