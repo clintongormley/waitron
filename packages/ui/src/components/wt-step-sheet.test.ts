@@ -26,6 +26,7 @@ afterEach(cleanup);
 
 const layer = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="layer"]')!;
 const sheet = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+const handle = (el: Element) => el.shadowRoot!.querySelector<HTMLElement>('[part="handle"]')!;
 const back = (el: Element) => el.shadowRoot!.querySelector<HTMLButtonElement>('[part="back"]');
 
 const ROWS =
@@ -114,6 +115,38 @@ describe("opening and closing", () => {
     } finally {
       opener.remove();
     }
+  });
+});
+
+describe("modal sheets", () => {
+  it("blocks the bill and asks before Escape closes, then returns focus to the opener", async () => {
+    const opener = (await mount("<button>Pay</button>")) as HTMLButtonElement;
+    opener.focus();
+    const el = document.createElement("wt-step-sheet");
+    el.setAttribute("modal", "");
+    el.heading = "Has this table paid?";
+    el.innerHTML = "<button>Not paid</button>";
+    host.append(el);
+    el.open = true;
+    await el.updateComplete;
+
+    const native = el.shadowRoot!.querySelector("wt-dialog")?.shadowRoot?.querySelector("dialog");
+    expect(native?.matches(":modal")).toBe(true);
+    expect(deepActive()).toBe(el.querySelector("button"));
+    opener.focus();
+    expect(deepActive()).toBe(el.querySelector("button"));
+
+    const reasons: string[] = [];
+    el.addEventListener("wt-step-sheet-dismiss", (event) => {
+      reasons.push((event as CustomEvent<{ reason: string }>).detail.reason);
+    });
+    await userEvent.keyboard("{Escape}");
+    expect(reasons).toEqual(["escape"]);
+    expect(native?.matches(":modal")).toBe(true);
+    el.open = false;
+    await el.updateComplete;
+    expect(native?.matches(":modal")).toBe(false);
+    expect(deepActive()).toBe(opener);
   });
 });
 
@@ -297,7 +330,7 @@ describe("continuing a menu sheet from its anchor", () => {
     expect(box.bottom).toBeCloseTo(opener.top - 8, 0);
     const drawn = getComputedStyle(sheet(el));
     expect([drawn.borderTopLeftRadius, drawn.borderBottomLeftRadius]).toEqual(["19px", "19px"]);
-    expect(getComputedStyle(sheet(el), "::before").display).toBe("none");
+    expect(getComputedStyle(handle(el)).display).toBe("none");
   });
 
   it("lines up with the anchor's end when its align says so, and opens below an anchor near the top", async () => {
@@ -553,7 +586,7 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     )) as WtStepSheet;
     el.open = true;
     await el.updateComplete;
-    expect(getComputedStyle(sheet(el), "::before").backgroundColor).not.toBe(
+    expect(getComputedStyle(handle(el)).backgroundColor).not.toBe(
       getComputedStyle(sheet(el)).backgroundColor,
     );
   });
@@ -586,8 +619,8 @@ describe.each(["light", "dark"] as const)("painted from tokens (%s theme)", (the
     expect(drawn.backgroundColor).toBe(ground);
     expect([drawn.borderTopLeftRadius, drawn.borderTopRightRadius]).toEqual(["19px", "19px"]);
     expect(drawn.borderBottomLeftRadius).toBe("0px");
-    const handle = getComputedStyle(sheet(el), "::before");
-    expect([handle.width, handle.height, handle.backgroundColor]).toEqual([
+    const grip = getComputedStyle(handle(el));
+    expect([grip.width, grip.height, grip.backgroundColor]).toEqual([
       "40px",
       "5px",
       "rgb(4, 5, 6)",

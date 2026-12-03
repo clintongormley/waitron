@@ -1,8 +1,11 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, query } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
+import { Gestures } from "../gestures.js";
 import { drawnElements, isTabbable, tabbables } from "../tabbable.js";
 import "./wt-icon.js";
+import "./wt-dialog.js";
+import type { WtDialog } from "./wt-dialog.js";
 import {
   type MenuPanelPlace,
   menuPanelBeside,
@@ -26,11 +29,11 @@ import {
   sheetSurfaceStyles,
 } from "./menu-sheet-styles.js";
 
-export type WtStepSheetDismissReason = "escape" | "backdrop";
+const SWIPE_CLOSE_PX = 60;
 
-/** A bottom sheet its page opens and closes through `open`; Escape and a tap on the dimmed page
- * only ask, through `wt-step-sheet-dismiss`: unlike `wt-close`, it reports nothing closed, so a
- * handler for an enclosing dialog's `wt-close` never takes it for its own. */
+export type WtStepSheetDismissReason = "escape" | "backdrop" | "swipe";
+
+/** Its page owns `open`, so a dismiss request can ask about unsaved changes before closing. */
 @customElement("wt-step-sheet")
 export class WtStepSheet extends LitElement {
   static override styles = [
@@ -67,8 +70,48 @@ export class WtStepSheet extends LitElement {
       .sheet:focus {
         outline: none;
       }
-      .sheet::before {
+      .grip {
+        display: flex;
+        flex-direction: column;
+        flex: none;
+      }
+      .handle {
         ${menuSheetHandleStyles}
+        touch-action: pan-x pinch-zoom;
+      }
+      wt-dialog {
+        --wt-dialog-surface: var(--wt-color-surface);
+      }
+      wt-dialog::part(dialog) {
+        inset-inline: var(--wt-row-actions-sheet-inline-inset, 0px);
+        inset-block: auto var(--wt-keyboard-inset);
+        inline-size: auto;
+        max-inline-size: var(--wt-form-max-width);
+        margin-block: 0;
+        max-block-size: calc(var(--wt-dialog-band) - var(--wt-tap-min));
+        border: 0;
+        border-radius: var(--wt-radius-lg) var(--wt-radius-lg) 0 0;
+        box-shadow: var(--wt-menu-sheet-shadow);
+      }
+      wt-dialog::part(body) {
+        display: flex;
+        padding: 0;
+        overflow: hidden;
+      }
+      wt-dialog .sheet {
+        max-height: none;
+        background: var(--wt-color-surface);
+      }
+      wt-dialog .grip {
+        touch-action: pan-x pinch-zoom;
+      }
+      wt-dialog .handle {
+        margin-block-start: var(--wt-space-3);
+        background: var(--wt-color-border);
+      }
+      wt-dialog .rows {
+        padding-inline: var(--wt-space-4);
+        padding-block-end: max(var(--wt-space-5), env(safe-area-inset-bottom));
       }
       /* As a wide menu sheet's panel, so a step opened from one keeps its place and size. */
       :host([data-sheet-panel]) .sheet {
@@ -84,7 +127,7 @@ export class WtStepSheet extends LitElement {
         border-radius: var(--wt-radius-lg);
         box-shadow: var(--wt-shadow-2);
       }
-      :host([data-sheet-panel]) .sheet::before {
+      :host([data-sheet-panel]) .handle {
         display: none;
       }
       /* Until it is placed with its rows in, the panel is drawn but not seen. */
@@ -131,6 +174,7 @@ export class WtStepSheet extends LitElement {
         }
       }
       @media (prefers-reduced-motion: no-preference) {
+        wt-dialog[open]::part(dialog),
         :host(:not([data-sheet-panel])) [popover]:is(:popover-open, .\\:popover-open) .sheet {
           ${sheetEnterStyles}
         }
@@ -140,6 +184,8 @@ export class WtStepSheet extends LitElement {
 
   @property({ type: Boolean, reflect: true }) open = false;
   @property() heading = "";
+  @property({ type: Boolean, reflect: true }) modal = false;
+  @property({ attribute: "aria-label" }) override ariaLabel: string | null = null;
   /** What the step is about, drawn after a chevron on the Back button; no Back without it. */
   @property({ attribute: "back-label" }) backLabel = "";
   /** While set, no row takes a tap or a key. */
@@ -156,6 +202,9 @@ export class WtStepSheet extends LitElement {
   @query("[popover]") private layer!: HTMLElement;
   @query(".sheet") private sheet!: HTMLElement;
   @query(".rows") private rows!: HTMLElement;
+  @query("wt-dialog") private dialog!: WtDialog | null;
+  @query(".grip") private grip!: HTMLElement;
+  #swipe?: Gestures;
   #opener: HTMLElement | null = null;
   #focusing: Promise<void> = Promise.resolve();
   // The panel's place, which rows arriving later continue from.
@@ -185,6 +234,8 @@ export class WtStepSheet extends LitElement {
 
   override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this.#swipe?.disconnect();
+    this.#swipe = undefined;
     this.#rowsWatch.disconnect();
     this.#sheetResize.disconnect();
     window.removeEventListener("resize", this.#place);
@@ -192,6 +243,7 @@ export class WtStepSheet extends LitElement {
 
   protected override async getUpdateComplete(): Promise<boolean> {
     const result = await super.getUpdateComplete();
+    await this.dialog?.updateComplete;
     await this.#focusing;
     return result;
   }
@@ -203,7 +255,12 @@ export class WtStepSheet extends LitElement {
   }
 
   #isShown(): boolean {
-    return this.hasUpdated && this.isConnected && this.open && this.layer.matches(":popover-open");
+    return (
+      this.hasUpdated &&
+      this.isConnected &&
+      this.open &&
+      (this.modal ? this.dialog?.open === true : this.layer.matches(":popover-open"))
+    );
   }
 
   #holdsFocus(): boolean {
@@ -211,7 +268,23 @@ export class WtStepSheet extends LitElement {
   }
 
   #show(): void {
-    if (!this.isConnected || this.layer.matches(":popover-open")) return;
+    if (!this.isConnected) return;
+    this.#swipe?.disconnect();
+    this.#swipe = new Gestures(this.grip, {
+      panEnd: ({ travelX, travelY }) => {
+        if (
+          !this.hasAttribute("data-sheet-panel") &&
+          travelY >= SWIPE_CLOSE_PX &&
+          travelY > Math.abs(travelX)
+        )
+          this.#dismiss("swipe");
+      },
+    });
+    if (this.modal) {
+      this.#focusStart();
+      return;
+    }
+    if (this.layer.matches(":popover-open")) return;
     this.#opener = deepActiveElement();
     this.#menu =
       this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
@@ -272,7 +345,10 @@ export class WtStepSheet extends LitElement {
    * have drawn: a row not yet drawn holds no control to find. With `unlessInside`, focus that has
    * come back inside the sheet meanwhile stays where it is. */
   #focusStart(unlessInside = false): void {
-    const focusing = (this.#focusing = drawn(slottedElements(this.rows)).then(() => {
+    const focusing = (this.#focusing = Promise.all([
+      this.dialog?.updateComplete,
+      drawn(slottedElements(this.rows)),
+    ]).then(() => {
       if (focusing !== this.#focusing || !this.#isShown()) return;
       if (unlessInside && this.#holdsFocus()) return;
       const first = [...tabbables(this.rows, undefined, true)].find(
@@ -283,13 +359,15 @@ export class WtStepSheet extends LitElement {
   }
 
   #hide(): void {
+    this.#swipe?.disconnect();
+    this.#swipe = undefined;
     this.removeAttribute("data-placing");
     this.removeAttribute("data-over-menu");
     this.#menu = null;
     window.removeEventListener("resize", this.#place);
     this.#sheetResize.disconnect();
     const focusInside = this.#holdsFocus();
-    if (this.layer.matches(":popover-open")) this.layer.hidePopover();
+    if (this.layer?.matches(":popover-open")) this.layer.hidePopover();
     if (focusInside && this.#opener?.isConnected) this.#opener.focus();
     this.#opener = null;
   }
@@ -303,6 +381,11 @@ export class WtStepSheet extends LitElement {
       }),
     );
   }
+
+  private readonly modalDismiss: NonNullable<WtDialog["beforeClose"]> = async (reason) => {
+    if (reason === "escape" || reason === "backdrop") this.#dismiss(reason);
+    return false;
+  };
 
   private onLayerClick(event: MouseEvent): void {
     if (event.target !== this.layer) return;
@@ -355,16 +438,17 @@ export class WtStepSheet extends LitElement {
   };
 
   override render() {
-    return html`
-      <div part="layer" popover="manual" @click=${this.onLayerClick} @keydown=${this.onKeydown}>
-        <div
-          class="sheet"
-          part="sheet"
-          role="dialog"
-          tabindex="-1"
-          aria-labelledby=${this.heading ? "heading" : nothing}
-          aria-busy=${this.busy ? "true" : nothing}
-        >
+    const contents = html`
+      <div
+        class="sheet"
+        part="sheet"
+        role=${this.modal ? nothing : "dialog"}
+        tabindex="-1"
+        aria-labelledby=${!this.modal && this.heading ? "heading" : nothing}
+        aria-busy=${this.busy ? "true" : nothing}
+      >
+        <div class="grip">
+          <div class="handle" part="handle" aria-hidden="true"></div>
           ${
             this.backLabel
               ? html`<button type="button" class="back" part="back" @click=${this.onBack}>
@@ -373,16 +457,34 @@ export class WtStepSheet extends LitElement {
                 </button>`
               : nothing
           }
+          ${this.modal ? html`<slot name="heading"></slot>` : nothing}
           ${this.heading ? html`<h2 id="heading">${this.heading}</h2>` : nothing}
-          ${
-            this.message
-              ? html`<p class="message" part="message" role="alert">${this.message}</p>`
-              : nothing
-          }
-          <div class="rows" part="rows" @click=${this.holdWhileBusy}><slot></slot></div>
         </div>
+        ${
+          this.message
+            ? html`<p class="message" part="message" role="alert">${this.message}</p>`
+            : nothing
+        }
+        <div class="rows" part="rows" @click=${this.holdWhileBusy}><slot></slot></div>
       </div>
     `;
+    return this.modal
+      ? html`<wt-dialog
+          .open=${this.open}
+          .ariaLabel=${this.ariaLabel ?? this.heading}
+          .beforeClose=${this.modalDismiss}
+          dismiss-on-backdrop
+          @wt-close=${(event: Event) => event.stopPropagation()}
+          >${contents}</wt-dialog
+        >`
+      : html`<div
+          part="layer"
+          popover="manual"
+          @click=${this.onLayerClick}
+          @keydown=${this.onKeydown}
+        >
+          ${contents}
+        </div>`;
   }
 }
 

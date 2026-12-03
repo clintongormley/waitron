@@ -99,7 +99,9 @@ it.each(["table", "counter"] as const)(
       const area = pane.getBoundingClientRect();
       expect(area.left).toBeGreaterThan(0);
       await expect.poll(() => sheet(el)).not.toBeNull();
-      const panel = sheet(el)!.shadowRoot!.querySelector("wt-full-screen-panel")!;
+      const shared = sheet(el)!.shadowRoot!.querySelector("wt-step-sheet")!;
+      await shared.updateComplete;
+      const panel = shared.shadowRoot!.querySelector('[part="sheet"]')!;
       const box = panel.getBoundingClientRect();
       expect(box.width).toBeCloseTo(Math.min(576, area.width), 0);
       expect(box.left + box.right).toBeCloseTo(area.left + area.right, 0);

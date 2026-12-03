@@ -55,7 +55,8 @@ see [Primitives](design-system.md#primitives).
 - `wt-dialog` opens a modal with a heading, body and footer. Select **Open dialog** to see **Void sale**.
 - `wt-modal` sizes a dialog for a form. Select **Open form modal** to see **Add printer**.
 - `wt-sheet` gives a sheet its heading, handle and content area. See **Tables** below **Table 4** and **Till menu**.
-- `wt-step-sheet` gives a sheet a heading and a back action for a step. Select **Step sheet** to see **Why?**.
+- `wt-step-sheet` gives a till sheet a heading, a back action and a swipe to dismiss. The copied-bill
+  question uses its modal mode. Select **Step sheet** in the workbench to see **Why?**.
 - `wt-floor-plan-canvas` edits the position and shape of tables on a floor plan. See the upper floor preview with **T1**, **T2** and **Bar 1**.
 - `wt-floor-map` shows tables and their service state. See the lower floor preview with **Terrace 6** and **Terrace 7**.
 - `wt-table-token` draws one table and its service indicators. [Source](../../packages/ui/src/components/wt-table-token.ts)

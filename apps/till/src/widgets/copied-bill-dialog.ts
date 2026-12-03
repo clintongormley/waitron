@@ -1,13 +1,18 @@
-import { css, html, type PropertyValues } from "lit";
+import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
+import { styleMap } from "lit/directives/style-map.js";
 import { OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
-import { formMessage, formMessageStyles, submitOnEnter } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-step-sheet.js";
 import type { CopiedBillAnswer } from "../api/order-types.js";
 import { t } from "../i18n/t.js";
-import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
-import { BottomSheet } from "./bottom-sheet.js";
+import {
+  orderSheetPlacement,
+  type OrderSheetInsets,
+} from "../screens/table-action-panel-placement.js";
+import { trackDialog } from "./track-dialog.js";
 
 export interface CopiedBill {
   label: string;
@@ -44,14 +49,22 @@ export function askIfPaid(
     sheet.orderSheetInsets = readInsets?.();
   };
   return new Promise((resolve) => {
-    const done = (reply: CopiedBillReply | null) => {
+    let answered = false;
+    const done = async (reply: CopiedBillReply | null) => {
+      if (answered) return;
+      answered = true;
       signal?.removeEventListener("abort", aborted);
       host.removeEventListener("order-pane-resized", place);
+      const surface = sheet.shadowRoot?.querySelector("wt-step-sheet");
+      if (surface) {
+        surface.open = false;
+        await surface.updateComplete;
+      }
       sheet.remove();
       resolve(reply);
     };
-    const aborted = () => done(null);
-    if (signal?.aborted) return done(null);
+    const aborted = () => void done(null);
+    if (signal?.aborted) return aborted();
     signal?.addEventListener("abort", aborted, { once: true });
     if (readInsets) {
       host.addEventListener("order-pane-resized", place);
@@ -61,7 +74,7 @@ export function askIfPaid(
       "copied-bill-answer",
       (event) => {
         event.stopPropagation();
-        done((event as CustomEvent<CopiedBillReply | null>).detail);
+        void done((event as CustomEvent<CopiedBillReply | null>).detail);
       },
       { once: true },
     );
@@ -71,17 +84,21 @@ export function askIfPaid(
 
 /** The "Has this table paid?" sheet, rising from the bottom over the bill it is about. */
 @customElement("till-copied-bill-dialog")
-export class TillCopiedBillDialog extends BottomSheet {
+export class TillCopiedBillDialog extends LitElement {
   static override styles = [
-    ...BottomSheet.styles,
+    baseStyles,
     formMessageStyles,
     css`
       section {
+        display: grid;
         gap: var(--wt-space-2);
         --copied-action-height: calc(var(--wt-tap-min) + var(--wt-space-2));
       }
       h2 {
         margin: 0;
+        padding: var(--wt-space-3) var(--wt-space-4) var(--wt-space-2);
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
       }
       p {
         margin: 0 0 var(--wt-space-3);
@@ -134,10 +151,6 @@ export class TillCopiedBillDialog extends BottomSheet {
     );
   }
 
-  protected sheetClosed(): void {
-    this.#answer(null);
-  }
-
   async #toNumber(): Promise<void> {
     if (!this.#numberFilled) {
       this.number = this.bill.invoiceNumber ?? "";
@@ -177,7 +190,7 @@ export class TillCopiedBillDialog extends BottomSheet {
         @click=${() => void this.#toNumber()}
         >${t("copied_bill.paid")}</wt-button
       >
-      <wt-button data-copied-back variant="ghost" @click=${() => this.closeSheet("cancel")}
+      <wt-button data-copied-back variant="ghost" @click=${() => this.#answer(null)}
         >${t("copied_bill.back")}</wt-button
       >`;
   }
@@ -225,12 +238,20 @@ export class TillCopiedBillDialog extends BottomSheet {
   override render() {
     const heading = t(this.step === "question" ? "copied_bill.heading" : "copied_bill.paid");
     const name = this.bill.label === "" ? heading : `${heading} — ${this.bill.label}`;
-    return this.frame(
-      name,
-      html`<h2 data-copied-heading>${heading}</h2>`,
-      this.step === "question" ? this.#question() : this.#numberStep(),
-      this.orderSheetInsets,
-    );
+    return html`<wt-step-sheet
+      ${trackDialog()}
+      modal
+      open
+      aria-label=${name}
+      style=${styleMap(this.orderSheetInsets ? orderSheetPlacement(this.orderSheetInsets) : {})}
+      @wt-step-sheet-dismiss=${(event: Event) => {
+        event.stopPropagation();
+        this.#answer(null);
+      }}
+    >
+      <h2 slot="heading" data-copied-heading>${heading}</h2>
+      <section>${this.step === "question" ? this.#question() : this.#numberStep()}</section>
+    </wt-step-sheet>`;
   }
 }
 

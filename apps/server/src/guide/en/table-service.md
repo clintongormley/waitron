@@ -952,7 +952,8 @@ Take payment with **Pay** as usual, in one go or in parts.
 After an emergency switch or a restore, this box starts from a copy of the old box's data. A bill
 that was open in that copy may have been paid on the old box afterwards, so before you take payment,
 print, reopen or close one of those bills, or move dishes onto or off it, the till asks **Has this
-table paid?** Ask the guests, then choose an answer. **Back to the bill** answers nothing, and the till asks again next time.
+table paid?** Ask the guests, then choose an answer. **Back to the bill**, a swipe down from the handle, or a tap outside the sheet leaves the question
+unanswered. The till asks again the next time you work on the bill.
 
 - **Not paid: treat as a normal bill** makes it an ordinary bill again. Take payment with **Pay** as
   usual.
