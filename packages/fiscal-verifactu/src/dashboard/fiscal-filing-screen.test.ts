@@ -117,7 +117,7 @@ describe("vf-fiscal-filing-screen", () => {
     expect(request).toHaveBeenCalledWith("/management-api/fiscal-filing", "GET", undefined, {
       passive: true,
     });
-    expect(text(screen, "[data-test=read-at]")).toBe("Read at Today 04:30");
+    expect(text(screen, "[data-test=read-at]")).toBe("Last read: Today 04:30");
     expect(counts(screen)).toEqual({
       pendiente: "4",
       enviando: "1",
@@ -530,7 +530,8 @@ describe("vf-fiscal-filing-screen", () => {
     );
   });
 
-  it("says when an invoice was recorded when the warning names no record", async () => {
+  it("labels the record time when the warning names no invoice", async () => {
+    vi.setSystemTime(new Date(TOTALS_WARNING.detectedAt));
     const answer = () =>
       Promise.resolve(
         overview({
@@ -548,14 +549,14 @@ describe("vf-fiscal-filing-screen", () => {
     expect(screen.shadowRoot!.querySelector("[data-test=reply-mismatches]")).toBeNull();
     const items = [...screen.shadowRoot!.querySelectorAll("[data-test=record-warnings] > ul > li")];
     expect(items.map(unfolded)).toEqual([
-      `An invoice recorded at ${minute(TOTALS_WARNING.detectedAt)} has totals that do not match its tax lines. AEAT accepts it; check that sale's prices.`,
-      `An invoice recorded at ${minute(FLAGGED_WARNING.detectedAt)} has something AEAT accepts but may point out.`,
+      `An invoice has totals that do not match its tax lines. Recorded: ${minute(TOTALS_WARNING.detectedAt)}. AEAT accepts it; check that sale's prices.`,
+      `An invoice has something AEAT accepts but may point out. Recorded: ${minute(FLAGGED_WARNING.detectedAt)}.`,
     ]);
 
     setLocale("es");
     const spanish = await mount(vi.fn(answer));
     expect(text(spanish.screen, "[data-test=record-warnings] li")).toContain(
-      `Una factura registrada el ${minute(TOTALS_WARNING.detectedAt)}`,
+      `Registro: ${minute(TOTALS_WARNING.detectedAt)}.`,
     );
   });
 
@@ -624,7 +625,7 @@ describe("vf-fiscal-filing-screen", () => {
     expect(request).toHaveBeenLastCalledWith("/management-api/fiscal-filing", "GET", undefined, {
       passive: true,
     });
-    expect(text(screen, "[data-test=read-at]")).toContain("Read at");
+    expect(text(screen, "[data-test=read-at]")).toContain("Last read");
   });
 
   it("lists each case, and View on a conflict case shows both fingerprints", async () => {

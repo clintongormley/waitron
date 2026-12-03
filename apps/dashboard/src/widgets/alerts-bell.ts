@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { baseStyles, type WtCountBadgeTone, type WtRowActions } from "@waitron/ui";
+import { subscribeLocalDay } from "@waitron/shared";
+import { baseStyles, ChangeObserver, type WtCountBadgeTone, type WtRowActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-count-badge.js";
@@ -36,6 +37,7 @@ export class AlertsBell extends LitElement {
   constructor() {
     super();
     new LocaleChangeController(this);
+    new ChangeObserver(this, subscribeLocalDay);
   }
 
   static override styles = [

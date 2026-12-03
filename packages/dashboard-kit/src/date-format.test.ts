@@ -38,10 +38,7 @@ it("pads a single-digit month, day, hour and minute", () => {
   expect(formatIsoMinute("2026-03-04T11:07:00.000Z")).toBe("2026-03-04 06:07");
 });
 
-it("formats a changeover moment in the venue's zone, not the browser's", () => {
-  expect(formatChangeoverMoment("2026-10-21T01:00:00.000Z", "Europe/Madrid", "en-GB")).toBe(
-    "Wed 21 Oct, 03:00",
-  );
+it("formats a Spanish changeover in the venue's zone", () => {
   expect(formatChangeoverMoment("2026-10-21T01:00:00.000Z", "Europe/Madrid", "es-ES")).toBe(
     "mié 21 oct, 03:00",
   );

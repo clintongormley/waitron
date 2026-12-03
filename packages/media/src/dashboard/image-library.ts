@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   rowActionTail,
   baseStyles,
+  ChangeObserver,
   pageTitleStyles,
   bottomMessage,
   ContentLanguageController,
@@ -33,9 +34,10 @@ import {
 import {
   contentLanguageCode,
   contentLanguageDisplayName,
-  formatAbsoluteMinute,
+  formatNumericMinute,
   formatRecentDate,
   resolveEnabledContentText,
+  subscribeLocalDay,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -194,7 +196,7 @@ export class ImageLibrary extends LitElement {
     this.dragCount = null;
     const language = currentContentLanguages().defaultLanguage;
     const takenAt = camera
-      ? formatAbsoluteMinute(new Date(), language === "en" ? "en-GB" : language)
+      ? formatNumericMinute(new Date(), language === "en" ? "en-GB" : language)
       : "";
     const pending = files.map((file): BatchPhoto => ({
       file,
@@ -404,6 +406,7 @@ export class ImageLibrary extends LitElement {
   constructor() {
     super();
     new ContentLanguageController(this);
+    new ChangeObserver(this, subscribeLocalDay);
   }
   override connectedCallback(): void {
     super.connectedCallback();

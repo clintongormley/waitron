@@ -163,7 +163,7 @@ const en = {
   "fiscal_filing.title": "Fiscal filing",
   "fiscal_filing.intro":
     "How this box's invoice records are being sent to AEAT, and which ones need a decision.",
-  "fiscal_filing.read_at": "Read at {time}",
+  "fiscal_filing.read_at": "Last read: {time}",
   "fiscal_filing.refresh": "Refresh",
   "fiscal_filing.export": "Export these cases for your tax adviser",
   "fiscal_filing.not_filing": "This box does not send invoice records to AEAT.",
@@ -224,9 +224,9 @@ const en = {
   "fiscal_filing.warnings.record.flagged":
     "Invoice {number} ({date}) has something AEAT accepts but may point out.",
   "fiscal_filing.warnings.record.totals_unknown":
-    "An invoice recorded at {time} has totals that do not match its tax lines. AEAT accepts it; check that sale's prices.",
+    "An invoice has totals that do not match its tax lines. Recorded: {time}. AEAT accepts it; check that sale's prices.",
   "fiscal_filing.warnings.record.flagged_unknown":
-    "An invoice recorded at {time} has something AEAT accepts but may point out.",
+    "An invoice has something AEAT accepts but may point out. Recorded: {time}.",
   "fiscal_filing.warnings.record.fields": "Fields and check codes",
   "fiscal_filing.history": "Possibly missing history",
   "fiscal_filing.history.not_issued": "Invoices AEAT holds that this box did not issue",
@@ -645,9 +645,9 @@ const es: Record<AeatCertificateKey, string> = {
   "fiscal_filing.warnings.record.flagged":
     "La factura {number} ({date}) tiene algo que la AEAT acepta pero puede señalar.",
   "fiscal_filing.warnings.record.totals_unknown":
-    "Una factura registrada el {time} tiene totales que no cuadran con sus líneas de impuestos. La AEAT la acepta; revisa los precios de esa venta.",
+    "Una factura tiene totales que no cuadran con sus líneas de impuestos. Registro: {time}. La AEAT la acepta; revisa los precios de esa venta.",
   "fiscal_filing.warnings.record.flagged_unknown":
-    "Una factura registrada el {time} tiene algo que la AEAT acepta pero puede señalar.",
+    "Una factura tiene algo que la AEAT acepta pero puede señalar. Registro: {time}.",
   "fiscal_filing.warnings.record.fields": "Campos y códigos de la comprobación",
   "fiscal_filing.history": "Historial que puede faltar",
   "fiscal_filing.history.not_issued": "Facturas que la AEAT tiene y este servidor no emitió",

@@ -7,9 +7,16 @@ import {
   currentLocale,
   tableNoMatches,
 } from "@waitron/dashboard-kit";
-import { addDecimal, decimal, formatMoney, formatRecentMinute } from "@waitron/shared";
+import {
+  addDecimal,
+  decimal,
+  formatMoney,
+  formatRecentMinute,
+  subscribeLocalDay,
+} from "@waitron/shared";
 import {
   baseStyles,
+  ChangeObserver,
   pageTitleStyles,
   type ComboboxOption,
   type DataTableColumn,
@@ -341,6 +348,11 @@ export class AdjustmentReportScreen extends LitElement {
       });
     },
   );
+
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();

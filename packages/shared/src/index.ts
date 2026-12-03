@@ -81,16 +81,17 @@ export {
   browserTimeZone,
   calendarDateFormatter,
   formatAbsoluteDate,
-  formatAbsoluteMinute,
   formatBusinessDate,
   formatCalendarDay,
   formatChangeoverMoment,
   formatClockTime,
   formatDayAndMonth,
   formatLogTimestamp,
+  formatNumericMinute,
   formatRecentDate,
   formatRecentMinute,
   formatRelativeDay,
+  subscribeLocalDay,
 } from "./date-time.js";
 export {
   JOIN_SIDES,

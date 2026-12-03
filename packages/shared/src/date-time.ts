@@ -1,5 +1,28 @@
 const formatters = new Map<string, Intl.DateTimeFormat>();
 const msPerDay = 86_400_000;
+const localDayListeners = new Set<() => void>();
+let localDayTimer: ReturnType<typeof setTimeout> | undefined;
+
+function scheduleLocalMidnight(): void {
+  const now = new Date();
+  const midnight = new Date(now);
+  midnight.setHours(24, 0, 0, 0);
+  localDayTimer = setTimeout(() => {
+    scheduleLocalMidnight();
+    for (const listener of localDayListeners) listener();
+  }, midnight.getTime() - now.getTime());
+}
+
+export function subscribeLocalDay(listener: () => void): () => void {
+  localDayListeners.add(listener);
+  if (localDayTimer === undefined) scheduleLocalMidnight();
+  return () => {
+    localDayListeners.delete(listener);
+    if (localDayListeners.size !== 0) return;
+    clearTimeout(localDayTimer);
+    localDayTimer = undefined;
+  };
+}
 
 function dateFormat(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const key = `${locale} ${JSON.stringify(options)}`;
@@ -94,8 +117,16 @@ export function formatAbsoluteDate(
   return `${day} ${month} ${year}`;
 }
 
-export function formatAbsoluteMinute(instant: Date, locale: string): string {
-  return `${formatAbsoluteDate(instant, locale)} ${formatClockTime(instant)}`;
+export function formatNumericMinute(instant: Date, locale: string): string {
+  const timeZone = browserTimeZone();
+  const day = dateFormat(locale, { timeZone, day: "2-digit", month: "2-digit", year: "numeric" });
+  const time = dateFormat(locale, {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  return `${day.format(instant)} ${time.format(instant)}`;
 }
 
 export function formatLogTimestamp(

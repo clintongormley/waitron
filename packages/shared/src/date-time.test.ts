@@ -1,12 +1,18 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import {
+  browserTimeZone,
+  calendarDateFormatter,
+  formatAbsoluteDate,
   formatBusinessDate,
+  formatChangeoverMoment,
   formatCalendarDay,
   formatClockTime,
   formatDayAndMonth,
   formatLogTimestamp,
+  formatNumericMinute,
   formatRecentDate,
   formatRecentMinute,
+  subscribeLocalDay,
 } from "./index.js";
 
 it.each([
@@ -72,4 +78,54 @@ it("keeps seconds in the log and shows a day only across the display zone's midn
   const options = { now: new Date("2026-11-06T15:15:00Z"), timeZone: "Asia/Tokyo" };
   expect(formatLogTimestamp("2026-11-06T15:09:04Z", "en-GB", options)).toBe("00:09:04");
   expect(formatLogTimestamp("2026-11-06T14:59:18Z", "en-GB", options)).toBe("Yesterday 23:59:18");
+});
+
+it("formats a changeover moment in the venue's zone, not the browser's", () => {
+  expect(formatChangeoverMoment("2026-10-21T01:00:00.000Z", "Europe/Madrid", "en-GB")).toBe(
+    "Wed 21 Oct, 03:00",
+  );
+});
+
+it("keeps full dates at their stated day and projects timestamps into the selected zone", () => {
+  const zone = "America/New_York";
+  expect(formatAbsoluteDate("2026-01-01", "en-GB", zone)).toBe("1 Jan 2026");
+  expect(formatAbsoluteDate("2026-01-01T04:59:00Z", "en-GB", zone)).toBe("31 Dec 2025");
+  expect(formatNumericMinute(new Date(2026, 0, 1, 0, 5), "ja")).toBe("2026/01/01 00:05");
+});
+
+it("keeps a calendar format in UTC even with a viewer zone in the options", () => {
+  const options = { day: "numeric", month: "short", timeZone: "America/New_York" } as const;
+  const format = calendarDateFormatter("en-GB", options);
+  expect(format.format(new Date("2026-01-01T00:05:00Z"))).toBe("1 Jan");
+  expect(calendarDateFormatter("en-GB", { ...options })).toBe(format);
+});
+
+it("reports the browser's own current time zone", () => {
+  vi.stubEnv("TZ", "America/New_York");
+  try {
+    expect(browserTimeZone()).toBe("America/New_York");
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it("updates displayed dates at local midnight and stops after the last listener leaves", () => {
+  const at = new Date(2026, 0, 1, 23, 59);
+  vi.useFakeTimers({ now: at });
+  const redraw = vi.fn(() => formatRecentMinute(at, "en-GB"));
+  const stop = subscribeLocalDay(redraw);
+  const stopOther = subscribeLocalDay(() => {});
+  try {
+    expect(formatRecentMinute(at, "en-GB")).toBe("Today 23:59");
+    vi.advanceTimersByTime(60_000);
+    expect(redraw.mock.results.map((result) => result.value)).toEqual(["Yesterday 23:59"]);
+    stopOther();
+    expect(vi.getTimerCount()).toBe(1);
+    stop();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally {
+    stop();
+    stopOther();
+    vi.useRealTimers();
+  }
 });

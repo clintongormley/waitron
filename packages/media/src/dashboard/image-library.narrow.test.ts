@@ -58,7 +58,7 @@ it("puts the phone camera beside Upload photos below the Image library heading",
   try {
     input.files = files.files;
     input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    expect(uploadImage).toHaveBeenCalledWith(photo, { names: { es: "Foto 28 nov 2026 21:14" } });
+    expect(uploadImage).toHaveBeenCalledWith(photo, { names: { es: "Foto 28/11/2026 21:14" } });
   } finally {
     vi.useRealTimers();
   }

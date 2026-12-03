@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
+  ChangeObserver,
   pageTitleStyles,
   draftScopeFor,
   focusFirstInvalid,
@@ -29,7 +30,12 @@ import {
   t as tableText,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import { formatMoney, formatRecentMinute, localCalendarDate } from "@waitron/shared";
+import {
+  formatMoney,
+  formatRecentMinute,
+  localCalendarDate,
+  subscribeLocalDay,
+} from "@waitron/shared";
 import type { EnvioState } from "../filing-states.js";
 import type {
   ActiveConflictView,
@@ -701,6 +707,11 @@ export class FiscalFilingScreen extends LitElement {
   #scope?: DraftScope<string>;
   #leave?: LeaveCoordinator;
   #login?: AbortController;
+
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();

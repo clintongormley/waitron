@@ -293,34 +293,34 @@ export const ALERT_MESSAGES: Readonly<
     es: "La hora de este servidor no se ha comprobado con una fuente de hora fiable desde hace {anchorAgeSeconds} segundos.",
   },
   "clock.corrected": {
-    en: "The box's clock was set from {person}'s device: {direction:clock_step_direction} {stepMs:duration}, from {before:minute} to {after:minute}.",
-    es: "El reloj del servidor se puso con la hora del dispositivo de {person}: {direction:clock_step_direction} {stepMs:duration}, de {before:minute} a {after:minute}.",
+    en: "The box's clock was set from {person}'s device: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
+    es: "El reloj del servidor se puso con la hora del dispositivo de {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
     variants: {
       unverified: {
         mode: "replace",
-        en: "The box tried to set its clock but could not confirm the change took. Its clock read {before:minute} before and {after:minute} after ({direction:clock_step_direction} {stepMs:duration}). Check the box's clock on the Box status page.",
-        es: "El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Su reloj marcaba {before:minute} antes y {after:minute} después ({direction:clock_step_direction} {stepMs:duration}). Comprueba la hora del servidor en Estado del servidor.",
+        en: "The box tried to set its clock but could not confirm the change took. Before: {before:minute}. After: {after:minute} ({direction:clock_step_direction} {stepMs:duration}). Check the box's clock on the Box status page.",
+        es: "El servidor intentó poner su reloj, pero no ha podido confirmar que el cambio se aplicara. Antes: {before:minute}. Después: {after:minute} ({direction:clock_step_direction} {stepMs:duration}). Comprueba la hora del servidor en Estado del servidor.",
       },
       byStaff: {
         mode: "replace",
-        en: "The box's clock was set from till {device}, confirmed by {person}: {direction:clock_step_direction} {stepMs:duration}, from {before:minute} to {after:minute}.",
-        es: "El reloj del servidor se puso con la hora de la caja {device}, confirmada por {person}: {direction:clock_step_direction} {stepMs:duration}, de {before:minute} a {after:minute}.",
+        en: "The box's clock was set from till {device}, confirmed by {person}: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
+        es: "El reloj del servidor se puso con la hora de la caja {device}, confirmada por {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
       },
       bySetupAdmin: {
         mode: "replace",
-        en: "The box's clock was set from the device showing the setup or restore page, by {person}: {direction:clock_step_direction} {stepMs:duration}, from {before:minute} to {after:minute}.",
-        es: "El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración, por {person}: {direction:clock_step_direction} {stepMs:duration}, de {before:minute} a {after:minute}.",
+        en: "The box's clock was set from the device showing the setup or restore page, by {person}: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
+        es: "El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración, por {person}: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
       },
       bySetup: {
         mode: "replace",
-        en: "The box's clock was set from the device showing the setup or restore page: {direction:clock_step_direction} {stepMs:duration}, from {before:minute} to {after:minute}.",
-        es: "El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración: {direction:clock_step_direction} {stepMs:duration}, de {before:minute} a {after:minute}.",
+        en: "The box's clock was set from the device showing the setup or restore page: {direction:clock_step_direction} {stepMs:duration} (before: {before:minute}, after: {after:minute}).",
+        es: "El reloj del servidor se puso en hora con el dispositivo que mostraba la página de configuración o restauración: {direction:clock_step_direction} {stepMs:duration} (antes: {before:minute}, después: {after:minute}).",
       },
     },
   },
   "clock.unusable": {
-    en: "The box's clock reads {clockAt:minute}, before 28 October 2024, so no sale can be recorded for the tax agency. If the box's time service is running, it puts the clock right by itself once it reaches a time server over the internet. Until then, or if the service is not running, an administrator can usually set it on the Box status page.",
-    es: "El servidor marca {clockAt:minute}, antes del 28 de octubre de 2024, así que no se puede registrar ninguna venta en Hacienda. Si el servicio de hora del servidor funciona, corrige la hora solo en cuanto contacta con un servidor de hora por internet. Mientras tanto, o si el servicio no funciona, un administrador normalmente puede ponerla en hora en Estado del servidor.",
+    en: "The box's clock reads a date before 28 October 2024 ({clockAt:minute}), so no sale can be recorded for the tax agency. If the box's time service is running, it puts the clock right by itself once it reaches a time server over the internet. Until then, or if the service is not running, an administrator can usually set it on the Box status page.",
+    es: "El servidor marca una fecha anterior al 28 de octubre de 2024 ({clockAt:minute}), así que no se puede registrar ninguna venta en Hacienda. Si el servicio de hora del servidor funciona, corrige la hora solo en cuanto contacta con un servidor de hora por internet. Mientras tanto, o si el servicio no funciona, un administrador normalmente puede ponerla en hora en Estado del servidor.",
   },
   "clock.peer_disagrees": {
     en: "A connected device's clock and this box's clock differ by {differenceMs:duration}. Check the date and time on this box and the connected devices.",
@@ -334,8 +334,8 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "clock.disagrees": {
-    en: "{count} devices agree that the time is {deviceAt:minute}, but the box's clock reads {boxAt:minute}. Check the box's date and time on the Box status page.",
-    es: "{count} dispositivos coinciden en que marcan {deviceAt:minute}, pero el servidor marca {boxAt:minute}. Comprueba la fecha y la hora del servidor en Estado del servidor.",
+    en: "{count} devices agree on the time, but the box's clock differs. Devices: {deviceAt:minute}. Box: {boxAt:minute}. Check the box's date and time on the Box status page.",
+    es: "{count} dispositivos coinciden en la hora, pero el reloj del servidor marca otra. Dispositivos: {deviceAt:minute}. Servidor: {boxAt:minute}. Comprueba la fecha y la hora del servidor en Estado del servidor.",
   },
   "clock.unconfirmed": {
     en: "{cause:clock_unconfirmed}",

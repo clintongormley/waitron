@@ -8,9 +8,8 @@ envía nada por sí sola; un administrador puede enviar una subsanación desde u
 
 Abre **Ventas e impuestos → Remisión a la AEAT**. La ven los encargados y los administradores.
 
-La página lee el servidor al abrirla. No se actualiza sola: elige **Actualizar** para leer de nuevo.
-Antes de comparar las cifras, fíjate en **Leído**. Muestra el día y la hora, por ejemplo,
-**Hoy 13:09**.
+La página lee el servidor al abrirla. Para actualizar las cifras, elige **Actualizar**. Antes de
+compararlas, fíjate en **Leído**. Muestra el día y la hora, por ejemplo, **Hoy 13:09**.
 
 ## Un conflicto de identidad {#conflict}
 

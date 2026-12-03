@@ -1,7 +1,14 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import { UrlStateController, baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
+import { subscribeLocalDay } from "@waitron/shared";
+import {
+  ChangeObserver,
+  UrlStateController,
+  baseStyles,
+  pageTitleStyles,
+  type DataTableColumn,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-tabs.js";
@@ -121,6 +128,11 @@ export class AlertsScreen extends LitElement {
     },
     dashboardPath,
   );
+
+  constructor() {
+    super();
+    new ChangeObserver(this, subscribeLocalDay);
+  }
 
   override connectedCallback(): void {
     super.connectedCallback();
