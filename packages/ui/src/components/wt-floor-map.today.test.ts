@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, mountInShadowRoot } from "../test-helpers.js";
 import { applyTokens } from "../tokens/index.js";
 import type { PlanPlacement } from "../floor-plan-geometry.js";
-import type { FloorMapDrop, FloorMapTable, WtFloorMap } from "./wt-floor-map.js";
+import type { FloorMapDrop, FloorMapTable, FloorMapTap, WtFloorMap } from "./wt-floor-map.js";
 import "./wt-floor-map.js";
 
 const t = (id: string, label: string, placement: Partial<PlanPlacement> = {}): FloorMapTable => ({
@@ -150,6 +150,82 @@ it("keeps the plan's table sizes when a row mixes stools and movable round table
   expect(movable.width).toBe(first.width);
   expect(last.width).toBe(first.width);
   expect(movable.left - first.left).toBeCloseTo(last.left - movable.left, 1);
+});
+
+it.each(["a rectangular table", "joined seats"] as const)(
+  "keeps the plan's size for stools alongside %s",
+  async (kind) => {
+    const [left, middle, right] = stools;
+    const mixed =
+      kind === "a rectangular table"
+        ? [{ ...middle!, placement: { ...middle!.placement, shape: "rect" as const } }]
+        : [
+            { ...middle!, joinId: "party" },
+            {
+              ...middle!,
+              id: "extra",
+              label: "Extra",
+              joinId: "party",
+              placement: { ...middle!.placement, x: middle!.placement.x + 3 },
+            },
+          ];
+    const el = await map([left!, ...mixed, right!], 800, 60);
+    for (const id of ["b0", "b2"]) {
+      expect((await boxIn(el, button(el, id))).width).toBe(20);
+    }
+  },
+);
+
+it.each([
+  { width: 60, height: 60, target: 44 },
+  { width: 59, height: 60, target: 59 / 3 },
+  { width: 60, height: 59, target: 59 / 3 },
+])("fits a stool's tap target in a $width × $height map", async ({ width, height, target }) => {
+  const el = await map([stools[0]!], width, height);
+  const size = await boxIn(el, button(el, "b0"));
+  expect(size.width).toBeCloseTo(target, 1);
+  expect(size.height).toBeCloseTo(target, 1);
+  expect(size.left).toBeCloseTo((width - target) / 2, 1);
+  expect(size.top).toBeCloseTo((height - target) / 2, 1);
+});
+
+it("keeps the target tap-sized after zoom, and pans it with the stool past the fitted inset", async () => {
+  const el = await map([stools[0]!], 60, 60);
+  el.dispatchEvent(new WheelEvent("wheel", { ctrlKey: true, deltaY: -100, ...at(el, 30, 30) }));
+  el.dispatchEvent(new WheelEvent("wheel", { deltaX: 28, deltaY: -11 }));
+  expect(await boxIn(el, button(el, "b0"))).toEqual({ left: -20, top: 19, width: 44, height: 44 });
+});
+
+it("keeps the row's table sizes when one stool is already exactly tap-sized", async () => {
+  const [wide, small] = stools;
+  const el = await map(
+    [{ ...wide!, placement: { ...wide!.placement, width: 11, height: 11 } }, small!],
+    180,
+    60,
+  );
+  expect((await boxIn(el, button(el, "b0"))).width).toBe(44);
+  expect((await boxIn(el, button(el, "b1"))).width).toBe(8);
+});
+
+it("enlarges adjoining stool targets without giving a tap to their neighbour", async () => {
+  const [left, right] = stools;
+  const el = await map(
+    [left!, { ...right!, placement: { ...right!.placement, x: 21.4 } }],
+    180,
+    60,
+  );
+  const a = await boxIn(el, button(el, "b0"));
+  const b = await boxIn(el, button(el, "b1"));
+  expect(a.width).toBe(44);
+  expect(b.width).toBe(44);
+  expect(b.left).toBe(a.left + a.width);
+  const selected: string[] = [];
+  el.addEventListener("wt-table-tap", (event) => {
+    selected.push((event as CustomEvent<FloorMapTap>).detail.tableId);
+  });
+  down(el, b.left + 1, b.top + 22);
+  up(el, b.left + 1, b.top + 22);
+  expect(selected).toEqual(["b1"]);
 });
 
 it("keeps crowded stools separate when full tap targets would overlap", async () => {

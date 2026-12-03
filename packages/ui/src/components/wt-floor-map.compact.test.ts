@@ -33,6 +33,7 @@ async function compactMap(width: number, height: number, tables: FloorMapTable[]
   const map = scroller.querySelector<WtFloorMap>("wt-floor-map")!;
   map.copy = { pan: panCopy };
   map.tables = tables;
+  await map.updateComplete;
   await vi.waitFor(() => expect(button(map, tables[0]!.id)).toBeTruthy());
   return { map, scroller };
 }
@@ -79,6 +80,38 @@ it("fits both ends of a dense floor and lets staff pan to them after zooming", a
   expect(far.getBoundingClientRect().right).toBeCloseTo(plan(map).getBoundingClientRect().right);
   await pan(map, -1000, 0);
   expect(near.getBoundingClientRect().left).toBeCloseTo(plan(map).getBoundingClientRect().left);
+});
+
+it("offers the pan hint for vertical overflow until the last table is removed", async () => {
+  await page.viewport(390, 700);
+  const { map } = await compactMap(260, 340, [table("Near", 5, 0), table("Far", 5, 30)]);
+  expect(hint(map)).toBeNull();
+  await zoom(map, 2);
+  const area = plan(map).getBoundingClientRect();
+  const far = button(map, "Far").getBoundingClientRect();
+  expect(far.left).toBeGreaterThan(area.left);
+  expect(far.right).toBeLessThan(area.right);
+  expect(far.bottom).toBeGreaterThan(area.bottom);
+  expect(hint(map)?.textContent).toBe(panCopy);
+  map.copy = {};
+  await map.updateComplete;
+  expect(hint(map)).toBeNull();
+  map.copy = { pan: panCopy };
+  map.tables = [];
+  await map.updateComplete;
+  expect(hint(map)).toBeNull();
+  expect(button(map, "Far")).toBeNull();
+});
+
+it("leaves out the pan hint on the full-size map even when zoomed", async () => {
+  const { map } = await compactMap(260, 340, [table("Near", 5, 0), table("Far", 5, 30)]);
+  map.compact = false;
+  await map.updateComplete;
+  await zoom(map, 2);
+  expect(button(map, "Far").getBoundingClientRect().bottom).toBeGreaterThan(
+    plan(map).getBoundingClientRect().bottom,
+  );
+  expect(hint(map)).toBeNull();
 });
 
 it("uses the short name only when the full name cannot fit, and keeps the name spoken", async () => {
