@@ -35,7 +35,7 @@
   "apps/till/src/screens/till-ticket-view.ts": 1006,
   "apps/till/src/state/draft-sync.ts": 1250,
   "apps/till/src/state/working-order.ts": 1234,
-  "apps/till/src/till-app.ts": 24598,
+  "apps/till/src/till-app.ts": 24143,
   "apps/till/src/widgets/adjustment-dialog.ts": 1250,
   "apps/till/src/widgets/basket.ts": 1250,
   "apps/till/src/widgets/bill-pay-dialog.ts": 2500,
