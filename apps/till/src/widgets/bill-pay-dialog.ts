@@ -575,8 +575,7 @@ export class TillBillPayDialog extends LitElement {
     }
     if (
       !this.busy &&
-      !this.confirmationLocked &&
-      this.quiet &&
+      this.#opening &&
       this.#separatePay &&
       this.chosenWay === "items" &&
       this.itemsBarred !== null

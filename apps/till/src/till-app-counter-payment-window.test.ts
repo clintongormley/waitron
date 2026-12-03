@@ -1499,24 +1499,41 @@ it("separate Counter Pay retires review when a chosen dish disappears under Cash
   expect(location.pathname).toBe(payPath);
 });
 
-it("separate Counter Pay returns to Pay when Items is barred during review", async () => {
-  const { el } = await sentWaitingOrder(() => "no", {
-    previewItemPayment: vi
-      .fn()
-      .mockResolvedValue({ total: "30.00", applied: "30.00", tip: "0.00", change: null }),
-  });
-  const payPath = location.pathname;
-  await choosePayWay(el, "items");
-  await pressPayDish(el, 1);
-  await reviewItems(el);
+it.each(["review", "cash confirmation"] as const)(
+  "separate Counter Pay retires barred Items after %s",
+  async (screen) => {
+    const { el } = await sentWaitingOrder(() => "no", {
+      previewItemPayment: vi
+        .fn()
+        .mockResolvedValue({ total: "30.00", applied: "30.00", tip: "0.00", change: "20.00" }),
+    });
+    const payPath = location.pathname;
+    await choosePayWay(el, "items");
+    await pressPayDish(el, 1);
+    await reviewItems(el);
 
-  dialog(el)!.itemsBarred = "bill_pay.items_none";
-  await expect.poll(() => inDialog(el, "[data-pay-items-reason]")).not.toBeNull();
-  expect(location.pathname).toBe(payPath);
-  history.back();
-  await expect.poll(() => dialog(el) === null).toBe(true);
-  expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
-});
+    if (screen === "cash confirmation") {
+      await enterCash(el, "50");
+      await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+      await press(el, "[data-pay-continue]");
+      await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
+    }
+    dialog(el)!.itemsBarred = "bill_pay.items_barred_counter_receipt";
+    if (screen === "cash confirmation") {
+      await flush(el);
+      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+      expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
+      expect(text(inDialog(el, "[data-pay-tendered]"))).toContain(money("50.00"));
+      await press(el, "[data-pay-back]");
+    }
+    await expect.poll(() => inDialog(el, "[data-pay-items-reason]")).not.toBeNull();
+    expect(location.pathname).toBe(payPath);
+    history.back();
+    await expect.poll(() => dialog(el) === null).toBe(true);
+    expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
+  },
+);
 
 it("paying from Counter dish review leaves Back at the order after the paid screen", async () => {
   let paid: "no" | "items" = "no";
