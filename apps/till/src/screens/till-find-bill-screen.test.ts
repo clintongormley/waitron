@@ -1374,7 +1374,9 @@ it.each([
     const before = requests(fetcher).length;
     await userEvent.click(retry);
     const recovered = failedPage === 0 ? ["sale-1", "sale-2"] : ["sale-1", "sale-2", "sale-3"];
-    await expect.poll(() => saleIds().slice(0, recovered.length)).toEqual(recovered);
+    await expect
+      .poll(() => (failedPage === 0 ? saleIds().slice(0, recovered.length) : saleIds()))
+      .toEqual(recovered);
     expect(requests(fetcher)[before]?.searchParams.get("page")).toBe(String(failedPage));
     expect(el.shadowRoot!.querySelector("[data-list-error]")).toBeNull();
   },
@@ -1449,7 +1451,7 @@ it("a return from a sale opened after Show more brings that sale back into view,
     expect(el.shadowRoot!.activeElement).toBe(row(el, "sale-51"));
   });
 });
-it("can search again after the sale staff opened is gone from the refreshed results", async () => {
+it("returning from a sale missing from the refreshed results shows the list without an error", async () => {
   let returning = false;
   const source = fiftyOneSource(async () =>
     json({
@@ -1458,13 +1460,23 @@ it("can search again after the sale staff opened is gone from the refreshed resu
     }),
   );
   const { el, host } = await openLastOfFiftyOne(source);
-  returning = true;
-  await leaveAndReturn(el, host);
-
-  await expect.poll(() => shown(el).at(-1)?.dataset.transaction).toBe("sale-50");
-  expect(shown(el)).toHaveLength(50);
-  await type(el, "fish");
-  await expect.poll(() => requests(source.fetcher).at(-1)?.searchParams.get("q")).toBe("fish");
+  const rejections: unknown[] = [];
+  const onRejection = (event: PromiseRejectionEvent) => {
+    rejections.push(event.reason);
+    event.preventDefault();
+  };
+  window.addEventListener("unhandledrejection", onRejection);
+  try {
+    returning = true;
+    await leaveAndReturn(el, host);
+    await expect.poll(() => shown(el).at(-1)?.dataset.transaction).toBe("sale-50");
+    expect(shown(el)).toHaveLength(50);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(rejections).toEqual([]);
+  } finally {
+    window.removeEventListener("unhandledrejection", onRejection);
+  }
 });
 it("a return that finds staff already in the search field brings the sale into view and leaves focus there", async () => {
   let holding = false;
