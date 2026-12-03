@@ -449,9 +449,9 @@ it.each(["en", "es"] as const)(
     expect(html).toContain(CONNECTION_TEXT[lang].spaceRetry);
     expect(html).not.toContain(RECOVERY_PAGE_WORDS[lang === "en" ? "en-GB" : "es-ES"].retry);
     expect(html).toContain(
-      RECOVERY_PAGE_WORDS[lang === "en" ? "en-GB" : "es-ES"].freeSpace(
-        lang === "en" ? "0.5 MB" : "0,5 MB",
-      ),
+      RECOVERY_PAGE_WORDS[lang === "en" ? "en-GB" : "es-ES"]
+        .freeSpace(lang === "en" ? "0.5 MB" : "0,5 MB")
+        .join(": "),
     );
     expect(html).toContain('id="connection-check"');
     bytes = 32 * 1024 * 1024;

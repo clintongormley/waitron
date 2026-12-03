@@ -201,10 +201,13 @@ it("shows nothing of the clock until the key is entered, and refuses a wrong key
     await open(page, 0);
     expect(await page.locator("#clock-step").isVisible()).toBe(false);
     expect(await page.locator("#clock-key-error").isVisible()).toBe(false);
+    const field = page.getByLabel(words.keyLabel);
+    expect(await field.getAttribute("aria-describedby")).toBeNull();
     await enterKey(page, "not-the-key");
     await expect.poll(() => page.locator("#clock-key-error").isVisible()).toBe(true);
     expect(await page.locator("#clock-key-error").innerText()).toBe(words.keyRefused);
-    expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("");
+    expect(await field.getAttribute("aria-invalid")).toBe("true");
+    expect(await field.getAttribute("aria-describedby")).toBe("clock-key-error");
     expect(await page.locator("#clock-step").isVisible()).toBe(false);
   }));
 
@@ -241,6 +244,7 @@ it.each(["en-GB", "es-ES"] as const)(
         await page.getByRole("button", { name: words.keyContinue }).click();
         await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
         expect(await line.isVisible()).toBe(false);
+        expect(await page.getByLabel(words.keyLabel).getAttribute("aria-describedby")).toBeNull();
         await page.getByLabel(words.keyLabel).fill(other);
         await page.getByRole("button", { name: words.keyContinue }).click();
         await expect.poll(() => line.isVisible()).toBe(true);

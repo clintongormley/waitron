@@ -32,7 +32,8 @@ import {
   renderEnvironmentSection,
   type AdministratorView,
 } from "./recovery-administrator.js";
-import { escapeHtml, renderDocument } from "./html-page.js";
+import { escapeHtml } from "./html-page.js";
+import { renderBoxMessage } from "./guide-pages.js";
 import "./errors.js";
 
 export interface RestoreRecoveryDeps {
@@ -137,7 +138,7 @@ export function mountRestoreDiscard(
       onFinished: deps.onFinished,
       eventPrefix: "recovery.restore_discard",
       completedPage: (locale: SupportedLocale) =>
-        renderDocument(
+        renderBoxMessage(
           locale,
           RESTORE_DISCARD_WORDS[locale].move,
           `<p>${escapeHtml(RESTORE_DISCARD_WORDS[locale].done)}</p>`,

@@ -11,7 +11,8 @@ import { bootReader, type BootReading } from "./boot-reader.js";
 import { AppError, FALLBACK_LOCALE, type SupportedLocale } from "@waitron/shared";
 import "./errors.js";
 import { pageReturnPath, WAITING_HEADER } from "./waiting-page.js";
-import { escapeHtml, renderDocument } from "./html-page.js";
+import { escapeHtml } from "./html-page.js";
+import { BOX_FORM_STYLE, renderBoxMessage } from "./guide-pages.js";
 import { START_CLOCK_WAITING_WORDS } from "./i18n/start-clock-waiting.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import { sentFromThisOrigin } from "./own-page.js";
@@ -194,17 +195,17 @@ function renderWaitingPage(locale: SupportedLocale, destination: string): string
   const words = START_CLOCK_WAITING_WORDS[locale];
   const keyLines = { keyRefused: words.keyRefused, wrongKey: words.wrongKey };
   const say = (id: string, text: string) => `<p id="${id}" data-say hidden>${escapeHtml(text)}</p>`;
-  return renderDocument(
+  return renderBoxMessage(
     locale,
     words.title,
     `<p>${escapeHtml(words.why)}</p>
-<form id="clock-key">
+<form id="clock-key" class="box-form">
 <p><label for="clock-key-field">${escapeHtml(words.keyLabel)} *</label></p>
-<p><input type="password" id="clock-key-field" name="master-key" autocomplete="off" required aria-describedby="clock-key-error"></p>
+<p><input type="password" id="clock-key-field" name="master-key" autocomplete="off" aria-invalid="false" required></p>
 <p id="clock-key-error" hidden>${escapeHtml(words.keyRefused)}</p>
 <p><button type="submit">${escapeHtml(words.keyContinue)}</button></p>
 </form>
-<div id="clock-step" hidden>
+<div id="clock-step" class="box-form" hidden>
 <p>${escapeHtml(words.waitingForClock)}</p>
 <p>${escapeHtml(words.deviceTime)} <strong id="clock-device"></strong><br>
 ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
@@ -245,8 +246,15 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
       typeof keyName === "string"
         ? keyLines.wrongKey.replace("{keyName}", keyName)
         : keyLines.keyRefused;
-    $("clock-key-error").hidden = refusal === null;
-    field.toggleAttribute("aria-invalid", refusal !== null);
+    const invalid = refusal !== null;
+    $("clock-key-error").hidden = !invalid;
+    if (invalid) {
+      field.setAttribute("aria-invalid", "true");
+      field.setAttribute("aria-describedby", "clock-key-error");
+    } else {
+      field.removeAttribute("aria-invalid");
+      field.removeAttribute("aria-describedby");
+    }
   };
   // This device's time against a fresh challenge; a refused key shows the key's refusal.
   const timed = async (path) => {
@@ -319,5 +327,6 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
 })();
 </script>
 `,
+    BOX_FORM_STYLE,
   );
 }

@@ -28,7 +28,8 @@ import {
   type AdministratorView,
 } from "./recovery-administrator.js";
 import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-page.js";
-import { renderDocument, escapeHtml } from "./html-page.js";
+import { escapeHtml } from "./html-page.js";
+import { renderBoxMessage } from "./guide-pages.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
@@ -93,7 +94,7 @@ export function mountBookingsRecovery(
       eventPrefix: "recovery.bookings",
       onFinished: deps.onFinished,
       completedPage: (locale) =>
-        renderDocument(
+        renderBoxMessage(
           locale,
           BOOKINGS_RECOVERY_WORDS[locale].move,
           `<p>${escapeHtml(BOOKINGS_RECOVERY_WORDS[locale].done)}</p>`,

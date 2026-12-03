@@ -133,7 +133,7 @@ color: var(--wt-color-text-muted);
 /* Matched by the error paragraph an invalid field names, which these forms set only with its
    invalid mark: the mark's attribute name in a page is what the page tests read as a marked field. */
 .box-form p:has(+ p > [aria-describedby$="-error"]) > label { color: var(--wt-color-danger); }
-.box-form input:not([type="checkbox"], [type="hidden"]) {
+.box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]) {
 box-sizing: border-box;
 width: 100%;
 min-height: var(--wt-tap-min);
@@ -147,16 +147,16 @@ color: var(--wt-color-field-value);
 font: inherit;
 font-size: var(--wt-text-control-font-size);
 }
-.box-form input:not([type="checkbox"], [type="hidden"]):focus {
+.box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]):focus {
 outline: none;
 box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-primary);
 }
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"]),
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"]):focus {
+.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]),
+.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus {
 box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-danger);
 }
 /* The red line wins over the focus line, so focus on an invalid field is the ring. */
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"]):focus-visible {
+.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus-visible {
 outline: var(--wt-focus-ring);
 outline-offset: var(--wt-focus-offset);
 }
@@ -219,21 +219,21 @@ color: var(--wt-color-text);
 .box-form button.danger:enabled { background: var(--wt-color-danger); color: var(--wt-color-on-danger); }
 .box-form button.danger:hover:enabled { background: var(--wt-color-danger-hover); }
 @media (forced-colors: active) {
-.box-form input:not([type="checkbox"], [type="hidden"]) { border-bottom: var(--wt-field-line-width) solid CanvasText; }
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"]) { border-bottom-width: var(--wt-field-line-width-active); }
-.box-form input:not([type="checkbox"], [type="hidden"]):focus,
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"]):focus-visible { outline: var(--wt-field-line-width-active) solid Highlight; }
+.box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]) { border-bottom: var(--wt-field-line-width) solid CanvasText; }
+.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]) { border-bottom-width: var(--wt-field-line-width-active); }
+.box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]):focus,
+.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus-visible { outline: var(--wt-field-line-width-active) solid Highlight; }
 .box-form button { border: var(--wt-field-line-width) solid ButtonText; }
 .box-form button:disabled { color: GrayText; border-color: GrayText; }
 }`;
 
 /** The standalone box page; `head` (escaped HTML) goes in `<head>`. */
 export function renderBoxPage(
-  lang: GuideLanguage,
+  lang: GuideLanguage | SupportedLocale,
   title: string,
   body: string,
   extraStyle = "",
-  head = "",
+  { head = "", documentTitle = `${title} · Waitron` } = {},
 ): string {
   return `<!doctype html>
 <html lang="${lang}">
@@ -241,7 +241,7 @@ export function renderBoxPage(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-${head}<title>${escapeHtml(title)} · Waitron</title>
+${head}<title>${escapeHtml(documentTitle)}</title>
 <style>${STYLE}${extraStyle}</style>
 <script>${THEME_SCRIPT}</script>
 </head>
@@ -262,7 +262,24 @@ export function renderLogoBoxPage(
   extraStyle = "",
   head = "",
 ): string {
-  return renderBoxPage(locale.startsWith("es") ? "es" : "en", title, body, extraStyle, head);
+  return renderBoxPage(locale.startsWith("es") ? "es" : "en", title, body, extraStyle, { head });
+}
+
+export function renderBoxMessage(
+  locale: SupportedLocale,
+  title: string,
+  body: string,
+  extraStyle = "",
+): string {
+  const heading = `<h1>${escapeHtml(title)}</h1>`;
+  return renderBoxPage(
+    locale,
+    title,
+    `${heading}
+${body}`,
+    extraStyle,
+    { documentTitle: title },
+  );
 }
 
 export function boxPageAnswer(

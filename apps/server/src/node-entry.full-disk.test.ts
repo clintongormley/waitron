@@ -147,7 +147,7 @@ describe("a start below the free-space floor", () => {
     const page = await (await app.request("/")).text();
     expect(page).toContain(TITLE);
     expect(page).toContain(DELETED);
-    expect(page).toContain("Free space on the box&#39;s disk: 0 MB.");
+    expect(page).toContain("Free space on the box&#39;s disk:</dt> <dd>0 MB.");
     const status = (await (await app.request("/recovery-api/status")).json()) as Record<
       string,
       unknown
@@ -175,7 +175,7 @@ describe("a start below the free-space floor", () => {
     await runEntry(d);
     const page = await (await servedApp(d).request("/")).text();
     expect(page).toContain(
-      escapeHtml("Level: recovery. This start was not counted: the disk is full."),
+      "<dt>Level:</dt> <dd>recovery. This start was not counted: the disk is full.</dd>",
     );
     expect(page).not.toContain("Failed 0 times");
     expect(d.log).toHaveBeenCalledWith("warn", "recovery.state_write_failed", {
@@ -350,7 +350,7 @@ describe("a start below the free-space floor", () => {
     );
     await runEntry(d);
     expect(await (await servedApp(d).request("/")).text()).toContain(
-      "Free space on the box&#39;s disk: 2 MB.",
+      "Free space on the box&#39;s disk:</dt> <dd>2 MB.",
     );
   });
 });

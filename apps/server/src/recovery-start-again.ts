@@ -21,7 +21,8 @@ import "./errors.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import type { Logger } from "./logger.js";
 import { sentFromThisOrigin } from "./own-page.js";
-import { escapeHtml, renderDocument } from "./html-page.js";
+import { escapeHtml } from "./html-page.js";
+import { renderBoxMessage } from "./guide-pages.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { lowestFreeBytes } from "./start-space.js";
@@ -131,7 +132,7 @@ export function renderStartAgainSection(input: {
   const fieldError = (id: string, value: string | null) =>
     value === null ? "" : `<p id="${id}">${escapeHtml(value)}</p>\n`;
 
-  return `${list}<form method="post" action="/recovery-api/start-again">
+  return `${list}<form method="post" action="/recovery-api/start-again" class="box-form">
 <p><label for="start-again-password">${escapeHtml(text.password)} *</label></p>
 <p>${passwordInput(passwordInvalid)}</p>
 ${fieldError("start-again-password-error", passwordError)}<fieldset${choiceInvalid}>
@@ -291,7 +292,7 @@ export function movedFolder(setAside: { state: string; venue: string }): string 
 
 /** Drawn without the page's `render`, for a recorded Move whose answer page failed to draw. */
 export function movedPage(locale: SupportedLocale, folder: string): string {
-  return renderDocument(
+  return renderBoxMessage(
     locale,
     RECOVERY_PAGE_WORDS[locale].heading,
     `<p>${escapeHtml(START_AGAIN_PAGE_WORDS[locale].moved(folder))}</p>\n`,
@@ -300,7 +301,7 @@ export function movedPage(locale: SupportedLocale, folder: string): string {
 
 function keptPage(locale: SupportedLocale): string {
   const kept = OPERATOR_WORDS["setup.start_again_kept"]![locale];
-  return renderDocument(locale, kept.title, `<p>${escapeHtml(kept.action)}</p>\n`);
+  return renderBoxMessage(locale, kept.title, `<p>${escapeHtml(kept.action)}</p>\n`);
 }
 
 /**

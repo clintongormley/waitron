@@ -185,7 +185,7 @@ export function renderEnvironmentSection(input: {
   const explanation = `<p>${escapeHtml(text.detail)}</p>${input.text === undefined ? `<p>${escapeHtml(shared.moveUnsent)}</p>` : ""}`;
   if (!secure)
     return `${explanation}<p>${escapeHtml(shared.insecureForm)}</p>${error === "" ? "" : `<p>${escapeHtml(error)}</p>`}`;
-  return `${explanation}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}">
+  return `${explanation}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form">
 <p><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} *</label></p>
 <p>${passwordInput(passwordError === "" ? "" : ` aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>
 ${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}

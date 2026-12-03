@@ -1188,7 +1188,7 @@ describe("a start on a real full disk", () => {
       expect(page.status).toBe(200);
       expect(page.body).toContain(TITLE);
       expect(page.body).toContain(DELETED);
-      expect(page.body).toContain("Free space on the box&#39;s disk: 0 MB.");
+      expect(page.body).toContain("Free space on the box&#39;s disk:</dt> <dd>0 MB.");
       expect(readFileSync(join(stateDir, "recovery.json"))).toEqual(stateBytes);
       expect([inodeOf(recoveryLock), inodeOf(venueLock)]).toEqual(inodes);
     } finally {
@@ -1533,7 +1533,7 @@ describe("a start on a real full disk", () => {
           const html = await page(lang);
           expect(html).toContain("data-storage-warning");
           expect(html).toContain(
-            RECOVERY_PAGE_WORDS[lang === "en" ? "en-GB" : "es-ES"].freeSpace("0 MB"),
+            RECOVERY_PAGE_WORDS[lang === "en" ? "en-GB" : "es-ES"].freeSpace("0 MB").join(": "),
           );
           expect(html).toContain('id="connection-stop"');
         }

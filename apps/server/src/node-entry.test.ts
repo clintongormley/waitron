@@ -816,7 +816,7 @@ describe("runEntry", () => {
       escapeHtml(OPERATOR_WORDS["append_only.triggers_changed"]!["en-GB"].title),
     );
     expect(page).toContain("<h1>Waitron stopped</h1>");
-    expect(page).toContain("<p>Missing triggers: sales_append_only_delete</p>");
+    expect(page).toContain("<dt>Missing triggers:</dt> <dd>sales_append_only_delete</dd>");
   });
 
   it("passes the server's OWN migrations root, never the bundle-relative null", async () => {

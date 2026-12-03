@@ -32,6 +32,8 @@ const HOLDER_NAMES: Readonly<Record<VenueHolderKind, Readonly<Record<SupportedLo
   script: { "en-GB": "another Waitron program", "es-ES": "otro programa de Waitron" },
 };
 
+export type RecoveryDetail = readonly [label: string, value: string];
+
 /**
  * The page's own fixed wording. `code` and `at` come from outside and are shown as recorded, the
  * trigger `names` through `redactSecrets`; `level` is shown by its internal name. Each line is
@@ -47,15 +49,15 @@ export const RECOVERY_PAGE_WORDS: Readonly<
       details: string;
       logTail: string;
       lastFailure: (at: string) => string;
-      status: (level: string, failures: number) => string;
-      stoppedStatus: (level: string) => string;
-      uncountedStatus: (level: string) => string;
-      refusedAtStartStatus: (level: string) => string;
-      freeSpace: (amount: string) => string;
+      status: (level: string, failures: number) => RecoveryDetail;
+      stoppedStatus: (level: string) => RecoveryDetail;
+      uncountedStatus: (level: string) => RecoveryDetail;
+      refusedAtStartStatus: (level: string) => RecoveryDetail;
+      freeSpace: (amount: string) => RecoveryDetail;
       unknownSpace: string;
-      missingTriggers: (names: string) => string;
-      changedTriggers: (names: string) => string;
-      lastError: (code: string, at: string) => string;
+      missingTriggers: (names: string) => RecoveryDetail;
+      changedTriggers: (names: string) => RecoveryDetail;
+      lastError: (code: string, at: string) => RecoveryDetail;
       noCode: string;
       noTime: string;
       noLog: string;
@@ -69,16 +71,21 @@ export const RECOVERY_PAGE_WORDS: Readonly<
     details: "Details",
     logTail: "Log tail",
     lastFailure: (at) => `Why the last start failed (${at})`,
-    status: (level, failures) => `Level: ${level}. Failed ${failures} times.`,
-    stoppedStatus: (level) => `Level: ${level}. Stopped while running.`,
-    uncountedStatus: (level) => `Level: ${level}. This start was not counted: the disk is full.`,
-    refusedAtStartStatus: (level) =>
-      `Level: ${level}. This start was refused before it began, and was not counted.`,
-    freeSpace: (amount) => `Free space on the box's disk: ${amount}.`,
+    status: (level, failures) => ["Level", `${level}. Failed ${failures} times.`],
+    stoppedStatus: (level) => ["Level", `${level}. Stopped while running.`],
+    uncountedStatus: (level) => [
+      "Level",
+      `${level}. This start was not counted: the disk is full.`,
+    ],
+    refusedAtStartStatus: (level) => [
+      "Level",
+      `${level}. This start was refused before it began, and was not counted.`,
+    ],
+    freeSpace: (amount) => ["Free space on the box's disk", `${amount}.`],
     unknownSpace: "unknown",
-    missingTriggers: (names) => `Missing triggers: ${names}`,
-    changedTriggers: (names) => `Changed triggers: ${names}`,
-    lastError: (code, at) => `Last error: ${code} at ${at}`,
+    missingTriggers: (names) => ["Missing triggers", `${names}`],
+    changedTriggers: (names) => ["Changed triggers", `${names}`],
+    lastError: (code, at) => ["Last error", `${code} at ${at}`],
     noCode: "none",
     noTime: "never",
     noLog: "(no log yet)",
@@ -90,17 +97,21 @@ export const RECOVERY_PAGE_WORDS: Readonly<
     details: "Detalles",
     logTail: "Final del registro",
     lastFailure: (at) => `Por qué falló el último arranque (${at})`,
-    status: (level, failures) => `Nivel: ${level}. Intentos fallidos: ${failures}.`,
-    stoppedStatus: (level) => `Nivel: ${level}. Se detuvo mientras funcionaba.`,
-    uncountedStatus: (level) =>
-      `Nivel: ${level}. Este arranque no se ha contado: el disco está lleno.`,
-    refusedAtStartStatus: (level) =>
-      `Nivel: ${level}. Este arranque se rechazó antes de empezar y no se ha contado.`,
-    freeSpace: (amount) => `Espacio libre en el disco del servidor: ${amount}.`,
+    status: (level, failures) => ["Nivel", `${level}. Intentos fallidos: ${failures}.`],
+    stoppedStatus: (level) => ["Nivel", `${level}. Se detuvo mientras funcionaba.`],
+    uncountedStatus: (level) => [
+      "Nivel",
+      `${level}. Este arranque no se ha contado: el disco está lleno.`,
+    ],
+    refusedAtStartStatus: (level) => [
+      "Nivel",
+      `${level}. Este arranque se rechazó antes de empezar y no se ha contado.`,
+    ],
+    freeSpace: (amount) => ["Espacio libre en el disco del servidor", `${amount}.`],
     unknownSpace: "desconocido",
-    missingTriggers: (names) => `Disparadores que faltan: ${names}`,
-    changedTriggers: (names) => `Disparadores cambiados: ${names}`,
-    lastError: (code, at) => `Último error: ${code}, fecha: ${at}`,
+    missingTriggers: (names) => ["Disparadores que faltan", `${names}`],
+    changedTriggers: (names) => ["Disparadores cambiados", `${names}`],
+    lastError: (code, at) => ["Último error", `${code}, fecha: ${at}`],
     noCode: "ninguno",
     noTime: "nunca",
     noLog: "(todavía no hay registro)",
