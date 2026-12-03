@@ -358,12 +358,13 @@ export class TillNavigation {
   dismissPay(surface: "table" | "counter"): void {
     this.#approvedPayExit = this.#currentPay() ? "close" : undefined;
     if (this.#backFromPay()) return;
+    this.#approvedPayExit = undefined;
     this.screen.closePay(surface);
   }
 
   #backFromPay(): boolean {
     const pay = this.#currentPay();
-    if (!pay) return false;
+    if (!pay || pay.parent === pay.index) return false;
     history.go(pay.parent - pay.index);
     return true;
   }
@@ -511,6 +512,18 @@ export class TillNavigation {
     if (this.#skipRetiredPay(from, position)) return;
     const phase = this.read("till-payment");
     const pay = this.#livePay;
+    // Reattaching the same live Pay keeps its form, but the new guard has no known parent entry.
+    if (
+      pay?.counterBill !== undefined &&
+      phase !== "receipt" &&
+      position &&
+      from &&
+      from.route === this.#lastPosition?.route &&
+      from.epoch !== position.epoch
+    ) {
+      this.#livePay = { ...pay, ...position, parent: position.index };
+      return;
+    }
     const betweenPayScreens = phase === "pay" || phase === "split";
     const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
     if (

@@ -922,6 +922,7 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
     el.remove();
     host.appendChild(el);
     await flush(el);
+    expect(dialog(el)).not.toBeNull();
     await useFullInvoice(el, invoiceScreen(el)!);
     expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(2);
 
@@ -929,6 +930,11 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
     await flush(el);
     await useFullInvoice(el, invoiceScreen(el)!);
     expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(2);
+    second.resolve({ revision: 5 });
+    await expect.poll(() => invoiceScreen(el)).toBeNull();
+    emit(dialog(el)!, "bill-pay-close");
+    await expect.poll(() => dialog(el)).toBeNull();
+    expect(location.pathname).not.toContain("/payment/");
   });
 
   it("takes a newer bill read that overtook Pay's read again after Use full invoice", async () => {

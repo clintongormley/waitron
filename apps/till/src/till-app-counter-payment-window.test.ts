@@ -751,8 +751,7 @@ it.each([
     await pay();
     expect(dialog(el)!.lines.map((row) => [row.lineId, row.quantity])).toEqual([["dish-1", "1"]]);
     emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
-    expect(dialog(el)).toBeNull();
+    await expect.poll(() => dialog(el)).toBeNull();
 
     counter.store.setLineQuantity(0, "2");
     await flush(el);
@@ -838,7 +837,7 @@ it("a parked Counter order with an invoice choice reads its dishes once across t
     await flush(el);
     expect(dialog(el)!.lines.map((row) => row.lineId)).toEqual(["dish-1"]);
     emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await expect.poll(() => dialog(el)).toBeNull();
   }
 
   expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(2);
