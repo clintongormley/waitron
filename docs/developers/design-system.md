@@ -8176,7 +8176,7 @@ euro note, then of €50); a lifted "Change to give" panel, 26 px bold change at
 with tips on and change left, "Leave as a tip" as a `wt-segmented-control` (None, All the change,
 An amount) in equal thirds across the column under the change panel, with An amount's Tip amount
 field under it (on a sideways phone, beside the choices at their own widths, its bottom level with
-theirs and its error on one line under both, with the amount at 34 px; the left column scrolls the
+theirs and its error on one line under both, and To pay's amount at 34 px; the left column scrolls the
 tip row into view when that error appears); whichever of the typed amount and the Tip amount field the keypad types into
 carries the 2 px primary line, the other not; `till-numeric-pad`
 `ascending compact`; and one button in `wt-foot-button-bar` reading "Took €90.00 · give €9.48" or

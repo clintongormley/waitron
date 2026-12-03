@@ -46,7 +46,7 @@ export interface Cash {
 
 const money = (amount: string) => formatMoney(amount, currentLocale());
 
-/** The change and tip together: what "all of the change" leaves as a tip. */
+/** The change and tip together: what "All the change" leaves as a tip. */
 export function changeAndTip(preview: CashPreview): Decimal {
   return moneyPlus(preview.change, preview.tip);
 }
@@ -481,7 +481,7 @@ export const cashPayStyles = css`
       padding-block: var(--wt-space-1);
     }
 
-    /* "To pay" beside the amount, each on one line, and any breakdown under the amount. */
+    /* "To pay" beside the amount, each on one line. */
     .cash-pay-figures wt-amount-block {
       display: grid;
       grid-template-columns: auto auto;
@@ -491,7 +491,7 @@ export const cashPayStyles = css`
       padding-block: 0;
     }
 
-    /* Spec §7.11's 34 px, so the tip row and its error clear the foot. */
+    /* 34 px, smaller than Pay's 42 px, so the tip row and its error clear the foot. */
     .cash-pay-figures wt-amount-block::part(amount) {
       font-size: calc(var(--wt-font-size-payment-amount) - var(--wt-space-2));
     }
@@ -501,8 +501,7 @@ export const cashPayStyles = css`
       white-space: nowrap;
     }
 
-    /* Any breakdown under the amount; centred under both as a pair, as frame ah centres them,
-       unless typed cash beside them leaves too little room. */
+    /* Under the amount beside typed cash; otherwise centred under both. */
     .cash-pay-figures wt-amount-block::part(breakdown) {
       grid-column: 2;
     }
