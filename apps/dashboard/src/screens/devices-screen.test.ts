@@ -766,15 +766,19 @@ describe("the device table", () => {
       expect(cell(el, "x").textContent!.trim()).toBe(t("devices.battery_not_reported", "es-ES"));
     });
 
-    it.each([390, 1280])("shows the whole missing Battery reading at %i px", async (width) => {
+    it.each([
+      { width: 390, scrolling: "after scrolling sideways" },
+      { width: 1280, scrolling: "without scrolling sideways" },
+    ])("shows the whole missing Battery reading $scrolling at $width px", async ({ width }) => {
       await page.viewport(width, 900);
       try {
         const el = await mountBattery([{ ...till, receiptPrinterId: null }]);
         const table = devicesTable(el).shadowRoot!;
         const scroll = table.querySelector<HTMLElement>(".scroll")!;
         const actions = table.querySelector('tbody td[data-pinned="end"]')!;
-        if (width === 390) scroll.scrollLeft = scroll.scrollWidth;
         await document.fonts.ready;
+        if (width === 390) scroll.scrollLeft = scroll.scrollWidth;
+        else expect(scroll.scrollWidth).toBe(scroll.clientWidth);
         const label = cell(el, till.id);
         expect(label.textContent!.trim()).toBe(t("devices.battery_not_reported", "es-ES"));
         const text = document.createRange();
