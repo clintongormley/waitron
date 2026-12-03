@@ -2104,6 +2104,34 @@ it("marks Maximum quantity as optional when an item can have no limit", async ()
   ).toBe(false);
 });
 
+it("keeps the Extras Preselected label whole at phone widths in English and Spanish", async () => {
+  const { innerWidth: width, innerHeight: height } = window;
+  const previous = currentLocale();
+  onTestFinished(async () => {
+    setLocale(previous);
+    await page.viewport(width, height);
+  });
+  for (const frame of [390, 310]) {
+    await page.viewport(frame, 844);
+    for (const locale of ["en", "es"] as const) {
+      setLocale(locale);
+      const { el } = await mount({ value: addons });
+      const toggle = field(el, "item-0-preselected");
+      const label = toggle.parentElement!.querySelector(".card-label")!;
+      const text = document.createRange();
+      text.selectNodeContents(label);
+      const context = `${locale} at ${frame}px`;
+      expect(text.getClientRects().length, context).toBe(1);
+      const word = text.getBoundingClientRect();
+      const cell = toggle.parentElement!.getBoundingClientRect();
+      const control = toggle.getBoundingClientRect();
+      expect(word.left >= cell.left && word.right <= cell.right, context).toBe(true);
+      expect(word.right <= control.left || word.bottom <= control.top, context).toBe(true);
+      cleanupWidgets();
+    }
+  }
+});
+
 const GRAM = {
   staffName: "Staff unit",
   staffAbbreviation: "su",
@@ -2143,9 +2171,9 @@ it("keeps an Extras price, its unit and its error readable on a phone in English
     expect(unit.textContent?.trim()).toBe("g");
     const unitText = document.createRange();
     unitText.selectNodeContents(unit);
-    expect(unitText.getBoundingClientRect().right, `${locale} unit`).toBeLessThanOrEqual(
-      unit.getBoundingClientRect().right,
-    );
+    const unitEnd =
+      unit.getBoundingClientRect().right - parseFloat(getComputedStyle(unit).paddingRight);
+    expect(unitText.getBoundingClientRect().right, `${locale} unit`).toBeLessThanOrEqual(unitEnd);
     await type(el, "item-0-price", "3.501");
     price.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
     await el.updateComplete;

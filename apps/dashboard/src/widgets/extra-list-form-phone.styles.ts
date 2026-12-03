@@ -13,14 +13,15 @@ export const extraListFormPhoneStyles = css`
       display: none;
     }
     tbody tr {
+      --product-min-width: var(--wt-stepper-field-width);
       --price-width: max(
         calc(var(--wt-price-field-width) + var(--wt-space-6)),
-        calc(7 * var(--wt-font-size-md))
+        calc(8 * var(--wt-font-size-md))
       );
       display: grid;
       reading-flow: grid-rows;
       grid-template-columns:
-        var(--wt-tap-min) minmax(var(--wt-stepper-field-width), 1fr) minmax(0, max-content)
+        var(--wt-tap-min) minmax(var(--product-min-width), 1fr) minmax(min-content, max-content)
         var(--remove-button-width);
       gap: var(--wt-space-1) var(--wt-space-2);
       align-items: end;
@@ -73,14 +74,12 @@ export const extraListFormPhoneStyles = css`
     .table-wrap tbody td:nth-child(4) {
       grid-area: 1 / 3;
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: end;
       align-self: start;
       min-block-size: var(--wt-tap-min);
       gap: var(--wt-space-2);
-    }
-    .table-wrap tbody td:nth-child(4) .card-label {
-      overflow-wrap: anywhere;
     }
     .table-wrap tbody td:nth-child(4) wt-switch {
       flex-shrink: 0;
@@ -131,8 +130,7 @@ export const extraListFormPhoneStyles = css`
     wt-price-input::part(unit) {
       flex: 1 1 0;
       min-width: 0;
-      padding-inline: 0 var(--wt-space-3);
-      text-indent: var(--wt-space-3);
+      padding-inline: var(--wt-space-2);
       contain: inline-size;
       display: block;
       align-content: center;
@@ -142,12 +140,14 @@ export const extraListFormPhoneStyles = css`
     }
   }
   @container (max-width: 350px) {
+    tbody tr {
+      --product-min-width: var(--wt-tap-min);
+    }
     wt-price-input::part(amount) {
       width: calc(var(--wt-space-6) * 3);
     }
     wt-price-input::part(unit) {
-      padding-inline-end: var(--wt-space-1);
-      text-indent: var(--wt-space-1);
+      padding-inline: var(--wt-space-1);
     }
     .table-wrap tbody td:nth-child(5) {
       grid-area: 4 / 2 / 5 / 5;
