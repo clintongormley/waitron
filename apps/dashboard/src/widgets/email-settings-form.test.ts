@@ -608,3 +608,14 @@ it.each([
       .toHaveAttribute("href", `/help/${lang}/email#google-workspace`);
   },
 );
+
+it("keeps the From address on the email keyboard and asks for digits for the port", async () => {
+  const { el } = await mount();
+  const from = field(el, "from");
+  const port = field(el, "port");
+  await Promise.all([from.updateComplete, port.updateComplete]);
+  const address = from.shadowRoot!.querySelector("input")!;
+  expect(address.type).toBe("email");
+  expect(address.hasAttribute("inputmode")).toBe(false);
+  expect(port.shadowRoot!.querySelector("input")!.inputMode).toBe("numeric");
+});

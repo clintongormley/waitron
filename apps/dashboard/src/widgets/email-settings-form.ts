@@ -269,7 +269,7 @@ export class EmailSettingsForm extends LitElement {
       type=${field === "password" ? "password" : field === "from" ? "email" : "text"}
       .passwordVisibility=${field === "password" ? passwordVisibility() : undefined}
       placeholder=${field === "port" ? fill("email.settings.port_hint", { port: this.values.encryption === "tls" ? "465" : "587" }) : ""}
-      inputmode=${field === "port" ? "numeric" : "text"}
+      inputmode=${field === "port" ? "numeric" : nothing}
       autocomplete="off"
       ?required=${["server", "port", "from"].includes(field) || (this.values.authenticate && ["user", "password"].includes(field))}
       ?disabled=${!!this.busy || (!this.values.authenticate && ["user", "password"].includes(field))}

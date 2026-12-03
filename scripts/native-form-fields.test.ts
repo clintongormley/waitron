@@ -273,13 +273,11 @@ test("literal number fields use a shared field instead of native number arrows",
   const offenders = ROOTS.flatMap((root) => sourceFilesIn(join(ROOT, root))).flatMap((file) => {
     const name = relative(ROOT, file);
     if (sharedFields.has(name)) return [];
-    return readFileSync(file, "utf8")
-      .split("\n")
-      .flatMap((line, index) =>
-        /\btype\s*=\s*(?:"number"|'number'|number(?=[\s>]))/i.test(line)
-          ? [name + ":" + (index + 1)]
-          : [],
-      );
+    const source = readFileSync(file, "utf8");
+    const types = source.matchAll(
+      /(?<![\w-])type\s*=\s*(?:\$\{\s*)?(?:"number"|'number'|number(?=[\s>]))/gi,
+    );
+    return Array.from(types, ({ index }) => name + ":" + source.slice(0, index).split("\n").length);
   });
   expect(offenders).toEqual([]);
 });

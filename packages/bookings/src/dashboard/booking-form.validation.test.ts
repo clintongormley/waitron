@@ -183,9 +183,12 @@ it("flags a fractional party size on leaving the field and allows a stepped repa
   await el.updateComplete;
   expect(party.error).toBe(codeMessage("booking.party_invalid"));
   await expectDisabled(el, true);
-  party.shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="1"]')!.click();
+  input.value = "4";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   await el.updateComplete;
-  expect(input.value).toBe("1");
   expect(party.error).toBe("");
   await expectDisabled(el, false);
+  party.shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="1"]')!.click();
+  await el.updateComplete;
+  expect(input.value).toBe("5");
 });

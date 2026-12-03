@@ -274,7 +274,7 @@ export class SetupEmailScreen extends LitElement {
       .value=${this.values[field]}
       type=${field === "password" ? "password" : field === "from" ? "email" : "text"}
       .passwordVisibility=${field === "password" ? passwordVisibility() : undefined}
-      inputmode=${field === "port" ? "numeric" : "text"}
+      inputmode=${field === "port" ? "numeric" : nothing}
       autocomplete="off"
       ?required=${!this.#canSkipMailServer() && ["server", "port", "user", "password", "from"].includes(field)}
       ?invalid=${invalid}

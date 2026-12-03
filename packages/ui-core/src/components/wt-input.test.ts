@@ -1547,3 +1547,11 @@ test.each(["light", "dark"])(
     expect(getComputedStyle(input).color).toBe(resolved("--wt-color-text"));
   },
 );
+
+test("forwards the numeric keyboard hint to the text input without sanitizing its value", async () => {
+  const el = await mount('<wt-input name="port" inputmode="numeric" value="09100"></wt-input>');
+  const input = el.shadowRoot!.querySelector("input")!;
+  expect(input.type).toBe("text");
+  expect(input.inputMode).toBe("numeric");
+  expect(input.value).toBe("09100");
+});

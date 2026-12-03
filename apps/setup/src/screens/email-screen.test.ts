@@ -568,3 +568,14 @@ it("renders a certificate refusal in Spanish beside the native server field", as
     "Corrige los campos marcados para continuar.",
   );
 });
+
+it("keeps the From address on the email keyboard and asks for digits for the port", async () => {
+  const { el } = await mount();
+  const from = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-test=from]")!;
+  const port = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-test=port]")!;
+  await Promise.all([from.updateComplete, port.updateComplete]);
+  const address = from.shadowRoot!.querySelector("input")!;
+  expect(address.type).toBe("email");
+  expect(address.hasAttribute("inputmode")).toBe(false);
+  expect(port.shadowRoot!.querySelector("input")!.inputMode).toBe("numeric");
+});
