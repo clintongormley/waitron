@@ -402,22 +402,59 @@ it("on the Cash screen, counts an amount chosen from a tile as unsaved", async (
   expect(unload()).toBe(true);
 });
 
+function cashBack(form: TillBillPayDialog): void {
+  form
+    .shadowRoot!.querySelector("[data-cash-pay] wt-top-bar")!
+    .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
+}
+
 for (const handheld of [false, true])
-  it(`on the Cash screen${handheld ? " of a handheld" : ""}, Back leaves nothing unsaved`, async () => {
-    const { form } = await mount({ quiet: true, handheld });
+  it(`on the Cash screen${handheld ? " of a handheld" : ""}, Discard clears chosen cash`, async () => {
+    const { app, form } = await mount({ quiet: true, handheld });
     expect(unload()).toBe(false);
     await openCash(form);
 
-    [...form.shadowRoot!.querySelectorAll<HTMLElement & { label: string }>("[data-cash-tile]")]
-      .find((tile) => tile.label === "€15")!
-      .click();
+    const tile = [
+      ...form.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "[data-cash-tile]",
+      ),
+    ].find((tile) => tile.label === "€15")!;
+    tile.click();
     await form.updateComplete;
     expect(unload()).toBe(true);
-    form
-      .shadowRoot!.querySelector("[data-cash-pay] wt-top-bar")!
-      .dispatchEvent(new CustomEvent("wt-back", { bubbles: true, composed: true }));
-    await form.updateComplete;
+    cashBack(form);
+    await expect.poll(async () => (await question(app)).open).toBe(true);
+    await answer(app, "keep");
+    expect(tile.selected).toBe(true);
+    cashBack(form);
+    await answer(app, "discard");
 
-    expect(form.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
+    await expect.poll(() => form.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
     expect(unload()).toBe(false);
   });
+
+it.each(["untouched", "typed"])(
+  "Back from %s Cash preserves the edited Pay amount",
+  async (cash) => {
+    const { app, form } = await mount({ handheld: true, quiet: true });
+    await fill(form, "amount", "12.00");
+    await openCash(form);
+    if (cash === "typed") {
+      const pad = form.shadowRoot!.querySelector("till-numeric-pad")!;
+      await pad.updateComplete;
+      pad.shadowRoot!.querySelector<HTMLElement>('[data-key="2"]')!.click();
+      await form.updateComplete;
+    }
+    cashBack(form);
+    if (cash === "typed") await answer(app, "discard");
+
+    await expect.poll(() => form.shadowRoot!.querySelector("[data-cash-pay]")).toBeNull();
+    expect((await question(app)).open).toBe(false);
+    expect(form.shadowRoot!.querySelector("wt-input[name=amount]")).toHaveProperty(
+      "value",
+      "12.00",
+    );
+    expect(app.closes).toBe(0);
+    expect(unload()).toBe(true);
+  },
+);

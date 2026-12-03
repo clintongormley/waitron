@@ -495,6 +495,7 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   await choosePayWay(el, "items");
   await pressPayDish(el, 1);
   await enterCash(el, "50");
+  expect(location.pathname).toBe(`${collectPath}/payment/cash`);
   await press(el, "[data-pay-continue]");
   await press(el, "[data-pay-confirm]");
   await flush(el, 6);
@@ -515,7 +516,7 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   onTestFinished(() => go.mockRestore());
   await press(el, "[data-pay-close]");
   await expect.poll(() => dialog(el)).toBeNull();
-  expect(go).toHaveBeenCalledExactlyOnceWith(-1);
+  expect(go).toHaveBeenCalledExactlyOnceWith(-2);
   expect(location.pathname).toBe(collectPath);
 });
 
@@ -1415,6 +1416,79 @@ it("paying Items on a sent Counter order lists Waiting again, with what is left 
     [7, "placed", "5.00"],
     [8, "settled", "30.00"],
   ]);
+});
+
+it.each(["Cash Back", "Escape"])("%s returns to the Counter Pay entry", async (leave) => {
+  const { el } = await sentWaitingOrder(() => "no");
+  const payPath = location.pathname;
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-cash]");
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
+
+  if (leave === "Escape") await userEvent.keyboard("{Escape}");
+  else emit(inDialog(el, "[data-cash-pay] wt-top-bar")!, "wt-back");
+
+  await expect.poll(() => location.pathname).toBe(payPath);
+  await expect.poll(() => inDialog(el, "[data-quiet-pay]")).not.toBeNull();
+  expect(push).toHaveBeenCalledTimes(1);
+});
+
+it("replaces stale Counter Cash on Forward and skips its duplicate Pay entry", async () => {
+  const { el } = await sentWaitingOrder(() => "no");
+  const payPath = location.pathname;
+  await choosePayWay(el, "contribution");
+  await type(el, "amount", "20");
+  await answerOwnReceipt(el, "no", { ifUnanswered: true });
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-cash]");
+  history.back();
+  await expect
+    .poll(() => dialog(el)?.shadowRoot?.querySelector("[data-quiet-pay]") ?? null)
+    .not.toBeNull();
+  const replace = vi.spyOn(history, "replaceState");
+  onTestFinished(() => replace.mockRestore());
+
+  history.forward();
+
+  await expect.poll(() => replace.mock.calls.length).toBe(1);
+  expect(location.pathname).toBe(payPath);
+  expect(inDialog(el, "[data-cash-pay]")).toBeNull();
+  expect(inDialog(el, 'wt-input[name="amount"]')).toHaveProperty("value", "20");
+  history.back();
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
+  el.shadowRoot!.querySelector("wt-unsaved-changes")!
+    .shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!
+    .click();
+  await expect.poll(() => Boolean(dialog(el))).toBe(false);
+  expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
+});
+
+it("replaces Cash with Counter Pay if the device stops taking cash", async () => {
+  const { el } = await sentWaitingOrder(() => "no");
+  const payPath = location.pathname;
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-cash]");
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
+  const form = dialog(el)!;
+  form.takesCash = false;
+
+  await expect.poll(() => inDialog(el, "[data-cash-pay]")).toBeNull();
+  expect(location.pathname).toBe(payPath);
+  history.back();
+  await expect.poll(() => Boolean(dialog(el))).toBe(false);
+  expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
+});
+
+it("uses the Counter fallback when it starts at a Cash link", async () => {
+  history.replaceState(null, "", "/pos/tabs/counter/collect/placed-order/payment/cash");
+  const { el } = await mountWidget<TillApp>("till-app", { api: stubApi() });
+  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+
+  await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
+  expect(dialog(el)).toBeNull();
+  expect(el.shadowRoot!.querySelector("till-counter-screen")?.stage).toBe("order");
 });
 
 it.each([

@@ -8,7 +8,10 @@ import type { PaidShare, ShareRun } from "../state/share-run.js";
 import type { TillNavigation } from "../till-navigation.js";
 
 export const PEOPLE = /^[1-9]\d{0,2}$/;
-export type TablePayHistory = Pick<TillNavigation, "enterSplit" | "leaveSplit" | "startShare">;
+export type PayHistory = Pick<
+  TillNavigation,
+  "enterSplit" | "leaveSplit" | "startShare" | "enterCash" | "backFromCash" | "retireCash"
+>;
 
 /** What Split equally shows is read from these afresh at every render: the run is the one record
  * of who has paid. */
@@ -85,7 +88,7 @@ export function splitEquallyScreen(
   billName: string,
   back: () => void,
   start: (detail: SplitEquallyStartDetail) => void,
-  history?: TablePayHistory,
+  history?: PayHistory,
 ): TemplateResult {
   const now = opening.now();
   return html`<till-split-equally

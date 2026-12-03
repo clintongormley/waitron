@@ -6,7 +6,7 @@ import {
   formatWholeEuros,
   type Decimal,
 } from "@waitron/shared";
-import { formatDecimalInput } from "@waitron/ui";
+import { formatDecimalInput, type LeaveCoordinator } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -21,6 +21,24 @@ import { moneyPlus, typedAmount, type PayMethod } from "../state/bill-payment.js
 import { cashTyped, roundCashAmounts } from "../state/cash-amounts.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import "./numeric-pad.js";
+
+export function cashDraft(
+  leave: LeaveCoordinator | undefined,
+  parent: object,
+  current: () => string,
+  restore: (value: string) => void,
+) {
+  const scope = leave?.register({
+    id: {},
+    parent,
+    current,
+    restore,
+    snapshot: (value) => value,
+    equal: (a, b) => a === b,
+  });
+  scope?.commit("");
+  return scope;
+}
 
 export type TipMode = "none" | "all" | "part";
 export type CashPay = Extract<PayMethod, { method: "cash" }>;
