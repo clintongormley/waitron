@@ -133,9 +133,13 @@ export function startResetOrderDuty(deps: ResetOrderDutyDeps): {
   let lastCause: string | null = null;
   let extraPassFor: string | null = null;
   let observedHold: { eventId: string; until: number } | undefined;
-  const note = (event: string, fields: Record<string, unknown>) => {
+  const note = (
+    event: string,
+    fields: Record<string, unknown>,
+    level: "info" | "warn" = "warn",
+  ) => {
     const cause = JSON.stringify([event, fields]);
-    if (cause !== lastCause) deps.log("warn", event, fields);
+    if (cause !== lastCause) deps.log(level, event, fields);
     lastCause = cause;
   };
   // A restricted start neither sells nor files (`restricted-start.ts`), so its invoice records stay
@@ -207,7 +211,7 @@ export function startResetOrderDuty(deps: ResetOrderDutyDeps): {
         return true;
       });
       if (!saved) {
-        if (!stopping.signal.aborted) note("reset-order.cloud_hold", {});
+        if (!stopping.signal.aborted) note("reset-order.cloud_hold", {}, "info");
         return false;
       }
     } catch (error) {

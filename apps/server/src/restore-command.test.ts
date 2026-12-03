@@ -1298,7 +1298,7 @@ describe("waitron-restore restore, the venue folder", () => {
             ? runRejoin({ ...common, argv: ["rejoin", "--accept-loss"], rejoin: enter })
             : runRestore({ ...common, argv, restore, restoreStream: restore });
         expect(await run()).toBe(1);
-        expect(out.join("\n")).toContain("planned Cloud handover");
+        expect(out.at(-1)).toMatch(/^(rejoin|restore) failed:.*planned Cloud handover/);
         expect(enter).not.toHaveBeenCalled();
         ms = 120_000;
         expect(await run()).toBe(0);
