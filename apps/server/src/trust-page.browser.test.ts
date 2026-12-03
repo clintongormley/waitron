@@ -79,6 +79,64 @@ async function withPage(
   }
 }
 
+it.each(["trust", "recovery"])(
+  "opens and closes the %s guide by keyboard with scripts off",
+  (surface) => {
+    const recovery = surface === "recovery";
+    const connection = { state: "repair-required", trust: "retained", caAvailable: true } as const;
+    const options = {
+      ...DESKTOP,
+      viewport: { width: 390, height: 844 },
+      javaScriptEnabled: false,
+      reducedMotion: "reduce",
+    } as const;
+    const selector = recovery ? "details[data-device=linux] > summary" : "details.others > summary";
+    return withPage(options, recovery ? { ...base, connection } : base, async (page) => {
+      const heading = page.locator(selector);
+      async function check(open: boolean) {
+        const marker = await heading.evaluate((summary) => {
+          const style = getComputedStyle(summary, "::after");
+          const visible =
+            style.content === '""' &&
+            style.maskImage.includes("data:image/svg+xml") &&
+            style.backgroundColor !== "rgba(0, 0, 0, 0)" &&
+            style.width === "12px" &&
+            getComputedStyle(summary).justifyContent === "space-between";
+          return [
+            summary.parentElement!.hasAttribute("open"),
+            style.rotate,
+            style.transitionDuration,
+            visible,
+          ];
+        });
+        expect(marker).toEqual([open, open ? "180deg" : "0deg", "0s", true]);
+      }
+      await check(recovery);
+      await heading.press("Enter");
+      await check(!recovery);
+      await heading.press("Space");
+      await check(recovery);
+      const focusRing = await heading.evaluate((summary) => getComputedStyle(summary).outlineStyle);
+      expect(focusRing).toBe("solid");
+
+      if (!recovery) await heading.press("Enter");
+      const wrapped = page.getByText(DEVICE_HELP.android.summary, { exact: true });
+      const spacing = await wrapped.evaluate((summary) => {
+        const range = document.createRange();
+        range.selectNodeContents(summary);
+        const row = summary.getBoundingClientRect();
+        const text = range.getBoundingClientRect();
+        return {
+          lines: range.getClientRects().length,
+          gap: Math.min(text.top - row.top, row.bottom - text.bottom),
+        };
+      });
+      expect(spacing.lines).toBeGreaterThan(1);
+      expect(spacing.gap).toBeGreaterThanOrEqual(8);
+    });
+  },
+);
+
 async function expectStepsFor(page: Page, device: DeviceId, other: DeviceId): Promise<void> {
   const help = DEVICE_HELP[device];
   expect(await page.locator("h2").allTextContents()).toEqual([

@@ -107,9 +107,12 @@ async function mount(
 const root = (el: RoutingGrid) => el.shadowRoot!;
 const bodyRows = (el: RoutingGrid) => [...root(el).querySelectorAll("tbody tr")];
 const rowLabels = (el: RoutingGrid) =>
-  bodyRows(el).map((row) =>
-    row.querySelector("th .toggle, th .name")!.textContent!.replace(/\s+/g, " ").trim(),
-  );
+  bodyRows(el).map((row) => {
+    const name = row.querySelector("th .name")!.textContent!.replace(/\s+/g, " ").trim();
+    const expanded = row.querySelector("th .toggle")?.getAttribute("aria-expanded");
+    // The test prefixes let row lists assert visibility and expanded state together.
+    return expanded === undefined ? name : `${expanded === "true" ? "▾" : "▸"} ${name}`;
+  });
 const cell = (el: RoutingGrid, row: string, zone: string) =>
   root(el).querySelector<HTMLElement>(`td[data-row="${row}"][data-zone="${zone}"]`)!;
 type Combo = HTMLElementTagNameMap["wt-combobox"];
@@ -128,6 +131,23 @@ async function openAll(el: RoutingGrid): Promise<void> {
     await el.updateComplete;
   }
 }
+
+it.each([390, 1280])("shows a small muted category chevron that turns at %i px", async (width) => {
+  await page.viewport(width, 800);
+  const { el } = await mount();
+  const toggle = root(el).querySelector<HTMLElement>('[data-category="drinks"]')!;
+  const icon = toggle.querySelector("wt-icon")!;
+  await icon.updateComplete;
+  expect(icon.name).toBe("chevron-down");
+  expect(icon.shadowRoot!.querySelector("path")).not.toBeNull();
+  if (width === 1280)
+    expect(icon.parentElement!.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
+  const style = getComputedStyle(icon);
+  expect([style.width, style.color, style.rotate]).toEqual(["12px", "rgb(98, 99, 102)", "-90deg"]);
+  await userEvent.click(toggle);
+  await el.updateComplete;
+  expect(style.rotate).toBe("0deg");
+});
 
 describe("the toolbar", () => {
   it("keeps the search-count status rendered before the first query", async () => {
@@ -1058,13 +1078,6 @@ describe("venue-routing-grid", () => {
       '[data-test="disabled-target"]',
     )!;
     expect(warning.getBoundingClientRect().width).toBeLessThanOrEqual(widths[2]!);
-  });
-
-  it("the expand toggle's arrow is drawn at a comfortable size", async () => {
-    const { el } = await mount();
-    const arrow = root(el).querySelector<HTMLElement>('button[data-category="drinks"] .arrow')!;
-    expect(arrow.getBoundingClientRect().width).toBeGreaterThanOrEqual(24);
-    expect(parseFloat(getComputedStyle(arrow).fontSize)).toBeGreaterThanOrEqual(18);
   });
 
   it("at phone width the row label column is capped and the zones take most of the width", async () => {

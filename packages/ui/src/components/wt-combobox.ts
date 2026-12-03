@@ -9,7 +9,7 @@ import { createLabelComparator, foldCache, foldForSearch, searchFor } from "@wai
 import { ChangeObserver } from "../change-observer.js";
 import { subscribePageLanguage } from "../page-language.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
-import { CHECK_ICON_PATH } from "./wt-icon.js";
+import { CHEVRON_DOWN_PATH, CHECK_ICON_PATH } from "./wt-icon.js";
 import {
   cutThroughRow,
   dismissPickerPopup,
@@ -67,9 +67,9 @@ function closedText(option: ComboboxOption): string {
 /** With `search="auto"`, the search box shows only when there are more options than this. */
 export const SEARCH_THRESHOLD = 7;
 
-/** The icons the combobox draws, which its consuming app registers. */
+/** The icon paths for the combobox. */
 export const DROPDOWN_ICONS: Record<string, string> = {
-  "chevron-down": "M2 4L8 10L14 4L14 6.8L8 12.8L2 6.8Z",
+  "chevron-down": CHEVRON_DOWN_PATH,
   check: CHECK_ICON_PATH,
 };
 

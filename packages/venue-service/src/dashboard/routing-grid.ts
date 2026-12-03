@@ -276,15 +276,21 @@ export class RoutingGrid extends LitElement {
         text-align: start;
         cursor: pointer;
       }
-      /* The large arrow takes up only a text-sized height, so it centres on the name's first line. */
       .arrow {
         display: inline-flex;
         flex: none;
         justify-content: center;
         inline-size: var(--wt-space-5);
-        margin-block: calc((var(--wt-font-size-md) - var(--wt-font-size-xl)) / 2);
-        font-size: var(--wt-font-size-xl);
-        line-height: 1;
+        align-items: center;
+        block-size: 1lh;
+      }
+      .arrow wt-icon {
+        flex: none;
+        color: var(--wt-color-text-muted);
+        rotate: -90deg;
+      }
+      .toggle[aria-expanded="true"] .arrow wt-icon {
+        rotate: 0deg;
       }
       .toggle:focus-visible {
         outline: var(--wt-focus-ring);
@@ -1021,7 +1027,10 @@ export class RoutingGrid extends LitElement {
         );
       }}
     >
-      <span class="arrow" aria-hidden="true">${expanded ? "▾" : "▸"}</span> ${name}
+      <span class="arrow" aria-hidden="true"
+        ><wt-icon name="chevron-down" size="sm"></wt-icon
+      ></span>
+      ${name}
     </button>`;
   }
 

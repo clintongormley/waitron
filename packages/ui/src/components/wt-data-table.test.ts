@@ -887,11 +887,13 @@ test("tree mode exposes the tree column's heading as the tree-heading part, whic
   expect(flat.shadowRoot!.querySelector('[part~="tree-heading"]')).toBeNull();
 });
 
-test("tree branches draw a larger disclosure arrow inside the existing touch target", async () => {
+test("tree branches paint the small muted chevron inside the existing touch target", async () => {
   const el = await treeTable();
   const toggle = el.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="food"] .tree-toggle')!;
   const arrow = el.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="food"] .tree-arrow');
-  expect(parseFloat(getComputedStyle(toggle).fontSize)).toBeGreaterThanOrEqual(22);
+  const icon = getComputedStyle(toggle.querySelector("wt-icon")!);
+  expect(icon.width).toBe("12px");
+  expect(icon.color).toBe("rgb(98, 99, 102)");
   expect(toggle.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
   expect(arrow).toBeNull();
 });
@@ -1315,14 +1317,17 @@ test("a toggling branch opens and closes from its row, says which it will do, an
   expect(activator().getAttribute("aria-expanded")).toBe("true");
   expect(el.shadowRoot!.querySelector('tr[data-row-key="break"] button.tree-toggle')).toBeNull();
   expect(arrow().getAttribute("aria-hidden")).toBe("true");
-  expect(arrow().textContent!.trim()).toBe("▾");
-  expect(parseFloat(getComputedStyle(arrow()).fontSize)).toBeGreaterThanOrEqual(22);
+  const icon = arrow().querySelector("wt-icon");
+  expect(icon?.name).toBe("chevron-down");
+  await icon!.updateComplete;
+  expect(icon!.shadowRoot!.querySelector("path")).not.toBeNull();
+  expect(getComputedStyle(icon!).rotate).toBe("0deg");
   activator().click();
   await el.updateComplete;
   expect(treeKeys(el)).toEqual(["food", "break", "drinks"]);
   expect(activator().getAttribute("aria-label")).toBe("Open Breakfast");
   expect(activator().getAttribute("aria-expanded")).toBe("false");
-  expect(arrow().textContent!.trim()).toBe("▸");
+  expect(getComputedStyle(icon!).rotate).toBe("-90deg");
   expect(opened).toEqual([]);
   // A toggling row with nothing under it has nothing to do, so it is not clickable.
   const drinks = el.shadowRoot!.querySelector('tr[data-row-key="drinks"]')!;
@@ -2124,10 +2129,12 @@ test("the tree toggle points down while a branch is open and right once it is cl
   const el = await treeTable();
   const toggle = () =>
     el.shadowRoot!.querySelector<HTMLButtonElement>('tr[data-row-key="food"] button.tree-toggle')!;
-  expect(toggle().textContent!.trim()).toBe("▾");
+  const icon = toggle().querySelector("wt-icon");
+  expect(icon?.name).toBe("chevron-down");
+  expect(getComputedStyle(icon!).rotate).toBe("0deg");
   toggle().click();
   await el.updateComplete;
-  expect(toggle().textContent!.trim()).toBe("▸");
+  expect(getComputedStyle(icon!).rotate).toBe("-90deg");
 });
 
 test("an always-open tree can draw its hierarchy without empty arrow spaces", async () => {

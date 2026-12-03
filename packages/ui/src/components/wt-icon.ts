@@ -2,6 +2,8 @@ import { registerIcons } from "@waitron/ui-core/components/wt-icon";
 
 export * from "@waitron/ui-core/components/wt-icon";
 
+export const CHEVRON_DOWN_PATH = "M2 4L8 10L14 4L14 6.8L8 12.8L2 6.8Z";
+
 export const CLOSE_ICON_PATH =
   "M3 4.4 4.4 3 8 6.6 11.6 3 13 4.4 9.4 8 13 11.6 11.6 13 8 9.4 4.4 13 3 11.6 6.6 8Z";
 
@@ -148,6 +150,7 @@ registerIcons({
   // The till's menu box frame's chevron (where it is kept: docs/superpowers/specs/2026-11-27-till-menu-period-dropdown-design.md §4), `.mpick svg`, on the 16 grid.
   "dropdown-chevron":
     "M3.48 6.52L7.48 10.52A0.73 0.73 0 0 0 8.52 10.52L12.52 6.52A0.73 0.73 0 0 0 11.48 5.48L8 8.96L4.52 5.48A0.73 0.73 0 0 0 3.48 6.52Z",
+  "chevron-down": CHEVRON_DOWN_PATH,
   "chevron-left": "M10.5 2.5L5 8l5.5 5.5 1.1-1.1L7.2 8l4.4-4.4Z",
   "chevron-right": "M5.5 2.7 10.8 8l-5.3 5.3-1.1-1.1L8.6 8 4.4 3.8z",
   "chevron-up":
