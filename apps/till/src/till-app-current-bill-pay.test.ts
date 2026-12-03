@@ -305,6 +305,7 @@ it("keeps a submitted preview intact, then shows refreshed items when staff go B
   expect(dialog(el)!.preview).toBe(preview);
   expect(text(inDialog(el, "[data-pay-scope]"))).toContain("Dessert");
   await press(el, "[data-pay-back]");
+  await expect.poll(() => inDialog(el, "[data-items-continue]")).not.toBeNull();
   expect(dialog(el)!.lines.map((row) => row.lineNo)).toEqual([2]);
   expect(inDialog(el, "[data-items-continue]")!.disabled).toBe(true);
 });
