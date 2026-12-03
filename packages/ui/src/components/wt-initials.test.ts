@@ -46,6 +46,12 @@ test("skips a word that contains no letters", async () => {
   expect(el.shadowRoot?.querySelector("span")?.textContent).toBe("ML");
 });
 
+test("keeps Devanagari initials from joining across words", async () => {
+  const name = "\u092a\u094d\u0930\u093f\u092f\u093e \u0936\u0930\u094d\u092e\u093e";
+  const el = await mount(`<wt-initials name="${name}"></wt-initials>`);
+  expect(el.shadowRoot?.querySelector("span")?.textContent).toBe("\u092a\u094d\u200c\u0936");
+});
+
 test("draws no badge for a name made of digits", async () => {
   const el = await mount('<wt-initials name="123"></wt-initials>');
   expect(el.shadowRoot?.querySelector("span")).toBeNull();
