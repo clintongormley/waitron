@@ -651,10 +651,11 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   November 2026: "i can wait until the review, but i don't want this task to be forgotten. after the
   redesign we should reach a happy state with small files, so anything left that is big should be
   refactored". The trial was #4261 (95 of `till-app.ts`'s about 26,000 lines in about 81 minutes).
-  On 2 December the watcher asked for whole screen flows, with data, actions and display together
-  and space left under the file-size caps. On 3 December the watcher cleared the last small trial
-  and asked for the next pull request to move a whole screen flow. Use the Waiting list editor
-  extraction and the earlier timings to size that move.
+  On 2 December the watcher asked to move one whole screen flow at a time, keeping its data, actions
+  and display together and leaving space under the file-size caps. On 3 December the watcher made
+  the Waiting list editor extraction the last timing trial. Use its timing and those from #4970 and
+  #5016 to size the following pull request. It moves a whole screen flow several times as large and
+  is sized to open within three hours.
   [Waiting list extraction plan](superpowers/plans/2026-12-03-f-split-till-waiting-note.md).
 
 - **Check the till above a tablet's own keyboard again (left open by A1563, typing on the till
