@@ -156,7 +156,7 @@ exactly as spec 7.2 orders them.
 | 7b. **Switch:** set-menu discounts are pending (`feat/a1621-7b-set-menus`) | A set menu's discount or Free no longer locks the set menu; a second one replaces the first and the till says so; if the set menu breaks up the till asks before the invoice. | +180 −220 / +350, about 40 checks changed | No | **Yes** |
 | 7c. **Switch:** a dish's own discount is pending (`feat/a1621-7c-dishes`) | A dish's percentage covers its extras added later; an amount stays; both can be removed; a change that alters a dish's price (variant or extras) asks about its own amount, Keep, Edit or Remove (PR 5). | +260 −200 / +450, about 60 checks changed | No | **Yes** |
 | 7d. **Switch:** Free on a dish, and every extra's comp or discount, are pending (`feat/a1621-7d-free-and-extras`) | Free on the burger also covers Chips added later; Free on the Chips goes when the Chips go; both can be removed. | +120 −90 / +300, about 35 checks changed | No | **Yes** |
-| 8. Reopen to split gives discounts again (`feat/a1621-8-reopen`) | A bill reopened to split holds its discounts as discounts again (a percentage stays a percentage), removable until its new invoice; the report counts each discount once. | +200 −90 / +350 | No | **Yes** |
+| 8. Reopen to split gives discounts again (`feat/a1621-8-reopen`) | A bill reopened to split holds its discounts as discounts again (a percentage stays a percentage), removable until its new invoice; the report counts each discount once. | +200 −90 / +350 | **Yes** (2026-12-03, see PR 8's note) | **Yes** |
 | 9. The old repair code goes (`feat/a1621-9-cleanup`) | Nothing a person sees, but the adjustments report's help text stops mentioning discounts that came off. Venues reset. | +60 −1,900 / −2,400 | **Yes** | **Yes** |
 
 Each pull request is about three hours of building; 2b is about four and 7a about five (D23's
@@ -1629,6 +1629,18 @@ one discount; a Daily's 20% reopened is on the copy's Daily.
 touching reopened bills; golden huella; `inmutabilidad`.
 
 **Tasks.** 8.1 copying and giving again; 8.2 counting once.
+
+2026-12-03, while building: the plan said PR 8 changes no schema, but a held row had no way to
+carry the record it gives again, so `bill_discounts` gained `reapplies_adjustment_id` (a foreign
+key to `adjustments`; venues reset). The report's check for a later record in the chain reads
+`adjustments` by `reapplies_adjustment_id`, so that column gained an index too. A record did not
+say it was a share of another bill's whole-bill discount, so a share was given again as a discount
+of the bill's own: on a dish it also covered the dish's extras, and on a set-menu row it became the
+set menu's own discount, which Pay for items does not move onto the dishes left; `adjustments`
+gained `shared_from_bill_name` and `shared_from_percent_bp`, copied from the held share, and the
+share is held again as a share. An amount whose record took nothing off is not given again: a held
+amount must be above 0 (`bill_discounts_value_ck`), so the printed record stays the last of its
+chain.
 
 ---
 

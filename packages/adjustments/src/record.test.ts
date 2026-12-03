@@ -217,6 +217,8 @@ describe("recordAdjustment", () => {
       refundHandoff: false,
       refundValue: null,
       reappliesAdjustmentId: null,
+      sharedFromBillName: null,
+      sharedFromPercentBp: null,
       createdAt: row!.createdAt,
     });
     expect(Number.isNaN(Date.parse(row!.createdAt))).toBe(false);

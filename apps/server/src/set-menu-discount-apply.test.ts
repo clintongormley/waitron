@@ -5,7 +5,7 @@ import {
   adjustmentEndings,
   createAdjustmentReason,
   endAdjustment,
-  readReasonStanding,
+  readPendingDiscounts,
 } from "@waitron/adjustments";
 import { adjustments, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -16,6 +16,7 @@ import { applyAdjustment, previewAdjustment, type AdjustmentAsk } from "./adjust
 import { readBillEditState } from "./bill-editing.js";
 import { buildReceiptDocument } from "./receipt-document.js";
 import { splitAfterPrint } from "./split-after-print.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { readSettledTicket } from "./till-sale.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -128,6 +129,20 @@ function apply(ask: AdjustmentAsk) {
       venue.cfg.locale,
     ),
   );
+}
+
+/** Each discount held on `billId`: its set menu, percentage and the record it gives again. */
+async function heldOn(billId: string) {
+  return (await inTx(venue, (tx) => readPendingDiscounts(tx, [billId]))).map((row) => ({
+    setMenuLineId: row.setMenuLineId,
+    percentBp: row.percentBp,
+    reapplies: row.reappliesAdjustmentId,
+  }));
+}
+
+/** The bill's total as the till shows it before the invoice. */
+function shown(billId: string) {
+  return inTx(venue, (tx) => storedOrderTotal(tx, billId));
 }
 
 function endings() {
@@ -379,24 +394,11 @@ it("copies only a Daily's standing 20%, not the 10% it replaced, when its printe
 
   const { billId } = await splitAfterPrint(specDeps(spec), venue.cfg, bill.tabId, venue.operator);
 
-  expect(await total(billId)).toBe(1120);
-  const [firstReason, secondReason] = await Promise.all(
-    [first.id, second.id].map(async (id) => {
-      const [row] = await venue.db
-        .select({ reasonId: adjustments.reasonId })
-        .from(adjustments)
-        .where(eq(adjustments.id, id));
-      return row!.reasonId;
-    }),
-  );
-  const standing = await inTx(venue, async (tx) => ({
-    replaced: await readReasonStanding(tx, { workingOrderId: billId, reasonId: firstReason! }),
-    holding: await readReasonStanding(tx, { workingOrderId: billId, reasonId: secondReason! }),
-  }));
-  expect(standing).toEqual({
-    replaced: [],
-    holding: [{ reduction: "2.80", quantityThen: "1.000", quantityNow: "1.000" }],
-  });
+  expect(await total(billId)).toBe(1400);
+  expect(await shown(billId)).toBe("11.20");
+  expect(await heldOn(billId)).toEqual([
+    { setMenuLineId: await dailyOf(billId), percentBp: 2000, reapplies: second.id },
+  ]);
   await expect(
     inTx(venue, (tx) =>
       endAdjustment(tx, {
@@ -407,7 +409,7 @@ it("copies only a Daily's standing 20%, not the 10% it replaced, when its printe
       }),
     ),
   ).rejects.toMatchObject({ code: "adjustment.not_standing" });
-  expect(await total(billId)).toBe(1120);
+  expect(await shown(billId)).toBe("11.20");
 });
 
 it("replaces the 10% a Daily's copy holds on its bill reopened to split, and then the 20%, as on the bill it was given on", async () => {
@@ -422,6 +424,10 @@ it("replaces the 10% a Daily's copy holds on its bill reopened to split, and the
       .filter(({ workingOrderId }) => workingOrderId === billId)
       .map(({ adjustmentId, why }) => ({ adjustmentId, why }));
 
+  expect(await heldOn(billId)).toEqual([
+    { setMenuLineId: copy, percentBp: 1000, reapplies: first.id },
+  ]);
+
   const second = await previewThenApply(billId, copy, percent(2000));
 
   expect(second.preview).toMatchObject({
@@ -430,7 +436,8 @@ it("replaces the 10% a Daily's copy holds on its bill reopened to split, and the
   });
   expect(await total(billId)).toBe(1120);
   expect(second.record).toEqual({ before: 1400, after: 1120, reduction: 280 });
-  expect(await endedOn()).toEqual([{ adjustmentId: first.id, why: "replaced" }]);
+  expect(await endedOn()).toEqual([]);
+  expect(await heldOn(billId)).toEqual([]);
 
   const free = await previewThenApply(billId, copy, FREE);
 
@@ -439,8 +446,5 @@ it("replaces the 10% a Daily's copy holds on its bill reopened to split, and the
   });
   expect(free.record).toEqual({ before: 1400, after: 0, reduction: 1400 });
   expect(await total(billId)).toBe(0);
-  expect(await endedOn()).toEqual([
-    { adjustmentId: first.id, why: "replaced" },
-    { adjustmentId: second.id, why: "replaced" },
-  ]);
+  expect(await endedOn()).toEqual([{ adjustmentId: second.id, why: "replaced" }]);
 });

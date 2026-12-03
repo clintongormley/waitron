@@ -1086,7 +1086,12 @@ it("keeps a discounted Hake out of a Daily on the copy Reopen bill makes, after 
   await serveSpecBill(spec, bill.partyId, bill.tabId);
   await printSpecBill(spec, bill.partyId, bill.tabId);
   const { billId } = await splitAfterPrint(specDeps(spec), venue.cfg, bill.tabId, venue.operator);
-  expect(await shape(billId)).toEqual([LOOSE_SOUP, DISCOUNTED_HAKE]);
+  const hakeAtList = { ...DISCOUNTED_HAKE, price: 1600, list: null };
+  expect(await shape(billId)).toEqual([LOOSE_SOUP, hakeAtList]);
+  const [hake] = await idsOf(billId, "Hake");
+  expect(await inTx(venue, (tx) => discountRowsHeldOn(tx, billId))).toMatchObject([
+    { lineId: hake, action: "discount_percent", percentBp: 1000 },
+  ]);
 
   const [copy] = await venue.db
     .select({ partyId: workingOrders.partyId })
@@ -1094,8 +1099,8 @@ it("keeps a discounted Hake out of a Daily on the copy Reopen bill makes, after 
     .where(eq(workingOrders.id, billId));
   await send({ partyId: copy!.partyId!, tabId: billId }, ["Soup"]);
 
-  expect(await shape(billId)).toEqual([LOOSE_SOUP, DISCOUNTED_HAKE, LOOSE_SOUP]);
-  expect(await total(billId)).toBe(2640);
+  expect(await shape(billId)).toEqual([LOOSE_SOUP, hakeAtList, LOOSE_SOUP]);
+  expect(await shownTotal(billId)).toBe(2640);
 });
 
 it("prints a comped Daily's Hake at its a la carte price with its comp, and nothing else discounted", async () => {

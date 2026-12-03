@@ -371,6 +371,11 @@ async function recordGiven(tx: Transaction, billId: string, given: Given): Promi
     requestedBy: held.requestedBy,
     approvedBy: held.approvedBy,
     note: held.note,
+    reappliesAdjustmentId: held.reappliesAdjustmentId,
+    sharedFrom:
+      held.origin === "bill_share"
+        ? { billName: held.sharedFromBillName!, percentBp: held.sharedFromPercentBp }
+        : null,
   });
   if (lines.length > 0) {
     await insertInChunks(

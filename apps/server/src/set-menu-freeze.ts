@@ -69,9 +69,8 @@ export async function reducedLineIds(
   lineIds: readonly string[],
   ended: readonly string[] = [],
 ): Promise<Set<string>> {
-  // By the line, not the bill: Split after print copies a comp's rows onto the new lines, and a
-  // move leaves them pointing at the moved line, while the comp itself stays on the bill it was
-  // made on.
+  // By the line, not the bill: a move leaves a comp's rows pointing at the moved line, while the
+  // comp itself stays on the bill it was made on.
   const reduced = await tx
     .select({ lineId: adjustmentLines.lineId })
     .from(adjustmentLines)

@@ -2517,6 +2517,8 @@ CREATE TABLE `adjustments` (
 	`refund_handoff` integer DEFAULT false NOT NULL,
 	`refund_value` integer,
 	`reapplies_adjustment_id` text,
+	`shared_from_bill_name` text,
+	`shared_from_percent_bp` integer,
 	`created_at` text NOT NULL,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -2535,6 +2537,12 @@ CREATE TABLE `adjustments` (
           and "adjustments"."line_list_unit_price" is not null and "adjustments"."line_list_unit_price" >= 0
           and "adjustments"."quantity" is not null and "adjustments"."quantity" > 0
           and "adjustments"."quantity" <= "adjustments"."line_quantity")),
+	CONSTRAINT "adjustments_shared_from_ck" CHECK(("adjustments"."shared_from_bill_name" is null and "adjustments"."shared_from_percent_bp" is null)
+        or ("adjustments"."shared_from_bill_name" is not null and "adjustments"."line_id" is not null
+          and "adjustments"."action" = 'discount_amount'
+          and ("adjustments"."shared_from_percent_bp" is null
+            or (typeof("adjustments"."shared_from_percent_bp") = 'integer'
+              and "adjustments"."shared_from_percent_bp" between 1 and 10000)))),
 	CONSTRAINT "adjustments_bill_level_ck" CHECK("adjustments"."line_id" is not null or ("adjustments"."line_name" is null and "adjustments"."line_quantity" is null
           and "adjustments"."line_list_unit_price" is null and "adjustments"."credited_to" is null and "adjustments"."quantity" is null
           and "adjustments"."stage" is null and "adjustments"."action" in ('discount_percent', 'discount_amount')))
@@ -2543,6 +2551,7 @@ CREATE TABLE `adjustments` (
 CREATE INDEX `adjustments_order_reason_idx` ON `adjustments` (`working_order_id`,`reason_id`);--> statement-breakpoint
 CREATE INDEX `adjustments_requested_by_idx` ON `adjustments` (`requested_by`);--> statement-breakpoint
 CREATE INDEX `adjustments_approved_by_idx` ON `adjustments` (`approved_by`);--> statement-breakpoint
+CREATE INDEX `adjustments_reapplies_idx` ON `adjustments` (`reapplies_adjustment_id`);--> statement-breakpoint
 CREATE TABLE `adjustment_refunds` (
 	`id` text PRIMARY KEY NOT NULL,
 	`adjustment_id` text NOT NULL,
@@ -2618,12 +2627,14 @@ CREATE TABLE `bill_discounts` (
 	`approved_by` text,
 	`note` text,
 	`given_at` text NOT NULL,
+	`reapplies_adjustment_id` text,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`line_id`) REFERENCES `working_order_lines`(`id`) ON UPDATE no action ON DELETE cascade,
 	FOREIGN KEY (`carved_from`) REFERENCES `working_order_lines`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`set_menu_line_id`) REFERENCES `working_order_lines`(`id`) ON UPDATE no action ON DELETE set null,
 	FOREIGN KEY (`set_menu_id`) REFERENCES `menus`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`shared_from`) REFERENCES `bill_discounts`(`id`) ON UPDATE no action ON DELETE set null,
+	FOREIGN KEY (`reapplies_adjustment_id`) REFERENCES `adjustments`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`requested_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`approved_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "bill_discounts_action_ck" CHECK("bill_discounts"."action" in ('comp', 'discount_percent', 'discount_amount')),
@@ -2661,6 +2672,7 @@ CREATE INDEX `bill_discounts_carved_from_idx` ON `bill_discounts` (`carved_from`
 CREATE INDEX `bill_discounts_set_menu_line_idx` ON `bill_discounts` (`set_menu_line_id`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_set_menu_idx` ON `bill_discounts` (`set_menu_id`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_shared_from_idx` ON `bill_discounts` (`shared_from`);--> statement-breakpoint
+CREATE INDEX `bill_discounts_reapplies_idx` ON `bill_discounts` (`reapplies_adjustment_id`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_requested_by_idx` ON `bill_discounts` (`requested_by`);--> statement-breakpoint
 CREATE INDEX `bill_discounts_approved_by_idx` ON `bill_discounts` (`approved_by`);--> statement-breakpoint
 CREATE TABLE `departments` (

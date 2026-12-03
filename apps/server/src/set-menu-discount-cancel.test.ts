@@ -355,7 +355,7 @@ it("keeps a Daily's 50%, taking nothing, and asks about it when Cancel item take
   expect(await shown(tabId)).toBe("6.00");
 });
 
-it("takes a Daily's 50%, written when its bill was printed, off the reopened bill when reopening stops its unserved Hake", async () => {
+it("keeps a Daily's 50%, written when its bill was printed and held again on the reopened bill, taking nothing, and asks about it when reopening stops its unserved Hake", async () => {
   const bill = await billOf(["Soup", "Hake"], "fire");
   await giveDaily(bill.tabId, 5000);
   const soup = await rowOf(bill.tabId, "Soup");
@@ -383,12 +383,15 @@ it("takes a Daily's 50%, written when its bill was printed, off the reopened bil
     true,
   );
 
-  expect(await endingsOn(billId)).toEqual([
-    { adjustmentId: given!.id, why: "dish_cancelled", dishName: "Hake" },
-  ]);
+  expect(await endingsOn(billId)).toEqual([]);
   expect(await endingsOn(bill.tabId)).toEqual([]);
+  const [again, ...others] = await held(billId);
+  expect(others).toEqual([]);
+  expect(again).toMatchObject({ setMenuLineId: null, reappliesAdjustmentId: given!.id });
+  expect(await askedAbout(billId)).toMatchObject(goneSetMenu(again!.id));
   expect((await rowOf(billId, "Soup")).lineTotal).toBe(600);
   expect(await total(billId)).toBe(600);
+  expect(await shown(billId)).toBe("6.00");
 });
 
 it("keeps a Daily's 50%, taking nothing, and asks about it when a basket save drops its Hake", async () => {

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5b0b69fa-d5f8-4fbc-be3e-88fc1fd694d3",
+  "id": "77e078ba-3242-4a33-8e4f-ae99142dae2a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -16556,6 +16556,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "shared_from_bill_name": {
+          "name": "shared_from_bill_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "shared_from_percent_bp": {
+          "name": "shared_from_percent_bp",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "text",
@@ -16584,6 +16598,13 @@
           "name": "adjustments_approved_by_idx",
           "columns": [
             "approved_by"
+          ],
+          "isUnique": false
+        },
+        "adjustments_reapplies_idx": {
+          "name": "adjustments_reapplies_idx",
+          "columns": [
+            "reapplies_adjustment_id"
           ],
           "isUnique": false
         }
@@ -16681,6 +16702,10 @@
         "adjustments_line_level_ck": {
           "name": "adjustments_line_level_ck",
           "value": "\"adjustments\".\"line_id\" is null or (\"adjustments\".\"line_name\" is not null and \"adjustments\".\"stage\" is not null\n          and \"adjustments\".\"line_quantity\" is not null and \"adjustments\".\"line_quantity\" > 0\n          and \"adjustments\".\"line_list_unit_price\" is not null and \"adjustments\".\"line_list_unit_price\" >= 0\n          and \"adjustments\".\"quantity\" is not null and \"adjustments\".\"quantity\" > 0\n          and \"adjustments\".\"quantity\" <= \"adjustments\".\"line_quantity\")"
+        },
+        "adjustments_shared_from_ck": {
+          "name": "adjustments_shared_from_ck",
+          "value": "(\"adjustments\".\"shared_from_bill_name\" is null and \"adjustments\".\"shared_from_percent_bp\" is null)\n        or (\"adjustments\".\"shared_from_bill_name\" is not null and \"adjustments\".\"line_id\" is not null\n          and \"adjustments\".\"action\" = 'discount_amount'\n          and (\"adjustments\".\"shared_from_percent_bp\" is null\n            or (typeof(\"adjustments\".\"shared_from_percent_bp\") = 'integer'\n              and \"adjustments\".\"shared_from_percent_bp\" between 1 and 10000)))"
         },
         "adjustments_bill_level_ck": {
           "name": "adjustments_bill_level_ck",
@@ -17210,6 +17235,13 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "reapplies_adjustment_id": {
+          "name": "reapplies_adjustment_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         }
       },
       "indexes": {
@@ -17252,6 +17284,13 @@
           "name": "bill_discounts_shared_from_idx",
           "columns": [
             "shared_from"
+          ],
+          "isUnique": false
+        },
+        "bill_discounts_reapplies_idx": {
+          "name": "bill_discounts_reapplies_idx",
+          "columns": [
+            "reapplies_adjustment_id"
           ],
           "isUnique": false
         },
@@ -17347,6 +17386,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "bill_discounts_reapplies_fk": {
+          "name": "bill_discounts_reapplies_fk",
+          "tableFrom": "bill_discounts",
+          "tableTo": "adjustments",
+          "columnsFrom": [
+            "reapplies_adjustment_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
           "onUpdate": "no action"
         },
         "bill_discounts_requested_by_fk": {

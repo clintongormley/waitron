@@ -259,6 +259,8 @@ describe("the adjustments table", () => {
       refund_handoff: 1,
       refund_value: 0,
       reapplies_adjustment_id: 0,
+      shared_from_bill_name: 0,
+      shared_from_percent_bp: 0,
       created_at: 1,
     });
   });
@@ -311,6 +313,24 @@ describe("the adjustments table", () => {
     await adjustmentRefused(
       { action: "discount_percent", percent_bp: 10001 },
       "adjustments_percent_ck",
+    );
+  });
+
+  it("holds a share's source bill on a line's amount only, its percentage within 1..10000", async () => {
+    const share = { action: "discount_amount", shared_from_bill_name: "Table 4" };
+    await insertAdjustment(await adjustmentRow({ ...share, shared_from_percent_bp: 1000 }));
+    await insertAdjustment(await adjustmentRow(share));
+    await adjustmentRefused({ shared_from_bill_name: "Table 4" }, "adjustments_shared_from_ck");
+    await adjustmentRefused({ ...BILL_LEVEL, ...share }, "adjustments_shared_from_ck");
+    await adjustmentRefused({ shared_from_percent_bp: 1000 }, "adjustments_shared_from_ck");
+    await adjustmentRefused({ ...share, shared_from_percent_bp: 0 }, "adjustments_shared_from_ck");
+    await adjustmentRefused(
+      { ...share, shared_from_percent_bp: 10001 },
+      "adjustments_shared_from_ck",
+    );
+    await adjustmentRefused(
+      { ...share, shared_from_percent_bp: 1000.5 },
+      "adjustments_shared_from_ck",
     );
   });
 

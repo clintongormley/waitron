@@ -264,6 +264,7 @@ describe("pending-discounts: the store's writer of bill_discounts", () => {
       sharedFrom: null,
       sharedFromBillName: null,
       sharedFromPercentBp: null,
+      reappliesAdjustmentId: null,
     });
   });
 

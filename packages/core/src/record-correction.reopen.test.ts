@@ -1,5 +1,5 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
@@ -213,6 +213,62 @@ it("credits a bill's ticket whole for a person without sale.rectify when its reo
   });
   const [row] = await suite.db.select().from(sales).where(eq(sales.id, result.saleId));
   expect(row).toMatchObject({ authorizedBy: staffId, correctsSaleId: ticketId, total: -1210 });
+});
+
+/** A printed bill of a Coffee lowered to 5.00 from its 6.05 list price, and a Tea, reopened with
+ * its Coffee's copy priced at `copyUnit` cents and unstamped. Answers the reopened bill and the
+ * printed bill's ticket. */
+async function reopenDiscountedCoffee(
+  copyUnit: number,
+): Promise<{ reopenedBillId: string; saleId: SaleId }> {
+  const printed = await bill("open");
+  await suite.db.insert(workingOrderLines).values(
+    [
+      { name: "Coffee", unitPriceGross: 500, lineTotal: 500, listUnitPriceGross: 605 },
+      { name: "Tea", unitPriceGross: 605, lineTotal: 605 },
+    ].map((line, index) => ({
+      ...line,
+      workingOrderId: printed,
+      lineNo: index + 1,
+      descriptions: { "es-ES": line.name, "ca-ES": line.name },
+      quantity: 1000,
+    })),
+  );
+  await suite.db
+    .update(workingOrders)
+    .set({ status: "placed" })
+    .where(eq(workingOrders.id, printed));
+  const saleId = await issueTicket(printed);
+  const reopenedBillId = await reopen(printed);
+  await suite.db
+    .update(workingOrderLines)
+    .set({ unitPriceGross: copyUnit, lineTotal: copyUnit, listUnitPriceGross: null })
+    .where(
+      and(
+        eq(workingOrderLines.workingOrderId, reopenedBillId),
+        eq(workingOrderLines.name, "Coffee"),
+      ),
+    );
+  return { reopenedBillId, saleId };
+}
+
+it("credits a ticket whose discounted dish the reopened bill copies at its list price", async () => {
+  const { reopenedBillId, saleId } = await reopenDiscountedCoffee(605);
+  const result = await apply(await wholeCredit(saleId), {
+    reopenedBillId,
+    tillSessionId: staffSessionId,
+  });
+  const [row] = await suite.db.select().from(sales).where(eq(sales.id, result.saleId));
+  expect(row).toMatchObject({ authorizedBy: staffId, correctsSaleId: saleId });
+});
+
+it("refuses when the reopened bill copies a discounted dish at neither its price nor its list price", async () => {
+  const { reopenedBillId, saleId } = await reopenDiscountedCoffee(600);
+  await expectRefused(
+    await wholeCredit(saleId),
+    { reopenedBillId, tillSessionId: staffSessionId },
+    reopenInvalid(reopenedBillId, "dishes_missing", saleId),
+  );
 });
 
 it("refuses a partial correction", async () => {

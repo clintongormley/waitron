@@ -20,7 +20,12 @@ import {
 import { recordReplacement } from "@waitron/core";
 import { loginWithPin } from "@waitron/identity";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
-import { adjustments, computeAdjustmentReport, listAdjustmentReasons } from "@waitron/adjustments";
+import {
+  adjustments,
+  computeAdjustmentReport,
+  listAdjustmentReasons,
+  readPendingDiscounts,
+} from "@waitron/adjustments";
 import { createExtraList, writeProductModifiers } from "@waitron/menu";
 import {
   computeCategorySales,
@@ -840,8 +845,16 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
       optionSnapshots: line!.optionSnapshots,
       unitName: line!.unitName,
     });
-    expect(priced(copy)).toEqual(priced(original));
-    expect(priced(extra)).toEqual(priced(originalExtra));
+    const atList = (line: typeof copy) => ({
+      ...priced(line),
+      unitPriceGross: line!.listUnitPriceGross,
+      lineTotal: line!.listUnitPriceGross,
+      listUnitPriceGross: null,
+    });
+    expect(priced(original)).toMatchObject({ unitPriceGross: 0, listUnitPriceGross: 2500 });
+    expect(priced(originalExtra)).toMatchObject({ unitPriceGross: 0, listUnitPriceGross: 100 });
+    expect(priced(copy)).toEqual(atList(original));
+    expect(priced(extra)).toEqual(atList(originalExtra));
     expect(extra!.parentLineId).toBe(copy!.id);
     const reductions = (lineIds: string[]) =>
       inTx(venue, (tx) =>
@@ -854,9 +867,18 @@ describe("POST /api/working-orders/:id/split-after-print", () => {
           .where(inArray(adjustmentLines.lineId, lineIds))
           .orderBy(adjustmentLines.reduction),
       );
-    expect(await reductions([copy!.id, extra!.id])).toEqual(
-      await reductions([original!.id, originalExtra!.id]),
+    expect(await reductions([copy!.id, extra!.id])).toEqual([]);
+    const [comp] = await inTx(venue, (tx) =>
+      tx.select().from(adjustments).where(eq(adjustments.workingOrderId, party.tabId)),
     );
+    const held = await inTx(venue, (tx) => readPendingDiscounts(tx, [newBill]));
+    expect(
+      held.map(({ lineId, action, reappliesAdjustmentId }) => [
+        lineId,
+        action,
+        reappliesAdjustmentId,
+      ]),
+    ).toEqual([[copy!.id, "comp", comp!.id]]);
     expect(
       await inTx(venue, (tx) =>
         tx
@@ -1064,14 +1086,14 @@ describe("Nothing was served on a printed table bill", () => {
 });
 
 describe("the Given free sheet for a printed bill", () => {
-  async function freeOn(billId: string) {
+  async function freeOn(...billIds: string[]) {
     const ids = new Set(
       (
         await inTx(venue, (tx) =>
           tx
             .select({ id: adjustments.id })
             .from(adjustments)
-            .where(eq(adjustments.workingOrderId, billId)),
+            .where(inArray(adjustments.workingOrderId, billIds)),
         )
       ).map(({ id }) => id),
     );
@@ -1130,11 +1152,33 @@ describe("the Given free sheet for a printed bill", () => {
         .from(invoiceSeries)
         .where(eq(invoiceSeries.id, copy.seriesId)),
     );
-    expect(await freeOn(party.tabId)).toEqual([
+    expect(await freeOn(party.tabId)).toEqual([]);
+    expect(await freeOn(newBill)).toEqual([
       {
         item: "Red wine bottle",
         quantity: "1.000",
         invoice: `${series!.code}/${copy.invoiceNumber}`,
+        menuPrice: "30.00",
+        amountTakenOff: "30.00",
+      },
+    ]);
+  });
+
+  it("lists a comped dish once when its bill is reopened twice, under the last invoice", async () => {
+    const party = await seat("Red wine bottle", "Tarta");
+    const second = await splitWithWineComped(party);
+    expect((await printBill(party, second)).status).toBe(200);
+    const answer = await split(second);
+    expect(answer.status).toBe(200);
+    const third = answer.json.billId as string;
+    expect((await printBill(party, third)).status).toBe(200);
+    const last = await invoiceOf(third);
+
+    expect(await freeOn(party.tabId, second, third)).toEqual([
+      {
+        item: "Red wine bottle",
+        quantity: "1.000",
+        invoice: expect.stringMatching(new RegExp(`/${last.invoiceNumber}$`)),
         menuPrice: "30.00",
         amountTakenOff: "30.00",
       },
@@ -1148,7 +1192,8 @@ describe("the Given free sheet for a printed bill", () => {
     await removeFrom(newBill, 1);
 
     expect((await dishesOf(newBill)).map((line) => line.name)).toEqual(["Tarta"]);
-    expect(await freeOn(party.tabId)).toEqual([]);
+    expect((await printBill(party, newBill)).status).toBe(200);
+    expect(await freeOn(party.tabId, newBill)).toEqual([]);
   });
 
   it("leaves out a comped dish on a printed bill that was cancelled", async () => {

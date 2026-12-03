@@ -175,6 +175,16 @@ function validated(input: AdjustmentReportInput): SQL {
   return validatedRangeWindow(input)(sql`${workingOrders.openedAt}`);
 }
 
+/**
+ * Leaves out a record a reopened bill's record gives again (plan D17), so a chain counts once, as
+ * its last record. A record the comp window's `reapplies` gives again stays, under the came-off
+ * rule (D55): that path names only a record that came off, and Reopen gives none of those again.
+ */
+const LAST_OF_CHAIN = sql`(not exists (select 1 from ${adjustments} as given_again_by
+    where given_again_by.reapplies_adjustment_id = ${adjustments.id})
+  or exists (select 1 from ${adjustmentEndings}
+    where ${adjustmentEndings.adjustmentId} = ${adjustments.id}))`;
+
 function emptyTally(): AdjustmentTally {
   return { count: 0, reduction: ZERO, cancelledNominalValue: ZERO };
 }
@@ -364,7 +374,7 @@ async function readReportRows(tx: Transaction, window: SQL) {
     })
     .from(adjustments)
     .innerJoin(workingOrders, eq(workingOrders.id, adjustments.workingOrderId))
-    .where(window);
+    .where(and(window, LAST_OF_CHAIN));
   const givenBack = await givenBackOf(tx, window);
   return rows.flatMap(({ id, ...row }) => {
     const back = givenBack.get(id);
@@ -598,7 +608,7 @@ export async function listAdjustmentEntries(
   if (!Number.isInteger(limit) || limit < 1 || limit > MAX_ENTRY_PAGE_SIZE) {
     throw new Error(`adjustments: invalid drill-down page size ${limit}`);
   }
-  const conditions = [window];
+  const conditions = [window, LAST_OF_CHAIN];
   if (requester === "guests") conditions.push(eq(adjustments.byGuest, true));
   else if (requester !== undefined) {
     conditions.push(

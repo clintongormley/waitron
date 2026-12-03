@@ -77,8 +77,11 @@ export const adjustments = table(
     preparationStarted: flag("preparation_started"),
     refundHandoff: flag("refund_handoff").notNull().default(false),
     refundValue: money("refund_value"),
-    /** The ended comp or discount this one gives again. */
+    /** The comp or discount this one gives again. */
     reappliesAdjustmentId: id("reapplies_adjustment_id"),
+    /** Set on a share of another bill's whole-bill discount, as its held row named it. */
+    sharedFromBillName: label("shared_from_bill_name"),
+    sharedFromPercentBp: rate("shared_from_percent_bp"),
     createdAt: tsString("created_at").notNull().$defaultFn(nowIso),
   },
   (t) => [
@@ -110,6 +113,7 @@ export const adjustments = table(
     index("adjustments_order_reason_idx").on(t.workingOrderId, t.reasonId),
     index("adjustments_requested_by_idx").on(t.requestedBy),
     index("adjustments_approved_by_idx").on(t.approvedBy),
+    index("adjustments_reapplies_idx").on(t.reappliesAdjustmentId),
     check("adjustments_action_ck", enumCheck(t.action)),
     check("adjustments_stage_ck", enumCheck(t.stage)),
     check("adjustments_reason_name_ck", sql`length(trim(${t.reasonName})) > 0`),
@@ -131,6 +135,15 @@ export const adjustments = table(
           and ${t.lineListUnitPrice} is not null and ${t.lineListUnitPrice} >= 0
           and ${t.quantity} is not null and ${t.quantity} > 0
           and ${t.quantity} <= ${t.lineQuantity})`,
+    ),
+    check(
+      "adjustments_shared_from_ck",
+      sql`(${t.sharedFromBillName} is null and ${t.sharedFromPercentBp} is null)
+        or (${t.sharedFromBillName} is not null and ${t.lineId} is not null
+          and ${t.action} = 'discount_amount'
+          and (${t.sharedFromPercentBp} is null
+            or (typeof(${t.sharedFromPercentBp}) = 'integer'
+              and ${t.sharedFromPercentBp} between 1 and 10000)))`,
     ),
     check(
       "adjustments_bill_level_ck",

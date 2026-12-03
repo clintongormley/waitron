@@ -2082,8 +2082,14 @@ for (const locale of ["en", "es"] as const) {
         adjustmentRows.columns.findIndex((column) => column.name === "created_at"),
         0,
         { name: "reapplies_adjustment_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "shared_from_bill_name", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "shared_from_percent_bp", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
       );
-      for (const row of Object.values(adjustmentRows.rows)) row.reapplies_adjustment_id = null;
+      for (const row of Object.values(adjustmentRows.rows)) {
+        row.reapplies_adjustment_id = null;
+        row.shared_from_bill_name = null;
+        row.shared_from_percent_bp = null;
+      }
       const draftLines = expected[phase].tables.order_draft_lines!;
       draftLines.columns.splice(
         draftLines.columns.findIndex((column) => column.name === "draft_id") + 1,

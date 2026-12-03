@@ -52,8 +52,10 @@ export interface NewAdjustment {
   preparationStarted?: boolean | null;
   refundHandoff?: boolean;
   refundValue?: Decimal | null;
-  /** The ended comp or discount this one gives again. */
+  /** The comp or discount this one gives again. */
   reappliesAdjustmentId?: string | null;
+  /** On a share of another bill's whole-bill discount: that bill's name and its percentage. */
+  sharedFrom?: { billName: string; percentBp: number | null } | null;
 }
 
 /** Writes one adjustment row and returns its id. */
@@ -89,6 +91,8 @@ export async function recordAdjustment(tx: Transaction, row: NewAdjustment): Pro
       refundHandoff: row.refundHandoff ?? false,
       refundValue: row.refundValue == null ? null : decimalToCents(row.refundValue),
       reappliesAdjustmentId: row.reappliesAdjustmentId ?? null,
+      sharedFromBillName: row.sharedFrom?.billName ?? null,
+      sharedFromPercentBp: row.sharedFrom?.percentBp ?? null,
     })
     .returning({ id: adjustments.id });
   return written!.id;
