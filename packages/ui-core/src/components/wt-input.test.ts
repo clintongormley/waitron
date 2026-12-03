@@ -85,6 +85,12 @@ test("exposes the native input as a CSS part", async () => {
   expect(input.type).toBe("number");
 });
 
+test("exposes its error as a CSS part, so a screen can place it across a row", async () => {
+  const el = await mount('<wt-input label="Tip" name="tip" error="Enter a tip"></wt-input>');
+  const error = el.shadowRoot!.querySelector<HTMLElement>("[data-error]")!;
+  expect(error.part.contains("error")).toBe(true);
+});
+
 async function screenshotPixel(x: number, y: number): Promise<string> {
   const png = await page.screenshot({ save: false });
   const image = await createImageBitmap(

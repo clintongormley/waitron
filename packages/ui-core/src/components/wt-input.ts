@@ -405,7 +405,7 @@ export class WtInput extends LitElement {
       }
       ${hasHint ? html`<p id=${this.hintId} class="hint" data-hint>${this.hint}</p>` : nothing}
       ${inherits ? inheritedDescription(this.inheritedId, typeof placeholder === "string" ? placeholder : inherited.value, inherited.suffix) : nothing}
-      ${hasError ? html`<p id=${this.errorId} class="error" data-error>${this.error}</p>` : nothing}
+      ${hasError ? html`<p id=${this.errorId} class="error" part="error" data-error>${this.error}</p>` : nothing}
     `;
   }
 }

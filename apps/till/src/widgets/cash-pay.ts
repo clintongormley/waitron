@@ -1,5 +1,7 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
+import { Directive, directive, type ElementPart } from "lit/directive.js";
+import { AsyncDirective } from "lit/async-directive.js";
 import {
   compareDecimal,
   decimal,
@@ -186,14 +188,73 @@ function footLabel({ ready, tendered, change }: CashScreen): string {
     .replace("{change}", () => money(change));
 }
 
+/** Scrolls the tip row into view once its field's error appears, so a short screen or large text
+ * never leaves the error hidden under the foot. */
+class RevealOnError extends Directive {
+  #shown = false;
+
+  render(invalid: boolean) {
+    this.#shown = invalid;
+    return nothing;
+  }
+
+  override update(part: ElementPart, [invalid]: [boolean]) {
+    if (invalid && !this.#shown) {
+      const row = part.element;
+      void Promise.resolve()
+        .then(
+          () =>
+            row.querySelector<HTMLElement & { updateComplete?: Promise<unknown> }>(TIP_FIELD)
+              ?.updateComplete,
+        )
+        .then(() => row.scrollIntoView({ block: "nearest" }));
+    }
+    return this.render(invalid);
+  }
+}
+
+const revealOnError = directive(RevealOnError);
+
+/** Equal thirds, except on a phone on its side: there the amount's field sits beside the choices,
+ * and three thirds of the widest choice leave it too narrow for its label. */
+class EqualWidthUnlessSideways extends AsyncDirective {
+  readonly #sideways = matchMedia(LANDSCAPE_PHONE);
+  #control?: Element;
+  readonly #apply = () => this.#control?.toggleAttribute("equal-width", !this.#sideways.matches);
+
+  render() {
+    return nothing;
+  }
+
+  override update(part: ElementPart) {
+    if (this.#control === undefined) this.reconnected();
+    this.#control = part.element;
+    this.#apply();
+    return nothing;
+  }
+
+  protected override disconnected() {
+    this.#sideways.removeEventListener("change", this.#apply);
+  }
+
+  protected override reconnected() {
+    this.#sideways.addEventListener("change", this.#apply);
+    this.#apply();
+  }
+}
+
+const equalWidthUnlessSideways = directive(EqualWidthUnlessSideways);
+
 export function cashTipChoice({
   mode,
   disabled,
+  invalid,
   pick,
   amountField,
 }: {
   mode: TipMode;
   disabled: boolean;
+  invalid: boolean;
   pick: (mode: TipMode) => void;
   amountField: () => TemplateResult;
 }): TemplateResult {
@@ -202,10 +263,11 @@ export function cashTipChoice({
     { value: "all", label: "bill_pay.tip_all" },
     { value: "part", label: "bill_pay.tip_part" },
   ];
-  return html`<div class="tip-choice">
+  return html`<div class="tip-choice" ${revealOnError(mode === "part" && invalid)}>
     <wt-segmented-control
       class="leave-tip"
       data-leave-tip
+      ${equalWidthUnlessSideways()}
       name="leaveTip"
       .label=${t("bill_pay.leave_tip")}
       .options=${options.map(({ value, label }) => ({ value, label: t(label) }))}
@@ -405,16 +467,18 @@ export const cashPayStyles = css`
 
     .cash-tiles {
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      padding-block: var(--wt-space-1);
+      padding-block: 0;
     }
 
     .cash-tiles wt-choice-tile::part(button) {
       min-block-size: var(--wt-tap-min);
     }
 
-    /* With a typed amount and a message above the foot, the change still ends above the foot. */
+    /* With a typed amount, a tip's error and a message above the foot, the error still ends above
+       the foot. */
     .cash-change {
-      padding-block: var(--wt-space-2);
+      margin-block: var(--wt-space-1);
+      padding-block: var(--wt-space-1);
     }
 
     /* "To pay" beside the amount, each on one line, and any breakdown under the amount. */
@@ -427,19 +491,56 @@ export const cashPayStyles = css`
       padding-block: 0;
     }
 
+    /* Spec §7.11's 34 px, so the tip row and its error clear the foot. */
+    .cash-pay-figures wt-amount-block::part(amount) {
+      font-size: calc(var(--wt-font-size-payment-amount) - var(--wt-space-2));
+    }
+
     .cash-pay-figures wt-amount-block::part(label),
     .cash-pay-figures wt-amount-block::part(amount) {
       white-space: nowrap;
     }
 
+    /* Any breakdown under the amount; centred under both as a pair, as frame ah centres them,
+       unless typed cash beside them leaves too little room. */
     .cash-pay-figures wt-amount-block::part(breakdown) {
       grid-column: 2;
     }
 
-    /* The tip amount beside the choices, so both stay above the foot. */
+    .cash-pay-figures:not(:has(> .cash-typed)) wt-amount-block::part(breakdown) {
+      grid-column: 1 / -1;
+    }
+
+    /* The tip amount beside the choices, its bottom level with theirs, and its error under both on
+       one line; the error stays inside the field, so it is still the field's description. */
     .cash-pay .tip-choice {
       grid-template-columns: auto minmax(0, 1fr);
-      align-items: start;
+      align-items: end;
+      row-gap: 0;
+      margin-block-end: 0;
+    }
+
+    .cash-pay .tip-choice wt-input {
+      display: contents;
+    }
+
+    .cash-pay .tip-choice wt-input::part(error) {
+      grid-column: 1 / -1;
+    }
+
+    .cash-pay wt-segmented-control::part(label) {
+      margin-block-end: 0;
+    }
+
+    /* The left column scrolls on its own, so the tip row can be brought into view above the foot
+       while the keypad stays put. */
+    .cash-pay {
+      block-size: 100%;
+    }
+
+    .cash-pay-figures {
+      max-block-size: 100%;
+      overflow-y: auto;
     }
 
     .cash-typed {

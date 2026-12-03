@@ -615,8 +615,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   checked amount and receipt questions, start the reader from **Charge**, record a separate-machine
   payment from **Card** when that is the only card option, and open cash entry from **Cash**, which
   is filled when cash is the only permitted tender.
-  On a sideways phone, the Cash screen's error under a tip above the change is still cut off by
-  the foot (#4997); the bottom message stays in view.
   Refund on a phone separates the details from the choice of payment. The result shows what went
   back and returns to the receipt or Find a bill. Find a bill’s waiting strip still needs card
   refunds that have no open correction (PAY-3).

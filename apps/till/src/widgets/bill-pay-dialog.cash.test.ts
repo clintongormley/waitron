@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html, nothing } from "lit";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, formatWholeEuros } from "@waitron/shared";
 import { cleanupWidgets, leaveTipChoice, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
@@ -1028,6 +1028,85 @@ it("refuses a tip above the change beside its field, and holds the payment until
   await el.updateComplete;
   expect(taken).toEqual([]);
   expect(seen.some((each) => "addedTip" in each.asked.pay)).toBe(false);
+});
+
+/** The tip field's error, its input and the row they sit in, after a tip above €19.48 of change. */
+async function tipTooHigh(el: TillBillPayDialog) {
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(
+    el,
+    seen,
+    formatWholeEuros("100", currentLocale()),
+    cashFigure("80.52", "19.48"),
+  );
+  await leaveTip(el, "part", "20");
+  const field = find<HTMLElement & { updateComplete: Promise<boolean> }>(
+    el,
+    'wt-input[name="tipAmount"]',
+  )!;
+  await field.updateComplete;
+  return {
+    error: field.shadowRoot!.querySelector<HTMLElement>("[data-error]")!,
+    input: field.shadowRoot!.querySelector("input")!,
+    choices: find(el, "[data-leave-tip]")!,
+    footTop: () => find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top,
+  };
+}
+
+for (const locale of ["en", "es"] as const) {
+  it(`shows a tip above the change's error on one line across the tip row on a phone on its side, as the field's description (${locale})`, async () => {
+    await page.viewport(844, 390);
+    onTestFinished(() => page.viewport(414, 896));
+    setLocale(locale);
+    const el = await mount();
+    const { error, input, choices, footTop } = await tipTooHigh(el);
+
+    expect(input.getAttribute("aria-describedby")!.split(" ")).toContain(error.id);
+    const box = error.getBoundingClientRect();
+    expect(Math.abs(box.left - choices.getBoundingClientRect().left)).toBeLessThan(1);
+    expect(box.right).toBeGreaterThanOrEqual(input.getBoundingClientRect().right - 1);
+    expect(box.height).toBeLessThan(2 * parseFloat(getComputedStyle(error).fontSize));
+    expect(box.bottom).toBeLessThanOrEqual(footTop());
+  });
+}
+
+it("stretches the tip choices to equal thirds of the column, but keeps them to their words beside the field on a phone on its side", async () => {
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
+  const control = find(el, "[data-leave-tip]")!;
+  const widths = () =>
+    [...control.shadowRoot!.querySelectorAll('button[role="radio"]')].map(
+      (each) => each.getBoundingClientRect().width,
+    );
+
+  expect(new Set(widths()).size).toBe(1);
+  expect(control.getBoundingClientRect().width).toBe(
+    find(el, "[data-cash-change]")!.getBoundingClientRect().width,
+  );
+
+  await page.viewport(844, 390);
+  await expect.poll(() => control.hasAttribute("equal-width")).toBe(false);
+  expect(new Set(widths()).size).toBe(3);
+
+  await page.viewport(414, 896);
+  await expect.poll(() => control.hasAttribute("equal-width")).toBe(true);
+});
+
+it("brings the tip row and its error into view when the error appears on a phone on its side too short for both", async () => {
+  await page.viewport(844, 330);
+  onTestFinished(() => page.viewport(414, 896));
+  const el = await mount();
+  const { error, choices, footTop } = await tipTooHigh(el);
+
+  // Within a pixel: the scroll lands on whole pixels while the foot's top need not.
+  await expect.poll(() => error.getBoundingClientRect().bottom).toBeLessThanOrEqual(footTop() + 1);
+  expect(choices.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    find(el, "[data-cash-pay] wt-top-bar")!.getBoundingClientRect().bottom,
+  );
 });
 
 it("reads the cash again without the tip when the box finds the tip more than is left over", async () => {
