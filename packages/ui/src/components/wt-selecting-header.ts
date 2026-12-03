@@ -228,6 +228,10 @@ export class WtSelectingHeader extends LitElement {
     return this.shadowRoot?.activeElement?.getAttribute("data-test") ?? undefined;
   }
 
+  focusAction(id: string): void {
+    this.renderRoot.querySelector<HTMLElement>(`wt-button[data-test="${CSS.escape(id)}"]`)?.focus();
+  }
+
   private activate(event: Event, action: SelectingAction): void {
     event.stopPropagation();
     if (action.disabled || action.loading) return;

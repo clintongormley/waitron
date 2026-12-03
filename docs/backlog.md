@@ -1530,11 +1530,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   on every app: the whole heading row opens it, a thin chevron at the row's far end points down
   closed and up open; the browser's triangle goes. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-5--expandcollapse-sections-a1803).
-- **A1804. Use the dashboard selection bar in Units** (owner, 2026-12-02). After #5015, the remaining
-  work is the shared bar and Move to… picker in Units’ “Products sold in …” pop-up, the two products
-  guides, and the Round 6 check for dashboard lists with selection actions.
-  [Spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-6--the-bar-while-rows-are-ticked-a1804),
-  [plan](superpowers/plans/2026-12-02-i-a1804-dashboard-selection-bar.md).
 - **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Every
   search box is the white outlined box with a magnifying glass, hint and ✕ (the till's look); a
   closed pick-several field shows the names, "Manager, Staff +1", not "2 selected"; one shared tick

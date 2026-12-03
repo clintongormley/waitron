@@ -103,8 +103,9 @@ Use **Decimal places** to choose how finely you sell it. Waitron provides millil
 grams, kilograms and milligrams with **Sold by weight or volume** switched on. Publish the menus
 that sell the unit's products to send your changes to the till.
 
-To delete a unit you still use, open **Products** from its row menu. Select the products and move
-them to another unit, or to **Each (no unit)**. Close the list and choose **Delete** again.
+To delete a unit you still use, open **Products** from its row menu. Click **Select**, tick the
+products, then click **Move to…**. Choose another unit or **Each (no unit)** and click **Move**.
+Close the list and choose **Delete** again.
 
 ## Give a product up to three names {#names}
 

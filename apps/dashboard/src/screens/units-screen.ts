@@ -14,7 +14,6 @@ import { LitElement, css, html, nothing } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
-import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   ProductUsingUnit,
@@ -26,13 +25,13 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { guideHref } from "../help-guide.js";
 import { currentLocale, t } from "../i18n/t.js";
+import { REASSIGN_EACH, unitMovePicker } from "../widgets/unit-move-picker.js";
 import {
   unitDecimalExample,
   unitRefusalErrors,
   type UnitFormErrors,
 } from "../widgets/unit-form.js";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-modal.js";
@@ -40,6 +39,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
+import "@waitron/ui/src/components/wt-selecting-header.js";
 
 type ReassignmentDraft = { products: string[]; target: string };
 
@@ -51,9 +51,6 @@ type UnitDeletion = {
   actionError: string;
 };
 
-/** The reassign target that means "no unit" (Each). Distinct from a uuid and from the placeholder
- * "", so the disabled guard treats it as a real choice; `#changeUnit` maps it to a null target. */
-const REASSIGN_EACH = "__each__";
 const productKey = (product: ProductUsingUnit) => product.id;
 
 function rowMenuOpener(control: HTMLElement | null): HTMLElement | null {
@@ -103,37 +100,18 @@ export class UnitsScreen extends LitElement {
         --wt-modal-compact-width: var(--wt-modal-standard-width);
       }
       .in-use-summary {
-        margin: var(--wt-space-5) 0 var(--wt-space-3);
+        margin: 0 0 var(--wt-space-3);
       }
       .in-use-toolbar {
         display: flex;
-        flex-wrap: wrap;
         gap: var(--wt-space-3);
         margin: var(--wt-space-3) 0;
-      }
-      .product-filters,
-      .reassign {
-        display: flex;
-        flex: 1 1 calc(var(--wt-space-6) * 8);
-        min-inline-size: 0;
-        gap: var(--wt-space-3);
         align-items: center;
       }
-      .in-use-search,
-      .reassign wt-combobox {
+      .in-use-search {
         flex: 1;
         min-inline-size: 0;
-      }
-      .in-use-search {
         --wt-field-max-width: none;
-      }
-      .in-use-toolbar wt-button {
-        flex: none;
-      }
-      @media (width >= 640px) {
-        .reassign {
-          flex: 0 1 calc(var(--wt-space-6) * 9);
-        }
       }
     `,
   ];
@@ -173,16 +151,25 @@ export class UnitsScreen extends LitElement {
   @state() private inUseSearch = "";
   @state() private selectedProducts: string[] = [];
   @state() private selectingProducts = false;
+  @state() private movingProducts = false;
   @state() private reassignTarget = "";
+  @state() private moveError = "";
   private focusTarget: HTMLElement | null = null;
   readonly #reassignmentOwner = {};
   #reassignmentScope?: DraftScope<ReassignmentDraft>;
   #leave?: LeaveCoordinator;
-  readonly #beforeInUseClose = async (reason: LeaveReason): Promise<boolean> =>
-    this.isConnected &&
-    !this.busy &&
-    (await this.#leave!.request({ scopes: [this.#reassignmentOwner], reason, proceed() {} })) ===
-      "proceeded";
+  readonly #beforeInUseClose = async (reason: LeaveReason): Promise<boolean> => {
+    if (!this.isConnected || this.busy || this.movingProducts) return false;
+    if (reason === "escape" && this.selectingProducts) {
+      await this.#leaveProductSelection();
+      return false;
+    }
+    return (
+      !this.#leave ||
+      (await this.#leave.request({ scopes: [this.#reassignmentOwner], reason, proceed() {} })) ===
+        "proceeded"
+    );
+  };
 
   #reassignmentDraft(): ReassignmentDraft {
     return { products: [...this.selectedProducts].sort(), target: this.reassignTarget };
@@ -209,7 +196,9 @@ export class UnitsScreen extends LitElement {
           a.products.every((id, index) => id === b.products[index]),
         restore: (value) => {
           this.selectedProducts = [...value.products];
+          this.movingProducts = false;
           this.reassignTarget = value.target;
+          this.moveError = "";
         },
       });
       this.#reassignmentScope?.commit({ products: [], target: "" });
@@ -225,11 +214,9 @@ export class UnitsScreen extends LitElement {
 
   #requestInUseClose(): void {
     if (!this.isConnected || this.busy) return;
-    if (this.#reassignmentScope)
-      void this.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>(
-        "[data-test=in-use-dialog]",
-      )!.requestClose("cancel");
-    else this.#closeInUse();
+    void this.renderRoot
+      .querySelector<HTMLElementTagNameMap["wt-modal"]>("[data-test=in-use-dialog]")!
+      .requestClose("cancel");
   }
 
   override connectedCallback(): void {
@@ -449,7 +436,7 @@ export class UnitsScreen extends LitElement {
     this.inUseSearch = "";
     this.selectedProducts = [];
     this.selectingProducts = false;
-    this.reassignTarget = "";
+    this.#resetMove();
   }
 
   #closeInUse(): void {
@@ -460,7 +447,7 @@ export class UnitsScreen extends LitElement {
     this.inUseSearch = "";
     this.selectedProducts = [];
     this.selectingProducts = false;
-    this.reassignTarget = "";
+    this.#resetMove();
     if (unitId !== null)
       this.dispatchEvent(
         new CustomEvent("wt-unit-products-closed", {
@@ -479,16 +466,72 @@ export class UnitsScreen extends LitElement {
     this.#reassignmentScope?.changed();
   }
 
+  async #enterProductSelection(): Promise<void> {
+    if (!this.isConnected || this.inUseUnitId === null || this.busy) return;
+    this.selectingProducts = true;
+    await this.updateComplete;
+    const bar = this.renderRoot.querySelector("wt-selecting-header");
+    await bar?.updateComplete;
+    bar?.focusCancel();
+  }
+
+  async #leaveProductSelection(): Promise<void> {
+    if (this.busy || this.movingProducts) return;
+    this.selectingProducts = false;
+    this.selectedProducts = [];
+    this.#reassignmentScope?.changed();
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLElement>("[data-test=select-products]")?.focus();
+  }
+
+  #resetMove(): void {
+    this.movingProducts = false;
+    this.reassignTarget = "";
+    this.moveError = "";
+  }
+
+  #renderSelectionBar() {
+    const count = this.selectedProducts.length;
+    return html`<wt-selecting-header
+      slot="toolbar-bottom"
+      layout="dashboard"
+      .open=${this.selectingProducts}
+      .label=${count === 1 ? t("units.selected_one") : t("units.selected_count").replace("{count}", String(count))}
+      .emptySelection=${count === 0}
+      .cancelLabel=${t("action.cancel")}
+      .cancelDisabled=${this.busy}
+      .actions=${[{ id: "move-products", label: t("folders.move"), disabled: count === 0 || this.busy }]}
+      @wt-selecting-cancel=${(event: Event) => {
+        event.stopPropagation();
+        void this.#leaveProductSelection();
+      }}
+      @wt-selecting-action=${async (event: CustomEvent<{ action: string }>) => {
+        event.stopPropagation();
+        if (event.detail.action !== "move-products" || count === 0 || this.busy) return;
+        const bar = event.currentTarget as HTMLElementTagNameMap["wt-selecting-header"];
+        bar.focusAction(event.detail.action);
+        this.movingProducts = true;
+        await this.updateComplete;
+        const destination = this.renderRoot.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+          "wt-combobox[name=reassign-unit]",
+        );
+        await destination?.updateComplete;
+        destination?.focus();
+      }}
+    ></wt-selecting-header>`;
+  }
+
   async #changeUnit(): Promise<void> {
     if (
       this.inUseUnitId === null ||
+      !this.movingProducts ||
       this.selectedProducts.length === 0 ||
       this.reassignTarget === "" ||
       this.busy
     )
       return;
     this.busy = true;
-    this.#showError(null);
+    this.moveError = "";
     const target = this.reassignTarget === REASSIGN_EACH ? null : this.reassignTarget;
     try {
       this.inUseProducts = await this.api.reassignProductsUnit(
@@ -497,11 +540,12 @@ export class UnitsScreen extends LitElement {
         target,
       );
       this.selectedProducts = [];
-      this.reassignTarget = "";
+      this.#resetMove();
       this.#reassignmentScope?.commit({ products: [], target: "" });
       this.api.liveData.invalidate([{ type: "products" }]);
     } catch (error) {
-      this.#showError(error as UnitError);
+      const code = codeOf(error);
+      this.moveError = code ? codeMessage(code) : t("units.move_error");
     } finally {
       this.busy = false;
     }
@@ -729,20 +773,11 @@ export class UnitsScreen extends LitElement {
   override render() {
     const locale = currentLocale();
     const languages = this.languages ?? currentContentLanguages();
-    const unitNameCollator = new Intl.Collator(locale, { sensitivity: "base" });
     const productUnit = this.units.find((unit) => unit.id === this.inUseUnitId);
     const productHeading = t("units.products_heading").replace(
       "{name}",
       () => productUnit?.staffName ?? "",
     );
-    const selectionCount =
-      this.selectedProducts.length === 1
-        ? t("units.selected_one")
-        : t("units.selected_count").replace("{count}", String(this.selectedProducts.length));
-    const otherUnits = this.units
-      .filter((unit) => unit.id !== this.inUseUnitId)
-      .map((unit) => ({ value: unit.id, label: unitPresentation(unit, locale, languages).name }))
-      .sort((left, right) => unitNameCollator.compare(left.label, right.label));
     return html`
       <div class="heading">
         <div class="title">
@@ -818,11 +853,12 @@ export class UnitsScreen extends LitElement {
       ${this.#deleteDialog()}
       <wt-modal
         size="wide"
+        fixed-heading
         data-test="in-use-dialog"
         .open=${this.inUseUnitId !== null}
         heading=${productHeading}
         .dismissible=${!this.busy}
-        .beforeClose=${this.#reassignmentScope ? this.#beforeInUseClose : undefined}
+        .beforeClose=${this.#beforeInUseClose}
         @wt-close=${(event: Event) => {
           event.stopPropagation();
           if (event.target !== event.currentTarget) return;
@@ -840,74 +876,30 @@ export class UnitsScreen extends LitElement {
           this.inUseProducts.length > 0
             ? html`
                 <div class="in-use-toolbar">
-                  <div class="product-filters">
-                    <wt-button
-                      data-test="select-products"
-                      variant="secondary"
-                      ?disabled=${this.busy}
-                      @click=${() => {
-                        if (!this.isConnected || this.inUseUnitId === null || this.busy) return;
-                        this.selectingProducts = !this.selectingProducts;
-                        if (!this.selectingProducts) this.selectedProducts = [];
-                        this.#reassignmentScope?.changed();
-                      }}
-                      >${t(this.selectingProducts ? "units.cancel_selection" : "units.select")}</wt-button
-                    >
-                    <wt-input
-                      class="in-use-search"
-                      data-test="in-use-search"
-                      name="in-use-search"
-                      label=${t("units.in_use_search")}
-                      placeholder=${t("units.in_use_search")}
-                      variant="outlined"
-                      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                        event.stopPropagation();
-                        this.inUseSearch = event.detail.value;
-                      }}
-                    ></wt-input>
-                  </div>
-                  <div class="reassign">
-                    <wt-combobox
-                      data-test="reassign-unit"
-                      name="reassign-unit"
-                      label=${t("units.change_unit")}
-                      hide-label
-                      search="auto"
-                      placeholder=${t("units.change_unit_placeholder")}
-                      searchPlaceholder=${t("categories.combobox_search")}
-                      noResultsLabel=${t("categories.combobox_no_results")}
-                      .options=${[
-                        { value: "", label: t("units.change_unit_placeholder") },
-                        { value: REASSIGN_EACH, fixed: true, label: t("units.change_unit_each") },
-                        ...otherUnits,
-                      ]}
-                      .disabled=${this.busy}
-                      .value=${this.reassignTarget}
-                      @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                        event.stopPropagation();
-                        if (!this.isConnected || this.inUseUnitId === null || this.busy) return;
-                        this.reassignTarget = event.detail.value;
-                        this.#reassignmentScope?.changed();
-                      }}
-                    ></wt-combobox>
-                    <wt-button
-                      data-test="change-unit"
-                      variant="secondary"
-                      ?disabled=${
-                        this.selectedProducts.length === 0 ||
-                        this.reassignTarget === "" ||
-                        this.busy
-                      }
-                      @click=${() => void this.#changeUnit()}
-                      >${t("units.move")}</wt-button
-                    >
-                  </div>
+                  ${
+                    this.selectingProducts
+                      ? nothing
+                      : html`<wt-button
+                          data-test="select-products"
+                          variant="secondary"
+                          ?disabled=${this.busy}
+                          @click=${this.#enterProductSelection}
+                          >${t("units.select")}</wt-button
+                        >`
+                  }
+                  <wt-input
+                    class="in-use-search"
+                    data-test="in-use-search"
+                    name="in-use-search"
+                    label=${t("units.in_use_search")}
+                    placeholder=${t("units.in_use_search")}
+                    variant="outlined"
+                    @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                      event.stopPropagation();
+                      this.inUseSearch = event.detail.value;
+                    }}
+                  ></wt-input>
                 </div>
-                ${
-                  this.selectingProducts
-                    ? html`<p data-test="selected-count" aria-live="polite">${selectionCount}</p>`
-                    : nothing
-                }
                 <wt-data-table
                   noMatchesMessage=${tableNoMatches()}
                   aria-label=${t("units.in_use_title")}
@@ -921,7 +913,8 @@ export class UnitsScreen extends LitElement {
                     `${t("units.select_product")}: ${product.name}`}
                   selectAllLabel=${t("units.select_all")}
                   @wt-selection-change=${this.#onSelectionChange}
-                ></wt-data-table>
+                  >${this.#renderSelectionBar()}</wt-data-table
+                >
               `
             : nothing
         }
@@ -931,6 +924,27 @@ export class UnitsScreen extends LitElement {
           >
         </wt-form-actions>
       </wt-modal>
+      ${unitMovePicker({
+        open: this.movingProducts,
+        busy: this.busy,
+        error: this.moveError,
+        target: this.reassignTarget,
+        units: this.units,
+        source: this.inUseUnitId,
+        locale,
+        languages,
+        choose: (value) => {
+          if (!this.isConnected || !this.movingProducts || this.busy) return;
+          this.reassignTarget = value;
+          this.moveError = "";
+          this.#reassignmentScope?.changed();
+        },
+        close: () => {
+          this.#resetMove();
+          this.#reassignmentScope?.changed();
+        },
+        submit: () => void this.#changeUnit(),
+      })}
     `;
   }
 }
