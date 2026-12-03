@@ -377,6 +377,16 @@ describe("receipt labels", () => {
     expect(SPAIN.receiptLabels?.[locale]).toMatchObject({ cashTendered, change });
   });
 
+  it.each([
+    ["en-GB", "Reduction"],
+    ["es-ES", "Rebaja"],
+    ["ca-ES", "Rebaixa"],
+    ["gl-ES", "Rebaixa"],
+    ["eu-ES", "Beherapena"],
+  ])("names a reduction naming no dish in %s", (locale, reduction) => {
+    expect(SPAIN.receiptLabels?.[locale]).toMatchObject({ reduction });
+  });
+
   it("uses the reviewed Valencian words and inherits the other Catalan receipt labels", () => {
     expect(SPAIN.receiptLabels?.["ca-ES-valencia"]).toEqual({
       ...SPAIN.receiptLabels?.["ca-ES"],

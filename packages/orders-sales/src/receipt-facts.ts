@@ -145,8 +145,9 @@ export interface WithVatFigures {
 export type FigureSection =
   | { kind: "filed"; rows: FiledFigureRow[] }
   | { kind: "withVat"; group: WithVatFigures }
-  /** Whole-bill adjustments on a receipt with no filed table; amounts negative. */
-  | { kind: "takenOff"; rows: { item: string; amount: Decimal }[] };
+  /** Whole-bill adjustments and a restatement's reductions on a receipt with no filed table;
+   *  amounts negative but for a reduction's rounding cent. */
+  | { kind: "takenOff"; rows: { item: string; amount: Decimal; rateLetter?: string }[] };
 
 export interface ReceiptFigures {
   simplified: boolean;
@@ -507,13 +508,33 @@ export function receiptFigures({
   for (const discount of discounts.atEnd) {
     lastRows?.push(discountRow(discount, 0, withVat.atEnd(discount.rate)));
   }
-  if (!anyFiled && billAdjustments.length > 0) {
+  const reductions = result.reductions ?? [];
+  if (anyFiled) {
+    for (const reduction of reductions) {
+      lastRows?.push({
+        kind: "discount",
+        units: "",
+        item: label.reduction,
+        indent: 0,
+        amountExVat: negateDecimal(decimal(reduction.base)),
+        rate: decimal(reduction.rate),
+        chargedWithVat: negateDecimal(decimal(reduction.gross)),
+      });
+    }
+  } else if (billAdjustments.length > 0 || reductions.length > 0) {
     sections.push({
       kind: "takenOff",
-      rows: billAdjustments.map((adjustment) => ({
-        item: adjustmentLabel(adjustment, locale, label),
-        amount: negateDecimal(decimal(adjustment.amount)),
-      })),
+      rows: [
+        ...billAdjustments.map((adjustment) => ({
+          item: adjustmentLabel(adjustment, locale, label),
+          amount: negateDecimal(decimal(adjustment.amount)),
+        })),
+        ...reductions.map((reduction) => ({
+          item: label.reduction,
+          amount: negateDecimal(decimal(reduction.gross)),
+          rateLetter: rateLetter(reduction.rate) ?? "",
+        })),
+      ],
     });
   }
   for (const print of advances) print();
@@ -522,15 +543,23 @@ export function receiptFigures({
   return {
     simplified,
     sections,
-    vat: result.vatBreakdown.map((v) => {
-      const letter = rateLetter(v.rate);
-      return {
-        rate: decimal(v.rate),
-        base: decimal(v.base),
-        tax: decimal(v.tax),
-        ...(letter === undefined ? {} : { letter }),
-      };
-    }),
+    // A rate a correction in full no longer charges anything at prints no line of zeros.
+    vat: result.vatBreakdown
+      .filter(
+        (v) =>
+          result.corrects?.inFull !== true ||
+          !isZeroDecimal(decimal(v.base)) ||
+          !isZeroDecimal(decimal(v.tax)),
+      )
+      .map((v) => {
+        const letter = rateLetter(v.rate);
+        return {
+          rate: decimal(v.rate),
+          base: decimal(v.base),
+          tax: decimal(v.tax),
+          ...(letter === undefined ? {} : { letter }),
+        };
+      }),
     total: decimal(result.total),
   };
 }

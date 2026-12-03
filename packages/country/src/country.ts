@@ -100,6 +100,7 @@ export const RECEIPT_LABEL_KEYS = [
   "refund",
   "givenBackInCash",
   "discount",
+  "reduction",
   "vatIncluded",
   "reference",
   "duplicate",

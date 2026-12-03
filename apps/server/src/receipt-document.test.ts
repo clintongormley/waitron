@@ -1844,6 +1844,153 @@ describe("the corrective invoice (R5)", () => {
     },
   );
 
+  // A restatement of A/41 (croquetas 6.00 at 10%, a caña 2.00 at 21%): the caña given back whole and
+  // 1.00 of goodwill naming no dish, so the bill comes to 5.00 and nothing is left at 21%.
+  const RESTATEMENT: ReceiptDocumentInput["result"] = {
+    ...CORRECTIVE,
+    corrects: { ...CORRECTIVE.corrects!, inFull: true, rectificationAmount: "-3.00" },
+    total: "5.00",
+    vatBreakdown: [
+      { rate: "10.00", base: "4.55", tax: "0.45" },
+      { rate: "21.00", base: "0.00", tax: "0.00" },
+    ],
+    lines: [
+      {
+        descriptions: { "es-ES": "Croquetas de jamón", "en-GB": "Ham croquettes" },
+        quantity: "1",
+        vatRate: "10.00",
+        gross: "6.00",
+      },
+      {
+        descriptions: { "es-ES": "Caña", "en-GB": "Small beer" },
+        quantity: "1",
+        vatRate: "21.00",
+        gross: "0.00",
+        listGross: "2.00",
+        adjustments: [{ kind: "comp", amount: "2.00" }],
+      },
+    ],
+    reductions: [{ rate: "10.00", gross: "1.00", base: "0.91", tax: "0.09" }],
+  };
+
+  it.each([
+    ["58mm", "es-ES"],
+    ["80mm", "es-ES"],
+    ["58mm", "en-GB"],
+    ["80mm", "en-GB"],
+  ] as const)(
+    "prints a restatement as replacing the version in full, with its change, its lines, a reduction above the total and no 0,00 VAT line, on %s in %s",
+    (paperWidth, locale) => {
+      const label = receiptLabelsFor(locale);
+      const date = paperWidth === "58mm" ? receiptDateTimeNumeric : receiptDateTime;
+      const lines = printed(RESTATEMENT, paperWidth, locale);
+      const at = lines.indexOf(label.correctiveInvoice);
+      expect(at, lines.join("\n")).toBeGreaterThan(-1);
+      const heading = [
+        label.correctiveInvoice,
+        `R/7 ${date(CORRECTIVE.issuedAt, locale, 60)}`,
+        label.replacesInvoiceInFull,
+        `A/41 ${date(CORRECTIVE.corrects!.issuedAt, locale, 60)}`,
+        `${label.rectificationAmount} ${formatMoney("-3.00", locale)}`,
+      ].join(" ");
+      expect(lines.slice(at).join(" ").startsWith(`${heading} ---`), lines.join("\n")).toBe(true);
+      const [croquetas, cana] = RESTATEMENT.lines.map((line) => line.descriptions[locale]!);
+      expect(lines).toContain(`1 ${croquetas} ${formatAmount("6.00", locale)} A`);
+      expect(lines).toContain(`1 ${cana} ${formatAmount("2.00", locale)} B`);
+      const comp = adjustmentLabel({ kind: "comp" }, locale, label);
+      expect(lines).toContain(`${comp} -${formatAmount("2.00", locale)} B`);
+      const reduction = lines.indexOf(`${label.reduction} -${formatAmount("1.00", locale)} A`);
+      const total = lines.indexOf(`${label.total} ${formatMoney("5.00", locale)}`);
+      expect(reduction, lines.join("\n")).toBeGreaterThan(-1);
+      expect(total).toBeGreaterThan(reduction);
+      expect(lines).toContain(
+        `A 10% ${formatAmount("4.55", locale)} ${formatAmount("0.45", locale)} ${formatAmount("5.00", locale)}`,
+      );
+      expect(lines.join("\n")).not.toContain(formatAmount("0.00", locale));
+    },
+  );
+
+  it("prints a reduction that adds a rounding cent without a second minus", () => {
+    const lines = printed(
+      {
+        ...RESTATEMENT,
+        total: "6.01",
+        vatBreakdown: [
+          { rate: "10.00", base: "5.46", tax: "0.55" },
+          { rate: "21.00", base: "0.00", tax: "0.00" },
+        ],
+        reductions: [{ rate: "10.00", gross: "-0.01", base: "-0.01", tax: "0.00" }],
+      },
+      "80mm",
+      "en-GB",
+    );
+    expect(lines).toContain(`${receiptLabelsFor("en-GB").reduction} 0.01 A`);
+  });
+
+  // FF/1 restated: 1.10 of goodwill at 10%, its 8.00 base and 0.80 VAT less 1.00 and 0.10.
+  const FULL_RESTATEMENT: ReceiptDocumentInput["result"] = {
+    ...FULL_REPLACEMENT,
+    corrects: { ...FULL_REPLACEMENT.corrects!, rectificationAmount: "-1.10" },
+    total: "18.59",
+    vatBreakdown: [
+      { rate: "21", base: "9.00", tax: "1.89" },
+      { rate: "10", base: "7.00", tax: "0.70" },
+    ],
+    reductions: [{ rate: "10.00", gross: "1.10", base: "1.00", tax: "0.10" }],
+  };
+
+  it.each([
+    ["58mm", "es-ES"],
+    ["80mm", "es-ES"],
+    ["58mm", "en-GB"],
+    ["80mm", "en-GB"],
+  ] as const)(
+    "prints a restatement of a full invoice with its change and a reduction row at its rate ending the table, on %s in %s",
+    (paperWidth, locale) => {
+      const label = receiptLabelsFor(locale);
+      const lines = printed(FULL_RESTATEMENT, paperWidth, locale);
+      const text = joined(lines);
+      expect(text, lines.join("\n")).toContain(
+        `${label.rectificationAmount} ${formatMoney("-1.10", locale)}`,
+      );
+      expect(text).toContain(`${label.taxableBase} 10% ${formatMoney("7.00", locale)}`);
+      expect(text).toContain(`${label.total} ${formatMoney("18.59", locale)}`);
+      const table = buildReceiptDocument({
+        result: FULL_RESTATEMENT,
+        issuer: { venueName: "Charcutería La Buena", nif: "B12345678" },
+        receipt: {},
+        invoiceLocale: locale,
+        paperWidth,
+      }).elements.find((e) => e.kind === "table");
+      const rows = table?.kind === "table" ? table.table.rows : [];
+      expect(rows.at(-1)).toEqual({
+        units: "",
+        item: label.reduction,
+        price: "",
+        amount: `-${formatAmount("1.00", locale)}`,
+        rate: "10%",
+      });
+    },
+  );
+
+  it.each(["58mm", "80mm"] as const)(
+    "prints a Q37 replacement's zero rectification on %s",
+    (paperWidth) => {
+      const label = receiptLabelsFor("es-ES");
+      const replacement = {
+        ...REPLACEMENT,
+        corrects: {
+          ...REPLACEMENT.corrects!,
+          rectificationAmount: "0.00",
+          replacement: true as const,
+        },
+      };
+      expect(joined(printed(replacement, paperWidth, "es-ES"))).toContain(
+        `${label.rectificationAmount} ${formatMoney("0.00", "es-ES")}`,
+      );
+    },
+  );
+
   it.each(["es-ES", "en-GB"])(
     "prints a by-differences corrective without the replacement's words in %s",
     (locale) => {

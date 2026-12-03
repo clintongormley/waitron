@@ -2,6 +2,7 @@ import type { CardDetails } from "@waitron/payments";
 import { recipientIdentifierLabel, receiptCountryNameFor } from "@waitron/country-packs";
 import {
   addDecimal,
+  compareDecimal,
   decimal,
   divideDecimal,
   formatIban,
@@ -55,6 +56,8 @@ export interface ReceiptDocument {
   practice: boolean;
 }
 
+const ZERO = decimal("0.00");
+
 // Accents are not folded: a near-match prints twice rather than dropping the filed address.
 function sameAddress(lines: readonly string[], line: string, domicile: string): boolean {
   const fold = (value: string): string =>
@@ -105,10 +108,13 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     elements.push({ kind: "align", alignment });
   };
   const lettered = (letter: string): string => (letter === "" ? "" : ` ${letter}`);
+  // Only a restatement's reduction of a rounding cent adds, and it prints without a minus.
+  const off = (amount: Decimal, format: (value: string) => string): string =>
+    compareDecimal(amount, ZERO) > 0 ? format(amount) : `-${format(negateDecimal(amount))}`;
   const takenOff = (item: string, amount: Decimal, indent: number, letter = ""): void => {
     const included = simplified ? "" : ` (${label.vatIncluded})`;
     const name = `${" ".repeat(indent)}${item}${included}`;
-    row(name, `-${itemAmount(negateDecimal(amount))}${lettered(letter)}`, indent);
+    row(name, `${off(amount, itemAmount)}${lettered(letter)}`, indent);
   };
   const practiceMark = (): void => {
     if (practice === undefined) return;
@@ -178,7 +184,9 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     text(corrects.inFull ? label.replacesInvoiceInFull : label.correctsInvoice);
     dated(corrects);
     // Invoicing regulation art. 15.5: a correction in full states the rectification's amount.
-    if (corrects.inFull) row(label.rectificationAmount, formatMoney("0.00", locale));
+    if (corrects.inFull) {
+      row(label.rectificationAmount, formatMoney(corrects.rectificationAmount ?? "0.00", locale));
+    }
   }
   if (facts.replaces) {
     text(label.replacesSimplifiedInvoice);
@@ -205,7 +213,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     }
     const rate = figure.rate === undefined ? {} : { rate: formatVatRate(figure.rate, locale) };
     if (figure.kind === "discount") {
-      const amount = `-${formatAmount(negateDecimal(figure.amountExVat!), locale)}`;
+      const amount = off(figure.amountExVat!, (value) => formatAmount(value, locale));
       return { units: "", item: figure.item, ...indent, price: "", amount, ...rate };
     }
     return {
@@ -275,7 +283,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     } else if (section.kind === "withVat") {
       withVatGroup(section.group);
     } else {
-      for (const taken of section.rows) takenOff(taken.item, taken.amount, 0);
+      for (const taken of section.rows) takenOff(taken.item, taken.amount, 0, taken.rateLetter);
     }
   }
   if (tables > 0) text(`    ${label.pricesExcludeVat}`, 4);
