@@ -63,6 +63,7 @@ export class WtDisclosure extends LitElement {
       }
 
       .body {
+        padding-inline: var(--wt-space-4);
         transition: height var(--wt-duration-disclosure) ease;
       }
 
@@ -299,7 +300,7 @@ export class WtDisclosure extends LitElement {
     if (
       this.hasError ||
       this.motionQuery?.matches ||
-      (!this.openingFromHidden && height === target)
+      (this.openingFromHidden ? body.getClientRects().length === 0 : height === target)
     ) {
       this.finishAnimation(body);
       return;
@@ -406,6 +407,7 @@ export class WtDisclosure extends LitElement {
         <div
           id=${this.bodyId}
           class="body"
+          part="body"
           ?hidden=${this.bodyHidden}
           ?inert=${!this.open}
           aria-hidden=${this.open ? "false" : "true"}

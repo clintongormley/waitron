@@ -549,6 +549,7 @@ test("the heading and chevron stay where they are when the section opens, the he
   await settle(el);
   const open = layout(el);
   expect(open).toEqual(closed);
+  expect(el.querySelector("p")!.getBoundingClientRect().left).toBe(open.headingLeft);
   expect(closed.chevronLeft).toBeGreaterThanOrEqual(closed.headingRight);
   expect(closed.rowRight).toBe(el.getBoundingClientRect().right);
 });

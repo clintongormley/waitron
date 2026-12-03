@@ -154,6 +154,10 @@ it.each(["light", "dark"] as const)(
     expect(firstCount!.textContent).toContain("Cash moved while counting.");
     expect(recount!.textContent).not.toContain("Cash moved while counting.");
     expect(text(el)).toContain("Pending counts show for any date.");
+    const guide = body(el)!.querySelector('a[href$="#drawer-close-history"]')!;
+    host.style.setProperty("--wt-color-primary-text", "rgb(31, 92, 82)");
+    expect(getComputedStyle(guide).color).toBe("rgb(31, 92, 82)");
+    host.style.removeProperty("--wt-color-primary-text");
     await chooseOption(el.shadowRoot!.querySelector('[data-test="print-printer"]')!, "p2");
 
     printDrawerClose.mockRejectedValueOnce({ code: "printer.not_found" });

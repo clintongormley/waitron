@@ -38,6 +38,9 @@ export const specialDayDetailsStyles = css`
     wt-disclosure::part(header) {
       display: none;
     }
+    wt-disclosure::part(body) {
+      padding-inline: 0;
+    }
   }
   .required {
     margin-inline-start: var(--wt-space-1);

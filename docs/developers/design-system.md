@@ -1130,8 +1130,9 @@ tints the row. Use `heading` for plain text or the named `heading` slot for text
 price. Keep links and actions in the body. In a row menu, clicking the heading leaves the menu open
 and clicking an action in the body follows the menu's usual closing behaviour.
 
-The named `summary` slot replaces the generated closed summary when assigned. Use the `section`,
-`header` and `summary` parts to set spacing without replacing its error and folding behaviour.
+The named `summary` slot replaces the generated closed summary when assigned. The header and body
+both use `--wt-space-4` of side padding. Use the `section`, `header`, `body` and `summary` parts to
+set spacing without replacing its error and folding behaviour.
 `scripts/shared-disclosures.test.ts` checks literal opening tags in app and package TypeScript source.
 The two box pages that work before the browser trusts the box keep native details. The customer
 menu's language dropdown uses its own control to choose a language.

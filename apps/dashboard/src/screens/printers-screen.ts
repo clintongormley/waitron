@@ -687,9 +687,6 @@ export class PrintersScreen extends LitElement {
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-sm);
       }
-      .probe-panel > * {
-        margin-inline: var(--wt-space-4);
-      }
       .scan-actions {
         justify-content: flex-end;
         margin-bottom: var(--wt-space-3);

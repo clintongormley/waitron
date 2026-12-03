@@ -40,6 +40,9 @@ export class DrawerCloseHistory extends LitElement {
         margin: 0 0 var(--wt-space-2);
         overflow-wrap: anywhere;
       }
+      a {
+        color: var(--wt-color-primary-text);
+      }
       .error {
         color: var(--wt-color-danger);
       }

@@ -127,7 +127,13 @@ describe.each(["light", "dark"] as const)("till-shell a11y (%s theme)", (theme) 
           await menu.updateComplete;
           await userEvent.click(menu.shadowRoot!.querySelector("button")!);
           await expectNoA11yViolations(host);
-          await userEvent.click(menu.querySelector("summary")!);
+          const testing = menu.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+            "wt-disclosure[data-testing]",
+          )!;
+          await testing.updateComplete;
+          await userEvent.click(testing.shadowRoot!.querySelector("button")!);
+          await testing.whenSettled();
+          expect(testing.open).toBe(true);
           await expectNoA11yViolations(host);
           await userEvent.keyboard("{Escape}");
           await el.updateComplete;

@@ -36,6 +36,9 @@ export const stationEditorStyles = [
       border-radius: var(--wt-radius-md);
       box-shadow: none;
     }
+    wt-disclosure::part(body) {
+      padding-inline: 0;
+    }
     wt-disclosure::part(header) {
       grid-template-rows: auto auto;
       gap: var(--wt-space-1) var(--wt-space-2);

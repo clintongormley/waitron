@@ -55,11 +55,14 @@ export class TillSetMenuBillView extends LitElement {
       wt-disclosure::part(section) {
         padding: 0;
       }
+      wt-disclosure::part(header),
+      wt-disclosure::part(body) {
+        padding-inline: 0;
+      }
       wt-disclosure::part(header) {
         grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
         grid-template-rows: auto;
         column-gap: 0;
-        padding-inline: 0;
       }
       wt-disclosure::part(chevron) {
         justify-self: center;

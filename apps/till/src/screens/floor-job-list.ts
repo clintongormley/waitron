@@ -510,6 +510,9 @@ export const floorJobListStyles = css`
   .floor-job-tables > .grid {
     padding: var(--wt-space-2) var(--wt-space-3);
   }
+  .floor-job-tables::part(body) {
+    padding-inline: 0;
+  }
   .floor-job-tables::part(section) {
     padding-block: 0;
   }
