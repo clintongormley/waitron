@@ -265,10 +265,9 @@ export class MyHoursPanel extends LitElement {
     }
   }
   async #watchHours() {
-    if (!this.#hours) return;
     const person = this.personId,
       selection = { ...this.selection };
-    await this.#reads.hours.watch("hours", this.#hours.ownQuery(selection), (value) => {
+    await this.#reads.hours.watch("hours", this.#hours!.ownQuery(selection), (value) => {
       if (
         value.personId !== person ||
         value.selection.kind !== selection.kind ||
@@ -329,10 +328,9 @@ export class MyHoursPanel extends LitElement {
   }
   async #readDay(date: string): Promise<boolean> {
     const person = this.personId;
-    if (!this.#own) return false;
     this.day = null;
     try {
-      await this.#reads.day.watch("day", this.#own.dayQuery(date), (value) => {
+      await this.#reads.day.watch("day", this.#own!.dayQuery(date), (value) => {
         if (value.personId !== person || value.date !== date)
           throw new TypeError("Own day mismatch");
         this.day = value;
