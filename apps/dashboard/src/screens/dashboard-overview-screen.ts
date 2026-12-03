@@ -4,7 +4,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles, type DataTableColumn } from "@waitron/ui";
-import { formatMoney, formatRelativeDay } from "@waitron/shared";
+import { BAND_RANK, formatMoney, formatRelativeDay } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -266,10 +266,7 @@ export class OverviewScreen extends LitElement {
     };
   }
 
-  /**
-   * The incoming order is worst-first. Keep it as the starting order, including ties.
-   * Keep the last known list beside an error so the warning does not hide orders still open.
-   */
+  // Keep the server’s worst-first order until the user sorts.
   #renderOverdue(orders: OverdueOrder[] | null, errorKey: string | null): TemplateResult {
     return html`
       <wt-card data-test="overdue">
@@ -294,8 +291,6 @@ export class OverviewScreen extends LitElement {
       order.counter
         ? [t("orders.counter"), order.tableLabel].filter(Boolean).join(" · ")
         : order.tableLabel;
-    const bandLabel = (order: OverdueOrder) =>
-      order.band === "forgotten" ? t("overview.band_forgotten") : t("overview.band_overdue");
     const columns: DataTableColumn<OverdueOrder>[] = [
       {
         key: "table",
@@ -322,8 +317,9 @@ export class OverviewScreen extends LitElement {
         key: "band",
         label: t("overview.overdue_col_band"),
         choosable: "shown",
-        cell: bandLabel,
-        sortValue: bandLabel,
+        cell: (order) =>
+          order.band === "forgotten" ? t("overview.band_forgotten") : t("overview.band_overdue"),
+        sortValue: (order) => -BAND_RANK[order.band],
       },
     ];
     return html`

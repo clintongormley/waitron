@@ -157,7 +157,10 @@ describe("dashboard-overview-screen", () => {
       expect(root.querySelector('[data-test="departments-empty"]')).toBeNull();
       const row = table!.querySelector('[data-row-key="unallocated"]');
       expect(row).not.toBeNull();
-      const values = [...row!.querySelectorAll("td")].map((td) => td.textContent?.trim());
+      expect(table!.querySelectorAll("thead th[data-numeric]")).toHaveLength(4);
+      const values = [...row!.querySelectorAll("td[data-numeric]")].map((td) =>
+        td.textContent?.trim(),
+      );
       expect(values).toEqual(
         locale === "en-GB"
           ? ["€10.00", "€20.00", "€30.00", "2 · €60.00"]
@@ -358,7 +361,7 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     ).toEqual(["station", "band"]);
   });
 
-  it("calls an overdue order «con retraso» in Spanish", async () => {
+  it("shows overdue orders in Spanish and sorts Status by urgency", async () => {
     setLocale("es-ES");
     const api = stubApi({ getOverdueOrders: vi.fn().mockResolvedValue({ orders: overdueOrders }) });
     const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", { api });
@@ -367,6 +370,10 @@ describe("dashboard-overview-screen — overdue orders (KDS order-timing alerts)
     expect(root.querySelector("[data-test=overdue-count]")!.textContent).toBe(
       "2 pedidos con retraso",
     );
+    const status = root
+      .querySelector("[data-test=overdue-table]")!
+      .shadowRoot!.querySelector('[data-sort="band"]')!;
+    await userEvent.click(page.elementLocator(status));
     expect(overdueRows(root)?.[1]?.lastElementChild?.textContent?.trim()).toBe("Con retraso");
   });
 
