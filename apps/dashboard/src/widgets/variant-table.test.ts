@@ -987,6 +987,13 @@ function resolved(el: VariantTable, token: string): string {
   return colour;
 }
 
+/** Focuses a row's button as a keyboard does, so it matches `:focus-visible`. */
+async function focusByKeyboard(target: HTMLElement): Promise<void> {
+  target.focus();
+  await userEvent.keyboard("{Tab}{Shift>}{Tab}{/Shift}");
+  expect(target.matches(":focus-visible")).toBe(true);
+}
+
 it.each(["light", "dark"] as const)(
   "tints hovered and focused rows but leaves the drag gap clear (%s)",
   async (theme) => {
@@ -1008,7 +1015,7 @@ it.each(["light", "dark"] as const)(
       position: { x: onName.left + onName.width / 2 - button.left, y: y - button.top },
     });
     expect(getComputedStyle(name(0)).backgroundColor).toBe(tint);
-    activator(el, 1)!.focus();
+    await focusByKeyboard(activator(el, 1)!);
     expect(getComputedStyle(name(1)).backgroundColor).toBe(tint);
 
     const row = rows(el)[0] as HTMLElement;
@@ -1019,8 +1026,7 @@ it.each(["light", "dark"] as const)(
       expect(row.hasAttribute("data-dragging")).toBe(true);
       expect(row.matches(":hover")).toBe(true);
       expect(getComputedStyle(name(0)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
-      activator(el, 0)!.focus();
-      expect(row.matches(":focus-within")).toBe(true);
+      await focusByKeyboard(activator(el, 0)!);
       expect(getComputedStyle(name(0)).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     } finally {
       document.dispatchEvent(

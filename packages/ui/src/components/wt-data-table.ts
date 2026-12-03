@@ -17,6 +17,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import { iconButtonStyles, trackIconTooltip } from "../icon-button.js";
 import { holdPageCursor, offsetY, releasePageCursor, scrollAncestors } from "../reorder-table.js";
+import { rowActivateButtonStyles } from "../row-activate.js";
 import { createDragCopy, dragCopyStyles, dragGapStyles, placeDragCopy } from "./wt-drag-copy.js";
 import { registerIcons } from "./wt-icon.js";
 import "./wt-combobox.js";
@@ -120,7 +121,7 @@ type SortDirection = "ascending" | "descending";
 /** Tree indentation and dense row padding share the scroll box's width cutoff, in px. */
 const NARROW_TABLE_WIDTH = 440;
 
-/** The row's activator, for a click on it or on a cell of its row. Only a cell's own child is read,
+/** The row's activator, for a click on a pinned cell's empty space. Only a cell's own child is read,
  * so markup nested in a cell's content is not taken for it. A tree row spanning its unpinned
  * columns can lack one; then the clicked cell stands in. */
 function rowOpener(event: Event): HTMLElement {
@@ -193,6 +194,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
     tableHeadingStyles,
     tableReportStyles,
     tableFilterStyles,
+    rowActivateButtonStyles,
     css`
       .visually-hidden {
         ${visuallyHiddenStyles}
@@ -346,43 +348,6 @@ export class WtDataTable<Row = unknown> extends LitElement {
 
       tbody tr:hover td[data-pinned="end"] {
         background: var(--wt-color-surface-raised);
-      }
-
-      tr.clickable {
-        position: relative;
-      }
-
-      /* The stretched activator covers the row, or only the pinned cell when it is drawn there, so
-         a click on blank space outside an opted-out cell opens the row; it is a real focusable
-         button so keyboard/AT users tab to it and Enter/Space activate the row. It sits at the base
-         layer… */
-      .row-activate {
-        position: absolute;
-        inset: 0;
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        cursor: pointer;
-        z-index: 0;
-      }
-
-      .row-activate:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
-      }
-
-      /* …and the controls listed below sit ABOVE it in a clickable row, so a click on the
-         Edit/Delete menu or the selection checkbox never activates the row. */
-      tr.clickable
-        td
-        :is(button, a, input, select, label, wt-button, wt-row-actions, wt-relative-time):not(
-          .row-activate
-        ) {
-        position: relative;
-        z-index: 1;
       }
 
       tr.clickable td[data-row-activate="false"] {
@@ -3284,7 +3249,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
                               ? html`<button
                                   class="row-activate"
                                   aria-label=${this.rowClickLabel(row)}
-                                  @click=${(event: Event) => this.rowClick!(row, rowOpener(event))}
+                                  @click=${(event: Event) =>
+                                    this.rowClick!(row, event.currentTarget as HTMLElement)}
                                 ></button>`
                               : nothing
                           }${column.cell(row, { ancestorOnly: false })}
@@ -3410,7 +3376,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
                                     ? html`<button
                                         class="row-activate"
                                         aria-label=${this.rowClickLabel(row)}
-                                        @click=${(event: Event) => this.rowClick!(row, rowOpener(event))}
+                                        @click=${(event: Event) =>
+                                          this.rowClick!(row, event.currentTarget as HTMLElement)}
                                       ></button>`
                                     : nothing
                               }`

@@ -24,6 +24,7 @@ import "./wt-button.js";
 import "./wt-data-table.js";
 import { registerIcons } from "./wt-icon.js";
 import "./wt-row-actions.js";
+import "./wt-switch.js";
 
 afterEach(() => {
   cleanup();
@@ -6221,6 +6222,40 @@ test("a clickable row's lifted controls pass under a pinned column, not over it"
   const at = edit.getBoundingClientRect();
   expect(passing.getBoundingClientRect().right).toBeGreaterThan(at.right);
   expect(el.shadowRoot!.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2)).toBe(edit);
+});
+
+test("a clickable row lifts every kind of control above its activator, in a row-header cell too", async () => {
+  const clicked: string[] = [];
+  const el = await table({
+    rowClick: (row: Row) => clicked.push(row.id),
+    columns: [
+      {
+        key: "name",
+        label: "Name",
+        rowHeader: true,
+        cell: (row) => html`<a href="#" @click=${(e: Event) => e.preventDefault()}>${row.name}</a>`,
+      },
+      {
+        key: "on",
+        label: "On",
+        cell: (row) => html`<wt-switch hide-label label=${`On ${row.name}`}></wt-switch>`,
+      },
+      { key: "note", label: "Note", cell: () => html`<textarea aria-label="Note"></textarea>` },
+    ],
+  });
+  const row = el.shadowRoot!.querySelector('tr[data-row-key="b"]')!;
+  for (const control of row.querySelectorAll<HTMLElement>("a, wt-switch, textarea")) {
+    await (control as HTMLElement & { updateComplete?: Promise<unknown> }).updateComplete;
+    const at = control.getBoundingClientRect();
+    expect(
+      el.shadowRoot!.elementFromPoint(at.x + at.width / 2, at.y + at.height / 2),
+      control.localName,
+    ).toBe(control);
+  }
+  const toggle = page.getByRole("switch", { name: "On Bea" });
+  await toggle.click();
+  await expect.element(toggle).toBeChecked();
+  expect(clicked).toEqual([]);
 });
 
 // A point inside the cell's padding, clear of its button, where a real pointer lands on the cell.

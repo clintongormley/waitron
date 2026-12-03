@@ -11,23 +11,13 @@ export interface RowActivateOptions {
 }
 
 /**
- * For a hand-built `<table>` whose rows open something, as `wt-data-table`'s `rowClick` does.
- * Put `rowActivate(…)` in any cell of a row and adopt `rowActivateStyles`: the button covers the
- * row, so a click on its blank space opens it, and the row's own controls sit above it. A screen
- * whose table sits on a surface other than the page's sets `--wt-row-activate-surface` on `:host`
- * in a style after this one, or on the table.
+ * The row's button and the controls lifted above it, shared by `wt-data-table` and
+ * `rowActivateStyles`. The button covers its row, or only a positioned cell it sits in, so a click
+ * on blank space opens the row; the controls listed here sit above it and keep their own click.
  */
-export const rowActivateStyles = css`
-  :host {
-    --wt-row-activate-surface: var(--wt-color-surface-lifted);
-  }
-
-  tr:has(> td > .row-activate) {
+export const rowActivateButtonStyles = css`
+  tr:has(> :is(td, th) > .row-activate) {
     position: relative;
-  }
-
-  tr:has(> td > .row-activate):not([data-dragging]):is(:hover, :focus-within) > td {
-    background: var(--wt-row-activate-surface);
   }
 
   .row-activate {
@@ -52,8 +42,8 @@ export const rowActivateStyles = css`
     outline-offset: var(--wt-focus-offset);
   }
 
-  tr:has(> td > .row-activate)
-    > td
+  tr:has(> :is(td, th) > .row-activate)
+    > :is(td, th)
     :is(
       button,
       a,
@@ -71,6 +61,21 @@ export const rowActivateStyles = css`
     ):not(.row-activate) {
     position: relative;
     z-index: 1;
+  }
+`;
+
+/**
+ * For a hand-built `<table>` whose rows open something, as `wt-data-table`'s `rowClick` does.
+ * Put `rowActivate(…)` in any cell of a row and adopt `rowActivateStyles`. A hovered row, or one
+ * holding keyboard focus, takes `--wt-row-activate-surface` when a screen sets it, the lifted
+ * surface otherwise.
+ */
+export const rowActivateStyles = css`
+  ${rowActivateButtonStyles}
+
+  tr:has(> :is(td, th) > .row-activate):not([data-dragging]):is(:hover, :has(:focus-visible))
+    > :is(td, th) {
+    background: var(--wt-row-activate-surface, var(--wt-color-surface-lifted));
   }
 `;
 

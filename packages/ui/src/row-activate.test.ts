@@ -21,10 +21,11 @@ async function mountTable(
   onClick: (opener: HTMLButtonElement) => void,
   extra = css``,
   disabled = false,
+  before = css``,
 ): Promise<ShadowRoot> {
   const el = await mount("<div></div>");
   const root = el.attachShadow({ mode: "open" });
-  root.adoptedStyleSheets = [rowActivateStyles, tableStyles, extra].map(
+  root.adoptedStyleSheets = [before, rowActivateStyles, tableStyles, extra].map(
     (sheet) => sheet.styleSheet!,
   );
   const menu = vi.fn();
@@ -60,6 +61,12 @@ function resolved(property: string): string {
   const colour = getComputedStyle(probe).backgroundColor;
   probe.remove();
   return colour;
+}
+
+async function focusByKeyboard(root: ShadowRoot): Promise<void> {
+  root.querySelector("wt-button")!.shadowRoot!.querySelector("button")!.focus();
+  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+  expect(root.activeElement).toBe(button(root));
 }
 
 describe("rowActivate", () => {
@@ -126,13 +133,31 @@ describe("rowActivate", () => {
     await userEvent.hover(plain);
     expect(getComputedStyle(cell).backgroundColor).not.toBe(lifted);
     expect(getComputedStyle(plain).backgroundColor).not.toBe(lifted);
-    button(root).focus();
+    await focusByKeyboard(root);
     expect(getComputedStyle(cell).backgroundColor).toBe(lifted);
   });
 
-  it("paints the colour a screen sets through --wt-row-activate-surface", async () => {
+  it("leaves a row clicked with the pointer unpainted once the pointer leaves it", async () => {
+    const root = await mountTable(() => {});
+    const cell = root.querySelector<HTMLElement>(".later")!;
+    const lifted = resolved("--wt-color-surface-lifted");
+    const rect = cell.getBoundingClientRect();
+    await userEvent.click(cell, {
+      position: { x: rect.width - 6, y: rect.height / 2 },
+      force: true,
+    });
+    expect(root.activeElement).toBe(button(root));
+    await userEvent.hover(root.querySelector<HTMLElement>(".plain")!);
+    expect(getComputedStyle(cell).backgroundColor).not.toBe(lifted);
+    await focusByKeyboard(root);
+    expect(getComputedStyle(cell).backgroundColor).toBe(lifted);
+  });
+
+  it("paints the colour a screen sets through --wt-row-activate-surface, in a style before its own", async () => {
     const root = await mountTable(
       () => {},
+      css``,
+      false,
       css`
         :host {
           --wt-row-activate-surface: var(--wt-color-bg);
@@ -141,16 +166,14 @@ describe("rowActivate", () => {
     );
     const background = resolved("--wt-color-bg");
     expect(background).not.toBe(resolved("--wt-color-surface-lifted"));
-    button(root).focus();
+    await focusByKeyboard(root);
     expect(getComputedStyle(root.querySelector(".later")!).backgroundColor).toBe(background);
   });
 
   it("draws the focus ring on the button", async () => {
     const root = await mountTable(() => {});
-    root.querySelector("wt-button")!.shadowRoot!.querySelector("button")!.focus();
-    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    await focusByKeyboard(root);
     const ring = getComputedStyle(button(root));
-    expect(root.activeElement).toBe(button(root));
     expect(ring.outlineStyle).not.toBe("none");
     expect(ring.outlineWidth).not.toBe("0px");
   });
