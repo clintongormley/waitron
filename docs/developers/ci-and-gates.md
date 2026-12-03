@@ -387,7 +387,6 @@ every routed job treats as hosted. This does not change the human routing switch
 When the retry record and previous attempt can be read, an unassigned server job cancelled
 after that wait keeps the retry hosted even after the old queue has disappeared. An unreadable
 retry record or previous attempt is uncertainty: routing still checks other readable runs for stalls.
-The Server health check can stop reporting a stranded job once unrelated server work starts.
 The watcher's `watch-stalls.sh` queue alarm also checks jobs still waiting in a run whose other
 jobs have started.
 
@@ -462,11 +461,10 @@ resume cancelled runs from history alone. Age, nominal schedule and cancellation
 about twelve minutes; GitHub's own queue can add more. Qualify server placement with an owned guest tool/history/API check and an
 owned unavailable-label PR drill; rerunning an unrelated failing job is not that proof.
 
-The following `check` command reads the queue without changing runs. A queue waiting five
-minutes without assigned or recent server progress raises `SERVER STUCK` unless a valid
-capacity snapshot under five minutes old shows positive slots all occupied, or recent
-completed server traffic explains the gap. Missing, invalid, stale or zero capacity cannot
-suppress that alarm. The machine-local stall watcher reports failed health workflows for
+The following `check` command reads the queue without changing runs. A server job waiting five
+minutes without a runner raises `SERVER STUCK` on each check that can still see the wait. The
+alarm also fires when the server is full or other server jobs are making progress. The
+machine-local stall watcher reports failed health workflows for
 intervention. `check` accepts a short queued workflow list after its existing reread and
 logs `Queued workflow discovery count shortfall` with counts and IDs. Running lists and job
 lists stay strict. A partial no-stall answer stays green, says that unread runs may hold
