@@ -164,7 +164,7 @@ async function field(
   value: string,
   name = "stationName",
 ) {
-  const input = modal.querySelector<HTMLElementTagNameMap["wt-input"]>(`wt-input[name=${name}]`)!;
+  const input = modal.querySelector(`:is(wt-input, wt-number-stepper)[name=${name}]`)!;
   input.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
   await ((modal.getRootNode() as ShadowRoot).host as HTMLElementTagNameMap["prep-station-editor"])
     .updateComplete;
@@ -174,7 +174,7 @@ async function field(
 function shownErrors(modal: HTMLElementTagNameMap["wt-modal"]) {
   const holders = [
     ...modal.querySelectorAll<HTMLElement & { error: string }>(
-      "wt-input, wt-colour-chooser, wt-combobox",
+      "wt-input, wt-number-stepper, wt-colour-chooser, wt-combobox",
     ),
     modal.querySelector<HTMLElement & { error: string }>("wt-form-actions")!,
   ];

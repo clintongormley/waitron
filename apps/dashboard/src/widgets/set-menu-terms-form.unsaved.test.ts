@@ -168,7 +168,7 @@ it.each([
     const { el } = await mountWidget<SetMenuLeaveHost>("set-menu-leave-test-host", {});
     const form = el.shadowRoot!.querySelector(tag)!;
     const field = form.shadowRoot!.querySelector<
-      HTMLElementTagNameMap["wt-price-input"] | HTMLElementTagNameMap["wt-input"]
+      HTMLElementTagNameMap["wt-price-input"] | HTMLElementTagNameMap["wt-number-stepper"]
     >(selector)!;
     await field.updateComplete;
     await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), value);
@@ -182,7 +182,7 @@ it.each([
     expect(await outcome).toBe("proceeded");
     await expect
       .element(page.elementLocator(field.shadowRoot!.querySelector("input")!))
-      .toHaveValue(tag === "dashboard-set-menu-lines-form" ? Number(saved) : saved);
+      .toHaveValue(saved);
     expect(
       form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save]")!
         .disabled,

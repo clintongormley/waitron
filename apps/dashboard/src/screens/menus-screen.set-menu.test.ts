@@ -421,7 +421,9 @@ it("adds a second course to a line, saves both and clears the resolved problem",
 
 it("marks a number outside 1–99 and blocks it from saving", async () => {
   const { root, client } = await mountLines();
-  const count = root.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="count"]')!;
+  const count = root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+    'wt-number-stepper[name="count"]',
+  )!;
   await userEvent.fill(page.elementLocator(count.shadowRoot!.querySelector("input")!), "100");
   const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="save"]')!;
   save.click();
@@ -473,7 +475,7 @@ it.each(["light", "dark"] as const)(
     client.readSetMenu.mockResolvedValue(draftWithLines);
     const el = await mount(dailyPath, client, theme);
     await vi.waitFor(() =>
-      expect(lineForm(el)?.querySelector('wt-input[name="count"]')).toBeTruthy(),
+      expect(lineForm(el)?.querySelector('wt-number-stepper[name="count"]')).toBeTruthy(),
     );
     await expectNoA11yViolations(el.parentElement!);
   },
@@ -519,7 +521,9 @@ it("adds fields for a content language that becomes available while a draft is o
 
 it("shows a read failure after saving lines without showing the previous problems as current", async () => {
   const { root, client } = await mountLines();
-  const count = root.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="count"]')!;
+  const count = root.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+    'wt-number-stepper[name="count"]',
+  )!;
   await userEvent.fill(page.elementLocator(count.shadowRoot!.querySelector("input")!), "2");
   client.saveSetMenuLines.mockResolvedValue({ lines: [{ ...starterLine, count: 2 }] });
   client.readSetMenu.mockRejectedValue(new Error("Connection lost"));

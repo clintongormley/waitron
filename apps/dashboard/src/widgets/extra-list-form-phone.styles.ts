@@ -122,13 +122,14 @@ export const extraListFormPhoneStyles = css`
         field-sizing: content;
         width: auto;
         min-width: calc(var(--wt-space-6) * 2 + var(--wt-space-4));
-        max-width: calc(var(--wt-space-6) * 3 + var(--wt-space-4));
+        max-width: calc(var(--price-width) - var(--wt-space-3));
       }
     }
     wt-price-input::part(unit) {
       flex: 1 1 0;
       min-width: 0;
-      padding-inline: var(--wt-space-3);
+      padding-inline: 0 var(--wt-space-3);
+      text-indent: var(--wt-space-3);
       contain: inline-size;
       display: block;
       align-content: center;
@@ -142,7 +143,8 @@ export const extraListFormPhoneStyles = css`
       width: calc(var(--wt-space-6) * 3);
     }
     wt-price-input::part(unit) {
-      padding-inline: var(--wt-space-1);
+      padding-inline-end: var(--wt-space-1);
+      text-indent: var(--wt-space-1);
     }
     .table-wrap tbody td:nth-child(5) {
       grid-area: 4 / 2 / 5 / 5;

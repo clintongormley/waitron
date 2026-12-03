@@ -2156,11 +2156,26 @@ async function phoneOverflow(unit: Product["unit"]) {
     },
     products: products.map((each) => ({ ...each, unitId: unit!.id, unit })),
   });
-  el.style.setProperty("--wt-font-size-md", "18px");
+  el.style.setProperty("--wt-font-size-md", "20px");
   const wrap = el.shadowRoot!.querySelector<HTMLElement>(".table-wrap")!;
-  const clipped = ["item-0-price", "item-1-price"].some((name) => {
-    const input = field(el, name).shadowRoot!.querySelector("input")!;
-    return input.scrollWidth > input.clientWidth;
+  const prices = ["item-0-price", "item-1-price"].map((name) => field(el, name).shadowRoot!);
+  await vi.waitFor(() => {
+    for (const price of prices) {
+      const sign = price.querySelector('[part="currency"]')!;
+      const measured = parseFloat(getComputedStyle(sign).getPropertyValue("--currency-width"));
+      expect(measured).toBeCloseTo(sign.getBoundingClientRect().width, 1);
+    }
+  });
+  const context = document.createElement("canvas").getContext("2d")!;
+  const clipped = prices.some((price) => {
+    const input = price.querySelector("input")!;
+    const style = getComputedStyle(input);
+    context.font = style.font;
+    const room =
+      input.getBoundingClientRect().width -
+      parseFloat(style.paddingInlineStart) -
+      parseFloat(style.paddingInlineEnd);
+    return context.measureText(input.value).width > room + 0.1;
   });
   const overflow = wrap.querySelector("table")!.scrollWidth - wrap.clientWidth;
   cleanupWidgets();
@@ -2177,6 +2192,7 @@ it("keeps a long unit from widening the table on a phone, in English and Spanish
       setLocale(locale);
       const short = await phoneOverflow(GRAM);
       expect(short.overflow, locale).toBe(0);
+      expect(short.clipped, locale).toBe(false);
       for (const unit of [LONG_ABBREVIATION, ONE_LONG_WORD, LONG_NAME]) {
         const long = await phoneOverflow(unit);
         expect(long.clipped, `${locale} ${unit.id}`).toBe(false);

@@ -105,7 +105,7 @@ export class WtNumberStepper extends LitElement {
 
       .unit {
         color: var(--wt-color-text-muted);
-        white-space: nowrap;
+        text-wrap: nowrap;
         padding-block: calc(var(--wt-space-3) + var(--wt-font-size-sm)) var(--wt-space-2);
       }
 
