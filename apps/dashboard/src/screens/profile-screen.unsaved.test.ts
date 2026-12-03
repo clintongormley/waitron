@@ -111,7 +111,18 @@ for (const [action, field] of [
       }),
     });
     await click(screen, action);
-    const modal = screen.shadowRoot!.querySelector("wt-modal")!;
+    const question =
+      action === "remove-passkey" ? screen.shadowRoot!.querySelector("wt-delete-dialog") : null;
+    await question?.updateComplete;
+    const modal = (question?.shadowRoot ?? screen.shadowRoot)!.querySelector("wt-modal")!;
+    const cancel = async () => {
+      if (question) {
+        question.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-cancel]")!.click();
+      } else {
+        await click(screen, "cancel");
+      }
+      await expect.poll(() => modal.open).toBe(false);
+    };
     change(screen, field, "typed value");
     await screen.updateComplete;
     expect(unload()).toBe(true);
@@ -133,16 +144,14 @@ for (const [action, field] of [
     expect(unload()).toBe(false);
     await click(screen, action);
     expect(value(screen, field)).toBe("");
-    await click(screen, "cancel");
-    await expect.poll(() => modal.open).toBe(false);
+    await cancel();
     expect(q.open).toBe(false);
     await click(screen, action);
     change(screen, field, "edited");
     expect(unload()).toBe(true);
     change(screen, field, "");
     expect(unload()).toBe(false);
-    await click(screen, "cancel");
-    await expect.poll(() => modal.open).toBe(false);
+    await cancel();
     expect(q.open).toBe(false);
   });
 }

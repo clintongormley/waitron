@@ -9,6 +9,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -220,6 +221,9 @@ export class ServersScreen extends LitElement {
       .explanation {
         margin: 0;
         color: var(--wt-color-text);
+      }
+      .clear-explanation {
+        margin-bottom: var(--wt-space-3);
       }
       .explanation.follows {
         margin-top: var(--wt-space-3);
@@ -1009,7 +1013,7 @@ export class ServersScreen extends LitElement {
     // Focus goes to the heading: the row's menu changes (a removed row's offers Clear, a cleared row
     // leaves the list) and the refresh below may land after the dialog has closed.
     this.#focusTarget = null;
-    this.target = null;
+    this.#close();
     await this.#reread();
   }
 
@@ -1248,18 +1252,82 @@ export class ServersScreen extends LitElement {
         </p>`;
   }
 
-  #renderDialog(action: Action): TemplateResult {
+  #renderDeletion(action: "remove" | "clear"): TemplateResult {
     const target = this.target?.action === action ? this.target.row : null;
     const keys = ACTION_KEYS[action];
-    const undeclared =
-      target !== null && (this.#undeclared(action, target) || this.#unticked(action, target));
     const title =
       action === "remove" && target?.standing === "sell-only"
         ? "servers.remove_former_title"
         : keys.title;
+    return html`<wt-delete-dialog
+      data-test=${`${action}-dialog`}
+      .open=${target !== null}
+      .impact=${
+        target && {
+          target: { id: target.nodeId, name: this.#address(target) },
+          ends: [],
+          removes: [],
+          refusals: [],
+        }
+      }
+      .copy=${{
+        heading: t(title),
+        summary: () => ({
+          sentence: "",
+          ends: [],
+          irreversible: action === "clear" ? t("servers.clear_warning") : undefined,
+        }),
+        ends: "",
+        refusals: "",
+        cancel: t("action.cancel"),
+        confirm: t(keys.verb),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
+      .confirmDisabled=${target !== null && (this.#undeclared(action, target) || this.#unticked(action, target))}
+      .submitting=${this.busy && target !== null}
+      .actionError=${target && this.actionErrorKey ? codeMessage(this.actionErrorKey) : ""}
+      @wt-close=${() => {
+        if (this.target?.action === action) this.#close();
+      }}
+      @wt-delete-confirm=${() => void this.#confirm()}
+    >
+      ${
+        target &&
+        html`
+          <p class="target" data-test=${`${action}-address`}>${this.#address(target)}</p>
+          <p
+            class=${action === "clear" ? "explanation clear-explanation" : "explanation"}
+            data-test=${`${action}-warning`}
+          >
+            ${t(keys.explanation)}
+          </p>
+          ${this.#declaring(action, target) ? this.#renderDeclarations(target) : nothing}
+          ${
+            this.#statingReset(action, target)
+              ? this.#renderTick(
+                  "reset-statement",
+                  "resetConfirmed",
+                  "servers.reset_statement",
+                  html`<p class="explanation" data-test="reset-warning">
+                    ${t("servers.reset_warning")}
+                  </p>`,
+                )
+              : nothing
+          }
+        `
+      }
+    </wt-delete-dialog>`;
+  }
+
+  #renderDialog(action: "abandon" | "reset"): TemplateResult {
+    const target = this.target?.action === action ? this.target.row : null;
+    const keys = ACTION_KEYS[action];
+    const undeclared = target !== null && this.#unticked(action, target);
     return html`<wt-dialog
       data-test=${`${action}-dialog`}
-      heading=${t(title)}
+      heading=${t(keys.title)}
       .open=${target !== null}
       .dismissible=${!this.#working}
       @wt-close=${() => {
@@ -1281,26 +1349,16 @@ export class ServersScreen extends LitElement {
               }
               ${action === "reset" ? this.#renderDownload(target) : nothing}
               ${action === "reset" ? this.#renderCaution(target) : nothing}
-              ${this.#declaring(action, target) ? this.#renderDeclarations(target) : nothing}
               ${
                 action === "abandon"
                   ? this.#renderTick("abandon-confirm", "willNotReturn", "servers.abandon_confirm")
-                  : this.#statingReset(action, target)
+                  : this.#wipingWithLoss(action, target)
                     ? this.#renderTick(
-                        "reset-statement",
-                        "resetConfirmed",
-                        "servers.reset_statement",
-                        html`<p class="explanation" data-test="reset-warning">
-                          ${t("servers.reset_warning")}
-                        </p>`,
+                        "reset-loss-confirm",
+                        "lossAccepted",
+                        "servers.reset_loss_confirm",
                       )
-                    : this.#wipingWithLoss(action, target)
-                      ? this.#renderTick(
-                          "reset-loss-confirm",
-                          "lossAccepted",
-                          "servers.reset_loss_confirm",
-                        )
-                      : nothing
+                    : nothing
               }`
       }
       <wt-form-actions
@@ -1399,7 +1457,7 @@ export class ServersScreen extends LitElement {
         .emptyMessage=${t("servers.empty")}
         .errorMessage=${this.loadErrorKey === null ? "" : codeMessage(this.loadErrorKey)}
       ></wt-data-table>
-      ${this.#renderDialog("remove")} ${this.#renderDialog("clear")}
+      ${this.#renderDeletion("remove")} ${this.#renderDeletion("clear")}
       ${this.#renderDialog("abandon")} ${this.#renderDialog("reset")} ${this.#renderHandover()}
       ${this.#renderJoinDialog()}
       ${

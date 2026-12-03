@@ -3,11 +3,18 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LeaveController, DROPDOWN_ICONS, registerIcons } from "@waitron/ui";
 import type { MenuDeleteImpact } from "@waitron/shared";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import "./menu-delete-dialog.js";
 
 registerIcons(DROPDOWN_ICONS);
+
+const shared = (form: HTMLElementTagNameMap["dashboard-menu-delete-dialog"]) =>
+  form.shadowRoot!.querySelector("wt-delete-dialog")!;
+const confirmDelete = (form: HTMLElementTagNameMap["dashboard-menu-delete-dialog"]) =>
+  shared(form).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    '[data-test="delete-confirm"]',
+  )!;
 
 it("blocks removal of the default menu until another full menu is published", async () => {
   const locale = currentLocale();
@@ -31,7 +38,8 @@ it("blocks removal of the default menu until another full menu is published", as
   await expect
     .element(page.getByText("Publish another full menu, then delete this one."))
     .toBeVisible();
-  const remove = form.shadowRoot!.querySelector('[data-test="delete"]')!;
+  expect(form.shadowRoot!.querySelector("wt-delete-dialog")?.open).toBe(true);
+  const remove = confirmDelete(form);
   await expect
     .element(page.elementLocator(remove.shadowRoot!.querySelector("button")!))
     .toBeDisabled();
@@ -89,8 +97,7 @@ it.each(signInCases)("requires a replacement through Delete (%s)", async (signIn
   onTestFinished(() => setLocale(locale));
   const { el: app } = await mountWidget<DeleteLeaveApp>("menu-delete-leave-test-app", {});
   const form = app.shadowRoot!.querySelector("dashboard-menu-delete-dialog")!;
-  const submit = () =>
-    form.shadowRoot!.querySelector('[data-test="delete"]') as HTMLElementTagNameMap["wt-button"];
+  const submit = () => confirmDelete(form);
   await vi.waitFor(() => expect(form.shadowRoot!.querySelector("wt-combobox")).not.toBeNull());
   expect(submit().disabled).toBe(true);
   const picker = form.shadowRoot!.querySelector("wt-combobox")!;
@@ -102,7 +109,7 @@ it.each(signInCases)("requires a replacement through Delete (%s)", async (signIn
         ?.shadowRoot?.querySelector("svg"),
     ).toBeTruthy(),
   );
-  expect(form.shadowRoot!.querySelector('[data-test="delete-warning"]')!.textContent).toBe(
+  expect(shared(form).shadowRoot!.querySelector("[data-irreversible]")!.textContent).toBe(
     "This can't be undone.",
   );
   expect(
@@ -116,11 +123,13 @@ it.each(signInCases)("requires a replacement through Delete (%s)", async (signIn
     }),
   );
   await form.updateComplete;
+  await shared(form).updateComplete;
   expect(submit().disabled).toBe(true);
   picker.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "spring" }, bubbles: true, composed: true }),
   );
   await form.updateComplete;
+  await shared(form).updateComplete;
   expect(submit().disabled).toBe(false);
   if (signIn !== "not needed") {
     const signInAgain = vi
@@ -232,10 +241,7 @@ it.each([false, true])(
           : /No replacement is available for Dining · Evening|No hay otra carta disponible para Dining · Evening/,
       ),
     );
-    expect(
-      form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="delete"]')
-        ?.disabled,
-    ).toBe(true);
+    await expect.poll(() => confirmDelete(form).disabled).toBe(true);
     expect(deleteMenu).not.toHaveBeenCalled();
   },
 );
@@ -276,7 +282,7 @@ it.each(["cancel", "escape"] as const)("discards the staged choice on %s", async
       composed: true,
     }),
   );
-  const modal = form.shadowRoot!.querySelector("wt-modal")!;
+  const modal = shared(form).shadowRoot!.querySelector("wt-modal")!;
   const close = new Promise<void>((resolve) =>
     form.addEventListener("menu-delete-close", () => resolve(), { once: true }),
   );
@@ -286,4 +292,34 @@ it.each(["cancel", "escape"] as const)("discards the staged choice on %s", async
   await closing;
   await close;
   expect(app.api.deleteMenu).not.toHaveBeenCalled();
+});
+
+it.each(["en-GB", "es-ES"] as const)("asks for confirmation by name in %s", async (locale) => {
+  const previous = currentLocale();
+  setLocale(locale);
+  onTestFinished(() => setLocale(previous));
+  await mountWidget<DeleteLeaveApp>("menu-delete-leave-test-app", {});
+  const title = fill("menus.delete_heading", { name: "Winter" });
+  expect(title).toMatch(/Winter\?$/);
+  await expect.element(page.getByRole("dialog", { name: title })).toBeVisible();
+});
+
+it("shows both replacement labels in Spanish at phone width", async () => {
+  const previous = currentLocale();
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  setLocale("es-ES");
+  onTestFinished(async () => {
+    setLocale(previous);
+    await page.viewport(viewport.width, viewport.height);
+  });
+  await page.viewport(390, 800);
+  const { el } = await mountWidget<DeleteLeaveApp>("menu-delete-leave-test-app", {});
+  const form = el.shadowRoot!.querySelector("dashboard-menu-delete-dialog")!;
+  await expect.poll(() => form.shadowRoot!.querySelectorAll("wt-combobox").length).toBe(2);
+  for (const picker of form.shadowRoot!.querySelectorAll("wt-combobox")) {
+    await picker.updateComplete;
+    const label = picker.shadowRoot!.querySelector(".field-label-text")!;
+    expect(label.clientWidth).toBeGreaterThan(0);
+    expect(label.scrollWidth, label.textContent).toBeLessThanOrEqual(label.clientWidth);
+  }
 });

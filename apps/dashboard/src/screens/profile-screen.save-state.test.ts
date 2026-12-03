@@ -143,11 +143,17 @@ async function openMode(mode: Mode, overrides = {}) {
   if (opener === null) mounted.el.editDetails();
   else q(mounted.el, `[data-test=${opener}]`)!.click();
   await settle(mounted.el);
-  expect(q<HTMLElementTagNameMap["wt-modal"]>(mounted.el, "wt-modal")!.open).toBe(true);
+  const modal = mode === "remove" ? "wt-delete-dialog" : "wt-modal";
+  expect(mounted.el.shadowRoot!.querySelector(modal)!.open).toBe(true);
   return mounted;
 }
 
 function save(el: ProfileScreen) {
+  const question = el.shadowRoot!.querySelector("wt-delete-dialog");
+  if (question?.open)
+    return question.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-test=delete-confirm]",
+    )!;
   return q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save]")!;
 }
 /** What Save looks like and whether a person can press it: the host's state and its inner button's. */
@@ -250,7 +256,7 @@ it("an edited detail is ready and sends the stored fields beside it", async () =
 
 it("remove: confirmation without a draft is ready and sends removePasskey", async () => {
   const { el, api } = await openMode("remove");
-  expect(await state(el)).toEqual(ready);
+  expect(await state(el)).toEqual({ ...ready, variant: "danger" });
   await press(el);
   expect(sent(api)).toEqual(["removePasskey"]);
 });
@@ -358,4 +364,15 @@ it("Enter in a changed field presses Save, so the unchanged cases' Enter reaches
   await userEvent.keyboard("{Enter}");
   await settle(el);
   expect(sent(api)).toEqual(["changePin"]);
+});
+
+it("Enter in the authenticator code confirms removal of the named passkey", async () => {
+  const { el, api } = await mount(SECURED);
+  q(el, "[data-test=remove-passkey]")!.click();
+  await settle(el);
+  await type(el, "totp", "123456");
+  inner(el, "totp").focus();
+  await userEvent.keyboard("{Enter}");
+  await settle(el);
+  expect(api.removePasskey).toHaveBeenCalledExactlyOnceWith("credential", { totp: "123456" });
 });

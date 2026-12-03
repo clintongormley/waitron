@@ -162,6 +162,11 @@ async function flush(el: DeviceProfilesScreen) {
   await el.updateComplete;
 }
 
+const deleteConfirm = (el: HTMLElementTagNameMap["dashboard-device-profiles-screen"]) =>
+  el
+    .shadowRoot!.querySelector("wt-delete-dialog")!
+    .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=delete-confirm]")!;
+
 async function mount(api = stubApi()) {
   const { el } = await mountWidget<DeviceProfilesScreen>("dashboard-device-profiles-screen", {
     api,
@@ -542,15 +547,17 @@ describe("device-profiles-screen list mode", () => {
     const menu = profileListRoot(el)
       .querySelector('[data-test="delete-p1"]')!
       .closest("wt-row-actions")!;
-    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-    const cancel = el.shadowRoot!.querySelector<HTMLElement>('[data-test="cancel-delete"]');
+    const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    const cancel = dialog.shadowRoot!.querySelector<HTMLElement>('[data-test="delete-cancel"]');
     expect(cancel).not.toBeNull();
     const closed = new Promise((resolve) =>
       dialog.addEventListener("wt-close", resolve, { once: true }),
     );
     await userEvent.click(cancel!);
     await closed;
-    expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+    await expect
+      .poll(() => menu.shadowRoot!.activeElement)
+      .toBe(menu.shadowRoot!.querySelector("button"));
     expect(el.shadowRoot!.querySelector('[data-test="editor-form"]')).toBeNull();
     expect(api.deleteDeviceProfile).not.toHaveBeenCalled();
   });
@@ -561,9 +568,7 @@ describe("device-profiles-screen list mode", () => {
     });
     const el = await mount(api);
     await profileAction(el, "delete-p1");
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLElement>('[data-test="confirm-delete"]')!,
-    );
+    await userEvent.click(deleteConfirm(el));
     await vi.waitFor(() =>
       expect(profileListRoot(el).querySelector('[data-row-key="p1"]')).toBeNull(),
     );
@@ -623,7 +628,8 @@ describe("device-profiles-screen list mode", () => {
     expect(remove.textContent!.trim()).toBe(t("action.delete_dialog"));
     await profileAction(el, "delete-p1");
     await el.updateComplete;
-    const confirm = el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!;
+    expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.open).toBe(true);
+    const confirm = deleteConfirm(el);
     expect(confirm.textContent!.trim()).toBe(t("action.delete"));
     confirm.click();
     await flush(el);
@@ -638,7 +644,7 @@ describe("device-profiles-screen list mode", () => {
     const el = await mount(api);
     await profileAction(el, "delete-p1");
     await el.updateComplete;
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+    deleteConfirm(el).click();
     await flush(el);
     expect(inScreenOrRow(el, "[role=alert]")).toBeTruthy();
   });
@@ -1192,7 +1198,7 @@ describe("device-profiles-screen remaining edges", () => {
     const el = await mount(api);
     await profileAction(el, "delete-p1");
     await el.updateComplete;
-    const confirm = el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!;
+    const confirm = deleteConfirm(el);
 
     confirm.click();
     confirm.click();
@@ -4062,7 +4068,7 @@ describe("the printer lists while the venue's printers are not read", () => {
     const alert = () => inScreenOrRow(el, "[role=alert]")?.textContent?.trim();
     await profileAction(el, "delete-p1");
     await flush(el);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-delete]")!.click();
+    deleteConfirm(el).click();
     await vi.waitFor(() => expect(alert()).toBe(codeMessage("device_profile.not_found")));
     liveData.refresh();
     await vi.waitFor(() => expect(listPrinters).toHaveBeenCalledTimes(2));

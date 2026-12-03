@@ -30,6 +30,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-floor-plan-canvas.js";
 import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-sheet.js";
 import "./floor-plan-add-joined-table.js";
 import "./floor-plan-add-tables.js";
@@ -1209,38 +1210,34 @@ export class FloorPlanEditor extends LitElement {
     const key = this.deleteAsk;
     const name = tableName(draft.tables.find((table) => table.key === key));
     const joined = key === null ? undefined : joinedTableOf(draft, key);
-    return html`<wt-modal
+    return html`<wt-delete-dialog
       data-dialog="delete-table"
-      size="compact"
-      heading=${key === null ? "" : fill("floor_plan_editor.delete_question", { name })}
       .open=${key !== null}
+      .impact=${key === null ? null : { target: { id: key, name }, ends: [], removes: [], refusals: [] }}
+      .copy=${{
+        heading: fill("floor_plan_editor.delete_question", { name }),
+        summary: () => ({
+          sentence:
+            joined === undefined
+              ? t("floor_plan_editor.delete_text")
+              : fill("floor_plan_editor.delete_part_text", { name: tableName(joined) }),
+          ends: [],
+          irreversible: t("floor_plan_editor.delete_on_save"),
+        }),
+        ends: "",
+        refusals: "",
+        cancel: t("action.cancel"),
+        confirm: t("action.delete"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
         if (event.target === event.currentTarget) this.deleteAsk = null;
       }}
-    >
-      <p data-delete-text>
-        ${
-          joined === undefined
-            ? t("floor_plan_editor.delete_text")
-            : fill("floor_plan_editor.delete_part_text", { name: tableName(joined) })
-        }
-        ${t("floor_plan_editor.delete_on_save")}
-      </p>
-      <wt-form-actions slot="footer"
-        ><wt-button
-          slot="cancel"
-          variant="secondary"
-          data-action="delete-cancel"
-          @click=${() => {
-            this.deleteAsk = null;
-          }}
-          >${t("action.cancel")}</wt-button
-        ><wt-button variant="danger" data-action="delete-confirm" @click=${this.#confirmDelete}
-          >${t("action.delete")}</wt-button
-        ></wt-form-actions
-      >
-    </wt-modal>`;
+      @wt-delete-confirm=${this.#confirmDelete}
+    ></wt-delete-dialog>`;
   }
 
   #errorFor: FieldMark | null = null;

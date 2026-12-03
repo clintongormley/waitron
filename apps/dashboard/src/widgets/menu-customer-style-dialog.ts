@@ -26,6 +26,7 @@ import {
   type DraftScope,
   type LeaveReason,
 } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-file-input.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -347,6 +348,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     )
       return;
     if (!leave) proceed();
+    if (action === "delete") return;
     await this.updateComplete;
     this.renderRoot
       .querySelector<HTMLElement>(action === "rename" ? '[name="name"]' : "[data-style-cancel]")
@@ -396,7 +398,6 @@ export class MenuCustomerStyleDialog extends LitElement {
 
   #managementMessage(): string {
     const name = this.#selected?.name ?? "";
-    if (this.managing === "delete") return fill("customer_menu.style.delete_prompt", { name });
     const names =
       this.styles?.find(({ isDefault }) => isDefault)?.defaultMenus?.map(({ name }) => name) ?? [];
     return names.length
@@ -773,7 +774,32 @@ export class MenuCustomerStyleDialog extends LitElement {
   }
 
   override render() {
-    return html`${this.#card()}${this.open ? this.#editor() : nothing}`;
+    return html`${this.#card()}${this.open ? this.#editor() : nothing}${this.#deleteQuestion()}`;
+  }
+
+  #deleteQuestion() {
+    const target = this.managing === "delete" ? this.#selected : undefined;
+    const code = codeOf(this.refusal);
+    return html`<wt-delete-dialog
+      .open=${target !== undefined}
+      .impact=${target ? { target, ends: [], removes: [], refusals: [] } : null}
+      .copy=${{
+        heading: fill("customer_menu.style.delete_prompt", { name: target?.name ?? "" }),
+        summary: () => ({ sentence: "", ends: [], irreversible: t("menus.delete_warning") }),
+        ends: "",
+        refusals: "",
+        cancel: t("action.cancel"),
+        confirm: t("action.delete"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
+      .actionError=${target && this.refusal ? this.#formRefusal() : ""}
+      .confirmDisabled=${code === "customer_menu.style_in_use" || code === "customer_menu.style_is_default"}
+      .submitting=${this.busy}
+      @wt-close=${() => this.#reset(this.choice)}
+      @wt-delete-confirm=${() => void this.#manage()}
+    ></wt-delete-dialog>`;
   }
 
   #editor() {
@@ -828,33 +854,28 @@ export class MenuCustomerStyleDialog extends LitElement {
     const renaming = this.managing === "rename";
     const naming = this.copyName !== null;
     const paperNaming = naming && this.#namingWithPaper;
-    const confirming = this.managing !== undefined && !renaming;
+    const confirming = this.managing === "make-default";
     const use = !naming && !confirming && action.unchanged && this.choice !== this.styleId;
     const invalid = this.#feedback.attempted && colors.some((key) => this.#invalid(key));
     const name = this.copyName?.trim();
     const labels = {
-      delete: "action.delete",
       "make-default": "customer_menu.style.make_default",
       rename: "customer_menu.style.rename",
     } as const;
-    const submitLabel = this.managing
-      ? labels[this.managing]
-      : naming
-        ? "customer_menu.style.create"
-        : use
-          ? "customer_menu.style.use"
-          : "customer_menu.style.save";
+    const submitLabel =
+      this.managing && this.managing !== "delete"
+        ? labels[this.managing]
+        : naming
+          ? "customer_menu.style.create"
+          : use
+            ? "customer_menu.style.use"
+            : "customer_menu.style.save";
     const cannotSubmit =
       this.#fontRequests.size > 0 ||
       (naming
         ? !name || (renaming && this.#selected?.name === name)
         : !confirming && !use && (action.unchanged || invalid));
-    const variant =
-      this.managing === "delete"
-        ? "danger"
-        : confirming || use || (naming && !renaming && name)
-          ? "primary"
-          : action.variant;
+    const variant = confirming || use || (naming && !renaming && name) ? "primary" : action.variant;
     const nameField = naming
       ? html`<wt-input
           name="name"
@@ -875,7 +896,7 @@ export class MenuCustomerStyleDialog extends LitElement {
       : nothing;
     return html`<wt-modal
       open
-      size=${this.managing && !(renaming && this.#namingWithPaper) ? "compact" : nothing}
+      size=${(confirming || renaming) && !(renaming && this.#namingWithPaper) ? "compact" : nothing}
       heading=${t("customer_menu.style.heading")}
       .beforeClose=${this.#beforeClose}
       .dismissible=${!this.busy}

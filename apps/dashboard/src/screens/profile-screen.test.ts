@@ -292,7 +292,7 @@ describe("your profile", () => {
     await click(el, "cancel");
     expect(modal.open).toBe(false);
   });
-  it("a stale close from the previous modal never reopens or reverts a newer one", async () => {
+  it("a stale close from the previous modal leaves the passkey confirmation open", async () => {
     // The late "close" is dispatched by hand, so the race does not depend on timing.
     const { el } = await mount();
     const modal = el.shadowRoot!.querySelector("wt-modal")!;
@@ -301,13 +301,18 @@ describe("your profile", () => {
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=remove-passkey]")!.click();
     await flush(el);
-    expect(modal.open).toBe(true);
-    expect(modal.heading).toBe(t("profile.remove_passkey"));
+    const question = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+    const heading = t("profile.remove_passkey").replace(
+      "{name}",
+      t("profile.passkey_number").replace("{number}", "1"),
+    );
+    expect(question.open).toBe(true);
+    expect(question.copy?.heading).toBe(heading);
     // The delayed "close" this Cancel caused, arriving only now — it must not undo "remove".
     modal.dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
     await flush(el);
-    expect(modal.open).toBe(true);
-    expect(modal.heading).toBe(t("profile.remove_passkey"));
+    expect(question.open).toBe(true);
+    expect(question.copy?.heading).toBe(heading);
   });
   it("keeps the reset-password hint for a Google-only account that cannot confirm", async () => {
     const { el } = await mount({
@@ -691,8 +696,10 @@ describe("your profile", () => {
       },
     });
     await click(el, "remove-passkey");
-
-    await click(el, "save");
+    el.shadowRoot!.querySelector("wt-delete-dialog")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!
+      .click();
+    await flush(el);
     expect(api.removePasskey).toHaveBeenCalledWith("credential", {});
   });
   it("tells the browser's password manager which passkeys are accepted after adding one and after removing one", async () => {
@@ -719,8 +726,9 @@ describe("your profile", () => {
       passkeySignals: { ...PASSKEY_SIGNALS, credentialIds: [] },
     });
     await click(el, "remove-passkey");
-
-    await click(el, "save");
+    el.shadowRoot!.querySelector("wt-delete-dialog")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-test=delete-confirm]")!
+      .click();
     await flush(el);
     expect(api.getProfile).toHaveBeenCalledTimes(3);
     expect(api.passkeySignals).not.toHaveBeenCalled();

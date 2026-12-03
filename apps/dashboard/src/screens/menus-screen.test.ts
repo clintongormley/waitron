@@ -10307,8 +10307,11 @@ it("marks Delete as destructive and removes the chosen menu after confirmation",
   const dialog = el.shadowRoot!.querySelector("dashboard-menu-delete-dialog")!;
   expect(dialog.menu.id).toBe("menu-lunch");
   await vi.waitFor(() => expect(client.getMenuDeleteImpact).toHaveBeenCalledWith("menu-lunch"));
-  const confirm =
-    dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="delete"]')!;
+  const question = dialog.shadowRoot!.querySelector("wt-delete-dialog")!;
+  await question.updateComplete;
+  const confirm = question.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    '[data-test="delete-confirm"]',
+  )!;
   await vi.waitFor(() => expect(confirm.disabled).toBe(false));
   await userEvent.click(page.elementLocator(confirm.shadowRoot!.querySelector("button")!));
   await vi.waitFor(() =>

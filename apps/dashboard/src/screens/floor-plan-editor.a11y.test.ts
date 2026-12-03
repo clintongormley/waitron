@@ -431,8 +431,9 @@ describe.each(["light", "dark"] as const)("floor-plan-editor a11y (%s theme)", (
     const { el, host } = await open(stubApi(vi.fn().mockResolvedValue(plan)), theme);
     listRow(el, "m2").querySelector<HTMLElement>("wt-button[data-action=delete]")!.click();
     await el.updateComplete;
-    const dialog = el.shadowRoot!.querySelector<WtModal>("wt-modal[data-dialog=delete-table]")!;
+    const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
     await dialog.updateComplete;
+    await dialog.shadowRoot!.querySelector("wt-modal")!.updateComplete;
     expect(dialog.open).toBe(true);
     await expectNoA11yViolations(host);
   });

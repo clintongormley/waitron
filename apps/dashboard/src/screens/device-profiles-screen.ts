@@ -45,7 +45,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
-import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -2147,24 +2147,29 @@ export class DeviceProfilesScreen extends LitElement {
   }
 
   #renderDeleteDialog(): TemplateResult {
-    return html`<wt-dialog
-      heading=${t("device_profiles.delete_title")}
-      .open=${this.deleteTarget !== null}
+    const target = this.deleteTarget;
+    return html`<wt-delete-dialog
+      .open=${target !== null}
       .opener=${this.#deleteOpener}
+      .impact=${target && { target, ends: [], removes: [], refusals: [] }}
+      .copy=${{
+        heading: fill("device_profiles.delete_title", { name: target?.name ?? "" }),
+        summary: () => ({
+          sentence: "",
+          ends: [],
+          irreversible: t("device_profiles.delete_warning"),
+        }),
+        ends: "",
+        refusals: "",
+        cancel: t("action.cancel"),
+        confirm: t("action.delete"),
+        retry: "",
+        loading: "",
+        refusal: () => "",
+      }}
       @wt-close=${() => (this.deleteTarget = null)}
-    >
-      <p data-test="delete-message">${t("device_profiles.delete_message")}</p>
-      <wt-button slot="footer" data-test="cancel-delete" @click=${() => (this.deleteTarget = null)}
-        >${t("action.cancel")}</wt-button
-      >
-      <wt-button
-        slot="footer"
-        variant="danger"
-        data-test="confirm-delete"
-        @click=${() => this.#confirmDelete()}
-        >${t("action.delete")}</wt-button
-      >
-    </wt-dialog>`;
+      @wt-delete-confirm=${() => this.#confirmDelete()}
+    ></wt-delete-dialog>`;
   }
 
   #renderList(): TemplateResult {

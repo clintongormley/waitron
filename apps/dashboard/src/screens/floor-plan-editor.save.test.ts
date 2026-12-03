@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
-import type { WtButton, WtFloorPlanCanvas, WtModal } from "@waitron/ui";
+import type { WtButton, WtFloorPlanCanvas } from "@waitron/ui";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./floor-plan-editor.js";
 import type { FloorPlanEditor } from "./floor-plan-editor.js";
@@ -317,14 +317,15 @@ it("a delete question opened on a new table while its save is sent deletes it un
     .shadowRoot!.querySelector<HTMLElement>('li[data-table="new:1"] [data-action=delete]')!
     .click();
   await flush(el);
-  expect(el.shadowRoot!.querySelector<WtModal>("wt-modal[data-dialog=delete-table]")!.heading).toBe(
-    "Delete T5?",
-  );
+  const dialog = el.shadowRoot!.querySelector("wt-delete-dialog")!;
+  await dialog.updateComplete;
+  expect(dialog.shadowRoot!.querySelector("wt-modal")!.heading).toBe("Delete T5?");
   write.resolve({ revision: 4, ids: { ...savedIds, "new:1": "m5" } });
   await flush(el);
   await flush(el);
   expect(canvas(el).tables.some((t) => t.key === "m5")).toBe(true);
-  await press(el, "delete-confirm");
+  dialog.shadowRoot!.querySelector<WtButton>("[data-test=delete-confirm]")!.click();
+  await flush(el);
   expect(canvas(el).tables.some((t) => t.key === "m5")).toBe(false);
 });
 

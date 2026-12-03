@@ -87,11 +87,19 @@ async function mount(
 }
 
 const dialog = () => page.getByRole("dialog", { name: "Customer menu style" });
+const deleteDialog = () => page.getByRole("dialog", { name: "Delete Terrace?" });
+const deleteQuestion = (el: MenuCustomerStyleDialog) =>
+  el.shadowRoot!.querySelector("wt-delete-dialog")!;
+const deleteCancel = (el: MenuCustomerStyleDialog) =>
+  page.elementLocator(
+    deleteQuestion(el)
+      .shadowRoot!.querySelector("[data-test=delete-cancel]")!
+      .shadowRoot!.querySelector("button")!,
+  );
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 const styleChoice = (current: string) =>
   page.getByRole("combobox", { name: `Style ${current}`, exact: true });
 const nameField = () => page.getByRole("textbox", { name: "Style name", exact: true });
-const prompt = () => page.getByRole("status").getByText(/\?$|will use/);
 const messageOf = (el: MenuCustomerStyleDialog) =>
   dialogMessageOf(el.shadowRoot!.querySelector("wt-modal")!);
 const focusedIn = (el: MenuCustomerStyleDialog) => {
@@ -159,10 +167,15 @@ it("asks before deleting another style, then deletes it and returns to this menu
   await styleChoice("Use venue default").click();
   await page.getByRole("option", { name: "Terrace", exact: true }).click();
   await button("Delete…").click();
-  await expect.element(page.getByRole("status").getByText("Delete Terrace?")).toBeVisible();
-  expect(focusedIn(el)).toBe(true);
+  expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.open).toBe(true);
+  await expect.element(deleteDialog()).toBeVisible();
+  await expect
+    .poll(() => deleteQuestion(el).shadowRoot!.activeElement?.getAttribute("data-test"))
+    .toBe("delete-cancel");
   expect(
-    el.shadowRoot!.querySelector<HTMLElement & { variant: string }>("[data-save-style]")!.variant,
+    deleteQuestion(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      "[data-test=delete-confirm]",
+    )!.variant,
   ).toBe("danger");
   expect(manageCustomerStyle).not.toHaveBeenCalled();
   await button("Delete").click();
@@ -178,12 +191,12 @@ it("asks before deleting another style, then deletes it and returns to this menu
 });
 
 it("goes back to the chosen style's settings without a request when a confirmation is cancelled", async () => {
-  const { manageCustomerStyle } = await mount({ styleId: null, manage: async () => [] });
+  const { el, manageCustomerStyle } = await mount({ styleId: null, manage: async () => [] });
   await styleChoice("Use venue default").click();
   await page.getByRole("option", { name: "Terrace", exact: true }).click();
   await button("Delete…").click();
-  await expect.element(prompt()).toBeVisible();
-  await button("Cancel").click();
+  await expect.element(deleteDialog()).toBeVisible();
+  await deleteCancel(el).click();
   await expect.element(styleChoice("Terrace")).toBeVisible();
   await expect
     .element(page.getByRole("textbox", { name: "Page colour", exact: true }))
@@ -198,7 +211,7 @@ it("refuses to delete the style this tab has chosen but not saved, without askin
   await vi.waitFor(async () =>
     expect(await messageOf(el)).toBe("Choose another style on this tab before deleting Terrace."),
   );
-  expect(prompt().query()).toBeNull();
+  expect(deleteDialog().query()).toBeNull();
   await expect.element(styleChoice("Terrace")).toBeVisible();
   expect(manageCustomerStyle).not.toHaveBeenCalled();
 });
@@ -207,23 +220,27 @@ it.each([
   {
     refusal: { code: "customer_menu.style_in_use", params: { menus: ["Lunch", "Brunch"] } },
     words: "Save another style for Lunch and Brunch before deleting this one.",
+    blocked: true,
   },
   {
     refusal: { code: "customer_menu.style_is_default", params: { menus: ["Lunch"] } },
     words:
       "Make another style the venue default. Check Lunch and save a different style for any menu still using this one.",
+    blocked: true,
   },
   {
     refusal: { code: "customer_menu.style_in_use", params: { menus: [] } },
     words: codeMessage("customer_menu.style_in_use"),
+    blocked: true,
   },
   {
     refusal: { code: "connection.failed", params: { menus: ["Lunch"] } },
     words: codeMessage("connection.failed"),
+    blocked: false,
   },
 ])(
   "explains a refused delete ($refusal.code, $refusal.params.menus)",
-  async ({ refusal, words }) => {
+  async ({ refusal, words, blocked }) => {
     const { el } = await mount({
       manage: async () => {
         throw refusal;
@@ -231,8 +248,11 @@ it.each([
     });
     await button("Delete…").click();
     await button("Delete").click();
-    await vi.waitFor(async () => expect(await messageOf(el)).toBe(words));
-    await expect.element(page.getByRole("status").getByText("Delete Terrace?")).toBeVisible();
+    const modal = deleteQuestion(el).shadowRoot!.querySelector("wt-modal")!;
+    await vi.waitFor(async () => expect(await dialogMessageOf(modal)).toBe(words));
+    await expect.element(deleteDialog()).toBeVisible();
+    if (blocked) await expect.element(button("Delete")).toBeDisabled();
+    else await expect.element(button("Delete")).toBeEnabled();
   },
 );
 

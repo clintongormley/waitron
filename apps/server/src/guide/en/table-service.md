@@ -1185,7 +1185,8 @@ Close the message and drag again or use **Join tables** again.
 
 Use **Floor plans** in the dashboard to arrange the same tables for different services. You could
 keep the terrace clear in your Standard set and open it in a Summer terrace set. Choose a zone
-under a set to place its tables. A table you leave off the plan is spare.
+under a set to place its tables. A table you leave off the plan is spare. To remove a table
+from both the list and the plan, confirm **Delete**, then press **Save**.
 
 Choose **Add set** beside the department. If it already has sets, choose one to copy, then open
 each zone you want to arrange.

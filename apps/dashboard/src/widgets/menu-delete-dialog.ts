@@ -13,10 +13,8 @@ import type { DashboardApi } from "../api/client.js";
 import type { MenuSummary } from "../api/menu-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
-import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-modal.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
 
 type Choices = NonNullable<MenuDeleteImpact["defaultChoices"]>;
 
@@ -150,7 +148,7 @@ export class MenuDeleteDialog extends LitElement {
     }
     if (!this.isConnected) return;
     this.scope?.commit(this.draft);
-    this.renderRoot.querySelector("wt-modal")!.closeAfter("saved");
+    this.renderRoot.querySelector("wt-delete-dialog")!.open = false;
     this.dispatchEvent(new CustomEvent("menu-deleted", { bubbles: true, composed: true }));
   }
 
@@ -158,6 +156,8 @@ export class MenuDeleteDialog extends LitElement {
     return html`<wt-combobox
       name=${key === "default" ? "default-menu" : "period-menu"}
       label=${label}
+      variant="boxed"
+      label-above
       search="auto"
       required
       ?disabled=${this.busy}
@@ -174,12 +174,32 @@ export class MenuDeleteDialog extends LitElement {
 
   override render() {
     const impact = this.impact;
-    return html`<wt-modal
+    const needsSignIn = !!this.permission && !!this.permissionContinuation;
+    const readError = !impact && !needsSignIn ? this.problem : "";
+    return html`<wt-delete-dialog
       open
-      size="compact"
-      heading=${fill("menus.delete_heading", { name: this.menu.name })}
+      .impact=${impact ? { target: this.menu, refusals: [], ends: [], removes: [] } : null}
+      .copy=${{
+        heading: fill("menus.delete_heading", { name: this.menu.name }),
+        summary: () => ({ sentence: "", ends: [], irreversible: t("menus.delete_warning") }),
+        ends: "",
+        refusals: "",
+        cancel: t("action.cancel"),
+        confirm: t("action.delete"),
+        retry: t("menus.retry"),
+        loading: t("menus.loading"),
+        refusal: () => "",
+        secondary: needsSignIn ? t("permission_sign_in.heading") : undefined,
+      }}
       .beforeClose=${this.beforeClose}
-      .dismissible=${!this.busy}
+      .confirmDisabled=${!this.ready || !!this.permission}
+      .loading=${!impact && !this.problem}
+      .submitting=${this.busy}
+      .readError=${readError}
+      .actionError=${readError ? "" : this.problem}
+      @wt-delete-confirm=${() => void this.deleteMenu()}
+      @wt-delete-retry=${() => void this.load()}
+      @wt-delete-secondary=${() => void this.signIn()}
       @wt-close=${(event: Event) => {
         if (event.target !== event.currentTarget) return;
         event.stopPropagation();
@@ -198,8 +218,6 @@ export class MenuDeleteDialog extends LitElement {
               </p>`
             : nothing
         }
-        <p data-test="delete-warning">${t("menus.delete_warning")}</p>
-        ${!impact && !this.problem ? html`<p role="status">${t("menus.loading")}</p>` : nothing}
         ${impact?.periods.map((period) => {
           const name = `${period.departmentName} · ${period.name}`;
           if (period.replacement === null)
@@ -250,34 +268,7 @@ export class MenuDeleteDialog extends LitElement {
             : nothing
         }
       </div>
-      <wt-form-actions slot="footer" .error=${this.problem}>
-        <wt-button
-          slot="cancel"
-          variant="secondary"
-          ?disabled=${this.busy}
-          @click=${() => void this.renderRoot.querySelector("wt-modal")!.requestClose("cancel")}
-          >${t("action.cancel")}</wt-button
-        >
-        ${
-          this.permission && this.permissionContinuation
-            ? html`<wt-button variant="primary" @click=${() => void this.signIn()}
-                >${t("permission_sign_in.heading")}</wt-button
-              >`
-            : !impact && this.problem
-              ? html`<wt-button variant="secondary" @click=${() => void this.load()}
-                  >${t("menus.retry")}</wt-button
-                >`
-              : html`<wt-button
-                  data-test="delete"
-                  variant=${this.ready ? "danger" : "secondary"}
-                  ?disabled=${!this.ready || this.busy || !!this.permission}
-                  ?loading=${this.busy}
-                  @click=${() => void this.deleteMenu()}
-                  >${t("action.delete")}</wt-button
-                >`
-        }
-      </wt-form-actions>
-    </wt-modal>`;
+    </wt-delete-dialog>`;
   }
 }
 
