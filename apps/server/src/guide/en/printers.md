@@ -50,7 +50,7 @@ on the printer's details runs it again.
 
 ## Printer details {#printer-details}
 
-Choose a printer's name in the **Printers** tab or the **Print Queue** to open its details.
+Choose a printer's row in the **Printers** tab, or its name in the **Print Queue**, to open its details.
 For a receipt printer, choose **Edit** to change its name, paper width, print resolution,
 cash drawer or portability. For a network printer, you can also change the address and type the port number.
 Turn on **Portable printer** to choose what it prints **When picked up**.

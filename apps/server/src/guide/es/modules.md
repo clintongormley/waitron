@@ -4,7 +4,7 @@
 
 Abre **Módulos** en Sistema para configurar un proveedor de tarjetas.
 
-Selecciona la fila del proveedor, o elige **Configurar** en su menú, introduce sus credenciales y pulsa **Guardar**.
+Selecciona la fila del proveedor, o elige **Configurar** en su menú. Introduce sus credenciales y pulsa **Guardar**.
 Usa **Cancelar** para descartar los cambios. Un proveedor configurado puede rechazar un pago;
 consulta el estado de los lectores en **Lectores de tarjetas**. Para revisar pagos pendientes, abre
 **Comprobar pagos con tarjeta** en **Ventas e impuestos**.

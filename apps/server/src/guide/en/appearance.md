@@ -372,7 +372,8 @@ which theme is **In use** and how many of a theme's colours and text sizes are h
 read". Waitron's theme carries the tag **Built in**.
 
 A **Manager** or an **Admin** can choose **Add theme** above the table to start with Waitron's
-choices. Open a row's actions menu to work with a theme already in the list.
+choices. Select a theme you added to edit it, or open a row's actions menu to work with a theme
+already in the list.
 
 - **Edit** opens that theme in the Look card's editor. A theme that is not in use opens with the
   line "Not in use. Saving changes no screen until you use it."

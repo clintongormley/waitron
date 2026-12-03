@@ -2200,7 +2200,8 @@ and a hovered row, or one holding keyboard focus, paints `--wt-row-activate-surf
 from its row, the option list form an option's editor, and the Cancel and Discount reasons lists a
 reason's editor, also from their sticky menu cell's blank space.
 Guards: `packages/ui/src/row-activate.test.ts` and
-the row cases in `apps/dashboard/src/widgets/course-list.test.ts` and
+the row cases in `apps/dashboard/src/widgets/course-list.test.ts`,
+`apps/dashboard/src/widgets/option-list-form.test.ts` and
 `packages/adjustments/src/dashboard/reasons-screen.test.ts`.
 
 `wt-button variant="link"` draws an action as underlined text in
