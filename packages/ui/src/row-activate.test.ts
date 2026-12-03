@@ -1,7 +1,7 @@
 import { css, html, render } from "lit";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanup, host, mount } from "./test-helpers.js";
+import { cleanup, focusByKeyboard, host, mount } from "./test-helpers.js";
 import { clickRowFromCell, rowActivate, rowActivateStyles } from "./row-activate.js";
 import "./components/wt-button.js";
 
@@ -61,12 +61,6 @@ function resolved(property: string): string {
   const colour = getComputedStyle(probe).backgroundColor;
   probe.remove();
   return colour;
-}
-
-async function focusByKeyboard(root: ShadowRoot): Promise<void> {
-  root.querySelector("wt-button")!.shadowRoot!.querySelector("button")!.focus();
-  await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-  expect(root.activeElement).toBe(button(root));
 }
 
 describe("rowActivate", () => {
@@ -133,7 +127,7 @@ describe("rowActivate", () => {
     await userEvent.hover(plain);
     expect(getComputedStyle(cell).backgroundColor).not.toBe(lifted);
     expect(getComputedStyle(plain).backgroundColor).not.toBe(lifted);
-    await focusByKeyboard(root);
+    await focusByKeyboard(button(root));
     expect(getComputedStyle(cell).backgroundColor).toBe(lifted);
   });
 
@@ -149,7 +143,7 @@ describe("rowActivate", () => {
     expect(root.activeElement).toBe(button(root));
     await userEvent.hover(root.querySelector<HTMLElement>(".plain")!);
     expect(getComputedStyle(cell).backgroundColor).not.toBe(lifted);
-    await focusByKeyboard(root);
+    await focusByKeyboard(button(root));
     expect(getComputedStyle(cell).backgroundColor).toBe(lifted);
   });
 
@@ -166,20 +160,24 @@ describe("rowActivate", () => {
     );
     const background = resolved("--wt-color-bg");
     expect(background).not.toBe(resolved("--wt-color-surface-lifted"));
-    await focusByKeyboard(root);
+    await focusByKeyboard(button(root));
     expect(getComputedStyle(root.querySelector(".later")!).backgroundColor).toBe(background);
   });
 
   it("draws the focus ring on the button", async () => {
     const root = await mountTable(() => {});
-    await focusByKeyboard(root);
+    await focusByKeyboard(button(root));
     const ring = getComputedStyle(button(root));
     expect(ring.outlineStyle).not.toBe("none");
     expect(ring.outlineWidth).not.toBe("0px");
   });
 
   describe("a cell layered above the button", () => {
-    async function mountSticky(onClick: (opener: HTMLButtonElement) => void, disabled = false) {
+    async function mountSticky(
+      onClick: (opener: HTMLButtonElement) => void,
+      disabled = false,
+      header = false,
+    ) {
       const el = await mount("<div></div>");
       const root = el.attachShadow({ mode: "open" });
       root.adoptedStyleSheets = [
@@ -195,11 +193,16 @@ describe("rowActivate", () => {
         `,
       ].map((sheet) => sheet.styleSheet!);
       const menu = vi.fn();
+      const opener = rowActivate({ label: "Edit: Starters", onClick, disabled });
       render(
         html`<table>
           <tbody>
             <tr>
-              <td>${rowActivate({ label: "Edit: Starters", onClick, disabled })}Starters</td>
+              ${
+                header
+                  ? html`<th scope="row">${opener}Starters</th>`
+                  : html`<td>${opener}Starters</td>`
+              }
               <td class="pinned" @click=${clickRowFromCell}>
                 <wt-button data-test="menu" @click=${menu}>Menu</wt-button>
               </td>
@@ -222,6 +225,15 @@ describe("rowActivate", () => {
     it("opens the row once from the cell's blank space, with the row's button as the opener", async () => {
       const onClick = vi.fn();
       const { root, cell } = await mountSticky(onClick);
+      await clickBlank(root, cell);
+      expect(onClick).toHaveBeenCalledTimes(1);
+      expect(onClick).toHaveBeenCalledWith(button(root));
+    });
+
+    it("opens the row from the cell's blank space when the row's button sits in a row-header cell", async () => {
+      const onClick = vi.fn();
+      const { root, cell } = await mountSticky(onClick, false, true);
+      expect(button(root).parentElement!.tagName).toBe("TH");
       await clickBlank(root, cell);
       expect(onClick).toHaveBeenCalledTimes(1);
       expect(onClick).toHaveBeenCalledWith(button(root));

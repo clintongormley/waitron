@@ -107,6 +107,6 @@ export function clickRowFromCell(event: Event): void {
   if (event.target !== event.currentTarget) return;
   (event.currentTarget as HTMLElement)
     .closest("tr")
-    ?.querySelector<HTMLButtonElement>(":scope > td > .row-activate")
+    ?.querySelector<HTMLButtonElement>(":scope > :is(td, th) > .row-activate")
     ?.click();
 }

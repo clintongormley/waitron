@@ -1,7 +1,7 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { reorder, setHelpMode, type WtHelpTooltip, type WtRowActions } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
-import { middleWithin, textLines } from "@waitron/ui/src/test-helpers.js";
+import { focusByKeyboard, middleWithin, textLines } from "@waitron/ui/src/test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import type { VariantTable } from "./variant-table.js";
@@ -985,13 +985,6 @@ function resolved(el: VariantTable, token: string): string {
   const colour = getComputedStyle(probe).backgroundColor;
   probe.remove();
   return colour;
-}
-
-/** Focuses a row's button as a keyboard does, so it matches `:focus-visible`. */
-async function focusByKeyboard(target: HTMLElement): Promise<void> {
-  target.focus();
-  await userEvent.keyboard("{Tab}{Shift>}{Tab}{/Shift}");
-  expect(target.matches(":focus-visible")).toBe(true);
 }
 
 it.each(["light", "dark"] as const)(

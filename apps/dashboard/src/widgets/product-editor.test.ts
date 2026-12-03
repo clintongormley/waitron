@@ -21,6 +21,7 @@ import {
   mediaTestReference,
   useMediaPresentations,
   chooseOption,
+  focusByKeyboard,
   formMessageOf,
   middleWithin,
   textLines,
@@ -2278,13 +2279,6 @@ function resolved(el: ProductEditor, token: string): string {
   const colour = getComputedStyle(probe).backgroundColor;
   probe.remove();
   return colour;
-}
-
-/** Focuses a row's button as a keyboard does, so it matches `:focus-visible`. */
-async function focusByKeyboard(target: HTMLElement): Promise<void> {
-  target.focus();
-  await userEvent.keyboard("{Tab}{Shift>}{Tab}{/Shift}");
-  expect(target.matches(":focus-visible")).toBe(true);
 }
 
 it.each(["light", "dark"] as const)(

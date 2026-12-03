@@ -1,10 +1,12 @@
 import { css, html, render } from "lit";
 import { afterEach, expect, test, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import {
   chooseOption,
   chooseOptions,
   cleanup,
   clickRowBlank,
+  focusByKeyboard,
   mount,
   mountInShadowRoot,
   rowBlankSpot,
@@ -161,4 +163,26 @@ test("rowBlankSpot refuses a cell in a row with no row button", async () => {
     root,
   );
   await expect(rowBlankSpot(root.querySelector(".plain")!)).rejects.toThrow("the row's button");
+});
+
+test("focusByKeyboard focuses a button a pointer clicked as a keyboard does", async () => {
+  const root = await mountRow(() => {});
+  const button = root.querySelector<HTMLButtonElement>(".row-activate")!;
+  const cell = root.querySelector<HTMLElement>("td")!;
+  await userEvent.click(cell, { position: { x: 2, y: 2 }, force: true });
+  expect(root.activeElement).toBe(button);
+  expect(button.matches(":focus-visible")).toBe(false);
+
+  await focusByKeyboard(button);
+
+  expect(root.activeElement).toBe(button);
+  expect(button.matches(":focus-visible")).toBe(true);
+});
+
+test("focusByKeyboard refuses a target the keyboard cannot tab back to", async () => {
+  const root = await mountRow(() => {});
+  const cell = root.querySelector<HTMLElement>(".later")!;
+  cell.tabIndex = -1;
+
+  await expect(focusByKeyboard(cell)).rejects.toThrow("focused as by keyboard");
 });

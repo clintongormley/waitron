@@ -170,6 +170,16 @@ export async function clickRowBlank(
 }
 
 /**
+ * Focuses `target` as a keyboard does, so it matches `:focus-visible`: Tab away from it and back.
+ * `target` needs a tabbable element after it.
+ */
+export async function focusByKeyboard(target: HTMLElement): Promise<void> {
+  target.focus();
+  await userEvent.keyboard("{Tab}{Shift>}{Tab}{/Shift}");
+  expect(target.matches(":focus-visible"), "focused as by keyboard").toBe(true);
+}
+
+/**
  * The one message shown for a form's action row: in the row itself, or — when the row sits in a
  * dialog's footer — on the footer's own line above the buttons, where the dialog shows it instead.
  */
