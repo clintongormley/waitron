@@ -493,6 +493,85 @@ for (const [where, arrange] of scrolledArrangements)
     expect(scroller.scrollTop).toBe(bottom);
   });
 
+test("measuring the labels leaves a box that scrolls smoothly where measuring put it back", async () => {
+  const place = await mount("<div></div>");
+  const [scroller, el] = scrolledArrangements[0]![1](place);
+  scroller.style.scrollBehavior = "smooth";
+  el.options = options;
+  await el.updateComplete;
+  scroller.scrollTo({ top: scroller.scrollHeight, behavior: "instant" });
+  const bottom = scroller.scrollTop;
+  expect(bottom, "the box can scroll").toBeGreaterThan(0);
+
+  el.options = [...options];
+  await el.updateComplete;
+
+  expect(scroller.scrollTop).toBe(bottom);
+});
+
+test("measuring the labels does not stop a smooth scroll of a box measuring does not move", async () => {
+  const scroller = await mount(
+    `<div style="block-size: 100px; overflow-y: auto; overflow-anchor: none">
+      <wt-segmented-control name="ordering" label="Ordered on its own by"></wt-segmented-control>
+      <div style="block-size: 2000px"></div>
+    </div>`,
+  );
+  const el = scroller.querySelector("wt-segmented-control")!;
+  el.options = options;
+  await el.updateComplete;
+
+  scroller.scrollTo({ top: 600, behavior: "smooth" });
+  await expect.poll(() => scroller.scrollTop).toBeGreaterThan(0);
+  expect(scroller.scrollTop, "still on its way").toBeLessThan(600);
+  el.options = [...options];
+  await el.updateComplete;
+
+  await expect.poll(() => scroller.scrollTop).toBe(600);
+});
+
+test("measuring the labels leaves a box that scrolls from its foot where it was", async () => {
+  const place = await mount("<div></div>");
+  place.innerHTML = `<div style="${SCROLLER}; display: flex; flex-direction: column-reverse; align-items: flex-start">${ROW_SETS_HEIGHT}</div>`;
+  const scroller = place.firstElementChild as HTMLElement;
+  const el = place.querySelector("wt-segmented-control")!;
+  el.options = options;
+  await el.updateComplete;
+  scroller.scrollTop = -scroller.scrollHeight;
+  const top = scroller.scrollTop;
+  expect(top, "the box can scroll").toBeLessThan(0);
+
+  el.options = [...options];
+  await el.updateComplete;
+
+  expect(scroller.scrollTop).toBe(top);
+});
+
+// Sideways, the row's width is the content's width, and measuring narrows it for a moment.
+for (const [where, dir] of [
+  ["to its end", "ltr"],
+  ["to its end, right to left", "rtl"],
+] as const)
+  test(`measuring the labels leaves a box scrolled sideways ${where} where it was`, async () => {
+    const scroller = await mount(
+      `<div dir="${dir}" style="inline-size: 100px; overflow-x: auto; overflow-anchor: none">
+        <div style="inline-size: max-content">
+          <wt-segmented-control name="ordering" label="Ordered on its own by"></wt-segmented-control>
+        </div>
+      </div>`,
+    );
+    const el = scroller.querySelector("wt-segmented-control")!;
+    el.options = options;
+    await el.updateComplete;
+    scroller.scrollLeft = dir === "ltr" ? scroller.scrollWidth : -scroller.scrollWidth;
+    const end = scroller.scrollLeft;
+    expect(Math.abs(end), "the box can scroll").toBeGreaterThan(0);
+
+    el.options = [...options];
+    await el.updateComplete;
+
+    expect(scroller.scrollLeft).toBe(end);
+  });
+
 test("new labels are measured again", async () => {
   const el = await setupNarrow(220, ["Sí", "No", "Quizá"]);
   expect(givenWay(el)).toBe(false);

@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
+import { renderedParent } from "../tabbable.js";
 import "./wt-icon.js";
 
 export interface SegmentedOption {
@@ -10,17 +11,13 @@ export interface SegmentedOption {
   inherited?: true;
 }
 
-/** Every box `node` sits in that is scrolled down, through slots and shadow roots, with how far.
- * The row's measuring states can shorten such a box's content for a moment; the browser then
- * clamps its scroll and does not move it back. */
-function scrolledBoxes(node: Element): [Element, number][] {
-  const found: [Element, number][] = [];
-  for (let at: Element | null = node; at !== null;) {
-    const up: Element | null =
-      at.assignedSlot ?? at.parentElement ?? ((at.getRootNode() as ShadowRoot).host || null);
-    if (up !== null && up.scrollTop > 0) found.push([up, up.scrollTop]);
-    at = up;
-  }
+/** Every box `node` is drawn in that is scrolled either way, with where. Measuring can shorten such
+ * a box's content for a moment, and the browser then clamps its scroll. */
+function scrolledBoxes(node: Element): [Element, number, number][] {
+  const found: [Element, number, number][] = [];
+  for (let at = renderedParent(node); at !== null; at = renderedParent(at))
+    if (at instanceof Element && (at.scrollTop !== 0 || at.scrollLeft !== 0))
+      found.push([at, at.scrollTop, at.scrollLeft]);
   return found;
 }
 
@@ -223,7 +220,10 @@ export class WtSegmentedControl extends LitElement {
     const wholeWords = group.getBoundingClientRect().width;
     group.toggleAttribute("data-measuring", false);
     group.toggleAttribute("data-squeezed", wholeWords > space + 0.5);
-    for (const [box, top] of scrolled) box.scrollTop = top;
+    // Only a box measuring moved: a write to any other would stop its smooth scroll.
+    for (const [box, top, left] of scrolled)
+      if (box.scrollTop !== top || box.scrollLeft !== left)
+        box.scrollTo({ top, left, behavior: "instant" });
   }
 
   override focus(options?: FocusOptions): void {
