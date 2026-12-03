@@ -167,7 +167,11 @@ describe("server health recovery", () => {
     const f = fixture();
     f.job.started_at = date(minutes);
     f.options.capacity = { observedAt: now - 240_000, slots: 14, serverRunning: 13 };
-    sibling(f, { status: "in_progress", runner_id: 8, started_at: date(1) });
+    replyJobs(f, [
+      f.job,
+      { ...f.job, id: 124, started_at: date(6) },
+      { ...f.job, id: 125, status: "in_progress", runner_id: 8, started_at: date(1) },
+    ]);
     await expect(health.healthCommand("check", f.options, { report: () => {} })).rejects.toThrow(
       /SERVER STUCK.*12/,
     );
