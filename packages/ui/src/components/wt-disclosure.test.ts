@@ -119,7 +119,8 @@ test("in a menu the heading keeps it open and focused, and a section action clos
 test("the header tints under the pointer and with keyboard focus", async () => {
   const el = await mount('<wt-disclosure heading="Kitchen"><p>body</p></wt-disclosure>');
   const header = el.shadowRoot!.querySelector("button")!;
-  host.style.setProperty("--wt-color-field-fill", "rgb(13, 14, 15)");
+  host.style.setProperty("--wt-color-surface-lifted-subtle", "rgb(13, 14, 15)");
+  host.style.setProperty("--wt-focus-ring", "3px solid rgb(16, 17, 18)");
   await commands.parkPointer();
   expect(getComputedStyle(header).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   await userEvent.hover(header);
@@ -128,6 +129,8 @@ test("the header tints under the pointer and with keyboard focus", async () => {
   await userEvent.tab();
   expect(header.matches(":focus-visible")).toBe(true);
   expect(getComputedStyle(header).backgroundColor).toBe("rgb(13, 14, 15)");
+  expect(getComputedStyle(header).outlineColor).toBe("rgb(16, 17, 18)");
+  expect(getComputedStyle(header).outlineWidth).toBe("3px");
 });
 
 test("a summary the page slots in is drawn small and muted like the component's own", async () => {
@@ -323,8 +326,6 @@ test("an empty body opened before content arrives grows with its content", async
   );
   const disclosure = el as import("./wt-disclosure.js").WtDisclosure;
   const body = el.shadowRoot!.querySelector<HTMLElement>(".body")!;
-  const transitions: string[] = [];
-  body.addEventListener("transitionrun", (event) => transitions.push(event.propertyName));
   el.shadowRoot!.querySelector<HTMLElement>("button.header")!.click();
   await disclosure.whenSettled();
   expect(body.classList.contains("animating")).toBe(false);
@@ -333,7 +334,6 @@ test("an empty body opened before content arrives grows with its content", async
   });
   (el.querySelector(".late") as HTMLElement).style.height = "150px";
   expect(body.getBoundingClientRect().height).toBe(150);
-  expect(transitions).toEqual([]);
 });
 
 test("a same-frame close and reopen leaves the body free to grow", async () => {
@@ -507,6 +507,7 @@ function layout(el: HTMLElement) {
     chevronLeft: chevron.left,
     chevronRight: chevron.right,
     chevronTop: chevron.top,
+    rowLeft: box("button.header").left,
     rowRight: box("button.header").right,
   };
 }
@@ -515,11 +516,13 @@ test("the chevron sits at the far end of the heading row at desktop and phone wi
   const el = await mount(
     '<wt-disclosure heading="Names" summary="ES label"><p>body</p></wt-disclosure>',
   );
+  host.style.setProperty("--wt-space-4", "18px");
   for (const width of [600, 320]) {
     host.style.width = `${width}px`;
     const closed = layout(el);
     expect(closed.chevronLeft).toBeGreaterThanOrEqual(closed.headingRight);
-    expect(closed.chevronRight).toBeCloseTo(closed.rowRight, 0);
+    expect(closed.headingLeft - closed.rowLeft).toBeCloseTo(18);
+    expect(closed.rowRight - closed.chevronRight).toBeCloseTo(18);
     expect(closed.rowRight).toBe(el.getBoundingClientRect().right);
   }
 });

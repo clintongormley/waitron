@@ -277,6 +277,14 @@ it("ticks the minutes of a second job even when collection leads the same table"
     const pay = () => page.getByRole("button", { name: /wants to pay/i }).element();
     expect((await pay()).textContent).toContain("1 min");
     expect((await pay()).querySelector("strong")?.textContent).toBe("Table 4");
+    const root = el.shadowRoot!;
+    const count = root.querySelector(".floor-job-tables")!.shadowRoot!.querySelector("button")!;
+    const station = root.querySelector(".floor-job-station")!;
+    const paint = (row: Element) => {
+      const style = getComputedStyle(row);
+      return [style.paddingInlineStart, style.fontSize, style.backgroundColor, style.borderBottom];
+    };
+    expect(paint(count)).toEqual(paint(station));
     await vi.advanceTimersByTimeAsync(11_000);
     await el.updateComplete;
     expect((await pay()).textContent).toContain("2 min");

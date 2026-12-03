@@ -85,7 +85,7 @@ export class WtDisclosure extends LitElement {
         align-items: center;
         column-gap: var(--wt-space-3);
         width: 100%;
-        padding: 0;
+        padding: 0 var(--wt-space-4);
         border: 0;
         background: transparent;
         color: var(--wt-color-text);
@@ -101,7 +101,12 @@ export class WtDisclosure extends LitElement {
       }
 
       :host(:not([has-error])) .header:is(:hover, :focus-visible) {
-        background: var(--wt-color-field-fill);
+        background: var(--wt-color-surface-lifted-subtle);
+      }
+
+      .header:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: calc(-1 * var(--wt-focus-offset));
       }
 
       .heading {

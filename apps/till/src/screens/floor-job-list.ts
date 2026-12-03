@@ -397,7 +397,8 @@ export const floorJobListStyles = css`
     border-block-end: 1px solid var(--wt-color-border);
   }
   .floor-job-station,
-  .floor-job-count {
+  .floor-job-count,
+  .floor-job-tables::part(header) {
     font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
   }
   .floor-job-station span {
@@ -462,8 +463,7 @@ export const floorJobListStyles = css`
     text-align: start;
     overflow-wrap: anywhere;
   }
-  .floor-job-open:focus-visible,
-  .floor-job-tables summary:focus-visible {
+  .floor-job-open:focus-visible {
     outline: 1px solid var(--wt-color-focus);
     outline-offset: -1px;
   }
@@ -512,6 +512,13 @@ export const floorJobListStyles = css`
   }
   .floor-job-tables::part(section) {
     padding-block: 0;
+  }
+  .floor-job-tables::part(header) {
+    padding-block: var(--wt-space-2);
+    border-block-end: 1px solid var(--wt-color-border);
+  }
+  .floor-job-tables::part(header):not(:hover, :focus-visible) {
+    background: var(--wt-color-surface);
   }
   .floor-job-tables::part(heading) {
     color: var(--wt-color-text-muted);

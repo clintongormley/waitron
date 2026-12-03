@@ -455,10 +455,16 @@ it.each([
     const help = q(el, "[data-test=certificate-export-help]")!;
     expect(help.querySelector("[data-test=export-guide]")).toBeNull();
     expect(help.querySelector("[data-test=other-guides]")).toBeNull();
-    expect([...help.querySelectorAll("wt-disclosure")].map((section) => section.heading)).toEqual([
+    const guides = [...help.querySelectorAll("wt-disclosure")];
+    expect(guides.map((section) => section.heading)).toEqual([
       "Windows (Chrome)",
       "macOS (Keychain Access)",
       "Firefox",
+    ]);
+    expect(guides.map((guide) => getComputedStyle(guide).borderBlockStartWidth)).toEqual([
+      "0px",
+      "1px",
+      "1px",
     ]);
     expect(help.querySelector("wt-disclosure[open]")).toBeNull();
     expect(help.textContent).toContain("another computer");

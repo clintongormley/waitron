@@ -45,9 +45,12 @@ export class TillSetMenuBillView extends LitElement {
         min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
         padding-block: var(--wt-space-1);
         font-size: var(--wt-text-control-font-size);
-        background: var(--wt-color-surface);
         border-bottom: 1px solid var(--wt-color-border);
         overflow-wrap: anywhere;
+      }
+      .row,
+      wt-disclosure::part(header):not(:hover, :focus-visible) {
+        background: var(--wt-color-surface);
       }
       wt-disclosure::part(section) {
         padding: 0;
@@ -56,9 +59,7 @@ export class TillSetMenuBillView extends LitElement {
         grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
         grid-template-rows: auto;
         column-gap: 0;
-      }
-      wt-disclosure::part(header):focus-visible {
-        outline-offset: calc(-1 * var(--wt-focus-offset));
+        padding-inline: 0;
       }
       wt-disclosure::part(chevron) {
         justify-self: center;

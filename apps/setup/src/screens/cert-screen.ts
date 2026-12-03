@@ -91,6 +91,9 @@ export class SetupCertScreen extends LitElement {
       h2 {
         font-size: var(--wt-font-size-lg);
       }
+      [data-test="certificate-export-help"] wt-disclosure + wt-disclosure {
+        border-block-start: 1px solid var(--wt-color-border);
+      }
     `,
   ];
 

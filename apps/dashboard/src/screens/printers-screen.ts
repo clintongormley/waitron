@@ -684,12 +684,11 @@ export class PrintersScreen extends LitElement {
       }
       .probe-panel {
         margin-bottom: var(--wt-space-4);
-        padding: var(--wt-space-3);
         border: 1px solid var(--wt-color-border);
         border-radius: var(--wt-radius-sm);
       }
-      .probe-panel::part(section) {
-        padding-block: 0;
+      .probe-panel > * {
+        margin-inline: var(--wt-space-4);
       }
       .scan-actions {
         justify-content: flex-end;
