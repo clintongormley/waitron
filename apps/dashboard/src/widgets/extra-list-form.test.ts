@@ -3118,6 +3118,8 @@ it("keeps the fixed unit on one line at Spanish phone width", async () => {
     const range = document.createRange();
     range.selectNodeContents(unit);
     expect(new Set(Array.from(range.getClientRects(), ({ top }) => top)).size).toBe(1);
+    expect(unit.textContent?.trim()).toBe("kilo");
+    expect(unit.scrollWidth).toBeLessThanOrEqual(unit.clientWidth);
     expect(getComputedStyle(unit).textOverflow).toBe("ellipsis");
   } finally {
     setLocale("en");

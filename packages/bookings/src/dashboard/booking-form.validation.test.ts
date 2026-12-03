@@ -166,7 +166,7 @@ it("puts local correction text in the dialog footer above Save", async () => {
   expect(row!.contains(el.shadowRoot!.querySelector("[data-test=confirm]"))).toBe(true);
 });
 
-it("flags a fractional party size on leaving the field and allows a stepped repair", async () => {
+it("flags a fractional party size on leaving and allows stepping after correction", async () => {
   setLocale("en");
   const el = await mount();
   await change(el, "booking-time", "20:00");
