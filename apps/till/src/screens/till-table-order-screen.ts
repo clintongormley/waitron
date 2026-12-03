@@ -2552,7 +2552,7 @@ export class TillTableOrderScreen extends LitElement {
       ${beingPaidNotice(this.#balanceShown())}
       ${this.#showingSetMenuBill ? nothing : discountFoot(this.#discounts())}
       ${this.#billAmount(draft, totals !== nothing)} ${this.#stillToPay(draft)} ${totals}
-      <div data-bill-actions ?hidden=${actions === nothing}>${actions}</div>`;
+      <div data-bill-actions ?hidden=${totals !== nothing && actions === nothing}>${actions}</div>`;
   }
 
   /** At the order's foot, held at the window's foot while the order shows: the sentence a quiet Pay
