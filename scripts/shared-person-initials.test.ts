@@ -12,8 +12,8 @@ function hasCopy(source: string): boolean {
   return declaration.test(source) || arrow.test(source);
 }
 
-// This text scan checks named declarations and simple, parenthesized arrow functions.
-// Renamed helpers, inline expressions and computed values such as table abbreviations can pass.
+// The scan matches declarations and parenthesized const arrows with a plain return type or none.
+// Complex return types, renamed helpers, inline expressions and table abbreviations can pass.
 it("keeps person initials in the shared helper", () => {
   const files = globSync("{apps,packages}/**/*.ts", {
     cwd: root,

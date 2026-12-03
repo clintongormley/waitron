@@ -28,6 +28,11 @@ test("takes the second initial from after a run of spaces", async () => {
   expect(el.shadowRoot?.querySelector("span")?.textContent).toBe("JT");
 });
 
+test("takes the first two initials when a name has three words separated by whitespace", async () => {
+  const el = await mount('<wt-initials name="Maya\tEllen Patel"></wt-initials>');
+  expect(el.shadowRoot?.querySelector("span")?.textContent).toBe("ME");
+});
+
 test.each([
   ["E\u0301lodie (Mira)", "ÉM"],
   ["Q\u0301uinn Lane", "Q\u0301L"],
