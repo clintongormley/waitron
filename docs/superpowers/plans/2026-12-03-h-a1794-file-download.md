@@ -8,26 +8,31 @@ item 5 of the [design](../specs/2026-12-02-one-of-each-ui-design.md#a1794--conso
 Keep file generation, refusal and retry behaviour in the caller. Leave image previews, rendered
 links to retained files and the layout of the problem-report screens as they are.
 
-- [ ] Add `scripts/shared-file-download.test.ts` for A1795 measure 3. Use the production TypeScript
-  file selection in `scripts/shared-password-visibility.test.ts`. Flag direct `.download =`
-  assignments outside `packages/ui/src/save-file.ts`. The guard reads text, so computed names,
-  attribute calls and template markup are outside its scope. Observe the guard naming the current
-  Dashboard copies, and prove a new direct copy fails in a disposable checkout after the move.
+- [ ] Add `no-restricted-syntax` in `eslint.config.js` for A1795 measure 3. Flag non-computed
+  `.download =` assignments in production TypeScript under `apps/` and `packages/`, with the shared
+  helper as the sole product exception. Observe ESLint naming the existing copies. After the move,
+  prove a new copy outside the helper fails in a disposable checkout and the `view.download ===` check
+  in `apps/server/src/restricted-page.ts` passes. The rule misses computed names, attribute calls
+  and template markup.
 - [ ] In `packages/ui/src/save-file.test.ts`, check that saving a Blob clicks once under the given
-  name and revokes its exact URL, including if the click throws. Check that the supplied-URL path
-  preserves `href` and `download`, revokes nothing and removes a temporarily attached link.
+  name and revokes its exact URL. If the click throws, assert that the same error reaches the caller
+  and the URL is revoked. For a supplied URL, assert `href`, the filename and no revocation. Check
+  that an attached link is removed after the click and the default link remains detached.
   Run the test and expect a missing shared module before moving `apps/dashboard/src/save-file.ts`.
 - [ ] Export `saveFile(blob: Blob, name: string, parent?: HTMLElement): void` and
   `saveFileUrl(url: string, name: string, parent?: HTMLElement): void` from `packages/ui/src/save-file.ts`
-  and `index.ts`. Share the anchor click. Use `parent` only where the old path attached its anchor.
+  and `index.ts`. Share the anchor click and pass `document.body` only where the old path attached
+  its link. Dashboard has a document click handler that can cancel a click (`tree-drag.ts:278–284`).
   Use the Blob form for synchronous cleanup and the URL form when the caller owns the URL lifetime.
 - [ ] Move existing Dashboard helper imports in `product-takeaway-vat-actions.ts`, `product-editor-vat.ts`
   and `profile-screen.ts`. Use the Blob form in Dashboard's `backup-screen.ts`, `staff-screen.ts`,
   `servers-screen.ts`, `dashboard-sales-screen.ts`, `vat-return-screen.ts`, `order-detail-dialog.ts`
   and `invoice-customer-dialog.ts`, VeriFactu's `dashboard/fiscal-filing-screen.ts`, and the three
-  apps' `problem-report.ts` files (with `document.body`). Keep the click inside their current error handling.
-- [ ] Use the URL form in Dashboard's `attendance-export-dialog.ts`, `tax-office-screen.ts`'s blocked
-  tab fallback and `tax-office-download.ts` (empty filename), UI's `wt-master-key-box.ts` (with
+  apps' `problem-report.ts` files (with `document.body`). Use it in Dashboard's
+  `attendance-export-dialog.ts` too and remove its URL field and synchronous cleanup. Keep the
+  click inside each caller's current error handling.
+- [ ] Use the URL form in Dashboard's `tax-office-screen.ts` blocked tab fallback and
+  `tax-office-download.ts` (empty filename), UI's `wt-master-key-box.ts` (with
   `document.body`), and VeriFactu's `setup/first-fiscal-screen.ts` and `custodian/offline-app.ts`.
   Keep the existing URL cleanup with these callers and use the offline app's existing deep import style.
 - [ ] Run the shared test and the existing download cases for the named callers, including
@@ -39,5 +44,5 @@ links to retained files and the layout of the problem-report screens as they are
   Remove the download clause from A1794 in `docs/backlog.md`. Take one signed branch through
   finish-branch, with two Claude run-it reads for the shared package contract, and current-head CI.
 
-Estimate about 75 added and 120 removed product lines, 95 added test and guard lines, and 5 catalogue
+Estimate about 75 added and 130 removed product lines, 65 added test and guard lines, and 5 catalogue
 and backlog lines. One pull request.
