@@ -466,9 +466,11 @@ about twelve minutes; GitHub's own queue can add more. Qualify server placement 
 owned unavailable-label PR drill; rerunning an unrelated failing job is not that proof.
 
 The following `check` command reads the queue without changing runs. A server job waiting five
-minutes without a runner raises `SERVER STUCK` on each check that can still see the wait, even
-when other server jobs are making progress. The check reports the waiting runs without failing
-when a capacity observation less than five minutes old shows every server slot occupied.
+minutes without a runner raises `SERVER STUCK` unless a capacity observation less than five minutes
+old shows a full pool. If still-assigned server jobs that started after the observation could account
+for its reported free slots, the check can also defer the alarm until the oldest waiting job reaches
+ten minutes. In both cases the check reports which runs are still waiting. When the newer assignments
+defer the alarm, the log says capacity may have changed.
 When `check` finds a waiting job old enough to raise the alarm, it reads the current capacity
 variable with the same dedicated read credential as planner recovery. It falls back to the
 workflow snapshot if that read is unavailable. A snapshot with zero slots never suppresses
