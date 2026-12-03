@@ -1929,6 +1929,31 @@ it("drags a member below a sibling, leaving an empty source box and a drop line,
   expect(ghost(el)).toBeNull();
 });
 
+it.each([390, 1280])("matches the dragged section's picture and arrow at %i px", async (width) => {
+  await page.viewport(width, 844);
+  const drinks = { ...drinksNode("m-drinks"), image: "drinks.png" };
+  const el = await mount({ nodes: [drinks, favourites()] });
+  const table = el.shadowRoot!.querySelector("wt-data-table")!;
+  await vi.waitFor(() => expect(table.hasAttribute("narrow")).toBe(width === 390));
+  const from = grip(el, "m-drinks");
+  const source = row(el, "m-drinks")!;
+  pointer(from, "pointerdown");
+  pointer(from, "pointermove", nameAt(el, "m-fav"));
+  await settle(el);
+  const copy = ghost(el)!;
+  expect(copy.querySelector("img")!.offsetWidth).toBe(source.querySelector("img")!.offsetWidth);
+  const arrow = source.querySelector(".tree-arrow")!;
+  const copyArrow = [...copy.querySelectorAll("span")].find(
+    (span) => span.textContent?.trim() === arrow.textContent?.trim(),
+  )!;
+  expect(getComputedStyle(copyArrow).fontSize).toBe(getComputedStyle(arrow).fontSize);
+  expect(getComputedStyle(copy.querySelector("strong") ?? copy).fontWeight).toBe(
+    getComputedStyle(nameAt(el, "m-drinks")).fontWeight,
+  );
+  pointer(from, "pointercancel", nameAt(el, "m-fav"));
+  await settle(el);
+});
+
 it("a Control-click on a grip, a Mac's context-menu click, starts no drag and moves nothing", async () => {
   const el = await mount();
   const moves = listen(el, "wt-member-move");

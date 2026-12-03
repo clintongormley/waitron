@@ -602,7 +602,7 @@ export class MenuStructureTable extends LitElement {
       label: grouped ? fill("folders.drag_count", { count: String(drag.keys!.length) }) : row.name,
       image,
       folder: ref.kind === "section",
-      ...(!grouped && treeDragDetails(shownRow(this.#table()!.shadowRoot!, key))),
+      ...treeDragDetails(shownRow(this.#table()!.shadowRoot!, first.key), grouped),
     };
     void this.updateComplete.then(() => this.#placeCopy());
     return drag;

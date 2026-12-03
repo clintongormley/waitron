@@ -448,8 +448,9 @@ export class ProductList extends LitElement {
       label:
         keys.length > 1 ? t("folders.drag_count").replace("{count}", String(keys.length)) : name,
       image: first?.kind === "product" ? first.product.image : null,
-      folder: first?.kind === "folder",
-      ...(keys.length === 1 && treeDragDetails(shownRow(this.#table()!.shadowRoot!, keys[0]!))),
+      folder: false,
+      swatch: first?.kind === "folder" ? this.#folderColor(first.folder).color : undefined,
+      ...treeDragDetails(shownRow(this.#table()!.shadowRoot!, keys[0]!), keys.length > 1),
     };
   }
 
@@ -1274,9 +1275,7 @@ export class ProductList extends LitElement {
                 : html`${this.#swatchButton(
                       folder.id,
                       folder.name,
-                      folder.color === null
-                        ? this.#inheritedColor(folder.parentId)
-                        : { color: folder.color, inheritedFrom: undefined },
+                      this.#folderColor(folder),
                       "folder-color",
                       { folderId: folder.id },
                     )}<span part="folder-name"
@@ -1367,6 +1366,12 @@ export class ProductList extends LitElement {
     if (source.color === null) return { color: null, inheritedFrom: undefined };
     const from = source.categoryId === null ? undefined : this.#categoryById.get(source.categoryId);
     return { color: source.color, inheritedFrom: from?.name ?? t("folders.all_products") };
+  }
+
+  #folderColor(folder: CategorySummary): ShownColor {
+    return folder.color === null
+      ? this.#inheritedColor(folder.parentId)
+      : { color: folder.color, inheritedFrom: undefined };
   }
 
   #swatchButton(

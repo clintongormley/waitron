@@ -3195,8 +3195,10 @@ describe("the product list as a tree", () => {
     expect(iconLeft("draft:new")).toBe(iconLeft("folder:f"));
   });
 
-  it("draws no folder icon on root, nested and new category rows, and a large one on a category drag", async () => {
-    const { el, root } = await mountTree();
+  it("copies the category's colour square and name when dragged", async () => {
+    const { el, root } = await mountTree({
+      categories: [{ ...drinks, color: "#993366" }, beer, food],
+    });
     await openRow(el, "folder:d");
     el.nameDraft = { kind: "create", parentId: "d" };
     await el.updateComplete;
@@ -3213,10 +3215,17 @@ describe("the product list as a tree", () => {
     );
     document.dispatchEvent(new PointerEvent("pointermove", { pointerId: 7, clientY: 20 }));
     await el.updateComplete;
-    const preview = el.shadowRoot!.querySelector<HTMLElement>('.drag-copy wt-icon[name="folder"]')!;
-    expect(preview.offsetWidth).toBe(18);
-    expect(preview.offsetHeight).toBe(18);
-    const copy = preview.parentElement!;
+    const copy = el.shadowRoot!.querySelector<HTMLElement>(".drag-copy")!;
+    const swatch = copy.querySelector<HTMLElement>('[part~="color-swatch"]');
+    expect(swatch).not.toBeNull();
+    expect(getComputedStyle(swatch!).backgroundColor).toBe("rgb(153, 51, 102)");
+    const source = grip.closest("tr")!;
+    expect(swatch!.offsetWidth).toBe(
+      source.querySelector<HTMLElement>('[part~="color-swatch"]')!.offsetWidth,
+    );
+    expect(getComputedStyle(copy.querySelector("strong") ?? copy).fontWeight).toBe(
+      getComputedStyle(source.querySelector("strong")!).fontWeight,
+    );
     expect(copy.querySelector('wt-icon[name="grip"]')).not.toBeNull();
     const count = grip.closest("tr")!.querySelector('[part~="count"]')!.textContent!.trim();
     expect(count).not.toBe("");

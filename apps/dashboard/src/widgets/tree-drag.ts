@@ -11,6 +11,8 @@ import {
   placeDragCopyBelowPointer,
 } from "@waitron/ui/src/components/wt-drag-copy.js";
 import { css, html, nothing } from "lit";
+import { styleMap } from "lit/directives/style-map.js";
+import { swatchChip } from "./swatch-styles.js";
 import "@waitron/ui/src/components/wt-icon.js";
 
 /** What follows the pointer during a drag of a tree table's row. */
@@ -18,7 +20,9 @@ export interface TreeDragCopy {
   label: string;
   image: string | null;
   folder: boolean;
-  arrow?: string;
+  swatch?: string | null;
+  mediaSize?: number;
+  arrow?: { label: string; width: number; fontSize: string };
   count?: string;
 }
 
@@ -65,12 +69,29 @@ export const treeDragStyles = css`
     border-block-end: var(--wt-field-line-width-active) dashed var(--wt-color-primary);
   }
   ${dragCopyStyles}
-  .drag-copy img {
+  .drag-copy img,
+  .drag-copy [part~="color-swatch"] {
     flex: none;
-    width: var(--wt-tap-min);
-    height: var(--wt-tap-min);
+    width: var(--drag-copy-media-size, var(--wt-space-6));
+    height: var(--drag-copy-media-size, var(--wt-space-6));
+  }
+  .drag-copy img {
     border-radius: var(--wt-radius-md);
     object-fit: cover;
+  }
+  .drag-copy [part~="color-swatch"] {
+    box-sizing: border-box;
+    border: 1px solid var(--wt-color-border);
+    border-radius: var(--wt-radius-sm);
+  }
+  .drag-copy-arrow {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    line-height: 1;
+  }
+  .drag-copy-name strong {
+    font-weight: var(--wt-font-weight-bold);
   }
   .drag-copy-name {
     min-width: 0;
@@ -84,28 +105,60 @@ export const treeDragStyles = css`
 
 export function treeDragCopy(copy: TreeDragCopy | null) {
   if (!copy) return nothing;
-  return html`<div class="drag-copy" aria-hidden="true" inert>
-    <wt-icon name="grip"></wt-icon>${copy.arrow ? html`<span>${copy.arrow}</span>` : nothing}${
+  const mediaSize = copy.mediaSize ? `${copy.mediaSize}px` : undefined;
+  const arrow = copy.arrow;
+  return html`<div
+    class="drag-copy"
+    aria-hidden="true"
+    inert
+    style=${styleMap({ "--drag-copy-media-size": mediaSize })}
+  >
+    <wt-icon name="grip"></wt-icon>${
+      arrow
+        ? html`<span
+            class="drag-copy-arrow"
+            style=${styleMap({ width: `${arrow.width}px`, fontSize: arrow.fontSize })}
+            >${arrow.label}</span
+          >`
+        : nothing
+    }${
       copy.image
         ? html`<img src=${liveMediaImage(copy.image, "square")} alt="" draggable="false" />`
-        : copy.folder
-          ? html`<wt-icon name="folder" size="lg"></wt-icon>`
-          : nothing
+        : copy.swatch !== undefined
+          ? swatchChip(copy.swatch)
+          : copy.folder
+            ? html`<wt-icon name="folder" size="lg"></wt-icon>`
+            : nothing
     }<span class="drag-copy-name"
-      >${copy.label}${
+      ><strong>${copy.label}</strong>${
         copy.count ? html`<span class="drag-copy-count">${copy.count}</span>` : nothing
       }</span
     >
   </div>`;
 }
 
-export function treeDragDetails(row: HTMLElement | null): Pick<TreeDragCopy, "arrow" | "count"> {
-  const arrow = row?.querySelector(".tree-arrow, .tree-toggle");
+export function treeDragDetails(
+  row: HTMLElement | null,
+  grouped: boolean,
+): Pick<TreeDragCopy, "arrow" | "count" | "mediaSize"> {
+  const media =
+    row?.querySelector<HTMLElement>('[part~="thumbnail"]') ??
+    row?.querySelector<HTMLElement>('[part~="color-swatch"]');
+  const mediaSize = media?.offsetWidth;
+  if (grouped) return { mediaSize };
+  const arrow = row?.querySelector<HTMLElement>(".tree-arrow, .tree-toggle");
   const count = row?.querySelector(
     '[part~="drag-count"], [part~="count"], [part~="variant-count"]',
   );
   return {
-    arrow: arrow ? (row?.getAttribute("aria-expanded") === "true" ? "▾" : "▸") : undefined,
+    mediaSize,
+    arrow: arrow
+      ? {
+          label: arrow.textContent!.trim(),
+          width: arrow.offsetWidth,
+          fontSize: getComputedStyle(arrow).fontSize,
+        }
+      : undefined,
     count: count?.textContent?.trim(),
   };
 }
