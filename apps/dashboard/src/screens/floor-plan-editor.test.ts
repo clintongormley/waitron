@@ -1092,8 +1092,20 @@ const closeOf = (dialog: WtModal) =>
   new Promise((resolve) => dialog.addEventListener("wt-close", resolve, { once: true }));
 
 it.each([
-  ["en-GB", "Delete T2?", "It leaves the tables list and the plan.", "Cancel", "Delete"],
-  ["es-ES", "¿Eliminar T2?", "Sale de la lista de mesas y del plano.", "Cancelar", "Eliminar"],
+  [
+    "en-GB",
+    "Delete T2?",
+    "It leaves the tables list and the plan. This table will be removed when you press Save.",
+    "Cancel",
+    "Delete",
+  ],
+  [
+    "es-ES",
+    "¿Eliminar T2?",
+    "Sale de la lista de mesas y del plano. Esta mesa se eliminará al pulsar Guardar.",
+    "Cancelar",
+    "Eliminar",
+  ],
 ])(
   "the bin asks before deleting, in a compact dialog (%s)",
   async (locale, head, text, no, yes) => {
@@ -1104,7 +1116,9 @@ it.each([
     expect(dialog.open).toBe(true);
     expect(dialog.getAttribute("size")).toBe("compact");
     expect(dialog.heading).toBe(head);
-    expect(dialog.querySelector("[data-delete-text]")!.textContent!.trim()).toBe(text);
+    expect(
+      dialog.querySelector("[data-delete-text]")!.textContent!.trim().replace(/\s+/g, " "),
+    ).toBe(text);
     expect(button(el, "delete-cancel").textContent!.trim()).toBe(no);
     expect(button(el, "delete-confirm").textContent!.trim()).toBe(yes);
     expect(button(el, "delete-confirm").variant).toBe("danger");
@@ -1400,8 +1414,16 @@ it("placing Long table over its standing parts takes them off, and one Undo puts
 });
 
 it.each([
-  ["en-GB", "Delete Counter 4?", "It leaves the tables list and Long table."],
-  ["es-ES", "¿Eliminar Counter 4?", "Sale de la lista de mesas y de Long table."],
+  [
+    "en-GB",
+    "Delete Counter 4?",
+    "It leaves the tables list and Long table. This table will be removed when you press Save.",
+  ],
+  [
+    "es-ES",
+    "¿Eliminar Counter 4?",
+    "Sale de la lista de mesas y de Long table. Esta mesa se eliminará al pulsar Guardar.",
+  ],
 ])(
   "the delete question for a part says it leaves its joined table (%s)",
   async (locale, head, text) => {
@@ -1409,7 +1431,9 @@ it.each([
     const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(counters()) }));
     const dialog = await askDelete(el, "c4");
     expect(dialog.heading).toBe(head);
-    expect(dialog.querySelector("[data-delete-text]")!.textContent!.trim()).toBe(text);
+    expect(
+      dialog.querySelector("[data-delete-text]")!.textContent!.trim().replace(/\s+/g, " "),
+    ).toBe(text);
   },
 );
 

@@ -1225,6 +1225,7 @@ export class FloorPlanEditor extends LitElement {
             ? t("floor_plan_editor.delete_text")
             : fill("floor_plan_editor.delete_part_text", { name: tableName(joined) })
         }
+        ${t("floor_plan_editor.delete_on_save")}
       </p>
       <wt-form-actions slot="footer"
         ><wt-button
