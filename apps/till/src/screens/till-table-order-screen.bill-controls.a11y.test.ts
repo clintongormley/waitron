@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtRowActions } from "@waitron/ui";
@@ -135,7 +136,8 @@ describe.each(["light", "dark"] as const)("Table and bill actions in the %s them
           menu.show();
           await menu.updateComplete;
           expect(menu.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
-          const dialog = menu.shadowRoot!.querySelector('[role="dialog"]')!;
+          const dialog = actionSheetPart(menu.shadowRoot!);
+          expect(dialog.getAttribute("role")).toBe("dialog");
           const heading = dialog.querySelector("h2")!;
           expect(dialog.getAttribute("aria-labelledby")).toBe(heading.id);
           expect(heading.textContent?.trim()).toBe(menu.sheetHeading);
