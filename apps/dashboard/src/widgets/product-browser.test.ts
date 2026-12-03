@@ -504,7 +504,7 @@ it.each([
   await selectKeys(el, ["bread"]);
   expect(selectionControl(el, "cancel-selection")!.textContent!.trim()).toBe(words);
 });
-it("a dragged product stays in place, faded, under a lifted copy until the drop opens Move", async () => {
+it("a dragged product stays in place until the drop opens Move", async () => {
   const el = await mountBrowser();
   await press(el, "select");
   const table = await tableOf(el);
@@ -516,15 +516,10 @@ it("a dragged product stays in place, faded, under a lifted copy until the drop 
   pointerEvent(destination, "pointermove");
   await list.updateComplete;
   expect(from.part.contains("dragging")).toBe(true);
-  expect(getComputedStyle(from).opacity).toBe("0.5");
   expect(from.style.transform).toBe("");
   expect(from.getBoundingClientRect().top).toBe(before);
-  expect(list.shadowRoot!.querySelector('[data-test="drag-ghost"]')!.textContent!.trim()).toBe(
-    "Bread",
-  );
   const bar = table.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="folder:f"] td')!;
   expect(bar.part.contains("drop-target")).toBe(true);
-  expect(getComputedStyle(bar).borderInlineStartStyle).toBe("solid");
   pointerEvent(destination, "pointerup");
   await confirmDrop(el);
   await vi.waitFor(() =>
@@ -535,7 +530,7 @@ it("a dragged product stays in place, faded, under a lifted copy until the drop 
   );
   await list.updateComplete;
   expect(from.part.contains("dragging")).toBe(false);
-  expect(list.shadowRoot!.querySelector('[data-test="drag-ghost"]')).toBeNull();
+  expect(bar.part.contains("drop-target")).toBe(false);
 });
 it("a real pointer drop previews a product's station change before moving it", async () => {
   const el = await mountBrowser();
@@ -1031,9 +1026,6 @@ it("in Select mode, dragging a selected row moves every selected row, from two c
       table.shadowRoot!.querySelector(`tr[data-row-key="${key}"]`)!.part.contains("dragging"),
       key,
     ).toBe(true);
-  expect(list.shadowRoot!.querySelector('[data-test="drag-ghost"]')!.textContent!.trim()).toBe(
-    "2 items",
-  );
   pointerEvent(await nameCell(el, "folder:b"), "pointerup");
   await confirmDrop(el);
   await vi.waitFor(() =>

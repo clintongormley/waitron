@@ -1813,7 +1813,7 @@ function marked(el: MenuStructureTable, part: string): string[] {
 }
 
 function ghost(el: MenuStructureTable): HTMLElement | null {
-  return el.shadowRoot!.querySelector<HTMLElement>('[data-test="drag-ghost"]');
+  return el.shadowRoot!.querySelector<HTMLElement>(".drag-copy");
 }
 
 type Band = "top" | "middle" | "bottom";
@@ -1889,22 +1889,25 @@ describe("with reordering off", () => {
   });
 });
 
-it("drags a member below a sibling, marking it, with a ghost and a gap, and sends one move on release", async () => {
+it("drags a member below a sibling, leaving an empty source box and a drop line, and sends one move on release", async () => {
   const el = await mount();
   await toggle(el, "m-fav");
   const moves = listen(el, "wt-member-move");
   const from = grip(el, "m-burger");
   expect(pointer(from, "pointerdown").defaultPrevented).toBe(true);
   expect(pointer(from, "pointermove", nameAt(el, "m-drinks")).defaultPrevented).toBe(true);
-  const last = pointer(from, "pointermove", nameAt(el, "m-fav"));
+  pointer(from, "pointermove", nameAt(el, "m-fav"));
   await settle(el);
   expect(moves).toEqual([]);
   expect(row(el, "m-burger")!.part.contains("dragging")).toBe(true);
   expect(row(el, "m-burger")!.getAttribute("aria-disabled")).toBe("true");
   expect(ghost(el)!.textContent!.trim()).toBe("Burger");
-  const placed = new DOMMatrixReadOnly(ghost(el)!.style.transform);
-  expect(placed.e).toBeCloseTo(last.clientX, 1);
-  expect(placed.f).toBeCloseTo(last.clientY, 1);
+  const source = row(el, "m-burger")!;
+  expect(parseFloat(getComputedStyle(ghost(el)!).left)).toBeCloseTo(
+    source.getBoundingClientRect().left,
+  );
+  expect(getComputedStyle(source, "::after").borderTopStyle).toBe("dashed");
+  expect(getComputedStyle(source.querySelector('td[data-pinned="end"]')!).opacity).toBe("0");
   expect(marked(el, "drop-gap-after")).toEqual(["m-fav/m-fav-drinks"]);
   expect(marked(el, "drop-gap-before")).toEqual([]);
   const gapCell = row(el, "m-fav/m-fav-drinks")!.querySelector("td")!;
@@ -2075,24 +2078,21 @@ describe("dragging into another list", () => {
     pointer(from, "pointerdown");
     await dragOver(el, from, "m-drinks/m-beer", "middle");
     expect(drops(el)).toEqual({ ...noDrop, into: ["m-drinks/m-beer"] });
-    const look = (key: string) =>
-      [...row(el, key)!.querySelectorAll("td")].map((cell) => {
-        const style = getComputedStyle(cell);
-        return { background: style.backgroundColor, shadow: style.boxShadow };
-      });
-    const target = look("m-drinks/m-beer");
-    const unmarked = look("m-fav");
-    expect(target.length).toBeGreaterThan(2);
-    expect(target.length).toBe(unmarked.length);
-    for (const [index, cell] of target.entries()) {
-      expect(cell.background).not.toBe(unmarked[index]!.background);
-      expect(cell.shadow).not.toBe(unmarked[index]!.shadow);
-      expect(cell.shadow).toContain("inset");
-    }
-    expect(new Set(target.map((cell) => cell.background)).size).toBe(1);
+    const target = row(el, "m-drinks/m-beer")!;
+    const other = row(el, "m-fav")!;
+    const fills = (row: HTMLElement) =>
+      [...row.querySelectorAll("td")].map((cell) => getComputedStyle(cell).backgroundColor);
+    expect(new Set(fills(target)).size).toBe(1);
+    expect(fills(target).at(-1)).not.toBe(fills(other).at(-1));
+    const outline = getComputedStyle(target, "::after");
+    expect(outline.borderRightStyle).toBe("dashed");
+    expect(Number(outline.zIndex)).toBeGreaterThan(
+      Number(getComputedStyle(target.querySelector('td[data-pinned="end"]')!).zIndex),
+    );
     pointer(from, "pointercancel", nameAt(el, "m-drinks/m-beer"));
     await settle(el);
-    expect(look("m-drinks/m-beer")).toEqual(look("m-fav"));
+    expect(fills(target)).toEqual(fills(other));
+    expect(getComputedStyle(target, "::after").content).toBe("none");
   });
 
   it("marks a closed section in another list over its middle and drops into it at the end, and offers the gap beside it over its quarters", async () => {
@@ -2107,7 +2107,6 @@ describe("dragging into another list", () => {
     const cells = row(el, "m-drinks/m-beer")!.querySelectorAll("td");
     expect(cells[0]!.part.contains("drop-target")).toBe(true);
     expect([...cells].slice(1).some((cell) => cell.part.contains("drop-target"))).toBe(false);
-    expect(getComputedStyle(cells[0]!).borderInlineStartStyle).toBe("solid");
     pointer(from, "pointerup", nameAt(el, "m-drinks/m-beer"));
     await settle(el);
     expect(intos).toStrictEqual([{ from: [], memberId: "m-burger", to: ["m-drinks", "m-beer"] }]);

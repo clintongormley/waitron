@@ -3213,11 +3213,18 @@ describe("the product list as a tree", () => {
     );
     document.dispatchEvent(new PointerEvent("pointermove", { pointerId: 7, clientY: 20 }));
     await el.updateComplete;
-    const preview = el.shadowRoot!.querySelector<HTMLElement>(
-      '.drag-ghost wt-icon[name="folder"]',
-    )!;
-    expect(preview.getBoundingClientRect().width).toBe(18);
-    expect(preview.getBoundingClientRect().height).toBe(18);
+    const preview = el.shadowRoot!.querySelector<HTMLElement>('.drag-copy wt-icon[name="folder"]')!;
+    expect(preview.offsetWidth).toBe(18);
+    expect(preview.offsetHeight).toBe(18);
+    const copy = preview.parentElement!;
+    expect(copy.querySelector('wt-icon[name="grip"]')).not.toBeNull();
+    const count = grip.closest("tr")!.querySelector('[part~="count"]')!.textContent!.trim();
+    expect(count).not.toBe("");
+    expect(copy.textContent).toContain(count);
+    expect(copy.querySelector("button, wt-row-actions, a")).toBeNull();
+    expect(parseFloat(getComputedStyle(copy).left)).toBeCloseTo(
+      grip.closest("tr")!.getBoundingClientRect().left,
+    );
     document.dispatchEvent(new PointerEvent("pointercancel", { pointerId: 7 }));
   });
 
@@ -4953,7 +4960,7 @@ describe("the Products tree's Name column", () => {
       await el.updateComplete;
       expect(drops).toEqual([]);
       expect(root.querySelector('[part~="dragging"]')).toBeNull();
-      expect(el.shadowRoot!.querySelector('[data-test="drag-ghost"]')).toBeNull();
+      expect(el.shadowRoot!.querySelector(".drag-copy")).toBeNull();
     });
   });
 
@@ -5133,7 +5140,7 @@ describe("a refresh during a drag", () => {
     expect(errors).toEqual([]);
     expect(offered.filter((keys) => keys.length)).toEqual([]);
     expect(document.body.style.cursor).not.toBe("grabbing");
-    expect(el.shadowRoot!.querySelector('[data-test="drag-ghost"]')).toBeNull();
+    expect(el.shadowRoot!.querySelector(".drag-copy")).toBeNull();
     expect(after.querySelector('[part~="drop-target"]')).toBeNull();
     press(food, "pointerup");
     expect(drops).toEqual([]);
@@ -5144,23 +5151,17 @@ describe("a refresh during a drag", () => {
     press(nameOf(root, "bread"), "pointerdown");
     press(nameOf(root, "folder:f"), "pointermove");
     await el.updateComplete;
-    const look = (key: string) =>
-      [...root.querySelectorAll(`tr[data-row-key="${key}"] > td`)].map((cell) => {
-        const style = getComputedStyle(cell);
-        return { background: style.backgroundColor, shadow: style.boxShadow };
-      });
-    const target = look("folder:f");
-    const unmarked = look("folder:d");
-    expect(target.length).toBeGreaterThan(2);
-    expect(target.length).toBe(unmarked.length);
-    for (const [index, cell] of target.entries()) {
-      expect(cell.background).not.toBe(unmarked[index]!.background);
-      expect(cell.shadow).not.toBe(unmarked[index]!.shadow);
-      expect(cell.shadow).toContain("inset");
-    }
+    const target = nameOf(root, "folder:f").closest("tr")!;
+    const other = nameOf(root, "folder:d").closest("tr")!;
+    const fills = (row: HTMLElement) =>
+      [...row.querySelectorAll("td")].map((cell) => getComputedStyle(cell).backgroundColor);
+    expect(new Set(fills(target)).size).toBe(1);
+    expect(fills(target).at(-1)).not.toBe(fills(other).at(-1));
+    expect(getComputedStyle(target, "::after").borderTopStyle).toBe("dashed");
     press(document.body, "pointercancel", nameOf(root, "folder:f"));
     await el.updateComplete;
-    expect(look("folder:f")).toEqual(look("folder:d"));
+    expect(fills(target)).toEqual(fills(other));
+    expect(getComputedStyle(target, "::after").content).toBe("none");
   });
 
   it("over the middle of an empty category marks only the drop into it, no gap on any row, and the release files the product there", async () => {

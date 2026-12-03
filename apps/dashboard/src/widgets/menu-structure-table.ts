@@ -26,15 +26,16 @@ import {
   blockClickAfterDrag,
   TreePointerDrag,
   clearDragMarks,
-  dragGhost,
+  treeDragCopy,
+  treeDragDetails,
   lastShownRow,
   markDragging,
   markGap,
   markInto,
-  placeDragGhost,
+  placeTreeDragCopy,
   shownRow,
   treeDragStyles,
-  type DragGhost,
+  type TreeDragCopy,
   type DropGap,
 } from "./tree-drag.js";
 import { productMedia, productMediaFrame, productMediaStyles } from "./product-media.js";
@@ -326,17 +327,17 @@ export class MenuStructureTable extends LitElement {
           this.#edgeScroll.start(origin, this.#pointer, () => this.#pointerDrag.repaint());
       }
       this.#edgeScroll.update(this.#pointer);
-      placeDragGhost(this.renderRoot, this.#pointer);
+      this.#placeCopy();
       this.#paint();
     },
     ended: () => {
       this.#edgeScroll.stop();
-      this.ghost = null;
+      this.dragCopy = null;
       this.#paint();
     },
     drop: (data, target) => this.#drop(data, target),
   });
-  @state() private ghost: DragGhost | null = null;
+  @state() private dragCopy: TreeDragCopy | null = null;
 
   #fitFrame = 0;
   readonly #pathResize = new ResizeObserver(() => this.#schedulePathFit());
@@ -587,17 +588,34 @@ export class MenuStructureTable extends LitElement {
       });
       if (!this.#dragRows(drag.keys)) return undefined;
     }
-    const ref = row.node.ref;
-    this.ghost = {
-      label:
-        (drag.keys?.length ?? 0) > 1
-          ? t("folders.drag_count").replace("{count}", String(drag.keys!.length))
-          : row.name,
-      image: ref.kind === "product" ? (this.#productById.get(ref.productId)?.image ?? null) : null,
+    const grouped = (drag.keys?.length ?? 0) > 1;
+    const first = grouped ? (this.#rowByKey.get(drag.keys![0]!) ?? row) : row;
+    const ref = first.node.ref;
+    const image =
+      ref.kind === "product"
+        ? (this.#productById.get(ref.productId)?.image ?? null)
+        : ref.kind === "section"
+          ? folderPresentation(ownPresentation(first.node), first.node.folder ?? FOLLOWING_FOLDER)
+              .image
+          : null;
+    this.dragCopy = {
+      label: grouped ? fill("folders.drag_count", { count: String(drag.keys!.length) }) : row.name,
+      image,
       folder: ref.kind === "section",
+      ...(!grouped && treeDragDetails(shownRow(this.#table()!.shadowRoot!, key))),
     };
-    void this.updateComplete.then(() => placeDragGhost(this.renderRoot, this.#pointer));
+    void this.updateComplete.then(() => this.#placeCopy());
     return drag;
+  }
+
+  #placeCopy(): void {
+    const key = this.#drag?.key;
+    if (key !== undefined)
+      placeTreeDragCopy(
+        this.renderRoot,
+        shownRow(this.#table()!.shadowRoot!, key),
+        this.#pointer.y,
+      );
   }
 
   #drop(drag: { key: string; keys?: string[] }, target: Drop): void {
@@ -1721,7 +1739,7 @@ export class MenuStructureTable extends LitElement {
         ><slot name="toolbar-bottom" slot="toolbar-bottom"></slot
       ></wt-data-table>
       <div role="status" aria-live="polite" class="reorder-status">${this.announcement}</div>
-      ${dragGhost(this.ghost)}`;
+      ${treeDragCopy(this.dragCopy)}`;
   }
 }
 

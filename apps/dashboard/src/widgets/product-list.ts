@@ -34,15 +34,16 @@ import {
   blockClickAfterDrag,
   TreePointerDrag,
   clearDragMarks,
-  dragGhost,
+  treeDragCopy,
+  treeDragDetails,
   lastShownRow,
   markDragging,
   markGap,
   markInto,
-  placeDragGhost,
+  placeTreeDragCopy,
   shownRow,
   treeDragStyles,
-  type DragGhost,
+  type TreeDragCopy,
   type DropGap,
 } from "./tree-drag.js";
 import {
@@ -266,9 +267,9 @@ export class ProductList extends LitElement {
     sameTarget: (a, b) => a === b,
     moved: ({ changed, target, starting }) => {
       if (starting) {
-        this.ghost = this.#ghostOf(this.#dragged);
+        this.dragCopy = this.#copyOf(this.#dragged);
         this.#send("drag-items", { keys: this.#dragged });
-        void this.updateComplete.then(() => placeDragGhost(this.renderRoot, this.#pointer));
+        void this.updateComplete.then(() => this.#placeCopy());
       }
       if (this.#edgeOrigin === null) {
         const origin = shownRow(this.#table()!.shadowRoot!, this.#pointerDrag!.key);
@@ -278,14 +279,14 @@ export class ProductList extends LitElement {
         }
       }
       this.#edgeScroll.update(this.#pointer);
-      placeDragGhost(this.renderRoot, this.#pointer);
+      this.#placeCopy();
       if (changed || target !== undefined) this.#paint();
     },
     ended: () => {
       this.#edgeScroll.stop();
       this.#edgeOrigin = null;
       this.#dragged = [];
-      this.ghost = null;
+      this.dragCopy = null;
       this.#paint();
       this.#send("drag-items", { keys: [] });
     },
@@ -295,7 +296,7 @@ export class ProductList extends LitElement {
         folderId: target === ROOT_KEY ? null : target.slice(7),
       }),
   });
-  @state() private ghost: DragGhost | null = null;
+  @state() private dragCopy: TreeDragCopy | null = null;
 
   readonly #tableResize = new ResizeObserver(() => this.#scheduleFit());
   readonly #tableNarrow = new MutationObserver(() => this.#scheduleFit());
@@ -435,7 +436,7 @@ export class ProductList extends LitElement {
       : { key: last.dataset.rowKey!, side: "after", row: last };
   }
 
-  #ghostOf(keys: readonly string[]): DragGhost {
+  #copyOf(keys: readonly string[]): TreeDragCopy {
     const first = this.#rowByKey.get(keys[0]!);
     const name =
       first?.kind === "folder"
@@ -448,7 +449,18 @@ export class ProductList extends LitElement {
         keys.length > 1 ? t("folders.drag_count").replace("{count}", String(keys.length)) : name,
       image: first?.kind === "product" ? first.product.image : null,
       folder: first?.kind === "folder",
+      ...(keys.length === 1 && treeDragDetails(shownRow(this.#table()!.shadowRoot!, keys[0]!))),
     };
+  }
+
+  #placeCopy(): void {
+    const key = this.#pointerDrag?.key;
+    if (key !== undefined)
+      placeTreeDragCopy(
+        this.renderRoot,
+        shownRow(this.#table()!.shadowRoot!, key),
+        this.#pointer.y,
+      );
   }
 
   protected override willUpdate(changed: Map<PropertyKey, unknown>): void {
@@ -1581,7 +1593,7 @@ export class ProductList extends LitElement {
         ><slot name="toolbar-search" slot="toolbar-search"></slot
         ><slot name="toolbar-end" slot="toolbar-end"></slot
         ><slot name="toolbar-bottom" slot="toolbar-bottom"></slot></wt-data-table
-      >${dragGhost(this.ghost)}`;
+      >${treeDragCopy(this.dragCopy)}`;
   }
 }
 

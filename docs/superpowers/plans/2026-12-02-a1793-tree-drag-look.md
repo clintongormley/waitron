@@ -19,7 +19,8 @@ PR 1 landed the shared paint in #4991. The tiles and till drags follow in later 
    `product-list.test.ts`, adapt the category-drag case to check the copy keeps the folder icon
    and leaves out availability controls. In `packages/venue-service/src/dashboard/departments-zones-drag.test.ts`,
    adapt the first grip-drag case to check the narrow copy follows the pointer, the source box
-   stays in its row and the destination line is dashed. Keep the one-write-on-release and keyboard
+   stays in its row and the destination line is dashed. Test the pointer offset in the shared copy
+   suite. Keep the one-write-on-release and keyboard
    focus assertions. Observe the visual assertions fail before changing production code.
 2. **Reuse the copy and gap in `wt-drag-copy.ts`.** In dashboard `tree-drag.ts`,
    `menu-structure-table.ts` and `product-list.ts`, replace `dragGhost`, its placement and its CSS
@@ -34,9 +35,10 @@ PR 1 landed the shared paint in #4991. The tiles and till drags follow in later 
    solid shadows and start ring with one inset dashed outline above the pinned cell, and keep the
    between-row gap and repaint by key. In venue-service’s `departments-zones-drag.ts` and
    `departments-list.ts`, replace `zone-row-lift` and the clone with `createDragCopy` using the
-   zone name and the same pointer placement. Use the source row’s height for the existing gap.
-   Draw its line dashed and remove the copy on release. On keyboard moves, show the destination
-   line and keep the focused grip visible. Retain the move path, announcements and edge scrolling.
+   zone name and use the shared below-pointer placement in both trees and zones. Use the source
+   row’s height for the existing gap. Draw its line dashed and remove the copy on release. On
+   keyboard moves, show the destination line and keep the focused grip visible without creating a
+   copy. Remove the zone landing fade. Retain the move path, announcements and edge scrolling.
 4. **Verify the named suites.** Run `pnpm --filter <package> exec vitest run <files>` for all changed
    tests, including `product-browser.test.ts`, `menus-screen.test.ts`, `menu-structure-table.a11y.test.ts`
    in both themes and the shared copy, reorder and column-arrangement suites. Compare all three real

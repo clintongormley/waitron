@@ -1,4 +1,9 @@
 import { capturePointer, releasePointer, DRAG_THRESHOLD_PX } from "@waitron/dashboard-kit";
+import {
+  createDragCopy,
+  fitDragRowPaint,
+  placeDragCopyBelowPointer,
+} from "@waitron/ui/src/components/wt-drag-copy.js";
 import { DragEdgeScroll } from "@waitron/ui/src/drag-edge-scroll.js";
 import type { VenueServiceView } from "./client.js";
 type Point = { x: number; y: number };
@@ -22,20 +27,16 @@ type Drag = {
   target: number;
   home: number;
   positions: Position[];
-  ghost?: HTMLElement;
+  copy?: HTMLElement;
 };
 export class DepartmentsZonesDrag {
   private drag?: Drag;
   private readonly scroll = new DragEdgeScroll();
   private dropSpace?: { position: Position; row: HTMLTableRowElement };
-  private readonly landings = new Set<{
-    ghost: HTMLElement;
-    gap: HTMLTableRowElement;
-    animation: Animation;
-  }>();
   private clickDetach?: () => void;
   constructor(
     private readonly root: () => ShadowRoot | undefined,
+    private readonly copyRoot: () => ShadowRoot,
     private readonly model: () => VenueServiceView | undefined,
     private readonly move: (zoneId: string, placement: ZonePlacement, keyboard: boolean) => void,
     private readonly announce: (
@@ -165,12 +166,6 @@ export class DepartmentsZonesDrag {
     }
   }
   dispose() {
-    for (const landing of this.landings) {
-      landing.animation.cancel();
-      landing.ghost.remove();
-      landing.gap.remove();
-    }
-    this.landings.clear();
     this.cancel();
     this.clickDetach?.();
     this.clickDetach = undefined;
@@ -219,51 +214,31 @@ export class DepartmentsZonesDrag {
       root = this.root();
     if (!drag || !root) return;
     drag.lifted = true;
+    fitDragRowPaint(drag.row);
     drag.row.part.add("dragging");
+    for (const cell of drag.row.querySelectorAll(":scope > td")) {
+      if (drag.pointerId !== undefined || !cell.contains(drag.grip)) cell.part.add("dragging-cell");
+    }
+    if (drag.pointerId === undefined) {
+      drag.grip.part.add("keyboard-drag-grip");
+      return;
+    }
     drag.row.setAttribute("aria-disabled", "true");
-    const ghost = document.createElement("div"),
-      table = document.createElement("table"),
-      body = document.createElement("tbody");
-    const clone = drag.row.cloneNode(true) as HTMLElement;
-    clone.removeAttribute("data-row-key");
-    clone.removeAttribute("aria-disabled");
-    clone.part.remove("dragging");
-    for (const control of clone.querySelectorAll("[data-test]"))
-      control.removeAttribute("data-test");
-    for (const [index, cell] of [...clone.querySelectorAll<HTMLElement>(":scope > td")].entries())
-      cell.style.width = `${drag.row.children[index]!.getBoundingClientRect().width}px`;
-    body.append(clone);
-    table.append(body);
-    ghost.append(table);
-    ghost.dataset.test = "lifted-zone-row";
-    ghost.className = "zone-row-lift";
-    ghost.part.add("zone-row-lift");
-    Object.assign(ghost.style, {
-      position: "fixed",
-      overflow: "hidden",
-      pointerEvents: "none",
-      zIndex: "3",
-    });
-    ghost.setAttribute("aria-hidden", "true");
-    table.style.width = `${drag.row.getBoundingClientRect().width}px`;
-    root.append(ghost);
-    drag.ghost = ghost;
-    this.position();
-    const scroller = root.querySelector<HTMLElement>(".scroll");
-    ghost.scrollLeft = scroller?.scrollLeft ?? 0;
-    if (drag.pointerId !== undefined) this.scroll.start(drag.grip, drag.point, () => this.track());
+    const zone = drag.model.zones.find((entry) => entry.id === drag.zoneId)!;
+    drag.copy = createDragCopy(this.copyRoot(), zone.name);
+    this.scroll.start(drag.grip, drag.point, () => this.track());
   }
   private position() {
     const drag = this.drag;
-    const root = this.root();
-    if (!drag?.ghost || !root) return;
-    const bounds = root.host.getBoundingClientRect();
-    const location = (this.dropSpace?.row ?? drag.row).getBoundingClientRect();
-    Object.assign(drag.ghost.style, {
-      left: `${bounds.left}px`,
-      top: `${location.top}px`,
-      width: `${bounds.width}px`,
-    });
+    if (!drag?.copy) return;
+    fitDragRowPaint(drag.row);
+    const name = drag.grip.closest("td")!;
+    placeDragCopyBelowPointer(
+      drag.copy,
+      drag.point.y,
+      drag.row.getBoundingClientRect().left,
+      name.getBoundingClientRect().width,
+    );
   }
   private track() {
     const drag = this.drag;
@@ -324,8 +299,7 @@ export class DepartmentsZonesDrag {
         const line = document.createElement("div");
         line.part.add("zone-drop-line");
         cell.append(line);
-        const height =
-          drag.ghost?.getBoundingClientRect().height ?? drag.row.getBoundingClientRect().height;
+        const height = drag.row.getBoundingClientRect().height;
         row.style.height = `calc(${height}px + var(--wt-field-line-width-active))`;
         if (position.edge === "before") position.row.before(row);
         else position.row.after(row);
@@ -369,30 +343,6 @@ export class DepartmentsZonesDrag {
       drag?.lifted && drag.target !== drag.home && this.model() === drag.model
         ? drag.positions[drag.target]
         : undefined;
-    const ghost = drag?.ghost;
-    const gap = this.dropSpace?.row;
-    if (target && ghost && gap && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const rawDuration = getComputedStyle(this.root()!.host)
-        .getPropertyValue("--wt-duration-move")
-        .trim();
-      const duration = parseFloat(rawDuration) * (rawDuration.endsWith("ms") ? 1 : 1000);
-      drag!.ghost = undefined;
-      this.dropSpace = undefined;
-      gap.querySelector('[part~="zone-drop-line"]')?.remove();
-      const animation = ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: Number.isFinite(duration) ? duration : 0,
-        easing: "ease",
-      });
-      const landing = { ghost, gap, animation };
-      this.landings.add(landing);
-      void animation.finished
-        .catch(() => {})
-        .then(() => {
-          ghost.remove();
-          gap.remove();
-          this.landings.delete(landing);
-        });
-    }
     this.cancel();
     if (drag && target) {
       this.move(
@@ -408,10 +358,15 @@ export class DepartmentsZonesDrag {
     this.drag = undefined;
     this.scroll.stop();
     this.clearMark();
+    drag?.row.style.removeProperty("--drag-row-left");
+    drag?.row.style.removeProperty("--drag-row-right");
     drag?.row.part.remove("dragging");
     drag?.row.removeAttribute("aria-disabled");
+    for (const cell of drag?.row.querySelectorAll(":scope > td") ?? [])
+      cell.part.remove("dragging-cell");
+    drag?.grip.part.remove("keyboard-drag-grip");
     drag?.grip.removeAttribute("aria-pressed");
-    drag?.ghost?.remove();
+    drag?.copy?.remove();
     if (drag?.pointerId !== undefined) releasePointer(drag.grip, drag.pointerId);
     document.removeEventListener("pointermove", this.pointerMove, true);
     document.removeEventListener("pointerup", this.pointerUp, true);

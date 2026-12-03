@@ -28,7 +28,8 @@ export const dragGapStyles = css`
   content: "";
   position: absolute;
   inset: var(--wt-space-1) var(--wt-space-2);
-  right: calc(var(--wt-space-2) + var(--drag-gap-end, 0px));
+  left: calc(var(--wt-space-2) + var(--drag-row-left, 0px));
+  right: calc(var(--wt-space-2) + var(--drag-row-right, var(--drag-gap-end, 0px)));
   border: var(--wt-field-line-width-active) dashed var(--wt-color-border);
   border-radius: var(--wt-radius-md);
   background: var(--wt-color-bg);
@@ -60,4 +61,27 @@ export function placeDragCopy(
   copy.style.width = `${Math.min(width, bounds.width)}px`;
   copy.style.height = `${height}px`;
   copy.style.top = `${Math.max(bounds.top, Math.min(y - height / 2, bounds.bottom - height))}px`;
+}
+
+export function placeDragCopyBelowPointer(
+  copy: HTMLElement,
+  y: number,
+  left: number,
+  maxWidth: number,
+): void {
+  copy.style.left = `${left}px`;
+  copy.style.maxWidth = `${maxWidth}px`;
+  copy.style.top = `calc(${y}px + var(--wt-space-5))`;
+}
+
+// A pinned cell can stay in view when the row extends beyond the table's scroll area.
+export function fitDragRowPaint(row: HTMLElement): void {
+  const scroll = row.closest<HTMLElement>(".scroll")!;
+  const box = row.getBoundingClientRect();
+  const viewportLeft = scroll.getBoundingClientRect().left + scroll.clientLeft;
+  row.style.setProperty("--drag-row-left", `${Math.max(0, viewportLeft - box.left)}px`);
+  row.style.setProperty(
+    "--drag-row-right",
+    `${Math.max(0, box.right - viewportLeft - scroll.clientWidth)}px`,
+  );
 }

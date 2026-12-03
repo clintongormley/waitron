@@ -282,6 +282,12 @@ Passed rows slide aside over `--wt-duration-move`, or move at once with reduced 
 to show the row in its new slot, or press Escape to return it to where you grabbed it. The shared
 paint comes from `packages/ui/src/components/wt-drag-copy.ts`.
 
+In **Menus → Structure**, **Products → Tree** and **Departments and zones**, the dashed box marks
+where you picked up the row. The copy hangs below the pointer, lined up with the start of the row,
+and shows its name and leading details. A dashed blue line marks a drop between rows. In a tree,
+pale blue with a dashed outline marks the row you will drop into. When you move a zone with the
+keyboard, the grip stays visible and the dashed line shows where you can drop it.
+
 `--wt-color-primary-text` is the primary colour as small text: `#007392` light, `#71cfeb` dark,
 the same values as Waitron's own `--wt-color-primary`. It is 4.5:1 or more on `--wt-color-bg`,
 `--wt-color-surface`, `--wt-color-surface-raised` and `--wt-color-surface-lifted` in both themes,
