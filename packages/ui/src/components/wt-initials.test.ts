@@ -35,7 +35,7 @@ test("takes the first two initials when a name has three words separated by whit
 
 test.each([
   ["E\u0301lodie (Mira)", "ÉM"],
-  ["Q\u0301uinn Lane", "Q\u0301L"],
+  ["Q\u0301uinn Lane", "Q\u0301\u200cL"],
 ])("keeps the letters and their marks for %s", async (name, expected) => {
   const el = await mount(`<wt-initials name="${name}"></wt-initials>`);
   expect(el.shadowRoot?.querySelector("span")?.textContent).toBe(expected);
@@ -46,10 +46,25 @@ test("skips a word that contains no letters", async () => {
   expect(el.shadowRoot?.querySelector("span")?.textContent).toBe("ML");
 });
 
-test("keeps Devanagari initials from joining across words", async () => {
-  const name = "\u092a\u094d\u0930\u093f\u092f\u093e \u0936\u0930\u094d\u092e\u093e";
+test.each([
+  [
+    "Devanagari",
+    "\u092a\u094d\u0930\u093f\u092f\u093e \u0936\u0930\u094d\u092e\u093e",
+    "\u092a\u094d\u200c\u0936",
+  ],
+  [
+    "Bengali",
+    "\u09b8\u09cd\u09a8\u09c7\u09b9\u09be \u09b0\u09be\u09af\u09bc",
+    "\u09b8\u09cd\u200c\u09b0\u09be",
+  ],
+  [
+    "Kannada",
+    "\u0cb6\u0ccd\u0cb0\u0cc7\u0caf\u0cbe \u0cb6\u0cb0\u0ccd\u0cae\u0cbe",
+    "\u0cb6\u0ccd\u200c\u0cb6",
+  ],
+])("keeps %s initials from joining across words", async (_script, name, expected) => {
   const el = await mount(`<wt-initials name="${name}"></wt-initials>`);
-  expect(el.shadowRoot?.querySelector("span")?.textContent).toBe("\u092a\u094d\u200c\u0936");
+  expect(el.shadowRoot?.querySelector("span")?.textContent).toBe(expected);
 });
 
 test("draws no badge for a name made of digits", async () => {
