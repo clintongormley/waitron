@@ -92,11 +92,11 @@ describe("SetupRestoreBucketScreen", () => {
     expect(await bottomOf(el)).toBe(FIX_FIELDS);
     expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(6);
     expect(fieldMessages(el)).toEqual([
-      ...Array<string>(4).fill("Check the bucket details."),
+      ...Array<string>(4).fill("Check your backup location's details."),
       "Confirm that no other running box has newer data.",
     ]);
     expect((q(el, "[data-test=bucket]") as unknown as { error: string }).error).toBe(
-      "Check the bucket details.",
+      "Check your backup location's details.",
     );
     expect(q(el, "#acknowledge-error")!.textContent).toBe(
       "Confirm that no other running box has newer data.",
@@ -376,7 +376,7 @@ describe("SetupRestoreBucketScreen", () => {
       oldBoxGone: false,
       venueConfirmed: null,
     };
-    const REFUSAL = "Check the bucket details.";
+    const REFUSAL = "Check your backup location's details.";
 
     it("shows it under that field and focuses it, leaving Restore working", async () => {
       const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
@@ -552,7 +552,7 @@ describe("SetupRestoreBucketScreen", () => {
       fillBucket(el, " ");
       await el.updateComplete;
       expect(fieldMessages(el)).toEqual([
-        "Check the bucket details.",
+        "Check your backup location's details.",
         "Confirm that no other running box has newer data.",
       ]);
       fillBucket(el);
@@ -590,7 +590,7 @@ describe("SetupRestoreBucketScreen in Spanish", () => {
     const { el } = await mountWidget<SetupRestoreBucketScreen>("setup-restore-bucket-screen", {
       venue: VENUE,
     });
-    expect(q(el, "h1")!.textContent).toBe("Restaurar desde mi bucket");
+    expect(q(el, "h1")!.textContent).toBe("Restaurar desde mi ubicación de la copia de seguridad");
     const field = q(el, "[data-test=secretAccessKey]")!.shadowRoot!;
     const native = field.querySelector("input")!;
     expect(native.type).toBe("password");
@@ -602,7 +602,7 @@ describe("SetupRestoreBucketScreen in Spanish", () => {
     q(el, "[data-test=restore]")!.click();
     await el.updateComplete;
     expect(fieldMessages(el)).toEqual([
-      ...Array<string>(4).fill("Revisa los datos del bucket."),
+      ...Array<string>(4).fill("Revisa los datos de la ubicación de la copia de seguridad."),
       "Confirma que ningún otro servidor en funcionamiento tiene datos más recientes.",
       "Confirma que este es tu negocio.",
     ]);
@@ -615,7 +615,7 @@ describe("SetupRestoreBucketScreen in Spanish", () => {
     await el.updateComplete;
     setLocale("es-ES");
     await el.updateComplete;
-    expect(q(el, "h1")!.textContent).toBe("Restaurar desde mi bucket");
+    expect(q(el, "h1")!.textContent).toBe("Restaurar desde mi ubicación de la copia de seguridad");
     expect(q<HTMLInputElement>(el, "[data-test=bucket]")!.value).toBe(
       REVIEWED_BUCKET.bucket.bucket,
     );

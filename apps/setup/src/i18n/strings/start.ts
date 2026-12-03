@@ -70,16 +70,16 @@ export const startEn = {
 
   "role.heading": "Join or recover an existing restaurant",
   "role.intro":
-    "Restore a backup onto this box when no other box is still running with newer restaurant data, or rebuild from the continuous copy in your own storage bucket when the old box is gone. A mirror can take over only after it has joined a running primary.",
+    "Restore a backup onto this box when no other box is still running with newer restaurant data, or rebuild from the continuous copy in your own storage when the old box is gone. A mirror can take over only after it has joined a running primary.",
   "role.mirror.heading": "Add a mirror node",
   "role.mirror.copy":
-    "This box joins the primary and keeps a copy of the restaurant's data. Once it has joined, it can take over: by a handover from the primary's Servers page, or by an emergency switch if the primary fails. A new box cannot join a primary that is already gone: to recover then, choose Restore from backup or Restore from my bucket.",
+    "This box joins the primary and keeps a copy of the restaurant's data. Once it has joined, it can take over: by a handover from the primary's Servers page, or by an emergency switch if the primary fails. A new box cannot join a primary that is already gone: to recover then, choose Restore from backup or Restore from my backup location.",
   "role.restore.heading": "Restore from backup",
   "role.restore.copy":
     "Recover onto this fresh box from an encrypted Waitron backup when no other box is still running with newer restaurant data.",
-  "role.bucket.heading": "Restore from my bucket",
+  "role.bucket.heading": "Restore from my backup location",
   "role.bucket.copy":
-    "Rebuild onto this fresh box from the continuous copy in your own storage bucket, when the old box is gone. You need the bucket details, access keys and master key.",
+    "Rebuild onto this fresh box from the continuous copy in your own storage, when the old box is gone. You need its details, access keys and master key.",
   "role.back": "Back",
 
   "connect.heading": "Join the main box",
@@ -225,8 +225,9 @@ export const startEn = {
   "admin.next": "Next",
 
   "old_box.problem": "Confirm that the old box is switched off for good.",
-  "old_box.wrote_at": "The old box wrote to its bucket at",
-  "old_box.unchecked": "Whether the old box is still writing to its bucket could not be checked.",
+  "old_box.wrote_at": "The old box wrote to its backup location at",
+  "old_box.unchecked":
+    "Whether the old box is still writing to its backup location could not be checked.",
   "old_box.consequence":
     "If it is still running, two boxes would sell from the same records, and that cannot be undone. Switch it off for good before you go on.",
   "old_box.gone": "The old box is switched off for good.",
@@ -314,16 +315,16 @@ export const startEs: Record<keyof typeof startEn, string> = {
 
   "role.heading": "Unirse a un restaurante existente o recuperarlo",
   "role.intro":
-    "Restaura una copia de seguridad en este servidor cuando no haya otro servidor funcionando con datos más recientes del restaurante, o reconstrúyelo desde la copia continua de tu propio bucket cuando el servidor anterior ya no esté. Una réplica solo puede sustituir al principal después de unirse a un principal en marcha.",
+    "Restaura una copia de seguridad en este servidor cuando no haya otro servidor funcionando con datos más recientes del restaurante, o reconstrúyelo desde la copia continua de tu propio almacenamiento cuando el servidor anterior ya no esté. Una réplica solo puede sustituir al principal después de unirse a un principal en marcha.",
   "role.mirror.heading": "Añadir un nodo réplica",
   "role.mirror.copy":
-    "Este servidor se une al principal y guarda una copia de los datos del restaurante. Cuando termina de unirse, puede sustituirlo: con un traspaso desde la página Servidores del principal, o con un cambio de emergencia si el principal falla. Un servidor nuevo no puede unirse a un principal que ya no está: para recuperar el restaurante en ese caso, elige Restaurar desde una copia de seguridad o Restaurar desde mi bucket.",
+    "Este servidor se une al principal y guarda una copia de los datos del restaurante. Cuando termina de unirse, puede sustituirlo: con un traspaso desde la página Servidores del principal, o con un cambio de emergencia si el principal falla. Un servidor nuevo no puede unirse a un principal que ya no está: para recuperar el restaurante en ese caso, elige Restaurar desde una copia de seguridad o Restaurar desde mi ubicación de la copia de seguridad.",
   "role.restore.heading": "Restaurar desde una copia de seguridad",
   "role.restore.copy":
     "Recupera el restaurante en este servidor nuevo desde una copia de seguridad cifrada de Waitron cuando no haya ningún otro servidor funcionando con datos más recientes del restaurante.",
-  "role.bucket.heading": "Restaurar desde mi bucket",
+  "role.bucket.heading": "Restaurar desde mi ubicación de la copia de seguridad",
   "role.bucket.copy":
-    "Reconstruye el restaurante en este servidor nuevo a partir de la copia continua de tu propio bucket de almacenamiento, cuando el servidor anterior ya no esté. Necesitas los datos del bucket, las claves de acceso y la clave maestra.",
+    "Reconstruye el restaurante en este servidor nuevo a partir de la copia continua de tu propio almacenamiento, cuando el servidor anterior ya no esté. Necesitas sus datos, las claves de acceso y la clave maestra.",
   "role.back": "Volver",
 
   "connect.heading": "Unirse al servidor principal",
@@ -472,9 +473,9 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "admin.next": "Siguiente",
 
   "old_box.problem": "Confirma que el servidor anterior está apagado para siempre.",
-  "old_box.wrote_at": "El servidor anterior escribió en su bucket el",
+  "old_box.wrote_at": "El servidor anterior escribió en su ubicación de la copia de seguridad el",
   "old_box.unchecked":
-    "No se ha podido comprobar si el servidor anterior sigue escribiendo en su bucket.",
+    "No se ha podido comprobar si el servidor anterior sigue escribiendo en su ubicación de la copia de seguridad.",
   "old_box.consequence":
     "Si sigue funcionando, dos servidores venderían a partir de los mismos registros, y eso no se puede deshacer. Apágalo para siempre antes de continuar.",
   "old_box.gone": "El servidor anterior está apagado para siempre.",
@@ -562,16 +563,16 @@ export const startCa: Record<keyof typeof startEn, string> = {
 
   "role.heading": "Uneix-te a un restaurant existent o recupera’l",
   "role.intro":
-    "Si no hi ha cap altre servidor en funcionament amb dades més recents del restaurant, restaura una còpia de seguretat al servidor nou. Si el servidor anterior ja no hi és, pots reconstruir el restaurant a partir de la còpia contínua del teu contenidor. Una rèplica només pot prendre el relleu després d’incorporar-se a un servidor principal en funcionament.",
+    "Si no hi ha cap altre servidor en funcionament amb dades més recents del restaurant, restaura una còpia de seguretat al servidor nou. Si el servidor anterior ja no hi és, pots reconstruir el restaurant a partir de la còpia contínua del teu emmagatzematge. Una rèplica només pot prendre el relleu després d’incorporar-se a un servidor principal en funcionament.",
   "role.mirror.heading": "Afegeix un node rèplica",
   "role.mirror.copy":
-    "El servidor nou s’incorpora al servidor principal i conserva una còpia de les dades del restaurant. Un cop incorporat, pot prendre el relleu mitjançant un traspàs des de la pàgina Servidors del servidor principal o amb un canvi d’emergència si el servidor principal falla. Si el servidor principal ja no hi és, cap servidor nou s’hi pot incorporar. Si cal recuperar el restaurant, tria Restaura des d’una còpia de seguretat o Restaura des del meu contenidor.",
+    "El servidor nou s’incorpora al servidor principal i conserva una còpia de les dades del restaurant. Un cop incorporat, pot prendre el relleu mitjançant un traspàs des de la pàgina Servidors del servidor principal o amb un canvi d’emergència si el servidor principal falla. Si el servidor principal ja no hi és, cap servidor nou s’hi pot incorporar. Si cal recuperar el restaurant, tria Restaura des d’una còpia de seguretat o Restaura des de la meva ubicació de la còpia de seguretat.",
   "role.restore.heading": "Restaura des d’una còpia de seguretat",
   "role.restore.copy":
     "Si no hi ha cap altre servidor en funcionament amb dades més recents del restaurant, recupera el restaurant al servidor nou des d’una còpia de seguretat xifrada de Waitron.",
-  "role.bucket.heading": "Restaura des del meu contenidor",
+  "role.bucket.heading": "Restaura des de la meva ubicació de la còpia de seguretat",
   "role.bucket.copy":
-    "Si el servidor anterior ja no hi és, recupera el restaurant al servidor nou a partir de la còpia contínua del teu contenidor. Necessites les dades del contenidor, les claus d’accés i la clau mestra.",
+    "Si el servidor anterior ja no hi és, recupera el restaurant al servidor nou a partir de la còpia contínua del teu emmagatzematge. Necessites les seves dades, les claus d’accés i la clau mestra.",
   "role.back": "Enrere",
 
   "connect.heading": "Uneix-te al servidor principal",
@@ -724,9 +725,9 @@ export const startCa: Record<keyof typeof startEn, string> = {
 
   "old_box.problem": "Confirma que el servidor anterior està apagat definitivament.",
   "old_box.wrote_at":
-    "Data i hora en què el servidor anterior va escriure dades al seu contenidor:",
+    "Data i hora en què el servidor anterior va escriure dades a la seva ubicació de la còpia de seguretat:",
   "old_box.unchecked":
-    "No s’ha pogut comprovar si el servidor anterior continua escrivint al seu contenidor.",
+    "No s’ha pogut comprovar si el servidor anterior continua escrivint a la seva ubicació de la còpia de seguretat.",
   "old_box.consequence":
     "Si encara funciona, dos servidors farien vendes a partir dels mateixos registres, i això no es pot desfer. Apaga’l definitivament abans de continuar.",
   "old_box.gone": "El servidor anterior està apagat definitivament.",
@@ -758,6 +759,15 @@ export const startValencia = {
   "connection.join": "Unix-te o recupera",
   "role.heading": "Unix-te a un restaurant existent o recupera’l",
   "role.mirror.heading": "Afig un node rèplica",
+  "role.mirror.copy":
+    "El servidor nou s’incorpora al servidor principal i conserva una còpia de les dades del restaurant. Un cop incorporat, pot prendre el relleu mitjançant un traspàs des de la pàgina Servidors del servidor principal o amb un canvi d’emergència si el servidor principal falla. Si el servidor principal ja no hi és, cap servidor nou s’hi pot incorporar. Si cal recuperar el restaurant, tria Restaura des d’una còpia de seguretat o Restaura des de la meua ubicació de la còpia de seguretat.",
+  "role.bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
+  "role.bucket.copy":
+    "Si el servidor anterior ja no hi és, recupera el restaurant al servidor nou a partir de la còpia contínua del teu emmagatzematge. Necessites les seues dades, les claus d’accés i la clau mestra.",
+  "old_box.wrote_at":
+    "Data i hora en què el servidor anterior va escriure dades a la seua ubicació de la còpia de seguretat:",
+  "old_box.unchecked":
+    "No s’ha pogut comprovar si el servidor anterior continua escrivint a la seua ubicació de la còpia de seguretat.",
   "connect.heading": "Unix-te al servidor principal",
   "connect.primary_url.error": "Introduïx l’adreça del servidor principal.",
   "connect.join": "Unix-te",

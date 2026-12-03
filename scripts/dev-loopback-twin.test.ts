@@ -10,7 +10,7 @@ const { createLogger, createServer } = (await import(
 )) as typeof import("vite");
 
 const PAGES = {
-  till: ["/pos/", "<title>Waitron Till</title>"],
+  till: ["/pos/", "<title>Waitron Point of Sale</title>"],
   dashboard: ["/", "<title>Waitron Dashboard</title>"],
   setup: ["/setup/", "<title>Waitron — set up your box</title>"],
 } as const;

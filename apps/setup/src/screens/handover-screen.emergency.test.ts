@@ -4695,7 +4695,7 @@ const doneWords = {
     afterwards: "Afterwards, you can choose Wipe and remove on the Servers page in the dashboard.",
     action: "Wipe and remove",
     servers: "Servers page",
-    till: "Open the till",
+    till: "Open Point of Sale",
   },
   "es-ES": {
     heading: handoverEs["handover.emergency.done_heading"],

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { initialOwnerStrings } from "../screens/initial-owner-strings.js";
-import { initialSetupStrings } from "../screens/initial-setup-strings.js";
-import { en, es } from "./strings.js";
+import {
+  initialOwnerCa,
+  initialOwnerStrings,
+  initialOwnerValencia,
+} from "../screens/initial-owner-strings.js";
+import { initialSetupCa, initialSetupStrings } from "../screens/initial-setup-strings.js";
+import { catalogues, en, es } from "./strings.js";
 
 // Setup calls the Waitron machine "the box" in English and "servidor" in Spanish, never "equipo"
 // (owner, 2026-11-22). The dashboard page kept its name "Servers", so a sentence names it as a page
@@ -33,6 +37,24 @@ function spanish(): [string, string][] {
   ];
 }
 
+// The continuous copy's place is "your backup location" (owner, 2026-12-02): "bucket" (EN, ES) and
+// "contenidor" (CA, VA) appear only in the field's name. Same tables, same limits as above.
+const FIELD_NAME = /\b(bucket name|nombre del bucket|nom del contenidor)\b/gi;
+
+function saysBucket(text: string): boolean {
+  return /\b(buckets?|contenidors?)\b/i.test(text.replace(FIELD_NAME, ""));
+}
+
+function catalan(): [string, string][] {
+  return [
+    ...table("ca-ES", catalogues["ca-ES"] as Record<string, string>),
+    ...table("ca-ES-valencia", catalogues["ca-ES-valencia"] as Record<string, string>),
+    ...table("initialOwnerCa", initialOwnerCa),
+    ...table("initialOwnerValencia", initialOwnerValencia),
+    ...table("initialSetupCa", initialSetupCa),
+  ];
+}
+
 describe("setup's word for the Waitron machine", () => {
   it("reads every table it claims to", () => {
     const paths = [...english(), ...spanish()].map(([path]) => path);
@@ -58,6 +80,15 @@ describe("setup's word for the Waitron machine", () => {
 
   it("calls it servidor in Spanish, never equipo", () => {
     const offending = spanish().filter(([, text]) => /\bequipos?\b/i.test(text));
+    expect(offending).toEqual([]);
+  });
+});
+
+describe("setup's word for the backup location", () => {
+  it("says bucket or contenidor only in the field's name", () => {
+    const offending = [...english(), ...spanish(), ...catalan()].filter(([, text]) =>
+      saysBucket(text),
+    );
     expect(offending).toEqual([]);
   });
 });

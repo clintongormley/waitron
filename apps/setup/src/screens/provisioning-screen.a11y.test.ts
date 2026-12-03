@@ -30,7 +30,7 @@ describe.each(["light", "dark"] as const)("setup-provisioning-screen a11y (%s th
       {
         message: "This box is already set up.",
         canRetry: false,
-        reloadLabel: "Reload to open the till",
+        reloadLabel: "Reload to open Point of Sale",
       },
       theme,
     );

@@ -98,7 +98,7 @@ export const handoverEn = {
   "handover.emergency.continue": "Continue",
   "handover.emergency.declare": "Switch to this box",
   "handover.emergency.leave": "Go back",
-  "handover.emergency.leave_till": "Go back to the till",
+  "handover.emergency.leave_till": "Go back to Point of Sale",
   "handover.emergency.progress": "Open handover progress",
   "handover.emergency.controlled_link": "Open the unfinished handover",
   "handover.emergency.code_expired":
@@ -181,7 +181,7 @@ export const handoverEn = {
     "Afterwards, you can choose {action} on the {page} in the dashboard.",
   "handover.emergency.done_action": "Wipe and remove",
   "handover.emergency.done_servers": "Servers page",
-  "handover.emergency.open_till": "Open the till",
+  "handover.emergency.open_till": "Open Point of Sale",
 } as const;
 export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.selected_backup": "Copia de seguridad seleccionada",
@@ -284,7 +284,7 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.continue": "Continuar",
   "handover.emergency.declare": "Cambiar a este servidor",
   "handover.emergency.leave": "Volver",
-  "handover.emergency.leave_till": "Volver a la caja",
+  "handover.emergency.leave_till": "Volver a Punto de venta",
   "handover.emergency.progress": "Abrir el progreso del traspaso",
   "handover.emergency.controlled_link": "Abrir el traspaso pendiente",
   "handover.emergency.code_expired":
@@ -370,7 +370,7 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.done_afterwards": "Después, puedes elegir {action} en la {page} del panel.",
   "handover.emergency.done_action": "Borrar y retirar",
   "handover.emergency.done_servers": "página Servidores",
-  "handover.emergency.open_till": "Abrir la caja",
+  "handover.emergency.open_till": "Abrir Punto de venta",
 };
 
 export const handoverCa: Record<keyof typeof handoverEn, string> = {
@@ -476,7 +476,7 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.continue": "Continua",
   "handover.emergency.declare": "Passa a aquest servidor",
   "handover.emergency.leave": "Torna enrere",
-  "handover.emergency.leave_till": "Torna a la caixa",
+  "handover.emergency.leave_till": "Torna a Punt de venda",
   "handover.emergency.progress": "Consulta el progrés del traspàs",
   "handover.emergency.controlled_link": "Obre el traspàs pendent",
   "handover.emergency.code_expired":
@@ -561,7 +561,7 @@ export const handoverCa: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.done_afterwards": "Després pots triar {action} a la {page} del tauler.",
   "handover.emergency.done_action": "Esborra i treu del local",
   "handover.emergency.done_servers": "pàgina Servidors",
-  "handover.emergency.open_till": "Obre la caixa",
+  "handover.emergency.open_till": "Obre Punt de venda",
 };
 
 export const handoverValencia = {
@@ -676,5 +676,5 @@ export const handoverValencia = {
     "Pot contindre dades que este servidor encara necessita. Quan el tornes a encendre, enviarà els registres de facturació i els registres de jornada a este servidor i deixarà de fer de principal.",
   "handover.emergency.done_afterwards": "Després pots triar {action} en la {page} del tauler.",
   "handover.emergency.done_action": "Esborra i trau del local",
-  "handover.emergency.open_till": "Obri la caixa",
+  "handover.emergency.open_till": "Obri Punt de venda",
 } satisfies Partial<typeof handoverCa>;

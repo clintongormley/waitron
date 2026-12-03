@@ -37,3 +37,13 @@ describe("the recovery pack's word for the Waitron machine", () => {
     expect(words("es").filter(([, text]) => /\bequipos?\b/i.test(text))).toEqual([]);
   });
 });
+
+// The continuous copy's place is "your backup location" (owner, 2026-12-02): "bucket" appears only
+// in the field's name. Same tables, same limits as above.
+describe("the recovery pack's word for the backup location", () => {
+  it("says bucket only in the field's name", () => {
+    const saysBucket = (text: string) =>
+      /\bbuckets?\b/i.test(text.replace(/\b(bucket name|nombre del bucket)\b/gi, ""));
+    expect([...words("en"), ...words("es")].filter(([, text]) => saysBucket(text))).toEqual([]);
+  });
+});

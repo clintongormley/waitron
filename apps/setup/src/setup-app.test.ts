@@ -1964,7 +1964,7 @@ describe("setup-app", () => {
     const host = await screenHost(el, "provisioning");
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).toBeNull();
     expect(host.shadowRoot!.querySelector("[data-test=reload]")?.textContent).toContain(
-      "open the till",
+      "open Point of Sale",
     );
   });
 
@@ -3831,8 +3831,8 @@ describe("restore, configuration and fiscal-test outcomes", () => {
         el,
         "restore-bucket",
         "restore",
-        "The copy could not be downloaded from the bucket.",
-        "No se ha podido descargar la copia del bucket.",
+        "The copy could not be downloaded from the backup location.",
+        "No se ha podido descargar la copia de la ubicación de la copia de seguridad.",
       );
     });
 
@@ -4551,7 +4551,7 @@ describe("restore from my bucket", () => {
     });
     expect(screen.venue).toBeUndefined();
     expect(screen.errorMessage).toBe(
-      "The copy in the bucket names no business tax id, so it cannot be confirmed or restored.",
+      "The copy in the backup location names no business tax id, so it cannot be confirmed or restored.",
     );
   });
 
@@ -4600,7 +4600,7 @@ describe("restore from my bucket", () => {
     [
       "backup.stream_pointer_invalid",
       { reason: "shape" },
-      "The bucket's record of its newest copy is damaged, so it cannot be rebuilt from. Nothing was changed.",
+      "The backup location's record of its newest copy is damaged, so it cannot be rebuilt from. Nothing was changed.",
     ],
     [
       "restore.stream_integrity_failed",
@@ -4610,52 +4610,52 @@ describe("restore from my bucket", () => {
     [
       "restore.stream_state_missing",
       { nodeId: "n1" },
-      "The copy in the bucket does not hold the old box's locked settings, so it cannot be rebuilt from.",
+      "The copy in the backup location does not hold the old box's locked settings, so it cannot be rebuilt from.",
     ],
     [
       "restore.identity_unknown",
       { nodeId: "n1" },
-      "The copy in the bucket does not say which business it belongs to, so it cannot be restored. Nothing on this box was changed.",
+      "The copy in the backup location does not say which business it belongs to, so it cannot be restored. Nothing on this box was changed.",
     ],
     [
       "recovery.passphrase_invalid",
       undefined,
-      "The bucket copy could not be opened. Check the master key or choose Restore from backup to use a backup file.",
+      "The continuous copy could not be opened. Check the master key or choose Restore from backup to use a backup file.",
     ],
     [
       "backup.artifact_invalid",
       { reason: "magic" },
-      "The bucket copy could not be opened. Check the master key or choose Restore from backup to use a backup file.",
+      "The continuous copy could not be opened. Check the master key or choose Restore from backup to use a backup file.",
     ],
     [
       "backup.archive_invalid",
       { reason: "magic" },
-      "The bucket copy could not be opened. Check the master key or choose Restore from backup to use a backup file.",
+      "The continuous copy could not be opened. Check the master key or choose Restore from backup to use a backup file.",
     ],
     [
       "backup.archive_key_invalid",
       { input: "backup_key" },
-      "The bucket copy could not be opened. Check the master key or choose Restore from backup to use a backup file.",
+      "The continuous copy could not be opened. Check the master key or choose Restore from backup to use a backup file.",
     ],
     [
       "backup.stream_restore_failed",
       { exitCode: 1, diskFull: false },
-      "The copy could not be downloaded from the bucket. Check this box's internet connection and that the bucket still exists, then try again.",
+      "The copy could not be downloaded from the backup location. Check this box's internet connection and that the backup location still exists, then try again.",
     ],
     [
       "backup.stream_request_failed",
       { operation: "get", key: "k", status: 403, name: "AccessDenied" },
-      "The bucket did not answer or refused access. Check the connection and the bucket’s access keys, then try again.",
+      "The backup location did not answer or refused access. Check the connection and the backup location’s access keys, then try again.",
     ],
     [
       "provisioning.database_ahead",
       undefined,
-      "The copy in the bucket was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another copy.",
+      "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another copy.",
     ],
     [
       "restore.schema_too_new",
       { module: "core", backup: 9, target: 8 },
-      "The copy in the bucket was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another copy.",
+      "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another copy.",
     ],
     [
       "setup.already_provisioning",
@@ -4668,7 +4668,7 @@ describe("restore from my bucket", () => {
       undefined,
       "This box holds saved setup work that does not match this request, so it did not do this one.",
     ],
-    ["setup.request_invalid", { field: "prefix" }, "Check the bucket details."],
+    ["setup.request_invalid", { field: "prefix" }, "Check your backup location's details."],
     [
       "restore.hook_failed",
       { module: "fiscal", code: "x.y" },
@@ -4712,7 +4712,7 @@ describe("restore from my bucket", () => {
       await flush(el);
       const screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
       expect(screen.errorMessage).toBe(
-        "La copia del bucket cambió después de revisarla. Vuelve a revisarla antes de restaurarla.",
+        "La copia continua cambió después de revisarla. Vuelve a revisarla antes de restaurarla.",
       );
     } finally {
       setLocale(previous);
@@ -6368,7 +6368,7 @@ describe("the wizard's language", () => {
       "Este servidor ya está configurado.",
     );
     expect(await screenText(el, "provisioning", "[data-test=reload]")).toBe(
-      "Recargar para abrir la caja",
+      "Recargar para abrir Punto de venta",
     );
   });
 

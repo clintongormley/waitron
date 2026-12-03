@@ -852,7 +852,9 @@ describe("SetupRestoreScreen in Spanish", () => {
       liveSince: "2026-09-23T11:58:00.000Z",
     });
     const warning = q(el, "[data-test=live-warning]")!.textContent!;
-    expect(warning).toContain("El servidor anterior escribió en su bucket el");
+    expect(warning).toContain(
+      "El servidor anterior escribió en su ubicación de la copia de seguridad el",
+    );
     expect(warning).toContain("Apágalo para siempre antes de continuar.");
     expect(q(el, "[data-test=live-warning] time")!.textContent).toContain("sept");
     await fill(el, { file: true, masterKey: true, acknowledge: true });

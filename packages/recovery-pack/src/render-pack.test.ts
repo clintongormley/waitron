@@ -411,7 +411,7 @@ describe("the Spanish pack's other wording", () => {
         { kind: "bucket", state: "failed", failure: { what: "Falló.", todo: "Reintenta." } },
       ]),
     );
-    expect(failed[1]!.text).toContain("Copia en el bucket: no se pudo generar");
+    expect(failed[1]!.text).toContain("Copia continua: no se pudo generar");
   });
 });
 
@@ -486,7 +486,7 @@ describe("a part the pack does not hold", () => {
     );
     expect(pages).toHaveLength(2);
     expect(pages[1]!.text).toContain("Names");
-    expect(pages.map((page) => page.text).join(" ")).not.toContain("Bucket copy");
+    expect(pages.map((page) => page.text).join(" ")).not.toContain("Continuous copy");
   });
 
   it("says a failed part failed, on its own page", async () => {
@@ -508,7 +508,7 @@ describe("a part the pack does not hold", () => {
       ),
     );
     expect(pages).toHaveLength(3);
-    expect(pages[1]!.text).toContain("Bucket copy");
+    expect(pages[1]!.text).toContain("Continuous copy");
     expect(pages[1]!.text).toContain("The bucket copy settings could not be read.");
     expect(pages[1]!.text).toContain("Make a new pack.");
     expect(squash(pages[1]!.text)).not.toContain(bucketCode.slice(0, 40));

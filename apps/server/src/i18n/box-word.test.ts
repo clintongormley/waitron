@@ -136,3 +136,13 @@ describe("the server's pages' word for the Waitron machine", () => {
     expect(namesTheBoxAnEquipo("Instalada para todo el equipo")).toBe(false);
   });
 });
+
+// The continuous copy's place is "your backup location" (owner, 2026-12-02): "bucket" appears only
+// in the field's name. Same texts, same limits as above.
+describe("the server's pages' word for the backup location", () => {
+  it("says bucket only in the field's name", () => {
+    const saysBucket = (text: string) =>
+      /\bbuckets?\b/i.test(text.replace(/\b(bucket name|nombre del bucket)\b/gi, ""));
+    expect(allTexts().filter(([, text]) => saysBucket(text))).toEqual([]);
+  });
+});

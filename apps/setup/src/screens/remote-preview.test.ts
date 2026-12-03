@@ -225,7 +225,7 @@ it.each(["bucket", "cloud"])("discards the %s preview after leaving", async (kin
 });
 
 it.each([
-  ["setup.request_invalid", { field: "bucket" }, "bucket", "Check the bucket details."],
+  ["setup.request_invalid", { field: "bucket" }, "bucket", "Check your backup location's details."],
 ] as const)("puts %s beneath the bucket field it names", async (code, params, field, message) => {
   const { el } = await mount("bucket", async () =>
     Response.json({ error: { code, params } }, { status: 400 }),
