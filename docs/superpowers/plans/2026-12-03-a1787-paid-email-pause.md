@@ -3,42 +3,48 @@
 In **System → Email**, staff see when Waitron Cloud has paused the venue’s paid email. They can
 review **Couldn’t deliver** and choose **Resume sending** when Cloud allows it. When only Waitron
 can lift the pause, the notice says so. Cloud owns the pause, address blocks and operator alerts.
-[Owner’s design, point 6 and “Lifting a pause”](https://github.com/waitron-io/waitron-cloud/blob/d8190c9ddf6b6af61703a12559febf880b8ce403/docs/superpowers/specs/2026-11-23-venue-email-paid-design.md)
+[Owner’s design, point 6](https://github.com/waitron-io/waitron-cloud/blob/d8190c9ddf6b6af61703a12559febf880b8ce403/docs/superpowers/specs/2026-11-23-venue-email-paid-design.md#L50-L54) and [the owner’s “a” for Resume on 23 November](https://github.com/waitron-io/waitron-cloud/blob/d8190c9ddf6b6af61703a12559febf880b8ce403/docs/superpowers/specs/2026-11-23-venue-email-paid-design.md#L144-L148).
 
-1. **Handle the send outcome.** In `apps/server/src/cloud-email.ts`, return `paused` for a paid
-   submit’s exact `403 paid_mail_paused` and for its validated `cancelled` receipt with the same
-   reason. Cover ordinary sends and the existing typed retry. In `mail-sender.ts`, settle the row
-   as a definite, finished refusal, retaining the local message and skipping retry backoff. Pass
-   the existing definite refusal to mail owners so the invoice releases its delivery slot. The
-   existing typed-retry settlement in `paid-mail-retry.ts` releases its retry key, and the dashboard
-   explains the pause in `email-screen.ts`. Start with failures in `cloud-email.test.ts` for the two
-   Cloud replies, then in `mail-sender.test.ts` prove that a paid message with backoff is retained
-   after a second worker pass beyond its first retry time, with exactly one submit.
+1. **Handle the send outcome.** Today the fresh paid `403 paid_mail_paused` leaves the outcome
+   unknown. A queued send’s `cancelled` receipt with reason `paid_mail_paused` can trigger backoff.
+   In `apps/server/src/cloud-email.ts`, return `{status: "paused"}` for those two replies after
+   validating the receipt where applicable. Cover ordinary sends and typed retry, including its
+   status check. In `mail-sender.ts`, finish the existing local row with its claim and recipient and
+   skip retry backoff. Pass the existing definite refusal to mail owners so the invoice can show
+   failure and release its delivery slot. The existing typed-retry settlement in `paid-mail-retry.ts`
+   releases its retry key. In `cloud-email.test.ts`, first prove the fresh refusal currently appears
+   unknown and the cancelled receipt currently appears refused. In `mail-sender.test.ts`, prove a
+   daily report which Cloud cancels for a pause gets one submit across two worker passes separated
+   by its retry interval, and its local row remains available. Check the invoice's definite failure
+   through the existing invoice delivery suite if the worker case exercises only the daily report.
 
-2. **Read and lift the pause.** `cloud-email.ts` reads `emailRelay.paidPause` as
-   `{pauseId, operatorRequired}` from signed version 2 configuration. Reuse its signed exchange
-   with the exact body `{"servicesVersion":2,"resumePaidMail":"<pauseId>"}` and a fresh operation
-   ID. Treat `400 conflict` on Resume as a stale pause without clearing the installation lease.
-   Reuse the pairing checks in `cloud-client-services.ts`. In `email-settings-api.ts` and `boot.ts`,
-   expose the pause on the settings GET for the existing paid Cloud route. Add
-   `POST /management-api/email/settings/cloud/resume` with `{pauseId}` under the existing Cloud
-   settings permission (`system.manage`), paid-routing check and the primary-box check already used
-   for paid retries. Let Cloud refuse an old ID or an operator-only pause. First write Cloud client
-   cases for the signed body and stale reply, and route cases in `email-settings-api.test.ts` for
-   the current ID and a refused caller that sends nothing to Cloud.
+2. **Read and lift the pause.** In `cloud-email.ts` and `cloud-client-services.ts`, read
+   `{pauseId, operatorRequired}` from `emailRelay.paidPause` alongside the existing cached failure
+   feed. Add `POST /management-api/email/failures/resume` in `email-inbox-api.ts` with `{pauseId}`,
+   under the existing **Couldn’t deliver** permission (`person.admin`). The design puts Resume after
+   reviewing that list, so reuse its access and sign-in rules. In `boot.ts`, reuse the paid-routing
+   and primary-box checks from the typed retry. Send a fresh signed operation with exactly
+   `{"servicesVersion":2,"resumePaidMail":"<pauseId>"}`. Cloud answers `400 conflict` for an old ID
+   and `403 permission_denied` for an operator-only pause. Return those as a changed state, bypass
+   the configuration read’s conflict-to-lease-reset branch, and preserve explicit invalid-proof and
+   revocation handling. Drop the registration’s cached failure read on either answer or success so
+   the next GET reads Cloud. Keep paid-route authority under its existing grant refresh. Start with
+   Cloud client cases for the signed body and stale reply, plus route cases in
+   `email-inbox-api.test.ts` for the displayed ID and a refused caller that sends nothing to Cloud.
 
 3. **Show the next action.** Add the typed request in `apps/dashboard/src/api/email-theme-api.ts`.
-   In `email-settings-panel.ts` show the paid pause beside the delivery summary with the shared
-   persistent notice and button. Show Resume only for a locally resumable pause. Use the existing
-   busy and refresh patterns, fetch current settings after Resume or a stale reply, and leave the
-   notice visible with useful feedback when the request fails. First use the existing browser
-   suites to check the action posts the displayed ID, success clears the notice, and an operator
-   pause offers no button. Put the wording in `i18n/strings.ts` and add a line in both `email.md`
-   guides. Capture both pause states at 390 px and desktop in English and Spanish, light theme.
-   Lane P reads the pictures before the owner’s landing decision.
+   In `email-screen.ts` show the pause beside **Couldn’t deliver** with the existing persistent
+   notice and button. Render it even with zero entries. Show Resume only for a locally resumable
+   pause, refresh the feed after success or a changed pause, and explain request failure and a
+   paused typed retry. Start in `email-screen.test.ts` with the displayed ID, refreshed notice,
+   operator-only wording and paused retry feedback. Put the wording in `i18n/strings.ts` and add
+   a line in both `email.md` guides. Capture both pause states and the failed action at 390 px and
+   desktop in English and Spanish, light theme. Lane P reads the pictures before the owner’s
+   landing decision.
 
 Run the named Vitest files in `@waitron/server` and `@waitron/dashboard` from red to green, plus
 the guide check. Expect 225–300 added product lines and 135–185 test lines in one PR. Reuse the
-existing queue and database shape. Resending held messages in bulk and Cloud-side policy are
-outside this slice. Keep the deployed-provider qualification item in `docs/backlog/box.md` open.
-[Signed Cloud contract, including cancellations](https://github.com/waitron-io/waitron-cloud/blob/d8190c9ddf6b6af61703a12559febf880b8ce403/docs/transactional-email-relay-contract.md)
+existing queue and database shape. Paused rows are retained in the box’s outbox. The Cloud feed
+lists hard bounces, complaints and provider suppressions, so this slice adds no resend list.
+Keep the deployed-provider qualification item in `docs/backlog/box.md` open.
+[Signed Cloud contract](https://github.com/waitron-io/waitron-cloud/blob/d8190c9ddf6b6af61703a12559febf880b8ce403/docs/transactional-email-relay-contract.md#L456-L485) and [failure feed query](https://github.com/waitron-io/waitron-cloud/blob/d8190c9ddf6b6af61703a12559febf880b8ce403/packages/registration/src/relay-grants.ts#L78-L95).
