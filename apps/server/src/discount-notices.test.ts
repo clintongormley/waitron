@@ -4,9 +4,12 @@ import { expect, it } from "vitest";
 import { computeAdjustmentReport } from "@waitron/adjustments";
 import { adjustments, kitchenCourses, products, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import {
   addProducts,
+  assignProductUnit,
   createProduct,
+  createUnit,
   menuItems,
   requireMenuRoot,
   setProductVariants,
@@ -45,12 +48,16 @@ import {
 } from "./testing/set-menu-spec-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
+const WAITER = "cccccccc-0000-4000-8000-00000000d151";
+
 let spec: SpecVenue;
 let venue: PartyVenue;
 /** The ordinary menu's offer of each dish. */
 let ordinary: Record<SpecDish, string>;
 /** A Wine by the glass in two sizes, on no set menu. */
 let wine: { offer: string; small: string; large: string };
+/** A House wine sold by the millilitre at 0.03, on no set menu. */
+let wineByMl: string;
 
 async function wineByTheGlass(tx: Transaction) {
   const [main] = await tx
@@ -89,6 +96,40 @@ async function wineByTheGlass(tx: Transaction) {
   return { offer: offer!.id, small: small!.id, large: large!.id };
 }
 
+async function wineByTheMillilitre(tx: Transaction) {
+  const [main] = await tx
+    .select({ id: kitchenCourses.id })
+    .from(kitchenCourses)
+    .where(eq(kitchenCourses.name, "Main"));
+  const product = await createProduct(tx, {
+    categoryId: null,
+    name: "House wine",
+    pricingUnit: "each",
+    unitPrice: "0.03",
+  });
+  await tx.update(products).set({ courseId: main!.id }).where(eq(products.id, product.id));
+  const ml = await createUnit(
+    tx,
+    {
+      staffName: "Millilitre",
+      staffAbbreviation: "ml",
+      name: { [venue.cfg.locale]: "Millilitre" },
+      abbreviation: { [venue.cfg.locale]: "ml" },
+      precision: 0,
+      measure: true,
+    },
+    venue.cfg.locale,
+  );
+  await assignProductUnit(tx, product.id, ml.id);
+  await addProducts(tx, await requireMenuRoot(tx, venue.tables.menuId), [product.id]);
+  spec.daily.versionId = spec.special.versionId = await publishWorkingMenu(tx, venue.tables.menuId);
+  const [offer] = await tx
+    .select({ id: menuItems.id })
+    .from(menuItems)
+    .where(and(eq(menuItems.menuId, venue.tables.menuId), eq(menuItems.productId, product.id)));
+  return offer!.id;
+}
+
 useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   resetPerTest: false,
@@ -99,8 +140,10 @@ useVenueDb({
     ordinary = await addSpecDishesToFullMenu(spec);
     wine = await inTx(venue, async (tx) => {
       await ensureOperator(tx, venue.operator.personId);
+      await seedPersons(tx, { id: WAITER, displayName: "Waiter", role: "staff" });
       return wineByTheGlass(tx);
     });
+    wineByMl = await inTx(venue, wineByTheMillilitre);
   },
 });
 
@@ -927,4 +970,148 @@ it("offers a 50% over two Soups again on the second Soup once the first Soup's B
       reapplyOn: { lineId: second.id },
     }),
   ]);
+});
+
+/** A bill whose Daily menu lost its written 50% when its Hake was cancelled; answers the bill and
+ * the lost 50%'s id. */
+async function billWithLostDaily(lines: readonly Line[] = []) {
+  const bill = await billOf([dish("Soup"), dish("Hake"), ...lines]);
+  const given = await giveWritten(bill.tabId, (await rowOf(bill.tabId, "Daily menu")).id, 5000);
+  await give(bill.tabId, (await rowOf(bill.tabId, "Hake")).id, "cancel");
+  return { bill, given };
+}
+
+const millilitresOfWine = (quantity: string): Line => ({ menuItemId: wineByMl, quantity });
+
+const priced = async (billId: string, name: string) =>
+  (await specRows(spec, billId))
+    .filter((row) => row.name === name)
+    .map(({ quantity, unitPriceGross, lineTotal }) => [quantity, unitPriceGross, lineTotal]);
+
+it("previews a Daily's lost 50% given again on a Soup still in the other Daily at half its a la carte price", async () => {
+  const { bill, given } = await billWithLostDaily([dish("Soup"), dish("Hake")]);
+  const inDaily = (await specRows(spec, bill.tabId)).find(
+    (row) => row.name === "Soup" && row.setMenuLineId !== null,
+  )!;
+
+  expect(await preview(bill.tabId, inDaily.id, 5000, given)).toMatchObject({
+    reduction: "3.00",
+    billTotal: { before: "20.00", after: "17.00" },
+  });
+});
+
+it("previews and gives a Daily's lost 50% again at 25% over 150 ml of wine, leaving the row at two prices", async () => {
+  const { bill, given } = await billWithLostDaily([millilitresOfWine("150")]);
+  const wineRow = await rowOf(bill.tabId, "House wine");
+
+  expect(await preview(bill.tabId, wineRow.id, 2500, given)).toMatchObject({
+    reduction: "1.13",
+    billTotal: { before: "10.50", after: "9.37" },
+    lines: [
+      {
+        rows: [
+          { quantity: "37.000", unitGross: "0.03" },
+          { quantity: "113.000", unitGross: "0.02" },
+        ],
+      },
+    ],
+  });
+  await give(bill.tabId, wineRow.id, 2500, given);
+  expect(await priced(bill.tabId, "House wine")).toEqual([
+    [37000, 3, 111],
+    [113000, 2, 226],
+  ]);
+});
+
+it("previews and gives a Daily's lost 50% again on 50 ml of 150 ml of wine", async () => {
+  const { bill, given } = await billWithLostDaily([millilitresOfWine("150")]);
+  const wineRow = await rowOf(bill.tabId, "House wine");
+  const ask = { ...(await askOf(bill.tabId, wineRow.id, 5000, given)), quantity: "50" };
+
+  expect(
+    await inTx(venue, (tx) => previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale)),
+  ).toMatchObject({ reduction: "0.75", billTotal: { before: "10.50", after: "9.75" } });
+  const { adjustmentIds } = await inTx(venue, (tx) =>
+    applyAdjustment(
+      tx,
+      venue.cfg,
+      { ...ask, admission: testTradingAdmission(), submissionId: randomUUID() },
+      venue.cfg.locale,
+    ),
+  );
+  expect(await priced(bill.tabId, "House wine")).toEqual([
+    [100000, 3, 300],
+    [25000, 2, 50],
+    [25000, 1, 25],
+  ]);
+  const [kept, atTwoCents, atOneCent] = (await specRows(spec, bill.tabId))
+    .filter((row) => row.name === "House wine")
+    .map(({ id }) => id);
+  const [record] = await venue.db
+    .select({ splits: adjustments.splits })
+    .from(adjustments)
+    .where(eq(adjustments.id, adjustmentIds[0]!));
+  expect([kept, record!.splits]).toEqual([
+    wineRow.id,
+    [
+      { from: kept, to: atTwoCents },
+      { from: atTwoCents, to: atOneCent },
+    ],
+  ]);
+});
+
+it("asks approval for a Daily's lost discount given again on one of two glasses under a 50% reason once the bill's held 10% takes the glass past half, at 45% and not at 40%", async () => {
+  const halfAtMost = {
+    ...COMP_BILL_REASON,
+    name: "Half off at most in a test",
+    actions: ["discount_percent" as const],
+    maxPercentBp: 5000,
+  };
+  const { bill, given } = await billWithLostDaily([glassOf(wine.small), glassOf(wine.small)]);
+  const glasses = (await specRows(spec, bill.tabId)).filter((row) => row.name === "Wine");
+  expect(glasses.map(({ quantity }) => quantity)).toEqual([1000, 1000]);
+  const wholeBill = {
+    ...(await askOf(bill.tabId, glasses[0]!.id, 1000)),
+    lineId: null,
+    reasonId: await reasonOf(halfAtMost),
+  };
+  await inTx(venue, (tx) =>
+    applyAdjustment(
+      tx,
+      venue.cfg,
+      { ...wholeBill, admission: testTradingAdmission(), submissionId: randomUUID() },
+      venue.cfg.locale,
+    ),
+  );
+  const oneGlass = async (percentBp: number) => {
+    const ask = {
+      ...(await askOf(bill.tabId, glasses[0]!.id, percentBp, given)),
+      reasonId: await reasonOf(halfAtMost),
+      operatorId: WAITER,
+    };
+    return inTx(venue, (tx) => previewAdjustment(tx, venue.cfg, ask, venue.cfg.locale));
+  };
+
+  expect((await oneGlass(4500)).needsApproval).toEqual({
+    by: "limit",
+    permission: "adjustment.approve",
+    limit: { kind: "reason", amount: null, percentBp: 5000 },
+  });
+  expect((await oneGlass(4000)).needsApproval).toBeNull();
+});
+
+it("previews a Daily's lost 50% given again on 150 ml of wine from the total the other Daily's held 10% leaves", async () => {
+  const { bill, given } = await billWithLostDaily([
+    dish("Soup"),
+    dish("Hake"),
+    millilitresOfWine("150"),
+  ]);
+  const wineRow = await rowOf(bill.tabId, "House wine");
+  const daily = (await specRows(spec, bill.tabId)).find((row) => row.name === "Daily menu")!;
+  await give(bill.tabId, daily.id, 1000);
+
+  expect(await preview(bill.tabId, wineRow.id, 5000, given)).toMatchObject({
+    reduction: "2.25",
+    billTotal: { before: "23.10", after: "20.85" },
+  });
 });

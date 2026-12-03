@@ -984,6 +984,18 @@ describe("recallLine", () => {
       expect(await dishesOf(bill.billId)).toEqual([]);
     });
 
+    it("refuses a dish named twice", async () => {
+      const bill = await order([{ name: "Burger" }]);
+      const ask = await askFor(bill, bill.dishes);
+      await expectRefused(
+        bill,
+        { ...ask, lineIds: [ask.lineIds[0]!, ask.lineIds[0]!.toUpperCase()] },
+        "management.request_invalid",
+        { field: "lineIds" },
+      );
+      expect(await dishesOf(bill.billId)).toHaveLength(1);
+    });
+
     it("refuses a value that is not an id", async () => {
       const bill = await order([{ name: "Burger" }]);
       await expectRefused(
