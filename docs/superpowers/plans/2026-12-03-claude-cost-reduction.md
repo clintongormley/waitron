@@ -18,17 +18,22 @@ the lane runners (`~/waitron-campaign-shared/runner-lib.sh`), the measuring scri
 2026-12-03 session that read every Claude Code conversation record on this Mac (every login folder,
 counting each request once) and priced it at Anthropic's published API rates.
 
-## Questions for the owner (none block Task 0 or Phase A)
+## Owner answers (2026-12-03)
 
-1. **What is the saving for: a possible move to API billing, or getting more out of the subscription
-   accounts?** My call meanwhile: the trials measure both (dollars at API prices, and weekly-allowance
-   percentage on an account the trial lane uses alone), and the answer decides which figure counts.
-2. **Approve a time-limited exception to "everything runs on Opus 5.5"** (global CLAUDE.md, 2026-09-23)
-   for the trial lane and the replays only.
-3. **Which lane runs the live Sonnet trial, and which account it gets to itself.** My proposal: a lane
-   doing mostly medium-sized, non-fiscal items, on an account no other lane uses during the trial.
-4. **The replays spend allowance on work that will not ship**: an estimated $150–250 at API prices in
-   total (about 56 replays at about $1.50 each, plus about 32 judging reviews at $2–3 each). Is that acceptable?
+1. **What the saving is for:** the owner answered "y" to "API billing, or more out of the
+   subscriptions?", which does not pick one. Taken as: both count. The trials report dollars at API
+   prices and the weekly-allowance percentage, side by side.
+2. **A time-limited exception to "everything runs on Opus 5.5" for the trials: approved.** It covers
+   the trial lane's `sonnet` items and the replays only, and ends with Task B3.
+3. **Trial lane and account: "as you recommend".** **Lane C** (screens: the order screen's menu browser
+   and the "one of each" rounds, medium-sized and not fiscal), on **javier@waitron.io
+   (`~/.claude-javier`) alone**. Not L (invoices and filing), A (its current item is fiscal), B
+   (discounts on invoices), O (payments), P (reviews only) or N (too few items for two weeks). B0
+   step 2 pins lane C to `~/.claude-javier` alone and removes it from every other lane's pin list,
+   when B2 starts and not before. Lane C uses roughly one account's week by itself, so little
+   capacity is lost.
+4. **Allowance for the replays: approved** (estimate $150–250 at API prices). My call: replays run on
+   a pool account with room after the Friday 4 Dec reset, never on the watcher's account.
 
 ## What we found (the spec)
 
@@ -274,6 +279,6 @@ assessed as rows arrive, the way the October trials were.
 ## Order and what can run together
 
 Task 0 first. A1 then A2 (a pull request). A3, A4, A5, A6, B0 and B1 can run alongside A2. B2 starts
-when A2 has landed and the owner has answered questions 2 and 3. B3 last. Expected saving from Phase
+when A2 has landed. B3 last. Expected saving from Phase
 A alone, at November's volume: roughly $9,000 a month at API prices. The trials decide the rest; at
 their best, moving the routine roles to Sonnet saves about 30% more.
