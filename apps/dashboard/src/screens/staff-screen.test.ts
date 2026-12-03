@@ -8,6 +8,10 @@ import { cleanupWidgets, mountWidget as mountBaseWidget } from "../widgets/test-
 import { chooseOption, chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
+import {
+  catalanUsersAndAccessRoles,
+  valencianUsersAndAccessRoles,
+} from "../i18n/strings/users-and-access-roles.js";
 import { roleName, rolesByName, statusName } from "../i18n/domain.js";
 import { DashboardApi } from "../api/client.js";
 import { type PersonPage, type PersonSummary } from "../api/staff-api.js";
@@ -76,6 +80,29 @@ function stubApi(overrides: Partial<DashboardApi> = {}): DashboardApi {
     ...overrides,
   } as unknown as DashboardApi;
 }
+
+it.each([
+  ["ca-ES", catalanUsersAndAccessRoles["staff.add_user"]],
+  ["ca-ES-valencia", valencianUsersAndAccessRoles["staff.add_user"]],
+])("shows the Users list and invitation form in %s", async (locale, addUser) => {
+  setLocale(locale);
+  const { el } = await mountWidget<StaffScreen>("dashboard-staff-screen", {
+    ...allStatuses,
+    api: stubApi(),
+    viewerPermissions: ["person.manage", "person.admin", "person.email"],
+    canAdminister: true,
+  });
+  expect(el.shadowRoot!.querySelector("h1")!.textContent).toBe(
+    catalanUsersAndAccessRoles["staff.title"],
+  );
+  await expect.element(page.getByRole("cell", { name: "Desactivat", exact: true })).toBeVisible();
+  await expect.element(page.getByRole("cell", { name: "Responsable", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: addUser }).click();
+  expect(form(el).shadowRoot!.querySelector("wt-modal")!.getAttribute("heading")).toBe(addUser);
+  expect(form(el).shadowRoot!.querySelector("wt-combobox")!.placeholder).toBe(
+    catalanUsersAndAccessRoles["person.no_access_role"],
+  );
+});
 
 async function flush(el: StaffScreen): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));

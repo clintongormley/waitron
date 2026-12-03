@@ -14,6 +14,13 @@ it("says the search or the filters hide every row, in Spanish", () => {
   expect(tableNoMatches("es")).toBe("Nada coincide con tu búsqueda ni con tus filtros.");
 });
 
+it.each([
+  ["ca-ES", "Cap resultat coincideix amb la cerca o els filtres."],
+  ["ca-ES-valencia", "Cap resultat coincidix amb la busca o els filtres."],
+])("explains an empty search result in %s", (locale, message) => {
+  expect(tableNoMatches(locale)).toBe(message);
+});
+
 it("strips a region from the locale", () => {
   expect(tableNoMatches("es-ES")).toBe("Nada coincide con tu búsqueda ni con tus filtros.");
 });

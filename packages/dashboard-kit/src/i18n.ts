@@ -11,6 +11,7 @@ type Catalogue = Record<"en" | "es", Strings> & Partial<Record<keyof RegionalSta
 const catalogues: Record<string, Strings> = {
   en: { ...TABLE_CUSTOMISATION_STRINGS.en },
   es: { ...TABLE_CUSTOMISATION_STRINGS.es },
+  "ca-ES": { ...TABLE_CUSTOMISATION_STRINGS["ca-ES"] },
 };
 
 let locale: string = FALLBACK_LOCALE;

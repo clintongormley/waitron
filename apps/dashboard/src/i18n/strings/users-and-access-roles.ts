@@ -1,0 +1,307 @@
+import type { StringKey } from "../strings.js";
+
+export const catalanUsersAndAccessRoles = {
+  "access_roles.job_roles":
+    "Els rols de feina assignen les persones als torns i als dispositius, però no els donen cap permís.",
+  "access_roles.reload": "Torna a carregar",
+  "access_roles.delete_message_one": "1 persona té el rol {role}. Si l’elimines, el perdrà.",
+  "access_roles.refresh": "Actualitza",
+  "access_roles.title": "Rols d’accés",
+  "access_roles.search": "Cerca rols d’accés",
+  "access_roles.add": "Afegeix un rol d’accés",
+  "access_roles.name": "Nom",
+  "access_roles.people": "Persones",
+  "access_roles.permissions": "Permisos",
+  "access_roles.sales": "Vendes",
+  "access_roles.reports": "Informes i impostos",
+  "access_roles.people_area": "Personal i torns",
+  "access_roles.venue": "Local i sistema",
+  "access_roles.admin_fixed": "El rol Administrador sempre té tots els permisos.",
+  "access_roles.copy": "Copia el rol",
+  "access_roles.copy_dialog": "Copia el rol…",
+  "access_roles.copy_name": "Nom del rol nou",
+  "access_roles.delete": "Elimina el rol",
+  "access_roles.delete_message": "{count} persones tenen el rol {role}. Si l’elimines, el perdran.",
+  "access_roles.load_error": "No s’han pogut carregar els rols d’accés. Prem Actualitza.",
+  "access_roles.empty": "No hi ha cap rol d’accés.",
+  "access_roles.name_required": "Introdueix un nom per al rol.",
+  "access_roles.fix_fields": "Corregeix els camps marcats per continuar.",
+  "access_roles.limited":
+    "Només pots canviar o copiar un rol si tens tots els permisos que concedeix.",
+  "access_roles.actions": "Accions del rol",
+  "permission.payments.providers.manage": "Gestiona els proveïdors de pagament",
+  "permission.payments.providers.manage.help":
+    "Activa o desactiva un proveïdor de pagaments amb targeta a Mòduls. Per obrir Mòduls també et cal el permís «Gestiona els dispositius i les impressores», que permet connectar i desconnectar els proveïdors.",
+  "permission.payment.take": "Cobra pagaments",
+  "permission.payment.take.help":
+    "Accepta pagaments i cobra els comptes a la caixa, o tanca un compte per cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
+  "permission.sale.void": "Anul·la vendes",
+  "permission.sale.void.help":
+    "Anul·la una venda registrada o el rebut d’un compte imprès si no s’hi ha servit res. També pots autoritzar que es registri que un grup ha marxat sense pagar. Altres membres del personal et poden demanar que ho aprovis amb el PIN.",
+  "permission.sale.refund": "Retorna pagaments",
+  "permission.sale.refund.help":
+    "Retorna pagaments i autoritza a treure del compte plats que ja s’han enviat o servit. A la caixa, l’acció de retorn del rebut també necessita aquest permís. L’excepció és quan una finestra oberta des de Cancel·la i retorna o Tanca la taula només torna l’import dels plats cancel·lats, sense factura rectificativa i sense fer servir un terminal de targetes independent.",
+  "permission.sale.rectify": "Emet rebuts i factures rectificatius",
+  "permission.sale.rectify.help":
+    "Autoritza a emetre un rebut o una factura rectificatius. En un rebut de caixa, pot caldre aquest permís si el retorn per plats o per cortesia supera l’import que correspon als plats cancel·lats. Si la factura és completa i identifica el client, pot caldre per qualsevol retorn per plats o per cortesia. Retornar el pagament requereix un altre permís.",
+  "permission.order.custom_item": "Afegeix articles personalitzats",
+  "permission.order.custom_item.help":
+    "Cobra un article que no és a la carta. Introdueix-ne el nom i el preu a la caixa. Si no tens permís, pots demanar a algú que el tingui que hi introdueixi el seu PIN.",
+  "permission.cash.drawer": "Obre els calaixos de la caixa",
+  "permission.cash.drawer.help":
+    "Obre manualment un calaix des de la caixa o des d’Impressores. Es registra qui n’ha demanat i qui n’ha autoritzat l’obertura. Des d’Impressores també et cal el permís «Gestiona els dispositius i les impressores».",
+  "permission.adjustment.apply": "Aplica descomptes",
+  "permission.adjustment.apply.help":
+    "Aplica descomptes a articles o comptes dins dels límits del motiu seleccionat i del compte. Si els superes, demana el PIN a algú amb el permís «Aprova descomptes».",
+  "permission.adjustment.approve": "Aprova descomptes",
+  "permission.adjustment.approve.help":
+    "Aplica descomptes més enllà dels límits del motiu o del compte i aprova’ls per a altres persones amb el teu PIN. El motiu seleccionat continua determinant quines accions pots fer.",
+  "permission.report.view": "Consulta els informes",
+  "permission.report.view.help":
+    "Consulta els informes de vendes i d’ajustos al tauler. A Comandes pots consultar tot l’historial.",
+  "permission.report.export": "Exporta els informes",
+  "permission.report.export.help":
+    "Descarrega les exportacions per a comptabilitat, les factures i el registre horari de la resta del personal. A Comandes pots enviar factures per correu i veure les adreces que has fet servir. També pots obrir les pàgines de la declaració de l’IVA i d’enviament fiscal.",
+  "permission.fiscal.view": "Consulta els registres fiscals",
+  "permission.fiscal.view.help":
+    "Consulta les dades del certificat fiscal i els avisos fiscals. Per instal·lar o substituir un certificat et cal el permís «Gestiona el sistema».",
+  "permission.invoice.inspect": "Consulta les factures per a Hisenda",
+  "permission.invoice.inspect.help":
+    "Cerca, obre, descarrega i imprimeix totes les factures emeses pel local, per a Hisenda. Si només tens aquest permís, veuràs Factures i la configuració del teu compte.",
+  "permission.fiscal.remedy": "Corregeix els enviaments fiscals",
+  "permission.fiscal.remedy.help":
+    "Autoritza les accions correctives de la pàgina d’enviament fiscal. Per obrir-la també et cal el permís «Exporta els informes». Per fer correccions protegides, confirma l’inici de sessió. També pots acceptar els registres fiscals retornats en un traspàs entre servidors.",
+  "permission.personal_data.export": "Exporta les dades personals",
+  "permission.personal_data.export.help":
+    "Descarrega una còpia de les dades d’una altra persona del personal des d’Usuaris, o les dades d’un client des de Comandes. Confirma l’inici de sessió abans de descarregar dades del personal.",
+  "permission.person.manage": "Gestiona les dades del personal",
+  "permission.person.manage.help":
+    "Edita noms i dades de contacte a Usuaris. Per canviar el PIN, l’accés, les invitacions o l’estat del compte d’una altra persona també et cal el permís «Gestiona els permisos del personal» i tots els permisos que tingui. Per canviar-li el correu també et cal «Canvia el correu electrònic d’altres persones».",
+  "permission.person.admin": "Gestiona els permisos del personal",
+  "permission.person.admin.help":
+    "Crea i edita rols d’accés. A Usuaris pots assignar-los o retirar-los. Només pots canviar o assignar un rol si tens tots els permisos que concedeix.",
+  "permission.person.email": "Canvia el correu electrònic d’altres persones",
+  "permission.person.email.help":
+    "Canvia el correu d’una altra persona a Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tingui la persona. Confirma l’inici de sessió. El sistema avisa l’adreça anterior.",
+  "permission.schedule.manage": "Gestiona els torns",
+  "permission.schedule.manage.help":
+    "Planifica i publica els torns, gestiona els rols de feina i qui els té, i tramita els canvis de torn i les absències. També pots canviar les dades de planificació del personal a Usuaris.",
+  "permission.workforce.correct": "Corregeix el registre horari",
+  "permission.workforce.correct.help":
+    "Revisa les incidències d’assistència, proposa canvis o respon-hi i aprova les jornades acabades. Per aprovar les teves hores també et cal el permís «Aprova el teu registre horari».",
+  "permission.workforce.self_approve": "Aprova el teu registre horari",
+  "permission.workforce.self_approve.help":
+    "Aprova les teves jornades acabades i els canvis a les teves hores. També et cal el permís «Corregeix el registre horari».",
+  "permission.menu.manage": "Gestiona les cartes",
+  "permission.menu.manage.help":
+    "Edita productes, cartes, extres, opcions i imatges dels productes. També pots publicar cartes.",
+  "permission.venue.view": "Consulta la configuració del local",
+  "permission.venue.view.help":
+    "Consulta la configuració del local, l’ordre dels plats, l’aspecte, els rols de feina i els calendaris del personal. Per canviar cada configuració et cal el permís corresponent.",
+  "permission.venue.configure": "Canvia la configuració del local",
+  "permission.venue.configure.help":
+    "Canvia la configuració del local, els departaments, els serveis, els plànols, els perfils de dispositiu i l’aspecte. Autoritza que un servei continuï obert o que s’enviïn plats després que s’acabi el servei.",
+  "permission.hardware.manage": "Gestiona els dispositius i les impressores",
+  "permission.hardware.manage.help":
+    "Dona d’alta dispositius i agents d’impressió. Gestiona impressores i lectors de targetes. Connecta o desconnecta proveïdors de pagaments amb targeta i consulta els mòduls del local a Mòduls.",
+  "permission.purchase.manage": "Gestiona les compres",
+  "permission.purchase.manage.help":
+    "Registra i revisa les factures dels proveïdors a Compres. Si hi has introduït una factura per error, elimina-la des d’allà.",
+  "permission.adjustment.manage": "Gestiona els descomptes",
+  "permission.adjustment.manage.help":
+    "Configura els motius de cancel·lació i els motius i límits dels descomptes a Cancel·lacions i descomptes. Aplicar o aprovar descomptes requereix altres permisos.",
+  "permission.booking.manage": "Gestiona les reserves",
+  "permission.booking.manage.help":
+    "Crea i canvia reserves a Reserves. Acomoda els clients, cancel·la una reserva o marca-la com a completada o com a no presentada.",
+  "permission.system.manage": "Gestiona el sistema",
+  "permission.system.manage.help":
+    "Gestiona les còpies de seguretat i la connexió al núvol, descarrega fitxers de recuperació, consulta els diagnòstics i reinicia el servidor. Instal·la certificats fiscals i torna a provar els enviaments fiscals. Per canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
+  "permission.node.manage": "Gestiona els servidors",
+  "permission.node.manage.help":
+    "Prepara un servidor de recanvi o una rèplica, traspassa el servei, pren el relleu amb un servidor de recanvi, o retira, esborra o restableix un servidor. Confirma o corregeix l’hora i canvia el servidor de correu. Per obrir Estat del servidor et cal «Gestiona el sistema». Per obrir Correu et cal «Gestiona les dades del personal». La secció Servidor de correu també requereix «Gestiona el sistema».",
+  "staff.title": "Usuaris",
+  "staff.add_user": "Afegeix un usuari",
+  "staff.field_display_name": "Nom visible",
+  "staff.field_legal_name": "Cognoms, nom",
+  "staff.field_role": "Rols d’accés",
+  "staff.field_email": "Correu electrònic",
+  "staff.field_status": "Estat",
+  "staff.field_telephone": "Telèfon",
+  "staff.credentials": "Mètodes d’accés",
+  "staff.actions": "Accions",
+  "staff.empty": "Encara no hi ha cap usuari.",
+  "staff.remove_filter": "Treu el filtre {filter}",
+  "staff.search": "Cerca usuaris",
+  "staff.filter_role": "Rols d’accés",
+  "staff.filter_status": "Estat",
+  "staff.filter_all_roles": "Tots els rols",
+  "staff.filter_current": "Usuaris actuals",
+  "staff.filter_current_help_label": "Què són els usuaris actuals?",
+  "staff.filter_current_help":
+    "Inclou tots els usuaris que no s’han desactivat: els actius i els pendents, que ja han rebut una invitació però encara no han configurat el compte.",
+  "staff.filter_all_statuses": "Qualsevol estat",
+  "staff.badge_password": "Contrasenya",
+  "staff.badge_totp": "TOTP",
+  "staff.invitation_sent":
+    "El correu d’invitació està de camí. Comprova la safata d’entrada de la persona d’aquí a uns minuts.",
+  "staff.invitation_captured":
+    "La invitació està de camí a la safata del servidor. Obre Safata d’entrada per llegir-la.",
+  "staff.invitation_unconfigured":
+    "No s’ha enviat cap invitació perquè el correu no està configurat. Obre la configuració del correu i envia una invitació nova.",
+  "staff.invitation_reset_throttled":
+    "S’ha restablert l’accés. Les invitacions ja rebudes han deixat de funcionar. Si no n’arriba cap de nova, comprova la configuració del correu i torna a enviar-la al cap d’un minut.",
+  "staff.invitation_throttled":
+    "No s’ha canviat res ni s’ha enviat una invitació nova. Espera un minut i torna-ho a provar.",
+  "staff.data_copy_busy": "S’està preparant una còpia de les dades de {name}…",
+  "staff.data_copy_not_permitted":
+    "Només un administrador pot descarregar les dades d’una altra persona i aquest compte ja no ho permet. Inicia la sessió com a administrador per descarregar les dades de {name}. Primer es tancarà aquesta sessió.",
+  "staff.data_copy_not_found":
+    "{name} surt en aquesta llista, però el servidor no en té cap registre. És un error de Waitron. S’ha tornat a carregar la llista.",
+  "staff.data_copy_not_found_unreloaded":
+    "{name} surt en aquesta llista, però el servidor no en té cap registre. És un error de Waitron.",
+  "staff.reactivate_name_taken":
+    "Un altre compte ja fa servir aquest nom i no s’ha reactivat el compte. Si és la mateixa persona, deixa el compte desactivat: l’exportació del registre horari ja inclou les hores de tots dos comptes. Si és una altra persona, canvia un dels noms amb Edita… i torna-ho a provar.",
+  "staff.email_missing_needs_admin":
+    "Aquest usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per afegir-ne una et cal permís per canviar el correu d’altres persones. Inicia la sessió com a administrador: primer es tancarà aquesta sessió. Amb Edita…, afegeix-hi el correu i, si hi falten, el nom i els cognoms. Després prova-ho de nou.",
+  "person.new": "Afegeix un usuari",
+  "person.name": "Nom",
+  "person.first_names": "Nom o noms",
+  "person.last_names": "Cognom o cognoms",
+  "person.display_name": "Nom visible",
+  "person.telephone": "Telèfon",
+  "person.reload_job_roles": "Torna a carregar",
+  "person.retry_languages": "Torna a provar de carregar els idiomes",
+  "person.job_roles": "Rols de feina",
+  "person.job_roles_hint": "Assignen la persona als torns i als dispositius que admeten la feina",
+  "person.save_job_roles": "Desa els rols de feina",
+  "person.access_roles_selected": "{count} seleccionats",
+  "person.access_roles": "Rols d’accés: què pot fer",
+  "person.no_access_role": "Sense rol d’accés",
+  "person.save_access_roles": "Desa els rols d’accés",
+  "person.reload_access_roles": "Torna a carregar",
+  "person.pin": "PIN",
+  "person.email_help":
+    "A aquesta adreça arriben la invitació al compte i els enllaços per restablir la contrasenya.",
+  "person.email_help_label": "Per a què es fa servir el correu electrònic?",
+  "person.edit": "Edita l’usuari",
+  "person.save_role": "Desa el rol",
+  "person.status_label": "Estat",
+  "person.reset_pin": "Restableix el PIN",
+  "person.reset_login": "Restableix l’accés",
+  "person.disable": "Desactiva",
+  "person.enable_and_invite": "Activa i envia una invitació",
+  "person.confirm_reset_login":
+    "Se suprimiran tots els mètodes d’accés, es tancarà la sessió de l’usuari i se li enviarà una invitació nova.",
+  "person.confirm_reset_pin":
+    "Se suprimirà el PIN actual. L’usuari no podrà fer servir la caixa fins que en creï un de nou.",
+  "person.confirm_disable":
+    "Es tancarà la sessió de l’usuari i se suprimiran tots els seus mètodes d’accés.",
+  "person.confirm_enable": "L’usuari passarà a Pendent i rebrà una invitació nova.",
+  "person.password": "Contrasenya",
+  "person.set_password": "Defineix la contrasenya",
+  "person.save_email": "Desa el correu",
+  "person.resend_invitation": "Envia una invitació nova",
+  "person.download_data": "Descarrega les seves dades",
+  "action.delete": "Elimina",
+  "action.delete_dialog": "Elimina…",
+  "action.edit_dialog": "Edita…",
+  "action.remove": "Treu",
+  "action.save": "Desa",
+  "categories.combobox_search": "Cerca",
+  "categories.combobox_no_results": "Cap resultat",
+  "form.first_names_required": "Introdueix el nom o els noms",
+  "form.last_names_required": "Introdueix el cognom o els cognoms",
+  "form.display_name_required": "Introdueix un nom visible",
+  "table.previous_page": "Pàgina anterior",
+  "table.next_page": "Pàgina següent",
+  "table.page_range": "{from}–{to} de {total}",
+} satisfies Partial<Record<StringKey, string>>;
+
+export const valencianUsersAndAccessRoles = {
+  "access_roles.search": "Busca rols d’accés",
+  "access_roles.add": "Afig un rol d’accés",
+  "access_roles.name_required": "Introduïx un nom per al rol.",
+  "access_roles.fix_fields": "Corregix els camps marcats per a continuar.",
+  "access_roles.limited":
+    "Només pots canviar o copiar un rol si tens tots els permisos que concedix.",
+  "permission.payments.providers.manage.help":
+    "Activa o desactiva un proveïdor de pagaments amb targeta en Mòduls. Per a obrir Mòduls també et cal el permís «Gestiona els dispositius i les impressores», que permet connectar i desconnectar els proveïdors.",
+  "permission.payment.take.help":
+    "Accepta pagaments i cobra els comptes a la caixa, o tanca un compte per a cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
+  "permission.sale.void.help":
+    "Anul·la una venda registrada o el rebut d’un compte imprés si no s’hi ha servit res. També pots autoritzar que es registre que un grup se n’ha anat sense pagar. Altres membres del personal et poden demanar que ho aproves amb el PIN.",
+  "permission.sale.refund.help":
+    "Retorna pagaments i autoritza a traure del compte plats que ja s’han enviat o servit. A la caixa, l’acció de retorn del rebut també necessita este permís. L’excepció és quan una finestra oberta des de Cancel·la i retorna o Tanca la taula només torna l’import dels plats cancel·lats, sense factura rectificativa i sense usar un terminal de targetes independent.",
+  "permission.sale.rectify.help":
+    "Autoritza a emetre un rebut o una factura rectificatius. En un rebut de caixa, pot caldre este permís si el retorn per plats o per cortesia supera l’import que correspon als plats cancel·lats. Si la factura és completa i identifica el client, pot caldre per qualsevol retorn per plats o per cortesia. Retornar el pagament requerix un altre permís.",
+  "permission.order.custom_item": "Afig articles personalitzats",
+  "permission.order.custom_item.help":
+    "Cobra un article que no està en la carta. Introduïx el nom i el preu a la caixa. Si no tens permís, pots demanar a algú que el tinga que introduïsca el seu PIN.",
+  "permission.fiscal.view.help":
+    "Consulta les dades del certificat fiscal i els avisos fiscals. Per a instal·lar o substituir un certificat et cal el permís «Gestiona el sistema».",
+  "permission.invoice.inspect.help":
+    "Busca, obri, descarrega i imprimix totes les factures emeses pel local, per a Hisenda. Si només tens este permís, voràs Factures i la configuració del teu compte.",
+  "permission.fiscal.remedy.help":
+    "Autoritza les accions correctives de la pàgina d’enviament fiscal. Per a obrir-la també et cal el permís «Exporta els informes». Per a fer correccions protegides, confirma l’inici de sessió. També pots acceptar els registres fiscals retornats en un traspàs entre servidors.",
+  "permission.person.manage.help":
+    "Edita noms i dades de contacte en Usuaris. Per a canviar el PIN, l’accés, les invitacions o l’estat del compte d’una altra persona també et cal el permís «Gestiona els permisos del personal» i tots els permisos que tinga. Per a canviar-li el correu també et cal «Canvia el correu electrònic d’altres persones».",
+  "permission.person.admin.help":
+    "Crea i edita rols d’accés. En Usuaris pots assignar-los o retirar-los. Només pots canviar o assignar un rol si tens tots els permisos que concedix.",
+  "permission.person.email.help":
+    "Canvia el correu d’una altra persona en Usuaris. Et calen «Gestiona les dades del personal», «Gestiona els permisos del personal» i tots els permisos que tinga la persona. Confirma l’inici de sessió. El sistema avisa l’adreça anterior.",
+  "permission.workforce.correct": "Corregix el registre horari",
+  "permission.workforce.correct.help":
+    "Revisa les incidències d’assistència, proposa canvis o respon-hi i aprova les jornades acabades. Per a aprovar les teues hores també et cal el permís «Aprova el teu registre horari».",
+  "permission.workforce.self_approve.help":
+    "Aprova les teues jornades acabades i els canvis a les teues hores. També et cal el permís «Corregix el registre horari».",
+  "permission.venue.view.help":
+    "Consulta la configuració del local, l’ordre dels plats, l’aspecte, els rols de feina i els calendaris del personal. Per a canviar cada configuració et cal el permís corresponent.",
+  "permission.venue.configure.help":
+    "Canvia la configuració del local, els departaments, els serveis, els plànols, els perfils de dispositiu i l’aspecte. Autoritza que un servei continue obert o que s’envien plats després que s’acabe el servei.",
+  "permission.purchase.manage.help":
+    "Registra i revisa les factures dels proveïdors en Compres. Si hi has introduït una factura per error, elimina-la des d’allí.",
+  "permission.adjustment.manage.help":
+    "Configura els motius de cancel·lació i els motius i límits dels descomptes en Cancel·lacions i descomptes. Aplicar o aprovar descomptes requerix altres permisos.",
+  "permission.system.manage.help":
+    "Gestiona les còpies de seguretat i la connexió al núvol, descarrega fitxers de recuperació, consulta els diagnòstics i reinicia el servidor. Instal·la certificats fiscals i torna a provar els enviaments fiscals. Per a canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
+  "permission.node.manage.help":
+    "Prepara un servidor de recanvi o una rèplica, traspassa el servei, pren el relleu amb un servidor de recanvi, o retira, esborra o restablix un servidor. Confirma o corregix l’hora i canvia el servidor de correu. Per a obrir Estat del servidor et cal «Gestiona el sistema». Per a obrir Correu et cal «Gestiona les dades del personal». La secció Servidor de correu també requerix «Gestiona el sistema».",
+  "staff.add_user": "Afig un usuari",
+  "staff.remove_filter": "Trau el filtre {filter}",
+  "staff.search": "Busca usuaris",
+  "staff.filter_current_help":
+    "Inclou tots els usuaris que no s’han desactivat: els actius i els pendents, que han rebut una invitació però encara no han acabat de configurar el compte.",
+  "staff.invitation_sent":
+    "El correu d’invitació està de camí. Comprova la safata d’entrada de la persona d’ací a uns minuts.",
+  "staff.invitation_captured":
+    "La invitació està de camí a la safata del servidor. Obri Safata d’entrada per a llegir-la.",
+  "staff.invitation_unconfigured":
+    "No s’ha enviat cap invitació perquè el correu no està configurat. Obri la configuració del correu i envia una invitació nova.",
+  "staff.data_copy_not_permitted":
+    "Només un administrador pot descarregar les dades d’una altra persona i este compte ja no ho permet. Inicia la sessió com a administrador per a descarregar les dades de {name}. Primer es tancarà esta sessió.",
+  "staff.data_copy_not_found":
+    "{name} apareix en esta llista, però el servidor no en té cap registre. És un error de Waitron. S’ha tornat a carregar la llista.",
+  "staff.data_copy_not_found_unreloaded":
+    "{name} apareix en esta llista, però el servidor no en té cap registre. És un error de Waitron.",
+  "staff.reactivate_name_taken":
+    "Un altre compte ja usa este nom i no s’ha reactivat el compte. Si és la mateixa persona, deixa el compte desactivat: l’exportació del registre horari ja inclou les hores dels dos comptes. Si és una altra persona, canvia un dels noms amb Edita… i torna-ho a provar.",
+  "staff.email_missing_needs_admin":
+    "Este usuari no té adreça electrònica. No s’ha enviat cap invitació ni s’ha canviat res. Per a afegir-ne una et cal permís per a canviar el correu d’altres persones. Inicia la sessió com a administrador: primer es tancarà esta sessió. Amb Edita…, afig el correu i, si falten, el nom i els cognoms. Després prova-ho de nou.",
+  "person.new": "Afig un usuari",
+  "person.save_job_roles": "Guarda els rols de feina",
+  "person.save_access_roles": "Guarda els rols d’accés",
+  "person.email_help":
+    "A esta adreça arriben la invitació al compte i els enllaços per a restablir la contrasenya.",
+  "person.email_help_label": "Per a què s’usa el correu electrònic?",
+  "person.save_role": "Guarda el rol",
+  "person.confirm_reset_pin":
+    "Se suprimirà el PIN actual. L’usuari no podrà usar la caixa fins que en cree un de nou.",
+  "person.save_email": "Guarda el correu",
+  "person.download_data": "Descarrega les seues dades",
+  "action.remove": "Trau",
+  "action.save": "Guarda",
+  "categories.combobox_search": "Busca",
+  "form.first_names_required": "Introduïx el nom o els noms",
+  "form.last_names_required": "Introduïx el cognom o els cognoms",
+  "form.display_name_required": "Introduïx un nom visible",
+} satisfies Partial<Record<keyof typeof catalanUsersAndAccessRoles, string>>;

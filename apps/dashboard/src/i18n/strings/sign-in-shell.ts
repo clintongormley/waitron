@@ -287,8 +287,3 @@ export const valencianSignInAndShell = {
   "zone_repair.sign_in_explanation":
     "Per a confirmar la zona horària, inicia la sessió amb un compte que puga configurar el local. Es tancarà la sessió actual i s’obrirà la pantalla d’inici de sessió.",
 } satisfies Partial<Record<keyof typeof catalanSignInAndShell, string>>;
-
-export const regionalDashboardCatalogues = {
-  "ca-ES": catalanSignInAndShell,
-  "ca-ES-valencia": valencianSignInAndShell,
-};
