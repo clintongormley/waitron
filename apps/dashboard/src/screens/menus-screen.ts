@@ -301,10 +301,8 @@ export class MenusScreen extends LitElement {
         flex-direction: column;
         min-block-size: var(--wt-table-max, auto);
       }
-      .structure-undo {
-        position: sticky;
-        inset-block-end: 0;
-        z-index: 1;
+      .structure-undo[open] {
+        margin-block-end: var(--wt-space-3);
       }
       .heading .title nav {
         font-size: var(--wt-font-size-xl);
@@ -3277,11 +3275,10 @@ export class MenusScreen extends LitElement {
     if (event.key !== "Tab" || !this.#structureSave.draft.canUndoRemoval) return;
     // Native Tab moves focus after keydown, possibly below the sticky bar.
     requestAnimationFrame(() => {
-      const bar =
-        this.renderRoot.querySelector<HTMLElementTagNameMap["wt-toast"]>(".structure-undo");
+      const footer = this.renderRoot.querySelector(".structure-actions");
       const focus = this.#focusedElement();
-      if (!bar?.open || !(focus instanceof HTMLElement) || bar.contains(focus)) return;
-      const bounds = bar.getBoundingClientRect();
+      if (!footer || footer.matches(":focus-within") || !(focus instanceof HTMLElement)) return;
+      const bounds = footer.getBoundingClientRect();
       if (bounds.height && focus.getBoundingClientRect().bottom > bounds.top)
         focus.scrollIntoView({ block: "center", inline: "nearest" });
     });
@@ -3292,6 +3289,7 @@ export class MenusScreen extends LitElement {
     const { key, name, count } = this.#removalNotice;
     return html`<wt-toast
       class="structure-undo"
+      slot="above"
       variant="bar"
       .open=${draft.canUndoRemoval}
       .duration=${0}
@@ -3381,8 +3379,11 @@ export class MenusScreen extends LitElement {
     ${this.#renderFullMenuEditor(menuId, name)}
     ${
       this.view === "structure" && this.#structureSave.draft.structure !== null
-        ? html`${this.#renderStructureUndo()}
-          ${this.#structureSave.actions(() => void this.#saveStructure(), this.busy)}`
+        ? this.#structureSave.actions(
+            () => void this.#saveStructure(),
+            this.busy,
+            this.#renderStructureUndo(),
+          )
         : nothing
     }
     ${

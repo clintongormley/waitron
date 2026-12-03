@@ -3280,16 +3280,21 @@ it("keeps Undo in reach in a long menu until the next draft edit or Save", async
   };
   await rowAction(el, "m-burger", "remove");
   expect(undo()?.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  const action = undo()!.querySelector("button")!;
+  const { x, y, width, height } = action.getBoundingClientRect();
+  const hit = el.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
+  expect(hit === undo() || undo()!.contains(hit)).toBe(true);
+  const footer = el.shadowRoot!.querySelector(".structure-actions")!;
   const grip = inStructure<HTMLButtonElement>(el, '[data-test="drag-m-own-12"]')!;
   const swatch = inStructure<HTMLButtonElement>(el, '[data-test="color-m-own-12"]')!;
   window.scrollBy(0, swatch.getBoundingClientRect().bottom - innerHeight + 4);
-  expect(swatch.getBoundingClientRect().top).toBeGreaterThan(undo()!.getBoundingClientRect().top);
+  expect(swatch.getBoundingClientRect().top).toBeGreaterThan(footer.getBoundingClientRect().top);
   grip.focus({ preventScroll: true });
   await userEvent.tab();
   expect(swatch.matches(":focus")).toBe(true);
   await vi.waitFor(() =>
     expect(swatch.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      undo()!.getBoundingClientRect().top,
+      footer.getBoundingClientRect().top,
     ),
   );
   expect(undo()?.shadowRoot?.querySelector('[role="status"]')).toBe(statusBeforeRemoval);

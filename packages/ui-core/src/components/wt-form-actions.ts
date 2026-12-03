@@ -263,6 +263,7 @@ export class WtFormActions extends LitElement {
   override render() {
     return html`
       <div class="bar" data-bar>
+        <slot name="above" @slotchange=${this.syncEmpty}></slot>
         ${this.showError ? formMessage(this.error) : nothing}
         <div class="actions" data-actions>
           <div class="cancel">
