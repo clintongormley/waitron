@@ -470,7 +470,7 @@ export class EmailScreen extends LitElement {
       <h2>${t("email.failures.title")}</h2>
       ${
         pause
-          ? html`<div class="status">
+          ? html`<div class="status pause">
               <p>${t("email.pause.notice")}</p>
               ${
                 pause.operatorRequired
