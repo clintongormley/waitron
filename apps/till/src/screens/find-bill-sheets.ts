@@ -147,6 +147,7 @@ export function findBillStrip(options: {
   /** A sheet whose rows carry their own section headings is named without a visible heading. */
   heading?: string;
   sheetLabel?: string;
+  opensBelow?: boolean;
   rows: TemplateResult;
 }) {
   return html`<wt-row-actions
@@ -154,6 +155,7 @@ export function findBillStrip(options: {
     data-sheet=${options.name}
     bottom-sheet
     sheet-variant="menu"
+    ?opens-below=${options.opensBelow}
     label=${fill(t("find_page.strip_label"), { title: options.title, detail: options.detail })}
     sheet-heading=${ifDefined(options.heading)}
     sheet-label=${ifDefined(options.sheetLabel)}

@@ -320,6 +320,23 @@ it("opens on today's finished sales, newest first, under a top bar and a search 
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Today");
   expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Newest first");
 });
+it.each(["en-GB", "es-ES"])(
+  "keeps the whole Counter Back label at 390 px in %s",
+  async (language) => {
+    await pageAt(390, 844);
+    try {
+      const { el } = await mount();
+      setLocale(language);
+      await ready(el);
+      const label = topBar(el).shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
+      expect(label.textContent).toBe(t("find_page.back"));
+      expect(label.clientWidth).toBeGreaterThanOrEqual(label.scrollWidth);
+      expect(Array.from(textRects(label)).every((line) => line.right <= 390)).toBe(true);
+    } finally {
+      await resetPage();
+    }
+  },
+);
 it.each([
   ["yesterday", "Yesterday", "Paid yesterday"],
   ["business-day", "This business day", "Paid this business day"],
@@ -2035,6 +2052,28 @@ it.each([
     }
   },
 );
+
+it("opens unpaid bills below the search field at 1024 px", async () => {
+  await pageAt(1024, 800);
+  try {
+    const { el } = await mount(owedSource([departed]));
+    await ready(el);
+    const band = el.shadowRoot!.querySelector<HTMLElement>(".band")!;
+    const stripHost = sheetOf(el, "owed-strip")!;
+    expect(stripHost.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      band.getBoundingClientRect().bottom,
+    );
+    const strip = await openSheet(el, "owed-strip");
+    await vi.waitFor(() => {
+      const panel = strip.shadowRoot!.querySelector('[part="sheet"]')!.getBoundingClientRect();
+      expect(panel.height).toBeGreaterThan(0);
+      expect(panel.top).toBeGreaterThanOrEqual(strip.getBoundingClientRect().bottom);
+      expect(panel.bottom).toBeLessThanOrEqual(innerHeight);
+    });
+  } finally {
+    await resetPage();
+  }
+});
 
 it("keeps the Counter orders heading at the top of the long bills sheet's scroll area while its rows show", async () => {
   await pageAt(390, 844);

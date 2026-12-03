@@ -133,7 +133,14 @@ export const floorBarStyles = css`
     background: var(--wt-color-surface);
     border-block-start: 1px solid var(--wt-color-border);
   }
-  @container (min-width: 800px) {
+  [data-drill-controls] > .floor-bar {
+    grid-template-columns: auto;
+    justify-content: end;
+  }
+  @media (min-width: 800px) {
+    .floor-bar {
+      padding-left: max(var(--wt-space-4), env(safe-area-inset-left));
+    }
     .floor-bar [data-floor-zone-chooser] {
       inline-size: calc(7 * var(--wt-tap-min) + var(--wt-space-6));
       max-inline-size: 100%;
@@ -146,7 +153,7 @@ export const floorBarStyles = css`
     pointer-events: none;
   }
   @media (orientation: portrait) {
-    .shell:has(> .floor-controls) > .region,
+    .shell:has(> .floor-controls:not([data-drill-controls])) > .region,
     .floor-controls {
       margin-inline: calc(-1 * var(--wt-page-padding, 0px));
     }
@@ -602,6 +609,12 @@ export function floorControls(
           : floor.footerControls(actions)
       }${menu}
     </footer>
+  </div>`;
+}
+
+export function drillControls(menu: TemplateResult): TemplateResult {
+  return html`<div class="floor-controls" data-drill-controls>
+    <footer class="floor-bar">${menu}</footer>
   </div>`;
 }
 

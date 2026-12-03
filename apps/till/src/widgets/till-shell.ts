@@ -24,6 +24,7 @@ import {
 import { currentLocale, t } from "../i18n/t.js";
 import type { TillFloorScreen } from "../screens/till-floor-screen.js";
 import {
+  drillControls,
   floorBarStyles,
   floorControls,
   floorHoursRows,
@@ -464,16 +465,6 @@ export class TillShell extends LitElement {
       .language-corner {
         padding: var(--wt-space-3) var(--wt-space-4);
       }
-
-      /* Its padding box reaches the screen's edges, so a sheet a screen places against it can;
-         the padding keeps the screen itself inside the page's padding. */
-      .drill {
-        position: absolute;
-        inset: 0 calc(-1 * var(--wt-page-padding, 0px)) calc(-1 * var(--wt-page-padding, 0px));
-        padding: 0 var(--wt-page-padding, 0px) var(--wt-page-padding, 0px);
-        overflow: auto;
-        background: var(--wt-color-bg);
-      }
     `,
     counterHeaderStyles,
     shellEdgeStyles,
@@ -490,6 +481,7 @@ export class TillShell extends LitElement {
   @property({ attribute: false }) counterFloorContext?: CounterFloorContext;
   @property({ attribute: false }) floorKitchenRows: readonly FloorKitchenRow[] = [];
   @property({ attribute: false }) floorKitchenOpen = false;
+  @property({ attribute: false }) drillMenu = false;
   @property() operatorName = "";
   /** Names the venue's logo for a screen reader. */
   @property() legalName = "";
@@ -1610,6 +1602,7 @@ export class TillShell extends LitElement {
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
     const handheld = this.formFactor === "phone-portrait";
     const showFooter = !hasDrill && !this.#barless();
+    const drillFooter = hasDrill && this.drillMenu && !this.#barless();
     const bottomFloor = showFooter ? floor : null;
     const counterFooter =
       showFooter &&
@@ -1671,6 +1664,7 @@ export class TillShell extends LitElement {
           bottomFloor ||
           counterFooter ||
           startingFooter ||
+          drillFooter ||
           this.floorKitchenOpen ||
           edgeHidesHeader(this) ||
           (this.phone &&
@@ -1726,9 +1720,11 @@ export class TillShell extends LitElement {
                 this.#clock.now,
                 (event, detail) => this.#emit(event, detail),
               )
-            : startingFooter
-              ? startingFloorControls(this.#tillMenu())
-              : nothing
+            : drillFooter
+              ? drillControls(this.#floorMenu())
+              : startingFooter
+                ? startingFloorControls(this.#tillMenu())
+                : nothing
         }
       </div>
       <till-guide-sheet

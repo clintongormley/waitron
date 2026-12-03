@@ -1198,7 +1198,7 @@ choice with a `--wt-color-border` line. Action menus use dividers between groups
 Use `bottom-sheet sheet-variant="menu"` on `wt-row-actions` for the till's menu sheet.
 At up to 480 px it rises from the bottom. Above that width it draws a rounded 420 px panel and
 keeps the scrim. The panel opens above a visible trigger if it fits there, else below it if it
-fits there. A panel that fits neither side but fits the window moves over its trigger to the
+fits there. Set `opens-below` to try below first, as the unpaid bills strip does. A panel that fits neither side but fits the window moves over its trigger to the
 window's margin on the side with more room, so it shows whole. Only a panel taller than the
 window opens on the side with more room, capped to it, and scrolls its rows. The panel is not
 seen until the frame after it opens, when the rows its page adds on opening have drawn and it has
@@ -7303,12 +7303,16 @@ across operators and restarts. A display choice grants no permission.
 Floor and Counter share the chooser and **More** at the bottom at every width. Floor also has a
 **Map** or **List** switch when a single room is selected. A till on Counter shows its venue logo
 above the orders when one is set. The current counter is named in the zone chooser, which lists the shown rooms and
-counters, marks the active zone and lets staff switch to **All zones**. At a shell width of 800 CSS
+counters, marks the active zone and lets staff switch to **All zones**. From a window width of 800 CSS
 px, the chooser takes about 340 px at the start of the bar and the other buttons stay at the end.
 An urgent job in another zone can appear above the bar. A handheld opens on its **Opens first**
 zone once a choice is saved, or restores a Counter address that names a selected counter. If the
 choice read fails at sign-in, Floor shows the existing notice and the app waits for a successful
 read before offering Counter.
+
+Find a bill, receipts, My hours, Hours to approve, My schedule and the signed-in kitchen drill
+screens use the same two-layer **More** in their bottom bar. Their page-level Back buttons stay
+with their headings. The screen behind a drill is inert.
 
 **Kitchen screens** in the chooser lists the available Pass, Pass display or prep stations when
 the device and profile permit them. When there is work, a green pill shows how many dishes the pass

@@ -313,8 +313,7 @@ export class WtRowActions extends LitElement {
   @property() iconSize: WtIconSize = "md";
   /** The trigger edge the popup lines up with; "end" suits a menu at the trailing edge. */
   @property() align: "start" | "end" = "start";
-  /** Opens the popup under the trigger and scrolls what does not fit, rather than moving it up over
-   * the trigger, where a second tap would land on an action. */
+  /** Prefers the room below the trigger. A wide menu sheet tries the other side if it will not fit. */
   @property({ type: Boolean, attribute: "opens-below" }) opensBelow = false;
   /** With less room under the trigger than one action and half the next, opens there all the same,
    * capped to the room and scrolling, rather than above it. Implies `opens-below`. */
@@ -633,6 +632,7 @@ export class WtRowActions extends LitElement {
       this.align,
       () => this.actions.getBoundingClientRect().height + rows.scrollHeight - rows.clientHeight,
       from && { place: from, same: from === this.#panelPlace },
+      this.opensBelow ? "below" : "above",
     );
     this.#panelPlace = place;
     if (place) rememberMenuPanel(this, this, place, () => this.popup.matches(":popover-open"));

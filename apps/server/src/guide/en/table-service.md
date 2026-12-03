@@ -273,6 +273,7 @@ in a different province, enter its address and check **Province** during setup.
 
 ## Find a bill {#find-a-bill}
 
+Open **Find a bill** from **More** (☰). If **Bills and cash** appears, open it first.
 **Find a bill** lists finished sales, newest first. Use the search field at the top to look up a
 number, table, name, a card's last digits or an amount, such as 80.52. It opens on today's sales: for an older one, choose the days
 from the button under the search, such as **Any date** or **From / To**. The buttons beside it show one
@@ -1235,8 +1236,8 @@ To choose which zones this device shows, see
 A device shows every zone its profile allows. If you only work the terrace, the other zones get in
 the way, so you can choose which zones this device shows and which one it opens on.
 On **Floor** or **Counter**, tap the current zone at the bottom, then **Choose zones for this phone**
-or **Choose zones for this device**. On other screens,
-open **More** (☰), then choose **Zones on this device** under **Settings**. Tick **Show** for each
+or **Choose zones for this device**. If **More** (☰) offers **Settings**, you can also choose
+**Zones on this device** there. Tick **Show** for each
 zone you want, choose the one that **Opens first**, and tap **Save**. Your choice takes priority
 over the profile's starting zone. With neither set, you open on **Floor** if there are table zones,
 or on the first **Counter** if there are only counter zones.
