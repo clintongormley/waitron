@@ -1928,9 +1928,9 @@ export const CODE_MESSAGES: Readonly<
     en: "This box is handing over or has handed over the venue, so it refused this action. Use the main box’s address once that box is taking sales.",
     es: "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción. Usa la dirección del servidor principal cuando ese servidor acepte ventas.",
     "ca-ES":
-      "Aquest servidor està traspassant el servei del local o ja l’ha traspassat. Per això ha rebutjat l’acció. Fes servir l’adreça del servidor principal quan ja accepti vendes.",
+      "Aquest servidor està traspassant el servei del local o ja l’ha traspassat. Per això ha rebutjat l’acció. Fes servir l’adreça del servidor principal quan aquell servidor ja accepti vendes.",
     "ca-ES-valencia":
-      "Este servidor està traspassant el servici del local o ja l’ha traspassat. Per això ha rebutjat l’acció. Fes servir l’adreça del servidor principal quan ja accepte vendes.",
+      "Este servidor està traspassant el servici del local o ja l’ha traspassat. Per això ha rebutjat l’acció. Fes servir l’adreça del servidor principal quan eixe servidor ja accepte vendes.",
   },
   "handover.known_handover": {
     en: "This box has already handed over the venue. Open the current main box’s address to continue.",

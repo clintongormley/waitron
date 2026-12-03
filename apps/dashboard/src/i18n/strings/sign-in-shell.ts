@@ -149,7 +149,7 @@ export const catalanSignInAndShell = {
   "nav.toggle": "Mostra o amaga la navegació",
   "nav.translations": "Traduccions",
   "nav.units": "Unitats",
-  "nav.vat_return": "Declaració de l’IVA (modelo 303)",
+  "nav.vat_return": "Declaració de l’IVA (model 303)",
   "nav.venue_settings": "Ajustos del local",
   "about.title": "Quant a Waitron",
   "about.version": "Versió {version}, publicada el {date}",
@@ -179,8 +179,10 @@ export const catalanSignInAndShell = {
   "help.guide_link": "Més informació a la guia",
   "help.account.settings": "Canvia les dades personals i la manera d’iniciar la sessió.",
   "hours.mine": "Les meves hores",
+  "menu_publications.heading": "Versions programades",
   "menus.schedule_not_saved":
     "No s’ha confirmat el canvi de programació de {name}. Obre la pestanya Previsualització i comprova Versions programades abans de tornar-ho a provar.",
+  "menus.tab_preview": "Previsualització",
   "mode.demo": "Demostració",
   "mode.prepare": "Preparació",
   "mode.live": "En servei",
@@ -197,6 +199,8 @@ export const catalanSignInAndShell = {
   "person.email": "Correu electrònic",
   "profile.language": "Idioma",
   "profile.title": "El teu perfil",
+  "tax_office.download_month": "Descarrega {month}",
+  "tax_office.download_no_month": "Descarrega el mes",
   "tax_office.notice_failed":
     "No s’han pogut preparar les factures de {month}. Tria «Descarrega {month}» a Factures per tornar-ho a provar.",
   "tax_office.notice_ready": "Pots desar les factures de {month} fins a les {time}.",
@@ -251,6 +255,8 @@ export const valencianSignInAndShell = {
   "login.reset_sent":
     "Si hi ha un compte per a {email}, rebràs un enllaç per a triar una contrasenya nova.",
   "login.resend_countdown": "Torna a enviar l’enllaç d’ací a {seconds} s",
+  "menus.schedule_not_saved":
+    "No s’ha confirmat el canvi de programació de {name}. Obri la pestanya Previsualització i comprova Versions programades abans de tornar-ho a provar.",
   "nav.no_matches": "No hi ha cap pàgina que coincidisca.",
   "nav.search": "Busca pàgines",
   "nav.setting_loading": "S’estan buscant les finestres disponibles…",

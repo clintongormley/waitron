@@ -34,6 +34,15 @@ it("uses the Valencian wording when sign-in is required", () => {
   );
 });
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the invoice and menu actions in the %s notices",
+  (locale) => {
+    expect(t("tax_office.notice_failed", locale)).toContain(t("tax_office.download_month", locale));
+    expect(t("menus.schedule_not_saved", locale)).toContain(t("menus.tab_preview", locale));
+    expect(t("menus.schedule_not_saved", locale)).toContain(t("menu_publications.heading", locale));
+  },
+);
+
 it("defaults to the module locale when none is passed", () => {
   expect(t("action.save")).toBe("Guardar");
   setLocale("en");
