@@ -33,7 +33,8 @@ const tillReadStyles = css`
     margin-inline: 0;
   }
 
-  .first-floor-read:has(> wt-placeholder) {
+  .first-floor-read:has(> wt-placeholder),
+  [data-floor-no-tables] {
     background: var(--wt-color-surface);
     border: 1px solid var(--wt-color-border);
     border-radius: calc((var(--wt-radius-md) + var(--wt-radius-lg)) / 2);

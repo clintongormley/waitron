@@ -98,6 +98,9 @@ describe("till-floor-screen: an empty floor says why", () => {
           expect(find(el, "[data-floor-no-tables] [role=status]")?.textContent?.trim()).toBe(
             strings["floor.no_tables"],
           );
+          const frame = find(el, "[data-floor-no-tables]")!;
+          expect(getComputedStyle(frame).borderTopWidth).toBe("1px");
+          expect(getComputedStyle(frame.querySelector("[role=status]")!).textAlign).toBe("center");
           expect(find(el, "wt-floor-map")).toBeNull();
           expect(find(el, ".grid")).toBeNull();
           expect(find(el, "[data-floor-read-failed]")).toBeNull();
