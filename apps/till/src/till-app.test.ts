@@ -7042,6 +7042,115 @@ describe("till-app", () => {
     expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
   });
 
+  describe("manual drawer across idle sign-outs", () => {
+    beforeEach(() => vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] }));
+    afterEach(() => vi.useRealTimers());
+
+    const idleSeconds = 20;
+    const approver = { personId: "sup-1", displayName: "Responsable" };
+    const refused = { code: "authorization.not_permitted" };
+
+    async function signIn(el: TillApp, personId: string, displayName: string) {
+      await vi.advanceTimersByTimeAsync(0);
+      emit(lock(el)!, "logged-in", { personId, displayName, permissions: [] });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(counter(el)).not.toBeNull();
+    }
+
+    async function drawerTill(overrides: Record<string, unknown> = {}) {
+      const { el } = await mountApp({
+        getTill: vi.fn().mockResolvedValue({ ...till, inactivityTimeoutSeconds: idleSeconds }),
+        getDeviceEquipment: vi.fn().mockResolvedValue({
+          roles: [],
+          opensDrawer: true,
+          notices: [
+            {
+              owner: "drawers",
+              key: "one",
+              code: "print_job.drawer_expired",
+              severity: "warning",
+              params: {},
+            },
+          ],
+        }),
+        openDrawer: vi.fn().mockRejectedValue(refused),
+        ...overrides,
+      });
+      await signIn(el, "p1", "Ana");
+      return el;
+    }
+
+    async function requestDrawer(el: TillApp) {
+      const strip = el.shadowRoot!.querySelector("till-notice-strip")!;
+      const button = strip.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+        "[data-open-drawer]",
+      )!;
+      expect(button.disabled).toBe(false);
+      button.click();
+      await vi.advanceTimersByTimeAsync(0);
+    }
+
+    async function changeOperator(el: TillApp) {
+      await vi.advanceTimersByTimeAsync(idleSeconds * 1000);
+      expect(currentApi.logout).toHaveBeenCalledOnce();
+      expect(lock(el)).not.toBeNull();
+      await signIn(el, "p2", "Luis");
+    }
+
+    it("closes the visible drawer approval prompt before the next operator starts", async () => {
+      const el = await drawerTill();
+      await requestDrawer(el);
+      expect(overrideDialog(el)?.shadowRoot?.querySelector("wt-dialog")?.open).toBe(true);
+
+      await changeOperator(el);
+
+      expect(overrideDialog(el)).toBeNull();
+    });
+
+    it("ignores the previous operator's late list of drawer approvers", async () => {
+      const previous = deferred<(typeof approver)[]>();
+      const listDrawerAuthorizers = vi
+        .fn()
+        .mockReturnValueOnce(previous.promise)
+        .mockResolvedValueOnce([approver]);
+      const openDrawer = vi.fn().mockRejectedValue(refused);
+      const el = await drawerTill({ listDrawerAuthorizers, openDrawer });
+      await requestDrawer(el);
+      expect(listDrawerAuthorizers).toHaveBeenCalledOnce();
+      await changeOperator(el);
+
+      previous.resolve([{ personId: "sup-old", displayName: "Previous approver" }]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(overrideDialog(el)).toBeNull();
+
+      await requestDrawer(el);
+      expect(overrideDialog(el)?.authorizers).toEqual([approver]);
+      openDrawer.mockResolvedValueOnce(undefined);
+      emit(overrideDialog(el)!, "override-confirm", { personId: approver.personId, pin: "4321" });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(openDrawer).toHaveBeenLastCalledWith({ personId: approver.personId, pin: "4321" });
+      expect(overrideDialog(el)).toBeNull();
+    });
+
+    it("keeps the new operator's drawer prompt when the previous approval finishes", async () => {
+      const previous = deferred<void>();
+      const openDrawer = vi.fn().mockRejectedValue(refused);
+      const el = await drawerTill({ openDrawer });
+      await requestDrawer(el);
+      openDrawer.mockReturnValueOnce(previous.promise);
+      emit(overrideDialog(el)!, "override-confirm", { personId: approver.personId, pin: "4321" });
+      await changeOperator(el);
+      await requestDrawer(el);
+      const prompt = overrideDialog(el);
+      expect(prompt).not.toBeNull();
+
+      previous.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(overrideDialog(el)).toBe(prompt);
+    });
+  });
+
   it("a wrong override PIN keeps the dialog open showing the pin.invalid retry error", async () => {
     const openDrawer = vi
       .fn()
