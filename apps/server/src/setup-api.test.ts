@@ -225,7 +225,9 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/html");
     expect(res.headers.get("cache-control")).toBe("no-cache");
-    expect(await res.text()).toMatch(/set ?up/i);
+    const html = await res.text();
+    expect(html).toMatch(/set ?up/i);
+    expect(html).toMatch(/<main>\s*<header class="box-page-header">.*aria-label="Waitron"/);
   });
 
   it("serves the placeholder for a deep unmatched path too, not only the root", async () => {

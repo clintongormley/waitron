@@ -30,7 +30,7 @@ import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js"
 import type { ReplacementView } from "./cloud-replacement.js";
 import { cloudFixture } from "../test/cloud-fixture.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60000,
@@ -380,6 +380,34 @@ it.each([
     }
   },
 );
+
+it("allows only the Cloud return script and the two styles drawn in its card", async () => {
+  const app = new Hono();
+  mountCloudSignInCallback(app, () => true);
+  const response = await app.request("/cloud/pairing/callback", {
+    headers: { "Accept-Language": "es-ES" },
+  });
+  expect(response.status).toBe(200);
+  const html = await response.text();
+  expect(html).toContain('<html lang="es">');
+  expect(html).toMatch(/<main>\s*<header class="box-page-header">.*aria-label="Waitron"/);
+  const policy = response.headers.get("content-security-policy")!.split("; ");
+  for (const [tag, count] of [
+    ["style", 2],
+    ["script", 1],
+  ] as const) {
+    const blocks = [...html.matchAll(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "g"))];
+    expect(blocks).toHaveLength(count);
+    const hashes = blocks.map(
+      ([, code]) => `'sha256-${createHash("sha256").update(code!).digest("base64")}'`,
+    );
+    expect(policy).toContain(`${tag}-src ${hashes.join(" ")}`);
+  }
+  expect(policy).toContain("default-src 'none'");
+  expect(policy).toContain("connect-src 'self'");
+  expect(policy).toContain("frame-ancestors 'none'");
+  expect(policy).toContain("base-uri 'none'");
+});
 
 it.each(["start", "complete", "revoke", "remote-access"] as const)(
   "requires confirmation before Cloud %s delegates or changes saved state",

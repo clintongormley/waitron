@@ -17,6 +17,7 @@ import {
   CUSTOMER_PHOTOS,
   type createPublicMenuView,
 } from "./customer-menu-public-view.js";
+import { renderBoxPage } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import type { Logger } from "./logger.js";
 
@@ -165,7 +166,9 @@ export function createCustomerMenuApp(
           )
           .join("");
         return reply(
-          `<!doctype html><html lang="${first.defaultLanguage}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Menus</title><ul>${links}</ul></html>`,
+          renderBoxPage(first.defaultLanguage, "Menus", `<ul>${links}</ul>`, "", {
+            documentTitle: "Menus",
+          }),
           "text/html; charset=UTF-8",
           SHORT_CACHE,
         );

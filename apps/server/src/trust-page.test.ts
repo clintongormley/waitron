@@ -191,14 +191,16 @@ it("shows the browser's own warning words when telling the operator to start aga
 const pair = (token: string): string =>
   `light-dark(${SERVER_THEME_DEFAULTS.light[token]}, ${SERVER_THEME_DEFAULTS.dark[token]})`;
 it.each([
-  ["--wt-color-primary", (value: string) => `background: ${value}`],
-  ["--wt-color-on-primary", (value: string) => `color: ${value}`],
-  ["--wt-color-primary-text", (value: string) => `a { color: ${value}; }`],
-  ["--wt-color-focus", (value: string) => `outline: 3px solid ${value}`],
-  ["--wt-color-text-muted", (value: string) => `.note { color: ${value};`],
-  ["--wt-color-danger", (value: string) => `.accent, .warning-words { color: ${value}; }`],
+  ["--wt-color-primary", "background: var(--wt-color-primary)"],
+  ["--wt-color-on-primary", "color: var(--wt-color-on-primary)"],
+  ["--wt-color-primary-text", "a { color: var(--wt-color-primary-text);"],
+  ["--wt-color-focus", "a:focus-visible { outline: var(--wt-focus-ring);"],
+  ["--wt-color-text-muted", ".note { color: var(--wt-color-text-muted);"],
+  ["--wt-color-danger", ".accent, .warning-words { color: var(--wt-color-danger); }"],
 ])("keeps %s in step with the design tokens", (token, declaration) => {
-  expect(renderTrustPage(base)).toContain(declaration(pair(token)));
+  const html = renderTrustPage(base);
+  expect(html).toContain(`${token}: ${pair(token)};`);
+  expect(html).toContain(declaration);
 });
 
 it("drops the troubleshooting box the owner did not want", () => {
@@ -207,7 +209,8 @@ it("drops the troubleshooting box the owner did not want", () => {
 
 it("shows the Waitron logo without fetching anything", () => {
   const html = renderTrustPage(base);
-  expect(html).toContain('aria-label="Waitron"');
+  expect(html.match(/aria-label="Waitron"/g)).toHaveLength(1);
+  expect(html).toMatch(/<main>\s*<header class="box-page-header">.*aria-label="Waitron"/);
   expect(html).not.toMatch(/<(img|link)\b|<script[^>]+\bsrc=/);
 });
 

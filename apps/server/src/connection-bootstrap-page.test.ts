@@ -98,6 +98,26 @@ it.each(["en", "es"] as const)(
   },
 );
 
+it("fits the language links inside the shared card header on a phone", async () => {
+  const page = await browser!.newPage({ viewport: { width: 390, height: 844 } });
+  try {
+    await open(page, retained, undefined, { locale: "es" });
+    const header = page.locator("main > header.box-page-header");
+    expect(await header.getByRole("img", { name: "Waitron" }).count()).toBe(1);
+    expect(await header.getByRole("link", { name: "English" }).getAttribute("href")).toBe(
+      "?lang=en",
+    );
+    expect(await header.getByRole("link", { name: "Español" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    expect(await page.locator("main").evaluate((card) => card.getBoundingClientRect().width)).toBe(
+      374,
+    );
+  } finally {
+    await page.close();
+  }
+});
+
 it("repairs by a credential-free empty request and keeps the retained certificate instructions", async () => {
   const page = await browser!.newPage();
   try {

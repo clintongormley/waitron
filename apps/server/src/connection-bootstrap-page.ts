@@ -1,12 +1,11 @@
 import { BOX_PAGE_DISCLOSURE_STYLE } from "./box-page-disclosure-style.js";
-import { PAGE_THEME_SCRIPT, PAGE_THEME_STYLE } from "./page-theme.js";
+import { renderBoxPage } from "./guide-pages.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import { CONNECTION_TEXT, CONNECTION_DEVICE_ES } from "./connection-bootstrap-strings.js";
 import { TOUCH_FIRST_CONDITION } from "./detect-device.js";
 import { DEVICE_HELP, DEVICE_ORDER, type DeviceId } from "./trust-page-devices.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 import { CERTIFICATE_WORDS, NOT_SET_UP_WORDS } from "./i18n/trust-page.js";
-import { TRUST_PAGE_LOGO_SVG } from "./trust-page-logo.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import type { TrustPageInput } from "./trust-page.js";
 
@@ -22,34 +21,9 @@ export function connectionLocale(language: string | undefined): "en" | "es" {
   return resolveLoginLocale(language, "en-GB").startsWith("es") ? "es" : "en";
 }
 
-// The public page cannot fetch app assets before certificate trust has been established.
 const STYLE = `
-:root {
-color-scheme: light dark;
---wt-color-bg: light-dark(#f7f7f8, #101216);
---wt-color-text: light-dark(#231f20, #eceef2);
---wt-color-text-muted: light-dark(#626366, #a1a7b3);
---wt-color-primary: light-dark(#007392, #71cfeb);
---wt-color-on-primary: light-dark(#ffffff, #001016);
---wt-color-primary-text: light-dark(#007392, #71cfeb);
---wt-color-danger: light-dark(#b3261e, #ff7f73);
---wt-color-border: light-dark(#d6d9e0, #333945);
---wt-color-focus: light-dark(#007392, #71cfeb);
---wt-space-1: 4px; --wt-space-2: 8px; --wt-space-3: 12px; --wt-space-4: 16px; --wt-space-5: 24px; --wt-space-6: 32px;
---wt-radius-md: 8px;
---wt-font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
---wt-font-size-md: 14px; --wt-font-size-lg: 18px; --wt-font-size-xl: 22px;
-}
-${PAGE_THEME_STYLE}
-body { margin: 0; background: var(--wt-color-bg); color: var(--wt-color-text); font: var(--wt-font-size-md)/1.6 var(--wt-font-family); }
-main { max-width: 680px; margin: auto; padding: var(--wt-space-5) var(--wt-space-4) var(--wt-space-6); }
-h1 { font-size: var(--wt-font-size-xl); line-height: 1.3; }
-h2 { font-size: var(--wt-font-size-lg); }
 section { margin-block: var(--wt-space-6); }
-a { color: var(--wt-color-primary-text); overflow-wrap: anywhere; }
-.logo svg { width: auto; height: 26px; }
-nav { display: flex; gap: var(--wt-space-4); margin-block: var(--wt-space-4); }
-button, .button { display: inline-block; box-sizing: border-box; max-width: 100%; border: 0; border-radius: var(--wt-radius-md); padding: var(--wt-space-3) var(--wt-space-4); background: var(--wt-color-primary); color: var(--wt-color-on-primary); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+button, .button { display: inline-block; box-sizing: border-box; max-width: 100%; border: 0; border-radius: var(--wt-radius-md); padding: var(--wt-space-3) var(--wt-space-4); background: var(--wt-color-primary); color: var(--wt-color-on-primary); font: inherit; font-weight: var(--wt-font-weight-bold); text-decoration: none; cursor: pointer; }
 button:disabled { cursor: wait; }
 ${BOX_PAGE_DISCLOSURE_STYLE}
 li { margin-block: var(--wt-space-2); }
@@ -57,9 +31,9 @@ li { margin-block: var(--wt-space-2); }
 #connection-choices { display: flex; flex-wrap: wrap; gap: var(--wt-space-3); }
 .secondary { background: var(--wt-color-border); color: var(--wt-color-text); }
 #connection-error { color: var(--wt-color-danger); }
-.warning-words { color: var(--wt-color-danger); font-weight: 600; }
+.warning-words { color: var(--wt-color-danger); font-weight: var(--wt-font-weight-bold); }
 #connection-fingerprint, [data-previous-fingerprint], [data-previous-thumbprint] { overflow-wrap: anywhere; }
-:focus-visible { outline: 2px solid var(--wt-color-focus); outline-offset: var(--wt-space-1); }
+button:focus-visible, summary:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
 [hidden] { display: none !important; }
 `;
 
@@ -194,15 +168,11 @@ button?.addEventListener("click", async () => {
     status.textContent = healthy && continuationRequired ? words.certificateReady : words.needed;
   } finally { button.disabled = false; check.disabled = false; stop.disabled = false; }
 });`;
-  return `<!doctype html><html lang="${locale}"><head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="referrer" content="no-referrer"><title>Waitron — ${words.title}</title>
-<style>${STYLE}</style>
-<script>${PAGE_THEME_SCRIPT}</script>
-</head><body data-connection-state="${status.state}"><main>
-<div class="logo">${TRUST_PAGE_LOGO_SVG}</div>
-<nav aria-label="${words.language}"><a href="?lang=en" lang="en"${locale === "en" ? ' aria-current="page"' : ""}>${CONNECTION_TEXT.en.languageName}</a><a href="?lang=es" lang="es"${locale === "es" ? ' aria-current="page"' : ""}>${CONNECTION_TEXT.es.languageName}</a></nav>
-<h1>${words.title}</h1>${freeSpace}<p>${words.intro}</p><p class="note">${words.publicOnly}</p>
+  const header = `<nav class="box-languages" aria-label="${words.language}"><a href="?lang=en" lang="en"${locale === "en" ? ' aria-current="page"' : ""}>${CONNECTION_TEXT.en.languageName}</a><a href="?lang=es" lang="es"${locale === "es" ? ' aria-current="page"' : ""}>${CONNECTION_TEXT.es.languageName}</a></nav>`;
+  return renderBoxPage(
+    locale,
+    words.title,
+    `<h1>${words.title}</h1>${freeSpace}<p>${words.intro}</p><p class="note">${words.publicOnly}</p>
 <p id="connection-status" role="status" tabindex="-1">${operator ? words.operator : elsewhere ? words.serverOnly : ready ? (retry ? words.certificateReady : words.ready) : status.state === "refused" ? words.failed : words.needed}</p>
 <p id="connection-error" role="alert"></p>
 <noscript><p>${words.javascript}</p></noscript>
@@ -217,6 +187,14 @@ ${repairOffered ? `<button id="connection-repair" type="button" hidden>${words.r
 <p id="connection-choice-help" class="note">${words.choiceHelp}</p>
 <div id="connection-choices"><button id="connection-check" class="secondary" type="button" hidden>${words.check}</button>
 <button id="connection-stop" class="secondary" type="button" hidden>${words.stop}</button></div>
-<p class="note"><a href="/legal/declaration" lang="es">${escape(DECLARATION_LINK_WORDS.title)}</a></p>
-</main><script>${script}</script></body></html>`;
+<p class="note"><a href="/legal/declaration" lang="es">${escape(DECLARATION_LINK_WORDS.title)}</a></p>`,
+    STYLE,
+    {
+      head: '<meta name="referrer" content="no-referrer">',
+      documentTitle: `Waitron — ${words.title}`,
+      header,
+      bodyAttributes: ` data-connection-state="${status.state}"`,
+      bodyEnd: `<script>${script}</script>`,
+    },
+  );
 }

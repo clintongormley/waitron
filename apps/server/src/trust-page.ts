@@ -1,5 +1,5 @@
 import { BOX_PAGE_DISCLOSURE_STYLE } from "./box-page-disclosure-style.js";
-import { PAGE_THEME_SCRIPT, PAGE_THEME_STYLE } from "./page-theme.js";
+import { renderBoxPage } from "./guide-pages.js";
 import type {
   BoxTlsInspection,
   CertificateDetails,
@@ -11,8 +11,19 @@ import { TOUCH_FIRST_CONDITION } from "./detect-device.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 import { CERTIFICATE_WORDS, NOT_SET_UP_WORDS, TRUST_PAGE_WORDS } from "./i18n/trust-page.js";
 import { DEVICE_HELP, DEVICE_ORDER, type DeviceHelp, type DeviceId } from "./trust-page-devices.js";
-import { TRUST_PAGE_LOGO_SVG } from "./trust-page-logo.js";
 import type { VenueNameState } from "./mdns.js";
+
+const STYLE = `${BOX_PAGE_DISCLOSURE_STYLE}
+section { margin-block: var(--wt-space-6); }
+li { margin-block: var(--wt-space-2); }
+.note { color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
+.accent, .warning-words { color: var(--wt-color-danger); }
+.warning-words { font-weight: var(--wt-font-weight-bold); }
+.button { display: inline-block; padding: var(--wt-space-3) var(--wt-space-4); border-radius: var(--wt-radius-md); font-weight: var(--wt-font-weight-bold);
+  text-decoration: none; background: var(--wt-color-primary); color: var(--wt-color-on-primary); }
+.qr svg { max-inline-size: min(100%, 224px); block-size: auto; }
+summary:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
+`;
 
 export const CA_CONTENT_TYPE = "application/x-x509-ca-cert";
 export const CA_FILENAME = "waitron-ca.crt";
@@ -182,39 +193,10 @@ export function renderTrustPage(input: TrustPageInput): string {
     ? `${warning}${stepsOrTouchSteps(device, input, locale)}`
     : `<section><h2>1. ${words.get}</h2><p>${words.unavailable}</p></section>`;
 
-  return `<!doctype html>
-<html lang="${locale}"><head>
-<meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${words.title}</title>
-<style>
-:root { color-scheme: light dark; font: 17px/1.55 system-ui, sans-serif; }
-${PAGE_THEME_STYLE}
-body { margin: 0; } main { max-width: 44rem; margin: auto; padding: 1.5rem 1.5rem 4rem; }
-h1 { line-height: 1.2; font-size: 1.5rem; } h2 { font-size: 1.2rem; } section { margin: 2rem 0; }
-a { color: light-dark(#007392, #71cfeb); } li { margin-block: .5rem; }
-${BOX_PAGE_DISCLOSURE_STYLE}
-/* Token values are inlined on this page, light then dark, and kept in step by hand: #626366/#a1a7b3
-   is --wt-color-text-muted. #f2fbfe/#1e3d46 is --wt-color-surface-lifted-subtle (structure.css).
-   #b3261e/#ff7f73 is --wt-color-danger, #007392/#71cfeb is
-   --wt-color-primary (the button), --wt-color-primary-text (links) and --wt-color-focus (the focus
-   outline), and #ffffff/#001016 is --wt-color-on-primary, from
-   packages/ui-core/src/tokens/colors.css. apps/server does not depend on @waitron/ui, and this page must
-   stay one self-contained string with no external assets, so it cannot read the custom properties.
-   Same arrangement, and the same reason, as packages/ui/brand/README.md. */
-.note { color: light-dark(#626366, #a1a7b3); font-size: .92rem; }
-/* The browser's own warning, in the browser's own colour. The words carry the meaning; the colour
-   is emphasis, so a reader who cannot see it loses nothing. */
-.accent, .warning-words { color: light-dark(#b3261e, #ff7f73); }
-.warning-words { font-weight: 600; }
-.button { display: inline-block; padding: .7rem 1.1rem; border-radius: .4rem; font-weight: 600;
-  text-decoration: none; background: light-dark(#007392, #71cfeb); color: light-dark(#ffffff, #001016); }
-code, a { overflow-wrap: anywhere; }
-.logo svg { width: auto; height: 1.62rem; display: block; }
-.qr svg { max-width: 14rem; height: auto; background: white; }
-:focus-visible { outline: 3px solid light-dark(#007392, #71cfeb); outline-offset: 4px; }
-</style><script>${PAGE_THEME_SCRIPT}</script></head><body><main>
-<div class="logo">${TRUST_PAGE_LOGO_SVG}</div>
-<h1>${words.heading}</h1>
+  return renderBoxPage(
+    locale,
+    words.title,
+    `<h1>${words.heading}</h1>
 ${lead}<p>${words.intro(spareLead)}</p>
 ${steps}
 <section class="go"><h2>${caAvailable ? (input.previousCertificate ? 4 : 3) : 2}. ${words.open}</h2>
@@ -222,6 +204,8 @@ ${steps}
 <p class="continue"><a class="button" href="${escapeHtml(httpsUrl)}">${CONNECTION_TEXT[locale].continue}</a></p>
 <ul>${urlItems}</ul></section>
 ${qrSvg ? `<section class="qr"><h2>${words.qr}</h2><figure>${qrSvg}</figure></section>` : ""}
-<p class="note"><a href="/legal/declaration" lang="es">${escapeHtml(DECLARATION_LINK_WORDS.title)}</a></p>
-</main></body></html>\n`;
+<p class="note"><a href="/legal/declaration" lang="es">${escapeHtml(DECLARATION_LINK_WORDS.title)}</a></p>`,
+    STYLE,
+    { documentTitle: words.title },
+  );
 }
