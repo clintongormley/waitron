@@ -13,10 +13,11 @@ export class WtLozenge extends LitElement {
       :host {
         display: inline-flex;
         min-width: 0;
+        max-width: 100%;
       }
+      /* A block, not a flex box: Chromium ends only a block's own line with the ellipsis. */
       span {
-        display: inline-flex;
-        align-items: center;
+        display: block;
         max-width: 100%;
         padding: var(--wt-space-1) var(--wt-space-2);
         border: none;

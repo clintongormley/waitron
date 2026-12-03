@@ -106,3 +106,22 @@ test("the words are slotted, so the badge shows whatever the page puts inside it
   expect(chipOf(el).querySelector("slot")).not.toBeNull();
   expect(el.textContent).toContain("Breakfast");
 });
+
+for (const parent of ["display: block", "display: flex", "display: grid; justify-items: start"]) {
+  test(`in a box too narrow for its words (${parent}), a badge shrinks to the box and cuts its words with an ellipsis`, async () => {
+    const box = await mount(
+      `<div style="${parent}; inline-size: 60px"><wt-lozenge>Replacement corrective invoice</wt-lozenge></div>`,
+    );
+    const el = box.querySelector("wt-lozenge") as WtLozenge;
+    await el.updateComplete;
+    const chip = chipOf(el);
+    const outer = box.getBoundingClientRect();
+    const host = el.getBoundingClientRect();
+    const drawn = chip.getBoundingClientRect();
+    expect(host.right).toBeLessThanOrEqual(outer.right);
+    expect(drawn.right).toBeLessThanOrEqual(host.right);
+    expect(chip.scrollWidth).toBeGreaterThan(chip.clientWidth);
+    // Chromium draws an ellipsis only at the end of a block container's own line, never a flex one's.
+    expect(getComputedStyle(chip).display).toBe("block");
+  });
+}

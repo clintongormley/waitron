@@ -96,15 +96,15 @@ export function findBillRow(
     <span class="amount" data-amount
       >${row.amountMatch === "amount" ? html`<span class="hl">${amount}</span>` : amount}</span
     >
+    ${
+      row.type === "sale"
+        ? nothing
+        : html`<wt-lozenge data-tag tone=${row.type === "refund" ? "danger" : "neutral"}
+            >${label(row.type)}</wt-lozenge
+          >`
+    }
     <span class="way" data-way>
       ${icon ? html`<wt-icon name=${icon} size="lg" aria-hidden="true"></wt-icon>` : nothing}
-      ${
-        row.type === "sale"
-          ? nothing
-          : html`<wt-lozenge data-tag tone=${row.type === "refund" ? "danger" : "neutral"}
-              >${label(row.type)}</wt-lozenge
-            >`
-      }
       <span class="detail">${detail(row, where)}</span>
     </span>
     <span class="number" data-number>${receiptNumber(row.invoiceNumber)}</span>
@@ -164,6 +164,11 @@ export const findBillRowStyles = css`
     border-radius: var(--wt-radius-sm);
     background: var(--wt-color-surface-lifted);
     color: var(--wt-color-text);
+  }
+  /* Its own line across the number's column too: a phone's middle column is narrower than the longest kinds. */
+  .sale > wt-lozenge {
+    grid-column: 2 / -1;
+    justify-self: start;
   }
   .way {
     grid-column: 2;

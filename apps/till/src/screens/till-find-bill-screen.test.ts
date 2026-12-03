@@ -706,7 +706,7 @@ it("draws each part of a card sale's row", async () => {
   expect(words(sale.querySelector("[data-place]"))).toBe("Table 4");
   expect(sale.querySelector("[data-way] wt-icon")!.getAttribute("name")).toBe("card");
   expect(sale.querySelector("[data-way] wt-icon")!.getAttribute("size")).toBe("lg");
-  expect(sale.querySelector("[data-way] [data-tag]")).toBeNull();
+  expect(sale.querySelector("[data-tag]")).toBeNull();
   expect(words(sale.querySelector("[data-way]"))).toBe("Card ··4821 · Ana");
   expect(words(sale.querySelector("[data-amount]"))).toBe("€80.52");
   expect(words(sale.querySelector("[data-number]"))).toBe("T-0412");
@@ -901,10 +901,10 @@ it("labels a full invoice and shows its customer", async () => {
   );
   await ready(el);
   expect(words(row(el).querySelector("[data-place]"))).toBe("Table 2");
-  expect(words(row(el).querySelector("[data-way] [data-tag]"))).toBe("Full invoice");
-  const tag = row(el).querySelector<HTMLElement & { tone?: string }>("[data-way] [data-tag]")!;
+  expect(words(row(el).querySelector("[data-tag]"))).toBe("Full invoice");
+  const tag = row(el).querySelector<HTMLElement & { tone?: string }>("[data-tag]")!;
   expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "neutral"]);
-  expect(words(row(el).querySelector("[data-way]"))).toBe("Full invoice Garcia Lopez SL");
+  expect(words(row(el).querySelector("[data-way]"))).toBe("Garcia Lopez SL");
 });
 it("keeps a refund row's identity, sign and the sale's number, under a Refund label", async () => {
   const refund = transactionRow({
@@ -917,8 +917,8 @@ it("keeps a refund row's identity, sign and the sale's number, under a Refund la
   await ready(el);
   const drawn = row(el, "refund:refund-1");
   expect(drawn.querySelector("[data-way] wt-icon")!.getAttribute("name")).toBe("undo");
-  expect(words(drawn.querySelector("[data-way] [data-tag]"))).toBe("Refund");
-  const tag = drawn.querySelector<HTMLElement & { tone?: string }>("[data-way] [data-tag]")!;
+  expect(words(drawn.querySelector("[data-tag]"))).toBe("Refund");
+  const tag = drawn.querySelector<HTMLElement & { tone?: string }>("[data-tag]")!;
   expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "danger"]);
   expect(words(drawn.querySelector("[data-amount]"))).toBe("−€13.75");
   expect(words(drawn.querySelector("[data-number]"))).toBe("F/0012");
@@ -1010,6 +1010,52 @@ it.each([
     await el.updateComplete;
     const tag = (id: string) => words(row(el, id).querySelector("[data-tag]"));
     expect([tag("i"), tag("r")]).toEqual([invoice, receipt]);
+  },
+);
+it.each(["en-GB", "es-ES"] as const)(
+  "at 320 px in %s, draws every document kind's badge whole inside its row",
+  async (language) => {
+    const face = await loadPhoneFont();
+    try {
+      await pageAt(320, 844);
+      const kinds = [
+        "full-invoice",
+        "correction",
+        "full-correction",
+        "replacement",
+        "full-replacement",
+        "receipt-credit",
+        "refund",
+      ] as const;
+      const { el, host } = await mount(
+        answering(kinds.map((type) => transactionRow({ transactionId: type, type }))),
+      );
+      host.style.setProperty("--wt-font-family", PHONE_FONT);
+      setLocale(language);
+      await ready(el);
+      await el.updateComplete;
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      for (const kind of kinds) {
+        const sale = row(el, kind);
+        const badge = sale.querySelector<HTMLElement>("[data-tag]")!;
+        const ground = badge.shadowRoot!.querySelector("span")!;
+        const drawn = ground.getBoundingClientRect();
+        const outer = badge.getBoundingClientRect();
+        const line = sale.getBoundingClientRect();
+        const name = `${words(badge)} ${box(drawn)}`;
+        expect(ground.scrollWidth, name).toBeLessThanOrEqual(ground.clientWidth);
+        for (const text of textRects(badge)) {
+          expect(text.left, name).toBeGreaterThanOrEqual(drawn.left);
+          expect(text.right, name).toBeLessThanOrEqual(drawn.right);
+        }
+        expect(drawn.right, name).toBeLessThanOrEqual(outer.right + 0.5);
+        expect(outer.left, name).toBeGreaterThanOrEqual(line.left);
+        expect(outer.right, name).toBeLessThanOrEqual(line.right);
+      }
+    } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
   },
 );
 it("shows the customer, not Unpaid, on a full invoice's replacement, which takes no payment", async () => {
