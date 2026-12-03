@@ -2028,7 +2028,14 @@ async function bootServer(
         (restrictedApp) =>
           mountPeerStatusApi(
             restrictedApp,
-            { db, node: store.node, ring, nodeId: node.nodeId },
+            {
+              db,
+              node: store.node,
+              ring,
+              nodeId: node.nodeId,
+              stateDir: config.stateDir,
+              ...(config.environment === "preproduction" && cloudOrigin ? { cloudOrigin } : {}),
+            },
             log,
           ),
         (restrictedApp) =>

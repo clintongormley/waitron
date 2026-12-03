@@ -18,6 +18,8 @@ import {
 } from "@waitron/node-db";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
+import { confirmCloudHandover } from "./cloud-handover-confirmation.js";
+import { readCloudHandoverKeys, type CloudHandoverKeys } from "./cloud-handover-keys.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import type { FollowProgress } from "@waitron/stream";
 import type { Logger } from "./logger.js";
@@ -28,13 +30,15 @@ export interface PeerStatusApiDeps {
   node: NodeDatabase;
   ring: KeyRing;
   nodeId: string;
+  stateDir?: string;
+  cloudOrigin?: string;
   /** Set only by the latch start: never inferred from a missing chart, which a lost venue.db also has. */
   joining?: boolean;
   readFollow?: () => FollowProgress | null;
   followNow?: () => Date;
 }
 
-export type PeerQueryPurpose = "status" | "indicator" | "final-copy";
+export type PeerQueryPurpose = "status" | "indicator" | "final-copy" | "cloud-handover";
 
 export interface PeerQueryBody {
   nonce: string;
@@ -45,6 +49,7 @@ export interface PeerQueryBody {
    * route opens no other.
    */
   purpose?: PeerQueryPurpose;
+  cloudKeys?: CloudHandoverKeys;
 }
 
 export interface PeerOperationStatus {
@@ -78,6 +83,11 @@ const STATUS = {
 } as const;
 
 const QUERY_KEYS = new Set(["nonce", "atMs", "operationId", "purpose"]);
+const CLOUD_QUERY_KEYS = new Set([
+  ...QUERY_KEYS,
+  "successorCloudPublicKey",
+  "successorTunnelPublicKey",
+]);
 
 function isPurpose(value: unknown): value is PeerQueryPurpose {
   return value === "status" || value === "indicator" || value === "final-copy";
@@ -86,8 +96,9 @@ function isPurpose(value: unknown): value is PeerQueryPurpose {
 function parseQuery(body: unknown): PeerQueryBody {
   if (body === null || typeof body !== "object" || Array.isArray(body)) refuseRequest("body");
   const fields = body as Record<string, unknown>;
-  if (Object.keys(fields).some((key) => !QUERY_KEYS.has(key))) refuseRequest("body");
   const { nonce, atMs, operationId, purpose } = fields;
+  const keys = purpose === "cloud-handover" ? CLOUD_QUERY_KEYS : QUERY_KEYS;
+  if (Object.keys(fields).some((key) => !keys.has(key))) refuseRequest("body");
   if (typeof nonce !== "string" || nonce.length < 16 || nonce.length > 64) refuseRequest("nonce");
   if (typeof atMs !== "number" || !Number.isFinite(atMs)) refuseRequest("atMs");
   if (operationId === undefined) {
@@ -95,6 +106,13 @@ function parseQuery(body: unknown): PeerQueryBody {
     return { nonce, atMs };
   }
   if (!isOperationId(operationId)) refuseRequest("operationId");
+  if (purpose === "cloud-handover") {
+    const cloudKeys = readCloudHandoverKeys(fields);
+    if (!cloudKeys) refuseRequest("cloudKeys");
+    const bytes = Buffer.from(nonce, "base64url");
+    if (bytes.length !== 32 || bytes.toString("base64url") !== nonce) refuseRequest("nonce");
+    return { nonce, atMs, operationId, purpose, cloudKeys };
+  }
   if (!isPurpose(purpose)) refuseRequest("purpose");
   return { nonce, atMs, operationId, purpose };
 }
@@ -141,7 +159,17 @@ export function mountPeerStatusApi(app: Hono, deps: PeerStatusApiDeps, log: Logg
   app.use("/api/node/peer-status", peerBodyLimit(65536));
   app.post("/api/node/peer-status", (c) =>
     run(c, log, async () => {
-      const { query } = await verifiedPeerQuery(c, deps);
+      const { signerNodeId, query } = await verifiedPeerQuery(c, deps);
+      if (query.purpose === "cloud-handover" && query.operationId && query.cloudKeys) {
+        return c.json(
+          await confirmCloudHandover(deps, signerNodeId, {
+            operationId: query.operationId,
+            nonce: query.nonce,
+            cloudKeys: query.cloudKeys,
+          }),
+          200,
+        );
+      }
       if (query.operationId !== undefined && query.purpose !== "status") refuseRequest("purpose");
       const held = await readNodeMembership(deps.db);
       const restriction = await readHandoverRestriction(deps.node, deps.nodeId);

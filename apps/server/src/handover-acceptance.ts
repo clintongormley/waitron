@@ -12,6 +12,7 @@ import {
 } from "@waitron/handover";
 import { canonicalize, type CanonicalValue } from "@waitron/membership";
 import { appendHandoverEventTx, type HandoverOperation } from "@waitron/node-db";
+import { keepCloudHandoverKeys, type CloudHandoverKeys } from "./cloud-handover-keys.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
 import { advanceHandoverTx, HANDOVER_EVENT, readHandoverEnvelope } from "./handover-store.js";
 import { reachDisk } from "./sync-path.js";
@@ -20,6 +21,7 @@ export interface AcceptanceBody {
   readonly binding: CanonicalValue;
   readonly indicatorDigest: string;
   readonly acceptedAtMs: number;
+  readonly cloudKeys?: CloudHandoverKeys;
 }
 
 export interface RelinquishmentBody {
@@ -56,10 +58,12 @@ export async function acceptFinalCopy(
   const { operationId } = operation;
   const accepted = acceptedCopyPath(deps.stateDir, operationId);
   const envelope = indicator as SignedHandoverEnvelope<unknown>;
+  const cloudKeys = await keepCloudHandoverKeys(dirname(accepted));
   const acceptance = await signAsThisBox(deps, "acceptance", {
     binding: operation.binding as CanonicalValue,
     indicatorDigest: envelopeDigest(envelope),
     acceptedAtMs: Date.now(),
+    cloudKeys: { ...cloudKeys },
   } satisfies AcceptanceBody);
   await rename(copyPath, accepted);
   await reachDisk(dirname(accepted));

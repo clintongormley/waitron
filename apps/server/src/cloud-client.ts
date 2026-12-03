@@ -191,6 +191,42 @@ async function readPrivateCloudState(path: string): Promise<unknown> {
   return JSON.parse(await readFile(path, "utf8"));
 }
 
+export async function readCloudHandoverSource(stateDir: string, origin: string, venueId: string) {
+  const state = await readPrivateCloudState(join(stateDir, CLOUD_CONNECTION_FILE)).catch(
+    (error: unknown) => {
+      if (error instanceof Error && "code" in error && error.code === "ENOENT") return;
+      throw error;
+    },
+  );
+  if (
+    !record(state) ||
+    state.version !== 2 ||
+    state.origin !== origin ||
+    state.environment !== "test" ||
+    state.venueId !== venueId ||
+    typeof state.privateKey !== "string" ||
+    !record(state.view) ||
+    state.view.state !== "complete" ||
+    !record(state.view.registration) ||
+    state.view.registration.venueId !== venueId ||
+    !uuid(state.view.registration.installationId) ||
+    (record(state.lifecycle) && state.lifecycle.revoked === true)
+  )
+    return;
+  const key = createPrivateKey({
+    key: Buffer.from(state.privateKey, "base64url"),
+    format: "der",
+    type: "pkcs8",
+  });
+  if (
+    key.asymmetricKeyType !== "ed25519" ||
+    createPublicKey(key).export({ format: "der", type: "spki" }).toString("base64url") !==
+      state.publicKey
+  )
+    return;
+  return { privateKey: state.privateKey, installationId: state.view.registration.installationId };
+}
+
 // Start again already owns the venue folder. Keep the configured key and remove the setup draft
 // before deleting the abandoned attempt.
 export async function discardHeldSetupAdmin(stateDir: string): Promise<void> {
