@@ -169,7 +169,7 @@ function editorClosed(el: PrepStationsScreen) {
   return new Promise((resolve) => modal.addEventListener("wt-close", resolve, { once: true }));
 }
 const timingField = (el: PrepStationsScreen, field: string) =>
-  q(el, `wt-input[name="${field}"]`) as WtInput;
+  q(el, `[name="${field}"]`) as WtInput;
 async function routingGrid(el: PrepStationsScreen) {
   const grid = el.shadowRoot!.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
     '[slot="routing"] venue-routing-grid',
@@ -401,7 +401,7 @@ it.each(
     await page.elementLocator(q(el, '[data-test="new-station"]')!).click();
     await settle(el);
     expect(q(el, 'wt-input[name="stationName"]')).not.toBeNull();
-    expect(q(el, 'wt-input[name="overdueAfterMinutes"]')).not.toBeNull();
+    expect(q(el, 'wt-number-stepper[name="overdueAfterMinutes"]')).not.toBeNull();
     await expectNoA11yViolations(el);
     await page.screenshot({
       path: `__screenshots__/look/routing-complete-${locale}-${theme}-${width}-create.png`,
@@ -607,7 +607,7 @@ it("keeps whole-station editing out of Routing while showing the grid", async ()
   await settle(el);
   expect(q(el, 'wt-input[name="stationName"]')).not.toBeNull();
   expect(q(el, '[data-test="displayOrder"]')).toBeNull();
-  expect(q(el, 'wt-input[name="overdueAfterMinutes"]')).not.toBeNull();
+  expect(q(el, 'wt-number-stepper[name="overdueAfterMinutes"]')).not.toBeNull();
   expect(a.updateStation).not.toHaveBeenCalled();
 });
 
@@ -749,15 +749,7 @@ it("uses the shared editor for Add and saves a newer draft to the station Add re
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("prep-station-editor")).toBeNull());
 });
 it.each([
-  [
-    "en",
-    [
-      "Late after (min)",
-      "Overdue after (min)",
-      "Forgotten after (min)",
-      "Ready warning after (min)",
-    ],
-  ],
+  ["en", ["Late after", "Overdue after", "Forgotten after", "Ready warning after"]],
   [
     "es",
     [
@@ -792,18 +784,19 @@ it("Add shows Ready warning after Forgotten in Station screen and sends the ente
   await settle(el);
   const ready = q(
     el,
-    'wt-modal wt-input[name="readyWarningAfterMinutes"]',
+    'wt-modal wt-number-stepper[name="readyWarningAfterMinutes"]',
   ) as HTMLElementTagNameMap["wt-input"];
-  expect(ready.label).toBe("Ready warning after (min)");
+  expect(ready.label).toBe("Ready warning after");
   expect(ready.value).toBe("3");
   expect(ready.required).toBe(true);
-  expect(ready.type).toBe("number");
+  expect(ready.shadowRoot!.querySelector("input")!.type).toBe("text");
+  expect(ready.shadowRoot!.querySelector('[part="unit"]')?.textContent?.trim()).toBe("min");
   expect(ready.placeholder).toBe("");
   expect(ready.hint).toBe("");
   expect(
     q(
       el,
-      'wt-disclosure[data-test="station-screen"] .timing-row:has(wt-input[name="forgottenAfterMinutes"]) + .timing-row:has(wt-input[name="readyWarningAfterMinutes"])',
+      'wt-disclosure[data-test="station-screen"] .timing-row:has(wt-number-stepper[name="forgottenAfterMinutes"]) + .timing-row:has(wt-number-stepper[name="readyWarningAfterMinutes"])',
     ),
   ).not.toBeNull();
   q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
@@ -834,7 +827,7 @@ it.each(["0", "2147483648"])(
     q(el, 'wt-input[name="stationName"]')!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value: "Terrace" } }),
     );
-    q(el, 'wt-input[name="readyWarningAfterMinutes"]')!.dispatchEvent(
+    q(el, 'wt-number-stepper[name="readyWarningAfterMinutes"]')!.dispatchEvent(
       new CustomEvent("wt-change", { detail: { value } }),
     );
     await settle(el);
@@ -1203,7 +1196,7 @@ it("saves station name and thresholds together through the editor", async () => 
     ["overdueAfterMinutes", "11"],
     ["forgottenAfterMinutes", "16"],
   ] as const)
-    await editSaveField(el, q(el, `wt-input[name="${field}"]`)!, value);
+    await editSaveField(el, q(el, `[name="${field}"]`)!, value);
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.updateStation).toHaveBeenLastCalledWith("bar", {
@@ -1540,7 +1533,7 @@ it("does not create an unnamed station", async () => {
   const el = await mount(a);
   q(el, '[data-test="new-station"]')!.click();
   await settle(el);
-  await editSaveField(el, q(el, 'wt-input[name="warmAfterMinutes"]')!, "6");
+  await editSaveField(el, q(el, 'wt-number-stepper[name="warmAfterMinutes"]')!, "6");
   q(el, '[data-test="save-station-edit"]')!.click();
   await settle(el);
   expect(a.createStation).not.toHaveBeenCalled();
@@ -4979,7 +4972,13 @@ describe("Save follows changes", () => {
         ["old"],
         ["next"],
       ],
-      timing: ["edit-bar", "save-station-edit", 'wt-input[name="warmAfterMinutes"]', "5", "6"],
+      timing: [
+        "edit-bar",
+        "save-station-edit",
+        'wt-number-stepper[name="warmAfterMinutes"]',
+        "5",
+        "6",
+      ],
     } as const;
     const [trigger, save, field, initial, changed] = info[mode];
     query(`[data-test="${trigger}"]`)!.click();
@@ -5024,7 +5023,11 @@ describe("Save follows changes", () => {
   it("Add station keeps its validation summary until both invalid fields are fixed", async () => {
     setLocale("en");
     const form = await openSave("create");
-    await editSaveField(form.el, form.query('wt-input[name="forgottenAfterMinutes"]')!, "10");
+    await editSaveField(
+      form.el,
+      form.query('wt-number-stepper[name="forgottenAfterMinutes"]')!,
+      "10",
+    );
     form.button().click();
     await settle(form.el);
     expect((q(form.el, 'wt-input[name="stationName"]') as WtInput).error).not.toBe("");
@@ -5034,7 +5037,11 @@ describe("Save follows changes", () => {
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
     expect(addActions(form.el).error).toBe("Correct the highlighted fields to continue.");
     expect(form.button().disabled).toBe(true);
-    await editSaveField(form.el, form.query('wt-input[name="forgottenAfterMinutes"]')!, "15");
+    await editSaveField(
+      form.el,
+      form.query('wt-number-stepper[name="forgottenAfterMinutes"]')!,
+      "15",
+    );
     expect(formMessages(form.button().closest("wt-modal")!)).toEqual([]);
     await state(form.button(), true);
     expect(form.a.createStation).not.toHaveBeenCalled();
@@ -5043,13 +5050,25 @@ describe("Save follows changes", () => {
     setLocale("en");
     const form = await openSave("create");
     await form.edit("New station");
-    await editSaveField(form.el, form.query('wt-input[name="forgottenAfterMinutes"]')!, "10");
+    await editSaveField(
+      form.el,
+      form.query('wt-number-stepper[name="forgottenAfterMinutes"]')!,
+      "10",
+    );
     form.button().click();
     await settle(form.el);
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
-    await editSaveField(form.el, form.query('wt-input[name="forgottenAfterMinutes"]')!, "15");
+    await editSaveField(
+      form.el,
+      form.query('wt-number-stepper[name="forgottenAfterMinutes"]')!,
+      "15",
+    );
     await state(form.button(), true);
-    await editSaveField(form.el, form.query('wt-input[name="forgottenAfterMinutes"]')!, "10");
+    await editSaveField(
+      form.el,
+      form.query('wt-number-stepper[name="forgottenAfterMinutes"]')!,
+      "10",
+    );
     await state(form.button(), false);
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
     expect(addActions(form.el).error).toBe("Correct the highlighted fields to continue.");

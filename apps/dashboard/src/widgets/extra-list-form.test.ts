@@ -367,7 +367,7 @@ it.each([390, 310])(
     const box = (row: Element, tag: string) => row.querySelector(tag)!.getBoundingClientRect();
     const price = box(whole!, "wt-price-input");
     const wholeQuantity = box(whole!, "wt-number-stepper");
-    if (frame === 310) expect(price.height).toBeGreaterThan(wholeQuantity.height);
+    if (frame === 310) expect(price.height).toBe(wholeQuantity.height);
     expect(box(whole!, "wt-switch").bottom).toBeLessThanOrEqual(price.top);
     expect(wholeQuantity.top).toBe(price.top);
     expect(wholeQuantity.right).toBeLessThan(price.left);
@@ -1670,7 +1670,10 @@ it.each([
       const bin = row.querySelector("wt-button")!;
       const unit = document.createRange();
       unit.selectNodeContents(priceField.querySelector('[part="unit"]')!);
-      expect(unit.getClientRects(), "the unit abbreviation fits on one line").toHaveLength(1);
+      expect(
+        new Set(Array.from(unit.getClientRects(), ({ top }) => top)).size,
+        "the unit abbreviation fits on one line",
+      ).toBe(1);
       expect(price.scrollWidth, "all price digits fit").toBeLessThanOrEqual(price.clientWidth);
       expect(price.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left);
       expect(bin.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right + 0.5);
@@ -3089,3 +3092,53 @@ it.each(["en", "es"] as const)(
     }
   },
 );
+
+it("keeps the fixed unit on one line at Spanish phone width", async () => {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  await page.viewport(390, 844);
+  setLocale("es");
+  try {
+    const { el } = await mount({
+      value: {
+        ...addons,
+        items: addons.items.map((item) => ({ ...item, price: "3.50" })),
+      },
+      products: products.map((item) => ({ ...item, unitId: KG.id, unit: KG })),
+    });
+    const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
+    await price.updateComplete;
+    const unit = price.shadowRoot!.querySelector('[part="unit"]')!;
+    const range = document.createRange();
+    range.selectNodeContents(unit);
+    expect(new Set(Array.from(range.getClientRects(), ({ top }) => top)).size).toBe(1);
+    expect(getComputedStyle(unit).textOverflow).toBe("ellipsis");
+  } finally {
+    setLocale("en");
+    await page.viewport(width, height);
+  }
+});
+
+it("lays out an invalid price with room for its error and the error-coloured start edge", async () => {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  await page.viewport(1280, 844);
+  try {
+    const { el } = await mount({ value: addons });
+    await type(el, "item-0-price", "3.501");
+    const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
+    price.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    await el.updateComplete;
+    await price.updateComplete;
+    const fieldBox = price.shadowRoot!.querySelector('[part="field"]')!;
+    const error = price.shadowRoot!.querySelector("[data-error]")!;
+    const lines = document.createRange();
+    lines.selectNodeContents(error);
+    expect(lines.getClientRects().length).toBeLessThan(4);
+    expect(getComputedStyle(fieldBox, "::before").backgroundColor).toBe(
+      getComputedStyle(error).color,
+    );
+  } finally {
+    await page.viewport(width, height);
+  }
+});

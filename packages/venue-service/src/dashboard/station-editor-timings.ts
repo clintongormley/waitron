@@ -1,5 +1,6 @@
 import { css, html } from "lit";
 import { visuallyHiddenStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-number-stepper.js";
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 
@@ -44,6 +45,7 @@ export function renderStationTimings(
   draft: Record<TimingField, string>,
   errorFor: (field: TimingField) => string,
   change: (field: TimingField, value: string) => void,
+  leave: (field: TimingField) => void,
   enter: (event: KeyboardEvent) => void,
 ) {
   return html`<fieldset>
@@ -53,10 +55,14 @@ export function renderStationTimings(
       ${TIMING_FIELDS.map(
         (field) =>
           html`<div class="timing-row">
-            <wt-input
+            <wt-number-stepper
               name=${field}
               label=${t(TIMING_LABELS[field])}
-              type="number"
+              min="1"
+              max="2147483647"
+              unit="min"
+              .decreaseLabel=${(label: string) => format("prep.timing_decrease", { label })}
+              .increaseLabel=${(label: string) => format("prep.timing_increase", { label })}
               required
               .value=${draft[field]}
               .error=${errorFor(field)}
@@ -64,8 +70,9 @@ export function renderStationTimings(
                 event.stopPropagation();
                 change(field, event.detail.value);
               }}
+              @focusout=${() => leave(field)}
               @keydown=${enter}
-            ></wt-input>
+            ></wt-number-stepper>
             <span class="note mark-description"
               ><span class="mark" data-field=${field} aria-hidden="true"></span
               >${t(TIMING_MARKS[field])}</span
@@ -100,20 +107,10 @@ export const stationTimingStyles = css`
     align-items: start;
     column-gap: var(--wt-space-3);
   }
-  .timing-row wt-input {
+  .timing-row wt-number-stepper {
     grid-row: 1;
-    grid-column: 1 / -1;
+    grid-column: 1;
     min-width: 0;
-  }
-  .timing-row wt-input::part(field) {
-    max-width: var(--station-minute-width);
-  }
-  .timing-row wt-input::part(native) {
-    appearance: textfield;
-  }
-  .timing-row wt-input::part(native)::-webkit-inner-spin-button,
-  .timing-row wt-input::part(native)::-webkit-outer-spin-button {
-    appearance: none;
   }
   @media (max-width: 600px) {
     .timing-row {

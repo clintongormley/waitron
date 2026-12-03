@@ -854,3 +854,16 @@ test("a three-digit number fits between the buttons at double browser text size"
     else document.documentElement.setAttribute("style", rootStyle);
   }
 });
+
+test("shows the duration unit beside the value and includes it in the input description", async () => {
+  const el = await mount(
+    '<wt-number-stepper label="Late after" value="15" unit="min"></wt-number-stepper>',
+  );
+  const { input, plus } = parts(el);
+  const unitId = input.getAttribute("aria-describedby");
+  expect(unitId).toBeTruthy();
+  const unit = el.shadowRoot!.getElementById(unitId!)!;
+  expect(unit).toBeVisible();
+  expect(unit.textContent?.trim()).toBe("min");
+  expect(unit.getBoundingClientRect().right).toBeLessThanOrEqual(plus.getBoundingClientRect().left);
+});

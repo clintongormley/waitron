@@ -117,7 +117,7 @@ it("keeps Save working after a refusal and disabled while saving", async () => {
 
 it("compares a timing as its number: 05 over a stored 5 stays quiet, abc wakes Save, undo quiets", async () => {
   const el = await mount();
-  const overdue = "wt-input[name=overdueAfterMinutes]";
+  const overdue = "wt-number-stepper[name=overdueAfterMinutes]";
   await change(el, overdue, { value: "05" });
   expect(await saveState(el)).toEqual(quiet);
   await change(el, overdue, { value: "abc" });

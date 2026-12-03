@@ -13,7 +13,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-number-stepper.js";
 import type { DashboardApi, SetMenuDetails, SetMenuLine } from "../api/client.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
@@ -47,7 +47,7 @@ export class SetMenuLinesForm extends LitElement {
         align-items: center;
         gap: var(--wt-space-2);
       }
-      wt-input {
+      wt-number-stepper {
         inline-size: var(--wt-stepper-field-width);
       }
       wt-combobox {
@@ -124,7 +124,7 @@ export class SetMenuLinesForm extends LitElement {
     const errors: Record<string, string> = {};
     for (const { id, count, courseIds } of this.draft) {
       const amount = Number(count);
-      if (!Number.isInteger(amount) || amount < 1 || amount > 99)
+      if (!/^\d+$/.test(count) || amount < 1 || amount > 99)
         errors[amountField(id)] = codeMessage("set_menu.invalid", undefined, { field: "count" });
       if (courseIds.length === 0)
         errors[coursesField(id)] = codeMessage("set_menu.invalid", undefined, {
@@ -163,20 +163,25 @@ export class SetMenuLinesForm extends LitElement {
     return html`<fieldset>
       <legend>${label}</legend>
       <div class="line">
-        <wt-input
+        <wt-number-stepper
           name="count"
-          type="number"
+          min="1"
+          max="99"
+          .decreaseLabel=${(label: string) => fill("action.decrease", { label })}
+          .increaseLabel=${(label: string) => fill("action.increase", { label })}
           label=${t("menus.set_menu_count")}
           hide-label
           required
           .value=${count}
           .error=${errors[amountField(id)] ?? ""}
           .disabled=${this.saving}
+          @focusout=${() => this.#feedback.leaveNumber(amountField(id))}
           @wt-change=${(event: CustomEvent<{ value: string }>) => {
             event.stopPropagation();
+            this.#feedback.editNumber(amountField(id));
             this.#edit(id, { count: event.detail.value });
           }}
-        ></wt-input>
+        ></wt-number-stepper>
         <span aria-hidden="true">×</span>
         ${names.map(
           ({ id: courseId, name }, i) => html`
@@ -212,7 +217,10 @@ export class SetMenuLinesForm extends LitElement {
           variant="secondary"
           .disabled=${this.saving}
           aria-label=${fill("menus.set_menu_remove_line_named", { line: label })}
-          @click=${() => this.#change(this.draft.filter((line) => line.id !== id))}
+          @click=${() => {
+            this.#feedback.forgetNumber(amountField(id));
+            this.#change(this.draft.filter((line) => line.id !== id));
+          }}
           >${t("menus.set_menu_remove_line")}</wt-button
         >
       </div>
@@ -220,7 +228,7 @@ export class SetMenuLinesForm extends LitElement {
   }
 
   override render() {
-    const errors = this.#feedback.attempted ? this.#validate() : {};
+    const errors = this.#feedback.validation(this.#validate());
     const invalid = Object.keys(errors).length > 0;
     const action = saveActionState(this.#scope);
     const message = this.#feedback.message(

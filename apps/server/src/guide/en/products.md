@@ -391,7 +391,7 @@ Leave the amount blank for a dish that is included in the set-menu price. In **V
 leave the surcharge blank to follow the dish's surcharge shown beside the arrow. Enter an
 amount to fix it for that variant.
 
-Under **What one set menu includes**, set how many dishes you offer from each course. For example,
+Under **What one set menu includes**, use − or + or type how many dishes you offer from each course. For example,
 use one line for one starter and another for one main. Put two courses on the same line to let
 guests choose from either.
 

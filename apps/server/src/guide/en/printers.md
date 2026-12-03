@@ -52,7 +52,7 @@ on the printer's details runs it again.
 
 Choose a printer's name in the **Printers** tab or the **Print Queue** to open its details.
 For a receipt printer, choose **Edit** to change its name, paper width, print resolution,
-cash drawer or portability. For a network printer, you can also change the address and port.
+cash drawer or portability. For a network printer, you can also change the address and type the port number.
 Turn on **Portable printer** to choose what it prints **When picked up**.
 Choose **Calibrate printer** if you need to measure the paper or test the drawer. In a receipt
 printer's row menu, **Print test page** prints a sample receipt with the venue's header but a

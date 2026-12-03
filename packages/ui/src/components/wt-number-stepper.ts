@@ -85,6 +85,41 @@ export class WtNumberStepper extends LitElement {
         text-align: center;
       }
 
+      .number-with-unit {
+        grid-column: 2;
+        grid-row: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--wt-space-1);
+        min-inline-size: 0;
+      }
+
+      .number-with-unit .field-control {
+        inline-size: var(--wt-space-6);
+        min-inline-size: 1ch;
+        max-inline-size: 100%;
+        padding-inline: 0;
+        text-align: end;
+      }
+
+      @supports (field-sizing: content) {
+        .number-with-unit .field-control {
+          field-sizing: content;
+          inline-size: auto;
+        }
+      }
+
+      .unit {
+        color: var(--wt-color-text-muted);
+        white-space: nowrap;
+        padding-block: calc(var(--wt-space-3) + var(--wt-font-size-sm)) var(--wt-space-2);
+      }
+
+      .field[data-compact] .unit {
+        padding-block: var(--wt-space-2);
+      }
+
       button {
         grid-row: 1;
         display: inline-flex;
@@ -134,6 +169,7 @@ export class WtNumberStepper extends LitElement {
   ];
 
   @property() value = "";
+  @property() unit = "";
   @property() label = "";
   @property() name = "";
   @property({ type: Number }) min = 0;
@@ -156,6 +192,7 @@ export class WtNumberStepper extends LitElement {
   private readonly generatedInputId = uniqueId("wt-number-stepper");
   private readonly errorId = uniqueId("wt-number-stepper-error");
   private readonly hintId = uniqueId("wt-number-stepper-hint");
+  private readonly unitId = uniqueId("wt-number-stepper-unit");
 
   private current(): number | null {
     const n = Number(this.value);
@@ -197,12 +234,32 @@ export class WtNumberStepper extends LitElement {
     const current = this.current();
     const hasError = this.error !== "";
     const hasHint = this.hint !== "";
-    const describedBy = [...(hasHint ? [this.hintId] : []), ...(hasError ? [this.errorId] : [])];
+    const describedBy = [
+      ...(this.unit ? [this.unitId] : []),
+      ...(hasHint ? [this.hintId] : []),
+      ...(hasError ? [this.errorId] : []),
+    ];
     const inputId = this.name || this.generatedInputId;
     const atMin = !this.clears() && (current === null || current <= this.min);
     const atMax = this.max !== null && current !== null && current >= this.max;
     const showLabel = this.label !== "" && !this.hideLabel;
     const invalid = this.invalid || hasError;
+    const input = html`
+      <input
+        class="field-control"
+        id=${inputId}
+        name=${this.name || nothing}
+        .value=${this.value}
+        inputmode="numeric"
+        placeholder=${this.placeholder || this.hint || nothing}
+        ?required=${this.required}
+        ?disabled=${this.disabled}
+        aria-label=${this.hideLabel && this.label ? this.label : nothing}
+        aria-invalid=${invalid}
+        aria-describedby=${describedBy.length ? describedBy.join(" ") : nothing}
+        @input=${this.onInput}
+      />
+    `;
     return html`
       <div class="control">
         <div
@@ -216,20 +273,13 @@ export class WtNumberStepper extends LitElement {
           ?data-label-required=${showLabel && this.required}
         >
           ${showLabel ? fieldLabel(inputId, this.label, this.required) : nothing}
-          <input
-            class="field-control"
-            id=${inputId}
-            name=${this.name || nothing}
-            .value=${this.value}
-            inputmode="numeric"
-            placeholder=${this.placeholder || this.hint || nothing}
-            ?required=${this.required}
-            ?disabled=${this.disabled}
-            aria-label=${this.hideLabel && this.label ? this.label : nothing}
-            aria-invalid=${invalid}
-            aria-describedby=${describedBy.length ? describedBy.join(" ") : nothing}
-            @input=${this.onInput}
-          />
+          ${
+            this.unit
+              ? html`<div class="number-with-unit">
+                  ${input}<span id=${this.unitId} class="unit" part="unit">${this.unit}</span>
+                </div>`
+              : input
+          }
           <button
             type="button"
             data-step="-1"

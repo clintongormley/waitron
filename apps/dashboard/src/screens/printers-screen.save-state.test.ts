@@ -342,6 +342,15 @@ describe("the details form's Save, for the address", () => {
     },
   );
 
+  it("asks the keyboard for digits without adding steppers to the port", async () => {
+    const { el } = await openDetail();
+    const port = q<HTMLElementTagNameMap["wt-input"]>(el, "[name=printer-detail-port]")!;
+    await port.updateComplete;
+    const input = port.shadowRoot!.querySelector("input")!;
+    expect(input.type).toBe("text");
+    expect(input.inputMode).toBe("numeric");
+  });
+
   it("a port its own check refuses keeps Save drawn as a change but unpressable", async () => {
     const { el } = await openDetail();
     await typeInto(el, "[name=printer-detail-port]", "70000");

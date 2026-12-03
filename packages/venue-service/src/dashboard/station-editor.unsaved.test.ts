@@ -185,7 +185,7 @@ it("busy and disconnected editors refuse a retained close guard", async () => {
 });
 
 async function setTiming(el: StationEditor, name: string, value: string) {
-  el.shadowRoot!.querySelector(`wt-input[name=${name}]`)!.dispatchEvent(
+  el.shadowRoot!.querySelector(`wt-number-stepper[name=${name}]`)!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value } }),
   );
   await el.updateComplete;
@@ -206,7 +206,7 @@ it("keeps a timing edit across removal and reconnect", async () => {
   await reconnect(el);
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-      "wt-input[name=warmAfterMinutes]",
+      "wt-number-stepper[name=warmAfterMinutes]",
     )!.value,
   ).toBe("4");
   expect(save(el).variant).toBe("primary");

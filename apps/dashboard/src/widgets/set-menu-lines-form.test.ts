@@ -69,7 +69,7 @@ it("removes a course from a line and a whole line, and saves the rest on Enter",
   await page.getByRole("button", { name: "Remove Line 2" }).click();
   await expect.element(page.getByRole("group", { name: "Line 2" })).not.toBeInTheDocument();
 
-  const count = page.getByRole("spinbutton", { name: "Number of dishes" });
+  const count = page.getByRole("textbox", { name: "Number of dishes" });
   (count.element() as HTMLInputElement).focus();
   await userEvent.keyboard("{Enter}");
   await vi.waitFor(() =>
@@ -84,7 +84,7 @@ it("saves once when Save is pressed twice before it redraws", async () => {
   saveSetMenuLines.mockResolvedValue({
     lines: [{ id: "first", count: 2, courseIds: ["starters"] }],
   });
-  await page.getByRole("spinbutton", { name: "Number of dishes" }).fill("2");
+  await page.getByRole("textbox", { name: "Number of dishes" }).fill("2");
   const save = page.getByRole("button", { name: "Save" });
   await expect.element(save).toBeEnabled();
   const button = save.element() as HTMLElement;
@@ -99,7 +99,7 @@ it("saves once when Save is pressed twice before it redraws", async () => {
 it("shows the server's refusal and keeps the edited count", async () => {
   const { saveSetMenuLines } = await mount([{ id: "first", count: 1, courseIds: ["starters"] }]);
   saveSetMenuLines.mockRejectedValueOnce({ code: "set_menu.invalid", params: { field: "lines" } });
-  const count = page.getByRole("spinbutton", { name: "Number of dishes" });
+  const count = page.getByRole("textbox", { name: "Number of dishes" });
   await count.fill("3");
   await page.getByRole("button", { name: "Save" }).click();
   await expect
@@ -109,6 +109,17 @@ it("shows the server's refusal and keeps the edited count", async () => {
       ),
     )
     .toBeVisible();
-  await expect.element(count).toHaveValue(3);
+  await expect.element(count).toHaveValue("3");
   await expect.element(page.getByRole("button", { name: "Save" })).toBeEnabled();
+});
+
+it("leaves a malformed count visible and shows its error when leaving the field", async () => {
+  const { saveSetMenuLines } = await mount([{ id: "first", count: 2, courseIds: ["starters"] }]);
+  const count = page.getByRole("textbox", { name: "Number of dishes", exact: true });
+  await count.fill("1e1");
+  (count.element() as HTMLInputElement).blur();
+  await expect.element(count).toHaveAttribute("aria-invalid", "true");
+  await expect.element(count).toHaveValue("1e1");
+  await expect.element(page.getByRole("button", { name: "Save" })).toBeDisabled();
+  expect(saveSetMenuLines).not.toHaveBeenCalled();
 });

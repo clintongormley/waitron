@@ -263,3 +263,23 @@ describe("the tree", () => {
     expect(missing).toEqual([]);
   });
 });
+
+test("literal number fields use a shared field instead of native number arrows", () => {
+  const sharedFields = new Set([
+    "packages/ui-core/src/components/wt-input.ts",
+    "packages/ui/src/components/wt-number-stepper.ts",
+    "packages/ui/src/components/wt-price-input.ts",
+  ]);
+  const offenders = ROOTS.flatMap((root) => sourceFilesIn(join(ROOT, root))).flatMap((file) => {
+    const name = relative(ROOT, file);
+    if (sharedFields.has(name)) return [];
+    return readFileSync(file, "utf8")
+      .split("\n")
+      .flatMap((line, index) =>
+        /\btype\s*=\s*(?:"number"|'number'|number(?=[\s>]))/i.test(line)
+          ? [name + ":" + (index + 1)]
+          : [],
+      );
+  });
+  expect(offenders).toEqual([]);
+});

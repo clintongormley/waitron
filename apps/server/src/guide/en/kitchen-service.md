@@ -147,7 +147,7 @@ ticket at once. Edit it in **Prep stations**, open **Station screen** and, under
 screen**, choose **One item at a time** or **Whole ticket at once**. A card from a whole-ticket
 station shows **Whole ticket** while a tap can still move it on, and a tap on one of its dishes moves the card's dishes at the same stage.
 To set when the station marks dishes as **Late**, **Overdue** or **Forgotten**, edit the station in
-**Prep stations** and open **Station screen**. Set each time higher than the one before it.
+**Prep stations** and open **Station screen**. Use − or +, or type the minutes. Set each time higher than the one before it.
 **Ready warning** counts from when a dish is ready. The table’s **To collect** row is highlighted after that time. See
 [See which tables have food ready](table-service.md#ready-bar).
 

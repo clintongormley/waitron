@@ -285,6 +285,7 @@ export const en = {
   "hours.closes_at": "Closes {at}",
   "hours.closed_at": "Closed {at}",
   "hours.close_grace": "Working days before close",
+  "hours.close_grace_unit": "days",
   "hours.close_grace_invalid": "Enter a whole number from 0 to 10.",
   "hours.close_holiday_coverage":
     "The holiday calendar is incomplete. The close date uses the holidays on file.",
@@ -967,8 +968,7 @@ export const en = {
   "extras.max_picks_zero": "Enter 1 or more, or leave it empty for no limit.",
   "extras.items_required": "Add a product, or disable this list.",
   "extras.quantity_invalid": "Enter a whole number of at least 1, within the allowed limit.",
-  "extras.price_invalid":
-    "Enter a price with up to two decimal places, or leave it blank to charge the product's own.",
+  "extras.price_invalid": "Use up to two decimals, or leave blank for the product price.",
   "extras.duplicate_product": "This product is already on the list. Remove one of the two rows.",
   "extras.has_variants": "Has variants, so it can't be an extra",
   "extras.has_variants_remove": "Has variants, so it can't be an extra. Remove it from this list.",
@@ -5492,6 +5492,7 @@ export const es: Record<StringKey, string> = {
   "hours.closes_at": "Cierra el {at}",
   "hours.closed_at": "Cerrado el {at}",
   "hours.close_grace": "Días laborables antes del cierre",
+  "hours.close_grace_unit": "días",
   "hours.close_grace_invalid": "Introduce un número entero del 0 al 10.",
   "hours.close_holiday_coverage":
     "El calendario de festivos está incompleto. La fecha de cierre usa los festivos registrados.",
@@ -6191,7 +6192,7 @@ export const es: Record<StringKey, string> = {
   "extras.quantity_invalid":
     "Introduce un número entero de al menos 1, dentro del límite permitido.",
   "extras.price_invalid":
-    "Introduce un precio con un máximo de dos decimales, o déjalo vacío para cobrar el del producto.",
+    "Usa hasta dos decimales o déjalo vacío para cobrar el precio del producto.",
   "extras.duplicate_product": "Este producto ya está en la lista. Quita una de las dos filas.",
   "extras.has_variants": "Tiene variantes, así que no puede ser un extra",
   "extras.has_variants_remove":

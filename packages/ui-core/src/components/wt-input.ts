@@ -179,6 +179,7 @@ export class WtInput extends LitElement {
   @property() label = "";
   @property() name = "";
   @property() type = "text";
+  @property({ attribute: "inputmode" }) override inputMode = "";
   @property({ attribute: "decimal-locale" }) decimalLocale = "";
   @property() autocomplete = "";
   /** HTML reads `spellcheck="false"` as off; a plain Lit Boolean would read any present attribute as on. */
@@ -334,7 +335,7 @@ export class WtInput extends LitElement {
         name=${this.name || nothing}
         .value=${locale ? live(this.formatInputValue(this.value)) : this.value}
         type=${locale || revealed ? "text" : this.type}
-        inputmode=${locale ? "decimal" : nothing}
+        inputmode=${locale ? "decimal" : this.inputMode || nothing}
         autocomplete=${decoration?.autocomplete ?? (this.autocomplete || DEFAULT_AUTOCOMPLETE[this.type] || nothing)}
         autocapitalize=${this.autocapitalize || nothing}
         autocorrect=${this.autocorrect ? nothing : "off"}

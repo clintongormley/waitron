@@ -165,3 +165,27 @@ it("puts local correction text in the dialog footer above Save", async () => {
   );
   expect(row!.contains(el.shadowRoot!.querySelector("[data-test=confirm]"))).toBe(true);
 });
+
+it("flags a fractional party size on leaving the field and allows a stepped repair", async () => {
+  setLocale("en");
+  const el = await mount();
+  await change(el, "booking-time", "20:00");
+  await change(el, "contact-name", "Morgan");
+  const party = field(el, "party-size");
+  await party.updateComplete;
+  const input = party.shadowRoot!.querySelector("input")!;
+  input.focus();
+  input.value = "2.5";
+  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+  await el.updateComplete;
+  expect(party.error).toBe("");
+  input.blur();
+  await el.updateComplete;
+  expect(party.error).toBe(codeMessage("booking.party_invalid"));
+  await expectDisabled(el, true);
+  party.shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="1"]')!.click();
+  await el.updateComplete;
+  expect(input.value).toBe("1");
+  expect(party.error).toBe("");
+  await expectDisabled(el, false);
+});
