@@ -39,12 +39,8 @@ export class RotaPopup extends LitElement {
   #anchor: HTMLElement | undefined;
   #focusWasInside = false;
   #stopWatching?: () => void;
-  #frame = 0;
   readonly #resized = new ResizeObserver(() => {
-    cancelAnimationFrame(this.#frame);
-    this.#frame = requestAnimationFrame(() => {
-      if (this.shown) positionAnchoredPopup(this.popup, this.#anchor!, "side");
-    });
+    if (this.shown) positionAnchoredPopup(this.popup, this.#anchor!, "side");
   });
 
   show(anchor: HTMLElement): void {
@@ -69,7 +65,6 @@ export class RotaPopup extends LitElement {
     this.#stopWatching?.();
     this.#stopWatching = undefined;
     this.#resized.disconnect();
-    cancelAnimationFrame(this.#frame);
   }
 
   override disconnectedCallback(): void {

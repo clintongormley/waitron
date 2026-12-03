@@ -259,8 +259,7 @@ describe("rota-popup", () => {
     await useViewport(1280, 900);
     const anchor = anchorAt(100, 300);
     el.show(anchor);
-    // Let the first size report and the placement frame it schedules settle.
-    await new Promise(requestAnimationFrame);
+    // Its own size's first report lands in a later frame, and places it too.
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     const measured = vi.spyOn(anchor, "getBoundingClientRect");

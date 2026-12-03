@@ -253,7 +253,7 @@ abrirla.
 
 Abre **Equipo** → **Turnos** o busca **Personal**. En **Semana** asignas personas y publicas los turnos. En **Mostrar**, elige si quieres ver todos los turnos o solo los de un área. En **Mes** ves cuántas personas necesita cada área. Elige una fecha para ver los roles y las horas, y selecciona **Turnos de esta semana** para abrir esa semana. **Hoy** te lleva a la semana o al mes actual.
 
-Pulsa un turno sin cubrir para ver quién puede cubrirlo. El selector se abre junto al turno también en el móvil. Para cerrarlo, pulsa fuera o elige **Cancelar** en el móvil.
+Pulsa un turno sin cubrir para ver quién puede cubrirlo. Para cerrar la lista, pulsa fuera o elige **Cancelar** en el móvil.
 
 Si estás preparando los turnos por primera vez, sigue los pasos de **Semana**.
 

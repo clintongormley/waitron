@@ -1670,7 +1670,7 @@ describe("the Rota on a phone", () => {
     await vi.waitFor(() => expect(dialog.open).toBe(true));
     expect(dialog.shiftId).toBe("filled");
   });
-  it("on a phone a slot's picker and a person's open slots open beside their triggers", async () => {
+  it("on a phone a slot's picker and a person's open slots open as pop-ups next to their triggers", async () => {
     let filled = false;
     const { api, request } = rotaApi(async (week) => {
       const r = rotaWeek(week);

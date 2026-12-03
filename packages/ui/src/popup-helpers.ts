@@ -168,27 +168,32 @@ export function popupAnchorVisible(
   if (!anchor.isConnected) return false;
   const root = document.documentElement;
   const rect = anchor.getBoundingClientRect();
-  let top = Math.max(0, rect.top);
-  let bottom = Math.min(root.clientHeight, rect.bottom);
-  let left = Math.max(0, rect.left);
-  let right = Math.min(root.clientWidth, rect.right);
+  let top = 0,
+    bottom = root.clientHeight,
+    left = 0,
+    right = root.clientWidth;
   for (const ancestor of ancestors) {
     if (!(ancestor instanceof Element) || ancestor === root || ancestor === document.body) continue;
-    const { overflowX, overflowY } = getComputedStyle(ancestor);
-    if (overflowX === "visible" && overflowY === "visible") continue;
-    const box = ancestor.getBoundingClientRect();
-    if (overflowY !== "visible") {
-      const y = box.top + ancestor.clientTop;
-      top = Math.max(top, y);
-      bottom = Math.min(bottom, y + ancestor.clientHeight);
+    const { display, overflowX, overflowY } = getComputedStyle(ancestor);
+    if (display === "contents" || display === "inline") continue;
+    if (overflowX !== "visible" || overflowY !== "visible") {
+      const box = ancestor.getBoundingClientRect();
+      if (overflowY !== "visible") {
+        const y = box.top + ancestor.clientTop;
+        top = Math.max(top, y);
+        bottom = Math.min(bottom, y + ancestor.clientHeight);
+      }
+      if (overflowX !== "visible") {
+        const x = box.left + ancestor.clientLeft;
+        left = Math.max(left, x);
+        right = Math.min(right, x + ancestor.clientWidth);
+      }
     }
-    if (overflowX !== "visible") {
-      const x = box.left + ancestor.clientLeft;
-      left = Math.max(left, x);
-      right = Math.min(right, x + ancestor.clientWidth);
-    }
+    // A native pop-up or modal still clips its own contents, but leaves its outer ancestors.
+    if (ancestor.matches(":popover-open") || ancestor.matches(":is(dialog:modal)")) break;
   }
-  return top < bottom && left < right;
+  const verticallyVisible = bottom > top && rect.bottom > top && rect.top < bottom;
+  return verticallyVisible && right > left && rect.right > left && rect.left < right;
 }
 
 /** Track the flattened tree so a scroll in a shadow root can move the same pop-up as page scroll. */
@@ -198,7 +203,7 @@ export function watchPopupAnchor(
   dismiss: () => void,
   { resize = false, batch = false } = {},
 ): () => void {
-  const ancestors = scrollAncestors(anchor);
+  const ancestors = scrollAncestors(anchor).slice(1);
   const targets = [...ancestors, window];
   let frame: number | undefined;
   const update = (): void => {
