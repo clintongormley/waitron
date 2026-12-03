@@ -5,6 +5,7 @@ export function liveRefresh(
   options: {
     types: readonly string[];
     run(): void;
+    immediate?: boolean;
   },
 ): { stop(): void } {
   const owner = crypto.randomUUID();
@@ -26,7 +27,7 @@ export function liveRefresh(
   connection?.addEventListener("up", refresh);
   connection?.addEventListener("down", refresh);
   connection?.addEventListener("change", change);
-  if (connection?.up) refresh();
+  if (options.immediate || connection?.up) refresh();
   return {
     stop() {
       stopped = true;
@@ -65,6 +66,7 @@ export function queuedLiveRefresh(
     types: readonly string[];
     run(): Promise<unknown>;
     beforeRun?(): Promise<void> | undefined;
+    immediate?: boolean;
   },
 ): { stop(): void } {
   let stopped = false,
@@ -72,6 +74,7 @@ export function queuedLiveRefresh(
     queued = false;
   const refresh = liveRefresh(connection, {
     types: options.types,
+    immediate: options.immediate,
     run: () => {
       queued = true;
       if (running) return;

@@ -5,10 +5,20 @@ import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { ticketItems, workingOrderLines, floorZones } from "@waitron/db";
+import {
+  devices,
+  deviceProfiles,
+  floorZones,
+  kitchenStations,
+  ticketItems,
+  units,
+  workingOrderLines,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { loginWithPin, persons } from "@waitron/identity";
+import { assignProductUnit } from "@waitron/menu";
+import type { DeviceKitchenScreen } from "@waitron/module";
 import { createServiceZone } from "@waitron/venue-service";
 import type { PassBoard, PassCard } from "./pass-card.js";
 import { offerProducts, routeProductTo } from "./testing/zone-offers.js";
@@ -20,7 +30,17 @@ import { enrolDeviceForTest } from "./testing/enrol.js";
 import { createStation } from "./kitchen.js";
 import { createOpenOrder } from "./working-order-open.js";
 import { fireableLineColumns, fireLines } from "./working-order-kitchen-fire.js";
-import { OPERATOR, inTx, orderForParty, seat, setupPartyVenue } from "./testing/party-venue.js";
+import {
+  OPERATOR,
+  inTx,
+  orderForParty,
+  seat,
+  seatWithNoAllergies,
+  setupPartyVenue,
+  type PartyVenue,
+} from "./testing/party-venue.js";
+import { advanceTicketItem } from "./working-order-kitchen-service.js";
+import { republishMenus } from "./testing/publish-menu.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { VENUE_SERVICE } from "./modules.js";
 
@@ -35,7 +55,9 @@ const log = () => {};
  * ("Terrace"), and a fired counter order's water at no table; a till with no pass screen whose
  * profile has no capabilities at all.
  */
-async function fixture() {
+async function fixture(
+  screen?: (v: PartyVenue, grill: string, bar: string) => DeviceKitchenScreen,
+) {
   const v = await setupPartyVenue(suite.db);
   const { grill, bar, terraceWine } = await inTx(v, async (tx) => {
     const grill = (await createStation(tx, { name: "Grill" })).id;
@@ -56,12 +78,17 @@ async function fixture() {
     });
     return { grill, bar, terraceWine: { zoneId: terrace.id, offers } };
   });
+  const kitchenScreen = screen?.(v, grill, bar);
+  const capabilities = kitchenScreen
+    ? [kitchenScreen.kind === "station" ? "show-station" : "show-expo"]
+    : [];
   const [profile] = await inTx(v, (tx) =>
-    seedDeviceProfiles(tx, { name: "Plain till", formFactor: "pos", capabilities: [] }),
+    seedDeviceProfiles(tx, { name: "Plain till", formFactor: "pos", capabilities }),
   );
   const joined = await enrolDeviceForTest(suite.db, v.cfg, {
     name: "Till",
     profileId: profile!.id,
+    kitchenScreen,
   });
   const deviceCookie = `${DEVICE_COOKIE}=${joined.deviceId}.${joined.token}`;
   const [person] = await inTx(v, (tx) =>
@@ -91,6 +118,8 @@ async function fixture() {
     bar,
     terraceWine,
     deviceCookie,
+    deviceId: joined.deviceId,
+    profileId: profile!.id,
     signedIn: `${deviceCookie}; ${SESSION_COOKIE}=${session.token}`,
   };
 }
@@ -109,9 +138,9 @@ async function itemsOf(f: Fixture, workingOrderId: string): Promise<string[]> {
 }
 
 /** Every dish of the three orders, each fired. */
-async function threeOrders(f: Fixture) {
+async function threeOrders(f: Fixture, burgers = ["Burger"]) {
   const inside = await seat(f.v, await f.v.table(`Inside ${floorLabelSuffix().padStart(4, "0")}`));
-  await orderForParty(f.v, inside.partyId, ["Burger"], inside.tabId);
+  await orderForParty(f.v, inside.partyId, burgers, inside.tabId);
   const terrace = await seat(
     f.v,
     await f.v.table(`Terrace ${floorLabelSuffix().padStart(4, "0")}`, f.terraceWine.zoneId),
@@ -221,5 +250,97 @@ describe("A773 pass board: all stations", () => {
     expect(toFire).toHaveLength(1);
     expect(toFire[0]!.releaseTicketItemIds).toEqual([]);
     expect(toFire[0]!.releaseContext).toBeNull();
+  });
+});
+
+describe("till kitchen-entry counts", () => {
+  const counts = (f: Fixture, cookie = f.signedIn) =>
+    f.app.request("/api/kitchen/entry-counts", { headers: { cookie } });
+  const hideKitchen = (f: Fixture) =>
+    f.v.db
+      .update(deviceProfiles)
+      .set({ capabilities: [] })
+      .where(eq(deviceProfiles.id, f.profileId));
+
+  it.each(["pass", "pass_monitor"] as const)(
+    "counts dishes on ready cards within the %s screen's zones without stamping activity",
+    async (kind) => {
+      const f = await fixture((v, grill, bar) => ({
+        kind,
+        stationIds: [grill, bar],
+        zoneIds: [v.tables.zoneId],
+      }));
+      await inTx(f.v, async (tx) => {
+        const pantry = await createStation(tx, { name: "Pantry" });
+        await routeProductTo(tx, f.v.productId("Paella"), pantry.id);
+      });
+      const { burger, wine } = await threeOrders(f, ["Burger", "Burger", "Burger", "Paella"]);
+      const waiting = await seat(f.v, await f.v.table("Waiting"));
+      await orderForParty(f.v, waiting.partyId, ["Burger"], waiting.tabId);
+      await inTx(f.v, async (tx) => {
+        for (const id of [...burger, ...wine]) {
+          await advanceTicketItem(tx, id, "preparing");
+          await advanceTicketItem(tx, id, "ready");
+        }
+      });
+      const old = "2024-01-01T00:00:00.000Z";
+      const device = eq(devices.id, f.deviceId);
+      await f.v.db.update(devices).set({ lastSeenAt: old }).where(device);
+      const response = await counts(f);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ [kind]: 3000 });
+      const [row] = await f.v.db.select({ seen: devices.lastSeenAt }).from(devices).where(device);
+      expect(row?.seen).toBe(old);
+      const unproven = await counts(f, f.signedIn.split("; ")[1]!);
+      expect(unproven.status).toBe(401);
+      expect(await unproven.json()).toMatchObject({ error: { code: "device.unauthorized" } });
+      await hideKitchen(f);
+      expect(await (await counts(f)).json()).toEqual({});
+    },
+  );
+
+  it("counts sent waiting and preparing dishes only at the stations offered in the chooser", async () => {
+    const f = await fixture((_v, grill, bar) => ({
+      kind: "station",
+      stationIds: [grill, bar],
+      zoneIds: null,
+    }));
+    const { v, grill, bar } = f;
+    const { burger } = await threeOrders(f, ["Burger", "Burger", "Burger"]);
+    await inTx(v, async (tx) => {
+      const [gram] = await tx
+        .insert(units)
+        .values({
+          staffName: "Gram",
+          staffAbbreviation: "g",
+          name: { en: "Gram" },
+          abbreviation: { en: "g" },
+          hardwareUnit: "g",
+          precision: 0,
+        })
+        .returning();
+      await assignProductUnit(tx, v.productId("Flan"), gram!.id);
+      await republishMenus(tx);
+      await routeProductTo(tx, v.productId("Flan"), grill);
+      await advanceTicketItem(tx, burger[0]!, "preparing");
+      await advanceTicketItem(tx, burger[1]!, "preparing");
+      await advanceTicketItem(tx, burger[1]!, "ready");
+      await tx.update(kitchenStations).set({ active: false }).where(eq(kitchenStations.id, bar));
+    });
+    const { partyId } = await seatWithNoAllergies(v, await v.table("Desserts"));
+    await inTx(v, (tx) =>
+      placeGroups(tx, v.cfg, partyId, {
+        operatorId: OPERATOR,
+        groups: [
+          { lines: [{ menuItemId: v.item("Flan"), quantity: "150" }], release: "fire" },
+          { lines: [{ menuItemId: v.item("Burger"), quantity: "4" }], release: "hold" },
+        ],
+      }),
+    );
+    const response = await counts(f);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ [grill]: 3000 });
+    await hideKitchen(f);
+    expect(await (await counts(f)).json()).toEqual({});
   });
 });

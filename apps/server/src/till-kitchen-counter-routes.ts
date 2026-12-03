@@ -15,7 +15,8 @@ import { stationPrintersDown } from "./station-outputs-down.js";
 import { requireUuidId } from "./till-request-fields.js";
 import { run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { requireSession } from "./till-session.js";
+import { readKitchenEntryCounts } from "./kitchen-entry-counts.js";
+import { assertRequestDevice, requireSession } from "./till-session.js";
 import { listCounterWaiting, handOverOrder } from "./working-order-counter.js";
 import { bumpBillReady, advanceTicketItem } from "./working-order-kitchen-service.js";
 import { listStationQueue } from "./working-order-station-queue.js";
@@ -48,6 +49,14 @@ function mountBillReady(app: Hono, deps: TillApiDeps, log: Logger): void {
 }
 
 export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log: Logger): void {
+  app.get("/api/kitchen/entry-counts", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { passive: true });
+      await assertRequestDevice(deps, c, session);
+      return c.json(await readKitchenEntryCounts(deps.db, session.device));
+    }),
+  );
+
   app.get("/api/stations", (c) =>
     run(c, log, async () => {
       await requireSession(deps, c);

@@ -6,6 +6,8 @@ import {
   type WtRowActions,
   type ZoneTab,
 } from "@waitron/ui";
+import type { KitchenEntryCounts } from "../api/kitchen-api.js";
+import { kitchenEntryCountText } from "../state/kitchen-entry-counts.js";
 import type { ResolvedKitchenScreen } from "../api/device-session-api.js";
 import type { ShellAffordance, TillShell } from "./till-shell.js";
 import { floorZonePagingStyles } from "../screens/floor-zone-paging.js";
@@ -483,6 +485,7 @@ export function measureFloorControls(controls: HTMLElement): number {
 export interface FloorKitchenRow {
   label: string;
   stationId?: string;
+  words?: string;
 }
 
 export interface FloorChooserActions {
@@ -615,16 +618,26 @@ export function startingFloorControls(menu: TemplateResult): TemplateResult {
 export function floorKitchenRows(
   screen: ResolvedKitchenScreen | undefined,
   affordances: readonly ShellAffordance[],
+  counts: KitchenEntryCounts = {},
 ): FloorKitchenRow[] {
   if (!screen?.available) return [];
   if (screen.kind === "station")
     return affordances.includes("station")
       ? screen.stations
           .filter((station) => station.available)
-          .map(({ id, name }) => ({ label: name, stationId: id }))
+          .map(({ id, name }) => ({
+            label: name,
+            stationId: id,
+            words: kitchenEntryCountText(counts[id], true),
+          }))
       : [];
   return affordances.includes("expo")
-    ? [{ label: t(screen.kind === "pass_monitor" ? "kitchen_screen.pass_display" : "expo.open") }]
+    ? [
+        {
+          label: t(screen.kind === "pass_monitor" ? "kitchen_screen.pass_display" : "expo.open"),
+          words: kitchenEntryCountText(counts[screen.kind], false),
+        },
+      ]
     : [];
 }
 
@@ -760,7 +773,7 @@ export function floorZoneControls(
                     <div data-menu-heading aria-hidden="true">${t("floor.kitchen_screens")}</div>
                     <div data-sheet-group>
                       ${kitchen.map(
-                        ({ label, stationId }) =>
+                        ({ label, stationId, words }) =>
                           html`<button
                             type="button"
                             role="menuitem"
@@ -768,7 +781,9 @@ export function floorZoneControls(
                             data-floor-kitchen-row
                             @click=${() => openKitchen(stationId)}
                           >
-                            <wt-menu-row divider label=${label}></wt-menu-row>
+                            <wt-menu-row divider label=${label}>
+                              ${words === undefined ? nothing : zoneMark({ kind: stationId === undefined ? "ready" : undefined, words })}
+                            </wt-menu-row>
                           </button>`,
                       )}
                     </div>
@@ -805,8 +820,11 @@ export function floorZoneControls(
     }`;
 }
 
-function zoneMark({ kind, words, pill, warning }: ZoneJob) {
-  return html`<span class="floor-zone-mark" data-mark=${kind} ?data-mark-warning=${warning}
+function zoneMark({ kind, words, pill, warning }: Omit<ZoneJob, "kind"> & { kind?: MapKind }) {
+  return html`<span
+    class="floor-zone-mark"
+    data-mark=${kind ?? nothing}
+    ?data-mark-warning=${warning}
     >${pill ?? words}</span
   >`;
 }
