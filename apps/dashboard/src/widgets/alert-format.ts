@@ -10,7 +10,7 @@ const INCIDENT_PREFIX = "incident:";
 
 const WRITTEN_TIME = /(\d{4}-\d{2}-\d{2} \d{2}:\d{2})/;
 
-/** Wraps each time `formatIsoMinute` wrote in a span that `wholeTimesStyles` keeps on one line. */
+/** Wraps ISO-style timestamps in a span that `wholeTimesStyles` keeps on one line. */
 export function wholeTimes(text: string): (string | TemplateResult)[] {
   return text
     .split(WRITTEN_TIME)

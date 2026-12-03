@@ -5,10 +5,9 @@ import {
   codeMessage,
   codeOf,
   currentLocale,
-  formatIsoMinute,
   tableNoMatches,
 } from "@waitron/dashboard-kit";
-import { addDecimal, decimal, formatMoney } from "@waitron/shared";
+import { addDecimal, decimal, formatMoney, formatRecentMinute } from "@waitron/shared";
 import {
   baseStyles,
   pageTitleStyles,
@@ -705,7 +704,8 @@ export class AdjustmentReportScreen extends LitElement {
         key: "time",
         label: t("adjustment_report.entries.time"),
         sortValue: (entry) => entry.createdAt,
-        cell: (entry) => html`<span part="amount">${formatIsoMinute(entry.createdAt)}</span>`,
+        cell: (entry) =>
+          html`<span part="amount">${formatRecentMinute(entry.createdAt, locale)}</span>`,
       },
       {
         key: "action",

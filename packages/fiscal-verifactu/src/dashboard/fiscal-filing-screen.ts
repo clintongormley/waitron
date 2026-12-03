@@ -25,12 +25,11 @@ import {
   codeMessage,
   codeOf,
   currentLocale,
-  formatIsoMinute,
   subscribeLocale,
   t as tableText,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import { formatMoney, localCalendarDate } from "@waitron/shared";
+import { formatMoney, formatRecentMinute, localCalendarDate } from "@waitron/shared";
 import type { EnvioState } from "../filing-states.js";
 import type {
   ActiveConflictView,
@@ -78,8 +77,8 @@ const STATES: readonly EnvioState[] = [
 ];
 
 const count = (value: number): string => value.toLocaleString(currentLocale());
-const when = (iso: string | null): string =>
-  iso === null ? t("fiscal_filing.none") : formatIsoMinute(iso);
+const minute = (iso: string): string => formatRecentMinute(iso, currentLocale());
+const when = (iso: string | null): string => (iso === null ? t("fiscal_filing.none") : minute(iso));
 
 function field(label: string, value: string | TemplateResult | null, test?: string) {
   return value === null || value === ""
@@ -159,7 +158,7 @@ function technicalDetails(found: FilingCaseView): TemplateResult {
           <span
             >${t("fiscal_filing.detail.observation", {
               attempt: seen.attempt,
-              time: formatIsoMinute(seen.recordedAt),
+              time: minute(seen.recordedAt),
               state: seen.line.EstadoRegistro ?? "",
               code: seen.line.CodigoErrorRegistro ?? "",
               description: seen.line.DescripcionErrorRegistro ?? "",
@@ -173,7 +172,7 @@ function technicalDetails(found: FilingCaseView): TemplateResult {
         html`<li>
           <span
             >${t("fiscal_filing.detail.lookup", {
-              time: formatIsoMinute(seen.recordedAt),
+              time: minute(seen.recordedAt),
               state: seen.state,
             })}</span
           >
@@ -225,13 +224,13 @@ function caseDetails(found: FilingCaseView, active: readonly ActiveConflictView[
       ${field(t("fiscal_filing.detail.kind"), recordKind(record), "kind")}
       ${field(t("fiscal_filing.detail.state"), recordState(submission), "state")}
       ${field(t("fiscal_filing.detail.total"), total(record), "total")}
-      ${field(t("fiscal_filing.detail.recorded"), formatIsoMinute(record.fechaHoraHusoGenRegistro))}
+      ${field(t("fiscal_filing.detail.recorded"), minute(record.fechaHoraHusoGenRegistro))}
       ${field(t("fiscal_filing.detail.then"), aeatWords(evidence.mensaje), "reply-then")}
       ${field(
         t("fiscal_filing.detail.latest"),
         latest === null || sentAt === null
           ? latest
-          : html`${latest} · ${t("fiscal_filing.detail.sent", { time: formatIsoMinute(sentAt) })}`,
+          : html`${latest} · ${t("fiscal_filing.detail.sent", { time: minute(sentAt) })}`,
       )}
       ${field(t("fiscal_filing.detail.now"), whatHappensNow(found, active), "now")}
     </dl>
@@ -277,7 +276,7 @@ function conflictLine(conflict: ActiveConflictView): TemplateResult {
   return html`<li>
     <span data-test="said">${said}</span>
     <span class="muted" data-test="seen"
-      >${t("fiscal_filing.conflict.seen", { time: formatIsoMinute(conflict.observedAt) })}</span
+      >${t("fiscal_filing.conflict.seen", { time: minute(conflict.observedAt) })}</span
     >
     <wt-disclosure data-test="technical" heading=${t("fiscal_filing.technical")}>
       <dl>
@@ -310,7 +309,7 @@ function notIssuedLine(found: NotIssuedHereView): TemplateResult {
     >
     <span class="muted"
       >${t("fiscal_filing.history.not_issued.series", { series: found.seriesCode })} ·
-      ${t("fiscal_filing.conflict.seen", { time: formatIsoMinute(found.recordedAt) })}</span
+      ${t("fiscal_filing.conflict.seen", { time: minute(found.recordedAt) })}</span
     >
     <wt-disclosure data-test="technical" heading=${t("fiscal_filing.technical")}>
       <dl>
@@ -351,7 +350,7 @@ function identityChangeLine(change: IdentityChangeView): TemplateResult {
     >
     <span class="muted"
       >${t("fiscal_filing.history.identity.changed", {
-        time: formatIsoMinute(change.activatedAt),
+        time: minute(change.activatedAt),
       })}</span
     >
   </li>`;
@@ -428,7 +427,7 @@ function replyMismatchLine(mismatch: ReplyMismatchView): TemplateResult {
       })}</span
     >
     <span class="muted"
-      >${t("fiscal_filing.warnings.reply.seen", { time: formatIsoMinute(mismatch.detectedAt) })}</span
+      >${t("fiscal_filing.warnings.reply.seen", { time: minute(mismatch.detectedAt) })}</span
     >
     <dl>${field(t("fiscal_filing.detail.now"), t("fiscal_filing.warnings.reply.now"))}</dl>
     <wt-disclosure data-test="technical" heading=${t("fiscal_filing.technical")}>
@@ -457,7 +456,7 @@ function recordWarningLine(warning: RecordWarningView): TemplateResult {
   const said =
     record === null
       ? t(`fiscal_filing.warnings.record.${warning.kind}_unknown`, {
-          time: formatIsoMinute(warning.detectedAt),
+          time: minute(warning.detectedAt),
         })
       : t(`fiscal_filing.warnings.record.${warning.kind}`, {
           number: record.numSerieFactura,
@@ -1123,7 +1122,8 @@ export class FiscalFilingScreen extends LitElement {
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `fiscal-filing-${formatIsoMinute(answer.readAt).slice(0, 10)}.json`;
+      const readAt = new Date(answer.readAt);
+      link.download = `fiscal-filing-${localCalendarDate(readAt, -readAt.getTimezoneOffset())}.json`;
       link.click();
       URL.revokeObjectURL(url);
     } catch (error) {
@@ -1138,7 +1138,7 @@ export class FiscalFilingScreen extends LitElement {
       {
         key: "opened",
         label: t("fiscal_filing.column.opened"),
-        cell: (row) => formatIsoMinute(row.openedAt),
+        cell: (row) => minute(row.openedAt),
       },
       {
         key: "invoice",
@@ -1281,7 +1281,7 @@ export class FiscalFilingScreen extends LitElement {
           overview === null
             ? nothing
             : html`<span class="muted" data-test="read-at"
-                >${t("fiscal_filing.read_at", { time: formatIsoMinute(overview.readAt) })}</span
+                >${t("fiscal_filing.read_at", { time: minute(overview.readAt) })}</span
               >`
         }
         <wt-button

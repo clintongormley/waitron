@@ -1,6 +1,7 @@
 import {
   formatBusinessDate as sharedBusinessDate,
   formatCalendarDay as sharedCalendarDay,
+  formatChangeoverMoment as sharedChangeoverMoment,
   formatDayAndMonth as sharedDayAndMonth,
 } from "@waitron/shared";
 import { currentLocale } from "./i18n.js";
@@ -30,34 +31,12 @@ export function dateTimeFormat(
   return formatter;
 }
 
-function partsOf(
-  at: Date,
-  locale: string,
-  options: Intl.DateTimeFormatOptions,
-): Partial<Record<Intl.DateTimeFormatPartTypes, string>> {
-  const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
-  for (const part of dateTimeFormat(locale, options).formatToParts(at)) {
-    parts[part.type] = part.value;
-  }
-  return parts;
-}
-
-/** Built from parts rather than Intl's own pattern, which in es-ES puts a comma after the weekday. */
 export function formatChangeoverMoment(
   iso: string,
   timeZone: string,
   locale: string = currentLocale(),
 ): string {
-  const p = partsOf(new Date(iso), locale, {
-    timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  });
-  return `${p.weekday} ${p.day} ${p.month}, ${p.hour}:${p.minute}`;
+  return sharedChangeoverMoment(iso, timeZone, locale);
 }
 
 /** A `YYYY-MM-DD` business date names a calendar day, so it is read in UTC, never the browser's zone. */

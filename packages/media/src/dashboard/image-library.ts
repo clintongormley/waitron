@@ -33,6 +33,8 @@ import {
 import {
   contentLanguageCode,
   contentLanguageDisplayName,
+  formatAbsoluteMinute,
+  formatRecentDate,
   resolveEnabledContentText,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
@@ -191,9 +193,8 @@ export class ImageLibrary extends LitElement {
     this.#dragDepth = 0;
     this.dragCount = null;
     const language = currentContentLanguages().defaultLanguage;
-    const now = new Date();
     const takenAt = camera
-      ? `${now.toLocaleDateString(language === "en" ? "en-GB" : language, { day: "2-digit", month: "2-digit", year: "numeric" })} ${now.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}`
+      ? formatAbsoluteMinute(new Date(), language === "en" ? "en-GB" : language)
       : "";
     const pending = files.map((file): BatchPhoto => ({
       file,
@@ -1030,11 +1031,7 @@ export class ImageLibrary extends LitElement {
     const image = editor.image;
     const preview = liveMediaImage(image.filename, "square");
     const sourceName = editor.file?.name ?? image.originalFilename;
-    const uploaded = new Date(image.createdAt).toLocaleDateString(currentLocale(), {
-      day: "2-digit",
-      month: "2-digit",
-      year: "numeric",
-    });
+    const uploaded = formatRecentDate(image.createdAt, currentLocale());
     return html`<wt-modal
       class="photo-editor"
       size=${this.#phone.matches ? nothing : "compact"}

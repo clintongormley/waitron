@@ -175,7 +175,7 @@ const es: Record<keyof typeof en, string> = {
   "image.back": "Volver",
   "image.edit": "Editar foto",
   "image.source_from": "de",
-  "image.uploaded_on": "Subida el {date}",
+  "image.uploaded_on": "Subida: {date}",
   "image.used_places": "Se usa en {count} sitios",
   "image.used_places_one": "Se usa en 1 sitio",
   "image.nothing_uses": "Esta foto aún no se usa en ningún sitio.",

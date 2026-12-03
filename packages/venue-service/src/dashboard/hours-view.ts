@@ -1,4 +1,5 @@
-import { currentLocale, dateTimeFormat } from "@waitron/dashboard-kit";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { calendarDateFormatter } from "@waitron/shared";
 import type { LocalDate } from "../hours-types.js";
 import type { ClosedRange } from "../service-day.js";
 import type { Placed } from "../zone-own-hours.js";
@@ -27,10 +28,7 @@ export const formatLocale = (language = currentLocale()) =>
   language.startsWith("es") ? "es-ES" : "en-GB";
 
 export function dateFormat(options: Intl.DateTimeFormatOptions, language?: string) {
-  return dateTimeFormat(formatLocale(language), {
-    ...options,
-    timeZone: "UTC",
-  });
+  return calendarDateFormatter(formatLocale(language), options);
 }
 const shortMonths = (parts: Intl.DateTimeFormatPart[]) =>
   parts.map((part) => (part.type === "month" ? { ...part, value: part.value.slice(0, 3) } : part));
@@ -51,8 +49,8 @@ export function formatDate(date: LocalDate, threeLetterMonth = true): string {
 }
 
 /** A date's weekday, "M", "Mon" or "Monday", in the dashboard's language. */
-export function formatWeekday(date: LocalDate, style: "narrow" | "short" | "long"): string {
-  return dateFormat({ weekday: style }).format(asUtc(date));
+export function formatWeekday(date: LocalDate | Date, style: "narrow" | "short" | "long"): string {
+  return dateFormat({ weekday: style }).format(typeof date === "string" ? asUtc(date) : date);
 }
 
 /** A day of the year from its MM-DD, "1 Dec", in the dashboard's language. */

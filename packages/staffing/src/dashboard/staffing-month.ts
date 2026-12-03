@@ -1,4 +1,8 @@
-import { dateFormat, formatDate, dateAroundDay } from "@waitron/venue-service/dashboard/hours-view";
+import {
+  dateAroundDay,
+  formatDate,
+  formatWeekday,
+} from "@waitron/venue-service/dashboard/hours-view";
 import { LitElement, css, html, nothing, unsafeCSS } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { styleMap } from "lit/directives/style-map.js";
@@ -460,8 +464,8 @@ export class StaffingMonthView extends LitElement {
           <tr>
             ${Array.from({ length: 7 }, (_, index) => {
               const date = mondayFirst(index);
-              return html`<th scope="col" abbr=${dateFormat({ weekday: "long" }).format(date)}>
-                ${dateFormat({ weekday: "short" }).format(date)}
+              return html`<th scope="col" abbr=${formatWeekday(date, "long")}>
+                ${formatWeekday(date, "short")}
               </th>`;
             })}
           </tr>

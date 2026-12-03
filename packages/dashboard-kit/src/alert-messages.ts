@@ -1,5 +1,10 @@
-import { formatBytes, formatDuration, formatMoney } from "@waitron/shared";
-import { formatIsoMinute } from "./date-format.js";
+import {
+  formatAbsoluteDate,
+  formatBytes,
+  formatDuration,
+  formatMoney,
+  formatRecentMinute,
+} from "@waitron/shared";
 import { currentLocale, pickLocale } from "./i18n.js";
 import { GENERIC_ALERT } from "./strings.js";
 
@@ -10,9 +15,9 @@ export { formatBytes };
  * euros, the way the alert's language writes them; `{name:date}` writes a `YYYY-MM-DD` param as
  * that calendar day, the way the alert's language writes it; `{name:bytes}` writes a number of
  * bytes as gigabytes or megabytes, the way the alert's language writes them; `{name:minute}` writes
- * an instant in `toISOString`'s shape as `YYYY-MM-DD HH:MM` in the browser's zone, in either
- * language; `{name:duration}` writes a number of milliseconds, either sign, as its two largest
- * non-zero whole units from days to seconds (tenths of a second below one), in the alert's language;
+ * an instant in the browser's zone and the alert's language; `{name:duration}` writes a number of
+ * milliseconds, either sign, as its two largest non-zero whole units from days to seconds (tenths
+ * of a second below one), in the alert's language;
  * `{name:list}` writes the words a registered word list gives the param's value, with their own
  * slots filled from the same params, except a word list, which shows a dash so no list can name itself.
  * A variant is chosen by its param being `true`: a `replace` variant's words stand instead of the
@@ -55,23 +60,20 @@ const DAY_LOCALES = { en: "en-GB", es: "es-ES" };
 // `en` alone writes "Oct 25, 2026"; the alert's wording is written for "25 Oct 2026". The day is
 // read and written at UTC so the reader's own zone cannot move it.
 function formatDay(value: unknown, l: string): string {
-  const m = typeof value === "string" ? DAY.exec(value) : null;
+  if (typeof value !== "string") return "—";
+  const m = DAY.exec(value);
   if (!m) return "—";
   const at = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
   if (at.toISOString().slice(0, 10) !== value) return "—";
-  return new Intl.DateTimeFormat(pickLocale(DAY_LOCALES, l), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(at);
+  return formatAbsoluteDate(value, pickLocale(DAY_LOCALES, l));
 }
 
-function formatMinute(value: unknown): string {
+function formatMinute(value: unknown, l: string): string {
   if (typeof value !== "string") return "—";
   const at = new Date(value);
   if (Number.isNaN(at.getTime()) || at.toISOString() !== value) return "—";
-  return formatIsoMinute(value);
+  // This text also goes straight into toast messages, where a date and time must wrap together.
+  return formatRecentMinute(at, pickLocale(DAY_LOCALES, l)).replaceAll(" ", "\u00a0");
 }
 
 function formatParam(value: unknown): string {
@@ -115,7 +117,7 @@ function fillSlots(
       }
       if (kind === "date") return formatDay(value, l);
       if (kind === "bytes") return formatBytes(value, l);
-      if (kind === "minute") return formatMinute(value);
+      if (kind === "minute") return formatMinute(value, l);
       if (kind === "duration") return formatDuration(value, l);
       if (kind === undefined) return formatParam(value);
       if (!withWordLists || !Object.hasOwn(wordLists, kind)) return formatParam(null);

@@ -58,7 +58,7 @@ it("puts the phone camera beside Upload photos below the Image library heading",
   try {
     input.files = files.files;
     input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
-    expect(uploadImage).toHaveBeenCalledWith(photo, { names: { es: "Foto 28/11/2026 21:14" } });
+    expect(uploadImage).toHaveBeenCalledWith(photo, { names: { es: "Foto 28 nov 2026 21:14" } });
   } finally {
     vi.useRealTimers();
   }
@@ -134,11 +134,19 @@ it("fits the Spanish framing action on one line in the desktop editor", async ()
   }
 });
 
-it("shows the full Spanish upload date in Edit photo", async () => {
-  setLocale("es-ES");
-  const library = await mountLibrary(false, "light");
-  const { modal } = await openEditor(library);
-  expect(modal.querySelector(".photo-details")!.textContent).toContain("Subida el 12/09/2026");
+it("shows the upload date in the Dashboard language in Edit photo", async () => {
+  vi.setSystemTime(new Date(2026, 8, 13, 12));
+  try {
+    const library = await mountLibrary(false, "light");
+    const { modal } = await openEditor(library);
+    const details = modal.querySelector(".photo-details")!;
+    expect(details.textContent).toContain("Uploaded Yesterday");
+    setLocale("es-ES");
+    await library.updateComplete;
+    expect(details.textContent).toContain("Subida: Ayer");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 for (const theme of ["light", "dark"] as const) {

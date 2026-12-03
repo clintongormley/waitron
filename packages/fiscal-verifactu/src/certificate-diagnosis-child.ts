@@ -1,5 +1,5 @@
 import { createClient, VerifactuTransportError } from "@waitron/verifactu";
-import { firstCodeInCauseChain } from "@waitron/shared";
+import { firstCodeInCauseChain, zoneNameFormatter } from "@waitron/shared";
 import type { DeploymentEnvironment } from "@waitron/db";
 import type { FiscalCertificateJson, FiscalCertificateSeat } from "@waitron/fiscal";
 import { aeatEndpointFor, isCertKind, type CertKind } from "./aeat-transport.js";
@@ -224,7 +224,7 @@ function parseInput(raw: FiscalCertificateJson): CertificateDiagnosisChildInput 
     return invalid();
   if (new Date(raw.startedAt).toISOString() !== raw.startedAt) return invalid();
   try {
-    new Intl.DateTimeFormat("en-GB", { timeZone: raw.timeZone });
+    zoneNameFormatter(raw.timeZone);
   } catch {
     return invalid();
   }

@@ -1,6 +1,6 @@
 import { css, html, nothing, type ReactiveController, type ReactiveControllerHost } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
-import { businessDayAt, zoneDateFormatter } from "@waitron/shared";
+import { businessDayAt, formatClockTime, zoneDateFormatter } from "@waitron/shared";
 import { daysBetween } from "../hours-rules.js";
 import type { LocalDate } from "../hours-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
@@ -23,13 +23,7 @@ function momentAt(model: OpeningHoursModel | undefined, at: Date): Moment | unde
     const parts = zoneDateFormatter(clock.timeZone).formatToParts(at);
     const part = (name: string) => parts.find(({ type }) => type === name)!.value;
     const civilDate = `${part("year").padStart(4, "0")}-${part("month")}-${part("day")}`;
-    const time = new Intl.DateTimeFormat("en-GB", {
-      timeZone: clock.timeZone,
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      numberingSystem: "latn",
-    }).format(at);
+    const time = formatClockTime(at, clock.timeZone);
     return { civilDate, businessDay: businessDayAt(clock, at), time };
   } catch {
     return undefined;

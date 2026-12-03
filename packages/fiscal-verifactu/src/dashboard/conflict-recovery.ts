@@ -16,6 +16,7 @@ import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { codeOf, type DashboardRequest } from "@waitron/dashboard-kit";
+import { browserTimeZone } from "@waitron/shared";
 import {
   CONFLICT_RECOVERY_STRINGS,
   type ConflictRecoveryString,
@@ -485,7 +486,7 @@ export class ConflictRecovery extends LitElement {
                     : html`<section data-confirm-time>
                         <p role="status">${this.t("conflict_recovery.confirm_why")}</p>
                         <dl class="details">
-                          ${renderClockRows(this.toConfirm, clockWaitStrings[this.locale], this.locale, Intl.DateTimeFormat().resolvedOptions().timeZone, true)}
+                          ${renderClockRows(this.toConfirm, clockWaitStrings[this.locale], this.locale, browserTimeZone(), true)}
                         </dl>
                       </section>`
                 }

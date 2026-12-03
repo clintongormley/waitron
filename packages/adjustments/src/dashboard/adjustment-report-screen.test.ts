@@ -29,6 +29,7 @@ afterEach(() => {
   sessionStorage.clear();
   localStorage.clear();
   setLocale("en");
+  vi.useRealTimers();
   for (const host of hosts.splice(0)) host.remove();
 });
 
@@ -649,6 +650,7 @@ describe("the range", () => {
 
 describe("the drill-down", () => {
   it("lists Alex's three adjustments with reason as recorded, note, time, requester and approver apart", async () => {
+    vi.setSystemTime(new Date("2026-09-29T19:20:30.000Z"));
     const api = fakeApi();
     const el = await mount(api);
     await open(el, ALEX);
@@ -658,10 +660,8 @@ describe("the drill-down", () => {
     expect(list.map((each) => each.key)).toEqual(["e3", "e2", "e1"]);
     const comp = list[2]!.cells;
     const at = new Date("2026-09-29T19:20:00.000Z");
-    const pad = (n: number) => String(n).padStart(2, "0");
-    expect(comp.Time).toBe(
-      `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`,
-    );
+    const time = at.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+    expect(comp.Time).toBe(`Today ${time}`);
     expect(comp.Action).toBe("Discount 100%");
     expect(comp.When).toBe("After serving");
     expect(comp.Reason).toBe("Cold food");
