@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatClockTime } from "@waitron/shared";
-import { baseStyles, type WtDialog } from "@waitron/ui";
+import { baseStyles, cardFrameStyles, type WtDialog } from "@waitron/ui";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -47,9 +47,8 @@ export class HoursDayDialog extends LitElement {
         margin: 0;
       }
       :host([dashboard]) .times:has(> .time-row) {
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-lg);
-        background: var(--wt-color-surface);
+        ${cardFrameStyles}
+        padding: 0;
         overflow: clip;
       }
       :host([dashboard]) .time-row:first-child {

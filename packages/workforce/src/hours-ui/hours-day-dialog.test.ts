@@ -372,4 +372,15 @@ it("contains the dashboard's recorded times in a rounded card", async () => {
   expect(style.borderTopWidth).toBe("1px");
   expect(style.borderBottomWidth).toBe("1px");
   expect(style.borderTopLeftRadius).toBe(style.getPropertyValue("--wt-radius-lg").trim());
+  expect(getComputedStyle(times.querySelector("[data-effective]")!).borderTopWidth).toBe("0px");
+
+  el.dashboard = false;
+  await el.updateComplete;
+  expect(getComputedStyle(el.shadowRoot!.querySelector("dl")!).borderTopWidth).toBe("0px");
+
+  const empty = hoursDay();
+  empty.record.entries = [];
+  Object.assign(el, { dashboard: true, view: empty });
+  await el.updateComplete;
+  expect(getComputedStyle(el.shadowRoot!.querySelector("dl")!).borderTopWidth).toBe("0px");
 });
