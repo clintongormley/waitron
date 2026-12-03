@@ -150,7 +150,7 @@ export const catalanSignInAndShell = {
   "nav.translations": "Traduccions",
   "nav.units": "Unitats",
   "nav.vat_return": "Declaració de l’IVA (modelo 303)",
-  "nav.venue_settings": "Configuració del local",
+  "nav.venue_settings": "Ajustos del local",
   "about.title": "Quant a Waitron",
   "about.version": "Versió {version}, publicada el {date}",
   "about.build": "Compilació de prova {build}",
@@ -162,29 +162,47 @@ export const catalanSignInAndShell = {
   "alerts.bell": "Avisos",
   "alerts.bell_count": "Avisos, {count} oberts",
   "alerts.toast_many": "{count} avisos nous",
+  "content_languages.load_error": "No s’han pogut carregar els idiomes.",
+  "content_languages.loading": "S’estan carregant els idiomes…",
+  "content_languages.retry": "Torna-ho a provar",
   "demo_bar.navigation": "Navegació de demostració",
   "demo_bar.dashboard": "Tauler",
   "demo_bar.device": "Dispositiu",
   "demo_printer.title": "Impressora de demostració",
+  "disk_stop.description": "Waitron no pot funcionar.",
+  "disk_stop.heading": "Disc ple",
+  "disk_stop.open_box_status": "Obre Estat del servidor",
+  "disk_stop.sign_in_as_manager": "Inicia la sessió com a responsable",
+  "extras.title": "Extres",
   "help.label": "Ajuda",
   "help.badge_label": "Ajuda: {part}",
   "help.guide_link": "Més informació a la guia",
   "help.account.settings": "Canvia les dades personals i la manera d’iniciar la sessió.",
   "hours.mine": "Les meves hores",
+  "menus.schedule_not_saved":
+    "No s’ha confirmat el canvi de programació de {name}. Obre la pestanya Previsualització i comprova Versions programades abans de tornar-ho a provar.",
   "mode.demo": "Demostració",
   "mode.prepare": "Preparació",
   "mode.live": "En servei",
+  "options.title": "Opcions",
   "permission_sign_in.heading": "Inicia la sessió per fer aquesta acció",
   "permission_sign_in.explanation":
     "En iniciar la sessió, canviaràs el compte del tauler. Després, torna a triar la font. L’acció no s’executarà automàticament.",
   "permission_sign_in.stop_explanation":
-    "Atura tanca aquesta pantalla. Si ja has enviat les dades d’inici de sessió, el compte del tauler encara pot canviar. El tauler comprovarà quina sessió està activa.",
+    "Amb «Atura» es tanca aquest inici de sessió. Si ja has enviat les dades d’inici de sessió, el compte del tauler encara pot canviar. El tauler comprovarà quina sessió està activa.",
   "permission_sign_in.stop": "Atura",
   "permission_sign_in.unresolved":
     "No s’ha confirmat el compte del tauler. Torna a comprovar la sessió per continuar.",
   "permission_sign_in.read_again": "Torna a comprovar",
+  "person.email": "Correu electrònic",
   "profile.language": "Idioma",
   "profile.title": "El teu perfil",
+  "tax_office.notice_failed":
+    "No s’han pogut preparar les factures de {month}. Tria «Descarrega {month}» a Factures per tornar-ho a provar.",
+  "tax_office.notice_ready": "Pots desar les factures de {month} fins a les {time}.",
+  "tax_office.notice_restarted":
+    "El servidor s’ha reiniciat abans que les factures de {month} estiguessin a punt. Tria «Descarrega {month}» a Factures per tornar-les a preparar.",
+  "tax_office.save_file": "Desa el fitxer",
   "theme.label": "Tema",
   "theme.light": "Clar",
   "theme.dark": "Fosc",
@@ -196,9 +214,16 @@ export const catalanSignInAndShell = {
   "unsaved.discard": "Descarta els canvis",
   "update.message": "Waitron s’ha actualitzat.",
   "update.reload": "Torna a carregar",
+  "zone_repair.sign_in": "Inicia la sessió com a responsable",
+  "zone_repair.sign_in_explanation":
+    "Per confirmar la zona horària, inicia la sessió amb un compte que pugui configurar el local. Es tancarà la sessió actual i s’obrirà la pantalla d’inici de sessió.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "about.declaration_note":
+    "Declaració de Waitron sobre el compliment de la normativa espanyola de programes de facturació, en castellà tal com exigix la llei.",
+  "account.password_mismatch": "Les contrasenyes no coincidixen.",
+  "account.pin_mismatch": "Els PIN no coincidixen.",
   "account.reset_title": "Restablix la contrasenya",
   "action.set_password": "Definix la contrasenya",
   "form.fix_fields": "Corregix els camps marcats per a continuar.",
@@ -207,16 +232,24 @@ export const valencianSignInAndShell = {
   "form.pin_required": "Introduïx un PIN",
   "form.factor_required": "Introduïx el codi de l’autenticador o un codi de recuperació",
   "login.factor_heading": "Confirma la teua identitat",
+  "login.heading": "Inicia la sessió per a continuar",
   "login.remember_email": "Recorda el meu correu en este dispositiu",
   "login.google_hint": "Fes servir un compte de Google que ja hages vinculat al perfil.",
   "login.passkey_hint":
     "Fes servir una clau d’accés guardada en este dispositiu o en un altre de pròxim.",
+  "login.passkey_recovery_choices":
+    "Inicia la sessió amb la contrasenya o demana un correu per a restablir-la.",
+  "login.passkey_email_recovery_choices":
+    "Continua per a introduir la contrasenya o demana un correu per a restablir-la.",
   "login.passkey_unknown":
     "Esta clau d’accés ja no està registrada en Waitron. Inicia la sessió d’una altra manera.",
   "login.passkey_forgotten":
     "Esta clau d’accés ja no està registrada en Waitron. S’ha demanat al navegador que la suprimisca. Inicia la sessió d’una altra manera.",
   "login.reset_delivery_hint":
     "Obri l’enllaç del correu per a continuar. Si no t’ha arribat, comprova la carpeta de correu brossa.",
+  "login.reset_by_email_hint": "Rep un correu amb un enllaç per a triar una contrasenya nova.",
+  "login.reset_sent":
+    "Si hi ha un compte per a {email}, rebràs un enllaç per a triar una contrasenya nova.",
   "login.resend_countdown": "Torna a enviar l’enllaç d’ací a {seconds} s",
   "nav.no_matches": "No hi ha cap pàgina que coincidisca.",
   "nav.search": "Busca pàgines",
@@ -228,14 +261,25 @@ export const valencianSignInAndShell = {
   "nav.setting_unavailable":
     "Este paràmetre ja no està disponible ací. Cancel·la per a tornar a la busca.",
   "nav.setting_open": "Obri",
+  "disk_stop.open_box_status": "Obri Estat del servidor",
   "hours.mine": "Les meues hores",
   "permission_sign_in.heading": "Inicia la sessió per a fer esta acció",
   "permission_sign_in.stop_explanation":
-    "Para tanca esta pantalla. Si ja has enviat les dades d’inici de sessió, el compte del tauler encara pot canviar. El tauler comprovarà quina sessió està activa.",
+    "Amb «Para» es tanca este inici de sessió. Si ja has enviat les dades d’inici de sessió, el compte del tauler encara pot canviar. El tauler comprovarà quina sessió està activa.",
   "permission_sign_in.stop": "Para",
+  "permission_sign_in.unresolved":
+    "No s’ha confirmat el compte del tauler. Torna a comprovar la sessió per a continuar.",
   "staff.add_passkey": "Afig una clau d’accés",
+  "tax_office.notice_failed":
+    "No s’han pogut preparar les factures de {month}. Tria «Descarrega {month}» en Factures per a tornar-ho a provar.",
+  "tax_office.notice_ready": "Pots guardar les factures de {month} fins a les {time}.",
+  "tax_office.notice_restarted":
+    "El servidor s’ha reiniciat abans que les factures de {month} estigueren a punt. Tria «Descarrega {month}» en Factures per a tornar-les a preparar.",
+  "tax_office.save_file": "Guarda el fitxer",
   "unsaved.heading": "Vols descartar els canvis sense guardar?",
   "unsaved.message": "Els canvis encara no s’han guardat.",
+  "zone_repair.sign_in_explanation":
+    "Per a confirmar la zona horària, inicia la sessió amb un compte que puga configurar el local. Es tancarà la sessió actual i s’obrirà la pantalla d’inici de sessió.",
 } satisfies Partial<Record<keyof typeof catalanSignInAndShell, string>>;
 
 export const regionalDashboardCatalogues = {

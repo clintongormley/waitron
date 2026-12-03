@@ -28,6 +28,12 @@ it("keeps the recommended address in a Valencian passkey refusal", () => {
   );
 });
 
+it("uses the Valencian wording when sign-in is required", () => {
+  expect(codeMessage("management_session.required", "ca-ES-valencia")).toBe(
+    "Inicia la sessió per a continuar",
+  );
+});
+
 it("defaults to the module locale when none is passed", () => {
   expect(t("action.save")).toBe("Guardar");
   setLocale("en");

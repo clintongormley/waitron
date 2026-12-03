@@ -92,9 +92,7 @@ it.each([
 ])("shows the sign-in form in $locale", async ({ locale, words }) => {
   setLocale(locale);
   const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api: stubApi() });
-  expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe(
-    catalanSignInAndShell["login.heading"],
-  );
+  expect(el.shadowRoot!.querySelector("h1")?.textContent?.trim()).toBe(words["login.heading"]);
   expect(
     el.shadowRoot!.querySelector("[data-test=remember-email]")?.closest("label")?.textContent,
   ).toContain(words["login.remember_email"]);

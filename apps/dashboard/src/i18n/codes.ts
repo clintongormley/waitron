@@ -128,6 +128,9 @@ export const CODE_MESSAGES: Readonly<
   "tax_office.download_missing": {
     en: "This file is no longer on the box. Choose Download again to prepare it.",
     es: "Este archivo ya no está en el servidor. Elige Descargar para prepararlo de nuevo.",
+    "ca-ES": "Aquest fitxer ja no és al servidor. Torna a triar «Descarrega» per preparar-lo.",
+    "ca-ES-valencia":
+      "Este fitxer ja no està en el servidor. Torna a triar «Descarrega» per a preparar-lo.",
   },
   "invoice_customer.not_found": {
     en: "No full invoice names that tax number.",
@@ -533,6 +536,7 @@ export const CODE_MESSAGES: Readonly<
     en: "Please log in to continue",
     es: "Inicia sesión para continuar",
     "ca-ES": "Inicia la sessió per continuar",
+    "ca-ES-valencia": "Inicia la sessió per a continuar",
   },
   "management_session.expired": {
     en: "Your session has expired — please log in again",
@@ -542,6 +546,8 @@ export const CODE_MESSAGES: Readonly<
   "node.reset": {
     en: "This box was reset.",
     es: "Este servidor se ha restablecido.",
+    "ca-ES": "S’ha restablert aquest servidor.",
+    "ca-ES-valencia": "S’ha restablit este servidor.",
   },
   "password.invalid": {
     en: "Incorrect password, try again",
@@ -705,6 +711,8 @@ export const CODE_MESSAGES: Readonly<
   "authorization.inspection_only": {
     en: "This sign-in can only see Invoices for the tax office.",
     es: "Esta sesión solo puede ver Facturas para Hacienda.",
+    "ca-ES": "Amb aquesta sessió només pots veure Factures per a Hisenda.",
+    "ca-ES-valencia": "Amb esta sessió només pots veure Factures per a Hisenda.",
   },
   "pin.too_short": {
     en: "The PIN is too short",
@@ -1919,6 +1927,10 @@ export const CODE_MESSAGES: Readonly<
   "handover.stepping_down": {
     en: "This box is handing over or has handed over the venue, so it refused this action. Use the main box’s address once that box is taking sales.",
     es: "Este servidor está traspasando el local o ya lo ha traspasado, así que ha rechazado esta acción. Usa la dirección del servidor principal cuando ese servidor acepte ventas.",
+    "ca-ES":
+      "Aquest servidor està traspassant el servei del local o ja l’ha traspassat. Per això ha rebutjat l’acció. Fes servir l’adreça del servidor principal quan ja accepti vendes.",
+    "ca-ES-valencia":
+      "Este servidor està traspassant el servici del local o ja l’ha traspassat. Per això ha rebutjat l’acció. Fes servir l’adreça del servidor principal quan ja accepte vendes.",
   },
   "handover.known_handover": {
     en: "This box has already handed over the venue. Open the current main box’s address to continue.",

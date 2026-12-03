@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { CODE_MESSAGES as dashboardCodes } from "../apps/dashboard/src/i18n/codes.js";
 import { en as dashboardEnglish } from "../apps/dashboard/src/i18n/strings.js";
 import {
   catalanSignInAndShell,
@@ -118,7 +119,37 @@ const topics: { name: string; english: Strings; base: Strings; overrides?: Strin
     base: catalanSignInAndShell,
     overrides: valencianSignInAndShell,
   },
+  {
+    name: "Catalan and Valencian dashboard shell and sign-in messages",
+    english: dashboardSignInCodeText("en"),
+    base: dashboardSignInCodeText("ca-ES"),
+    overrides: dashboardSignInCodeText("ca-ES-valencia"),
+  },
 ];
+
+function dashboardSignInCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Strings {
+  const sections = /^(account_action|connection|google|management_session|passkey|password|totp)\./;
+  const sharedCodes = new Set([
+    "authorization.inspection_only",
+    "authorization.not_permitted",
+    "handover.stepping_down",
+    "locale.unsupported",
+    "node.reset",
+    "person.email_invalid",
+    "person.suspended",
+    "pin.too_short",
+    "server.internal",
+    "tax_office.download_missing",
+  ]);
+  return Object.fromEntries(
+    Object.entries(dashboardCodes)
+      .filter(
+        ([code, words]) =>
+          (sections.test(code) || sharedCodes.has(code)) && words[locale] !== undefined,
+      )
+      .map(([code, words]) => [code, words[locale]]),
+  );
+}
 
 function dashboardSignInAndShell(strings: Strings): Strings {
   const sections =
@@ -138,7 +169,15 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "alerts.bell",
     "alerts.bell_count",
     "alerts.toast_many",
+    "content_languages.load_error",
+    "content_languages.loading",
+    "content_languages.retry",
     "demo_printer.title",
+    "disk_stop.description",
+    "disk_stop.heading",
+    "disk_stop.open_box_status",
+    "disk_stop.sign_in_as_manager",
+    "extras.title",
     "form.email_required",
     "form.factor_required",
     "form.fix_fields",
@@ -149,10 +188,19 @@ function dashboardSignInAndShell(strings: Strings): Strings {
     "help.guide_link",
     "help.label",
     "hours.mine",
+    "menus.schedule_not_saved",
+    "options.title",
+    "person.email",
     "profile.language",
     "profile.title",
     "staff.add_passkey",
     "staff.sign_in_as_admin",
+    "tax_office.notice_failed",
+    "tax_office.notice_ready",
+    "tax_office.notice_restarted",
+    "tax_office.save_file",
+    "zone_repair.sign_in",
+    "zone_repair.sign_in_explanation",
   ]);
   return Object.fromEntries(
     Object.entries(strings).filter(([key]) => sections.test(key) || sharedKeys.has(key)),
