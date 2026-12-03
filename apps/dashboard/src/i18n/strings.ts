@@ -1667,9 +1667,9 @@ export const en = {
   "email.retry.unknown":
     "Waitron Cloud could not confirm whether it queued this email. Use Retry email to check the previous attempt. If Waitron Cloud still cannot confirm it, Waitron waits 24 hours from the previous attempt before it can send another copy.",
   "email.retry.allowance_exhausted":
-    "This venue has used its email allowance in Waitron Cloud. Reload this page when your allowance renews. If you see Set up mail server, you can use it to send venue email through your own server.",
+    "This venue has used its email allowance in Waitron Cloud. Reload this page when your allowance renews. If you see Set up mail server, you can use it to send venue email through your own mail server.",
   "email.retry.cooldown_until":
-    "Waitron Cloud can lift a block on an address once every 30 days. Try again after {date}.",
+    "Waitron Cloud can lift a block on an address once every 30 days. Next retry: {date}.",
   "email.refresh": "Refresh inbox",
   "email.from": "From",
   "email.to": "To",
@@ -6922,9 +6922,9 @@ export const es: Record<StringKey, string> = {
   "email.retry.unknown":
     "Waitron Cloud no ha podido confirmar si puso este correo en cola. Pulsa Reintentar envío para consultar el intento anterior. Si Waitron Cloud sigue sin confirmarlo, Waitron espera 24 horas desde el intento anterior antes de poder enviar otra copia.",
   "email.retry.allowance_exhausted":
-    "Este local ha agotado su cupo de correos de Waitron Cloud. Vuelve a cargar esta página cuando se renueve el cupo. Si ves Configurar servidor de correo, puedes usarlo para enviar correos del local desde tu propio servidor.",
+    "Este local ha agotado su cupo de correos de Waitron Cloud. Vuelve a cargar esta página cuando se renueve el cupo. Si ves Configurar servidor de correo, puedes usarlo para enviar correos del local desde tu propio servidor de correo.",
   "email.retry.cooldown_until":
-    "Waitron Cloud puede levantar el bloqueo de una dirección una vez cada 30 días. Vuelve a intentarlo después del {date}.",
+    "Waitron Cloud puede levantar el bloqueo de una dirección una vez cada 30 días. Próximo intento: {date}.",
   "email.refresh": "Actualizar bandeja",
   "email.from": "De",
   "email.to": "Para",

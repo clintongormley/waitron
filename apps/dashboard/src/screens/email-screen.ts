@@ -238,7 +238,7 @@ export class EmailScreen extends LitElement {
     }
   }
 
-  #renderRetry(row: EmailFailures["entries"][number], date: Intl.DateTimeFormat) {
+  #renderRetry(row: EmailFailures["entries"][number]) {
     const { messageId: id, retry } = row;
     if (retry === undefined) return nothing;
     const saved = this.#retryResults.get(id);
@@ -247,7 +247,9 @@ export class EmailScreen extends LitElement {
     const queued = status === "queued" || status === "already_queued";
     const words =
       status === "cooldown" && retryAt !== undefined
-        ? fill("email.retry.cooldown_until", { date: date.format(retryAt) })
+        ? fill("email.retry.cooldown_until", {
+            date: formatRecentMinute(new Date(retryAt).toISOString()),
+          })
         : status === "available" || status === "cooldown"
           ? nothing
           : t(`email.retry.${status}`);
@@ -445,7 +447,7 @@ export class EmailScreen extends LitElement {
                       <time datetime=${row.failedAt}>${formatRecentMinute(row.failedAt)}</time>
                     </span>
                     <span>${t(`email.failures.${row.reason}`)}</span>
-                    ${this.#renderRetry(row, date)}
+                    ${this.#renderRetry(row)}
                   </li>`,
               )}
             </ol>`

@@ -212,13 +212,19 @@ it.each([
   ["queued", "Waitron Cloud queued the email.", null],
   ["already_queued", "Waitron Cloud already queued the email.", null],
   ["blocked", "Ask the recipient to check their address", null],
-  ["cooldown", "once every 30 days", 100000],
+  ["cooldown", "once every 30 days", 3600],
   ["unknown", "Use Retry email to check the previous attempt", null],
   ["refused", "Waitron Cloud did not queue the email", null],
   ["allowance_exhausted", "used its email allowance in Waitron Cloud", null],
 ] as const)(
   "shows the %s typed retry reply (%j, delay %s)",
   async (status, wording, retryAfterSeconds) => {
+    if (status === "cooldown") {
+      vi.setSystemTime(new Date(2026, 11, 2, 12));
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+    }
     const messageId = "e9c7d27b-0fb1-4566-a400-9f3a5b88af45";
     const address = "buyer@example.test";
     const client = api({ mode: "unconfigured", count: 0, messages: [] });
@@ -267,6 +273,13 @@ it.each([
     expect(send).toHaveBeenCalledExactlyOnceWith(messageId, address);
     if (status === "cooldown" || status === "allowance_exhausted") {
       await expect.element(retry).toBeDisabled();
+    }
+    if (status === "cooldown") {
+      expect(q(el, ".failure-row wt-notice")?.textContent).toContain("Today 13:00");
+      setLocale("es-ES");
+      await vi.waitFor(() => {
+        expect(q(el, ".failure-row wt-notice")?.textContent).toContain("Hoy 13:00");
+      });
     }
     if (status === "unknown") {
       await retry.click();

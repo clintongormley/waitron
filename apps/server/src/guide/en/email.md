@@ -103,8 +103,8 @@ message, date and time in your device's time zone, and reason.
 
 If an address now works, choose **Retry email** on the failed invoice, daily sales report or box
 alert, type the full address shown and choose **Send retry**. Cloud tells you if it queued the email,
-the address is still blocked or you need to wait. If Cloud asks you to wait, try again after the date
-shown. If Cloud cannot confirm the retry, choose **Retry email** again, type the address and choose
+the address is still blocked or you need to wait. If Cloud asks you to wait, see the date and time
+under **Next retry**. If Cloud cannot confirm the retry, choose **Retry email** again, type the address and choose
 **Check and send**. Waitron checks the previous attempt first. If it still cannot confirm what happened, it can send another copy
 only after 24 hours from the previous attempt.
 
