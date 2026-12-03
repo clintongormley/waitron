@@ -1367,13 +1367,16 @@ describe("dashboard-device-home-preview editing the shortcuts", () => {
       const sourceBox = source.getBoundingClientRect();
       const secondBox = second.getBoundingClientRect();
       const thirdBox = third.getBoundingClientRect();
+      const addTile = add(el);
+      const originalBoxes = [sourceBox, secondBox, thirdBox, addTile.getBoundingClientRect()];
       expect(thirdBox.top).toBeGreaterThan(sourceBox.top);
       expect(Math.abs(thirdBox.height - secondBox.height)).toBeGreaterThan(1);
       await hold(el, "sc-lemonade", third);
       const movedTile = motionOf(third).querySelector(".tile")!.getBoundingClientRect();
       expect(Math.abs(movedTile.height - secondBox.height)).toBeLessThan(1);
-      expect(second.getBoundingClientRect().top).toBe(secondBox.top);
-      expect(third.getBoundingClientRect().top).toBe(thirdBox.top);
+      expect(
+        [source, second, third, addTile].map((cell) => cell.getBoundingClientRect().toJSON()),
+      ).toEqual(originalBoxes.map((box) => box.toJSON()));
       const copy = copyOf(el)!;
       expect(copy).not.toBeNull();
       expect(copy.textContent).toContain("Lemonade");
