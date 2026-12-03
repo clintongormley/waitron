@@ -131,7 +131,8 @@ Introduce la **Clave maestra** de la copia o elige su paquete de recuperación. 
 se buscan copias en las carpetas que contiene directamente. Si aparecen varias copias, elige la carpeta que
 usaba el servidor anterior y vuelve a revisar la copia.
 
-**Copia seleccionada** muestra si la copia es **En vivo** o **Preparación o demostración**, y el servidor restaurado funciona como tal.
+Tras **Revisar copia**, **Comprueba este local** muestra el **Entorno** de la copia, **Producción** o
+**Preproducción**, y el servidor restaurado funciona como tal.
 
 Para Waitron Cloud, elige **Iniciar la recuperación desde Cloud**, introduce el código que
 muestra la página en tu cuenta de Waitron Cloud (**Abrir Waitron Cloud**) y aprueba allí la

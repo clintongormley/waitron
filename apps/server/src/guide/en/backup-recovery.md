@@ -122,7 +122,8 @@ provider. Enter its storage address if you use a provider other than Amazon S3. 
 If the folder you enter has no copy, **Review backup** looks in the folders directly inside it.
 If it finds several copies, choose the folder the old box used and review it again.
 
-**Selected backup** shows whether the copy is **Live** or **Preparation or demo**, and the restored box runs as that.
+After **Review backup**, **Check this venue** shows the copy's **Environment**, **Production** or
+**Preproduction**, and the restored box runs as that.
 
 For Waitron Cloud, choose **Start Cloud recovery**, enter the code the page shows in your Waitron Cloud account
 (**Open Waitron Cloud**) and approve the request there. Back on the box, choose **Check approval**.

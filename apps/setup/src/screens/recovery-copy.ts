@@ -437,14 +437,6 @@ export class SetupRecoveryCopy extends LitElement {
                 <dd>${preview.venueName}</dd>
                 <dt>${t("restore.preview_date")}</dt>
                 <dd><time datetime=${preview.createdAt}>${preview.createdAt}</time></dd>
-                <dt>${t("restore.preview_environment")}</dt>
-                <dd>
-                  ${t(
-                    preview.environment === "production"
-                      ? "restore.environment_live"
-                      : "restore.environment_preproduction",
-                  )}
-                </dd>
                 <dt>${t("restore.preview_node")}</dt>
                 <dd>${shortNodeId(preview.nodeId)}</dd>
                 ${

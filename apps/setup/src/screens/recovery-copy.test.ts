@@ -534,27 +534,6 @@ it.each([
   },
 );
 
-it.each([
-  ["production", "Live"],
-  ["preproduction", "Preparation or demo"],
-] as const)("Selected backup shows the copy's environment (%s)", async (environment, words) => {
-  const api = new SetupApi("", async () => Response.json({ ...copy, environment }));
-  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
-  el.file = driveChoice(DRIVE_BACKUP);
-  el.masterKey = "archive-key";
-  await el.updateComplete;
-  el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Amber Hill"));
-  const terms = [...el.shadowRoot!.querySelectorAll("[data-test=selected-copy] dt")].map((dt) =>
-    dt.textContent!.trim(),
-  );
-  const at = terms.indexOf("Environment");
-  expect(terms[at - 1]).toBe("Backup date");
-  expect(
-    el.shadowRoot!.querySelectorAll("[data-test=selected-copy] dd")[at]!.textContent!.trim(),
-  ).toBe(words);
-});
-
 it("a Cloud review refused for its environment shows Cloud's sentence", async () => {
   const api = new SetupApi("", async () =>
     Response.json(

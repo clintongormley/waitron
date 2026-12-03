@@ -25,7 +25,6 @@ export const restoreEn = {
   "restore.preview_business": "Business",
   "restore.preview_venue": "Venue",
   "restore.preview_date": "Backup date",
-  "restore.preview_environment": "Environment",
   "restore.preview_node_key": "Master key",
   "restore.preview_node": "Node",
   "restore.preview_no_master_key":
@@ -57,8 +56,6 @@ export const restoreEn = {
     "The box could not read its USB drives. Unplug the stick, plug it in again, then press Look again.",
   "restore.drive.list_failed": "The box could not look for backup files. Press Look again.",
   "restore.master_key_missing": "Enter the master key.",
-  "restore.environment_live": "Live",
-  "restore.environment_preproduction": "Preparation or demo",
   "restore.acknowledge": "I confirm no other running box has newer restaurant data.",
   "restore.acknowledge_help_label": "Help with recovery confirmation",
   "restore.acknowledge_help":
@@ -217,7 +214,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.preview_business": "Negocio",
   "restore.preview_venue": "Local",
   "restore.preview_date": "Fecha de la copia",
-  "restore.preview_environment": "Entorno",
   "restore.preview_node_key": "Clave maestra",
   "restore.preview_node": "Nodo",
   "restore.preview_no_master_key":
@@ -253,8 +249,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.drive.list_failed":
     "El servidor no ha podido buscar archivos de copia. Pulsa Buscar de nuevo.",
   "restore.master_key_missing": "Escribe la clave maestra.",
-  "restore.environment_live": "En vivo",
-  "restore.environment_preproduction": "Preparación o demostración",
   "restore.acknowledge":
     "Confirmo que ningún otro servidor en funcionamiento tiene datos más recientes del restaurante.",
   "restore.acknowledge_help_label": "Ayuda sobre la confirmación de la recuperación",
@@ -419,7 +413,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.preview_business": "Empresa",
   "restore.preview_venue": "Local",
   "restore.preview_date": "Data de la còpia",
-  "restore.preview_environment": "Entorn",
   "restore.preview_node_key": "Clau mestra",
   "restore.preview_node": "Servidor",
   "restore.preview_no_master_key":
@@ -456,8 +449,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.drive.list_failed":
     "El servidor no ha pogut cercar còpies de seguretat. Prem Torna a cercar.",
   "restore.master_key_missing": "Introdueix la clau mestra.",
-  "restore.environment_live": "Real",
-  "restore.environment_preproduction": "Preparació o demostració",
   "restore.acknowledge":
     "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore.acknowledge_help_label": "Ajuda sobre la confirmació de la recuperació",
