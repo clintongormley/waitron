@@ -2359,6 +2359,9 @@ words are in the language it was first printed in: the one staff chose at the ti
 own when none was chosen (`print_jobs.page_language`; `laidOutAgain`,
 `apps/server/src/invoice-print.ts`; `reprintJobOn`, `apps/server/src/print-job-reprint.ts`).
 
+**Source update, 2026-12-03.** For (d), the Till's original-print handler is now `onPrintReceipt`.
+[Till document delivery](../../apps/till/src/screens/till-document-delivery.ts).
+
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios
 > clientes comparten mesa y desean cada uno su propio justificante, ¿es conforme a derecho expedir una
 > **factura simplificada independiente por cada cliente**, documentando cada una los consumos que se le
