@@ -42,7 +42,8 @@ export class AlertsScreen extends LitElement {
         display: block;
         container-type: inline-size;
         --alerts-side-columns-width: calc(
-          4 * var(--wt-tap-min) + 3 * var(--wt-space-6) + var(--wt-space-4)
+          4 * var(--wt-tap-min) +
+            max(3 * var(--wt-space-6) + var(--wt-space-4), 10ch + 2 * var(--wt-space-3))
         );
       }
       .title {
