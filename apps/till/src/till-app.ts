@@ -263,6 +263,7 @@ import {
 import { fromDraftLine, rebuildReturned } from "./state/draft-lines.js";
 import "./screens/till-lock-screen.js";
 import { renderClockInScreen } from "./screens/till-clock-in-screen.js";
+import { StationChoices } from "./screens/station-choices.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppStyles } from "./till-app-styles.js";
 import {
@@ -271,7 +272,6 @@ import {
   type ShownBill,
 } from "./state/copied-bill-question.js";
 import {
-  MOVE_STATION_MAX_LINES,
   allergyFieldRefusal,
   dishesKey,
   PRESENTED_CARD_REFUSALS,
@@ -325,9 +325,7 @@ import "./screens/till-floor-screen.js";
 import type { FloorJoinRefusal, FloorRefreshDetail } from "./screens/till-floor-screen.js";
 import "./screens/till-table-order-screen.js";
 import { offeredReceiptLanguage, shownReceiptLanguage } from "./widgets/receipt-language.js";
-import "./widgets/station-choice-dialog.js";
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
-import { lineProductName } from "./widgets/product-name.js";
 import type {
   InvoiceEmailRefusal,
   InvoiceEmailSendDetail,
@@ -532,7 +530,6 @@ import {
   type LateSendApprovalPrompt,
 } from "./widgets/late-send-prompts.js";
 import { lateExtrasDish, type LateChange } from "./state/sent-line-change.js";
-import type { DishMove, WaitingOrderMove } from "./state/station-move-types.js";
 import "./widgets/reprint-language-dialog.js";
 import type { ReprintLanguageDetail } from "./widgets/reprint-language-dialog.js";
 import { dialogOpenUnder } from "./widgets/track-dialog.js";
@@ -560,9 +557,7 @@ import {
   type MoveHeldOrderDetail,
   type HeldRelocationOpenDetail,
 } from "./widgets/held-orders.js";
-import { waitingScope, type PayWaitingOrderDetail } from "./widgets/counter-waiting.js";
-import { moveRefusalKey } from "./widgets/station-choice-dialog.js";
-import { stationMoveView } from "./widgets/station-move-view.js";
+import type { PayWaitingOrderDetail } from "./widgets/counter-waiting.js";
 import { servedToast } from "./widgets/served-toast.js";
 import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
 import { movesEveryDish, writeDishMove } from "./widgets/move-dishes-request.js";
@@ -1104,7 +1099,7 @@ export class TillApp extends LitElement {
           if (this.#store.persisted && this.#store.id === row.tabId) {
             if (this.#store.dirty || this.#basketPayload() !== this.#basketBaseline)
               this.#keepTransferLocalCopy(this.#store, this.#counterBillName() ?? "");
-            this.#dismissStationChoices();
+            this.#stationChoices.dismiss();
             this.#counterSends++;
             this.#clearBasket();
             this.counterLines = null;
@@ -2525,16 +2520,28 @@ export class TillApp extends LitElement {
   @state() private stations: Station[] = [];
   #stationsRead = 0;
   #stationsLoaded = false;
-  #moveStationOpening: object | null = null;
-  #makeAtOpening: object | null = null;
-  #counterMoveSubmitting: object | null = null;
-  @state() private movingStation: DishMove | WaitingOrderMove | null = null;
-  @state() private makingAt: {
-    index: number;
-    line: OrderLine;
-    orderId: string;
-    session: number;
-  } | null = null;
+  readonly #stationChoices = new StationChoices(this, this.#store, {
+    api: () => this.api,
+    operatorSession: () => this.#operatorSession,
+    operatorName: () => this.operatorName,
+    orderVisit: () => this.#orderVisit,
+    activeTabId: () => this.activeTabId,
+    orderParty: () => this.orderParty,
+    capabilities: () => this.capabilities,
+    counterLines: () => this.counterLines,
+    counterWaiting: () => this.counterWaiting,
+    stations: () => this.stations,
+    counterOrderInFlight: () => this.#counterOrderInFlight(),
+    errorKey: (error) => (this.errorKey = error),
+    loadStations: (strict, ...options) => this.#loadStations(strict, ...options),
+    billChoiceEdit: (id) => this.#billChoiceEdit(id),
+    billChoiceCurrent: (edit) => this.#billChoiceCurrent(edit),
+    resend: (write, signal, live) => this.#resend(write, signal, live),
+    reloadCounterOrder: (id, session, owner) => this.#reloadCounterOrder(id, session, owner),
+    loadTabLines: () => this.#loadTabLines(),
+    refreshBillDraft: () => this.#refreshBillDraft(),
+    refreshAfterWrite: (list, message) => this.#refreshAfterWrite(list, message),
+  });
   @state() private courses: TillCourse[] = [];
   /** The ticket's lines come from this filed result, never the client basket. */
   @state() private result?: TillSaleResult;
@@ -3078,7 +3085,7 @@ export class TillApp extends LitElement {
       floorReturnZone: () => this.#floorReturnZone(),
       stopFirstFloorRead: () => this.#stopFirstFloorRead(),
       allowsDestination: (destination) => this.#allowsDestination(destination),
-      dismissStationChoices: () => this.#dismissStationChoices(),
+      dismissStationChoices: () => this.#stationChoices.dismiss(),
       canOpenCounterZone: (zone) => this.#canOpenCounterZone(zone),
       restoreCounterZone: (zone) => void this.#selectCounterZone(zone, true, true),
       restoreTab: (tab, counterFloor) => this.#onTabSelect(tab, true, true, counterFloor),
@@ -8643,7 +8650,7 @@ export class TillApp extends LitElement {
         languageUnsaved = true;
       }
       if (session !== this.#operatorSession) return;
-      this.#dismissStationChoices();
+      this.#stationChoices.dismiss();
       this.#clearBasket();
       parked = true;
     } catch (error) {
@@ -8810,11 +8817,7 @@ export class TillApp extends LitElement {
     stationChoiceOwner: object | null = null,
     offered: readonly TillProduct[] = this.products,
   ): void {
-    // Only a counter Move's own reread keeps its refusal choice.
-    if (stationChoiceOwner === null || stationChoiceOwner !== this.#counterMoveSubmitting) {
-      this.#dismissStationChoices();
-      this.#counterMoveSubmitting = null;
-    }
+    this.#stationChoices.basketLoaded(stationChoiceOwner);
     this.#counterSetMenuBill =
       order.setMenus === undefined
         ? undefined
@@ -11785,7 +11788,7 @@ export class TillApp extends LitElement {
 
   #onNewSale(returnToCounter?: () => void): void {
     if (!this.#inShell()) return;
-    this.#dismissStationChoices();
+    this.#stationChoices.dismiss();
     this.#clearBasket();
     this.invoiceChoice = undefined;
     this.receiptLanguageChoice = undefined;
@@ -11908,7 +11911,7 @@ export class TillApp extends LitElement {
     if (tab === undefined) return;
     key = tab;
     this.showCounterFloor = key === "counter" && counterFloor && this.#canOpenCounterFloor();
-    this.#dismissStationChoices();
+    this.#stationChoices.dismiss();
     const wasShowingOrder = this.#tableMenuActive();
     const wasLoadingOrder = this.tableOpening && this.#orderScreenShown();
     if (fromHistory && !wasShowingOrder && this.#navigation.read("till-tab") === key)
@@ -12241,10 +12244,7 @@ export class TillApp extends LitElement {
     const abandoned = () =>
       this.#orderVisit !== visit ||
       (address !== undefined && href !== navigationGuardFor(window)?.href);
-    this.#moveStationOpening = null;
-    this.#makeAtOpening = null;
-    this.movingStation = null;
-    this.makingAt = null;
+    this.#stationChoices.dismiss();
     this.#clearErrorKeepingLateChange();
     this.#tableOpensPending++;
     const session = this.#operatorSession;
@@ -14926,399 +14926,6 @@ export class TillApp extends LitElement {
     if (live()) await this.#loadTabLines();
   }
 
-  async #onMoveStation(event: Event): Promise<void> {
-    const detail = (
-      event as CustomEvent<{
-        workingOrderId: string;
-        lineId: string;
-        lineIds?: string[];
-        name: string;
-        stationId: string | null;
-        counter?: boolean;
-        /** False once the ⋮ sheet Move to station… was tapped on has closed. */
-        asked?: () => boolean;
-      }>
-    ).detail;
-    if (
-      this.movingStation !== null ||
-      this.#moveStationOpening !== null ||
-      this.makingAt !== null ||
-      this.#makeAtOpening !== null ||
-      (detail.counter === true && this.#counterMoveSubmitting !== null)
-    )
-      return;
-    const opening = {};
-    this.#moveStationOpening = opening;
-    const session = this.#operatorSession;
-    const api = this.api;
-    const visit = this.#orderVisit;
-    const orderId = detail.counter === true ? this.#store.id : this.activeTabId;
-    const revision = this.#store.revision;
-    const generation = this.#store.loadGeneration;
-    const expectedEdit =
-      detail.counter === true ? null : this.#billChoiceEdit(detail.workingOrderId);
-    if (detail.counter !== true && expectedEdit === null) {
-      this.#moveStationOpening = null;
-      return;
-    }
-    const bill =
-      expectedEdit === null
-        ? undefined
-        : {
-            expectedEdit,
-            api: this.api,
-            session,
-            visit,
-            partyId: this.orderParty!.id,
-            viewBillId: orderId,
-          };
-    const counterEligible = () =>
-      detail.counter !== true ||
-      this.#counterStationMoveCurrent({
-        orderId: detail.workingOrderId,
-        revision,
-        generation,
-        lineId: detail.lineId,
-      });
-    const limit = detail.counter === true ? limited(TABLE_REQUEST_LIMIT_MS) : null;
-    try {
-      if (!counterEligible()) return;
-      if (limit === null) await this.#loadStations();
-      else await this.#loadStations(true, { signal: limit.signal });
-      if (
-        limit?.signal.aborted === true ||
-        api !== this.api ||
-        this.#moveStationOpening !== opening ||
-        detail.asked?.() === false ||
-        session !== this.#operatorSession ||
-        visit !== this.#orderVisit ||
-        orderId !== (detail.counter === true ? this.#store.id : this.activeTabId) ||
-        (bill !== undefined &&
-          (!this.#stationBillCurrent(bill) || !this.#billChoiceCurrent(bill.expectedEdit))) ||
-        !counterEligible()
-      )
-        return;
-      this.movingStation = {
-        ...detail,
-        refusal: null,
-        busy: false,
-        ...(bill === undefined ? {} : { bill }),
-        ...(detail.counter === true
-          ? {
-              basketRevision: revision,
-              basketGeneration: generation,
-              counterContext: { api, session, visit },
-            }
-          : {}),
-      };
-    } catch {
-      if (api === this.api && session === this.#operatorSession && visit === this.#orderVisit)
-        this.errorKey = "table.error";
-    } finally {
-      limit?.done();
-      if (this.#moveStationOpening === opening) this.#moveStationOpening = null;
-    }
-  }
-
-  #counterStationMoveCurrent(open: {
-    orderId: string;
-    revision: number;
-    generation: number;
-    lineId: string;
-  }): boolean {
-    const listing = adjustableListing(this.#store, this.counterLines, this.#counterOrderInFlight());
-    return (
-      this.isConnected &&
-      this.operatorName !== "" &&
-      this.capabilities.includes("take-orders") &&
-      open.generation === this.#store.loadGeneration &&
-      listing !== null &&
-      listing.orderId === open.orderId &&
-      listing.revision === open.revision &&
-      listing.lines.some(
-        (line) =>
-          line.id === open.lineId &&
-          (line.parentLineNo ?? null) === null &&
-          line.movable &&
-          (line.sentAt !== null || line.firedAt !== null),
-      )
-    );
-  }
-
-  async #onOpenMakeAt(event: Event): Promise<void> {
-    if (
-      this.makingAt !== null ||
-      this.#makeAtOpening !== null ||
-      this.movingStation !== null ||
-      this.#moveStationOpening !== null ||
-      this.#counterMoveSubmitting !== null
-    )
-      return;
-    const index = (event as CustomEvent<number>).detail;
-    const orderId = this.#store.id;
-    const session = this.#operatorSession;
-    const visit = this.#orderVisit;
-    const line = this.#store.lines[index];
-    if (line === undefined) return;
-    const opening = {};
-    this.#makeAtOpening = opening;
-    try {
-      await this.#loadStations();
-      if (
-        this.#makeAtOpening !== opening ||
-        this.movingStation !== null ||
-        orderId !== this.#store.id ||
-        session !== this.#operatorSession ||
-        visit !== this.#orderVisit ||
-        this.#store.lines[index] !== line
-      )
-        return;
-      this.makingAt = { index, line, orderId, session };
-    } finally {
-      if (this.#makeAtOpening === opening) this.#makeAtOpening = null;
-    }
-  }
-
-  #onMakeAtChosen(event: Event, open: NonNullable<typeof this.makingAt>): void {
-    if (this.makingAt !== open) return;
-    const stationId = (event as CustomEvent<{ stationId: string | null }>).detail.stationId;
-    this.makingAt = null;
-    if (
-      open.orderId === this.#store.id &&
-      open.session === this.#operatorSession &&
-      this.#store.lines[open.index] === open.line
-    )
-      this.#store.setLineMakeAt(open.index, stationId ?? undefined);
-  }
-
-  #stationBillCurrent(bill: NonNullable<DishMove["bill"]>): boolean {
-    return (
-      this.isConnected &&
-      bill.api === this.api &&
-      bill.session === this.#operatorSession &&
-      bill.visit === this.#orderVisit &&
-      bill.partyId === this.orderParty?.id &&
-      bill.viewBillId === this.activeTabId
-    );
-  }
-
-  async #onStationChosen(event: Event, open: DishMove): Promise<void> {
-    if (this.movingStation !== open) return;
-    const stationId = (event as CustomEvent<{ stationId: string | null }>).detail.stationId;
-    if (open.busy || stationId === null || stationId === open.stationId) return;
-    if (open.bill !== undefined) {
-      if (!this.#stationBillCurrent(open.bill)) {
-        this.movingStation = null;
-        return;
-      }
-      if (!this.#billChoiceCurrent(open.bill.expectedEdit)) {
-        this.movingStation = { ...open, refusal: "draft.out_of_date" };
-        return;
-      }
-    }
-    if (
-      open.counter === true &&
-      (open.counterContext?.api !== this.api ||
-        open.counterContext.session !== this.#operatorSession ||
-        open.counterContext.visit !== this.#orderVisit ||
-        !this.#counterStationMoveCurrent({
-          orderId: open.workingOrderId,
-          revision: open.basketRevision!,
-          generation: open.basketGeneration!,
-          lineId: open.lineId,
-        }))
-    ) {
-      this.movingStation = null;
-      return;
-    }
-    const body = {
-      submissionId: crypto.randomUUID(),
-      lineIds: open.lineIds ?? [open.lineId],
-      stationId,
-      expectedEdit: open.bill?.expectedEdit ?? null,
-    };
-    const busy = { ...open, busy: true, refusal: null };
-    this.movingStation = busy;
-    const session = this.#operatorSession;
-    const visit = this.#orderVisit;
-    const generation = this.#store.loadGeneration;
-    const counterSubmission = open.counter === true ? {} : null;
-    if (counterSubmission !== null) this.#counterMoveSubmitting = counterSubmission;
-    const unlock = counterSubmission === null ? () => {} : this.#store.lockEdits();
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    const api = open.bill?.api ?? open.counterContext?.api ?? this.api;
-    const live = () =>
-      session === this.#operatorSession &&
-      api === this.api &&
-      (open.bill === undefined || this.#stationBillCurrent(open.bill));
-    try {
-      await this.#resend(
-        (signal) => api.moveDishStation(open.workingOrderId, body, { signal }),
-        limit.signal,
-        live,
-      );
-      if (!live()) return;
-      if (this.movingStation === busy) this.movingStation = null;
-      if (open.counter === true) {
-        if (
-          generation === this.#store.loadGeneration &&
-          session === this.#operatorSession &&
-          visit === this.#orderVisit
-        )
-          await this.#reloadCounterOrder(open.workingOrderId, session, counterSubmission);
-      } else await this.#loadTabLines();
-    } catch (error) {
-      if (!live()) return;
-      const refusal = lineWriteError(error);
-      if (this.movingStation === busy)
-        this.movingStation = {
-          ...open,
-          busy: false,
-          refusal:
-            typeof refusal === "object" && "code" in refusal
-              ? refusal.code
-              : ((error as { code?: string }).code ?? "server.internal"),
-          stationName: stationNameOf(error),
-        };
-      if (open.counter === true) {
-        if (
-          generation === this.#store.loadGeneration &&
-          session === this.#operatorSession &&
-          visit === this.#orderVisit
-        )
-          await this.#reloadCounterOrder(open.workingOrderId, session, counterSubmission);
-      } else await this.#loadTabLines();
-    } finally {
-      limit.done();
-      unlock();
-      if (this.#counterMoveSubmitting === counterSubmission) this.#counterMoveSubmitting = null;
-      if (open.bill !== undefined && live()) await this.#refreshBillDraft();
-    }
-  }
-
-  /** The waiting row for `id` while it is a paid order with a dish that can still move. */
-  #movableWaitingRow(id: string): CounterWaitingOrder | undefined {
-    return this.counterWaiting.find(
-      (row) => row.id === id && row.status === "settled" && row.movableDishes.length > 0,
-    );
-  }
-
-  async #onMoveWaitingOrder(event: Event): Promise<void> {
-    const { id } = (event as CustomEvent<{ id: string }>).detail;
-    if (
-      this.movingStation !== null ||
-      this.#moveStationOpening !== null ||
-      this.makingAt !== null ||
-      this.#makeAtOpening !== null ||
-      this.#movableWaitingRow(id) === undefined
-    )
-      return;
-    const opening = {};
-    this.#moveStationOpening = opening;
-    const session = this.#operatorSession;
-    const api = this.api;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      await this.#loadStations(true, { signal: limit.signal });
-      const row = this.#movableWaitingRow(id);
-      if (
-        this.#moveStationOpening !== opening ||
-        session !== this.#operatorSession ||
-        api !== this.api ||
-        row === undefined
-      )
-        return;
-      const at = new Set(row.movableDishes.map((dish) => dish.stationId));
-      this.movingStation = {
-        kind: "waiting",
-        workingOrderId: id,
-        name: waitingScope(row),
-        stationId: at.size === 1 ? [...at][0]! : null,
-        refusal: null,
-        busy: false,
-        session,
-        api,
-      };
-    } catch (error) {
-      if (
-        this.#moveStationOpening === opening &&
-        session === this.#operatorSession &&
-        api === this.api
-      )
-        this.errorKey = lineWriteError(error);
-    } finally {
-      limit.done();
-      if (this.#moveStationOpening === opening) this.#moveStationOpening = null;
-    }
-  }
-
-  /**
-   * Names the dishes the waiting list holds NOW, not when the dialog opened. The move is all or
-   * nothing, so a refusal is said as the order's; once the list is read again it stays in the dialog
-   * only while the order still has a dish to move.
-   */
-  async #onWaitingStationChosen(event: Event, open: WaitingOrderMove): Promise<void> {
-    if (this.movingStation !== open) return;
-    const stationId = (event as CustomEvent<{ stationId: string | null }>).detail.stationId;
-    if (open.busy || stationId === null || stationId === open.stationId) return;
-    // A moved dish is still listed as movable, at its new station: left in, a second press after a
-    // capped move would name the same dishes again and never reach the rest.
-    const lineIds = (this.#movableWaitingRow(open.workingOrderId)?.movableDishes ?? [])
-      .filter((dish) => dish.stationId !== stationId)
-      .slice(0, MOVE_STATION_MAX_LINES)
-      .map((dish) => dish.lineId);
-    if (lineIds.length === 0) {
-      this.movingStation = null;
-      return;
-    }
-    const body = {
-      submissionId: crypto.randomUUID(),
-      lineIds,
-      stationId,
-      expectedEdit: null,
-    };
-    const busy = { ...open, busy: true, refusal: null };
-    this.movingStation = busy;
-    this.errorKey = undefined;
-    const live = () =>
-      this.isConnected && open.session === this.#operatorSession && open.api === this.api;
-    if (!live()) return;
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    let refusal: string | null = null;
-    let stationName = "";
-    try {
-      await this.#resend(
-        (signal) => open.api.moveDishStation(open.workingOrderId, body, { signal }),
-        limit.signal,
-        live,
-      );
-    } catch (error) {
-      refusal = (error as { code?: string } | undefined)?.code ?? "server.internal";
-      stationName = stationNameOf(error);
-    } finally {
-      limit.done();
-    }
-    if (!live()) return;
-    if (refusal === null) {
-      if (this.movingStation === busy) this.movingStation = null;
-      await this.#refreshAfterWrite("waiting", "refresh.waiting_after_move");
-      return;
-    }
-    const refused = { ...open, refusal, stationName };
-    if (this.movingStation === busy) this.movingStation = refused;
-    await this.#refreshAfterWrite("waiting", "refresh.waiting");
-    if (
-      !live() ||
-      this.movingStation !== refused ||
-      this.#movableWaitingRow(open.workingOrderId) !== undefined
-    )
-      return;
-    this.movingStation = null;
-    const key = moveRefusalKey(refusal, true);
-    this.errorKey =
-      key === undefined ? { code: refusal } : { sentDishRefused: { key, stationName } };
-  }
-
   #cancellationCurrent(
     open: Pick<
       CancellingItem,
@@ -17202,7 +16809,7 @@ export class TillApp extends LitElement {
       return;
     }
     if (this.#store.id === orderId) {
-      this.#dismissStationChoices();
+      this.#stationChoices.dismiss();
       this.#clearBasket();
     }
     this.#sayMoved(label, moved.overpaid);
@@ -20805,7 +20412,7 @@ export class TillApp extends LitElement {
     navigationGuardFor(window)?.reset();
     this.#releaseEditDeadEnds();
     this.editDeadEnds = null;
-    this.#dismissStationChoices();
+    this.#stationChoices.dismiss();
     this.#endReloadLock();
     this.staffNotices = [];
     this.captureWarning = null;
@@ -22669,7 +22276,7 @@ export class TillApp extends LitElement {
   /** The basket lets order `billId` go, unless it holds another order or one still being sent. */
   #releaseCounterOrder(billId: string): void {
     if (this.#counterOrderInFlight() || this.#store.id !== billId) return;
-    this.#dismissStationChoices();
+    this.#stationChoices.dismiss();
     this.#clearBasket();
     this.stage = "order";
     this.collectFlow = undefined;
@@ -23004,17 +22611,9 @@ export class TillApp extends LitElement {
     await this.#rereadPayingOrder(open, balance);
   }
 
-  /** A pending station read belongs to the basket, face, and session where its choice started. */
-  #dismissStationChoices(): void {
-    this.#makeAtOpening = null;
-    this.#moveStationOpening = null;
-    this.makingAt = null;
-    this.movingStation = null;
-  }
-
   /** Every face change goes through here, so the diagnostics trail records it. */
   #setScreen(screen: Screen): void {
-    if (screen !== this.screen) this.#dismissStationChoices();
+    if (screen !== this.screen) this.#stationChoices.dismiss();
     if (screen === "lock") setHelpMode(false);
     diag.record("info", "nav", { screen });
     this.screen = screen;
@@ -23937,33 +23536,6 @@ export class TillApp extends LitElement {
     );
   }
 
-  #renderMoveStationDialog(open: DishMove | WaitingOrderMove) {
-    return stationMoveView(
-      this.renderRoot,
-      open,
-      this.stations,
-      (event) =>
-        void (open.kind === "waiting"
-          ? this.#onWaitingStationChosen(event, open)
-          : this.#onStationChosen(event, open)),
-      () => this.movingStation === open,
-      () => (this.movingStation = null),
-    );
-  }
-
-  #renderMakeAtDialog(open: NonNullable<typeof this.makingAt>) {
-    return html`<till-station-choice-dialog
-      mode="make-at"
-      .dishName=${lineProductName(open.line.product)}
-      .stations=${this.stations}
-      .currentStationId=${open.line.makeAt ?? null}
-      @station-chosen=${(event: Event) => this.#onMakeAtChosen(event, open)}
-      @close=${() => {
-        if (this.makingAt === open) this.makingAt = null;
-      }}
-    ></till-station-choice-dialog>`;
-  }
-
   private readonly leave = new LeaveController(this);
 
   private leaveConfirmation() {
@@ -24194,7 +23766,7 @@ export class TillApp extends LitElement {
           if (!this.#paymentSent(event.detail.id) && this.#paymentsPaused()) return;
           this.#replaceBasket(() => this.#onPayWaitingOrder(event));
         }}
-        @move-waiting-order=${(event: Event) => void this.#onMoveWaitingOrder(event)}
+        @move-waiting-order=${(event: Event) => void this.#stationChoices.openMoveWaitingOrder(event)}
         @show-station=${(event: Event) => this.#requestLeave(() => this.#onShowKitchen("station", event))}
         @enrolled=${() => void this.#onEnrolled()}
         @kitchen-screen-changed=${(event: CustomEvent<{ from?: KitchenScreenKind } | null>) =>
@@ -24280,10 +23852,10 @@ export class TillApp extends LitElement {
         @set-line-course=${(event: Event) => void this.#onSetLineCourse(event)}
         @send-lines=${(event: Event) => void this.#onSendLines(event)}
         @move-station=${(event: CustomEvent<{ settled?: (opened: boolean) => void }>) =>
-          void this.#onMoveStation(event).finally(() =>
-            event.detail.settled?.(this.movingStation !== null),
-          )}
-        @open-make-at=${(event: Event) => void this.#onOpenMakeAt(event)}
+          void this.#stationChoices
+            .openMoveStation(event)
+            .finally(() => event.detail.settled?.(this.#stationChoices.moveOpen))}
+        @open-make-at=${(event: Event) => void this.#stationChoices.openMakeAt(event)}
         @adjust=${(event: Event) => void this.#onAdjust(event)}
         @cancel-item=${(event: CustomEvent<{ lineId: string; lineIds?: string[] }>) => void this.#onCancelItem(event)}
         @change-line=${(event: Event) => void this.#onChangeLine(event)}
@@ -24661,8 +24233,7 @@ export class TillApp extends LitElement {
                     : this.#navigation.closePayReceipt(null, detail?.done)}
               ></till-settlement-document-dialog>`
         }
-        ${this.movingStation === null ? nothing : this.#renderMoveStationDialog(this.movingStation)}
-        ${this.makingAt === null ? nothing : this.#renderMakeAtDialog(this.makingAt)}
+        ${this.#stationChoices.renderMoveStation()} ${this.#stationChoices.renderMakeAt()}
         ${this.#renderEditDeadEnds()} ${this.#renderDifferentPeopleConfirmation()}
         ${this.#rates.render()} ${this.#renderMergeInvoiceQuestion()}
         ${this.#renderInvoiceDetails()} ${this.#fullInvoice.render()} ${this.#payItems.render()}
