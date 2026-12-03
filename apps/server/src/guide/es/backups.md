@@ -12,7 +12,7 @@ Revisa esta tarjeta después de abrir el arranque de emergencia en Cloud o de cr
 
 ## Comprueba una copia {#check-a-backup}
 
-Comprueba que tienes la clave que necesitas antes de que falle el servidor. En la tarjeta **Paquete de recuperación**, elige **Comprobar una copia**, introduce la clave maestra y elige **Comprobar la copia**. El servidor comprueba la copia programada más reciente de la carpeta o el bucket que hayas configurado para las copias. La tarjeta muestra la fecha de la última comprobación correcta y la clave que usaste.
+Comprueba que tienes la clave que necesitas antes de que falle el servidor. En la tarjeta **Paquete de recuperación**, elige **Comprobar una copia**, introduce la clave maestra y elige **Comprobar la copia**. El servidor comprueba la copia programada más reciente de la carpeta o el almacenamiento fuera del servidor que hayas configurado para las copias. La tarjeta muestra la fecha de la última comprobación correcta y la clave que usaste.
 
 Si la copia necesita una clave anterior, usa el paquete que contiene la clave indicada en el mensaje. Si no se abrieron los secretos de la copia, elige **Crear una clave maestra nueva** y vuelve a comprobarlo después de la próxima copia, o elige **Informar de un problema**.
 
@@ -22,9 +22,9 @@ Para reutilizar tu configuración en un local nuevo, introduce y confirma una co
 
 ## Copias programadas {#archives}
 
-Para guardar copias en **Una carpeta de este servidor**, escribe una ruta completa. El ejemplo `/var/lib/waitron/backups` es la carpeta de copias del propio servidor. Si falla su disco, perderás la copia guardada allí. Elige un bucket o Waitron Cloud para guardar una copia fuera del servidor.
+Para guardar copias en **Una carpeta de este servidor**, escribe una ruta completa. El ejemplo `/var/lib/waitron/backups` es la carpeta de copias del propio servidor. Si falla su disco, perderás la copia guardada allí. Elige almacenamiento fuera del servidor o Waitron Cloud para guardar una copia fuera del servidor.
 
-Para usar **Un bucket compatible con S3**, introduce el nombre del bucket, la región, el ID de la clave de acceso y la clave de acceso secreta de tu proveedor. Indica un **Endpoint** o una **Carpeta dentro del bucket** si hace falta. Puedes elegir solo el bucket o guardar copias tanto en la carpeta como en el bucket.
+Para usar **Almacenamiento compatible con S3**, introduce el nombre del bucket, la región, el ID de la clave de acceso y la clave de acceso secreta de tu proveedor. Indica un **Endpoint** o una **Carpeta (opcional)** si hace falta. Puedes elegir solo el almacenamiento o guardar copias tanto en la carpeta como en el almacenamiento.
 
 Elige los días y la hora y establece cuántas copias guardar y qué antigüedad pueden tener. Deja seleccionado **Que lo decida el servidor** si quieres hacer las copias tras el cierre y los informes del día. Después elige **Activar las copias**.
 
@@ -34,7 +34,7 @@ Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Sel
 
 Con las copias activadas, usa **Cambiar el destino o la programación** y **Guardar cambios** para ajustarlas. Revisa el día y la hora de la última copia de cada destino y atiende los fallos que muestre.
 
-Si Cloud deja de estar disponible, abre **Cambiar el destino o la programación** y elige **Quitar Waitron Cloud**. Mantén una carpeta o un bucket seleccionado y guarda los cambios.
+Si Cloud deja de estar disponible, abre **Cambiar el destino o la programación** y elige **Quitar Waitron Cloud**. Mantén una carpeta o almacenamiento fuera del servidor seleccionado y guarda los cambios.
 
 ## Guarda tus claves {#keys}
 
@@ -44,14 +44,14 @@ Para cambiar la clave de las copias, elige **Cambiar la clave de las copias** en
 
 Conserva las claves y los paquetes antiguos de las copias que aún guardes. Consulta [Identifícate ante la copia elegida](backup-recovery.md#proof) para saber qué necesitas al restaurar.
 
-## Copia continua en tu bucket {#bucket-copy}
+## Copia continua en tu ubicación de la copia de seguridad {#bucket-copy}
 
 Demostración no ofrece esta copia.
 
-En **Copia continua en tu bucket**, introduce los datos de conexión del bucket. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios que aún no están en el bucket** para saber cómo de reciente es tu copia.
+En **Copia continua en tu ubicación de la copia de seguridad**, introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios que aún no están en la ubicación de la copia de seguridad** para saber cómo de reciente es tu copia.
 
-Usa **Cambiar de bucket** para actualizar la conexión. Si necesitas restaurar la copia en otro servidor, sigue [Elige tu copia](backup-recovery.md#source).
+Usa **Cambiar la ubicación de la copia de seguridad** para actualizar la conexión. Si necesitas restaurar la copia en otro servidor, sigue [Elige tu copia](backup-recovery.md#source).
 
-Si la copia se detiene, lee el motivo junto a **Copia en el bucket**. Si aparece **Volver a iniciar la copia**, vuelve a intentarlo con los ajustes guardados. Si la carpeta contiene una copia que Waitron no puede usar, elige una carpeta sin usar en **Cambiar de bucket**.
+Si la copia se detiene, lee el motivo junto a **Copia continua**. Si aparece **Volver a iniciar la copia**, vuelve a intentarlo con los ajustes guardados. Si la carpeta contiene una copia que Waitron no puede usar, elige una carpeta sin usar en **Cambiar la ubicación de la copia de seguridad**.
 
-Si el bucket indica que otro servidor puede estar guardando la copia, usa **Cambiar de bucket** solo si sabes que este servidor atiende al local. Si el bucket indica que otro servidor puede haber tomado el relevo, la copia seguirá detenida aunque reinicies el servidor. Elige una carpeta nueva solo si sabes que este servidor atiende al local. Si otro servidor sustituyó a este, apaga este servidor.
+Si la ubicación de la copia de seguridad indica que otro servidor puede estar guardando la copia, usa **Cambiar la ubicación de la copia de seguridad** solo si sabes que este servidor atiende al local. Si la ubicación de la copia de seguridad indica que otro servidor puede haber tomado el relevo, la copia seguirá detenida aunque reinicies el servidor. Elige una carpeta nueva solo si sabes que este servidor atiende al local. Si otro servidor sustituyó a este, apaga este servidor.

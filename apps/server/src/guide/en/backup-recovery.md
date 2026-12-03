@@ -2,11 +2,11 @@
 
 Keep the recovery pack for each master key your backups still need.
 
-Scheduled backups and the bucket copy each use the folder you choose, with no extra venue folder. Choose separate folders for scheduled backups and the bucket copy. Neither folder can be inside the other.
+Scheduled backups and the continuous copy each use the folder you choose, with no extra venue folder. Choose separate folders for scheduled backups and the continuous copy. Neither folder can be inside the other.
 
 Once scheduled backups are on, choose **Back up now** on **Backups** to make a copy at your saved destinations. Watch the status on that page for the result. It counts as one of your saved copies, so with a limit of two, two manual backups replace the older copies.
 
-Use a bucket-copy folder that holds no other stream's copy. When Waitron says “this bucket folder holds another copy”, choose **Change bucket** and enter a different prefix.
+Use a continuous-copy folder that holds no other stream's copy. When Waitron says the folder holds a copy it cannot use, choose **Change backup location** and enter a different folder.
 
 You can share an archive folder between boxes: each box removes only its own backups. After a restore, choose a new folder if you want to keep all previous copies, because the restored box can still remove them. Waitron leaves other boxes’ archives and files it does not recognise alone; manage those files yourself when you need more room.
 
@@ -24,7 +24,7 @@ To move service back to this box, keep the replacement’s latest backup and shu
 
 If the restore command is interrupted, run it again before starting the service.
 
-Before adding `--confirm-old-box-gone`, make sure the replacement is off. A running replacement with no recent bucket uploads can pass the restore check.
+Before adding `--confirm-old-box-gone`, make sure the replacement is off. A running replacement with no recent uploads to your backup location can pass the restore check.
 
 The replacement’s backup leaves out sales this box made between the replacement taking over and this box stopping. After you restore here, those sales survive only in the old database copy that Waitron sets aside. Keep that copy if this box might have taken sales during that time. Discarding the set-aside copy deletes them.
 
@@ -66,7 +66,7 @@ If the setup’s own record is damaged, the page may offer a warned **Start agai
 
 Once the setup is deleted the box restarts. After **Recover from backup**, **Reconnect** opens "Join
 or recover an existing restaurant", where you choose **Restore from backup** or **Restore from my
-bucket**, as on a new box; restoring needs that backup's master key and, for your bucket, storage details and access keys. After
+backup location**, as on a new box; restoring needs that backup's master key and, for your backup location, storage details and access keys. After
 **Start again**, **Reconnect** opens "Set up this box", where you choose how to set up this box. If the page is reloaded before you press **Reconnect**, it does not remember which you
 chose and opens its first screen. If that screen asks "Is this page secure?", choose **Join or recover**
 there to restore.
@@ -104,7 +104,7 @@ only one person should recover this taxpayer at a time.
 
 On a new box you do not need to install its certificate: accept your browser's warning once and
 choose **Join or recover** on the first screen. On "Join or recover an existing restaurant", choose **Restore from backup** for a backup file, or
-**Restore from my bucket** for the continuous copy in your own storage bucket. For a Waitron Cloud
+**Restore from my backup location** for the continuous copy in your own storage. For a Waitron Cloud
 copy, choose **Restore from backup** and then **Restore from Waitron Cloud**.
 
 **Add a mirror node**: this box joins the primary and keeps a copy of the restaurant's data.
@@ -116,7 +116,7 @@ For a backup file, plug the USB stick or drive that holds it into the box, then 
 **Backup file**, then type its master key in **Master key** or choose the
 recovery pack that holds it.
 
-For your bucket, enter the bucket name, region, folder and both access keys from your storage
+For your backup location, enter the bucket name, region, folder and both access keys from your storage
 provider. Enter its storage address if you use a provider other than Amazon S3. Enter the backup’s
 **Master key** or choose its recovery pack.
 If the folder you enter has no copy, **Review backup** looks in the folders directly inside it.
@@ -176,23 +176,23 @@ When **Backups** says the saved settings can't be used, choose **What the box re
 lists the times the box could not use its saved backup settings since it last started, newest first
 and at most five, each with what went wrong: for example, the key number the settings were locked
 with and the key numbers this box holds. It then describes the saved record as it is now: when it
-was last written and, if it reads, the folders and buckets it names and whether each folder exists.
-It says whether the box holds a usable backup encryption key. It shows a bucket's access key ID but never its secret,
+was last written and, if it reads, the folders and off-box storage it names and whether each folder exists.
+It says whether the box holds a usable backup encryption key. It shows the storage's access key ID but never its secret,
 and the backup encryption key only by its fingerprint. The panel reads and changes nothing: **Read again**
 reads the facts again and does not turn backups on, and **Stop** closes the panel. It repairs
 nothing either; to replace the saved settings, choose the destinations again and apply them. Keep
 your backup encryption keys and existing backup files.
 
-If the bucket copy says its settings could not be used safely, choose **Change bucket** in
-**Backups**. Correct the fields it marks. **Test** checks the bucket without saving settings;
-**Save and turn on** also checks that a test file can be read with its matching key and that reads with a wrong key or no key are refused before applying the settings. If Save refuses the bucket, follow the message to enable those keys or choose another provider. Save can allow customer-supplied encryption keys in your bucket’s settings. That change remains if a later check fails. **Cancel** leaves the saved settings as they were. This form
+If the continuous copy says its settings could not be used safely, choose **Change backup location** in
+**Backups**. Correct the fields it marks. **Test** checks the backup location without saving settings;
+**Save and turn on** also checks that a test file can be read with its matching key and that reads with a wrong key or no key are refused before applying the settings. If Save refuses the backup location, follow the message to enable those keys or choose another provider. Save can allow customer-supplied encryption keys in your backup location’s settings. That change remains if a later check fails. **Cancel** leaves the saved settings as they were. This form
 cannot diagnose a failure in the box's own configuration. Keep your backup encryption keys and existing
 copies if the refusal persists.
 
-If the bucket copy stops or is refused, open [Backups](backups.md#bucket-copy) for the reason and
+If the continuous copy stops or is refused, open [Backups](backups.md#bucket-copy) for the reason and
 the available steps.
 
-If the bell or **Box status** says old copies in the bucket or on the standby box are not being
+If the bell or **Box status** says old copies in your backup location or on the standby box are not being
 tidied, they are being kept. Waitron retries daily while the copy is running normally and clears the
 warning when it finds the marker. To request a
 fresh marker sooner, a Manager or Admin can use **Box status**, **Restart the box** when you are not
@@ -222,10 +222,10 @@ the page stops until you choose **Proceed** again. Before **Proceed**, **Edit th
 back to choosing the backup.
 
 Tick the confirmation the page shows — "I confirm no other running box has newer restaurant
-data." for a backup file or bucket copy (for a bucket copy, also "This is my business. Restore it
+data." for a backup file or continuous copy (for a continuous copy, also "This is my business. Restore it
 onto this box."), or "I confirm the old box and surviving peers are stopped, and I accept
 losing changes after this snapshot." for a Waitron Cloud copy — and choose **Restore backup**,
-**Restore from my bucket** or **Restore this snapshot**.
+**Restore from my backup location** or **Restore this snapshot**.
 
 A key that opens the backup does not bypass the history and clock checks. If the clock check
 refuses, resolve its cause and choose **Compare the clocks again**. If the box cannot check its time over the internet and the
@@ -251,11 +251,11 @@ If the downloaded copy did not pass its checks, try again or choose another back
 If an earlier restore choice is still saved, it will run when the box starts. Choose another restore to replace it.
 
 Until you choose the restore button, the page keeps what you entered only while it stays open.
-Changing the file, bucket details or key discards what it checked, and a reload opens the page's
+Changing the file, backup location details or key discards what it checked, and a reload opens the page's
 first screen; from there choose **Join or recover**, or on "Set up this box" **Join or recover a
 restaurant** (**Recover a restaurant** when that page has found another Waitron box), and start the
 restore again. If the box refuses the
-restore, the page returns to the form. The page keeps the key you used to open a backup file or bucket copy. Enter the key again when the recovery details ask for it.
+restore, the page returns to the form. The page keeps the key you used to open a backup file or continuous copy. Enter the key again when the recovery details ask for it.
 
 Once you choose the restore button, the page says "Provisioning this box" and asks you to keep it
 open. The box saves the request and restarts. If it stops after saving the request, the next start

@@ -2,11 +2,11 @@
 
 Conserva el paquete de recuperación de cada clave maestra que aún necesiten tus copias de seguridad.
 
-Las copias programadas y la copia en el bucket usan cada una la carpeta que elijas, sin añadir una carpeta para el local. Elige carpetas distintas para las copias programadas y la copia en el bucket. Ninguna puede estar dentro de la otra.
+Las copias programadas y la copia continua usan cada una la carpeta que elijas, sin añadir una carpeta para el local. Elige carpetas distintas para las copias programadas y la copia continua. Ninguna puede estar dentro de la otra.
 
 Con las copias programadas activadas, elige **Hacer copia ahora** en **Copias de seguridad** para hacer una copia en tus destinos guardados. Consulta el estado en esa página para ver el resultado. Cuenta como una de tus copias guardadas, así que, con un límite de dos, dos copias manuales sustituyen a las anteriores.
 
-Usa una carpeta para la copia del bucket que no contenga la copia de otro flujo. Cuando Waitron diga «esta carpeta del bucket contiene otra copia», elige **Cambiar de bucket** e introduce otro prefijo.
+Usa una carpeta para la copia continua que no contenga la copia de otro flujo. Cuando Waitron diga que la carpeta contiene una copia que no puede usar, elige **Cambiar la ubicación de la copia de seguridad** e introduce otra carpeta.
 
 Puedes compartir una carpeta de copias entre servidores: cada servidor elimina solo sus propias copias. Tras una restauración, elige una carpeta nueva si quieres conservar todas las copias anteriores, porque el servidor restaurado puede seguir eliminándolas. Waitron deja intactas las copias de otros servidores y los archivos que no reconoce; gestiona esos archivos cuando necesites más espacio.
 
@@ -24,7 +24,7 @@ Para volver a usar este servidor, guarda la copia de seguridad más reciente del
 
 Si el comando de restauración se interrumpe, ejecútalo de nuevo antes de iniciar el servicio.
 
-Antes de añadir `--confirm-old-box-gone`, comprueba que el servidor de sustitución está apagado. Un servidor de sustitución activo que no haya subido datos al bucket recientemente puede superar la comprobación.
+Antes de añadir `--confirm-old-box-gone`, comprueba que el servidor de sustitución está apagado. Un servidor de sustitución activo que no haya subido datos a tu ubicación de la copia de seguridad recientemente puede superar la comprobación.
 
 La copia del servidor de sustitución deja fuera las ventas que este servidor registró entre el momento en que el otro se hizo cargo y la parada de este. Después de restaurar aquí, esas ventas solo quedarán en la copia de la base de datos anterior que Waitron guarda aparte. Conserva esa copia si este servidor pudo registrar ventas durante ese tiempo. Si la descartas, perderás esas ventas.
 
@@ -69,8 +69,8 @@ Si el propio registro de configuración está dañado, la página puede ofrecer 
 
 Cuando se ha borrado la configuración, el servidor se reinicia. Después de **Recuperar desde una
 copia**, **Reconectar** abre «Unirse a un restaurante existente o recuperarlo», donde eliges
-**Restaurar desde una copia de seguridad** o **Restaurar desde mi bucket**, como en un servidor nuevo;
-restaurar necesita la clave maestra de esa copia y, para tu bucket, los datos de almacenamiento y las claves de acceso. Después de
+**Restaurar desde una copia de seguridad** o **Restaurar desde mi ubicación de la copia de seguridad**, como en un servidor nuevo;
+restaurar necesita la clave maestra de esa copia y, para tu ubicación de la copia de seguridad, los datos de almacenamiento y las claves de acceso. Después de
 **Empezar de nuevo**, **Reconectar** abre «Configura este servidor», donde eliges cómo configurar
 este servidor. Si se recarga la página antes de pulsar **Reconectar**, no recuerda cuál
 elegiste y abre su primera pantalla. Si esa pantalla pregunta «¿Es segura esta página?», elige ahí
@@ -111,8 +111,8 @@ Apaga el servidor anterior y coordínate con los otros locales: solo una persona
 En un servidor nuevo no hace falta instalar su certificado: acepta una vez el aviso del navegador
 y elige **Unirse o recuperar** en la primera pantalla. En «Unirse a un restaurante existente o
 recuperarlo», elige **Restaurar desde una copia de
-seguridad** para un archivo de copia, o **Restaurar desde mi bucket** para la copia en tu
-propio bucket de almacenamiento. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
+seguridad** para un archivo de copia, o **Restaurar desde mi ubicación de la copia de seguridad** para la copia continua en tu
+propio almacenamiento. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
 de seguridad** y después **Restaurar desde Waitron Cloud**.
 
 **Añadir un nodo réplica**: este servidor se une al principal y guarda una copia de los datos del
@@ -125,7 +125,7 @@ Para un archivo de copia, conecta al servidor la memoria USB o el disco que lo c
 en **Archivo de copia de seguridad**, escribe su clave maestra en
 **Clave maestra** o elige el paquete de recuperación que la contiene.
 
-Para tu bucket, introduce el nombre, la región, la carpeta y las dos claves de acceso que te indica
+Para tu ubicación de la copia de seguridad, introduce el nombre del bucket, la región, la carpeta y las dos claves de acceso que te indica
 el proveedor. Introduce la dirección de almacenamiento si usas un proveedor distinto de Amazon S3.
 Introduce la **Clave maestra** de la copia o elige su paquete de recuperación. Si la carpeta que indicas no tiene ninguna copia, al revisarla
 se buscan copias en las carpetas que contiene directamente. Si aparecen varias copias, elige la carpeta que
@@ -192,27 +192,27 @@ registrado el servidor**. El panel enumera las veces que el servidor no ha podid
 copias guardados desde que se inició, de la más reciente a la más antigua y como máximo cinco, cada
 una con lo que falló: por ejemplo, el número de clave con que se cerraron los ajustes y los números
 de clave que tiene este servidor. Después describe el registro guardado tal como está ahora: cuándo se
-escribió por última vez y, si se puede leer, las carpetas y los buckets que indica y si existe cada
+escribió por última vez y, si se puede leer, las carpetas y el almacenamiento fuera del servidor que indica y si existe cada
 carpeta. Indica si el servidor tiene una clave de cifrado de copias válida. Muestra el ID de la clave de acceso
-de un bucket, pero nunca su secreto, y la clave de cifrado de copias solo por su huella. El panel solo
+del almacenamiento, pero nunca su secreto, y la clave de cifrado de copias solo por su huella. El panel solo
 lee y no cambia nada: **Leer de nuevo** vuelve a leer los datos y no activa las copias, y **Parar**
 cierra el panel. Tampoco repara nada; para sustituir los ajustes guardados, elige de nuevo los
 destinos y aplícalos. Conserva las claves de cifrado de copias y los archivos de copia existentes.
 
-Si la campana o **Estado del servidor** indica que no se están limpiando las copias antiguas del
-bucket o del servidor en espera, se conservan esas copias. Waitron lo intenta cada día mientras la
+Si la campana o **Estado del servidor** indica que no se están limpiando las copias antiguas de la
+ubicación de la copia de seguridad o del servidor en espera, se conservan esas copias. Waitron lo intenta cada día mientras la
 copia funciona con normalidad y retira el aviso cuando encuentra el marcador. Para pedir un
 marcador nuevo antes, un encargado o administrador puede
 usar **Estado del servidor**, **Reiniciar el servidor** cuando no estéis atendiendo. Esto inicia una
 copia completa con un marcador nuevo; las cajas dejan de vender durante el reinicio.
 
-Si la copia en el bucket indica que no se han podido usar sus ajustes de forma segura, elige
-**Cambiar de bucket** en **Copias de seguridad**. Corrige los campos señalados. **Probar** comprueba
-el bucket sin guardar ajustes; **Guardar y activar** también comprueba que un archivo de prueba se pueda leer con su clave y que se rechace su lectura con una clave incorrecta o sin clave antes de aplicar los ajustes. Si rechaza el bucket, sigue el mensaje para permitir esas claves o elige otro proveedor. Guardar puede permitir claves de cifrado proporcionadas por el cliente en los ajustes del bucket. Ese cambio se mantiene si una comprobación posterior falla. **Cancelar** deja los ajustes
+Si la copia continua indica que no se han podido usar sus ajustes de forma segura, elige
+**Cambiar la ubicación de la copia de seguridad** en **Copias de seguridad**. Corrige los campos señalados. **Probar** comprueba
+la ubicación de la copia de seguridad sin guardar ajustes; **Guardar y activar** también comprueba que un archivo de prueba se pueda leer con su clave y que se rechace su lectura con una clave incorrecta o sin clave antes de aplicar los ajustes. Si rechaza la ubicación de la copia de seguridad, sigue el mensaje para permitir esas claves o elige otro proveedor. Guardar puede permitir claves de cifrado proporcionadas por el cliente en los ajustes de la ubicación de la copia de seguridad. Ese cambio se mantiene si una comprobación posterior falla. **Cancelar** deja los ajustes
 guardados como estaban. Este formulario no puede diagnosticar un fallo de configuración del propio
 servidor. Conserva las claves de cifrado de copias y las copias existentes si el rechazo persiste.
 
-Si la copia en el bucket se detiene o se rechaza, abre [Copias de seguridad](backups.md#bucket-copy) para
+Si la copia continua se detiene o se rechaza, abre [Copias de seguridad](backups.md#bucket-copy) para
 ver el motivo y qué puedes hacer.
 
 Si otro servidor sustituyó a este, apaga este servidor para que solo uno atienda al local.
@@ -241,11 +241,11 @@ detiene hasta que vuelvas a elegir **Continuar**. Antes de **Continuar**, **Edit
 vuelve a la elección de la copia.
 
 Marca la confirmación que muestra la página —«Confirmo que ningún otro servidor en funcionamiento
-tiene datos más recientes del restaurante.» para un archivo de copia o una copia en el bucket (para
-una copia en el bucket, también «Este es mi negocio. Restáuralo en este servidor.»), o «Confirmo que
+tiene datos más recientes del restaurante.» para un archivo de copia o una copia continua (para
+una copia continua, también «Este es mi negocio. Restáuralo en este servidor.»), o «Confirmo que
 el servidor anterior y los demás servidores que queden están detenidos, y acepto perder los cambios
 posteriores a esta instantánea.» para una copia de Waitron Cloud— y elige **Restaurar la copia**,
-**Restaurar desde mi bucket** o **Restaurar esta instantánea**.
+**Restaurar desde mi ubicación de la copia de seguridad** o **Restaurar esta instantánea**.
 
 Una clave que abre la copia no evita las comprobaciones del historial y del reloj. Si la comprobación
 del reloj lo impide, resuelve la causa y elige **Volver a comparar los relojes**. Si el servidor no puede comprobar su
@@ -273,10 +273,10 @@ Si la copia descargada no ha superado las comprobaciones, inténtalo de nuevo o 
 Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor. Elige otra restauración para sustituirla.
 
 Hasta que eliges el botón de restaurar, la página conserva lo que introdujiste solo mientras sigue
-abierta. Cambiar el archivo, los datos del bucket o la clave descarta lo que comprobó, y al recargar se abre
+abierta. Cambiar el archivo, los datos de la ubicación de la copia de seguridad o la clave descarta lo que comprobó, y al recargar se abre
 la primera pantalla de la página; desde ahí elige **Unirse o recuperar**, o en «Configura este
 servidor» **Unirse a un restaurante o recuperarlo** (**Recuperar un restaurante** cuando esa página
-ha encontrado otro servidor Waitron), y empieza de nuevo la restauración. Si el servidor rechaza la restauración, la página vuelve al formulario. La página conserva la clave que usaste para abrir el archivo o la copia en el bucket. Vuelve a introducir la clave cuando te la pidan los datos de recuperación.
+ha encontrado otro servidor Waitron), y empieza de nuevo la restauración. Si el servidor rechaza la restauración, la página vuelve al formulario. La página conserva la clave que usaste para abrir el archivo o la copia continua. Vuelve a introducir la clave cuando te la pidan los datos de recuperación.
 
 Cuando eliges el botón de restaurar, la página dice «Configurando este servidor» y te pide que la
 mantengas abierta. El servidor guarda la solicitud y se reinicia. Si se detiene después de guardar la

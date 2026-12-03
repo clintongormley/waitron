@@ -1,4 +1,4 @@
-# Till notices
+# Point of Sale notices
 
 When the box needs attention, your POS device shows a notice under its top bar. The PIN
 screen also warns about low disk space and payments waiting for the box's time. After sign-in,

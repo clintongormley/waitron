@@ -244,15 +244,15 @@ into your own record, replace each part in italics, and add what you do outside 
 payroll run by your accountant. Two facts apply to every entry, so they are not repeated in each
 one:
 
-- Waitron does not encrypt the database on the box's disk. For the continuous bucket copy, it
+- Waitron does not encrypt the database on the box's disk. For the continuous copy, it
   sends your storage provider a separate encryption key derived from your backup encryption key. Scheduled
   backups are encrypted with the backup encryption key. The box keeps these keys, so access to the box
   can expose the copies too.
-- The copy in your bucket holds the whole database, so your backup storage provider receives
+- The copy in your backup location holds the whole database, so your backup storage provider receives
   everything below. Whether any data goes to a third country depends on the providers you chose, and
   Waitron does not check where they keep data, so check with each provider.
 
-For the bucket, use an access key limited to that bucket and leave public access blocked. Turn on
+For your backup location, use an access key limited to it and leave public access blocked. Turn on
 two-step sign-in for your account with the storage provider to add a second check at sign-in. These are settings at your provider; Waitron does not set them for you.
 
 Copy and adapt the next paragraph to open the record, then each entry after it, up to the next
@@ -409,28 +409,28 @@ to the station. They record the details so the station can prepare food safely.
 - How long: _set with your adviser_.
 - Security: as for every entry.
 
-**Backups and the configuration export.** Waitron copies the database continuously to a bucket you
+**Backups and the configuration export.** Waitron copies the database continuously to a backup location you
 own, can also make scheduled backups, and can export your setup to start another venue.
 
 - Purpose: recover the venue after a failure, and set up a new venue from this one.
-- Whose data: everyone in the entries above, in the bucket copy and in each scheduled backup; staff,
+- Whose data: everyone in the entries above, in the continuous copy and in each scheduled backup; staff,
   including former staff, in the configuration export.
-- What data: the bucket copy and each scheduled backup hold the whole database. The configuration
+- What data: the continuous copy and each scheduled backup hold the whole database. The configuration
   export holds every person on the staff list with their name, email, telephone, role and status,
   and their employment records with pay rate and availability. It never holds a PIN, password,
   passkey, two-factor secret, recovery code or Google link.
-- Who receives it: your backup storage provider, and the provider of any other bucket you send
+- Who receives it: your backup storage provider, and the provider of any other off-box storage you send
   scheduled backups to; whoever you give a configuration export file to. Scheduled backups saved to
   **A folder on this box** stay wherever that folder is.
-- How long: something deleted from the database usually stays in the bucket copy no more than about four weeks. Each time Waitron stores a scheduled backup in
+- How long: something deleted from the database usually stays in the continuous copy no more than about four weeks. Each time Waitron stores a scheduled backup in
   a place, it deletes from that place any backup beyond the newest 7 and any older than 30 days,
   unless you change those settings. Before a backup, whenever the box's disk falls under about 2 GB free, or as the box starts with
   its disk full, the box can also delete its oldest backups in folders on that disk, never the newest in each. For a
   while after the box sets its own clock, it keeps some of the backups dated by the wrong clock or
   deletes them last ([Box status](box-status.md#free-space) explains). Turning off
-  the bucket copy or the scheduled backups leaves what is already stored, so delete it at your
+  the continuous copy or the scheduled backups leaves what is already stored, so delete it at your
   provider, or from the folder, when you no longer need it. Anything else: _set with your adviser_.
-- Security: Waitron asks your storage provider to encrypt the bucket copy with a key derived from
+- Security: Waitron asks your storage provider to encrypt the continuous copy with a key derived from
   your backup encryption key. The provider receives the database and the encryption key. The passwords and
   keys Waitron keeps for your providers are also encrypted inside the database. Each scheduled
   backup is encrypted with the backup encryption key, which
@@ -476,7 +476,7 @@ freedoms, you tell them without undue delay, in clear and plain language. One of
 this is not needed is when the affected data was protected in a way that makes it unintelligible to
 anyone not allowed to see it, such as encryption. Whether that holds when the key may have been
 exposed too, as with a scheduled backup when the backup encryption key was lost as well, or a configuration
-export whose passphrase may have leaked, is a question for your adviser. Include the bucket copy
+export whose passphrase may have leaked, is a question for your adviser. Include the continuous copy
 in that assessment: its encryption key is derived from the backup encryption key, and your storage provider
 receives the database and that key. The AEPD's
 Comunica-Brecha RGPD tool helps you decide whether to tell the people affected.
@@ -548,7 +548,7 @@ everything in it as exposed: staff details and sign-ins, invoice customers, book
 and every sale. PINs and passwords are stored only as hashes, but a short PIN can be guessed from
 its hash. The box uses the passwords and keys it keeps for your providers, such as your email
 server's, without anyone typing a key, so treat those as exposed too and change them at each
-provider, your bucket's access keys included. Among them are the certificate the box uses to send
+provider, your backup location's access keys included. Among them are the certificate the box uses to send
 invoice records to the Tax Agency and its passphrase, so ask your adviser how to replace it. The box
 also keeps the backup encryption key, which opens your scheduled backups. The key that protects two-factor
 secrets is on the box too, so choose **Reset login** for each person who uses two-factor sign-in.
@@ -557,13 +557,13 @@ settings**, chooses **Disable** beside **Authenticator app**, and sets it up aga
 
 **A lost recovery pack.** Every recovery pack holds the master key.
 A recovery needs the master key alongside access to a copy; to replace it, see the end of this section. The pack does
-not give access to your bucket, but whoever has it can open any backup file or bucket copy they can also reach,
-and unlock the passwords and keys stored in it, including your bucket's access keys and the key that
+not give access to your backup location, but whoever has it can open any backup file or continuous copy they can also reach,
+and unlock the passwords and keys stored in it, including your backup location's access keys and the key that
 protects two-factor secrets, so also choose **Reset login** for
 each person who uses two-factor sign-in. Waitron refuses **Reset login** for the venue's only active admin who can sign in to the dashboard, who instead opens **Account settings**, chooses **Disable** beside **Authenticator
-app**, and sets it up again. Revoke the old access keys at your bucket provider, which
-Waitron cannot do for you. Then, on **Backups**, choose **Change bucket** and enter the new keys. Scheduled
-backups to a bucket keep their own keys, which **Change bucket** does not change: if they used the
+app**, and sets it up again. Revoke the old access keys at your storage provider, which
+Waitron cannot do for you. Then, on **Backups**, choose **Change backup location** and enter the new keys. Scheduled
+backups to off-box storage keep their own keys, which **Change backup location** does not change: if they used the
 old keys, also choose **Change destination or schedule**, enter the new keys in **Access key ID**
 and **Secret access key**, and choose **Save changes**. Then, on the **Recovery pack** card, choose **Make a new master key**, which also changes the backup key, so new backups use a key that person does not have. A new backup key does not change the passwords and keys for your other providers,
 so change those at each provider too. Keep the matching recovery pack for any older copy you may need to restore.

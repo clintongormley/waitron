@@ -63,7 +63,24 @@ function escaped(phrase: string): RegExp {
   return new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+"));
 }
 
+// "Bucket" is the storage provider's word: a page says it only to name the field a person fills in
+// (owner, 2026-12-02, A1796). Section anchors keep their old ids.
+function bucketLines(text: string): string[] {
+  return hits(
+    text
+      .replace(/\{#[^}]*\}|\]\([^)]*\)/g, "~")
+      .replace(/bucket\s+name|nombre\s+del\s+bucket/gi, "~"),
+    /bucket/i,
+  );
+}
+
 describe("the user guides call the Waitron machine the box", () => {
+  it.each(
+    ["en", "es"].flatMap((lang) => pages(lang).map(([file, text]) => [`${lang}/${file}`, text])),
+  )("%s says bucket only for the bucket name", (_file, text) => {
+    expect(bucketLines(text)).toEqual([]);
+  });
+
   it.each(pages("en"))("en/%s says box, not server", (_file, text) => {
     expect(serverLines(text)).toEqual([]);
   });

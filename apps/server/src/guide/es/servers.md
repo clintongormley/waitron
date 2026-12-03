@@ -29,9 +29,9 @@ Antes de empezar, comprueba dos cosas en el servidor principal:
 - Tiene una clave de las copias, que el servidor de reserva necesita. Si no la tiene, elige
   **Cambiar la clave de las copias** en la tarjeta **Paquete de recuperación** de **Copias de
   seguridad**.
-- **Copia continua en tu bucket** está desactivada. El local copia sus cambios en un solo sitio a
+- **Copia continua en tu ubicación de la copia de seguridad** está desactivada. El local copia sus cambios en un solo sitio a
   la vez, y el servidor de reserva ocupa ese sitio. Para añadirlo de todos modos, elige
-  **Desactivar** en ese apartado; tu bucket deja entonces de recibir los cambios del local y, en
+  **Desactivar** en ese apartado; tu ubicación de la copia de seguridad deja entonces de recibir los cambios del local y, en
   esta versión, no puede volver a recibirlos mientras el servidor de reserva siga en el local.
 
 También necesitas un dispositivo con la sesión iniciada en el servidor principal con una cuenta que
@@ -95,7 +95,7 @@ conectado a la red del local para abrir su [página de cambio](servers.md#emerge
 
 En el servidor principal, abre **Sistema → Servidores**, abre el menú de la fila del servidor de
 reserva y elige **Retirar del local**. Si ha terminado de unirse, apágalo primero y asegúrate de que nadie está restaurando el local desde una copia de seguridad ni pasándolo a otro servidor; después activa las dos declaraciones. Una vez retirado, el servidor principal
-deja de esperarlo en cada inicio, y puedes guardar tu bucket o añadir otro servidor de reserva. Para
+deja de esperarlo en cada inicio, y puedes guardar tu ubicación de la copia de seguridad o añadir otro servidor de reserva. Para
 volver a usar esa máquina, restablécela desde un terminal y añádela como un nuevo servidor de
 reserva. El servidor principal anterior del que este tomó el relevo se borra desde su fila
 ([más información](servers.md#old-box-returns)).
@@ -416,11 +416,10 @@ esperando a** y la dirección del otro servidor, lo indica. Mientras espera no h
 a Hacienda. Vuelve a preguntar cada 15 segundos; cuando el otro servidor responde, este se inicia con
 normalidad o, si el otro ha pasado a llevar el local, lo indica.
 
-## Esperando al depósito de copias de seguridad {#waiting-for-bucket}
+## Esperando a la ubicación de la copia de seguridad {#waiting-for-bucket}
 
-Tras un corte de luz o un fallo, el servidor principal puede mostrar **Esperando al depósito de copias de
-seguridad**. Dale hasta un minuto para comprobar si otro servidor ha tomado el relevo. Si el
-depósito no responde o el servidor no puede verificar la copia que encuentra, aunque sea más
+Tras un corte de luz o un fallo, el servidor principal puede mostrar **Esperando a la ubicación de la copia de seguridad**. Dale hasta un minuto para comprobar si otro servidor ha tomado el relevo. Si la
+ubicación de la copia de seguridad no responde o el servidor no puede verificar la copia que encuentra, aunque sea más
 reciente, el servidor arranca al cabo de un minuto y avisa por correo a los responsables. Si ya
 trasladaste el servicio a otro servidor, usa ese servidor y deja este apagado.
 

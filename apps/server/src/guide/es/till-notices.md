@@ -1,4 +1,4 @@
-# Avisos de la caja
+# Avisos del Punto de venta
 
 Cuando el servidor necesita atención, tu dispositivo TPV muestra un aviso bajo la barra
 superior. La pantalla del PIN también avisa de que queda poco espacio y de que los cobros

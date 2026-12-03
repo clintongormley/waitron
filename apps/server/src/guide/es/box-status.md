@@ -1,7 +1,7 @@
 # Estado del servidor
 
 **Estado del servidor** muestra en una sola página si cada parte del servidor funciona: las ventas,
-Hacienda, la copia en el bucket, las impresoras, los lectores de tarjetas, el reloj y el espacio en
+Hacienda, la copia continua, las impresoras, los lectores de tarjetas, el reloj y el espacio en
 disco. También es donde se libera espacio cuando el disco del servidor se llena, y donde un encargado o administrador
 reinicia Waitron en el servidor cuando una alerta lo indica. Para leer el
 registro del servidor, usa **Diagnóstico**.
@@ -59,7 +59,7 @@ Cada parte tiene una fila con un punto de color:
   confirme la hora del servidor. Cualquiera de ellos pone también en rojo **Ventas**.
 
 Cada fila muestra los mismos avisos que la campana para esa parte, con las mismas palabras. Las
-filas **Copia en el bucket**, **Servidor de reserva**, **Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**,
+filas **Copia continua**, **Servidor de reserva**, **Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**,
 como **Ir a Copias de seguridad**, que abre su propia página cuando puedes abrirla, y un aviso que
 tiene su propia página añade un botón para esa página. Los avisos que no corresponden a ninguna fila
 se cuentan bajo las filas, junto a **Ver todos los avisos**.
@@ -70,12 +70,12 @@ Cuando no pasa nada, cada fila dice:
 - **Hacienda**: **Se envían con normalidad**, y cuándo aceptó Hacienda registros del servidor por
   última vez (la hora, según el reloj del servidor, en que el servidor empezó esa ronda de envío). Un
   servidor que no envía registros a Hacienda lo dice.
-- **Copia en el bucket**: **Al día**, y cuándo se confirmó el último envío. Dice **No
+- **Copia continua**: **Al día**, y cuándo se confirmó el último envío. Dice **No
   configurada** cuando no hay ninguna copia configurada, y cuántos minutos de retraso lleva
   cuando se retrasa.
   Si se detiene la copia, lee aquí el motivo y abre [Copias de seguridad](backups.md#bucket-copy) para ver qué puedes hacer.
 - **Servidor de reserva**: cuando el servidor principal copia a un servidor de reserva emparejado, esta fila sustituye
-  a **Copia en el bucket**. Muestra el retraso medido en segundos y cuándo se recibió la
+  a **Copia continua**. Muestra el retraso medido en segundos y cuándo se recibió la
   última copia. Deja ambos servidores encendidos cuando veas **Actualización pendiente** o
   **Reconstruyendo la copia**.
   **Actualización desconocida** significa que el servidor principal no puede confirmar su progreso.
@@ -216,8 +216,8 @@ Conserva la base de datos, la clave de cifrado de copias y las copias guardadas.
 
 Antes de cada copia de seguridad, si falta espacio en el disco, el servidor puede borrar sus copias
 más antiguas de ese disco para hacer sitio. Nunca borra la copia más reciente de una carpeta, una
-copia anterior a la última restauración o puesta en marcha desde cero del servidor, ni una copia de un
-bucket. Si aun así no basta, la copia no se hace y la campana dice cuánto espacio necesita. Mientras
+copia anterior a la última restauración o puesta en marcha desde cero del servidor, ni una copia en
+almacenamiento fuera del servidor. Si aun así no basta, la copia no se hace y la campana dice cuánto espacio necesita. Mientras
 las copias están activadas, el servidor también borra sus copias más antiguas de ese disco, con los mismos
 límites, cuando al disco le quedan menos de unos 2 GB libres, hasta tener unos 2,5 GB libres. Si
 el servidor arranca con el disco lleno, puede borrarlas de la misma forma para tener sitio para
@@ -345,7 +345,7 @@ fuera de las páginas de fichaje y de asistencia termina su línea roja de la ho
 la hora** en lugar de **Consulta Estado del servidor en el panel**. Si el reloj del servidor
 marca una fecha anterior al 28 de octubre de 2024 o el servidor no envía registros a Hacienda,
 el dispositivo TPV muestra el botón en su siguiente consulta, en unos 15 segundos. Cualquier
-empleado con la sesión iniciada puede pulsarlo. La [guía de avisos de la caja](till-notices.md#notices)
+empleado con la sesión iniciada puede pulsarlo. La [guía de Avisos del Punto de venta](till-notices.md#notices)
 explica qué muestra el diálogo y qué hace cada botón.
 
 La caja envía su propia hora. Cuando está a más de un minuto de la del servidor, **Este dispositivo**
@@ -501,10 +501,10 @@ En un servidor principal con un servidor de reserva vinculado, elige **Transferi
 
 Waitron pausa el trabajo, guarda una copia completa en cada destino guardado y comprueba todas las copias. Si no tienes un destino guardado, elige **Descargar la copia comprobada**. Si la descarga se detiene, vuelve a elegir **Descargar la copia comprobada**. Comprueba el nombre y el tamaño del archivo en Descargas. Guarda el archivo y la clave maestra donde puedas acceder a ellos desde el siguiente servidor. Elige **He guardado la copia** para confirmarlo. Waitron solicita el apagado del servidor después de la comprobación. Esta página puede perder la conexión. Si ves **Ya puedes apagar el servidor** o el servidor sigue encendido después de que Waitron solicite el apagado, apágalo manualmente. Si falla la comprobación, lee el motivo y elige **Volver a hacer la copia** para guardar una nueva o **Cancelar y reanudar el trabajo** para seguir usando el servidor. Usa **Apagar de todos modos** solo si tienes que apagarlo antes de tener una copia comprobada. Espera a que termine el apagado. Si más adelante necesitas restaurar, quizá tengas que usar una copia anterior.
 
-Si **Estado del servidor** indica un destino, comprueba esa carpeta o ese bucket. Si fallan varios envíos, **Estado del servidor** indica el primer destino con un fallo en la lista de **Copias de seguridad**. Abre **Copias de seguridad** para ver el resultado de cada envío.
+Si **Estado del servidor** indica un destino, comprueba esa carpeta o ese almacenamiento fuera del servidor. Si fallan varios envíos, **Estado del servidor** indica el primer destino con un fallo en la lista de **Copias de seguridad**. Abre **Copias de seguridad** para ver el resultado de cada envío.
 
-Si este servidor guarda una copia continua en un bucket, déjalo encendido hasta que Waitron confirme que el bucket recibió la última actualización. Si la comprobación se pausa, comprueba la conexión con el bucket y elige **Volver a comprobar** para continuar con la misma copia. Si necesitas reiniciar la copia en el bucket o cambiar sus ajustes, elige **Cancelar y reanudar el trabajo**, abre **Copias de seguridad** y corrige la copia antes de intentar apagar el servidor otra vez.
+Si este servidor guarda una copia continua en tu ubicación de la copia de seguridad, déjalo encendido hasta que Waitron confirme que la ubicación de la copia de seguridad recibió la última actualización. Si la comprobación se pausa, comprueba la conexión con la ubicación de la copia de seguridad y elige **Volver a comprobar** para continuar con la misma copia. Si necesitas reiniciar la copia continua o cambiar sus ajustes, elige **Cancelar y reanudar el trabajo**, abre **Copias de seguridad** y corrige la copia antes de intentar apagar el servidor otra vez.
 
-Si se agota el tiempo de espera al guardar la copia de seguridad completa en un bucket, elige **Seguir esperando** para continuar con la misma copia. Si esa opción ya no está disponible, vuelve a intentar la comprobación para hacer una nueva copia. Deja el servidor encendido mientras Waitron comprueba la copia.
+Si se agota el tiempo de espera al guardar la copia de seguridad completa en almacenamiento fuera del servidor, elige **Seguir esperando** para continuar con la misma copia. Si esa opción ya no está disponible, vuelve a intentar la comprobación para hacer una nueva copia. Deja el servidor encendido mientras Waitron comprueba la copia.
 
 Al volver a arrancar, inicia sesión por HTTPS y elige **Seguir vendiendo en este servidor** para reabrirlo. Elige **Mantenerlo detenido** si otro servidor tomó el relevo.
