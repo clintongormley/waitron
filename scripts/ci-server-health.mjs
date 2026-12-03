@@ -722,7 +722,7 @@ export async function needsServerProbe(options) {
   return !(await serverHealth(options)).recent && !(await completedServerTraffic(options));
 }
 
-export async function healthCommand(command, options, { report, output }) {
+export async function healthCommand(command, options, { report, output, refreshCapacity }) {
   try {
     if (command === "route") {
       let answer;
@@ -766,7 +766,12 @@ export async function healthCommand(command, options, { report, output }) {
         },
       );
       const waitingRunIds = state.waitingRuns.map((run) => run.id).join(", ");
-      const full = !!waitingRunIds && serverFull(options);
+      const full =
+        !!waitingRunIds &&
+        serverFull({
+          ...options,
+          capacity: refreshCapacity ? await refreshCapacity() : options.capacity,
+        });
       assert.ok(
         !waitingRunIds || full,
         `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner.`,
@@ -846,8 +851,9 @@ export async function main(command, env = process.env, request = githubRequest) 
     console.log(line);
     appendFileSync(env.GITHUB_STEP_SUMMARY, line + "\n");
   };
-  let capacity = () => JSON.parse(env.CAPACITY);
-  if (command === "route" || command === "recover-planners" || command === "check") {
+  const snapshot = () => JSON.parse(env.CAPACITY);
+  const refreshCapacity = async () => {
+    let read = snapshot;
     let source = "snapshot (no read token)";
     if (env.CAPACITY_READ_TOKEN) {
       try {
@@ -857,18 +863,19 @@ export async function main(command, env = process.env, request = githubRequest) 
         );
         const fresh = JSON.parse(response.value);
         assert.ok(validCapacity(fresh), "Unknown server capacity");
-        capacity = fresh;
+        read = () => fresh;
         source = "fresh";
       } catch {
         source = "snapshot (fresh read failed)";
       }
     }
-    const readCapacity = capacity;
-    capacity = () => {
+    return () => {
       report(`CI capacity source: ${source}`);
-      return typeof readCapacity === "function" ? readCapacity() : readCapacity;
+      return read();
     };
-  }
+  };
+  const capacity =
+    command === "route" || command === "recover-planners" ? await refreshCapacity() : snapshot;
   await healthCommand(
     command,
     {
@@ -889,6 +896,7 @@ export async function main(command, env = process.env, request = githubRequest) 
     {
       output: (line) => appendFileSync(env.GITHUB_OUTPUT, line + "\n"),
       report,
+      refreshCapacity,
     },
   );
 }

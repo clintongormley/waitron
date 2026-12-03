@@ -249,9 +249,9 @@ single job. GitHub reports the hosted image job as `image / smoke`.
 expressions locally; these checks do not run a hosted image build. Existing check names, test commands, coverage merges,
 setup retries and execution limits remain unchanged.
 
-When configured, routing and planner recovery read `DISPOSABLE_TESTS_CAPACITY` using the repository
-secret `DISPOSABLE_CAPACITY_READ_TOKEN`. Only the bounded variable read uses this credential. Queue and
-health inventories use the workflow token. A missing or empty secret, a failed read or an invalid
+When configured, routing, planner recovery and the stalled-queue check read
+`DISPOSABLE_TESTS_CAPACITY` using the repository secret `DISPOSABLE_CAPACITY_READ_TOKEN`.
+Only the bounded variable read uses this credential. Queue and health inventories use the workflow token. A missing or empty secret, a failed read or an invalid
 capacity value retains the workflow snapshot. The console and summary distinguish `fresh`,
 `snapshot (no read token)` and `snapshot (fresh read failed)`. Fresh describes the variable read.
 The observation it returns has its own age.
@@ -464,11 +464,11 @@ The following `check` command reads the queue without changing runs. A server jo
 minutes without a runner raises `SERVER STUCK` on each check that can still see the wait, even
 when other server jobs are making progress. The check reports the waiting runs without failing
 when a capacity observation less than five minutes old shows every server slot occupied.
-Like planner recovery, `check` reads the current capacity variable with the dedicated read
-credential and falls back to the workflow snapshot if that read is unavailable. A snapshot
-with zero slots never suppresses the alarm. The
-machine-local stall watcher reports failed health workflows for
-intervention. `check` accepts a short queued workflow list after its existing reread and
+When `check` finds a waiting job old enough to raise the alarm, it reads the current capacity
+variable with the same dedicated read credential as planner recovery. It falls back to the
+workflow snapshot if that read is unavailable. A snapshot with zero slots never suppresses
+the alarm. The machine-local stall watcher reports failed health workflows for intervention.
+`check` accepts a short queued workflow list after its existing reread and
 logs `Queued workflow discovery count shortfall` with counts and IDs. Running lists and job
 lists stay strict. A partial no-stall answer stays green, says that unread runs may hold
 waiting work and makes no whole-queue health claim; omitted queued runs may contain assigned
