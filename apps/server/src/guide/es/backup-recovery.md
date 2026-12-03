@@ -123,12 +123,11 @@ restauración.
 
 Para un archivo de copia, conecta al servidor la memoria USB o el disco que lo contiene y elígelo
 en **Archivo de copia de seguridad**, escribe su clave maestra en
-**Clave maestra** o elige el paquete de recuperación que la contiene. Elige su **Entorno de la copia**.
+**Clave maestra** o elige el paquete de recuperación que la contiene.
 
 Para tu bucket, introduce el nombre, la región, la carpeta y las dos claves de acceso que te indica
 el proveedor. Introduce la dirección de almacenamiento si usas un proveedor distinto de Amazon S3.
-Introduce la **Clave maestra** de la copia o elige su paquete de recuperación y selecciona el
-**Entorno** del servidor anterior. Si la carpeta que indicas no tiene ninguna copia, al revisarla
+Introduce la **Clave maestra** de la copia o elige su paquete de recuperación. Si la carpeta que indicas no tiene ninguna copia, al revisarla
 se buscan copias en las carpetas que contiene directamente. Si aparecen varias copias, elige la carpeta que
 usaba el servidor anterior y vuelve a revisar la copia.
 
@@ -151,7 +150,8 @@ memoria. Si la página se cierra antes de que termine la copia, el servidor deja
 restaura nada: abre la página y vuelve a restaurar.
 
 Después elige **Revisar copia**. La página muestra la copia elegida: su origen, el negocio, el
-local, la fecha, el nodo y la clave maestra. Compruébalos antes de continuar.
+local, la fecha, el nodo y la clave maestra, y el **Entorno** de la copia, **Producción** o
+**Preproducción**. El servidor restaurado funciona como tal. Compruébalos antes de continuar.
 Mantén separados producción y preproducción. Si el manifiesto está dañado o incompleto, elige otra
 copia completa. Si el formato no es compatible, instala una versión de Waitron que lo admita antes
 de volver a intentarlo.
@@ -273,7 +273,7 @@ Si la copia descargada no ha superado las comprobaciones, inténtalo de nuevo o 
 Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor. Elige otra restauración para sustituirla.
 
 Hasta que eliges el botón de restaurar, la página conserva lo que introdujiste solo mientras sigue
-abierta. Cambiar el archivo, los datos del bucket, la clave o el entorno descarta lo que comprobó, y al recargar se abre
+abierta. Cambiar el archivo, los datos del bucket o la clave descarta lo que comprobó, y al recargar se abre
 la primera pantalla de la página; desde ahí elige **Unirse o recuperar**, o en «Configura este
 servidor» **Unirse a un restaurante o recuperarlo** (**Recuperar un restaurante** cuando esa página
 ha encontrado otro servidor Waitron), y empieza de nuevo la restauración. Si el servidor rechaza la restauración, la página vuelve al formulario. La página conserva la clave que usaste para abrir el archivo o la copia en el bucket. Vuelve a introducir la clave cuando te la pidan los datos de recuperación.

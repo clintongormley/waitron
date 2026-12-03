@@ -17,9 +17,8 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
-import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { actionsStyles, errorStyles, fieldStyles, statusStyles } from "../form-styles.js";
+import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import {
   type KeptBucketRestoreRequest,
   dispatchBucketRestoreRequested,
@@ -28,12 +27,13 @@ import {
 import {
   SetupApi,
   type ApiError,
-  type BucketRestoreSource,
+  type BucketCopy,
   type RecoveryBackupPreview,
   type RecoveryBucket,
 } from "../api/client.js";
 import type { RecoveryEntryField } from "./recovery-allocation.js";
-import { SetupRecoveryCopy, copyEnvironmentFrom } from "./recovery-copy.js";
+import type { SetupRecoveryCopy } from "./recovery-copy.js";
+import "./recovery-copy.js";
 import { passwordVisibility, t, format } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -68,12 +68,7 @@ function sameBucket(a: RecoveryBucket, b: RecoveryBucket): boolean {
 const requiredBucketFields = ["bucket", "region", "accessKeyId", "secretAccessKey"] as const;
 export type BucketLocationField = (typeof bucketFields)[number];
 export type BucketField =
-  | BucketLocationField
-  | "masterKey"
-  | "environment"
-  | "oldBoxGone"
-  | "venueConfirmed"
-  | RecoveryEntryField;
+  BucketLocationField | "masterKey" | "oldBoxGone" | "venueConfirmed" | RecoveryEntryField;
 
 @customElement("setup-restore-bucket-screen")
 export class SetupRestoreBucketScreen extends LitElement {
@@ -83,13 +78,9 @@ export class SetupRestoreBucketScreen extends LitElement {
     fieldStyles,
     errorStyles,
     actionsStyles,
-    statusStyles,
     css`
       :host {
         display: block;
-      }
-      .status {
-        margin-bottom: var(--wt-space-4);
       }
     `,
   ];
@@ -110,7 +101,6 @@ export class SetupRestoreBucketScreen extends LitElement {
   @property({ attribute: false }) request?: KeptBucketRestoreRequest;
   @state() private bucket: RecoveryBucket = initialBucket;
   @state() private masterKey = "";
-  @state() private environment: "production" | "preproduction" = "production";
   @state() private acknowledged = false;
   @state() private oldBoxGone = false;
   @state() private venueConfirmed = false;
@@ -119,21 +109,17 @@ export class SetupRestoreBucketScreen extends LitElement {
   @state() private reviewNeeded = false;
   @state() private recoveryInvalid = false;
 
-  @state() private previewField?: BucketLocationField | "masterKey" | "environment";
+  @state() private previewField?: BucketLocationField | "masterKey";
   @state() private previewKeyName?: string;
   @state() private folders?: string[];
   @state() private previewLiveSince?: string;
   @state() private previewLiveUnknown = false;
-  /** The environment Review switched the field to, until the person changes the source or the field. */
-  @state() private followedEnvironment?: "production" | "preproduction";
   private readonly feedback = new FormFeedback(this);
-  #baseline?: BucketRestoreSource;
-  #scope?: DraftScope<BucketRestoreSource>;
-  /** Set once Review has switched the environment to the copy's, so it never switches back and forth. */
-  #followedCopy = false;
+  #baseline?: BucketCopy;
+  #scope?: DraftScope<BucketCopy>;
 
-  #form(): BucketRestoreSource {
-    return { bucket: this.bucket, masterKey: this.masterKey, environment: this.environment };
+  #form(): BucketCopy {
+    return { bucket: this.bucket, masterKey: this.masterKey };
   }
 
   override connectedCallback(): void {
@@ -153,16 +139,11 @@ export class SetupRestoreBucketScreen extends LitElement {
       id: this,
       current: () => this.#form(),
       snapshot: (form) => ({ ...form }),
-      equal: (a, b) =>
-        sameBucket(a.bucket, b.bucket) &&
-        a.masterKey === b.masterKey &&
-        a.environment === b.environment,
+      equal: (a, b) => sameBucket(a.bucket, b.bucket) && a.masterKey === b.masterKey,
       restore: (form) => {
         this.bucket = form.bucket;
         this.masterKey = form.masterKey;
         this.#fillMasterKey();
-        this.environment = form.environment;
-        this.followedEnvironment = undefined;
         this.acknowledged = false;
         this.oldBoxGone = false;
         this.venueConfirmed = false;
@@ -186,7 +167,6 @@ export class SetupRestoreBucketScreen extends LitElement {
     if (changed.has("request") && this.request !== undefined) {
       this.bucket = this.request.bucket;
       this.masterKey = this.request.masterKey;
-      this.environment = this.request.environment;
       // A request is only sent once the owner has ticked this.
       this.acknowledged = true;
       this.oldBoxGone = this.request.oldBoxGone;
@@ -230,27 +210,19 @@ export class SetupRestoreBucketScreen extends LitElement {
   }
 
   #edited(field: BucketField): void {
-    this.#followedCopy = false;
-    if (
-      field === "masterKey" ||
-      field === "environment" ||
-      bucketFields.some((name) => name === field)
-    ) {
-      this.followedEnvironment = undefined;
+    if (field === "masterKey" || bucketFields.some((name) => name === field)) {
       this.#scope?.changed();
       this.preview = undefined;
       this.venueConfirmed = false;
       this.folders = undefined;
-      if (field !== "environment") {
-        this.previewLiveSince = undefined;
-        this.previewLiveUnknown = false;
-        this.oldBoxGone = false;
-        if (
-          this.#sourceChanged &&
-          (this.invalidField === "oldBoxGone" || this.invalidField === "venueConfirmed")
-        )
-          this.feedback.dismiss("field");
-      }
+      this.previewLiveSince = undefined;
+      this.previewLiveUnknown = false;
+      this.oldBoxGone = false;
+      if (
+        this.#sourceChanged &&
+        (this.invalidField === "oldBoxGone" || this.invalidField === "venueConfirmed")
+      )
+        this.feedback.dismiss("field");
     }
     if (field === this.previewField) this.previewField = undefined;
     if (field === "masterKey") this.previewKeyName = undefined;
@@ -261,17 +233,6 @@ export class SetupRestoreBucketScreen extends LitElement {
     event.stopPropagation();
     this.bucket = { ...this.bucket, [field]: event.detail.value };
     this.#edited(field);
-  }
-
-  async #followCopyEnvironment(environment: "production" | "preproduction"): Promise<void> {
-    this.environment = environment;
-    this.#edited("environment");
-    this.#followedCopy = true;
-    this.followedEnvironment = environment;
-    await this.updateComplete;
-    const copy = this.shadowRoot!.querySelector<SetupRecoveryCopy>("setup-recovery-copy");
-    await copy?.updateComplete;
-    await copy?.review();
   }
 
   get #sourceChanged(): boolean {
@@ -332,7 +293,6 @@ export class SetupRestoreBucketScreen extends LitElement {
     )?.readCredentials({
       bucket: this.bucket,
       masterKey: this.masterKey,
-      environment: this.environment,
       oldBoxGone: this.#askingOldBox && this.oldBoxGone,
     });
     if (!credentials || this.preview === undefined) return;
@@ -431,12 +391,6 @@ export class SetupRestoreBucketScreen extends LitElement {
           : this.previewField === "masterKey"
             ? t("restore.check.master_key")
             : undefined;
-    const environmentError =
-      this.previewField === "environment"
-        ? t("restore.preview_environment_error")
-        : refused === "environment"
-          ? this.errorMessage
-          : undefined;
     const acknowledgeInvalid = this.feedback.attempted && !this.acknowledged;
     const fieldsInvalid = this.feedback.attempted && this.#incomplete;
     const bottom = bottomMessage(
@@ -470,42 +424,6 @@ export class SetupRestoreBucketScreen extends LitElement {
           this.#edited("masterKey");
         }}
       ></wt-master-key-input>
-      <wt-combobox
-        class="field"
-        label=${t("restore_bucket.environment")}
-        name="environment"
-        required
-        search="auto"
-        data-test="environment"
-        error=${environmentError ?? ""}
-        .options=${[
-          { value: "production", label: t("restore_bucket.environment_live") },
-          { value: "preproduction", label: t("restore_bucket.environment_preproduction") },
-        ]}
-        .value=${this.environment}
-        @wt-change=${(e: CustomEvent<{ value: string }>) => {
-          e.stopPropagation();
-          this.environment = e.detail.value as "production" | "preproduction";
-          this.#edited("environment");
-        }}
-      >
-        <wt-help-tooltip slot="help" aria-label=${t("restore_bucket.environment_help_label")}
-          >${t("restore_bucket.environment_help")}</wt-help-tooltip
-        >
-      </wt-combobox>
-      ${
-        this.followedEnvironment !== undefined && environmentError === undefined
-          ? html`<p class="status" role="status" data-test="environment-followed">
-              ${format("restore_bucket.environment_followed", {
-                environment: t(
-                  this.followedEnvironment === "production"
-                    ? "restore_bucket.environment_live"
-                    : "restore_bucket.environment_preproduction",
-                ),
-              })}
-            </p>`
-          : nothing
-      }
       <label class="field">
         <input
           name="no-running-server"
@@ -558,23 +476,15 @@ export class SetupRestoreBucketScreen extends LitElement {
         .boxAddress=${this.boxAddress}
         .bucket=${this.bucket}
         .masterKey=${this.masterKey}
-        .environment=${this.environment}
         .oldBoxGone=${this.oldBoxGone}
         .reviewDisabled=${Boolean(this.folders?.length)}
         @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: string }>) => {
           event.stopPropagation();
           const error = event.detail.cause;
-          const copied = copyEnvironmentFrom(error, this.environment);
-          if (copied !== undefined && !this.#followedCopy) {
-            void this.#followCopyEnvironment(copied);
-            return;
-          }
           const field = event.detail.field;
           this.previewKeyName = field === "masterKey" ? refusedKeyName(error) : undefined;
           this.previewField =
-            field === "masterKey" || field === "environment"
-              ? field
-              : bucketFields.find((name) => name === field);
+            field === "masterKey" ? field : bucketFields.find((name) => name === field);
           if (
             error?.code === "restore.stream_folder_required" &&
             Array.isArray(error.params?.folders)

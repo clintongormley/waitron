@@ -57,21 +57,16 @@ export function mountSetupDriveRoutes(
     return runRestore(c, log, async () => {
       try {
         if (!isJsonRequest(c.req.raw)) invalidRequest("body");
-        const read = (fields: ReadonlyMap<string, string>) => {
-          const masterKey = asMasterKey(fields.get("masterKey"), "masterKey");
-          const environment = fields.get("environment");
-          if (environment !== "production" && environment !== "preproduction")
-            invalidRequest("environment");
-          return { masterKey, environment } as const;
-        };
+        const read = (fields: ReadonlyMap<string, string>) =>
+          asMasterKey(fields.get("masterKey"), "masterKey");
         const upload = await deps.receiveArchive!(c.req.raw, {
-          fields: ["masterKey", "environment"],
+          fields: ["masterKey"],
           exactFields: true,
           drive: true,
           check: (fields) => void read(fields),
         });
         try {
-          const { masterKey, environment } = read(upload.fields);
+          const masterKey = read(upload.fields);
           c.header("Cache-Control", "no-store");
           const answer = await readingDriveFile(upload.artifactPath, async () =>
             preview({
@@ -79,7 +74,7 @@ export function mountSetupDriveRoutes(
               artifactPath: upload.artifactPath,
               recoveryKey: await openingKeyFor(upload, masterKey),
               masterKey,
-              environment,
+              environment: "copy",
             }),
           );
           return c.json(answer, 200);

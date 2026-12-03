@@ -78,7 +78,6 @@ async function review(form: SetupRestoreBucketScreen) {
 }
 async function fill(form: SetupRestoreBucketScreen) {
   enterBucket(form, { ...REVIEWED_BUCKET.bucket, prefix: "restaurant/new-folder" });
-  await edit(form, "environment", "preproduction");
   const ack = q<HTMLInputElement>(form, "[data-test=acknowledge]");
   ack.checked = true;
   ack.dispatchEvent(new Event("change"));
@@ -86,7 +85,7 @@ async function fill(form: SetupRestoreBucketScreen) {
 }
 
 describe("setup bucket restore unsaved changes", () => {
-  it.each(["prefix", "environment"])(
+  it.each(["prefix", "bucket"])(
     "Back preserves edited %s until Discard, restoring only the child",
     async (field) => {
       const { el, form } = await mount();
@@ -97,20 +96,20 @@ describe("setup bucket restore unsaved changes", () => {
           composed: true,
         }),
       );
-      await edit(form, field, field === "prefix" ? "restaurant/new-folder" : "preproduction");
+      await edit(form, field, field === "prefix" ? "restaurant/new-folder" : "other-bucket");
       back(form);
       await expect.poll(() => warning(el).open).toBe(true);
       expect(screen(el)).toBe("restore-bucket");
       await choose(el, "keep");
       expect((q(form, `[data-test=${field}]`) as WtInput).value).toBe(
-        field === "prefix" ? "restaurant/new-folder" : "preproduction",
+        field === "prefix" ? "restaurant/new-folder" : "other-bucket",
       );
       back(form);
       await expect.poll(() => warning(el).open).toBe(true);
       await choose(el, "discard");
       await expect.poll(() => screen(el)).toBe("role");
       expect(folder(form).value).toBe("");
-      expect((q(form, "[data-test=environment]") as WtInput).value).toBe("production");
+      expect((q(form, "[data-test=bucket]") as WtInput).value).toBe("");
       expect(leaveCoordinatorFor(el)!.isDirty([el])).toBe(true);
     },
   );
@@ -142,10 +141,10 @@ describe("setup bucket restore unsaved changes", () => {
   it("reverting authoring fields clears unload and leaves directly", async () => {
     const { el, form } = await mount();
     await edit(form);
-    await edit(form, "environment", "preproduction");
+    await edit(form, "bucket", "other-bucket");
     expect(unload()).toBe(true);
     await edit(form, "prefix", "");
-    await edit(form, "environment", "production");
+    await edit(form, "bucket", "");
     expect(unload()).toBe(false);
     back(form);
     await expect.poll(() => screen(el)).toBe("role");
@@ -182,7 +181,6 @@ describe("setup bucket restore unsaved changes", () => {
     expect(api.restoreFromBucket).toHaveBeenCalledExactlyOnceWith({
       ...REVIEWED_BUCKET,
       bucket: { ...REVIEWED_BUCKET.bucket, prefix: "restaurant/new-folder" },
-      environment: "preproduction",
       oldBoxGone: false,
       venueConfirmed: "89890001K",
       ...REVIEWED_CREDENTIALS,
@@ -192,7 +190,7 @@ describe("setup bucket restore unsaved changes", () => {
   });
   it("refusal keeps returned folder dirty against the empty baseline", async () => {
     const { el, form, api } = await mount();
-    vi.mocked(api.restoreFromBucket).mockRejectedValue({ code: "restore.environment_mismatch" });
+    vi.mocked(api.restoreFromBucket).mockRejectedValue({ code: "restore.copy_changed" });
     await fill(form);
     await review(form);
     q(form, "[data-test=restore]").click();
@@ -229,7 +227,7 @@ describe("setup bucket restore unsaved changes", () => {
     await edit(form);
     back(form);
     await expect.poll(() => warning(el).open).toBe(true);
-    await edit(form, "environment", "preproduction");
+    await edit(form, "bucket", "other-bucket");
     await expect.poll(() => warning(el).open).toBe(false);
     await choose(el, "discard");
     expect(screen(el)).toBe("restore-bucket");
@@ -292,7 +290,7 @@ describe("setup bucket restore unsaved changes", () => {
           lifetime === "departed" ? "setup-restore-bucket-screen" : "setup-provisioning-screen",
         );
         if (result === "success") resolve();
-        else reject({ code: "restore.environment_mismatch" });
+        else reject({ code: "restore.copy_changed" });
         await new Promise((done) => setTimeout(done, 20));
         await el.updateComplete;
         expect(screen(el)).toBe(lifetime === "departed" ? "restore-bucket" : "provisioning");

@@ -28,6 +28,24 @@ describe("checkRestoreCompatibility", () => {
     ).toThrowError(expect.objectContaining({ code: "restore.environment_mismatch" }));
   });
 
+  it("a target of the copy's own accepts either environment and still refuses a newer schema", () => {
+    const own = { environment: "copy" as const, expectedVersions: { core: 40 } };
+    for (const environment of ["production", "preproduction"] as const) {
+      expect(() =>
+        checkRestoreCompatibility(
+          { manifestVersion: 1, createdAt: "x", environment, modules: { core: 40 } },
+          own,
+        ),
+      ).not.toThrow();
+      expect(() =>
+        checkRestoreCompatibility(
+          { manifestVersion: 1, createdAt: "x", environment, modules: { core: 41 } },
+          own,
+        ),
+      ).toThrowError(expect.objectContaining({ code: "restore.schema_too_new" }));
+    }
+  });
+
   it("refuses a newer backup even when the target's expected version is 0 (pins `!== undefined`)", () => {
     // A truthiness check would read a target at 0 as a module it does not run.
     expect(() =>

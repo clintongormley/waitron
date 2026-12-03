@@ -25,13 +25,15 @@ export const restoreEn = {
   "restore.preview_business": "Business",
   "restore.preview_venue": "Venue",
   "restore.preview_date": "Backup date",
+  "restore.preview_environment": "Environment",
+  "restore.environment_production": "Production",
+  "restore.environment_preproduction": "Preproduction",
   "restore.preview_node_key": "Master key",
   "restore.preview_node": "Node",
   "restore.preview_no_master_key":
     "This backup holds no master key, so it cannot be restored. Choose a newer backup.",
   "restore.preview_older_key": "An older backup brings back its older master key.",
   "restore.preview_keep_keys": "Keep older master keys until no older backup remains.",
-  "restore.preview_environment_error": "Check the backup environment.",
   "restore.preview_file_error": "Check the backup file.",
   "restore.preview_failed": "Couldn't review this backup.",
   "restore.heading": "Restore from backup",
@@ -57,14 +59,6 @@ export const restoreEn = {
     "The box could not read its USB drives. Unplug the stick, plug it in again, then press Look again.",
   "restore.drive.list_failed": "The box could not look for backup files. Press Look again.",
   "restore.master_key_missing": "Enter the master key.",
-  "restore.environment": "Backup environment",
-  "restore.environment_help_label": "Help with backup environment",
-  "restore.environment_help":
-    "Choose the environment the backup came from. A preparation or demo backup cannot become a Live database.",
-  "restore.environment_live": "Live",
-  "restore.environment_preproduction": "Preparation or demo",
-  "restore.environment_followed":
-    "This backup is from “{environment}”, so Backup environment now matches it.",
   "restore.acknowledge": "I confirm no other running box has newer restaurant data.",
   "restore.acknowledge_help_label": "Help with recovery confirmation",
   "restore.acknowledge_help":
@@ -75,7 +69,6 @@ export const restoreEn = {
     "Press Review backup and enter the recovery details it asks for before you restore.",
   "restore.check.backup_file": "Check the backup file.",
   "restore.check.master_key": "Check the master key.",
-  "restore.check.environment": "Check the backup environment.",
   "restore.back": "Back",
   "restore.submit": "Restore backup",
 
@@ -96,14 +89,6 @@ export const restoreEn = {
   "restore_bucket.folder_required":
     "Enter the exact folder the old box used and review the backup again.",
   "restore_bucket.check.bucket": "Check the bucket details.",
-  "restore_bucket.environment": "Environment",
-  "restore_bucket.environment_help_label": "Help with environment",
-  "restore_bucket.environment_help":
-    "Choose the environment the old box ran in. A preparation copy cannot become a Live database.",
-  "restore_bucket.environment_live": "Live",
-  "restore_bucket.environment_preproduction": "Preparation",
-  "restore_bucket.environment_followed":
-    "This copy is from “{environment}”, so Environment now matches it.",
   "restore_bucket.acknowledge": "I confirm no other running box has newer restaurant data.",
   "restore_bucket.acknowledge_missing": "Confirm that no other running box has newer data.",
   "restore_bucket.venue_owner": "The copy in the bucket belongs to",
@@ -111,7 +96,6 @@ export const restoreEn = {
   "restore_bucket.venue_confirm": "This is my business. Restore it onto this box.",
   "restore_bucket.venue_missing": "Confirm that this is your business.",
   "restore_bucket.fix_fields": "Correct the highlighted fields to continue.",
-  "restore_bucket.check.environment": "Check the environment.",
   "restore_bucket.check.old_box": "Check your answer about the old box.",
   "restore_bucket.check.venue": "Check the confirmation that this is your business.",
   "restore_bucket.back": "Back",
@@ -233,6 +217,9 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.preview_business": "Negocio",
   "restore.preview_venue": "Local",
   "restore.preview_date": "Fecha de la copia",
+  "restore.preview_environment": "Entorno",
+  "restore.environment_production": "Producción",
+  "restore.environment_preproduction": "Preproducción",
   "restore.preview_node_key": "Clave maestra",
   "restore.preview_node": "Nodo",
   "restore.preview_no_master_key":
@@ -240,7 +227,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.preview_older_key": "Una copia antigua recupera la clave maestra de entonces.",
   "restore.preview_keep_keys":
     "Conserva las claves maestras antiguas mientras queden copias que las necesiten.",
-  "restore.preview_environment_error": "Revisa el entorno de la copia.",
   "restore.preview_file_error": "Revisa el archivo de copia.",
   "restore.preview_failed": "No se ha podido revisar esta copia.",
   "restore.heading": "Restaurar desde una copia de seguridad",
@@ -269,14 +255,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.drive.list_failed":
     "El servidor no ha podido buscar archivos de copia. Pulsa Buscar de nuevo.",
   "restore.master_key_missing": "Escribe la clave maestra.",
-  "restore.environment": "Entorno de la copia",
-  "restore.environment_help_label": "Ayuda sobre el entorno de la copia",
-  "restore.environment_help":
-    "Elige el entorno del que viene la copia. Una copia de preparación o de demostración no puede convertirse en una base de datos en vivo.",
-  "restore.environment_live": "En vivo",
-  "restore.environment_preproduction": "Preparación o demostración",
-  "restore.environment_followed":
-    "Esta copia es de «{environment}», así que «Entorno de la copia» ahora coincide con ella.",
   "restore.acknowledge":
     "Confirmo que ningún otro servidor en funcionamiento tiene datos más recientes del restaurante.",
   "restore.acknowledge_help_label": "Ayuda sobre la confirmación de la recuperación",
@@ -289,7 +267,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Pulsa Revisar copia e introduce los datos de recuperación que pide antes de restaurar.",
   "restore.check.backup_file": "Revisa el archivo de copia de seguridad.",
   "restore.check.master_key": "Revisa la clave maestra.",
-  "restore.check.environment": "Revisa el entorno de la copia.",
   "restore.back": "Volver",
   "restore.submit": "Restaurar la copia",
 
@@ -310,14 +287,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.folder_required":
     "Introduce la carpeta exacta que usaba el servidor anterior y revisa la copia de nuevo.",
   "restore_bucket.check.bucket": "Revisa los datos del bucket.",
-  "restore_bucket.environment": "Entorno",
-  "restore_bucket.environment_help_label": "Ayuda sobre el entorno",
-  "restore_bucket.environment_help":
-    "Elige el entorno en el que funcionaba el servidor anterior. Una copia de preparación no puede convertirse en una base de datos en vivo.",
-  "restore_bucket.environment_live": "En vivo",
-  "restore_bucket.environment_preproduction": "Preparación",
-  "restore_bucket.environment_followed":
-    "Esta copia es de «{environment}», así que «Entorno» ahora coincide con ella.",
   "restore_bucket.acknowledge":
     "Confirmo que ningún otro servidor en funcionamiento tiene datos más recientes del restaurante.",
   "restore_bucket.acknowledge_missing":
@@ -327,7 +296,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.venue_confirm": "Este es mi negocio. Restáuralo en este servidor.",
   "restore_bucket.venue_missing": "Confirma que este es tu negocio.",
   "restore_bucket.fix_fields": "Corrige los campos marcados para continuar.",
-  "restore_bucket.check.environment": "Revisa el entorno.",
   "restore_bucket.check.old_box": "Revisa tu respuesta sobre el servidor anterior.",
   "restore_bucket.check.venue": "Revisa la confirmación de que este es tu negocio.",
   "restore_bucket.back": "Volver",
@@ -451,6 +419,9 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.preview_business": "Empresa",
   "restore.preview_venue": "Local",
   "restore.preview_date": "Data de la còpia",
+  "restore.preview_environment": "Entorn",
+  "restore.environment_production": "Producció",
+  "restore.environment_preproduction": "Preproducció",
   "restore.preview_node_key": "Clau mestra",
   "restore.preview_node": "Servidor",
   "restore.preview_no_master_key":
@@ -459,7 +430,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Si restaures una còpia més antiga, en recuperaràs la clau mestra antiga.",
   "restore.preview_keep_keys":
     "Conserva les claus mestres antigues mentre quedi alguna còpia que les faci servir.",
-  "restore.preview_environment_error": "Comprova l’entorn de la còpia.",
   "restore.preview_file_error": "Comprova el fitxer de còpia de seguretat.",
   "restore.preview_failed": "No s’ha pogut revisar aquesta còpia.",
   "restore.heading": "Restaura des d’una còpia de seguretat",
@@ -488,14 +458,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.drive.list_failed":
     "El servidor no ha pogut cercar còpies de seguretat. Prem Torna a cercar.",
   "restore.master_key_missing": "Introdueix la clau mestra.",
-  "restore.environment": "Entorn de la còpia de seguretat",
-  "restore.environment_help_label": "Ajuda sobre l’entorn de la còpia de seguretat",
-  "restore.environment_help":
-    "Tria l’entorn d’on prové la còpia. Una còpia de preparació o de demostració no es pot convertir en una base de dades real.",
-  "restore.environment_live": "Real",
-  "restore.environment_preproduction": "Preparació o demostració",
-  "restore.environment_followed":
-    "La còpia és de l’entorn «{environment}». S’ha actualitzat el camp Entorn de la còpia de seguretat.",
   "restore.acknowledge":
     "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore.acknowledge_help_label": "Ajuda sobre la confirmació de la recuperació",
@@ -508,7 +470,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Prem Revisa la còpia i introdueix les dades de recuperació que et demani abans de restaurar-la.",
   "restore.check.backup_file": "Comprova el fitxer de còpia de seguretat.",
   "restore.check.master_key": "Comprova la clau mestra.",
-  "restore.check.environment": "Comprova l’entorn de la còpia.",
   "restore.back": "Enrere",
   "restore.submit": "Restaura la còpia",
 
@@ -529,14 +490,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.folder_required":
     "Introdueix la carpeta exacta que feia servir el servidor antic i torna a revisar la còpia.",
   "restore_bucket.check.bucket": "Comprova les dades del contenidor.",
-  "restore_bucket.environment": "Entorn",
-  "restore_bucket.environment_help_label": "Ajuda sobre l’entorn",
-  "restore_bucket.environment_help":
-    "Tria l’entorn en què funcionava el servidor antic. Una còpia de preparació no es pot convertir en una base de dades real.",
-  "restore_bucket.environment_live": "Real",
-  "restore_bucket.environment_preproduction": "Preparació",
-  "restore_bucket.environment_followed":
-    "La còpia és de l’entorn «{environment}». S’ha actualitzat el camp Entorn.",
   "restore_bucket.acknowledge":
     "Confirmo que no hi ha cap altre servidor en funcionament amb dades més recents del restaurant.",
   "restore_bucket.acknowledge_missing":
@@ -546,7 +499,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.venue_confirm": "Aquesta és la meva empresa. Restaura-la en aquest servidor.",
   "restore_bucket.venue_missing": "Confirma que aquesta és la teva empresa.",
   "restore_bucket.fix_fields": "Corregeix els camps marcats per continuar.",
-  "restore_bucket.check.environment": "Comprova l’entorn.",
   "restore_bucket.check.old_box": "Comprova la resposta sobre el servidor antic.",
   "restore_bucket.check.venue": "Comprova la confirmació que aquesta és la teva empresa.",
   "restore_bucket.back": "Enrere",

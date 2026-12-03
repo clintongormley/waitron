@@ -12,7 +12,7 @@ const bucket = {
   secretAccessKey: "private-storage-key",
 };
 const masterKey = "private-master-key";
-const source = { bucket, masterKey, environment: "preproduction" };
+const source = { bucket, masterKey };
 const selected = {
   sourceId: "copy",
   createdAt: "2026-10-01T08:00:00.000Z",
@@ -57,7 +57,11 @@ it.each(["bucket", "cloud"])(
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual(selected);
     expect(response.headers.get("cache-control")).toBe("no-store");
-    if (kind === "bucket") expect(f.readBucket).toHaveBeenCalledWith(body, expect.any(AbortSignal));
+    if (kind === "bucket")
+      expect(f.readBucket).toHaveBeenCalledWith(
+        { ...body, environment: "copy" },
+        expect.any(AbortSignal),
+      );
     else expect(f.readCloud).toHaveBeenCalledWith(pointId, masterKey);
     expect(f.stage).not.toHaveBeenCalled();
     expect(f.restart).not.toHaveBeenCalled();
@@ -68,7 +72,6 @@ it.each(["bucket", "cloud"])(
 it.each([
   [{ ...source, masterKey: "" }, "masterKey"],
   [{ ...source, masterKey: "x".repeat(4097) }, "masterKey"],
-  [{ ...source, environment: null }, "environment"],
   [{ ...source, oldBoxGone: null }, "oldBoxGone"],
   [{ ...source, oldBoxGone: "yes" }, "oldBoxGone"],
 ] as const)("rejects invalid bucket preview input %j", async (body, field) => {

@@ -48,6 +48,9 @@ it.each(["light", "dark"] as const)(
     await expectNoA11yViolations(host);
     complete(new Response(JSON.stringify(copy)));
     await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Amber Hill"));
+    expect(el.shadowRoot!.querySelector("[data-test=selected-copy] dl")!.textContent).toContain(
+      "Preproduction",
+    );
     await expectNoA11yViolations(host);
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
     await el.updateComplete;

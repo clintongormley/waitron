@@ -1,5 +1,9 @@
 # A679 changed test checks
 
+_2026-12-03, A1323 PR 4e-3: the restore pages have no environment field, so the
+environment-change cases in `restore-bucket-preview-venue.test.ts` and the other restore page
+tests are removed. The sections below that describe them record the earlier tree._
+
 _2026-12-02, A1323 PR 4e-2: the server no longer takes an uploaded backup file, so the cases for
 malformed multipart input and an oversized stream without `Content-Length` are removed. The
 multipart archive transport case became a USB drive file case in PR 4e-1. The sections below that

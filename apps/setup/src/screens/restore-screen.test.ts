@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { canFilm } from "@waitron/ui";
 import { setLocale } from "../i18n/t.js";
 import { SetupApi, type DriveFileChoice } from "../api/client.js";
@@ -125,7 +124,7 @@ describe("SetupRestoreScreen", () => {
     const actions = q<HTMLElement & { updateComplete: Promise<unknown> }>(el, "wt-form-actions")!;
     await actions.updateComplete;
     expect(actions.shadowRoot!.querySelector("[role=alert]")).not.toBeNull();
-    expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(4);
+    expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(3);
   });
 
   it.each([
@@ -212,10 +211,48 @@ describe("SetupRestoreScreen", () => {
     expect(await bottomOf(el)).toBe(FIX_FIELDS);
   });
 
-  it("emits the file, master key, environment and acknowledgement", async () => {
-    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+  it("a review refused for its environment shows the panel's general refusal and marks no field", async () => {
+    const api = new SetupApi("", async () =>
+      Response.json(
+        {
+          error: {
+            code: "restore.environment_mismatch",
+            params: { backup: "production", target: "preproduction" },
+          },
+        },
+        { status: 409 },
+      ),
+    );
+    const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
+    const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+    await copy.updateComplete;
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    const panelError = () =>
+      (copy.shadowRoot!.querySelector("wt-form-actions") as HTMLElement & { error: string }).error;
+    await expect.poll(panelError).not.toBe("");
+    expect(panelError()).toBe("Couldn't review this backup.");
+    await el.updateComplete;
+    expect(await bottomOf(el)).toBe("");
+    expect(fieldMessages(el)).toEqual([]);
+  });
+
+  it("has no environment field and sends none", async () => {
+    const previews: Record<string, unknown>[] = [];
+    const api = new SetupApi("", async (_input, init) => {
+      previews.push(JSON.parse(String(init!.body)) as Record<string, unknown>);
+      return Response.json(REVIEWED_PREVIEW);
+    });
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
+    expect(q(el, "[name=environment]")).toBeNull();
+    expect(q(el, "[data-test=environment]")).toBeNull();
     chooseBackup(el, BACKUP);
     await typeKey(el, KEY);
+    const copy = q<SetupRecoveryCopy>(el, "setup-recovery-copy")!;
+    await copy.updateComplete;
+    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+    await vi.waitFor(() => expect(previews).toHaveLength(1));
+    expect(previews[0]).toEqual({ file: BACKUP, masterKey: KEY });
     const ack = q<HTMLInputElement>(el, "[data-test=acknowledge]")!;
     ack.checked = true;
     ack.dispatchEvent(new Event("change"));
@@ -232,9 +269,24 @@ describe("SetupRestoreScreen", () => {
       ...REVIEWED_CREDENTIALS,
       file: BACKUP,
       masterKey: KEY,
-      environment: "production",
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     });
+  });
+
+  it("Restore names the copy Review backup answered for, so the box refuses a file changed since", async () => {
+    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
+    await fill(el, { file: true, masterKey: true, acknowledge: true });
+    const listener = vi.fn();
+    host.addEventListener("restore-requested", listener);
+    await reviewBackup(el, { ...REVIEWED_PREVIEW, sourceId: "copy-on-the-stick" });
+    q(el, "[data-test=restore]")!.click();
+    expect(
+      listener.mock.calls.map(
+        ([event]) =>
+          (event as CustomEvent<{ request: RestoreRequestDetail }>).detail.request.selectedSourceId,
+      ),
+    ).toEqual(["copy-on-the-stick"]);
   });
 
   it("lists the box's drives when it opens, and again on Look again", async () => {
@@ -343,7 +395,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: OTHER,
       masterKey: KEY,
-      environment: "production",
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { request });
@@ -362,7 +414,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: OTHER,
       masterKey: KEY,
-      environment: "production",
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
@@ -412,7 +464,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: OTHER,
       masterKey: KEY,
-      environment: "production",
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { request });
@@ -430,7 +482,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
-      environment: "production",
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: true,
     };
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
@@ -441,70 +493,6 @@ describe("SetupRestoreScreen", () => {
     await el.updateComplete;
     expect(q(el, "[data-test=live-warning]")).not.toBeNull();
     expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(true);
-  });
-
-  it("picks the environment from the shared dropdown, with its help beside the box", async () => {
-    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
-    const environment = q<
-      HTMLElement & {
-        options: { value: string; label: string }[];
-        value: string;
-        required: boolean;
-        label: string;
-        search: string;
-      }
-    >(el, 'wt-combobox[name="environment"]');
-    expect(environment).not.toBeNull();
-    expect({
-      label: environment!.label,
-      required: environment!.required,
-      search: environment!.search,
-      value: environment!.value,
-      options: environment!.options.map(({ value, label }) => ({ value, label })),
-    }).toEqual({
-      label: "Backup environment",
-      required: true,
-      search: "auto",
-      value: "production",
-      options: [
-        { value: "production", label: "Live" },
-        { value: "preproduction", label: "Preparation or demo" },
-      ],
-    });
-    expect(
-      environment!.querySelector("wt-help-tooltip[slot=help]")!.getAttribute("aria-label"),
-    ).toBe("Help with backup environment");
-    await fill(el, { file: true, masterKey: true, acknowledge: true });
-    await chooseOption(environment!, "preproduction");
-    await el.updateComplete;
-    const listener = vi.fn();
-    host.addEventListener("restore-requested", listener);
-    await reviewBackup(el);
-    q(el, "[data-test=restore]")!.click();
-    expect(
-      (listener.mock.calls[0]![0] as CustomEvent<{ request: RestoreRequestDetail }>).detail.request
-        .environment,
-    ).toBe("preproduction");
-  });
-
-  it("restores a preparation backup when the operator picks that environment", async () => {
-    const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
-    await fill(el, { file: true, masterKey: true, acknowledge: true });
-    await chooseOption(q(el, "[data-test=environment]")!, "preproduction");
-    await el.updateComplete;
-    const listener = vi.fn();
-    host.addEventListener("restore-requested", listener);
-    await reviewBackup(el);
-    q(el, "[data-test=restore]")!.click();
-    expect(listener.mock.calls.map(([event]) => (event as CustomEvent).detail.request)).toEqual([
-      {
-        ...REVIEWED_CREDENTIALS,
-        file: BACKUP,
-        masterKey: KEY,
-        environment: "preproduction",
-        oldBoxGone: false,
-      },
-    ]);
   });
 
   it.each([
@@ -585,7 +573,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
-      environment: "preproduction",
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
@@ -594,7 +582,6 @@ describe("SetupRestoreScreen", () => {
     });
     expect(filePicker(el).file).toEqual(BACKUP);
     expect(keyControl(el).value).toBe(KEY);
-    expect(q<HTMLSelectElement>(el, "[data-test=environment]")!.value).toBe("preproduction");
     expect(q<HTMLInputElement>(el, "[data-test=acknowledge]")!.checked).toBe(true);
     const box = q<HTMLInputElement>(el, "[data-test=old-box-gone]")!;
     box.checked = true;
@@ -615,7 +602,7 @@ describe("SetupRestoreScreen", () => {
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
-      environment: "production",
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: true,
     };
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
@@ -696,14 +683,13 @@ describe("SetupRestoreScreen", () => {
 
     it("keeps a field's refusal away once the owner edits the field, through a new message about it", async () => {
       const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
-        errorMessage: "Check the environment.",
-        invalidField: "environment",
+        errorMessage: "Check the master key.",
+        invalidField: "masterKey",
       });
-      expect(fieldMessages(el)).toEqual(["Check the environment."]);
-      await chooseOption(q(el, "[data-test=environment]")!, "preproduction");
-      await el.updateComplete;
+      expect(fieldMessages(el)).toEqual(["Check the master key."]);
+      await typeKey(el, OTHER_KEY);
       expect(fieldMessages(el)).toEqual([]);
-      el.errorMessage = "Still the wrong environment.";
+      el.errorMessage = "Still the wrong master key.";
       await el.updateComplete;
       expect(fieldMessages(el)).toEqual([]);
     });
@@ -717,7 +703,7 @@ describe("SetupRestoreScreen", () => {
       await el.updateComplete;
       const pressed = fieldMessages(el);
       expect(await bottomOf(el)).toBe(FIX_FIELDS);
-      el.invalidField = "environment";
+      el.invalidField = "masterKey";
       await el.updateComplete;
       expect(fieldMessages(el)).toEqual(pressed);
       expect(fieldMessages(el)).not.toContain(refusal);
@@ -742,13 +728,12 @@ describe("SetupRestoreScreen", () => {
     const REQUEST: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
-      environment: "production",
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const REFUSAL = {
       file: "Check the backup file.",
       masterKey: "Check the master key.",
-      environment: "Check the backup environment.",
     } as const;
     beforeEach(() => {
       stubRestoreDrives(DRIVE_BACKUP);
@@ -777,33 +762,18 @@ describe("SetupRestoreScreen", () => {
       expect(await bottomOf(el)).toBe("");
     });
 
-    it.each([
-      ["file", (el: SetupRestoreScreen) => fileField(el)],
-      [
-        "environment",
-        (el: SetupRestoreScreen) =>
-          q(el, "[data-test=environment]")!.shadowRoot!.querySelector(".trigger")!,
-      ],
-    ] as const)("marks the %s field it names", async (field, control) => {
-      const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
-        request: REQUEST,
-        errorMessage: REFUSAL[field],
-        invalidField: field,
-      });
-      expect(control(el).getAttribute("aria-invalid")).toBe("true");
-      expect(fieldMessages(el)).toEqual([REFUSAL[field]]);
-    });
-
-    it("outlines the environment dropdown it names in the danger colour", async () => {
-      const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
-        request: REQUEST,
-        errorMessage: REFUSAL.environment,
-        invalidField: "environment",
-      });
-      host.style.setProperty("--wt-color-danger", "rgb(4, 5, 6)");
-      const box = q(el, "[data-test=environment]")!.shadowRoot!.querySelector("[part=field]")!;
-      expect(getComputedStyle(box).boxShadow).toContain("rgb(4, 5, 6)");
-    });
+    it.each([["file", (el: SetupRestoreScreen) => fileField(el)]] as const)(
+      "marks the %s field it names",
+      async (field, control) => {
+        const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
+          request: REQUEST,
+          errorMessage: REFUSAL[field],
+          invalidField: field,
+        });
+        expect(control(el).getAttribute("aria-invalid")).toBe("true");
+        expect(fieldMessages(el)).toEqual([REFUSAL[field]]);
+      },
+    );
 
     it("outlines the backup file list it names in the danger colour", async () => {
       const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
@@ -819,11 +789,10 @@ describe("SetupRestoreScreen", () => {
     it("drops it when the named field changes", async () => {
       const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {
         request: REQUEST,
-        errorMessage: REFUSAL.environment,
-        invalidField: "environment",
+        errorMessage: REFUSAL.masterKey,
+        invalidField: "masterKey",
       });
-      await chooseOption(q(el, "[data-test=environment]")!, "preproduction");
-      await el.updateComplete;
+      await typeKey(el, OTHER_KEY);
       expect(fieldMessages(el)).toEqual([]);
       expect(await bottomOf(el)).toBe("");
     });
@@ -904,27 +873,9 @@ describe("SetupRestoreScreen in Spanish", () => {
   });
 });
 
-describe("SetupRestoreScreen environment from Review backup", () => {
-  /** A file preview that refuses any environment but the copy's own, as `restore-gate.ts` does. */
-  function previewsAs(copyEnvironment: "production" | "preproduction", refusal?: object) {
-    const sent: string[] = [];
-    const api = new SetupApi("", async (_input, init) => {
-      const environment = JSON.parse(String(init!.body)).environment as string;
-      sent.push(environment);
-      if (refusal !== undefined) return Response.json({ error: refusal }, { status: 422 });
-      if (environment !== copyEnvironment)
-        return Response.json(
-          {
-            error: {
-              code: "restore.environment_mismatch",
-              params: { backup: copyEnvironment, target: environment },
-            },
-          },
-          { status: 409 },
-        );
-      return Response.json({ ...REVIEWED_PREVIEW, environment: copyEnvironment });
-    });
-    return { api, sent };
+describe("SetupRestoreScreen drive file refusals", () => {
+  function previewsAs(refusal: object) {
+    return new SetupApi("", async () => Response.json({ error: refusal }, { status: 422 }));
   }
 
   async function mountWith(api: SetupApi) {
@@ -935,23 +886,6 @@ describe("SetupRestoreScreen environment from Review backup", () => {
     return { el, copy };
   }
 
-  const environmentField = (el: SetupRestoreScreen) =>
-    q<HTMLElement & { value: string; error: string }>(el, "[data-test=environment]")!;
-
-  it("takes a pre-production copy's environment from one Review press, with no error shown", async () => {
-    const { api, sent } = previewsAs("preproduction");
-    const { el, copy } = await mountWith(api);
-    expect(environmentField(el).value).toBe("production");
-    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await vi.waitFor(() => expect(copy.shadowRoot!.textContent).toContain("Amber Hill"));
-    await el.updateComplete;
-    expect(sent).toEqual(["production", "preproduction"]);
-    expect(environmentField(el).value).toBe("preproduction");
-    expect(environmentField(el).error).toBe("");
-    expect(fieldMessages(el)).toEqual([]);
-    expect(copy.shadowRoot!.textContent).not.toContain("Check the backup environment.");
-  });
-
   it.each([
     [{ code: "setup.request_invalid", params: { field: "file" } }, "Check the backup file."],
     [
@@ -959,8 +893,7 @@ describe("SetupRestoreScreen environment from Review backup", () => {
       "The backup file could not be read. Check that the USB stick or drive is still plugged into this box, then press Look again.",
     ],
   ])("a refused drive file %o at Review shows under the list", async (refusal, bottom) => {
-    const { api } = previewsAs("production", refusal);
-    const { el, copy } = await mountWith(api);
+    const { el, copy } = await mountWith(previewsAs(refusal));
     copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
     await vi.waitFor(() => expect(filePicker(el).error).toBe("Check the backup file."));
     expect(fieldMessages(el)).toEqual(["Check the backup file."]);
@@ -995,158 +928,6 @@ describe("SetupRestoreScreen environment from Review backup", () => {
     await el.updateComplete;
     expect(filePicker(el).error).toBe("Check the backup file.");
     expect(fieldMessages(el)).toEqual(["Check the backup file."]);
-  });
-
-  it("leaves the environment alone when Review is refused for another reason", async () => {
-    const { api, sent } = previewsAs("preproduction", { code: "promotion.break_glass_invalid" });
-    const { el, copy } = await mountWith(api);
-    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await vi.waitFor(() => expect(fieldMessages(el)).toEqual(["Check the master key."]));
-    expect(sent).toEqual(["production"]);
-    expect(environmentField(el).value).toBe("production");
-  });
-
-  it("shows the environment refusal when it does not name the copy's environment", async () => {
-    const { api, sent } = previewsAs("preproduction", { code: "restore.environment_mismatch" });
-    const { el, copy } = await mountWith(api);
-    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await vi.waitFor(() =>
-      expect(environmentField(el).error).toBe("Check the backup environment."),
-    );
-    expect(sent).toEqual(["production"]);
-    expect(environmentField(el).value).toBe("production");
-  });
-
-  it("switches the environment once per edit, however the refusals disagree", async () => {
-    const sent: string[] = [];
-    const api = new SetupApi("", async (_input, init) => {
-      const environment = JSON.parse(String(init!.body)).environment as string;
-      sent.push(environment);
-      const backup = environment === "production" ? "preproduction" : "production";
-      return Response.json(
-        {
-          error: { code: "restore.environment_mismatch", params: { backup, target: environment } },
-        },
-        { status: 409 },
-      );
-    });
-    const { el, copy } = await mountWith(api);
-    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await vi.waitFor(() =>
-      expect(environmentField(el).error).toBe("Check the backup environment."),
-    );
-    expect(sent).toEqual(["production", "preproduction"]);
-  });
-
-  const followedNote = (el: SetupRestoreScreen) =>
-    q(el, "[data-test=environment-followed]")?.textContent?.trim();
-
-  async function reviewAndWait(el: SetupRestoreScreen, copy: HTMLElement) {
-    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await vi.waitFor(() => expect(copy.shadowRoot!.textContent).toContain("Amber Hill"));
-    await el.updateComplete;
-  }
-
-  it("says the environment now matches the copy once it has switched it", async () => {
-    const { api } = previewsAs("preproduction");
-    const { el, copy } = await mountWith(api);
-    await reviewAndWait(el, copy);
-    expect(followedNote(el)).toBe(
-      "This backup is from “Preparation or demo”, so Backup environment now matches it.",
-    );
-    expect(q(el, "[data-test=environment-followed]")!.getAttribute("role")).toBe("status");
-    expect(q<HTMLElement>(el, "[data-test=restore]")!.hasAttribute("disabled")).toBe(false);
-  });
-
-  it("says nothing about the environment when the copy already matches it", async () => {
-    const { api, sent } = previewsAs("production");
-    const { el, copy } = await mountWith(api);
-    await reviewAndWait(el, copy);
-    expect(sent).toEqual(["production"]);
-    expect(followedNote(el)).toBeUndefined();
-  });
-
-  it("says nothing about the environment when Review is refused for another reason", async () => {
-    const { api } = previewsAs("preproduction", { code: "promotion.break_glass_invalid" });
-    const { el, copy } = await mountWith(api);
-    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await vi.waitFor(() => expect(fieldMessages(el)).toEqual(["Check the master key."]));
-    expect(followedNote(el)).toBeUndefined();
-  });
-
-  it("shows no note beside a second environment refusal", async () => {
-    const api = new SetupApi("", async (_input, init) => {
-      const environment = JSON.parse(String(init!.body)).environment as string;
-      const backup = environment === "production" ? "preproduction" : "production";
-      return Response.json(
-        {
-          error: { code: "restore.environment_mismatch", params: { backup, target: environment } },
-        },
-        { status: 409 },
-      );
-    });
-    const { el, copy } = await mountWith(api);
-    copy.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
-    await vi.waitFor(() =>
-      expect(environmentField(el).error).toBe("Check the backup environment."),
-    );
-    expect(followedNote(el)).toBeUndefined();
-  });
-
-  it("keeps the note when the person types a new master key", async () => {
-    const { api } = previewsAs("preproduction");
-    const { el, copy } = await mountWith(api);
-    await reviewAndWait(el, copy);
-    await typeKey(el, OTHER_KEY);
-    expect(keyControl(el).value).toBe(OTHER_KEY);
-    expect(followedNote(el)).toBe(
-      "This backup is from “Preparation or demo”, so Backup environment now matches it.",
-    );
-  });
-
-  it("drops the note when the person changes the environment", async () => {
-    const { api } = previewsAs("preproduction");
-    const { el, copy } = await mountWith(api);
-    await reviewAndWait(el, copy);
-    await chooseOption(environmentField(el), "production");
-    await el.updateComplete;
-    expect(followedNote(el)).toBeUndefined();
-  });
-
-  it("drops the note and switches again after the person chooses another file", async () => {
-    const sent: string[] = [];
-    let copyEnvironment = "preproduction";
-    const api = new SetupApi("", async (_input, init) => {
-      const environment = JSON.parse(String(init!.body)).environment as string;
-      sent.push(environment);
-      if (environment !== copyEnvironment)
-        return Response.json(
-          {
-            error: {
-              code: "restore.environment_mismatch",
-              params: { backup: copyEnvironment, target: environment },
-            },
-          },
-          { status: 409 },
-        );
-      return Response.json({ ...REVIEWED_PREVIEW, environment: copyEnvironment });
-    });
-    const { el, copy } = await mountWith(api);
-    await reviewAndWait(el, copy);
-    expect(environmentField(el).value).toBe("preproduction");
-
-    copyEnvironment = "production";
-    chooseBackup(el, OTHER);
-    await el.updateComplete;
-    await copy.updateComplete;
-    expect(followedNote(el)).toBeUndefined();
-    await reviewAndWait(el, copy);
-    expect(sent).toEqual(["production", "preproduction", "preproduction", "production"]);
-    expect(environmentField(el).value).toBe("production");
-    expect(environmentField(el).error).toBe("");
-    expect(followedNote(el)).toBe(
-      "This backup is from “Live”, so Backup environment now matches it.",
-    );
   });
 });
 
@@ -1335,7 +1116,7 @@ describe("Restore from backup's master key", () => {
     const request: KeptRestoreRequest = {
       file: BACKUP,
       masterKey: KEY,
-      environment: "production",
+      selectedSourceId: REVIEWED_PREVIEW.sourceId,
       oldBoxGone: false,
     };
     const { el, host } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {

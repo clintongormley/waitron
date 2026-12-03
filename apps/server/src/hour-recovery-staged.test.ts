@@ -185,7 +185,7 @@ async function stagedHost(older = false) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         file: await placeOnDrive(join(root, "drives"), bytes),
-        request: { eventId, source: { kind: "archive", masterKey, environment: "preproduction" } },
+        request: { eventId, source: { kind: "archive", masterKey } },
       }),
     });
   };

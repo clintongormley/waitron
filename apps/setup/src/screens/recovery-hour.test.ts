@@ -84,12 +84,11 @@ async function mounted(kind: "archive" | "bucket" | "cloud") {
   const file = driveChoice(DRIVE_BACKUP);
   const source =
     kind === "archive"
-      ? { file, masterKey: MASTER_KEY, environment: "production" as const }
+      ? { file, masterKey: MASTER_KEY }
       : kind === "bucket"
         ? {
             bucket: REVIEWED_BUCKET.bucket,
             masterKey: MASTER_KEY,
-            environment: "production" as const,
             oldBoxGone: true,
           }
         : {
@@ -177,12 +176,7 @@ it.each(["archive", "bucket", "cloud"] as const)(
         kind === "archive"
           ? { kind: "staged", stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" }
           : kind === "bucket"
-            ? {
-                kind,
-                bucket: REVIEWED_BUCKET.bucket,
-                masterKey: MASTER_KEY,
-                environment: "production",
-              }
+            ? { kind, bucket: REVIEWED_BUCKET.bucket, masterKey: MASTER_KEY }
             : { kind, pointId: "selected-cloud-point", masterKey: MASTER_KEY },
       );
       expect(request.file).toBeUndefined();
@@ -191,7 +185,7 @@ it.each(["archive", "bucket", "cloud"] as const)(
     if (kind === "archive") {
       expect(stages[0]!.request).toEqual({
         eventId: credentials.recoveryOperation.binding.eventId,
-        source: { kind, masterKey: MASTER_KEY, environment: "production" },
+        source: { kind, masterKey: MASTER_KEY },
       });
       expect(stages[0]!.file).toEqual(file);
     }
@@ -203,3 +197,17 @@ it.each(["archive", "bucket", "cloud"] as const)(
     expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
   },
 );
+it("keeps a filing backup's environment under Selected backup once the series are chosen", async () => {
+  const { el, entry } = await mounted("archive");
+  await fill(entry);
+  await vi.waitFor(() => expect(el.readCredentials()).not.toBeNull());
+  await entry.updateComplete;
+  expect(entry.shadowRoot!.querySelector<HTMLElement>("[data-test=check-venue]")!.hidden).toBe(
+    true,
+  );
+  const rows = [...el.shadowRoot!.querySelectorAll("[data-test=selected-copy] > dl > dt")].filter(
+    (term) => term.textContent!.trim() === "Environment",
+  );
+  expect(rows).toHaveLength(1);
+  expect(rows[0]!.nextElementSibling!.textContent!.trim()).toBe("Production");
+});

@@ -72,13 +72,11 @@ it.each(["archive", "bucket"])(
                   file: driveChoice(DRIVE_BACKUP),
                   // One field: the master key that opens the file also authorises.
                   masterKey: credentials.nodeRecoverySecret,
-                  environment: "production",
                   oldBoxGone: true,
                   ...credentials,
                 }
               : {
                   ...REVIEWED_BUCKET,
-                  environment: "production",
                   oldBoxGone: true,
                   venueConfirmed: null,
                   ...credentials,
@@ -149,7 +147,6 @@ it.each(["archive", "cloud"])(
                 request: {
                   file: driveChoice(DRIVE_BACKUP),
                   masterKey: "archive-key",
-                  environment: "production",
                   oldBoxGone: true,
                   ...credentials,
                 },
@@ -235,12 +232,10 @@ it.each(["archive", "bucket", "cloud"])(
                       ? {
                           file: driveChoice(DRIVE_BACKUP),
                           masterKey: "archive password",
-                          environment: "production",
                           ...common,
                         }
                       : {
                           ...REVIEWED_BUCKET,
-                          environment: "production",
                           venueConfirmed: null,
                           ...common,
                         },
@@ -287,7 +282,6 @@ it.each(["archive", "bucket"])(
             ...credentials,
             recoveryContext: hourContext,
             oldBoxGone: true,
-            environment: "production",
             ...(kind === "archive"
               ? {
                   file: driveChoice(DRIVE_BACKUP),
@@ -377,12 +371,10 @@ it.each([
                       ? {
                           file: driveChoice(DRIVE_BACKUP),
                           masterKey: "archive password",
-                          environment: "production",
                           ...common,
                         }
                       : {
                           ...REVIEWED_BUCKET,
-                          environment: "production",
                           venueConfirmed: null,
                           ...common,
                         },
@@ -454,12 +446,10 @@ it.each(["archive", "bucket", "cloud"])(
                       ? {
                           file: driveChoice(DRIVE_BACKUP),
                           masterKey: "archive password",
-                          environment: "production",
                           ...common,
                         }
                       : {
                           ...REVIEWED_BUCKET,
-                          environment: "production",
                           venueConfirmed: null,
                           ...common,
                         },

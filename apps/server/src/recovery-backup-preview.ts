@@ -14,6 +14,7 @@ import {
   openStagedCopy,
   readArtifactNode,
   validateDatabaseEntries,
+  type CopyTargeted,
   type EntryValidationDeps,
   validateArtifact,
   validateArtifactFile,
@@ -113,7 +114,7 @@ export async function readRecoveryCopyPreview(
 }
 
 export async function previewRecoveryArchive(
-  deps: ValidationDeps | ValidationFileDeps,
+  deps: CopyTargeted<ValidationDeps> | CopyTargeted<ValidationFileDeps>,
 ): Promise<RecoveryBackupPreview> {
   const copy =
     "artifactPath" in deps ? await validateArtifactFile(deps) : await validateArtifact(deps);
@@ -125,7 +126,7 @@ export async function previewRecoveryArchive(
 }
 
 export async function previewRecoveryStream(
-  deps: PrepareStreamDeps & EntryValidationDeps,
+  deps: PrepareStreamDeps & CopyTargeted<EntryValidationDeps>,
 ): Promise<RecoveryBackupPreview> {
   const prepared = await prepareStreamRestore(deps);
   try {

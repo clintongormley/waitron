@@ -55,7 +55,8 @@ export function dispatchResetRequested(el: EventTarget): void {
 export interface RestoreRequestDetail extends RecoveryRestoreCredentials {
   file: DriveFileChoice;
   masterKey: string;
-  environment: "production" | "preproduction";
+  /** The `sourceId` Review backup answered for `file`. */
+  selectedSourceId: string;
   /** The owner answered the old-server question (#646). */
   oldBoxGone: boolean;
 }

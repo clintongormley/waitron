@@ -52,13 +52,15 @@ import {
 } from "../src/testing/master-key-archive.js";
 import { previewRecoveryArchive, previewRecoveryStream } from "../src/recovery-backup-preview.js";
 import { restoreFromStream } from "../src/restore-stream.js";
-import { recoveryStreamSourceId } from "../src/recovery-source.js";
+import { recoveryArchiveSourceId, recoveryStreamSourceId } from "../src/recovery-source.js";
 import "../src/restore-command.js";
 import {
   stageRestoreRequest,
   stageStreamRestore,
-  type RestoreRequest,
+  type ArchiveRequest,
+  type StreamRestoreRequest,
 } from "../src/restore-request.js";
+import type { RestoreTarget } from "../src/restore-gate.js";
 import { Hono } from "hono";
 import { mountSetup } from "../src/setup-api.js";
 import { type SetupDeps } from "../src/setup-api-deps.js";
@@ -409,7 +411,10 @@ export async function archiveHost(
 }
 
 /** Exercise the restart admission with the authority supplied by the test. */
-export function stageHourFixture(stateDir: string, request: RestoreRequest) {
+export function stageHourFixture(
+  stateDir: string,
+  request: ArchiveRequest<RestoreTarget> | StreamRestoreRequest,
+) {
   return request.kind === "stream"
     ? stageRestoreRequest(stateDir, request)
     : stageArchiveFixture(
@@ -637,7 +642,7 @@ export async function stageRequest(bytes: Uint8Array, eventId: string): Promise<
       file: await placeOnDrive(hostDrives(), bytes),
       request: {
         eventId,
-        source: { kind: "archive", masterKey: key.secret, environment: "preproduction" },
+        source: { kind: "archive", masterKey: key.secret },
       },
     }),
   };
@@ -659,7 +664,7 @@ export async function archiveRequest(
     body: JSON.stringify({
       file: await placeOnDrive(hostDrives(), f.restore.artifact),
       masterKey: key.secret,
-      environment: "preproduction",
+      selectedSourceId: recoveryArchiveSourceId(f.restore.artifact),
       oldBoxGone: "1",
       recoveryOperation: { binding: f.options.binding, input: f.outcome.input },
       recoveryContext: context,
@@ -699,7 +704,6 @@ export async function stageBucketRoute(given?: Awaited<ReturnType<typeof archive
       bucket,
       masterKey: key.secret,
       selectedSourceId: selected.sourceId,
-      environment: "preproduction",
       oldBoxGone: true,
       venueConfirmed: scope.taxpayerNif,
       recoveryOperation: JSON.parse(await readFile(command.operationPath, "utf8")),

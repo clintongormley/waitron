@@ -249,7 +249,6 @@ it("the real setup listener previews the selected copy without restarting or pub
       body: JSON.stringify({
         file: await placeOnDrive(join(scratch, "drives"), file),
         masterKey: oldMasterKey,
-        environment: "preproduction",
       }),
     });
     expect(response.status).toBe(200);
@@ -407,7 +406,6 @@ it("the real setup listener reaches both private download previews without stagi
       body: JSON.stringify({
         bucket: { ...TEST_BUCKET, endpoint: "synthetic-invalid-private-address" },
         masterKey: TEST_MASTER_KEY,
-        environment: "preproduction",
       }),
     });
     expect(bucket.status).toBe(400);

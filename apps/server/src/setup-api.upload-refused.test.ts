@@ -29,7 +29,7 @@ const routes = {
     deps: (): Partial<SetupDeps> => ({
       previewRestore: vi.fn(async () => ({}) as never),
     }),
-    body: (file: object) => ({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction" }),
+    body: (file: object) => ({ file, masterKey: MASTER_KEY_TEXT }),
     accepted: 200,
   },
   "/setup-api/recovery/stage": {
@@ -44,7 +44,7 @@ const routes = {
       file,
       request: {
         eventId: "interactive-restore",
-        source: { kind: "archive", masterKey: MASTER_KEY_TEXT, environment: "preproduction" },
+        source: { kind: "archive", masterKey: MASTER_KEY_TEXT },
       },
     }),
     accepted: 200,
@@ -55,7 +55,7 @@ const routes = {
       requestRestart: vi.fn(),
       recoveryOperationPath: "/run/recovery-operation.json",
     }),
-    body: (file: object) => ({ file, masterKey: MASTER_KEY_TEXT, environment: "preproduction" }),
+    body: (file: object) => ({ file, masterKey: MASTER_KEY_TEXT, selectedSourceId: "reviewed" }),
     accepted: 202,
   },
 } as const;
@@ -99,7 +99,6 @@ it.each(paths.flatMap((path) => types.map((type) => [path, type] as const)))(
         headers: {
           "content-type": type,
           "x-waitron-master-key": MASTER_KEY_TEXT,
-          "x-waitron-restore-environment": "preproduction",
         },
         body,
         duplex: "half",

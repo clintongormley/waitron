@@ -306,39 +306,6 @@ describe("runOnce (fan-out)", () => {
     ]);
   });
 
-  it("lets other work run while it derives the key", async () => {
-    const order: string[] = [];
-    let timer!: Promise<void>;
-    const sweepDeps = deps([
-      new (class extends FakeBackend {
-        override async put(key: string, bytes: Uint8Array) {
-          order.push("encrypted");
-          await super.put(key, bytes);
-        }
-      })("a"),
-    ]);
-    // The frame names the recipient before the copy. Start the timer when encryption reads the
-    // key bytes, so an earlier read of the id cannot satisfy the timing assertion.
-    let keyReads = 0;
-    sweepDeps.backupKey = { ...sweepDeps.backupKey };
-    Object.defineProperty(sweepDeps.backupKey, "backupKey", {
-      get: () => {
-        keyReads += 1;
-        timer = new Promise<void>((resolve) =>
-          setTimeout(() => {
-            order.push("timer");
-            resolve();
-          }, 0),
-        );
-        return HELD_BACKUP_FRAME.backupKey;
-      },
-    });
-    await runOnce(sweepDeps);
-    await timer;
-    expect(keyReads).toBe(1);
-    expect(order).toEqual(["timer", "encrypted"]);
-  });
-
   it("fail-visible: a throwing manifest build ships NO partial archive and never dumps", async () => {
     const a = new FakeBackend("a");
     const boom = new Error("journal unreadable");

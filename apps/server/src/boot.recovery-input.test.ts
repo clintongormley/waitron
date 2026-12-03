@@ -153,7 +153,7 @@ it.each(["archive", "bucket"])(
               ? JSON.stringify({
                   file: await placeOnDrive(join(scratch, "drives"), artifact),
                   masterKey: ARCHIVE_KEY_TEXT,
-                  environment: "preproduction",
+                  selectedSourceId: recoveryArchiveSourceId(artifact),
                   oldBoxGone: "1",
                   recoveryOperation: operation,
                   nodeRecoverySecret: PAPER_KEY,
@@ -162,7 +162,6 @@ it.each(["archive", "bucket"])(
                   bucket: TEST_BUCKET,
                   masterKey: TEST_MASTER_KEY,
                   selectedSourceId: "stream:reviewed-copy",
-                  environment: "preproduction",
                   oldBoxGone: true,
                   venueConfirmed: "89890001K",
                   recoveryOperation: operation,
@@ -282,7 +281,7 @@ async function restoreFile(current: Uint8Array, fields: Record<string, string>) 
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         file: await placeOnDrive(join(scratch, "drives"), artifact),
-        environment: "preproduction",
+        selectedSourceId: recoveryArchiveSourceId(artifact),
         oldBoxGone: "1",
         recoveryOperation: operation,
         ...fields,

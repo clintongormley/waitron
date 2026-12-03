@@ -101,7 +101,7 @@ it.each(["bucket", "cloud"])(
     ]);
   },
 );
-it.each(["bucket-folder", "bucket-environment", "cloud-point", "cloud-request"])(
+it.each(["bucket-folder", "cloud-point", "cloud-request"])(
   "drops a late preview when %s changes",
   async (changed) => {
     let complete!: (response: Response) => void;
@@ -116,11 +116,7 @@ it.each(["bucket-folder", "bucket-environment", "cloud-point", "cloud-request"])
     click(el);
     await vi.waitFor(() => expect(transport).toHaveBeenCalledOnce());
     if (changed === "bucket-folder") await folder(el, "other-folder");
-    else if (changed === "bucket-environment") {
-      el.shadowRoot!.querySelector("[data-test=environment]")!.dispatchEvent(
-        new CustomEvent("wt-change", { detail: { value: "preproduction" } }),
-      );
-    } else
+    else
       (el as SetupCloudRestoreScreen).view = {
         ...approved,
         requestId: changed === "cloud-request" ? "new-request" : approved.requestId,
@@ -170,7 +166,6 @@ it("asks the bucket's old-box question after a live-source preview refusal, then
   expect(JSON.parse(transport.mock.calls[1]![1].body)).toEqual({
     bucket: { ...REVIEWED_BUCKET.bucket, prefix: "private-folder" },
     masterKey: REVIEWED_BUCKET.masterKey,
-    environment: "production",
     oldBoxGone: true,
   });
   await folder(el, "other-folder");
@@ -231,12 +226,6 @@ it.each(["bucket", "cloud"])("discards the %s preview after leaving", async (kin
 
 it.each([
   ["setup.request_invalid", { field: "bucket" }, "bucket", "Check the bucket details."],
-  [
-    "restore.environment_mismatch",
-    { backup: "production", target: "preproduction" },
-    "environment",
-    "Check the backup environment.",
-  ],
 ] as const)("puts %s beneath the bucket field it names", async (code, params, field, message) => {
   const { el } = await mount("bucket", async () =>
     Response.json({ error: { code, params } }, { status: 400 }),

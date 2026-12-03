@@ -1,5 +1,5 @@
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { SETUP_RECEIVE_LIMITS } from "./request-receive-limits.js";
 import { listener } from "./testing/ephemeral-listener.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
@@ -837,7 +837,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     };
     const drive = await driveHolding(sealedManifestOnly());
     const restore = (post: (path: string, init: RequestInit) => Promise<Response>) =>
-      post("/setup-api/restore", driveRestore(drive.file, WRONG_MASTER_KEY));
+      post("/setup-api/restore", driveRestore(drive, WRONG_MASTER_KEY));
     try {
       await withSetupBoot(
         venue.directory,
@@ -1553,7 +1553,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         {},
         async ({ post, kills, stateDir }) => {
           const send = (masterKey: string) =>
-            post("/setup-api/restore", driveRestore(drive.file, masterKey));
+            post("/setup-api/restore", driveRestore(drive, masterKey));
           const wrongKey = await send(WRONG_MASTER_KEY);
           expect(wrongKey.status).toBe(400);
           expect(((await wrongKey.json()) as { error?: { code: string } }).error?.code).toBe(
@@ -1585,7 +1585,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     const venue = await freshVenue();
     const drive = await driveHolding(sealedManifestOnly());
     const restore = (post: (path: string, init: RequestInit) => Promise<Response>) =>
-      post("/setup-api/restore", driveRestore(drive.file, WRONG_MASTER_KEY));
+      post("/setup-api/restore", driveRestore(drive, WRONG_MASTER_KEY));
     const operationFile = OPERATION_FILE_BASE.WAITRON_RECOVERY_OPERATION_FILE;
     try {
       await withSetupBoot(
@@ -1786,7 +1786,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         SEALING_MASTER_KEY,
       );
       drive = await driveHolding(artifact);
-      const file = drive.file;
+      const held = drive;
       await withSetupBoot(
         venue.directory,
         {},
@@ -1801,7 +1801,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           );
           const response = await post(
             "/setup-api/restore",
-            driveRestore(file, SEALING_MASTER_KEY_TEXT, { oldBoxGone: "1" }),
+            driveRestore(held, SEALING_MASTER_KEY_TEXT, { oldBoxGone: "1" }),
           );
           expect(response.status).toBe(202);
           expect(await response.json()).toEqual({ restoreStaged: true, restarting: true });
@@ -1828,10 +1828,183 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
     }
   }, 60_000);
 
-  /** A drives folder holding `bytes` as a backup file on drive sda1, and that file's name. */
+  it("a drive restore with no environment stages the copy's own", async () => {
+    beforeServerStarts();
+    const venue = await freshVenue();
+    const source = await freshVenue();
+    await seedPersons(source.store.venue, {
+      displayName: "Backup administrator",
+      role: "admin",
+      passwordHash: hashPassword("fixture-restore-password"),
+    });
+    const dumpDir = await mkdtemp(join(tmpdir(), "waitron-boot-copy-environment-"));
+    let drive: Awaited<ReturnType<typeof driveHolding>> | undefined;
+    try {
+      const dump = join(dumpDir, "venue.db");
+      await source.store.venue.archiveTo(dump);
+      const artifact = masterKeyArchiveBytes(
+        packSealedArchive(
+          [
+            {
+              name: "manifest.json",
+              bytes: Buffer.from(
+                JSON.stringify({
+                  manifestVersion: 1,
+                  createdAt: "2026-10-12T00:00:00.000Z",
+                  environment: "production",
+                  modules: {},
+                }),
+              ),
+            },
+            { name: "db.dump", bytes: await readFile(dump) },
+            await nodeDumpEntry(source.store.node, dumpDir),
+            {
+              name: "secrets/trading.env",
+              bytes: Buffer.from(
+                ["WAITRON_NODE_ID=c0000000-0000-4000-8000-000000000008", ""].join("\n"),
+              ),
+            },
+          ],
+          SEALING_MASTER_KEY,
+        ),
+        SEALING_MASTER_KEY,
+      );
+      drive = await driveHolding(artifact);
+      const { file, sourceId } = drive;
+      // A preproduction box and a production copy, so the record cannot hold the box's environment.
+      await withSetupBoot(
+        venue.directory,
+        {},
+        async ({ post, stateDir, kills }) => {
+          const response = await post("/setup-api/restore", {
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              file,
+              masterKey: SEALING_MASTER_KEY_TEXT,
+              selectedSourceId: sourceId,
+              oldBoxGone: "1",
+            }),
+          });
+          expect(response.status).toBe(202);
+          const record = JSON.parse(
+            await readFile(join(stateDir, "flows/restore/record.json"), "utf8"),
+          ) as { request: { environment: string } };
+          expect(record.request.environment).toBe("production");
+          await poll(() => (kills.length > 0 ? kills.length : undefined));
+        },
+        {
+          base: OPERATION_FILE_BASE,
+          seams: { drivesRoot: drive.root, boxHostRequests: noRelease },
+        },
+      );
+    } finally {
+      if (drive) await rm(drive.root, { recursive: true, force: true });
+      await venue.store.close();
+      await source.store.close();
+      await rm(venue.directory, { recursive: true, force: true });
+      await rm(source.directory, { recursive: true, force: true });
+      await rm(dumpDir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  it("a drive restore is refused when the file changed after review, and stages the file reviewed", async () => {
+    beforeServerStarts();
+    const venue = await freshVenue();
+    const source = await freshVenue();
+    await seedPersons(source.store.venue, {
+      displayName: "Backup administrator",
+      role: "admin",
+      passwordHash: hashPassword("fixture-restore-password"),
+    });
+    const dumpDir = await mkdtemp(join(tmpdir(), "waitron-boot-copy-changed-"));
+    let drive: Awaited<ReturnType<typeof driveHolding>> | undefined;
+    try {
+      const dump = join(dumpDir, "venue.db");
+      await source.store.venue.archiveTo(dump);
+      const copyFor = async (environment: string) =>
+        masterKeyArchiveBytes(
+          packSealedArchive(
+            [
+              {
+                name: "manifest.json",
+                bytes: Buffer.from(
+                  JSON.stringify({
+                    manifestVersion: 1,
+                    createdAt: "2026-10-12T00:00:00.000Z",
+                    environment,
+                    modules: {},
+                  }),
+                ),
+              },
+              { name: "db.dump", bytes: await readFile(dump) },
+              await nodeDumpEntry(source.store.node, dumpDir),
+              {
+                name: "secrets/trading.env",
+                bytes: Buffer.from(
+                  ["WAITRON_NODE_ID=c0000000-0000-4000-8000-000000000008", ""].join("\n"),
+                ),
+              },
+            ],
+            SEALING_MASTER_KEY,
+          ),
+          SEALING_MASTER_KEY,
+        );
+      const reviewed = await copyFor("preproduction");
+      const swapped = await copyFor("production");
+      drive = await driveHolding(reviewed);
+      const reviewedDrive = drive;
+      await withSetupBoot(
+        venue.directory,
+        {},
+        async ({ post, stateDir, kills }) => {
+          // The same drive path, now holding a Live copy the same master key opens.
+          await writeFile(reviewedDrive.at, swapped);
+          const refused = await post(
+            "/setup-api/restore",
+            driveRestore(reviewedDrive, SEALING_MASTER_KEY_TEXT, { oldBoxGone: "1" }),
+          );
+          expect(refused.status).toBe(409);
+          expect(await refused.json()).toMatchObject({ error: { code: "restore.copy_changed" } });
+          await expect(readFile(join(stateDir, "flows/restore/record.json"))).rejects.toMatchObject(
+            { code: "ENOENT" },
+          );
+          expect(kills).toEqual([]);
+
+          const restored = await post(
+            "/setup-api/restore",
+            driveRestore(reviewedDrive, SEALING_MASTER_KEY_TEXT, {
+              oldBoxGone: "1",
+              selectedSourceId: createHash("sha256").update(swapped).digest("hex"),
+            }),
+          );
+          expect(restored.status).toBe(202);
+          const record = JSON.parse(
+            await readFile(join(stateDir, "flows/restore/record.json"), "utf8"),
+          ) as { request: { environment: string } };
+          expect(record.request.environment).toBe("production");
+          expect(await readFile(join(stateDir, "flows/restore/artifact"))).toEqual(swapped);
+          await poll(() => (kills.length > 0 ? kills.length : undefined));
+        },
+        {
+          base: OPERATION_FILE_BASE,
+          seams: { drivesRoot: drive.root, boxHostRequests: noRelease },
+        },
+      );
+    } finally {
+      if (drive) await rm(drive.root, { recursive: true, force: true });
+      await venue.store.close();
+      await source.store.close();
+      await rm(venue.directory, { recursive: true, force: true });
+      await rm(source.directory, { recursive: true, force: true });
+      await rm(dumpDir, { recursive: true, force: true });
+    }
+  }, 60_000);
+
+  /** A drives folder holding `bytes` as a backup file on drive sda1, that file's name, and the
+   * `sourceId` Review backup reports for it (its SHA-256). */
   async function driveHolding(
     bytes: Uint8Array,
-  ): Promise<{ root: string; file: object; at: string }> {
+  ): Promise<{ root: string; file: object; at: string; sourceId: string }> {
     const root = await mkdtemp(join(tmpdir(), "waitron-boot-drives-"));
     const name = backupArchiveKey(new Date("2026-10-12T00:00:00Z"), { nodeId: MAIN_NODE_ID });
     await mkdir(join(root, "sda1", "backups"), { recursive: true });
@@ -1840,18 +2013,24 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       root,
       file: { drive: "sda1", path: `backups/${name}` },
       at: join(root, "sda1", "backups", name),
+      sourceId: createHash("sha256").update(bytes).digest("hex"),
     };
   }
 
-  /** The page's restore of drive file `file`, with `fields` beside its master key. */
+  /** The page's restore of `drive`'s file as reviewed, with `fields` beside its master key. */
   function driveRestore(
-    file: object,
+    drive: { file: object; sourceId: string },
     masterKey: string,
     fields: Record<string, string> = {},
   ): RequestInit {
     return {
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ file, masterKey, environment: "preproduction", ...fields }),
+      body: JSON.stringify({
+        file: drive.file,
+        masterKey,
+        selectedSourceId: drive.sourceId,
+        ...fields,
+      }),
     };
   }
 
@@ -1935,7 +2114,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
               body: JSON.stringify({
                 file: drive.file,
                 masterKey: SEALING_MASTER_KEY_TEXT,
-                environment: "preproduction",
+                selectedSourceId: drive.sourceId,
                 oldBoxGone: "1",
               }),
             });
@@ -2005,7 +2184,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
             body: JSON.stringify({
               file: drive.file,
               masterKey: SEALING_MASTER_KEY_TEXT,
-              environment: "preproduction",
+              selectedSourceId: drive.sourceId,
               recoveryOperation: operation,
               nodeRecoverySecret: "node-paper-key",
             }),
@@ -2014,7 +2193,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           expect(stage).toHaveBeenCalledOnce();
           expect(stage.mock.calls[0]![1]).toMatchObject({
             kind: "archive-file",
-            environment: "preproduction",
+            environment: "copy",
             recoveryOperation: operation,
             nodeRecoverySecret: "node-paper-key",
           });
@@ -2073,7 +2252,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
               body: JSON.stringify({
                 bucket: { ...SILENT_BUCKET, bucket: "" },
                 masterKey: TEST_MASTER_KEY,
-                environment: "preproduction",
               }),
             });
             expect(unreadable.status).toBe(400);
@@ -2086,7 +2264,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
                 bucket: { ...SILENT_BUCKET, endpoint },
                 masterKey: TEST_MASTER_KEY,
                 selectedSourceId: "stream:reviewed-copy",
-                environment: "preproduction",
               }),
               signal: AbortSignal.timeout(20_000),
             });
@@ -2138,7 +2315,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
                   bucket: { ...SILENT_BUCKET, endpoint },
                   masterKey: TEST_MASTER_KEY,
                   selectedSourceId: "stream:reviewed-copy",
-                  environment: "preproduction",
                 }),
               });
               expect(response.status).toBe(502);
@@ -2256,7 +2432,6 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
                   bucket: { ...SILENT_BUCKET, endpoint },
                   masterKey: TEST_MASTER_KEY,
                   selectedSourceId: "stream:reviewed-copy",
-                  environment: "preproduction",
                 }),
               });
               expect(response.status).toBe(400);
@@ -2371,7 +2546,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           {},
           async ({ post, kills, stateDir }) => {
             const response = await post("/setup-api/restore", {
-              ...driveRestore(drive.file, SEALING_MASTER_KEY_TEXT),
+              ...driveRestore(drive, SEALING_MASTER_KEY_TEXT),
               signal: AbortSignal.timeout(20_000),
             });
             expect(response.status).toBe(409);

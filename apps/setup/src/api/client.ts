@@ -255,7 +255,7 @@ export interface RecoveryPreparationRequest {
   proposal: unknown;
 }
 export type RecoveryPreparationSource =
-  | ({ kind: "bucket" } & BucketRestoreSource)
+  | ({ kind: "bucket" } & BucketCopy)
   | { kind: "cloud"; pointId: string; masterKey: string }
   | { kind: "staged"; stagedId: string };
 
@@ -268,13 +268,12 @@ export interface RecoveryBucket {
   secretAccessKey: string;
 }
 
-export interface BucketRestoreSource {
+export interface BucketCopy {
   bucket: RecoveryBucket;
   masterKey: string;
-  environment: "production" | "preproduction";
 }
 
-export interface BucketRestoreBody extends BucketRestoreSource, RecoveryRestoreCredentials {
+export interface BucketRestoreBody extends BucketCopy, RecoveryRestoreCredentials {
   selectedSourceId: string;
   oldBoxGone: boolean;
   venueConfirmed: string | null;
@@ -753,14 +752,14 @@ export class SetupApi {
   async restore(
     file: DriveFileChoice,
     masterKey: string,
-    environment: "production" | "preproduction",
+    selectedSourceId: string,
     oldBoxGone: boolean,
     recovery: RecoveryRestoreCredentials,
   ): Promise<RestoreOutcome> {
     const res = await sendDriveRequest(this.#fetchImpl, this.#baseUrl + "/setup-api/restore", {
       file,
       masterKey,
-      environment,
+      selectedSourceId,
       oldBoxGone: oldBoxGone ? "1" : "0",
       recoveryOperation: recovery.recoveryOperation,
       // The box takes the master key as the authorisation too when no separate one is sent.
@@ -775,10 +774,7 @@ export class SetupApi {
     return JSON.parse(await res.text()) as RestoreOutcome;
   }
 
-  previewBucketRestore(
-    source: BucketRestoreSource,
-    oldBoxGone = false,
-  ): Promise<RecoveryBackupPreview> {
+  previewBucketRestore(source: BucketCopy, oldBoxGone = false): Promise<RecoveryBackupPreview> {
     return this.#request("/setup-api/restore-bucket/preview", "POST", { ...source, oldBoxGone });
   }
   prepareRecovery(
@@ -796,7 +792,6 @@ export class SetupApi {
   async stageRecovery(
     file: DriveFileChoice,
     masterKey: string,
-    environment: "production" | "preproduction",
     eventId: string,
   ): Promise<{ stagedId: string }> {
     const response = await sendDriveRequest(
@@ -804,7 +799,7 @@ export class SetupApi {
       this.#baseUrl + "/setup-api/recovery/stage",
       {
         file,
-        request: { eventId, source: { kind: "archive", masterKey, environment } },
+        request: { eventId, source: { kind: "archive", masterKey } },
       },
     );
     if (!response.ok) throw await apiError(response);
@@ -819,19 +814,11 @@ export class SetupApi {
     return this.#request("/setup-api/cloud-recovery/preview", "POST", { pointId, masterKey });
   }
 
-  async previewRestore(
-    file: DriveFileChoice,
-    masterKey: string,
-    environment: "production" | "preproduction",
-  ): Promise<RecoveryBackupPreview> {
+  async previewRestore(file: DriveFileChoice, masterKey: string): Promise<RecoveryBackupPreview> {
     const response = await sendDriveRequest(
       this.#fetchImpl,
       this.#baseUrl + "/setup-api/restore/preview",
-      {
-        file,
-        masterKey,
-        environment,
-      },
+      { file, masterKey },
     );
     if (!response.ok) throw await apiError(response);
     return (await response.json()) as RecoveryBackupPreview;

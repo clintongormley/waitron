@@ -152,13 +152,20 @@ function restoreRequest(
   request: {
     file: DriveFileChoice;
     masterKey: string;
-    environment: "production" | "preproduction";
     oldBoxGone?: boolean;
+    selectedSourceId?: string;
   },
 ): void {
   wizard(el).dispatchEvent(
     new CustomEvent("restore-requested", {
-      detail: { request: { oldBoxGone: false, ...REVIEWED_CREDENTIALS, ...request } },
+      detail: {
+        request: {
+          oldBoxGone: false,
+          selectedSourceId: REVIEWED_PREVIEW.sourceId,
+          ...REVIEWED_CREDENTIALS,
+          ...request,
+        },
+      },
       bubbles: true,
       composed: true,
     }),
@@ -171,7 +178,6 @@ function bucketRequest(el: SetupApp, request: Partial<BucketRestoreRequestDetail
       detail: {
         request: {
           ...REVIEWED_BUCKET,
-          environment: "production",
           oldBoxGone: false,
           venueConfirmed: null,
           ...REVIEWED_CREDENTIALS,
@@ -340,10 +346,7 @@ function messageUnder(screen: HTMLElement, name: string): string | null {
 
 /** A shared field marks its own control inside its shadow root. */
 async function expectBucketSharedFieldsUnmarked(screen: HTMLElement): Promise<void> {
-  for (const [field, control] of [
-    ["prefix", "input"],
-    ["environment", ".trigger"],
-  ] as const) {
+  for (const [field, control] of [["prefix", "input"]] as const) {
     const box = screen.shadowRoot!.querySelector<
       HTMLElement & { error: string; invalid: boolean; updateComplete: Promise<unknown> }
     >(`[data-test=${field}]`)!;
@@ -1141,14 +1144,13 @@ describe("setup-app", () => {
     const request = {
       file: driveChoice(DRIVE_BACKUP),
       masterKey: "recovery-key",
-      environment: "production" as const,
     };
     restoreRequest(el, request);
     await flush(el);
     expect(restore).toHaveBeenCalledWith(
       request.file,
       request.masterKey,
-      request.environment,
+      REVIEWED_PREVIEW.sourceId,
       false,
       REVIEWED_CREDENTIALS,
     );
@@ -1161,7 +1163,6 @@ describe("setup-app", () => {
     restoreRequest(el, {
       file: driveChoice(DRIVE_BACKUP),
       masterKey: "recovery-key",
-      environment: "production",
     });
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=screen-restore]")).not.toBeNull();
@@ -2902,7 +2903,6 @@ describe("resetting a join that stopped partway", () => {
         restoreRequest(el, {
           file: driveChoice(DRIVE_BACKUP),
           masterKey: "k",
-          environment: "production",
         }),
     ],
     ["the bucket", (el: SetupApp) => bucketRequest(el)],
@@ -3697,7 +3697,6 @@ describe("restore, configuration and fiscal-test outcomes", () => {
     restoreRequest(el, {
       file: driveChoice(DRIVE_BACKUP),
       masterKey: "recovery-key",
-      environment: "production",
     });
     await flush(el);
     expect(await bottomOf(await screenHost(el, "restore"))).toBe(
@@ -3809,15 +3808,14 @@ describe("restore, configuration and fiscal-test outcomes", () => {
       restoreRequest(el, {
         file: driveChoice(DRIVE_BACKUP),
         masterKey: "recovery key",
-        environment: "production",
       });
       await flush(el);
       await pressedAway(
         el,
         "restore",
         "restore",
-        "The backup could not be staged. Check the file, key and environment. (restore.mystery)",
-        "No se ha podido preparar la copia de seguridad. Revisa el archivo, la clave y el entorno. (restore.mystery)",
+        "The backup could not be staged. Check the file and key. (restore.mystery)",
+        "No se ha podido preparar la copia de seguridad. Revisa el archivo y la clave. (restore.mystery)",
       );
     });
 
@@ -4476,7 +4474,6 @@ describe("restore from my bucket", () => {
     await flush(el);
     expect(restoreFromBucket).toHaveBeenCalledWith({
       ...REVIEWED_BUCKET,
-      environment: "production",
       oldBoxGone: false,
       venueConfirmed: null,
       ...REVIEWED_CREDENTIALS,
@@ -4520,14 +4517,13 @@ describe("restore from my bucket", () => {
       status: 409,
     });
     const el = await mountSetupApp(stubApi({ restoreFromBucket }));
-    bucketRequest(el, { environment: "preproduction" });
+    bucketRequest(el, { oldBoxGone: true });
     await flush(el);
     await flush(el);
     const screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
     expect(screen.request).toEqual({
       ...REVIEWED_BUCKET,
-      environment: "preproduction",
-      oldBoxGone: false,
+      oldBoxGone: true,
       venueConfirmed: null,
     });
     expect(screen.shadowRoot!.querySelector<HTMLInputElement>("[data-test=prefix]")!.value).toBe(
@@ -4583,7 +4579,6 @@ describe("restore from my bucket", () => {
 
   // A refusal about a field the screen shows is told under that field.
   const FIELD_OF_BUCKET_REFUSAL: Record<string, string | undefined> = {
-    "restore.environment_mismatch": "environment",
     "setup.request_invalid": "prefix",
   };
   it.each([
@@ -4653,11 +4648,6 @@ describe("restore from my bucket", () => {
       "The bucket did not answer or refused access. Check the connection and the bucket’s access keys, then try again.",
     ],
     [
-      "restore.environment_mismatch",
-      { backup: "preproduction", target: "production" },
-      "The copy comes from the other environment. Choose the environment it came from.",
-    ],
-    [
       "provisioning.database_ahead",
       undefined,
       "The copy in the bucket was made by a different version of Waitron. This box's version cannot restore it. Install that version on this box and try again, or choose another copy.",
@@ -4711,7 +4701,7 @@ describe("restore from my bucket", () => {
       const el = await mountSetupApp(
         stubApi({
           restoreFromBucket: vi.fn().mockRejectedValue({
-            code: "restore.stream_copy_changed",
+            code: "restore.copy_changed",
             status: 409,
           }),
         }),
@@ -4727,16 +4717,6 @@ describe("restore from my bucket", () => {
     } finally {
       setLocale(previous);
     }
-  });
-
-  it("says to check the environment under it when the server's request check names it", async () => {
-    const screen = await refusedWith({
-      code: "setup.request_invalid",
-      params: { field: "environment" },
-      status: 400,
-    });
-    expect(messageUnder(screen, "environment")).toBe("Check the environment.");
-    expect(await bottomOf(screen)).toBe("Correct the highlighted fields to continue.");
   });
 
   it.each([
@@ -4990,7 +4970,6 @@ describe("restoring a backup file whose old server may still be running", () => 
   const backup = {
     file: driveChoice(DRIVE_BACKUP),
     masterKey: "k",
-    environment: "production" as const,
   };
 
   it.each([
@@ -5020,7 +4999,11 @@ describe("restoring a backup file whose old server may still be running", () => 
       const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
       expect({ liveSince: screen.liveSince, liveUnknown: screen.liveUnknown }).toEqual(expected);
       expect(screen.errorMessage).toBeUndefined();
-      expect(screen.request).toEqual({ ...backup, oldBoxGone: false });
+      expect(screen.request).toEqual({
+        ...backup,
+        selectedSourceId: REVIEWED_PREVIEW.sourceId,
+        oldBoxGone: false,
+      });
       // The owner confirms: the resend carries the answer.
       restoreRequest(el, { ...backup, oldBoxGone: true });
       await flush(el);
@@ -5028,7 +5011,7 @@ describe("restoring a backup file whose old server may still be running", () => 
       expect(restore).toHaveBeenLastCalledWith(
         backup.file,
         "k",
-        "production",
+        REVIEWED_PREVIEW.sourceId,
         true,
         REVIEWED_CREDENTIALS,
       );
@@ -5044,12 +5027,6 @@ describe("restoring a backup file whose old server may still be running", () => 
       "file",
       "The backup file could not be read. Check that the USB stick or drive is still plugged into this box, then press Look again.",
     ],
-    [
-      "restore.environment_mismatch",
-      { backup: "preproduction", target: "production" },
-      "environment",
-      "The backup comes from the other environment. Choose the environment it came from.",
-    ],
     ["setup.request_invalid", { field: "file" }, "file", "Check the backup file."],
     ["setup.request_invalid", { field: "masterKey" }, "masterKey", "Check the master key."],
     [
@@ -5057,12 +5034,6 @@ describe("restoring a backup file whose old server may still be running", () => 
       { masterKeyId: "13b5f8e1798205df", keyNumber: 2, keyName: "2026-11-02 · QZJV" },
       "masterKey",
       "Wrong master key. Use the one dated 2026-11-02 · QZJV.",
-    ],
-    [
-      "setup.request_invalid",
-      { field: "environment" },
-      "environment",
-      "Check the backup environment.",
     ],
   ])(
     "returns the archive refusal %s %o under the %s field, leaving Restore working",
@@ -5083,6 +5054,23 @@ describe("restoring a backup file whose old server may still be running", () => 
       expect(button.disabled).toBe(false);
     },
   );
+
+  it("explains a backup file that changed after review above Restore, marking no field", async () => {
+    const el = await mountSetupApp(
+      stubApi({
+        restore: vi
+          .fn()
+          .mockRejectedValue({ code: "restore.copy_changed", params: {}, status: 409 }),
+      }),
+    );
+    restoreRequest(el, backup);
+    await flush(el);
+    const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
+    expect(screen.invalidField).toBeUndefined();
+    expect(await bottomOf(screen)).toBe(
+      "The backup file changed after you reviewed it. Press Review backup again before restoring.",
+    );
+  });
 
   it("shows a refused authorisation that names no key under the one master-key field when that key was the authorisation", async () => {
     const el = await mountSetupApp(
@@ -5271,7 +5259,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     expect(done.shadowRoot!.querySelector("[data-test=device-steps]")).not.toBeNull();
   });
 
-  it("drops the old-server question it held for another backup file", async () => {
+  it("drops the old-server question it held for another backup file and its reviewed copy", async () => {
     const restore = vi
       .fn()
       .mockRejectedValueOnce({
@@ -5282,7 +5270,11 @@ describe("restoring a backup file whose old server may still be running", () => 
     const el = await mountSetupApp(stubApi({ restore }));
     restoreRequest(el, backup);
     await flush(el);
-    restoreRequest(el, { ...backup, file: driveChoice(OLDER_DRIVE_BACKUP) });
+    restoreRequest(el, {
+      ...backup,
+      file: driveChoice(OLDER_DRIVE_BACKUP),
+      selectedSourceId: "older-reviewed-copy",
+    });
     await flush(el);
     const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
     expect({ liveSince: screen.liveSince, liveUnknown: screen.liveUnknown }).toEqual({
@@ -5291,7 +5283,27 @@ describe("restoring a backup file whose old server may still be running", () => 
     });
   });
 
-  it("keeps the old-server question for the same drive file sent again as a new object", async () => {
+  it("drops the old-server question for another reviewed copy at the same drive path", async () => {
+    const restore = vi
+      .fn()
+      .mockRejectedValueOnce({
+        code: "restore.stream_source_live",
+        params: { lastChangeAt: "2026-09-23T11:58:00.000Z" },
+      })
+      .mockRejectedValueOnce({ code: "server.internal" });
+    const el = await mountSetupApp(stubApi({ restore }));
+    restoreRequest(el, backup);
+    await flush(el);
+    restoreRequest(el, { ...backup, selectedSourceId: "another-reviewed-copy" });
+    await flush(el);
+    const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
+    expect({ liveSince: screen.liveSince, liveUnknown: screen.liveUnknown }).toEqual({
+      liveSince: undefined,
+      liveUnknown: false,
+    });
+  });
+
+  it("keeps the old-server question for the same reviewed copy sent again", async () => {
     const restore = vi
       .fn()
       .mockRejectedValueOnce({
@@ -6077,7 +6089,6 @@ describe("an answer that arrives after the element is detached", () => {
   const backup = {
     file: driveChoice(DRIVE_BACKUP),
     masterKey: "recovery-key",
-    environment: "production" as const,
   };
   const configFile = new File(["encrypted"], "prepared.waitron-config");
   const preview = {
@@ -6623,7 +6634,6 @@ describe("first setup owner refusals", () => {
             restoreRequest(el, {
               file: driveChoice(DRIVE_BACKUP),
               masterKey: "k",
-              environment: "production",
             }),
         ],
         [
@@ -7347,7 +7357,6 @@ describe("a finish refused while a clock step's note is unsaved", () => {
       restoreRequest(el, {
         file: driveChoice(DRIVE_BACKUP),
         masterKey: "recovery-key",
-        environment: "production",
       });
       await flush(el);
       expect(await bottomOf(await screenHost(el, "restore"))).toBe(sentence);

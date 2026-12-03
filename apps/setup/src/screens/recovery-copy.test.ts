@@ -71,7 +71,6 @@ async function mounted(
   const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
   el.file = driveChoice(DRIVE_BACKUP);
   el.masterKey = "archive-key";
-  el.environment = "preproduction";
   await el.updateComplete;
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
   await vi.waitFor(() =>
@@ -94,7 +93,7 @@ it("stages the backup once and sends every clock and selection request as small 
   const body = JSON.parse(staged[0]!.init.body as string);
   expect(body.request).toEqual({
     eventId: "event-1",
-    source: { kind: "archive", masterKey: "archive-key", environment: "preproduction" },
+    source: { kind: "archive", masterKey: "archive-key" },
   });
   expect(body.file).toEqual(driveChoice(DRIVE_BACKUP));
   const preparations = at(calls, "/setup-api/recovery/preparation");
@@ -274,7 +273,7 @@ it("drops a clock answer that arrives after the choice changed, and removes the 
   const { el, calls, prepare } = await mounted(undefined, () => answer.promise);
   const pending = prepare()(request());
   await vi.waitFor(() => expect(at(calls, "/setup-api/recovery/preparation")).toHaveLength(1));
-  el.environment = "production";
+  el.masterKey = "another-key";
   await el.updateComplete;
   answer.resolve(new Response(JSON.stringify({ id: "challenge" })));
   await expect(pending).rejects.toMatchObject(changed);
@@ -368,7 +367,6 @@ it("drops a bucket copy's clock answer that arrives after the folder changed", a
     api,
     bucket: REVIEWED_BUCKET.bucket,
     masterKey: REVIEWED_BUCKET.masterKey,
-    environment: "preproduction",
   });
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
   await vi.waitFor(() =>
@@ -520,7 +518,6 @@ it.each([
       Response.json({ error: { code, params: {} } }, { status: 409 }),
     );
     const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
-    el.environment = "preproduction";
     choose(el);
     await el.updateComplete;
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
@@ -536,3 +533,33 @@ it.each([
     expect(el.shadowRoot!.querySelector("setup-recovery-allocation")).toBeNull();
   },
 );
+
+it("a Cloud review refused for its environment shows Cloud's sentence", async () => {
+  const api = new SetupApi("", async () =>
+    Response.json(
+      {
+        error: {
+          code: "restore.environment_mismatch",
+          params: { backup: "production", target: "preproduction" },
+        },
+      },
+      { status: 409 },
+    ),
+  );
+  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+  el.cloudPointId = "point";
+  el.masterKey = REVIEWED_BUCKET.masterKey;
+  await el.updateComplete;
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=preview]")!.click();
+  await expect
+    .poll(
+      () =>
+        (
+          el.shadowRoot!.querySelector("wt-form-actions") as
+            (HTMLElement & { error: string }) | null
+        )?.error,
+    )
+    .toBe(
+      "This snapshot is not from a preparation or demo venue, and Cloud recovery restores only those.",
+    );
+});

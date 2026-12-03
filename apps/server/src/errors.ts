@@ -2042,9 +2042,8 @@ declare module "@waitron/shared" {
      * the check's own failure). The start is refused and nothing is signed over it. */
     "restore.membership_invalid": { reason: VerifyFailure };
     /**
-     * The restore gate (`restore-gate.ts`) refused: the backup's environment differs from the
-     * restoring binary's. One database per environment (CLAUDE.md §5): a cross-environment restore
-     * would carry the wrong series' recorded numbers into production.
+     * The restore gate (`restore-gate.ts`) refused: the backup's environment differs from the one
+     * the restore names. One database per environment (CLAUDE.md §5).
      */
     "restore.environment_mismatch": { backup: string; target: string };
     /**
@@ -2111,7 +2110,9 @@ declare module "@waitron/shared" {
     /** The owner's bucket holds no current pointer to rebuild from. */
     "restore.stream_pointer_missing": Record<string, never>;
     "restore.stream_folder_required": { folders: string[] };
-    "restore.stream_copy_changed": Record<string, never>;
+    /** The file or bucket copy a restore found is not the one the person reviewed (setup sends
+     * the reviewed copy's `selectedSourceId`); nothing was staged. */
+    "restore.copy_changed": Record<string, never>;
     "restore.stream_pointer_unverified": {
       reason: "signature" | "key_or_access";
     };

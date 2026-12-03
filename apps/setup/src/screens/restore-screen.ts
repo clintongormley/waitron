@@ -14,29 +14,34 @@ import {
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { actionsStyles, errorStyles, fieldStyles, statusStyles } from "../form-styles.js";
+import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { type KeptRestoreRequest, dispatchRestoreRequested, dispatchSetupGoto } from "../events.js";
-import { format, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { oldBoxQuestion } from "./old-box-question.js";
-import { SetupApi, type ApiError, type DriveFileChoice, sameDriveFile } from "../api/client.js";
+import {
+  SetupApi,
+  type ApiError,
+  type DriveFileChoice,
+  type RecoveryBackupPreview,
+  sameDriveFile,
+} from "../api/client.js";
 import type { DriveFileChange } from "../widgets/drive-backups.js";
 import "../widgets/drive-backups.js";
 import type { RecoveryEntryField } from "./recovery-allocation.js";
-import { SetupRecoveryCopy, copyEnvironmentFrom } from "./recovery-copy.js";
+import type { SetupRecoveryCopy } from "./recovery-copy.js";
+import "./recovery-copy.js";
 
 interface RestoreForm {
   file?: DriveFileChoice;
   masterKey: string;
-  environment: "production" | "preproduction";
 }
 
-export type RestoreField = "file" | "masterKey" | "environment" | RecoveryEntryField;
+export type RestoreField = "file" | "masterKey" | RecoveryEntryField;
 
 @customElement("setup-restore-screen")
 export class SetupRestoreScreen extends LitElement {
@@ -46,13 +51,9 @@ export class SetupRestoreScreen extends LitElement {
     fieldStyles,
     errorStyles,
     actionsStyles,
-    statusStyles,
     css`
       :host {
         display: block;
-      }
-      .status {
-        margin-bottom: var(--wt-space-4);
       }
       .acknowledgement-end {
         text-wrap: nowrap;
@@ -75,31 +76,24 @@ export class SetupRestoreScreen extends LitElement {
   @property({ attribute: false }) request?: KeptRestoreRequest;
   @state() private file?: DriveFileChoice;
   @state() private masterKey = "";
-  @state() private environment: "production" | "preproduction" = "production";
   @state() private acknowledged = false;
   @state() private oldBoxGone = false;
   /** As `setup-recovery-copy` last announced. */
   @state() private reviewNeeded = false;
   @state() private recoveryInvalid = false;
+  /** As `setup-recovery-copy` last announced. */
+  @state() private preview?: RecoveryBackupPreview;
   @state() private previewRefusal?: RestoreField;
   /** The master key Review's refusal named, when the typed one did not open the file. */
   @state() private previewKeyName?: string;
-  /** The environment Review switched the field to, until the person changes the file or the field. */
-  @state() private followedEnvironment?: "production" | "preproduction";
 
   private readonly feedback = new FormFeedback(this);
   readonly #listDrives = () => this.api.listRestoreDrives();
   #baseline?: RestoreForm;
   #scope?: DraftScope<RestoreForm>;
-  /** Set once Review has switched the environment to the copy's, so it never switches back and forth. */
-  #followedCopy = false;
 
   #form(): RestoreForm {
-    return {
-      file: this.file,
-      masterKey: this.masterKey,
-      environment: this.environment,
-    };
+    return { file: this.file, masterKey: this.masterKey };
   }
 
   override connectedCallback(): void {
@@ -119,15 +113,10 @@ export class SetupRestoreScreen extends LitElement {
       id: this,
       current: () => this.#form(),
       snapshot: (form) => ({ ...form }),
-      equal: (a, b) =>
-        sameDriveFile(a.file, b.file) &&
-        a.masterKey === b.masterKey &&
-        a.environment === b.environment,
+      equal: (a, b) => sameDriveFile(a.file, b.file) && a.masterKey === b.masterKey,
       restore: (form) => {
         this.file = form.file;
         this.masterKey = form.masterKey;
-        this.environment = form.environment;
-        this.followedEnvironment = undefined;
         this.acknowledged = false;
         this.oldBoxGone = false;
         this.feedback.attempted = false;
@@ -149,7 +138,6 @@ export class SetupRestoreScreen extends LitElement {
     if (changed.has("request") && this.request !== undefined) {
       this.file = this.request.file;
       this.masterKey = this.request.masterKey;
-      this.environment = this.request.environment;
       // A request is only sent once the owner has ticked this.
       this.acknowledged = true;
       this.oldBoxGone = this.request.oldBoxGone;
@@ -181,8 +169,6 @@ export class SetupRestoreScreen extends LitElement {
   }
 
   #edited(field: RestoreField): void {
-    this.#followedCopy = false;
-    if (field === "file" || field === "environment") this.followedEnvironment = undefined;
     this.#scope?.changed();
     if (field === this.invalidField) this.feedback.dismiss("field");
     this.previewRefusal = undefined;
@@ -210,20 +196,9 @@ export class SetupRestoreScreen extends LitElement {
     this.#edited("file");
   }
 
-  async #followCopyEnvironment(environment: "production" | "preproduction"): Promise<void> {
-    this.environment = environment;
-    this.#edited("environment");
-    this.#followedCopy = true;
-    this.followedEnvironment = environment;
-    await this.updateComplete;
-    const copy = this.shadowRoot!.querySelector<SetupRecoveryCopy>("setup-recovery-copy");
-    await copy?.updateComplete;
-    await copy?.review();
-  }
-
   /** The message under `field`: the client's own when it is missing, else a refusal about it. */
   #fieldError(
-    field: "file" | "masterKey" | "environment",
+    field: "file" | "masterKey",
     missing: string | undefined,
     refused: RestoreField | undefined,
   ): string | undefined {
@@ -235,7 +210,6 @@ export class SetupRestoreScreen extends LitElement {
       const messages = {
         file: "restore.preview_file_error",
         masterKey: "restore.check.master_key",
-        environment: "restore.preview_environment_error",
       } as const;
       return t(messages[field]);
     }
@@ -275,17 +249,13 @@ export class SetupRestoreScreen extends LitElement {
     }
     const credentials = this.shadowRoot!.querySelector<SetupRecoveryCopy>(
       "setup-recovery-copy",
-    )?.readCredentials({
-      file,
-      masterKey: this.masterKey,
-      environment: this.environment,
-    });
-    if (!credentials) return;
+    )?.readCredentials({ file, masterKey: this.masterKey });
+    if (!credentials || this.preview === undefined) return;
     dispatchRestoreRequested(this, {
       ...credentials,
       file,
       masterKey: this.masterKey,
-      environment: this.environment,
+      selectedSourceId: this.preview.sourceId,
       oldBoxGone: this.#askingOldBox && this.oldBoxGone,
     });
   }
@@ -308,7 +278,6 @@ export class SetupRestoreScreen extends LitElement {
         : undefined,
       refused,
     );
-    const environmentError = this.#fieldError("environment", undefined, refused);
     const acknowledgement = t("restore.acknowledge");
     const lastWord = acknowledgement.lastIndexOf(" ") + 1;
     const bottom = bottomMessage(
@@ -361,46 +330,14 @@ export class SetupRestoreScreen extends LitElement {
           this.#edited("masterKey");
         }}
       ></wt-master-key-input>
-      <wt-combobox
-        class="field"
-        label=${t("restore.environment")}
-        name="environment"
-        required
-        search="auto"
-        data-test="environment"
-        error=${environmentError ?? ""}
-        .options=${[
-          { value: "production", label: t("restore.environment_live") },
-          { value: "preproduction", label: t("restore.environment_preproduction") },
-        ]}
-        .value=${this.environment}
-        @wt-change=${(event: CustomEvent<{ value: string }>) => {
-          event.stopPropagation();
-          this.environment = event.detail.value as "production" | "preproduction";
-          this.#edited("environment");
-        }}
-      >
-        <wt-help-tooltip slot="help" aria-label=${t("restore.environment_help_label")}
-          >${t("restore.environment_help")}</wt-help-tooltip
-        >
-      </wt-combobox>
-      ${
-        this.followedEnvironment !== undefined && environmentError === undefined
-          ? html`<p class="status" role="status" data-test="environment-followed">
-              ${format("restore.environment_followed", {
-                environment: t(
-                  this.followedEnvironment === "production"
-                    ? "restore.environment_live"
-                    : "restore.environment_preproduction",
-                ),
-              })}
-            </p>`
-          : nothing
-      }
       <setup-recovery-copy
         @recovery-review-needed=${(event: CustomEvent<{ needed: boolean }>) => {
           event.stopPropagation();
           this.reviewNeeded = event.detail.needed;
+        }}
+        @recovery-preview=${(event: CustomEvent<{ preview?: RecoveryBackupPreview }>) => {
+          event.stopPropagation();
+          this.preview = event.detail.preview;
         }}
         .errorMessage=${shownRefusal}
         .refusedField=${this.invalidField}
@@ -416,14 +353,8 @@ export class SetupRestoreScreen extends LitElement {
         .boxAddress=${this.boxAddress}
         .file=${this.file}
         .masterKey=${this.masterKey}
-        .environment=${this.environment}
         @preview-refusal=${(event: CustomEvent<{ cause?: ApiError; field?: RestoreField }>) => {
           event.stopPropagation();
-          const copied = copyEnvironmentFrom(event.detail.cause, this.environment);
-          if (copied !== undefined && !this.#followedCopy) {
-            void this.#followCopyEnvironment(copied);
-            return;
-          }
           this.previewRefusal = event.detail.field;
           this.previewKeyName = refusedKeyName(event.detail.cause);
         }}

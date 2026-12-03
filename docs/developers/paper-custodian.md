@@ -38,6 +38,11 @@
 > JSON without reading it. The multipart archive form described below no longer works: send its
 > fields to `/setup-api/restore` in a JSON body, with `file: {drive, path}` in place of `artifact`.
 
+> **2026-12-03, A1323 PR 4e-3:** leave out `environment`. Setup's restores take the copy's own,
+> and the archive restore refuses a body that carries one. Send `selectedSourceId`, the `sourceId`
+> that `/setup-api/restore/preview` answered for the file: the restore refuses any other file as
+> `restore.copy_changed`.
+
 > **2026-11-24, A1323 PR 2c:** the node recovery pack (Backups → Create pack) and the custodian's
 > `sign-register` command, whose output only that pack read, were removed.
 

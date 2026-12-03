@@ -776,7 +776,6 @@ describe("selected-hour admission before archive placement", () => {
             kind: "bucket",
             bucket: bucket.bucket,
             masterKey: key.secret,
-            environment: "preproduction",
           }
         : kind === "cloud"
           ? { kind: "cloud", pointId, masterKey: key.secret }

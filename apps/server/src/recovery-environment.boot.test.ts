@@ -450,16 +450,11 @@ it("boots real HTTPS first setup after Move and previews another backup", async 
     });
     const claim = await request("/setup-api/first-setup/status");
     expect(await claim.json()).toMatchObject({ claimed: false });
-    const preview = (environment: string) =>
-      request("/setup-api/restore/preview", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ file, masterKey: encodeMasterKeyCode(masterKey), environment }),
-      });
-    const wrong = await preview("production");
-    expect(wrong.status).toBe(409);
-    expect(await wrong.json()).toMatchObject({ error: { code: "restore.environment_mismatch" } });
-    const selected = await preview("preproduction");
+    const selected = await request("/setup-api/restore/preview", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ file, masterKey: encodeMasterKeyCode(masterKey) }),
+    });
     expect(selected.status).toBe(200);
     expect(await selected.json()).toMatchObject({
       nodeId: sourceNode,

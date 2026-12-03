@@ -13,6 +13,7 @@ import { parseRecoveryEntryContext, type RecoveryEntryContext } from "./recovery
 import { requestFromBox } from "./request-from-box.js";
 import { parseRecoveryOperationInput } from "./recovery-module-operation.js";
 import { sentFromThisOrigin } from "./own-page.js";
+import type { RestoreTarget } from "./restore-gate.js";
 import "./errors.js";
 
 export interface RecoveryPreparationRequest {
@@ -30,7 +31,7 @@ export type ArchivePreparationSource = {
   artifactPath: string;
   recoveryKey: string;
   masterKey?: string;
-  environment: "production" | "preproduction";
+  environment: RestoreTarget;
 };
 export type StageRecovery = (
   eventId: string,
@@ -60,10 +61,6 @@ function exact(value: unknown, fields: readonly string[]): Record<string, unknow
 function text(value: unknown, field: string, limit: number): string {
   if (typeof value !== "string" || !value.trim() || Buffer.byteLength(value) > limit)
     invalid(field);
-  return value;
-}
-function environment(value: unknown): "production" | "preproduction" {
-  if (value !== "production" && value !== "preproduction") invalid("environment");
   return value;
 }
 function preparation(value: unknown): RecoveryPreparationRequest {
@@ -130,10 +127,9 @@ export function mountRecoveryPreparationApi(
         }
         const body = exact(payload, ["eventId", "source"]);
         const eventId = text(body.eventId, "eventId", 256);
-        const raw = exact(body.source, ["kind", "masterKey", "environment"]);
+        const raw = exact(body.source, ["kind", "masterKey"]);
         if (raw.kind !== "archive") invalid("body");
         const masterKey = asMasterKey(raw.masterKey, "masterKey");
-        const checkedEnvironment = environment(raw.environment);
         const stageRecovery = deps.stageRecovery;
         const received = upload;
         const staged = await readingDriveFile(received.artifactPath, async () =>
@@ -142,7 +138,7 @@ export function mountRecoveryPreparationApi(
             artifactPath: received.artifactPath,
             recoveryKey: await openingKeyFor(received, masterKey),
             masterKey,
-            environment: checkedEnvironment,
+            environment: "copy",
           }),
         );
         return c.json(staged);
@@ -182,12 +178,8 @@ export function mountRecoveryPreparationApi(
         const raw = exact(rawSource, ["kind", "stagedId"]);
         source = { kind: "staged", stagedId: stagedId(raw.stagedId) };
       } else if (rawSource?.kind === "bucket") {
-        const raw = exact(rawSource, ["kind", "bucket", "masterKey", "environment"]);
-        source = {
-          kind: "bucket",
-          ...bucketRestoreSource(raw),
-          environment: environment(raw.environment),
-        };
+        const raw = exact(rawSource, ["kind", "bucket", "masterKey"]);
+        source = { kind: "bucket", ...bucketRestoreSource(raw), environment: "copy" };
       } else {
         const raw = exact(rawSource, ["kind", "pointId", "masterKey"]);
         if (raw.kind !== "cloud" || typeof raw.pointId !== "string" || !isUuid(raw.pointId))

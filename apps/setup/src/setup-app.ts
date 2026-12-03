@@ -68,7 +68,7 @@ import { PREVIEW_NULLABLE_VENUE_FIELDS, type VenueNameState } from "./api/client
 import { setupCloudAddressProvider } from "./api/cloud-address-provider.js";
 import { dispatchSetupGoto } from "./events.js";
 import { serversPageOf } from "./servers-page.js";
-import { fileRefusal, sameDriveFile } from "./api/client.js";
+import { fileRefusal } from "./api/client.js";
 import type {
   BucketRestoreRequestDetail,
   CloudRestoreActionDetail,
@@ -522,7 +522,6 @@ const RESTORE_FIELD_CODES: Record<string, RestoreField> = {
   "promotion.break_glass_invalid": "nodeRecoverySecret",
   "recovery.passphrase_invalid": "file",
   "restore.drive_file_unreadable": "file",
-  "restore.environment_mismatch": "environment",
 };
 
 const RESTORE_FIELD_PATHS: Record<string, RestoreField> = {
@@ -530,7 +529,6 @@ const RESTORE_FIELD_PATHS: Record<string, RestoreField> = {
   nodeRecoverySecret: "nodeRecoverySecret",
   file: "file",
   masterKey: "masterKey",
-  environment: "environment",
 };
 
 /** A master key that does not open the file is refused naming the file's key number. One that
@@ -550,7 +548,6 @@ function restoreRefusedField(
 
 const BUCKET_FIELD_CODES: Record<string, BucketField> = {
   "promotion.break_glass_invalid": "nodeRecoverySecret",
-  "restore.environment_mismatch": "environment",
 };
 
 const BUCKET_FIELD_PATHS: Record<string, BucketField> = {
@@ -563,7 +560,6 @@ const BUCKET_FIELD_PATHS: Record<string, BucketField> = {
   prefix: "prefix",
   accessKeyId: "accessKeyId",
   secretAccessKey: "secretAccessKey",
-  environment: "environment",
   oldBoxGone: "oldBoxGone",
   venueConfirmed: "venueConfirmed",
 };
@@ -580,7 +576,6 @@ const RESTORE_FIELD_CHECKS: Record<RestoreField, StringKey> = {
   nodeRecoverySecret: "restore.allocation_key_missing",
   file: "restore.check.backup_file",
   masterKey: "restore.check.master_key",
-  environment: "restore.check.environment",
 };
 
 const BUCKET_FIELD_CHECKS: Record<BucketField, StringKey> = {
@@ -593,7 +588,6 @@ const BUCKET_FIELD_CHECKS: Record<BucketField, StringKey> = {
   prefix: "restore_bucket.check.bucket",
   accessKeyId: "restore_bucket.check.bucket",
   secretAccessKey: "restore_bucket.check.bucket",
-  environment: "restore_bucket.check.environment",
   oldBoxGone: "restore_bucket.check.old_box",
   venueConfirmed: "restore_bucket.check.venue",
 };
@@ -610,7 +604,7 @@ const CLOUD_FIELD_CHECKS: Record<CloudField | "pointId", StringKey> = {
 /** The owner's words for each refusal a rebuild from the bucket can meet whose params add nothing. */
 const BUCKET_ERROR_MESSAGES: Record<string, StringKey> = {
   ...FIRST_SETUP_ERROR_MESSAGES,
-  "restore.stream_copy_changed": "shell.bucket.copy_changed",
+  "restore.copy_changed": "shell.bucket.copy_changed",
   "restore.stream_folder_required": "restore_bucket.folder_required",
   "restore.stream_pointer_missing": "shell.bucket.pointer_missing",
   "restore.stream_pointer_unverified": "shell.bucket.pointer_unverified",
@@ -628,7 +622,6 @@ const BUCKET_ERROR_MESSAGES: Record<string, StringKey> = {
   "backup.stream_restore_failed": "shell.bucket.restore_failed",
   "backup.stream_request_failed": "shell.bucket.request_failed",
   "restore.stream_disk_full": "shell.bucket.disk_full",
-  "restore.environment_mismatch": "shell.bucket.environment_mismatch",
   "provisioning.database_ahead": "shell.bucket.other_version",
   "restore.schema_too_new": "shell.bucket.other_version",
   "setup.already_provisioning": "shell.bucket.already_provisioning",
@@ -2424,8 +2417,7 @@ export class SetupApp extends LitElement {
     this.#clearProvisionOutcome();
     this.screen = "provisioning";
     const request = event.detail.request;
-    // The server answered the old-server question for the file it was sent, not for another.
-    if (!sameDriveFile(request.file, this.restoreRequest?.file)) {
+    if (request.selectedSourceId !== this.restoreRequest?.selectedSourceId) {
       this.restoreLiveSince = undefined;
       this.restoreLiveUnknown = false;
     }
@@ -2433,7 +2425,7 @@ export class SetupApp extends LitElement {
       await this.api.restore(
         request.file,
         request.masterKey,
-        request.environment,
+        request.selectedSourceId,
         request.oldBoxGone,
         recoveryCredentials(request),
       );
@@ -2475,12 +2467,12 @@ export class SetupApp extends LitElement {
               ? say("shell.restore.administrator_password_missing")
               : code === "restore.connection_interrupted"
                 ? say("shell.restore.connection_interrupted")
-                : fileRefusal(error) === "unreadable"
-                  ? say("shell.restore.drive_file_unreadable")
-                  : code === "restore.archive_resource_limit"
-                    ? say("shell.restore.archive_resource_limit")
-                    : code === "restore.environment_mismatch"
-                      ? say("shell.restore.environment_mismatch")
+                : code === "restore.copy_changed"
+                  ? say("shell.restore.copy_changed")
+                  : fileRefusal(error) === "unreadable"
+                    ? say("shell.restore.drive_file_unreadable")
+                    : code === "restore.archive_resource_limit"
+                      ? say("shell.restore.archive_resource_limit")
                       : code === "restore.schema_too_new" || code === "provisioning.database_ahead"
                         ? say("shell.restore.other_version")
                         : this.restoreInvalidField !== undefined

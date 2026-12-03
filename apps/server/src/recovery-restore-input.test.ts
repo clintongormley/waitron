@@ -32,7 +32,11 @@ import { packSealedArchive, stageArchiveFixture } from "./testing/master-key-arc
 import { runEntry } from "./node-entry.js";
 import { FRESH } from "./recovery-state.js";
 import { runRestore } from "./restore-command.js";
-import { restoreFromArtifactFile, type RestoreOperationRunner } from "./restore.js";
+import {
+  restoreFromArtifactFile,
+  type RestoreFileDeps,
+  type RestoreOperationRunner,
+} from "./restore.js";
 import { writeStreamRestore } from "./restore-stream.js";
 import {
   runStagedRestore,
@@ -126,27 +130,7 @@ beforeEach(async () => {
   operationPath = join(root, "operation.json");
   await writeFile(operationPath, JSON.stringify(request));
   archivePath = join(root, "artifact");
-  await writeFile(
-    archivePath,
-    encryptArtifact(
-      packSealedArchive(
-        [
-          { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-          { name: "db.dump", bytes: await readFile(databasePath) },
-          nodeCopy,
-          ...secretEntries,
-          {
-            name: "secrets/secrets.env",
-            bytes: Buffer.from(
-              `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 7).toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
-            ),
-          },
-        ],
-        decodeMasterKeyCode(nodeKey),
-      ),
-      kit.recoveryKey,
-    ),
-  );
+  await writeFile(archivePath, await artifactFor(manifest.environment));
   collected = false;
   hookEntered = false;
   held = undefined;
@@ -178,6 +162,29 @@ beforeEach(async () => {
 afterEach(async () => {
   if (root !== undefined) await rm(root, { recursive: true, force: true });
 });
+async function artifactFor(environment: "preproduction" | "production") {
+  return encryptArtifact(
+    packSealedArchive(
+      [
+        {
+          name: "manifest.json",
+          bytes: Buffer.from(JSON.stringify({ ...manifest, environment })),
+        },
+        { name: "db.dump", bytes: await readFile(databasePath) },
+        nodeCopy,
+        ...secretEntries,
+        {
+          name: "secrets/secrets.env",
+          bytes: Buffer.from(
+            `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 7).toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
+          ),
+        },
+      ],
+      decodeMasterKeyCode(nodeKey),
+    ),
+    kit.recoveryKey,
+  );
+}
 function target() {
   return {
     stateDir,
@@ -476,6 +483,38 @@ it.each(["invalid", "wrong-action"])(
     );
   },
 );
+
+it.each(["preproduction", "production"] as const)(
+  "a copy's-own request saves the copy's environment, for a %s file copy",
+  async (environment) => {
+    await stageArchiveFixture(
+      stateDir,
+      {
+        ...(await archiveCandidate()),
+        artifact: await artifactFor(environment),
+        environment: "copy",
+      },
+      modules,
+    );
+    expect(
+      JSON.parse(await readFile(join(stateDir, "flows/restore/record.json"), "utf8")).request,
+    ).toHaveProperty("environment", environment);
+  },
+);
+
+it("placement takes a named environment, never the copy's own (checked by typecheck)", () => {
+  const place = (deps: RestoreFileDeps) =>
+    // @ts-expect-error placement's gate compares the copy with a named environment
+    restoreFromArtifactFile({ ...deps, environment: "copy" });
+  expect(place).toBeTypeOf("function");
+});
+
+it("staging the copy's own environment needs a validation step (checked by typecheck)", async () => {
+  const stage = async () =>
+    // @ts-expect-error only validation reads the copy's environment
+    stageRestoreRequest(stateDir, { ...(await archiveCandidate()), environment: "copy" });
+  expect(stage).toBeTypeOf("function");
+});
 
 it.each(["archive", "stream"] as const)(
   "authenticates a browser-staged %s node key against the selected copy after a live-key change",

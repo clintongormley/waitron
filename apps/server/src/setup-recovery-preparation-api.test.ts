@@ -49,7 +49,6 @@ const bucket = {
     secretAccessKey: "bucket-password",
   },
   masterKey: "private opening key",
-  environment: "preproduction" as const,
 };
 const FILE_MASTER_KEY = makeMasterKey();
 const FILE_MASTER_KEY_TEXT = encodeMasterKeyCode(FILE_MASTER_KEY);
@@ -106,7 +105,7 @@ it("prepares a bucket recovery within the existing setup hold without reflecting
   expect(await response.json()).toEqual({ id: "module-clock-challenge", expiresInMs: 5000 });
   expect(response.headers.get("cache-control")).toBe("no-store");
   expect(execute).toHaveBeenCalledWith(
-    bucket,
+    { ...bucket, environment: "copy" },
     preparation,
     expect.any(Object),
     { onBox: true },
@@ -213,11 +212,7 @@ async function stageRequest(request: unknown, artifact: Uint8Array | null = Uint
     }),
   };
 }
-const archiveSource = {
-  kind: "archive",
-  masterKey: FILE_MASTER_KEY_TEXT,
-  environment: "production",
-};
+const archiveSource = { kind: "archive", masterKey: FILE_MASTER_KEY_TEXT };
 it("stages a checked archive once for its restore event and answers only its id", async () => {
   const { app, stageRecovery, log } = stageFixture();
   const response = await app.request(
@@ -233,7 +228,7 @@ it("stages a checked archive once for its restore event and answers only its id"
     artifactPath: expect.stringMatching(/\/drives\/sda1\/backups\/waitron-[^/]+\.backup\.enc$/),
     recoveryKey: OPENING_KEY,
     masterKey: FILE_MASTER_KEY_TEXT,
-    environment: "production",
+    environment: "copy",
   });
   expect(JSON.stringify(log.mock.calls)).not.toContain(FILE_MASTER_KEY_TEXT);
   expect(JSON.stringify(log.mock.calls)).not.toContain(OPENING_KEY);
@@ -269,7 +264,7 @@ it("stage takes a drive file where it lies", async () => {
     artifactPath: join(root, file.drive, file.path),
     recoveryKey: OPENING_KEY,
     masterKey: FILE_MASTER_KEY_TEXT,
-    environment: "production",
+    environment: "copy",
   });
   expect(await readdir(staging)).toEqual([]);
 });
@@ -362,7 +357,7 @@ it.each([
     "an old backup key in place of the master key",
     {
       eventId: "e",
-      source: { kind: "archive", recoveryKey: OPENING_KEY, environment: "production" },
+      source: { kind: "archive", recoveryKey: OPENING_KEY },
     },
     Uint8Array.from(FILE),
     "body",
@@ -374,10 +369,16 @@ it.each([
     "masterKey",
   ],
   [
+    "an environment, as an older page sent",
+    { eventId: "e", source: { ...archiveSource, environment: "preproduction" } },
+    Uint8Array.from(FILE),
+    "body",
+  ],
+  [
     "a bucket copy in place of a backup file",
     {
       eventId: "e",
-      source: { kind: "bucket", masterKey: FILE_MASTER_KEY_TEXT, environment: "production" },
+      source: { kind: "bucket", masterKey: FILE_MASTER_KEY_TEXT },
     },
     Uint8Array.from(FILE),
     "body",
@@ -497,7 +498,7 @@ async function restoreRequest() {
     body: JSON.stringify({
       file: await receiveArchive.onDrive(RESTORE_FILE),
       masterKey: RESTORE_MASTER_KEY_TEXT,
-      environment: "preproduction",
+      selectedSourceId: "reviewed",
     }),
   };
 }
@@ -654,9 +655,9 @@ it("keeps the request cancellation through the bucket preparation service", asyn
     bucket: { litestreamBin: "/unused", now: () => new Date(), log: () => {} },
   });
   try {
-    await expect(service(bucket, preparation, undefined, { onBox: true }, signal)).rejects.toBe(
-      reason,
-    );
+    await expect(
+      service({ ...bucket, environment: "copy" }, preparation, undefined, { onBox: true }, signal),
+    ).rejects.toBe(reason);
   } finally {
     download.mockRestore();
   }
@@ -673,9 +674,9 @@ const cloud = {
 it.each([
   ["a preparation that is not an object", request(bucket, "restore please"), "body"],
   [
-    "a bucket copy for an unknown environment",
-    request({ ...bucket, environment: "staging" }),
-    "environment",
+    "a bucket copy naming an environment, as an older page sent",
+    request({ ...bucket, environment: "preproduction" }),
+    "body",
   ],
   ["a Cloud point that is not an id", request({ ...cloud, pointId: "latest" }), "pointId"],
   [

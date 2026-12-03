@@ -5,7 +5,6 @@ import { SetupApp, type Screen } from "./setup-app.js";
 import type { DriveBackupList, SetupApi } from "./api/client.js";
 import type { SetupDriveBackups } from "./widgets/drive-backups.js";
 import type { SetupRestoreScreen } from "./screens/restore-screen.js";
-import type { WtInput } from "@waitron/ui/src/components/wt-input.js";
 import type { WtUnsavedChanges } from "@waitron/ui/src/components/wt-unsaved-changes.js";
 import {
   DRIVE_BACKUP,
@@ -16,6 +15,7 @@ import {
   fakeDriveList,
   mountWidget,
   REVIEWED_CREDENTIALS,
+  REVIEWED_PREVIEW,
   reviewBackup,
   typeMasterKey,
 } from "./widgets/test-helpers.js";
@@ -60,16 +60,8 @@ async function mount(listRestoreDrives: () => Promise<DriveBackupList> = fakeDri
 async function edit(form: SetupRestoreScreen, field: string) {
   if (field === "file") {
     chooseDriveFile(form, backup);
-  } else if (field === "master-key") {
-    await typeMasterKey(form, KEY);
   } else {
-    q(form, `[data-test=${field}]`).dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: "preproduction" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
+    await typeMasterKey(form, KEY);
   }
   await form.updateComplete;
 }
@@ -90,7 +82,6 @@ function unload() {
 async function fill(form: SetupRestoreScreen) {
   await edit(form, "file");
   await edit(form, "master-key");
-  await edit(form, "environment");
   const ack = q<HTMLInputElement>(form, "[data-test=acknowledge]");
   ack.checked = true;
   ack.dispatchEvent(new Event("change"));
@@ -98,7 +89,7 @@ async function fill(form: SetupRestoreScreen) {
 }
 
 describe("setup archive restore unsaved changes", () => {
-  it.each(["file", "master-key", "environment"])(
+  it.each(["file", "master-key"])(
     "Back preserves edited %s until Discard, restoring only the child",
     async (field) => {
       const { el, form } = await mount();
@@ -115,19 +106,13 @@ describe("setup archive restore unsaved changes", () => {
       expect(screen(el)).toBe("restore");
       await choose(el, "keep");
       if (field === "file") expect(chosen(form)).toEqual(backup);
-      else
-        expect(
-          field === "environment"
-            ? (q(form, `[data-test=${field}]`) as WtInput).value
-            : keyValue(form),
-        ).toBe(field === "environment" ? "preproduction" : KEY);
+      else expect(keyValue(form)).toBe(KEY);
       back(form);
       await expect.poll(() => warning(el).open).toBe(true);
       await choose(el, "discard");
       await expect.poll(() => screen(el)).toBe("role");
       expect(chosen(form)).toBeUndefined();
       expect(keyValue(form)).toBe("");
-      expect((q(form, "[data-test=environment]") as WtInput).value).toBe("production");
       expect(leaveCoordinatorFor(el)!.isDirty([el])).toBe(true);
     },
   );
@@ -170,13 +155,6 @@ describe("setup archive restore unsaved changes", () => {
     expect(unload()).toBe(true);
     chooseDriveFile(form, undefined);
     await typeMasterKey(form, "");
-    q(form, "[data-test=environment]").dispatchEvent(
-      new CustomEvent("wt-change", {
-        detail: { value: "production" },
-        bubbles: true,
-        composed: true,
-      }),
-    );
     await form.updateComplete;
     expect(unload()).toBe(false);
     back(form);
@@ -214,7 +192,7 @@ describe("setup archive restore unsaved changes", () => {
     expect(api.restore).toHaveBeenCalledExactlyOnceWith(
       backup,
       KEY,
-      "preproduction",
+      REVIEWED_PREVIEW.sourceId,
       false,
       REVIEWED_CREDENTIALS,
     );
@@ -265,7 +243,7 @@ describe("setup archive restore unsaved changes", () => {
   });
   it("a refused request remains protected against the original empty form", async () => {
     const { el, form, api } = await mount(fakeDriveList(DRIVE_BACKUP, OLDER_DRIVE_BACKUP));
-    vi.mocked(api.restore).mockRejectedValue({ code: "restore.environment_mismatch" });
+    vi.mocked(api.restore).mockRejectedValue({ code: "restore.copy_changed" });
     await fill(form);
     await reviewBackup(form);
     q(form, "[data-test=restore]").click();
@@ -302,7 +280,7 @@ describe("setup archive restore unsaved changes", () => {
     await edit(form, "master-key");
     back(form);
     await expect.poll(() => warning(el).open).toBe(true);
-    await edit(form, "environment");
+    await edit(form, "file");
     await expect.poll(() => warning(el).open).toBe(false);
     await choose(el, "discard");
     expect(screen(el)).toBe("restore");
@@ -349,7 +327,7 @@ describe("setup archive restore unsaved changes", () => {
       await replacement.updateComplete;
       await edit(replacement, "master-key");
       if (result === "success") resolve();
-      else reject({ code: "restore.environment_mismatch" });
+      else reject({ code: "restore.copy_changed" });
       await new Promise((done) => setTimeout(done, 20));
       await el.updateComplete;
       expect(screen(el)).toBe("restore");
@@ -382,7 +360,7 @@ describe("setup archive restore unsaved changes", () => {
       await el.updateComplete;
       const retained = el.shadowRoot!.querySelector("setup-provisioning-screen");
       if (result === "success") resolve();
-      else reject({ code: "restore.environment_mismatch" });
+      else reject({ code: "restore.copy_changed" });
       await new Promise((done) => setTimeout(done, 20));
       await el.updateComplete;
       expect(screen(el)).toBe("provisioning");
@@ -444,7 +422,7 @@ describe("setup archive restore unsaved changes", () => {
       q(second, "[data-test=restore]").click();
       await expect.poll(() => screen(el)).toBe("provisioning");
       if (result === "success") resolveFirst();
-      else rejectFirst({ code: "restore.environment_mismatch" });
+      else rejectFirst({ code: "restore.copy_changed" });
       await new Promise((done) => setTimeout(done, 20));
       await el.updateComplete;
       expect(screen(el)).toBe("provisioning");
@@ -465,7 +443,7 @@ describe("setup archive restore unsaved changes", () => {
       expect(warning(el).open).toBe(false);
     });
 
-    it.each(["master-key", "environment"])(
+    it.each(["master-key"])(
       "%s edited while the list was being read still counts",
       async (field) => {
         let answer!: (list: DriveBackupList) => void;

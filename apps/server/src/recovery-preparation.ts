@@ -47,6 +47,7 @@ import type {
 import { prepareStreamRestore, type PrepareStreamDeps } from "./restore-stream.js";
 import type { createCloudRecoveryClient } from "./cloud-recovery.js";
 import type { ArchiveRequest } from "./restore-request.js";
+import type { RestoreTarget } from "./restore-gate.js";
 import { VENUE_FILE } from "@waitron/store";
 import { STAGED_RECOVERY_DIR } from "./restore-staging-dirs.js";
 import type { RecoveryBackupPreview } from "./recovery-backup-preview.js";
@@ -495,7 +496,7 @@ export function createSetupRecoveryPreparation(
     throw new AppError("restore.staged_copy_missing", {});
   };
   const prepare: PrepareRecovery = async (source, request, hold, client, signal) => {
-    const archive = async (input: ArchiveRequest) => {
+    const archive = async (input: ArchiveRequest<RestoreTarget>) => {
       const copy =
         input.kind === "archive-file"
           ? await validateArtifactFile({ ...options, ...input })
