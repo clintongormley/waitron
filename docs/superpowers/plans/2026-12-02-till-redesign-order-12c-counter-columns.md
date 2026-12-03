@@ -2,6 +2,10 @@
 
 Cleared by the watcher 2026-12-02 13:23 with the changes below applied (lane C's questions.md).
 
+> **2026-12-03:** since #5000 a till draws the bottom bar, and as its header only the venue’s logo when one is set,
+> on the Counter, and #4933 retired `tablet-landscape`; what the Counter does against that shell is
+> in `docs/developers/design-system.md`, not the description below.
+
 Lane C, item TILL-REDESIGN-ORDER-MENU. The last part of [PR 12](2026-11-30-till-redesign-order-12-wide-order.md)
 (cleared by the watcher 2026-11-30 02:57; 12a #4790 and 12b #4836 landed). Design
 [§8](../specs/2026-11-26-till-handheld-redesign-design.md#8-the-till-the-same-pieces-side-by-side):
