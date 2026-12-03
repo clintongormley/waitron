@@ -2,25 +2,34 @@ const formatters = new Map<string, Intl.DateTimeFormat>();
 const msPerDay = 86_400_000;
 const localDayListeners = new Set<() => void>();
 let localDayTimer: ReturnType<typeof setTimeout> | undefined;
+let localDay: string | undefined;
 
-function scheduleLocalMidnight(): void {
+function refreshLocalDay(): void {
   const now = new Date();
+  const previous = localDay;
+  localDay = now.toDateString();
   const midnight = new Date(now);
   midnight.setHours(24, 0, 0, 0);
-  localDayTimer = setTimeout(() => {
-    scheduleLocalMidnight();
+  clearTimeout(localDayTimer);
+  localDayTimer = setTimeout(refreshLocalDay, midnight.getTime() - now.getTime());
+  if (previous !== undefined && previous !== localDay) {
     for (const listener of localDayListeners) listener();
-  }, midnight.getTime() - now.getTime());
+  }
 }
 
 export function subscribeLocalDay(listener: () => void): () => void {
   localDayListeners.add(listener);
-  if (localDayTimer === undefined) scheduleLocalMidnight();
+  if (localDayTimer === undefined) {
+    document.addEventListener("visibilitychange", refreshLocalDay);
+    refreshLocalDay();
+  }
   return () => {
     localDayListeners.delete(listener);
     if (localDayListeners.size !== 0) return;
+    document.removeEventListener("visibilitychange", refreshLocalDay);
     clearTimeout(localDayTimer);
     localDayTimer = undefined;
+    localDay = undefined;
   };
 }
 

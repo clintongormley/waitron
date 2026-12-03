@@ -109,23 +109,31 @@ it("reports the browser's own current time zone", () => {
   }
 });
 
-it("updates displayed dates at local midnight and stops after the last listener leaves", () => {
+it("updates displayed dates at midnight and on return to a tab, and stops after the last listener leaves", () => {
   const at = new Date(2026, 0, 1, 23, 59);
   vi.useFakeTimers({ now: at });
+  const page = new EventTarget();
+  vi.stubGlobal("document", page);
   const redraw = vi.fn(() => formatRecentMinute(at, "en-GB"));
   const stop = subscribeLocalDay(redraw);
   const stopOther = subscribeLocalDay(() => {});
   try {
     expect(formatRecentMinute(at, "en-GB")).toBe("Today 23:59");
+    page.dispatchEvent(new Event("visibilitychange"));
     vi.advanceTimersByTime(60_000);
     expect(redraw.mock.results.map((result) => result.value)).toEqual(["Yesterday 23:59"]);
+    vi.setSystemTime(new Date(2026, 0, 3, 7));
+    page.dispatchEvent(new Event("visibilitychange"));
+    expect(redraw).toHaveLastReturnedWith("1 Jan 23:59");
     stopOther();
     expect(vi.getTimerCount()).toBe(1);
     stop();
+    page.dispatchEvent(new Event("visibilitychange"));
     expect(vi.getTimerCount()).toBe(0);
   } finally {
     stop();
     stopOther();
+    vi.unstubAllGlobals();
     vi.useRealTimers();
   }
 });

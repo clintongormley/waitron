@@ -1506,7 +1506,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   24-hour clock always. Overview, Backups, Cloud services, Orders and Diagnostics now use the
   shared formatting. Remaining Dashboard dates include Printers, Box status and period labels.
   Fiscal filing, Adjustments, Image library and the Calendar and Staffing formatters now share
-  the date module. Till, Setup, percentages and elapsed labels are still open.
+  the date module. Other Dashboard date labels still need the midnight redraw. Till, Setup,
+  percentages and elapsed labels are still open.
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-3--how-dates-and-times-read-a1801),
   [plan](superpowers/plans/2026-12-02-a1801-date-time.md).
 - **A1802. One of each, round 4: status badges** (owner, 2026-12-02). One badge, a soft tint with

@@ -95,6 +95,7 @@ see [Primitives](design-system.md#primitives).
 - `Gestures` handles pointer gestures such as drag and long press. Try dragging a table on the upper floor preview.
 - `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.
 - `TickingClock` refreshes a view that displays changing times on a timer. [Source](../../packages/ui/src/ticking-clock.ts)
+- `subscribeLocalDay` updates relative date labels at local midnight and catches up when a tab becomes visible. [Source](../../packages/shared/src/date-time.ts)
 
 The till and dashboard use `workforce-hours-view` for My hours. It renders the period selector,
 worked and rota totals, day rows and payroll note from the hours snapshot. Each app supplies
