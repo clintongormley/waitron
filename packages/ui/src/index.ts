@@ -251,7 +251,7 @@ export {
 
 export { readableTextColor, isHexColor, CATEGORY_PALETTE } from "./category-color.js";
 
-export { WtLozenge } from "./components/wt-lozenge.js";
+export { WtLozenge, type WtLozengeTone } from "./components/wt-lozenge.js";
 export { WtCountBadge, type WtCountBadgeTone } from "./components/wt-count-badge.js";
 export { WtChoiceRow } from "./components/wt-choice-row.js";
 export { WtToast, type WtToastTone } from "./components/wt-toast.js";

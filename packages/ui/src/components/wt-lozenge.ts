@@ -2,7 +2,7 @@ import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 
-export type LozengeTone = "neutral" | "current" | "success" | "warning" | "danger";
+export type WtLozengeTone = "neutral" | "current" | "success" | "warning" | "danger";
 
 /** The status badge. The tone is the meaning of the badge's words; an unknown tone paints as neutral. */
 @customElement("wt-lozenge")
@@ -68,7 +68,7 @@ export class WtLozenge extends LitElement {
     `,
   ];
 
-  @property({ reflect: true }) tone: LozengeTone = "neutral";
+  @property({ reflect: true }) tone: WtLozengeTone = "neutral";
 
   override render() {
     return html`<span><slot></slot></span>`;

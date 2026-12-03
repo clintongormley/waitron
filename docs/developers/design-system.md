@@ -195,8 +195,8 @@ Waitron's values — `--wt-color-primary-text`, `--wt-color-primary-hover`, `--w
 overriding `--wt-color-danger` leaves `--wt-color-danger-hover`, `--wt-color-danger-disabled`,
 `--wt-color-danger-pulse-dim` and `--wt-color-tab-danger-tint` at Waitron's red (and overriding
 `--wt-color-warning` leaves `--wt-color-warning-pulse-dim` and `--wt-color-tab-warning-tint` at
-Waitron's amber, and overriding `--wt-color-success` leaves `--wt-color-tab-ready-tint` at Waitron's
-green). Set each one too, with a light and a dark value (see Tokens → Colour).
+Waitron's amber, and overriding `--wt-color-success` leaves `--wt-color-tab-ready-tint` and
+`--wt-color-badge-success-text` at Waitron's green). Set each one too, with a light and a dark value (see Tokens → Colour).
 
 ## Tokens
 
@@ -3355,7 +3355,8 @@ or a `::part` rule on the badge, sets `--wt-lozenge-plain: true`, which drops th
 rounding and keeps the tone's text colour, in browsers that support style container queries.
 
 These are not status badges: count badges (`wt-count-badge`), pill-shaped buttons such as filter
-chips, plain-text details such as "Credited in part", and the floor's warning chips and marks.
+chips, plain-text details such as "Credited in part", and the floor card's Reserved mark and the floor's
+warning chips and marks.
 
 `scripts/status-badge-styles.test.ts` refuses a `.pill`, `.badge` or `.tag` class, or a `pill`,
 `badge` or `tag` part, in a `css` rule outside `wt-lozenge`, bar the files it lists with a reason.
@@ -7157,8 +7158,8 @@ Available and row actions. On desktop, the Price heading aligns with the amounts
 beside each amount for its unit. The List Category column uses a small colour marker.
 On a phone, List and Tree share a full-width switch above Filters, Select, Search and Customise.
 Category starts in Filters and you can show its column in Customise. Open Customise for Course,
-Extras and options, Standalone, Allergens and Dietary info. Off products and variants show **Unavailable**,
-outlined beside their names on desktop and in plain red under their names on a phone.
+Extras and options, Standalone, Allergens and Dietary info. Off products and variants show **Unavailable**:
+a grey status badge beside their names on desktop, and plain text under their names on a phone.
 A closed category counts each of its direct products once when that product or one of its active
 variants is unavailable. Within a count, only the unavailable part is red.
 
