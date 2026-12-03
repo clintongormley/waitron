@@ -26,17 +26,8 @@ import {
 import { queuedLiveRefresh } from "./state/live-gate.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
-import type {
-  AllergyCommand,
-  AllergyMoveRead,
-  AllergyPatch,
-  PartyAllergyRead,
-} from "@waitron/module";
-import {
-  TillPartyAllergyDialog,
-  type AllergyConfirmDetail,
-  type AllergyFieldRefusal,
-} from "./widgets/party-allergy-dialog.js";
+import type { AllergyCommand, PartyAllergyRead } from "@waitron/module";
+import "./widgets/party-allergy-dialog.js";
 import type { BillUnsent } from "./api/payments-api.js";
 import type { BillEditExpected, BillEditState } from "./api/order-types.js";
 import { billHasUnsent, billUnsentText } from "./state/bill-unsent.js";
@@ -262,6 +253,7 @@ import "./screens/till-lock-screen.js";
 import { renderClockInScreen } from "./screens/till-clock-in-screen.js";
 import { StationChoices } from "./screens/station-choices.js";
 import { TableAllergy } from "./screens/table-allergy.js";
+import { HeldOrderMove } from "./screens/held-order-move.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppStyles } from "./till-app-styles.js";
 import {
@@ -270,7 +262,6 @@ import {
   type ShownBill,
 } from "./state/copied-bill-question.js";
 import {
-  allergyFieldRefusal,
   dishesKey,
   PRESENTED_CARD_REFUSALS,
   guestField,
@@ -441,7 +432,7 @@ import {
   billEditConflictRows,
   type BillEditConflict,
 } from "./state/bill-edit-conflicts.js";
-import { counterBillEdit, expectedEditOf, foundBillEdit } from "./state/bill-edit.js";
+import { expectedEditOf, foundBillEdit } from "./state/bill-edit.js";
 import "./widgets/bill-edit-conflicts-dialog.js";
 import type { BillEditConflictsPrompt } from "./widgets/bill-edit-conflicts-dialog.js";
 import { trackDialog } from "./widgets/track-dialog.js";
@@ -550,11 +541,7 @@ import "./widgets/profile-dialog.js";
 import type { ProfileNotice } from "./widgets/profile-dialog.js";
 import type { FindBillPayDetail } from "./widgets/find-bill-dialog.js";
 import type { StringKey } from "./i18n/strings.js";
-import {
-  TillHeldOrders,
-  type MoveHeldOrderDetail,
-  type HeldRelocationOpenDetail,
-} from "./widgets/held-orders.js";
+import { TillHeldOrders, type MoveHeldOrderDetail } from "./widgets/held-orders.js";
 import type { PayWaitingOrderDetail } from "./widgets/counter-waiting.js";
 import { servedToast } from "./widgets/served-toast.js";
 import { otherPartyRead, type SeatedRead } from "./widgets/table-targets.js";
@@ -1396,7 +1383,7 @@ export class TillApp extends LitElement {
   override disconnectedCallback(): void {
     this.#kitchenEntryCounts.close();
     this.settlementDocument = null;
-    this.#closeMoveAllergy();
+    this.#heldOrderMove.close();
     this.#tableAllergy.stop();
     this.#tableAllergy.close();
     this.#closeFinishTable();
@@ -3244,6 +3231,39 @@ export class TillApp extends LitElement {
     resend: (write, signal, live) => this.#resend(write, signal, live),
   });
 
+  readonly #heldOrderMove = new HeldOrderMove(this, this.#tableAllergy, {
+    api: () => this.api,
+    operatorSession: () => this.#operatorSession,
+    inOrder: () => this.stage === "order",
+    screen: () => this.screen,
+    activeTabKey: () => this.activeTabKey,
+    drill: () => this.drill,
+    store: () => this.#store,
+    basketPayload: () => this.#basketPayload(),
+    tables: () => this.tables,
+    replaceBasket: (proceed) => this.#replaceBasket(proceed),
+    clearBasket: () => {
+      this.#stationChoices.dismiss();
+      this.#clearBasket();
+    },
+    reportError: (error) => (this.errorKey = error),
+    offerConflicts: (error, asked, chooseAgain, live) =>
+      this.#offerCounterMoveConflicts(error, asked, chooseAgain, live),
+    askStoredDeadEnds: (orderId, asked, toZoneId) =>
+      this.#askStoredDeadEnds(orderId, asked, toZoneId),
+    presentLateSend: (prompt) => this.#presentLateSend(prompt),
+    askDiscounts: (error, moving) => this.#billDiscounts.ask(error, moving),
+    onTableRefusal: (error, live) => this.#onTableRefusal(error, live, seatingError),
+    sayMoved: (table, overpaid) => this.#sayMoved(table, overpaid),
+    printOwedReceipt: (orderId) => this.#printOwedReceipt(orderId),
+    showReceipt: (orderId, invoice) => {
+      this.result = invoice;
+      this.#showTicket(orderId, true, { surface: "counter", cashChange: null, keepsBasket: true });
+    },
+    refreshHeld: (message) => this.#refreshAfterWrite("held", message),
+    resend: (write, signal, live) => this.#resend(write, signal, live),
+  });
+
   async #refreshAllergyMetadata(
     view: PartyAllergyRead,
     api: TillApi,
@@ -3298,7 +3318,7 @@ export class TillApp extends LitElement {
       void this.#watchReopenedSplit(this.splitRefusal);
     if (changed.has("orderParty") || changed.has("partyBills")) this.#followSplitSeen();
     if (changed.has("staffNotices")) void this.#repositionOrderMenusAfterNotice();
-    if (this.#moveAllergyOpening && !this.#moveAllergyCurrent()) this.#closeMoveAllergy();
+    this.#heldOrderMove.closeStale();
     this.#tableAllergy.sync();
     this.#tableAllergy.closeStaleDialog();
     this.#syncCandidateProtection();
@@ -15979,404 +15999,6 @@ export class TillApp extends LitElement {
     if (next !== undefined) await this.#loadTabLines();
   }
 
-  readonly #heldRelocationPrompts = new WeakMap<object, Promise<CounterRelocation | null>>();
-
-  #moveAllergyOpening?: { asked: CounterRelocation; controller: AbortController };
-  @state() private moveAllergyDialog: {
-    key: string;
-    view: AllergyMoveRead;
-    busy: boolean;
-    retryOnly: boolean;
-    refusal: string;
-    fieldRefusal?: AllergyFieldRefusal;
-    resolve: (patch: AllergyPatch | null) => void;
-  } | null = null;
-
-  #moveAllergyCurrent(): boolean {
-    return (
-      this.isConnected &&
-      this.#moveAllergyOpening !== undefined &&
-      this.#counterRelocationCurrent(this.#moveAllergyOpening.asked)
-    );
-  }
-
-  #closeMoveAllergy(confirmed = false): void {
-    if (confirmed && this.moveAllergyDialog)
-      this.renderRoot
-        .querySelector<TillPartyAllergyDialog>("till-party-allergy-dialog")
-        ?.commitConfirmed(this.moveAllergyDialog.key);
-    this.moveAllergyDialog?.resolve(null);
-    this.moveAllergyDialog = null;
-    this.#moveAllergyOpening?.controller.abort();
-    this.#moveAllergyOpening = undefined;
-  }
-
-  #renderMoveAllergyDialog(): TemplateResult | typeof nothing {
-    const open = this.moveAllergyDialog;
-    if (!open) return nothing;
-    return html`<till-party-allergy-dialog
-      .view=${open.view}
-      .scopeKey=${open.key}
-      .busy=${open.busy}
-      .retryOnly=${open.retryOnly}
-      .refusal=${open.refusal}
-      .fieldRefusal=${open.fieldRefusal ?? null}
-      .draftParent=${this}
-      @allergy-confirm=${(event: CustomEvent<AllergyConfirmDetail>) => {
-        event.stopPropagation();
-        if (
-          this.moveAllergyDialog !== open ||
-          open.busy ||
-          !this.#moveAllergyCurrent() ||
-          event.detail.scopeKey !== open.key ||
-          event.detail.expectedPartyRevision !== (open.view.snapshot?.revision ?? null)
-        )
-          return;
-        this.moveAllergyDialog = { ...open, busy: true, refusal: "", fieldRefusal: undefined };
-        open.resolve(event.detail.patch);
-      }}
-      @allergy-cancel=${(event: Event) => {
-        event.stopPropagation();
-        if (this.moveAllergyDialog === open && !open.busy && !open.retryOnly)
-          this.#closeMoveAllergy();
-      }}
-    ></till-party-allergy-dialog>`;
-  }
-
-  async #moveCounterWithAllergy(
-    asked: CounterRelocation,
-    chooseAgain: (() => void) | undefined,
-  ): Promise<MoveBillResult | false> {
-    if (this.#moveAllergyOpening || this.#tableAllergy.open) return false;
-    const opening = { asked, controller: new AbortController() };
-    this.#moveAllergyOpening = opening;
-    const current = () => this.#moveAllergyOpening === opening && this.#moveAllergyCurrent();
-    const offerDraftConflict = (error: unknown) =>
-      current() && this.#offerCounterMoveConflicts(error, opening.asked, chooseAgain);
-    const revisions = () => ({
-      partyId: null,
-      ...otherPartyRead(opening.asked.target, null),
-      expectedEdits: opening.asked.expectedEdits,
-    });
-    const read = async () => {
-      const view = await this.#tableAllergy.request(
-        (signal) =>
-          asked.api.previewBillMoveAllergy(asked.orderId, { tableId: asked.tableId }, revisions(), {
-            signal,
-          }),
-        opening.controller.signal,
-      );
-      if (
-        view.billId !== asked.orderId ||
-        view.tableId !== asked.tableId ||
-        view.partyId !== (opening.asked.target?.id ?? null) ||
-        (view.snapshot?.revision ?? null) !== (opening.asked.target?.revision ?? null)
-      )
-        throw { code: "party.out_of_date" };
-      return view;
-    };
-    const refresh = async () => {
-      const tables = await this.#tableAllergy.request(
-        (signal) => asked.api.getTablesState({ signal }),
-        opening.controller.signal,
-      );
-      if (!current()) return null;
-      const target = tables.find((table) => table.id === asked.tableId);
-      if (!target) throw { code: "table.not_found" };
-      const latest = await this.#counterRelocationEdits(asked.orderId, asked.tableId, target.party);
-      if (!current() || latest === null) return null;
-      opening.asked = latest;
-      return read();
-    };
-    let view: AllergyMoveRead;
-    let key = crypto.randomUUID();
-    let command: { submissionId: string; allergy: AllergyPatch } | undefined;
-    let confirmation = {};
-    let refusal = "";
-    let fieldRefusal: AllergyFieldRefusal | undefined;
-    let requireConfirmation = false;
-    try {
-      try {
-        view = await read();
-      } catch (error) {
-        if (!isPartyOutOfDate(error)) throw error;
-        const latest = await refresh();
-        if (!latest || !current()) return false;
-        view = latest;
-        requireConfirmation = true;
-        refusal = t("allergy.stale");
-      }
-      while (current()) {
-        if (!command) {
-          const patch =
-            view.snapshot?.answer === "none" && !requireConfirmation
-              ? { ticks: [] }
-              : await new Promise<AllergyPatch | null>((resolve) => {
-                  this.moveAllergyDialog = {
-                    key,
-                    view,
-                    busy: false,
-                    retryOnly: false,
-                    refusal,
-                    fieldRefusal,
-                    resolve,
-                  };
-                });
-          if (patch === null || !current()) return false;
-          command = { submissionId: crypto.randomUUID(), allergy: structuredClone(patch) };
-          confirmation = {};
-        }
-        try {
-          const packet = command;
-          const observed = revisions();
-          const moved = await writeWithClosedZone(
-            (closedZoneId) => this.#sendCounterMove(asked, observed, packet, closedZoneId),
-            this.#presentLateSend,
-            current,
-            confirmation,
-          );
-          if (moved === undefined) return false;
-          if (current()) this.#closeMoveAllergy(true);
-          return moved;
-        } catch (error) {
-          if (!current()) return false;
-          if (offerDraftConflict(error)) return false;
-          const code = asRefusal(error)?.refused;
-          if (isNetworkFailure(error) || code === undefined) {
-            const retry = await new Promise<AllergyPatch | null>((resolve) => {
-              this.moveAllergyDialog = {
-                key,
-                view,
-                busy: false,
-                retryOnly: true,
-                refusal: codeMessage("table.error"),
-                resolve,
-              };
-            });
-            if (retry === null || !current()) return false;
-          } else if (
-            isPartyOutOfDate(error) ||
-            code === "allergy.out_of_date" ||
-            code === "draft.out_of_date" ||
-            code === "draft.taken_over"
-          ) {
-            const previous = view;
-            const latest = await refresh();
-            if (!latest || !current()) return false;
-            view = latest;
-            if (previous.partyId === view.partyId)
-              this.renderRoot
-                .querySelector<TillPartyAllergyDialog>("till-party-allergy-dialog")
-                ?.reviewLatest(key, view);
-            else key = crypto.randomUUID();
-            command = undefined;
-            requireConfirmation = true;
-            refusal = t("allergy.stale");
-          } else if (code === "allergy.invalid") {
-            command = undefined;
-            requireConfirmation = true;
-            refusal = codeMessage(code);
-            fieldRefusal = allergyFieldRefusal(error);
-          } else throw error;
-        }
-      }
-      return false;
-    } catch (error) {
-      if (offerDraftConflict(error)) return false;
-      throw error;
-    } finally {
-      if (this.#moveAllergyOpening === opening) this.#closeMoveAllergy();
-    }
-  }
-
-  #sendCounterMove(
-    asked: CounterRelocation,
-    observed: Parameters<TillApi["moveBill"]>[2],
-    packet: NonNullable<Parameters<TillApi["moveBill"]>[3]>,
-    closedZoneId?: string,
-  ): Promise<MoveBillResult> {
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    // A late reply can name an invoice whose receipt is owed.
-    return this.#resend(
-      (signal) =>
-        asked.api.moveBill(
-          asked.orderId,
-          { tableId: asked.tableId },
-          { ...observed, ...(closedZoneId === undefined ? {} : { closedZoneId }) },
-          packet,
-          { signal },
-        ),
-      limit.signal,
-      () => this.#sameSession(asked),
-    ).finally(() => limit.done());
-  }
-
-  #sameSession(asked: CounterRelocation): boolean {
-    return this.api === asked.api && this.#operatorSession === asked.session;
-  }
-
-  #counterRelocationCurrent(asked: CounterRelocation): boolean {
-    return (
-      this.#sameSession(asked) &&
-      this.stage === "order" &&
-      this.screen === asked.screen &&
-      this.activeTabKey === asked.tab &&
-      this.drill === asked.drill &&
-      this.#store.loadGeneration === asked.generation &&
-      this.#basketPayload() === asked.basket
-    );
-  }
-
-  async #onHeldRelocationOpen(event: Event): Promise<void> {
-    event.preventDefault();
-    const { orderId, table, prompt, ready } = (event as CustomEvent<HeldRelocationOpenDetail>)
-      .detail;
-    const opening = {
-      api: this.api,
-      session: this.#operatorSession,
-      generation: this.#store.loadGeneration,
-      basket: this.#basketPayload(),
-      screen: this.screen,
-      tab: this.activeTabKey,
-      drill: this.drill,
-    };
-    const pending = this.#counterRelocationEdits(orderId, table.id, table.party);
-    this.#heldRelocationPrompts.set(prompt, pending);
-    const asked = await pending;
-    if (asked !== null && this.#counterRelocationCurrent(asked)) ready();
-    else if (
-      this.api === opening.api &&
-      this.#operatorSession === opening.session &&
-      this.screen === opening.screen &&
-      this.activeTabKey === opening.tab &&
-      this.drill === opening.drill &&
-      this.#store.id === orderId &&
-      (this.#store.loadGeneration !== opening.generation ||
-        this.#basketPayload() !== opening.basket)
-    ) {
-      this.#replaceBasket(() => this.#onHeldRelocationOpen(event));
-    }
-  }
-
-  async #counterRelocationEdits(
-    orderId: string,
-    tableId: string,
-    target: SeatedRead,
-  ): Promise<CounterRelocation | null> {
-    const asked: CounterRelocation = {
-      api: this.api,
-      session: this.#operatorSession,
-      generation: this.#store.loadGeneration,
-      basket: this.#basketPayload(),
-      orderId,
-      tableId,
-      target: target == null ? target : { id: target.id, revision: target.revision },
-      expectedEdits: [],
-      screen: this.screen,
-      tab: this.activeTabKey,
-      drill: this.drill,
-    };
-    const limit = limited(TABLE_REQUEST_LIMIT_MS);
-    try {
-      const bill = await asked.api.getFindBill(orderId, { signal: limit.signal });
-      if (!this.#counterRelocationCurrent(asked)) return null;
-      const edits = [counterBillEdit(bill, orderId)];
-      if (target != null) {
-        const destination = await asked.api.listDrafts(target.id, { signal: limit.signal });
-        edits.push(...destination.billEdits);
-      }
-      if (!this.#counterRelocationCurrent(asked)) return null;
-      asked.expectedEdits = edits
-        .map(expectedEditOf)
-        .sort((a, b) => (a.billId < b.billId ? -1 : a.billId > b.billId ? 1 : 0));
-      if (
-        new Set(asked.expectedEdits.map((edit) => edit.billId)).size !== asked.expectedEdits.length
-      )
-        throw { code: "draft.out_of_date" };
-      return asked;
-    } catch (error) {
-      if (this.#counterRelocationCurrent(asked)) {
-        const code = (error as { code?: string } | undefined)?.code;
-        this.errorKey =
-          code === "draft.out_of_date" || code === "draft.taken_over"
-            ? { code }
-            : "table.reread_failed";
-      }
-      return null;
-    } finally {
-      limit.done();
-    }
-  }
-
-  async #onMoveHeldOrder(
-    event: Event,
-    held?: TillHeldOrders,
-    retried = false,
-    original?: CounterRelocation,
-  ): Promise<void> {
-    const { orderId, tableId, seated, prompt } = (event as CustomEvent<MoveHeldOrderDetail>).detail;
-    const asked =
-      original ??
-      (await (prompt === undefined
-        ? this.#counterRelocationEdits(orderId, tableId, seated)
-        : this.#heldRelocationPrompts.get(prompt)));
-    if (
-      asked == null ||
-      !this.#counterRelocationCurrent(asked) ||
-      asked.orderId !== orderId ||
-      asked.tableId !== tableId
-    )
-      return;
-    this.errorKey = undefined;
-    const live = () => this.#counterRelocationCurrent(asked);
-    const moveTo = this.tables.find((table) => table.id === tableId);
-    const label = moveTo === undefined ? "" : shownUnder(moveTo);
-    let moved: MoveBillResult | false;
-    try {
-      if (
-        !(await this.#askStoredDeadEnds(
-          orderId,
-          { api: asked.api, expectedEdit: null, current: live },
-          moveTo?.zoneId ?? undefined,
-        ))
-      )
-        return;
-      if (!live()) return;
-      const chooseAgain = held === undefined ? undefined : () => held.chooseMoveTableAgain(orderId);
-      moved = await this.#moveCounterWithAllergy(asked, chooseAgain);
-      if (!moved) return;
-      if (!this.isConnected || !live()) {
-        if (!this.#sameSession(asked)) return;
-        if (moved.invoice !== undefined) void this.#printOwedReceipt(orderId);
-        if (moved.overpaid !== undefined) this.#sayMoved(label, moved.overpaid);
-        return;
-      }
-    } catch (error) {
-      if (!live()) return;
-      const code = (error as { code?: string } | undefined)?.code;
-      if (!retried && code === "station.no_replacement") {
-        await this.#onMoveHeldOrder(event, held, true, asked);
-        return;
-      }
-      const moving = { counter: true, wording: checkWording("move_bill") };
-      if (await this.#billDiscounts.ask(error, moving)) return;
-      if (code === "draft.out_of_date" || code === "draft.taken_over") this.errorKey = { code };
-      else await this.#onTableRefusal(error, live, seatingError);
-      if (live()) await this.#refreshAfterWrite("held", "refresh.held");
-      return;
-    }
-    if (this.#store.id === orderId) {
-      this.#stationChoices.dismiss();
-      this.#clearBasket();
-    }
-    this.#sayMoved(label, moved.overpaid);
-    if (moved.invoice !== undefined) {
-      this.result = moved.invoice;
-      this.#showTicket(orderId, true, { surface: "counter", cashChange: null, keepsBasket: true });
-    }
-    await this.#refreshAfterWrite("held", "refresh.held_after_move");
-  }
-
   #sayMoved(table: string, overpaid?: string): void {
     const keepsTips = this.tipsEnabled && this.permissions.includes("payment.take");
     this.#sayDone(movedToTableNotice(table, overpaid, keepsTips));
@@ -17319,6 +16941,7 @@ export class TillApp extends LitElement {
     error: unknown,
     asked: CounterRelocation,
     chooseAgain: (() => void) | undefined,
+    live: () => boolean,
   ): boolean {
     if (billEditConflictIncludes(error, asked.orderId)) {
       this.errorKey = "counter.held_move_draft_conflict";
@@ -17336,7 +16959,7 @@ export class TillApp extends LitElement {
     ]);
     return this.#showBillEditConflicts(
       rows,
-      () => this.isConnected && this.#counterRelocationCurrent(asked),
+      live,
       (row) => takeOverRemoteConflict(asked.api, row),
       chooseAgain === undefined ? undefined : { kind: "table", run: chooseAgain },
     );
@@ -23248,7 +22871,7 @@ export class TillApp extends LitElement {
             void this.#performClockAction("out");
         },
       )}
-      ${this.#tableAllergy.render()} ${this.#renderMoveAllergyDialog()}
+      ${this.#tableAllergy.render()} ${this.#heldOrderMove.render()}
       ${
         conflicts !== null && conflicts.current()
           ? keyed(
@@ -23425,7 +23048,7 @@ export class TillApp extends LitElement {
         @move-guests=${(event: Event) => void this.#ownBillsChange(() => this.#onMoveGuests(event))}
         @move-bill=${(event: Event) =>
           void this.#ownBillsChange((hold) => this.#onMoveBill(event, hold))}
-        @held-relocation-open=${(event: Event) => void this.#onHeldRelocationOpen(event)}
+        @held-relocation-open=${(event: Event) => void this.#heldOrderMove.open(event)}
         @move-held-order-open=${() => {
           this.#onFloorRefresh();
           void this.#refreshFloorZones();
@@ -23435,12 +23058,12 @@ export class TillApp extends LitElement {
           // A Held row's click may already be travelling when retrieval makes its order current.
           if (event.detail.orderId === this.#store.id) {
             this.#replaceBasket(
-              () => this.#onMoveHeldOrder(event, held),
+              () => this.#heldOrderMove.move(event, held),
               () => {
                 if (held?.isConnected) held.focusMove(event.detail.orderId);
               },
             );
-          } else void this.#onMoveHeldOrder(event, held);
+          } else void this.#heldOrderMove.move(event, held);
         }}
         @join-tables=${(event: Event) => void this.#ownBillsChange(() => this.#onJoinTables(event))}
         @split-table-open=${(event: Event) => this.#onSplitTableOpen(event)}
