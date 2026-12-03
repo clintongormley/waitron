@@ -79,12 +79,6 @@ export class SetupCertScreen extends LitElement {
       a {
         color: var(--wt-color-text);
       }
-      details {
-        margin-block: var(--wt-space-3);
-      }
-      summary {
-        cursor: pointer;
-      }
       :host {
         display: block;
       }
@@ -96,6 +90,9 @@ export class SetupCertScreen extends LitElement {
       }
       h2 {
         font-size: var(--wt-font-size-lg);
+      }
+      [data-test="certificate-export-help"] wt-disclosure + wt-disclosure {
+        border-block-start: 1px solid var(--wt-color-border);
       }
     `,
   ];

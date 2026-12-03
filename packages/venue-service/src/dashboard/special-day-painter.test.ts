@@ -1249,7 +1249,7 @@ it("folds a stored day's details on a phone and opens them for a name refusal", 
     const button = details.shadowRoot!.querySelector("button")!;
     const name = painter.shadowRoot!.querySelector("wt-input[name=name]")!;
     expect(button.textContent).toContain("Christmas dinners · 14–⁠15 Dec, 25 Dec · every year");
-    expect(lines(button.querySelector(".heading")!)).toHaveLength(1);
+    expect(lines(button.querySelector('slot[name="heading"]')!)).toHaveLength(1);
     await expect.poll(() => name.checkVisibility()).toBe(false);
     expect(part(painter, "covers")!.textContent!.trim()).toBe(
       "Changes 3 dates: 14–⁠15 Dec, 25 Dec",

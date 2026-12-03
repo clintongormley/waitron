@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DrawerCloseHistoryDto, ReportPrinter } from "../api/reporting-api.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -25,15 +26,8 @@ export class DrawerCloseHistory extends LitElement {
       h2 {
         font-size: var(--wt-font-size-md);
       }
-      details {
-        padding: var(--wt-space-2) 0;
+      wt-disclosure {
         border-bottom: 1px solid var(--wt-color-border);
-      }
-      summary {
-        cursor: pointer;
-        padding: var(--wt-space-2) 0;
-        min-block-size: var(--wt-tap-min);
-        overflow-wrap: anywhere;
       }
       dl,
       p {
@@ -45,6 +39,9 @@ export class DrawerCloseHistory extends LitElement {
       dd {
         margin: 0 0 var(--wt-space-2);
         overflow-wrap: anywhere;
+      }
+      a {
+        color: var(--wt-color-primary-text);
       }
       .error {
         color: var(--wt-color-danger);
@@ -196,11 +193,11 @@ export class DrawerCloseHistory extends LitElement {
       ${count.cashMoved ? html`<div>${t("sales.drawer_moved")}</div>` : nothing}
     `;
     return html`
-      <details>
-        <summary>
+      <wt-disclosure>
+        <span slot="heading">
           ${drawerName} · ${date(finished?.at ?? first.at)} ·
           ${t(finished === null ? "sales.drawer_pending" : "sales.drawer_finished")}
-        </summary>
+        </span>
         <dl>
           <dt>${t("sales.drawer_first")}</dt>
           <dd>${countLine(first)}</dd>
@@ -252,7 +249,7 @@ export class DrawerCloseHistory extends LitElement {
                 >${t("sales.drawer_print")}</wt-button
               >`
         }
-      </details>
+      </wt-disclosure>
     `;
   }
 }

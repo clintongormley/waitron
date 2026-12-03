@@ -88,8 +88,8 @@ it("uses the Sales dates and preserves the drawer filter on a passive refresh", 
   await vi.waitFor(() => expect(text(el)).toContain("Bar drawer"));
   expect(getDrawerCloses).toHaveBeenLastCalledWith("2026-11-20", "2026-11-20");
   await chooseOption(body(el)!.querySelector('wt-combobox[name="drawerId"]')!, "kitchen");
-  await vi.waitFor(() => expect(body(el)!.querySelectorAll("summary")).toHaveLength(1));
-  expect(body(el)!.querySelector("summary")!.textContent).toContain("Kitchen drawer");
+  await vi.waitFor(() => expect(body(el)!.querySelectorAll("[slot=heading]")).toHaveLength(1));
+  expect(body(el)!.querySelector("[slot=heading]")!.textContent).toContain("Kitchen drawer");
 
   getDrawerCloses.mockResolvedValue({
     ...history,
@@ -97,9 +97,9 @@ it("uses the Sales dates and preserves the drawer filter on a passive refresh", 
   });
   liveData.invalidate([{ type: "drawer_entries" }]);
   await vi.waitFor(() =>
-    expect(body(el)!.querySelector("summary")!.textContent).toContain("Back counter"),
+    expect(body(el)!.querySelector("[slot=heading]")!.textContent).toContain("Back counter"),
   );
-  expect(body(el)!.querySelectorAll("summary")).toHaveLength(1);
+  expect(body(el)!.querySelectorAll("[slot=heading]")).toHaveLength(1);
   expect(getDrawerCloses).toHaveBeenLastCalledWith("2026-11-20", "2026-11-20");
 });
 
@@ -111,7 +111,7 @@ it("shows the new date range when it has no counts for the previously selected d
   const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
   await vi.waitFor(() => expect(text(el)).toContain("Kitchen drawer"));
   await chooseOption(body(el)!.querySelector('wt-combobox[name="drawerId"]')!, "kitchen");
-  const row = body(el)!.querySelector("details")!;
+  const row = body(el)!.querySelector("wt-disclosure")!;
   row.open = true;
   row.querySelector<HTMLElement>("wt-button")!.click();
   expect(printDrawerClose).toHaveBeenCalledWith("close", "p1");
@@ -124,7 +124,7 @@ it("shows the new date range when it has no counts for the previously selected d
     }),
   );
   await vi.waitFor(() =>
-    expect(body(el)!.querySelector("summary")?.textContent ?? "").toContain("Bar drawer"),
+    expect(body(el)!.querySelector("[slot=heading]")?.textContent ?? "").toContain("Bar drawer"),
   );
   expect(getDrawerCloses).toHaveBeenLastCalledWith("2026-11-20", "2026-11-21");
   finishPrint({ jobId: "old-view" });
@@ -138,8 +138,8 @@ it.each(["light", "dark"] as const)(
   async (theme) => {
     const { api, printDrawerClose } = fixture();
     const { el, host } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api }, theme);
-    await vi.waitFor(() => expect(body(el)?.querySelectorAll("summary")).toHaveLength(2));
-    const [pending, finished] = body(el)!.querySelectorAll("details");
+    await vi.waitFor(() => expect(body(el)?.querySelectorAll("[slot=heading]")).toHaveLength(2));
+    const [pending, finished] = body(el)!.querySelectorAll("wt-disclosure");
     pending!.open = true;
     finished!.open = true;
     expect(pending!.textContent).toContain("Count pending");
@@ -154,6 +154,10 @@ it.each(["light", "dark"] as const)(
     expect(firstCount!.textContent).toContain("Cash moved while counting.");
     expect(recount!.textContent).not.toContain("Cash moved while counting.");
     expect(text(el)).toContain("Pending counts show for any date.");
+    const guide = body(el)!.querySelector('a[href$="#drawer-close-history"]')!;
+    host.style.setProperty("--wt-color-primary-text", "rgb(31, 92, 82)");
+    expect(getComputedStyle(guide).color).toBe("rgb(31, 92, 82)");
+    host.style.removeProperty("--wt-color-primary-text");
     await chooseOption(el.shadowRoot!.querySelector('[data-test="print-printer"]')!, "p2");
 
     printDrawerClose.mockRejectedValueOnce({ code: "printer.not_found" });

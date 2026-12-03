@@ -1,6 +1,7 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { formatMoney } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-disclosure.js";
 import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
@@ -116,10 +117,9 @@ function tableCount(
   card: ListActions["card"],
 ): TemplateResult {
   if (tables.length === 0) return html`<p class="floor-job-count">${label}</p>`;
-  return html`<details class="floor-job-tables">
-    <summary class="floor-job-count">${label}</summary>
+  return html`<wt-disclosure class="floor-job-tables" heading=${label}>
     <div class="grid">${repeat(tables, ({ id }) => id, card)}</div>
-  </details>`;
+  </wt-disclosure>`;
 }
 
 export function floorJobList(
@@ -397,7 +397,8 @@ export const floorJobListStyles = css`
     border-block-end: 1px solid var(--wt-color-border);
   }
   .floor-job-station,
-  .floor-job-count {
+  .floor-job-count,
+  .floor-job-tables::part(header) {
     font-size: calc((var(--wt-font-size-md) + var(--wt-menu-row-label-size)) / 2);
   }
   .floor-job-station span {
@@ -462,8 +463,7 @@ export const floorJobListStyles = css`
     text-align: start;
     overflow-wrap: anywhere;
   }
-  .floor-job-open:focus-visible,
-  .floor-job-tables summary:focus-visible {
+  .floor-job-open:focus-visible {
     outline: 1px solid var(--wt-color-focus);
     outline-offset: -1px;
   }
@@ -510,13 +510,20 @@ export const floorJobListStyles = css`
   .floor-job-tables > .grid {
     padding: var(--wt-space-2) var(--wt-space-3);
   }
-  .floor-job-tables summary {
-    cursor: pointer;
+  .floor-job-tables::part(body) {
+    padding-inline: 0;
   }
-  .floor-job-tables summary::after {
-    content: "›";
+  .floor-job-tables::part(section) {
+    padding-block: 0;
   }
-  .floor-job-tables[open] summary::after {
-    transform: rotate(90deg);
+  .floor-job-tables::part(header) {
+    padding-block: var(--wt-space-2);
+    border-block-end: 1px solid var(--wt-color-border);
+  }
+  .floor-job-tables::part(header):not(:hover, :focus-visible) {
+    background: var(--wt-color-surface);
+  }
+  .floor-job-tables::part(heading) {
+    color: var(--wt-color-text-muted);
   }
 `;

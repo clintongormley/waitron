@@ -20,7 +20,7 @@ Si tu servidor con Debian no detecta un adaptador Bluetooth USB TP-Link UB500, e
 el componente `non-free-firmware` de Debian. Desconecta el adaptador, vuelve a conectarlo y
 elige **Añadir impresora** de nuevo.
 
-Si no aparece una impresora de red, abre **Comprobar una dirección conocida**, escribe su dirección
+Si no aparece una impresora de red, selecciona el encabezado **Comprobar una dirección conocida**, escribe su dirección
 IP y elige **Conectar**. Cuando Waitron la encuentre, elige **Añadir** si aparece esa opción o
 **Cerrar** para salir de la búsqueda.
 

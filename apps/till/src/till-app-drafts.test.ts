@@ -400,8 +400,12 @@ async function revealFloorCard(el: TillApp, narrow: boolean): Promise<HTMLButton
   const root = () => floor(el)!.shadowRoot!;
   if (narrow) await expect.poll(() => root().querySelector("[data-floor-job-list]")).not.toBeNull();
   const card = root().querySelector<HTMLButtonElement>("[data-table=t4]")!;
-  const summary = card.closest("details:not([open])")?.querySelector("summary");
-  if (summary) await userEvent.click(summary);
+  const section = card.closest<HTMLElementTagNameMap["wt-disclosure"]>("wt-disclosure:not([open])");
+  if (section) {
+    await section.updateComplete;
+    await userEvent.click(section.shadowRoot!.querySelector("button")!);
+    await section.whenSettled();
+  }
   return card;
 }
 

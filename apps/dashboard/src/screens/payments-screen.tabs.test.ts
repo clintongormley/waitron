@@ -1,9 +1,10 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { PaymentProviderRow, ReaderRow } from "../api/payments-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import type { PaymentsScreen } from "./payments-screen.js";
 import "./payments-screen.js";
 
@@ -121,9 +122,8 @@ it.each(["readers", "checks"] as const)(
     expect(el.shadowRoot!.querySelector("[data-test=readers-section]") !== null).toBe(
       surface === "readers",
     );
-    expect(el.shadowRoot!.querySelector("wt-button[aria-expanded]") !== null).toBe(
-      surface === "checks",
-    );
+    const comparison = page.getByRole("button", { name: t("payments.backup.title"), exact: true });
+    expect(comparison.elements()).toHaveLength(surface === "checks" ? 1 : 0);
   },
 );
 

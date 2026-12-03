@@ -2119,7 +2119,7 @@ it("keeps readers unknown while pending, then shows a successful empty list", as
 const receivedLocale = currentLocale();
 afterEach(() => setLocale(receivedLocale));
 
-it("opens the backup comparison from Check card payments", async () => {
+it("keeps the backup comparison mounted through collapse and starts fresh on reopening", async () => {
   const api = stubApi({
     getBackupAudit: vi.fn().mockResolvedValue({
       day: "2026-07-01",
@@ -2143,12 +2143,33 @@ it("opens the backup comparison from Check card payments", async () => {
     panels: [],
     surface: "checks",
   });
-  const button = [...el.shadowRoot!.querySelectorAll("wt-button")].find(
-    (node) => node.textContent?.trim() === t("payments.backup.title"),
+  const button = page.getByRole("button", { name: t("payments.backup.title"), exact: true });
+  const audit = () => el.shadowRoot!.querySelector("dashboard-backup-audit");
+  const disclosure = el.shadowRoot!.querySelector("wt-disclosure")!;
+  const body = disclosure.shadowRoot!.getElementById(
+    disclosure.shadowRoot!.querySelector("button")!.getAttribute("aria-controls")!,
   )!;
-  expect(el.shadowRoot!.querySelector("dashboard-backup-audit")).toBeNull();
-  button.click();
-  await expect.poll(() => el.shadowRoot!.querySelector("dashboard-backup-audit")).toBeTruthy();
+  const starts = vi.fn();
+  body.addEventListener("transitionrun", (event) => {
+    if (event.target === body && event.propertyName === "height") starts();
+  });
+  expect(audit()).toBeNull();
+  await button.click();
+  await expect.poll(audit).toBeTruthy();
+  const first = audit();
+  await expect.poll(() => starts.mock.calls.length).toBeGreaterThan(0);
+  await disclosure.whenSettled();
+
+  (await button.element()).dispatchEvent(
+    new MouseEvent("click", { bubbles: true, composed: true }),
+  );
+  await el.updateComplete;
+  expect(audit()).toBe(first);
+  await expect.poll(audit, { timeout: 3000 }).toBeNull();
+
+  await button.click();
+  await expect.poll(audit).toBeTruthy();
+  expect(audit()).not.toBe(first);
 });
 
 describe("searching and filtering the card readers", () => {

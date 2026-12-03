@@ -127,14 +127,7 @@ export class PeriodDialog extends LitElement {
         font-weight: var(--wt-font-weight-bold);
         text-transform: uppercase;
       }
-      wt-disclosure::part(chevron) {
-        transform: rotate(-90deg);
-      }
-      wt-disclosure[open]::part(chevron) {
-        transform: none;
-      }
       wt-help-tooltip[data-help-on] {
-        inset-block-start: calc(var(--wt-tap-min) / 2);
         inset-inline-end: calc(var(--wt-help-badge-target) / 2);
       }
       wt-disclosure::part(summary) {

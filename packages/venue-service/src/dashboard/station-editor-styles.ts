@@ -36,29 +36,20 @@ export const stationEditorStyles = [
       border-radius: var(--wt-radius-md);
       box-shadow: none;
     }
+    wt-disclosure::part(body) {
+      padding-inline: 0;
+    }
     wt-disclosure::part(header) {
-      grid-template-columns: var(--wt-font-size-sm) minmax(0, 1fr);
       grid-template-rows: auto auto;
       gap: var(--wt-space-1) var(--wt-space-2);
       padding: var(--wt-space-4) var(--wt-space-3);
       min-height: var(--wt-tap-min);
     }
-    wt-disclosure::part(chevron) {
-      grid-column: 1;
-      grid-row: 1 / span 2;
-      width: var(--wt-font-size-md);
-      height: var(--wt-font-size-md);
-      color: var(--wt-color-text);
-      transform: rotate(-90deg);
-    }
     wt-disclosure[open]::part(header) {
       padding-block-end: 0;
     }
-    wt-disclosure[open]::part(chevron) {
-      transform: none;
-    }
     wt-disclosure::part(summary) {
-      grid-column: 2;
+      grid-column: 1;
       grid-row: 2;
     }
     wt-disclosure::part(summary),
@@ -70,7 +61,6 @@ export const stationEditorStyles = [
     .expanded-summary {
       margin: 0 var(--wt-space-3) var(--wt-space-4);
       margin-block-start: calc(-1 * var(--wt-space-2));
-      margin-inline-start: calc(var(--wt-space-3) + var(--wt-space-2) + var(--wt-font-size-sm));
       color: var(--wt-color-text-muted);
       font-size: var(--wt-font-size-sm);
       pointer-events: none;

@@ -17,7 +17,7 @@ If your Debian box does not detect a TP-Link UB500 USB Bluetooth adapter, run `s
 and `sudo apt install firmware-realtek` on the box. The package comes from Debian's
 `non-free-firmware` source. Unplug the adapter, plug it back in and try **Add a printer** again.
 
-If a network printer is not found, open **Check a known address**, type its IP address and choose
+If a network printer is not found, select the **Check a known address** heading, type its IP address and choose
 **Connect**. When Waitron finds it, choose **Add** if offered or **Close** to leave the search.
 
 To remove a receipt or station printer, choose **Delete** in its row menu or details. The

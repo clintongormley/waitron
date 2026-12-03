@@ -12,7 +12,7 @@ to hide **Method** or change the order of the columns.
 ## Find and reprint a drawer close {#drawer-close-history}
 
 On the dashboard, open **Sales** and choose the dates in **From** and **To**. Under **Drawer close
-history**, choose a drawer and open a row to see who counted the cash, any difference, what went to
+history**, choose a drawer and select a row’s heading to see who counted the cash, any difference, what went to
 the bank and what stayed in the drawer. Pending counts appear for any dates you choose. A finished close appears on the day it was finished.
 
 To print another copy, choose an active receipt printer in the **Printer** field above the reports.

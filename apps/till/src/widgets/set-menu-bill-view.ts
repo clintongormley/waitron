@@ -1,5 +1,6 @@
 import { baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import { formatMoney, sumDecimals } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
@@ -18,7 +19,6 @@ import { quantityText } from "./dish-format.js";
 import "./notice-warning-icon.js";
 import { setMenuCourseName } from "./set-menu-presentation.js";
 
-const arrow = html`<wt-icon name="chevron-down" size="sm" aria-hidden="true"></wt-icon>`;
 const money = (amount: BillDish["amount"] | string) => formatMoney(amount, currentLocale());
 const savedIds = (dishes: readonly BillDish[]) =>
   dishes.flatMap(({ lineIds = [], extraIds = [] }) => [...lineIds, ...extraIds]);
@@ -38,32 +38,41 @@ export class TillSetMenuBillView extends LitElement {
         grid-template-columns:
           calc(var(--wt-space-6) + var(--wt-space-1)) calc(var(--wt-space-5) + var(--wt-space-1))
           minmax(0, 1fr) auto var(--wt-tap-min);
+      }
+      .row,
+      wt-disclosure::part(header) {
         align-items: center;
         min-height: calc(var(--wt-tap-min) + var(--wt-space-2));
         padding-block: var(--wt-space-1);
         font-size: var(--wt-text-control-font-size);
-        background: var(--wt-color-surface);
         border-bottom: 1px solid var(--wt-color-border);
         overflow-wrap: anywhere;
       }
-      summary.row {
-        list-style: none;
-        cursor: pointer;
-        font-weight: var(--wt-font-weight-bold);
+      .row,
+      wt-disclosure::part(header):not(:hover, :focus-visible) {
+        background: var(--wt-color-surface);
       }
-      summary::-webkit-details-marker {
-        display: none;
+      wt-disclosure::part(section) {
+        padding: 0;
       }
-      summary:focus-visible {
-        outline-offset: -2px;
+      wt-disclosure::part(header),
+      wt-disclosure::part(body) {
+        padding-inline: 0;
       }
-      summary wt-icon {
-        grid-column: 5;
+      wt-disclosure::part(header) {
+        grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
+        grid-template-rows: auto;
+        column-gap: 0;
+      }
+      wt-disclosure::part(chevron) {
         justify-self: center;
-        color: var(--wt-color-text-muted);
       }
-      details[open] > summary wt-icon {
-        rotate: 180deg;
+      [slot="heading"] {
+        display: grid;
+        grid-template-columns:
+          calc(var(--wt-space-6) + var(--wt-space-1)) calc(var(--wt-space-5) + var(--wt-space-1))
+          minmax(0, 1fr) auto;
+        align-items: center;
       }
       .plate {
         padding-inline-start: calc(var(--wt-space-5) - var(--wt-space-1) / 2);
@@ -176,11 +185,10 @@ export class TillSetMenuBillView extends LitElement {
 
   #menu(menu: BillMenu, actionName: string) {
     const comp = t("comp.title");
-    return html`<details data-bill-menu open>
-      <summary class="row">
-        <span class="name">${menu.name}</span
-        ><span class="amount">${money(menu.amount)}</span>${arrow}
-      </summary>
+    return html`<wt-disclosure data-bill-menu open>
+      <span slot="heading">
+        <span class="name">${menu.name}</span><span class="amount">${money(menu.amount)}</span>
+      </span>
       ${menu.places.map(({ term, dishes }) => {
         const course = setMenuCourseName(term.courseIds, this.courseNames);
         return html`${dishes.map((dish) => this.#dish(dish, course))}
@@ -210,7 +218,7 @@ export class TillSetMenuBillView extends LitElement {
             </div>`
           : nothing
       }
-    </details>`;
+    </wt-disclosure>`;
   }
 
   override render() {
@@ -256,17 +264,16 @@ export class TillSetMenuBillView extends LitElement {
       ([, rows]) =>
         bill.menus.length <= 6
           ? renderMenus(rows, false)
-          : html` <details data-bill-menu-kind>
-                <summary class="row">
+          : html` <wt-disclosure data-bill-menu-kind>
+                <span slot="heading">
                   <span class="quantity">${rows.length}</span
                   ><span class="name">${rows[0]!.name}</span>
                   <span class="amount"
                     >${money(sumDecimals(rows.flatMap(({ amount, places }) => [amount, ...places.flatMap(({ dishes }) => dishes.map((dish) => dish.amount))])))}</span
                   >
-                  ${arrow}
-                </summary>
+                </span>
                 ${renderMenus(rows, true)}
-              </details>
+              </wt-disclosure>
               ${named(rows).map(under)}`,
     );
     return html`<section aria-label=${t("set_menu.view_bill")}>

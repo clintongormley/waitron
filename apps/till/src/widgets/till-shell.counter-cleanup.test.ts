@@ -194,7 +194,14 @@ it("A738 Kitchen is only inside Testing when both testing and capability allow i
   const more = el.shadowRoot!.querySelector<WtRowActions>('[data-test="more-menu"]')!;
   await more.updateComplete;
   await userEvent.click(more.shadowRoot!.querySelector("button")!);
-  await userEvent.click(more.querySelector("summary")!);
+  const testing = more.querySelector<HTMLElementTagNameMap["wt-disclosure"]>(
+    "wt-disclosure[data-testing]",
+  )!;
+  await testing.updateComplete;
+  const header = testing.shadowRoot!.querySelector("button")!;
+  await userEvent.click(header);
+  expect(testing.shadowRoot!.activeElement).toBe(header);
+  await testing.whenSettled();
   const fired: string[] = [];
   el.addEventListener("show-station", () => fired.push("station"));
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-testing] .station")!);

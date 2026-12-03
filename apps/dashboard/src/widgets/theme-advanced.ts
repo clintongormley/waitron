@@ -66,8 +66,11 @@ export class ThemeAdvanced extends LitElement {
         display: block;
         min-width: 0;
       }
+      .advanced::part(body) {
+        padding-inline: 0;
+      }
       .intro {
-        margin: 0 0 var(--wt-space-4);
+        margin: 0 var(--wt-space-4) var(--wt-space-4);
         color: var(--wt-color-text-muted);
       }
       .table {
@@ -145,10 +148,18 @@ export class ThemeAdvanced extends LitElement {
       .section {
         border-top: 1px solid var(--wt-color-border);
       }
+      .section::part(body) {
+        padding-inline-end: 0;
+      }
       .reset {
         display: flex;
         justify-content: flex-end;
         margin: var(--wt-space-5) 0 0;
+      }
+      @container (width < 600px) {
+        .line {
+          column-gap: var(--wt-space-1);
+        }
       }
       @container (min-width: 600px) {
         .row {
@@ -389,6 +400,7 @@ export class ThemeAdvanced extends LitElement {
 
   override render() {
     return html`<wt-disclosure
+      class="advanced"
       data-test="advanced"
       heading=${t("appearance.advanced")}
       summary=${advancedSummary(this.draft.choices, this.derived.warnings)}

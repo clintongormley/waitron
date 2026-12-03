@@ -179,7 +179,6 @@ export class BackupAudit extends LitElement {
         ${row.externalMachine ? html`<p>${t("payments.backup.machine")}: ${row.externalMachine}</p>` : nothing}
         ${row.externalRef ? html`<p>${t("payments.backup.operation")}: ${row.externalRef}</p>` : nothing}`;
     return html`<section aria-label=${t("payments.backup.title")}>
-      <h2>${t("payments.backup.title")}</h2>
       <p>${t("payments.backup.note")}</p>
       <wt-input
         type="date"

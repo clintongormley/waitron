@@ -18,6 +18,7 @@ import { formatRecentMinute } from "../date-utils.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-help-tooltip.js";
@@ -1137,10 +1138,9 @@ export class ProfileScreen extends LitElement {
                 src=${this.totpQr}
                 alt=${t("profile.authenticator_qr_alt")}
               />
-              <details data-test="authenticator-key-fallback">
-                <summary>${t("profile.authenticator_cannot_scan")}</summary>
+              <wt-disclosure heading=${t("profile.authenticator_cannot_scan")}>
                 <p>${t("profile.authenticator_secret")}: <code>${this.totpSetup.secret}</code></p>
-              </details>
+              </wt-disclosure>
               ${this.#input("setupCode", "profile.totp", "text", "one-time-code")}
             `
           : nothing

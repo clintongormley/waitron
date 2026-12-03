@@ -63,6 +63,7 @@ export class WtDisclosure extends LitElement {
       }
 
       .body {
+        padding-inline: var(--wt-space-4);
         transition: height var(--wt-duration-disclosure) ease;
       }
 
@@ -80,12 +81,12 @@ export class WtDisclosure extends LitElement {
          while closed, never moves either of them. */
       .header {
         display: grid;
-        grid-template-columns: auto 1fr;
+        grid-template-columns: minmax(0, 1fr) auto;
         grid-template-rows: minmax(var(--wt-tap-min), auto) auto;
         align-items: center;
         column-gap: var(--wt-space-3);
         width: 100%;
-        padding: 0;
+        padding: 0 var(--wt-space-4);
         border: 0;
         background: transparent;
         color: var(--wt-color-text);
@@ -100,8 +101,18 @@ export class WtDisclosure extends LitElement {
         cursor: default;
       }
 
+      :host(:not([has-error])) .header:is(:hover, :focus-visible) {
+        background: var(--wt-color-surface-lifted-subtle);
+      }
+
+      .header:focus-visible {
+        outline: var(--wt-focus-ring);
+        outline-offset: calc(-1 * var(--wt-focus-offset));
+      }
+
       .heading {
         font-weight: var(--wt-font-weight-bold);
+        overflow-wrap: anywhere;
       }
 
       .summary {
@@ -141,7 +152,6 @@ export class WtDisclosure extends LitElement {
       .chevron {
         grid-column: 2;
         grid-row: 1;
-        justify-self: start;
         width: var(--wt-font-size-sm);
         height: var(--wt-font-size-sm);
         color: var(--wt-color-text-muted);
@@ -286,8 +296,12 @@ export class WtDisclosure extends LitElement {
     this.contentObserver?.disconnect();
     this.contentObserver = undefined;
     const height = this.openingFromHidden ? 0 : body.getBoundingClientRect().height;
-    let targetHeight = this.open ? body.scrollHeight : 0;
-    if (this.hasError || this.motionQuery?.matches || height === targetHeight) {
+    const target = this.open ? body.scrollHeight : 0;
+    if (
+      this.hasError ||
+      this.motionQuery?.matches ||
+      (this.openingFromHidden ? body.getClientRects().length === 0 : height === target)
+    ) {
       this.finishAnimation(body);
       return;
     }
@@ -297,11 +311,15 @@ export class WtDisclosure extends LitElement {
     this.animationFrame = requestAnimationFrame(() => {
       this.animationFrame = 0;
       if (generation !== this.animationGeneration) return;
+      // The toggle's listener can mount the body before this frame.
+      let targetHeight = this.open ? body.scrollHeight : 0;
       body.style.height = `${targetHeight}px`;
       // A body that stopped being drawn starts no transition, so no event would ever settle it.
-      if (!this.heightTransitionRunning(body)) this.finishAnimation(body);
-    });
-    if (this.open) {
+      if (!this.heightTransitionRunning(body)) {
+        this.finishAnimation(body);
+        return;
+      }
+      if (!this.open) return;
       this.contentObserver = new ResizeObserver(() => {
         if (generation !== this.animationGeneration || !body.classList.contains("animating"))
           return;
@@ -313,7 +331,7 @@ export class WtDisclosure extends LitElement {
       // The body has a fixed animation height; its assigned content reports nested growth.
       for (const content of body.querySelector("slot")!.assignedElements())
         this.contentObserver.observe(content);
-    }
+    });
   }
 
   private onBodyTransitionEnd(event: TransitionEvent): void {
@@ -375,11 +393,12 @@ export class WtDisclosure extends LitElement {
             type="button"
             class="header"
             part="header"
+            data-keep-open
             aria-expanded=${this.open ? "true" : "false"}
             aria-controls=${this.bodyId}
             @click=${this.onToggle}
           >
-            <span class="heading" part="heading">${this.heading}</span
+            <span class="heading" part="heading"><slot name="heading">${this.heading}</slot></span
             ><wt-icon class="chevron" part="chevron" name="chevron-down"></wt-icon>
             ${this.open || this.closing ? nothing : html`<span class=${this.summaryFades ? "summary-slot fade-in" : "summary-slot"} part="summary"><slot name="summary">${this.renderSummary()}</slot></span>`}
           </button>
@@ -388,6 +407,7 @@ export class WtDisclosure extends LitElement {
         <div
           id=${this.bodyId}
           class="body"
+          part="body"
           ?hidden=${this.bodyHidden}
           ?inert=${!this.open}
           aria-hidden=${this.open ? "false" : "true"}

@@ -7,6 +7,7 @@ import type {
 import { SETUP_MODULES } from "@waitron/dashboard-modules/setup";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-textarea.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
@@ -254,8 +255,7 @@ export class SetupHandoverScreen extends LitElement {
       .note {
         color: var(--wt-color-text-muted);
       }
-      a,
-      summary {
+      a {
         color: var(--wt-color-primary-text);
       }
     `,
@@ -646,8 +646,7 @@ export class SetupHandoverScreen extends LitElement {
           >${t(this.#leaveLabel)}</a
         >
       </div>
-      <details>
-        <summary>${t("handover.emergency.still_move")}</summary>
+      <wt-disclosure heading=${t("handover.emergency.still_move")}>
         <p>${t("handover.emergency.still_move_body")}</p>
         <p><a href=${check.serversUrl}>${t("handover.emergency.main_servers")}</a></p>
         <wt-button
@@ -659,7 +658,7 @@ export class SetupHandoverScreen extends LitElement {
           }}
           >${t("handover.emergency.main_check_again")}</wt-button
         >
-      </details>`;
+      </wt-disclosure>`;
   }
   #explanation() {
     const silent = this.#silentFor;
