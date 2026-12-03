@@ -389,10 +389,11 @@ export class WtColourChooser extends LitElement {
   }
 
   private onTriggerKeydown(event: KeyboardEvent): void {
-    if (event.defaultPrevented || this.popup!.matches(":popover-open")) return;
+    if (event.defaultPrevented || this.disabled || this.popup!.matches(":popover-open")) return;
     if (!["ArrowDown", "ArrowUp", "Enter", " "].includes(event.key)) return;
     // Prevented, or Enter and Space would also click the trigger and close what this opens.
     event.preventDefault();
+    this.trigger.scrollIntoView({ block: "nearest", inline: "nearest" });
     this.show();
   }
 

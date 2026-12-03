@@ -70,26 +70,6 @@ export function setPopupPosition(
   if (left !== undefined) popup.style.left = `${left}px`;
 }
 
-/** Filtering an open combobox keeps the list on the side where its choices appeared. */
-export function positionComboboxPopup(
-  popup: HTMLElement,
-  anchor: DOMRect,
-  bounds: { top: number; bottom: number },
-  above: boolean,
-  previousTop?: number,
-): void {
-  const { height, width } = popup.getBoundingClientRect();
-  const { left } = popupPlacement(anchor, height, innerHeight, "below", {
-    inline: { anchor, width, viewportWidth: innerWidth, leftMargin: 0 },
-  });
-  const top = above
-    ? Math.max(bounds.top + VIEWPORT_MARGIN, Math.min(previousTop ?? Infinity, anchor.top - height))
-    : previousTop === undefined
-      ? anchor.bottom
-      : Math.min(previousTop, bounds.bottom - height - VIEWPORT_MARGIN);
-  setPopupPosition(popup, { top, left });
-}
-
 export function positionTooltip(anchor: HTMLElement, popup: HTMLElement, gap: number): void {
   const field = anchor.getBoundingClientRect();
   const { height, width } = popup.getBoundingClientRect();
@@ -148,6 +128,7 @@ export function watchPopupAnchor(
 }
 
 export function dismissPickerPopup(popup: HTMLElement, trigger: HTMLElement): void {
+  if (!popup.matches(":popover-open")) return;
   const root = popup.getRootNode() as ShadowRoot;
   const restoreFocus = popup.contains(root.activeElement);
   popup.hidePopover();

@@ -12,6 +12,7 @@ const SHARED_PLACEMENT = new Set([`${UI}/wt-row-actions.ts`, "packages/ui/src/po
 const COORDINATE_WRITES = new Map([
   ["apps/dashboard/src/dashboard-app.ts", 2],
   ["apps/dashboard/src/widgets/product-appearance.ts", 2],
+  [`${UI}/wt-combobox.ts`, 2],
   [`${STAFFING}/rota-popup.ts`, 4],
   [`${VENUE}/paint-grid-parts.ts`, 4],
 ]);

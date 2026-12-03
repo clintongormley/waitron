@@ -743,6 +743,11 @@ describe("position", () => {
     await expect.poll(() => panel.matches(":popover-open")).toBe(false);
     expect(root.activeElement).toBe(trigger);
     expect(form.scrollTop).toBe(180);
+    await userEvent.keyboard("{ArrowDown}");
+    await expect.poll(() => panel.matches(":popover-open")).toBe(true);
+    expect(trigger.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      form.getBoundingClientRect().top,
+    );
   });
 
   test("before the first painted frame the panel's top is at the trigger's bottom and its left at the trigger's left", async () => {

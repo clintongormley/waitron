@@ -87,6 +87,11 @@ test("scrolling a list's field away puts keyboard focus back without moving the 
   await expect.poll(() => popup.matches(":popover-open")).toBe(false);
   expect(el.shadowRoot!.activeElement).toBe(trigger);
   expect(body.scrollTop).toBe(240);
+  await userEvent.keyboard("{ArrowDown}");
+  await expect.poll(() => popup.matches(":popover-open")).toBe(true);
+  expect(trigger.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+    body.getBoundingClientRect().top,
+  );
 });
 
 test("a field near the foot bar scrolls up so its list opens below it, above the foot bar, where the window has no room below", async () => {

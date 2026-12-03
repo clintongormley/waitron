@@ -15,7 +15,6 @@ import {
   dismissPickerPopup,
   popupIndex,
   popupPlacement,
-  positionComboboxPopup,
   scrollForThreeRows,
   scrollingBox,
   watchPopupAnchor,
@@ -885,6 +884,7 @@ export class WtCombobox extends LitElement {
 
   /** `active` is which row starts active: none (a click), the chosen one, or the first. */
   private async openList(active: "none" | "chosen" | "first", text: string): Promise<void> {
+    if (active !== "none") this.trigger.scrollIntoView({ block: "nearest", inline: "nearest" });
     this.searchText = text;
     // A click makes no row active, so a reopened panel neither announces a stale row through
     // aria-activedescendant nor makes the first arrow press skip the first option.
@@ -963,13 +963,21 @@ export class WtCombobox extends LitElement {
     const listHeight = this.listbox.getBoundingClientRect().height;
     const room = Math.max(0, Math.min(listHeight, maxHeight - extra));
     this.listbox.style.maxHeight = `${this.stayInBox && room < listHeight ? cutThroughRow(this.listbox, room) : room}px`;
-    positionComboboxPopup(
-      this.popup,
-      anchor,
-      bounds,
-      this.panelAbove,
-      keepTop && (this.panelAbove || !this.openBelow) ? previousTop : undefined,
-    );
+    const popup = this.popup.getBoundingClientRect();
+    const { left } = popupPlacement(anchor, popup.height, innerHeight, "below", {
+      inline: { anchor, width: popup.width, viewportWidth: innerWidth, leftMargin: 0 },
+    });
+    this.popup.style.left = `${left}px`;
+    this.popup.style.top = `${
+      this.panelAbove
+        ? Math.max(
+            bounds.top + 8,
+            keepTop ? Math.min(previousTop, anchor.top - popup.height) : anchor.top - popup.height,
+          )
+        : keepTop && !this.openBelow
+          ? Math.min(previousTop, bounds.bottom - popup.height - 8)
+          : anchor.bottom
+    }px`;
     this.listbox.scrollTop = scrollTop;
   }
 
