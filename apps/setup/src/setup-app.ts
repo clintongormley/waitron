@@ -68,7 +68,7 @@ import { PREVIEW_NULLABLE_VENUE_FIELDS, type VenueNameState } from "./api/client
 import { setupCloudAddressProvider } from "./api/cloud-address-provider.js";
 import { dispatchSetupGoto } from "./events.js";
 import { serversPageOf } from "./servers-page.js";
-import { fileRefusal, sameDriveFile } from "./api/client.js";
+import { fileRefusal } from "./api/client.js";
 import type {
   BucketRestoreRequestDetail,
   CloudRestoreActionDetail,
@@ -2417,8 +2417,7 @@ export class SetupApp extends LitElement {
     this.#clearProvisionOutcome();
     this.screen = "provisioning";
     const request = event.detail.request;
-    // The server answered the old-server question for the file it was sent, not for another.
-    if (!sameDriveFile(request.file, this.restoreRequest?.file)) {
+    if (request.selectedSourceId !== this.restoreRequest?.selectedSourceId) {
       this.restoreLiveSince = undefined;
       this.restoreLiveUnknown = false;
     }

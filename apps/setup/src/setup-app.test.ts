@@ -153,6 +153,7 @@ function restoreRequest(
     file: DriveFileChoice;
     masterKey: string;
     oldBoxGone?: boolean;
+    selectedSourceId?: string;
   },
 ): void {
   wizard(el).dispatchEvent(
@@ -5258,7 +5259,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     expect(done.shadowRoot!.querySelector("[data-test=device-steps]")).not.toBeNull();
   });
 
-  it("drops the old-server question it held for another backup file", async () => {
+  it("drops the old-server question it held for another backup file and its reviewed copy", async () => {
     const restore = vi
       .fn()
       .mockRejectedValueOnce({
@@ -5269,7 +5270,11 @@ describe("restoring a backup file whose old server may still be running", () => 
     const el = await mountSetupApp(stubApi({ restore }));
     restoreRequest(el, backup);
     await flush(el);
-    restoreRequest(el, { ...backup, file: driveChoice(OLDER_DRIVE_BACKUP) });
+    restoreRequest(el, {
+      ...backup,
+      file: driveChoice(OLDER_DRIVE_BACKUP),
+      selectedSourceId: "older-reviewed-copy",
+    });
     await flush(el);
     const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
     expect({ liveSince: screen.liveSince, liveUnknown: screen.liveUnknown }).toEqual({
@@ -5278,7 +5283,27 @@ describe("restoring a backup file whose old server may still be running", () => 
     });
   });
 
-  it("keeps the old-server question for the same drive file sent again as a new object", async () => {
+  it("drops the old-server question for another reviewed copy at the same drive path", async () => {
+    const restore = vi
+      .fn()
+      .mockRejectedValueOnce({
+        code: "restore.stream_source_live",
+        params: { lastChangeAt: "2026-09-23T11:58:00.000Z" },
+      })
+      .mockRejectedValueOnce({ code: "server.internal" });
+    const el = await mountSetupApp(stubApi({ restore }));
+    restoreRequest(el, backup);
+    await flush(el);
+    restoreRequest(el, { ...backup, selectedSourceId: "another-reviewed-copy" });
+    await flush(el);
+    const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
+    expect({ liveSince: screen.liveSince, liveUnknown: screen.liveUnknown }).toEqual({
+      liveSince: undefined,
+      liveUnknown: false,
+    });
+  });
+
+  it("keeps the old-server question for the same reviewed copy sent again", async () => {
     const restore = vi
       .fn()
       .mockRejectedValueOnce({
