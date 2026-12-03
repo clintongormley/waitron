@@ -746,6 +746,16 @@ export class WtDataTable<Row = unknown> extends LitElement {
         line-height: 1;
       }
 
+      :is(.tree-arrow, .tree-toggle) > wt-icon {
+        color: inherit;
+        rotate: -90deg;
+        vertical-align: middle;
+      }
+      tr[aria-expanded="true"] .tree-arrow > wt-icon,
+      .tree-toggle[aria-expanded="true"] > wt-icon {
+        rotate: 0deg;
+      }
+
       /* The hover and focus rules are more specific than this resting band, so they still win over it. */
       tr.joined td {
         background: var(--wt-color-bg);
@@ -3412,8 +3422,8 @@ export class WtDataTable<Row = unknown> extends LitElement {
                                           class="tree-arrow"
                                           part="tree-indent"
                                           aria-hidden="true"
-                                          >${expanded ? "▾" : "▸"}</span
-                                        >`
+                                          ><wt-icon name="chevron-down" size="lg"></wt-icon
+                                        ></span>`
                                       : html`<button
                                           class="tree-toggle"
                                           part=${`tree-toggle ${this.rowToggleParts?.(row) ?? ""}`.trim()}
@@ -3424,7 +3434,11 @@ export class WtDataTable<Row = unknown> extends LitElement {
                                             this.#toggle(key);
                                           }}
                                         >
-                                          ${expanded ? "▾" : "▸"}
+                                          <wt-icon
+                                            name="chevron-down"
+                                            size="lg"
+                                            aria-hidden="true"
+                                          ></wt-icon>
                                         </button>`
                                 }
                                 ${column.cell(row, cellContext)}

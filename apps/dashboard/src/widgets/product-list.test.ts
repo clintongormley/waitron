@@ -2886,9 +2886,8 @@ describe("the product list as a tree", () => {
     await userEvent.keyboard("{Enter}");
     await table.updateComplete;
     expect(rowKeys(root)).not.toContain("cola");
-    expect(root.querySelector('tr[data-row-key="folder:d"] .tree-arrow')!.textContent!.trim()).toBe(
-      "▸",
-    );
+    const arrow = root.querySelector('tr[data-row-key="folder:d"] .tree-arrow > wt-icon')!;
+    expect(getComputedStyle(arrow).rotate).toBe("-90deg");
   });
 
   it("reports a person opening or closing a category, and nothing for a product's variants", async () => {

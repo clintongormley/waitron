@@ -1,3 +1,4 @@
+import { BOX_PAGE_DISCLOSURE_STYLE } from "./box-page-disclosure-style.js";
 import { PAGE_THEME_SCRIPT, PAGE_THEME_STYLE } from "./page-theme.js";
 import type {
   BoxTlsInspection,
@@ -191,10 +192,10 @@ ${PAGE_THEME_STYLE}
 body { margin: 0; } main { max-width: 44rem; margin: auto; padding: 1.5rem 1.5rem 4rem; }
 h1 { line-height: 1.2; font-size: 1.5rem; } h2 { font-size: 1.2rem; } section { margin: 2rem 0; }
 a { color: light-dark(#007392, #71cfeb); } li { margin-block: .5rem; }
-details { border: 1px solid light-dark(#c4cbd4, #637080); border-radius: .5rem; padding: .8rem 1rem; margin-block: .7rem; }
+details { border: 1px solid light-dark(#c4cbd4, #637080); border-radius: .5rem; padding-inline: var(--wt-disclosure-inset, 16px); margin-block: .7rem; }
 details[open] { padding-bottom: .3rem; }
-details details { padding-inline: .6rem; }
-summary { cursor: pointer; font-weight: 600; }
+details details { --wt-disclosure-inset: 10px; }
+${BOX_PAGE_DISCLOSURE_STYLE}
 /* Token values are inlined on this page, light then dark, and kept in step by hand: #626366/#a1a7b3
    is --wt-color-text-muted, #b3261e/#ff7f73 is --wt-color-danger, #007392/#71cfeb is
    --wt-color-primary (the button), --wt-color-primary-text (links) and --wt-color-focus (the focus

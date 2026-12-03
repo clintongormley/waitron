@@ -1,3 +1,4 @@
+import { BOX_PAGE_DISCLOSURE_STYLE } from "./box-page-disclosure-style.js";
 import { PAGE_THEME_SCRIPT, PAGE_THEME_STYLE } from "./page-theme.js";
 import { resolveLoginLocale } from "./login-locale.js";
 import { CONNECTION_TEXT, CONNECTION_DEVICE_ES } from "./connection-bootstrap-strings.js";
@@ -50,8 +51,8 @@ a { color: var(--wt-color-primary-text); overflow-wrap: anywhere; }
 nav { display: flex; gap: var(--wt-space-4); margin-block: var(--wt-space-4); }
 button, .button { display: inline-block; box-sizing: border-box; max-width: 100%; border: 0; border-radius: var(--wt-radius-md); padding: var(--wt-space-3) var(--wt-space-4); background: var(--wt-color-primary); color: var(--wt-color-on-primary); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
 button:disabled { cursor: wait; }
-details { border: 1px solid var(--wt-color-border); border-radius: var(--wt-radius-md); padding: var(--wt-space-3) var(--wt-space-4); margin-block: var(--wt-space-3); }
-summary { cursor: pointer; font-weight: 600; }
+details { border: 1px solid var(--wt-color-border); border-radius: var(--wt-radius-md); padding-inline: var(--wt-space-4); margin-block: var(--wt-space-3); }
+${BOX_PAGE_DISCLOSURE_STYLE}
 li { margin-block: var(--wt-space-2); }
 .note { color: var(--wt-color-text-muted); }
 #connection-choices { display: flex; flex-wrap: wrap; gap: var(--wt-space-3); }

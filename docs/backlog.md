@@ -1528,10 +1528,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 - **A1802. One of each, round 4: status badges** (owner, 2026-12-02). One badge, a soft tint with
   coloured text and no border, in five meanings; count badges unchanged. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-4--status-badges-a1802).
-- **A1803. One of each, round 5: expand/collapse sections** (owner, 2026-12-02). One section piece
-  on every app: the whole heading row opens it, a thin chevron at the row's far end points down
-  closed and up open; the browser's triangle goes. Lane item;
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-5--expandcollapse-sections-a1803).
 - **A1806. One of each, round 7: search boxes and pick-several lists** (owner, 2026-12-02). Every
   remaining search box moves to the outlined field with a magnifier, hint and ✕; a closed
   pick-several field shows the names ("Manager, Staff +1"); Add products and its twins use one

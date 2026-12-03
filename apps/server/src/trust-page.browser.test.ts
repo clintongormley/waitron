@@ -79,6 +79,56 @@ async function withPage(
   }
 }
 
+it.each(["trust", "connection"] as const)(
+  "keeps the %s disclosure usable by keyboard without app assets or motion",
+  (surface) =>
+    withPage(
+      {
+        ...DESKTOP,
+        javaScriptEnabled: false,
+        reducedMotion: "reduce",
+        viewport: { width: 390, height: 844 },
+      },
+      surface === "trust"
+        ? base
+        : {
+            ...base,
+            connection: { state: "repair-required", trust: "retained", caAvailable: true },
+          },
+      async (page) => {
+        const details = page.locator(
+          surface === "trust" ? "details.others" : "details[data-device=linux]",
+        );
+        const heading = details.locator(":scope > summary");
+        const marker = () =>
+          heading.evaluate((summary) => {
+            const style = getComputedStyle(summary, "::after");
+            return {
+              display: getComputedStyle(summary).display,
+              rotate: style.rotate,
+              duration: style.transitionDuration,
+            };
+          });
+        const open = () => details.evaluate((item: HTMLDetailsElement) => item.open);
+        const startsOpen = surface === "connection";
+        expect(await open()).toBe(startsOpen);
+        expect(await marker()).toEqual({
+          display: "flex",
+          rotate: startsOpen ? "180deg" : "0deg",
+          duration: "0s",
+        });
+        await heading.press("Enter");
+        expect(await open()).toBe(!startsOpen);
+        expect((await marker()).rotate).toBe(startsOpen ? "0deg" : "180deg");
+        await heading.press("Space");
+        expect(await open()).toBe(startsOpen);
+        expect(await heading.evaluate((summary) => getComputedStyle(summary).outlineStyle)).toBe(
+          "solid",
+        );
+      },
+    ),
+);
+
 async function expectStepsFor(page: Page, device: DeviceId, other: DeviceId): Promise<void> {
   const help = DEVICE_HELP[device];
   expect(await page.locator("h2").allTextContents()).toEqual([

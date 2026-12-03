@@ -1227,15 +1227,12 @@ it.each(
 
 it("puts the menu arrow over the grip column and the section arrow immediately after its grip", async () => {
   const el = await mountDeep();
-  const middle = (element: Element | Range) => {
+  const middle = (element: Element) => {
     const rect = element.getBoundingClientRect();
     return rect.left + rect.width / 2;
   };
-  const arrow = (key: string) => {
-    const range = document.createRange();
-    range.selectNodeContents(row(el, key)!.querySelector(".tree-arrow, .tree-toggle")!);
-    return range;
-  };
+  const arrow = (key: string) =>
+    row(el, key)!.querySelector(":is(.tree-arrow, .tree-toggle) > wt-icon")!;
   const handle = middle(grip(el, "m-drinks"));
   const section = arrow("m-drinks");
   expect(middle(arrow("root"))).toBeCloseTo(handle, -1);
@@ -1265,9 +1262,7 @@ it.each(["browse", "reorder", "select"])(
       const tick = row(el, "m-drinks")!
         .querySelector("input[type=checkbox]")!
         .getBoundingClientRect();
-      const arrow = document.createRange();
-      arrow.selectNodeContents(toggle);
-      const glyph = arrow.getBoundingClientRect();
+      const glyph = toggle.querySelector("wt-icon")!.getBoundingClientRect();
       expect(Math.abs(glyph.x + glyph.width / 2 - tick.x - tick.width / 2)).toBeLessThanOrEqual(8);
     }
   },
@@ -1284,10 +1279,8 @@ it.each([390, 1280])("shows an owned section count with its name at %i px", asyn
   const count = tr.querySelector('[part~="note"]')!.getBoundingClientRect();
   if (width === 390) {
     expect(count.top).toBeGreaterThanOrEqual(name.bottom - 1);
-    const arrow = document.createRange();
-    arrow.selectNodeContents(tr.querySelector(".tree-arrow")!);
     const gripBox = grip(el, "m-drinks").getBoundingClientRect();
-    const glyph = arrow.getBoundingClientRect();
+    const glyph = tr.querySelector(".tree-arrow > wt-icon")!.getBoundingClientRect();
     const gap = glyph.left + glyph.width / 2 - gripBox.left - gripBox.width / 2;
     expect(gap).toBeGreaterThanOrEqual(21);
     expect(gap).toBeLessThanOrEqual(26);
@@ -1382,11 +1375,11 @@ it.each(
       expect(height("root")).toBeLessThanOrEqual(height("m-drinks") + 1);
       expect(Math.abs(centre - menu)).toBeLessThanOrEqual(2);
       if (mode !== "browsing") {
-        const arrow = document.createRange();
         const root = row(el, "root")!;
-        arrow.selectNodeContents(root.querySelector(".tree-toggle")!);
+        const arrow = root.querySelector(".tree-toggle > wt-icon")!;
+        const glyph = arrow.shadowRoot!.querySelector("path")!.getBoundingClientRect();
         const picture = root.querySelector('[part~="folder-frame"]')!.getBoundingClientRect();
-        const gap = picture.left - arrow.getBoundingClientRect().right;
+        const gap = picture.left - glyph.right;
         expect(gap).toBeGreaterThanOrEqual(5);
         expect(gap).toBeLessThanOrEqual(12);
       }

@@ -269,10 +269,12 @@ const panel = (theme: "light" | "dark") => `
       <wt-disclosure heading="Kitchen" summary="No options">
         <wt-input label="Kitchen note"></wt-input>
       </wt-disclosure>
-      <wt-textarea label="Description" hint="Shown to customers on the menu."></wt-textarea>
-      <wt-textarea label="Kitchen note" value="No onion" maxlength="200" required></wt-textarea>
-      <wt-textarea label="Allergens" error="Enter no more than 200 characters."></wt-textarea>
-      <wt-textarea label="Previous note" value="No salt" disabled></wt-textarea>
+      <wt-disclosure heading="Long-form fields">
+        <wt-textarea label="Description" hint="Shown to customers on the menu."></wt-textarea>
+        <wt-textarea label="Kitchen note" value="No onion" maxlength="200" required></wt-textarea>
+        <wt-textarea label="Allergens" error="Enter no more than 200 characters."></wt-textarea>
+        <wt-textarea label="Previous note" value="No salt" disabled></wt-textarea>
+      </wt-disclosure>
       <wt-disclosure heading="Descriptors" summary="2 tags" open>
         <wt-switch label="Vegetarian" checked></wt-switch>
       </wt-disclosure>
