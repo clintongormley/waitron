@@ -226,6 +226,7 @@ describe("the till invoice email dialog", () => {
     expect(field(el).error).toBe("");
     expect(bottom(el)).toBe(codeMessage("invoice_delivery.email_unavailable"));
     expect(await sendState(el)).toEqual(ready);
+    setLocale("es-ES");
     await type(el, "ana@example.org");
     expect(bottom(el)).toBe(codeMessage("invoice_delivery.email_unavailable"));
     el.refusal = {};

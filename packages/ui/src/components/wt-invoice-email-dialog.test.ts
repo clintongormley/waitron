@@ -75,6 +75,7 @@ it("holds an in-flight send, allows retry after a refusal and closes on success"
   await form.updateComplete;
   field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "other@example.com" } }));
   send.click();
+  await form.updateComplete;
   expect(field.value).toBe("\u00a0ana@example.com\u00a0");
   expect(sent).toHaveBeenCalledOnce();
   form.busy = false;
