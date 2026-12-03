@@ -39,7 +39,6 @@
   "src/manifest.test.ts": 0.1,
   "src/menu-filter.test.ts": 0.1,
   "src/nutrition-icons.test.ts": 0.4,
-  "src/qr.test.ts": 0.2,
   "src/screens/bill-name.unsaved.test.ts": 0.5,
   "src/screens/device-screens.phone-margin.test.ts": 1.5,
   "src/screens/keep-open-order-screens.a11y.test.ts": 6.3,

@@ -93,6 +93,8 @@ see [Primitives](design-system.md#primitives).
 
 ## Helpers
 
+- Use `qrSvg` for an inline code, `qrPngDataUrl` for an image or download, and `qrModules` when you need to draw the squares yourself. ESLint's import rule blocks static imports of the encoder packages outside the shared module. [Source](../../packages/shared/src/qr.ts)
+- Use `renderBoxLabel`, `boxLabelAddress` and `drawBoxLabelQr` to show the case label for a box's emergency switch page. [Source](../../packages/ui/src/box-label.ts)
 - `DocumentPrinterForm` manages a document's printer choice, submission and recovery. [Source](../../packages/ui/src/document-printer-form.ts)
 - `Gestures` handles pointer gestures such as drag and long press. Try dragging a table on the upper floor preview.
 - `popupPlacement` calculates where to put an anchored pop-up and how much height it can use. Open **Team actions**.

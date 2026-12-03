@@ -1,7 +1,7 @@
-import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { toDataURL } from "qrcode";
 import { baseStyles } from "@waitron/ui";
+import { boxLabelAddress, drawBoxLabelQr, renderBoxLabel } from "@waitron/ui/src/box-label.js";
 import { printEquipmentLabel } from "@waitron/ui/src/print-label.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -68,38 +68,19 @@ export class SetupBoxLabel extends LitElement {
     new LocaleChangeController(this);
   }
 
-  #switchPage(): string {
-    return new URL("/handover/emergency", this.address).href;
-  }
-
   protected override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("address")) return;
     this.qr = "";
-    const page = this.#switchPage();
-    const draw = this.drawQr ?? ((switchPage) => toDataURL(switchPage, { margin: 2, width: 320 }));
-    void draw(page).then((qr) => {
-      if (this.#switchPage() === page) this.qr = qr;
+    const { code } = boxLabelAddress(this.address);
+    const draw = this.drawQr ?? drawBoxLabelQr;
+    void draw(code).then((qr) => {
+      if (boxLabelAddress(this.address).code === code) this.qr = qr;
     });
   }
 
   override render(): TemplateResult {
-    const page = this.#switchPage();
-    const name = new URL(this.address).hostname;
-    return html`<figure data-test="label-preview">
-        <p class="name" data-test="label-name">${name}</p>
-        ${
-          this.qr === ""
-            ? nothing
-            : html`<img
-                class="qr"
-                data-test="label-qr"
-                src=${this.qr}
-                alt=${t("done.label.qr_alt")}
-              />`
-        }
-        <code data-test="label-address">${page}</code>
-        <p data-test="label-words">${t("done.label.words")}</p>
-      </figure>
+    const label = { ...boxLabelAddress(this.address), qr: this.qr, note: t("done.label.words") };
+    return html`${renderBoxLabel(label, t("done.label.qr_alt"))}
       <div class="actions">
         <wt-button
           variant=${this.qr === "" ? "secondary" : "primary"}
@@ -107,10 +88,7 @@ export class SetupBoxLabel extends LitElement {
           ?disabled=${this.qr === ""}
           @click=${() => {
             if (this.qr === "") return;
-            printEquipmentLabel(
-              { qr: this.qr, name, code: page, note: t("done.label.words") },
-              this.printFrame,
-            );
+            printEquipmentLabel(label, this.printFrame);
             this.dispatchEvent(new Event("label-printed", { bubbles: true, composed: true }));
           }}
           >${t("done.label.print")}</wt-button

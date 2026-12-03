@@ -154,7 +154,7 @@ export default defineConfig({
       "lit/directive.js",
       "@oddbird/popover-polyfill",
       "jsqr",
-      "qrcode-generator",
+      "@waitron/shared > qrcode",
     ],
   },
   test: {

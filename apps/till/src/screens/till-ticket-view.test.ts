@@ -2,7 +2,7 @@ import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { codeMessage } from "../i18n/codes.js";
-import { qrSvg } from "../qr.js";
+import { qrSvg } from "@waitron/shared/src/qr.js";
 import { es } from "../i18n/strings.js";
 import { t as uiText, setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";

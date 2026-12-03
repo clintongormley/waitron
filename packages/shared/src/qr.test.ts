@@ -1,7 +1,7 @@
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import jsQR from "jsqr";
 import { describe, expect, it } from "vitest";
-import { qrModules, qrSvg } from "./qr.js";
+import { qrModules, qrPngDataUrl, qrSvg } from "./qr.js";
 
 /**
  * Read the error-correction level from a matrix's format information (ISO/IEC 18004 §7.9): 15 bits
@@ -91,4 +91,21 @@ describe("qrSvg", () => {
     expect(code?.location.topLeftCorner.x).toBeCloseTo(32);
     expect(code?.location.topLeftCorner.y).toBeCloseTo(32);
   });
+});
+
+it("exports a PNG at the requested width with a four-square white border", async () => {
+  const width = 392;
+  const png = await qrPngDataUrl(LINK, width);
+  expect(png).toMatch(/^data:image\/png;base64,/);
+  const image = await loadImage(Buffer.from(png.split(",")[1]!, "base64"));
+  expect(image.width).toBe(width);
+  expect(image.height).toBe(width);
+  const canvas = createCanvas(width, width);
+  const context = canvas.getContext("2d");
+  context.drawImage(image, 0, 0);
+  const { data } = context.getImageData(0, 0, width, width);
+  expect([...data.subarray(0, 4)]).toEqual([255, 255, 255, 255]);
+  // The 41-square grid plus eight squares of border makes each square eight pixels wide.
+  const firstBlack = data.findIndex((channel, index) => index % 4 === 0 && channel === 0) / 4;
+  expect(firstBlack).toBe(32 * width + 32);
 });

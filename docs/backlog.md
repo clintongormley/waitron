@@ -1498,9 +1498,8 @@ _Formerly B8, parts of B9, and the old Track C's correctness items; part of A9._
 The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1795--keeping-it-one-of-each) to the watcher.
 
 - **A1794. One of each: the consolidations with no look to decide** (owner, 2026-12-02, "go").
-  Finish moving the Till, Dashboard and Setup onto the shared QR maker. Move the download helper
-  into `@waitron/ui`, share the problem-report screen and passkey routine, and consolidate guide
-  links, gestures, refresh timers and arrow keys. Lane item; file lists in
+  Move the download helper into `@waitron/ui`, share the problem-report screen and passkey routine,
+  and consolidate guide links, gestures, refresh timers and arrow keys. Lane item; file lists in
   the [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#a1794--consolidations-with-no-look-to-decide).
 - **A1798. One of each, round 1: pop-ups and sheets** (owner, 2026-12-02). Every till sheet white with
   rows edge to edge; sheets on the till only, the dashboard keeps pop-ups on phones; one pop-up look,

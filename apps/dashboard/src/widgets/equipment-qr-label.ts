@@ -1,6 +1,6 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { toDataURL } from "qrcode";
+import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import { baseStyles, type WtButton, type WtModal, type WtRowActions } from "@waitron/ui";
 import { printEquipmentLabel, type EquipmentLabelContent } from "@waitron/ui/src/print-label.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -84,7 +84,7 @@ export class EquipmentQrLabel extends LitElement {
     printEquipmentLabel(label);
   /** Replaced in tests, which hold a drawing back. */
   @property({ attribute: false }) drawQr: (code: string) => Promise<string> = (code) =>
-    toDataURL(code, { margin: 2, width: 320 });
+    qrPngDataUrl(code, 320);
 
   @state() private qr = "";
   @state() private codeShown = false;

@@ -26,8 +26,7 @@
     "@waitron/ui": "workspace:*",
     "@waitron/venue-service": "workspace:*",
     "@waitron/workforce": "workspace:*",
-    "lit": "^3.2.0",
-    "qrcode-generator": "^2.0.4"
+    "lit": "^3.2.0"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

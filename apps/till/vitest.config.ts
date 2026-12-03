@@ -66,7 +66,7 @@ export default defineConfig({
     include: [
       "axe-core",
       "@waitron/ui > @oddbird/popover-polyfill",
-      "qrcode-generator",
+      "@waitron/shared > qrcode",
       "@waitron/ui > jsqr",
       "lit/directives/unsafe-html.js",
       "lit/directives/keyed.js",

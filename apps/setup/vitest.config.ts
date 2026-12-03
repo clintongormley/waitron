@@ -28,6 +28,7 @@ export default defineConfig({
     include: [
       "@waitron/ui > @oddbird/popover-polyfill",
       "@waitron/ui > jsqr",
+      "@waitron/shared > qrcode",
       "axe-core",
       "lit/directives/unsafe-html.js",
     ],

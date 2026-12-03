@@ -26,3 +26,7 @@ export function qrSvg(text: string): string {
     .join("");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges"><rect width="${side}" height="${side}" fill="white"/><path d="${path}" fill="black"/></svg>`;
 }
+
+export function qrPngDataUrl(text: string, width: number): Promise<string> {
+  return QRCode.toDataURL(text, { width, margin: QR_QUIET_ZONE, errorCorrectionLevel: "M" });
+}

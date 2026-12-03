@@ -155,13 +155,7 @@ importers:
       lit:
         specifier: ^3.2.0
         version: 3.3.3
-      qrcode:
-        specifier: ^1.5.4
-        version: 1.5.4
     devDependencies:
-      '@types/qrcode':
-        specifier: ^1.5.5
-        version: 1.5.6
       '@vitest/browser-playwright':
         specifier: ^4.1.12
         version: 4.1.12(patch_hash=45bom5hoyzpt4rqmg44lye65qe)(playwright@1.65.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(vitest@4.1.12)
@@ -494,13 +488,7 @@ importers:
       lit:
         specifier: ^3.2.0
         version: 3.3.3
-      qrcode:
-        specifier: ^1.5.4
-        version: 1.5.4
     devDependencies:
-      '@types/qrcode':
-        specifier: ^1.5.5
-        version: 1.5.6
       '@vitest/browser-playwright':
         specifier: ^4.1.12
         version: 4.1.12(patch_hash=45bom5hoyzpt4rqmg44lye65qe)(playwright@1.65.1)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(vitest@4.1.12)
@@ -561,9 +549,6 @@ importers:
       lit:
         specifier: ^3.2.0
         version: 3.3.3
-      qrcode-generator:
-        specifier: ^2.0.4
-        version: 2.0.4
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -2393,9 +2378,6 @@ importers:
       playwright:
         specifier: ^1.65.1
         version: 1.65.1
-      qrcode-generator:
-        specifier: ^2.0.4
-        version: 2.0.4
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -5808,9 +5790,6 @@ packages:
   qified@0.10.1:
     resolution: {integrity: sha512-+Owyggi9IxT1ePKGafcI87ubSmxol6smwJ+RAHDQlx9+9cPwFWDiKFFCPuWhr9ignlGpZ9vDQLw67N4dcTVFEA==}
     engines: {node: '>=20'}
-
-  qrcode-generator@2.0.4:
-    resolution: {integrity: sha512-mZSiP6RnbHl4xL2Ap5HfkjLnmxfKcPWpWe/c+5XxCuetEenqmNFf1FH/ftXPCtFG5/TDobjsjz6sSNL0Sr8Z9g==}
 
   qrcode@1.5.4:
     resolution: {integrity: sha512-1ca71Zgiu6ORjHqFBDpnSMTR2ReToX4l1Au1VFLyVeBTFavzQnv5JxMFr3ukHVKpSrSA2MCk0lNJSykjUfz7Zg==}
@@ -9375,8 +9354,6 @@ snapshots:
   qified@0.10.1:
     dependencies:
       hookified: 2.2.0
-
-  qrcode-generator@2.0.4: {}
 
   qrcode@1.5.4:
     dependencies:

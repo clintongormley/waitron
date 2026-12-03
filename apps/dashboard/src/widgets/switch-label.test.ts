@@ -1,7 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { toDataURL } from "qrcode";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { decodeQrImage } from "../testing/decode-qr.js";
 import type { SwitchLabel } from "./switch-label.js";
 import "./switch-label.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -23,7 +21,7 @@ async function mount(printFrame = vi.fn<(view: Window) => void>()) {
     address: ADDRESS,
     printFrame,
   });
-  const qr = () => el.shadowRoot!.querySelector<HTMLImageElement>("[data-test=switch-label-qr]");
+  const qr = () => el.shadowRoot!.querySelector<HTMLImageElement>("[data-test=label-qr]");
   await vi.waitFor(() => expect(qr()).not.toBeNull());
   return { el, qr: qr()!, printFrame };
 }
@@ -34,26 +32,27 @@ const text = (el: SwitchLabel, test: string) =>
 describe("dashboard-switch-label", () => {
   it("shows a QR of the box's switch page, its name above and the address under it", async () => {
     const { el, qr } = await mount();
-    expect(qr.src).toBe(await toDataURL(SWITCH_PAGE, { margin: 2, width: 320 }));
-    expect(await decodeQrImage(qr.src)).toBe(SWITCH_PAGE);
-    expect(text(el, "switch-label-name")).toBe("box-abcd.waitron.local");
-    expect(text(el, "switch-label-address")).toBe(SWITCH_PAGE);
-    expect(text(el, "switch-label-words")).toBe(
+    await qr.decode();
+    expect(qr.naturalWidth).toBe(320);
+    expect(qr.getBoundingClientRect().width).toBe(192);
+    expect(text(el, "label-name")).toBe("box-abcd.waitron.local");
+    expect(text(el, "label-address")).toBe(SWITCH_PAGE);
+    expect(text(el, "label-words")).toBe(
       "If the main box fails, scan this with any till or phone on the venue's network",
     );
     const figure = el.shadowRoot!.querySelector("figure")!;
     expect([...figure.children].map((child) => child.getAttribute("data-test"))).toEqual([
-      "switch-label-name",
-      "switch-label-qr",
-      "switch-label-address",
-      "switch-label-words",
+      "label-name",
+      "label-qr",
+      "label-address",
+      "label-words",
     ]);
   });
 
   it("speaks Spanish in Spanish", async () => {
     setLocale("es");
     const { el } = await mount();
-    expect(text(el, "switch-label-words")).toBe(es["servers.switch_label_words"]);
+    expect(text(el, "label-words")).toBe(es["servers.switch_label_words"]);
   });
 
   it("prints the name, the QR, the address and the words through the frame it is given", async () => {
@@ -72,28 +71,24 @@ describe("dashboard-switch-label", () => {
   });
 
   it("never shows the QR of an address it was moved off while that QR was still being drawn", async () => {
-    let finishFirst!: () => void;
-    const held = new Promise<void>((resolve) => (finishFirst = resolve));
-    let drawings = 0;
+    let finishFirst!: (qr: string) => void;
+    const held = new Promise<string>((resolve) => (finishFirst = resolve));
+    const drawQr = vi.fn((page: string) => (page === SWITCH_PAGE ? held : Promise.resolve(PIXEL)));
     const { el } = await mountWidget<SwitchLabel>("dashboard-switch-label", {
       address: ADDRESS,
-      drawQr: async (page: string) => {
-        if (drawings++ === 0) await held;
-        return toDataURL(page, { margin: 2, width: 320 });
-      },
+      drawQr,
     });
     const other = "https://box-ef01.waitron.local";
-    const shownPage = async () => {
-      const qr = el.shadowRoot!.querySelector<HTMLImageElement>("[data-test=switch-label-qr]");
-      return qr && (await decodeQrImage(qr.src));
-    };
+    const shownQr = () =>
+      el.shadowRoot!.querySelector<HTMLImageElement>("[data-test=label-qr]")?.getAttribute("src");
     el.address = other;
-    await vi.waitFor(async () => expect(await shownPage()).toBe(`${other}/handover/emergency`));
+    await vi.waitFor(() => expect(shownQr()).toBe(PIXEL));
+    expect(drawQr.mock.calls).toEqual([[SWITCH_PAGE], [`${other}/handover/emergency`]]);
 
-    finishFirst();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    finishFirst("data:image/png;base64,stale");
+    await held;
     await el.updateComplete;
-    expect(await shownPage()).toBe(`${other}/handover/emergency`);
+    expect(shownQr()).toBe(PIXEL);
   });
 
   it.each(["light", "dark"] as const)(
