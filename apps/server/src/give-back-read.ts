@@ -1,6 +1,5 @@
-import { and, eq, isNotNull } from "drizzle-orm";
 import { refuseCreditCorrection } from "@waitron/core";
-import { invoiceCorrections, type Transaction } from "@waitron/db";
+import type { Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import {
   AppError,
@@ -340,40 +339,6 @@ interface GiveBackFacts {
   recordsUnchecked: () => Promise<boolean>;
 }
 
-export async function readRemainingDishQuantities(
-  tx: Transaction,
-  saleId: SaleId,
-  invoice?: Awaited<ReturnType<typeof correctionTargetLines>>,
-): Promise<Map<string, { quantity: number; returnedCount: number }>> {
-  const { lines, toLine } = invoice ?? (await correctionTargetLines(tx, saleId));
-  const filed = await tx
-    .select({ allocation: invoiceCorrections.allocation })
-    .from(invoiceCorrections)
-    .where(
-      and(
-        eq(invoiceCorrections.originalSaleId, saleId),
-        eq(invoiceCorrections.state, "filed"),
-        isNotNull(invoiceCorrections.allocation),
-      ),
-    );
-  const returned = new Map<string, number>();
-  for (const { allocation } of filed) {
-    for (const [id, { count }] of Object.entries(allocation!)) {
-      const target = toLine(id) ?? id;
-      if (count > 0) returned.set(target, (returned.get(target) ?? 0) + count);
-    }
-  }
-  return new Map(
-    lines.map((line) => {
-      const returnedCount = returned.get(line.id) ?? 0;
-      return [
-        line.id,
-        { quantity: Math.max(0, line.quantity - returnedCount * 1000), returnedCount },
-      ];
-    }),
-  );
-}
-
 export async function readFacts(
   tx: Transaction,
   deps: GiveBackDeps,
@@ -444,21 +409,13 @@ export async function readFacts(
       filedLegs: correctable.fullInvoice && correctable.lines !== null,
       includePortions: includeDishDetails,
     });
-  const remaining = includeDishDetails
-    ? await readRemainingDishQuantities(tx, saleId, invoice)
-    : undefined;
   const correctableById = new Map(correctable.lines?.map((line) => [line.id, line]));
   const grossOf = new Map(filed.map((line) => [line.id, line.lineGross ?? 0]));
   const leftOf = (id: string) =>
     decimalToCents(correctableById.get(id)?.left ?? centsToDecimal(grossOf.get(id) ?? 0));
   const familyOf = (id: string) => [...(members.get(id) ?? [id])];
   // A filed corrective's links never exceed what it took off the dish, which `left` already counts.
-  const lines = filed.flatMap((line) => {
-    const { quantity, returnedCount } = remaining?.get(line.id) ?? {
-      quantity: line.quantity,
-      returnedCount: 0,
-    };
-    if (returnedCount > 0 && quantity === 0) return [];
+  const lines = filed.map((line) => {
     const cancel = cancelled.get(line.id);
     const dish = partOf.get(line.id);
     const rest =
@@ -473,7 +430,7 @@ export async function readFacts(
       id: line.id,
       descriptions: line.descriptions,
       ...(optionLabels?.length ? { optionLabels } : {}),
-      quantity: thousandthsToDecimal(quantity),
+      quantity: thousandthsToDecimal(line.quantity),
       gross: centsToDecimal(line.lineGross ?? 0),
       left: centsToDecimal(left),
       cancelled:
@@ -490,29 +447,27 @@ export async function readFacts(
       dish === undefined
         ? lineAvailability(view, waits, money, correctable.fullInvoice)
         : { available: false, reason: null };
-    const amounts = portionAmounts.get(line.id)?.slice(returnedCount);
+    const amounts = portionAmounts.get(line.id);
     const corrected = correctableById.get(line.id);
     const credited =
-      includeDishDetails &&
-      (returnedCount === 0 || left === 0) &&
+      familyOf(line.id).reduce(
+        (total, id) => total + decimalToCents(correctableById.get(id)?.credited ?? ZERO),
+        0,
+      ) - (filedBack.get(line.id) ?? 0);
+    return {
+      ...view,
+      ...availability,
+      ...(includeDishDetails && credited > 0 && !view.givenFree
+        ? { credited: centsToDecimal(credited) }
+        : {}),
+      ...(amounts !== undefined &&
+      availability.available &&
       cancel === undefined &&
-      !view.givenFree
-        ? corrected?.credited
-        : undefined;
-    return [
-      {
-        ...view,
-        ...availability,
-        ...(credited === undefined ? {} : { credited }),
-        ...(amounts !== undefined &&
-        availability.available &&
-        cancel === undefined &&
-        !view.givenFree &&
-        corrected !== undefined
-          ? { portionAmounts: amounts }
-          : {}),
-      },
-    ];
+      !view.givenFree &&
+      corrected !== undefined
+        ? { portionAmounts: amounts }
+        : {}),
+    };
   });
   return {
     view: {

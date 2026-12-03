@@ -262,13 +262,45 @@ describe("a full invoice's corrective pays its dishes' cancels (section 5)", () 
       { cancel: cancelId, method: "cash", refund: 1000, amount: 500 },
     ]);
     expect(await shown(saleId, "20.00")).toEqual({ left: "15.00", owed: "5.00", back: "5.00" });
-    await press(saleId, tick(await lineOf(saleId, "20.00"), "10.00"));
-    expect(correctivesOf(saleId)).toEqual([r1(-1000), r1(-1000)]);
+    const dish = await lineOf(saleId, "20.00");
+    await press(saleId, tick(dish, "5.00"));
     expect(linksOf(saleId)).toEqual([
       { cancel: cancelId, method: "cash", refund: 1000, amount: 500 },
-      { cancel: cancelId, method: "cash", refund: 1000, amount: 500 },
+      { cancel: cancelId, method: "cash", refund: 500, amount: 500 },
     ]);
+    await press(saleId, tick(dish, "5.00"));
+    expect(correctivesOf(saleId)).toEqual([r1(-1000), r1(-500), r1(-500)]);
     expect(await shown(saleId, "20.00")).toEqual({ left: "5.00", owed: "0.00", back: "10.00" });
+  });
+
+  it("uses each selected dish's cancellation balance on the first press", async () => {
+    const { billId, saleId } = await croquettesOnOneLine();
+    const croquettes = await cancel(billId, 1);
+    const octopus = await cancel(billId, 2);
+    const lineIds = (await readView(saleId)).lines.map(({ id }) => id);
+    const body = await fixture.giveBackBody(
+      venue,
+      adminCookie,
+      saleId,
+      ask("dishes", "30.00", { lineIds }),
+      reasonId,
+    );
+    const path = `/api/transactions/${saleId}/give-back`;
+    const answer = await send(venue.app, adminCookie, "POST", path, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await send(venue.app, adminCookie, "POST", path, body)).toEqual(answer);
+    expect(linksOf(saleId)).toEqual(
+      expect.arrayContaining([
+        { cancel: croquettes, method: "cash", refund: 3000, amount: 1000 },
+        { cancel: octopus, method: "cash", refund: 3000, amount: 2000 },
+      ]),
+    );
+    expect(
+      (await readView(saleId)).lines.map(({ left, cancelled }) => [left, cancelled?.owed]),
+    ).toEqual([
+      ["10.00", "0.00"],
+      ["0.00", "0.00"],
+    ]);
   });
 
   it("a Tarta cancelled after goodwill is shown owing no more than is left of it", async () => {

@@ -200,7 +200,7 @@ async function checkResend(
                   .map(([id, row]) => [id, row.count]),
               ),
             ),
-          ) !== JSON.stringify(ask.request.portionCounts)) ||
+          ) !== JSON.stringify(ask.request.portionCounts ?? {})) ||
         (ask.request.allocation !== undefined &&
           JSON.stringify(ask.request.allocation) !== JSON.stringify(part.allocation)) ||
         !sameCorrectiveDelivery(row.delivery, ask.request.correctiveDelivery)

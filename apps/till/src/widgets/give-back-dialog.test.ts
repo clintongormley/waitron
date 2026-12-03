@@ -304,6 +304,7 @@ describe("Dishes", () => {
     });
     await type(el, "5.00");
     await vi.waitFor(() => expect(dish(el, "croquetas")!.portionAmount).toBe("€5.00"));
+    expect(dish(el, "croquetas")!.portionLabel).toBe("Discount");
     await reason(el, "complaint");
     await openRefundMethod(el);
     await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
@@ -390,6 +391,9 @@ describe("Dishes", () => {
     const { el } = await mount(withView({ lines }));
     await choose(el, "dishes");
     expect(text(root(el).querySelector("[data-which]"))).toBe("Which dishes?");
+    expect(text(root(el))).toContain(
+      "For an unserved dish, use Cancel on the order when available.",
+    );
     expect(
       ["croquetas", "paella", "salad"].map((id) => [
         dish(el, id)!.quantity,
@@ -443,7 +447,7 @@ describe("Dishes", () => {
       "Croquetas",
       "2",
       "€5.00",
-      "Refunded €3.00",
+      "Discounted €3.00",
     ]);
     expect(dish(el, "bread")).toBeNull();
     await tick(el, "croquetas");
@@ -478,6 +482,18 @@ describe("Dishes", () => {
     await choose(el, "dishes");
     expect(dish(el, "salad")!.description).toBe("Cancelled, refund waiting for the card company");
     expect(dish(el, "paella")!.description).toBe("Cancelled, not served");
+  });
+
+  it("quotes the cancellation refund first on a row with money still on served portions", async () => {
+    const lines = VIEW.lines.map((line) =>
+      line.id === "paella" ? { ...line, quantity: "2.000", gross: "40.00", left: "40.00" } : line,
+    );
+    const { el } = await mount(withView({ lines }));
+    await choose(el, "dishes");
+    await tick(el, "paella");
+    await tick(el, "croquetas");
+    expect(amountField(el).value).toBe("20.00");
+    expect(text(root(el))).toContain("Refund the cancelled portions first.");
   });
 
   it("fills the amount from what is left, a cancelled dish from what it is owed, and keeps an edit", async () => {
@@ -1407,6 +1423,7 @@ describe("in Spanish", () => {
     expect(text(choice(el, "extra"))).toBe(said("give_back.extra_hint", "3.00"));
     await choose(el, "dishes");
     expect(text(root(el).querySelector("[data-which]"))).toBe(said("give_back.which"));
+    expect(text(root(el))).toContain(said("give_back.use_cancel"));
     expect(dish(el, "paella")!.description).toBe(said("give_back.cancelled_owed"));
     expect(dish(el, "salad")!.description).toBe(said("give_back.cancelled_back"));
     expect(freeDish(el, "cake").description).toBe(said("give_back.given_free"));

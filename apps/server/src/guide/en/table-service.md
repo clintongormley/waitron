@@ -494,10 +494,12 @@ till at a different counter.
 
 On a past receipt, choose **Refund**. **What is the refund for?** offers three choices.
 
-- **Dishes**. Tick each dish you want to refund under **Which dishes?**. Where **−** and **+**
-  appear, use them to choose how many portions to return. **Refund** starts at the value of the
-  dishes you picked. You can lower it. If you want to refund more than those dishes are worth,
-  choose **An amount**. The next time you open Refund, check which portions are still listed.
+- **Dishes**. Tick a served dish to discount it. Where **−** and **+** appear, use them to
+  choose how many portions to base the discount on. **Refund** starts at their value, and you can
+  lower it. When you open Refund again, you can see the billed quantity and the discount so far.
+  For an unserved dish, use **Cancel** on the order when available. If a dish has both cancelled and
+  served portions, refund the cancelled portions first. Open Refund again to discount the served ones.
+  Choose **An amount** to refund more than the dishes you picked are worth.
 - **An amount**. Enter the amount in **Refund**, up to the balance shown.
 - **The tip**. Refund some or all of the money the guest paid on top of the bill.
 

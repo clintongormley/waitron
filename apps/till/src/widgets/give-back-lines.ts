@@ -14,7 +14,7 @@ import type {
   GiveBackWaitReason,
   GiveBackWay,
 } from "../api/give-back-types.js";
-import { payoutAvailable, startOf } from "./give-back-draft.js";
+import { payoutAvailable, refundsCancellationFirst, startOf } from "./give-back-draft.js";
 import { refundCardDigits } from "./give-back-steps.js";
 import { lineName } from "../screens/till-ticket-view.js";
 import { quantityText, unservedDishText } from "./dish-format.js";
@@ -52,8 +52,10 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
     view.lines
       .filter((extra) => extra.partOf === dish.id)
       .map((extra) => html`<p slot="details" data-extra-of=${dish.id}>${dishText(extra)}</p>`);
+  const cancelFirst = refundsCancellationFirst(view.lines, options.ticked);
   return html`<fieldset>
     <legend data-which>${t("give_back.which")}</legend>
+    <p class="muted">${t(cancelFirst ? "give_back.cancel_first" : "give_back.use_cancel")}</p>
     <div class="lines">
       ${view.lines
         .filter(
@@ -69,7 +71,7 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
                 : cancelledLabel(line)
               : fill(t("give_back.credited"), { amount: formatMoney(credited, currentLocale()) });
           const checked = options.ticked.includes(line.id);
-          const count = options.portionCounts[line.id];
+          const count = cancelFirst ? undefined : options.portionCounts[line.id];
           const amounts = line.portionAmounts;
           const partial =
             checked && count !== undefined && amounts !== undefined && count < amounts.length;
@@ -101,7 +103,7 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
             .checked=${checked}
             .indeterminate=${partial}
             .disabled=${line.givenFree || !line.available}
-            .portionLabel=${showRefund ? t("give_back.refunding_portions") : ""}
+            .portionLabel=${showRefund ? t("give_back.discount") : ""}
             .portionAmount=${showRefund ? formatMoney(refund, currentLocale()) : ""}
             @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
               event.stopPropagation();

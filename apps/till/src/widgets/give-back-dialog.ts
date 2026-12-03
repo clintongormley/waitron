@@ -50,6 +50,7 @@ import {
   copyDraft,
   pickedTotal,
   refundLimit,
+  refundsCancellationFirst,
   refundRequest,
   payoutAvailable,
   positive,
@@ -385,7 +386,10 @@ export class TillGiveBackDialog extends LitElement {
   }
   #request(): GiveBackRequest | null {
     if (this.purpose === null || !this.#chosen() || this.#errors().has("amount")) return null;
-    return refundRequest(this.purpose, this.draft, this.#extra(), this.fill, this.#filledLines);
+    const draft = refundsCancellationFirst(this.view!.lines, this.draft.lineIds)
+      ? { ...this.draft, portionCounts: {} }
+      : this.draft;
+    return refundRequest(this.purpose, draft, this.#extra(), this.fill, this.#filledLines);
   }
   async #preview(): Promise<void> {
     const request = this.#request();
