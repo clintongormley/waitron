@@ -2965,7 +2965,7 @@ async function postBucketRestore(
   );
 }
 
-it("bucket preview, preparation and restore send their checks no environment", async () => {
+it("bucket preview, preparation and restore ask their checks for the copy's own environment", async () => {
   const previewBucketRestore = vi.fn<NonNullable<SetupDeps["previewBucketRestore"]>>();
   const prepareRecovery = vi.fn<NonNullable<SetupDeps["prepareRecovery"]>>(async () => ({}));
   const stageBucketRestore = vi.fn(async () => {});
@@ -3017,6 +3017,40 @@ it("bucket preview, preparation and restore send their checks no environment", a
     expect.any(Object),
     expect.any(Object),
     expect.any(Object),
+    expect.any(AbortSignal),
+  );
+  expect(stageBucketRestore).toHaveBeenCalledWith(
+    expect.objectContaining({ environment: "copy" }),
+    expect.any(AbortSignal),
+  );
+});
+
+it("bucket preview and restore ignore an environment an older page sends", async () => {
+  const previewBucketRestore = vi.fn<NonNullable<SetupDeps["previewBucketRestore"]>>();
+  const stageBucketRestore = vi.fn(async () => {});
+  const app = new Hono();
+  mountSetup(
+    app,
+    {
+      environment: "production",
+      previewBucketRestore,
+      stageBucketRestore,
+      requestRestart: vi.fn(),
+    },
+    noopLog,
+  );
+  const sent = { environment: "production" };
+  const answers = [
+    (
+      await fromOwnPage(app, "/setup-api/restore-bucket/preview", {
+        body: { bucket: TEST_BUCKET, masterKey: TEST_MASTER_KEY, ...sent },
+      })
+    ).status,
+    (await postBucketRestore(app, { ...bucketSource, ...sent })).status,
+  ];
+  expect(answers).toEqual([200, 202]);
+  expect(previewBucketRestore).toHaveBeenCalledWith(
+    expect.objectContaining({ environment: "copy" }),
     expect.any(AbortSignal),
   );
   expect(stageBucketRestore).toHaveBeenCalledWith(

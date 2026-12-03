@@ -369,6 +369,12 @@ it.each([
     "masterKey",
   ],
   [
+    "an environment, as an older page sent",
+    { eventId: "e", source: { ...archiveSource, environment: "preproduction" } },
+    Uint8Array.from(FILE),
+    "body",
+  ],
+  [
     "a bucket copy in place of a backup file",
     {
       eventId: "e",

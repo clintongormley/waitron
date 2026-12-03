@@ -46,7 +46,7 @@ async function request(fields: Record<string, unknown> = {}) {
     }),
   };
 }
-it("preview, stage and restore send their checks no environment", async () => {
+it("preview, stage and restore ask their checks for the copy's own environment", async () => {
   const app = new Hono();
   const read = vi.fn(async () => preview);
   const stageRecovery = vi.fn(async () => ({ stagedId: "5c1d6c43-4f61-4c4a-9e0b-0a8f2f8d9a11" }));
