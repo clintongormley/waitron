@@ -844,10 +844,11 @@ export class SalesScreen extends LitElement {
     const rows = cash.byOrigin.flatMap((origin) =>
       origin.byMethod
         .filter((line) => line.method !== "deferred")
-        .map((line) => ({
+        .map(({ method, ...line }) => ({
           ...line,
-          key: `${origin.deviceId ?? origin.source}-${line.method}`,
+          key: `${origin.deviceId ?? origin.source}-${method}`,
           device: sourceLabel(origin),
+          method: method === "cash" || method === "card" ? t(`reports.${method}`) : method,
         })),
     );
     const columns: DataTableColumn<TenderRow>[] = [
@@ -900,7 +901,7 @@ export class SalesScreen extends LitElement {
         .rows=${rows}
         .columns=${columns}
         .rowKey=${(row: TenderRow) => row.key}
-        .totalsRows=${[{ label: t("sales.tender_total"), cells: { amount: money(summary.received), tip: money(cash.tipTotal) } }]}
+        .totalsRows=${[{ label: t("sales.total"), cells: { amount: money(summary.received), tip: money(cash.tipTotal) } }]}
       ></wt-data-table>
       ${renderMetric(
         t("sales.deferred_payments"),
@@ -945,7 +946,7 @@ export class SalesScreen extends LitElement {
         .rows=${vat.byRate}
         .columns=${columns}
         .rowKey=${(row: VatRateRow) => row.rate}
-        .totalsRows=${[{ label: t("sales.base_total"), cells: { base: money(vat.baseTotal), tax: money(vat.taxTotal) } }]}
+        .totalsRows=${[{ label: t("sales.total"), cells: { base: money(vat.baseTotal), tax: money(vat.taxTotal) } }]}
       ></wt-data-table>
       ${renderMetric(t("sales.gross_total"), money(vat.grossTotal), "vat-gross-total")}
     `;

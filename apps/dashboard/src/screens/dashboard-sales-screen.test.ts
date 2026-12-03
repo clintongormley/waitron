@@ -452,7 +452,20 @@ describe("dashboard-sales-screen", () => {
     ).toEqual(["device", "amount", "tip"]);
     expect(
       [...root.querySelectorAll("tfoot tr > *")].map((cell) => cell.textContent!.trim()),
-    ).toEqual(["Tender total", "€1,314.50", "€8.00"]);
+    ).toEqual(["Total", "€1,314.50", "€8.00"]);
+  });
+
+  it("sorts Tender by the Spanish payment method labels", async () => {
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api: stubApi() });
+    await flush(el);
+    const root = reportRoot(el.shadowRoot!, "tender");
+    await userEvent.click(page.elementLocator(root.querySelector('[data-sort="method"]')!));
+    expect(
+      [...root.querySelectorAll("tbody td:nth-child(2)")].map((cell) => cell.textContent!.trim()),
+    ).toEqual(["Efectivo", "Tarjeta"]);
+    expect(root.querySelector('th[aria-sort="ascending"]')?.getAttribute("part")).toBe(
+      "column-method",
+    );
   });
 
   it("shows percent labels and sorts VAT by rate, with every column visible", async () => {
@@ -496,8 +509,8 @@ describe("dashboard-sales-screen", () => {
     await flush(el);
     const root = el.shadowRoot!;
     for (const [report, columns, label] of [
-      ["tender-table", 4, "Tender total"],
-      ["vat-table", 3, "Base total"],
+      ["tender-table", 4, "Total"],
+      ["vat-table", 3, "Total"],
     ] as const) {
       const table = root.querySelector(`wt-data-table[data-test=${report}]`)?.shadowRoot;
       expect(table).toBeDefined();
@@ -527,13 +540,13 @@ describe("dashboard-sales-screen", () => {
     const vat = reportRoot(root, "vat");
     expect(cells(tender, "[data-row-key=device-1-cash]")).toEqual([
       "Bar 1",
-      "cash",
+      "Cash",
       "€80.00",
       "€5.00",
     ]);
-    expect(cells(tender, "tfoot")).toEqual(["Tender total", "", "€176.00", "€8.00"]);
+    expect(cells(tender, "tfoot")).toEqual(["Total", "", "€176.00", "€8.00"]);
     expect(cells(vat, '[data-row-key="21.00"]')).toEqual(["21%", "€100.00", "€21.00"]);
-    expect(cells(vat, "tfoot")).toEqual(["Base total", "€150.00", "€26.00"]);
+    expect(cells(vat, "tfoot")).toEqual(["Total", "€150.00", "€26.00"]);
     const gross = root.querySelector("[data-test=vat-gross-total]")!;
     expect(gross.parentElement!.querySelector(".label")!.textContent).toBe("Gross total");
     expect(gross.textContent).toBe("€176.00");

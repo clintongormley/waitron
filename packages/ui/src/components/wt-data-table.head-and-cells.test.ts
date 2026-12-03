@@ -399,6 +399,30 @@ test("sort and plain heading labels line up in the same table", async () => {
   expect(sorted.top).toBeCloseTo(plain.top, 0);
 });
 
+test("numeric heading text lines up with its values before and after sorting", async () => {
+  const el = await table({
+    columns: [
+      nameColumn,
+      {
+        key: "price",
+        label: "Price",
+        numeric: true,
+        cell: () => html`<span>€8.00</span>`,
+        sortValue: () => 8,
+      },
+    ],
+  });
+  const root = el.shadowRoot!;
+  const button = root.querySelector('[data-sort="price"]')!;
+  const heading = button.querySelector('[part="column-heading-price"]')!;
+  const firstPrice = () => root.querySelector("tbody td:last-child span")!;
+  expect(box(heading).right).toBeCloseTo(box(firstPrice()).right, 0);
+  await userEvent.click(page.elementLocator(button));
+  expect(box(heading).right).toBeCloseTo(box(firstPrice()).right, 0);
+  expect(button.querySelector(".indicator")!.textContent).toBe("▲");
+  expect(box(button.querySelector(".indicator")!).right).toBeLessThan(box(heading).left);
+});
+
 test("the keyboard focus ring clears the sort label and arrow", async () => {
   const el = await table({
     columns: [
