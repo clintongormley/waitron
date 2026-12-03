@@ -1,4 +1,5 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import { live } from "lit/directives/live.js";
 import {
   compareDecimal,
   decimal,
@@ -13,6 +14,7 @@ import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
+import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import type { AllocationPreview } from "../api/payments-api.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -187,24 +189,35 @@ function footLabel({ ready, tendered, change }: CashScreen): string {
 export function cashTipChoice({
   mode,
   disabled,
-  option,
+  pick,
   amountField,
 }: {
   mode: TipMode;
   disabled: boolean;
-  option: (mode: TipMode, label: string) => TemplateResult;
+  pick: (mode: TipMode) => void;
   amountField: () => TemplateResult;
 }): TemplateResult {
-  const options: { mode: TipMode; label: StringKey }[] = [
-    { mode: "none", label: "bill_pay.tip_none" },
-    { mode: "all", label: "bill_pay.tip_all" },
-    { mode: "part", label: "bill_pay.tip_part" },
+  const options: { value: TipMode; label: StringKey }[] = [
+    { value: "none", label: "bill_pay.tip_none" },
+    { value: "all", label: "bill_pay.tip_all" },
+    { value: "part", label: "bill_pay.tip_part" },
   ];
-  return html`<fieldset class="choice" data-leave-tip ?disabled=${disabled}>
-      <legend>${t("bill_pay.leave_tip")}</legend>
-      <div class="options">${options.map((each) => option(each.mode, t(each.label)))}</div>
-    </fieldset>
-    ${mode === "part" ? amountField() : nothing}`;
+  return html`<div class="tip-choice">
+    <wt-segmented-control
+      class="leave-tip"
+      data-leave-tip
+      name="leaveTip"
+      .label=${t("bill_pay.leave_tip")}
+      .options=${options.map(({ value, label }) => ({ value, label: t(label) }))}
+      .value=${live(mode)}
+      .disabled=${disabled}
+      @wt-change=${(event: CustomEvent<{ value: TipMode }>) => {
+        event.stopPropagation();
+        pick(event.detail.value);
+      }}
+    ></wt-segmented-control>
+    ${mode === "part" ? amountField() : nothing}
+  </div>`;
 }
 
 export const cashPayStyles = css`
@@ -240,6 +253,16 @@ export const cashPayStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
+  /* The keypad types into one field at a time, and only that one carries the active line. */
+  .cash-pay[data-keypad="tip"] .cash-typed {
+    border-color: var(--wt-color-border);
+  }
+
+  .cash-pay[data-keypad="tip"] wt-input[name="tipAmount"]::part(field) {
+    outline: var(--wt-field-line-width-active) solid var(--wt-color-primary);
+    outline-offset: calc(-1 * var(--wt-field-line-width-active));
+  }
+
   .cash-tiles {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -249,6 +272,15 @@ export const cashPayStyles = css`
 
   .cash-tiles wt-choice-tile::part(button) {
     border-radius: calc(var(--wt-radius-md) + var(--wt-field-line-width-active));
+  }
+
+  /* With tips on, the four amounts take one row, leaving the tip choice room above the keypad. */
+  .cash-pay[data-tips] .cash-tiles {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .cash-pay[data-tips] .cash-tiles wt-choice-tile::part(button) {
+    padding-inline: var(--wt-space-2);
   }
 
   .cash-tiles wt-choice-tile::part(label) {
@@ -284,8 +316,20 @@ export const cashPayStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  .cash-pay [data-leave-tip],
-  .cash-pay wt-input[name="tipAmount"] {
+  .cash-pay wt-segmented-control {
+    max-inline-size: none;
+  }
+
+  .cash-pay wt-segmented-control::part(label) {
+    margin-block-end: var(--wt-space-1);
+  }
+
+  .tip-choice {
+    display: grid;
+    gap: var(--wt-space-2);
+  }
+
+  .cash-pay .tip-choice {
     margin: 0 var(--wt-space-3) var(--wt-space-2);
   }
 
@@ -338,17 +382,38 @@ export const cashPayStyles = css`
       padding-block: var(--wt-space-1);
     }
 
+    .cash-tiles wt-choice-tile::part(button) {
+      min-block-size: var(--wt-tap-min);
+    }
+
     /* With a typed amount and a message above the foot, the change still ends above the foot. */
     .cash-change {
       padding-block: var(--wt-space-2);
     }
 
+    /* "To pay" beside the amount, each on one line, and any breakdown under the amount. */
     .cash-pay-figures wt-amount-block {
-      display: flex;
+      display: grid;
+      grid-template-columns: auto auto;
       justify-content: center;
       align-items: baseline;
-      gap: var(--wt-space-2);
+      column-gap: var(--wt-space-2);
       padding-block: 0;
+    }
+
+    .cash-pay-figures wt-amount-block::part(label),
+    .cash-pay-figures wt-amount-block::part(amount) {
+      white-space: nowrap;
+    }
+
+    .cash-pay-figures wt-amount-block::part(breakdown) {
+      grid-column: 2;
+    }
+
+    /* The tip amount beside the choices, so both stay above the foot. */
+    .cash-pay .tip-choice {
+      grid-template-columns: auto minmax(0, 1fr);
+      align-items: end;
     }
 
     .cash-typed {
@@ -384,6 +449,8 @@ export interface CashScreen {
   change: string | null;
   /** The tip the box's answer leaves from the change, when it leaves one. */
   tip?: string | null;
+  /** Tips are on, so the tip choices may come once change is known. */
+  tipsOffered?: boolean;
   /** The tip choices, with tips on and change left, kept while other cash is read. */
   tipChoice?: TemplateResult;
   /** The tip amount while its field is the one being typed in: the keypad then edits it, not the
@@ -446,6 +513,8 @@ export function cashPay(screen: CashScreen): TemplateResult {
     ></wt-top-bar>
     <div
       class="cash-pay"
+      ?data-tips=${screen.tipsOffered === true}
+      data-keypad=${screen.keypadTip == null ? "cash" : "tip"}
       @focusin=${(event: Event) => typingIn(screen, event)}
       @pointerdown=${(event: Event) => typingIn(screen, event)}
     >

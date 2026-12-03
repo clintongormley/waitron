@@ -5,6 +5,7 @@ import { setHelpMode, type WtButton } from "@waitron/ui";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
+  leaveTipChoice,
   loadPhoneFont,
   mountWidget,
   pageAt,
@@ -633,7 +634,9 @@ async function pick(el: TillBillPayDialog, name: string, value: string): Promise
   const input =
     name === "line"
       ? payDishCheckbox(el, Number(value))
-      : root(el).querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`)!;
+      : name === "leaveTip"
+        ? leaveTipChoice(root(el), value as "none" | "all" | "part")!
+        : root(el).querySelector<HTMLInputElement>(`input[name="${name}"][value="${value}"]`)!;
   input.click();
   await el.updateComplete;
 }
@@ -1450,7 +1453,7 @@ describe("till-bill-pay-dialog: confirming a card", () => {
     expect(text(root(el).querySelector("[data-pay-tip]"))).toContain(money("10.00"));
     expect(text(root(el).querySelector("[data-pay-charged]"))).toContain(money("50.00"));
     expect(root(el).querySelector("[data-pay-change]")).toBeNull();
-    expect(root(el).querySelector('input[name="leaveTip"]')).toBeNull();
+    expect(leaveTipChoice(root(el), "none")).toBeNull();
   });
 });
 

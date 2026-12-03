@@ -87,6 +87,7 @@ import {
   cancellationStubs,
   cleanupWidgets,
   expectNoA11yViolations,
+  leaveTipChoice,
   mountWidget,
 } from "./widgets/test-helpers.js";
 import { TillApp } from "./till-app.js";
@@ -1554,7 +1555,8 @@ describe("till-app: the three ways to pay part of a bill", () => {
     await type(el, "tendered", "50");
 
     expect(text(inDialog(el, "[data-cash-change] strong"))).toBe(money("10.00"));
-    await press(el, 'input[name="leaveTip"][value="all"]');
+    leaveTipChoice(dialog(el)!.shadowRoot!, "all")!.click();
+    await flush(el);
     await expect.poll(() => text(inDialog(el, "[data-cash-change] strong"))).toBe(money("0.00"));
     expect(text(inDialog(el, "[data-quiet-pay-breakdown]"))).toBe(
       `Bill ${money("40.00")} + tip ${money("10.00")}`,
@@ -2266,7 +2268,7 @@ describe("till-app: a bill payment's refusals and retries", () => {
     expect(inDialog(el, "[data-pay-back]")!.shadowRoot!.querySelector("button")!.disabled).toBe(
       true,
     );
-    expect(inDialog(el, '[data-leave-tip] input[value="all"]')!.matches(":disabled")).toBe(true);
+    expect(leaveTipChoice(dialog(el)!.shadowRoot!, "all")!.matches(":disabled")).toBe(true);
     await press(el, "[data-pay-back]");
     emit(dialog(el)!, "bill-pay-edit");
     await flush(el);

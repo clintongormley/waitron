@@ -38,7 +38,12 @@ import {
   pressPayDish,
 } from "../test/bill-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
-import { cancelReason, cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import {
+  cancelReason,
+  cleanupWidgets,
+  leaveTipChoice,
+  mountWidget,
+} from "./widgets/test-helpers.js";
 import {
   billChoiceText,
   switchToBill,
@@ -2125,7 +2130,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       );
       await chooseFirst(el);
       await expect.poll(() => inDialog(el, "[data-leave-tip]")).not.toBeNull();
-      await press(el, 'input[name="leaveTip"][value="all"]');
+      leaveTipChoice(dialog(el)!.shadowRoot!, "all")!.click();
       await flush(el);
 
       expect(vi.mocked(api.previewItemPayment).mock.calls.at(-1)![1]).toMatchObject({

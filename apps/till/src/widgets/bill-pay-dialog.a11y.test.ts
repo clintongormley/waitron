@@ -4,6 +4,7 @@ import { formatMoney } from "@waitron/shared";
 import {
   cleanupWidgets,
   expectNoA11yViolations,
+  leaveTipChoice,
   loadPhoneFont,
   mountWidget,
   PHONE_FONT,
@@ -493,7 +494,8 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
       change: "15.00",
       charged: null,
     });
-    await pressed(el, 'input[name="leaveTip"][value="part"]');
+    leaveTipChoice(el.shadowRoot!, "part")!.click();
+    await el.updateComplete;
     await typed(el, "tipAmount", "20");
     await pressed(el, "[data-pay-confirm]");
     await expectNoA11yViolations(host);

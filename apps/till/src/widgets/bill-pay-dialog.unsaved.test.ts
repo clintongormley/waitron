@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, quantityButton } from "./test-helpers.js";
+import { cleanupWidgets, leaveTipChoice, mountWidget, quantityButton } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import type { PayRequest, TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -152,7 +152,7 @@ it("Back from cash confirmation asks only for the staged tip and retains payment
     charged: null,
   };
   await form.updateComplete;
-  click(form, "input[name=leaveTip][value=part]");
+  leaveTipChoice(form.shadowRoot!, "part")!.click();
   await form.updateComplete;
   await fill(form, "tipAmount", "2.00");
   click(form, "[data-pay-back]");
@@ -456,13 +456,13 @@ function backToPay(form: TillBillPayDialog) {
 }
 
 const tipChosen = (form: TillBillPayDialog) =>
-  form.shadowRoot!.querySelector<HTMLInputElement>("[data-leave-tip] input:checked")?.value;
+  form.shadowRoot!.querySelector<HTMLElement & { value: string }>("[data-leave-tip]")?.value;
 
 it("on the Cash screen, Back with a tip chosen from the change leaves nothing unsaved and drops the tip", async () => {
   const { app, form } = await mount({ quiet: true });
   await openCash(form);
   await cashWithChange(form);
-  click(form, '[data-leave-tip] input[value="all"]');
+  leaveTipChoice(form.shadowRoot!, "all")!.click();
   await form.updateComplete;
   expect(unload()).toBe(true);
 

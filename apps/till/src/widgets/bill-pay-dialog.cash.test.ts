@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html, nothing } from "lit";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, leaveTipChoice, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import { cashPay, cashPayStyles } from "./cash-pay.js";
@@ -845,7 +845,7 @@ const tipped = (applied: string, tip: string, change: string): AllocationPreview
 
 /** Cash's tip row: picks `mode`, or types `amount` into An amount's field. */
 async function leaveTip(el: TillBillPayDialog, mode: "none" | "all" | "part", amount?: string) {
-  find<HTMLInputElement>(el, `[data-leave-tip] input[value="${mode}"]`)!.click();
+  leaveTipChoice(root(el), mode)!.click();
   await el.updateComplete;
   if (amount === undefined) return;
   const input = find(el, 'wt-input[name="tipAmount"]')!.shadowRoot!.querySelector("input")!;
@@ -862,13 +862,17 @@ it("offers today's three tip choices under the change on the Cash screen, with t
 
   await chooseCash(el, seen, "€100", cashFigure("80.52", "19.48"));
 
-  const row = find(el, "[data-cash-pay] [data-leave-tip]")!;
-  expect(text(row.querySelector("legend"))).toBe(t("bill_pay.leave_tip"));
+  const row = find<
+    HTMLElement & { options: { value: string }[]; updateComplete: Promise<boolean> }
+  >(el, "[data-cash-pay] [data-leave-tip]")!;
+  await row.updateComplete;
+  expect(text(row.shadowRoot!.querySelector('[part="label"]'))).toBe(t("bill_pay.leave_tip"));
+  const choices = row.shadowRoot!.querySelectorAll('button[role="radio"]');
   expect(
-    [...row.querySelectorAll<HTMLInputElement>('input[name="leaveTip"]')].map((each) => [
+    row.options.map((each, index) => [
       each.value,
-      each.checked,
-      text(each.closest("label")),
+      choices[index]!.getAttribute("aria-checked") === "true",
+      text(choices[index]),
     ]),
   ).toEqual([
     ["none", true, t("bill_pay.tip_none")],
@@ -1106,7 +1110,7 @@ it("in the window after an unanswered read, asks again for all of the change bef
   el.asked = checks[0]!;
   el.preview = tipped("75.52", "19.48", "5.00");
   await el.updateComplete;
-  expect(find<HTMLInputElement>(el, '[data-leave-tip] input[value="all"]')!.checked).toBe(true);
+  expect(leaveTipChoice(root(el), "all")!.getAttribute("aria-checked")).toBe("true");
 
   find(el, "[data-pay-confirm]")!.click();
   await el.updateComplete;
@@ -1157,6 +1161,57 @@ it("types the keypad into the tip amount while its field is being typed in, and 
   expect(text(find(el, "[data-cash-typed]"))).toBe("9");
 });
 
+/** Whether `element` draws the keypad's mark: the active line in the brand colour. */
+function keypadMarked(element: Element): boolean {
+  const probe = document.createElement("span");
+  probe.style.color = "var(--wt-color-primary)";
+  element.parentNode!.appendChild(probe);
+  const primary = getComputedStyle(probe).color;
+  probe.remove();
+  const style = getComputedStyle(element);
+  return [
+    [style.borderTopStyle, style.borderTopColor],
+    [style.outlineStyle, style.outlineColor],
+  ].some(([line, colour]) => line === "solid" && colour === primary);
+}
+const tipBox = (el: TillBillPayDialog) =>
+  tipField(el)!.shadowRoot!.querySelector('[part="field"]')!;
+
+it("marks the field the keypad types into: the tip amount after a tap in it, the cash after a tap on the cash", async () => {
+  const el = await mount();
+  const seen = reads(el);
+  await openCash(el, seen);
+  await pressKeys(el, ["1", "0", "0"]);
+  await expect.poll(() => seen.at(-1)?.asked.pay).toEqual({ method: "cash", tendered: "100" });
+  await answer(el, seen.at(-1)!, { preview: cashFigure("80.52", "19.48") });
+  await leaveTip(el, "part");
+  expect(keypadMarked(find(el, "[data-cash-typed]")!)).toBe(true);
+  expect(keypadMarked(tipBox(el))).toBe(false);
+
+  await userEvent.click(page.elementLocator(tipBox(el)));
+  await el.updateComplete;
+  expect(keypadMarked(tipBox(el))).toBe(true);
+  expect(keypadMarked(find(el, "[data-cash-typed]")!)).toBe(false);
+
+  // A key's tap takes the focus from the field; the mark stays where the keys type.
+  await userEvent.click(padKey(el, "5"));
+  await el.updateComplete;
+  expect(tipField(el)!.value).toBe("5");
+  expect(keypadMarked(tipBox(el))).toBe(true);
+  expect(keypadMarked(find(el, "[data-cash-typed]")!)).toBe(false);
+
+  await userEvent.click(page.elementLocator(find(el, "[data-cash-typed]")!));
+  await el.updateComplete;
+  expect(keypadMarked(find(el, "[data-cash-typed]")!)).toBe(true);
+  expect(keypadMarked(tipBox(el))).toBe(false);
+
+  await userEvent.click(page.elementLocator(tipBox(el)));
+  await el.updateComplete;
+  expect(keypadMarked(tipBox(el))).toBe(true);
+  await userEvent.click(page.elementLocator(tile(el, "€90")!));
+  await el.updateComplete;
+  expect(keypadMarked(tipBox(el))).toBe(false);
+});
 it("types a till's keyboard into the tip amount, not the cash, while the field is being typed in", async () => {
   const el = await mount();
   const seen = reads(el);
@@ -1225,6 +1280,6 @@ it("opens the window with no tip after the tip choices went with the cash before
   el.preview = cashFigure("80.52", "69.48");
   await el.updateComplete;
 
-  expect(find<HTMLInputElement>(el, '[data-leave-tip] input[value="none"]')!.checked).toBe(true);
+  expect(leaveTipChoice(root(el), "none")!.getAttribute("aria-checked")).toBe("true");
   expect(tipField(el)).toBeNull();
 });

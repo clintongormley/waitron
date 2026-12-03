@@ -8170,11 +8170,13 @@ Pay shows the server's checked amount and any required receipt answers. Charge s
 for that amount. Cash opens the Cash screen (`widgets/cash-pay.ts`, frame `ah` 3): a `wt-top-bar`
 "‹ Pay" over "Cash" and the bill's name; "To pay" in `wt-amount-block`; a typed-amount display,
 once a keypad key is pressed, with a 2 px primary border, 10 px corners and 40 px bold tabular
-figures; Exact and three round amounts as `check-position="hidden"` `wt-choice-tile`s two across
-(`state/cash-amounts.ts`: the next multiple above the amount of each euro note, then of €50); a
-lifted "Change to give" panel, 26 px bold change at the trailing edge; with tips on and change
-left, the confirmation's "Leave as a tip" choices (Nothing, All of the change, An amount with its
-field) under the change panel; `till-numeric-pad`
+figures; Exact and three round amounts as `check-position="hidden"` `wt-choice-tile`s two across,
+or four across with tips on (`state/cash-amounts.ts`: the next multiple above the amount of each
+euro note, then of €50); a lifted "Change to give" panel, 26 px bold change at the trailing edge;
+with tips on and change left, "Leave as a tip" as a `wt-segmented-control` (None, All the change,
+An amount) under the change panel, with An amount's Tip amount field under it (beside it on a
+sideways phone); whichever of the typed amount and the Tip amount field the keypad types into
+carries the 2 px primary line, the other not; `till-numeric-pad`
 `ascending compact`; and one button in `wt-foot-button-bar` reading "Took €90.00 · give €9.48" or
 "Took €80.52 · no change" once the box's change is in. The screen opens with nothing chosen,
 every time. A key typing cash clears the chosen tile and a tile clears the typed amount. Every figure is the

@@ -1636,6 +1636,7 @@ export class TillBillPayDialog extends LitElement {
       typed: this.cashTyped,
       change: quote?.preview?.change ?? null,
       tip: tipOf(quote?.preview),
+      tipsOffered: this.tipsEnabled,
       tipChoice: tip === null ? undefined : this.#tipChoice(errors.get("tipAmount")),
       keypadTip: tip !== null && this.tipMode === "part" && this.tipKeyed ? this.tipAmount : null,
       typeTip: (value) => {
@@ -2464,10 +2465,11 @@ export class TillBillPayDialog extends LitElement {
     return cashTipChoice({
       mode: this.tipMode,
       disabled: this.busy || this.confirmationLocked,
-      option: (mode, label) =>
-        this.#radio("leaveTip", mode, label, this.tipMode === mode, () =>
-          this.#pickTip(mode, asked, cash),
-        ),
+      pick: (mode) => {
+        if (!this.isConnected || !this.#active || this.busy) return;
+        this.#pickTip(mode, asked, cash);
+        this.#changedDraft();
+      },
       amountField: () =>
         this.#input(
           "tipAmount",

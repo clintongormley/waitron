@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, leaveTipChoice, mountWidget } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { AdjustmentReason, BillBalance, BillPaymentView } from "../api/payments-api.js";
@@ -156,7 +156,8 @@ describe.each(["en", "es"] as const)("leading-zero amounts in %s", (locale) => {
       },
     });
     const confirmed = capture(el, "bill-pay-confirm");
-    await click(el, 'input[name="leaveTip"][value="part"]');
+    await userEvent.click(leaveTipChoice(el.shadowRoot!, "part")!);
+    await el.updateComplete;
     await type(el, "tipAmount", "015,01");
     await click(el, "[data-pay-confirm]");
     expect(confirmed).toEqual([]);
