@@ -1420,6 +1420,11 @@ it("paying Items on a sent Counter order lists Waiting again, with what is left 
   await flush(el, 8);
 
   expect(api.payForItems).toHaveBeenCalledOnce();
+  const summary = inDialog(el, "[data-counter-items-paid]");
+  expect(summary?.textContent ?? "").toContain("Dishes paid");
+  expect(summary?.textContent ?? "").toContain(money("30.00"));
+  expect(summary?.textContent ?? "").toContain("Still on this order");
+  expect(summary?.textContent ?? "").toContain(money("5.00"));
   expect(waitingShown(el)).toEqual([
     [7, "placed", "5.00"],
     [8, "settled", "30.00"],

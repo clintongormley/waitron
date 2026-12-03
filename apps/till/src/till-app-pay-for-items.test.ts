@@ -1482,34 +1482,64 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(windowCredited(el)).toBe(creditedNotice("Bill 2"));
   });
 
-  it("no answer resends the same body under the same submission id", async () => {
-    let party = 3;
-    const payForItems = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-    const { el } = await mountApp({
-      getTablesState: vi.fn(async () => [heldTable({ revision: party })]),
-      previewItemPayment: vi.fn().mockResolvedValue(itemsPreview()),
-      payForItems,
-    });
-    await chooseItems(el, [4, 5]);
-    await type(el, "tendered", "50");
-    await press(el, "[data-pay-continue]");
-    party = 4;
-    await press(el, "[data-pay-confirm]");
-    await expect
-      .poll(() => formError(el) ?? "", { timeout: 10_000 })
-      .toBe(t("bill_pay.unconfirmed"));
-    expect(
-      (el as unknown as { orderParty: { revision: number } | null }).orderParty?.revision,
-    ).toBe(4);
-    const first = payForItems.mock.calls.length;
-    payForItems.mockResolvedValueOnce(paidOnWo9());
-    await press(el, "[data-pay-confirm]");
+  it.each(["cash", "card"] as const)(
+    "Check again replays the unanswered %s Items payment and shows Paid",
+    async (method) => {
+      let party = 3;
+      const payForItems = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+      const { el } = await mountApp({
+        ...(method === "card" ? withReader("sumup_cloud") : {}),
+        getTablesState: vi.fn(async () => [heldTable({ revision: party })]),
+        previewItemPayment: vi
+          .fn()
+          .mockResolvedValue(itemsPreview(method === "card" ? { change: null } : {})),
+        payForItems,
+      });
+      await chooseItems(el, [4, 5]);
+      party = 4;
+      if (method === "card") {
+        await choosePayMethod(el, "card");
+        await takeBillPaymentFromDialog(el);
+      } else {
+        await type(el, "tendered", "50");
+        await press(el, "[data-pay-continue]");
+        await press(el, "[data-pay-confirm]");
+      }
+      await expect
+        .poll(() => formError(el) ?? "", { timeout: 10_000 })
+        .toBe(t("bill_pay.unconfirmed"));
+      expect(
+        (el as unknown as { orderParty: { revision: number } | null }).orderParty?.revision,
+      ).toBe(4);
+      const first = payForItems.mock.calls.length;
+      payForItems.mockResolvedValueOnce(
+        paidOnWo9(
+          method === "cash"
+            ? {}
+            : {
+                method: "card",
+                entry: "reader",
+                tendered: null,
+                change: null,
+              },
+        ),
+      );
+      expect(text(inDialog(el, "[data-pay-confirm]"))).toContain("Check again");
+      await press(el, "[data-pay-confirm]");
 
-    await expect.poll(() => payForItems.mock.calls.length).toBe(first + 1);
-    const bodies = itemsSent();
-    expect(bodies[0]).toMatchObject({ expectedPartyRevision: 3, partyId: "v1" });
-    for (const body of bodies) expect(body).toEqual(bodies[0]);
-  });
+      await expect.poll(() => payForItems.mock.calls.length).toBe(first + 1);
+      const bodies = itemsSent();
+      expect(bodies[0]).toMatchObject({ expectedPartyRevision: 3, partyId: "v1" });
+      for (const body of bodies) expect(body).toEqual(bodies[0]);
+      const paid = () =>
+        el
+          .shadowRoot!.querySelector("till-settlement-document-dialog")
+          ?.shadowRoot!.querySelector("till-paid-screen");
+      await expect
+        .poll(() => text(paid()?.querySelector("[data-items-paid-bill]") ?? null))
+        .toContain("1 Tarta, 1 Vino");
+    },
+  );
 
   it("a stale party revision asks again with a fresh id", async () => {
     let party = 3;
@@ -1565,16 +1595,28 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(lineReads);
   });
 
-  it("a card taken after it was pending on a handheld offers its slip on the bill that received it", async () => {
+  it("a phone shows Items Paid after a printed bill reopens, with the slip and receipt on the paid bill", async () => {
+    let sent = false;
+    const source = balanceOf({ workingOrderId: "wo-5", total: "90.00", outstanding: "90.00" });
     const pendingOn9 = balanceOf({
       workingOrderId: "wo-9",
       total: "30.00",
       reserved: "30.00",
       outstanding: "0.00",
-      payments: [paymentOf({ id: "pay-1", method: "card", entry: "reader", state: "pending" })],
+      payments: [
+        paymentOf({
+          id: "pay-1",
+          method: "card",
+          entry: "reader",
+          state: "pending",
+          applied: "30.00",
+          tendered: null,
+          change: null,
+        }),
+      ],
     });
     const getBillBalance = vi.fn(async (billId: string) =>
-      billId === "wo-9" ? pendingOn9 : balanceOf(),
+      billId === "wo-9" ? pendingOn9 : billId === "wo-5" ? source : balanceOf({ status: "placed" }),
     );
     const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
     const equipment = equipmentWith(SECOND_READER);
@@ -1594,32 +1636,47 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         roles: [...equipment.roles, roleOf("payment_slip", BAR_PRINTER, [BAR_PRINTER])],
       }),
       getBillBalance,
+      getPartyBills: vi.fn(async () =>
+        sent
+          ? [
+              creditedWo4,
+              billOf({
+                workingOrderId: "wo-5",
+                billNumber: 2,
+                total: "90.00",
+                outstanding: "90.00",
+              }),
+              billOf({
+                workingOrderId: "wo-9",
+                billNumber: 3,
+                status: "settled",
+                outstanding: "0.00",
+              }),
+            ]
+          : [printedWo4],
+      ),
+      getTabLines: vi.fn(async (id: string) => ({
+        lines: id === "wo-5" ? bill120.slice(0, 3) : bill120,
+        revision: 1,
+      })),
+      getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("30.00")),
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
-      payForItems: vi
-        .fn()
-        .mockResolvedValue(onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" })),
+      payForItems: vi.fn(async () => {
+        sent = true;
+        return {
+          ...onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" }),
+          sourceBalance: source,
+        };
+      }),
       printPaymentSlip,
       smallScreen: true,
     });
-    const order = await openTable(el);
-    emit(order, "bill-pay", {
-      way: "items",
-      lines: bill120.map((dish) => ({
-        lineNo: dish.lineNo,
-        lineId: dish.id,
-        name: dish.name,
-        quantity: "1",
-        total: dish.unitPriceGross,
-        unitTotal: null,
-      })),
-    });
-    await flush(el);
-    await pressPayDish(el, 4);
-    await pressPayDish(el, 5);
+    await choosePrintedItems(el, [4, 5]);
     await choosePayMethod(el, "card");
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     await takeBillPaymentFromDialog(el);
     await vi.waitFor(() => expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull());
+    await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
     getBillBalance.mockImplementation(async (billId: string) =>
       billId === "wo-9"
         ? {
@@ -1629,15 +1686,26 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
             received: "30.00",
             payments: [{ ...pendingOn9.payments[0]!, state: "received" }],
           }
-        : balanceOf(),
+        : source,
     );
     await vi.advanceTimersByTimeAsync(5_000);
     await flush(el);
-    expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
+    const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog");
+    expect(ticket).not.toBeNull();
+    const screen = () => ticket!.shadowRoot!.querySelector("till-paid-screen");
+    await expect.poll(() => screen()?.subtitle).toBe(`Bill 2 · ${money("90.00")} left`);
+    expect(text(screen()!.querySelector("[data-items-paid-bill]"))).toContain("1 Tarta, 1 Vino");
+    expect(api.getFiledTicket).toHaveBeenCalledExactlyOnceWith("wo-9");
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(api.printReceipt).not.toHaveBeenCalled();
 
-    await press(el, "[data-print-payment-slip]");
+    screen()!.shadowRoot!.querySelector<HTMLElement>("[data-print-payment-slip]")!.click();
+    await expect.poll(() => printPaymentSlip.mock.calls).toEqual([["wo-9", "pay-1"]]);
 
-    expect(printPaymentSlip).toHaveBeenCalledExactlyOnceWith("wo-9", "pay-1");
+    emit(ticket!, "settlement-close");
+    await expect
+      .poll(() => api.printReceipt)
+      .toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
   });
 
   it("a card still pending on a handheld is read on its own bill until it is taken", async () => {
@@ -1646,7 +1714,17 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       total: "30.00",
       reserved: "30.00",
       outstanding: "0.00",
-      payments: [paymentOf({ id: "pay-1", method: "card", entry: "reader", state: "pending" })],
+      payments: [
+        paymentOf({
+          id: "pay-1",
+          method: "card",
+          entry: "reader",
+          state: "pending",
+          applied: "30.00",
+          tendered: null,
+          change: null,
+        }),
+      ],
     });
     const getBillBalance = vi.fn(async (billId: string) =>
       billId === "wo-9" ? pendingOn9 : balanceOf(),
@@ -1665,6 +1743,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         .mockResolvedValue({ deviceId: "d1", name: "Phone", formFactor: "pos" }),
       getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(SECOND_READER)),
       getBillBalance,
+      getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("30.00")),
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
       payForItems: vi
         .fn()
@@ -1713,13 +1792,10 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(api.printReceipt).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(5_000);
     await flush(el);
-    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
-    expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
-    expect(dialog(el)!.balance?.workingOrderId).toBe("wo-4");
+    expect(dialog(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
+    expect(tableOrder(el).orderId).toBe("wo-4");
     expect(getBillBalance).toHaveBeenCalledWith("wo-4");
-    await vi.advanceTimersByTimeAsync(10_000);
-    await flush(el);
-    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
   });
 
   describe("at the Counter", () => {

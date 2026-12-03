@@ -336,7 +336,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const heading = t("paid.title");
     if (this.paidDelivery) return this.#deliveryScreen(heading);
     const { table = "", bill = "", next, checking, retry, items } = this.paidTable ?? {};
-    const itemView = items === undefined ? undefined : itemsPaid(items, bill, payment);
+    const itemView = items === undefined ? undefined : itemsPaid(items, bill);
     const continuingItems = itemView?.rest != null;
     const billsUnconfirmed = checking || retry !== undefined;
     const back =

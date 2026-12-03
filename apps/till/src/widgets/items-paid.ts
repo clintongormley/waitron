@@ -1,11 +1,12 @@
 import { css, html, nothing } from "lit";
-import { formatMoney } from "@waitron/shared";
+import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import { formatDecimalInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { billLabel } from "../state/bill-state.js";
 import { payLines } from "../state/bill-payment.js";
-import type { PaidPayment } from "../state/paid-payment.js";
+import { payPortionGroups, type PaidItems } from "../state/items-paid.js";
+import type { PayLine } from "./bill-pay-dialog.js";
 import type { PaidTable } from "../state/paid-settlement.js";
 
 export const itemsPaidStyles = css`
@@ -46,51 +47,61 @@ export const itemsPaidStyles = css`
   }
 `;
 
-export function itemsPaid(
-  items: NonNullable<PaidTable["items"]>,
-  bill: string,
-  payment: PaidPayment,
-) {
-  const { amount, dishes, source, remaining } = items;
-  const locale = currentLocale();
-  const money = (value: string) => formatMoney(value, locale);
+const money = (amount: Parameters<typeof formatMoney>[0]) => formatMoney(amount, currentLocale());
+
+function paidCard(label: string, { amount, dishes, tip }: PaidItems) {
+  const names = payPortionGroups(dishes).map((group) => {
+    const { name, quantity } = group[0]!;
+    return `${formatDecimalInput(group.length > 1 ? String(group.length) : quantity, currentLocale())} ${name}`;
+  });
+  return html`<section class="items-paid-card" data-items-paid-bill>
+    <div><span>${label}</span><span>${money(amount)}</span></div>
+    <p>
+      ${names.join(", ")}${tip === "0.00" ? nothing : ` · ${fill(t("paid.items_tip"), { amount: money(tip) })}`}
+    </p>
+  </section>`;
+}
+
+function remainingDishes(label: string, lines: readonly PayLine[]) {
+  return html`<section class="items-paid-remaining">
+    <h2>${label}</h2>
+    ${payPortionGroups(lines).map((group) => {
+      const { name, quantity, total } = group[0]!;
+      const grouped = group.length > 1;
+      return html`<wt-dish-pick-row
+        .displayOnly=${true}
+        .label=${name}
+        .quantity=${formatDecimalInput(grouped ? String(group.length) : quantity, currentLocale())}
+        .amount=${money(grouped ? sumDecimals(group.map((line) => decimal(line.total))) : total)}
+      ></wt-dish-pick-row>`;
+    })}
+  </section>`;
+}
+
+export function counterItemsPaid(items: PaidItems, due: string, lines: readonly PayLine[]) {
+  return html`<div data-counter-items-paid>
+    ${paidCard(t("paid.items_counter_paid"), items)}
+    ${remainingDishes(fill(t("paid.items_counter_left"), { amount: money(due) }), lines)}
+  </div>`;
+}
+
+export function itemsPaid(items: NonNullable<PaidTable["items"]>, bill: string) {
+  const { source, remaining } = items;
   const due = remaining?.due == null ? null : money(remaining.due);
   const sourceLabel = source === undefined ? "" : billLabel(source);
   const labels = { bill: sourceLabel, amount: due ?? "" };
-  const names = dishes.map(
-    ({ quantity, name }) => `${formatDecimalInput(quantity, locale)} ${name}`,
-  );
   return {
     subtitle: due === null || sourceLabel === "" ? bill : fill(t("paid.items_left"), labels),
     rest: due === null ? null : fill(t("paid.pay_the_rest"), labels),
     content: html`
-      <section class="items-paid-card" data-items-paid-bill>
-        <div>
-          <span>${bill === "" ? t("paid.title") : fill(t("paid.items_paid_bill"), { bill })}</span
-          ><span>${money(amount)}</span>
-        </div>
-        <p>
-          ${names.join(", ")}${payment.tip === "0.00" ? nothing : ` · ${fill(t("paid.items_tip"), { amount: money(payment.tip) })}`}
-        </p>
-      </section>
+      ${paidCard(bill === "" ? t("paid.title") : fill(t("paid.items_paid_bill"), { bill }), items)}
       ${
         due === null || remaining === undefined
           ? nothing
-          : html`
-              <section class="items-paid-remaining">
-                <h2>${fill(t("paid.items_still_on"), labels)}</h2>
-                ${payLines(remaining.lines, (line) => line.name ?? "", source?.setMenus).map(
-                  (line) => html`
-                    <wt-dish-pick-row
-                      .displayOnly=${true}
-                      .label=${line.name}
-                      .quantity=${formatDecimalInput(line.quantity, locale)}
-                      .amount=${money(line.total)}
-                    ></wt-dish-pick-row>
-                  `,
-                )}
-              </section>
-            `
+          : remainingDishes(
+              fill(t("paid.items_still_on"), labels),
+              payLines(remaining.lines, (line) => line.name ?? "", source?.setMenus),
+            )
       }
     `,
   };

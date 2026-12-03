@@ -12,7 +12,7 @@ import { formatDecimalInput } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-dish-pick-row.js";
 import "@waitron/ui/src/components/wt-stepper.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { portionGroups } from "../state/portion-groups.js";
+import { payPortionGroups } from "../state/items-paid.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import { paysOnNewBill } from "../state/pay-for-items.js";
 
@@ -94,11 +94,7 @@ export function reconcileItemPicks(
 }
 
 export function pickedDishNames(picked: PayLine[], picks: ReadonlyMap<number, number>): string {
-  return portionGroups(
-    picked,
-    (line) => line.portionKey ?? null,
-    (line) => line.lineNo,
-  )
+  return payPortionGroups(picked)
     .map((group) => {
       const line = group[0]!;
       const shown =
@@ -187,11 +183,7 @@ export function itemsField(field: ItemsField): TemplateResult {
     <legend class=${field.wholeFirst && !review ? "quiet-pay-ways-label" : nothing}>
       ${t(review ? "bill_pay.items_review" : "bill_pay.items")}
     </legend>
-    ${portionGroups(
-      lines,
-      (line) => line.portionKey ?? null,
-      (line) => line.lineNo,
-    ).map((group) => lineRow(group, field))}
+    ${payPortionGroups(lines).map((group) => lineRow(group, field))}
     ${
       error === undefined
         ? nothing

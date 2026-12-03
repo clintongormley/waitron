@@ -1,6 +1,10 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import type { BillBalance } from "../api/payments-api.js";
+import type { PaidItems } from "../state/items-paid.js";
+import type { PayLine } from "./bill-pay-dialog.js";
+import { counterItemsPaid } from "./items-paid.js";
 import type { StringKey } from "../i18n/strings.js";
 import { paymentSlipButton, type PaymentSlipAction, type SheetView } from "./pay-equipment.js";
 
@@ -14,6 +18,8 @@ export interface RefundNotice {
   terminal: boolean;
 }
 
+export { itemsPaidStyles } from "./items-paid.js";
+
 /** The payment just taken: the change it handed back, null for a card; for a card still at the
  * reader, the amount it holds on the bill; on a handheld, for a card charged on a reader, the
  * reader it was sent to and what it charged. `settled` marks a card the payment form's balance
@@ -25,6 +31,7 @@ export interface PayTaken {
   slipPaymentId?: string;
   /** The bill holding `slipPaymentId` when it is not the dialog's: Pay for items' new bill. */
   slipBillId?: string;
+  items?: PaidItems;
   pending?: string;
   settled?: true;
   reader?: string;
@@ -68,6 +75,8 @@ export function paymentTaken(
   handheld: boolean,
   paymentSlip: PaymentSlipAction | undefined,
   itemsWaiting: boolean,
+  counterBalance: BillBalance | null,
+  lines: readonly PayLine[],
 ): TemplateResult | typeof nothing {
   if (taken === null) return nothing;
   if (handheld && taken.pending !== undefined) return uncertainPayment(taken.pending);
@@ -75,7 +84,11 @@ export function paymentTaken(
     ${takenText(taken, itemsWaiting)}
   </p>`;
   const slip = paymentSlipButton(paymentSlip);
-  if (!handheld) return html`${line} ${slip}`;
+  const items =
+    counterBalance !== null && taken.items !== undefined && taken.pending === undefined
+      ? counterItemsPaid(taken.items, counterBalance.outstanding, lines)
+      : nothing;
+  if (!handheld) return html`${line} ${items} ${slip}`;
   return html`<div class="taken-block">
     ${line}
     ${
@@ -87,7 +100,7 @@ export function paymentTaken(
               .replace("{reader}", () => taken.reader!)}
           </p>`
     }
-    ${slip}
+    ${items} ${slip}
   </div>`;
 }
 
