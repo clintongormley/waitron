@@ -423,6 +423,31 @@ test("numeric heading text lines up with its values before and after sorting", a
   expect(box(button.querySelector(".indicator")!).right).toBeLessThan(box(heading).left);
 });
 
+test.each(["start", "end"] as const)(
+  "wrapped sort labels align to the %s of their column",
+  async (align) => {
+    const el = await table({
+      wrapToFit: true,
+      columns: [
+        {
+          ...nameColumn,
+          label: "Management permissions for this task",
+          align,
+          sortValue: (row) => row.name,
+        },
+      ],
+    });
+    el.parentElement!.style.inlineSize = "150px";
+    const label = el.shadowRoot!.querySelector('[part="column-heading-name"]')!;
+    const text = document.createRange();
+    text.selectNodeContents(label);
+    const lines = [...text.getClientRects()];
+    expect(lines.length).toBeGreaterThan(1);
+    const edge = align === "start" ? "left" : "right";
+    for (const line of lines) expect(line[edge]).toBeCloseTo(box(label)[edge], 0);
+  },
+);
+
 test("the keyboard focus ring clears the sort label and arrow", async () => {
   const el = await table({
     columns: [

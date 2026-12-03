@@ -338,6 +338,10 @@ export class DevicesScreen extends LitElement {
       wt-data-table::part(returning-hint) {
         display: block;
       }
+      wt-data-table::part(battery-reading),
+      wt-data-table::part(last-seen) {
+        white-space: nowrap;
+      }
       wt-data-table::part(waiting-name) {
         overflow-wrap: anywhere;
       }
@@ -1080,21 +1084,23 @@ export class DevicesScreen extends LitElement {
   #battery(device: DeviceRow): TemplateResult {
     const id = device.id;
     if (device.batteryLevel === null)
-      return html`<span data-test=${`device-battery-${id}`}
+      return html`<span part="battery-reading" data-test=${`device-battery-${id}`}
         >${t("devices.battery_not_reported")}</span
       >`;
     const at = device.batteryReportedAt;
     const stale = at !== null && this.now().getTime() > batteryStaleAfter(at);
     return html`<span data-test=${`device-battery-${id}`} part=${stale ? "battery-stale" : nothing}
-      ><span data-test=${`device-battery-level-${id}`}>${device.batteryLevel}%</span>${
-        device.batteryCharging
-          ? html` <span aria-hidden="true" data-test=${`device-battery-mark-${id}`}
-                >${CHARGING_MARK}</span
-              ><span part="visually-hidden" data-test=${`device-battery-charging-${id}`}>
-                ${t("devices.battery_charging")}</span
-              >`
-          : nothing
-      }${
+      ><span part="battery-reading"
+        ><span data-test=${`device-battery-level-${id}`}>${device.batteryLevel}%</span>${
+          device.batteryCharging
+            ? html` <span aria-hidden="true" data-test=${`device-battery-mark-${id}`}
+                  >${CHARGING_MARK}</span
+                ><span part="visually-hidden" data-test=${`device-battery-charging-${id}`}>
+                  ${t("devices.battery_charging")}</span
+                >`
+            : nothing
+        }</span
+      >${
         stale
           ? html` <span part="battery-updated"
               >${relativeTime(t("devices.battery_updated"), at, {
@@ -1682,7 +1688,7 @@ export class DevicesScreen extends LitElement {
         label: t("devices.column_last_seen"),
         sortValue: (d) => d.lastSeenAt,
         cell: (d) =>
-          html`<span data-test=${`device-last-seen-${d.id}`}
+          html`<span part="last-seen" data-test=${`device-last-seen-${d.id}`}
             >${this.#lastSeen(d.lastSeenAt)}</span
           >`,
       },

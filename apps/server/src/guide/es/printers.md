@@ -77,9 +77,7 @@ En **Dispositivos**, elige **Editar** en el menú de la fila del dispositivo. El
 seguir la configuración del perfil o elige un elemento para fijarlo en este dispositivo. En las
 columnas de equipamiento que usa el dispositivo, una celda vacía indica que sigue el perfil.
 
-En una pantalla estrecha, desplázate de lado en la tabla de **Dispositivos** para ver **Batería**.
-Waitron te avisa cuando la batería de un dispositivo está baja. Si la lectura está en gris o indica
-**Sin datos**, comprueba su carga en el propio dispositivo.
+Waitron te avisa cuando la batería de un dispositivo está baja; si su lectura de batería en **Dispositivos** está en gris o indica **Sin datos**, comprueba su carga en el propio dispositivo.
 
 En **Dispositivos**, consulta **Impresora de facturas** para ver la elección fijada en cada
 dispositivo. **· A4** tras el nombre identifica una impresora A4.

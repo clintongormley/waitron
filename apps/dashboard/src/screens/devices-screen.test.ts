@@ -12,6 +12,8 @@ import {
   chooseOption,
   expectRowMenusOnScreen,
   formMessageOf,
+  loadPhoneFont,
+  PHONE_FONT,
   tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import {
@@ -767,29 +769,44 @@ describe("the device table", () => {
     });
 
     it.each([
-      { width: 390, scrolling: "after scrolling sideways" },
-      { width: 1280, scrolling: "without scrolling sideways" },
-    ])("shows the whole missing Battery reading $scrolling at $width px", async ({ width }) => {
-      await page.viewport(width, 900);
-      try {
-        const el = await mountBattery([{ ...till, receiptPrinterId: null }]);
-        const table = devicesTable(el).shadowRoot!;
-        const scroll = table.querySelector<HTMLElement>(".scroll")!;
-        const actions = table.querySelector('tbody td[data-pinned="end"]')!;
-        await document.fonts.ready;
-        if (width === 390) scroll.scrollLeft = scroll.scrollWidth;
-        else expect(scroll.scrollWidth).toBe(scroll.clientWidth);
-        const label = cell(el, till.id);
-        expect(label.textContent!.trim()).toBe(t("devices.battery_not_reported", "es-ES"));
-        const text = document.createRange();
-        text.selectNodeContents(label);
-        const bounds = text.getBoundingClientRect();
-        expect(bounds.left).toBeGreaterThanOrEqual(scroll.getBoundingClientRect().left);
-        expect(bounds.right).toBeLessThanOrEqual(actions.getBoundingClientRect().left);
-      } finally {
-        await page.viewport(1280, 900);
-      }
-    });
+      { width: 390, locale: "en-GB", scrolling: "after scrolling sideways" },
+      { width: 390, locale: "es-ES", scrolling: "after scrolling sideways" },
+      { width: 1280, locale: "es-ES", scrolling: "without scrolling sideways" },
+    ] as const)(
+      "shows the whole missing Battery reading $scrolling at $width px in $locale",
+      async ({ width, locale }) => {
+        const [previousWidth, previousHeight] = [window.innerWidth, window.innerHeight];
+        const previousLocale = currentLocale();
+        const font = await loadPhoneFont();
+        try {
+          await page.viewport(width, 900);
+          setLocale(locale);
+          const el = await mountBattery([{ ...till, receiptPrinterId: null }]);
+          el.parentElement!.style.setProperty("--wt-font-family", PHONE_FONT);
+          const table = devicesTable(el).shadowRoot!;
+          const scroll = table.querySelector<HTMLElement>(".scroll")!;
+          const actions = table.querySelector('tbody td[data-pinned="end"]')!;
+          if (width === 390) {
+            scroll.scrollLeft = scroll.scrollWidth;
+            expect(scroll.scrollLeft).toBeGreaterThan(0);
+          } else expect(scroll.scrollWidth).toBe(scroll.clientWidth);
+          const label = cell(el, till.id);
+          expect(label.textContent!.trim()).toBe(t("devices.battery_not_reported", locale));
+          const text = document.createRange();
+          text.selectNodeContents(label);
+          const bounds = text.getBoundingClientRect();
+          expect(bounds.left).toBeGreaterThanOrEqual(scroll.getBoundingClientRect().left);
+          expect(bounds.right).toBeLessThanOrEqual(actions.getBoundingClientRect().left);
+          expect(text.getClientRects()).toHaveLength(1);
+          text.selectNodeContents(dq(el.shadowRoot!, "[data-test=device-last-seen-t1]")!);
+          expect(text.getClientRects()).toHaveLength(1);
+        } finally {
+          document.fonts.delete(font);
+          setLocale(previousLocale);
+          await page.viewport(previousWidth, previousHeight);
+        }
+      },
+    );
 
     it("greys a report more than ten minutes old and says when it was taken", async () => {
       const el = await mountBattery([reported("old", 82, false, 11)]);
