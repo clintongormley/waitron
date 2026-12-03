@@ -195,6 +195,18 @@ times. The job log, the screenshot and the local shard log are kept in
 1-second default and would fail with an assertion, so the stall is most likely in a plain `await`;
 finding which one is the next step.
 
+**The till's "opens the party's other table from another person's draft with no take-over said
+and nothing saved" case has failed once on CI and once locally under load (2026-12-02 and
+2026-12-03): `apps/till/src/till-app-bill-payments.test.ts`.** On PR #5001, run
+[46990815702](https://github.com/clintongormley/waitron/actions/runs/46990815702), `test-till (4)`,
+job `143863342027`: `TypeError: Cannot read properties of null (reading 'party')` at line 3694
+(`tableOrder(el).party?.id`), so the table's order screen was not showing yet. That branch changes
+two refusal strings the file never reads; a rerun of the failed job passed. Locally the file passed
+19 of 20 runs on the branch and 20 of 20 on its base on main; the one failure was the first run,
+beside finish-branch's server tests on the same machine, and its test name was not captured. The
+job log is kept in `~/waitron-campaign-b/receipts/a1660-till-bill-payments-flake-20261203/`. A
+second CI sighting makes it a root-cause item.
+
 ## Server shard 2 stalled once on a hosted runner (PR #2664, 2026-11-09)
 
 Run [42690313010](https://github.com/clintongormley/waitron/actions/runs/42690313010), job
