@@ -13,7 +13,7 @@ import { describe, expect, it } from "vitest";
  * `corrects_sale_id`, a Drizzle `eq(`/`inArray(` whose first argument is a `correctsSaleId`
  * column, and a call to `ownCorrectivesOf(`. A sum built any other way passes it: a column renamed
  * through an alias in a `sql` template, a comparison split across lines, an `in (…)` list, a column
- * inside a function call such as `coalesce(`, `ownCorrectivesOf` under
+ * wrapped in a function call, as in `c.id = coalesce(s.restates_sale_id, s.corrects_sale_id)`, `ownCorrectivesOf` under
  * another name, any other helper it does not recognise, or SQL outside those folders, such as the `sale_settlements_check_coverage` trigger in `packages/db/triggers/core.sql`.
  */
 

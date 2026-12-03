@@ -1332,7 +1332,7 @@ figures it files are in `restated_total` and `restated_vat_breakdown`.
 time, and flags an SQL equality on `corrects_sale_id`, a Drizzle `eq(` or `inArray(` whose
 first argument is a `correctsSaleId` column, and a line containing `ownCorrectivesOf(`. Everything
 else passes it: a comparison split across lines, a column reached through an alias the pattern does
-not spell, an `in (…)` list, a column inside a function call such as `coalesce(`, `ownCorrectivesOf` imported under another name or passed without being called on that
+not spell, an `in (…)` list, a column wrapped in a function call, as in `c.id = coalesce(s.restates_sale_id, s.corrects_sale_id)`, `ownCorrectivesOf` imported under another name or passed without being called on that
 line, any other helper it does not recognise, and SQL outside those folders. The `sale_settlements_check_coverage` trigger in
 `packages/db/triggers/core.sql` is such SQL: it spells the same rule out by hand, and
 `scripts/behavioural-triggers.test.ts` tests it with a refunded replacement. Each allowlist entry carries its reason and the number of lines it matches; any other number

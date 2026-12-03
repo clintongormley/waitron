@@ -351,6 +351,8 @@ describe("the tax office's invoice list", () => {
     expect(second.rows[0]!.issuedAt).toBe(at("03"));
   });
 
+  // sales_one_restatement_uq and sales_restatement_names_latest keep an invoice's restatements in
+  // one line, so only a query answering two ends reaches this.
   it("throws rather than guess when a corrected invoice's restatements end in two versions", async () => {
     const target = randomUUID();
     const reads = [
