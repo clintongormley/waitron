@@ -190,7 +190,7 @@ describe("setup bucket restore unsaved changes", () => {
   });
   it("refusal keeps returned folder dirty against the empty baseline", async () => {
     const { el, form, api } = await mount();
-    vi.mocked(api.restoreFromBucket).mockRejectedValue({ code: "restore.environment_mismatch" });
+    vi.mocked(api.restoreFromBucket).mockRejectedValue({ code: "restore.copy_changed" });
     await fill(form);
     await review(form);
     q(form, "[data-test=restore]").click();
@@ -290,7 +290,7 @@ describe("setup bucket restore unsaved changes", () => {
           lifetime === "departed" ? "setup-restore-bucket-screen" : "setup-provisioning-screen",
         );
         if (result === "success") resolve();
-        else reject({ code: "restore.environment_mismatch" });
+        else reject({ code: "restore.copy_changed" });
         await new Promise((done) => setTimeout(done, 20));
         await el.updateComplete;
         expect(screen(el)).toBe(lifetime === "departed" ? "restore-bucket" : "provisioning");

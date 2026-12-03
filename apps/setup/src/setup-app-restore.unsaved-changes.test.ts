@@ -243,7 +243,7 @@ describe("setup archive restore unsaved changes", () => {
   });
   it("a refused request remains protected against the original empty form", async () => {
     const { el, form, api } = await mount(fakeDriveList(DRIVE_BACKUP, OLDER_DRIVE_BACKUP));
-    vi.mocked(api.restore).mockRejectedValue({ code: "restore.environment_mismatch" });
+    vi.mocked(api.restore).mockRejectedValue({ code: "restore.copy_changed" });
     await fill(form);
     await reviewBackup(form);
     q(form, "[data-test=restore]").click();
@@ -327,7 +327,7 @@ describe("setup archive restore unsaved changes", () => {
       await replacement.updateComplete;
       await edit(replacement, "master-key");
       if (result === "success") resolve();
-      else reject({ code: "restore.environment_mismatch" });
+      else reject({ code: "restore.copy_changed" });
       await new Promise((done) => setTimeout(done, 20));
       await el.updateComplete;
       expect(screen(el)).toBe("restore");
@@ -360,7 +360,7 @@ describe("setup archive restore unsaved changes", () => {
       await el.updateComplete;
       const retained = el.shadowRoot!.querySelector("setup-provisioning-screen");
       if (result === "success") resolve();
-      else reject({ code: "restore.environment_mismatch" });
+      else reject({ code: "restore.copy_changed" });
       await new Promise((done) => setTimeout(done, 20));
       await el.updateComplete;
       expect(screen(el)).toBe("provisioning");
@@ -422,7 +422,7 @@ describe("setup archive restore unsaved changes", () => {
       q(second, "[data-test=restore]").click();
       await expect.poll(() => screen(el)).toBe("provisioning");
       if (result === "success") resolveFirst();
-      else rejectFirst({ code: "restore.environment_mismatch" });
+      else rejectFirst({ code: "restore.copy_changed" });
       await new Promise((done) => setTimeout(done, 20));
       await el.updateComplete;
       expect(screen(el)).toBe("provisioning");

@@ -590,9 +590,7 @@ describe("SetupApi", () => {
   it("rejects a refused restore with the envelope's code and the HTTP status", async () => {
     const fetchImpl = vi
       .fn()
-      .mockResolvedValue(
-        jsonResponse({ error: { code: "restore.environment_mismatch" } }, false, 409),
-      );
+      .mockResolvedValue(jsonResponse({ error: { code: "restore.copy_changed" } }, false, 409));
     const api = new SetupApi("", fetchImpl);
     await expect(
       api.restore(
@@ -602,7 +600,7 @@ describe("SetupApi", () => {
         false,
         CREDENTIALS,
       ),
-    ).rejects.toEqual({ code: "restore.environment_mismatch", params: undefined, status: 409 });
+    ).rejects.toEqual({ code: "restore.copy_changed", params: undefined, status: 409 });
   });
 
   it("rejects a refused configuration export with the envelope's code and the HTTP status", async () => {
