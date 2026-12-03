@@ -236,6 +236,7 @@ async function closeDocuments(el: TillApp): Promise<void> {
 
 async function finishFromTable(el: TillApp): Promise<void> {
   await closeDocuments(el);
+  await expect.poll(() => documentChoice(el) === null).toBe(true);
   const order = tableOrder(el);
   await openPartyMenu(order);
   await userEvent.click(inOrder(order, "[data-party-menu] [data-finish-table]")!);
