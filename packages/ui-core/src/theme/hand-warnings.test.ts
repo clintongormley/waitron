@@ -180,6 +180,7 @@ describe("a colour set by hand that is hard to read", () => {
       { kind: "colour", key: "tab-bill-tint" },
       { kind: "colour", key: "tab-ready-tint" },
       { kind: "colour", key: "tab-seated-tint" },
+      { kind: "colour", key: "badge-neutral-tint" },
       { kind: "station-fills", count: 12 },
     ]);
 

@@ -1,48 +1,91 @@
 import { afterEach, expect, test } from "vitest";
 import { cleanup, mount } from "../test-helpers.js";
-import { readableTextColor } from "../category-color.js";
 import type { WtLozenge } from "./wt-lozenge.js";
 import "./wt-lozenge.js";
 
 afterEach(cleanup);
 
-test("a coloured lozenge paints the colour and readable text", async () => {
-  const el = (await mount('<wt-lozenge color="#dd9e5f">Breakfast</wt-lozenge>')) as WtLozenge;
-  const chip = el.shadowRoot!.querySelector("span")!;
-  const style = getComputedStyle(chip);
-  expect(style.backgroundColor).toBe("rgb(221, 158, 95)");
-  // readableTextColor('#dd9e5f') is '#000000'
-  expect(readableTextColor("#dd9e5f")).toBe("#000000");
-  expect(style.color).toBe("rgb(0, 0, 0)");
-  // The label is slotted, not shadow-rendered text, so it reads off the host's own light-DOM
-  // content — a slot's assigned nodes are never DOM descendants of the <slot> element itself, so
-  // `chip.textContent` (the shadow `<span>`) is always "" regardless of what's slotted in.
+const TONES = {
+  neutral: ["--wt-color-badge-neutral-tint", "--wt-color-text"],
+  current: ["--wt-color-surface-lifted", "--wt-color-primary-text"],
+  success: ["--wt-color-tab-ready-tint", "--wt-color-badge-success-text"],
+  warning: ["--wt-color-notice-warning-tint", "--wt-color-warning"],
+  danger: ["--wt-color-notice-danger-tint", "--wt-color-danger"],
+} as const;
+
+const ALL_TOKENS = [...new Set(Object.values(TONES).flat())];
+
+/** Gives every badge token its own colour, so a painted colour names the one token it came from. */
+function paintTokens(el: HTMLElement): Map<string, string> {
+  const painted = new Map<string, string>();
+  ALL_TOKENS.forEach((token, index) => {
+    const value = `rgb(${index + 1}, ${index + 11}, ${index + 21})`;
+    el.style.setProperty(token, value);
+    painted.set(token, value);
+  });
+  return painted;
+}
+
+const chipOf = (el: WtLozenge) => el.shadowRoot!.querySelector("span")!;
+
+for (const [tone, [ground, text]] of Object.entries(TONES)) {
+  test(`the ${tone} tone paints ${ground} under ${text}`, async () => {
+    const el = (await mount(`<wt-lozenge tone="${tone}">Words</wt-lozenge>`)) as WtLozenge;
+    const painted = paintTokens(el);
+    const style = getComputedStyle(chipOf(el));
+    expect(style.backgroundColor).toBe(painted.get(ground));
+    expect(style.color).toBe(painted.get(text));
+  });
+}
+
+test("a badge with no tone is neutral, and says so", async () => {
+  const el = (await mount("<wt-lozenge>Sundries</wt-lozenge>")) as WtLozenge;
+  expect(el.tone).toBe("neutral");
+  const painted = paintTokens(el);
+  const style = getComputedStyle(chipOf(el));
+  expect(style.backgroundColor).toBe(painted.get("--wt-color-badge-neutral-tint"));
+  expect(style.color).toBe(painted.get("--wt-color-text"));
+});
+
+test("an unknown tone paints as neutral", async () => {
+  const el = (await mount('<wt-lozenge tone="purple">Words</wt-lozenge>')) as WtLozenge;
+  const painted = paintTokens(el);
+  const style = getComputedStyle(chipOf(el));
+  expect(style.backgroundColor).toBe(painted.get("--wt-color-badge-neutral-tint"));
+  expect(style.color).toBe(painted.get("--wt-color-text"));
+});
+
+test("the tone property is reflected, so a tone set in code paints too", async () => {
+  const el = (await mount("<wt-lozenge>Words</wt-lozenge>")) as WtLozenge;
+  el.tone = "danger";
+  await el.updateComplete;
+  expect(el.getAttribute("tone")).toBe("danger");
+  const painted = paintTokens(el);
+  expect(getComputedStyle(chipOf(el)).backgroundColor).toBe(
+    painted.get("--wt-color-notice-danger-tint"),
+  );
+});
+
+test("a badge is fully rounded, small bold text, padded, with no border, and never wraps", async () => {
+  const el = (await mount("<wt-lozenge>Words</wt-lozenge>")) as WtLozenge;
+  el.style.setProperty("--wt-radius-full", "77px");
+  el.style.setProperty("--wt-font-size-sm", "13px");
+  el.style.setProperty("--wt-font-weight-bold", "700");
+  el.style.setProperty("--wt-space-1", "3px");
+  el.style.setProperty("--wt-space-2", "9px");
+  const style = getComputedStyle(chipOf(el));
+  expect(style.borderTopLeftRadius).toBe("77px");
+  expect(style.fontSize).toBe("13px");
+  expect(style.fontWeight).toBe("700");
+  expect([style.paddingTop, style.paddingBottom]).toEqual(["3px", "3px"]);
+  expect([style.paddingLeft, style.paddingRight]).toEqual(["9px", "9px"]);
+  expect(style.borderTopStyle).toBe("none");
+  expect(style.textWrapMode).toBe("nowrap");
+  expect(style.textOverflow).toBe("ellipsis");
+});
+
+test("the words are slotted, so the badge shows whatever the page puts inside it", async () => {
+  const el = (await mount("<wt-lozenge>Breakfast</wt-lozenge>")) as WtLozenge;
+  expect(chipOf(el).querySelector("slot")).not.toBeNull();
   expect(el.textContent).toContain("Breakfast");
-});
-
-test("a colourless lozenge uses the neutral token chrome", async () => {
-  const el = (await mount("<wt-lozenge>Sundries</wt-lozenge>")) as WtLozenge;
-  const chip = el.shadowRoot!.querySelector("span")!;
-  el.style.setProperty("--wt-color-surface", "rgb(1, 2, 3)");
-  await el.updateComplete;
-  expect(getComputedStyle(chip).backgroundColor).toBe("rgb(1, 2, 3)");
-});
-
-test("a lozenge with no colour set holds an empty colour and leaves its style attribute empty", async () => {
-  const el = (await mount("<wt-lozenge>Sundries</wt-lozenge>")) as WtLozenge;
-  const chip = el.shadowRoot!.querySelector("span")!;
-  expect(el.color).toBe("");
-  // The inline style is this component's one exemption from token-only chrome, and it exists for a
-  // data colour; with no colour there is nothing inline to shadow the neutral token rules.
-  expect(chip.getAttribute("style")).toBe("");
-  expect(chip.classList.contains("none")).toBe(true);
-});
-
-test("a coloured lozenge carries no class, so the neutral chrome never applies to it", async () => {
-  const el = (await mount('<wt-lozenge color="#dd9e5f">Breakfast</wt-lozenge>')) as WtLozenge;
-  const chip = el.shadowRoot!.querySelector("span")!;
-  expect(chip.getAttribute("class")).toBe("");
-  el.style.setProperty("--wt-color-surface", "rgb(1, 2, 3)");
-  await el.updateComplete;
-  expect(getComputedStyle(chip).backgroundColor).toBe("rgb(221, 158, 95)");
 });

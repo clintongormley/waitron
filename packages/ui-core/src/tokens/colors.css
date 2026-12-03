@@ -161,6 +161,9 @@
   --wt-color-tab-bill-tint: #e8dcf2;
   --wt-color-tab-ready-tint: #d6e8e1;
   --wt-color-tab-seated-tint: #d7e5fb;
+  /* A status badge's grey ground, and its words on the ready tint. */
+  --wt-color-badge-neutral-tint: #e8eaef;
+  --wt-color-badge-success-text: #146b4b;
   --wt-color-highlight: #fff3b0;
   --wt-color-on-highlight: #241500;
 }
@@ -319,6 +322,9 @@
     --wt-color-tab-bill-tint: #383347;
     --wt-color-tab-ready-tint: #223a35;
     --wt-color-tab-seated-tint: #22304a;
+    /* A status badge's grey ground, and its words on the ready tint. */
+    --wt-color-badge-neutral-tint: #2f343e;
+    --wt-color-badge-success-text: #4ac08d;
     --wt-color-highlight: #614a0f;
     --wt-color-on-highlight: #fff3b0;
   }
@@ -477,6 +483,9 @@
   --wt-color-tab-bill-tint: #e8dcf2;
   --wt-color-tab-ready-tint: #d6e8e1;
   --wt-color-tab-seated-tint: #d7e5fb;
+  /* A status badge's grey ground, and its words on the ready tint. */
+  --wt-color-badge-neutral-tint: #e8eaef;
+  --wt-color-badge-success-text: #146b4b;
   --wt-color-highlight: #fff3b0;
   --wt-color-on-highlight: #241500;
 }
@@ -634,6 +643,9 @@
   --wt-color-tab-bill-tint: #383347;
   --wt-color-tab-ready-tint: #223a35;
   --wt-color-tab-seated-tint: #22304a;
+  /* A status badge's grey ground, and its words on the ready tint. */
+  --wt-color-badge-neutral-tint: #2f343e;
+  --wt-color-badge-success-text: #4ac08d;
   --wt-color-highlight: #614a0f;
   --wt-color-on-highlight: #fff3b0;
 }

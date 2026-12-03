@@ -37,6 +37,7 @@ const SIZES: Record<ContrastGroupId, readonly [light: number, dark: number]> = {
   "calm-fill": [2, 2],
   "ready-text": [1, 1],
   "tab-tints": [10, 10],
+  "status-badges": [4, 4],
   "station-text": [60, 60],
   "station-dots": [240, 240],
   "station-focus": [16, 16],
@@ -72,8 +73,8 @@ describe("the rule groups", () => {
   }
 
   test("all the rules, in table order", () => {
-    expect(allRules("light")).toHaveLength(411);
-    expect(allRules("dark")).toHaveLength(417);
+    expect(allRules("light")).toHaveLength(415);
+    expect(allRules("dark")).toHaveLength(421);
     expect(allRules("dark")).toEqual(CONTRAST_GROUPS.flatMap((group) => rulesIn(group.id, "dark")));
   });
 
@@ -161,8 +162,8 @@ describe.each(MODES)("Waitron's own palette (%s)", (mode) => {
 describe("the rules naming a colour the theme writes", () => {
   const themeTokens = new Set<string>(THEME_COLOURS.map(colourToken));
   test.each([
-    ["light", 119],
-    ["dark", 124],
+    ["light", 120],
+    ["dark", 125],
   ] as const)("%s", (mode, count) => {
     expect(THEME_RULES[mode]).toEqual(
       allRules(mode).filter((rule) => themeTokens.has(rule.a) || themeTokens.has(rule.b)),

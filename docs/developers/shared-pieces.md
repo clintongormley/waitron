@@ -75,7 +75,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-spinner` shows that work is in progress. See the spinners beside **Searching…**.
 - `wt-placeholder` reserves space for content while its first read is pending. See the grey shape beside the spinners.
 - `wt-count-badge` shows a count in a small badge with an optional status colour. See **3**, **12**, **120** and **5** below the spinners.
-- `wt-lozenge` labels a status or category with a short pill. [Source](../../packages/ui/src/components/wt-lozenge.ts)
+- `wt-lozenge` is the status badge: five meanings, see [design-system](design-system.md#status-badges-wt-lozenge). [Source](../../packages/ui/src/components/wt-lozenge.ts)
 - `wt-relative-time` shows a time relative to now. See **Updated** and **Closes** above **Ticket**.
 - `wt-initials` shows a person's initials in place of a photo. See the two initials badges beside the counts.
 - `personInitials` gives you the same initials when you draw your own badge, as the Dashboard account button does. [Source](../../packages/ui/src/person-initials.ts)

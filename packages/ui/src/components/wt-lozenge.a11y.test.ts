@@ -6,12 +6,8 @@ import "./wt-lozenge.js";
 afterEach(cleanup);
 
 describe.each(["light", "dark"] as const)("wt-lozenge a11y (%s theme)", (theme) => {
-  test("coloured", async () => {
-    await mountThemed('<wt-lozenge color="#256bb1">Sandwiches</wt-lozenge>', theme);
-    await expectNoA11yViolations(host);
-  });
-  test("colourless", async () => {
-    await mountThemed("<wt-lozenge>Sundries</wt-lozenge>", theme);
+  test.each(["neutral", "current", "success", "warning", "danger"])("%s", async (tone) => {
+    await mountThemed(`<wt-lozenge tone="${tone}">Needs a look</wt-lozenge>`, theme);
     await expectNoA11yViolations(host);
   });
 });

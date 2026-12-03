@@ -1,9 +1,10 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
-import { readableTextColor, isHexColor } from "../category-color.js";
 
-/** The category colour is data, so it is applied inline rather than from a token. */
+export type LozengeTone = "neutral" | "current" | "success" | "warning" | "danger";
+
+/** The status badge. The tone is the meaning of the badge's words; an unknown tone paints as neutral. */
 @customElement("wt-lozenge")
 export class WtLozenge extends LitElement {
   static override styles = [
@@ -17,37 +18,41 @@ export class WtLozenge extends LitElement {
         display: inline-flex;
         align-items: center;
         max-width: 100%;
-        padding: 0 var(--wt-space-3);
+        padding: var(--wt-space-1) var(--wt-space-2);
+        border: none;
         border-radius: var(--wt-radius-full);
-        border: 1px solid transparent;
+        background: var(--wt-color-badge-neutral-tint);
+        color: var(--wt-color-text);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
-        line-height: calc(var(--wt-tap-min) / 1.6);
-        /* The older CSS property with the same effect has a hyphenated name whose first half is a
-           literal colour keyword, which trips the no-hardcoded-chrome guard's regex (a hyphen
-           counts as a word boundary there). This modern alias means the same thing without that
-           collision. */
+        /* Not the older hyphenated name: its first half is a colour keyword the chrome guard refuses. */
         text-wrap: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      span.none {
-        background: var(--wt-color-surface);
-        border-color: var(--wt-color-border);
-        color: var(--wt-color-text);
-        font-weight: var(--wt-font-weight-normal);
+      :host([tone="current"]) span {
+        background: var(--wt-color-surface-lifted);
+        color: var(--wt-color-primary-text);
+      }
+      :host([tone="success"]) span {
+        background: var(--wt-color-tab-ready-tint);
+        color: var(--wt-color-badge-success-text);
+      }
+      :host([tone="warning"]) span {
+        background: var(--wt-color-notice-warning-tint);
+        color: var(--wt-color-warning);
+      }
+      :host([tone="danger"]) span {
+        background: var(--wt-color-notice-danger-tint);
+        color: var(--wt-color-danger);
       }
     `,
   ];
 
-  @property() color = "";
+  @property({ reflect: true }) tone: LozengeTone = "neutral";
 
   override render() {
-    const colored = isHexColor(this.color);
-    const style = colored ? `background:${this.color};color:${readableTextColor(this.color)}` : "";
-    // A <slot>, not `${this.textContent}`: an element reused for another category with the same colour
-    // changes no reactive property, so render() would not re-run and a copied text would go stale.
-    return html`<span class=${colored ? "" : "none"} style=${style}><slot></slot></span>`;
+    return html`<span><slot></slot></span>`;
   }
 }
 
