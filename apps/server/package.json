@@ -33,7 +33,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1179.0",
+    "@aws-sdk/client-s3": "3.1181.0",
     "@hono/node-server": "^2.1.11",
     "@waitron/adjustments": "workspace:*",
     "@waitron/bookings": "workspace:*",
@@ -83,9 +83,9 @@
     "jose": "^6.2.18",
     "multicast-dns": "^7.2.5",
     "node-forge": "^1.4.4",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.2",
     "pdfkit": "0.20.2",
-    "sharp": "0.35.5",
+    "sharp": "0.35.6",
     "stripe": "^23.2.0",
     "undici": "^8.14.0"
   },
