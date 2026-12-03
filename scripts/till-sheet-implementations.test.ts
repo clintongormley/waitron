@@ -11,9 +11,7 @@ const LEGACY_USES = new Map([
   [`${TILL}/screens/table-party-menu.ts`, 1],
   [`${TILL}/screens/till-find-bill-screen.ts`, 2],
   [`${TILL}/widgets/bill-note-menu.ts`, 1],
-  [`${TILL}/widgets/bottom-sheet.ts`, 1],
   [`${TILL}/widgets/device-sheet.ts`, 1],
-  [`${TILL}/widgets/discounts-check-dialog.ts`, 3],
   [`${TILL}/widgets/floor-bar.ts`, 6],
   [`${TILL}/widgets/floor-menu-layers.ts`, 16],
   [`${TILL}/widgets/floor-zone-menu.ts`, 1],
@@ -22,7 +20,7 @@ const LEGACY_USES = new Map([
   [`${TILL}/widgets/table-details-sheet.ts`, 1],
   ["packages/ui-core/src/tokens/structure.css", 1],
   [`${UI}/menu-sheet-styles.ts`, 1],
-  [`${UI}/wt-row-actions.ts`, 5],
+  [`${UI}/wt-row-actions.ts`, 2],
   [`${UI}/wt-step-sheet.ts`, 3],
 ]);
 

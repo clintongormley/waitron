@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { waitForTableExit } from "../test/open-test-table.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DeviceZoneSelection } from "@waitron/venue-service";
@@ -4056,7 +4057,7 @@ describe("a handheld's zones", () => {
       const bar = floorBar(el)!;
       const more = bar.querySelector('[data-test="more-menu"]')!;
       function expectFullWidth(menu: Element) {
-        const sheet = menu.shadowRoot!.querySelector(".actions")!.getBoundingClientRect();
+        const sheet = actionSheetPart(menu.shadowRoot!).getBoundingClientRect();
         expect(sheet.left).toBeCloseTo(0, 0);
         expect(sheet.right).toBeCloseTo(window.innerWidth, 0);
         expect(sheet.bottom).toBeCloseTo(bar.getBoundingClientRect().top, 0);

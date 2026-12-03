@@ -1508,7 +1508,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   rows edge to edge; sheets on the till only, the dashboard keeps pop-ups on phones; one pop-up look,
   one placement helper, pop-ups follow what opened them. Shared row menus, top-bar choosers, pickers,
   help, exact-time tooltips, dashboard panels, Calendar, hours and rota use the shared placement.
-  The copied-bill question uses the shared till sheet. The remaining till sheets still need to move. Lane item;
+  The till's action menus and bill questions use the shared sheet. The white surface, edge-to-edge
+  rows and bottom-bar join remain. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-1--pop-ups-and-sheets-a1798).
 - **A1799. One of each, round 2: loading, couldn't load, nothing here** (owner, 2026-12-02). Grey
   shapes while loading on every app (the till's first read, timer and notice), a pale red notice box

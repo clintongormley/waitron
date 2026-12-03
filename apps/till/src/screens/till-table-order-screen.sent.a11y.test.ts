@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtDialog, WtTextarea } from "@waitron/ui";
@@ -180,7 +181,7 @@ describe.each(["en", "es"] as const)("Sent on the table in %s", (locale) => {
         }
         const more = await openSentDetails(panel, "l-croq");
         await el.updateComplete;
-        const native = more.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+        const native = actionSheetPart(more.shadowRoot!, "sheet");
         const unserve = panel.shadowRoot!.querySelector<HTMLElement>(
           "li[data-open] [data-sent-line-unserve]",
         )!;

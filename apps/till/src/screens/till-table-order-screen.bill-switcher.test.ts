@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
@@ -273,7 +274,7 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       const owes = row.querySelector(".value")!;
       expect(getComputedStyle(label).fontSize).toBe("18px");
       expect(getComputedStyle(owes).fontSize).toBe("18px");
-      const bounds = popup.querySelector('[part="sheet"]')!.getBoundingClientRect();
+      const bounds = actionSheetPart(popup, "sheet").getBoundingClientRect();
       expect(bounds.left).toBeGreaterThanOrEqual(el.orderPaneInset);
       expect(bounds.width).toBeLessThanOrEqual(420);
       expect(
@@ -353,12 +354,14 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       const el = await mountScreen(three, "wo-2");
       const picker = switcher(el)!;
       await userEvent.click(picker.shadowRoot!.querySelector("button")!);
-      const sheet = picker.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
-      const heading = picker.shadowRoot!.getElementById(sheet.getAttribute("aria-labelledby")!);
+      const sheet = actionSheetPart(picker.shadowRoot!, "sheet");
+      const heading = (sheet.getRootNode() as ShadowRoot).getElementById(
+        sheet.getAttribute("aria-labelledby")!,
+      );
       const rows = [...picker.querySelectorAll<HTMLElement>("[data-switch-bill]")];
       expect(heading?.textContent).toBe("Bills on Table 4");
       expect(getComputedStyle(heading!).textTransform).toBe("uppercase");
-      expect(getComputedStyle(sheet, "::before").width).toBe("40px");
+      expect(getComputedStyle(actionSheetPart(picker.shadowRoot!, "handle")).width).toBe("40px");
       expect(rows.map((row) => row.getBoundingClientRect().height)).toEqual([52, 52, 52]);
       expect(getComputedStyle(rows[0]!).borderBlockEndWidth).toBe("1px");
       const current = rows[1]!;
@@ -427,7 +430,9 @@ describe("A803 switcher: the table screen's bill switcher", () => {
       const switched = capture(el, "switch-bill");
       const created = capture(el, "new-bill");
       await userEvent.click(trigger);
-      expect(host.shadowRoot!.querySelector("h2")?.textContent).toBe("Bills on Table 4");
+      expect(actionSheetPart(host.shadowRoot!).querySelector("h2")?.textContent).toBe(
+        "Bills on Table 4",
+      );
       const dialog = page.getByRole("dialog", { name: "Bills on Table 4" });
       await expect.element(dialog).toBeVisible();
       expect(host.hasAttribute("data-sheet-panel")).toBe(width > 480);
@@ -456,8 +461,10 @@ describe("A803 switcher: the table screen's bill switcher", () => {
     const picker = switcher(el)!;
     await userEvent.click(picker.shadowRoot!.querySelector("button")!);
     const menu = picker.querySelector('[role="menu"]')!;
-    const sheet = picker.shadowRoot!.querySelector('[role="dialog"]')!;
-    const title = picker.shadowRoot!.getElementById(sheet.getAttribute("aria-labelledby")!);
+    const sheet = actionSheetPart(picker.shadowRoot!);
+    const title = (sheet.getRootNode() as ShadowRoot).getElementById(
+      sheet.getAttribute("aria-labelledby")!,
+    );
     const expected = typeof heading === "function" ? heading() : heading;
     expect(title?.textContent?.trim()).toBe(expected);
     expect(menu.getAttribute("aria-label")).toBe(expected);

@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type {
@@ -246,7 +247,7 @@ describe("a poll beside an open order", () => {
       expect(strip(el).words).toContain("Back office");
       const notice = strip(el).drawn!;
       expect(popup.matches(":popover-open")).toBe(true);
-      const sheet = popup.querySelector('[part="sheet"]')!;
+      const sheet = actionSheetPart(popup, "sheet");
       const panel = sheet.getBoundingClientRect();
       if (placement === "wide panel") {
         expect(panel.width).toBeGreaterThan(0);

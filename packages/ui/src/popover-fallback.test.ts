@@ -1,7 +1,7 @@
 import { html } from "lit";
 import { afterEach, beforeAll, expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { cleanup, mount, host } from "./test-helpers.js";
+import { actionSheetPart, cleanup, mount, host } from "./test-helpers.js";
 import { startWithPopover } from "./popover-startup.js";
 import type { WtAddressLookup } from "./components/wt-address-lookup.js";
 import type { WtCombobox } from "./components/wt-combobox.js";
@@ -138,7 +138,7 @@ test.each(["", 'sheet-variant="menu"'])(
     if (variant) {
       expect(popup.getBoundingClientRect().bottom).toBe(296);
       expect(document.activeElement).toBe(choice);
-      expect(popup.querySelector('[role="dialog"]')?.getAttribute("aria-label")).toBe("Actions");
+      expect(actionSheetPart(popup).getAttribute("aria-label")).toBe("Actions");
       outside.style.cssText = "position: fixed; bottom: 0; right: 0;";
       await userEvent.click(outside);
       expect(otherAction).toHaveBeenCalledOnce();

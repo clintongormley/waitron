@@ -1,6 +1,8 @@
-import { css, html, nothing } from "lit";
+import { css, html, LitElement, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
+import { baseStyles } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-step-sheet.js";
 import { t } from "../i18n/t.js";
 import type {
   BillDiscountsController,
@@ -9,7 +11,7 @@ import type {
 import type { CheckWords } from "../state/discount-check-words.js";
 import "./supervisor-override-dialog.js";
 import type { OverrideConfirmDetail } from "./supervisor-override-dialog.js";
-import { BottomSheet } from "./bottom-sheet.js";
+import { trackDialog } from "./track-dialog.js";
 
 export interface DiscountCheckItem {
   discountId: string;
@@ -85,15 +87,19 @@ export function discountApproval(
 
 /** A question about a bill's discounts, as a bottom sheet; Back closes it like the sheet's own
  * gestures, and every close sends `closeEvent`. */
-export abstract class DiscountSheet extends BottomSheet {
+export abstract class DiscountSheet extends LitElement {
   static override styles = [
-    ...BottomSheet.styles,
+    baseStyles,
     css`
       section {
+        display: grid;
         --check-action-height: calc(var(--wt-tap-min) + var(--wt-space-2));
       }
       h2 {
         margin: 0 0 var(--wt-space-3);
+        padding: var(--wt-space-3) var(--wt-space-4) 0;
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
       }
       .block {
         display: grid;
@@ -144,19 +150,27 @@ export abstract class DiscountSheet extends BottomSheet {
     this.dispatchEvent(new CustomEvent(type, { detail, bubbles: true, composed: true }));
   }
 
-  protected sheetClosed(): void {
+  private closeSheet(): void {
     this.emit(this.closeEvent);
   }
 
   protected sheet(heading: string, back: string, body: unknown) {
-    return this.frame(
-      heading,
-      html`<h2 data-check-heading>${heading}</h2>`,
-      html`${body}
-        <wt-button data-check-back variant="ghost" @click=${() => this.closeSheet("cancel")}
-          >${back}</wt-button
-        >`,
-    );
+    return html`<wt-step-sheet
+      ${trackDialog()}
+      modal
+      open
+      aria-label=${heading}
+      @wt-step-sheet-dismiss=${(event: Event) => {
+        event.stopPropagation();
+        this.closeSheet();
+      }}
+    >
+      <h2 slot="heading" data-check-heading>${heading}</h2>
+      <section>
+        ${body}
+        <wt-button data-check-back variant="ghost" @click=${this.closeSheet}>${back}</wt-button>
+      </section>
+    </wt-step-sheet>`;
   }
 }
 

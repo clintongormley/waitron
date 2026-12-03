@@ -461,3 +461,13 @@ export function typedTextBox(input: HTMLInputElement, text = input.value) {
     ? { left: content.right - width, right: content.right }
     : { left: content.left, right: content.left + width };
 }
+
+/** A drawn part inside a row action's shared sheet. */
+export function actionSheetPart(
+  root: ParentNode | null | undefined,
+  part: "sheet" | "rows" | "handle" = "sheet",
+): HTMLElement {
+  return root
+    ?.querySelector("wt-step-sheet")
+    ?.shadowRoot?.querySelector<HTMLElement>(`[part="${part}"]`) as HTMLElement;
+}

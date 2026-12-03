@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
+  actionSheetPart,
   cleanup,
   expectShownOnlyAt,
   frames,
@@ -440,7 +441,7 @@ describe("continuing a menu sheet from its anchor", () => {
     const menu = (await mount(
       `<wt-row-actions label="Dish" bottom-sheet sheet-variant="menu" align="end" style="position: fixed; top: 349px; right: 30px">${menuRows(9)}</wt-row-actions>`,
     )) as WtRowActions;
-    const panel = menu.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+    const panel = actionSheetPart(menu.shadowRoot!, "sheet");
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     await expect.poll(() => panel.getBoundingClientRect().bottom).toBeCloseTo(792, 0);
     await frames(2);
@@ -529,7 +530,7 @@ describe("continuing a menu sheet from its anchor", () => {
     const menu = (await mount(
       `<wt-row-actions label="Dish" bottom-sheet sheet-variant="menu" align="end" style="position: fixed; top: 349px; right: 30px">${menuRows(2)}</wt-row-actions>`,
     )) as WtRowActions;
-    const panel = menu.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+    const panel = actionSheetPart(menu.shadowRoot!, "sheet");
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
     await frames(3);
     const menuBox = panel.getBoundingClientRect();
@@ -959,7 +960,7 @@ test("a Back a page puts in a menu sheet's rows starts where a step's own Back d
     (menu.getRootNode() as ShadowRoot).adoptedStyleSheets = [sheetStyles];
     applyTokens((menu.getRootNode() as ShadowRoot).host as HTMLElement);
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-    const panel = menu.shadowRoot!.querySelector('[part="sheet"]')!;
+    const panel = actionSheetPart(menu.shadowRoot!, "sheet");
     await expect.poll(() => Math.round(panel.getBoundingClientRect().bottom)).toBe(844);
     const chevron = menu.querySelector("wt-icon")!.getBoundingClientRect().left;
     expect(chevron - panel.getBoundingClientRect().left).toBeCloseTo(ownChevron - ownSheet, 0);

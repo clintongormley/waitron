@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
@@ -897,7 +898,7 @@ it.each([
       const trigger = menu.shadowRoot!.querySelector("button")!;
       await userEvent.click(trigger);
       const popup = menu.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-      const sheet = popup.querySelector<HTMLElement>('[part="sheet"]')!;
+      const sheet = actionSheetPart(popup, "sheet");
       const docked = (element: Element) =>
         expect(element.getBoundingClientRect().bottom).toBeCloseTo(
           footer.getBoundingClientRect().top,
@@ -934,9 +935,7 @@ it.each([
         expect(
           footer.getBoundingClientRect().top - sheet.getBoundingClientRect().bottom,
         ).toBeGreaterThanOrEqual(7);
-        expect(getComputedStyle(popup.querySelector('[part="rows"]')!).paddingBottom).not.toBe(
-          "0px",
-        );
+        expect(getComputedStyle(actionSheetPart(popup, "rows")).paddingBottom).not.toBe("0px");
         if (selector === ".floor-menu") {
           expect(sheet.getBoundingClientRect().right).toBeCloseTo(
             trigger.getBoundingClientRect().right,
@@ -1095,7 +1094,7 @@ async function mountShortCounterMore() {
     expect(menu).not.toBeNull();
     return menu!;
   });
-  return { el, menu, rows: menu.shadowRoot!.querySelector<HTMLElement>('[part="rows"]')! };
+  return { el, menu, rows: actionSheetPart(menu.shadowRoot!, "rows") };
 }
 
 it("opens Counter More with space above it and the Log out card whole at 1024 × 640", async () => {
@@ -1106,7 +1105,7 @@ it("opens Counter More with space above it and the Log out card whole at 1024 ×
     const { el, menu, rows } = await mountShortCounterMore();
     el.style.setProperty("--wt-font-family", PHONE_FONT);
     await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-    const sheet = menu.shadowRoot!.querySelector('[part="sheet"]')!;
+    const sheet = actionSheetPart(menu.shadowRoot!, "sheet");
     const logout = menu.querySelector<HTMLElement>(".logout")!;
     expect.soft(sheet.getBoundingClientRect().top).toBeGreaterThanOrEqual(8);
     expect(logout.parentElement!.getBoundingClientRect().bottom + 4).toBeLessThanOrEqual(

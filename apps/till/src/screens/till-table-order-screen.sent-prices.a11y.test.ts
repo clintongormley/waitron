@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { decimal, formatMoney } from "@waitron/shared";
@@ -53,7 +54,7 @@ describe.each(["en", "es"] as const)("Served prices %s", (locale) => {
         );
         const more = await openSentDetails(panel, "dish");
         await el.updateComplete;
-        const sheet = more.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+        const sheet = actionSheetPart(more.shadowRoot!, "sheet");
         expect(sentFacts(panel).getAttribute("price")).toBe(
           formatMoney(decimal("0.00"), currentLocale()),
         );

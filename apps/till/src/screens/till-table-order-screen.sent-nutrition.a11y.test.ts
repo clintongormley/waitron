@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale } from "../i18n/t.js";
@@ -107,7 +108,7 @@ describe.each(["en", "es"] as const)("stored nutrition on the table in %s", (loc
       expect(pills).toContain("Kosher");
       await expectNoA11yViolations(host);
       await userEvent.keyboard("{Escape}");
-      const sheet = more.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+      const sheet = actionSheetPart(more.shadowRoot!, "sheet");
       await expect.poll(() => sheet.checkVisibility()).toBe(false);
     });
   });

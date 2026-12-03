@@ -322,9 +322,8 @@ describe("till-changed-dish-dialog", () => {
     };
     for (const [token, value] of Object.entries(tokens)) host.style.setProperty(token, value);
 
-    expect(getComputedStyle(one(el, "wt-full-screen-panel")).backgroundColor).toBe(
-      tokens["--wt-color-surface"],
-    );
+    const sheet = one(el, "wt-step-sheet").shadowRoot!.querySelector('[part="sheet"]')!;
+    expect(getComputedStyle(sheet).backgroundColor).toBe(tokens["--wt-color-surface"]);
     expect(getComputedStyle(one(el, "[data-check-sentence]")).fontSize).toBe(
       tokens["--wt-font-size-lg"],
     );
