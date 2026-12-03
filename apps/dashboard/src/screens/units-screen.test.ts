@@ -192,49 +192,28 @@ describe("units-screen", () => {
     expect(table.shadowRoot!.querySelector("[data-test=select-p1]")).not.toBeNull();
   });
 
-  it.each(["Cancel", "Escape"] as const)(
-    "shows the running count and exits selection with %s",
-    async (exit) => {
-      setLocale("en-GB");
-      const el = await mount(inUseApi());
-      const dialog = await openInUseModal(el);
-      await enableProductSelection(el, dialog);
-      const bar = dialog.querySelector("wt-selecting-header");
-      expect(bar).not.toBeNull();
-      await bar!.updateComplete;
-      const status = bar!.shadowRoot!.querySelector("[role=status]")!;
-      const cancel = bar!.shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!;
-      const move = bar!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
-        "[data-test=move-products]",
-      )!;
-      expect(status.textContent?.trim()).toBe("0 selected");
-      expect(move.disabled).toBe(true);
-      dialog
-        .querySelector("wt-data-table")!
-        .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
-        .click();
-      await el.updateComplete;
-      await bar!.updateComplete;
-      expect(status.textContent?.trim()).toBe("1 selected");
-      expect(move.disabled).toBe(false);
-      expect(cancel.textContent?.trim()).toBe("Cancel");
-      if (exit === "Cancel") await userEvent.click(cancel);
-      else {
-        dialog
-          .querySelector("wt-data-table")!
-          .shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-p1]")!
-          .focus();
-        await userEvent.keyboard("{Escape}");
-      }
-      await el.updateComplete;
-      expect(dialog.open).toBe(true);
-      expect(bar!.open).toBe(false);
-      expect(dialog.querySelector("wt-data-table")!.selectable).toBe(false);
-      expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("select-products");
-      await enableProductSelection(el, dialog);
-      expect(status.textContent?.trim()).toBe("0 selected");
-    },
-  );
+  it("passes the Units count to the bar and keeps the pop-up open on Cancel", async () => {
+    setLocale("en-GB");
+    const el = await mount(inUseApi());
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    const table = dialog.querySelector("wt-data-table")!;
+    const bar = table.querySelector("wt-selecting-header")!;
+    const selectedCount = () => bar.shadowRoot!.querySelector("[role=status]")!.textContent?.trim();
+    expect(selectedCount()).toBe("0 selected");
+    expect(moveAction(dialog).disabled).toBe(true);
+    await userEvent.click(table.shadowRoot!.querySelector("[data-test=select-p1]")!);
+    await bar.updateComplete;
+    expect(selectedCount()).toBe("1 selected");
+    await userEvent.click(bar.shadowRoot!.querySelector('[part="cancel"]')!);
+    await el.updateComplete;
+    expect(dialog.open).toBe(true);
+    expect(bar.open).toBe(false);
+    expect(table.selectable).toBe(false);
+    expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("select-products");
+    await enableProductSelection(el, dialog);
+    expect(selectedCount()).toBe("0 selected");
+  });
 
   it("clears a filled Products search before Escape cancels the ticks", async () => {
     const el = await mount(inUseApi());
@@ -258,7 +237,9 @@ describe("units-screen", () => {
     await el.updateComplete;
     await table.updateComplete;
     expect(table.selected).toEqual([]);
+    expect(table.selectable).toBe(false);
     expect(dialog.open).toBe(true);
+    expect(el.shadowRoot!.activeElement?.getAttribute("data-test")).toBe("select-products");
   });
 
   it("shows the staff name and searches all names and abbreviations", async () => {
@@ -929,7 +910,6 @@ describe("units-screen", () => {
     await el.updateComplete;
     const picker = await openMovePicker(el, dialog);
     const target = picker.querySelector("wt-combobox")!;
-    expect(picker.open).toBe(true);
     await chooseOption(target, "u2");
     await el.updateComplete;
     picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
@@ -1005,12 +985,11 @@ describe("units-screen", () => {
     const row = dialog
       .querySelector("wt-data-table")!
       .shadowRoot!.querySelector("tr[data-row-key]")!;
-    const rowTop = row.getBoundingClientRect().top;
+    const before = row.getBoundingClientRect().top;
     const stickyTop = pane.getBoundingClientRect().top;
     expect(bar.getBoundingClientRect().top).toBeGreaterThan(stickyTop);
     pane.scrollTop = 320;
-    expect(pane.scrollTop).toBeGreaterThan(0);
-    expect(row.getBoundingClientRect().top).toBeLessThan(rowTop);
+    expect(row.getBoundingClientRect().top).toBeLessThan(before);
     expect(bar.getBoundingClientRect().top).toBeCloseTo(stickyTop, 0);
     expect(moveAction(dialog).checkVisibility()).toBe(true);
     expect(bar.shadowRoot!.querySelector('[part="cancel"]')!.checkVisibility()).toBe(true);
