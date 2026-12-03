@@ -3,7 +3,8 @@ import { styleMap } from "lit/directives/style-map.js";
 import { capturePointer, releasePointer } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
-import { popoverVisibilityStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { popoverVisibilityStyles, popupSurfaceStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { positionAnchoredPopup, showAnchoredPopup } from "@waitron/ui/src/popup-helpers.js";
 import { t } from "./strings.js";
 import { clockAt } from "../day-paint.js";
 import { stepMinuteAt } from "../paint-model.js";
@@ -100,75 +101,6 @@ export function columnMenu(
       (item) => html`<wt-button icon=${item.icon} @click=${item.select}>${item.label}</wt-button>`,
     )}</wt-row-actions
   >`;
-}
-
-/** How far a popover is kept from the window's edges. */
-export const POPOVER_MARGIN = 8;
-
-/** Opens under the trigger, with `true` allowing an above or side fallback. Block editors use
- *  `"side"` to keep their resize edges reachable. With a toolbar boundary, use its available height. */
-export function placePopover(
-  popup: HTMLElement,
-  trigger: HTMLElement,
-  alignEnd: boolean,
-  fallback: boolean | "side" = false,
-  point?: { x: number; y: number },
-  toolbarBottom?: number,
-): void {
-  if (!popup.matches(":popover-open")) popup.showPopover({ source: trigger });
-  const rect = trigger.getBoundingClientRect();
-  const anchor = point
-    ? {
-        left: rect.left + point.x,
-        right: rect.left + point.x,
-        top: rect.top + point.y,
-        bottom: rect.top + point.y,
-      }
-    : rect;
-  const box = popup.getBoundingClientRect();
-  const clampLeft = (left: number) =>
-    Math.max(POPOVER_MARGIN, Math.min(left, innerWidth - box.width - POPOVER_MARGIN));
-  if (toolbarBottom !== undefined) {
-    const upper = Math.max(POPOVER_MARGIN, toolbarBottom);
-    const lower = innerHeight - POPOVER_MARGIN;
-    const belowTop = Math.max(upper, anchor.bottom);
-    const aboveBottom = Math.min(lower, anchor.top);
-    const below = Math.max(lower - belowTop, 0);
-    const above = Math.max(aboveBottom - upper, 0);
-    const height = Math.max(
-      box.height,
-      popup.scrollHeight + popup.offsetHeight - popup.clientHeight,
-    );
-    const openAbove = height > below && above > below;
-    popup.style.maxHeight = `${openAbove ? above : below}px`;
-    const placedHeight = popup.getBoundingClientRect().height;
-    popup.style.top = `${openAbove ? aboveBottom - placedHeight : belowTop}px`;
-    popup.style.left = `${clampLeft(anchor.left)}px`;
-    return;
-  }
-  const clampTop = (top: number) =>
-    Math.max(POPOVER_MARGIN, Math.min(top, innerHeight - box.height - POPOVER_MARGIN));
-  let left = clampLeft(alignEnd ? anchor.right - box.width : anchor.left);
-  let top = clampTop(anchor.bottom);
-  const right = anchor.right + box.width <= innerWidth - POPOVER_MARGIN ? anchor.right : undefined;
-  const start = anchor.left - box.width;
-  const leftSide = start >= POPOVER_MARGIN ? start : undefined;
-  const beside =
-    fallback === "side" && getComputedStyle(trigger).direction === "rtl"
-      ? (leftSide ?? right)
-      : (right ?? leftSide);
-  if (fallback === "side" && beside !== undefined) {
-    left = clampLeft(beside);
-    top = clampTop(anchor.top);
-  } else if (fallback && anchor.bottom + box.height > innerHeight - POPOVER_MARGIN) {
-    if (anchor.top - box.height >= POPOVER_MARGIN) top = anchor.top - box.height;
-    else if (beside !== undefined) {
-      left = clampLeft(beside);
-      top = clampTop(anchor.top);
-    }
-  }
-  popup.style.left = `${left}px`;
-  popup.style.top = `${top}px`;
 }
 
 /** Keeps `data-overflow` on the host naming the sides that have columns scrolled out of sight;
@@ -424,6 +356,7 @@ export class CopyChooser {
   readonly #host: PaintGridHost;
   readonly #options: CopyChooserOptions;
   #copying: CopySelection | null = null;
+  #stopWatching?: () => void;
 
   constructor(host: PaintGridHost, options: CopyChooserOptions) {
     this.#host = host;
@@ -436,6 +369,10 @@ export class CopyChooser {
   }
   #set(copying: CopySelection | null): void {
     if (copying === null && this.#copying === null) return;
+    if (copying === null) {
+      this.#stopWatching?.();
+      this.#stopWatching = undefined;
+    }
     this.#copying = copying;
     this.#host.requestUpdate();
   }
@@ -447,7 +384,11 @@ export class CopyChooser {
     this.#set({ key, ticked: new Set() });
     await this.#host.updateComplete;
     const popup = this.#popup!;
-    placePopover(popup, this.#options.trigger(key)!, true, true);
+    this.#stopWatching?.();
+    this.#stopWatching = showAnchoredPopup(popup, this.#options.trigger(key)!, "above", () => ({
+      alignRight: true,
+      trySide: true,
+    }));
     popup.querySelector<HTMLElement>('input[type="checkbox"]')?.focus();
   }
   close(refocus: boolean): void {
@@ -477,8 +418,8 @@ export class CopyChooser {
       this.#set(refused);
       await this.#host.updateComplete;
       const trigger = this.#options.trigger(copying.key);
-      if (this.#copying === refused && trigger && this.#popup?.matches(":popover-open"))
-        placePopover(this.#popup, trigger, true, true);
+      if (this.#copying === refused && trigger && this.#popup)
+        positionAnchoredPopup(this.#popup, trigger, "above", { alignRight: true, trySide: true });
       return;
     }
     this.close(true);
@@ -686,14 +627,12 @@ export const paintGridStyles = css`
   .menu,
   .chooser {
     position: fixed;
+    box-sizing: border-box;
+    overflow: auto;
     margin: 0;
     padding: var(--wt-space-2);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
-    background: var(--wt-color-surface);
+    ${popupSurfaceStyles}
     --wt-form-actions-surface: var(--wt-color-surface);
-    color: var(--wt-color-text);
-    box-shadow: var(--wt-shadow-2);
   }
   .menu:is(:popover-open, .\\:popover-open),
   .chooser:is(:popover-open, .\\:popover-open) {

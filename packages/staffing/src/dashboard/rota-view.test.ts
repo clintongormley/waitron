@@ -898,7 +898,7 @@ describe("the Rota's slot picker beside its slot", () => {
     const s = box(slot),
       p = box(popupBox(el));
     expect(Math.abs(p.top - s.top)).toBeLessThanOrEqual(1);
-    expect(near(p.left, s.right) || near(p.right, s.left)).toBe(true);
+    expect(near(p.left, s.right + 4) || near(p.right, s.left - 4)).toBe(true);
     expect(p.left >= s.right - 1 || p.right <= s.left + 1).toBe(true);
   }
   it("the picker opens beside the slot that was clicked, not in a side panel, and the grid takes the full width", async () => {
@@ -1670,7 +1670,7 @@ describe("the Rota on a phone", () => {
     await vi.waitFor(() => expect(dialog.open).toBe(true));
     expect(dialog.shiftId).toBe("filled");
   });
-  it("on a phone a slot's picker and a person's open slots open as sheets", async () => {
+  it("on a phone a slot's picker and a person's open slots open beside their triggers", async () => {
     let filled = false;
     const { api, request } = rotaApi(async (week) => {
       const r = rotaWeek(week);
@@ -1688,15 +1688,23 @@ describe("the Rota on a phone", () => {
     const slot = day(el).shadowRoot!.querySelector<HTMLElement>("[data-slot=empty]")!;
     await userEvent.click(slot);
     const popup = () => q<HTMLElementTagNameMap["rota-popup"]>(el, "rota-popup")!;
-    const sheet = () => popup().shadowRoot!.querySelector<HTMLElement>("[popover]")!;
-    const atFoot = () => {
-      expect(popup().sheet).toBe(true);
-      expect(sheet().matches(":popover-open")).toBe(true);
-      expect(Math.abs(box(sheet()).left)).toBeLessThanOrEqual(1);
-      expect(Math.abs(box(sheet()).width - 390)).toBeLessThanOrEqual(1);
-      expect(Math.abs(box(sheet()).bottom - 844)).toBeLessThanOrEqual(1);
+    const panel = () => popup().shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    const atTrigger = (trigger: HTMLElement) => {
+      expect(panel().matches(":popover-open")).toBe(true);
+      const placed = box(panel());
+      const anchor = box(trigger);
+      expect(placed.left).toBeGreaterThanOrEqual(7);
+      expect(placed.right).toBeLessThanOrEqual(383);
+      expect(placed.bottom).toBeLessThanOrEqual(837);
+      const gaps = [
+        anchor.left - placed.right,
+        placed.left - anchor.right,
+        anchor.top - placed.bottom,
+        placed.top - anchor.bottom,
+      ];
+      expect(gaps.some((gap) => gap >= -1 && gap <= 5)).toBe(true);
     };
-    await vi.waitFor(atFoot);
+    await vi.waitFor(() => atTrigger(slot));
     const picker = q<LitElement>(el, "slot-picker")!;
     await picker.updateComplete;
     expect(normal(picker.shadowRoot!.querySelector("[data-test=picker-title]")!.textContent!)).toBe(
@@ -1707,28 +1715,27 @@ describe("the Rota on a phone", () => {
     expect(normal(cancel.textContent!)).toBe("Cancel");
     await userEvent.click(cancel);
     await vi.waitFor(() => expect(q(el, "slot-picker")).toBeNull());
-    expect(sheet().matches(":popover-open")).toBe(false);
+    expect(panel().matches(":popover-open")).toBe(false);
 
     el.params = { area: "everyone" };
     await vi.waitFor(() =>
       expect(day(el).shadowRoot!.querySelector("[data-test=person]")).toBeTruthy(),
     );
-    await userEvent.click(
-      day(el).shadowRoot!.querySelector<HTMLElement>("[data-person=marc] [data-test=person]")!,
-    );
-    await vi.waitFor(atFoot);
+    const person = day(el).shadowRoot!.querySelector<HTMLElement>(
+      "[data-person=marc] [data-test=person]",
+    )!;
+    await userEvent.click(person);
+    await vi.waitFor(() => atTrigger(person));
     const menu = q<LitElement>(el, "rota-open-slots")!;
     await menu.updateComplete;
     const menuCancel = menu.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!;
     expect(normal(menuCancel.textContent!)).toBe("Cancel");
     await userEvent.click(menuCancel);
     await vi.waitFor(() => expect(q(el, "rota-open-slots")).toBeNull());
-    expect(sheet().matches(":popover-open")).toBe(false);
+    expect(panel().matches(":popover-open")).toBe(false);
 
-    await userEvent.click(
-      day(el).shadowRoot!.querySelector<HTMLElement>("[data-person=marc] [data-test=person]")!,
-    );
-    await vi.waitFor(atFoot);
+    await userEvent.click(person);
+    await vi.waitFor(() => atTrigger(person));
     filled = true;
     const again = q<LitElement>(el, "rota-open-slots")!;
     await again.updateComplete;

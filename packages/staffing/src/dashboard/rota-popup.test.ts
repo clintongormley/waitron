@@ -80,7 +80,7 @@ describe("rota-popup", () => {
     const heading = el.shadowRoot!.querySelector("h2")!;
     expect(popup().getAttribute("aria-labelledby")).toBe(heading.id);
     expect(heading.textContent!.trim()).toBe("Fri 4 Dec · Sous chef · 09:00–17:00");
-    near(box().left, anchor.getBoundingClientRect().right);
+    near(box().left, anchor.getBoundingClientRect().right + 4);
     near(box().top, anchor.getBoundingClientRect().top);
     insideWindow();
   });
@@ -89,7 +89,7 @@ describe("rota-popup", () => {
     await useViewport(1280, 900);
     const anchor = anchorAt(1100, 200);
     el.show(anchor);
-    near(box().right, anchor.getBoundingClientRect().left);
+    near(box().right, anchor.getBoundingClientRect().left - 4);
     near(box().top, anchor.getBoundingClientRect().top);
     insideWindow();
   });
@@ -98,16 +98,15 @@ describe("rota-popup", () => {
     await useViewport(1280, 900);
     const anchor = anchorAt(100, 820);
     el.show(anchor);
-    near(box().left, anchor.getBoundingClientRect().right);
+    near(box().left, anchor.getBoundingClientRect().right + 4);
     insideWindow();
   });
 
   it("sits below its anchor when neither side has room", async () => {
     await useViewport(390, 844);
-    expect(el.sheet).toBe(false);
     const anchor = anchorAt(135, 200);
     el.show(anchor);
-    near(box().top, anchor.getBoundingClientRect().bottom);
+    near(box().top, anchor.getBoundingClientRect().bottom + 4);
     insideWindow();
   });
 
@@ -122,7 +121,7 @@ describe("rota-popup", () => {
     content.style.width = "600px";
     el.show(anchor);
     expect(deepActive()).toBe(inside);
-    near(box().right, anchor.getBoundingClientRect().left);
+    near(box().right, anchor.getBoundingClientRect().left - 4);
   });
 
   it("places again when its content grows by itself, staying inside the window", async () => {
@@ -136,7 +135,7 @@ describe("rota-popup", () => {
     content.style.height = "600px";
     await expect.poll(() => box().bottom).toBeLessThanOrEqual(900 - 8 + 0.5);
     insideWindow();
-    near(box().left, anchor.getBoundingClientRect().right);
+    near(box().left, anchor.getBoundingClientRect().right + 4);
   });
 
   it("stops watching its content's size once closed or taken off the page", async () => {
@@ -192,13 +191,13 @@ describe("rota-popup", () => {
     host.append(scroller);
     const anchor = anchorAt(100, 10, wide);
     el.show(anchor);
-    near(box().left, anchor.getBoundingClientRect().right);
+    near(box().left, anchor.getBoundingClientRect().right + 4);
     let scroll = scrolled(scroller);
     scroller.scrollLeft = 40;
     await scroll;
     await new Promise(requestAnimationFrame);
     expect(anchor.getBoundingClientRect().right).toBeLessThan(220 - 30);
-    near(box().left, anchor.getBoundingClientRect().right);
+    near(box().left, anchor.getBoundingClientRect().right + 4);
     expect(el.shown).toBe(true);
     scroll = scrolled(scroller);
     scroller.scrollLeft = 400;
@@ -228,13 +227,13 @@ describe("rota-popup", () => {
     root.append(scroller);
     const anchor = anchorAt(100, 10, shadowHost);
     el.show(anchor);
-    near(box().left, anchor.getBoundingClientRect().right);
+    near(box().left, anchor.getBoundingClientRect().right + 4);
     let scroll = scrolled(scroller);
     scroller.scrollLeft = 40;
     await scroll;
     await new Promise(requestAnimationFrame);
     expect(anchor.getBoundingClientRect().right).toBeLessThan(220 - 30);
-    near(box().left, anchor.getBoundingClientRect().right);
+    near(box().left, anchor.getBoundingClientRect().right + 4);
     expect(el.shown).toBe(true);
     scroll = scrolled(scroller);
     scroller.scrollLeft = 400;
@@ -260,7 +259,8 @@ describe("rota-popup", () => {
     await useViewport(1280, 900);
     const anchor = anchorAt(100, 300);
     el.show(anchor);
-    // Its own size's first report lands in a later frame, and places it too.
+    // Let the first size report and the placement frame it schedules settle.
+    await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     const measured = vi.spyOn(anchor, "getBoundingClientRect");
@@ -280,10 +280,10 @@ describe("rota-popup", () => {
     await useViewport(1280, 900);
     const anchor = anchorAt(700, 200);
     el.show(anchor);
-    near(box().left, anchor.getBoundingClientRect().right);
+    near(box().left, anchor.getBoundingClientRect().right + 4);
     await useViewport(1000, 900);
     await expect
-      .poll(() => Math.abs(box().right - anchor.getBoundingClientRect().left))
+      .poll(() => Math.abs(box().right - (anchor.getBoundingClientRect().left - 4)))
       .toBeLessThanOrEqual(1);
     expect(el.shown).toBe(true);
   });
@@ -348,88 +348,26 @@ describe("rota-popup", () => {
     expect(el.shown).toBe(false);
   });
 
-  it("as a sheet it sits at the bottom of the window at full width, scrolls within 70% of its height, and dims the page", async () => {
+  it("a tall phone pop-up scrolls within the room below its anchor without dimming the page", async () => {
     await useViewport(390, 844);
-    const spacer = document.createElement("div");
-    spacer.style.height = "3000px";
-    host.append(spacer);
     const anchor = anchorAt(100, 300);
-    content.style.cssText = "";
-    for (let i = 0; i < 40; i++) {
-      const row = document.createElement("button");
-      row.textContent = `Person ${i}`;
-      row.style.display = "block";
-      content.append(row);
-    }
-    el.sheet = true;
-    await el.updateComplete;
+    content.style.cssText = "width: 320px; height: 900px;";
     el.show(anchor);
     expect(el.shown).toBe(true);
-    const placed = () => {
-      const rect = box();
-      near(rect.left, 0);
-      near(rect.width, 390);
-      near(rect.bottom, 844);
-      expect(rect.height).toBeLessThanOrEqual(591);
-    };
-    placed();
+    near(box().top, anchor.getBoundingClientRect().bottom + 4);
+    insideWindow();
     expect(popup().scrollHeight).toBeGreaterThan(popup().clientHeight);
     expect(getComputedStyle(popup()).overflowY).toBe("auto");
-    const backdrop = getComputedStyle(popup(), "::backdrop").backgroundColor;
-    expect(backdrop).not.toBe("rgba(0, 0, 0, 0)");
-    expect(backdrop).not.toBe("transparent");
-    const scroll = scrolled(window);
-    window.scrollBy(0, 600);
-    await scroll;
-    expect(anchor.getBoundingClientRect().bottom).toBeLessThan(0);
-    await new Promise(requestAnimationFrame);
-    expect(el.shown).toBe(true);
-    placed();
+    expect(getComputedStyle(popup(), "::backdrop").backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
 
-  it("a sheet shown again after its content changes stays open at the foot without moving focus", async () => {
-    await useViewport(390, 844);
-    const anchor = anchorAt(100, 300);
-    const inside = document.createElement("button");
-    inside.textContent = "Ana";
-    el.append(inside);
-    el.sheet = true;
-    await el.updateComplete;
-    el.show(anchor);
-    inside.focus();
-    content.style.height = "100px";
-    el.show(anchor);
-    expect(el.shown).toBe(true);
-    expect(deepActive()).toBe(inside);
-    near(box().bottom, 844);
-    near(box().left, 0);
-    expect(closes).toBe(0);
-  });
-
-  it("a sheet stays at the foot of the window when its content grows by itself", async () => {
-    await useViewport(390, 844);
-    const anchor = anchorAt(100, 300);
-    el.sheet = true;
-    await el.updateComplete;
-    el.show(anchor);
-    content.style.height = "400px";
-    await new Promise(requestAnimationFrame);
-    await new Promise(requestAnimationFrame);
-    expect(el.shown).toBe(true);
-    near(box().bottom, 844);
-    near(box().left, 0);
-    near(box().width, 390);
-  });
-
-  it("a sheet's Cancel closes it and returns focus to what opened it", async () => {
+  it("Cancel on a phone closes the pop-up and returns focus to what opened it", async () => {
     await useViewport(390, 844);
     const anchor = anchorAt(100, 300);
     const cancel = document.createElement("button");
     cancel.textContent = "Cancel";
     cancel.addEventListener("click", () => el.hide());
     el.append(cancel);
-    el.sheet = true;
-    await el.updateComplete;
     el.show(anchor);
     expect(deepActive()).toBe(el.shadowRoot!.querySelector("h2"));
     await userEvent.click(cancel);

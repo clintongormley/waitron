@@ -74,3 +74,46 @@ it.each([
     }),
   ).toEqual({ left, top, maxHeight: 284 });
 });
+
+it("reserves the toolbar above a pop-up opened from a point on its trigger", () => {
+  const anchor = { top: 72, bottom: 116, left: 80, right: 124 };
+  expect(
+    popupPlacement(anchor, 250, 300, "above", {
+      gap: 4,
+      topBoundary: 100,
+      point: { x: 44, y: 0 },
+      inline: { anchor, width: 140, viewportWidth: 390 },
+    }),
+  ).toEqual({ left: 124, top: 100, maxHeight: 192 });
+});
+
+it.each([
+  { left: 2, right: 42, rtl: false, want: 46 },
+  { left: -38, right: 2, rtl: false, want: 8 },
+  { left: 344, right: 384, rtl: false, want: 220 },
+  { left: 386, right: 426, rtl: false, want: 262 },
+  { left: 170, right: 210, rtl: true, want: 46 },
+])("keeps a side-first panel beside its trigger at $left–$right", ({ left, right, rtl, want }) => {
+  const anchor = { top: 30, bottom: 54, left, right };
+  expect(
+    popupPlacement(anchor, 100, 400, "side", {
+      gap: 4,
+      inline: { anchor, width: 120, viewportWidth: 390, rtl },
+    }),
+  ).toEqual({ left: want, top: 30, maxHeight: 384 });
+});
+
+it.each([
+  ["above", 220, 360, 170, 180, { left: 162, top: 176, maxHeight: 348, bottom: 44 }],
+  ["below", 350, 30, 100, 360, { left: 32, top: 58, maxHeight: 334 }],
+  ["beside", 120, 30, 100, 360, { left: 144, top: 30, maxHeight: 384 }],
+] as const)("places a constrained pop-up %s", (placement, width, top, left, height, expected) => {
+  const anchor = { top, bottom: top + 24, left, right: left + 40 };
+  expect(
+    popupPlacement(anchor, height, 400, placement === "beside" ? "above" : "side", {
+      gap: 4,
+      trySide: placement === "beside",
+      inline: { anchor, width, viewportWidth: 390 },
+    }),
+  ).toEqual(expected);
+});

@@ -252,10 +252,11 @@ the catalogue describes each piece and points to an example or its source.
 ## Anchored pop-up placement
 
 Use `wt-row-actions` for an anchored menu. When a different control needs an anchored pop-up,
-use `popupPlacement` for its coordinates. Use `watchPopupAnchor` to update an open pop-up when
+use `showAnchoredPopup` or calculate its coordinates with `popupPlacement`.
+Use `watchPopupAnchor` to update an open pop-up when
 its trigger moves on scroll and close it when the trigger leaves view. Stop watching when the
-pop-up closes or the control leaves the page. `scripts/anchored-popup-placement.test.ts` pins the
-remaining named `placePopover` imports and direct `top`, `left`, `insetBlockStart` and
+pop-up closes or the control leaves the page. `scripts/anchored-popup-placement.test.ts` rejects
+`placePopover` imports and pins direct `top`, `left`, `insetBlockStart` and
 `insetInlineStart` assignments to the inline styles of `popup`, `popover`, `menu` or `panel`.
 It scans TypeScript product files mentioning a popover, the dashboard shell and files with a named
 coordinate allowance.

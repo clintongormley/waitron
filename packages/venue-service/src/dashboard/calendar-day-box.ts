@@ -1,10 +1,13 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { baseStyles, visuallyHiddenStyles } from "@waitron/ui";
+import { baseStyles, popupSurfaceStyles, visuallyHiddenStyles } from "@waitron/ui";
 import type { DayPoint } from "./day-picking.js";
-import { flatParent, scrollTargets } from "./flat-tree.js";
+import {
+  popupAnchorVisible,
+  positionAnchoredPopup,
+  watchPopupAnchor,
+} from "@waitron/ui/src/popup-helpers.js";
 import { stationIcon } from "./station-icon.js";
-import { placePopover } from "./painter.js";
 import { t } from "./strings.js";
 
 export interface DayBoxRow {
@@ -37,11 +40,7 @@ export class CalendarDayBox extends LitElement {
         max-height: calc(100vh - 2 * var(--wt-space-2));
         overflow: auto;
         padding: var(--wt-space-3);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text);
-        box-shadow: var(--wt-shadow-2);
+        ${popupSurfaceStyles}
         overflow-wrap: anywhere;
       }
       [popover].sectioned {
@@ -174,7 +173,7 @@ export class CalendarDayBox extends LitElement {
   #point?: DayPoint;
   #returnTo?: HTMLElement;
   #focusWasInside = false;
-  #scrollTargets: EventTarget[] = [];
+  #stopWatching?: () => void;
   #resizeFrame = 0;
   readonly #size = new ResizeObserver(() => {
     cancelAnimationFrame(this.#resizeFrame);
@@ -194,80 +193,33 @@ export class CalendarDayBox extends LitElement {
     this.#returnTo = returnTo;
     this.#point = point;
     this.#anchor = anchor;
-    if (layoutChanged && !this.#anchorInView()) {
+    if (layoutChanged && !popupAnchorVisible(anchor)) {
       this.hide();
       return;
     }
     const opening = !this.popup.matches(":popover-open");
+    if (opening) this.popup.showPopover({ source: anchor });
     this.#place();
-    this.#follow(anchor);
+    this.#stopFollowing();
+    this.#stopWatching = watchPopupAnchor(anchor, this.#place, () => this.hide(), { resize: true });
+    this.#size.observe(this.popup);
+    if (this.toolbar) this.#size.observe(this.toolbar);
     if (opening) this.headingEl.focus();
   }
 
-  #place(): void {
-    placePopover(
-      this.popup,
-      this.#anchor!,
-      false,
-      true,
-      this.#point,
-      this.toolbar?.getBoundingClientRect().bottom,
-    );
-  }
-
-  #follow(anchor: HTMLElement): void {
-    this.#stopFollowing();
-    this.#scrollTargets = scrollTargets(anchor);
-    for (const target of this.#scrollTargets)
-      target.addEventListener("scroll", this.#onScroll, { capture: true, passive: true });
-    window.addEventListener("resize", this.#onResize, { passive: true });
-    this.#size.observe(this.popup);
-    if (this.toolbar) this.#size.observe(this.toolbar);
-  }
+  readonly #place = (): void => {
+    positionAnchoredPopup(this.popup, this.#anchor!, "above", {
+      point: this.#point,
+      topBoundary: this.toolbar?.getBoundingClientRect().bottom,
+      trySide: !this.toolbar && !this.#point,
+    });
+  };
 
   #stopFollowing(): void {
     this.#size.disconnect();
     cancelAnimationFrame(this.#resizeFrame);
-    for (const target of this.#scrollTargets.splice(0))
-      target.removeEventListener("scroll", this.#onScroll, { capture: true });
-    window.removeEventListener("resize", this.#onResize);
-  }
-
-  // Held on screen, a box whose date has gone would sit beside some other day.
-  readonly #onScroll = (): void => {
-    if (this.#anchorInView()) this.#place();
-    else this.hide();
-  };
-
-  readonly #onResize = this.#onScroll;
-
-  #anchorInView(): boolean {
-    const date = this.#anchor!.getBoundingClientRect();
-    let top = Math.max(date.top, 0);
-    let left = Math.max(date.left, 0);
-    let bottom = Math.min(date.bottom, innerHeight);
-    let right = Math.min(date.right, innerWidth);
-    // The window bounds already stand for the root element's own scrolling.
-    for (
-      let at = flatParent(this.#anchor!);
-      at !== null && at !== document.documentElement;
-      at = flatParent(at)
-    ) {
-      const style = getComputedStyle(at);
-      const clipsY = style.overflowY !== "visible";
-      const clipsX = style.overflowX !== "visible";
-      if (!clipsX && !clipsY) continue;
-      const clip = at.getBoundingClientRect();
-      if (clipsY) {
-        top = Math.max(top, clip.top + at.clientTop);
-        bottom = Math.min(bottom, clip.top + at.clientTop + at.clientHeight);
-      }
-      if (clipsX) {
-        left = Math.max(left, clip.left + at.clientLeft);
-        right = Math.min(right, clip.left + at.clientLeft + at.clientWidth);
-      }
-    }
-    return top < bottom && left < right;
+    this.#stopWatching?.();
+    this.#stopWatching = undefined;
   }
 
   override disconnectedCallback(): void {

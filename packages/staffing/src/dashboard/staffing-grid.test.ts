@@ -1225,6 +1225,23 @@ test("a paint drag from the picked block's body with its editor open closes the 
   expect(save(el).disabled).toBe(true);
 });
 
+test("the block editor follows its block when the grid scrolls", async () => {
+  const el = await grid({ mon: [{ ...headChef, startsAt: "09:00", endsAt: "09:30" }] });
+  el.style.height = "300px";
+  await el.updateComplete;
+  const scroll = el.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+  const trigger = block(el, "mon");
+  await userEvent.click(trigger);
+  expect(menu(el).matches(":popover-open")).toBe(true);
+  const offset = menu(el).getBoundingClientRect().top - trigger.getBoundingClientRect().top;
+  scroll.scrollTop += 30;
+  await expect
+    .poll(() => menu(el).getBoundingClientRect().top - trigger.getBoundingClientRect().top)
+    .toBeCloseTo(offset, 0);
+  scroll.scrollTop = scroll.scrollHeight;
+  await expect.poll(() => menu(el).matches(":popover-open")).toBe(false);
+});
+
 test("at 390×844 the editor fits inside the window, and sits above a block low in the view when there is room", async () => {
   const old = [window.innerWidth, window.innerHeight];
   try {

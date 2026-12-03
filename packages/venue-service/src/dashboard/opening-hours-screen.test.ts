@@ -1076,7 +1076,7 @@ describe("Year view", () => {
     await expect.poll(() => box.line).toBe("Winter's standard hours");
     await box.updateComplete;
     const placed = box.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
-    expect(Math.abs(placed.top - button.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(placed.top - button.getBoundingClientRect().bottom - 4)).toBeLessThanOrEqual(1);
     expect(box.rows.length).toBeGreaterThan(0);
     expect(box.message).toBe("");
     expect(months).toEqual(["2026-10", "2026-12"]);
@@ -1578,7 +1578,7 @@ describe("Month view", () => {
     const dateAt = () => dateButton(month, date);
     await expect
       .poll(() =>
-        Math.abs(popup.getBoundingClientRect().top - dateAt().getBoundingClientRect().bottom),
+        Math.abs(popup.getBoundingClientRect().top - dateAt().getBoundingClientRect().bottom - 4),
       )
       .toBeLessThanOrEqual(1);
 
@@ -1808,7 +1808,7 @@ describe("Month view", () => {
     expect(box.getRootNode()).toBe(el.shadowRoot);
     const placed = box.shadowRoot!.querySelector("[popover]")!.getBoundingClientRect();
     const anchor = button.getBoundingClientRect();
-    expect(Math.abs(placed.top - anchor.bottom)).toBeLessThanOrEqual(1);
+    expect(Math.abs(placed.top - anchor.bottom - 4)).toBeLessThanOrEqual(1);
     expect(placed.top).toBeGreaterThanOrEqual(0);
     expect(placed.left).toBeGreaterThanOrEqual(0);
     expect(placed.right).toBeLessThanOrEqual(innerWidth);
@@ -2016,7 +2016,8 @@ describe("Month view", () => {
     const touches = () => {
       const anchor = button.getBoundingClientRect();
       return (
-        Math.abs(popup().top - anchor.bottom) <= 1 || Math.abs(popup().bottom - anchor.top) <= 1
+        Math.abs(popup().top - anchor.bottom - 4) <= 1 ||
+        Math.abs(popup().bottom - anchor.top + 4) <= 1
       );
     };
     await expect.poll(touches).toBe(true);
