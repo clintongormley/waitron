@@ -20,9 +20,6 @@ export const floorMenuLayerStyles = css`
     ${menuSheetSectionHeadingStyles}
     display: block;
   }
-  .floor-menu .floor-clock-actions {
-    padding-inline: 0;
-  }
   @media (max-height: 680px) {
     .floor-menu[data-sheet-panel] [data-sheet-heading] {
       padding-block-start: var(--wt-space-1);

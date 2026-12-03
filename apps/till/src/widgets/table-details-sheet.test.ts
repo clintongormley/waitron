@@ -628,6 +628,10 @@ describe("till-table-details-sheet", () => {
       primary: { label: "floor.menu_open", run() {} },
     });
     await vi.waitFor(() => expect(find(el, ".table-menu-primary")!.checkVisibility()).toBe(true));
+    const primary = find(el, ".table-menu-primary")!;
+    const button = primary.shadowRoot!.querySelector("button")!;
+    expect(getComputedStyle(button).borderRadius).toBe("8px");
+    expect(getComputedStyle(primary).borderBlockEndWidth).toBe("0px");
     const box = (selector: string) => find(el, selector)!.getBoundingClientRect();
     expect(box(".table-menu-swatch").top).toBeCloseTo(box("h2").top);
     const surface = actionSheetPart(find(el, "wt-row-actions")!.shadowRoot!);

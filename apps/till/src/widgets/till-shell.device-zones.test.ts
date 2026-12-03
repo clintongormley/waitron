@@ -641,6 +641,8 @@ it.each([
       const lines = time.getClientRects();
       expect(lines, `${timePhrase} at ${width}px`).toHaveLength(1);
       expect(lines[0]!.right).toBeLessThanOrEqual(start.element().getBoundingClientRect().right);
+      const clockActions = more().querySelector(".floor-clock-actions")!;
+      expect(parseFloat(getComputedStyle(clockActions).paddingInlineStart)).toBeGreaterThan(0);
       const clockOut = page.getByRole("button", { name: action, exact: true });
       expect(clockOut.elements()).toHaveLength(1);
 

@@ -193,10 +193,6 @@ export class WtRowActions extends LitElement {
       :host([bottom-sheet]) ::slotted(:is(button, a[href])) {
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
-      :host([bottom-sheet]) ::slotted(wt-button) {
-        --wt-action-radius: 0;
-        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
-      }
       ::slotted(hr) {
         ${actionDividerStyles}
       }
