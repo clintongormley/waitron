@@ -32,13 +32,14 @@ export function renderPayInvoiceChoice(
       event.stopPropagation();
       raise(name);
     };
-    return html`${warning}<div
-      data-pay-items-invoice
-      @pay-choose-invoice=${redirect("pay-items-choose-invoice")}
-      @pay-receipt-instead=${redirect("pay-items-receipt-instead")}
-    >
-      ${renderPayInvoiceLine(true, busy, own.line, receiptLanguage)}
-    </div>`;
+    return html`${warning}
+      <div
+        data-pay-items-invoice
+        @pay-choose-invoice=${redirect("pay-items-choose-invoice")}
+        @pay-receipt-instead=${redirect("pay-items-receipt-instead")}
+      >
+        ${renderPayInvoiceLine(true, busy, own.line, receiptLanguage)}
+      </div>`;
   }
   const language = renderPayInvoiceLine(false, busy, null, receiptLanguage);
   const notice =

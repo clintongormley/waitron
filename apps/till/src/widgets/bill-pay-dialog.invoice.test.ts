@@ -300,7 +300,10 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("after Receipt instead offers Full invoice instead, and the payment asks for a receipt", async () => {
-    const { el, asked } = await mountItems({ itemsInvoice: { line: null, invoice: { invoiceType: "F2" } } }, 1);
+    const { el, asked } = await mountItems(
+      { itemsInvoice: { line: null, invoice: { invoiceType: "F2" } } },
+      1,
+    );
     const line = choice(el)!;
     await line.updateComplete;
     expect(line.invoice).toBeNull();
@@ -318,10 +321,14 @@ describe("Pay for items on a printed full invoice", () => {
   });
 
   it("draws the bill's own choice once every item is picked, and the payment carries none", async () => {
-    const { el, asked } = await mountItems({
-      itemsInvoice: { line: null, invoice: { invoiceType: "F2" } },
-      invoiceChoiceOffered: false,
-    }, 1, 2);
+    const { el, asked } = await mountItems(
+      {
+        itemsInvoice: { line: null, invoice: { invoiceType: "F2" } },
+        invoiceChoiceOffered: false,
+      },
+      1,
+      2,
+    );
     expect(choice(el)!.invoice).toBeNull();
     expect(choice(el)!.invoiceOffered).toBe(false);
     expect(asked.choice).toEqual({ kind: "whole" });

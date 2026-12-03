@@ -423,6 +423,8 @@ describe("till-app: Pay for items on a printed full invoice", () => {
       invoice: { invoiceType: "F2" },
     });
     expect(tableOrder(el).orderId).toBe("wo-4");
+    inDialog(el, "wt-top-bar")!.shadowRoot!.querySelector("wt-button")!.click();
+    await flush(el);
     await pressPayDish(el, 3);
     await takeBillPaymentFromDialog(el);
     await flush(el, 6);

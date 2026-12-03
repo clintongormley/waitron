@@ -10,7 +10,6 @@ import {
   dialog,
   flush,
   inDialog,
-  paymentStart,
   money,
   openDialog,
   openTable,
@@ -184,7 +183,7 @@ it.each(["move", "merge"])("closes idle Pay when another till performs a %s", as
 });
 
 it.each(["live", "fallback"])(
-  "Pay items follows moved portions through %s without losing the tender",
+  "Items keeps the remaining portion and asks for another review when a %s read sees a move",
   async (source) => {
     const timers = vi.spyOn(globalThis, "setTimeout");
     const stream = liveReadFixture();
@@ -236,10 +235,8 @@ it.each(["live", "fallback"])(
       2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12,
     ]);
     expect(dialog(el)!.balance!.outstanding).toBe("33.00");
-    inDialog(el, "[data-cash-pay] wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
-    await flush(el);
-    inDialog(el, "[data-quiet-pay] wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
-    await flush(el);
+    expect(inDialog(el, "[data-cash-pay]")).toBeNull();
+    expect(inDialog(el, "[data-items-continue]")).not.toBeNull();
     expect(payDishStepper(dialog(el)!, 2).value).toBe(1);
     await type(el, "tendered", "10");
     await press(el, "[data-pay-continue]");
@@ -272,9 +269,8 @@ it.each(["en", "es"])(
     await reviewItems(el);
     getTabLines.mockResolvedValue({ lines: [], revision: 1 });
     await type(el, "tendered", "10");
-    await press(el, "[data-pay-continue]");
-    await flush(el, 8);
-    expect(dialog(el)!.lines).toEqual([]);
+    await expect.poll(() => dialog(el)!.lines).toEqual([]);
+    expect(inDialog(el, "[data-items-continue]")!.disabled).toBe(true);
     expect(inDialog(el, "wt-form-actions")!.error).toContain(
       t("move_station.refused.tab.line_not_found"),
     );
@@ -310,7 +306,7 @@ it("keeps a submitted preview intact, then shows refreshed items when staff go B
   expect(text(inDialog(el, "[data-pay-scope]"))).toContain("Dessert");
   await press(el, "[data-pay-back]");
   expect(dialog(el)!.lines.map((row) => row.lineNo)).toEqual([2]);
-  expect(paymentStart(el)!.disabled).toBe(true);
+  expect(inDialog(el, "[data-items-continue]")!.disabled).toBe(true);
 });
 
 it("does not resolve an unanswered card from a balance read started before the send ended", async () => {
