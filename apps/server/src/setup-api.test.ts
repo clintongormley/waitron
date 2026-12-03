@@ -2952,6 +2952,43 @@ describe("POST /setup-api/restore", () => {
     });
     expect(stageRestore).not.toHaveBeenCalled();
   });
+
+  it("does not replay one reviewed copy's completion for another copy's restore", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "waitron-setup-restore-copy-"));
+    try {
+      const operations = createSetupOperationStore(dir);
+      const stageRestore = vi.fn(async () => {});
+      const app = new Hono();
+      mountSetup(
+        app,
+        { environment: "preproduction", operations, stageRestore, requestRestart: vi.fn() },
+        noopLog,
+      );
+      expect((await postRestore(app, Uint8Array.from([1]))).status).toBe(202);
+      const hash = (await operations.read())?.requestHash;
+
+      const restarted = new Hono();
+      mountSetup(
+        restarted,
+        {
+          environment: "preproduction",
+          operations: createSetupOperationStore(dir),
+          stageRestore,
+          requestRestart: vi.fn(),
+        },
+        noopLog,
+      );
+      const other = await postRestore(restarted, Uint8Array.from([1]), undefined, {
+        selectedSourceId: reviewedId(Uint8Array.from([2])),
+      });
+      expect(other.status).toBe(409);
+      expect(await other.json()).toMatchObject({ error: { code: "setup.operation_conflict" } });
+      expect(stageRestore).toHaveBeenCalledOnce();
+      expect((await operations.read())?.requestHash).toBe(hash);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
 
 const bucketSource = {
@@ -3408,43 +3445,6 @@ describe("POST /setup-api/restore-bucket", () => {
       });
       expect(confirmed.status).toBe(409);
       expect(await confirmed.json()).toMatchObject({ error: { code: "setup.operation_conflict" } });
-      expect((await operations.read())?.requestHash).toBe(hash);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("does not replay one reviewed copy's completion for another copy's restore", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "waitron-setup-restore-copy-"));
-    try {
-      const operations = createSetupOperationStore(dir);
-      const stageRestore = vi.fn(async () => {});
-      const app = new Hono();
-      mountSetup(
-        app,
-        { environment: "preproduction", operations, stageRestore, requestRestart: vi.fn() },
-        noopLog,
-      );
-      expect((await postRestore(app, Uint8Array.from([1]))).status).toBe(202);
-      const hash = (await operations.read())?.requestHash;
-
-      const restarted = new Hono();
-      mountSetup(
-        restarted,
-        {
-          environment: "preproduction",
-          operations: createSetupOperationStore(dir),
-          stageRestore,
-          requestRestart: vi.fn(),
-        },
-        noopLog,
-      );
-      const other = await postRestore(restarted, Uint8Array.from([1]), undefined, {
-        selectedSourceId: reviewedId(Uint8Array.from([2])),
-      });
-      expect(other.status).toBe(409);
-      expect(await other.json()).toMatchObject({ error: { code: "setup.operation_conflict" } });
-      expect(stageRestore).toHaveBeenCalledOnce();
       expect((await operations.read())?.requestHash).toBe(hash);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -4499,6 +4499,11 @@ describe("setup routes — remaining refusals and resumption paths", () => {
       [
         "no reviewed copy",
         (file) => ({ file, masterKey: RESTORE_MASTER_KEY_TEXT }),
+        "selectedSourceId",
+      ],
+      [
+        "an empty reviewed copy's id",
+        (file) => ({ file, masterKey: RESTORE_MASTER_KEY_TEXT, selectedSourceId: "" }),
         "selectedSourceId",
       ],
       [

@@ -139,9 +139,8 @@ function restoreFields(
       }
     })(),
   );
-  const selectedSourceId = form.get("selectedSourceId");
-  if (selectedSourceId === undefined || Buffer.byteLength(selectedSourceId) > 4096)
-    invalidRequest("selectedSourceId");
+  const selectedSourceId = asString(form.get("selectedSourceId"), "selectedSourceId");
+  if (Buffer.byteLength(selectedSourceId) > 4096) invalidRequest("selectedSourceId");
   return { masterKey, oldBoxGone, credentials, selectedSourceId } as const;
 }
 export const MAX_CONFIGURATION_UPLOAD_BYTES = 64 * 1024 * 1024;
