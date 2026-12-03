@@ -626,10 +626,7 @@ export class TillNavigation {
     ) {
       if (
         pay.phase === "receipt" &&
-        (betweenPayScreens ||
-          phase === "share" ||
-          phase === "cash" ||
-          this.read("till-collect") === pay.counterBill)
+        (betweenPayScreens || phase === "share" || this.read("till-collect") === pay.counterBill)
       ) {
         history.go(pay.parent - position.index);
         return;

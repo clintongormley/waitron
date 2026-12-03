@@ -459,6 +459,11 @@ describe("till-app: paying a table from a handheld", () => {
     await expect.poll(() => location.pathname).toBe(billPath);
     expect(dialog(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+
+    history.back();
+
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/floor/zone/z1");
+    expect(tableOrder(el)).toBeNull();
   });
 
   it("Split's Back returns focus to the Split choice in Pay", async () => {

@@ -458,3 +458,26 @@ it.each(["untouched", "typed"])(
     expect(unload()).toBe(true);
   },
 );
+
+it("Escape with a locked Cash payment holds the tender without opening a discard question", async () => {
+  const { app, form } = await mount({ quiet: true });
+  await openCash(form);
+  const chosen = () =>
+    [
+      ...form.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
+        "[data-cash-tile]",
+      ),
+    ].find((tile) => tile.label === "€15");
+  chosen()!.click();
+  await form.updateComplete;
+  form.confirmationLocked = true;
+  await form.updateComplete;
+
+  await userEvent.keyboard("{Escape}");
+
+  expect((await question(app)).open).toBe(false);
+  expect(app.closes).toBe(0);
+  form.confirmationLocked = false;
+  await form.updateComplete;
+  expect(chosen()?.selected).toBe(true);
+});
