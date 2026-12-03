@@ -172,7 +172,9 @@ export function refundRequest(
   extra: string,
   fill: GiveBackFill | null,
   filledLines: readonly string[],
+  lines: readonly GiveBackLine[],
 ): GiveBackRequest {
+  const portionCounts = refundsCancellationFirst(lines, draft.lineIds) ? {} : draft.portionCounts;
   const fromCancel =
     purpose === "dishes" &&
     fill !== null &&
@@ -185,9 +187,7 @@ export function refundRequest(
   return {
     purpose,
     ...(purpose === "dishes" ? { lineIds: [...draft.lineIds] } : {}),
-    ...(Object.keys(draft.portionCounts).length === 0
-      ? {}
-      : { portionCounts: { ...draft.portionCounts } }),
+    ...(Object.keys(portionCounts).length === 0 ? {} : { portionCounts: { ...portionCounts } }),
     amount: typedMoney(draft.amount)!,
     extra,
     way: draft.way,

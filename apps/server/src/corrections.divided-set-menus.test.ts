@@ -195,7 +195,7 @@ describe("a whole credit", () => {
   });
 });
 
-describe("a goodwill amount", () => {
+describe("money given back on a set menu", () => {
   function preview(saleId: SaleId, gross: string, lineIds?: string[]) {
     return inTx(venue, (tx) =>
       previewInvoiceCorrection(tx, venue.backend, venue.cfg, venue.clock.now(), saleId, {
@@ -221,7 +221,7 @@ describe("a goodwill amount", () => {
     ]);
     // Its set menu's own row is not on the corrective, so the line prints its amount.
     expect(await printedItems(correctiveId)).toEqual([
-      "Lemonade -2,00",
+      "Descuento · Lemonade -2,00",
       "TOTAL -2,00 €",
       "21% -1,65 -0,35 -2,00",
     ]);
