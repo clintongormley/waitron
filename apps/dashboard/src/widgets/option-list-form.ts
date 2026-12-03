@@ -8,7 +8,13 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
-import { ReorderController, reorder, type ReorderModel } from "@waitron/ui";
+import {
+  ReorderController,
+  reorder,
+  rowActivate,
+  rowActivateStyles,
+  type ReorderModel,
+} from "@waitron/ui";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -41,6 +47,7 @@ export class OptionListForm extends LitElement {
     baseStyles,
     ReorderController.styles,
     ReorderController.tableStyles,
+    rowActivateStyles,
     css`
       :host {
         display: block;
@@ -110,19 +117,11 @@ export class OptionListForm extends LitElement {
         text-align: end;
       }
       /* Not the shared baseline, under which CI's Linux Chromium drew the radio 1.5px off the name's
-         centre. The cells start at their top and the name button pads its first line to the centre
+         centre. The cells start at their top and the name pads its first line to the centre
          of a tap target, where the grip, radio and menu have their middles. Guard: the
-         wrapping-name row test in option-list-form.test.ts; the one-line row test still passed
-         locally with the padding removed, because the button's minimum height centres one line. */
+         wrapping-name row test in option-list-form.test.ts. */
       tbody td {
         vertical-align: top;
-      }
-      tbody tr[data-label] {
-        cursor: pointer;
-      }
-      tbody tr[data-label]:focus-visible {
-        outline: var(--wt-focus-ring);
-        outline-offset: var(--wt-focus-offset);
       }
       /* The preselect control is a native radio, which is far smaller than a finger. The tap target
          is the LABEL that contains it, never the radio stretched past its own box
@@ -143,20 +142,10 @@ export class OptionListForm extends LitElement {
         /* The user agent's own margin is lopsided (none below), which sets the dot off-centre. */
         margin: 0;
       }
-      .open-label {
-        min-width: var(--wt-tap-min);
+      .option-label {
         min-height: var(--wt-tap-min);
         padding: calc((var(--wt-tap-min) - 1lh) / 2) 0;
-        border: 0;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-align: start;
         overflow-wrap: anywhere;
-        cursor: pointer;
-      }
-      .open-label:hover:not(:disabled) {
-        opacity: var(--wt-opacity-hover);
       }
       .new-option-row {
         display: grid;
@@ -191,7 +180,6 @@ export class OptionListForm extends LitElement {
    * held against the label's ID rather than the position the server named, so moving a label
    * carries its message with it. */
   @state() private serverErrors: Record<string, string> = {};
-  #rowPointerStart: EventTarget | null = null;
 
   #scope?: DraftScope<OptionListDraft>;
   #baseline?: OptionListInput;
@@ -435,9 +423,9 @@ export class OptionListForm extends LitElement {
     void this.#returnFocus(null);
   }
 
-  #openedFrom: "name" | "menu" | "row" = "menu";
+  #openedFrom: "menu" | "row" = "menu";
 
-  #openEditor(label: DraftLabel, from: "name" | "menu" | "row" = "menu"): void {
+  #openEditor(label: DraftLabel, from: "menu" | "row" = "menu"): void {
     this.editingLabel = label;
     this.#openedFrom = from;
   }
@@ -450,7 +438,7 @@ export class OptionListForm extends LitElement {
     void this.#returnFocus(editing?.id ?? null, this.#openedFrom);
   }
 
-  async #returnFocus(id: string | null, to: "name" | "menu" | "row" = "menu"): Promise<void> {
+  async #returnFocus(id: string | null, to: "menu" | "row" = "menu"): Promise<void> {
     await this.updateComplete;
     await this.shadowRoot!.querySelector("dashboard-option-label-form")!.updateComplete;
     const target =
@@ -459,7 +447,7 @@ export class OptionListForm extends LitElement {
             "input",
           )
         : this.shadowRoot!.querySelector<HTMLElement>(
-            `tr[data-label="${id}"]${to === "row" ? "" : to === "name" ? " .open-label" : " wt-row-actions"}`,
+            `tr[data-label="${id}"] ${to === "row" ? ".row-activate" : "wt-row-actions"}`,
           );
     target?.focus();
   }
@@ -601,60 +589,17 @@ export class OptionListForm extends LitElement {
   }
 
   #labelRow(label: DraftLabel, index: number, rowErrors: Record<string, string>) {
-    return html`<tr
-      data-label=${label.id}
-      tabindex=${this.busy ? -1 : 0}
-      aria-label=${`${t("options.edit_option")}: ${label.name}`}
-      @pointerdown=${(event: PointerEvent) => {
-        this.#rowPointerStart = event.target;
-      }}
-      @click=${(event: MouseEvent) => {
-        const pointerStart = this.#rowPointerStart;
-        this.#rowPointerStart = null;
-        // A drag across cells sends its click to the row, losing the control where it began.
-        if (
-          this.busy ||
-          (event.detail > 0 &&
-            event.target === event.currentTarget &&
-            pointerStart !== event.currentTarget) ||
-          event
-            .composedPath()
-            .some(
-              (node) =>
-                node instanceof Element &&
-                node.matches("button, input, label, wt-row-actions, wt-button"),
-            )
-        )
-          return;
-        this.#openEditor(label, "row");
-      }}
-      @keydown=${(event: KeyboardEvent) => {
-        if (
-          this.busy ||
-          event.target !== event.currentTarget ||
-          (event.key !== "Enter" && event.key !== " ")
-        )
-          return;
-        event.preventDefault();
-        this.#openEditor(label, "row");
-      }}
-    >
+    return html`<tr data-label=${label.id}>
       <td class="handle-cell">${this.#reorder.handle(label.id)}</td>
       <td>
+        ${rowActivate({
+          label: `${t("options.edit_option")}: ${label.name}`,
+          onClick: () => this.#openEditor(label, "row"),
+          disabled: this.busy,
+          test: `open-label-${index}`,
+        })}
         <div class="option-name">
-          <button
-            type="button"
-            class="open-label"
-            tabindex="-1"
-            data-test=${`open-label-${index}`}
-            aria-label=${`${t("options.edit_option")}: ${label.name}`}
-            @click=${(event: Event) => {
-              event.stopPropagation();
-              this.#openEditor(label, "name");
-            }}
-          >
-            <span data-test=${`label-${index}-name`}>${label.name}</span></button
-          >${
+          <span class="option-label" data-test=${`label-${index}-name`}>${label.name}</span>${
             label.available
               ? nothing
               : html`<wt-lozenge data-test=${`label-${index}-unavailable`}

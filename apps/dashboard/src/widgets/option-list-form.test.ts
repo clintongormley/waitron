@@ -750,7 +750,9 @@ it("opens the option editor on a row's option, and Done replaces that row withou
   expect(form.value).toEqual({ ...cooked.labels[1]!, kitchenName: "M" });
   expect(form.errors).toEqual({});
   expect(saveOf(form).textContent?.trim()).toBe(t("action.done"));
-  expect(nameButton(el, 1).tabIndex).toBe(-1);
+  expect(el.shadowRoot!.querySelector(`tr[data-label="${MEDIUM}"]`)!.hasAttribute("tabindex")).toBe(
+    false,
+  );
   await type(form, "label-name", "Medium rare");
   await saveEditor(el);
 
@@ -765,15 +767,32 @@ it("opens the option editor on a row's option, and Done replaces that row withou
   ]);
 });
 
-/** The control an option's name is drawn in, which opens that option's editor. */
-function nameButton(el: OptionListForm, index: number): HTMLButtonElement {
+/** The button over an option's row, which opens that option's editor. */
+function rowButton(el: OptionListForm, index: number): HTMLButtonElement {
   return el.shadowRoot!.querySelector<HTMLButtonElement>(`[data-test="open-label-${index}"]`)!;
+}
+
+/** Clicks `target` at `position` as a pointer does, after checking the row's button is what lies
+ * there. */
+async function clickOverRowButton(
+  el: OptionListForm,
+  index: number,
+  target: Element,
+  position: { x: number; y: number },
+): Promise<void> {
+  const box = target.getBoundingClientRect();
+  expect(el.shadowRoot!.elementFromPoint(box.left + position.x, box.top + position.y)).toBe(
+    rowButton(el, index),
+  );
+  await userEvent.click(target, { position, force: true });
 }
 
 it("opens the option editor on an option when its name is clicked", async () => {
   const { el } = await mount({ value: cooked });
 
-  await userEvent.click(el.shadowRoot!.querySelector('[data-test="label-1-name"]')!);
+  const name = el.shadowRoot!.querySelector('[data-test="label-1-name"]')!;
+  const box = name.getBoundingClientRect();
+  await clickOverRowButton(el, 1, name, { x: box.width / 2, y: box.height / 2 });
   await el.updateComplete;
   await editor(el).updateComplete;
 
@@ -786,17 +805,35 @@ it.each(["{Enter}", " "])("opens an option from the rest of its row, including %
   const { el } = await mount({ value: cooked });
   const row = el.shadowRoot!.querySelector<HTMLTableRowElement>(`tr[data-label="${MEDIUM}"]`)!;
 
-  await userEvent.click(row.querySelector("td:nth-child(2)")!, { position: { x: 2, y: 2 } });
+  await clickOverRowButton(el, 1, row.querySelector("td:nth-child(2)")!, { x: 2, y: 2 });
   await el.updateComplete;
   expect(editor(el).open).toBe(true);
   expect(editor(el).value).toEqual({ ...cooked.labels[1]!, kitchenName: "M" });
 
   await click(editor(el), "cancel");
-  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(row));
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(rowButton(el, 1)));
   await userEvent.keyboard(key);
   await el.updateComplete;
   expect(editor(el).open).toBe(true);
   expect(editor(el).value).toEqual({ ...cooked.labels[1]!, kitchenName: "M" });
+});
+
+it("opens an option once from a click on a later cell's blank space", async () => {
+  const { el } = await mount({ value: { ...cooked, defaultLabelId: RARE } });
+  const opened = vi.spyOn(editor(el), "value", "set");
+  const cell = el.shadowRoot!.querySelector<HTMLElement>(
+    `tr[data-label="${MEDIUM}"] td:nth-child(3)`,
+  )!;
+  const box = cell.getBoundingClientRect();
+
+  await clickOverRowButton(el, 1, cell, { x: 2, y: box.height - 2 });
+  await el.updateComplete;
+  await editor(el).updateComplete;
+
+  expect(editor(el).open).toBe(true);
+  expect(editor(el).value).toEqual({ ...cooked.labels[1]!, kitchenName: "M" });
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(checkedDefault(el)).toEqual([0]);
 });
 
 it("does not open an option when a pointer gesture ends in another cell of its row", async () => {
@@ -805,7 +842,7 @@ it("does not open an option when a pointer gesture ends in another cell of its r
   const handle = row.querySelector<HTMLElement>(".handle")!;
   const nameCell = row.querySelector("td:nth-child(2)")!;
 
-  await userEvent.dragAndDrop(handle, nameCell);
+  await userEvent.dragAndDrop(handle, nameCell, { force: true });
   await el.updateComplete;
 
   expect(editor(el).open).toBe(false);
@@ -818,7 +855,7 @@ it("does not open an option when text selection ends over its Default cell", asy
   const name = row.querySelector<HTMLElement>('[data-test="label-0-name"]')!;
   const defaultCell = row.querySelector("td:nth-child(3)")!;
 
-  await userEvent.dragAndDrop(name, defaultCell);
+  await userEvent.dragAndDrop(name, defaultCell, { force: true });
   await el.updateComplete;
 
   expect(editor(el).open).toBe(false);
@@ -853,17 +890,20 @@ it("leaves the handle, Default radio and row menu to their own actions", async (
   expect(editor(el).open).toBe(false);
 });
 
-it("draws an option's name as a button that says it edits that option", async () => {
+it("draws a button over an option's row, its name included, that says it edits that option", async () => {
   const { el } = await mount({ value: cooked });
-  const button = nameButton(el, 0);
+  const button = rowButton(el, 0);
 
   expect(button.tagName).toBe("BUTTON");
   expect(button.type).toBe("button");
   expect(button.getAttribute("aria-label")).toBe(`${t("options.edit_option")}: Rare`);
-  expect(button.contains(el.shadowRoot!.querySelector('[data-test="label-0-name"]'))).toBe(true);
+  const name = el.shadowRoot!.querySelector('[data-test="label-0-name"]')!.getBoundingClientRect();
+  expect(
+    el.shadowRoot!.elementFromPoint(name.left + name.width / 2, name.top + name.height / 2),
+  ).toBe(button);
 });
 
-it("draws the name button as the name's text, a full tap target even for a one-letter name, dimming on hover, with the keyboard focus ring from tokens", async () => {
+it("draws the name as text under the row's button, a full tap target even for a one-letter name, lighting the row on hover, with the keyboard focus ring from tokens", async () => {
   const { el, host } = await mount({
     value: { ...cooked, labels: [{ ...cooked.labels[0]!, name: "S" }, cooked.labels[1]!] },
   });
@@ -871,11 +911,12 @@ it("draws the name button as the name's text, a full tap target even for a one-l
   host.style.setProperty("--wt-font-size-md", "17px");
   host.style.setProperty("--wt-focus-ring", "3px solid rgb(4, 5, 6)");
   host.style.setProperty("--wt-focus-offset", "5px");
-  const button = nameButton(el, 0);
+  const button = rowButton(el, 0);
+  const name = el.shadowRoot!.querySelector<HTMLElement>('[data-test="label-0-name"]')!;
 
+  expect(getComputedStyle(name).color).toBe("rgb(1, 2, 3)");
+  expect(getComputedStyle(name).fontSize).toBe("17px");
   const style = getComputedStyle(button);
-  expect(style.color).toBe("rgb(1, 2, 3)");
-  expect(style.fontSize).toBe("17px");
   expect(style.backgroundColor).toBe("rgba(0, 0, 0, 0)");
   expect(style.borderTopWidth).toBe("0px");
   expect(style.cursor).toBe("pointer");
@@ -883,12 +924,14 @@ it("draws the name button as the name's text, a full tap target even for a one-l
   expect(button.getBoundingClientRect().height).toBeGreaterThanOrEqual(52);
   expect(button.getBoundingClientRect().width).toBeGreaterThanOrEqual(52);
 
-  host.style.setProperty("--wt-opacity-hover", "0.6");
-  expect(getComputedStyle(button).opacity).toBe("1");
-  await userEvent.hover(button);
-  expect(getComputedStyle(button).opacity).toBe("0.6");
+  host.style.setProperty("--wt-color-surface-lifted", "rgb(7, 8, 9)");
+  const cell = name.closest("td")!;
+  expect(getComputedStyle(cell).backgroundColor).not.toBe("rgb(7, 8, 9)");
+  const box = name.getBoundingClientRect();
+  await userEvent.hover(name, { position: { x: box.width / 2, y: box.height / 2 }, force: true });
+  expect(getComputedStyle(cell).backgroundColor).toBe("rgb(7, 8, 9)");
   await commands.parkPointer();
-  expect(getComputedStyle(button).opacity).toBe("1");
+  expect(getComputedStyle(cell).backgroundColor).not.toBe("rgb(7, 8, 9)");
 
   await userEvent.keyboard("{Tab}");
   button.focus();
@@ -899,11 +942,11 @@ it("draws the name button as the name's text, a full tap target even for a one-l
 });
 
 it.each(["{Enter}", " "])(
-  "opens the option editor from the keyboard on the name: %s",
+  "opens the option editor from the keyboard on the row's button: %s",
   async (key) => {
     const { el } = await mount({ value: cooked });
 
-    nameButton(el, 0).focus();
+    rowButton(el, 0).focus();
     await userEvent.keyboard(key);
     await el.updateComplete;
     await editor(el).updateComplete;
@@ -1412,9 +1455,10 @@ it("puts focus back on that row's actions after the option editor saves", async 
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(actions));
 });
 
-it("puts focus back on the option's name when the editor its name opened closes", async () => {
+it("puts focus back on the row's button when the editor it opened closes", async () => {
   const { el } = await mount({ value: cooked });
-  await userEvent.click(nameButton(el, 1));
+  const nameCell = el.shadowRoot!.querySelector(`tr[data-label="${MEDIUM}"] td:nth-child(2)`)!;
+  await clickOverRowButton(el, 1, nameCell, { x: 2, y: 2 });
   await el.updateComplete;
   await editor(el).updateComplete;
   await vi.waitFor(() => expect(dialogOf(editor(el)).open).toBe(true));
@@ -1424,7 +1468,7 @@ it("puts focus back on the option's name when the editor its name opened closes"
   await closed;
   await vi.waitFor(() => expect(dialogOf(editor(el)).open).toBe(false));
 
-  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(nameButton(el, 1)));
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(rowButton(el, 1)));
 });
 
 it("focuses the next option's actions after deleting a middle option", async () => {
