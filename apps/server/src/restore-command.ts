@@ -23,6 +23,7 @@ import { readArtifactFileHeader } from "./artifact-cipher-file.js";
 import { headerOpeningKey } from "./backup-file-key.js";
 import { DEFAULT_MIGRATIONS_ROOT, DEFAULT_STATE_ROOT } from "./boot.js";
 import { boundObjectStore } from "./bounded-store.js";
+import { CLOUD_RETURN_PAUSED, cloudReturnPaused } from "./cloud-handover-hold.js";
 import { enrolRestoreDiskKey, restoreDiskHost } from "./disk-master-key.js";
 import { deploymentEnvironment, resolveConfigDir, type DeploymentEnvironment } from "./config.js";
 import { parseEnvFile } from "./env-file.js";
@@ -442,6 +443,11 @@ async function resolveRestoreTarget(
     return 1;
   }
   try {
+    if (await cloudReturnPaused(venueDir, deps.readBoot)) {
+      hold.release();
+      deps.out(CLOUD_RETURN_PAUSED);
+      return 1;
+    }
     const phase = await readRestoreFlowPhase(stateDir);
     if (phase === "staged" || phase === "placing")
       throw new AppError("restore.request_waiting", {});

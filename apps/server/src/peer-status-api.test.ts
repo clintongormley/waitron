@@ -1,6 +1,7 @@
 import { generateKeyPairSync } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { writeReplacedResetMarker } from "./replaced-reset.js";
 import { verifyPlannedHandoverConfirmation } from "@waitron/contract";
 import { CLOUD_CONNECTION_FILE } from "@waitron/store";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
@@ -378,6 +379,10 @@ describe("POST /api/node/peer-status", () => {
         (bootId === null ? after.process : after.boot.ms) + 20_000,
       );
       expect(await (await confirm()).json()).toEqual(proof);
+      expect(await events()).toEqual(saved);
+      await writeReplacedResetMarker(stateDir, { phase: "wiping", setAside: false });
+      const refused = await confirm({ ...body, nonce: Buffer.alloc(32, 4).toString("base64url") });
+      expect(refused.status).toBe(400);
       expect(await events()).toEqual(saved);
     } finally {
       await cloud.close();

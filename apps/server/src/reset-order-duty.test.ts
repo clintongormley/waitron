@@ -165,6 +165,7 @@ function start(
     stateDir?: string;
     modules?: WaitronModule[];
     returnPass?: () => Promise<unknown>;
+    readBoot?: () => { id: string; ms: number };
   } = {},
 ) {
   const restart = vi.fn();
@@ -178,6 +179,7 @@ function start(
     stateDir: over.stateDir ?? stateDir,
     venueDir: join(over.stateDir ?? stateDir, "venue"),
     returnPass,
+    readBoot: over.readBoot,
     fetch,
     log: over.log ?? (() => {}),
     now: time.now,
@@ -288,6 +290,38 @@ it("saves the wiping marker before the acknowledgement, which carries setAside a
     order: { orderId: "order-1", acceptLoss: false },
     lacking: { sample: LACKING },
   });
+});
+
+it("keeps a reset order unacknowledged during the Cloud hold and acts after it expires", async () => {
+  await withNodeTransaction(suite.node, (tx) =>
+    appendHandoverEventTx(tx, {
+      nodeId: source,
+      operationId: OPERATION,
+      kind: "cloud_handover_hold",
+      detail: { bootId: "old-boot", untilMs: 120_000 },
+    }),
+  );
+  const main = await standIn((seen) =>
+    signedOrder(seen, { orderId: "order-1", acceptLoss: false }),
+  );
+  const parked = parkedClock(1);
+  let ms = 19_999;
+  const { duty, restart } = start(main.fetch, parked.time, {
+    readBoot: () => ({ id: "reboot", ms }),
+  });
+  try {
+    await vi.waitFor(() =>
+      expect(parked.sleep.mock.calls.length + restart.mock.calls.length).toBe(1),
+    );
+    expect(main.seen.map(({ body, marker }) => [body.ack, marker])).toEqual([[undefined, null]]);
+    expect(await markerOnDisk()).toBeNull();
+    ms = 20_000;
+    parked.resume();
+    await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(1));
+    expect(main.seen.at(-1)?.body.ack).toMatchObject({ orderId: "order-1" });
+  } finally {
+    await duty.stop();
+  }
 });
 
 it("acknowledges an order with nothing lacking as not set aside", async () => {
