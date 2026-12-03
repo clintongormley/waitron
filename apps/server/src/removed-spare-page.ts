@@ -75,7 +75,6 @@ export function mountRemovedSparePage(
       heading,
       `<h1>${escapeHtml(heading)}</h1>\n${detail}`,
       step === "confirm" ? `${BOX_FORM_STYLE}${CHOICE_STYLE}` : "",
-      '<meta name="color-scheme" content="light dark">\n',
     );
     return boxPageAnswer(c, page, status, "no-store", {
       inline: [],

@@ -361,6 +361,7 @@ describe("guide pages", () => {
 
   it("the theme script reads the key it exports", async () => {
     const html = await (await appFor(root).request("/help/en/products")).text();
+    expect(html).toContain('<meta name="color-scheme" content="light dark">');
     const script = between(html, "<script>", "</script>");
     expect(script).toContain(`localStorage.getItem(${JSON.stringify(GUIDE_THEME_KEY)})`);
     expect(script).toBe(
@@ -505,7 +506,7 @@ describe("the box pages' form style", () => {
     }
   });
 
-  it("lays the waiting page out as the download page: the logo over a centred column, filling a phone's width", async () => {
+  it("aligns the waiting and download forms inside the same responsive card with one logo", async () => {
     const section = `<h2>Carry on</h2>
 <p>Only if the other box is switched off.</p>
 <form class="box-form" method="post" action="/x">
@@ -515,42 +516,77 @@ describe("the box pages' form style", () => {
     const download = renderRestrictedPage({ returnState: "waiting", planned: true }, "en-GB", true);
     const browser = await chromium.launch();
     try {
-      for (const width of [1280, 390]) {
-        const page = await browser.newPage({ viewport: { width, height: 800 } });
+      for (const [width, colorScheme] of [
+        [1280, "light"],
+        [390, "dark"],
+      ] as const) {
+        const page = await browser.newPage({ viewport: { width, height: 800 }, colorScheme });
         const column = () =>
           page.locator("main").evaluate((el) => {
             const box = el.getBoundingClientRect();
             const s = getComputedStyle(el);
             return {
               left: box.left,
+              top: box.top,
               width: box.width,
               paddingLeft: s.paddingLeft,
               paddingRight: s.paddingRight,
+              radius: s.borderTopLeftRadius,
+              border: s.borderTop,
+              fill: s.backgroundColor,
             };
           });
-        const lefts = () =>
-          Promise.all(
-            ["h2", "form"].map((selector) =>
-              page
-                .locator(selector)
-                .first()
-                .evaluate((el) => el.getBoundingClientRect().left),
-            ),
-          );
+        const left = (selector: string) =>
+          page
+            .locator(selector)
+            .first()
+            .evaluate((el) => el.getBoundingClientRect().left);
+        const lefts = () => Promise.all(["h2", "form"].map(left));
         await page.setContent(download);
         const expected = await column();
+        const desktop = width === 1280;
+        const padding = desktop ? "32px" : "16px";
+        expect(expected, `${width}`).toEqual({
+          left: desktop ? 280 : 8,
+          top: desktop ? 24 : 8,
+          width: desktop ? 720 : 374,
+          paddingLeft: padding,
+          paddingRight: padding,
+          radius: desktop ? "16px" : "8px",
+          border: desktop ? "1px solid rgb(214, 217, 224)" : "1px solid rgb(51, 57, 69)",
+          fill: desktop ? "rgb(255, 255, 255)" : "rgb(25, 28, 34)",
+        });
         const expectedLefts = await lefts();
+        const headingLeft = await left("h1");
+        expect.soft(expectedLefts, `${width} download section`).toEqual([headingLeft, headingLeft]);
         await page.setContent(renderWaitingPage("the other box", "en-GB", section));
-        expect(await page.locator(".logo svg").isVisible(), `${width}`).toBe(true);
+        expect(
+          await page.getByRole("img", { name: "Waitron", exact: true }).count(),
+          `${width}`,
+        ).toBe(1);
+        expect(await page.locator("main > header .logo svg").isVisible(), `${width}`).toBe(true);
         const shown = await column();
         expect(shown, `${width}`).toEqual(expected);
         expect(await lefts(), `${width} heading and form`).toEqual(expectedLefts);
-        if (width === 1280) expect(shown.left, `${width}`).toBeGreaterThan(0);
-        else expect(shown.width, `${width}`).toBe(width);
+        expect
+          .soft(
+            await page
+              .getByRole("img", { name: "Waitron", exact: true })
+              .evaluate((el) => el.getBoundingClientRect().width),
+            `${width} logo width`,
+          )
+          .toBe(224);
         expect(
           await page.locator("form").evaluate((el) => el.getBoundingClientRect().right),
           `${width}`,
         ).toBeLessThanOrEqual(shown.left + shown.width - parseFloat(shown.paddingRight));
+        const guide = await (await appFor(root).request("/help/es/products")).text();
+        await page.setContent(guide);
+        expect(await column(), `${width} guide`).toEqual(expected);
+        expect(await page.locator("main > header .logo svg").isVisible(), `${width} guide`).toBe(
+          true,
+        );
+        expect.soft(await left("section h2"), `${width} guide section`).toBe(await left("h1"));
         await page.close();
       }
     } finally {
@@ -668,6 +704,7 @@ describe("the box pages' form style", () => {
 <p><label><input type="checkbox" id="f-tick" name="tick"> I agree <span class="required">*</span></label></p>
 <p id="f-message" role="alert">Correct the highlighted fields to continue.</p>
 <p><button type="submit">Go</button><button type="button" disabled>Off</button></p>
+<p><button class="secondary" type="button">Stop</button></p>
 </form>`;
     const expected = {
       light: {
@@ -718,6 +755,12 @@ describe("the box pages' form style", () => {
         );
         expect(await style('button[type="submit"]', "color"), scheme).toBe(colours.onPrimary);
         expect(await style("button[disabled]", "background-color"), scheme).toBe(colours.disabled);
+        const outlineButton = page.getByRole("button", { name: "Stop" });
+        const cardFill = await style("main", "background-color");
+        expect.soft(await style("button.secondary", "background-color"), scheme).toBe(cardFill);
+        await outlineButton.hover();
+        expect.soft(await style("button.secondary", "background-color"), scheme).toBe(cardFill);
+        expect(await style("button.secondary", "border-top-color"), scheme).toBe(colours.primary);
         // A keyboard-focused invalid field keeps its red line and adds the focus ring, so focus
         // stays visible on it; unfocused, it has no ring.
         expect(await style("#f-email", "outline-style"), scheme).toBe("none");

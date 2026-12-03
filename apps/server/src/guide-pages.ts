@@ -56,6 +56,7 @@ ${tokenDeclarations()}
 ${PAGE_THEME_STYLE}
 body {
 margin: 0;
+padding: var(--wt-space-5) var(--wt-space-4);
 background: var(--wt-color-bg);
 color: var(--wt-color-text);
 font-family: var(--wt-font-family);
@@ -63,20 +64,35 @@ font-size: var(--wt-font-size-md);
 line-height: 1.5;
 }
 main {
-max-width: 680px;
-margin: 0 auto;
-padding: var(--wt-space-5) var(--wt-space-5) var(--wt-space-6);
+box-sizing: border-box;
+max-inline-size: 720px;
+margin-inline: auto;
+padding: var(--wt-space-5) var(--wt-space-6) var(--wt-space-6);
+background: var(--wt-color-surface);
+border: 1px solid var(--wt-color-border);
+border-radius: var(--wt-radius-lg);
 }
+.box-page-header {
+margin-block-end: var(--wt-space-2);
+padding-block-end: var(--wt-space-4);
+border-block-end: 1px solid var(--wt-color-border);
+}
+.logo svg { display: block; }
+.box-page-header svg { inline-size: 224px; max-inline-size: 100%; block-size: auto; }
 h1 { font-size: var(--wt-font-size-xl); margin: var(--wt-space-2) 0 var(--wt-space-4); }
 h2 { font-size: var(--wt-font-size-lg); margin: 0 0 var(--wt-space-2); }
+p, li { overflow-wrap: anywhere; }
 .trail, .notice { color: var(--wt-color-text-muted); margin: 0 0 var(--wt-space-2); }
 section {
 margin: var(--wt-space-4) 0;
-padding: var(--wt-space-2) var(--wt-space-3);
+padding-block: var(--wt-space-2);
 border-radius: var(--wt-radius-md);
 }
+section[id][aria-labelledby]:not(:target) { padding-block: 0; }
 section:target {
 scroll-margin-top: var(--wt-space-4);
+margin-inline: calc(-1 * (var(--wt-space-1) + var(--wt-space-2))) calc(-1 * var(--wt-space-2));
+padding-inline: var(--wt-space-2);
 background: var(--wt-color-highlight);
 color: var(--wt-color-on-highlight);
 border-inline-start: var(--wt-space-1) solid var(--wt-color-primary);
@@ -92,7 +108,8 @@ overflow-wrap: anywhere;
 }
 ul { padding-inline-start: var(--wt-space-5); }
 @media (max-width: 480px) {
-main { padding-inline: var(--wt-space-4); }
+body { padding: var(--wt-space-2); }
+main { padding: var(--wt-space-4); border-radius: var(--wt-radius-md); }
 }`;
 
 /** The dashboard's field and button look (design-system.md → Forms) for a box page's server-drawn
@@ -186,7 +203,7 @@ font: inherit;
 font-weight: var(--wt-font-weight-bold);
 cursor: pointer;
 }
-.box-form button:hover:enabled { background: var(--wt-color-primary-hover); }
+.box-form button:not(.secondary):hover:enabled { background: var(--wt-color-primary-hover); }
 .box-form button:disabled {
 background: var(--wt-color-primary-disabled);
 color: var(--wt-color-on-primary-disabled);
@@ -194,17 +211,11 @@ cursor: not-allowed;
 }
 .box-form button.secondary {
 border: var(--wt-field-line-width) solid var(--wt-color-border);
-background: var(--wt-color-bg);
+background: var(--wt-color-surface);
 color: var(--wt-color-text);
 }
-.box-form button.secondary:hover:enabled {
-border-color: var(--wt-color-primary);
-background: var(--wt-color-bg);
-}
-.box-form button.secondary:disabled {
-background: var(--wt-color-bg);
-color: var(--wt-color-text-muted);
-}
+.box-form button.secondary:hover:enabled { border-color: var(--wt-color-primary); }
+.box-form button.secondary:disabled { color: var(--wt-color-text-muted); }
 .box-form button.danger:enabled { background: var(--wt-color-danger); color: var(--wt-color-on-danger); }
 .box-form button.danger:hover:enabled { background: var(--wt-color-danger-hover); }
 @media (forced-colors: active) {
@@ -216,7 +227,7 @@ color: var(--wt-color-text-muted);
 .box-form button:disabled { color: GrayText; border-color: GrayText; }
 }`;
 
-/** The guides' page look, shared with the `/legal/*` pages; `head` (escaped HTML) goes in `<head>`. */
+/** The standalone box page; `head` (escaped HTML) goes in `<head>`. */
 export function renderBoxPage(
   lang: GuideLanguage,
   title: string,
@@ -229,23 +240,21 @@ export function renderBoxPage(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 ${head}<title>${escapeHtml(title)} · Waitron</title>
 <style>${STYLE}${extraStyle}</style>
 <script>${THEME_SCRIPT}</script>
 </head>
 <body>
 <main>
+<header class="box-page-header"><div class="logo">${TRUST_PAGE_LOGO_SVG}</div></header>
 ${body}
 </main>
 </body>
 </html>`;
 }
 
-const LOGO_PAGE_STYLE = `
-.logo svg { display: block; }
-p, li { overflow-wrap: anywhere; }`;
-
-/** `renderBoxPage` under the Waitron logo, for a page read in a sign-in locale. */
+/** `renderBoxPage` for a page read in a sign-in locale. */
 export function renderLogoBoxPage(
   locale: SupportedLocale,
   title: string,
@@ -253,13 +262,7 @@ export function renderLogoBoxPage(
   extraStyle = "",
   head = "",
 ): string {
-  return renderBoxPage(
-    locale.startsWith("es") ? "es" : "en",
-    title,
-    `<div class="logo">${TRUST_PAGE_LOGO_SVG}</div>\n${body}`,
-    `${LOGO_PAGE_STYLE}${extraStyle}`,
-    head,
-  );
+  return renderBoxPage(locale.startsWith("es") ? "es" : "en", title, body, extraStyle, head);
 }
 
 export function boxPageAnswer(

@@ -358,8 +358,12 @@ with no built setup app answers every other GET with its 200 placeholder
 
 ### The page's look, its token copies and its theme
 
+`renderBoxPage` draws a centred card with one inline Waitron logo in its header. The card is at most
+720 px wide. At 480 px and below, the outer space and card padding shrink and the corners use the
+medium radius. `renderLogoBoxPage` uses the same shell and maps a sign-in locale to `en` or `es`.
+
 Each answer is one self-contained HTML page with no external file, sent with
-`Cache-Control: no-cache`. The page loads no file, so `GUIDE_PAGE_TOKENS` (in `guide-pages.ts`) declares its own copies
+`Cache-Control: no-cache`. The page loads no file, so `GUIDE_PAGE_TOKENS` (in `html-page-tokens.ts`) declares its own copies
 of the `--wt-*` tokens it reads, each colour as `light-dark(<light>, <dark>)`, and every rule reads
 `var(--wt-…)`. Copies holding rem lengths match the shared defaults; the page renderer converts each rem to px at the 16px root
 (`fixedFontValue` in `apps/server/src/html-page-tokens.ts`) so standalone pages keep their sizes.
@@ -371,7 +375,8 @@ and never renders the page. The "declares every token it reads" case in
 `apps/server/src/guide-pages.test.ts` checks that each `var(--wt-…)` the page reads is one it
 declares.
 
-The page follows the theme the person chose in the apps. A one-line script in its head reads
+The head declares support for both colour schemes. The page follows the theme the person chose in
+the apps. A one-line script in its head reads
 `localStorage` under `waitron-theme` (`GUIDE_THEME_KEY`, which `scripts/guide-page-tokens.test.ts`
 holds equal to `THEME_STORAGE_KEY` in `packages/ui/src/theme-choice.ts`) and sets `data-theme` on
 `<html>` only for `light` or `dark`; anything else leaves the device's own setting. Every answer
@@ -384,13 +389,10 @@ else. The "sends no-cache and a policy that allows only the page's own script" c
 `guide-pages.test.ts` hashes the page's script and compares the whole header.
 
 `BOX_FORM_STYLE` (in `guide-pages.ts`) draws the server-drawn box forms in the dashboard's field
-look, with each label above its field: the replaced box's download form, on the restricted page and
-below the Carry on form on the waiting page, and the waiting page's Carry on form. Only those two
-pages carry it. Both are drawn by
-`renderLogoBoxPage`, so the waiting page has the download page's logo, centred column and theme;
-the carry-on flow's own pages in `carry-on.ts` (already handed over, restarting, carrying on, the
-other box answered) are drawn by it too, without the form style. Unlike the download page's answer,
-the waiting page's and those pages' answers carry no Content-Security-Policy.
+look, with each label above its field. The waiting, restricted and removed-spare pages use it for
+Carry on, Download and Start again. The carry-on flow's answer pages in `carry-on.ts` use the card
+without the form styles. The restricted and removed-spare answers carry a Content-Security-Policy.
+The waiting page and the carry-on answers omit that header.
 
 The page's own words (the "Waitron guide" trail, each guide's short name, the missing-twin line, the
 404 and 500 pages) are in `GUIDE_FRAME_WORDS` in `apps/server/src/i18n/guide-pages.ts`.
