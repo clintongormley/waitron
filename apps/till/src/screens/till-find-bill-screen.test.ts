@@ -1284,7 +1284,8 @@ it("a new visit after Show more reads every page shown again in turn, with the s
   await vi.waitFor(() => expect(shown(el).map((b) => b.dataset.transaction)).toEqual(ids));
   expect(el.shadowRoot!.querySelector("[data-list-more]")).toBeNull();
 });
-it("a visit ended while its pages are read again ignores their late answers, and the next visit reads them all again", async () => {
+const lateRereadResults = ["success", "failure"] as const;
+it.each(lateRereadResults)("a closed visit ignores a late %s", async (late) => {
   const pending: {
     page: number;
     resolve: (response: Response) => void;
@@ -1313,10 +1314,14 @@ it("a visit ended while its pages are read again ignores their late answers, and
   el.active = false;
   await el.updateComplete;
   expect(pending[1]!.signal!.aborted).toBe(true);
-  pending[1]!.resolve(json(pagedAnswer(1)));
+  pending[1]!.resolve(
+    late === "success" ? json(pagedAnswer(1)) : json({ error: { code: "server.internal" } }, 500),
+  );
   await new Promise((resolve) => setTimeout(resolve, 30));
   await el.updateComplete;
   expect(pending).toHaveLength(2);
+  expect(shown(el)).toEqual([]);
+  expect(el.shadowRoot!.querySelector("[data-list-error]")).toBeNull();
   hold = false;
   const before = requests(fetcher).length;
   el.active = true;
@@ -1332,6 +1337,50 @@ it("a visit ended while its pages are read again ignores their late answers, and
     expect(shown(el).map((b) => b.dataset.transaction)).toEqual(["sale-1", "sale-2", "sale-3"]),
   );
 });
+it.each([
+  { failedPage: 0, pageName: "the first page", retained: [] },
+  { failedPage: 1, pageName: "a later page", retained: ["sale-1", "sale-2"] },
+])(
+  "after a return fails on $pageName, keeps the earlier rows and retries that page",
+  async ({ failedPage, retained }) => {
+    let failRead = false;
+    const { el, fetcher } = await mount(
+      findBillApi(async (url) => {
+        if (url.pathname.endsWith("options")) return json(billOptions);
+        if (url.pathname === "/api/bills") return json(listPage([]));
+        const page = Number(url.searchParams.get("page"));
+        if (failRead && page === failedPage) throw new TypeError("Failed to fetch");
+        return json(pagedAnswer(page));
+      }),
+    );
+    const saleIds = () => shown(el).map((button) => button.dataset.transaction);
+    await ready(el);
+    await showMore(el, 3);
+
+    el.active = false;
+    await el.updateComplete;
+    failRead = true;
+    el.active = true;
+    await el.updateComplete;
+
+    const retry = await vi.waitFor(() => {
+      const button = el.shadowRoot!.querySelector<HTMLElement>("[data-list-retry]");
+      expect(button).not.toBeNull();
+      return button!;
+    });
+    expect(saleIds()).toEqual(retained);
+
+    failRead = false;
+    const before = requests(fetcher).length;
+    await userEvent.click(retry);
+    const recovered = failedPage === 0 ? ["sale-1", "sale-2"] : ["sale-1", "sale-2", "sale-3"];
+    await expect
+      .poll(() => (failedPage === 0 ? saleIds().slice(0, recovered.length) : saleIds()))
+      .toEqual(recovered);
+    expect(requests(fetcher)[before]?.searchParams.get("page")).toBe(String(failedPage));
+    expect(el.shadowRoot!.querySelector("[data-list-error]")).toBeNull();
+  },
+);
 const fiftyOne = Array.from({ length: 51 }, (_, index) => pagedSale(index + 1));
 /** Fifty-one sales over two pages; `page1` answers the second page, when given. */
 const fiftyOneSource = (page1?: () => Promise<Response>) =>
@@ -1401,6 +1450,33 @@ it("a return from a sale opened after Show more brings that sale back into view,
     expect(inView, seen).toBe(true);
     expect(el.shadowRoot!.activeElement).toBe(row(el, "sale-51"));
   });
+});
+it("returning from a sale missing from the refreshed results shows the list without an error", async () => {
+  let returning = false;
+  const source = fiftyOneSource(async () =>
+    json({
+      ...listPage(returning ? [] : fiftyOne.slice(50), returning ? 50 : 51, 1),
+      dates: resolvedDates,
+    }),
+  );
+  const { el, host } = await openLastOfFiftyOne(source);
+  const rejections: unknown[] = [];
+  const onRejection = (event: PromiseRejectionEvent) => {
+    rejections.push(event.reason);
+    event.preventDefault();
+  };
+  window.addEventListener("unhandledrejection", onRejection);
+  try {
+    returning = true;
+    await leaveAndReturn(el, host);
+    await expect.poll(() => shown(el).at(-1)?.dataset.transaction).toBe("sale-50");
+    expect(shown(el)).toHaveLength(50);
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    expect(rejections).toEqual([]);
+  } finally {
+    window.removeEventListener("unhandledrejection", onRejection);
+  }
 });
 it("a return that finds staff already in the search field brings the sale into view and leaves focus there", async () => {
   let holding = false;

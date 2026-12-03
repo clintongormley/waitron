@@ -426,6 +426,52 @@ describe("the question about an amount off a dish whose price changed", () => {
     expect(approvers.at(-1)).toBeUndefined();
   });
 
+  it("waits for a PIN before resending after an approver lookup fails", async () => {
+    const { host, question, request, sent, approvers, fire } = setUp();
+    host.api.listApprovers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    question.ask(refusal(burger), request());
+    fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
+    question.ask(notPermitted, request());
+
+    fire("changed-dish-approve");
+    await expect
+      .poll(() => question.view?.refusal)
+      .toContain("Could not read who can approve this.");
+    expect(question.view?.approval).toBeNull();
+    fire("changed-dish-pin", { personId: "p-m", pin: "7777" });
+    expect(sent).toHaveLength(1);
+
+    fire("changed-dish-approve");
+    await expect.poll(() => question.view?.approval?.authorizers).toEqual([martha]);
+    expect(sent).toHaveLength(1);
+    fire("changed-dish-pin", { personId: "p-m", pin: "7777" });
+    expect(sent).toEqual([
+      [{ discountId: "d-burger", choice: "remove" }],
+      [{ discountId: "d-burger", choice: "remove" }],
+    ]);
+    expect(approvers.at(-1)).toEqual({ personId: "p-m", pin: "7777" });
+  });
+
+  it("keeps the discount question closed when an approver read answers after Back", async () => {
+    const { host, question, request, sent, fire } = setUp();
+    let answer!: (staff: (typeof martha)[]) => void;
+    const pending = new Promise<(typeof martha)[]>((resolve) => (answer = resolve));
+    host.api.listApprovers.mockReturnValueOnce(pending);
+    question.ask(refusal(burger), request());
+    fire("changed-dish-choose", { discountId: "d-burger", choice: "remove" });
+    question.ask(notPermitted, request());
+
+    fire("changed-dish-approve");
+    expect(host.api.listApprovers).toHaveBeenCalledOnce();
+    fire("changed-dish-close");
+    expect(question.view).toBeNull();
+    answer([martha]);
+    await pending;
+
+    expect(question.view).toBeNull();
+    expect(sent).toHaveLength(1);
+  });
+
   it.each([
     [
       "en",

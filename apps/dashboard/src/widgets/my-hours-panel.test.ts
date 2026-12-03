@@ -127,11 +127,13 @@ it("makes zero reads while inactive, starts lazily and releases private content 
   await ready(el);
   expect(paths.filter((p) => p.endsWith("/inbox"))).toHaveLength(2);
 });
-it("shows the rota total for the period returned by My hours", async () => {
-  const { el, paths } = await mount({
+it("keeps the rota while a refresh updates the hours worked in the same week", async () => {
+  let workedMinutes = 480;
+  const { el, paths, liveData } = await mount({
+    live: true,
     fetch: async (url) => {
       if (url.endsWith("/inbox")) return inbox();
-      if (url.includes("/hours?")) return hoursView({ selection: { kind: "week" } });
+      if (url.includes("/hours?")) return hoursView({ selection: { kind: "week" }, workedMinutes });
       if (url === "/management-api/me/schedule/shifts?from=2026-01-05&to=2026-01-12")
         return [
           {
@@ -150,9 +152,40 @@ it("shows the rota total for the period returned by My hours", async () => {
   await expect
     .element(page.elementLocator(el).getByText("Shifts on the rota: 4 h 30 min"), { timeout: 2000 })
     .toBeVisible();
+  expect(hoursRoot(el).querySelector("[data-total]")?.textContent).toContain("8 h");
+
+  workedMinutes = 540;
+  liveData!.invalidate([{ type: "time_entries" }]);
+
+  await expect
+    .poll(() => hoursRoot(el).querySelector("[data-total]")?.textContent)
+    .toContain("9 h");
+  await expect
+    .element(page.elementLocator(el).getByText("Shifts on the rota: 4 h 30 min"))
+    .toBeVisible();
   expect(paths.filter((url) => url.includes("/schedule/shifts?"))).toEqual([
     "/management-api/me/schedule/shifts?from=2026-01-05&to=2026-01-12",
   ]);
+});
+it("keeps another worker's day hidden and shows the right record on retry", async () => {
+  let dayReads = 0;
+  const { el } = await mount({
+    fetch: async (url) => {
+      if (url.endsWith("/inbox")) return inbox();
+      if (url.includes("/day?")) return ++dayReads === 1 ? { ...day(), personId: "p2" } : day();
+      return hoursView({ selection: { kind: "week" } });
+    },
+  });
+  await ready(el);
+  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-day="2026-01-05"]')!);
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-day]")).toBeNull();
+
+  await openDay(el);
+
+  expect(dayReads).toBe(2);
+  expect(el.shadowRoot!.querySelector("[data-day] h2")?.textContent).toBe("2026-01-05");
+  expect(el.shadowRoot!.querySelector("[data-read-error]")).toBeNull();
 });
 it("shows both clock stamps in a personal Hours question", async () => {
   const value = inbox();
