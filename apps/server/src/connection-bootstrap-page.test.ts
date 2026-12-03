@@ -414,6 +414,11 @@ it.each(["en", "es"] as const)(
           .locator("#connection-status")
           .evaluate((node) => node === document.activeElement),
       ).toBe(true);
+      const outline = await page.locator("#connection-status").evaluate((node) => {
+        const style = getComputedStyle(node);
+        return [style.outlineWidth, style.outlineStyle];
+      });
+      expect(outline).toEqual(["2px", "solid"]);
       expect(writes).toBe(1);
       const rechecks: import("playwright").Request[] = [];
       await page.unroute("http://waitron.local:8080/**");

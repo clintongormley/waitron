@@ -33,7 +33,7 @@ li { margin-block: var(--wt-space-2); }
 #connection-error { color: var(--wt-color-danger); }
 .warning-words { color: var(--wt-color-danger); font-weight: var(--wt-font-weight-bold); }
 #connection-fingerprint, [data-previous-fingerprint], [data-previous-thumbprint] { overflow-wrap: anywhere; }
-button:focus-visible, summary:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
+button:focus-visible, summary:focus-visible, #connection-status:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
 [hidden] { display: none !important; }
 `;
 
