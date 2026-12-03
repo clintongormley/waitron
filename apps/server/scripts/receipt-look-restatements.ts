@@ -1,5 +1,5 @@
-// Restatements as `readTransactionReceipt` read them from a real store (A1642), each printed once
-// from `apps/server/src/restated-invoice.test.ts`'s flows, for receipt-look.ts to render.
+// What `readTransactionReceipt` returned for each case in a one-off run of the helpers in
+// `apps/server/src/restated-invoice.test.ts` on A1642 PR 2b's branch; the run itself is not kept.
 import type { TillSaleResult } from "../src/till-sale.js";
 
 export const RESTATEMENTS: Record<string, TillSaleResult> = {
