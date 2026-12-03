@@ -1669,7 +1669,7 @@ export const en = {
   "email.retry.allowance_exhausted":
     "This venue has used its email allowance in Waitron Cloud. Reload this page when your allowance renews. If you see Set up mail server, you can use it to send venue email through your own mail server.",
   "email.retry.cooldown_until":
-    "Waitron Cloud can lift a block on an address once every 30 days. Next retry: {date}.",
+    "Waitron Cloud can lift a block on an address once every 30 days. You can try again from {date}.",
   "email.refresh": "Refresh inbox",
   "email.from": "From",
   "email.to": "To",
@@ -6924,7 +6924,7 @@ export const es: Record<StringKey, string> = {
   "email.retry.allowance_exhausted":
     "Este local ha agotado su cupo de correos de Waitron Cloud. Vuelve a cargar esta página cuando se renueve el cupo. Si ves Configurar servidor de correo, puedes usarlo para enviar correos del local desde tu propio servidor de correo.",
   "email.retry.cooldown_until":
-    "Waitron Cloud puede levantar el bloqueo de una dirección una vez cada 30 días. Próximo intento: {date}.",
+    "Waitron Cloud puede levantar el bloqueo de una dirección una vez cada 30 días. Puedes volver a intentarlo desde {date}.",
   "email.refresh": "Actualizar bandeja",
   "email.from": "De",
   "email.to": "Para",

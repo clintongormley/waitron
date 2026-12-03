@@ -117,10 +117,11 @@ verás la dirección, el mensaje, la fecha y la hora en la zona horaria de tu di
 Si una dirección ya funciona, elige **Reintentar envío** en la factura, el informe diario de ventas
 o el aviso del servidor que no se pudo entregar. Escribe la dirección completa que se muestra y
 pulsa **Enviar de nuevo**. Cloud te indica si ha puesto el correo en cola, si la dirección sigue
-bloqueada o si tienes que esperar. Si Cloud te pide que esperes, consulta la fecha y la hora en
-**Próximo intento**. Si Cloud no puede confirmar el reintento, pulsa **Reintentar envío**, vuelve a escribir la
-dirección y pulsa **Comprobar y enviar**. Waitron consulta primero el intento anterior. Si sigue sin saber qué ocurrió, solo puede
-enviar otra copia cuando hayan pasado 24 horas desde el intento anterior.
+bloqueada o si tienes que esperar. Si Cloud te pide que esperes, puedes volver a intentarlo desde la
+fecha y la hora que se muestran. Si Cloud no puede confirmar el reintento, pulsa **Reintentar envío**,
+vuelve a escribir la dirección y pulsa **Comprobar y enviar**. Waitron consulta primero el intento
+anterior. Si sigue sin saber qué ocurrió, solo puede enviar otra copia cuando hayan pasado 24 horas
+desde el intento anterior.
 
 ## Comprueba el resultado de la prueba {#test-results}
 
