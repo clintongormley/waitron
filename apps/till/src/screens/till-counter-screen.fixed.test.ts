@@ -159,7 +159,7 @@ it("holds Counter settlement through an unsaved edit and its next balance read",
   expect(el.shadowRoot!.querySelector("[data-bill-totals] dt")!.textContent).toBe("Total guardado");
   await expect.element(refund).toBeDisabled();
   await expect.element(tip).toBeDisabled();
-  await expect.element(visible.getByText(/Aparca el pedido primero/)).toBeVisible();
+  await expect.element(visible.getByText(/Aparca primero/)).toBeVisible();
 
   el.store.markPersisted();
   el.overpaidBalance = undefined;

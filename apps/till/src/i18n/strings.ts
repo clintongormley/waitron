@@ -5554,8 +5554,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.balance_unavailable": "No se pudieron cargar los pagos de la cuenta.",
   "bill_pay.total": "Total",
   "bill_pay.saved_total": "Total guardado",
-  "bill_pay.park_before_settlement":
-    "Aparca el pedido primero. El importe pagado de más puede cambiar.",
+  "bill_pay.park_before_settlement": "Aparca primero. El importe de más puede cambiar.",
   "bill_pay.received": "Pagado hasta ahora",
   "bill_pay.overpaid": "Pagado de más",
   "bill_pay.reserved": "Pago con tarjeta en curso",
