@@ -47,6 +47,14 @@ export class WtSegmentedControl extends LitElement {
         display: inline-flex;
         max-width: 100%;
       }
+      :host([scroll-overflow]) [role="radiogroup"] {
+        overflow-x: auto;
+        padding-block-end: var(--wt-space-1);
+        margin-block-end: calc(-1 * var(--wt-space-1));
+      }
+      :host([scroll-overflow]) button:focus-visible {
+        outline-offset: calc(-1 * var(--wt-focus-offset));
+      }
       :host([equal-width]) [role="radiogroup"] {
         display: grid;
         grid-auto-flow: column;
@@ -154,6 +162,7 @@ export class WtSegmentedControl extends LitElement {
   @property({ type: Boolean }) reselect = false;
   @property({ type: Boolean, attribute: "manual-activation" }) manualActivation = false;
   @property({ type: Boolean, attribute: "equal-width", reflect: true }) equalWidth = false;
+  @property({ type: Boolean, attribute: "scroll-overflow", reflect: true }) scrollOverflow = false;
   @property({ attribute: false }) options: readonly SegmentedOption[] = [];
   @property({ attribute: false }) inheritedValue?: string;
   @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";
@@ -181,7 +190,8 @@ export class WtSegmentedControl extends LitElement {
   }
 
   protected override updated(changed: PropertyValues<this>): void {
-    if (changed.has("options") || changed.has("equalWidth")) this.#fit();
+    if (changed.has("options") || changed.has("equalWidth") || changed.has("scrollOverflow"))
+      this.#fit();
   }
 
   #group(): HTMLElement {
@@ -201,7 +211,7 @@ export class WtSegmentedControl extends LitElement {
    */
   #fit(): void {
     const group = this.#group();
-    if (this.equalWidth) {
+    if (this.equalWidth || this.scrollOverflow) {
       group.removeAttribute("data-squeezed");
       return;
     }
@@ -224,9 +234,14 @@ export class WtSegmentedControl extends LitElement {
   }
 
   focusOption(value: string): void {
-    this.shadowRoot
-      ?.querySelector<HTMLButtonElement>(`button[value="${CSS.escape(value)}"]`)
-      ?.focus();
+    const button = this.shadowRoot?.querySelector<HTMLButtonElement>(
+      `button[value="${CSS.escape(value)}"]`,
+    );
+    button?.focus();
+    if (this.scrollOverflow) {
+      const nearest = { block: "nearest", inline: "nearest", container: "nearest" } as const;
+      button?.scrollIntoView(nearest);
+    }
   }
 
   private choose(value: string, reselect = false): void {

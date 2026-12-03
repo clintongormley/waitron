@@ -1126,6 +1126,7 @@ export class TillStationScreen extends LitElement {
         class="picker"
         name="station"
         hide-label
+        scroll-overflow
         manual-activation
         reselect
         .label=${t("station.pick")}

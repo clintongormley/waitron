@@ -435,6 +435,26 @@ test("when whole words cannot fit side by side, the choices break inside words r
   }
 });
 
+test("a scrolling choice row keeps its labels whole and brings a focused choice into view", async () => {
+  const el = await setupNarrow(200, PASS_ES);
+  el.setAttribute("scroll-overflow", "");
+  await el.updateComplete;
+  const row = group(el);
+  expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+  expect(buttons(el).flatMap((button) => Object.values(wordLines(button)))).toEqual([
+    1, 1, 1, 1, 1, 1, 1,
+  ]);
+  el.focus();
+  await userEvent.keyboard("{End}");
+  expect(el.shadowRoot!.activeElement).toBe(buttons(el).at(-1));
+  await expect.poll(() => row.scrollLeft).toBeGreaterThan(0);
+  el.options = [...el.options];
+  await el.updateComplete;
+  expect(row.scrollLeft).toBeGreaterThan(0);
+  host.style.width = "400px";
+  await expect.poll(() => row.scrollWidth).toBe(row.clientWidth);
+});
+
 test("widening the space back brings whole words back, and each state then holds", async () => {
   const el = await setupNarrow(200, PASS_ES);
   expect(givenWay(el)).toBe(true);

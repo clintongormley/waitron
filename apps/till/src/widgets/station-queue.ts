@@ -651,6 +651,7 @@ export class TillStationQueue extends LitElement {
         data-column-tabs
         name="column"
         hide-label
+        scroll-overflow
         .label=${t("station.columns")}
         .value=${chosen}
         .options=${options}
