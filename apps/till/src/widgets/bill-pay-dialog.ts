@@ -575,14 +575,19 @@ export class TillBillPayDialog extends LitElement {
     }
     if (
       !this.busy &&
-      this.#opening &&
+      !this.confirmationLocked &&
+      this.quiet &&
       this.#separatePay &&
+      (this.#opening || this.preview !== null) &&
       this.chosenWay === "items" &&
       this.itemsBarred !== null
     ) {
-      this.#retireTender();
-      this.leavePayChild("items");
-      this.payHistory?.retirePayChild("items", "pay");
+      if (this.preview !== null) this.leavePayChild("confirm");
+      else {
+        this.#retireTender();
+        this.leavePayChild("items");
+        this.payHistory?.retirePayChild("items", "pay");
+      }
     }
     if (reviewingItems && !this.itemsReview && this.#opening && !this.busy) {
       this.#feedback.attempted = false;

@@ -1500,7 +1500,7 @@ it("separate Counter Pay retires review when a chosen dish disappears under Cash
 });
 
 it.each(["review", "cash confirmation"] as const)(
-  "separate Counter Pay retires barred Items after %s",
+  "separate Counter Pay retires barred Items from %s",
   async (screen) => {
     const { el } = await sentWaitingOrder(() => "no", {
       previewItemPayment: vi
@@ -1510,7 +1510,6 @@ it.each(["review", "cash confirmation"] as const)(
     const payPath = location.pathname;
     await choosePayWay(el, "items");
     await pressPayDish(el, 1);
-    await reviewItems(el);
 
     if (screen === "cash confirmation") {
       await enterCash(el, "50");
@@ -1518,16 +1517,10 @@ it.each(["review", "cash confirmation"] as const)(
       await press(el, "[data-pay-continue]");
       await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
       expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
-    }
+    } else await reviewItems(el);
     dialog(el)!.itemsBarred = "bill_pay.items_barred_counter_receipt";
-    if (screen === "cash confirmation") {
-      await flush(el);
-      expect(inDialog(el, "[data-pay-confirm]")).not.toBeNull();
-      expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
-      expect(text(inDialog(el, "[data-pay-tendered]"))).toContain(money("50.00"));
-      await press(el, "[data-pay-back]");
-    }
     await expect.poll(() => inDialog(el, "[data-pay-items-reason]")).not.toBeNull();
+    expect(inDialog(el, "[data-pay-confirm]")).toBeNull();
     expect(location.pathname).toBe(payPath);
     history.back();
     await expect.poll(() => dialog(el) === null).toBe(true);
