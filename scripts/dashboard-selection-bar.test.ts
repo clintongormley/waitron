@@ -5,9 +5,9 @@ import { sourceFilesIn } from "./no-till-as-issuer.mjs";
 
 const root = join(import.meta.dirname, "..");
 const liveCount =
-  /<(?:div|p|span)\b[^>]*(?:role="status"|aria-live="polite")[^>]*>[^<]*(?:\bselect(?:ion|ed)Count\b|\bselected(?:_\w+)?\b)/i;
+  /<(?:div|p|span)\b[^>]*(?:role="status"|aria-live="polite")[^>]*>[^<]*(?:selected|selection)/i;
 const actionButton =
-  /<(?:wt-)?button\b[^>]*>[^<]*(?:\bmove\b|\breassign\b|\bdelete\b|\bremove\b|\bmark\b|\barchive\b|\bchange\b)/i;
+  /<(?:wt-)?button\b[^>]*>[^<]*(?<![a-z])(?:move|reassign|delete|remove|mark|archive|change)(?![a-z])/i;
 
 // Weaker than a browser check: this reads literal bindings, live counts and common action words.
 it("keeps dashboard table selection actions in the shared selection bar", () => {

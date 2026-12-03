@@ -248,11 +248,15 @@ describe("units-screen", () => {
     await userEvent.fill(page.elementLocator(search), "Coffee");
     expect(keysOf(table)).toEqual(["p1"]);
     await userEvent.keyboard("{Escape}");
+    await el.updateComplete;
+    await table.updateComplete;
     expect(search.value).toBe("");
     expect(keysOf(table)).toEqual(["p1", "p2"]);
     expect(table.selected).toEqual(["p1"]);
     expect(table.selectable).toBe(true);
     await userEvent.keyboard("{Escape}");
+    await el.updateComplete;
+    await table.updateComplete;
     expect(table.selected).toEqual([]);
     expect(dialog.open).toBe(true);
   });
@@ -865,7 +869,7 @@ describe("units-screen", () => {
     const picker = await openMovePicker(el, dialog);
     await chooseOption(picker.querySelector("wt-combobox")!, "u2");
     await el.updateComplete;
-    picker.querySelector<HTMLElement>("[data-test=change-unit]")!.click();
+    await userEvent.click(picker.querySelector<HTMLElement>("[data-test=change-unit]")!);
     await flush(el);
     expect(reassignProductsUnit).toHaveBeenCalledWith("u1", ["p1"], "u2");
     expect(dialog.querySelector("wt-data-table")).toBeNull();
@@ -882,7 +886,6 @@ describe("units-screen", () => {
     expect(api.deleteUnit).not.toHaveBeenCalled();
     const closed = vi.fn();
     el.addEventListener("wt-unit-products-closed", closed, { once: true });
-    dialog.querySelector<HTMLElement>("[data-test=cancel-in-use]")!.focus();
     await userEvent.keyboard("{Escape}");
     await expect.poll(() => closed.mock.calls.length).toBe(1);
     expect(dialog.open).toBe(false);
