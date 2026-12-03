@@ -46,6 +46,15 @@ export class HoursDayDialog extends LitElement {
       .times {
         margin: 0;
       }
+      :host([dashboard]) .times:has(> .time-row) {
+        border: 1px solid var(--wt-color-border);
+        border-radius: var(--wt-radius-lg);
+        background: var(--wt-color-surface);
+        overflow: clip;
+      }
+      :host([dashboard]) .time-row:first-child {
+        border-block-start: 0;
+      }
       .dashboard-actions {
         display: flex;
         flex-wrap: wrap;

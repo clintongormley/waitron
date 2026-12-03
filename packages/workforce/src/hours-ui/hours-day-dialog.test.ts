@@ -364,3 +364,12 @@ it.each([
     expect(el.shadowRoot!.querySelector("[data-first-read-status]")).toBeNull();
   },
 );
+
+it("contains the dashboard's recorded times in a rounded card", async () => {
+  const { el } = await mount({ dashboard: true });
+  const times = el.shadowRoot!.querySelector("dl")!;
+  const style = getComputedStyle(times);
+  expect(style.borderTopWidth).toBe("1px");
+  expect(style.borderBottomWidth).toBe("1px");
+  expect(style.borderTopLeftRadius).toBe(style.getPropertyValue("--wt-radius-lg").trim());
+});
