@@ -3338,8 +3338,8 @@ nothing about contents; otherwise offer moving their contents up as the default,
 
 ### Status badges (`wt-lozenge`)
 
-A status badge is a short word or two in a fully rounded soft tint, with no border and no icon, on
-one line. It has five tones:
+A status badge is a short word or two in a fully rounded soft tint, with no icon and no border
+except under forced colours (see "Forced colours", below), on one line. It has five tones:
 
 - `neutral` (grey): a plain fact, such as "Note required" or "Unavailable".
 - `current` (blue): what is current or in use.
@@ -3560,6 +3560,7 @@ leave in the brand colour. The shared controls use these marks:
 - `wt-selecting-header` draws a `CanvasText` bottom line at `--wt-field-line-width` under its open bar, inside its height;
 - `wt-step-sheet` draws a `CanvasText` top edge at `--wt-field-line-width` on its sheet, whose shadow is not drawn, and an edge all round as a wide panel beside its anchor;
 - `wt-dish-facts` draws each pill in its `pills` slot with a `CanvasText` border at `--wt-field-line-width`, taking that width off its padding so the pill keeps its size;
+- `wt-lozenge` draws each badge with a `CanvasText` border at `--wt-field-line-width`, taking that width off its padding so the badge keeps its size; a plain badge draws none;
 - `wt-answer-row` draws its mark the same way; its line under is a border, which forced colours keep;
 - `wt-help-switch` fills its pressed icon in `Highlight` with `HighlightText`;
 - `wt-combobox` keeps the field's `Highlight` outline while a non-search list is open,
@@ -6180,7 +6181,7 @@ and, verified 2026-10-03 by running the same file, open with rows indented by `d
 verified 2026-11-28 by running the same file, the boxed look plain, highlighted, invalid with an
 error message, disabled, and highlighted and open, each with a value chosen and then empty;
 `wt-count-badge` in its neutral, warning and error tones — verified 2026-09-14 by running
-`packages/ui/src/components/wt-count-badge.a11y.test.ts` — and its notice tone, verified 2026-10-15 by running the same file in both themes; `wt-choice-row` as a button at rest, focused
+`packages/ui/src/components/wt-count-badge.a11y.test.ts` — and its notice tone, verified 2026-10-15 by running the same file in both themes; `wt-lozenge` in its five tones, each also drawn plain — verified 2026-12-03 by running `packages/ui/src/components/wt-lozenge.a11y.test.ts`, both themes; `wt-choice-row` as a button at rest, focused
 and hovered, and as a link with no description at rest and focused and with one hovered, in both
 themes — verified 2026-10-03 by running `packages/ui/src/components/wt-choice-row.a11y.test.ts`;
 `wt-toast` open in its info and error
