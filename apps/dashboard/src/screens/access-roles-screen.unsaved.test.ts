@@ -121,7 +121,11 @@ it("treats a saved name as clean when the refused permission edit is reverted", 
   const screen = app.shadowRoot!.querySelector("dashboard-access-roles-screen")!;
   const q = (id: string) => screen.shadowRoot!.querySelector<HTMLElement>(`[data-test="${id}"]`)!;
   await expect.poll(() => screen.shadowRoot!.querySelector("wt-data-table")?.rows.length).toBe(2);
-  screen.shadowRoot!.querySelector("wt-data-table")!.rowClick!(account);
+  const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+  table.rowClick!(
+    account,
+    table.shadowRoot!.querySelector<HTMLElement>(`tr[data-row-key="${account.id}"] .row-activate`)!,
+  );
   await screen.updateComplete;
   q("role-name").dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Books" } }));
   q("permission-report.view").dispatchEvent(
@@ -176,7 +180,11 @@ it("keeps a draft when Reload is declined and reloads after explicit Discard", a
   });
   const screen = app.shadowRoot!.querySelector("dashboard-access-roles-screen")!;
   await expect.poll(() => screen.shadowRoot!.querySelector("wt-data-table")?.rows.length).toBe(2);
-  screen.shadowRoot!.querySelector("wt-data-table")!.rowClick!(account);
+  const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+  table.rowClick!(
+    account,
+    table.shadowRoot!.querySelector<HTMLElement>(`tr[data-row-key="${account.id}"] .row-activate`)!,
+  );
   await screen.updateComplete;
   const field = screen.shadowRoot!.querySelector("wt-input")!;
   field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "Draft" } }));
@@ -193,13 +201,17 @@ it("protects a copy name on Escape and clears that child draft on Cancel", async
   const { app, screen } = await mount();
   screen.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
   await expect.poll(() => screen.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
-  screen.shadowRoot!.querySelector("wt-data-table")!.rowClick!({
-    id: "admin",
-    builtInKey: "admin",
-    name: null,
-    permissions: ["report.view"],
-    holderCount: 1,
-  });
+  const table = screen.shadowRoot!.querySelector("wt-data-table")!;
+  table.rowClick!(
+    {
+      id: "admin",
+      builtInKey: "admin",
+      name: null,
+      permissions: ["report.view"],
+      holderCount: 1,
+    },
+    table.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="admin"] .row-activate')!,
+  );
   await screen.updateComplete;
   screen.shadowRoot!.querySelector<HTMLElement>("[data-test=copy]")!.click();
   await screen.updateComplete;

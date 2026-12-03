@@ -927,7 +927,10 @@ test("clicking the empty space of an end-pinned cell opens a tree row", async ()
   el.shadowRoot!.querySelector<HTMLElement>(
     'tr[data-row-key="eggs"] td[data-pinned="end"]',
   )!.click();
-  expect(opened).toHaveBeenCalledWith(rows[1]);
+  expect(opened).toHaveBeenCalledWith(
+    rows[1],
+    el.shadowRoot!.querySelector('tr[data-row-key="eggs"] .row-activate'),
+  );
 });
 
 test("clicking an end-pinned cell of a tree row that opens nothing does nothing", async () => {
@@ -967,7 +970,7 @@ test("in a tree row that opens something, a click on a cell opens it unless the 
   const activator = hit(cells[1]!) as HTMLButtonElement;
   expect(activator.matches(".row-activate")).toBe(true);
   activator.click();
-  expect(opened).toHaveBeenCalledWith(rows[1]);
+  expect(opened).toHaveBeenCalledWith(rows[1], activator);
 });
 
 test("wrapToFit wraps headings and text at spaces to fit the box, keeps a no-wrap item whole, and scrolls only when even that cannot fit", async () => {

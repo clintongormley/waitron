@@ -1406,6 +1406,58 @@ test("a real click on a pinned cell's empty space toggles a toggling tree row on
   expect(treeKeys(el)).toEqual(["food", "drinks"]);
 });
 
+test("a tree row passes its own activator as the opener, from the activator and from a pinned cell's empty space", async () => {
+  const opened: [string, HTMLElement][] = [];
+  const el = await treeTable({
+    rowClick: (row: TreeRow, opener: HTMLElement) => opened.push([row.id, opener]),
+    columns: [
+      ...treeColumns,
+      {
+        key: "action",
+        label: "Actions",
+        pinned: "end",
+        cell: (row: TreeRow) => html`<button aria-label=${`Edit ${row.name}`}>Edit</button>`,
+      },
+    ],
+  });
+  const activator = el.shadowRoot!.querySelector<HTMLButtonElement>(
+    'tr[data-row-key="eggs"] .row-activate',
+  )!;
+  const first = el.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="eggs"] td')!;
+  const firstBox = first.getBoundingClientRect();
+  const at = { x: firstBox.width - 2, y: 2 };
+  expect(el.shadowRoot!.elementFromPoint(firstBox.x + at.x, firstBox.y + at.y)).toBe(activator);
+  await userEvent.click(first, { position: at });
+  const pinned = el.shadowRoot!.querySelector<HTMLElement>(
+    'tr[data-row-key="eggs"] td[data-pinned="end"]',
+  )!;
+  const box = pinned.getBoundingClientRect();
+  expect(el.shadowRoot!.elementFromPoint(box.right - 2, box.y + 2)).toBe(pinned);
+  await userEvent.click(pinned, { position: { x: box.width - 2, y: 2 } });
+  expect(opened).toEqual([
+    ["eggs", activator],
+    ["eggs", activator],
+  ]);
+});
+
+test("a spanning tree row that draws no activator passes its pinned cell as the opener", async () => {
+  const opened: [string, HTMLElement][] = [];
+  const el = await treeTable({
+    rowClick: (row: TreeRow, opener: HTMLElement) => opened.push([row.id, opener]),
+    rowSpansUnpinnedColumns: (row: TreeRow) => row.id === "eggs",
+    columns: [
+      { ...treeColumns[0]!, activatesRow: false },
+      { key: "note", label: "Note", cell: () => "" },
+      { key: "action", label: "Actions", pinned: "end", cell: () => "" },
+    ],
+  });
+  const row = el.shadowRoot!.querySelector('tr[data-row-key="eggs"]')!;
+  expect(row.querySelector(".row-activate")).toBeNull();
+  const pinned = row.querySelector<HTMLElement>('td[data-pinned="end"]')!;
+  await userEvent.click(pinned, { position: { x: 2, y: 2 } });
+  expect(opened).toEqual([["eggs", pinned]]);
+});
+
 /** A resize is reported after layout and before the next paint, and the table sets `narrow` a frame
  * after that, so it has taken a new width by the third frame. */
 async function frames(): Promise<void> {
@@ -6180,6 +6232,25 @@ test("a real click on a pinned cell's empty space opens its clickable row once",
   const { el } = await narrowTable("end", { rowClick: (row: Row) => clicked.push(row.id) });
   await clickPinnedPadding(el);
   expect(clicked).toEqual(["b"]);
+});
+
+test("a flat row passes its own activator as the opener, from the activator and from a pinned cell's empty space", async () => {
+  const opened: [string, HTMLElement][] = [];
+  const { el } = await narrowTable("end", {
+    rowClick: (row: Row, opener: HTMLElement) => opened.push([row.id, opener]),
+  });
+  const activator = el.shadowRoot!.querySelector<HTMLButtonElement>(
+    'tr[data-row-key="b"] .row-activate',
+  )!;
+  const cell = el.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="b"] td')!;
+  const box = cell.getBoundingClientRect();
+  expect(el.shadowRoot!.elementFromPoint(box.x + 2, box.y + 2)).toBe(activator);
+  await userEvent.click(cell, { position: { x: 2, y: 2 } });
+  await clickPinnedPadding(el);
+  expect(opened).toEqual([
+    ["b", activator],
+    ["b", activator],
+  ]);
 });
 
 test("a real click on a pinned cell's empty space opens nothing in a row whose rowActivation is 'none'", async () => {

@@ -120,6 +120,13 @@ type SortDirection = "ascending" | "descending";
 /** Tree indentation and dense row padding share the scroll box's width cutoff, in px. */
 const NARROW_TABLE_WIDTH = 440;
 
+/** The row's activator, for a click on it or on a cell of its row. A tree row spanning its unpinned
+ * columns can lack one; then the clicked cell stands in. */
+function rowOpener(event: Event): HTMLElement {
+  const target = event.currentTarget as HTMLElement;
+  return target.closest("tr")?.querySelector<HTMLElement>(".row-activate") ?? target;
+}
+
 /** A key function for `repeat`, which needs keys unique where `rowKey` may repeat one: rows that
  * share a key are told apart by which occurrence they are. */
 function repeatKeys(keys: readonly string[]): (_item: unknown, index: number) => string {
@@ -843,8 +850,10 @@ export class WtDataTable<Row = unknown> extends LitElement {
    * stretched, focusable button covers the row and calls this on click; it is drawn
    * in the first shown column that does not set `activatesRow: false`, and none when every column
    * sets it; drawn in the pinned column, it covers that cell only. Per-row controls (the selection
-   * checkbox, the Edit/Delete menu) sit above the activator, so they are never swallowed. */
-  @property({ attribute: false }) rowClick?: (row: Row) => void;
+   * checkbox, the Edit/Delete menu) sit above the activator, so they are never swallowed. Its
+   * second argument is the row's activator, whether the activator or a pinned cell's empty space
+   * was clicked, for a dialog the call opens to return focus to. */
+  @property({ attribute: false }) rowClick?: (row: Row, opener: HTMLElement) => void;
   @property({ attribute: false }) rowClickLabel: (row: Row) => string = () => "Open row";
   /** What a row's activator does: "click" calls `rowClick`, "none" draws no activator and leaves the
    * row to its own controls, and "toggle" opens and closes a tree row that can collapse and acts as
@@ -2634,7 +2643,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
   /** A pinned cell is layered above the row's activator, so a click on its empty space reaches the
    * cell rather than the activator. Anything inside the cell may be a control of its own. */
   #openFromPinnedCell(event: Event, row: Row): void {
-    if (event.target === event.currentTarget) this.rowClick!(row);
+    if (event.target === event.currentTarget) this.rowClick!(row, rowOpener(event));
   }
 
   #selectionState(visibleKeys: string[]): { allSelected: boolean; someSelected: boolean } {
@@ -3273,7 +3282,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                               ? html`<button
                                   class="row-activate"
                                   aria-label=${this.rowClickLabel(row)}
-                                  @click=${() => this.rowClick!(row)}
+                                  @click=${(event: Event) => this.rowClick!(row, rowOpener(event))}
                                 ></button>`
                               : nothing
                           }${column.cell(row, { ancestorOnly: false })}
@@ -3348,7 +3357,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                 const activate = toggles
                   ? () => this.#toggle(key)
                   : clicks
-                    ? () => this.rowClick!(row)
+                    ? (event: Event) => this.rowClick!(row, rowOpener(event))
                     : undefined;
                 const span = this.rowSpansUnpinnedColumns?.(row, unpinned) ? unpinned.length : 1;
                 const rowColumns = span > 1 ? spanningColumns : shown;
@@ -3377,7 +3386,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                         @click=${
                           column.pinned && column.activatesRow !== false && activate !== undefined
                             ? (event: Event) => {
-                                if (event.target === event.currentTarget) activate();
+                                if (event.target === event.currentTarget) activate(event);
                               }
                             : nothing
                         }
@@ -3399,7 +3408,7 @@ export class WtDataTable<Row = unknown> extends LitElement {
                                     ? html`<button
                                         class="row-activate"
                                         aria-label=${this.rowClickLabel(row)}
-                                        @click=${() => this.rowClick!(row)}
+                                        @click=${(event: Event) => this.rowClick!(row, rowOpener(event))}
                                       ></button>`
                                     : nothing
                               }`
