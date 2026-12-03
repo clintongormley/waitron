@@ -300,8 +300,9 @@ and inbox. Include consent and withdrawal, precedence for a saved mail server, t
 and the PDF's unchanged bytes. The box requires a paid grant from the paired test service.
 Production delivery also needs provider qualification and the processor terms.
 
-Slice 1b covers the replaced-box, unusable-clock and full-disk alerts. Follow it with
-a retry on **Couldn't deliver** that requires typing the full address again.
+Slice 1b covers the replaced-box, unusable-clock and full-disk alerts. Extend the typed retry on
+**Couldn't deliver** to attendance questions and monthly Hours reminders, and include those attempts
+in the staff data export (A1785 PR 2).
 [Box plan](../superpowers/plans/2026-11-29-a1679-paid-venue-email-box.md)
 
 ## A box in first setup still sends a test email through a mail server whose login the caller holds (A987 review, 2026-10-22) — OPEN

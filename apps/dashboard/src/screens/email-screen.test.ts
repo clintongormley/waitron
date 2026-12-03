@@ -1,6 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import type { EmailInbox } from "../api/email-theme-api.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -206,6 +206,135 @@ it("shows paid Cloud delivery failures on a phone even without a configured mail
   liveData.refresh();
   await vi.waitFor(() => expect(addressText.query()).not.toBeNull());
   expect(q(el, "[role=status]")).toBeNull();
+});
+
+it.each([
+  ["queued", "Waitron Cloud queued the email.", null],
+  ["already_queued", "Waitron Cloud already queued the email.", null],
+  ["blocked", "Ask the recipient to check their address", null],
+  ["cooldown", "once every 30 days", 3600],
+  ["unknown", "Use Retry email to check the previous attempt", null],
+  ["refused", "Waitron Cloud did not queue the email", null],
+  ["allowance_exhausted", "used its email allowance in Waitron Cloud", null],
+] as const)(
+  "shows the %s typed retry reply (%j, delay %s)",
+  async (status, wording, retryAfterSeconds) => {
+    if (status === "cooldown") {
+      vi.setSystemTime(new Date(2026, 11, 2, 12));
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+    }
+    const messageId = "e9c7d27b-0fb1-4566-a400-9f3a5b88af45";
+    const address = "buyer@example.test";
+    const client = api({ mode: "unconfigured", count: 0, messages: [] });
+    vi.mocked(client.getEmailFailures).mockResolvedValue({
+      entries: [
+        {
+          messageId,
+          recipient: address,
+          class: "invoice",
+          failedAt: "2026-12-01T10:15:00.000Z",
+          reason: "hard_bounce",
+          retry: "available",
+        },
+      ],
+      olderCount: 0,
+    });
+    const send = vi.fn().mockResolvedValue({ status, retryAfterSeconds });
+    Object.assign(client, { retryEmailFailure: send });
+    const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
+      api: client,
+      canReadCaptured: true,
+    });
+    const retry = page.getByRole("button", { name: "Retry email" });
+    await expect.element(retry).toBeVisible();
+    expect(q(el, ".failure-row wt-notice")).toBeNull();
+    await retry.click();
+    const input = el.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+    expect(input.value).toBe("");
+    expect(input.autocomplete).toBe("off");
+    expect(
+      input.dispatchEvent(
+        new ClipboardEvent("paste", { bubbles: true, composed: true, cancelable: true }),
+      ),
+    ).toBe(false);
+    expect(
+      input.dispatchEvent(
+        new DragEvent("drop", { bubbles: true, composed: true, cancelable: true }),
+      ),
+    ).toBe(false);
+    await page.getByRole("textbox", { name: /Type the full email address/ }).fill(address);
+    await page.getByRole("button", { name: "Send retry" }).click();
+    await vi.waitFor(() => expect(page.getByText(wording).query()).not.toBeNull());
+    if (status === "queued" || status === "already_queued") {
+      expect(retry.query()).toBeNull();
+    }
+    expect(send).toHaveBeenCalledExactlyOnceWith(messageId, address);
+    if (status === "cooldown" || status === "allowance_exhausted") {
+      await expect.element(retry).toBeDisabled();
+    }
+    if (status === "cooldown") {
+      expect(q(el, ".failure-row wt-notice")?.textContent).toContain(
+        "You can try again from 2 Dec 2026 13:00.",
+      );
+      setLocale("es-ES");
+      await vi.waitFor(() => {
+        expect(q(el, ".failure-row wt-notice")?.textContent).toContain(
+          "Puedes volver a intentarlo desde 2 dic 2026 13:00.",
+        );
+      });
+    }
+    if (status === "unknown") {
+      await retry.click();
+      expect(input.isConnected).toBe(false);
+      const addressField = page.getByRole("textbox", { name: /Type the full email address/ });
+      await expect.element(addressField).toHaveValue("");
+      await addressField.fill(address);
+      const checkAndSend = page.getByRole("button", { name: "Check and send" });
+      expect(checkAndSend.query()).not.toBeNull();
+      await checkAndSend.click();
+      await vi.waitFor(() => expect(send).toHaveBeenCalledTimes(2));
+      expect(send).toHaveBeenLastCalledWith(messageId, address);
+    }
+  },
+);
+
+it("requires an edit after an address refusal and keeps Send retry available after a request refusal", async () => {
+  const client = api({ mode: "unconfigured", count: 0, messages: [] });
+  vi.mocked(client.getEmailFailures).mockResolvedValue({
+    entries: [
+      {
+        messageId: "e9c7d27b-0fb1-4566-a400-9f3a5b88af45",
+        recipient: "buyer@example.test",
+        class: "invoice",
+        failedAt: "2026-12-01T10:15:00.000Z",
+        reason: "hard_bounce",
+        retry: "available",
+      },
+    ],
+    olderCount: 0,
+  });
+  const send = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "email.retry_address_mismatch" })
+    .mockRejectedValueOnce({ code: "email.retry_unavailable" });
+  client.retryEmailFailure = send;
+  await mountWidget<EmailScreen>("dashboard-email-screen", { api: client, canReadCaptured: true });
+  await page.getByRole("button", { name: "Retry email" }).click();
+  const field = page.getByRole("textbox", { name: /Type the full email address/ });
+  const submit = page.getByRole("button", { name: "Send retry" });
+  await field.fill("another@example.test");
+  await submit.click();
+  await expect.element(page.getByText(codeMessage("email.retry_address_mismatch"))).toBeVisible();
+  expect(submit.element().hasAttribute("disabled")).toBe(true);
+  await vi.waitFor(() => expect(field.element().matches(":focus")).toBe(true));
+  await userEvent.keyboard("{Enter}");
+  expect(send).toHaveBeenCalledTimes(1);
+  await field.fill("buyer@example.test");
+  await submit.click();
+  await expect.element(page.getByText(codeMessage("email.retry_unavailable"))).toBeVisible();
+  await expect.element(submit).toBeEnabled();
 });
 
 it.each([

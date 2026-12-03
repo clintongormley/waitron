@@ -232,7 +232,12 @@ import {
 import type { BackupStatus } from "./backup-status.js";
 import { createTtlCache } from "./ttl-cache.js";
 import { createHealthState, healthApp, type HealthState } from "./health.js";
-import { abandonMailClaims, mailSendJob, type MailSenderDeps } from "./mail-sender.js";
+import {
+  abandonMailClaims,
+  mailSendJob,
+  type MailKindOwner,
+  type MailSenderDeps,
+} from "./mail-sender.js";
 import { securityChangeMail } from "./security-change-mail.js";
 import { emailChangedMail } from "./email-changed-mail.js";
 import { isUnset } from "./env-value.js";
@@ -341,6 +346,7 @@ import { mountConfigurationExportApi } from "./configuration-export-api.js";
 import { resolveEmailDelivery, resolveMailDeliveryIn, hasSavedSmtp } from "./email-delivery.js";
 import { paidEmailRouting } from "./paid-email-routing.js";
 import { mountEmailInboxApi } from "./email-inbox-api.js";
+import type { PaidMailRetryDeps } from "./paid-mail-retry.js";
 import { SERVER_SETTINGS_KEYS } from "./mail-settings.js";
 import { mountEmailSettingsApi } from "./email-settings-api.js";
 import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
@@ -2999,29 +3005,53 @@ async function bootServer(
   // The operational surface (print agents, devices, pairing, card readers) is not mounted on a
   // read-only node at all, so even its safe-verb reads are absent, not merely its writes refused.
   // Un-mounting at boot rather than gating per request is deliberate; see read-only-gate.ts's header.
+  let paidMailRetry: PaidMailRetryDeps | undefined;
   if (!fencedOrMirror) {
     // A clock step can date new mail before start, so identify prior episodes by their row ids.
     const previousEpisodeMailIds = new Set<string>();
+    const invoiceOwner = invoiceMail({
+      db,
+      readDocument: (tx, delivery) =>
+        readReceiptEmailDocument(nodeBackend, tx, tradingContext, delivery.saleId),
+      readPrivacy: (tx, delivery) => readInvoiceEmailPrivacy(nodeBackend, tx, delivery.saleId),
+    });
+    const dailyReportOwner = dailyReportMail({
+      managementOrigin: config.managementOrigin,
+      nodeId: tradingContext.nodeId,
+      venueLanguage: venueLocale === "es-ES" ? "es" : "en",
+    });
+    const boxAlertOwner = boxAlertMail({
+      previousEpisodeMailIds,
+      venueLanguage: venueLocale === "es-ES" ? "es" : "en",
+      log,
+    });
+    const retryOwners: readonly MailKindOwner[] = [invoiceOwner, dailyReportOwner, boxAlertOwner];
+    if (cloudConnection) {
+      paidMailRetry = {
+        now,
+        assertPrimary: assertAccountMailPrimary,
+        allowed: paidMail.paidRelayAllowed,
+        open: cloudConnection.openPaidMailRetry,
+        check: cloudConnection.checkPaidMailRetry,
+        async prepare(database, row) {
+          const owner = retryOwners.find(({ kind }) => kind === row.kind);
+          if (!owner) return null;
+          const prepared = await withTransaction(database, (tx) =>
+            row.kind === "invoice" ? invoiceOwner.readRetry(tx, row) : owner.claim(tx, row, now()),
+          );
+          if (!prepared || "later" in prepared) return null;
+          const { staffNotice } = await owner.compose(prepared.prepared, row);
+          return staffNotice ? { ...staffNotice, recipient: prepared.recipient } : null;
+        },
+      };
+    }
     const owners = [
-      invoiceMail({
-        db,
-        readDocument: (tx, delivery) =>
-          readReceiptEmailDocument(nodeBackend, tx, tradingContext, delivery.saleId),
-        readPrivacy: (tx, delivery) => readInvoiceEmailPrivacy(nodeBackend, tx, delivery.saleId),
-      }),
-      dailyReportMail({
-        managementOrigin: config.managementOrigin,
-        nodeId: tradingContext.nodeId,
-        venueLanguage: venueLocale === "es-ES" ? "es" : "en",
-      }),
+      invoiceOwner,
+      dailyReportOwner,
       securityChangeMail({ venueLocale, readTimeZone: () => readVenueTimeZone(db) }),
       emailChangedMail({ venueLocale, readTimeZone: () => readVenueTimeZone(db) }),
       roleMembershipMail({ venueLocale, readTimeZone: () => readVenueTimeZone(db) }),
-      boxAlertMail({
-        previousEpisodeMailIds,
-        venueLanguage: venueLocale === "es-ES" ? "es" : "en",
-        log,
-      }),
+      boxAlertOwner,
       ...(certificateDutiesEnabled(enabledFiscal, config)
         ? [
             certificateReminderMail({
@@ -3305,6 +3335,7 @@ async function bootServer(
         captureAccountEmail ? (await resolveAccountEmail()).mode : accountMailMode(db, "status"),
       mailpit: createMailpitClient("http://127.0.0.1:8025"),
       paidMailFailures: () => cloudConnection?.paidMailFailures() ?? Promise.resolve(null),
+      retry: paidMailRetry,
     },
     log,
   );

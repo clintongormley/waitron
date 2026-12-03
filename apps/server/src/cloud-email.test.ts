@@ -56,12 +56,18 @@ it("shares the signed paid failure read across callers for one minute", async ()
         reason: "hard_bounce",
       },
     ];
-    f.patch({ emailRelay: { version: 1, grant: null, paidFailures: { entries, olderCount: 3 } } });
+    f.patch({
+      emailRelay: {
+        version: 1,
+        grant: null,
+        paidFailures: { entries, olderCount: 3, typedRetry: true },
+      },
+    });
     const read = () => f.client.paidMailFailures();
     const before = f.requests.length;
     expect(await Promise.all([read(), read()])).toEqual([
-      { entries, olderCount: 3 },
-      { entries, olderCount: 3 },
+      { entries, olderCount: 3, typedRetry: true },
+      { entries, olderCount: 3, typedRetry: true },
     ]);
     expect(
       f.requests
@@ -70,7 +76,7 @@ it("shares the signed paid failure read across callers for one minute", async ()
         .map((request) => request[7]),
     ).toEqual(['{"servicesVersion":2,"paidMailFailures":true}']);
     f.patch({ emailRelay: { version: 1, grant: null } });
-    expect(await read()).toEqual({ entries, olderCount: 3 });
+    expect(await read()).toEqual({ entries, olderCount: 3, typedRetry: true });
     vi.setSystemTime(began + 60_001);
     expect(await read()).toBeNull();
     f.patch({
@@ -664,6 +670,134 @@ it("records an explicit refusal when older Cloud refuses the v2 submission", asy
     expect(f.requests.filter((v) => String(v[2]).startsWith("email-")).map((v) => v[2])).toEqual([
       "email-submit",
     ]);
+  } finally {
+    await f.close();
+  }
+});
+
+it.each([
+  [201, null, { status: "queued" }],
+  [409, "retry_blocked", { status: "blocked" }],
+  [409, "provider_suppressed", { status: "blocked" }],
+  [429, "retry_cooldown", { status: "cooldown", retryAfterSeconds: 86400 }, "86400"],
+  [429, "retry_cooldown", { status: "refused" }],
+  [429, "rate_limited", { status: "refused" }],
+  [403, "paid_mail_paused", { status: "refused" }],
+  [400, "invalid_input", { status: "refused" }],
+  [408, "invalid_input", { status: "refused" }],
+  [413, "invalid_input", { status: "refused" }],
+  [429, "allowance_exhausted", { status: "allowance_exhausted" }],
+  [503, "relay_unavailable", { status: "refused" }],
+  [409, "message_conflict", { status: "unknown" }],
+  [403, "unrecognised_reply", { status: "unknown" }],
+  [500, "invalid_input", { status: "unknown" }],
+] as const)(
+  "reports a typed retry's first reply (%s %s)",
+  async (status, error, expected, retryAfter?: string) => {
+    const id = randomUUID();
+    const sourceId = randomUUID();
+    const authority = { ...grant(), paid: true };
+    const payload = {
+      class: "invoice" as const,
+      recipient: "customer@example.test",
+      displayName: "Corner Bistro",
+      locale: "en-GB",
+      timeZone: "Europe/Madrid",
+      expiresAt: message().expiresAt,
+      facts: { invoiceNumber: "F/1", invoiceType: "F1", total: "12.00", duplicate: true },
+      pdf: { filename: "F-1.pdf", bytes: Buffer.from("%PDF-1.7") },
+    };
+    const f = await installationFixture(undefined, {
+      emailConfiguration: true,
+      paidMailFailures: true,
+      email: async (v, _saved, _req, res, sent) => {
+        res.writeHead(status, retryAfter ? { "retry-after": retryAfter } : {});
+        res.end(
+          JSON.stringify(
+            error
+              ? { error }
+              : {
+                  version: 1,
+                  messageId: id,
+                  state: v[2] === "email-submit" ? "queued" : "accepted",
+                  statusRevision: 1,
+                  expiresAt: payload.expiresAt,
+                  reason: null,
+                },
+          ),
+        );
+        if (v[2] === "email-submit")
+          expect(sent.attachment).toBe(payload.pdf.bytes.toString("base64"));
+      },
+    });
+    try {
+      f.patch({
+        emailRelay: {
+          version: 1,
+          grant: authority,
+          paidFailures: {
+            entries: [
+              {
+                messageId: sourceId,
+                class: "invoice",
+                failedAt: new Date().toISOString(),
+                reason: "hard_bounce",
+              },
+            ],
+            olderCount: 0,
+            typedRetry: true,
+          },
+        },
+      });
+      await f.client.refresh();
+      expect(await f.client.openPaidMailRetry(randomUUID())).toBeNull();
+      const retry = await f.client.openPaidMailRetry(sourceId);
+      expect(retry?.entry).toMatchObject({ messageId: sourceId, class: "invoice" });
+      expect(await retry!.send(id, payload)).toEqual(expected);
+      const requests = f.requests.filter((v) => String(v[2]).startsWith("email-"));
+      expect(requests.map((v) => v[2])).toEqual(["email-submit"]);
+      expect(JSON.parse(String(requests[0]![7]))).toMatchObject({
+        version: 2,
+        messageId: id,
+        grantId: authority.id,
+        typedRetry: true,
+      });
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it.each([
+  ["accepted", "queued"],
+  ["failed", "refused"],
+  [null, "unknown"],
+] as const)("checks a typed attempt once when Cloud reports %s", async (state, expected) => {
+  const messageId = randomUUID();
+  const f = await installationFixture(undefined, {
+    email: async (_v, _saved, _req, res) => {
+      if (state === null) res.writeHead(403);
+      res.end(
+        JSON.stringify(
+          state === null
+            ? { error: "grant_unavailable" }
+            : {
+                version: 1,
+                messageId,
+                state,
+                statusRevision: 2,
+                expiresAt: message().expiresAt,
+                reason: null,
+              },
+        ),
+      );
+    },
+  });
+  try {
+    expect(await f.client.checkPaidMailRetry?.(messageId)).toEqual({ status: expected });
+    const requests = f.requests.filter((v) => String(v[2]).startsWith("email-"));
+    expect(requests.map((v) => v[2])).toEqual(["email-status"]);
+    expect(JSON.parse(String(requests[0]![7]))).toEqual({ version: 1, messageId });
   } finally {
     await f.close();
   }

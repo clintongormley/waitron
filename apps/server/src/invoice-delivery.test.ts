@@ -2083,6 +2083,28 @@ describe("invoice mail pass", () => {
     });
   });
 
+  it("rebuilds a paid email as a duplicate without changing the original delivery", async () => {
+    const { delivery } = await queued();
+    await runInvoiceMailPass({
+      db: suite.db,
+      now: () => start,
+      readDocument: documentFor,
+      send: async () => ({ status: "sent" }),
+    });
+    const original = (await rows())[0];
+    const saved = (await readMail(suite.db, `invoice:${delivery.id}`))!;
+    const owner = invoiceMail({ db: suite.db, readDocument: documentFor });
+    const mail = { ...saved, notAfter: "2026-12-03T10:00:00.000Z" };
+    const prepared = await owner.readRetry?.(suite.db, mail);
+    expect(prepared?.prepared.designation).toBe("duplicate");
+    const message = await owner.compose(prepared!.prepared, mail);
+    const notice = message.staffNotice;
+    if (notice?.class !== "invoice") throw new Error("Expected a paid invoice");
+    expect(notice.expiresAt).toBe(mail.notAfter);
+    expect(await pdfText(notice.pdf.bytes)).toContain("DUPLICADO");
+    expect(await rows()).toEqual([original]);
+  });
+
   it("sanitises a projection failure without a send or an automatic replay", async () => {
     await queued();
     let transported = false;

@@ -171,12 +171,13 @@ export interface PaidMailFailures {
     reason: (typeof paidMailFailureReasons)[number];
   }[];
   olderCount: number;
+  typedRetry?: true;
 }
 
 export async function fetchPaidMailFailures(
   state: CloudInstallationCredentials,
   onRefusal: OnRefusal,
-): Promise<PaidMailFailures | null> {
+): Promise<{ feed: PaidMailFailures; grant: CloudEmailGrant | null } | null> {
   const { reply } = await fetchEmailConfiguration(state, undefined, undefined, onRefusal, true);
   const feed = record(reply.emailRelay) ? reply.emailRelay.paidFailures : undefined;
   if (feed === undefined) return null;
@@ -205,7 +206,11 @@ export async function fetchPaidMailFailures(
       throw new AppError("cloud.unavailable", {});
     return { messageId, class: messageClass, failedAt, reason };
   });
-  return { entries, olderCount: feed.olderCount };
+  const typedRetry = feed.typedRetry === true;
+  return {
+    feed: { entries, olderCount: feed.olderCount, ...(typedRetry && { typedRetry: true }) },
+    grant: typedRetry ? readGrant(reply.emailRelay) : null,
+  };
 }
 
 export async function fetchStaffEmailApproval(
@@ -385,6 +390,11 @@ export type CloudEmailOutcome =
   | { status: "sent" }
   | { status: "rejected"; failureCode: "mail.relay_refused"; serverRefused: true }
   | { status: "unknown"; failureCode: "mail.relay_unknown" };
+export type PaidMailRetryOutcome =
+  | {
+      status: "queued" | "refused" | "blocked" | "unknown" | "allowance_exhausted";
+    }
+  | { status: "cooldown"; retryAfterSeconds: number };
 const unknown = (): CloudEmailOutcome => ({ status: "unknown", failureCode: "mail.relay_unknown" });
 const refused = (): CloudEmailOutcome => ({
   status: "rejected",
@@ -425,6 +435,69 @@ function reportSubmission({ businessDay, salesUrl, totals, ...details }: DailyRe
   return { body, proof: { facts: { businessDay, salesUrl, totals }, report: contentProof(body) } };
 }
 
+function emailReceipt(value: unknown, messageId: string, revision = 1) {
+  if (
+    !record(value) ||
+    value.version !== 1 ||
+    value.messageId !== messageId ||
+    typeof value.statusRevision !== "number" ||
+    !Number.isSafeInteger(value.statusRevision) ||
+    value.statusRevision < revision ||
+    typeof value.expiresAt !== "string" ||
+    !Number.isFinite(Date.parse(value.expiresAt))
+  )
+    return undefined;
+  return { state: value.state, revision: value.statusRevision };
+}
+
+function retryReceipt(value: unknown, messageId: string): PaidMailRetryOutcome {
+  switch (emailReceipt(value, messageId)?.state) {
+    case "accepted":
+    case "queued":
+    case "sending":
+      return { status: "queued" };
+    case "failed":
+    case "expired":
+    case "cancelled":
+      return { status: "refused" };
+    default:
+      return { status: "unknown" };
+  }
+}
+
+function retryRefusal(response: Response, value: unknown): PaidMailRetryOutcome {
+  const code = record(value) && typeof value.error === "string" ? value.error : undefined;
+  if (response.status === 409) {
+    return {
+      status: code === "retry_blocked" || code === "provider_suppressed" ? "blocked" : "unknown",
+    };
+  }
+  if (response.status === 429 && code === "retry_cooldown") {
+    const seconds = Number(response.headers.get("retry-after"));
+    if (Number.isSafeInteger(seconds) && seconds > 0)
+      return { status: "cooldown", retryAfterSeconds: seconds };
+    return { status: "refused" };
+  }
+  if (response.status === 429 && code === "allowance_exhausted") return { status: code };
+  if (response.status === 403 && code === "paid_mail_paused") return { status: "refused" };
+  if (code === "invalid_input" && [400, 408, 413].includes(response.status))
+    return { status: "refused" };
+  return { status: code && REFUSALS[response.status]?.includes(code) ? "refused" : "unknown" };
+}
+
+export async function checkCloudMailRetry(
+  state: SavedCloudState,
+  messageId: string,
+): Promise<PaidMailRetryOutcome> {
+  const { response, value } = await emailExchange(
+    state,
+    "email-status",
+    randomUUID(),
+    JSON.stringify({ version: 1, messageId }),
+  );
+  return response.ok ? retryReceipt(value, messageId) : { status: "unknown" };
+}
+
 export async function sendCloudEmail(
   state: SavedCloudState,
   grant: CloudEmailGrant,
@@ -432,17 +505,42 @@ export async function sendCloudEmail(
   message: CloudEmail,
   signal?: AbortSignal,
 ): Promise<CloudEmailOutcome> {
+  const { status } = await sendCloudMail(state, grant, messageId, message, false, signal);
+  if (status === "queued") return { status: "sent" };
+  return status === "refused" ? refused() : unknown();
+}
+
+export function sendCloudMailRetry(
+  state: SavedCloudState,
+  grant: CloudEmailGrant,
+  messageId: string,
+  message: CloudEmail,
+): Promise<PaidMailRetryOutcome> {
+  return sendCloudMail(state, grant, messageId, message, true);
+}
+
+async function sendCloudMail(
+  state: SavedCloudState,
+  grant: CloudEmailGrant,
+  messageId: string,
+  message: CloudEmail,
+  typedRetry: boolean,
+  signal?: AbortSignal,
+): Promise<PaidMailRetryOutcome> {
+  const paid = requiresPaidGrant(message);
   if (
     !state.view?.registration ||
     state.environment !== "test" ||
     state.lifecycle?.revoked ||
     !state.lifecycle?.lease ||
-    (requiresPaidGrant(message) && (!grant.enabled || grant.paid !== true))
+    (paid && (!grant.enabled || grant.paid !== true)) ||
+    (typedRetry && !paid)
   )
-    return refused();
+    return { status: "refused" };
   const { pdf, ...template } =
     message.class === "invoice" ? message : { ...message, pdf: undefined };
-  if (pdf && (pdf.bytes.length === 0 || pdf.bytes.length > 1024 * 1024)) return refused();
+  if (pdf && (pdf.bytes.length === 0 || pdf.bytes.length > 1024 * 1024))
+    return { status: "refused" };
   const attachment = pdf && {
     filename: pdf.filename,
     contentType: "application/pdf",
@@ -471,6 +569,7 @@ export async function sendCloudEmail(
               ...template,
               ...(attachment && { attachment }),
               ...report?.proof,
+              ...(typedRetry && { typedRetry: true }),
               ...(notice && {
                 expiresAt: new Date(
                   Math.min(Date.parse(message.expiresAt), issuedAt + 86400000),
@@ -479,7 +578,7 @@ export async function sendCloudEmail(
             }
           : { version: 1, messageId },
       );
-      if (Buffer.byteLength(body) > 4096) return submit ? refused() : unknown();
+      if (Buffer.byteLength(body) > 4096) return { status: submit ? "refused" : "unknown" };
       const { response, value } = await emailExchange(
         state,
         submit ? "email-submit" : "email-status",
@@ -490,24 +589,22 @@ export async function sendCloudEmail(
         issuedAt,
         submit ? content : undefined,
       );
+      if (typedRetry)
+        return response.ok ? retryReceipt(value, messageId) : retryRefusal(response, value);
       if (!response.ok)
-        return submit && record(value) && REFUSALS[response.status]?.includes(String(value.error))
-          ? refused()
-          : unknown();
-      if (
-        !record(value) ||
-        value.version !== 1 ||
-        value.messageId !== messageId ||
-        !Number.isSafeInteger(value.statusRevision) ||
-        Number(value.statusRevision) < Math.max(1, revision) ||
-        typeof value.expiresAt !== "string" ||
-        !Number.isFinite(Date.parse(value.expiresAt))
-      )
-        return unknown();
-      revision = Number(value.statusRevision);
-      if (value.state === "accepted") return { status: "sent" };
-      if (["failed", "expired", "cancelled"].includes(String(value.state))) return refused();
-      if (!["queued", "sending"].includes(String(value.state))) return unknown();
+        return {
+          status:
+            submit && record(value) && REFUSALS[response.status]?.includes(String(value.error))
+              ? "refused"
+              : "unknown",
+        };
+      const receipt = emailReceipt(value, messageId, Math.max(1, revision));
+      if (!receipt) return { status: "unknown" };
+      revision = receipt.revision;
+      if (receipt.state === "accepted") return { status: "queued" };
+      if (["failed", "expired", "cancelled"].includes(String(receipt.state)))
+        return { status: "refused" };
+      if (!["queued", "sending"].includes(String(receipt.state))) return { status: "unknown" };
       {
         const retry = Number(response.headers.get("retry-after"));
         await sleep(
@@ -517,7 +614,7 @@ export async function sendCloudEmail(
         );
       }
     } catch (error) {
-      return error === emailRequestTooLarge ? refused() : unknown();
+      return { status: error === emailRequestTooLarge ? "refused" : "unknown" };
     }
   }
 }

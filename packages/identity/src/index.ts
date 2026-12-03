@@ -115,7 +115,7 @@ export {
   removeOwnPasskey,
 } from "./profile.js";
 export { MIN_PIN_LENGTH, assertPinLength } from "./verify-pin.js";
-export { isValidEmail } from "./email.js";
+export { isValidEmail, normalizeEmail } from "./email.js";
 export {
   authorizePersonLoginChange,
   clearPersonPin,

@@ -3,10 +3,16 @@ import { inArray } from "drizzle-orm";
 import type { PaidMailFailures } from "./cloud-email.js";
 import { outgoingMail, withTransaction, type Database } from "@waitron/db";
 import { authorizeManager, holds, type Permission } from "@waitron/identity";
-import { AppError } from "@waitron/shared";
-import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
+import { AppError, isUuid, isValidEmail } from "@waitron/shared";
+import { createErrorBoundary, readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
 import type { MailpitClient } from "./mailpit-client.js";
+import {
+  paidMailRetryKey,
+  retryPaidMail,
+  supportsPaidMailRetry,
+  type PaidMailRetryDeps,
+} from "./paid-mail-retry.js";
 import "./errors.js";
 
 export type EmailDeliveryMode = "local_capture" | "smtp" | "cloud" | "unconfigured";
@@ -16,6 +22,7 @@ export interface EmailInboxApiDeps {
   resolveMode(): Promise<EmailDeliveryMode>;
   mailpit: MailpitClient;
   paidMailFailures(): Promise<PaidMailFailures | null>;
+  retry?: PaidMailRetryDeps;
 }
 
 const STATUS = {
@@ -26,6 +33,9 @@ const STATUS = {
   "email.test_inbox_unavailable": 409,
   "email.message_not_found": 404,
   "cloud.unavailable": 503,
+  "email.retry_address_mismatch": 400,
+  "email.retry_unavailable": 409,
+  "node.read_only": 403,
 } as const;
 
 export function mountEmailInboxApi(app: Hono, deps: EmailInboxApiDeps, log: Logger): void {
@@ -53,8 +63,13 @@ export function mountEmailInboxApi(app: Hono, deps: EmailInboxApiDeps, log: Logg
       await authorize(c, "person.admin");
       const feed = await deps.paidMailFailures();
       if (!feed || feed.entries.length === 0) return c.json(feed);
+      const capable = feed.typedRetry && deps.retry && (await deps.retry.allowed(deps.db));
       const rows = await deps.db
-        .select({ messageId: outgoingMail.claimToken, recipient: outgoingMail.recipient })
+        .select({
+          messageId: outgoingMail.claimToken,
+          recipient: outgoingMail.recipient,
+          kind: outgoingMail.kind,
+        })
         .from(outgoingMail)
         .where(
           inArray(
@@ -62,14 +77,50 @@ export function mountEmailInboxApi(app: Hono, deps: EmailInboxApiDeps, log: Logg
             feed.entries.map((entry) => entry.messageId),
           ),
         );
-      const recipients = new Map(rows.map((row) => [row.messageId, row.recipient]));
+      const sources = new Map(rows.map((row) => [row.messageId, row]));
+      const retries = capable
+        ? await deps.db
+            .select({ key: outgoingMail.dedupeKey, status: outgoingMail.status })
+            .from(outgoingMail)
+            .where(
+              inArray(
+                outgoingMail.dedupeKey,
+                feed.entries.map(({ messageId }) => paidMailRetryKey(messageId)),
+              ),
+            )
+        : [];
+      const states = new Map(retries.map(({ key, status }) => [key, status]));
       return c.json({
-        entries: feed.entries.map((entry) => ({
-          ...entry,
-          recipient: recipients.get(entry.messageId) ?? null,
-        })),
+        entries: feed.entries.map((entry) => {
+          const source = sources.get(entry.messageId);
+          const retry = states.get(paidMailRetryKey(entry.messageId));
+          return {
+            ...entry,
+            recipient: source?.recipient ?? null,
+            ...(capable &&
+              source?.recipient &&
+              source.kind === entry.class &&
+              supportsPaidMailRetry(entry.class) && {
+                retry: retry === "sent" ? "queued" : retry === "unknown" ? "unknown" : "available",
+              }),
+          };
+        }),
         olderCount: feed.olderCount,
       });
+    }),
+  );
+
+  app.post("/management-api/email/failures/:messageId/retry", (c) =>
+    run(c, log, async () => {
+      const actor = await authorize(c, "person.admin");
+      const messageId = c.req.param("messageId");
+      if (!deps.retry || !isUuid(messageId)) throw new AppError("email.retry_unavailable", {});
+      const { recipient } = await readJsonBody<{ recipient?: unknown }>(c);
+      if (typeof recipient !== "string" || recipient.length > 320 || !isValidEmail(recipient))
+        throw new AppError("email.retry_address_mismatch", { field: "recipient" });
+      return c.json(
+        await retryPaidMail(deps.db, deps.retry, messageId, recipient, actor.authorizedBy),
+      );
     }),
   );
 
