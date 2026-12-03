@@ -508,10 +508,11 @@ export class OpeningHoursScreen extends LitElement {
                 { value: "hours", label: t("opening.title") },
                 ...views.map(({ view }) => ({ value: view.id, label: tKit(view.labelKey) })),
               ]}
-              @wt-change=${async (event: CustomEvent<{ value: string }>) => {
+              @wt-change=${(event: CustomEvent<{ value: string }>) => {
                 event.stopPropagation();
-                await this.chooseCalendarView(event.detail.value);
-                this.requestUpdate();
+                void this.chooseCalendarView(event.detail.value)?.finally(() =>
+                  this.requestUpdate(),
+                );
               }}
             ></wt-segmented-control>`
           : nothing

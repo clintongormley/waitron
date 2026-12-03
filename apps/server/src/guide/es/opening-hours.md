@@ -4,7 +4,7 @@
 
 Abre **Calendario** en **Configuración del local**.
 
-Usa **Año**, **Mes** o **Semana** para cambiar el nivel de detalle. Con el foco en el selector de vista, pulsa **Inicio** para ir a Año o **Fin** para ir a Semana. Elige **Hoy** para volver a la fecha actual. La línea **Ahora** indica qué periodos están en curso y cuándo terminan. En Mes y Semana, la marca en las barras indica la hora actual. En Año, consulta los festivos y los días especiales debajo de las fechas de cada mes.
+Usa **Año**, **Mes** o **Semana** para cambiar el nivel de detalle. Elige **Hoy** para volver a la fecha actual. La línea **Ahora** indica qué periodos están en curso y cuándo terminan. En Mes y Semana, la marca en las barras indica la hora actual. En Año, consulta los festivos y los días especiales debajo de las fechas de cada mes.
 
 Mes muestra los periodos de cada departamento con su propio color. En una pantalla ancha, lee los nombres de los departamentos el lunes y sigue sus barras a lo largo de la semana. Abre una fecha para consultar el horario de cada departamento y ver qué zonas abren más tarde o cierran antes.
 
@@ -95,7 +95,7 @@ Pulsa un bloque para cambiar su rol o el número de personas. Arrastra su borde 
 
 ## Edita los periodos y consulta sus horarios {#periods}
 
-Abre **Periodos** en **Configuración del local**, junto a **Calendario**. Elige una fila para editarla, o **Añadir periodo** para crear uno. Usa el menú **⋯** de la fila para editarlo o eliminarlo.
+Abre **Periodos** en **Configuración del local**, junto a **Calendario**. Elige una fila para editarla, o **Añadir periodo** para crear uno. Usa el menú **⋯** de la fila para editarlo o eliminarlo. En una semana estándar o un día especial, pulsa el lápiz junto a un periodo para editar sus datos.
 
 Abre **Color** para ver qué otros periodos del departamento usan cada color. Al editar una temporada, la lista muestra qué otras temporadas usan cada color.
 

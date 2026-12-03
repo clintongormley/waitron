@@ -2319,6 +2319,18 @@ describe("the Calendar's module views", () => {
       'button[aria-checked="true"]',
     )?.value;
 
+  it("keeps Opening hours selected when the guard refuses Staffing", async () => {
+    const el = await mountCalendar();
+    const address = location.pathname;
+    const request = vi.fn(async () => "kept" as const);
+    const guard = new NavigationGuard(window, { isDirty: () => true, request });
+    onTestFinished(() => guard.dispose());
+    await choose(el, "staffing");
+    await expect.poll(() => request.mock.calls.length).toBe(1);
+    await expect.poll(() => checked(el)).toBe("hours");
+    expect(location.pathname).toBe(address);
+  });
+
   it("paints the selected Calendar option with the supplied colours", async () => {
     const el = await mountCalendar();
     el.style.setProperty("--wt-segmented-selected-fill", "rgb(1, 2, 3)");

@@ -1063,7 +1063,8 @@ Use the `footer` part to remove the top border when the buttons share the sheet'
 Paid on a phone held sideways also use it to put the link in a column beside the actions; that rule
 assumes the foot holds only the actions and the link.
 Use `wt-choice-tile` for an individual option that can be picked. Supply `label`, optional `hint` and
-`selected`. Put a second line, such as an extra's allergen marks, in the `detail` slot: it sits
+`selected`. Use the `leading` slot for a decorative swatch before the label and mark the swatch
+`aria-hidden="true"`. Put a second line, such as an extra's allergen marks, in the `detail` slot: it sits
 under the label in small muted text, inside the button and its name. `variant="pill"` draws a fully rounded tile with no check, filled in the text colour while selected; on a selected pill the detail line and the hint take the pill's own text colour. `check-position="start"` keeps a leading check column for ways to pay. The default check
 is at the end. `check-position="hidden"` draws no tick but keeps the pressed state, for a tile
 whose border and fill already show the choice; `check-position="none"` is for an immediate action and,
