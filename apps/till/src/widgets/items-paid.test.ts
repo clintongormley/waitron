@@ -9,10 +9,11 @@ it("groups only matching portions in the dishes left, with their combined price"
     render(nothing, host);
   });
   const dish = line({ name: "Lunch", unitPriceGross: "0.10", unitPrecision: 0, portion: true });
+  const picked = { name: "Lunch", quantity: "1", lineNo: 1, portionKey: "lunch" };
   const result = itemsPaid(
     {
       amount: "5.00",
-      dishes: [],
+      dishes: [picked, { ...picked, lineNo: 2 }],
       tip: "0.00",
       source: billOf(),
       remaining: {
@@ -27,6 +28,7 @@ it("groups only matching portions in the dishes left, with their combined price"
     "Bill 2",
   );
   render(html`${result.content}`, host);
+  expect(host.querySelector("[data-items-paid-bill] p")?.textContent?.trim()).toBe("2 Lunch");
   const rows = [...host.querySelectorAll("wt-dish-pick-row")];
   expect(rows.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual([
     ["Lunch", "2", money("0.20")],

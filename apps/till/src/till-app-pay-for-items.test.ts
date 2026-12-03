@@ -1482,64 +1482,61 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(windowCredited(el)).toBe(creditedNotice("Bill 2"));
   });
 
-  it.each(["cash", "card"] as const)(
-    "Check again replays the unanswered %s Items payment and shows Paid",
-    async (method) => {
-      let party = 3;
-      const payForItems = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
-      const { el } = await mountApp({
-        ...(method === "card" ? withReader("sumup_cloud") : {}),
-        getTablesState: vi.fn(async () => [heldTable({ revision: party })]),
-        previewItemPayment: vi
-          .fn()
-          .mockResolvedValue(itemsPreview(method === "card" ? { change: null } : {})),
-        payForItems,
-      });
-      await chooseItems(el, [4, 5]);
-      party = 4;
-      if (method === "card") {
-        await choosePayMethod(el, "card");
-        await takeBillPaymentFromDialog(el);
-      } else {
-        await type(el, "tendered", "50");
-        await press(el, "[data-pay-continue]");
-        await press(el, "[data-pay-confirm]");
-      }
-      await expect
-        .poll(() => formError(el) ?? "", { timeout: 10_000 })
-        .toBe(t("bill_pay.unconfirmed"));
-      expect(
-        (el as unknown as { orderParty: { revision: number } | null }).orderParty?.revision,
-      ).toBe(4);
-      const first = payForItems.mock.calls.length;
-      payForItems.mockResolvedValueOnce(
-        paidOnWo9(
-          method === "cash"
-            ? {}
-            : {
-                method: "card",
-                entry: "reader",
-                tendered: null,
-                change: null,
-              },
-        ),
-      );
-      expect(text(inDialog(el, "[data-pay-confirm]"))).toContain("Check again");
+  it.each(["cash", "card"] as const)("Check again replays %s Items", async (method) => {
+    let party = 3;
+    const payForItems = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const { el } = await mountApp({
+      ...(method === "card" ? withReader("sumup_cloud") : {}),
+      getTablesState: vi.fn(async () => [heldTable({ revision: party })]),
+      previewItemPayment: vi
+        .fn()
+        .mockResolvedValue(itemsPreview(method === "card" ? { change: null } : {})),
+      payForItems,
+    });
+    await chooseItems(el, [4, 5]);
+    party = 4;
+    if (method === "card") {
+      await choosePayMethod(el, "card");
+      await takeBillPaymentFromDialog(el);
+    } else {
+      await type(el, "tendered", "50");
+      await press(el, "[data-pay-continue]");
       await press(el, "[data-pay-confirm]");
+    }
+    await expect
+      .poll(() => formError(el) ?? "", { timeout: 10_000 })
+      .toBe(t("bill_pay.unconfirmed"));
+    expect(
+      (el as unknown as { orderParty: { revision: number } | null }).orderParty?.revision,
+    ).toBe(4);
+    const first = payForItems.mock.calls.length;
+    payForItems.mockResolvedValueOnce(
+      paidOnWo9(
+        method === "cash"
+          ? {}
+          : {
+              method: "card",
+              entry: "reader",
+              tendered: null,
+              change: null,
+            },
+      ),
+    );
+    expect(text(inDialog(el, "[data-pay-confirm]"))).toContain("Check again");
+    await press(el, "[data-pay-confirm]");
 
-      await expect.poll(() => payForItems.mock.calls.length).toBe(first + 1);
-      const bodies = itemsSent();
-      expect(bodies[0]).toMatchObject({ expectedPartyRevision: 3, partyId: "v1" });
-      for (const body of bodies) expect(body).toEqual(bodies[0]);
-      const paid = () =>
-        el
-          .shadowRoot!.querySelector("till-settlement-document-dialog")
-          ?.shadowRoot!.querySelector("till-paid-screen");
-      await expect
-        .poll(() => text(paid()?.querySelector("[data-items-paid-bill]") ?? null))
-        .toContain("1 Tarta, 1 Vino");
-    },
-  );
+    await expect.poll(() => payForItems.mock.calls.length).toBe(first + 1);
+    const bodies = itemsSent();
+    expect(bodies[0]).toMatchObject({ expectedPartyRevision: 3, partyId: "v1" });
+    for (const body of bodies) expect(body).toEqual(bodies[0]);
+    const paid = () =>
+      el
+        .shadowRoot!.querySelector("till-settlement-document-dialog")
+        ?.shadowRoot!.querySelector("till-paid-screen");
+    await expect
+      .poll(() => text(paid()?.querySelector("[data-items-paid-bill]") ?? null))
+      .toContain("1 Tarta, 1 Vino");
+  });
 
   it("a stale party revision asks again with a fresh id", async () => {
     let party = 3;
@@ -1595,32 +1592,17 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(lineReads);
   });
 
-  it.each([true, false])("late Items Paid (ticket readable: %s)", async (readable) => {
+  it.each(["readable", "unreadable", "left Pay"])("late Items Paid: %s", async (view) => {
     let sent = false;
     const source = balanceOf({ workingOrderId: "wo-5", total: "90.00", outstanding: "90.00" });
-    const pendingOn9 = balanceOf({
-      workingOrderId: "wo-9",
-      total: "30.00",
-      reserved: "30.00",
-      outstanding: "0.00",
-      payments: [
-        paymentOf({
-          id: "pay-1",
-          method: "card",
-          entry: "reader",
-          state: "pending",
-          applied: "30.00",
-          tendered: null,
-          change: null,
-        }),
-      ],
-    });
+    const timeout = onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" });
+    const pendingOn9 = { ...timeout.payment.balance, payments: [timeout.payment.payment] };
     const getBillBalance = vi.fn(async (billId: string) =>
       billId === "wo-9" ? pendingOn9 : billId === "wo-5" ? source : balanceOf({ status: "placed" }),
     );
     const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
     const getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("30.00"));
-    if (!readable) getFiledTicket.mockRejectedValueOnce({ code: "network" });
+    if (view === "unreadable") getFiledTicket.mockRejectedValueOnce({ code: "network" });
     const equipment = equipmentWith(SECOND_READER);
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
@@ -1666,7 +1648,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       payForItems: vi.fn(async () => {
         sent = true;
         return {
-          ...onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" }),
+          ...timeout,
           sourceBalance: source,
         };
       }),
@@ -1690,13 +1672,22 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           }
         : source,
     );
+    if (view === "left Pay") {
+      getFiledTicket.mockImplementationOnce(async () => {
+        await closeBillPay(el);
+        return invoiceOf("30.00");
+      });
+    }
     await vi.advanceTimersByTimeAsync(5_000);
     await flush(el);
     const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog");
-    if (!readable) {
+    if (view !== "readable") {
       expect(ticket).toBeNull();
       expect(getFiledTicket).toHaveBeenCalledExactlyOnceWith("wo-9");
-      await closeBillPay(el);
+      if (view === "unreadable") {
+        expect(text(inDialog(el, "[data-pay-taken]"))).toBe(t("bill_pay.taken"));
+        await closeBillPay(el);
+      }
       await vi.advanceTimersByTimeAsync(5_000);
       expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
       return;
@@ -1721,23 +1712,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
   });
 
   it("a card still pending on a handheld is read on its own bill until it is taken", async () => {
-    const pendingOn9 = balanceOf({
-      workingOrderId: "wo-9",
-      total: "30.00",
-      reserved: "30.00",
-      outstanding: "0.00",
-      payments: [
-        paymentOf({
-          id: "pay-1",
-          method: "card",
-          entry: "reader",
-          state: "pending",
-          applied: "30.00",
-          tendered: null,
-          change: null,
-        }),
-      ],
-    });
+    const timeout = onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" });
+    const pendingOn9 = { ...timeout.payment.balance, payments: [timeout.payment.payment] };
     const getBillBalance = vi.fn(async (billId: string) =>
       billId === "wo-9" ? pendingOn9 : balanceOf(),
     );
@@ -1757,9 +1733,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       getBillBalance,
       getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("30.00")),
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
-      payForItems: vi
-        .fn()
-        .mockResolvedValue(onWo9("timeout", "pending", { reserved: "30.00", outstanding: "0.00" })),
+      payForItems: vi.fn().mockResolvedValue(timeout),
       smallScreen: true,
     });
     const order = await openTable(el);

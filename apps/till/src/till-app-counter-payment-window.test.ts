@@ -13,6 +13,9 @@ import {
   answerOwnReceipt,
   balanceOf,
   choosePayWay,
+  equipmentWith,
+  SECOND_READER,
+  takeBillPaymentFromDialog,
   money,
   payDishCheckbox,
   paymentOf,
@@ -1032,11 +1035,13 @@ it("a Counter order sent after another order was parked lists its own dishes in 
 /** A Counter order sent to the kitchen in a zone that pays after sending, with no receipt, opened
  * from Waiting with Lunch and Beer on it; Waiting answers what the server lists after `paid`. */
 async function sentWaitingOrder(
-  paid: () => "no" | "items" | "whole",
+  paid: () => "no" | "pending" | "items" | "whole",
   overrides: Record<string, unknown> = {},
   entry?: "waiting" | "new",
+  smallScreen = false,
 ) {
   let id = "placed-order";
+  const split = () => paid() === "items" || paid() === "pending";
   const zoneId = entry === undefined ? null : "bar-de-abajo";
   const beerProduct = {
     ...product,
@@ -1074,9 +1079,9 @@ async function sentWaitingOrder(
         id: "wo-paid",
         orderNumber: 8,
         formerOrderNumbers: [7],
-        status: "settled",
+        status: now === "pending" ? "placed" : "settled",
         total: "30.00",
-        settledAt: "2026-11-10T10:05:00Z",
+        settledAt: now === "pending" ? null : "2026-11-10T10:05:00Z",
         counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
       }),
     ];
@@ -1097,11 +1102,11 @@ async function sentWaitingOrder(
       serviceMode: "ticket_then_pay",
       id,
       orderNumber: 7,
-      revision: paid() === "items" ? 1 : 0,
+      revision: split() ? 1 : 0,
       label: null,
       expectedEdit: null,
       kitchenNote: { scope: { workingOrderId: id }, note: null, revision: 0, ownerRevision: 0 },
-      lines: (paid() === "items"
+      lines: (split()
         ? []
         : [{ workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product }]
       ).concat([
@@ -1114,18 +1119,18 @@ async function sentWaitingOrder(
       ]),
     })),
     getTabLines: vi.fn(async () => ({
-      revision: paid() === "items" ? 1 : 0,
-      lines: paid() === "items" ? [beer] : [lunch, beer],
+      revision: split() ? 1 : 0,
+      lines: split() ? [beer] : [lunch, beer],
     })),
     getBillBalance: vi.fn(async () =>
-      paid() === "items"
+      split()
         ? balanceOf({ workingOrderId: id, status: "placed", total: "5.00", outstanding: "5.00" })
         : balanceOf({ workingOrderId: id, status: "placed", total: "35.00", outstanding: "35.00" }),
     ),
     ...overrides,
   });
   if (entry === "new") api.retrieveWorkingOrder = api.retrievePlacedOrder;
-  const { el } = await mountWidget<TillApp>("till-app", { api });
+  const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
   await flush(el);
   emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
   await flush(el);
@@ -1380,45 +1385,74 @@ it("Items shows no receipt warning on a sent Counter order with no receipt", asy
   expect(inDialog(el, "[data-pay-own-bill]")).toBeNull();
 });
 
-it("paying Items on a sent Counter order lists Waiting again, with what is left and the paid part", async () => {
-  let paid: "no" | "items" = "no";
-  const id = "placed-order";
-  const { el, api } = await sentWaitingOrder(() => paid, {
+it.each(["cash", "late card"])("Counter Items Paid after %s", async (method) => {
+  const late = method === "late card";
+  let paid: "no" | "pending" | "items" = "no";
+  const paidBill = { workingOrderId: "wo-paid", total: "30.00", outstanding: "0.00" };
+  const left = { workingOrderId: "placed-order", total: "5.00", outstanding: "5.00" };
+  const taken = takenOf({ applied: "30.00", tendered: "50.00", change: "20.00" }, paidBill);
+  const confirmed = { ...taken.payment, method: "card", entry: "reader", change: null } as const;
+  const zones = deviceZonesFixture(late ? ["terrace", "bar-de-abajo"] : undefined, ["z1"]);
+  if (late) zones.startingZoneId = "z1";
+  const fixtures = {
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      cardProvider: late ? "sumup_cloud" : "none",
+      activeReaders: [{ id: "r2", name: "Reader 2", provider: "sumup_cloud" }],
+      defaultReaderId: "r2",
+      capabilities: [...till.capabilities, "integrated-card-payment"],
+    }),
+    getDeviceEquipment: vi.fn().mockResolvedValue(equipmentWith(SECOND_READER)),
+    getDeviceZones: vi.fn().mockResolvedValue(zones),
+    listZoneOffers: vi.fn(async (zoneId: string) => ({
+      ...offers,
+      context: { ...offers.context, zoneId },
+    })),
     previewItemPayment: vi
       .fn()
-      .mockResolvedValue({ total: "30.00", applied: "30.00", tip: "0.00", change: "20.00" }),
+      .mockResolvedValue({ ...cash("30.00", "20.00"), total: "30.00", charged: "30.00" }),
     payForItems: vi.fn(async () => {
-      paid = "items";
+      paid = late ? "pending" : "items";
       return {
         billId: "wo-paid",
-        payment: takenOf(
-          { applied: "30.00", tendered: "50.00", change: "20.00" },
-          {
-            workingOrderId: "wo-paid",
-            status: "settled",
-            total: "30.00",
-            received: "30.00",
-            outstanding: "0.00",
-          },
-          invoiceOf("30.00"),
-        ),
-        sourceBalance: balanceOf({
-          workingOrderId: id,
-          status: "placed",
-          total: "5.00",
-          outstanding: "5.00",
-        }),
+        sourceBalance: balanceOf({ ...left, status: "placed" }),
+        payment: late
+          ? { ...taken, outcome: "timeout", payment: { ...confirmed, state: "pending" } }
+          : { ...taken, invoice: invoiceOf("30.00") },
       };
     }),
-  });
+  };
+  const { el, api } = await sentWaitingOrder(
+    () => paid,
+    fixtures,
+    late ? "waiting" : undefined,
+    late,
+  );
   expect(waitingShown(el)).toEqual([[7, "placed", "35.00"]]);
   await choosePayWay(el, "items");
   await pressPayDish(el, 1);
-  await enterCash(el, "50");
-  await press(el, "[data-pay-continue]");
-  await press(el, "[data-pay-confirm]");
+  if (late) {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    await takeBillPaymentFromDialog(el);
+    await expect.poll(() => inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+    await expect.poll(() => waitingShown(el).find(([number]) => number === 8)?.[1]).toBe("placed");
+    paid = "items";
+    vi.mocked(api.getBillBalance).mockImplementation(async (id) =>
+      id === "wo-paid"
+        ? balanceOf({ ...paidBill, status: "settled", received: "30.00", payments: [confirmed] })
+        : balanceOf({ ...left, status: "placed" }),
+    );
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", { ifOwed: true });
+  } else {
+    await enterCash(el, "50");
+    await press(el, "[data-pay-continue]");
+    await press(el, "[data-pay-confirm]");
+  }
   await flush(el, 8);
-
   expect(api.payForItems).toHaveBeenCalledOnce();
   const summary = inDialog(el, "[data-counter-items-paid]");
   expect(summary?.textContent ?? "").toContain("Dishes paid");
@@ -1434,7 +1468,8 @@ it("paying Items on a sent Counter order lists Waiting again, with what is left 
     [7, "placed", "5.00"],
     [8, "settled", "30.00"],
   ]);
-  await pressPayDish(el, 2);
+  if (late) await press(el, "[data-pay-next]");
+  else await pressPayDish(el, 2);
   expect(dialog(el)?.showsTaken).toBe(false);
   expect(inDialog(el, "[data-counter-items-paid]")).toBeNull();
 });
