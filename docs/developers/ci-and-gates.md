@@ -415,8 +415,7 @@ minutes without assignment. It skips runs already marked for hosted recovery and
 whose capacity snapshot under five minutes old shows every positive slot occupied.
 The recovery step reads the current capacity variable with its dedicated read credential.
 If the credential is absent or the read fails, it uses the workflow snapshot. The log names
-the source and reports the observation's age and slot counts when available. The separate
-read-only queue check continues to use the workflow snapshot.
+the source and reports the observation's age and slot counts when available.
 Missing or stale capacity permits rescue; other server progress does not hide a waiting planner.
 It checks complete job inventories and the PR head again before cancellation and retry.
 The planner candidate scan accepts collected workflow rows when an empty page arrives
