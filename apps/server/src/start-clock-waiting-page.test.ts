@@ -98,7 +98,7 @@ async function open(
     // Hold the reading before pausing so the clock cannot advance past it between calls.
     await page.clock.setFixedTime(installedTime);
     await page.clock.pauseAt(installedTime);
-    // Restore noon and let runFor advance the wall clock during polling.
+    // Put the page back at noon.
     await page.clock.setSystemTime(NOON_MS);
   }
   // Counts the page's looks, set and started, so a test moves the clock only between looks.

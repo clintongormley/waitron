@@ -14,9 +14,8 @@ Expect zero product lines and about eight added test lines replacing one.
 2. In the paused setup, read `Date.now()` from Chromium after installation,
    hold the wall clock at that reading with `setFixedTime`, and pause at the
    held reading. Then use `setSystemTime(NOON_MS)` to restore the original
-   test time and let later `runFor` steps advance the wall clock. Add a short
-   comment explaining why the read alone can race and why later steps need
-   a moving wall clock. Leave the unpaused setup and polling assertions as they are. [Playwright Clock API](https://playwright.dev/docs/api/class-clock)
+   test time. Add a short comment explaining why the read alone can race.
+   Leave the unpaused setup and polling assertions as they are. [Playwright Clock API](https://playwright.dev/docs/api/class-clock)
 3. Run the same delayed case with the fix, discard the probe, then run
    `pnpm --filter @waitron/server exec vitest run src/start-clock-waiting-page.test.ts`.
    The existing suite checks the confirmation, retry and trading-page behavior
