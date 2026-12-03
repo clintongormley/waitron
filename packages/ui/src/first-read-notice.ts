@@ -14,7 +14,7 @@ export const firstReadNoticeStyles = css`
   }
 
   .read-list-shapes wt-placeholder {
-    --wt-placeholder-fill: var(--wt-color-surface-sunken);
+    --wt-placeholder-fill: light-dark(var(--wt-color-surface-sunken), var(--wt-color-border));
   }
 
   .first-content-read wt-placeholder {

@@ -41,7 +41,6 @@ const tillReadStyles = css`
   }
 
   .first-floor-read > wt-placeholder {
-    --wt-placeholder-fill: var(--wt-color-surface-sunken);
     flex: 1;
     margin: var(--wt-space-2);
   }

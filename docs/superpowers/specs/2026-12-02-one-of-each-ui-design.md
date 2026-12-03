@@ -281,8 +281,9 @@ owner, the approved one first (A) in every picture. The HTML is in `html/`.
 ### How it looks
 
 **Loading** (`option-L.png`, A): the page heading, description and controls that need no data stay
-in place. Where the content will be, `wt-placeholder` shapes: `--wt-color-surface-sunken`,
-`--wt-radius-md` corners, no animation, hidden from screen readers. A list or table gets row-shaped
+in place. Where the content will be, `wt-placeholder` shapes with `--wt-radius-md` corners, no animation and hidden from
+screen readers. The shared list uses `--wt-color-surface-sunken` in the light theme and
+`--wt-color-border` in the dark theme. A list or table gets row-shaped
 bars inside its own frame, one row's height each, a few of them, of varying width; a card of fields
 gets field-shaped bars (builder's call on the shared shape sets, kept to these two plus the till's
 own Floor and order shapes). Nothing shows for the first 0.3s. After 5s the "Still waiting for the

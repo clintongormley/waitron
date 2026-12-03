@@ -51,16 +51,22 @@ it("paints a failed read as a danger notice with a separate retry control", asyn
   expect(getComputedStyle(notice).borderTopWidth).toBe("1px");
 });
 
-it.each(["light", "dark"] as const)("shows sunken motionless list shapes in %s", async (theme) => {
-  const view = await mountThemed('<div class="first-content-read"></div>', theme);
-  render(listReadShapes(), view);
-  const style = document.createElement("style");
-  style.textContent = firstReadNoticeStyles.cssText;
-  host.append(style);
-  const shape = view.querySelector("wt-placeholder")!;
-  const reference = host.appendChild(document.createElement("div"));
-  reference.style.backgroundColor = "var(--wt-color-surface-sunken)";
-  expect(getComputedStyle(shape).backgroundColor).toBe(getComputedStyle(reference).backgroundColor);
-  expect(getComputedStyle(shape).animationName).toBe("none");
-  expect(shape.getAttribute("aria-hidden")).toBe("true");
-});
+it.each(["light", "dark"] as const)(
+  "keeps framed loading shapes visible and motionless in %s",
+  async (theme) => {
+    const view = await mountThemed('<div class="first-content-read"></div>', theme);
+    render(listReadShapes(), view);
+    const style = document.createElement("style");
+    style.textContent = firstReadNoticeStyles.cssText;
+    host.append(style);
+    const shape = view.querySelector("wt-placeholder")!;
+    const reference = host.appendChild(document.createElement("div"));
+    reference.style.backgroundColor =
+      theme === "dark" ? "var(--wt-color-border)" : "var(--wt-color-surface-sunken)";
+    expect(getComputedStyle(shape).backgroundColor).toBe(
+      getComputedStyle(reference).backgroundColor,
+    );
+    expect(getComputedStyle(shape).animationName).toBe("none");
+    expect(shape.getAttribute("aria-hidden")).toBe("true");
+  },
+);
