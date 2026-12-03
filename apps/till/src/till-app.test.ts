@@ -26774,6 +26774,8 @@ describe("A737 Find a bill page", () => {
     await expect.poll(collector).not.toBeNull();
     history.back();
     await expect.poll(collector).toBeNull();
+    expect(pageOf(el)).not.toBeNull();
+    expect(location.pathname).toContain("/view/find-bill");
     expect(counter.store.id).toBe(orderId);
     history.back();
     await expect.poll(() => pageOf(el)).toBeNull();

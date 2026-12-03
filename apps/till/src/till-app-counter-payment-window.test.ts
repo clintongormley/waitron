@@ -1422,6 +1422,7 @@ it.each([
   ["waiting", "New sale"],
   ["new", "New sale"],
   ["waiting", "browser Back"],
+  ["waiting", "Escape"],
 ] as const)(
   "returns to the selected Counter after paying from %s and choosing %s",
   async (entry, leave) => {
@@ -1472,6 +1473,7 @@ it.each([
     await expect.poll(() => text(newSale())).toBe(t("action.new_sale"));
     expect(location.pathname).toBe(payPath.replace(/\/pay$/, "/receipt"));
     if (leave === "browser Back") history.back();
+    else if (leave === "Escape") await userEvent.keyboard("{Escape}");
     else await userEvent.click(newSale()!);
     await expect.poll(documents).toBeNull();
     expect(dialog(el)).toBeNull();
@@ -1481,7 +1483,7 @@ it.each([
     expect(counter?.zoneName).toBe("Downstairs bar");
     expect(counter!.store.lineCount).toBe(0);
     expect(counter!.shadowRoot!.querySelector("till-counter-floor")?.zoneId).toBe("bar-de-abajo");
-    if (leave === "browser Back") {
+    if (leave !== "New sale") {
       history.back();
       await expect.poll(() => location.pathname).toBe("/pos/tabs/floor");
     }
