@@ -13,7 +13,7 @@ import {
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { Hono } from "hono";
-import { FALLBACK_LOCALE, type SupportedLocale } from "@waitron/shared";
+import type { SupportedLocale } from "@waitron/shared";
 import { LOG_FILE_NAME } from "@waitron/db";
 import type { StartAgainSurvey, chooseStartAgainLeftovers } from "@waitron/provisioning";
 import type { Statfs } from "./free-bytes.js";
@@ -25,12 +25,19 @@ import {
   RECOVERY_PAGE_WORDS,
   holderStalledText,
   type OperatorWords,
+  type RecoveryDetail,
 } from "./i18n/recovery-page.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
-import { resolveLoginLocale } from "./login-locale.js";
 import { errnoOf } from "./errno.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
+import {
+  BOX_FORM_STYLE,
+  boxMessageLocale,
+  renderBoxFormAnswer,
+  renderBoxMessage,
+  type BoxMessage,
+} from "./guide-pages.js";
 import { redactSecrets } from "./redact-secrets.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import type { RecoveryLevel, RecoveryState } from "./recovery-state.js";
@@ -49,6 +56,28 @@ import {
 export { BOOT_INCOMPLETE, HOLDER_STALLED } from "./i18n/recovery-page.js";
 
 const MAX_LOG_LINES = 200;
+const RETRY_FORM = '<form method="post" action="/recovery-api/retry" class="box-form">';
+const RECOVERY_STYLE = `
+.recovery-details {
+display: grid;
+grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+gap: var(--wt-space-1) var(--wt-space-4);
+}
+.recovery-details dt { color: var(--wt-color-text-muted); }
+.recovery-details dd { margin: 0; overflow-wrap: anywhere; }
+@media (max-width: 480px) {
+.recovery-details { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.recovery-details dd { margin-block-end: var(--wt-space-2); }
+}
+pre {
+overflow-x: auto;
+padding: var(--wt-space-3);
+border: 1px solid var(--wt-color-border);
+border-radius: var(--wt-radius-md);
+background: var(--wt-color-surface-sunken);
+font-size: var(--wt-font-size-sm);
+}
+`;
 
 export interface RecoveryDeps {
   state: RecoveryState;
@@ -144,7 +173,12 @@ function operatorText(state: RecoveryState): OperatorWords {
   return entries[lastErrorCode] ?? GENERIC_WORDS;
 }
 
-function triggerLines(
+function detailRow([label, value]: RecoveryDetail): string {
+  return `<dt>${escapeHtml(label)}:</dt> <dd>${escapeHtml(value)}</dd>
+`;
+}
+
+function triggerRows(
   state: RecoveryState,
   page: (typeof RECOVERY_PAGE_WORDS)[SupportedLocale],
 ): string {
@@ -155,7 +189,7 @@ function triggerLines(
     ...(missing.length > 0 ? [page.missingTriggers(names(missing))] : []),
     ...(altered.length > 0 ? [page.changedTriggers(names(altered))] : []),
   ];
-  return lines.map((line) => `<p>${escapeHtml(line)}</p>\n`).join("");
+  return lines.map(detailRow).join("");
 }
 
 /** `undefined` means no reader was given, so the page carries no free-space line at all. */
@@ -178,11 +212,11 @@ function megabytes(bytes: number, locale: SupportedLocale): string {
   return `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(bytes / 1_000_000)} MB`;
 }
 
-function freeSpaceLine(bytes: FreeSpaceReading, locale: SupportedLocale): string {
+function freeSpaceRow(bytes: FreeSpaceReading, locale: SupportedLocale): string {
   if (bytes === undefined) return "";
   const page = RECOVERY_PAGE_WORDS[locale];
   const amount = bytes === null ? page.unknownSpace : megabytes(bytes, locale);
-  return `<p>${escapeHtml(page.freeSpace(amount))}</p>\n`;
+  return detailRow(page.freeSpace(amount));
 }
 
 function renderPage(
@@ -193,7 +227,7 @@ function renderPage(
   state: RecoveryState = deps.state,
   section = "",
   answer?: string,
-): string {
+): BoxMessage {
   const page = RECOVERY_PAGE_WORDS[locale];
   const text = operatorText(state)[locale];
   const refused = state.refused === true;
@@ -225,31 +259,22 @@ function renderPage(
     answer ??
     `<p>${escapeHtml(text.title)}</p>
 <p>${escapeHtml(text.action)}</p>
-${section}<form method="post" action="/recovery-api/retry">
+${section}${RETRY_FORM}
 <button type="submit">${escapeHtml(page.retry)}</button>
 </form>
 `;
-  return `<!doctype html>
-<html lang="${locale}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(heading)}</title>
-<style>:root { color-scheme: light dark; }</style>
-<style>pre { white-space: pre-wrap; } pre, p { overflow-wrap: anywhere; }</style>
-<style>li { overflow-wrap: anywhere; }</style>
-</head>
-<body>
-<h1>${escapeHtml(heading)}</h1>
-${lead}<h2>${escapeHtml(page.details)}</h2>
-<p>${escapeHtml(status)}</p>
-${freeSpaceLine(freeBytes, locale)}${triggerLines(state, page)}<p>${escapeHtml(lastError)}</p>
+  return {
+    title: heading,
+    body: `${lead}<section>
+<h2>${escapeHtml(page.details)}</h2>
+<dl class="recovery-details">
+${detailRow(status)}${freeSpaceRow(freeBytes, locale)}${triggerRows(state, page)}${detailRow(lastError)}</dl>
+</section>
 ${lastFailure}<h2>${escapeHtml(page.logTail)}</h2>
 <pre>${tail}</pre>
-<p><a href="/legal/declaration">${escapeHtml(DECLARATION_LINK_WORDS.title)}</a></p>
-</body>
-</html>
-`;
+<p><a href="/legal/declaration">${escapeHtml(DECLARATION_LINK_WORDS.title)}</a></p>`,
+    style: BOX_FORM_STYLE + RECOVERY_STYLE,
+  };
 }
 
 /**
@@ -260,7 +285,7 @@ ${lastFailure}<h2>${escapeHtml(page.logTail)}</h2>
 export function startAgainDraw(
   deps: RecoveryDeps,
   isKept: () => boolean,
-): (view: Omit<StartAgainView, "code"> & { code?: StartAgainView["code"] }) => Promise<string> {
+): (view: Omit<StartAgainView, "code"> & { code?: StartAgainView["code"] }) => Promise<BoxMessage> {
   const { startAgain } = deps;
   // A recorded Move has changed the files the survey listed, so its form must not come back.
   let moveUnfinished = false;
@@ -304,7 +329,7 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
   // Kept in-process only: the next start reads the recorded Keep from disk and refuses with it.
   let kept = false;
   const startAgainPage = startAgainDraw(deps, () => kept);
-  let environmentAnswer: string | undefined;
+  let environmentAnswer: EnvironmentView | undefined;
   let environmentUnfinished = false;
   const drawEnvironment = async (view: EnvironmentView) => {
     const [log, freeBytes] = await Promise.all([readLog(deps.logDir), readFreeSpace(deps)]);
@@ -315,7 +340,7 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
         lastErrorCode: "setup.environment_move_unfinished",
       });
     const section = renderEnvironmentSection(view);
-    if (view.message?.kind === "moved") environmentAnswer = section;
+    if (view.message?.kind === "moved") environmentAnswer = view;
     if (view.stopped)
       return renderPage(
         deps,
@@ -325,7 +350,9 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
         deps.state,
         `<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[view.locale].stopped)}</p>`,
       );
-    return renderPage(deps, log, view.locale, freeBytes, deps.state, section, environmentAnswer);
+    const answer =
+      environmentAnswer && renderEnvironmentSection({ ...environmentAnswer, locale: view.locale });
+    return renderPage(deps, log, view.locale, freeBytes, deps.state, section, answer);
   };
   const drawRestore = async (view: EnvironmentView) => {
     const [log, freeBytes] = await Promise.all([readLog(deps.logDir), readFreeSpace(deps)]);
@@ -357,34 +384,50 @@ export function recoveryApp(deps: RecoveryDeps): Hono {
     const section = await renderBookingsRecovery(bookings!, view);
     return renderPage(deps, log, view.locale, freeBytes, deps.state, "", section);
   };
-  const addBookings = async (base: string, view: EnvironmentView) => {
+  const addBookings = async (base: BoxMessage, view: EnvironmentView) => {
     if (!bookings) return base;
-    const retry = '<form method="post" action="/recovery-api/retry">';
-    return base.replace(retry, `${await renderBookingsRecovery(bookings, view)}${retry}`);
+    return {
+      ...base,
+      body: base.body.replace(
+        RETRY_FORM,
+        `${await renderBookingsRecovery(bookings, view)}${RETRY_FORM}`,
+      ),
+    };
   };
   const draw = async (view: EnvironmentView) => addBookings(await drawBase(view), view);
   const withBookings =
-    (render: (view: EnvironmentView) => Promise<string>) => async (view: EnvironmentView) =>
+    (render: (view: EnvironmentView) => Promise<BoxMessage>) => async (view: EnvironmentView) =>
       addBookings(await render(view), { locale: view.locale, secure: view.secure });
-  if (bookings) mountBookingsRecovery(app, bookings, drawBookings, deps.log);
+  const formAnswer =
+    <View extends { locale: SupportedLocale }>(render: (view: View) => Promise<BoxMessage>) =>
+    (view: View) =>
+      renderBoxFormAnswer(view.locale, (locale) => render({ ...view, locale }));
+  if (bookings) mountBookingsRecovery(app, bookings, formAnswer(drawBookings), deps.log);
 
   app.get("/", async (c) => {
-    const locale = resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE);
+    const locale = boxMessageLocale(c);
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
-    return c.html(await draw({ locale, secure: isSecure(c) }));
+    return c.html(
+      renderBoxMessage(locale, await draw({ locale, secure: isSecure(c) }), new URLSearchParams()),
+    );
   });
 
   if (startAgain !== undefined)
-    mountStartAgainChoice(app, startAgain, startAgainPage, deps.log, () => {
+    mountStartAgainChoice(app, startAgain, formAnswer(startAgainPage), deps.log, () => {
       kept = true;
     });
 
   if (deps.environment !== undefined)
-    mountEnvironmentChoice(app, deps.environment, withBookings(drawEnvironment), deps.log);
+    mountEnvironmentChoice(
+      app,
+      deps.environment,
+      formAnswer(withBookings(drawEnvironment)),
+      deps.log,
+    );
 
   if (deps.restore !== undefined)
-    mountRestoreDiscard(app, deps.restore, withBookings(drawRestore), deps.log);
+    mountRestoreDiscard(app, deps.restore, formAnswer(withBookings(drawRestore)), deps.log);
 
   // Named one by one, to leave out the clear count and the trigger names.
   app.get("/recovery-api/status", (c) => {

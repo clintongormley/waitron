@@ -522,8 +522,10 @@ function overHttps(
   });
 }
 
-const STATUS_EN = "Level: recovery. This start was refused before it began, and was not counted.";
-const STATUS_ES = "Nivel: recovery. Este arranque se rechazó antes de empezar y no se ha contado.";
+const STATUS_EN =
+  "<dt>Level:</dt> <dd>recovery. This start was refused before it began, and was not counted.</dd>";
+const STATUS_ES =
+  "<dt>Nivel:</dt> <dd>recovery. Este arranque se rechazó antes de empezar y no se ha contado.</dd>";
 const REFUSED_TEXT = {
   "setup.start_again_incomplete": {
     title:
@@ -539,22 +541,23 @@ const REFUSED_TEXT = {
  */
 function expectNoDiskLine(body: string, locale: "en-GB" | "es-ES") {
   const words = RECOVERY_PAGE_WORDS[locale];
-  expect(body).not.toContain(escapeHtml(words.freeSpace("\u0000").split("\u0000")[0]!));
-  expect(body).not.toContain(escapeHtml(words.uncountedStatus("recovery")));
+  expect(body).not.toContain(escapeHtml(words.freeSpace("")[0]));
+  expect(body).not.toContain(escapeHtml(words.uncountedStatus("recovery")[1]));
 }
 
 /** The page names `code` in both languages, with the refused-start status line and no disk line. */
 async function expectRefusedPage(port: number, code: keyof typeof REFUSED_TEXT) {
   const en = await overHttps(port, "/", "en-GB");
   expect(en.status).toBe(200);
-  for (const text of [REFUSED_TEXT[code].title, REFUSED_TEXT[code].action, STATUS_EN])
+  for (const text of [REFUSED_TEXT[code].title, REFUSED_TEXT[code].action])
     expect(en.body).toContain(escapeHtml(text));
+  expect(en.body).toContain(STATUS_EN);
   expectNoDiskLine(en.body, "en-GB");
   const es = await overHttps(port, "/", "es-ES");
   expect(es.status).toBe(200);
   const spanish = OPERATOR_WORDS[code]!["es-ES"];
-  for (const text of [spanish.title, spanish.action, STATUS_ES])
-    expect(es.body).toContain(escapeHtml(text));
+  for (const text of [spanish.title, spanish.action]) expect(es.body).toContain(escapeHtml(text));
+  expect(es.body).toContain(STATUS_ES);
   expectNoDiskLine(es.body, "es-ES");
   const status = await overHttps(port, "/recovery-api/status");
   expect(JSON.parse(status.body)).toMatchObject({

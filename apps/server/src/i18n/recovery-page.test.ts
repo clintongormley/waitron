@@ -106,7 +106,7 @@ describe("recovery page wording", () => {
               Object.entries(RECOVERY_PAGE_WORDS[lang]).map(([key, value]) => [
                 key,
                 typeof value === "function"
-                  ? (value as (...args: unknown[]) => string)("x", 1)
+                  ? String((value as (...args: unknown[]) => unknown)("x", 1))
                   : value,
               ]),
             ),

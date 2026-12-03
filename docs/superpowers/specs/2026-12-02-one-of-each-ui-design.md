@@ -1540,8 +1540,11 @@ turn as it.
   style included. The print agent, a separate program, carries a copy of the shell's style that a
   test compares with the original. No wording changes: the recovery page's words are fixed by
   error code (CLAUDE.md). Details read as label and value rows, the label above on a phone. Logs
-  sit in a grey box. The English / Español links stay only on the pages that have them today. The
-  mock-up shows them on the recovery page only to mark where they would sit.
+  sit in a grey box. The 2 December decision kept English / Español links on the pages that
+  already had them. On 3 December at 12:53 the owner chose “Land, add the language switch” for
+  recovery and the restore clock (Lane K `questions.md`, watcher’s 12:53 note).
+  The recovery pages, their form answers and the restore clock offer English and Español without
+  sign-in. [PR #5067](https://github.com/clintongormley/waitron/pull/5067)
 - **Hours.** The dashboard keeps what only it has: export, the manager's Hours page for any person
   (pay periods, the full history of every recorded time), and Planned vs actual. A manager gets a
   side-menu link to their own hours. The mock-up names it "My hours"; whether that is a new entry

@@ -5,7 +5,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { chromium, type Browser, type Page } from "playwright";
 import type { ModuleClockSetAnswer, ModuleClockSetRequest } from "@waitron/module";
 import { authorityKey } from "@waitron/credentials";
-import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
+import { decodeMasterKeyCode, encodeMasterKeyCode, SUPPORTED_LOCALES } from "@waitron/shared";
 import { START_CLOCK_WAITING_WORDS } from "./i18n/start-clock-waiting.js";
 import { attachmentPath } from "./restore-flow.js";
 import { createStartClockWaiting } from "./start-clock-waiting.js";
@@ -196,15 +196,38 @@ it.each(["en-GB", "es-ES"] as const)(
     }),
 );
 
+it("switches the restore clock card in both directions without a master key", () =>
+  withPage("es-ES", async (page) => {
+    const box = await open(page, 0, { paused: true });
+    await page.goto("http://waitron.local:8080/pos/?table=4");
+    const spanish = START_CLOCK_WAITING_WORDS["es-ES"];
+    expect(await page.getByLabel(spanish.keyLabel).isVisible()).toBe(true);
+    await page.getByRole("link", { name: "English" }).click({ timeout: 1_000 });
+    expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
+    expect(await page.getByLabel(words.keyLabel).isVisible()).toBe(true);
+    expect(new URL(page.url()).searchParams.get("table")).toBe("4");
+    const spanishName = SUPPORTED_LOCALES.find(({ code }) => code === "es-ES")!.label;
+    await page.getByRole("link", { name: spanishName }).click({ timeout: 1_000 });
+    expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
+    expect(await page.getByLabel(spanish.keyLabel).isVisible()).toBe(true);
+    box.control.finished = true;
+    await runUntil(page, 5_000, async () => (await page.locator("h1").innerText()) === "Trading");
+    expect(page.url()).toBe("http://waitron.local:8080/pos/?table=4");
+  }));
+
 it("shows nothing of the clock until the key is entered, and refuses a wrong key beside its field", () =>
   withPage("en-GB", async (page) => {
     await open(page, 0);
     expect(await page.locator("#clock-step").isVisible()).toBe(false);
     expect(await page.locator("#clock-key-error").isVisible()).toBe(false);
+    const field = page.getByLabel(words.keyLabel);
+    expect(await field.getAttribute("aria-invalid")).toBe("false");
+    expect(await field.getAttribute("aria-describedby")).toBeNull();
     await enterKey(page, "not-the-key");
     await expect.poll(() => page.locator("#clock-key-error").isVisible()).toBe(true);
     expect(await page.locator("#clock-key-error").innerText()).toBe(words.keyRefused);
-    expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("");
+    expect(await field.getAttribute("aria-invalid")).toBe("true");
+    expect(await field.getAttribute("aria-describedby")).toBe("clock-key-error");
     expect(await page.locator("#clock-step").isVisible()).toBe(false);
   }));
 
@@ -241,6 +264,8 @@ it.each(["en-GB", "es-ES"] as const)(
         await page.getByRole("button", { name: words.keyContinue }).click();
         await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
         expect(await line.isVisible()).toBe(false);
+        expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("false");
+        expect(await page.getByLabel(words.keyLabel).getAttribute("aria-describedby")).toBeNull();
         await page.getByLabel(words.keyLabel).fill(other);
         await page.getByRole("button", { name: words.keyContinue }).click();
         await expect.poll(() => line.isVisible()).toBe(true);
@@ -259,7 +284,7 @@ it("with the key, shows the done screen's step with both times and their dates",
     await enterKey(page, KEY);
     await expect.poll(() => page.locator("#clock-step").isVisible()).toBe(true);
     expect(await page.locator("#clock-key-error").isVisible()).toBe(false);
-    expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBeNull();
+    expect(await page.getByLabel(words.keyLabel).getAttribute("aria-invalid")).toBe("false");
     expect(await page.locator("#clock-step").innerText()).toContain(words.waitingForClock);
     const today = dateIn("en-GB", NOON_MS);
     await expect.poll(() => page.locator("#clock-device").innerText()).toContain(today);

@@ -8,12 +8,12 @@ import {
   type KeptClockConfirmation,
 } from "@waitron/module";
 import { bootReader, type BootReading } from "./boot-reader.js";
-import { AppError, FALLBACK_LOCALE, type SupportedLocale } from "@waitron/shared";
+import { AppError, type SupportedLocale } from "@waitron/shared";
 import "./errors.js";
 import { pageReturnPath, WAITING_HEADER } from "./waiting-page.js";
-import { escapeHtml, renderDocument } from "./html-page.js";
+import { escapeHtml } from "./html-page.js";
+import { BOX_FORM_STYLE, BOX_LANGUAGE, boxMessageLocale, renderBoxMessage } from "./guide-pages.js";
 import { START_CLOCK_WAITING_WORDS } from "./i18n/start-clock-waiting.js";
-import { resolveLoginLocale } from "./login-locale.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { requestFromBox } from "./request-from-box.js";
 import { wrongMasterKey } from "./operation-authentication.js";
@@ -165,11 +165,13 @@ export function createStartClockWaiting(options: StartClockWaitingOptions): Star
       !c.req.path.startsWith("/api/") &&
       (c.req.header("Accept") ?? "").includes("text/html");
     if (!page) return waitingAnswer(c);
-    const locale = resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE);
+    const url = new URL(c.req.url);
+    if (url.searchParams.has(BOX_LANGUAGE)) url.searchParams.delete(BOX_LANGUAGE);
     return c.html(
       renderWaitingPage(
-        locale,
-        pageReturnPath(new URL(c.req.url).pathname + new URL(c.req.url).search),
+        boxMessageLocale(c),
+        pageReturnPath(url.pathname + url.search),
+        url.searchParams,
       ),
       503,
       {
@@ -190,21 +192,27 @@ export function createStartClockWaiting(options: StartClockWaitingOptions): Star
   };
 }
 
-function renderWaitingPage(locale: SupportedLocale, destination: string): string {
+function renderWaitingPage(
+  locale: SupportedLocale,
+  destination: string,
+  query: URLSearchParams,
+): string {
   const words = START_CLOCK_WAITING_WORDS[locale];
   const keyLines = { keyRefused: words.keyRefused, wrongKey: words.wrongKey };
   const say = (id: string, text: string) => `<p id="${id}" data-say hidden>${escapeHtml(text)}</p>`;
-  return renderDocument(
+  return renderBoxMessage(
     locale,
-    words.title,
-    `<p>${escapeHtml(words.why)}</p>
-<form id="clock-key">
+    {
+      title: words.title,
+      style: BOX_FORM_STYLE,
+      body: `<p>${escapeHtml(words.why)}</p>
+<form id="clock-key" class="box-form">
 <p><label for="clock-key-field">${escapeHtml(words.keyLabel)} *</label></p>
-<p><input type="password" id="clock-key-field" name="master-key" autocomplete="off" required aria-describedby="clock-key-error"></p>
+<p><input type="password" id="clock-key-field" name="master-key" autocomplete="off" aria-invalid="false" required></p>
 <p id="clock-key-error" hidden>${escapeHtml(words.keyRefused)}</p>
 <p><button type="submit">${escapeHtml(words.keyContinue)}</button></p>
 </form>
-<div id="clock-step" hidden>
+<div id="clock-step" class="box-form" hidden>
 <p>${escapeHtml(words.waitingForClock)}</p>
 <p>${escapeHtml(words.deviceTime)} <strong id="clock-device"></strong><br>
 ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
@@ -245,8 +253,14 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
       typeof keyName === "string"
         ? keyLines.wrongKey.replace("{keyName}", keyName)
         : keyLines.keyRefused;
-    $("clock-key-error").hidden = refusal === null;
-    field.toggleAttribute("aria-invalid", refusal !== null);
+    const invalid = refusal !== null;
+    $("clock-key-error").hidden = !invalid;
+    field.setAttribute("aria-invalid", invalid ? "true" : "false");
+    if (invalid) {
+      field.setAttribute("aria-describedby", "clock-key-error");
+    } else {
+      field.removeAttribute("aria-describedby");
+    }
   };
   // This device's time against a fresh challenge; a refused key shows the key's refusal.
   const timed = async (path) => {
@@ -319,5 +333,7 @@ ${escapeHtml(words.serverTime)} <strong id="clock-server"></strong></p>
 })();
 </script>
 `,
+    },
+    query,
   );
 }

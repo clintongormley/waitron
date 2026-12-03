@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { TLSSocket } from "node:tls";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Hono } from "hono";
+import { chromium } from "playwright";
 import { AppError } from "@waitron/shared";
 import { VENUE_HOLDER_KINDS } from "@waitron/db";
 import { createErrorBoundary } from "@waitron/server-kit";
@@ -30,6 +31,10 @@ const state = afterFailure(
   "module.config_invalid",
   new Date(),
 );
+
+function joinedDetails(html: string): string {
+  return html.replaceAll(/<dt>([^<]*)<\/dt> <dd>([^<]*)<\/dd>/g, "<p>$1 $2</p>");
+}
 
 describe("recoveryApp", () => {
   it("states the count and the last error on the page", async () => {
@@ -312,9 +317,35 @@ describe("the page's language", () => {
   const english = OPERATOR_WORDS[code]!["en-GB"];
   const spanish = OPERATOR_WORDS[code]!["es-ES"];
 
+  it("switches a recovery card in both directions without signing in", async () => {
+    const app = recoveryApp({ state, logDir: "/nonexistent", onRetry: vi.fn() });
+    await using browser = await chromium.launch();
+    const page = await browser.newPage({ locale: "en-GB" });
+    await page.route("https://box.example/**", async (route) => {
+      const request = route.request();
+      const answer = await app.request(request.url(), { headers: request.headers() });
+      await route.fulfill({
+        status: answer.status,
+        headers: Object.fromEntries(answer.headers),
+        body: await answer.text(),
+      });
+    });
+    await page.goto("https://box.example/");
+    expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
+    await page.getByRole("link", { name: "Español" }).click({ timeout: 1_000 });
+    expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
+    expect(await page.getByRole("heading", { level: 1 }).innerText()).toBe(
+      "Waitron no ha arrancado",
+    );
+    await page.getByRole("link", { name: "English" }).click({ timeout: 1_000 });
+    expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
+    expect(await page.getByRole("heading", { level: 1 }).innerText()).toBe("Waitron did not start");
+    expect(await page.context().cookies()).toEqual([]);
+  });
+
   it("is Spanish, and only Spanish, when the browser prefers Spanish", async () => {
     const res = await pageResponse(code, { acceptLanguage: SPANISH });
-    const body = await res.text();
+    const body = joinedDetails(await res.text());
     expect(body).toContain('<html lang="es-ES">');
     for (const line of SPANISH_CHROME) expect(body).toContain(line);
     expect(body).toContain(escapeHtml(spanish.title));
@@ -334,7 +365,7 @@ describe("the page's language", () => {
   ] as const) {
     it(`is English, and only English, for ${label}`, async () => {
       const res = await pageResponse(code, acceptLanguage === undefined ? {} : { acceptLanguage });
-      const body = await res.text();
+      const body = joinedDetails(await res.text());
       expect(body).toContain('<html lang="en-GB">');
       for (const line of ENGLISH_CHROME) expect(body).toContain(line);
       expect(body).toContain(escapeHtml(english.title));
@@ -352,8 +383,10 @@ describe("the page's language", () => {
       recoveryApp({ state: FRESH, logDir: "/nonexistent", onRetry: vi.fn() }).request("/", {
         headers: { "Accept-Language": acceptLanguage },
       });
-    expect(await (await app("en-GB")).text()).toContain("Last error: none at never");
-    expect(await (await app(SPANISH)).text()).toContain("Último error: ninguno, fecha: nunca");
+    expect(joinedDetails(await (await app("en-GB")).text())).toContain("Last error: none at never");
+    expect(joinedDetails(await (await app(SPANISH)).text())).toContain(
+      "Último error: ninguno, fecha: nunca",
+    );
   });
 
   it("links the declaration, under its Spanish name, in both languages", async () => {
@@ -364,7 +397,7 @@ describe("the page's language", () => {
       ).text();
       expect(body).toContain(`<html lang="${lang}">`);
       expect(body).toContain(
-        `<p><a href="/legal/declaration">${escapeHtml(DECLARATION_LINK_WORDS.title)}</a></p>\n</body>`,
+        `<p><a href="/legal/declaration">${escapeHtml(DECLARATION_LINK_WORDS.title)}</a></p>\n</main>\n</body>`,
       );
     }
   });
@@ -897,11 +930,11 @@ describe("a start refused by a holder that stopped", () => {
     const english = await pageFor(code, "server");
     expect(english).not.toContain("está ocupada por");
     expect(english).not.toContain("Espera dos minutos");
-    expect(english).not.toContain('lang="es');
+    expect(english).toContain('<html lang="en-GB">');
     const spanish = await pageFor(code, "server", SPANISH);
     expect(spanish).not.toContain("held by");
     expect(spanish).not.toMatch(/wait two minutes/i);
-    expect(spanish).not.toContain('lang="en');
+    expect(spanish).toContain('<html lang="es-ES">');
   });
 
   it("tells the operator to wait for the holder to be ended, then retry, then switch the box off and on", async () => {
@@ -1200,7 +1233,7 @@ describe("a box the running server stopped", () => {
     const body = await (
       await appFor(refused).request("/", { headers: { "Accept-Language": language } })
     ).text();
-    expect(body).toContain(`<p>${escapeHtml(line)}</p>`);
+    expect(joinedDetails(body)).toContain(`<p>${escapeHtml(line)}</p>`);
     expect(body).not.toMatch(count);
   });
 
@@ -1235,9 +1268,10 @@ describe("a box the running server stopped", () => {
     "names the triggers that stopped it, under the status line (%s)",
     async (language, missing, changed) => {
       const body = await bodyOf(refused, language);
-      expect(body).toContain(missing);
-      expect(body).toContain(changed);
-      expect(body.indexOf(missing)).toBeGreaterThan(body.indexOf("<h2>"));
+      const joined = joinedDetails(body);
+      expect(joined).toContain(missing);
+      expect(joined).toContain(changed);
+      expect(joined.indexOf(missing)).toBeGreaterThan(joined.indexOf("<h2>"));
     },
   );
 
@@ -1246,7 +1280,7 @@ describe("a box the running server stopped", () => {
       ...refused,
       refusedTriggers: { missing: ["a", "b"], altered: [] },
     });
-    expect(body).toContain("<p>Missing triggers: a, b</p>");
+    expect(joinedDetails(body)).toContain("<p>Missing triggers: a, b</p>");
     expect(body).not.toContain("Changed triggers");
   });
 
@@ -1262,7 +1296,7 @@ describe("a box the running server stopped", () => {
       ...refused,
       refusedTriggers: { missing: ["postgres://u:secret@h/db"], altered: [] },
     });
-    expect(body).toContain("<p>Missing triggers: postgres://u:***@h/db</p>");
+    expect(joinedDetails(body)).toContain("<p>Missing triggers: postgres://u:***@h/db</p>");
     expect(body).not.toContain("secret");
   });
 
@@ -1274,20 +1308,37 @@ describe("a box the running server stopped", () => {
         altered: [],
       },
     });
-    expect(body).toContain(
+    expect(joinedDetails(body)).toContain(
       "<p>Missing triggers: https://h/db?password=***, sales_append_only_update</p>",
     );
     expect(body).not.toContain("password=s");
   });
 
-  it("gives paragraphs, as well as pre, overflow-wrap: anywhere", async () => {
-    const body = await bodyOf({
-      ...refused,
-      refusedTriggers: { missing: ["t".repeat(512)], altered: [] },
+  it("wraps long trigger names and scrolls long log lines inside the recovery card", async () => {
+    const logDir = await mkdtemp(join(tmpdir(), "wt-log-"));
+    await writeFile(join(logDir, "waitron.log"), "log-" + "x".repeat(512));
+    const app = recoveryApp({
+      state: { ...refused, refusedTriggers: { missing: ["t".repeat(512)], altered: [] } },
+      logDir,
+      onRetry: vi.fn(),
     });
-    expect(body).toContain(
-      "<style>pre { white-space: pre-wrap; } pre, p { overflow-wrap: anywhere; }</style>",
+    const body = await (await app.request("/")).text();
+    await using browser = await chromium.launch();
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.route("https://box.example/", (route) =>
+      route.fulfill({ body, contentType: "text/html" }),
     );
+    await page.addInitScript(() => localStorage.setItem("waitron-theme", "dark"));
+    await page.goto("https://box.example/");
+    expect(await page.locator("main > header svg").count()).toBe(1);
+    expect(await page.locator("html").getAttribute("data-theme")).toBe("dark");
+    expect(await page.locator("html").evaluate((root) => root.scrollWidth)).toBe(390);
+    expect(
+      await page.locator("pre").evaluate((pre) => {
+        const { fontSize, overflowX } = getComputedStyle(pre);
+        return [fontSize, overflowX, pre.scrollWidth > pre.clientWidth];
+      }),
+    ).toEqual(["12px", "auto", true]);
   });
 
   it("shows no names for a box that failed to start", async () => {
@@ -1301,7 +1352,7 @@ describe("a box the running server stopped", () => {
 
   it("still shows the count for a box that failed to start", async () => {
     const body = await (await appFor(state).request("/")).text();
-    expect(body).toContain("Level: recovery. Failed 3 times.");
+    expect(joinedDetails(body)).toContain("Level: recovery. Failed 3 times.");
     expect(body).not.toContain("Stopped while running.");
   });
 
@@ -1328,9 +1379,9 @@ describe("the full-disk page's free space and uncounted start", () => {
   }
 
   async function bodyOf(app: Hono, acceptLanguage = "en-GB"): Promise<string> {
-    return await (
-      await app.request("/", { headers: { "Accept-Language": acceptLanguage } })
-    ).text();
+    return joinedDetails(
+      await (await app.request("/", { headers: { "Accept-Language": acceptLanguage } })).text(),
+    );
   }
 
   it("shows the free space on the box's disk in each language", async () => {
@@ -1374,11 +1425,13 @@ describe("the full-disk page's free space and uncounted start", () => {
     const app = appWith({ freeSpace: () => Promise.reject(new Error("statfs failed")) });
     const res = await app.request("/");
     expect(res.status).toBe(200);
-    expect(await res.text()).toContain(escapeHtml("Free space on the box's disk: unknown."));
+    expect(joinedDetails(await res.text())).toContain(
+      escapeHtml("Free space on the box's disk: unknown."),
+    );
   });
 
   it("logs a free-space read that fails or finds nothing, and serves the same page", async () => {
-    const quiet = await bodyOf(appWith({ freeSpace: async () => null }));
+    const quiet = await (await appWith({ freeSpace: async () => null }).request("/")).text();
     const log = vi.fn();
     const failing = appWith({
       freeSpace: () => Promise.reject(Object.assign(new Error("statfs failed"), { code: "EIO" })),
@@ -1390,7 +1443,8 @@ describe("the full-disk page's free space and uncounted start", () => {
     expect(log).toHaveBeenCalledWith("warn", "recovery.free_space_unreadable", { errno: "EIO" });
 
     const nothing = vi.fn();
-    expect(await bodyOf(appWith({ freeSpace: async () => null, log: nothing }))).toBe(quiet);
+    const unknown = await appWith({ freeSpace: async () => null, log: nothing }).request("/");
+    expect(await unknown.text()).toBe(quiet);
     expect(nothing).toHaveBeenCalledWith("warn", "recovery.free_space_unreadable", {
       errno: null,
     });
@@ -1526,13 +1580,13 @@ describe("a start refused before it began", () => {
     "says a refused $code start was not counted, and never mentions the disk",
     async (row) => {
       const english = await refusedPage(row.code, "en-GB");
-      expect(english).toContain(
+      expect(joinedDetails(english)).toContain(
         `<p>${escapeHtml("Level: recovery. This start was refused before it began, and was not counted.")}</p>`,
       );
       expect(english).not.toContain("Failed 0 times");
       expect(english).not.toMatch(/disk/i);
       const spanish = await refusedPage(row.code, SPANISH);
-      expect(spanish).toContain(
+      expect(joinedDetails(spanish)).toContain(
         `<p>${escapeHtml("Nivel: recovery. Este arranque se rechazó antes de empezar y no se ha contado.")}</p>`,
       );
       expect(spanish).not.toContain("Intentos fallidos: 0");
@@ -1685,6 +1739,68 @@ describe("recoveryApp's Start again choice", () => {
       },
       tls(),
     );
+
+  it("switches the recorded Move answer in place without submitting the choice again", async () => {
+    const chooser = vi.fn<NonNullable<StartAgain["choose"]>>(MOVED);
+    chooser.mockRejectedValueOnce(new AppError("setup.owner_required", {}));
+    const { app: surface } = app(chooser);
+    await using browser = await chromium.launch();
+    const page = await browser.newPage({ locale: "en-GB" });
+    await page.route("https://box.example/**", async (route) => {
+      const request = route.request();
+      const answer = await surface.request(
+        request.url(),
+        {
+          method: request.method(),
+          headers: request.headers(),
+          body: request.postData(),
+        },
+        tls(),
+      );
+      await route.fulfill({
+        status: answer.status,
+        headers: Object.fromEntries(answer.headers),
+        body: await answer.text(),
+      });
+    });
+    await page.goto("https://box.example/");
+    await page.getByRole("link", { name: "Español" }).click({ timeout: 1_000 });
+    const spanish = START_AGAIN_PAGE_WORDS["es-ES"];
+    await page.getByLabel(spanish.password).fill("pw");
+    await page.getByRole("radio", { name: spanish.moveTitle }).check();
+    await page.getByRole("button", { name: spanish.continue }).click();
+    expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
+    expect(await page.getByText(spanish.wrongPassword, { exact: true }).isVisible()).toBe(true);
+    await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
+    expect(await page.getByText(WORDS.wrongPassword, { exact: true }).isVisible()).toBe(true);
+    await page.getByLabel(WORDS.password).fill("pw");
+    await page.getByRole("radio", { name: WORDS.moveTitle }).check();
+    await page.getByRole("button", { name: WORDS.continue }).click();
+    const folder = "state/records/set-aside/s1";
+    expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
+    expect(await page.getByText(WORDS.moved(folder), { exact: true }).isVisible()).toBe(true);
+    await page.getByRole("button", { name: "Español" }).click({ timeout: 1_000 });
+    expect(await page.getByText(spanish.moved(folder), { exact: true }).isVisible()).toBe(true);
+    await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
+    expect(await page.title()).toBe(await page.getByRole("heading", { level: 1 }).innerText());
+    expect(await page.getByRole("button", { name: "English", pressed: true }).isVisible()).toBe(
+      true,
+    );
+    expect(await page.getByRole("button", { name: "Español", pressed: false }).isVisible()).toBe(
+      true,
+    );
+    expect(await page.getByRole("navigation", { name: "Language", exact: true }).isVisible()).toBe(
+      true,
+    );
+    expect(await page.getByText(WORDS.moved(folder), { exact: true }).isVisible()).toBe(true);
+    await page.getByRole("button", { name: "Español" }).click({ timeout: 1_000 });
+    expect(await page.getByRole("navigation", { name: "Idioma", exact: true }).isVisible()).toBe(
+      true,
+    );
+    expect(await page.getByText(spanish.moved(folder), { exact: true }).isVisible()).toBe(true);
+    expect(chooser).toHaveBeenCalledTimes(2);
+    expect(await page.context().cookies()).toEqual([]);
+  });
 
   it("recoveryApp with startAgain draws the section between the action and Retry, and mounts the route", async () => {
     const { app: surface } = app();
@@ -1855,7 +1971,11 @@ describe("recoveryApp's Start again choice", () => {
   it("a draw asked for the kept code draws the kept page even when nothing set the latch", async () => {
     const { startAgain } = startAgainOf();
     const draw = startAgainDraw(filesFoundDeps(startAgain), () => false);
-    const page = await draw({ code: "setup.start_again_kept", locale: "en-GB", secure: true });
+    const { body: page } = await draw({
+      code: "setup.start_again_kept",
+      locale: "en-GB",
+      secure: true,
+    });
     expect(page).toContain(escapeHtml(KEPT.title));
     expect(page).not.toContain(escapeHtml(FOUND.title));
     expect(page).not.toContain(escapeHtml(WORDS.filesFound));
@@ -1940,11 +2060,18 @@ describe("recoveryApp's Start again choice", () => {
     expect(onFinished).toHaveBeenCalledOnce();
   });
 
-  it("gives the found-files list items overflow-wrap: anywhere, so a long file name wraps on a phone", async () => {
+  it("wraps found-file names and keeps the Keep and Move radios beside their labels", async () => {
     const { app: surface } = app();
     const body = await (await surface.request("/", {}, tls())).text();
-    const head = body.slice(0, body.indexOf("</head>"));
-    expect(head).toContain("<style>li { overflow-wrap: anywhere; }</style>");
-    expect(body).toContain("<li>venue/venue.db</li>");
+    await using browser = await chromium.launch();
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+    await page.setContent(body);
+    const file = page.getByText("venue/venue.db", { exact: true });
+    expect(await file.evaluate((item) => getComputedStyle(item).overflowWrap)).toBe("anywhere");
+    const widths = await page
+      .getByRole("radio")
+      .evaluateAll((radios) => radios.map((radio) => radio.getBoundingClientRect().width));
+    expect(widths).toHaveLength(2);
+    expect(Math.max(...widths)).toBeLessThan(44);
   });
 });

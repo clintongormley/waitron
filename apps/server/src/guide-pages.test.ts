@@ -13,7 +13,6 @@ import {
   renderBoxPage,
   renderLogoBoxPage,
 } from "./guide-pages.js";
-import { renderDocument } from "./html-page.js";
 import { fixedFontValue } from "./html-page-tokens.js";
 import { downloadForm, renderRestrictedPage } from "./restricted-page.js";
 import { RESTRICTED_DOWNLOAD_WORDS } from "./i18n/restricted-page.js";
@@ -483,7 +482,9 @@ describe("the box pages' form style", () => {
           });
         await page.setContent(renderBoxPage("en", "Box", "<h1>Box</h1><p>Restarting.</p>"));
         const boxPage = await look("body");
-        await page.setContent(renderDocument("en-GB", "Next", "<p>Restarting.</p>\n"));
+        await page.setContent(
+          "<style>:root { color-scheme: light dark; }</style><h1>Next</h1><p>Restarting.</p>",
+        );
         expect(await look("body"), scheme).not.toEqual(boxPage);
         await page.setContent(renderWaitingPage("the other box", "en-GB", form));
         expect(await look("body"), scheme).toEqual(boxPage);

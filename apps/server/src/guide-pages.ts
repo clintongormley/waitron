@@ -7,7 +7,13 @@ import { GUIDE_FRAME_WORDS } from "./i18n/guide-pages.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
 import { TRUST_PAGE_LOGO_SVG } from "./trust-page-logo.js";
-import type { SupportedLocale } from "@waitron/shared";
+import {
+  FALLBACK_LOCALE,
+  SUPPORTED_LOCALES,
+  isSupportedLocale,
+  type SupportedLocale,
+} from "@waitron/shared";
+import { resolveLoginLocale } from "./login-locale.js";
 
 type GuideLanguage = (typeof GUIDE_LANGUAGES)[number];
 
@@ -79,6 +85,11 @@ border-block-end: 1px solid var(--wt-color-border);
 }
 .logo svg { display: block; }
 .box-page-header svg { inline-size: 224px; max-inline-size: 100%; block-size: auto; }
+.box-page-header:has(.box-languages) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wt-space-2); }
+.box-languages { display: flex; gap: var(--wt-space-2); font-size: var(--wt-font-size-sm); }
+.box-languages button { font: inherit; color: var(--wt-color-primary-text); background: transparent; border: 0; padding: 0; text-decoration: underline; cursor: pointer; }
+.box-languages button[aria-pressed="true"] { color: inherit; text-decoration: none; }
+.box-languages button:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
 h1 { font-size: var(--wt-font-size-xl); margin: var(--wt-space-2) 0 var(--wt-space-4); }
 h2 { font-size: var(--wt-font-size-lg); margin: 0 0 var(--wt-space-2); }
 p, li { overflow-wrap: anywhere; }
@@ -133,7 +144,7 @@ color: var(--wt-color-text-muted);
 /* Matched by the error paragraph an invalid field names, which these forms set only with its
    invalid mark: the mark's attribute name in a page is what the page tests read as a marked field. */
 .box-form p:has(+ p > [aria-describedby$="-error"]) > label { color: var(--wt-color-danger); }
-.box-form input:not([type="checkbox"], [type="hidden"]) {
+.box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]) {
 box-sizing: border-box;
 width: 100%;
 min-height: var(--wt-tap-min);
@@ -147,16 +158,16 @@ color: var(--wt-color-field-value);
 font: inherit;
 font-size: var(--wt-text-control-font-size);
 }
-.box-form input:not([type="checkbox"], [type="hidden"]):focus {
+.box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]):focus {
 outline: none;
 box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-primary);
 }
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"]),
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"]):focus {
+.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]),
+.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus {
 box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-danger);
 }
 /* The red line wins over the focus line, so focus on an invalid field is the ring. */
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"]):focus-visible {
+.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus-visible {
 outline: var(--wt-focus-ring);
 outline-offset: var(--wt-focus-offset);
 }
@@ -219,21 +230,21 @@ color: var(--wt-color-text);
 .box-form button.danger:enabled { background: var(--wt-color-danger); color: var(--wt-color-on-danger); }
 .box-form button.danger:hover:enabled { background: var(--wt-color-danger-hover); }
 @media (forced-colors: active) {
-.box-form input:not([type="checkbox"], [type="hidden"]) { border-bottom: var(--wt-field-line-width) solid CanvasText; }
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"]) { border-bottom-width: var(--wt-field-line-width-active); }
-.box-form input:not([type="checkbox"], [type="hidden"]):focus,
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"]):focus-visible { outline: var(--wt-field-line-width-active) solid Highlight; }
+.box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]) { border-bottom: var(--wt-field-line-width) solid CanvasText; }
+.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]) { border-bottom-width: var(--wt-field-line-width-active); }
+.box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]):focus,
+.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus-visible { outline: var(--wt-field-line-width-active) solid Highlight; }
 .box-form button { border: var(--wt-field-line-width) solid ButtonText; }
 .box-form button:disabled { color: GrayText; border-color: GrayText; }
 }`;
 
 /** The standalone box page; `head` (escaped HTML) goes in `<head>`. */
 export function renderBoxPage(
-  lang: GuideLanguage,
+  lang: GuideLanguage | SupportedLocale,
   title: string,
   body: string,
   extraStyle = "",
-  head = "",
+  { head = "", documentTitle = `${title} · Waitron`, header = "" } = {},
 ): string {
   return `<!doctype html>
 <html lang="${lang}">
@@ -241,13 +252,13 @@ export function renderBoxPage(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-${head}<title>${escapeHtml(title)} · Waitron</title>
+${head}<title>${escapeHtml(documentTitle)}</title>
 <style>${STYLE}${extraStyle}</style>
 <script>${THEME_SCRIPT}</script>
 </head>
 <body>
 <main>
-<header class="box-page-header"><div class="logo">${TRUST_PAGE_LOGO_SVG}</div></header>
+<header class="box-page-header"><div class="logo">${TRUST_PAGE_LOGO_SVG}</div>${header}</header>
 ${body}
 </main>
 </body>
@@ -262,7 +273,86 @@ export function renderLogoBoxPage(
   extraStyle = "",
   head = "",
 ): string {
-  return renderBoxPage(locale.startsWith("es") ? "es" : "en", title, body, extraStyle, head);
+  return renderBoxPage(locale.startsWith("es") ? "es" : "en", title, body, extraStyle, { head });
+}
+
+export const BOX_LANGUAGE = "box-language";
+const BOX_LANGUAGES = [...SUPPORTED_LOCALES].sort((a, b) => a.code.localeCompare(b.code));
+
+export function boxMessageLocale(c: Context): SupportedLocale {
+  const choice = c.req.query(BOX_LANGUAGE);
+  return isSupportedLocale(choice)
+    ? choice
+    : resolveLoginLocale(c.req.header("Accept-Language"), FALLBACK_LOCALE);
+}
+
+export interface BoxMessage {
+  title: string;
+  body: string;
+  style?: string;
+}
+const messageBody = ({ title, body }: BoxMessage) => `<h1>${escapeHtml(title)}</h1>\n${body}`;
+const languageLabel = (locale: SupportedLocale) => (locale === "es-ES" ? "Idioma" : "Language");
+
+// Swapping a recorded answer stays in this document, since requesting it again would replay a POST.
+const SWITCH_ANSWER = `<script>
+const alternate = document.querySelector("#box-alternate");
+const nav = document.querySelector(".box-languages");
+const languages = nav.querySelectorAll("button");
+for (const button of languages) button.addEventListener("click", () => {
+  if (button.lang === document.documentElement.lang) return;
+  const shown = document.querySelector("#box-answer");
+  shown.replaceWith(alternate.content.firstElementChild);
+  alternate.content.append(shown);
+  document.documentElement.lang = button.lang;
+  nav.setAttribute("aria-label", button.dataset.navLabel);
+  document.title = document.querySelector("#box-answer h1").textContent;
+  for (const choice of languages) choice.setAttribute("aria-pressed", String(choice === button));
+});
+</script>`;
+
+// The locale travels in the action URL so the POST keeps its existing body and validation.
+const POST_LANGUAGE = `<script>
+document.addEventListener("submit", ({ target: form }) => {
+  if (form.method !== "post") return;
+  const action = new URL(form.action);
+  action.searchParams.set("${BOX_LANGUAGE}", document.documentElement.lang);
+  form.action = action.href;
+});
+</script>`;
+
+export function renderBoxMessage(
+  locale: SupportedLocale,
+  message: BoxMessage,
+  choice: URLSearchParams | BoxMessage,
+): string {
+  const links = choice instanceof URLSearchParams;
+  const languages = BOX_LANGUAGES.map(({ code: lang, label }) => {
+    const active = lang === locale;
+    if (!links)
+      return `<button type="button" lang="${lang}" data-nav-label="${languageLabel(lang)}" aria-pressed="${active}">${label}</button>`;
+    if (active) return `<span lang="${lang}">${label}</span>`;
+    const params = new URLSearchParams(choice);
+    params.set(BOX_LANGUAGE, lang);
+    return `<a lang="${lang}" hreflang="${lang}" href="?${escapeHtml(params.toString())}">${label}</a>`;
+  });
+  const body = links
+    ? messageBody(message)
+    : `<div id="box-answer">${messageBody(message)}</div><template id="box-alternate"><div id="box-answer">${messageBody(choice)}</div></template>${SWITCH_ANSWER}`;
+  return renderBoxPage(locale, message.title, body, message.style, {
+    head: POST_LANGUAGE,
+    documentTitle: message.title,
+    header: `<nav class="box-languages" aria-label="${languageLabel(locale)}">${languages.join("")}</nav>`,
+  });
+}
+
+export async function renderBoxFormAnswer(
+  locale: SupportedLocale,
+  message: (locale: SupportedLocale) => BoxMessage | Promise<BoxMessage>,
+): Promise<string> {
+  const other = locale === "en-GB" ? "es-ES" : "en-GB";
+  const current = await message(locale);
+  return renderBoxMessage(locale, current, await message(other));
 }
 
 export function boxPageAnswer(

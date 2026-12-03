@@ -28,7 +28,8 @@ import {
   type AdministratorView,
 } from "./recovery-administrator.js";
 import { BOOKINGS_RECOVERY_WORDS } from "./i18n/recovery-page.js";
-import { renderDocument, escapeHtml } from "./html-page.js";
+import { escapeHtml } from "./html-page.js";
+import { renderBoxFormAnswer } from "./guide-pages.js";
 import type { Logger } from "./logger.js";
 import "./errors.js";
 
@@ -93,11 +94,10 @@ export function mountBookingsRecovery(
       eventPrefix: "recovery.bookings",
       onFinished: deps.onFinished,
       completedPage: (locale) =>
-        renderDocument(
-          locale,
-          BOOKINGS_RECOVERY_WORDS[locale].move,
-          `<p>${escapeHtml(BOOKINGS_RECOVERY_WORDS[locale].done)}</p>`,
-        ),
+        renderBoxFormAnswer(locale, (lang) => ({
+          title: BOOKINGS_RECOVERY_WORDS[lang].move,
+          body: `<p>${escapeHtml(BOOKINGS_RECOVERY_WORDS[lang].done)}</p>`,
+        })),
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {
