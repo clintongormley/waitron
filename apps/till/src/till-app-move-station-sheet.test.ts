@@ -396,9 +396,10 @@ describe("a table's sent dish moves station in a step sheet", () => {
   });
 
   it("goes Back to the dish's ⋮ sheet", async () => {
+    await page.viewport(1280, 800);
     const { el } = await tableWithSentWine();
     const sheet = await openStationSheet(el);
-    expect(dishSheetOpen(el)).toBe(false);
+    await expect.poll(() => dishSheetOpen(el)).toBe(false);
     await userEvent.click(sheet.shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
     await flush(el);
     expect(stationSheet(el)).toBeNull();
