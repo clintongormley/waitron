@@ -27,7 +27,10 @@ import "../widgets/product-browser.js";
 import { productsAddAction, productsAddActionStyles } from "./products-add-action.js";
 import { ProductsEditorHistory, type ProductsEditorAddress } from "./products-editor-history.js";
 import { offMenusSentence } from "../widgets/off-menus.js";
-import { deleteExtraListWarning } from "../widgets/delete-extra-lists.js";
+import {
+  deleteExtraListWarning,
+  deleteExtraListWarningStyles,
+} from "../widgets/delete-extra-lists.js";
 import { refusalText } from "../widgets/delete-refusal.js";
 import { productsWithAvailability } from "../widgets/product-tree-availability.js";
 import {
@@ -39,17 +42,12 @@ import {
 export class ProductsScreen extends LitElement {
   static override styles = [
     baseStyles,
+    deleteExtraListWarningStyles,
     pageTitleStyles,
     productsAddActionStyles,
     css`
       :host {
         display: block;
-      }
-      .delete-extra-lists {
-        overflow-wrap: anywhere;
-      }
-      .delete-extra-lists > p {
-        font-weight: var(--wt-font-weight-bold);
       }
       .error {
         color: var(--wt-color-danger);
@@ -84,6 +82,7 @@ export class ProductsScreen extends LitElement {
   /** A read's recovery clears only a read's error. */
   #readErrorShown = false;
   @state() private refusalParams: unknown = null;
+  @state() private deleteOpen = false;
   @state() private deletingProduct: { id: string; name: string; isVariant: boolean } | null = null;
   @state() private deleteErrorKey: string | null = null;
   @state() private deleteErrorParams: unknown = null;
@@ -357,6 +356,7 @@ export class ProductsScreen extends LitElement {
     this.deletingProduct = found
       ? { id: found.id, name: found.name, isVariant: product === undefined }
       : null;
+    this.deleteOpen = found !== undefined;
     this.deleteErrorKey = null;
     this.deleteErrorParams = null;
     this.#showError(null);
@@ -376,7 +376,7 @@ export class ProductsScreen extends LitElement {
   }
 
   #closeDelete(): void {
-    this.deletingProduct = null;
+    this.deleteOpen = false;
     this.deleteErrorKey = null;
     this.deleteErrorParams = null;
   }
@@ -387,7 +387,7 @@ export class ProductsScreen extends LitElement {
 
   async #deleteProduct(): Promise<void> {
     const product = this.deletingProduct;
-    if (!product || this.busy || this.#liveMenuBlocksDelete) return;
+    if (!this.deleteOpen || !product || this.busy || this.#liveMenuBlocksDelete) return;
     this.deleting = true;
     this.#showError(null);
     this.deleteErrorKey = null;
@@ -411,7 +411,7 @@ export class ProductsScreen extends LitElement {
     if (!target) return nothing;
     return html`<wt-delete-dialog
       data-test="delete-dialog"
-      open
+      .open=${this.deleteOpen}
       .impact=${{ target, refusals: [], ends: [], removes: [] }}
       .copy=${{
         heading: fill(target.isVariant ? "product.delete_variant_named" : "product.delete_named", {

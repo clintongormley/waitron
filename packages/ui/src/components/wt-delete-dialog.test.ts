@@ -1,5 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { html } from "lit";
 import type { DeleteImpact } from "@waitron/shared";
 import { cleanup, formMessageOf, host, mount, mountInShadowRoot } from "../test-helpers.js";
@@ -151,6 +151,19 @@ test("lists refusals, then work that ends, then settings removed, then the irrev
   ).toBeTruthy();
   expect(modalOf(el).heading).toBe(copy.heading);
   expect(modalOf(el).size).toBe("compact");
+});
+
+test("keeps space at both edges of a phone", async () => {
+  const viewport = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(390, 844);
+    const el = await openDialog();
+    const card = nativeDialog(el).getBoundingClientRect();
+    expect(card.left).toBeCloseTo(32);
+    expect(innerWidth - card.right).toBeCloseTo(32);
+  } finally {
+    await page.viewport(...viewport);
+  }
 });
 
 test("a compact delete confirmation shows its summary and work alongside any refusals", async () => {
@@ -643,6 +656,21 @@ test("Cancel and Escape honor the screen's close guard", async () => {
   await userEvent.click(inner(el, "cancel"));
   await vi.waitFor(() => expect(closed).toHaveLength(1));
   expect(nativeDialog(el).open).toBe(false);
+});
+
+test("blocks both ways to dismiss while the screen holds the dialog open", async () => {
+  const el = await openDialog();
+  el.dismissible = false;
+  await settle(el);
+  const closed = record(el, "wt-close");
+
+  expect(inner(el, "cancel").disabled).toBe(true);
+  button(el, "cancel").click();
+  const escape = new Event("cancel", { cancelable: true });
+  nativeDialog(el).dispatchEvent(escape);
+  expect(escape.defaultPrevented).toBe(true);
+  expect(el.open).toBe(true);
+  expect(closed).toHaveLength(0);
 });
 
 test("a close the parent makes itself sends no wt-close", async () => {

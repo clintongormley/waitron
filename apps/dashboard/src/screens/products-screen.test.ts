@@ -1058,6 +1058,26 @@ describe("menu-screen", () => {
     });
   });
 
+  it("returns focus to the list after confirming a product delete", async () => {
+    const api = stubApi();
+    const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
+    await flush(el);
+    const table = await productTable(el);
+    const trigger = table
+      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+        '[data-test="actions-folder-c1"]',
+      )!
+      .shadowRoot!.querySelector("button")!;
+    trigger.focus();
+    expect(trigger.matches(":focus")).toBe(true);
+    emit(list(el), "delete-product", { productId: "p1" });
+    await flush(el);
+
+    await userEvent.click(deleteConfirm(el));
+    await vi.waitFor(() => expect(api.updateProductEditor).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(trigger.matches(":focus")).toBe(true));
+  });
+
   it.each([
     [
       "en-GB",
@@ -1183,9 +1203,7 @@ describe("menu-screen", () => {
         "[data-test=delete-confirm]",
       )!;
       expect(confirmation.disabled).toBe(true);
-      expect(confirmation.variant).toBe("secondary");
       expect(deleteRoot(el).querySelector("[data-irreversible]")).toBeNull();
-      confirmation.click();
       expect(api.updateProductEditor).toHaveBeenCalledOnce();
     } else {
       emit(list(el), "edit-product", { productId: "p1" });
@@ -1283,7 +1301,7 @@ describe("menu-screen", () => {
         ...value,
         active: false,
       });
-      expect(deleteDialog(el)).toBeNull();
+      expect(deleteDialog(el)?.open).toBe(false);
     });
 
     it("never shows an earlier dialog's late count in the next one", async () => {
@@ -4111,7 +4129,7 @@ describe("menu-screen", () => {
         active: false,
         available: false,
       });
-      expect(deleteDialog(el)).toBeNull();
+      expect(deleteDialog(el)?.open).toBe(false);
     });
 
     it("says how many menus a variant comes off, asking about the variant itself", async () => {

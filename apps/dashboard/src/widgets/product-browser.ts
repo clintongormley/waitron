@@ -64,7 +64,7 @@ import { selectionEscape } from "@waitron/ui/src/components/wt-selecting-header.
 import { ProductAvailabilityActions, productSelectionOf } from "./product-availability-actions.js";
 import { ProductTakeawayVatActions } from "./product-takeaway-vat-actions.js";
 import type { ProductAvailabilityChange } from "./product-tree-availability.js";
-import { deleteExtraListWarning } from "./delete-extra-lists.js";
+import { deleteExtraListWarning, deleteExtraListWarningStyles } from "./delete-extra-lists.js";
 import { offMenusSentence } from "./off-menus.js";
 import { countOf } from "./count-text.js";
 import {
@@ -98,6 +98,7 @@ export class ProductBrowser extends LitElement {
   }
   static override styles = [
     baseStyles,
+    deleteExtraListWarningStyles,
     routingPreviewStyles,
     formMessageStyles,
     productAvailabilityFeedbackStyles,
@@ -108,12 +109,6 @@ export class ProductBrowser extends LitElement {
         display: block;
         min-width: 0;
         container-type: inline-size;
-      }
-      .delete-extra-lists {
-        overflow-wrap: anywhere;
-      }
-      .delete-extra-lists > p {
-        font-weight: var(--wt-font-weight-bold);
       }
       .error {
         color: var(--wt-color-danger);

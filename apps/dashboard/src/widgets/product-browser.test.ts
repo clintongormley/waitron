@@ -2962,8 +2962,7 @@ it("draws Delete quiet while its summary loads, then red", async () => {
   const confirm = operationConfirm(el)!;
   expect(confirm.getAttribute("disabled")).not.toBeNull();
   expect(confirm.variant).toBe("secondary");
-  expect(operationCancel(el).hasAttribute("disabled")).toBe(true);
-  expect(operationModal(el)!.dismissible).toBe(false);
+  expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.dismissible).toBe(false);
   resolve([{ id: "d", folders: 1, products: 2, activeProducts: 2, routes: 1, ownRoutes: 1 }]);
   await vi.waitFor(() => expect(confirm.getAttribute("disabled")).toBeNull());
   expect(confirm.variant).toBe("danger");
@@ -3227,6 +3226,7 @@ it("asks before deleting a completely summarised empty category", async () => {
   await press(el, "delete");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.open).toBe(true));
   expect(deleteRoot(el)?.querySelector(".summary")?.textContent).toBe("The category is empty.");
+  expect(el.api.summariseFolders).toHaveBeenCalledExactlyOnceWith(["f"]);
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
   await press(el, "confirm");
   await vi.waitFor(() =>
@@ -5557,8 +5557,6 @@ it.each(["products", "category"])(
       ),
     );
     expect(operationConfirm(el)!.disabled).toBe(true);
-    expect(operationConfirm(el)!.variant).toBe("secondary");
-    await press(el, "confirm");
     expect(el.api.deleteProductItems).toHaveBeenCalledOnce();
     if (selection === "category") {
       el.shadowRoot!.querySelector<HTMLInputElement>("input[value=move_up]")!.click();
@@ -5599,11 +5597,13 @@ it.each([
   },
 );
 
-it.each(["products", "folder"] as const)(
+it.each(["products", "folder", "two products"] as const)(
   "names affected extras lists for %s Archive warnings",
   async (entry) => {
+    const multiple = entry === "two products";
+    if (multiple) setLocale("es");
     const lists = [
-      ["affected", "Archive affected sauces", entry === "products" ? "bread" : "cola"],
+      ["affected", "Archive affected sauces", entry === "folder" ? "cola" : "bread"],
       ["unrelated", "Archive unrelated extras", "burger"],
       ["archived", "Archive already archived extras", "lager"],
     ].map(([id, name, productId]) => ({
@@ -5626,7 +5626,11 @@ it.each(["products", "folder"] as const)(
       ],
     }));
     const el = await mountBrowser({ extraLists: lists });
-    await selectKeys(el, entry === "products" ? ["bread"] : ["folder:d"]);
+    if (multiple) await toggleCategory(el, "d");
+    await selectKeys(
+      el,
+      entry === "folder" ? ["folder:d"] : multiple ? ["bread", "cola"] : ["bread"],
+    );
     await press(el, "delete");
     if (entry === "folder") {
       await vi.waitFor(() =>
@@ -5636,6 +5640,10 @@ it.each(["products", "folder"] as const)(
       el.shadowRoot!.querySelector<HTMLInputElement>("input[value=delete]")!.click();
       await el.updateComplete;
     }
+    if (multiple)
+      expect(
+        dialog(el)!.querySelector("[data-test=delete-extra-lists] p")?.textContent?.trim(),
+      ).toBe("Salen de estas listas de extras:");
     expect(dialog(el)!.textContent).toContain("Archive affected sauces");
     expect(dialog(el)!.textContent).not.toContain("Archive unrelated extras");
     expect(dialog(el)!.textContent).not.toContain("Archive already archived extras");

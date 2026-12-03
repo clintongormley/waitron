@@ -3194,6 +3194,7 @@ export const en = {
   "product.course": "Course",
   "product.search": "Search products",
   "product.delete_extra_lists": "Removed from these extras lists:",
+  "product.delete_extra_lists_many": "Removed from these extras lists:",
   "product.delete_named": "Delete {name}?",
   "product.delete_variant_named": "Delete {name}?",
   "product.delete_warning":
@@ -8498,6 +8499,7 @@ export const es: Record<StringKey, string> = {
   "product.course": "Orden de plato",
   "product.search": "Buscar productos",
   "product.delete_extra_lists": "Sale de estas listas de extras:",
+  "product.delete_extra_lists_many": "Salen de estas listas de extras:",
   "product.delete_named": "¿Eliminar {name}?",
   "product.delete_variant_named": "¿Eliminar {name}?",
   "product.delete_warning":

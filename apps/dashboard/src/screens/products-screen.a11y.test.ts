@@ -495,6 +495,13 @@ describe.each(["light", "dark"] as const)("named extras archive warnings (%s)", 
                 ? "Removed from these extras lists:"
                 : "Sale de estas listas de extras:",
             );
+            if (entry === "product") {
+              const whatChanges = deleteDialog.shadowRoot!.querySelector("[data-group=ends] li")!;
+              const extras = deleteDialog.querySelector("[data-test=delete-extra-lists] li")!;
+              expect(extras.getBoundingClientRect().left).toBeCloseTo(
+                whatChanges.getBoundingClientRect().left,
+              );
+            }
             const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
             expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth + 1);
             expect(native.getBoundingClientRect().right).toBeLessThanOrEqual(width);

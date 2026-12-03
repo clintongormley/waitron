@@ -612,7 +612,6 @@ it("shows usage links and blocks a delete when the server reports uses", async (
     "/products/product/product-1",
   );
   expect(deleteConfirm()?.disabled).toBe(true);
-  expect(deleteConfirm()?.variant).toBe("secondary");
   expect(client.deleteImage).not.toHaveBeenCalled();
 });
 

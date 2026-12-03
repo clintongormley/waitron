@@ -6911,10 +6911,11 @@ optional `irreversible` sentence. Put screen-owned choices in the default body s
 `beforeClose` when Cancel and Escape must ask before discarding a staged choice. The Products
 dialog sets `dismissible` to false while it reads the contents of a mixed selection.
 
-The guard in `scripts/shared-delete-dialog.test.ts` counts literal Delete and Remove buttons,
-common translation keys and `confirm-delete` test markers in written modal markup. It misses
-computed labels, other button shapes and confirmations built without a modal, including a
-two-press button. Its counted exceptions include removal buttons for attachments and drafts.
+The guard in `scripts/shared-delete-dialog.test.ts` reads written modal markup. It counts buttons
+labelled exactly `Delete` or `Remove`, translation keys ending in `.delete`, `.remove` or
+`.confirm_delete`, and `confirm-delete` test markers. Other labels and confirmations without a
+modal, such as a two-press button, fall outside the check. Its counted exceptions include removal
+buttons for attachments and drafts.
 
 Use the full copy to show a thumbnail in the `media` slot beside the name. Give the thumbnail
 empty alt text when the name already identifies it. Set `copy.targetDetail` for a muted line under

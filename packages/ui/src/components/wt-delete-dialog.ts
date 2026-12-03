@@ -56,6 +56,10 @@ export class WtDeleteDialog extends LitElement {
   static override styles = [
     baseStyles,
     css`
+      wt-modal {
+        --wt-modal-inline-margin: var(--wt-space-6);
+      }
+
       .target {
         display: flex;
         align-items: center;
