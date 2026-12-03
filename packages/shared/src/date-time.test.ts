@@ -101,11 +101,13 @@ it("keeps a calendar format in UTC even with a viewer zone in the options", () =
 });
 
 it("reports the browser's own current time zone", () => {
-  vi.stubEnv("TZ", "America/New_York");
+  const formatter = new Intl.DateTimeFormat("en", { timeZone: "America/New_York" });
+  const resolve = vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions");
+  resolve.mockReturnValueOnce(formatter.resolvedOptions());
   try {
     expect(browserTimeZone()).toBe("America/New_York");
   } finally {
-    vi.unstubAllEnvs();
+    resolve.mockRestore();
   }
 });
 
