@@ -80,12 +80,20 @@ const dialog = (el: ServersScreen, action: string) =>
   el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>(
     `wt-dialog[data-test=${action}-dialog]`,
   )!;
+const removeDialog = (el: ServersScreen) =>
+  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-delete-dialog"]>(
+    "wt-delete-dialog[data-test=remove-dialog]",
+  )!;
+const actionDialog = (el: ServersScreen, action: string) =>
+  action === "remove" ? removeDialog(el) : dialog(el, action);
+const controls = (el: ServersScreen, action: string) =>
+  action === "remove" ? removeDialog(el).shadowRoot! : dialog(el, action);
 const confirmButton = (el: ServersScreen, action: string) =>
-  dialog(el, action).querySelector<HTMLElementTagNameMap["wt-button"]>(
-    `wt-button[data-test=confirm-${action}]`,
+  controls(el, action).querySelector<HTMLElementTagNameMap["wt-button"]>(
+    action === "remove" ? "[data-test=delete-confirm]" : `wt-button[data-test=confirm-${action}]`,
   )!;
 const toggle = (el: ServersScreen, action: string, name: string) =>
-  dialog(el, action).querySelector<HTMLElementTagNameMap["wt-switch"]>(
+  actionDialog(el, action).querySelector<HTMLElementTagNameMap["wt-switch"]>(
     `wt-switch[data-test=${name}]`,
   );
 
@@ -93,7 +101,7 @@ async function openAction(el: ServersScreen, action: string): Promise<void> {
   menu(el)!.shadowRoot!.querySelector<HTMLButtonElement>("button")!.click();
   menu(el)!.querySelector<HTMLElement>(`[data-test="${action}-${OLD}"]`)!.click();
   await flush(el);
-  expect(dialog(el, action).open).toBe(true);
+  expect(actionDialog(el, action).open).toBe(true);
 }
 
 async function tick(el: ServersScreen, action: string, name: string): Promise<void> {
@@ -108,7 +116,8 @@ async function confirm(el: ServersScreen, action: string): Promise<void> {
 }
 
 const messageIn = async (el: ServersScreen, action: string) =>
-  (await formMessageOf(dialog(el, action).querySelector("wt-form-actions")!))?.textContent ?? null;
+  (await formMessageOf(controls(el, action).querySelector("wt-form-actions")!))?.textContent ??
+  null;
 
 beforeEach(() => setLocale("en"));
 afterEach(() => {
@@ -206,10 +215,12 @@ describe("removing a former main box", () => {
     const api = stubApi(unreturned);
     const el = await mount(api);
     await openAction(el, "remove");
-    expect(dialog(el, "remove").heading).toBe(en["servers.remove_former_title"]);
-    expect(
-      dialog(el, "remove").querySelector("[data-test=reset-warning]")?.textContent?.trim(),
-    ).toBe(en["servers.reset_warning"]);
+    expect(removeDialog(el).shadowRoot!.querySelector("wt-modal")!.heading).toBe(
+      en["servers.remove_former_title"],
+    );
+    expect(removeDialog(el).querySelector("[data-test=reset-warning]")?.textContent?.trim()).toBe(
+      en["servers.reset_warning"],
+    );
     expect(toggle(el, "remove", "reset-statement")!.label).toBe(
       `${en["servers.reset_statement"]} *`,
     );
@@ -219,14 +230,16 @@ describe("removing a former main box", () => {
     expect(confirmButton(el, "remove").disabled).toBe(false);
     await confirm(el, "remove");
     expect(api.removeServer).toHaveBeenCalledExactlyOnceWith(OLD, { resetStatement: true });
-    expect(dialog(el, "remove").open).toBe(false);
+    expect(removeDialog(el).open).toBe(false);
   });
 
   it("removes one whose records came back with no statement", async () => {
     const api = stubApi(returned);
     const el = await mount(api);
     await openAction(el, "remove");
-    expect(dialog(el, "remove").heading).toBe(en["servers.remove_former_title"]);
+    expect(removeDialog(el).shadowRoot!.querySelector("wt-modal")!.heading).toBe(
+      en["servers.remove_former_title"],
+    );
     expect(toggle(el, "remove", "reset-statement")).toBeNull();
     await confirm(el, "remove");
     expect(api.removeServer).toHaveBeenCalledExactlyOnceWith(OLD);
@@ -251,7 +264,7 @@ describe("removing a former main box", () => {
       [OLD],
       [OLD, { resetStatement: true }],
     ]);
-    expect(dialog(el, "remove").open).toBe(false);
+    expect(removeDialog(el).open).toBe(false);
   });
 });
 
@@ -356,7 +369,7 @@ describe("Wipe and remove", () => {
   it("does not put the download line in the Remove dialog", async () => {
     const el = await mount(stubApi(resettable));
     await openAction(el, "remove");
-    expect(dialog(el, "remove").querySelector("[data-test=reset-download]")).toBeNull();
+    expect(removeDialog(el).querySelector("[data-test=reset-download]")).toBeNull();
   });
 
   it.each([

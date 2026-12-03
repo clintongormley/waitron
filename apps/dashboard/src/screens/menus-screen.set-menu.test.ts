@@ -212,11 +212,12 @@ it("retries the set menu removal check before deleting it from the list", async 
   const confirm = page.getByRole("button", { name: "Delete", exact: true });
   await openDelete();
   await expect.element(dialog.getByText("Something went wrong, try again")).toBeVisible();
-  expect(confirm.elements()).toHaveLength(0);
+  await expect.element(confirm).toBeDisabled();
+  expect(client.deleteMenu).not.toHaveBeenCalled();
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect.element(page.getByText("This menu has 1 product.")).toBeVisible();
   await expect
-    .element(page.getByText("These menus will drop this set menu the next time you publish them:"))
+    .element(page.getByText("Lunch will drop this set menu the next time you publish it."))
     .toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect.element(dialog).not.toBeInTheDocument();

@@ -1,5 +1,5 @@
 import { DashboardQueries } from "../api/query-controller.js";
-import { LitElement, css, html, nothing } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
@@ -34,6 +34,7 @@ import { sendAcceptedPasskeys } from "../passkey-signals.js";
 import { beginAuthenticator } from "../authenticator-enrolment.js";
 import { saveFile } from "../save-file.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
+import { profileScreenStyles } from "./profile-screen.styles.js";
 
 type Mode =
   | "view"
@@ -84,138 +85,7 @@ const passkeyName = (key: OwnProfile["passkeys"][number], index: number): string
 
 @customElement("dashboard-profile-screen")
 export class ProfileScreen extends LitElement {
-  static override styles = [
-    baseStyles,
-    css`
-      :host {
-        display: block;
-      }
-      section {
-        margin-block: var(--wt-space-6);
-      }
-      .fields {
-        display: grid;
-        gap: var(--wt-space-4);
-      }
-      .passkey-proof {
-        margin-bottom: var(--wt-space-3);
-      }
-      .button-group {
-        display: flex;
-        gap: var(--wt-space-2);
-      }
-      /* Each passkey is a member of the "Passkeys" row above it, not a setting in its own right —
-         inset and in the muted/normal-weight voice (vs. the bold field-value every other row here
-         uses) so the list reads as subordinate detail. */
-      .passkey-item {
-        padding-left: var(--wt-space-5);
-      }
-      .passkey-text {
-        font-weight: var(--wt-font-weight-normal);
-        color: var(--wt-color-text-muted);
-      }
-      /* When the row is too narrow, the last-use phrase moves to the next line whole. */
-      .passkey-use {
-        display: inline-block;
-      }
-      .row,
-      .action-row {
-        padding-block: var(--wt-space-3);
-      }
-      .action-row:not(:first-child) {
-        border-top: 1px solid var(--wt-color-border);
-      }
-      /* Between individual keys the divider is inset to align with .passkey-item's own indent
-         (a plain border-top would span the full row, edge to edge, like every other divider in
-         this card) — a pseudo-element rather than padding/margin so the row itself stays full
-         width for its flex layout and the right-aligned Remove button. */
-      .passkey-item + .passkey-item {
-        position: relative;
-        border-top: none;
-      }
-      .passkey-item + .passkey-item::before {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: var(--wt-space-5);
-        right: 0;
-        border-top: 1px solid var(--wt-color-border);
-      }
-      .action-row.passkeys-row {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-      }
-      .passkeys-row .hint,
-      .passkeys-row .error {
-        grid-column: 1 / -1;
-        margin: 0;
-      }
-      .row {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-1);
-      }
-      .action-row {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: var(--wt-space-4);
-      }
-      .action-row .text {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-1);
-        min-width: 0;
-      }
-      .action-row .labelled {
-        position: relative;
-        align-self: flex-start;
-        /* Half a badge of room after the label, so the badge starts where the words end. */
-        padding-inline-end: calc(var(--wt-help-badge-target) / 2);
-      }
-      .field-label {
-        font-size: var(--wt-font-size-sm);
-        color: var(--wt-color-text-muted);
-      }
-      .field-value {
-        font-weight: var(--wt-font-weight-bold);
-        overflow-wrap: anywhere;
-      }
-      a {
-        color: var(--wt-color-primary-text);
-      }
-      .field-meta {
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-normal);
-        color: var(--wt-color-text-muted);
-      }
-      .card-action {
-        min-width: 12ch;
-      }
-      .card-action.accent-primary::part(button):hover {
-        border-color: var(--wt-color-primary);
-        color: var(--wt-color-primary-text);
-      }
-      .card-action.accent-danger::part(button):hover {
-        border-color: var(--wt-color-danger);
-        color: var(--wt-color-danger);
-      }
-      .hint {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-      }
-      .error {
-        color: var(--wt-color-danger);
-        margin-top: var(--wt-space-3);
-      }
-      .authenticator-qr {
-        display: block;
-        width: min(var(--wt-authenticator-qr-size), 100%);
-        height: auto;
-        margin: var(--wt-space-4) auto;
-      }
-    `,
-  ];
+  static override styles = [baseStyles, profileScreenStyles];
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) venueCountry?: string;
   readonly #queries = new DashboardQueries(
