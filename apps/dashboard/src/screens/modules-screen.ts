@@ -224,8 +224,8 @@ export class ModulesScreen extends LitElement {
         : MODULE_LABEL_KEYS[row.id];
     return key ? text(key) : row.id;
   }
-  #configure(row: ModuleRow, event: Event): void {
-    this.#opener = event.currentTarget as HTMLElement;
+  #configure(row: ModuleRow, opener: HTMLElement): void {
+    this.#opener = opener;
     const { coordinator, scope } = draftScopeFor(this, {
       id: this,
       current: () => null,
@@ -352,8 +352,13 @@ export class ModulesScreen extends LitElement {
       },
     ];
   }
+  #hasPanel(row: ModuleRow): boolean {
+    return (
+      row.category === "card-provider" && this.panels.some((panel) => panel.providerId === row.id)
+    );
+  }
   #providerActions(row: ModuleRow) {
-    const panel = this.panels.some((panel) => panel.providerId === row.id);
+    const panel = this.#hasPanel(row);
     const connected = this.providers?.some(
       (provider) => provider.providerId === row.id && provider.state === "connected",
     );
@@ -392,7 +397,7 @@ export class ModulesScreen extends LitElement {
           this.armedDisconnectId = null;
       }}
     >
-      ${panel ? html`<wt-button icon="menu-settings" data-test=${`configure-${row.id}`} @click=${(event: Event) => this.#configure(row, event)}>${text("modules.configure")}</wt-button>` : nothing}
+      ${panel ? html`<wt-button icon="menu-settings" data-test=${`configure-${row.id}`} @click=${(event: Event) => this.#configure(row, event.currentTarget as HTMLElement)}>${text("modules.configure")}</wt-button>` : nothing}
       ${row.enabled ? nothing : switchModule}
       ${rowActionTail(panel, [
         row.enabled ? switchModule : nothing,
@@ -486,6 +491,9 @@ export class ModulesScreen extends LitElement {
               .rows=${rows}
               .columns=${this.#columns()}
               .rowKey=${(row: ModuleRow) => `${row.category}:${row.id}`}
+              .rowClick=${(row: ModuleRow, opener: HTMLElement) => this.#configure(row, opener)}
+              .rowActivation=${(row: ModuleRow) => (this.#hasPanel(row) ? "click" : "none")}
+              .rowClickLabel=${(row: ModuleRow) => `${text("modules.configure")}: ${this.#name(row)}`}
               .wrapToFit=${true}
             ></wt-data-table>`
           : html`<p>${text("modules.loading")}</p>`

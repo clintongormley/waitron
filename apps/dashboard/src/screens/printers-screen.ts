@@ -1211,7 +1211,7 @@ export class PrintersScreen extends LitElement {
   #scanEpoch = 0;
   #renewTimer?: ReturnType<typeof setInterval>;
   #registeredDevices = new Set<string>();
-  #editTrigger?: HTMLButtonElement;
+  #editTrigger?: HTMLElement;
   @state() private errorKey: string | null = null;
   /** Printers whose test page request has not answered yet. */
   @state() private testPagesPrinting: ReadonlySet<string> = new Set();
@@ -2582,12 +2582,7 @@ export class PrintersScreen extends LitElement {
       <wt-button
         icon="menu-edit"
         data-test=${`edit-agent-${agent.id}`}
-        @click=${(event: Event) => {
-          this.#rememberEditTrigger(event);
-          this.formAttempted = false;
-          this.errorKey = null;
-          this.#editAgent(agent);
-        }}
+        @click=${(event: Event) => this.#openAgentEditor(agent, event)}
         >${t("action.edit_dialog")}</wt-button
       >
       ${rowActionTail(true, [
@@ -2806,6 +2801,8 @@ export class PrintersScreen extends LitElement {
             .rows=${this.agents.filter((agent) => agent.active)}
             .columns=${this.#agentColumns()}
             .rowKey=${(a: PrintAgentRow) => a.id}
+            .rowClick=${(a: PrintAgentRow, opener: HTMLElement) => this.#openAgentEditor(a, opener)}
+            .rowClickLabel=${(a: PrintAgentRow) => `${t("action.edit")}: ${a.name}`}
             .loading=${this.loading}
             .loadingMessage=${t("printers.table_loading")}
             .emptyMessage=${t("printers.no_agents")}
@@ -4182,6 +4179,10 @@ export class PrintersScreen extends LitElement {
             .rows=${rows}
             .columns=${this.#printerColumns(rows)}
             .rowKey=${(r: PrinterTableRow) => `${r.kind}:${printerRowId(r)}`}
+            .rowClick=${(r: PrinterTableRow, opener: HTMLElement) =>
+              this.#showPrinterStatus(printerRowId(r), opener)}
+            .rowClickLabel=${(r: PrinterTableRow) =>
+              `${t("menus.open")}: ${r.kind === "receipt" ? r.printer.name : r.row.name}`}
             .loading=${this.loading}
             .loadingMessage=${t("printers.table_loading")}
             .emptyMessage=${t("printers.no_printers")}
@@ -4570,8 +4571,19 @@ export class PrintersScreen extends LitElement {
     );
   }
 
-  #rememberEditTrigger(event: Event): void {
-    const trigger = this.#rowMenuButton(event.currentTarget as HTMLElement);
+  #openAgentEditor(agent: PrintAgentRow, from: Event | HTMLElement): void {
+    this.#rememberEditTrigger(from);
+    this.formAttempted = false;
+    this.errorKey = null;
+    this.#editAgent(agent);
+  }
+
+  #rememberEditTrigger(from: Event | HTMLElement): void {
+    if (from instanceof HTMLElement) {
+      this.#editTrigger = from;
+      return;
+    }
+    const trigger = this.#rowMenuButton(from.currentTarget as HTMLElement);
     const menu = trigger?.getRootNode() as ShadowRoot | undefined;
     this.#editTrigger = menu?.querySelector("[popover]")?.matches(":popover-open")
       ? trigger
