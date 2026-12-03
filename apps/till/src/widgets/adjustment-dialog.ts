@@ -16,6 +16,7 @@ import {
   compareDecimal,
   decimal,
   formatMoney,
+  formatPercent,
   multiplyDecimal,
   subtractDecimal,
 } from "@waitron/shared";
@@ -694,7 +695,7 @@ export class TillAdjustmentDialog extends LitElement {
               ? "%"
               : t("comp.up_to").replace(
                   "{value}",
-                  new Intl.NumberFormat(currentLocale()).format(reason.maxPercentBp / 100) + "%",
+                  formatPercent(reason.maxPercentBp / 100, currentLocale()),
                 ),
           ]
         : []),
@@ -717,9 +718,11 @@ export class TillAdjustmentDialog extends LitElement {
     const typed = this.#typedNumber();
     const value =
       action === "discount_percent"
-        ? new Intl.NumberFormat(currentLocale()).format(
+        ? formatPercent(
             choice?.percentBp === undefined ? Number(typed) || 0 : choice.percentBp / 100,
-          ) + "%"
+            currentLocale(),
+            3,
+          )
         : this.#money(choice?.amount ?? (TYPED_AMOUNT.test(typed) ? typed : "0"));
     return t("comp.take_off").replace("{value}", value).replace("{n}", count);
   }

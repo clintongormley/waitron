@@ -1,6 +1,7 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import { formatAbsoluteTime } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-row.js";
@@ -548,16 +549,7 @@ export class SetupDoneScreen extends LitElement {
   #clockStep(): TemplateResult | typeof nothing {
     if (!this.waitingForClock || this.ready || this.confirmed) return nothing;
     const when = (ms: number | undefined) =>
-      ms === undefined
-        ? ""
-        : new Date(ms).toLocaleString(currentLocale(), {
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-            hour: "2-digit",
-            minute: "2-digit",
-            second: "2-digit",
-          });
+      ms === undefined ? "" : formatAbsoluteTime(ms, currentLocale(), { seconds: true });
     return html`<section class="clock" data-test="clock-step">
       <dl>
         <dt>${t("done.clock.server_time")}</dt>

@@ -9,7 +9,7 @@ import {
   type MasterKeyInputCopy,
 } from "@waitron/ui";
 import { readInvoiceEvidenceReport } from "@waitron/fiscal/src/invoice-evidence.js";
-import { classifySavedTimeZone } from "@waitron/shared";
+import { browserTimeZone, classifySavedTimeZone, formatZoneName } from "@waitron/shared";
 import type {
   ModuleRecoveryCredentials,
   ModulePromotionEntry,
@@ -22,14 +22,7 @@ import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-rea
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import {
-  ClockWait,
-  dateTimeFormat,
-  readClocks,
-  record,
-  validWait,
-  type ClockComparison,
-} from "./clock-wait.js";
+import { ClockWait, readClocks, record, validWait, type ClockComparison } from "./clock-wait.js";
 import { checkVenueStyles, detailRow, focusNewScreen, regionName } from "./check-venue.js";
 import { emergencyClockWords, promotionWords, recoveryHourStrings } from "./recovery-hour-words.js";
 import {
@@ -51,9 +44,8 @@ const stale = (cause: unknown) =>
   record(cause.params) &&
   cause.params.reason === "clock_stale";
 function timeZoneLabel(locale: FiscalSetupLocale, timeZone: string, at: number): string {
-  const name = dateTimeFormat(locale, timeZone, { timeZoneName: "longGeneric" })
-    .formatToParts(at)
-    .find((part) => part.type === "timeZoneName")!.value;
+  const language = locale === "en" ? "en-GB" : locale === "es" ? "es-ES" : locale;
+  const name = formatZoneName(at, language, timeZone, "longGeneric");
   return name.replace(/^Hora /, "hora ");
 }
 /** Focus is on nothing, or on the page itself, as when the focused control was removed. */
@@ -561,7 +553,7 @@ export class RecoveryHourEntry extends LitElement {
       problem === "confirm" || problem === "disagreement"
         ? emergencyWords?.clockHeading
         : undefined;
-    const ownZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const ownZone = browserTimeZone();
     let zoneNote: string | undefined;
     if (emergencyWords && ownZone !== displayZone) {
       const now = Date.now();

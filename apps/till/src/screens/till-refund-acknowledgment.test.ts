@@ -145,15 +145,15 @@ it.each(["pending", "failed"] as const)(
     );
   },
 );
-it("writes the completion time on the 24-hour clock in English", async () => {
-  setLocale("en");
+it("writes the completion time on the 24-hour clock in UTC", async () => {
+  setLocale("en-GB");
   const { el } = await mount("light", {
     acknowledgment: {
       ...acknowledgment,
-      refund: { ...acknowledgment.refund, completedAt: "2026-10-16T21:01:00Z" },
+      refund: { ...acknowledgment.refund, completedAt: "2006-10-16T21:01:00Z" },
     },
   });
   expect(el.shadowRoot!.querySelector("time")!.textContent!.replace(/\s+/g, " ").trim()).toBe(
-    "10/16/2026, 21:01:00 UTC",
+    "16 Oct 2006 21:01 UTC",
   );
 });

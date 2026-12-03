@@ -1099,8 +1099,8 @@ it("a clock refusal shows each clock's reading and no countdown, and waits for C
     expect(text(el)).not.toContain(WHY_REFUSED);
     expect(text(el)).not.toMatch(/ask for help/);
     expect(detailRows(el, "clock-times")).toEqual([
-      ["Box time", "18 October 2026 at 14:30:00"],
-      ["This device", "18 October 2026 at 14:30:45"],
+      ["Box time", "18 Oct 2026 14:30:00"],
+      ["This device", "18 Oct 2026 14:30:45"],
     ]);
     expect(text(el)).not.toContain(new Date(instant).toISOString());
     expect(text(el)).not.toContain(new Date(instant + 45_000).toISOString());
@@ -2623,7 +2623,7 @@ it("clocks that differ show one time per clock and ask which is correct; The box
     const { el, prepare } = await pressed(undefined, decision);
     await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
     expect(detailRows(el, "clock-times")).toEqual([
-      ["Box time", "18 October 2026 at 14:30"],
+      ["Box time", "18 Oct 2026 14:30"],
       ["This device", "Unavailable"],
     ]);
     expect(text(el)).not.toMatch(/ask for help/);

@@ -207,5 +207,5 @@ for (const savedZone of ["Not/A_Zone", " Europe/Madrid", "Europe/Madrid "])
       [...el.shadowRoot!.querySelectorAll("[data-test=clock-times] dd")].map((dd) =>
         dd.textContent?.trim(),
       ),
-    ).toEqual(["18 October 2026 at 12:30", "18 October 2026 at 12:35"]);
+    ).toEqual(["18 Oct 2026 12:30", "18 Oct 2026 12:35"]);
   });

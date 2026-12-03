@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import { addDecimal, decimal, formatMoney } from "@waitron/shared";
+import { addDecimal, decimal, formatMoney, formatRecentMinute } from "@waitron/shared";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -94,7 +94,7 @@ export class TillRefundAcknowledgment extends LitElement {
                 <dt>${t("refund_ack.date")}</dt>
                 <dd>
                   <time datetime=${r.completedAt!}
-                    >${new Date(r.completedAt!).toLocaleString(currentLocale(), { timeZone: "UTC", hourCycle: "h23" })}
+                    >${formatRecentMinute(r.completedAt!, currentLocale(), { timeZone: "UTC" })}
                     UTC</time
                   >
                 </dd>

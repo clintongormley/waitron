@@ -1604,7 +1604,7 @@ describe("a presented bill on a handheld", () => {
     });
     await payFromSheet(el, { method: "cash", tendered: "150.00" });
 
-    expect(await sheetMessage(el)).toBe(t("sale.clock_unusable").replace("{date}", "01/01/2001"));
+    expect(await sheetMessage(el)).toBe(t("sale.clock_unusable").replace("{date}", "1 Jan 2001"));
   });
 
   it("a cash send refused for a wrong clock points at Check the time while the box offers it", async () => {
@@ -1629,7 +1629,7 @@ describe("a presented bill on a handheld", () => {
     await payFromSheet(el, { method: "cash", tendered: "150.00" });
 
     expect(await sheetMessage(el)).toBe(
-      t("sale.clock_unusable_check").replace("{date}", "01/01/2001"),
+      t("sale.clock_unusable_check").replace("{date}", "1 Jan 2001"),
     );
   });
 
@@ -1690,7 +1690,7 @@ describe("a presented bill on a handheld", () => {
     });
     await takeOnReader(el);
 
-    expect(await sheetMessage(el)).toBe(t("sale.clock_unusable").replace("{date}", "01/01/2001"));
+    expect(await sheetMessage(el)).toBe(t("sale.clock_unusable").replace("{date}", "1 Jan 2001"));
   });
 
   it("a cash send refused as paid meanwhile says so on the sheet and reads the bills again", async () => {

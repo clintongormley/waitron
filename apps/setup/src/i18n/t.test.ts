@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { currentLocale, format, setLocale, subscribeLocale, t } from "./t.js";
+import { currentLocale, format, localTime, setLocale, subscribeLocale, t } from "./t.js";
 
 vi.mock(import("./strings.js"), async (importOriginal) => {
   const strings = await importOriginal();
@@ -71,4 +71,19 @@ it("leaves a placeholder it was given no value for as written", () => {
   expect(format("shell.bucket.refused_code", {})).toBe(
     "The copy could not be restored. ({code}) If an earlier restore choice is still saved, it will run when the box starts. Choose another restore to replace it.",
   );
+});
+
+it.each([
+  ["en-GB", "Today 13:09"],
+  ["es-ES", "Hoy 13:09"],
+])("shows a recent Setup timestamp in %s", (locale, label) => {
+  setLocale(locale);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date(2026, 11, 2, 20));
+    expect(localTime(new Date(2026, 11, 2, 13, 9).toISOString())).toBe(label);
+    expect(localTime("invalid")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -76,11 +76,14 @@ export {
   normalizeIban,
   type IbanProblem,
 } from "./iban.js";
+export { formatPercent } from "./percent-format.js";
 export { formatDuration } from "./duration-format.js";
 export {
   browserTimeZone,
   calendarDateFormatter,
+  calendarDateKey,
   formatAbsoluteDate,
+  formatAbsoluteTime,
   formatBusinessDate,
   formatCalendarDay,
   formatChangeoverMoment,
@@ -91,6 +94,7 @@ export {
   formatRecentDate,
   formatRecentMinute,
   formatRelativeDay,
+  formatZoneName,
   subscribeLocalDay,
 } from "./date-time.js";
 export {

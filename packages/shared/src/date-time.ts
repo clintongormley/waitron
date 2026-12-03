@@ -104,8 +104,21 @@ export function formatRecentDate(
   return recentDay(displayDay(value, timeZone), calendarMinute(now, timeZone).day, locale);
 }
 
-export function formatClockTime(instant: string | number | Date, timeZone?: string): string {
-  return calendarMinute(new Date(instant), timeZone).time;
+export function calendarDateKey(instant: string | number | Date, timeZone?: string): string {
+  return calendarMinute(new Date(instant), timeZone).day;
+}
+
+export function formatClockTime(
+  instant: string | number | Date,
+  timeZone?: string,
+  locale?: string,
+): string {
+  const at = new Date(instant);
+  if (locale === undefined) return calendarMinute(at, timeZone).time;
+  const options = { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone } as const;
+  const formatter =
+    timeZone === undefined ? new Intl.DateTimeFormat(locale, options) : dateFormat(locale, options);
+  return formatter.format(at);
 }
 
 export function browserTimeZone(): string {
@@ -124,6 +137,28 @@ export function formatAbsoluteDate(
     year: "numeric",
   });
   return `${day} ${month} ${year}`;
+}
+
+export function formatAbsoluteTime(
+  instant: string | number | Date,
+  locale: string,
+  { timeZone, seconds = false }: { timeZone?: string; seconds?: boolean } = {},
+): string {
+  const at = new Date(instant);
+  const { day, time } = calendarMinute(at, timeZone);
+  const date = formatAbsoluteDate(day, locale);
+  return seconds
+    ? `${date} ${time}:${String(at.getSeconds()).padStart(2, "0")}`
+    : `${date} ${time}`;
+}
+
+export function formatZoneName(
+  instant: number | Date,
+  locale: string,
+  timeZone: string,
+  timeZoneName: "short" | "longGeneric" = "short",
+): string {
+  return dateParts(new Date(instant), locale, { timeZone, timeZoneName }).timeZoneName!;
 }
 
 export function formatNumericMinute(instant: Date, locale: string): string {

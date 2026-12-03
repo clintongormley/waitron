@@ -1,11 +1,15 @@
 import { css, html, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
-import { formatMoney } from "@waitron/shared";
+import {
+  calendarDateKey,
+  formatAbsoluteDate,
+  formatMoney,
+  formatRecentMinute,
+} from "@waitron/shared";
 import type { BillRow } from "../api/find-bill-types.js";
 import type { OpenInvoiceCorrection } from "../api/invoice-correction-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { venueDay } from "./find-bill-row.js";
 import {
   menuSheetGroupStyles,
   menuSheetGroupHeadingStyles,
@@ -205,7 +209,7 @@ export function findBillPageRow(options: { failed: boolean; loading: boolean; re
 }
 
 const isVenueToday = (at: Date, timeZone: string) =>
-  venueDay(at, timeZone) === venueDay(new Date(), timeZone);
+  calendarDateKey(at, timeZone) === calendarDateKey(new Date(), timeZone);
 
 /** A bill's strip line puts the amount before the state, so a wrapped line never splits it. */
 export function billLines(
@@ -236,7 +240,7 @@ export function billLines(
       : isVenueToday(departed, timeZone)
         ? t("find_bill.left")
         : fill(t("find_bill.left_on"), {
-            date: departed.toLocaleDateString(locale, { timeZone }),
+            date: formatAbsoluteDate(departed, locale, timeZone),
           });
   return {
     strip: join([place, fill(t("find_bill.owes"), { amount: value }), left]),
@@ -251,14 +255,7 @@ export function refundLines(
 ): { label: string; value: string } {
   const locale = currentLocale();
   const waiting = Number(correction.pending) !== 0;
-  const at = new Date(correction.openedAt);
-  const when = at.toLocaleString(locale, {
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    ...(isVenueToday(at, timeZone) ? {} : { day: "2-digit", month: "2-digit", year: "numeric" }),
-  });
+  const when = formatRecentMinute(correction.openedAt, locale, { timeZone });
   return {
     label: fill(t(waiting ? "find_page.refund_row_waiting" : "find_page.refund_row_left"), {
       invoice: correction.invoiceNumber,

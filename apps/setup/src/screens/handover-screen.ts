@@ -32,7 +32,13 @@ import {
 } from "@waitron/ui";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
-import { formatDuration, isValidEmail, makeBrowserUuid } from "@waitron/shared";
+import {
+  formatDuration,
+  formatRecentMinute,
+  formatZoneName,
+  isValidEmail,
+  makeBrowserUuid,
+} from "@waitron/shared";
 import {
   SetupApi,
   fileRefusal,
@@ -1469,7 +1475,8 @@ export class SetupHandoverScreen extends LitElement {
     void this.#focusHeading();
   }
   #copyTime(ms: number, timeZone: string): string {
-    return new Date(ms).toLocaleString(currentLocale(), { timeZone, timeZoneName: "short" });
+    const locale = currentLocale();
+    return `${formatRecentMinute(ms, locale, { timeZone })} ${formatZoneName(ms, locale, timeZone)}`;
   }
   #joinedLine(preview: EmergencyHandoverPreview) {
     return html`<p>

@@ -3,7 +3,7 @@ import { quantityText } from "./dish-format.js";
 import { lineProductName } from "./product-name.js";
 import { optionAnswers } from "./option-snapshot.js";
 import { orderLabel } from "./order-label.js";
-import { staffPresentationName } from "@waitron/shared";
+import { formatRecentMinute, staffPresentationName } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -554,9 +554,7 @@ export class TillDepartmentTransfers extends LitElement {
               ${row.counts === undefined ? nothing : orderCounts(row.counts)}
               <p>${row.summary.sourceDepartmentName} → ${row.summary.destinationDepartmentName}</p>`
       }
-      <time datetime=${row.createdAt}
-        >${new Intl.DateTimeFormat(currentLocale(), { dateStyle: "short", timeStyle: "short", hourCycle: "h23" }).format(new Date(row.createdAt))}</time
-      >
+      <time datetime=${row.createdAt}>${formatRecentMinute(row.createdAt, currentLocale())}</time>
       ${row.reason === null ? nothing : html`<p>${row.reason}</p>`}
     </div>`;
   }

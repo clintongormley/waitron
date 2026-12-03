@@ -855,8 +855,8 @@ it("a clock refusal shows each clock's reading and no countdown, and waits for C
     expect(text(el)).not.toContain(WHY_REFUSED);
     expect(text(el)).not.toMatch(/ask for help/);
     expect(detailRows(el, "clock-times")).toEqual([
-      ["Box time", "18 October 2026 at 14:30:00"],
-      ["This device", "18 October 2026 at 14:30:45"],
+      ["Box time", "18 Oct 2026 14:30:00"],
+      ["This device", "18 Oct 2026 14:30:45"],
     ]);
     expect(text(el)).not.toContain(new Date(instant).toISOString());
     expect(text(el)).not.toContain(new Date(instant + 45_000).toISOString());
@@ -1866,8 +1866,8 @@ it.each([
       }
       await vi.waitFor(() => expect(text(el)).toContain(DIFFER));
       expect(detailRows(el, "clock-times")).toEqual([
-        ["Box time", "18 October 2026 at 14:30:00"],
-        ["This device", "18 October 2026 at 14:30:45"],
+        ["Box time", "18 Oct 2026 14:30:00"],
+        ["This device", "18 Oct 2026 14:30:45"],
       ]);
       expect(el.shadowRoot!.querySelector("wt-form-actions")?.getAttribute("data-failed")).toBe(
         "false",
@@ -2425,8 +2425,8 @@ it("when only this device agrees, the step shows both times above Proceed, and P
     ),
   );
   expect(detailRows(el, "clock-times")).toEqual([
-    ["Box time", "18 October 2026 at 14:30:00"],
-    ["This device", "18 October 2026 at 14:30:00"],
+    ["Box time", "18 Oct 2026 14:30:00"],
+    ["This device", "18 Oct 2026 14:30:00"],
   ]);
   expect(el.shadowRoot!.querySelector("[data-test=confirm-time]")).toBeNull();
   expect(actionsOf(calls)).not.toContain("candidates");
@@ -2455,7 +2455,7 @@ it.each([
     "en",
     "The box could not check its time over the internet. Check that the box's time below is right before you press Proceed.",
     [
-      ["Box time", "18 October 2026 at 14:30"],
+      ["Box time", "18 Oct 2026 14:30"],
       ["This device", "Unavailable"],
     ],
   ],
@@ -2463,7 +2463,7 @@ it.each([
     "es",
     "El servidor no ha podido comprobar su hora por internet. Comprueba que la hora del servidor que aparece abajo es correcta antes de pulsar Continuar.",
     [
-      ["Hora del servidor", "18 de octubre de 2026 a las 14:30"],
+      ["Hora del servidor", "18 oct 2026 14:30"],
       ["Este dispositivo", "No disponible"],
     ],
   ],
@@ -2506,8 +2506,8 @@ it.each([
     expect(confirmStep()).not.toBeNull();
     expect(text(el)).toContain(CONFIRM_PROCEED);
     expect(detailRows(el, "clock-times")).toEqual([
-      ["Box time", "18 October 2026 at 14:30:00"],
-      ["This device", "18 October 2026 at 14:30:00"],
+      ["Box time", "18 Oct 2026 14:30:00"],
+      ["This device", "18 Oct 2026 14:30:00"],
     ]);
     await vi.waitFor(() => expect(action(el)).toBe("Proceed"));
     await proceed(el);
@@ -2531,8 +2531,8 @@ it("a wait the box recorded before the page loaded that ends with only this devi
     );
     expect(text(el)).toContain(CONFIRM_PROCEED);
     expect(detailRows(el, "clock-times")).toEqual([
-      ["Box time", "18 October 2026 at 14:30:00"],
-      ["This device", "18 October 2026 at 14:30:00"],
+      ["Box time", "18 Oct 2026 14:30:00"],
+      ["This device", "18 Oct 2026 14:30:00"],
     ]);
     expect(action(el)).toBe("Proceed");
     expect(button(el, "compare").disabled).toBe(true);
@@ -2574,8 +2574,8 @@ it("a wait after a Proceed with the internet's time that ends with only this dev
     await shows(el, "clock-confirm");
     expect(text(el)).toContain(CONFIRM_PROCEED);
     expect(detailRows(el, "clock-times")).toEqual([
-      ["Box time", "18 October 2026 at 14:30:00"],
-      ["This device", "18 October 2026 at 14:30:00"],
+      ["Box time", "18 Oct 2026 14:30:00"],
+      ["This device", "18 Oct 2026 14:30:00"],
     ]);
     expect(actionsOf(calls).filter((a) => a === "compare-clocks")).toHaveLength(3);
     expect(action(el)).toBe("Proceed");
@@ -2607,8 +2607,8 @@ it("Compare the clocks again with no internet time, once the clocks agree, shows
   );
   expect(text(el)).toContain(CONFIRM_PROCEED);
   expect(detailRows(el, "clock-times")).toEqual([
-    ["Box time", "18 October 2026 at 14:30:00"],
-    ["This device", "18 October 2026 at 14:30:00"],
+    ["Box time", "18 Oct 2026 14:30:00"],
+    ["This device", "18 Oct 2026 14:30:00"],
   ]);
   await vi.waitFor(() => expect(action(el)).toBe("Proceed"));
   expect(calls.filter((c) => c.action === "candidates")).toEqual([]);
@@ -2640,12 +2640,12 @@ it.each(["en", "es"] as const)(
       expect(detailRows(el, "clock-times")).toEqual(
         locale === "en"
           ? [
-              ["Box time", "18 October 2026 at 14:30"],
-              ["This device", "18 October 2026 at 14:35"],
+              ["Box time", "18 Oct 2026 14:30"],
+              ["This device", "18 Oct 2026 14:35"],
             ]
           : [
-              ["Hora del servidor", "18 de octubre de 2026 a las 14:30"],
-              ["Este dispositivo", "18 de octubre de 2026 a las 14:35"],
+              ["Hora del servidor", "18 oct 2026 14:30"],
+              ["Este dispositivo", "18 oct 2026 14:35"],
             ],
       );
       expect(text(el)).toContain(

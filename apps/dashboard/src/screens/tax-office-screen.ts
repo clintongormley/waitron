@@ -12,6 +12,7 @@ import {
 import {
   formatBytes,
   formatMoney,
+  formatPercent,
   isCalendarDate,
   TAX_OFFICE_NUMBER_PATTERNS,
 } from "@waitron/shared";
@@ -507,7 +508,6 @@ export class TaxOfficeScreen extends LitElement {
       new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: this.timeZone }).format(
         new Date(instant),
       );
-    const percent = new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 });
     const lines = (
       invoice: TaxOfficeInvoiceDto,
       part: string,
@@ -606,7 +606,7 @@ export class TaxOfficeScreen extends LitElement {
         choosable: "shown",
         align: "end",
         cell: (invoice) =>
-          lines(invoice, "rate", (line) => percent.format(Number(line.rate) / 100)),
+          lines(invoice, "rate", (line) => formatPercent(Number(line.rate), locale)),
       },
       {
         key: "tax",

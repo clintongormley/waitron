@@ -215,7 +215,8 @@ it.each([
   "points a clock refusal at Check the time while the box offers it, and nowhere else (%s)",
   (locale, check, boxStatus) => {
     setLocale(locale);
-    const unusable = clockUnusableText("2001-01-01T10:00:00.000Z", 60, true);
+    const unusable = clockUnusableText("2001-01-01T23:45:00.000Z", 60, true);
+    expect(unusable).toContain(locale === "en-GB" ? "2 Jan 2001" : "2 ene 2001");
     expect(unusable).toContain(check);
     expect(unusable).not.toContain(boxStatus);
     expect(clockUnusableText("2001-01-01T10:00:00.000Z", 60)).not.toContain(check);
@@ -261,11 +262,14 @@ it.each([
   },
 );
 
-it.each(["en-GB", "es-ES"])(
+it.each([
+  ["en-GB", "2 Jan 2001", "31 Oct 2026"],
+  ["es-ES", "2 ene 2001", "31 oct 2026"],
+])(
   "writes a date and time of day on one line in the till's own time zone (%s)",
-  (locale) => {
+  (locale, firstDate, secondDate) => {
     setLocale(locale);
-    expect(clockDateTime(new Date(2001, 0, 2, 3, 4))).toBe("02/01/2001\u00a003:04");
-    expect(clockDateTime(new Date(2026, 9, 31, 17, 45).getTime())).toBe("31/10/2026\u00a017:45");
+    expect(clockDateTime(new Date(2001, 0, 2, 3, 4))).toBe(`${firstDate}\u00a003:04`);
+    expect(clockDateTime(new Date(2026, 9, 31, 17, 45).getTime())).toBe(`${secondDate}\u00a017:45`);
   },
 );

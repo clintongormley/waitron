@@ -96,6 +96,11 @@ it("offers every non-cancel reason before choosing its allowed adjustment kind",
   expect(q(el, 'wt-input[name="percent"]')).toBeNull();
   expect(q(el, "[data-reasons]").textContent).toContain("10%");
 });
+it("spaces a Spanish percentage cap as a percentage", async () => {
+  setLocale("es-ES");
+  expect(q(await mount(), "[data-reasons]").textContent).toContain("10\u00a0%");
+});
+
 it.each([
   ["Free", "comp"],
   ["Percent", "discount_percent"],

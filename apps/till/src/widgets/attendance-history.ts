@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import { calendarDateFormatter } from "@waitron/shared";
 import { localTimeOccurrences } from "@waitron/venue-service/hours-occurrences";
 import type { AttendancePrompt, CorrectionItem } from "../api/client.js";
 import { currentLocale, t } from "../i18n/t.js";
@@ -34,11 +35,10 @@ export function attendanceHistory(entry: AttendanceEntry) {
 }
 
 export function attendanceDateInWords(day: string): string {
-  return new Intl.DateTimeFormat(currentLocale(), {
+  return calendarDateFormatter(currentLocale(), {
     weekday: "long",
     day: "numeric",
     month: "long",
-    timeZone: "UTC",
   }).format(new Date(day));
 }
 

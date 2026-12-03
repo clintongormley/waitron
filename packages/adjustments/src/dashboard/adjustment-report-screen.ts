@@ -11,6 +11,7 @@ import {
   addDecimal,
   decimal,
   formatMoney,
+  formatPercent,
   formatRecentMinute,
   subscribeLocalDay,
 } from "@waitron/shared";
@@ -84,17 +85,6 @@ interface PersonRow {
   approvalsGiven: number | null;
 }
 
-const rateFormat = perLocale(
-  (locale) =>
-    new Intl.NumberFormat(locale, {
-      style: "percent",
-      minimumFractionDigits: 1,
-      maximumFractionDigits: 1,
-    }),
-);
-const percentFormat = perLocale(
-  (locale) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 2 }),
-);
 const quantityFormat = perLocale(
   (locale) => new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }),
 );
@@ -105,7 +95,7 @@ const count = (value: number): string => countFormat(currentLocale()).format(val
 
 /** The route writes a rate as a one-place decimal string; it is only ever displayed. */
 function rate(value: string | null): string {
-  return value === null ? NONE : rateFormat(currentLocale()).format(Number(value) / 100);
+  return value === null ? NONE : formatPercent(Number(value), currentLocale(), 1, 1);
 }
 
 function sumTallies(tallies: AdjustmentTally[]): AdjustmentTally {
@@ -136,9 +126,9 @@ function entryWords(entry: AdjustmentEntry, locale: string): string {
         : "adjustment_report.entries.void",
     );
   const amount = isFullComp(entry)
-    ? percentFormat(locale).format(1)
+    ? formatPercent(100, locale)
     : entry.percentBp !== null
-      ? percentFormat(locale).format(entry.percentBp / 10000)
+      ? formatPercent(entry.percentBp / 100, locale)
       : money(entry.reduction);
   return tf("adjustment_report.entries.comp", { amount });
 }
