@@ -195,12 +195,11 @@ export class SidewaysTipReveal {
   #shown: string | null = null;
   #field: Element | null = null;
   #column: Element | null = null;
-  /** Whether the row was above the foot when the column last settled: after a reveal, and after
-   * each scroll. */
+  /** Whether the row was above the foot after the column's last scroll, reveal or change of size. */
   #inView = false;
-  readonly #watched = new Set<Element>();
   readonly #resized = new ResizeObserver(() => {
     if (this.#inView) this.#reveal();
+    else this.#scrolled();
   });
   readonly #scrolled = () => {
     this.#inView = this.#rowBelow() <= 1;
@@ -220,7 +219,8 @@ export class SidewaysTipReveal {
       column?.addEventListener("scroll", this.#scrolled, { passive: true });
     }
     this.#field = field;
-    if (column !== null) this.#watch(column, ...column.children);
+    if (column !== null)
+      for (const each of [column, ...column.children]) this.#resized.observe(each);
     const shown = column === null ? null : field!.error ? "error" : "field";
     if (shown !== null && shown !== this.#shown) {
       this.#inView = true;
@@ -234,23 +234,12 @@ export class SidewaysTipReveal {
   /** When the screen closes. */
   stop(): void {
     this.#resized.disconnect();
-    this.#watched.clear();
     this.#column?.removeEventListener("scroll", this.#scrolled);
     this.#column = null;
     this.#field = null;
     this.#shown = null;
   }
 
-  /** Observing an element again would report it again, so each is observed once. */
-  #watch(...elements: Element[]): void {
-    for (const each of elements)
-      if (!this.#watched.has(each)) {
-        this.#watched.add(each);
-        this.#resized.observe(each);
-      }
-  }
-
-  /** How far the tip row's bottom is below the column's. */
   #rowBelow(): number {
     const row = this.#field?.closest(".tip-choice");
     if (row == null || this.#column === null) return 0;

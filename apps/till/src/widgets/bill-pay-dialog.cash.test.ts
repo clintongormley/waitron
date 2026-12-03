@@ -1345,6 +1345,21 @@ for (const locale of ["en", "es"] as const) {
     await frames();
     expect(column.scrollTop).toBe(0);
   });
+
+  it(`keeps the tip amount field above the foot when a phone on its side gets shorter after a taller screen showed the field the waiter had scrolled away (${locale})`, async () => {
+    const { inView, column } = await tipOfFiveSideways(locale);
+    column.scrollTop = 0;
+    await frames();
+    expect(inView(), "scrolled up, the field is under the foot").toBe(false);
+
+    await page.viewport(667, 470);
+    await expect.poll(() => innerHeight).toBe(470);
+    await expect.poll(inView).toBe(true);
+
+    await page.viewport(667, 375);
+    await expect.poll(() => innerHeight).toBe(375);
+    await expect.poll(inView).toBe(true);
+  });
 }
 
 it("scrolls nothing for a tip error on an upright phone", async () => {
