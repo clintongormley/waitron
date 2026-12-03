@@ -1273,6 +1273,43 @@ for (const [width, height] of [
       expect(keypadTop()).toBe(keypad);
     });
 
+for (const locale of ["en", "es"] as const)
+  it(`keeps the tip amount field above the foot on a 667 by 375 phone on its side once the box's answer adds the tip under To pay (${locale})`, async () => {
+    await page.viewport(667, 375);
+    onTestFinished(() => page.viewport(414, 896));
+    const face = await loadPhoneFont();
+    onTestFinished(() => void document.fonts.delete(face));
+    setLocale(locale);
+    const el = await mount();
+    el.style.setProperty("--wt-font-family", PHONE_FONT);
+    const seen = reads(el);
+    await openCash(el, seen);
+    await chooseCash(
+      el,
+      seen,
+      formatWholeEuros("100", currentLocale()),
+      cashFigure("80.52", "19.48"),
+    );
+    await leaveTip(el, "part", "5");
+    await expect
+      .poll(() => seen.at(-1)?.asked.pay)
+      .toEqual({ method: "cash", tendered: "100.00", addedTip: "5" });
+    const field = find(el, 'wt-input[name="tipAmount"]')!.shadowRoot!.querySelector(
+      '[part="field"]',
+    )!;
+    const footTop = () => find(el, "[data-cash-pay] [slot=footer]")!.getBoundingClientRect().top;
+    await expect
+      .poll(() => field.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(footTop() + 1);
+
+    await answer(el, seen.at(-1)!, { preview: tipped("80.52", "5.00", "14.48") });
+    expect(find(el, "[data-cash-pay] [data-quiet-pay-breakdown]")).not.toBeNull();
+
+    await expect
+      .poll(() => field.getBoundingClientRect().bottom)
+      .toBeLessThanOrEqual(footTop() + 1);
+  });
+
 it("scrolls nothing for a tip error on an upright phone", async () => {
   await page.viewport(390, 500);
   onTestFinished(() => page.viewport(414, 896));

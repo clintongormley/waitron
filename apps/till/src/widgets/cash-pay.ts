@@ -187,21 +187,31 @@ function footLabel({ ready, tendered, change }: CashScreen): string {
 }
 
 /** On a phone on its side, scrolls the Cash screen's figures column, and nothing else, to bring the
- * tip row, its amount field and any error above the foot: when the field or its error appears, and
- * when the screen turns on its side with either showing. */
+ * tip row, its amount field and any error above the foot: when the field or its error appears, when
+ * what is above the row moves it down the column, and when the screen turns on its side with either
+ * showing. */
 export class SidewaysTipReveal {
-  #shown: "field" | "error" | null = null;
+  #shown: string | null = null;
 
   /** After each render of the screen's host. */
   check(root: ParentNode, sideways: boolean): void {
     const field = root.querySelector<
       HTMLElement & { error: string; updateComplete: Promise<unknown> }
     >(TIP_FIELD);
-    const shown = !sideways || field === null ? null : field.error ? "error" : "field";
+    const shown =
+      !sideways || field === null ? null : `${field.error ? "error" : "field"} ${rowPlace(field)}`;
     if (shown !== null && shown !== this.#shown)
       void field!.updateComplete.then(() => revealTipRow(field!));
     this.#shown = shown;
   }
+}
+
+/** How far down the figures column's content the tip row starts. */
+function rowPlace(field: Element): number {
+  const row = field.closest(".tip-choice");
+  const column = field.closest(".cash-pay-figures");
+  if (row === null || column === null) return 0;
+  return row.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop;
 }
 
 function revealTipRow(field: Element): void {
