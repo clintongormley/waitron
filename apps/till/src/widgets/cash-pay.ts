@@ -196,7 +196,7 @@ export class SidewaysTipReveal {
   check(root: ParentNode, sideways: boolean): void {
     const field = root.querySelector<
       HTMLElement & { error: string; updateComplete: Promise<unknown> }
-    >(`[data-cash-pay] ${TIP_FIELD}`);
+    >(TIP_FIELD);
     const shown = sideways && !!field?.error;
     if (shown && !this.#shown) void field!.updateComplete.then(() => revealTipRow(field!));
     this.#shown = shown;
@@ -220,8 +220,8 @@ export function cashTipChoice({
 }: {
   mode: TipMode;
   disabled: boolean;
-  /** The Cash screen on a phone on its side, where the amount's field sits beside the choices:
-   * they keep their own widths to leave it room. Otherwise they are equal thirds. */
+  /** The Cash screen on a phone on its side: the choices keep their own widths, so the amount's
+   * field can sit beside them where it fits. Otherwise they are equal thirds. */
   sideways: boolean;
   pick: (mode: TipMode) => void;
   amountField: () => TemplateResult;
