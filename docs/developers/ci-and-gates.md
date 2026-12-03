@@ -1613,6 +1613,17 @@ locations, mutators and replacements accounted for all 351 combobox and 74 icon 
 old jobs. The matrix grows from 39 to 41 jobs. The other 36 jobs keep their targets and those after
 a split are renumbered.
 
+**ui, 3 December 2026 (A1824).** Shard 32 in [run 47040256286](https://github.com/clintongormley/waitron/actions/runs/47040256286)
+reached the job limit with 1,461 of 1,476 mutations tested. The cost table now uses the reports from
+that run's 40 completed jobs and the complete reports from runs `46814756189` and `46888748669`.
+It adds 25 weights and updates 86. Two weights are provisional. The `wt-row-actions.ts` weight
+of 5,149 scales its larger recorded total of 4,407.8 seconds by 674/577 for the new mutation count.
+The `menu-panel-placement.ts` weight of 1,734 applies the same cost per mutation to its 227
+mutations. Replace those estimates with reports that cover the new versions when available.
+The repack separates row actions and menu placement across 41 jobs with the same 30 line ranges.
+The failed run's other reports and the 228 survivors logged by shard 32 bound its possible score
+at 89.79%. The aggregate still requires 90%.
+
 **Why (A1309).** The nightly run 41392057587 (2026-11-02) failed: `mutation-db (10)` was cancelled
 by its 25-minute job limit at 390 of 391 mutants. Two things lay behind it.
 
