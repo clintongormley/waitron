@@ -111,6 +111,7 @@ recuento, elige **Cerrar cajón** en cualquier caja asignada al mismo cajón par
 
 Si al cerrar el cajón ves **No se puede conectar con el servidor**, comprueba la conexión de la
 caja y pulsa **Reintentar**.
+Si ves **No se pudo cargar el cajón**, pulsa **Reintentar**.
 
 Si Waitron te pide que vuelvas a contar tras un movimiento de efectivo, elige **Volver a contar**
 e indica cuánto hay ahora en el cajón.
@@ -715,6 +716,7 @@ En una pantalla de mano ancha, usa **✎** para volver a cualquier mesa donde te
 Si ves **Esperando al servidor…** en el plano o la carta, espera un momento a que se cargue.
 Si ves **No se puede conectar con el servidor**, comprueba la conexión de la caja o que el móvil
 esté en el WiFi del local. Pulsa **Reintentar** cuando aparezca.
+Si ves **No se pudieron cargar las mesas** en el plano, pulsa **Reintentar**.
 
 ## Tomar un pedido en un móvil {#phone-order}
 

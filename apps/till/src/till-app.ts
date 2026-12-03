@@ -87,7 +87,7 @@ import {
   rememberFloorPlan,
   rememberFloorZone,
 } from "./state/floor-plan-memory.js";
-import { startFirstRead, type FirstReadView } from "./state/first-read.js";
+import { firstReadFailed, startFirstRead, type FirstReadView } from "./state/first-read.js";
 import { firstFloorRead, firstReadNoticeStyles } from "./widgets/first-read-notice.js";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import "./widgets/device-zones-dialog.js";
@@ -218,7 +218,7 @@ import {
   unknownAfterRefusalBeforeRoute,
   wholeTabErrorOf,
 } from "./state/sale-refusals.js";
-import { TillApi, isNetworkFailure, type SessionPerson } from "./api/client.js";
+import { TillApi, isBoxUnreachable, isNetworkFailure, type SessionPerson } from "./api/client.js";
 import type { ChangedDishFields } from "./api/order-types.js";
 import { MAIN_SILENT_MS, NO_BOX_ANSWERING, type ServerRouter } from "./api/server-router.js";
 import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
@@ -11417,11 +11417,11 @@ export class TillApp extends LitElement {
     };
     if (!this.#floorLoaded) {
       this.#firstFloorRead?.cancel();
-      if (retry || this.firstFloorView !== "unreachable") this.firstFloorView = "quiet";
+      if (retry || !firstReadFailed(this.firstFloorView)) this.firstFloorView = "quiet";
       const attempt = startFirstRead(
         (signal) => Promise.all([api.getTablesState({ signal }), api.listZones({ signal })]),
         (stage) => {
-          if (!left() && current === this.#firstFloorRead && this.firstFloorView !== "unreachable")
+          if (!left() && current === this.#firstFloorRead && !firstReadFailed(this.firstFloorView))
             this.firstFloorView = stage;
         },
         FLOOR_POLL_LIMIT_MS,
@@ -11436,8 +11436,11 @@ export class TillApp extends LitElement {
             }
             return true;
           })
-          .catch(() => {
-            if (!left() && current === this.#firstFloorRead) this.firstFloorView = "unreachable";
+          .catch((error: unknown) => {
+            if (!left() && current === this.#firstFloorRead)
+              this.firstFloorView = isBoxUnreachable(error)
+                ? "unreachable"
+                : { failed: "first_read.floor_failed" };
             return false;
           })
           .finally(() => {

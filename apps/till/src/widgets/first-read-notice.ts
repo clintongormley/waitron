@@ -2,7 +2,7 @@ import "@waitron/ui/src/components/wt-placeholder.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { t } from "../i18n/t.js";
-import type { FirstReadView } from "../state/first-read.js";
+import { firstReadFailed, type FirstReadView } from "../state/first-read.js";
 
 export const firstReadNoticeStyles = css`
   .first-floor-read {
@@ -152,7 +152,7 @@ export const firstReadNoticeStyles = css`
     z-index: 1;
   }
 
-  .first-read-notice:is([data-stage="waiting"], [data-stage="unreachable"]) {
+  .first-read-notice:is([data-stage="waiting"], [data-first-read-failed]) {
     display: flex;
     align-items: flex-start;
     gap: var(--wt-space-2);
@@ -169,7 +169,7 @@ export const firstReadNoticeStyles = css`
     color: var(--wt-color-text-muted);
   }
 
-  .first-read-notice[data-stage="unreachable"] {
+  .first-read-notice[data-first-read-failed] {
     background: var(--wt-color-tab-danger-tint);
     color: var(--wt-color-text);
   }
@@ -199,19 +199,21 @@ export const firstReadNoticeStyles = css`
   }
 
   @media (forced-colors: active) {
-    .first-read-notice:is([data-stage="waiting"], [data-stage="unreachable"]) {
+    .first-read-notice:is([data-stage="waiting"], [data-first-read-failed]) {
       outline: 1px solid CanvasText;
     }
   }
 `;
 
-export function firstReadNotice(stage: FirstReadView, handheld: boolean, retry?: () => void) {
+export function firstReadNotice(view: FirstReadView, handheld: boolean, retry?: () => void) {
+  const stage = typeof view === "object" ? "failed" : view;
   const waiting = stage === "waiting";
   const unreachable = stage === "unreachable";
-  return html`<div class="first-read-notice" data-stage=${stage}>
+  const failed = firstReadFailed(view);
+  return html`<div class="first-read-notice" data-stage=${stage} ?data-first-read-failed=${failed}>
     ${waiting ? html`<wt-spinner decorative></wt-spinner>` : nothing}
     ${
-      unreachable
+      failed
         ? html`<svg
             viewBox="0 0 24 24"
             fill="none"
@@ -222,25 +224,30 @@ export function firstReadNotice(stage: FirstReadView, handheld: boolean, retry?:
             aria-hidden="true"
           >
             <path
-              d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01"
+              d=${
+                unreachable
+                  ? "M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0M12 19h.01M3 3l18 18"
+                  : "M12 3 2 21h20L12 3ZM12 9v5m0 3h.01"
+              }
             />
-            <path d="M3 3l18 18" />
           </svg>`
         : nothing
     }
     <div>
-      <div role="status" data-first-read-status ?data-floor-read-failed=${unreachable}>
+      <div role="status" data-first-read-status ?data-floor-read-failed=${failed}>
         ${
           waiting
             ? t("first_read.waiting")
             : unreachable
               ? html`<strong>${t("first_read.unreachable")}</strong>
                   ${t(handheld ? "first_read.phone_wifi" : "first_read.till_network")}`
-              : nothing
+              : typeof view === "object"
+                ? html`<strong>${t(view.failed)}</strong>`
+                : nothing
         }
       </div>
       ${
-        unreachable && retry !== undefined
+        failed && retry !== undefined
           ? html`<wt-button data-floor-retry data-first-read-retry @click=${retry}
               >${t("first_read.retry")}</wt-button
             >`

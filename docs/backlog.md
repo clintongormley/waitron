@@ -1511,7 +1511,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   shapes while loading on every app (the till's first read, timer and notice), a pale red notice box
   with Try again for a failed load, a grey sentence centred in the list's frame for nothing here.
   Lane item;
-  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799).
+  [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799),
+  [plan](superpowers/plans/2026-12-02-a1799-load-empty-error.md).
 - **A1801. One of each, round 3: how dates and times read** (owner, 2026-12-02). "Today 13:09",
   "Yesterday 23:59", "3 Nov 13:09" on every app; "Fired 12 min ago", "1 h 15 min ago" past an hour;
   24-hour clock always. Overview, Backups, Cloud services, Orders and Diagnostics now use the

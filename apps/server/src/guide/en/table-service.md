@@ -105,6 +105,7 @@ any difference. Choose **Count again** once if you want to check it. If you leav
 count, choose **Close drawer** again from any till assigned to it to pick up where you left off.
 
 If Close drawer says **Can't reach the box**, check the till's connection and choose **Try again**.
+If it says **The drawer could not be loaded**, choose **Try again**.
 
 If Waitron asks you to recount after cash moved, choose **Count again** and enter what is in the
 drawer now.
@@ -666,6 +667,7 @@ return to any table where you have unsent dishes.
 If the Floor or menu says **Still waiting for the box…**, give it a moment to load. If it says
 **Can't reach the box**, check your till's network connection or that your phone is on the venue's
 WiFi. Tap **Try again** when it appears.
+If the Floor says **The tables could not be loaded**, tap **Try again**.
 
 ## Take an order on a phone {#phone-order}
 

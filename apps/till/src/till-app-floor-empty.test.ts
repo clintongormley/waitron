@@ -11,7 +11,8 @@ import {
   type DraftServer,
 } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
-import type { TillApi } from "./api/client.js";
+import { TillApi } from "./api/client.js";
+import { ServerRouter, withServerTarget } from "./api/server-router.js";
 import type { FloorZone, PartyBill, TableState } from "./api/floor-api.js";
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js";
@@ -216,8 +217,9 @@ it("says the read failed when the first tables read fails, and draws the tables 
     if (failing) throw new TypeError("Failed to fetch");
     return [freeTable];
   });
-  const el = await onFloor(stubApi({ getTablesState }));
+  const el = await onFloor(stubApi({ getTablesState }), true);
   expect(readFailed(el)?.textContent).toContain("Can't reach the box");
+  expect(readFailed(el)?.textContent).toContain("Check this phone is on the venue's WiFi.");
   expect(noTables(el)).toBeNull();
 
   failing = false;
@@ -227,6 +229,52 @@ it("says the read failed when the first tables read fails, and draws the tables 
   expect(drawn(el, "t1")).toBeTruthy();
   expect(readFailed(el)).toBeNull();
   expect(noTables(el)).toBeNull();
+});
+
+it("names the failed Floor read when the box replies with HTTP 500", async () => {
+  const fetchTables = vi
+    .fn<typeof fetch>()
+    .mockResolvedValueOnce(Response.json({ error: { code: "server.internal" } }, { status: 500 }))
+    .mockImplementationOnce(() => new Promise(() => {}))
+    .mockResolvedValue(Response.json([freeTable]));
+  const client = new TillApi("", fetchTables);
+  const el = await onFloor(stubApi({ getTablesState: client.getTablesState.bind(client) }), true);
+  const retry = () => floorOf(el)!.shadowRoot!.querySelector<HTMLElement>("[data-floor-retry]");
+
+  expect(readFailed(el)?.textContent?.trim()).toBe("The tables could not be loaded.");
+  expect(retry()?.textContent?.trim()).toBe("Try again");
+  expect(noTables(el)).toBeNull();
+
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  emit(floorOf(el)!, "floor-refresh", { poll: true });
+  await vi.advanceTimersByTimeAsync(15_000);
+  vi.useRealTimers();
+  await settle(el);
+  expect(fetchTables).toHaveBeenCalledTimes(2);
+  expect(readFailed(el)?.textContent?.trim()).toBe("The tables could not be loaded.");
+
+  retry()!.click();
+  await vi.waitFor(() => expect(drawn(el, "t1")).toBeTruthy());
+  expect(readFailed(el)).toBeNull();
+});
+
+it("keeps the Floor's WiFi advice when the till's router finds no box answering", async () => {
+  const fetchBox = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("Failed to fetch"));
+  const router = new ServerRouter({
+    origin: location.origin,
+    fetchImpl: fetchBox,
+    storage: { getItem: () => null, setItem: () => {} },
+  });
+  await router.probeNow();
+  expect(router.refusesNewRequests).toBe(true);
+  const client = new TillApi("", withServerTarget(fetchBox, router));
+  const el = await onFloor(stubApi({ getTablesState: client.getTablesState.bind(client) }), true);
+
+  expect(readFailed(el)?.textContent).toContain("Check this phone is on the venue's WiFi.");
+  expect(fetchBox).not.toHaveBeenCalledWith(
+    expect.stringContaining("/api/tables/state"),
+    expect.anything(),
+  );
 });
 
 it("says the read failed, not that the zone has no tables, when the re-read after moving guests fails", async () => {
