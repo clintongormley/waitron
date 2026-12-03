@@ -21,13 +21,11 @@ export const counterScreenStyles = [
     ":host([wide]) .sale-grid",
   ),
   css`
-    /* The shell's body reaches the window's sides, and its bottom where no bar is under it
-       (shell-edge.ts); all but a wide sale's order side keeps the page's padding from them. */
     :host {
       display: block;
       box-sizing: border-box;
       height: 100%;
-      padding: 0 var(--wt-screen-edge, 0px) var(--wt-screen-edge-block-end, 0px);
+      padding: 0 var(--wt-screen-edge, 0px);
     }
 
     .screen {
@@ -154,7 +152,6 @@ export const counterScreenStyles = [
     }
     :host([wide]) .sale-grid {
       margin-inline-end: calc(-1 * var(--wt-screen-edge, 0px));
-      margin-block-end: calc(-1 * var(--wt-screen-edge-block-end, 0px));
     }
     :host([wide]) .menu-cell {
       padding-inline: var(--wt-space-4);

@@ -18,8 +18,8 @@ export const shellEdgeStyles = css`
     --wt-screen-edge: var(--wt-page-padding, 0px);
   }
 
-  /* Only the sides here; the next rule adds the bottom. Both screens pad themselves back by
-     --wt-screen-edge. */
+  /* Only the sides here; the next rule adds the table order's bottom. Both screens pad
+     themselves back by --wt-screen-edge. */
   :host([data-order-edge="body"]) .body,
   :host([data-order-edge="counter"]) .body {
     margin-inline: calc(-1 * var(--wt-page-padding, 0px));
@@ -27,10 +27,8 @@ export const shellEdgeStyles = css`
   }
 
   /* The shell marks the region when it draws a bar under it, which keeps the page's padding. */
-  :host([data-order-edge="body"]) .region:not([data-bar-below]) > .body,
-  :host([data-order-edge="counter"]) .region:not([data-bar-below]) > .body {
+  :host([data-order-edge="body"]) .region:not([data-bar-below]) > .body {
     margin-block-end: calc(-1 * var(--wt-page-padding, 0px));
-    --wt-screen-edge-block-end: var(--wt-page-padding, 0px);
   }
 
   /* Upright, a bar under the region has already taken the region to the window's sides
