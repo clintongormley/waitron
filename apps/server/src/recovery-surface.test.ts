@@ -1308,10 +1308,11 @@ describe("a box the running server stopped", () => {
     expect(await page.locator("html").getAttribute("data-theme")).toBe("dark");
     expect(await page.locator("html").evaluate((root) => root.scrollWidth)).toBe(390);
     expect(
-      await page
-        .locator("pre")
-        .evaluate((pre) => [getComputedStyle(pre).overflowX, pre.scrollWidth > pre.clientWidth]),
-    ).toEqual(["auto", true]);
+      await page.locator("pre").evaluate((pre) => {
+        const { fontSize, overflowX } = getComputedStyle(pre);
+        return [fontSize, overflowX, pre.scrollWidth > pre.clientWidth];
+      }),
+    ).toEqual(["12px", "auto", true]);
   });
 
   it("shows no names for a box that failed to start", async () => {

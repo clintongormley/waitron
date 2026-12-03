@@ -70,6 +70,7 @@ padding: var(--wt-space-3);
 border: 1px solid var(--wt-color-border);
 border-radius: var(--wt-radius-md);
 background: var(--wt-color-surface-sunken);
+font-size: var(--wt-font-size-sm);
 }
 `;
 
