@@ -276,12 +276,12 @@ it.each([
     }
     if (status === "cooldown") {
       expect(q(el, ".failure-row wt-notice")?.textContent).toContain(
-        "You can try again from Today 13:00.",
+        "You can try again from 2 Dec 2026 13:00.",
       );
       setLocale("es-ES");
       await vi.waitFor(() => {
         expect(q(el, ".failure-row wt-notice")?.textContent).toContain(
-          "Puedes volver a intentarlo desde Hoy 13:00.",
+          "Puedes volver a intentarlo desde 2 dic 2026 13:00.",
         );
       });
     }
