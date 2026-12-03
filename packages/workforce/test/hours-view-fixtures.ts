@@ -1,4 +1,9 @@
-import type { AttendancePrompt, CorrectionItem, PersonHours } from "../src/attendance-contract.js";
+import type {
+  AttendanceDayView,
+  AttendancePrompt,
+  CorrectionItem,
+  PersonHours,
+} from "../src/attendance-contract.js";
 
 function attendanceEntry(personId: string): AttendancePrompt["history"][number] {
   return {
@@ -103,4 +108,56 @@ export function hoursWithPending(): PersonHours {
   const view = hoursView();
   view.pending = { ...view.pending, items: [attendanceItem()] };
   return view;
+}
+
+export function hoursDay(): AttendanceDayView {
+  const entry = {
+    ...attendanceEntry("worker"),
+    eventAt: "2026-10-13T23:30:00.000Z",
+    recordedAt: "2026-10-14T03:00:00.000Z",
+    offsetMinutes: 120,
+  };
+  return {
+    personId: entry.personId,
+    date: "2026-10-14",
+    timeZone: "Europe/Madrid",
+    revision: "revision",
+    record: {
+      sessions: [],
+      closures: [],
+      closedPeriodImpacts: [],
+      entries: [
+        {
+          entry,
+          author: { kind: "automatic", personId: null },
+          effective: true,
+          confirmed: true,
+          confirmedByWorker: false,
+          selfApproved: false,
+          corrected: false,
+          disputed: false,
+          closedPeriodIds: [],
+        },
+      ],
+    },
+    items: [],
+  };
+}
+
+export function dayRequest(patch: Partial<CorrectionItem> = {}): CorrectionItem {
+  const original = { ...hoursDay().record.entries[0]!.entry, entryId: "original-out" };
+  const requested = {
+    ...original,
+    entryId: "proposed-out",
+    entryKind: "correction" as const,
+    correctsEntryId: original.entryId,
+    eventAt: "2026-10-13T16:00:00.000Z",
+  };
+  return attendanceItem({
+    personId: original.personId,
+    requestEntryIds: [requested.entryId],
+    changes: [{ target: { entryId: original.entryId }, at: requested.eventAt, offsetMinutes: 120 }],
+    history: [original, requested],
+    ...patch,
+  });
 }

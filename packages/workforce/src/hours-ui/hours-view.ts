@@ -1,8 +1,8 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import type { CorrectionItem, HoursSelection, PersonHours } from "../attendance-contract.js";
-import { hoursViewEnglish, hoursViewSpanish } from "./strings.js";
+import type { HoursSelection, PersonHours } from "../attendance-contract.js";
+import { attendanceStatusKey, hoursText, type hoursViewEnglish } from "./strings.js";
 import {
   attendanceDuration as duration,
   shortAttendanceTime,
@@ -15,15 +15,6 @@ import "@waitron/ui/src/components/wt-segmented-control.js";
 
 type StringKey = keyof typeof hoursViewEnglish;
 type RotaShift = { startsAt: string; endsAt: string };
-const statusKeys: Record<CorrectionItem["status"], StringKey> = {
-  "waiting-manager": "attendance.waiting_manager",
-  "waiting-worker": "attendance.waiting_worker",
-  approved: "attendance.approved",
-  declined: "attendance.declined",
-  disputed: "attendance.disputed",
-  settled: "attendance.settled",
-  overtaken: "attendance.overtaken",
-};
 
 function dateAfter(date: string, days: number): string {
   const value = new Date(`${date}T00:00:00Z`);
@@ -35,7 +26,11 @@ function inPeriod(date: string, { start, end }: PersonHours["period"]): boolean 
   return date >= start && date < end;
 }
 
-function dateWords(locale: string, date: string, options: Intl.DateTimeFormatOptions): string {
+export function dateWords(
+  locale: string,
+  date: string,
+  options: Intl.DateTimeFormatOptions,
+): string {
   return new Intl.DateTimeFormat(locale, { ...options, timeZone: "UTC" }).format(new Date(date));
 }
 
@@ -233,11 +228,7 @@ export class HoursView extends LitElement {
     if (changed.has("view") && this.view) this.selection = { ...this.view.selection };
   }
   #t(key: StringKey, values?: Record<string, string>): string {
-    const catalogue = this.locale.startsWith("es") ? hoursViewSpanish : hoursViewEnglish;
-    const text = catalogue[key];
-    return values
-      ? text.replace(/\{(\w+)\}/g, (match, name: string) => values[name] ?? match)
-      : text;
+    return hoursText(this.locale, key, values);
   }
   protected renderLoading(): ReturnType<typeof html> | typeof nothing {
     return nothing;
@@ -329,7 +320,7 @@ export class HoursView extends LitElement {
         ${approved && !lastBreak ? html`<small>${approved}</small>` : nothing}
         ${automatic ? html`<span class="pill automatic">${this.#t("hours.automatic_out")}</span>` : nothing}
         ${approval?.status === "pending" ? html`<span class="pill">${this.#t("hours.not_approved")}</span>` : nothing}
-        ${items.map(({ status }) => html`<span class="pill">${status === "waiting-manager" ? this.#t("hours.request_waiting") : this.#t(statusKeys[status])}</span>`)}
+        ${items.map(({ status }) => html`<span class="pill">${status === "waiting-manager" ? this.#t("hours.request_waiting") : this.#t(attendanceStatusKey(status))}</span>`)}
       </span>
       <strong class="minutes">${duration(workedMinutes).slice(0, -4)}</strong>
       <wt-icon name="chevron-right"></wt-icon>

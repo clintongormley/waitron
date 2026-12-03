@@ -8642,3 +8642,7 @@ The till adds its Back bar. The dashboard opens My hours on its own page, with E
 the heading when it is available. The hours column is about 760 px wide. The Week and Month choices sit beside the
 period stepper when they fit. Day rows sit in a bordered card with large corners. The payroll note
 follows the days, with its padlock.
+
+Opening a day shows the worked total and the rota range, followed by the recorded times and who
+added them. The till opens a full-screen panel with Back. The dashboard opens a dialog with Close,
+which returns focus to the day button.

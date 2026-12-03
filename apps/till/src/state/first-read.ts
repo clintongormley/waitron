@@ -1,21 +1,15 @@
+import {
+  watchFirstRead,
+  type FirstReadStage,
+  type FirstReadView as SharedFirstReadView,
+} from "@waitron/ui/src/first-read.js";
 import type { StringKey } from "../i18n/strings.js";
 
-export type FirstReadStage = "placeholder" | "waiting" | "unreachable";
-export type FirstReadView = "quiet" | FirstReadStage | { failed: StringKey };
+export { watchFirstRead, type FirstReadStage };
+export type FirstReadView = SharedFirstReadView | { failed: StringKey };
 
 export function firstReadFailed(view: FirstReadView | undefined): boolean {
   return view === "unreachable" || typeof view === "object";
-}
-
-export function watchFirstRead(show: (stage: FirstReadStage) => void): () => void {
-  const shapes = setTimeout(() => show("placeholder"), 300);
-  const notice = setTimeout(() => show("waiting"), 5_000);
-  const recovery = setTimeout(() => show("unreachable"), 15_000);
-  return () => {
-    clearTimeout(shapes);
-    clearTimeout(notice);
-    clearTimeout(recovery);
-  };
 }
 
 export function startFirstRead<T>(

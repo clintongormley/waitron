@@ -11,7 +11,7 @@ import "@waitron/ui/src/components/wt-top-bar.js";
 export class TillHoursScreen extends HoursView {
   static override styles = [
     ...HoursView.styles,
-    firstReadNoticeStyles,
+    ...firstReadNoticeStyles,
     css`
       wt-top-bar {
         display: block;

@@ -1569,8 +1569,8 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 - **A1817. One of each, round 13: features built twice** (owner, 2026-12-02). Move the remaining
   plain pages onto the shared card (including recovery, trust, connection, the till's offline
   page and the print agent's setup page).
-  My hours is shared by the till and dashboard. Share the day view, Fix my hours, Check your times,
-  To approve and the day editor next. On the till a dish's allergens are icons only, with a
+  My hours and its day view are shared by the till and dashboard. Share Fix my hours, Check your
+  times, To approve and the day editor next. On the till a dish's allergens are icons only, with a
   chevron that lists them one per line. One invoice-email dialog, and one tax-number field pair
   with the till's full check. Lane item;
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-13--features-built-twice-a1817).

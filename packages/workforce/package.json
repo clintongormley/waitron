@@ -6,6 +6,7 @@
   "main": "./src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./hours-day-dialog": "./src/hours-ui/hours-day-dialog.ts",
     "./hours-ui": "./src/hours-ui/hours-view.ts",
     "./hours-time": "./src/hours-ui/time.ts",
     "./hours-strings": "./src/hours-ui/strings.ts",

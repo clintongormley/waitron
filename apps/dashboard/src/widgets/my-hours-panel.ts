@@ -59,6 +59,9 @@ export class MyHoursPanel extends LitElement {
       .heading {
         justify-content: space-between;
       }
+      [slot="fix-actions"] {
+        margin-block-start: var(--wt-space-3);
+      }
       p,
       h1,
       h2,
@@ -93,6 +96,9 @@ export class MyHoursPanel extends LitElement {
   @state() private shifts?: MyShift[];
   #rotaPeriod?: PersonHours["period"];
   @state() private day: AttendanceDayView | null = null;
+  @state() private dayDate = "";
+  @state() private dayReading = false;
+  @state() private dayReadError = "";
   @state() private selection: HoursSelection = { kind: "week" };
   @state() private reading = false;
   @state() private readError = "";
@@ -155,7 +161,9 @@ export class MyHoursPanel extends LitElement {
     );
   }
   #showReadError(): void {
-    this.readError = this.#readErrors.values().next().value ?? "";
+    this.dayReadError = this.#readErrors.get("day") ?? "";
+    this.readError =
+      [...this.#readErrors].find(([slot]) => !this.dayDate || slot !== "day")?.[1] ?? "";
   }
   #release(slot: "inbox" | "hours" | "day"): void {
     this.#reads[slot].release(slot);
@@ -225,6 +233,9 @@ export class MyHoursPanel extends LitElement {
     this.#releaseRota();
     this.view = null;
     this.day = null;
+    this.dayDate = "";
+    this.dayReading = false;
+    this.dayReadError = "";
     this.selection = { kind: "week" };
     this.reading = false;
     this.editorOpen = false;
@@ -324,7 +335,26 @@ export class MyHoursPanel extends LitElement {
       event.detail.date >= this.view.period.end
     )
       return;
-    await this.#readDay(event.detail.date);
+    this.dayDate = event.detail.date;
+    await this.#loadChosenDay();
+  }
+  async #loadChosenDay() {
+    if (!this.dayDate || this.dayReading || this.#blocked) return;
+    const date = this.dayDate;
+    const generation = this.#generation;
+    this.dayReading = true;
+    try {
+      await this.#readDay(date);
+    } finally {
+      if (generation === this.#generation && this.dayDate === date) this.dayReading = false;
+    }
+  }
+  #closeDay(event: Event) {
+    event.stopPropagation();
+    this.dayDate = "";
+    this.dayReading = false;
+    this.day = null;
+    this.#release("day");
   }
   async #readDay(date: string): Promise<boolean> {
     const person = this.personId;
@@ -544,6 +574,61 @@ export class MyHoursPanel extends LitElement {
       </div>
     </article>`;
   }
+  #dayDialog(disabled: boolean) {
+    return html`<workforce-hours-day-dialog
+      dashboard
+      .locale=${currentLocale()}
+      .open=${true}
+      .date=${this.dayDate}
+      .view=${this.day}
+      .shifts=${this.shifts}
+      .reading=${this.dayReading}
+      .busy=${this.busy}
+      .error=${this.dayReadError}
+      @retry-attendance=${(event: Event) => {
+        event.stopPropagation();
+        void this.#loadChosenDay();
+      }}
+      @attendance-day-close=${this.#closeDay}
+    >
+      ${this.day?.record.entries
+        .filter(({ effective }) => effective)
+        .map(
+          ({ entry }) =>
+            html` <wt-button
+              slot=${entry.entryId}
+              data-retime
+              variant="secondary"
+              .disabled=${disabled}
+              @click=${() => this.#edit([{ target: { entryId: entry.entryId }, at: entry.eventAt, offsetMinutes: entry.offsetMinutes }])}
+              >${t("attendance.fix_hours")}</wt-button
+            >`,
+        )}
+      <div class="actions" slot="fix-actions">
+        ${(["in", "out", "break_start", "break_end"] as const).map(
+          (kind) =>
+            html`<wt-button
+              data-add-kind=${kind}
+              variant="secondary"
+              .disabled=${disabled}
+              @click=${() => this.#edit([{ target: { missingKind: kind }, at: "", offsetMinutes: 0 }])}
+              >${t("attendance.add_missing")} · ${t(`clock.${kind}`)}</wt-button
+            >`,
+        )}
+        <wt-button
+          data-add-shift
+          variant="secondary"
+          .disabled=${disabled}
+          @click=${() =>
+            this.#edit([
+              { target: { missingKind: "in" }, at: "", offsetMinutes: 0 },
+              { target: { missingKind: "out" }, at: "", offsetMinutes: 0 },
+            ])}
+          >${t("attendance.add_shift")}</wt-button
+        >
+      </div>
+    </workforce-hours-day-dialog>`;
+  }
   override render() {
     if (!this.active) return nothing;
     const disabled = this.#blocked || this.editorOpen;
@@ -603,29 +688,7 @@ export class MyHoursPanel extends LitElement {
         @hours-select=${this.#select}
         @hours-day=${this.#openDay}
       ></workforce-hours-view>
-      ${
-        this.day
-          ? html`<section data-day>
-              <h2>${this.day.date}</h2>
-              <ul>
-                ${this.day.record.entries.map((row) => html`${attendanceHistory(row.entry)}${row.effective ? html`<li><wt-button data-retime variant="primary" .disabled=${disabled} @click=${() => this.#edit([{ target: { entryId: row.entry.entryId }, at: row.entry.eventAt, offsetMinutes: row.entry.offsetMinutes }])}>${t("attendance.fix_hours")}</wt-button></li>` : nothing}`)}
-              </ul>
-              <div class="actions">
-                ${(["in", "out", "break_start", "break_end"] as const).map((kind) => html`<wt-button data-add-kind=${kind} variant="primary" .disabled=${disabled} @click=${() => this.#edit([{ target: { missingKind: kind }, at: "", offsetMinutes: 0 }])}>${t("attendance.add_missing")} · ${t(`clock.${kind}`)}</wt-button>`)}<wt-button
-                  data-add-shift
-                  variant="primary"
-                  .disabled=${disabled}
-                  @click=${() =>
-                    this.#edit([
-                      { target: { missingKind: "in" }, at: "", offsetMinutes: 0 },
-                      { target: { missingKind: "out" }, at: "", offsetMinutes: 0 },
-                    ])}
-                  >${t("attendance.add_shift")}</wt-button
-                >
-              </div>
-            </section>`
-          : nothing
-      }
+      ${this.dayDate ? this.#dayDialog(disabled) : nothing}
       ${this.actionError ? html`<p class="error" role="alert" data-action-error>${this.actionError}</p>` : nothing}
       ${
         this.uncertain

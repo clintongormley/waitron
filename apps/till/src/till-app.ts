@@ -301,7 +301,7 @@ import {
 import type { AttendanceChange, AttendanceDayView, HoursSelection } from "./api/client.js";
 import type { TillClockState } from "./api/attendance-api.js";
 import "./widgets/attendance-correction-dialog.js";
-import "./widgets/attendance-day-dialog.js";
+import "./widgets/till-attendance-day-dialog.js";
 import "./screens/till-counter-screen.js";
 import "./screens/till-ticket-view.js";
 import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
@@ -4092,6 +4092,7 @@ export class TillApp extends LitElement {
       ${
         this.attendanceDayOpen
           ? html`<till-attendance-day-dialog
+              .locale=${currentLocale()}
               .open=${true}
               .view=${snapshot?.day ?? null}
               .date=${this.attendanceDayDate}

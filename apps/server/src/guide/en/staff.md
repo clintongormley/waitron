@@ -257,11 +257,12 @@ Use **Start break** and **End break** for a pause during your shift. Choose **Cl
 
 Open **My hours** from your name's menu, or from **More** on a handheld. If you see **Your time**
 in **More**, open it first. Choose **Week** or
-**Month** to compare your recorded time with the rota. Open a day to see its times and who
-added them.
+**Month** to compare your recorded time with the rota. Open a day to see its rota, recorded
+times, and who added them.
 
 In the dashboard, open **My hours** from the side menu. If the menu has a **Team** section,
 you’ll find **My hours** there. Use the arrows beside the period to see earlier or later dates.
+Select a day to review it, then choose **Close** to return to the period.
 If **Export working-time record** is available, you can start an export with the period you’re viewing.
 
 If a time is wrong or missing, choose **Fix my hours** on that day. Pick the time to change

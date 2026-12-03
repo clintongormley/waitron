@@ -1,4 +1,36 @@
+import type { CorrectionItem } from "../attendance-contract.js";
+
 export const hoursViewEnglish = {
+  "attendance.confirmed_by_worker": "Confirmed by the worker",
+  "attendance.corrected": "Corrected",
+  "attendance.fix_hours": "Fix my hours",
+  "attendance.self_approved": "Self-approved by an admin",
+  "attendance.time": "Time",
+  "first_read.waiting": "Still waiting for the box…",
+  "first_read.unreachable": "Can't reach the box",
+  "first_read.phone_wifi": "Check this phone is on the venue's WiFi.",
+  "first_read.till_network": "Check this till is connected to the venue's network.",
+  "hours.mine": "My hours",
+  "hours.asked_to_add_time": "You asked to add your {entry} at",
+  "hours.asked_to_change_time": "You asked to change your {entry} to",
+  "hours.quoted_reason": "“{reason}”",
+  "hours.sent_to_managers": "Sent to the managers at {time}.",
+  "hours.added_by_waitron": "Added by Waitron",
+  "hours.added_from_last_activity": "Added by Waitron: your last recorded activity",
+  "hours.added_by_name": "Added by {name}",
+  "hours.added_by_manager": "Added by a manager",
+  "hours.break_label": "Break",
+  "hours.entry_in": "Clocked in",
+  "hours.entry_out": "Clocked out",
+  "hours.entry_break_start": "Break started",
+  "hours.entry_break_end": "Break ended",
+  "hours.rota_day": "Shift on the rota:",
+  "hours.time_in": "Clock-in",
+  "hours.time_out": "Clock-out",
+  "hours.time_break_start": "Break start",
+  "hours.time_break_end": "Break end",
+  "first_read.dashboard_network": "Check this device is connected to the venue's network.",
+  "hours.day_close": "Close",
   "attendance.approved": "Approved",
   "attendance.declined": "Declined",
   "attendance.disputed": "Disputed — both versions stay on record",
@@ -31,6 +63,37 @@ export const hoursViewEnglish = {
 };
 
 export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
+  "attendance.confirmed_by_worker": "Confirmado por el trabajador",
+  "attendance.corrected": "Corregido",
+  "attendance.fix_hours": "Corregir mis horas",
+  "attendance.self_approved": "Aprobado por el propio administrador",
+  "attendance.time": "Hora",
+  "first_read.waiting": "Esperando al servidor…",
+  "first_read.unreachable": "No se puede conectar con el servidor",
+  "first_read.phone_wifi": "Comprueba que este móvil está en el WiFi del local.",
+  "first_read.till_network": "Comprueba que esta caja está conectada a la red del local.",
+  "hours.mine": "Mis horas",
+  "hours.asked_to_add_time": "Has pedido añadir tu {entry} a las",
+  "hours.asked_to_change_time": "Has pedido cambiar tu hora de {entry} a las",
+  "hours.quoted_reason": "«{reason}»",
+  "hours.sent_to_managers": "Enviado a los responsables a las {time}.",
+  "hours.added_by_waitron": "Añadido por Waitron",
+  "hours.added_from_last_activity": "Añadido por Waitron: tu última actividad registrada",
+  "hours.added_by_name": "Añadido por {name}",
+  "hours.added_by_manager": "Añadido por un responsable",
+  "hours.break_label": "Descanso",
+  "hours.entry_in": "Entrada",
+  "hours.entry_out": "Salida",
+  "hours.entry_break_start": "Inicio del descanso",
+  "hours.entry_break_end": "Fin del descanso",
+  "hours.rota_day": "Turno del cuadrante:",
+  "hours.time_in": "Entrada",
+  "hours.time_out": "Salida",
+  "hours.time_break_start": "Inicio del descanso",
+  "hours.time_break_end": "Fin del descanso",
+  "first_read.dashboard_network":
+    "Comprueba que este dispositivo está conectado a la red del local.",
+  "hours.day_close": "Cerrar",
   "attendance.approved": "Aprobado",
   "attendance.declined": "Rechazado",
   "attendance.disputed": "En desacuerdo — ambas versiones quedan registradas",
@@ -63,3 +126,26 @@ export const hoursViewSpanish: Record<keyof typeof hoursViewEnglish, string> = {
   "hours.worked_week": "Trabajado esta semana",
   "hours.working_now": "Trabajando ahora",
 };
+
+const attendanceStatuses = {
+  "waiting-manager": "attendance.waiting_manager",
+  "waiting-worker": "attendance.waiting_worker",
+  approved: "attendance.approved",
+  declined: "attendance.declined",
+  disputed: "attendance.disputed",
+  settled: "attendance.settled",
+  overtaken: "attendance.overtaken",
+} as const satisfies Record<CorrectionItem["status"], keyof typeof hoursViewEnglish>;
+
+export function attendanceStatusKey(status: CorrectionItem["status"]) {
+  return attendanceStatuses[status];
+}
+
+export function hoursText(
+  locale: string,
+  key: keyof typeof hoursViewEnglish,
+  values?: Record<string, string>,
+): string {
+  const text = (locale.startsWith("es") ? hoursViewSpanish : hoursViewEnglish)[key];
+  return values ? text.replace(/\{(\w+)\}/g, (whole, name: string) => values[name] ?? whole) : text;
+}

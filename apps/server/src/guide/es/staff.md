@@ -277,12 +277,12 @@ Usa **Iniciar descanso** y **Terminar descanso** para una pausa durante tu turno
 Abre **Mis horas** en el menú de tu nombre o en **Más** si usas un dispositivo de mano. Si aparece
 **Tu jornada** en **Más**, ábrela primero.
 Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante. Abre un
-día para ver los fichajes y quién los añadió.
+día para ver su cuadrante, los fichajes y quién los añadió.
 
 En el menú lateral del panel, busca **Mis horas**. Si no aparece directamente, despliega la
 sección de personal. Usa las flechas junto al período para ver fechas anteriores o
 posteriores. Si aparece **Exportar el registro de jornada**, puedes iniciar una exportación con
-el período que estás viendo.
+el período que estás viendo. Selecciona un día para revisarlo y pulsa **Cerrar** para volver al período.
 
 Si falta un fichaje o su hora es incorrecta, pulsa **Corregir mis horas** en ese día. Elige
 el fichaje que quieres cambiar o añadir, indica la hora correcta y el motivo, y pulsa
