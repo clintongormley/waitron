@@ -4754,11 +4754,11 @@ a `placeholder` that names what you can find, and a localized `clear-label`. The
 surface colour and supplies a magnifier. While it has text, ✕ clears it and returns focus to the
 input. Escape clears editable search text outside text composition. The hint names the input
 unless you pass `label`. Keep the open combobox’s internal search line.
-`scripts/native-form-fields.test.ts` checks the variant and clear-label at fields whose written
-`type` is `search` or whose `name` contains a hyphen-separated `search` part. Computed markup,
-computed types or names, and a text input named `q` fall outside that scan. Tests: `wt-input.test.ts`,
-`wt-combobox.boxed.test.ts`, and the boxed cases in `wt-combobox.a11y.test.ts` and
-`wt-combobox.forced-colors.test.ts`.
+`scripts/native-form-fields.test.ts` checks fields written with `type="search"` and `wt-input`
+fields with `search` as a hyphen-separated part of their `name`. It checks that they use the
+outlined variant with a clear label. The scan reads literal markup and skips computed types and names.
+See `wt-input.test.ts`, `wt-combobox.boxed.test.ts`, and the boxed cases in
+`wt-combobox.a11y.test.ts` and `wt-combobox.forced-colors.test.ts`.
 
 #### Inherited values
 

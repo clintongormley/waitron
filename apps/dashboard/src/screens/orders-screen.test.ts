@@ -546,9 +546,10 @@ describe("dashboard Orders", () => {
         const { el } = await loaded();
         const field = el.shadowRoot!.querySelector("wt-input[name=q]")!;
         const input = field.shadowRoot!.querySelector("input")!;
+        await document.fonts.ready;
         const style = getComputedStyle(input);
         const metrics = document.createElement("canvas").getContext("2d")!;
-        metrics.font = `${style.fontSize} ${style.fontFamily}`;
+        metrics.font = style.font;
         const available =
           input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
         expect(available).toBeGreaterThanOrEqual(metrics.measureText(input.placeholder).width);

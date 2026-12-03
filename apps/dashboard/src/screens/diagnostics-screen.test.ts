@@ -53,16 +53,24 @@ const errorKey = (el: DiagnosticsScreen): string | null =>
   (el as unknown as { errorKey: string | null }).errorKey;
 
 describe("diagnostics-screen", () => {
-  it("keeps the log search in the same row when its clear button appears on a phone", async () => {
+  it.each([350, 390])("fits and keeps the log search in the same row at %i px", async (width) => {
     const viewport = [innerWidth, innerHeight] as const;
-    await page.viewport(390, 800);
+    await page.viewport(width, 800);
     try {
       const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
         api: stubApi(),
       });
       const search = page.getByRole("searchbox", { name: t("diagnostics.filter.search") });
       await expect.element(search).toBeVisible();
-      const { top } = search.element().getBoundingClientRect();
+      await document.fonts.ready;
+      const input = search.element() as HTMLInputElement;
+      const style = getComputedStyle(input);
+      const metrics = document.createElement("canvas").getContext("2d")!;
+      metrics.font = style.font;
+      const available =
+        input.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      expect(available).toBeGreaterThanOrEqual(metrics.measureText(input.placeholder).width);
+      const { top } = input.getBoundingClientRect();
       await search.fill("timeout");
       await expect.element(page.getByRole("button", { name: t("search.clear") })).toBeVisible();
       expect(search.element().getBoundingClientRect().top).toBe(top);

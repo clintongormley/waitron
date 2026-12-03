@@ -57,7 +57,7 @@ export class DiagnosticsScreen extends LitElement {
         margin-bottom: var(--wt-space-2);
       }
       .filters wt-input {
-        flex: 1 1 calc(var(--wt-tap-min) * 4);
+        flex: 1 1 calc(var(--wt-tap-min) * 4.5);
         min-width: 0;
       }
       .log {
