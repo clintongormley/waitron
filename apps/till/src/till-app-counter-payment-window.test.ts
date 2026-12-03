@@ -497,6 +497,7 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   await enterCash(el, "50");
   expect(location.pathname).toBe(`${collectPath}/payment/cash`);
   await press(el, "[data-pay-continue]");
+  expect(location.pathname).toBe(`${collectPath}/payment/confirm`);
   await press(el, "[data-pay-confirm]");
   await flush(el, 6);
 
@@ -516,7 +517,7 @@ it("a Counter order just sent offers Items, and paying them keeps the Counter on
   onTestFinished(() => go.mockRestore());
   await press(el, "[data-pay-close]");
   await expect.poll(() => dialog(el)).toBeNull();
-  expect(go).toHaveBeenCalledExactlyOnceWith(-2);
+  expect(go).toHaveBeenCalledExactlyOnceWith(-3);
   expect(location.pathname).toBe(collectPath);
 });
 
@@ -1435,6 +1436,100 @@ it.each(["Cash Back", "Escape"])("%s returns to the Counter Pay entry", async (l
   expect(push).toHaveBeenCalledTimes(1);
 });
 
+it("Other card machine and confirmation each take one step in separate Counter Pay", async () => {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(390, 844);
+  const { el } = await sentWaitingOrder(() => "no", {
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      capabilities: [...till.capabilities, "hand-keyed-card-payment"],
+    }),
+  });
+  const payPath = location.pathname;
+  const manualPath = payPath.replace(/pay$/, "other-card");
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-manual]");
+  expect(location.pathname).toBe(manualPath);
+  await press(el, "[data-pay-continue]");
+  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
+
+  await press(el, "[data-pay-back]");
+  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).toBeNull();
+  expect(location.pathname).toBe(manualPath);
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")).not.toBeNull();
+  expect(location.pathname).toBe(payPath);
+  expect(push).toHaveBeenCalledTimes(2);
+
+  const replace = vi.spyOn(history, "replaceState");
+  onTestFinished(() => replace.mockRestore());
+  history.forward();
+  await expect.poll(() => replace.mock.calls.length).toBe(1);
+  expect(location.pathname).toBe(payPath);
+  history.back();
+  await expect.poll(() => dialog(el)).toBeNull();
+  expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
+});
+
+it.each([1, 3])(
+  "Back from a Counter tender skips %i refused confirmation steps",
+  backAfterRefusals,
+);
+
+async function backAfterRefusals(refusals: number) {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(390, 844);
+  const { el } = await sentWaitingOrder(() => "no", {
+    takeBillPayment: vi.fn().mockRejectedValue({ code: "device.cash_not_allowed" }),
+  });
+  const payPath = location.pathname;
+  await enterCash(el, "50");
+  for (let attempt = 0; attempt < refusals; attempt++) {
+    await expect.poll(() => inDialog(el, "[data-pay-continue]")?.disabled).toBe(false);
+    await press(el, "[data-pay-continue]");
+    await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "confirm"));
+    await press(el, "[data-pay-confirm]");
+    await expect.poll(() => inDialog(el, "[data-cash-pay]")).not.toBeNull();
+    expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
+  }
+  history.back();
+  const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  await expect.poll(() => question().open).toBe(true);
+  question().shadowRoot!.querySelector<HTMLElement>('[data-choice="discard"]')!.click();
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")).not.toBeNull();
+  expect(location.pathname).toBe(payPath);
+}
+
+it("docked Counter Pay keeps only its existing Cash history step", async () => {
+  const { innerWidth, innerHeight } = window;
+  onTestFinished(() => page.viewport(innerWidth, innerHeight));
+  await page.viewport(1440, 900);
+  const { el } = await sentWaitingOrder(() => "no");
+  const form = dialog(el)!;
+  await expect.poll(() => form.panelInset).toBeGreaterThan(0);
+  const payPath = location.pathname;
+  const push = vi.spyOn(history, "pushState");
+  onTestFinished(() => push.mockRestore());
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-manual]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-manual]");
+  await press(el, "[data-pay-continue]");
+  await expect.poll(() => inDialog(el, "[data-pay-confirm]")).not.toBeNull();
+  expect(location.pathname).toBe(payPath);
+  expect(push).not.toHaveBeenCalled();
+  await press(el, "[data-pay-back]");
+  emit(inDialog(el, "[data-quiet-pay] wt-top-bar")!, "wt-back");
+  await expect.poll(() => inDialog(el, "[data-quiet-pay-cash]")?.disabled).toBe(false);
+  await press(el, "[data-quiet-pay-cash]");
+  expect(location.pathname).toBe(payPath.replace(/pay$/, "cash"));
+  expect(push).toHaveBeenCalledOnce();
+});
+
 it("replaces stale Counter Cash on Forward and skips its duplicate Pay entry", async () => {
   const { el } = await sentWaitingOrder(() => "no");
   const payPath = location.pathname;
@@ -1481,15 +1576,18 @@ it("replaces Cash with Counter Pay if the device stops taking cash", async () =>
   expect(location.pathname).toBe(payPath.replace(/\/payment\/pay$/, ""));
 });
 
-it("uses the Counter fallback when it starts at a Cash link", async () => {
-  history.replaceState(null, "", "/pos/tabs/counter/collect/placed-order/payment/cash");
-  const { el } = await mountWidget<TillApp>("till-app", { api: stubApi() });
-  emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
+it.each(["cash", "other-card", "confirm"])(
+  "uses the Counter fallback at a fresh %s link",
+  async (phase) => {
+    history.replaceState(null, "", `/pos/tabs/counter/collect/placed-order/payment/${phase}`);
+    const { el } = await mountWidget<TillApp>("till-app", { api: stubApi() });
+    emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
 
-  await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
-  expect(dialog(el)).toBeNull();
-  expect(el.shadowRoot!.querySelector("till-counter-screen")?.stage).toBe("order");
-});
+    await expect.poll(() => location.pathname).toBe("/pos/tabs/counter");
+    expect(dialog(el)).toBeNull();
+    expect(el.shadowRoot!.querySelector("till-counter-screen")?.stage).toBe("order");
+  },
+);
 
 it.each([
   ["waiting", "New sale"],

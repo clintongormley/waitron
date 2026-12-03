@@ -1356,8 +1356,10 @@ you took, such as **Took €90.00 · give €9.48**: that one press takes the pa
 to the guest. If the venue takes tips and there is change, a confirmation asks first whether to
 return all the change, leave all of it as a tip, or leave an amount: check the change again, then
 press **Take payment**. If the bill changed meanwhile, the screen shows the new amounts and takes
-nothing; check them and press again. Use Back from Cash to return to Pay. If you have chosen or
-typed cash, choose **Discard changes** to leave that amount behind and keep your choices on Pay.
+nothing; check them and press again. From the confirmation, use **Back** to return to **Cash** or
+**Other card machine**. Use **Back** again to return to **Pay** or the same guest's share. If you
+edited the payment details on that screen, choose **Discard changes** to leave those details
+behind and keep your choices on **Pay**.
 
 **Card and reader.** The contactless icon at the top of Pay opens **Equipment**. Scan the Waitron
 labels of the reader and printers you are using with the camera, one after another, or choose them

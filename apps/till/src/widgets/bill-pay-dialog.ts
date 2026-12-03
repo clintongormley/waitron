@@ -12,7 +12,7 @@ import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js
 import type { TablePayQuote, TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
 import { partPaidScreen, partPaidStyles } from "./part-paid.js";
-import { paymentTaken, uncertainPayment } from "./payment-taken.js";
+import { paymentTaken, uncertainPayment, type PayTaken } from "./payment-taken.js";
 import {
   outsideCardFields,
   outsideCardValues,
@@ -75,6 +75,7 @@ import type { PayNotice } from "./pay-equipment.js";
 import { trackDialog } from "./track-dialog.js";
 import { nextShareLabel } from "./next-share-label.js";
 import { PEOPLE, SplitOpening, focusPayWay, splitEquallyScreen } from "./split-equally-pay.js";
+import type { PayChild } from "../till-navigation.js";
 import type { PayHistory } from "./split-equally-pay.js";
 import {
   billPayBalance,
@@ -128,9 +129,18 @@ import {
   type CashPay,
   type TipMode,
 } from "./cash-pay.js";
+import {
+  comparablePayment,
+  leavePaymentDraft,
+  paymentDraftScope,
+  tipDraftScope,
+  type PaymentDraft,
+  type TipDraft,
+} from "./bill-pay-draft.js";
 import { refusalField, type Field, type Method } from "./bill-pay-refusal-field.js";
 
 export type { PayRefusal } from "./pay-refusal.js";
+export type { PayTaken } from "./payment-taken.js";
 
 export type PayWay = PayChoice["kind"];
 /** A dish of the bill as the dialog offers it. */
@@ -162,23 +172,6 @@ export type BillPayConfirmDetail = {
   quote?: TablePayQuote;
 };
 
-/** The payment just taken: the change it handed back, null for a card; for a card still at the
- * reader, the amount it holds on the bill; on a handheld, for a card charged on a reader, the
- * reader it was sent to and what it charged. `settled` marks a card the payment form's balance
- * already includes. */
-export interface PayTaken {
-  change: string | null;
-  /** The payment taken, when the answer names it. */
-  paymentId?: string;
-  slipPaymentId?: string;
-  /** The bill holding `slipPaymentId` when it is not the dialog's: Pay for items' new bill. */
-  slipBillId?: string;
-  pending?: string;
-  settled?: true;
-  reader?: string;
-  charged?: string;
-}
-
 /** What a refund just did: the amount given back, how, and whether it was keyed on a separate card
  * terminal; a card refund may still be waiting for its provider, or have failed. */
 export interface RefundNotice {
@@ -189,28 +182,8 @@ export interface RefundNotice {
   terminal: boolean;
 }
 
-interface PaymentDraft {
-  way: PayWay;
-  picks: [number, number][];
-  amount: string;
-  people: string;
-  method: Method;
-  tendered: string;
-  cardTip: string;
-  externalRef: string;
-  outside: OutsideCardDetails;
-  simulationOutcome: "captured" | "declined" | "attempting";
-}
-interface TipDraft {
-  mode: TipMode;
-  amount: string;
-}
 function quoteKeyOf(request: TablePayQuoteRequest | null): string {
   return request === null ? "" : JSON.stringify(request);
-}
-
-function amountKey(value: string): string | { invalid: string } {
-  return typedMoney(value) ?? { invalid: value };
 }
 
 /**
@@ -378,6 +351,7 @@ export class TillBillPayDialog extends LitElement {
   @state() private nextOffered = false;
   @state() private splitShown: SplitOpening | null = null;
   @property({ attribute: false }) payHistory?: PayHistory;
+  @property({ type: Boolean }) counterPay = false;
   /** Back from Split equally shows the ways, the share still chosen. */
   @state() private shareWays = false;
   #rowWanted = false;
@@ -394,6 +368,8 @@ export class TillBillPayDialog extends LitElement {
   #entry?: DraftScope<PaymentDraft>;
   #entryBaseline?: PaymentDraft;
   #cash?: DraftScope<string>;
+  #manual?: DraftScope<PaymentDraft>;
+  #beforeManual?: PaymentDraft;
   readonly #tipId = {};
   #tip?: DraftScope<TipDraft>;
   #tipBaseline?: TipDraft;
@@ -402,8 +378,9 @@ export class TillBillPayDialog extends LitElement {
   #sent: SentCard | null = null;
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
     if (!this.isConnected || !this.#active || this.busy) return false;
-    if (reason === "escape" && this.#cashScreen) {
-      this.#backFromCash();
+    const tender = this.#tenderChild();
+    if (reason === "escape" && tender) {
+      this.#backFromChild(this.preview === null ? tender : "confirm");
       return false;
     }
     return (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
@@ -418,17 +395,21 @@ export class TillBillPayDialog extends LitElement {
     clearTimeout(this.#quoteTimer);
     this.#quoteKey = "";
     this.#lastItemsQuote = null;
-    this.#entry?.dispose();
-    this.#cash?.dispose();
-    this.#cash = undefined;
-    this.#tip?.dispose();
-    this.#entry = undefined;
-    this.#tip = undefined;
+    this.#disposeDrafts();
     this.#leave = undefined;
     super.disconnectedCallback();
   }
 
-  #draft(): PaymentDraft {
+  #disposeDrafts(): void {
+    this.#entry?.dispose();
+    this.#cash?.dispose();
+    this.#manual?.dispose();
+    this.#tip?.dispose();
+    this.#entry = this.#cash = this.#manual = this.#tip = undefined;
+  }
+
+  #draft(beforeManual = true): PaymentDraft {
+    if (beforeManual && this.#beforeManual) return this.#beforeManual;
     return {
       way: this.chosenWay,
       picks: [...this.picks],
@@ -444,29 +425,13 @@ export class TillBillPayDialog extends LitElement {
   }
 
   #comparable(value: PaymentDraft): string {
-    const choice =
-      value.way === "whole"
-        ? null
-        : value.way === "items"
-          ? [...value.picks].sort((a, b) => a[0] - b[0])
-          : value.way === "contribution"
-            ? amountKey(value.amount)
-            : PEOPLE.test(value.people.trim())
-              ? Number(value.people.trim())
-              : { invalid: value.people };
-    const pay =
-      value.method === "cash"
-        ? { tendered: amountKey(value.tendered) }
-        : {
-            tip: this.tipsEnabled ? amountKey(value.cardTip) : null,
-            card: this.#keyed(value.method)
-              ? {
-                  reference: value.externalRef.trim(),
-                  ...outsideCardValues(value.outside, this.sumUpConnected),
-                }
-              : { simulation: this.cardReader === "simulator" ? value.simulationOutcome : null },
-          };
-    return JSON.stringify({ way: value.way, choice, method: value.method, pay });
+    return comparablePayment(
+      value,
+      this.tipsEnabled,
+      this.#keyed(value.method),
+      this.sumUpConnected,
+      this.cardReader === "simulator",
+    );
   }
 
   #restore(value: PaymentDraft): void {
@@ -488,16 +453,13 @@ export class TillBillPayDialog extends LitElement {
     this.#leave ??= leaveCoordinatorFor(this);
     if (!this.#entry) {
       this.#entryBaseline ??= this.#draft();
-      this.#entry = this.#leave?.register<PaymentDraft>({
-        id: this,
-        current: () => this.#draft(),
-        snapshot: (value) => ({
-          ...value,
-          picks: value.picks.map(([line, units]) => [line, units]),
-        }),
-        equal: (a, b) => this.#comparable(a) === this.#comparable(b),
-        restore: (value) => this.#restore(value),
-      });
+      this.#entry = paymentDraftScope(
+        this.#leave,
+        this,
+        () => this.#draft(),
+        (value) => this.#comparable(value),
+        (value) => this.#restore(value),
+      );
       this.#entry?.commit(this.#entryBaseline);
     }
     if (this.#cashScreen)
@@ -510,36 +472,40 @@ export class TillBillPayDialog extends LitElement {
           this.cashTyped = false;
         },
       );
+    if (this.#beforeManual && !this.#manual)
+      this.#manual = paymentDraftScope(
+        this.#leave,
+        this.#beforeManual,
+        () => this.#draft(false),
+        (value) => this.#comparable(value),
+        (value) => this.#restore(value),
+        this,
+      );
     if (this.asked && this.preview && this.asked.pay.method === "cash") {
       if (!this.#tip) {
         this.#tipBaseline ??= { mode: this.tipMode, amount: this.tipAmount };
-        this.#tip = this.#leave?.register<TipDraft>({
-          id: this.#tipId,
-          parent: this,
-          current: () => ({ mode: this.tipMode, amount: this.tipAmount }),
-          snapshot: (value) => ({ ...value }),
-          equal: (a, b) =>
-            a.mode === b.mode &&
-            (a.mode !== "part" ||
-              JSON.stringify(amountKey(a.amount)) === JSON.stringify(amountKey(b.amount))),
-          restore: (value) => {
+        this.#tip = tipDraftScope(
+          this.#leave,
+          this.#tipId,
+          this,
+          () => ({ mode: this.tipMode, amount: this.tipAmount }),
+          (value) => {
             this.tipMode = value.mode;
             this.tipAmount = value.amount;
             this.tipAttempted = false;
           },
-        });
+        );
         this.#tip?.commit(this.#tipBaseline);
       }
     } else {
-      this.#tip?.dispose();
-      this.#tip = undefined;
-      this.#tipBaseline = undefined;
+      this.#clearTipDraft();
     }
   }
 
   #changedDraft(): void {
     this.askingSecondCard = false;
     this.#entry?.changed();
+    this.#manual?.changed();
     this.#tip?.changed();
   }
 
@@ -548,12 +514,7 @@ export class TillBillPayDialog extends LitElement {
     if (event && event.target !== event.currentTarget) return;
     if (!this.isConnected || !this.#active || this.busy) return;
     this.#active = false;
-    this.#entry?.dispose();
-    this.#cash?.dispose();
-    this.#cash = undefined;
-    this.#tip?.dispose();
-    this.#entry = undefined;
-    this.#tip = undefined;
+    this.#disposeDrafts();
     this.#emit("bill-pay-close");
   }
 
@@ -562,30 +523,26 @@ export class TillBillPayDialog extends LitElement {
     void this.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.requestClose("navigation");
   }
 
-  #back(): void {
-    if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked) return;
-    const proceed = () => {
-      this.#tip?.dispose();
-      this.#tip = undefined;
-      this.#tipBaseline = undefined;
-      this.#noTip();
-      this.ownReceipt = null;
-      this.#feedback.dismiss("refusal");
-      this.#emit("bill-pay-edit");
-    };
-    if (this.#tip)
-      void this.#leave!.request({ scopes: [this.#tipId], reason: "navigation", proceed });
-    else proceed();
-  }
-
   override willUpdate(changed: PropertyValues<this>): void {
     if (this.#cash && !this.busy && !this.confirmationLocked && !this.takesCash) {
-      this.#retireCash();
+      this.#retireTender();
       if (this.#entryBaseline?.method === "cash") {
         this.#entryBaseline = { ...this.#entryBaseline, method: this.#methods()[0] ?? "card" };
         this.#entry?.commit(this.#entryBaseline);
       }
     }
+    if (this.#beforeManual && !this.busy && !this.confirmationLocked && !this.#canKeyCard)
+      this.#retireTender();
+    if (
+      changed.has("preview") &&
+      this.preview !== null &&
+      changed.get("preview") == null &&
+      this.#tenderChild() &&
+      !this.confirmationLocked &&
+      !this.busy &&
+      this.#separatePay
+    )
+      this.payHistory?.enterPayChild("confirm");
     if (changed.has("way") || changed.has("handheld")) this.chosenWay = this.way ?? "whole";
     if (this.handheld) {
       const offered = this.#methods();
@@ -631,7 +588,7 @@ export class TillBillPayDialog extends LitElement {
     }
     if (reviewingItems && !this.itemsReview && this.#opening && !this.busy) {
       this.#feedback.attempted = false;
-      if (this.#cashScreen) this.#retireCash();
+      if (this.#tenderChild()) this.#retireTender();
       else this.quietEntry = false;
     }
     const cashQuote = this.#cashScreen ? this.#openingQuote() : null;
@@ -657,6 +614,7 @@ export class TillBillPayDialog extends LitElement {
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
       this.#accept(this.taken);
     }
+    if (changed.has("preview") && this.preview === null) this.payHistory?.retirePayChild("confirm");
     if (changed.has("refunded") && this.refunded !== null) {
       if (this.refunded.state === "completed") this.#endRun();
     }
@@ -721,7 +679,7 @@ export class TillBillPayDialog extends LitElement {
     this.#run.end();
     if (!this.handheld) this.nextOffered = false;
     if (!onSharePay) return;
-    if (this.#cashScreen) this.#retireCash("split");
+    this.#retireTender("split");
     this.quietEntry = false;
     this.#openSplit();
   }
@@ -729,7 +687,7 @@ export class TillBillPayDialog extends LitElement {
   /** Only the `taken` that arrives counts toward the run of shares, so the app's own earlier call
    * counts nothing. */
   #accept(taken: PayTaken | null): void {
-    if (taken !== null && this.#cashScreen && this.payHistory) this.#retireCash();
+    if (taken !== null && (this.payHistory || this.#beforeManual)) this.#retireTender();
     this.#leftTaken = false;
     this.#startAgain();
     // A till follows no card left at the reader, so it could never uncount one later declined.
@@ -738,9 +696,12 @@ export class TillBillPayDialog extends LitElement {
     else if (taken !== null) this.#run.end();
     this.#entryBaseline = this.#draft();
     this.#entry?.commit(this.#entryBaseline);
+    this.#clearTipDraft();
+  }
+
+  #clearTipDraft(): void {
     this.#tip?.dispose();
-    this.#tip = undefined;
-    this.#tipBaseline = undefined;
+    this.#tip = this.#tipBaseline = undefined;
   }
 
   /** The run of shares counts the one just paid, a card still in progress included, the form
@@ -849,6 +810,10 @@ export class TillBillPayDialog extends LitElement {
    * a till's card when the till has no reader. */
   #keyed(method: Method): boolean {
     return method === "manual" || (!this.handheld && this.cardReader === "none");
+  }
+
+  get #canKeyCard(): boolean {
+    return this.takesManualCard || (!this.handheld && this.cardReader === "none");
   }
 
   /** The methods a handheld offers, in the order shown. */
@@ -1251,7 +1216,7 @@ export class TillBillPayDialog extends LitElement {
           : includingTip(base);
     const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
     const errors = this.#fieldErrors(own);
-    const manual = this.takesManualCard || (!this.handheld && this.cardReader === "none");
+    const manual = this.#canKeyCard;
     const sharePay = this.#sharePay;
     const reviewItems = this.#itemsOnScreen && this.itemsReview && !emptyItems;
     const partItems = reviewItems && this.#choice().kind === "items";
@@ -1297,14 +1262,18 @@ export class TillBillPayDialog extends LitElement {
             ? shareTitle(this.#run, stillToPay)
             : t("action.pay"),
       subtitle: this.billName,
-      back: reviewItems
-        ? t("bill_pay.way_items")
-        : sharePay
-          ? t("bill_pay.share_back")
-          : this.openingBack || this.tableName || t("action.back"),
+      back: this.#beforeManual
+        ? sharePay
+          ? shareTitle(this.#run, stillToPay)
+          : t("action.pay")
+        : reviewItems
+          ? t("bill_pay.way_items")
+          : sharePay
+            ? t("bill_pay.share_back")
+            : this.openingBack || this.tableName || t("action.back"),
       wrapBack: reviewItems || sharePay || this.openingBack !== "",
       close: () => {
-        if (reviewItems && this.quietEntry && !this.busy) this.quietEntry = false;
+        if (this.#beforeManual) this.#backFromChild("other-card");
         else if (reviewItems) this.#backFromItems();
         else if (sharePay) this.#openSplit();
         else this.#requestClose();
@@ -1394,7 +1363,7 @@ export class TillBillPayDialog extends LitElement {
               slot="cancel"
               variant="secondary"
               .disabled=${this.busy}
-              @click=${() => (this.quietEntry = false)}
+              @click=${() => this.#backFromChild("other-card")}
               >${t("action.back")}</wt-button
             >
             <wt-button
@@ -1602,50 +1571,81 @@ export class TillBillPayDialog extends LitElement {
       this.tendered = "";
       this.cashTyped = false;
       this.#methodBeforeCash = this.method;
-    }
+    } else this.#beforeManual = this.#draft();
     this.method = method;
     this.quietEntry = true;
-    if (method === "cash") this.payHistory?.enterCash();
+    if (method === "cash") this.payHistory?.enterPayChild("cash");
+    else if (this.#separatePay) this.payHistory?.enterPayChild("other-card");
     this.#changedDraft();
   }
 
-  get cashBackNeedsLeave(): boolean {
-    return this.preview !== null || (this.#cash?.isDirty() ?? false);
+  get #separatePay(): boolean {
+    return !this.counterPay || this.panelInset === 0;
   }
 
-  async requestCashBack(proceed: () => void | Promise<void>, signal?: AbortSignal) {
+  #tenderChild(): Exclude<PayChild, "confirm"> | undefined {
+    return this.#cashScreen ? "cash" : this.#beforeManual ? "other-card" : undefined;
+  }
+
+  #childDraft(phase: PayChild) {
+    return phase === "confirm" ? this.#tip : phase === "cash" ? this.#cash : this.#manual;
+  }
+
+  payChildNeedsLeave(phase: PayChild): boolean {
+    return (
+      (phase !== "confirm" && this.preview !== null) ||
+      (this.#childDraft(phase)?.isDirty() ?? false)
+    );
+  }
+
+  async requestPayChildBack(
+    phase: PayChild,
+    proceed: () => void | Promise<void>,
+    signal?: AbortSignal,
+  ) {
     if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked)
       return "kept" as const;
-    if (this.preview !== null) {
-      this.#back();
+    if (phase !== "confirm" && this.preview !== null) {
+      this.#backFromChild("confirm");
       return "kept" as const;
     }
-    if (this.#cash && this.#leave)
-      return this.#leave.request({
-        scopes: [this.#cash.id],
-        reason: "navigation",
-        proceed,
-        signal,
-      });
-    await proceed();
-    return "proceeded" as const;
+    return leavePaymentDraft(this.#leave, this.#childDraft(phase), proceed, signal);
   }
 
-  #backFromCash(): void {
-    if (!this.payHistory?.backFromCash()) void this.requestCashBack(() => this.leaveCash());
+  #backFromChild(phase: PayChild): void {
+    if (!this.isConnected || !this.#active || this.busy || this.confirmationLocked) return;
+    if (!this.payHistory?.backFromPayChild(phase))
+      void this.requestPayChildBack(phase, () => this.leavePayChild(phase));
   }
 
-  #retireCash(next?: "split"): void {
-    this.leaveCash();
-    this.payHistory?.retireCash(next);
+  #retireTender(next?: "split"): void {
+    const phase = this.#tenderChild();
+    if (!phase) return;
+    this.leavePayChild(phase);
+    this.payHistory?.retirePayChild(phase, next);
   }
 
-  leaveCash(): void {
-    this.#cash?.dispose();
-    this.#cash = undefined;
-    this.tendered = "";
-    this.cashTyped = false;
-    this.method = this.#methodBeforeCash;
+  leavePayChild(phase: PayChild): void {
+    if (phase === "confirm") {
+      this.#clearTipDraft();
+      this.#noTip();
+      this.ownReceipt = null;
+      this.#feedback.dismiss("refusal");
+      this.#emit("bill-pay-edit");
+      return;
+    }
+    if (phase === "cash") {
+      this.#cash?.dispose();
+      this.#cash = undefined;
+      this.tendered = "";
+      this.cashTyped = false;
+      this.method = this.#methodBeforeCash;
+    } else if (this.#beforeManual) {
+      this.#manual?.dispose();
+      this.#manual = undefined;
+      this.#restore(this.#beforeManual);
+      this.#beforeManual = undefined;
+    }
     this.quietEntry = false;
     this.#emit("bill-pay-quote-stale");
     this.#changedDraft();
@@ -1704,7 +1704,7 @@ export class TillBillPayDialog extends LitElement {
       ),
       busy: this.busy,
       ready,
-      back: () => this.#backFromCash(),
+      back: () => this.#backFromChild("cash"),
       choose: (amount) => read(amount, false),
       type: (value) => read(value, true),
       proceed: () => {
@@ -2467,7 +2467,7 @@ export class TillBillPayDialog extends LitElement {
       variant="secondary"
       data-pay-back
       .disabled=${this.busy || this.confirmationLocked}
-      @click=${() => this.#back()}
+      @click=${() => this.#backFromChild("confirm")}
     >
       ${t("action.back")}
     </wt-button>`;

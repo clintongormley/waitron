@@ -641,7 +641,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **A1766. Back through till dialogs.** Give the remaining dialogs and full-screen pages their
-  own steps so Back closes the top one. Next in Pay are confirmation and Other card machine.
+  own steps so Back closes the top one. Pay still needs the items and next-guest screens, the
+  second-card question, the QR camera and the refund acknowledgement. Docked Counter Pay follows.
   [Design](superpowers/specs/2026-12-01-till-browser-back-design.md)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.

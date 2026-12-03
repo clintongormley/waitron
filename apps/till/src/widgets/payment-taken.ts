@@ -1,8 +1,24 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import type { PayTaken } from "./bill-pay-dialog.js";
 import { paymentSlipButton, type PaymentSlipAction } from "./pay-equipment.js";
+
+/** The payment just taken: the change it handed back, null for a card; for a card still at the
+ * reader, the amount it holds on the bill; on a handheld, for a card charged on a reader, the
+ * reader it was sent to and what it charged. `settled` marks a card the payment form's balance
+ * already includes. */
+export interface PayTaken {
+  change: string | null;
+  /** The payment taken, when the answer names it. */
+  paymentId?: string;
+  slipPaymentId?: string;
+  /** The bill holding `slipPaymentId` when it is not the dialog's: Pay for items' new bill. */
+  slipBillId?: string;
+  pending?: string;
+  settled?: true;
+  reader?: string;
+  charged?: string;
+}
 
 const money = (amount: string) => formatMoney(decimal(amount), currentLocale());
 
