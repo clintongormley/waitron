@@ -2,7 +2,7 @@
 
 This file holds the evidence behind the data- and module-boundary conventions in the repo root
 `CLAUDE.md` section 3: the mechanisms, measurements, error codes, drizzle internals and the incidents
-that paid for each rule. `CLAUDE.md` keeps the one-line version of each rule and points here for the
+that paid for each rule. `CLAUDE.md` or its `.claude/rules/` files keep the one-line version of each rule and point here for the
 rest.
 
 **A note on the error codes.** `node:sqlite` reports a numeric `errcode`. Measured 2026-09-22 on

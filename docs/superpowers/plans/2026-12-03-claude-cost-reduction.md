@@ -34,8 +34,16 @@ counting each request once) and priced it at Anthropic's published API rates.
    capacity is lost.
 4. **Allowance for the replays: approved** (estimate $150–250 at API prices). My call: replays run on
    a pool account with room after the Friday 4 Dec reset, never on the watcher's account.
+5. **(2026-12-03, during Task A2) How Codex gets the rules that move out of the root file: "Ok option
+   2".** Codex reads the `.claude/rules/` files only for the folders it works in, as Claude Code
+   does, rather than all of them (the owner: "I don't want to kill codex quota either"). A week after
+   A2 lands, Codex's session records are checked for those reads.
 
 ## What we found (the spec)
+
+> **2026-12-03, Task 0:** `cost-report.py` reproduces the totals below, but by its method the last
+> 7 days' command output is $3.5k, not $5.6k, and the kind-of-work rows split differently. Later
+> comparisons use its baseline in `~/waitron-campaign-shared/cost-trial.md`, not these two figures.
 
 Measured over 3 Nov – 2 Dec 2026 (transcripts before 1 Nov are already deleted by Claude Code):
 

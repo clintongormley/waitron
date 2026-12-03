@@ -19,7 +19,7 @@ import { readFileSync } from "node:fs";
  * ROOT-ONLY. The same names inside a package stay code — the conservative route, since the
  * classifier cannot read a package's config to prove it inert.
  */
-const INERT_ROOT_PREFIXES = [".codex/", ".vscode/", ".impeccable/"];
+const INERT_ROOT_PREFIXES = [".claude/rules/", ".codex/", ".vscode/", ".impeccable/"];
 const INERT_ROOT_FILES = [".gitignore", ".editorconfig"];
 
 /**
@@ -244,7 +244,7 @@ export function isImageInputPath(path) {
 /**
  * True when no `code`-gated job reads `path`, so a change to it runs no package's tests, builds or
  * type-checks. The root guards run whatever the scope and read some of these (`CLAUDE.md`,
- * `DESIGN.md`, `.impeccable/design.json`).
+ * `.claude/rules/*.md`, `DESIGN.md`, `.impeccable/design.json`).
  */
 export function isInertPath(path) {
   if (path.startsWith("docs/")) return true;
