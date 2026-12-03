@@ -30,6 +30,25 @@ function contrastRatio(a: string, b: string): number {
 afterEach(cleanup);
 afterEach(() => setHelpMode(false));
 
+describe.each(["light", "dark"] as const)("report totals a11y (%s)", (theme) => {
+  test.each([true, false])("named report with detail %s", async (hasDetail) => {
+    const el = (await mountThemed(
+      '<wt-data-table report aria-label="Tender"></wt-data-table>',
+      theme,
+    )) as WtDataTable<string>;
+    el.columns = [
+      { key: "till", label: "Till", rowHeader: true, cell: (row) => row, sortValue: (row) => row },
+      { key: "amount", label: "Amount", numeric: true, cell: () => "€4.00" },
+    ];
+    el.rows = hasDetail ? ["Bar"] : [];
+    el.totalsRows = [{ label: "Total", cells: { amount: hasDetail ? "€4.00" : "€0.00" } }];
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("table")?.getAttribute("aria-label")).toBe("Tender");
+    expect(el.shadowRoot!.querySelector("tfoot th")?.textContent?.trim()).toBe("Total");
+    await expectNoA11yViolations(host);
+  });
+});
+
 describe.each(["light", "dark"] as const)("server-paged table a11y (%s)", (theme) => {
   test.each(["page", "loading", "empty", "error", "dates"])("%s", async (state) => {
     const el = (await mountThemed(

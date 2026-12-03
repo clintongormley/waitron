@@ -1,6 +1,6 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DailyCloseDto, SalesOverview, SalesPeriodDto } from "../api/reporting-api.js";
@@ -121,8 +121,15 @@ function setDate(el: SalesScreen, test: string, value: string): void {
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
   );
 }
+function reportRoot(root: ShadowRoot, report: "tender" | "vat"): ShadowRoot {
+  return root.querySelector(`wt-data-table[data-test=${report}-table]`)!.shadowRoot!;
+}
 afterEach(() => {
   cleanupWidgets();
+  for (const key of ["waitron.sales.tender", "waitron.sales.vat"]) {
+    localStorage.removeItem(`${key}:columns`);
+    sessionStorage.removeItem(key);
+  }
   setLocale("es-ES"); // restore the shipped default (a test switches it)
   vi.useRealTimers();
 });
@@ -176,7 +183,10 @@ describe("dashboard-sales-screen", () => {
         locale === "en-GB" ? "Partially refunded" : "Reembolsado parcialmente",
       );
       expect(
-        root.querySelector('[data-test="tender-total"]')!.textContent!.replaceAll(",", "."),
+        reportRoot(root, "tender")
+          .querySelector("tfoot td:nth-last-child(2)")!
+          .textContent!.trim()
+          .replaceAll(",", "."),
       ).toContain("176.00");
     },
   );
@@ -211,10 +221,12 @@ describe("dashboard-sales-screen", () => {
       "€0.00",
       "10 · €176.00",
     ]);
-    expect(root.querySelector('[data-test="tender-row-device-1-cash"]')!.textContent).toContain(
-      "Bar 1",
-    );
-    expect(root.querySelector('[data-test="tender-total"]')!.textContent).toBe("€176.00");
+    expect(
+      reportRoot(root, "tender").querySelector("[data-row-key=device-1-cash]")!.textContent,
+    ).toContain("Bar 1");
+    expect(
+      reportRoot(root, "tender").querySelector("tfoot td:nth-last-child(2)")!.textContent!.trim(),
+    ).toBe("€176.00");
   });
 
   it("opens on Overview's business day when it differs from the UTC date", async () => {
@@ -346,19 +358,27 @@ describe("dashboard-sales-screen", () => {
 
     // Tender table: a per-device row per method, with the tender + tip totals.
     expect(root.querySelector("[data-test=tender-table]")).not.toBeNull();
-    const cashRow = root.querySelector("[data-test=tender-row-device-1-cash]")!;
+    const cashRow = reportRoot(root, "tender").querySelector("[data-row-key=device-1-cash]")!;
     expect(cashRow.textContent).toContain("80,00\u00a0€");
     expect(cashRow.textContent).toContain("5,00\u00a0€");
-    expect(root.querySelector("[data-test=tender-total]")!.textContent).toContain("176,00\u00a0€");
-    expect(root.querySelector("[data-test=tip-total]")!.textContent).toContain("8,00\u00a0€");
+    expect(
+      reportRoot(root, "tender").querySelector("tfoot td:nth-last-child(2)")!.textContent,
+    ).toContain("176,00\u00a0€");
+    expect(reportRoot(root, "tender").querySelector("tfoot td:last-child")!.textContent).toContain(
+      "8,00\u00a0€",
+    );
 
     // VAT-by-rate table with per-rate rows and the base/tax/gross totals.
     expect(root.querySelector("[data-test=vat-table]")).not.toBeNull();
-    expect(root.querySelector('[data-test="vat-row-21.00"]')!.textContent).toContain("21.00");
-    expect(root.querySelector("[data-test=vat-base-total]")!.textContent).toContain(
+    expect(reportRoot(root, "vat").querySelector('[data-row-key="21.00"]')!.textContent).toContain(
+      "21%",
+    );
+    expect(reportRoot(root, "vat").querySelector("tfoot td:first-of-type")!.textContent).toContain(
       "150,00\u00a0€",
     );
-    expect(root.querySelector("[data-test=vat-tax-total]")!.textContent).toContain("26,00\u00a0€");
+    expect(reportRoot(root, "vat").querySelector("tfoot td:last-child")!.textContent).toContain(
+      "26,00\u00a0€",
+    );
     expect(root.querySelector("[data-test=vat-gross-total]")!.textContent).toContain(
       "176,00\u00a0€",
     );
@@ -396,31 +416,132 @@ describe("dashboard-sales-screen", () => {
     expect(root.querySelector("[data-test=period-note]")).toBeNull();
   });
 
-  it("writes every amount of a day's tables as English writes euros, and each VAT rate as it is", async () => {
+  it("sorts Tender by raw amounts and keeps totals under the chosen columns", async () => {
+    setLocale("en-GB");
+    const api = stubApi({
+      getDailyClose: vi.fn().mockResolvedValue({
+        ...close,
+        cash: {
+          ...close.cash,
+          byOrigin: close.cash.byOrigin.map((origin) => ({
+            ...origin,
+            byMethod: [
+              { method: "card", amount: "1234.50", tip: "3.00" },
+              { method: "cash", amount: "80.00", tip: "5.00" },
+            ],
+          })),
+        },
+        closureSummary: { ...close.closureSummary, received: "1314.50" },
+      }),
+    });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    const tender = el.shadowRoot!.querySelector("wt-data-table[data-test=tender-table]");
+    expect(tender).not.toBeNull();
+    const root = tender!.shadowRoot!;
+    await userEvent.click(page.elementLocator(root.querySelector('[data-sort="amount"]')!));
+    expect(
+      [...root.querySelectorAll("tbody td:nth-child(3)")].map((cell) => cell.textContent!.trim()),
+    ).toEqual(["€80.00", "€1,234.50"]);
+    await userEvent.click(page.elementLocator(root.querySelector(".columns-trigger")!));
+    await userEvent.click(
+      page.elementLocator(root.querySelector('[data-column-row="method"] .eye-toggle')!),
+    );
+    expect(
+      [...root.querySelectorAll(".sort")].map((button) => button.getAttribute("data-sort")),
+    ).toEqual(["device", "amount", "tip"]);
+    expect(
+      [...root.querySelectorAll("tfoot tr > *")].map((cell) => cell.textContent!.trim()),
+    ).toEqual(["Tender total", "€1,314.50", "€8.00"]);
+  });
+
+  it("shows percent labels and sorts VAT by rate, with every column visible", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api: stubApi() });
+    await flush(el);
+    const vat = el.shadowRoot!.querySelector("wt-data-table[data-test=vat-table]");
+    expect(vat).not.toBeNull();
+    const root = vat!.shadowRoot!;
+    expect(root.querySelector(".columns-trigger")).toBeNull();
+    await userEvent.click(page.elementLocator(root.querySelector('[data-sort="rate"]')!));
+    expect(
+      [...root.querySelectorAll("tbody th[scope=row]")].map((cell) => cell.textContent!.trim()),
+    ).toEqual(["10%", "21%"]);
+    expect(root.querySelector('[aria-sort="ascending"]')?.getAttribute("part")).toBe("column-rate");
+  });
+
+  it("retains headings and totals when there is no VAT detail and all tender is deferred", async () => {
+    const api = stubApi({
+      getDailyClose: vi.fn().mockResolvedValue({
+        ...close,
+        cash: {
+          byOrigin: close.cash.byOrigin.map((origin) => ({
+            ...origin,
+            byMethod: [{ method: "deferred", amount: "20.00", tip: "0.00" }],
+            cashTakings: "0.00",
+          })),
+          tenderTotal: "0.00",
+          tipTotal: "0.00",
+        },
+        vat: { byRate: [], baseTotal: "0.00", taxTotal: "0.00", grossTotal: "0.00" },
+        closureSummary: {
+          billsClosed: { count: 1, total: "20.00" },
+          deferredPayments: "20.00",
+          received: "0.00",
+        },
+      }),
+    });
+    setLocale("en-GB");
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    const root = el.shadowRoot!;
+    for (const [report, columns, label] of [
+      ["tender-table", 4, "Tender total"],
+      ["vat-table", 3, "Base total"],
+    ] as const) {
+      const table = root.querySelector(`wt-data-table[data-test=${report}]`)?.shadowRoot;
+      expect(table).toBeDefined();
+      expect(table!.querySelectorAll("thead th")).toHaveLength(columns);
+      expect(table!.querySelectorAll("tbody tr")).toHaveLength(0);
+      expect(table!.querySelector("tfoot th")?.textContent?.trim()).toBe(label);
+      expect(
+        [...table!.querySelectorAll("tfoot td")]
+          .map((cell) => cell.textContent!.trim())
+          .filter(Boolean),
+      ).toEqual(["€0.00", "€0.00"]);
+    }
+    expect(root.querySelector("[data-test=vat-gross-total]")?.textContent).toBe("€0.00");
+    expect(root.querySelector("[data-test=deferred-total]")?.textContent).toBe("€20.00");
+  });
+
+  it("writes every amount of a day's tables as English writes euros, and shows VAT rates as percentages", async () => {
     setLocale("en-GB");
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api: stubApi() });
     await flush(el);
     const root = el.shadowRoot!;
-    const cells = (selector: string) =>
-      [...root.querySelectorAll(`${selector} th, ${selector} td`)].map((cell) =>
+    const cells = (from: ShadowRoot, selector: string) =>
+      [...from.querySelectorAll(`${selector} th, ${selector} td`)].map((cell) =>
         cell.textContent!.trim(),
       );
-    expect(cells("[data-test=tender-row-device-1-cash]")).toEqual([
+    const tender = reportRoot(root, "tender");
+    const vat = reportRoot(root, "vat");
+    expect(cells(tender, "[data-row-key=device-1-cash]")).toEqual([
       "Bar 1",
       "cash",
       "€80.00",
       "€5.00",
     ]);
-    expect(cells("[data-test=tender-table] tfoot")).toEqual(["Tender total", "€176.00", "€8.00"]);
-    expect(cells('[data-test="vat-row-21.00"]')).toEqual(["21.00", "€100.00", "€21.00"]);
-    expect(cells("[data-test=vat-table] tfoot")).toEqual([
-      "Base total",
-      "€150.00",
-      "€26.00",
-      "Gross total",
-      "€176.00",
+    expect(cells(tender, "tfoot")).toEqual(["Tender total", "", "€176.00", "€8.00"]);
+    expect(cells(vat, '[data-row-key="21.00"]')).toEqual(["21%", "€100.00", "€21.00"]);
+    expect(cells(vat, "tfoot")).toEqual(["Base total", "€150.00", "€26.00"]);
+    const gross = root.querySelector("[data-test=vat-gross-total]")!;
+    expect(gross.parentElement!.querySelector(".label")!.textContent).toBe("Gross total");
+    expect(gross.textContent).toBe("€176.00");
+    expect(cells(root, '[data-test="seller-row-0-variant-0"]')).toEqual([
+      "Coffee, Double",
+      "3",
+      "€7.50",
     ]);
-    expect(cells('[data-test="seller-row-0-variant-0"]')).toEqual(["Coffee, Double", "3", "€7.50"]);
   });
 
   it("leaves a deferred payment out of the tender table and shows it, and the bills closed, on their own lines", async () => {
@@ -455,9 +576,11 @@ describe("dashboard-sales-screen", () => {
     await flush(el);
     const root = el.shadowRoot!;
     const text = (test: string) => root.querySelector(`[data-test=${test}]`)!.textContent;
-    expect(root.querySelector("[data-test=tender-row-device-1-cash]")).not.toBeNull();
-    expect(root.querySelector("[data-test=tender-row-device-1-deferred]")).toBeNull();
-    expect(text("tender-total")).toBe("€110.00");
+    expect(reportRoot(root, "tender").querySelector("[data-row-key=device-1-cash]")).not.toBeNull();
+    expect(reportRoot(root, "tender").querySelector("[data-row-key=device-1-deferred]")).toBeNull();
+    expect(
+      reportRoot(root, "tender").querySelector("tfoot td:nth-last-child(2)")!.textContent!.trim(),
+    ).toBe("€110.00");
     expect(text("deferred-total")).toBe("€220.00");
     expect(text("bills-closed")).toBe("2 · €320.00");
 
@@ -495,7 +618,7 @@ describe("dashboard-sales-screen", () => {
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
     const headings = [
-      ...el.shadowRoot!.querySelectorAll("[data-test=tender-table] tbody th[scope=row]"),
+      ...reportRoot(el.shadowRoot!, "tender").querySelectorAll("tbody th[scope=row]"),
     ].map((cell) => cell.textContent!.trim());
     expect(headings).toEqual(["Bar 1", "Bar 1", t("source.demo_seed")]);
     expect(headings).not.toContain("device-1");

@@ -60,6 +60,63 @@ async function table(props: Partial<WtDataTable<Row>> = {}): Promise<WtDataTable
   return el;
 }
 
+test("keeps a native totals row under sorted report rows and follows column choices", async () => {
+  const viewKey = "test.report";
+  localStorage.setItem(`${viewKey}:column-order`, JSON.stringify(["name", "detail", "amount"]));
+  localStorage.setItem(`${viewKey}:columns`, JSON.stringify({ detail: false }));
+  const el = await table({
+    viewKey,
+    report: true,
+    columns: [
+      { ...nameColumn, rowHeader: true, sortValue: (row) => row.name },
+      { key: "amount", label: "Amount", cell: () => "€8.00", numeric: true, align: "start" },
+      { key: "detail", label: "Details", cell: () => "Details", choosable: "shown" },
+    ],
+    totalsRows: [{ label: "Total", cells: { amount: "€24.00", detail: "Three items" } }],
+  });
+  const root = el.shadowRoot!;
+  const footer = root.querySelector("tfoot tr");
+  expect(footer).not.toBeNull();
+  const heading = root.querySelector("tbody th[scope=row]")!;
+  const total = footer!.querySelector("th[scope=row]")!;
+  const amount = root.querySelector("tbody td")!;
+  const headings = [...root.querySelectorAll("thead th")].map((cell) => cell.textContent!.trim());
+  expect(headings).toEqual(["Name", "Amount"]);
+  expect(getComputedStyle(heading).color).toBe(getComputedStyle(amount).color);
+  expect(getComputedStyle(heading).fontSize).toBe(getComputedStyle(amount).fontSize);
+  expect(getComputedStyle(amount).fontVariantNumeric).toBe("tabular-nums");
+  expect(getComputedStyle(amount).textAlign).toBe("end");
+  expect(heading.parentElement!.getBoundingClientRect().height).toBe(44);
+  expect(getComputedStyle(total).color).toBe(getComputedStyle(amount).color);
+  expect(getComputedStyle(total).borderTopWidth).toBe("2px");
+  expect(getComputedStyle(total).fontWeight).toBe("600");
+  expect(getComputedStyle(heading).fontWeight).toBe(getComputedStyle(amount).fontWeight);
+  expect([...footer!.children].map((cell) => cell.textContent!.trim())).toEqual([
+    "Total",
+    "€24.00",
+  ]);
+
+  await userEvent.click(page.elementLocator(root.querySelector('[data-sort="name"]')!));
+  expect([...root.querySelectorAll("tbody th")].map((cell) => cell.textContent!.trim())).toEqual([
+    "Drinks",
+    "Eggs",
+    "Food",
+  ]);
+  expect(root.querySelector("tfoot tr")?.textContent).toContain("€24.00");
+
+  el.viewKey = "test.report.reordered";
+  localStorage.setItem(`${el.viewKey}:column-order`, JSON.stringify(["detail", "amount"]));
+  await el.updateComplete;
+  expect(
+    [...root.querySelector("tfoot tr")!.children].map((cell) => cell.textContent!.trim()),
+  ).toEqual(["Total", "Three items", "€24.00"]);
+  el.rows = [];
+  await el.updateComplete;
+  expect(root.querySelectorAll("thead th")).toHaveLength(3);
+  expect(root.querySelectorAll("tbody tr")).toHaveLength(0);
+  expect(root.querySelector("tfoot tr")?.textContent).toContain("€24.00");
+});
+
 test("repeats the shown columns within one tree table under each named row", async () => {
   const el = await table({
     rows: [...rows, { id: "tea", parent: "drinks", name: "Tea", status: "active" }],

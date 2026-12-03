@@ -2614,6 +2614,17 @@ it cannot see dynamically built tags or determine whether the runtime columns of
 file-and-label exceptions cover dialogs, pickers, the owner's Servers and Departments/zones choices,
 and tables with fewer than two movable columns. Browser tests check each added chooser.
 
+Set `report` for one-line report rows at `--wt-tap-min` height. Mark numeric columns with
+`numeric: true` to align the headings and values to the right and give digits equal width.
+Sort on the raw number, even when the displayed value contains a currency sign or thousands
+separator. In a flat report, use `rowHeader: true` for the column that names each row.
+
+Give a flat report without row selection or row controls `totalsRows` to show the report's supplied
+totals below the detail. Each row has a `label` for the first column and `cells` keyed by column.
+The totals stay under their headings as staff sort the details or customise the columns. Headings
+and totals also show when the report has no detail rows. Make columns with totals required when
+staff always need to see those figures.
+
 A row opened with the pointer keeps its focus destination after an editor closes, without a focus ring or lifted focus background. An editor opened and closed from the keyboard returns visible focus; later keyboard navigation shows focus. Dialogs record whether the opening control had visible focus before moving into their content.
 
 `wt-data-table` shows its empty message and `empty-action` slot alone when `rows` is empty. Products uses

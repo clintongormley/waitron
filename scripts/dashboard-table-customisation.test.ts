@@ -73,6 +73,10 @@ test("ignores comments and sees a nested template's table", () => {
 type Reason = "dialog" | "picker" | "owner decision" | "nothing to offer";
 const allowed = new Map<string, Reason>([
   [
+    'apps/dashboard/src/screens/dashboard-sales-screen.ts | ${t("sales.vat_title")}',
+    "nothing to offer",
+  ],
+  [
     'apps/dashboard/src/screens/content-languages-screen.ts | ${t("content_languages.enabled")}',
     "nothing to offer",
   ],
