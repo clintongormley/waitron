@@ -446,7 +446,6 @@ describe("SetupApi", () => {
     expect(
       await api.restoreFromBucket({
         ...REVIEWED_BUCKET,
-        environment: "production",
         oldBoxGone: false,
         venueConfirmed: null,
         ...CREDENTIALS,
@@ -454,7 +453,6 @@ describe("SetupApi", () => {
     ).toEqual(staged);
     await api.restoreFromBucket({
       ...REVIEWED_BUCKET,
-      environment: "preproduction",
       oldBoxGone: true,
       venueConfirmed: "89890001K",
       ...CREDENTIALS,
@@ -469,10 +467,9 @@ describe("SetupApi", () => {
       },
     ];
     expect(fetchImpl.mock.calls).toEqual([
-      post({ ...REVIEWED_BUCKET, environment: "production", oldBoxGone: false, ...CREDENTIALS }),
+      post({ ...REVIEWED_BUCKET, oldBoxGone: false, ...CREDENTIALS }),
       post({
         ...REVIEWED_BUCKET,
-        environment: "preproduction",
         oldBoxGone: true,
         ...CREDENTIALS,
         venueConfirmed: "89890001K",
@@ -495,7 +492,6 @@ describe("SetupApi", () => {
     await expect(
       api.restoreFromBucket({
         ...REVIEWED_BUCKET,
-        environment: "production",
         oldBoxGone: false,
         venueConfirmed: null,
         ...CREDENTIALS,
@@ -856,7 +852,6 @@ describe("SetupApi calls the fetch it was given as a free function", () => {
       (api) =>
         api.restoreFromBucket({
           ...REVIEWED_BUCKET,
-          environment: "production",
           oldBoxGone: false,
           venueConfirmed: null,
           ...CREDENTIALS,

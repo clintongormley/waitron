@@ -273,11 +273,7 @@ export interface BucketCopy {
   masterKey: string;
 }
 
-export interface BucketRestoreSource extends BucketCopy {
-  environment: "production" | "preproduction";
-}
-
-export interface BucketRestoreBody extends BucketRestoreSource, RecoveryRestoreCredentials {
+export interface BucketRestoreBody extends BucketCopy, RecoveryRestoreCredentials {
   selectedSourceId: string;
   oldBoxGone: boolean;
   venueConfirmed: string | null;

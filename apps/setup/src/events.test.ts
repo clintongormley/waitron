@@ -93,7 +93,6 @@ test("dispatchRestoreRequested fires a composed, bubbling restore-requested wrap
 test("dispatchBucketRestoreRequested fires a composed, bubbling bucket-restore-requested wrapping the request", () => {
   const request = {
     ...REVIEWED_BUCKET,
-    environment: "preproduction" as const,
     oldBoxGone: false,
     venueConfirmed: null,
     ...REVIEWED_CREDENTIALS,

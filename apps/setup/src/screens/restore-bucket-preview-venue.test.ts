@@ -68,7 +68,7 @@ it("confirms the reviewed bucket business before the first restore request", asy
   expect(requests[0]!.venueConfirmed).toBe("89890001K");
   expect(requests[0]!.selectedSourceId).toBe("selected-generation");
 });
-it.each(["prefix", "environment", "api", "review"])(
+it.each(["prefix", "api", "review"])(
   "drops the preview's business confirmation after changing %s",
   async (field) => {
     const { el } = await mount();
@@ -76,7 +76,6 @@ it.each(["prefix", "environment", "api", "review"])(
     check(box(el)!);
     await el.updateComplete;
     if (field === "prefix") change(el, field, "restaurant/different");
-    else if (field === "environment") change(el, field, "preproduction");
     else if (field === "api") el.api = new SetupApi("", async () => Response.json(preview));
     else await review(el);
     await el.updateComplete;
@@ -122,7 +121,7 @@ it("does not restore business confirmation from a late response for the previous
   expect(copy(el).shadowRoot!.textContent).not.toContain("Saved key");
 });
 
-it.each(["prefix", "environment"])(
+it.each(["prefix"])(
   "does not submit the previous business confirmation when %s changes before render",
   async (field) => {
     const { el, host } = await mount();
@@ -134,7 +133,7 @@ it.each(["prefix", "environment"])(
     host.addEventListener("bucket-restore-requested", (event) => {
       requests.push((event as CustomEvent<{ request: BucketRestoreRequestDetail }>).detail.request);
     });
-    change(el, field, field === "prefix" ? "restaurant/replacement" : "preproduction");
+    change(el, field, "restaurant/replacement");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=restore]")!.click();
     expect(requests.map((request) => request.venueConfirmed)).not.toContain("89890001K");
   },

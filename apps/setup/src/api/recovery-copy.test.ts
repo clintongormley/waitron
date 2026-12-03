@@ -48,7 +48,7 @@ it.each(["bucket", "cloud"])(
     const transport = vi.fn(async () => Response.json(metadata));
     const api = new SetupApi("", transport);
     const { bucket, masterKey } = REVIEWED_BUCKET;
-    const source = { bucket, masterKey, environment: "preproduction" as const };
+    const source = { bucket, masterKey };
     const outcome =
       kind === "bucket"
         ? await api.previewBucketRestore(source, true)

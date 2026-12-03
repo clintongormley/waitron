@@ -548,7 +548,6 @@ function restoreRefusedField(
 
 const BUCKET_FIELD_CODES: Record<string, BucketField> = {
   "promotion.break_glass_invalid": "nodeRecoverySecret",
-  "restore.environment_mismatch": "environment",
 };
 
 const BUCKET_FIELD_PATHS: Record<string, BucketField> = {
@@ -561,7 +560,6 @@ const BUCKET_FIELD_PATHS: Record<string, BucketField> = {
   prefix: "prefix",
   accessKeyId: "accessKeyId",
   secretAccessKey: "secretAccessKey",
-  environment: "environment",
   oldBoxGone: "oldBoxGone",
   venueConfirmed: "venueConfirmed",
 };
@@ -590,7 +588,6 @@ const BUCKET_FIELD_CHECKS: Record<BucketField, StringKey> = {
   prefix: "restore_bucket.check.bucket",
   accessKeyId: "restore_bucket.check.bucket",
   secretAccessKey: "restore_bucket.check.bucket",
-  environment: "restore_bucket.check.environment",
   oldBoxGone: "restore_bucket.check.old_box",
   venueConfirmed: "restore_bucket.check.venue",
 };
@@ -625,7 +622,6 @@ const BUCKET_ERROR_MESSAGES: Record<string, StringKey> = {
   "backup.stream_restore_failed": "shell.bucket.restore_failed",
   "backup.stream_request_failed": "shell.bucket.request_failed",
   "restore.stream_disk_full": "shell.bucket.disk_full",
-  "restore.environment_mismatch": "shell.bucket.environment_mismatch",
   "provisioning.database_ahead": "shell.bucket.other_version",
   "restore.schema_too_new": "shell.bucket.other_version",
   "setup.already_provisioning": "shell.bucket.already_provisioning",
@@ -2475,15 +2471,13 @@ export class SetupApp extends LitElement {
                   ? say("shell.restore.drive_file_unreadable")
                   : code === "restore.archive_resource_limit"
                     ? say("shell.restore.archive_resource_limit")
-                    : code === "restore.environment_mismatch"
-                      ? say("shell.restore.environment_mismatch")
-                      : code === "restore.schema_too_new" || code === "provisioning.database_ahead"
-                        ? say("shell.restore.other_version")
-                        : this.restoreInvalidField !== undefined
-                          ? say(RESTORE_FIELD_CHECKS[this.restoreInvalidField])
-                          : typeof code === "string"
-                            ? sayWith("shell.restore.staging_failed_code", { code })
-                            : say("shell.restore.staging_failed"));
+                    : code === "restore.schema_too_new" || code === "provisioning.database_ahead"
+                      ? say("shell.restore.other_version")
+                      : this.restoreInvalidField !== undefined
+                        ? say(RESTORE_FIELD_CHECKS[this.restoreInvalidField])
+                        : typeof code === "string"
+                          ? sayWith("shell.restore.staging_failed_code", { code })
+                          : say("shell.restore.staging_failed"));
       }
       this.screen = "restore";
     }

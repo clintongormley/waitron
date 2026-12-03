@@ -170,7 +170,6 @@ function bucketRequest(el: SetupApp, request: Partial<BucketRestoreRequestDetail
       detail: {
         request: {
           ...REVIEWED_BUCKET,
-          environment: "production",
           oldBoxGone: false,
           venueConfirmed: null,
           ...REVIEWED_CREDENTIALS,
@@ -339,10 +338,7 @@ function messageUnder(screen: HTMLElement, name: string): string | null {
 
 /** A shared field marks its own control inside its shadow root. */
 async function expectBucketSharedFieldsUnmarked(screen: HTMLElement): Promise<void> {
-  for (const [field, control] of [
-    ["prefix", "input"],
-    ["environment", ".trigger"],
-  ] as const) {
+  for (const [field, control] of [["prefix", "input"]] as const) {
     const box = screen.shadowRoot!.querySelector<
       HTMLElement & { error: string; invalid: boolean; updateComplete: Promise<unknown> }
     >(`[data-test=${field}]`)!;
@@ -4469,7 +4465,6 @@ describe("restore from my bucket", () => {
     await flush(el);
     expect(restoreFromBucket).toHaveBeenCalledWith({
       ...REVIEWED_BUCKET,
-      environment: "production",
       oldBoxGone: false,
       venueConfirmed: null,
       ...REVIEWED_CREDENTIALS,
@@ -4513,14 +4508,13 @@ describe("restore from my bucket", () => {
       status: 409,
     });
     const el = await mountSetupApp(stubApi({ restoreFromBucket }));
-    bucketRequest(el, { environment: "preproduction" });
+    bucketRequest(el, { oldBoxGone: true });
     await flush(el);
     await flush(el);
     const screen = (await screenHost(el, "restore-bucket")) as SetupRestoreBucketScreen;
     expect(screen.request).toEqual({
       ...REVIEWED_BUCKET,
-      environment: "preproduction",
-      oldBoxGone: false,
+      oldBoxGone: true,
       venueConfirmed: null,
     });
     expect(screen.shadowRoot!.querySelector<HTMLInputElement>("[data-test=prefix]")!.value).toBe(
@@ -4576,7 +4570,6 @@ describe("restore from my bucket", () => {
 
   // A refusal about a field the screen shows is told under that field.
   const FIELD_OF_BUCKET_REFUSAL: Record<string, string | undefined> = {
-    "restore.environment_mismatch": "environment",
     "setup.request_invalid": "prefix",
   };
   it.each([
@@ -4644,11 +4637,6 @@ describe("restore from my bucket", () => {
       "backup.stream_request_failed",
       { operation: "get", key: "k", status: 403, name: "AccessDenied" },
       "The bucket did not answer or refused access. Check the connection and the bucket’s access keys, then try again.",
-    ],
-    [
-      "restore.environment_mismatch",
-      { backup: "preproduction", target: "production" },
-      "The copy comes from the other environment. Choose the environment it came from.",
     ],
     [
       "provisioning.database_ahead",
@@ -4720,16 +4708,6 @@ describe("restore from my bucket", () => {
     } finally {
       setLocale(previous);
     }
-  });
-
-  it("says to check the environment under it when the server's request check names it", async () => {
-    const screen = await refusedWith({
-      code: "setup.request_invalid",
-      params: { field: "environment" },
-      status: 400,
-    });
-    expect(messageUnder(screen, "environment")).toBe("Check the environment.");
-    expect(await bottomOf(screen)).toBe("Correct the highlighted fields to continue.");
   });
 
   it.each([
