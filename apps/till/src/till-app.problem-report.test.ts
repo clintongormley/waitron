@@ -70,7 +70,7 @@ it.each(["till", "phone-portrait"] as const)(
   },
 );
 
-it("downloads the visible edited preview, without a request or storage write, and reopens fresh", async () => {
+it("downloads the visible edited preview, without a request or storage write", async () => {
   const { el } = await clockApp();
   const dialog = await openStrip(el);
   const first = data(preview(dialog));
@@ -113,21 +113,8 @@ it("downloads the visible edited preview, without a request or storage write, an
   expect(fetch).not.toHaveBeenCalled();
   expect(storage).not.toHaveBeenCalled();
   expect(dialogOpenUnder(el)).toBe(false);
-  const reopened = await openStrip(el);
-  expect(reopened.description).toBe("");
-  expect(data(preview(reopened)).id).not.toBe(first.id);
 });
 
-it("asked to open again while open, keeps the report and its description", async () => {
-  const { el } = await clockApp();
-  const dialog = await openStrip(el);
-  const opened = data(preview(dialog)).id;
-  await editReport(dialog, "Printer jammed");
-  reportOf(el).show(document.body);
-  await reportOf(el).updateComplete;
-  expect(dialog.description).toBe("Printer jammed");
-  expect(data(preview(dialog)).id).toBe(opened);
-});
 it("hides both entry points without a secure context", async () => {
   vi.stubGlobal("isSecureContext", false);
   const { el } = await clockApp({ enabled: false });
@@ -137,29 +124,6 @@ it("hides both entry points without a secure context", async () => {
   const shell = el.shadowRoot!.querySelector("till-shell")!;
   await shell.updateComplete;
   expect(shell.shadowRoot!.querySelector("[data-report-problem]")).toBeNull();
-});
-
-it("retains the same report after download failure, then clears the error on edit and retries", async () => {
-  const { el } = await clockApp();
-  const dialog = await openStrip(el);
-  await editReport(dialog, "The screen stopped responding.");
-  const opening = data(preview(dialog));
-  const create = URL.createObjectURL.bind(URL);
-  vi.spyOn(URL, "createObjectURL")
-    .mockImplementationOnce(() => {
-      throw new Error("Download refused");
-    })
-    .mockImplementation(create);
-  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-  await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-download]")!);
-  await expect.poll(() => dialog.downloadError).toBe("Could not create the download. Try again.");
-  expect(dialog.open).toBe(true);
-  expect(dialog.description).toBe("The screen stopped responding.");
-  await editReport(dialog, "The screen was slow.");
-  expect(dialog.downloadError).toBe("");
-  expect(data(preview(dialog)).id).toBe(opening.id);
-  await userEvent.click(dialog.shadowRoot!.querySelector<WtButton>("[data-download]")!);
-  await expect.poll(() => dialog.open).toBe(false);
 });
 
 it("keeps the opening locale and theme in the file while the open dialog follows the chosen language", async () => {

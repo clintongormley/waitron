@@ -92,7 +92,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-delete-dialog` explains what deleting an item affects, shows any choices and lets the screen keep Delete disabled when a choice or refusal blocks it. [Source](../../packages/ui/src/components/wt-delete-dialog.ts)
 - `wt-unsaved-changes` presents the leave or stay choice for an edited draft through `LeaveController`. [Source](../../packages/ui/src/leave-controller.ts)
 - `wt-stop-screen` covers the screen when a condition blocks work. Select **Show disk warning**.
-- `wt-report-dialog` collects a description and offers a downloadable report. Select **Report a problem**.
+- Use `ProblemReportController` to open **Report a problem**. The app supplies the entry, report details, translated words and Cloud access where available. The controller handles the draft, preview and download through `wt-report-dialog`. The shared UI guard checks literal dialog tags and named imports of the report builders in product source. Computed names and constructed markup can escape that check. The UI demo is outside the scan. [Source](../../packages/ui/src/problem-report.ts)
 
 ## Helpers
 

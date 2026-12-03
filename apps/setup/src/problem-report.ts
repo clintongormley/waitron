@@ -1,20 +1,6 @@
 import { LitElement, css, html } from "lit";
-import { customElement, property, state } from "lit/decorators.js";
-import {
-  saveFile,
-  currentThemeChoice,
-  draftScopeFor,
-  type DraftScope,
-  type LeaveCoordinator,
-  type LeaveReason,
-} from "@waitron/ui";
-import {
-  captureClientReport,
-  renderClientReport,
-  reportDescriptionValid,
-  type ClientReportSnapshot,
-} from "@waitron/diagnostics";
-import "@waitron/ui/src/components/wt-report-dialog.js";
+import { customElement, property } from "lit/decorators.js";
+import { ProblemReportController } from "@waitron/ui/src/problem-report.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { makeBrowserUuid } from "@waitron/shared";
 import { diag, reportBuild } from "./diagnostics.js";
@@ -29,12 +15,15 @@ export class SetupProblemReport extends LitElement {
     }
   `;
   @property({ attribute: false }) navigationScreens?: ReadonlySet<string>;
-  @state() private snapshot?: ClientReportSnapshot;
-  @state() private description = "";
-  @state() private downloadError = "";
-  private scope?: DraftScope<string>;
-  private leave?: LeaveCoordinator;
-  private opener: HTMLElement | null = null;
+  private readonly report = new ProblemReportController(this, () => ({
+    app: "setup",
+    build: reportBuild,
+    locale: currentLocale(),
+    trail: diag.snapshot(),
+    navigationScreens: this.navigationScreens,
+    makeId: makeBrowserUuid,
+  }));
+
   constructor() {
     super();
     new LocaleChangeController(this);
@@ -42,90 +31,10 @@ export class SetupProblemReport extends LitElement {
 
   private show(event: Event): void {
     event.stopPropagation();
-    if (this.snapshot) return;
-    this.opener = event.currentTarget as HTMLElement;
-    const choice = currentThemeChoice(),
-      agent = navigator.userAgent;
-    this.snapshot = captureClientReport({
-      app: "setup",
-      makeId: makeBrowserUuid,
-      trail: diag.snapshot(),
-      navigationScreens: this.navigationScreens,
-      client: {
-        build: reportBuild,
-        locale: currentLocale().startsWith("es") ? "es" : "en",
-        theme:
-          choice === "device"
-            ? matchMedia("(prefers-color-scheme: dark)").matches
-              ? "dark"
-              : "light"
-            : choice,
-        viewport: { width: innerWidth, height: innerHeight },
-        online: navigator.onLine,
-        browser: /Firefox\//.test(agent)
-          ? "firefox"
-          : /(?:Chrome|Chromium|Edg)\//.test(agent)
-            ? "chromium"
-            : /Safari\//.test(agent)
-              ? "safari"
-              : "other",
-      },
-    });
-    this.description = "";
-    this.downloadError = "";
-    const draft = draftScopeFor(this, {
-      id: {},
-      current: () => this.description,
-      snapshot: (value) => value,
-      equal: (a, b) => a === b,
-      restore: () => {
-        this.description = "";
-        this.downloadError = "";
-      },
-    });
-    this.scope = draft.scope;
-    this.leave = draft.coordinator;
-    this.scope.commit("");
+    this.report.show(event.currentTarget as HTMLElement);
   }
-  private readonly beforeClose = async (reason: LeaveReason): Promise<boolean> =>
-    !this.leave ||
-    !this.scope ||
-    (await this.leave.request({ scopes: [this.scope.id], reason, proceed() {} })) === "proceeded";
-  private close(): void {
-    this.scope?.dispose();
-    this.scope = undefined;
-    this.leave = undefined;
-    this.snapshot = undefined;
-    this.description = "";
-    this.downloadError = "";
-    this.opener = null;
-  }
-  override disconnectedCallback(): void {
-    this.close();
-    super.disconnectedCallback();
-  }
-  private edited(event: CustomEvent<{ value: string }>): void {
-    event.stopPropagation();
-    this.description = event.detail.value;
-    this.downloadError = "";
-    this.scope?.changed();
-  }
-  private download(event: CustomEvent<{ description: string; preview: string }>): void {
-    event.stopPropagation();
-    if (!this.snapshot || !reportDescriptionValid(this.description)) return;
-    try {
-      saveFile(
-        new Blob([event.detail.preview], { type: "text/markdown;charset=utf-8" }),
-        `problem-report-${this.snapshot.id}.md`,
-        document.body,
-      );
-      this.close();
-    } catch {
-      this.downloadError = t("shell.problem_report.download_failed");
-    }
-  }
+
   override render() {
-    const file = this.snapshot ? renderClientReport(this.snapshot, this.description) : undefined;
     return html`<wt-button
         data-report-problem
         variant="ghost"
@@ -134,31 +43,18 @@ export class SetupProblemReport extends LitElement {
         @click=${this.show}
         >${t("shell.problem_report.title")}</wt-button
       >
-      <wt-report-dialog
-        .open=${this.snapshot !== undefined}
-        .description=${this.description}
-        .preview=${file?.text ?? ""}
-        .validationError=${file ? "" : t("shell.problem_report.description_invalid")}
-        .downloadError=${this.downloadError}
-        .opener=${this.opener}
-        .beforeClose=${this.beforeClose}
-        .copy=${{
-          heading: t("shell.problem_report.title"),
-          scope: t("shell.problem_report.scope"),
-          warning: t("shell.problem_report.warning"),
-          description: t("shell.problem_report.description"),
-          preview: t("shell.problem_report.preview"),
-          invalid: t("shell.problem_report.invalid"),
-          cancel: t("shell.problem_report.cancel"),
-          download: t("shell.problem_report.download"),
-        }}
-        @wt-description-change=${this.edited}
-        @wt-report-download=${this.download}
-        @wt-close=${(event: Event) => {
-          event.stopPropagation();
-          this.close();
-        }}
-      ></wt-report-dialog>`;
+      ${this.report.renderDialog({
+        validationError: t("shell.problem_report.description_invalid"),
+        downloadFailed: t("shell.problem_report.download_failed"),
+        heading: t("shell.problem_report.title"),
+        scope: t("shell.problem_report.scope"),
+        warning: t("shell.problem_report.warning"),
+        description: t("shell.problem_report.description"),
+        preview: t("shell.problem_report.preview"),
+        invalid: t("shell.problem_report.invalid"),
+        cancel: t("shell.problem_report.cancel"),
+        download: t("shell.problem_report.download"),
+      })}`;
   }
 }
 declare global {

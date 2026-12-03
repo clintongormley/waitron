@@ -1,0 +1,339 @@
+import { LitElement, html } from "lit";
+import { afterEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import { createDiagnosticsLog } from "@waitron/diagnostics";
+import { LeaveController } from "./leave-controller.js";
+import type { WtButton } from "./components/wt-button.js";
+import type { WtReportDialog } from "./components/wt-report-dialog.js";
+import { chooseTheme } from "./theme-choice.js";
+import { cleanup, mount } from "./test-helpers.js";
+import { ProblemReportController } from "./problem-report.js";
+
+const diag = createDiagnosticsLog();
+const description = "The bill is hard to read.";
+const downloadFailed = "Could not create the download. Try again.";
+
+class ReportHost extends LitElement {
+  readonly report = new ProblemReportController(this, () => ({
+    app: "dashboard",
+    build: "v1.4.0",
+    locale: "en-GB",
+    trail: diag.snapshot(),
+  }));
+
+  override render() {
+    return html`<button
+        @click=${(event: Event) => this.report.show(event.currentTarget as HTMLElement)}
+      >
+        Report a problem
+      </button>
+      ${this.report.renderDialog({
+        heading: "Report a problem",
+        scope: "Save this browser's activity.",
+        warning: "Do not include personal information.",
+        description: "What happened?",
+        preview: "Report preview",
+        invalid: "Check your description.",
+        validationError: "Check the description.",
+        downloadFailed,
+        cancel: "Cancel",
+        download: "Download report",
+      })} `;
+  }
+}
+customElements.define("test-problem-report", ReportHost);
+
+class ReportLeaveApp extends LitElement {
+  readonly leave = new LeaveController(this);
+  override render() {
+    return html`<test-problem-report></test-problem-report> ${this.leave.render({
+        heading: "Unsaved changes",
+        message: "Discard this edit?",
+        keepLabel: "Keep",
+        discardLabel: "Discard",
+      })}`;
+  }
+}
+customElements.define("report-leave-test-app", ReportLeaveApp);
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  chooseTheme("device");
+});
+
+async function open(report: ReportHost) {
+  const trigger = report.shadowRoot!.querySelector("button")!;
+  await userEvent.click(trigger);
+  await report.updateComplete;
+  const dialog = report.shadowRoot!.querySelector("wt-report-dialog");
+  expect(dialog?.open, "Report a problem opens the shared dialog").toBe(true);
+  await dialog!.updateComplete;
+  return { dialog: dialog!, trigger };
+}
+
+async function fixture() {
+  const app = (await mount("<report-leave-test-app></report-leave-test-app>")) as ReportLeaveApp;
+  const report = app.shadowRoot!.querySelector<ReportHost>("test-problem-report")!;
+  await report.updateComplete;
+  return { app, report, ...(await open(report)) };
+}
+
+async function describeProblem(dialog: WtReportDialog, value: string) {
+  const field = dialog.shadowRoot!.querySelector("wt-textarea")!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("textarea")!;
+  input.value = value;
+  input.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true }));
+  await expect.poll(() => dialog.description).toBe(value);
+}
+function download(dialog: WtReportDialog) {
+  return dialog.shadowRoot!.querySelector<WtButton>("wt-button[data-download]")!;
+}
+function preview(dialog: WtReportDialog) {
+  return dialog.shadowRoot!.querySelector("pre")!.textContent!;
+}
+function data(text: string) {
+  return JSON.parse(text.split("```json\n")[1]!.split("\n```")[0]!);
+}
+function question(app: ReportLeaveApp) {
+  return app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+}
+async function choose(app: ReportLeaveApp, choice: "keep" | "discard") {
+  await expect.poll(() => question(app).open).toBe(true);
+  await userEvent.click(question(app).shadowRoot!.querySelector(`[data-choice=${choice}]`)!);
+}
+function underlyingDraft(app: ReportLeaveApp) {
+  let value = "Saved title";
+  const scope = app.leave.coordinator.register({
+    id: {},
+    current: () => value,
+    snapshot: (v) => v,
+    equal: (a, b) => a === b,
+    restore: (v) => {
+      value = v;
+    },
+  });
+  scope.commit(value);
+  value = "Unfinished menu title";
+  scope.changed();
+  return { scope, value: () => value };
+}
+
+it("freezes the opening activity and facts while description edits update the preview", async () => {
+  diag.record("info", "api", {
+    phase: "end",
+    method: "GET",
+    path: "/management-api/session/me",
+    status: 200,
+  });
+  const { dialog } = await fixture();
+  const opened = data(preview(dialog));
+  expect(opened.trail).toContainEqual(
+    expect.objectContaining({ fields: expect.objectContaining({ method: "GET" }) }),
+  );
+  diag.record("info", "api", {
+    phase: "end",
+    method: "DELETE",
+    path: "/later-private-route",
+    status: 403,
+  });
+  await describeProblem(dialog, "The bill is hard to read.");
+  const edited = data(preview(dialog));
+  expect(edited.description).toBe("The bill is hard to read.");
+  expect({
+    id: edited.id,
+    openedAt: edited.openedAt,
+    trail: edited.trail,
+    client: edited.client,
+  }).toEqual({
+    id: opened.id,
+    openedAt: opened.openedAt,
+    trail: opened.trail,
+    client: opened.client,
+  });
+  expect(
+    edited.trail.some((row: { fields: { method?: string } }) => row.fields.method === "DELETE"),
+  ).toBe(false);
+});
+
+it("downloads exactly the visible file, releases its URL and makes no network or storage write", async () => {
+  const { app, report, dialog } = await fixture();
+  const underlying = underlyingDraft(app);
+  await describeProblem(dialog, description);
+  const visible = preview(dialog),
+    urls: string[] = [],
+    blobs: Blob[] = [];
+  const realURL = URL.createObjectURL.bind(URL);
+  vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {
+    blobs.push(blob as Blob);
+    const url = realURL(blob);
+    urls.push(url);
+    return url;
+  });
+  const revoke = vi.spyOn(URL, "revokeObjectURL");
+  const files: string[] = [];
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    files.push(this.download);
+  });
+  const fetch = vi.fn(() => {
+    throw new Error("Reporting must not use the network");
+  });
+  vi.stubGlobal("fetch", fetch);
+  const storage = vi.spyOn(Storage.prototype, "setItem");
+  const button = download(dialog);
+  await userEvent.click(button);
+  expect(await blobs[0]!.text()).toBe(visible);
+  expect(files).toEqual([`problem-report-${data(visible).id}.md`]);
+  expect(revoke).toHaveBeenCalledWith(urls[0]);
+  expect(document.querySelector(`a[href="${urls[0]}"]`)).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+  expect(storage).not.toHaveBeenCalled();
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(question(app).open).toBe(false);
+  expect(underlying.scope.isDirty()).toBe(true);
+  expect(underlying.value()).toBe("Unfinished menu title");
+  const reopened = await open(report);
+  expect(reopened.dialog.description).toBe("");
+  expect(data(preview(reopened.dialog)).id).not.toBe(data(visible).id);
+});
+
+it("retains the editable description after a failed download and retries without a new snapshot", async () => {
+  const { dialog } = await fixture();
+  await describeProblem(dialog, "The bill is hard to read.");
+  const visible = preview(dialog),
+    realURL = URL.createObjectURL.bind(URL);
+  vi.spyOn(URL, "createObjectURL")
+    .mockImplementationOnce(() => {
+      throw new Error("Download refused");
+    })
+    .mockImplementation(realURL);
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const button = download(dialog);
+  await userEvent.click(button);
+  await dialog.updateComplete;
+  expect(dialog.open).toBe(true);
+  expect(dialog.description).toBe("The bill is hard to read.");
+  expect(dialog.downloadError).toBe(downloadFailed);
+  expect(button.disabled).toBe(false);
+  expect(preview(dialog)).toBe(visible);
+  await describeProblem(dialog, "The screen was slow.");
+  expect(dialog.downloadError).toBe("");
+  expect(data(preview(dialog)).id).toBe(data(visible).id);
+  await userEvent.click(button);
+  await expect.poll(() => dialog.open).toBe(false);
+});
+
+it.each([
+  ["Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0", "firefox"],
+  [
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+    "safari",
+  ],
+  ["Mozilla/5.0 (compatible; Kiosk/1.0)", "other"],
+  [
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36",
+    "chromium",
+  ],
+] as const)("names the browser in the report from its user agent %#", async (agent, browser) => {
+  vi.spyOn(Navigator.prototype, "userAgent", "get").mockReturnValue(agent);
+  const { dialog } = await fixture();
+  expect(data(preview(dialog)).client.browser).toBe(browser);
+});
+
+it("reports the chosen theme, and the device's dark preference when the device decides", async () => {
+  try {
+    chooseTheme("dark");
+    const chosen = await fixture();
+    expect(data(preview(chosen.dialog)).client.theme).toBe("dark");
+    cleanup();
+    chooseTheme("device");
+    vi.spyOn(window, "matchMedia").mockImplementation(
+      (query: string) => ({ matches: query === "(prefers-color-scheme: dark)" }) as MediaQueryList,
+    );
+    const device = await fixture();
+    expect(data(preview(device.dialog)).client.theme).toBe("dark");
+  } finally {
+    vi.restoreAllMocks();
+    chooseTheme("device");
+  }
+});
+
+it("keeps the open report and its description when a script clicks the entry behind the open dialog", async () => {
+  const { dialog, trigger } = await fixture();
+  await describeProblem(dialog, "The bill is hard to read.");
+  const opened = data(preview(dialog));
+  trigger.click();
+  await dialog.updateComplete;
+  expect(dialog.description).toBe("The bill is hard to read.");
+  expect(data(preview(dialog)).id).toBe(opened.id);
+});
+
+it("downloads nothing for a scripted download request while the description is not valid, which the dialog never sends", async () => {
+  const { dialog } = await fixture();
+  await describeProblem(dialog, "Bell \u0007 rang");
+  expect(dialog.validationError).not.toBe("");
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const createUrl = vi.spyOn(URL, "createObjectURL");
+  dialog.dispatchEvent(
+    new CustomEvent("wt-report-download", {
+      detail: { description: "Bell \u0007 rang", preview: preview(dialog) },
+      bubbles: true,
+      composed: true,
+    }),
+  );
+  await dialog.updateComplete;
+  expect(createUrl).not.toHaveBeenCalled();
+  expect(click).not.toHaveBeenCalled();
+  expect(dialog.open).toBe(true);
+});
+
+it("Escape keeps the report or discards only its draft", async () => {
+  const { app, dialog } = await fixture();
+  const underlying = underlyingDraft(app);
+  await describeProblem(dialog, description);
+  await userEvent.keyboard("{Escape}");
+  await choose(app, "keep");
+  await expect.poll(() => question(app).open).toBe(false);
+  expect(dialog.open).toBe(true);
+  expect(dialog.description).toBe(description);
+  await userEvent.keyboard("{Escape}");
+  await choose(app, "discard");
+  await expect.poll(() => dialog.open).toBe(false);
+  expect(underlying.scope.isDirty()).toBe(true);
+  expect(underlying.value()).toBe("Unfinished menu title");
+});
+
+it.each(["", "Temporary description", description])(
+  "Cancel closes without asking (%j)",
+  async (text) => {
+    const { app, dialog } = await fixture();
+    const underlying = underlyingDraft(app);
+    if (text) await describeProblem(dialog, text);
+    if (text === "Temporary description") await describeProblem(dialog, "");
+    await userEvent.click(dialog.shadowRoot!.querySelector('wt-button[slot="cancel"]')!);
+    await expect.poll(() => dialog.open).toBe(false);
+    expect(question(app).open).toBe(false);
+    expect(underlying.scope.isDirty()).toBe(true);
+    expect(underlying.value()).toBe("Unfinished menu title");
+    underlying.scope.dispose();
+    expect(app.leave.coordinator.isDirty()).toBe(false);
+  },
+);
+
+it("disconnect releases the report draft and reconnect opens a fresh report", async () => {
+  const { app, report, dialog } = await fixture();
+  await describeProblem(dialog, description);
+  const oldId = data(preview(dialog)).id;
+  expect(app.leave.coordinator.isDirty()).toBe(true);
+  report.remove();
+  expect(app.leave.coordinator.isDirty()).toBe(false);
+  app.shadowRoot!.append(report);
+  await report.updateComplete;
+  const reopened = await open(report);
+  expect(reopened.dialog.description).toBe("");
+  expect(data(preview(reopened.dialog)).id).not.toBe(oldId);
+});

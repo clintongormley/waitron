@@ -2344,6 +2344,9 @@ importers:
       '@oddbird/popover-polyfill':
         specifier: 0.7.3
         version: 0.7.3
+      '@waitron/diagnostics':
+        specifier: workspace:*
+        version: link:../diagnostics
       '@waitron/shared':
         specifier: workspace:*
         version: link:../shared

@@ -75,7 +75,6 @@
   "src/permission-continuation.completion.test.ts": 0.5,
   "src/permission-return.test.ts": 0.3,
   "src/problem-report.test.ts": 2.2,
-  "src/problem-report.unsaved.test.ts": 2.5,
   "src/public-module-page.normal.test.ts": 1.4,
   "src/public-module-page.test.ts": 2.1,
   "src/quantity.test.ts": 0.8,

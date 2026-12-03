@@ -11,6 +11,7 @@ const HELPERS = {
   Gestures: "gestures",
   personInitials: "person-initials",
   popupPlacement: "popup-helpers",
+  ProblemReportController: "problem-report",
   saveFile: "save-file",
   saveFileUrl: "save-file",
   TickingClock: "ticking-clock",
@@ -20,6 +21,7 @@ const HELPERS = {
 const UNUSED = new Set(["DocumentPrinterForm", "wt-count-row", "wt-form-error-summary"]);
 
 const INTERNAL_USERS = new Map([
+  ["wt-report-dialog", `${UI}/src/problem-report.ts`],
   ["wt-qr-scanner", `${UI}/src/components/wt-master-key-input.ts`],
   ["wt-unsaved-changes", `${UI}/src/leave-controller.ts`],
 ]);
@@ -140,6 +142,7 @@ function usedHelpers(files: string[]): Set<string> {
 const definitions = new Map<string, string>(Object.keys(HELPERS).map((name) => [name, UI]));
 const uses = new Map<string, Set<string>>();
 const helperFiles: string[] = [];
+const reportCopies: string[] = [];
 const helperNames = Object.keys(HELPERS);
 
 for (const file of ["apps", "packages"].flatMap((dir) => sourceFilesIn(join(ROOT, dir)))) {
@@ -150,9 +153,32 @@ for (const file of ["apps", "packages"].flatMap((dir) => sourceFilesIn(join(ROOT
   const declared = new Set<string>();
   if (file.endsWith(".html")) {
     for (const tag of markupTags(source)) tags.add(tag);
-  } else {
-    if (source.includes("wt-"))
-      scan(ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true), tags, declared);
+  } else if (source.includes("wt-") || source.includes("@waitron/diagnostics")) {
+    const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
+    scan(ast, tags, declared);
+    if (name !== INTERNAL_USERS.get("wt-report-dialog")) {
+      for (const statement of ast.statements) {
+        if (
+          !ts.isImportDeclaration(statement) ||
+          !ts.isStringLiteral(statement.moduleSpecifier) ||
+          statement.moduleSpecifier.text !== "@waitron/diagnostics"
+        )
+          continue;
+        const bindings = statement.importClause?.namedBindings;
+        if (
+          bindings &&
+          ts.isNamedImports(bindings) &&
+          bindings.elements.some((specifier) =>
+            ["captureClientReport", "renderClientReport"].includes(
+              (specifier.propertyName ?? specifier.name).text,
+            ),
+          )
+        )
+          reportCopies.push(name);
+      }
+    }
+  }
+  if (!file.endsWith(".html")) {
     if (
       pkg !== UI &&
       source.includes("@waitron/ui") &&
@@ -214,4 +240,12 @@ test("invoice email adapters use the shared window and field", () => {
     for (const inline of ["wt-dialog", "wt-input", "wt-form-actions"])
       expect(tags, file).not.toContain(inline);
   }
+});
+
+test("only the shared problem report builds and renders the report dialog", () => {
+  const shared = INTERNAL_USERS.get("wt-report-dialog");
+  const dialogs = [...uses].flatMap(([file, tags]) =>
+    file !== shared && tags.has("wt-report-dialog") ? [file] : [],
+  );
+  expect([...new Set([...dialogs, ...reportCopies])].sort()).toEqual([]);
 });
