@@ -13,7 +13,7 @@ export const extraListFormPhoneStyles = css`
       display: none;
     }
     tbody tr {
-      --price-width: calc(var(--wt-price-field-width) + var(--wt-space-6) + var(--wt-space-5));
+      --price-width: calc(var(--wt-price-field-width) + var(--wt-space-6));
       display: grid;
       reading-flow: grid-rows;
       grid-template-columns:
@@ -117,6 +117,14 @@ export const extraListFormPhoneStyles = css`
       width: calc(var(--wt-space-6) * 3 + var(--wt-space-4));
       min-width: 0;
     }
+    @supports (field-sizing: content) {
+      wt-price-input::part(amount) {
+        field-sizing: content;
+        width: auto;
+        min-width: calc(var(--wt-space-6) * 2 + var(--wt-space-4));
+        max-width: calc(var(--wt-space-6) * 3 + var(--wt-space-4));
+      }
+    }
     wt-price-input::part(unit) {
       flex: 1 1 0;
       min-width: 0;
@@ -130,9 +138,6 @@ export const extraListFormPhoneStyles = css`
     }
   }
   @container (max-width: 350px) {
-    tbody tr {
-      --price-width: calc(var(--wt-price-field-width) + var(--wt-space-6));
-    }
     wt-price-input::part(amount) {
       width: calc(var(--wt-space-6) * 3);
     }

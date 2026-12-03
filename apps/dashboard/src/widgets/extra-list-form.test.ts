@@ -381,6 +381,12 @@ it.each([390, 310])(
       expect(portion.top).toBe(measuredPrice.top);
       expect(quantity.right).toBeLessThanOrEqual(portion.left);
       expect(portion.right).toBeLessThanOrEqual(measuredPrice.left);
+      const portionInput = measured!
+        .querySelector('wt-input[name$="-portion"]')!
+        .shadowRoot!.querySelector("input")!;
+      expect(portionInput.scrollWidth, "all portion digits fit").toBeLessThanOrEqual(
+        portionInput.clientWidth,
+      );
       const quantityLabel = measured!.querySelector("td:nth-child(3) .card-label")!;
       expect(firstLine(quantityLabel).right).toBeLessThanOrEqual(portion.left);
     } else {
