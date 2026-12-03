@@ -69,7 +69,7 @@ export interface GiveBackLine extends Availability {
    * itself, and its `left` is counted on the dish's. */
   partOf: string | null;
   givenFree: boolean;
-  /** Money already taken off this dish by filed corrections. */
+  /** This dish’s share of filed corrections, excluding cancellation refunds. */
   credited?: string;
   /** Exact amounts to add as portions are picked. */
   portionAmounts?: string[];
