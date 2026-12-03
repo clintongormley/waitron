@@ -1,9 +1,9 @@
 import { sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
-import { formatInvoiceNumber } from "@waitron/core";
+import { formatInvoiceNumber, latestVersionOf } from "@waitron/core";
 import { sales, type Transaction } from "@waitron/db";
 import { validatedRangeWindow } from "@waitron/reporting";
-import { rawCentsToDecimal, type Decimal } from "@waitron/shared";
+import { rawCentsToDecimal, saleId, type Decimal, type SaleId } from "@waitron/shared";
 import { invoiceTypeSql } from "./invoice-typing.js";
 import { INVOICE_SEARCH } from "./orders-list.js";
 
@@ -22,7 +22,7 @@ export interface TaxOfficeFilter {
   search?: string;
   /** Basis points. */
   rate?: number;
-  /** Whole cents, matched against the total, any breakdown base or any breakdown VAT amount. */
+  /** Whole cents, matched against the filed total, any filed base or any filed VAT amount. */
   amount?: number;
   /** Calendar days, each inclusive; a sale's operation day is its supply day, else its issue day. */
   operation?: { from?: string; to?: string };
@@ -45,7 +45,7 @@ export interface TaxOfficeInvoice {
   customerTaxId: string | null;
   vat: { rate: string; base: string; tax: string }[];
   total: Decimal;
-  /** The corrected invoice of a corrective. */
+  /** The version of the invoice a corrective names as the one it corrects. */
   corrects: string[];
   /** On a receipt's credit and its full invoice, the receipt made a full invoice. */
   reissueOf: string | null;
@@ -66,6 +66,10 @@ const ISSUE_TIME = sql`time(s.issued_at, ${FILED_SHIFT})`;
 
 // `tax-office-list.kinds.e2e.test.ts` pins one filed sale of each kind.
 const KIND = invoiceTypeSql(alias(sales, "s"));
+
+// A restatement files its restated figures; its `total` and `vat_breakdown` hold the change.
+const FILED_TOTAL = sql`coalesce(s.restated_total, s.total)`;
+const FILED_SPLIT = sql`coalesce(s.restated_vat_breakdown, s.vat_breakdown)`;
 
 // The JSON breakdown holds decimal text; scaled and rounded, it compares exactly with whole units.
 const scaled = (field: string) =>
@@ -94,10 +98,10 @@ function filterClauses(filter: TaxOfficeFilter): SQL[] {
   ];
   if (filter.search !== undefined) clauses.push(searchClause(filter.search));
   if (filter.rate !== undefined)
-    clauses.push(sql`exists (select 1 from json_each(s.vat_breakdown) b
+    clauses.push(sql`exists (select 1 from json_each(${FILED_SPLIT}) b
       where ${scaled("rate")} = ${filter.rate})`);
   if (filter.amount !== undefined)
-    clauses.push(sql`(s.total = ${filter.amount} or exists (select 1 from json_each(s.vat_breakdown) b
+    clauses.push(sql`(${FILED_TOTAL} = ${filter.amount} or exists (select 1 from json_each(${FILED_SPLIT}) b
       where ${scaled("base")} = ${filter.amount} or ${scaled("tax")} = ${filter.amount}))`);
   const operationDate = sql`coalesce(s.supply_day, ${ISSUE_DATE})`;
   if (filter.operation?.from !== undefined)
@@ -119,14 +123,16 @@ export function taxOfficeInvoicesSql(filter: TaxOfficeFilter): SQL {
       s.issued_at as issued_at, ${ISSUE_DATE} as issue_date,
       ${ISSUE_TIME} as issue_time, s.supply_day as supply_day,
       s.counterparty_legal_name as customer_name, s.counterparty_tax_id as customer_tax_id,
-      s.vat_breakdown as vat_breakdown, cast(s.total as text) as total, ${KIND} as kind,
+      ${FILED_SPLIT} as vat_breakdown, cast(${FILED_TOTAL} as text) as total, ${KIND} as kind,
+      case when s.restates_sale_id is null and s.replaces_original = 0
+        then s.corrects_sale_id end as differences_of,
       cs.code as corrected_series, c.invoice_number as corrected_number,
       rs.code as reissued_series, r.invoice_number as reissued_number,
       sv.voided_at as cancelled_at
     from sales s
     join invoice_series sr on sr.id = s.series_id
     left join sale_voids sv on sv.sale_id = s.id
-    left join sales c on c.id = s.corrects_sale_id
+    left join sales c on c.id = coalesce(s.restates_sale_id, s.corrects_sale_id)
     left join invoice_series cs on cs.id = c.series_id
     left join sale_reissues ri on ri.invoice_sale_id = s.id
     left join sales r on r.id = coalesce(s.credits_sale_id, ri.original_sale_id)
@@ -149,6 +155,8 @@ interface RawRow extends Record<string, unknown> {
   vat_breakdown: string;
   total: string;
   kind: TaxOfficeKind;
+  /** On a correction by differences, the invoice it corrects. */
+  differences_of: string | null;
   corrected_series: string | null;
   corrected_number: number | null;
   reissued_series: string | null;
@@ -186,12 +194,50 @@ function toInvoice(row: RawRow): TaxOfficeInvoice {
   };
 }
 
+/**
+ * The number of the latest version of each invoice in `targets` that a restatement has replaced.
+ * A correction by differences names its invoice's latest version: the database refuses a
+ * restatement once the invoice holds one (`sales_restatement_names_latest`), so that version is
+ * the one it named when filed.
+ */
+async function latestVersionNumbers(
+  tx: Transaction,
+  targets: readonly string[],
+): Promise<Map<string, string>> {
+  const latest = new Map<string, SaleId>();
+  for (const target of new Set(targets)) {
+    const version = await latestVersionOf(tx, saleId(target));
+    if (version !== target) latest.set(target, version);
+  }
+  if (latest.size === 0) return new Map();
+  const { rows } = await tx.execute<{ id: string; code: string; invoice_number: number }>(sql`
+    select v.id as id, vs.code as code, v.invoice_number as invoice_number
+    from sales v join invoice_series vs on vs.id = v.series_id
+    where v.id in (${sql.join(
+      [...latest.values()].map((id) => sql`${id}`),
+      sql`, `,
+    )})`);
+  const numbers = new Map(
+    rows.map((row) => [row.id, formatInvoiceNumber(row.code, row.invoice_number)]),
+  );
+  return new Map([...latest].map(([target, version]) => [target, numbers.get(version)!]));
+}
+
 export async function listTaxOfficeInvoices(
   tx: Transaction,
   filter: TaxOfficeFilter,
 ): Promise<TaxOfficePage> {
   const { rows: read } = await tx.execute<RawRow>(taxOfficeInvoicesSql(filter));
-  const rows = read.slice(0, filter.limit).map(toInvoice);
+  const page = read.slice(0, filter.limit);
+  const latest = await latestVersionNumbers(
+    tx,
+    page.flatMap((row) => (row.differences_of === null ? [] : [row.differences_of])),
+  );
+  const rows = page.map((row) => {
+    const invoice = toInvoice(row);
+    const named = row.differences_of === null ? undefined : latest.get(row.differences_of);
+    return named === undefined ? invoice : { ...invoice, corrects: [named] };
+  });
   const last = rows.at(-1);
   return {
     rows,

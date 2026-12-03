@@ -586,6 +586,33 @@ describe("accountant workbook", () => {
   );
 
   it.each([
+    [
+      "en",
+      [
+        "Corrective receipt by substitution — amounts are the change",
+        "Corrective invoice by substitution — amounts are the change",
+      ],
+    ],
+    [
+      "es",
+      [
+        ACCOUNTANT_EXPORT_WORDS.es.restatement.receipt,
+        ACCOUNTANT_EXPORT_WORDS.es.restatement.invoice,
+      ],
+    ],
+  ] as const)(
+    "names a restatement by substitution, its amounts the change, as a receipt or an invoice, in %s",
+    (language, restatement) => {
+      const type = (customerTaxId: string | null) =>
+        invoiceLineCells(
+          { ...invoice, invoiceType: "restatement", customerTaxId },
+          ACCOUNTANT_EXPORT_WORDS[language],
+        )[0]![INVOICE_LINE_KEYS.indexOf("invoiceType")];
+      expect([type(null), type("B12345678")]).toEqual(restatement);
+    },
+  );
+
+  it.each([
     ["en", "Replacement corrective invoice — do not add (repeats the original)"],
     ["es", ACCOUNTANT_EXPORT_WORDS.es.replacement.invoice],
   ] as const)(
@@ -989,6 +1016,95 @@ describe("accountant period selection", () => {
       correctsSaleId: original,
       originalInvoiceNumber: "A/1",
     });
+  });
+
+  it("lists a restatement's change under its own issue day as `restatement`, and keeps a replacement's do-not-add", async () => {
+    const receipt = await seedSale(suite.db, venue, {
+      invoiceNumber: 1,
+      issuedAt: "2026-11-01T12:00:00.000Z",
+      total: "9.00",
+      lines: [{ vatRate: "10.00", lineTotal: "8.18" }],
+      vatBreakdown: [{ rate: "10.00", base: "8.18", tax: "0.82" }],
+    });
+    const replaced = await seedSale(suite.db, venue, {
+      invoiceNumber: 2,
+      issuedAt: "2026-11-01T13:00:00.000Z",
+      total: "12.10",
+      lines: [{ vatRate: "10.00", lineTotal: "11.00" }],
+    });
+    const [series] = await suite.db
+      .insert(invoiceSeries)
+      .values({ nodeId: venue.nodeId, code: "R", purpose: "corrective" })
+      .returning({ id: invoiceSeries.id });
+    const correctives = { ...venue, seriesId: series!.id as SeededVenue["seriesId"] };
+    const replacement = await seedSale(suite.db, correctives, {
+      invoiceNumber: 1,
+      issuedAt: "2026-11-03T11:00:00.000Z",
+      total: "12.10",
+      correctsSaleId: replaced,
+      replacesOriginal: true,
+      lines: [{ vatRate: "10.00", lineTotal: "11.00" }],
+    });
+    const [restated] = await suite.db
+      .insert(sales)
+      .values({
+        source: "device",
+        deviceId: venue.deviceId,
+        nodeId: venue.nodeId,
+        seriesId: series!.id,
+        invoiceNumber: 2,
+        issuedAt: "2026-11-03T12:00:00.000Z",
+        issuedOffsetMinutes: 0,
+        total: -300,
+        vatBreakdown: [{ rate: "10.00", base: "-2.73", tax: "-0.27" }],
+        locale: "es-ES",
+        invoiceLocales: ["es-ES"],
+        fiscalBackend: "fake",
+        fiscalState: "recorded",
+        correctsSaleId: receipt,
+        correctionReason: "article_80",
+        restatesSaleId: receipt,
+        restatedTotal: 600,
+        restatedVatBreakdown: [{ rate: "10.00", base: "5.45", tax: "0.55" }],
+        supplyDay: "2026-11-01",
+      })
+      .returning({ id: sales.id });
+    const restatement = restated!.id;
+
+    expect((await list("2026-11-01", "2026-11-01")).invoices.map((row) => row.id)).toEqual([
+      receipt,
+      replaced,
+      replacement,
+    ]);
+    const exported = await list("2026-11-03", "2026-11-03");
+    expect(exported.invoices.map((row) => [row.id, row.invoiceType])).toEqual([
+      [restatement, "restatement"],
+    ]);
+    expect(exported.invoices[0]).toMatchObject({
+      issueDate: "2026-11-03",
+      total: "-3.00",
+      vatBreakdown: [{ rate: "10.00", base: "-2.73", tax: "-0.27" }],
+      correctsSaleId: receipt,
+      originalInvoiceNumber: "A/1",
+    });
+    const replacing = (await list("2026-11-01", "2026-11-01")).invoices.at(-1)!;
+    for (const language of ["en", "es"] as const) {
+      const words = ACCOUNTANT_EXPORT_WORDS[language];
+      const xml = strFromU8(
+        unzipSync(
+          await renderAccountantWorkbook(
+            { ...exported, invoices: [...exported.invoices, replacing] },
+            language,
+          ),
+        )["xl/worksheets/sheet1.xml"]!,
+      );
+      expect([row(xml, 2)[3], row(xml, 3)[3]]).toEqual([
+        language === "en"
+          ? "Corrective receipt by substitution — amounts are the change"
+          : words.restatement.receipt,
+        words.replacement.receipt,
+      ]);
+    }
   });
 
   it("exports a replaced full invoice's replacement under the replacement type, naming the original's customer", async () => {

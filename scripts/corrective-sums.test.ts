@@ -126,12 +126,6 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "finds the replacement itself, the invoice a later correction is filed against",
   },
   {
-    file: "apps/server/src/tax-office-list.ts",
-    fragment: "left join sales c on c.id = s.corrects_sale_id",
-    lines: 1,
-    reason: "names the one invoice a listed corrective corrects; it sums nothing",
-  },
-  {
     file: "packages/reporting/src/top-sellers.ts",
     fragment: "cs.corrects_sale_id = il.sale_id and cl.corrects_line_id = il.id",
     lines: 1,

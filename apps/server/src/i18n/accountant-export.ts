@@ -50,6 +50,10 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     invoiceSheet: "Issued invoices",
     purchaseSheet: "Recorded purchases",
     corrective: { receipt: "Corrective receipt", invoice: "Corrective invoice" },
+    restatement: {
+      receipt: "Corrective receipt by substitution — amounts are the change",
+      invoice: "Corrective invoice by substitution — amounts are the change",
+    },
     void: { receipt: "Voided", invoice: "Voided" },
     replacement: {
       receipt: "Replacement corrective receipt — do not add (repeats the original)",
@@ -165,6 +169,10 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     invoiceSheet: "Facturas emitidas",
     purchaseSheet: "Compras registradas",
     corrective: { receipt: "Ticket rectificativo", invoice: "Factura rectificativa" },
+    restatement: {
+      receipt: "Ticket rectificativo por sustitución — importes: la diferencia",
+      invoice: "Factura rectificativa por sustitución — importes: la diferencia",
+    },
     void: { receipt: "Anulada", invoice: "Anulada" },
     replacement: {
       receipt: "Ticket rectificativo por sustitución — no sumar (repite el original)",

@@ -64,7 +64,7 @@ export interface AccountantInvoice {
   nodeId: string;
   invoiceNumber: string;
   /** `void` is a voided invoice's minus row. */
-  invoiceType: "F1" | "F2" | "corrective" | "replacement" | "void";
+  invoiceType: "F1" | "F2" | "corrective" | "restatement" | "replacement" | "void";
   issueDate: string;
   /** The day the sale happened, present only when it is earlier than `issueDate`. */
   saleDate?: string;
@@ -523,7 +523,8 @@ export async function readAccountantInvoices(
   const voidDay = stampDate(saleVoids.voidedAt, sales.issuedOffsetMinutes);
   // A receipt's credit (`credits_sale_id`) names the receipt in the original-invoice columns.
   const originalId = sql<string | null>`coalesce(${sales.correctsSaleId}, ${sales.creditsSaleId})`;
-  // The day the workbook lists the sale under: a replacement goes with the original it repeats.
+  // The day the workbook lists the sale under: a replacement goes with the original it repeats; a
+  // restatement lists its change on its own issue day, as a correction by differences does.
   const periodDay = sql<string>`case when ${sales.replacesOriginal} = 1
     then ${saleVatDay({
       replacementSupplyDay: sales.supplyDay,
@@ -533,7 +534,7 @@ export async function readAccountantInvoices(
     })}
     else ${saleVatDay({
       replacementSupplyDay: replacement.supplyDay,
-      supplyDay: sales.supplyDay,
+      supplyDay: sql`case when ${sales.restatesSaleId} is null then ${sales.supplyDay} end`,
       issuedAt: sales.issuedAt,
       issuedOffsetMinutes: sales.issuedOffsetMinutes,
     })} end`;
@@ -557,6 +558,7 @@ export async function readAccountantInvoices(
         correctsSaleId: sales.correctsSaleId,
         originalId,
         replacesOriginal: sales.replacesOriginal,
+        restatesSaleId: sales.restatesSaleId,
         originalCode: originalSeries.code,
         originalNumber: original.invoiceNumber,
         voidedAt: saleVoids.voidedAt,
@@ -612,6 +614,7 @@ export async function readAccountantInvoices(
     originalCode,
     originalNumber,
     replacesOriginal,
+    restatesSaleId,
     supplyDay,
     listedDay,
     originalId,
@@ -624,11 +627,13 @@ export async function readAccountantInvoices(
     invoiceNumber: formatInvoiceNumber(code, number),
     invoiceType: replacesOriginal
       ? "replacement"
-      : row.correctsSaleId !== null
-        ? "corrective"
-        : row.customerTaxId === null
-          ? "F2"
-          : "F1",
+      : restatesSaleId !== null
+        ? "restatement"
+        : row.correctsSaleId !== null
+          ? "corrective"
+          : row.customerTaxId === null
+            ? "F2"
+            : "F1",
     originalInvoiceNumber:
       originalCode === null || originalNumber === null
         ? null

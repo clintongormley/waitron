@@ -11,7 +11,7 @@ import { filedKindsBySale, refuseRecord } from "@waitron/fiscal-verifactu/test/i
 import { steadyClock } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, jobOrigin, saleId, stringToCents, type SaleId } from "@waitron/shared";
-import { listTaxOfficeInvoices } from "./tax-office-list.js";
+import { listTaxOfficeInvoices, type TaxOfficeFilter } from "./tax-office-list.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 let seeded: Awaited<ReturnType<typeof seedTaxpayerWithSif>>;
@@ -201,4 +201,200 @@ it("types a receipt's credit F2 and its full invoice F1, as filed, each naming t
     ["F2", "F2", receiptNumber],
     ["F1", "F1", receiptNumber],
   ]);
+});
+
+type Split = [rate: string, base: string, tax: string][];
+const asFiled = (split: Split) =>
+  split.map(([rate, base, tax]) => ({
+    rate: decimal(rate),
+    base: decimal(base),
+    tax: decimal(tax),
+  }));
+const sum = (split: Split) =>
+  decimal(
+    (
+      split.reduce((cents, [, base, tax]) => cents + stringToCents(base) + stringToCents(tax), 0) /
+      100
+    ).toFixed(2),
+  );
+
+/**
+ * A receipt of 9.00 sold on 1 March, food 6.00 at 10 % and a drink 3.00 at 21 %, then, on 2 March,
+ * a restatement taking the drink off (6.00, the 21 % rate netting to zero), a restatement taking
+ * 1.00 of food off (5.00), and a correction by differences taking the rest (−5.00), each filed
+ * through the Veri*Factu backend as core files it.
+ */
+async function restatedReceipt() {
+  let previous: { saleId: SaleId; split: Split } | null = null;
+  const versions: SaleId[] = [];
+  const corrective = async (
+    issuedAt: string,
+    change: Split,
+    restated: Split | null,
+    supplyDay: string | null,
+  ) => {
+    const id = saleId(randomUUID());
+    const invoiceNumber = nextNumber++;
+    const target = versions[0];
+    await suite.db.insert(sales).values({
+      id,
+      ...jobOrigin("readiness_test"),
+      nodeId: seeded.nodeId,
+      seriesId: seeded.seriesId,
+      invoiceNumber,
+      issuedAt,
+      issuedOffsetMinutes: 60,
+      total: stringToCents(sum(change)),
+      vatBreakdown: asFiled(change),
+      locale: "en-GB",
+      invoiceLocales: ["en-GB"],
+      fiscalBackend: "verifactu",
+      fiscalState: "recorded",
+      supplyDay,
+      ...(target !== undefined && {
+        correctsSaleId: target,
+        correctionReason: "article_80" as const,
+      }),
+      ...(restated !== null && {
+        restatesSaleId: previous!.saleId,
+        restatedTotal: stringToCents(sum(restated)),
+        restatedVatBreakdown: asFiled(restated),
+      }),
+    });
+    const filed: SaleForFiscalRecord = {
+      origin: jobOrigin("readiness_test"),
+      nodeId: seeded.nodeId,
+      saleId: id,
+      seriesId: seeded.seriesId,
+      seriesCode,
+      invoiceNumber,
+      issuedAt: new Date(issuedAt),
+      offsetMinutes: 60,
+      descriptionOfOperation: "Restaurant meal",
+      total: sum(change),
+      vatBreakdown: asFiled(change),
+      counterparty: null,
+    };
+    await file((tx) =>
+      target === undefined
+        ? backend.recordSale(tx, filed)
+        : backend.recordCorrection(tx, filed, {
+            correctsSaleId: target,
+            reason: "article_80",
+            rectifiesSaleId: previous!.saleId,
+            ...(restated !== null && {
+              operationDate: "2026-03-01",
+              restatement: {
+                replaced: { total: sum(previous!.split), vatBreakdown: asFiled(previous!.split) },
+                restated: { total: sum(restated), vatBreakdown: asFiled(restated) },
+              },
+            }),
+          }),
+    );
+    versions.push(id);
+    if (restated !== null || target === undefined)
+      previous = { saleId: id, split: restated ?? change };
+    return id;
+  };
+  const receipt = await corrective(
+    "2026-03-01T12:00:00.000Z",
+    [
+      ["10.00", "5.45", "0.55"],
+      ["21.00", "2.48", "0.52"],
+    ],
+    null,
+    null,
+  );
+  const lessDrink = await corrective(
+    "2026-03-02T12:00:00.000Z",
+    [["21.00", "-2.48", "-0.52"]],
+    [["10.00", "5.45", "0.55"]],
+    "2026-03-01",
+  );
+  const lessFood = await corrective(
+    "2026-03-02T12:01:00.000Z",
+    [["10.00", "-0.90", "-0.10"]],
+    [["10.00", "4.55", "0.45"]],
+    "2026-03-01",
+  );
+  const toZero = await corrective(
+    "2026-03-02T12:02:00.000Z",
+    [["10.00", "-4.55", "-0.45"]],
+    null,
+    null,
+  );
+  return { receipt, lessDrink, lessFood, toZero };
+}
+
+const listed = (filter: Partial<TaxOfficeFilter> = {}) =>
+  file((tx) =>
+    listTaxOfficeInvoices(tx, {
+      issued: { from: "2026-03-01", to: "2026-03-02", timeZone: "Europe/Madrid" },
+      limit: 50,
+      ...filter,
+    }),
+  );
+
+it("lists a restatement as filed: R5, its restated total and split, naming the version it replaces", async () => {
+  const { receipt, lessDrink, lessFood, toZero } = await restatedReceipt();
+
+  const page = await listed();
+  const byId = new Map(page.rows.map((row) => [row.id, row]));
+  const numberOf = (id: SaleId) => byId.get(id)!.number;
+  expect(
+    [lessDrink, lessFood, toZero].map((id) => {
+      const { kind, total, vat, corrects } = byId.get(id)!;
+      return { kind, total, vat, corrects };
+    }),
+  ).toEqual([
+    {
+      kind: "R5",
+      total: "6.00",
+      vat: [{ rate: "10.00", base: "5.45", tax: "0.55" }],
+      corrects: [numberOf(receipt)],
+    },
+    {
+      kind: "R5",
+      total: "5.00",
+      vat: [{ rate: "10.00", base: "4.55", tax: "0.45" }],
+      corrects: [numberOf(lessDrink)],
+    },
+    // A correction by differences names the latest version of the receipt.
+    {
+      kind: "R5",
+      total: "-5.00",
+      vat: [{ rate: "10.00", base: "-4.55", tax: "-0.45" }],
+      corrects: [numberOf(lessFood)],
+    },
+  ]);
+  const filed = await filedKindsBySale(suite.db, [lessDrink, lessFood, toZero]);
+  expect([lessDrink, lessFood, toZero].map((id) => filed.get(id))).toEqual(["R5", "R5", "R5"]);
+});
+
+it("finds a restatement by the amounts and rates it filed, not by its change", async () => {
+  const { receipt, lessDrink } = await restatedReceipt();
+
+  const found = async (filter: Partial<TaxOfficeFilter>) =>
+    (await listed(filter)).rows.map((row) => row.id);
+  expect(await found({ amount: 600 })).toEqual([lessDrink]);
+  expect(await found({ amount: 545 })).toEqual([receipt, lessDrink].reverse());
+  expect(await found({ amount: -300 })).toEqual([]);
+  expect(await found({ amount: -248 })).toEqual([]);
+  expect(await found({ rate: 2100 })).toEqual([receipt]);
+});
+
+it("finds a restatement of yesterday's receipt by yesterday's operation date, and a correction by differences by today's", async () => {
+  const { receipt, lessDrink, lessFood, toZero } = await restatedReceipt();
+
+  const page = await listed();
+  const operationDates = new Map(page.rows.map((row) => [row.id, row.operationDate]));
+  expect([lessDrink, lessFood, toZero].map((id) => operationDates.get(id))).toEqual([
+    "2026-03-01",
+    "2026-03-01",
+    null,
+  ]);
+  const onDay = async (day: string) =>
+    (await listed({ operation: { from: day, to: day } })).rows.map((row) => row.id);
+  expect(await onDay("2026-03-01")).toEqual([lessFood, lessDrink, receipt]);
+  expect(await onDay("2026-03-02")).toEqual([toZero]);
 });
