@@ -54,7 +54,7 @@ export class WtSegmentedControl extends LitElement {
         margin-block-end: calc(-1 * var(--wt-space-1));
       }
       [data-scroll-labels]:not([data-measuring-scroll]) button {
-        white-space: nowrap;
+        text-wrap: nowrap;
       }
       [data-more-choices] {
         --fade-towards: to right;
