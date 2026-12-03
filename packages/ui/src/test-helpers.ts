@@ -171,7 +171,6 @@ export async function clickRowBlank(
 
 /**
  * Focuses `target` as a keyboard does, so it matches `:focus-visible`: Tab away from it and back.
- * `target` needs a tabbable element after it.
  */
 export async function focusByKeyboard(target: HTMLElement): Promise<void> {
   target.focus();
