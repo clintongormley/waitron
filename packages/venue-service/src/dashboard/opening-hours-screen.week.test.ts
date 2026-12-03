@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { calendarRadios, spanOption } from "../testing/dashboard-choices.js";
 import { html } from "lit";
 import { userEvent } from "vitest/browser";
 import {
@@ -222,10 +223,7 @@ const boxButtons = (el: Screen) =>
   [...(dayBox(el)?.querySelectorAll<HTMLElement>("wt-button, a[data-test=edit-week]") ?? [])].map(
     (button) => (button.textContent ?? "").trim(),
   );
-const spanOption = (el: Screen, span: string) =>
-  el.shadowRoot!.querySelector<HTMLInputElement>(`[name=calendarSpan][value=${span}]`)!;
-const chooseSpan = (el: Screen, span: string) =>
-  userEvent.click(spanOption(el, span).parentElement!);
+const chooseSpan = (el: Screen, span: string) => userEvent.click(spanOption(el, span));
 const dayName = (el: Screen, date: string) =>
   week(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-test=day-name][data-date="${date}"]`)!;
 const monthView = (el: Screen) => el.shadowRoot!.querySelector("opening-hours-month");
@@ -421,8 +419,8 @@ describe("the Calendar switch from the Week", () => {
       views: [{ view: staffing, canWrite: true }],
     });
     await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLInputElement>(
-        "[data-test=calendar-switch] input[value=staffing]",
+      calendarRadios(el, "calendar-switch").querySelector<HTMLButtonElement>(
+        "button[value=staffing]",
       )!,
     );
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/staffing/month/2026-12");
@@ -436,8 +434,8 @@ describe("the Calendar switch from the Week", () => {
     });
     await toPhone(el);
     await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLInputElement>(
-        "[data-test=calendar-switch] input[value=staffing]",
+      calendarRadios(el, "calendar-switch").querySelector<HTMLButtonElement>(
+        "button[value=staffing]",
       )!,
     );
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/staffing/month/2026-12");
@@ -457,8 +455,8 @@ describe("the Calendar switch from the Week", () => {
       true,
     );
     await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLInputElement>(
-        "[data-test=calendar-switch] input[value=staffing]",
+      calendarRadios(el, "calendar-switch").querySelector<HTMLButtonElement>(
+        "button[value=staffing]",
       )!,
     );
     await expect.poll(() => location.pathname).toBe("/opening-hours/view/staffing");

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { choiceButton } from "../testing/dashboard-choices.js";
 import { userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -92,8 +93,8 @@ const chip = (el: SpecialDayPainter, test: string) => part<HTMLButtonElement>(el
 const saveButton = (el: SpecialDayPainter) =>
   frame(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save]")!;
 function pickerValue(el: SpecialDayPainter) {
-  const zone = el.shadowRoot!.querySelector<HTMLButtonElement>(
-    '[data-test^="zone-"][aria-pressed="true"]',
+  const zone = el.shadowRoot!.querySelector<HTMLElement>(
+    'wt-choice-tile[data-test^="zone-"][selected]',
   );
   return zone
     ? `zone:${zone.dataset.test!.slice("zone-".length)}`
@@ -653,12 +654,12 @@ describe("after a save", () => {
     await expect.poll(() => writes.length).toBe(1);
     await settle(painter);
     expect(grid(painter).readOnly).toBe(false);
-    expect(chip(painter, "zone-z2").disabled).toBe(true);
+    expect(choiceButton(chip(painter, "zone-z2")).disabled).toBe(true);
     await drag(painter, DEC_15, at("19:00"), at("22:00"));
     succeed();
     await expect.poll(() => frame(painter).busy).toBe(false);
     await settle(painter);
-    expect(chip(painter, "zone-z2").disabled).toBe(false);
+    expect(choiceButton(chip(painter, "zone-z2")).disabled).toBe(false);
     expect(body(writes[0]!).paint).toHaveLength(1);
     expect(grid(painter).days.get(DEC_14)).toEqual([dinner("19:00", "22:00")]);
     expect(grid(painter).days.get(DEC_15)).toEqual([dinner("19:00", "22:00")]);

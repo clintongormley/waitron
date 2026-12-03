@@ -8620,6 +8620,8 @@ files.
 
 ### Seasons on the Calendar
 
+Calendar uses `wt-segmented-control` for Year, Month and Week and for switching between its modules.
+
 Calendar Year keeps each date and month link at least `--wt-tap-min` on both axes. It fits up to
 four months in a row and drops columns as space runs out. If a single month is wider than the
 Calendar, its grid scrolls sideways inside the view to keep the date targets wide enough. The
@@ -8652,9 +8654,11 @@ deletion refreshes the Calendar and puts focus on Add season.
 
 In a season’s standard week and a special day, the Department row keeps the owning department
 selected for keyboard navigation while you view a zone, with an unfilled button. Activate that
-department again to return to its brushes. The Zone row gives each choice a caption from the draft’s
-effective opening hours. Both rows scroll inside their own strip when space runs out. A fade marks
-the edge with more choices, and the selected zone comes into view.
+department again to return to its brushes. The Zone row uses `wt-choice-tile`, with a caption from
+the draft’s effective opening hours. Both rows scroll inside their own strip when space runs out.
+A fade marks the edge with more choices, and the selected zone comes into view. The paint row uses
+the same tiles, with the colour swatch in the `leading` slot. The pencil beside a period opens its
+editor.
 
 ### Permanent department and zone Delete
 

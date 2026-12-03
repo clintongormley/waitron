@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { choiceButton } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens, setHelpMode } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -1628,11 +1629,14 @@ it("while the offer to add to a same-named day is shown, the paint row and the C
   await settle(painter);
   expect(part(painter, "offer")).not.toBeNull();
   const row = part(painter, "paint-row")!;
-  const buttons = [...row.querySelectorAll<HTMLButtonElement>("button")];
+  const paintButtons = (row: HTMLElement) => [
+    ...row.querySelectorAll("button"),
+    ...[...row.querySelectorAll("wt-choice-tile")].map(choiceButton),
+  ];
+  const buttons = paintButtons(row);
   expect(buttons.length).toBeGreaterThan(0);
   expect(buttons.every((button) => button.disabled)).toBe(true);
-  for (const quiet of row.querySelectorAll(".pot, .new"))
-    expect(Number(getComputedStyle(quiet).opacity)).toBeLessThan(1);
+  for (const quiet of buttons) expect(Number(getComputedStyle(quiet).opacity)).toBeLessThan(1);
   const box = tick(painter, "2026-12-25");
   expect(box.disabled).toBe(true);
   box.click();
@@ -1642,11 +1646,7 @@ it("while the offer to add to a same-named day is shown, the paint row and the C
   part(painter, "new-instead")!.click();
   await settle(painter);
   expect(tick(painter, "2026-12-25").disabled).toBe(false);
-  expect(
-    [...part(painter, "paint-row")!.querySelectorAll<HTMLButtonElement>("button")].some(
-      (button) => button.disabled,
-    ),
-  ).toBe(false);
+  expect(paintButtons(part(painter, "paint-row")!).some((button) => button.disabled)).toBe(false);
 });
 
 describe("taken off the page while a request is out, and put back", () => {

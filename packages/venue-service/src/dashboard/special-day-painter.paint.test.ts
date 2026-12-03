@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
+import { choiceButton } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens, setHelpMode } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -94,7 +95,10 @@ async function loaded(el: SpecialDayPainter) {
   await expect.poll(() => grid(el).underlay.size).toBeGreaterThan(0);
   await settle(el);
 }
-const chip = (el: SpecialDayPainter, test: string) => part<HTMLButtonElement>(el, test)!;
+const chip = (el: SpecialDayPainter, test: string) => {
+  const control = part(el, test)!;
+  return control instanceof HTMLButtonElement ? control : choiceButton(control);
+};
 const saveButton = (el: SpecialDayPainter) =>
   frame(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=save]")!;
 
@@ -388,6 +392,13 @@ describe("painting a department", () => {
     const { painter } = await mount();
     expect(chip(painter, "paint-p1").getAttribute("aria-pressed")).toBe("true");
     expect(chip(painter, "paint-p2").getAttribute("aria-pressed")).toBe("false");
+    const swatch = part(painter, "paint-p2")!.querySelector(".swatch")!;
+    const pot = chip(painter, "paint-p2").getBoundingClientRect();
+    const dot = swatch.getBoundingClientRect();
+    expect(dot.left).toBeGreaterThan(pot.left);
+    expect(dot.right).toBeLessThan(pot.right);
+    expect(swatch.getAttribute("aria-hidden")).toBe("true");
+    expect(swatch.getAttribute("data-colour")).toBe("red");
     expect(chip(painter, "paint-closed")).not.toBeNull();
     expect(part(painter, "paint-open")).toBeNull();
     expect(grid(painter).closedErases).toBe(false);
@@ -595,8 +606,8 @@ describe("the department and zone picker", () => {
     );
     expect(department.value).toBe("d1");
     expect(department.options).toEqual([{ value: "d1", label: "Restaurant" }]);
-    expect(part(painter, "zone-z1")?.textContent).toContain("Dining room");
-    expect(part(painter, "zone-z2")?.textContent).toContain("Terrace");
+    expect(choiceButton(part(painter, "zone-z1")!).textContent).toContain("Dining room");
+    expect(choiceButton(part(painter, "zone-z2")!).textContent).toContain("Terrace");
     expect(rows.getBoundingClientRect().bottom).toBeLessThanOrEqual(
       grid(painter).getBoundingClientRect().top,
     );

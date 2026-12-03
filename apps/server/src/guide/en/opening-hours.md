@@ -4,7 +4,7 @@
 
 Open **Calendar** under **Venue setup**.
 
-Use **Year**, **Month** or **Week** to change the level of detail. Choose **Today** to return to the current date. The **Now** line shows which periods are running and when they end. In Month and Week, the mark on the bars shows the current time. Look below each month's dates in Year for holidays and special days.
+Use **Year**, **Month** or **Week** to change the level of detail. With focus on the view switch, press **Home** for Year or **End** for Week. Choose **Today** to return to the current date. The **Now** line shows which periods are running and when they end. In Month and Week, the mark on the bars shows the current time. Look below each month's dates in Year for holidays and special days.
 
 Month shows each department's periods in their own colours. On a wide screen, read the department names on Monday and follow their bars across the week. Open a date to check each department's hours and find zones that open later or close earlier.
 

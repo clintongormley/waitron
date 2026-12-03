@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { choiceButton } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens, setHelpMode } from "@waitron/ui";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -220,10 +221,10 @@ it("lists active departments and shows only the chosen department’s zones", as
     { value: "d3", label: "Bar" },
   ]);
   expect(picker(painter).value).toBe("d1");
-  expect(chip(painter, "zone-z1")?.textContent).toContain("Dining room");
-  expect(chip(painter, "zone-z2")?.textContent).toContain("Terrace");
+  expect(choiceButton(chip(painter, "zone-z1")!).textContent).toContain("Dining room");
+  expect(choiceButton(chip(painter, "zone-z2")!).textContent).toContain("Terrace");
   const department = picker(painter).shadowRoot!.querySelector('[part~="button"]')!;
-  const zone = chip(painter, "zone-z2")!.querySelector("span")!;
+  const zone = choiceButton(chip(painter, "zone-z2")!);
   expect(getComputedStyle(department).fontSize).toBe(getComputedStyle(zone).fontSize);
   await pick(painter, "d3");
   expect([chip(painter, "zone-z1"), chip(painter, "zone-z2")]).toEqual([null, null]);
@@ -236,7 +237,7 @@ it("shows each zone's hours and returns to the department with the keyboard", as
   expect(name("z2")?.textContent ?? "").toContain("as Restaurant");
   await userEvent.click(name("z2")!);
   await settle(painter);
-  expect(name("z2")!.getAttribute("aria-pressed")).toBe("true");
+  expect(choiceButton(name("z2")!).getAttribute("aria-pressed")).toBe("true");
   await drag(painter, "3", 4 * 60, 6 * 60);
   expect(name("z2")!.textContent).toContain("own hours");
   await drag(painter, "4", 4 * 60, 6 * 60);
@@ -245,14 +246,14 @@ it("shows each zone's hours and returns to the department with the keyboard", as
   await control.updateComplete;
   control.focus();
   expect(control.shadowRoot!.activeElement?.textContent).toContain("Restaurant");
+  painter.style.setProperty("--wt-color-surface", "rgb(10, 20, 30)");
+  painter.style.setProperty("--wt-color-surface-lifted", "rgb(20, 30, 40)");
   const selectedDepartment = control.shadowRoot!.querySelector('[aria-checked="true"]')!;
-  const zone = name("z2")!;
-  expect(getComputedStyle(selectedDepartment).backgroundColor).toBe(
-    getComputedStyle(zone).backgroundColor,
-  );
+  expect(getComputedStyle(selectedDepartment).backgroundColor).toBe("rgb(10, 20, 30)");
+  expect(getComputedStyle(choiceButton(name("z2")!)).backgroundColor).toBe("rgb(20, 30, 40)");
   await userEvent.keyboard("{Enter}");
   await settle(painter);
-  expect(name("z2")!.getAttribute("aria-pressed")).toBe("false");
+  expect(choiceButton(name("z2")!).getAttribute("aria-pressed")).toBe("false");
   expect(grid(painter).chosen).toBe("p1");
   expect(painter.edited().zones).toEqual(["z2"]);
 });
@@ -296,7 +297,7 @@ it("a department paints its periods with Closed erasing; a zone paints Closed ov
   ]);
   expect(chip(painter, "paint-p1")).toBeNull();
   expect(chip(painter, "new-period")).toBeNull();
-  expect(chip(painter, "paint-closed")!.getAttribute("aria-pressed")).toBe("true");
+  expect(choiceButton(chip(painter, "paint-closed")!).getAttribute("aria-pressed")).toBe("true");
 });
 
 it("a zone's Closed stroke keeps its tail beyond department hours", async () => {
@@ -480,7 +481,7 @@ it("keeps the draft across the picker: Restaurant's paint is still there after T
   const { painter } = await mount({ model: openOn(4) });
   chip(painter, "paint-p2")!.click();
   await settle(painter);
-  expect(chip(painter, "paint-p2")!.getAttribute("aria-pressed")).toBe("true");
+  expect(choiceButton(chip(painter, "paint-p2")!).getAttribute("aria-pressed")).toBe("true");
   await drag(painter, "3", 14 * 60, 17 * 60);
   expect(grid(painter).days.get("3")).toEqual([
     { periodId: "p2", startsAt: "20:00", endsAt: "23:00" },
@@ -583,7 +584,7 @@ it("Add period saves the period on its own, keeps the painting and chooses the n
   painter.model = next;
   await settle(painter);
   expect(grid(painter).chosen).toBe("p-new");
-  expect(chip(painter, "paint-p-new")!.getAttribute("aria-pressed")).toBe("true");
+  expect(choiceButton(chip(painter, "paint-p-new")!).getAttribute("aria-pressed")).toBe("true");
   expect(grid(painter).days.get("3")).toEqual([
     { periodId: "p2", startsAt: "20:00", endsAt: "23:00" },
   ]);
@@ -665,7 +666,7 @@ it("opens the period editor for a selected paint chip without a Painted-in read"
 
 it("opens with the department's first period chosen, so a drag with no chip clicked paints it", async () => {
   const { painter } = await mount();
-  expect(chip(painter, "paint-p1")!.getAttribute("aria-pressed")).toBe("true");
+  expect(choiceButton(chip(painter, "paint-p1")!).getAttribute("aria-pressed")).toBe("true");
   expect(grid(painter).chosen).toBe("p1");
   await drag(painter, "3", 7 * 60, 9 * 60);
   expect(grid(painter).days.get("3")).toEqual([
@@ -698,14 +699,14 @@ it("a period created in one department is chosen only there; another department 
   expect(grid(painter).chosen).toBe("p-new");
   await pick(painter, "d3");
   expect(grid(painter).chosen).toBe("q1");
-  expect(chip(painter, "paint-q1")!.getAttribute("aria-pressed")).toBe("true");
+  expect(choiceButton(chip(painter, "paint-q1")!).getAttribute("aria-pressed")).toBe("true");
   await drag(painter, "3", 7 * 60, 9 * 60);
   expect(grid(painter).days.get("3")).toEqual([
     { periodId: "q1", startsAt: "13:00", endsAt: "15:00" },
   ]);
   await pick(painter, "zone:z2");
   expect(grid(painter).chosen).toBeNull();
-  expect(chip(painter, "paint-closed")!.getAttribute("aria-pressed")).toBe("true");
+  expect(choiceButton(chip(painter, "paint-closed")!).getAttribute("aria-pressed")).toBe("true");
 });
 
 it("switching department chooses the new department's first period, leaving its week unedited", async () => {
@@ -1171,7 +1172,7 @@ it("a department with no periods opens with Closed chosen", async () => {
   });
   await pick(painter, "d3");
   expect(grid(painter).chosen).toBeNull();
-  expect(chip(painter, "paint-closed")!.getAttribute("aria-pressed")).toBe("true");
+  expect(choiceButton(chip(painter, "paint-closed")!).getAttribute("aria-pressed")).toBe("true");
   expect(chip(painter, "paint-q1")).toBeNull();
 });
 

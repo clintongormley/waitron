@@ -311,7 +311,7 @@ export class SeasonPainter extends LitElement {
     if (!this.revealSavedBrush || !this.renderRoot.querySelector(".period-saved")) return;
     this.revealSavedBrush = false;
     const brush = this.renderRoot.querySelector<HTMLElement>(
-      '.pot button[aria-pressed="true"]',
+      ".pot wt-choice-tile[selected]",
     )?.parentElement;
     const strip = brush?.parentElement;
     if (!brush || !strip) return;

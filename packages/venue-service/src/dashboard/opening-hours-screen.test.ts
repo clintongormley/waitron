@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { calendarRadios, spanOption } from "../testing/dashboard-choices.js";
 import { html, LitElement } from "lit";
 import { userEvent } from "vitest/browser";
 import {
@@ -183,10 +184,7 @@ const drawnView = (el: Screen) =>
             ?.shadowRoot?.querySelector("[data-test=week]")
         ? "week"
         : undefined;
-const spanOption = (el: Screen, span: string) =>
-  el.shadowRoot!.querySelector<HTMLInputElement>(`[name=calendarSpan][value=${span}]`)!;
-const chooseSpan = (el: Screen, span: string) =>
-  userEvent.click(spanOption(el, span).parentElement!);
+const chooseSpan = (el: Screen, span: string) => userEvent.click(spanOption(el, span));
 it("falls back to an active department for an unknown link", async () => {
   history.replaceState(null, "", "/opening-hours/view/unknown/department/missing");
   const el = await mount();
@@ -974,14 +972,20 @@ describe("Year view", () => {
       .toBe("2026-10");
   });
 
+  it("opens the picked day in Week when End selects the last Calendar view", async () => {
+    const { el, view } = await yearMount("/opening-hours/view/year/date/2026-12-10/year/2026");
+    await expect.poll(() => view()?.model?.year).toBe(2026);
+    spanOption(el, "year").focus();
+    await userEvent.keyboard("{End}");
+    await expect
+      .poll(() => el.shadowRoot!.querySelector("opening-hours-week")?.date)
+      .toBe("2026-12-10");
+  });
+
   it("keeps a future Year in view when switching to Month", async () => {
     const { el, view } = await yearMount("/opening-hours/view/year/year/2028");
     await expect.poll(() => view()?.model?.year).toBe(2028);
-    const option = el.shadowRoot!.querySelector<HTMLElement>(
-      "[data-test=view-switch] label:has(input[value=month])",
-    );
-    expect(option).not.toBeNull();
-    await userEvent.click(option!);
+    await chooseSpan(el, "month");
     await expect
       .poll(() => el.shadowRoot!.querySelector("opening-hours-month")?.month)
       .toBe("2028-01");
@@ -990,7 +994,7 @@ describe("Year view", () => {
   it("opens on the venue's current year when the address names no view and no week parameter", async () => {
     const { el, view, years } = await yearMount("/opening-hours");
     expect(drawnView(el)).toBe("year");
-    expect(spanOption(el, "year").checked).toBe(true);
+    expect(spanOption(el, "year").getAttribute("aria-checked")).toBe("true");
     await expect.poll(() => view()?.model?.year).toBe(2026);
     expect(years).toEqual(["2026"]);
     expect(el.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
@@ -1609,7 +1613,7 @@ describe("Month view", () => {
     expect(month.departmentId).toBe("");
     expect(month.readOnly).toBe(false);
     expect(drawnView(el)).toBe("month");
-    expect(spanOption(el, "month").checked).toBe(true);
+    expect(spanOption(el, "month").getAttribute("aria-checked")).toBe("true");
     expect(el.shadowRoot!.querySelector("opening-hours-month")).toBe(month);
     expect(el.shadowRoot!.querySelector("opening-hours-year")).toBeNull();
     expect(el.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
@@ -2139,7 +2143,9 @@ describe("Month view", () => {
       monthName(el, "2026-03")!.focus();
       await userEvent.keyboard("{Enter}");
       await shown(view, "2026-03");
-      await expect.poll(() => el.shadowRoot!.activeElement).toBe(spanOption(el, "month"));
+      await expect
+        .poll(() => calendarRadios(el, "view-switch").activeElement)
+        .toBe(spanOption(el, "month"));
     });
 
     it("scrolls the Year to the Month it opened from once the read arrives", async () => {
@@ -2157,7 +2163,7 @@ describe("Month view", () => {
       await expect
         .poll(() => (scroll.mock.contexts.at(-1) as HTMLElement)?.dataset.month)
         .toBe("2026-03");
-      expect(el.shadowRoot!.activeElement).toBe(spanOption(el, "year"));
+      expect(calendarRadios(el, "view-switch").activeElement).toBe(spanOption(el, "year"));
     });
 
     it("keeps the previous selection when the guard refuses a view switch", async () => {
@@ -2169,7 +2175,7 @@ describe("Month view", () => {
       spanOption(el, "month").focus();
       await userEvent.keyboard("{ArrowLeft}");
       await expect.poll(() => request.mock.calls.length).toBe(1);
-      await expect.poll(() => spanOption(el, "month").checked).toBe(true);
+      await expect.poll(() => spanOption(el, "month").getAttribute("aria-checked")).toBe("true");
       expect(location.pathname).toBe("/opening-hours/view/month/month/2026-03");
     });
 
@@ -2299,25 +2305,26 @@ describe("the Calendar's module views", () => {
     return el;
   }
   const switchLabels = (el: Screen) =>
-    [...el.shadowRoot!.querySelectorAll("[data-test=calendar-switch] label")].map((label) =>
-      label.textContent!.trim(),
+    [...calendarRadios(el, "calendar-switch").querySelectorAll('button[role="radio"]')].map(
+      (button) => button.textContent!.trim(),
     );
   const choose = (el: Screen, value: string) =>
     userEvent.click(
-      el.shadowRoot!.querySelector<HTMLInputElement>(
-        `[data-test=calendar-switch] input[value="${value}"]`,
+      calendarRadios(el, "calendar-switch").querySelector<HTMLButtonElement>(
+        `button[value="${value}"]`,
       )!,
     );
   const checked = (el: Screen) =>
-    el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=calendar-switch] input:checked")
-      ?.value;
+    calendarRadios(el, "calendar-switch").querySelector<HTMLButtonElement>(
+      'button[aria-checked="true"]',
+    )?.value;
 
   it("paints the selected Calendar option with the supplied colours", async () => {
     const el = await mountCalendar();
     el.style.setProperty("--wt-segmented-selected-fill", "rgb(1, 2, 3)");
     el.style.setProperty("--wt-segmented-selected-ink", "rgb(4, 5, 6)");
     const style = getComputedStyle(
-      el.shadowRoot!.querySelector("[data-test=calendar-switch] input:checked + span")!,
+      calendarRadios(el, "calendar-switch").querySelector('button[aria-checked="true"]')!,
     );
     expect([style.backgroundColor, style.color]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
   });
