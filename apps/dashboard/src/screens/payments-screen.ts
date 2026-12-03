@@ -174,6 +174,12 @@ async function takeLocalStatusSlot(): Promise<void> {
   await new Promise<void>((resolve) => statusSlotWaiters.push(resolve));
 }
 
+function releaseLocalStatusSlot(): void {
+  const next = statusSlotWaiters.shift();
+  if (next) next();
+  else statusSlotsFree++;
+}
+
 /** The row menu's own button, for an item of that menu: focus goes back to it. */
 function rowMenuTrigger(event: Event): HTMLElement | undefined {
   return (
@@ -181,12 +187,6 @@ function rowMenuTrigger(event: Event): HTMLElement | undefined {
       .closest("wt-row-actions")
       ?.shadowRoot?.querySelector<HTMLButtonElement>("button") ?? undefined
   );
-}
-
-function releaseLocalStatusSlot(): void {
-  const next = statusSlotWaiters.shift();
-  if (next) next();
-  else statusSlotsFree++;
 }
 
 // Each lock is one place. A document that closes releases its held Web Lock even if its read hangs.
@@ -1047,12 +1047,7 @@ export class PaymentsScreen extends LitElement {
   // ── Delete ───────────────────────────────────────────────────────────────────────────────────────
 
   #openDelete(reader: ReaderRow, event: Event): void {
-    const menu = (event.currentTarget as HTMLElement).closest("wt-row-actions")!;
-    this.#deleteDialog.open(
-      reader.id,
-      menu.shadowRoot!.querySelector<HTMLButtonElement>("button"),
-      "getReaderDeleteImpact",
-    );
+    this.#deleteDialog.open(reader.id, rowMenuTrigger(event) ?? null, "getReaderDeleteImpact");
   }
 
   /**
