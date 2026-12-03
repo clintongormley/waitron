@@ -637,9 +637,8 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   payment refresh timers.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
-- **A1766. Back through Counter payments and till dialogs.** Tables have bill, Order, menu and
-  payment addresses. Give Counter collect and Pay their own Back steps, then make Back close the
-  top dialog or full-screen page.
+- **A1766. Back through till dialogs.** Give the remaining dialogs and full-screen pages their
+  own steps so Back closes the top one.
   [Design](superpowers/specs/2026-12-01-till-browser-back-design.md)
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.

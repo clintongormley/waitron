@@ -3092,9 +3092,20 @@ export class TillApp extends LitElement {
       restoreTable: (address) => void this.#restoreAddressedTable(address),
       replaceInvalidTable: () => this.#replaceInvalidTable(),
       tableOpening: () => this.tableOpening,
-      closeTablePay: () => {
-        if (this.billPaying?.surface === "table") this.#closeBillPaying();
-        if (this.presentedPaying !== null) this.#closePresented();
+      collectingCounter: () => (this.stage === "collect" ? this.#store.id : undefined),
+      counterBusy: () => this.#counterOrderInFlight(),
+      releaseCounterOrder: (billId) => this.#releaseCounterOrder(billId),
+      closePay: (surface) => {
+        const open = this.billPaying;
+        if (open?.surface === surface) {
+          this.#closeBillPaying();
+          this.#releaseFoundCounterBill(open);
+        }
+        if (surface === "table" && this.presentedPaying !== null) this.#closePresented();
+        if (surface === "counter" && this.findingBill) {
+          this.#cancelFindBillRead();
+          this.findingBill = false;
+        }
       },
       closePayReceipt: (next) => this.#settlement.close(next),
     },
@@ -3726,8 +3737,8 @@ export class TillApp extends LitElement {
   }
 
   override updated(changed: PropertyValues): void {
-    this.#navigation.settleTablePay(
-      this.#paySheetOpen(),
+    this.#navigation.settlePay(
+      this.#paySheetOpen() || this.findingBill,
       this.settlementDocument,
       this.ticketWorkingOrderId,
     );
@@ -7624,6 +7635,7 @@ export class TillApp extends LitElement {
       this.#releasePlaceEditLock();
       this.#unconfirmedPlace = undefined;
       this.stage = "collect";
+      this.#navigation.openCounterCollect(id);
       placed = true;
     } catch (error) {
       // `place.refused`, not `sale.refused`: placing takes no tender, so its message says nothing
@@ -7796,6 +7808,7 @@ export class TillApp extends LitElement {
         };
         this.findBillError = pending === undefined ? undefined : "sale.unconfirmed";
         this.findingBill = true;
+        this.#navigation.openPay(row.workingOrderId, "counter");
         return;
       }
       // Its table may be finished, so a printed table bill holding a payment is paid from here.
@@ -8489,6 +8502,7 @@ export class TillApp extends LitElement {
     try {
       const loaded = await this.#loadPlacedCounterOrder(id, movedOn, limit.signal);
       if (loaded === undefined) return;
+      if (signal === undefined) this.#navigation.openCounterCollect(id);
     } catch (error) {
       if (movedOn()) return;
       this.errorKey = isOrderGone(error) ? "held.stale" : "waiting.pay_error";
@@ -10887,10 +10901,7 @@ export class TillApp extends LitElement {
         @bill-pay-edit=${() => this.#onBillPayEdit()}
         @bill-pay-deferred=${() => this.#onBillPayDeferred()}
         @bill-pay-close=${() => {
-          const open = this.billPaying;
-          if (open?.surface === "table") return this.#navigation.dismissTablePay();
-          this.#closeBillPaying();
-          if (open !== null) this.#releaseFoundCounterBill(open);
+          if (this.billPaying !== null) this.#navigation.dismissPay(this.billPaying.surface);
         }}
         @bill-refund=${(event: Event) => this.#onBillRefund(event)}
         @bill-refund-acknowledgment=${(event: CustomEvent<{ refundId: string }>) =>
@@ -11693,7 +11704,7 @@ export class TillApp extends LitElement {
         void this.#openBillPaying("contribution", this.#payLinesOnScreen());
       }}
       @presented-pay-deferred=${() => this.#onPresentedPayDeferred()}
-      @presented-pay-close=${() => this.#navigation.dismissTablePay()}
+      @presented-pay-close=${() => this.#navigation.dismissPay("table")}
     ></till-presented-pay-dialog>`;
   }
 
@@ -11788,6 +11799,8 @@ export class TillApp extends LitElement {
 
   #onNewSale(returnToCounter?: () => void): void {
     if (!this.#inShell()) return;
+    this.errorKey = undefined;
+    if (returnToCounter && this.#navigation.backFromCounterCollect()) return;
     this.#stationChoices.dismiss();
     this.#clearBasket();
     this.invoiceChoice = undefined;
@@ -11798,7 +11811,6 @@ export class TillApp extends LitElement {
     this.originalReceiptAvailable = false;
     this.stage = "order";
     this.collectFlow = undefined;
-    this.errorKey = undefined;
     if (returnToCounter !== undefined) return returnToCounter();
     const deviceHome = this.#homeScreen();
     const stayAtCounter =
@@ -20637,7 +20649,7 @@ export class TillApp extends LitElement {
       session: this.#operatorSession,
       refusal: null,
     };
-    this.#navigation.openTablePay(workingOrderId);
+    this.#navigation.openPay(workingOrderId, "table");
     const id = this.presentedPaying.id;
     if (this.handheldMode)
       void this.#readForSheet(() => {
@@ -21235,7 +21247,7 @@ export class TillApp extends LitElement {
       ...(out === undefined ? {} : { ...out.shown, busy: true, refusal: { code: "sending" } }),
     };
     this.billPaying = open;
-    if (open.surface === "table" && !refunding) this.#navigation.openTablePay(billId);
+    if (!refunding) this.#navigation.openPay(billId, open.surface);
     if (open.surface === "table" && this.#draftSync === undefined && this.#splitPanel === undefined)
       this.#scheduleBillDraftRefresh();
     void this.#readForSheet(() => {
@@ -22679,6 +22691,8 @@ export class TillApp extends LitElement {
       this.#navigation.setActiveTab(this.#homeScreen());
       void this.#loadStations();
       this.#navigation.popDrill();
+      if (fromFindBill && this.stage === "collect" && !fromButton)
+        this.#navigation.openCounterCollect(this.#store.id);
     }
     if (fromFloor)
       void this.updateComplete.then(() =>
@@ -23805,11 +23819,7 @@ export class TillApp extends LitElement {
               ? "sale.unconfirmed"
               : undefined;
         }}
-        @find-bill-close=${() => {
-          this.#invoiceRecoveryVisit++;
-          this.findBillBusy = false;
-          this.findingBill = false;
-        }}
+        @find-bill-close=${() => this.#navigation.dismissPay("counter")}
         @override-confirm=${(event: Event) => void this.#onOverrideConfirm(event)}
         @override-cancel=${() => this.#closeOverrideDialog()}
         @show-schedule=${() => {

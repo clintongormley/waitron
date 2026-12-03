@@ -7054,8 +7054,11 @@ At a table, Pay, Split equally and the guest's share add steps under `/payment/`
 the share returns to Split equally, then to Pay and the bill. Leaving Pay with an edited amount
 asks whether to keep editing. After payment, the receipt takes the current payment entry and Back
 returns to the bill. Reloading a payment address opens the bill.
+At the Counter, sending an order or opening one from Waiting adds a collect step. A separate Pay
+window adds the next step. Back returns to the order, then to the Counter you came from. The sent
+order stays in Waiting. Closing the collection window in Find a bill returns to the search.
 The [till navigation design](../superpowers/specs/2026-12-01-till-browser-back-design.md) also
-covers Counter payments and dialogs. Draft edits leave the address alone. Menu choices belong to the
+covers dialogs. Draft edits leave the address alone. Menu choices belong to the
 device and zone within one service-period occurrence. For example, choosing Drinks during Lunch
 keeps Drinks when you return to that zone or another operator signs in on the same device. A new
 occurrence expires that choice, even when its name and default menu are unchanged. Counter and

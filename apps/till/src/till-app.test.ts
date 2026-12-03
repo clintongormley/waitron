@@ -13839,12 +13839,15 @@ describe("till-app", () => {
         getTill: vi.fn().mockResolvedValue({ ...till, orderFlow: "ticket_then_pay" }),
       });
       const c = await toCounter(el);
+      const counterPath = location.pathname;
       c.store.addProduct(coffee, "2");
       await el.updateComplete;
       const id = c.store.id;
       emit(c, "place-order");
       await flush(el);
       expect(tenderPay(el).stage).toBe("collect");
+      const push = vi.spyOn(history, "pushState");
+      onTestFinished(() => push.mockRestore());
 
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" });
       await flush(el);
@@ -13861,6 +13864,11 @@ describe("till-app", () => {
       // The ticket renders the SERVER collect result (its `lines` are the filed placed composition),
       // not the local basket — a local edit between place and collect can't diverge the printed list.
       expect(view.result).toBe(saleResult);
+      expect(push).not.toHaveBeenCalled();
+      history.back();
+      await expect.poll(() => ticket(el)).toBeNull();
+      expect(location.pathname).toBe(counterPath);
+      expect(currentApi.collectOrder).toHaveBeenCalledOnce();
     });
 
     it("ignores invoice reads and releases their busy gate after closing and reopening recovery", async () => {
@@ -14064,9 +14072,16 @@ describe("till-app", () => {
         });
         await flush(el);
         expect(form.error).toBe("sale.unconfirmed");
+        const payPath = location.pathname;
+        const go = vi.spyOn(history, "go");
+        onTestFinished(() => go.mockRestore());
+        history.back();
+        await expect.poll(() => go.mock.calls.at(-1)).toEqual([1]);
+        await expect.poll(() => location.pathname).toBe(payPath);
+        expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBe(form);
+        expect(el.shadowRoot!.querySelector("wt-unsaved-changes")?.open ?? false).toBe(false);
         emit(form, "find-bill-close");
-        await flush(el);
-        expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
+        await expect.poll(() => el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
         getDeviceEquipment.mockResolvedValue({ roles: [], notices: [clockWaiting] });
         vi.advanceTimersByTime(15_000);
         await flush(el);
@@ -15199,6 +15214,12 @@ describe("till-app", () => {
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" }); // first — awaits
       await el.updateComplete;
       expect(counter(el)!.busy).toBe(true);
+      const collectPath = location.pathname;
+      const go = vi.spyOn(history, "go");
+      onTestFinished(() => go.mockRestore());
+      history.back();
+      await expect.poll(() => go.mock.calls.at(-1)).toEqual([1]);
+      await expect.poll(() => location.pathname).toBe(collectPath);
       emit(counter(el)!, "collect-order", { method: "cash", amount: "5" }); // second — guarded
       await el.updateComplete;
 
@@ -15222,7 +15243,9 @@ describe("till-app", () => {
       await flush(el);
       expect(ticket(el)).not.toBeNull();
 
-      closeTicket(el);
+      await userEvent.click(
+        ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-settlement-done]")!,
+      );
       await flush(el);
 
       expect(tenderPay(el).stage).toBe("order");
@@ -21452,7 +21475,9 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       null,
     );
 
-    closeTicket(el);
+    await userEvent.click(
+      ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-settlement-done]")!,
+    );
     await flush(el);
     await startCounterBasket(el);
     expect(tenderPay(el).mode).toBe("prepay");
@@ -21666,7 +21691,7 @@ describe("the counter's waiting orders (sent and not paid, or settled and not ha
       expect(currentApi.collectOrder).toHaveBeenCalledOnce();
       expect(finder.error).toBe("sale.unconfirmed");
       emit(finder, "find-bill-close");
-      await flush(el);
+      await expect.poll(() => el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
       getDeviceEquipment.mockResolvedValue({ roles: [], notices: [clockWaiting] });
       vi.advanceTimersByTime(15_000);
       await flush(el);
@@ -26709,6 +26734,55 @@ describe("A737 Find a bill page", () => {
     );
     return { el, counter, view: pageOf(el)! };
   }
+  it("Back closes Find a bill’s collection window and keeps the search and basket", async () => {
+    const { el, counter, view } = await open({
+      getFindBill: vi.fn().mockResolvedValue(billRow({ collectionStatus: "waiting_for_payment" })),
+    });
+    const findPath = location.pathname;
+    counter.store.addProduct(coffee, "2");
+    emit(view, "find-bill-open", { row: billRow() });
+    const collector = () => el.shadowRoot!.querySelector("till-find-bill-dialog");
+    await expect.poll(collector).not.toBeNull();
+    expect(location.pathname).toBe(`${findPath}/payment/pay`);
+
+    history.back();
+    await expect.poll(collector).toBeNull();
+    expect(location.pathname).toBe(findPath);
+    expect(pageOf(el)).toBe(view);
+    expect(counter.store.lines[0]!.quantity).toBe("2");
+    expect(currentApi.pay).not.toHaveBeenCalled();
+  });
+
+  it("keeps a sent Counter order underneath Find a bill’s collection window", async () => {
+    const { el } = await mountApp({
+      zonePolicy: { serviceMode: "ticket_then_pay" },
+      getTill: vi.fn().mockResolvedValue({ ...till, orderFlow: "ticket_then_pay" }),
+      getFindBill: vi.fn().mockResolvedValue(billRow({ collectionStatus: "waiting_for_payment" })),
+    });
+    const counter = await toCounter(el);
+    counter.store.addProduct(coffee, "2");
+    const orderId = counter.store.id;
+    await el.updateComplete;
+    emit(counter, "place-order");
+    await expect.poll(() => tenderPay(el).stage).toBe("collect");
+    const collectPath = location.pathname;
+
+    emit(shell(el)!, "find-bill");
+    await expect.poll(() => pageOf(el)).not.toBeNull();
+    emit(pageOf(el)!, "find-bill-open", { row: billRow() });
+    const collector = () => el.shadowRoot!.querySelector("till-find-bill-dialog");
+    await expect.poll(collector).not.toBeNull();
+    history.back();
+    await expect.poll(collector).toBeNull();
+    expect(pageOf(el)).not.toBeNull();
+    expect(location.pathname).toContain("/view/find-bill");
+    expect(counter.store.id).toBe(orderId);
+    history.back();
+    await expect.poll(() => pageOf(el)).toBeNull();
+    expect(location.pathname).toBe(collectPath);
+    expect(tenderPay(el).stage).toBe("collect");
+  });
+
   it("Find gate ignores a second selection while the first fresh read is pending", async () => {
     let finish!: (row: ReturnType<typeof billRow>) => void;
     const getFindBill = vi.fn(
@@ -26905,6 +26979,16 @@ describe("A737 Find a bill page", () => {
     expect(counter.store.lines).toHaveLength(1);
     expect(counter.store.lines[0]!.quantity).toBe("2");
     expect(location.pathname).not.toContain("/view/find-bill");
+  });
+  it("opens the Counter without Pay from a stale collection address", async () => {
+    history.replaceState(null, "", "/pos/tabs/counter/collect/gone-order/payment/pay");
+    const retrievePlacedOrder = vi.fn();
+    const { el } = await mountApp({ retrievePlacedOrder });
+    await toCounter(el);
+    expect(location.pathname).toBe("/pos/tabs/counter");
+    expect(tenderPay(el).stage).toBe("order");
+    expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
+    expect(retrievePlacedOrder).not.toHaveBeenCalled();
   });
   it("restores the Find a bill destination from its address", async () => {
     history.replaceState(null, "", "/pos/tabs/counter/view/find-bill");
@@ -27710,6 +27794,7 @@ describe("A737 Find a bill page", () => {
     expect(retrievePlacedOrder.mock.calls[0]![0]).toBe("bill-placed");
     expect(pageOf(el)).toBeNull();
     expect(tenderPay(el).stage).toBe("collect");
+    expect(location.pathname).toBe("/pos/tabs/counter/zone/zone-counter/collect/bill-placed");
     expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
     expect(currentApi.collectOrder).not.toHaveBeenCalled();
   });
