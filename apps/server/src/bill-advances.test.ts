@@ -533,40 +533,6 @@ describe("a part payment whose payer wants their own receipt", () => {
     expect(await advancesOf(billId)).toHaveLength(1);
   });
 
-  it("a flagged payment on a bill set for a full invoice is refused with advance.full_invoice_unsupported", async () => {
-    const { billId } = await bill120();
-    const [order] = await inTx(venue, (tx) =>
-      tx.select().from(workingOrders).where(eq(workingOrders.id, billId)),
-    );
-    const chosen = await send(
-      venue.app,
-      venue.cookie,
-      "PUT",
-      `/api/working-orders/${billId}/invoice-choice`,
-      {
-        revision: order!.revision,
-        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
-        invoiceType: "F1",
-        recipient: {
-          taxId: "B12345674",
-          legalName: "Customer SL",
-          address: "2 Main Street, 28013 Madrid, Madrid",
-          countryCode: "ES",
-        },
-      },
-    );
-    expect(chosen.status, JSON.stringify(chosen.json)).toBe(200);
-
-    const refused = await cash(billId, "30.00", { ownReceipt: true });
-
-    expect(refused).toMatchObject({
-      status: 409,
-      json: { code: "advance.full_invoice_unsupported", params: { workingOrderId: billId } },
-    });
-    expect(await paymentRows(venue, billId)).toEqual([]);
-    expect(await advancesOf(billId)).toEqual([]);
-  });
-
   it("a retry with a different ownReceipt is a different request", async () => {
     const { billId } = await bill120();
     const submissionId = randomUUID();

@@ -49,7 +49,12 @@ import {
 } from "./receipt-print.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import type { FiscalBackend } from "@waitron/fiscal";
-import { savedElsewhere, usedInvoiceDelivery } from "./staged-invoice-printer.js";
+import {
+  saleBill,
+  saleReceiptLookup,
+  savedElsewhere,
+  usedInvoiceDelivery,
+} from "./staged-invoice-printer.js";
 import { queueOwedOriginal } from "./till-sale.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -262,7 +267,8 @@ export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: st
       })
       // A one-sale read goes by its id; the day's read names its index as `givenUpOriginals` does.
       .from(saleId === undefined ? sql`${sales} indexed by sales_issued_idx` : sales)
-      .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+      .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
+      .leftJoin(workingOrders, eq(workingOrders.id, saleBill))
       .where(
         and(
           gte(sales.issuedAt, new Date(now.getTime() - OWED_FOR_MS).toISOString()),
@@ -372,7 +378,12 @@ async function queueOwedAdvance(
   const ticket = await readTransactionReceipt(backend, tx, cfg, saleId);
   const made = await enqueueOriginalReceipt(tx, cfg, ticket, saleId, {
     personId: null,
-    printers: printerLookup(tx, cfg.origin, { whileSwitchedOff: true }),
+    printers: await saleReceiptLookup(
+      tx,
+      cfg,
+      saleId,
+      printerLookup(tx, cfg.origin, { whileSwitchedOff: true }),
+    ),
   });
   return typeof made === "object";
 }

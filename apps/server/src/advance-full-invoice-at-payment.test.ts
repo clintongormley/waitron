@@ -1,0 +1,314 @@
+import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
+import { describe, expect, it } from "vitest";
+import { listAdjustmentReasons } from "@waitron/adjustments";
+import {
+  billAdvances,
+  deviceProfiles,
+  invoiceDeliveries,
+  invoiceSeries,
+  printers,
+  printJobs,
+  sales,
+  workingOrders,
+  type StagedInvoiceDelivery,
+} from "@waitron/db";
+import { insertA4Printer } from "@waitron/db/testing/printers.js";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import {
+  filedInvoicesOf,
+  filedKindsBySale,
+} from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { createPrinter } from "@waitron/printing";
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { readDeviceProfileId } from "./document-printer-offers.js";
+import { owedSales } from "./owed-receipts.js";
+import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
+import { inTx, send } from "./testing/bill-venue.js";
+import {
+  adminTillCookie,
+  ask,
+  chooseFullInvoice,
+  CUSTOMER_TAX_ID,
+  giveBackBody,
+} from "./testing/full-invoice-give-back.js";
+import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import "./errors.js";
+
+// A payer's own receipt on a bill set for a full invoice: the advance is itself a full invoice to
+// the bill's customer, sent the way the bill's invoice is staged to be sent.
+let advanceVenue: AdvanceVenue;
+let adminCookie: string;
+
+useVenueDb({
+  resetPerTest: false,
+  migrations: migrationOptionsFor(manifestSets(), null),
+  timeoutMs: 60_000,
+  setup: async (db) => {
+    advanceVenue = await provisionAdvanceVenue(db);
+    adminCookie = await inTx(advanceVenue.venue, (tx) => adminTillCookie(tx, advanceVenue.venue));
+  },
+});
+
+const venue = () => advanceVenue.venue;
+const { seated, cash, payRest, restId, recordBreakdown } = advanceBills(() => advanceVenue);
+
+async function fullInvoiceBill(...names: string[]): Promise<string> {
+  const billId = await seated(...names);
+  await chooseFullInvoice(venue(), billId);
+  return billId;
+}
+
+function stage(billId: string, invoiceDelivery: StagedInvoiceDelivery) {
+  return inTx(venue(), (tx) =>
+    tx.update(workingOrders).set({ invoiceDelivery }).where(eq(workingOrders.id, billId)),
+  );
+}
+
+async function advanceOf(billId: string): Promise<string> {
+  const rows = await inTx(venue(), (tx) =>
+    tx.select().from(billAdvances).where(eq(billAdvances.workingOrderId, billId)),
+  );
+  expect(rows).toHaveLength(1);
+  return rows[0]!.advanceSaleId;
+}
+
+async function saleWithSeries(saleId: string) {
+  const [row] = await inTx(venue(), (tx) =>
+    tx
+      .select({
+        total: sales.total,
+        customer: sales.counterpartyTaxId,
+        customerName: sales.counterpartyLegalName,
+        address: sales.counterpartyAddress,
+        purpose: invoiceSeries.purpose,
+      })
+      .from(sales)
+      .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
+      .where(eq(sales.id, saleId)),
+  );
+  return row!;
+}
+
+function jobsOf(saleId: string) {
+  return inTx(venue(), (tx) =>
+    tx
+      .select({ printerId: printJobs.printerId, kind: printJobs.kind })
+      .from(printJobs)
+      .where(eq(printJobs.saleId, saleId)),
+  );
+}
+
+function deliveriesOf(saleId: string) {
+  return inTx(venue(), (tx) =>
+    tx
+      .select({
+        medium: invoiceDeliveries.medium,
+        designation: invoiceDeliveries.designation,
+        status: invoiceDeliveries.status,
+        failureCode: invoiceDeliveries.failureCode,
+      })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, saleId)),
+  );
+}
+
+async function filedKind(saleId: string) {
+  return (await filedKindsBySale(venue().db, [saleId])).get(saleId);
+}
+
+describe("an own-receipt payment on a bill set for a full invoice", () => {
+  it("is issued as a full invoice to the bill's customer in the full series, at the dine-in rate", async () => {
+    const billId = await fullInvoiceBill("Tasting menu");
+
+    const paid = await cash(billId, "30.00", { ownReceipt: true });
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const advanceId = await advanceOf(billId);
+    expect(await saleWithSeries(advanceId)).toEqual({
+      total: 3000,
+      customer: CUSTOMER_TAX_ID,
+      customerName: "Harbour Foods",
+      address: "2 Main Street, 28013 Madrid, Madrid",
+      purpose: "full",
+    });
+    expect(await filedKind(advanceId)).toBe("F1");
+    expect(recordBreakdown(advanceId)).toEqual([["10.00", "27.27", "2.73"]]);
+  });
+
+  it("staged for email, queues the advance's email original and no receipt", async () => {
+    const billId = await fullInvoiceBill("Tasting menu");
+    await stage(billId, {
+      medium: "email",
+      recipient: "customer@example.com",
+      personId: venue().operatorId,
+    });
+
+    const paid = await cash(billId, "30.00", { ownReceipt: true });
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const advanceId = await advanceOf(billId);
+    expect(await deliveriesOf(advanceId)).toEqual([
+      { medium: "email", designation: "original", status: "queued", failureCode: null },
+    ]);
+    expect(await jobsOf(advanceId)).toEqual([]);
+  });
+
+  it("is issued for €3,500 on a €4,000 bill, with no simplified-invoice ceiling", async () => {
+    const billId = await fullInvoiceBill(
+      ...Array<string>(33).fill("Tasting menu"),
+      "Salad bowl",
+      "Salad bowl",
+    );
+
+    const paid = await cash(billId, "3500.00", { ownReceipt: true });
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const advanceId = await advanceOf(billId);
+    expect(await saleWithSeries(advanceId)).toMatchObject({
+      total: 350000,
+      customer: CUSTOMER_TAX_ID,
+      purpose: "full",
+    });
+    expect(await filedKind(advanceId)).toBe("F1");
+  });
+
+  it("by reader card, staged for an A4 printer switched off before the card completes, still completes and issues the full invoice", async () => {
+    const pagePrinterId = randomUUID();
+    await inTx(venue(), (tx) =>
+      insertA4Printer(tx, { id: pagePrinterId, name: "Office", host: pagePrinterId }),
+    );
+    const billId = await fullInvoiceBill("Tasting menu");
+    const staged: StagedInvoiceDelivery = {
+      medium: "a4",
+      pagePrinterId,
+      personId: venue().operatorId,
+      deviceId: venue().deviceId,
+    };
+    await stage(billId, staged);
+    venue().card.crashNextCollect("captured");
+    const card = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "30.00",
+        method: "card",
+        entry: "reader",
+        applied: "30.00",
+        tip: "0.00",
+        ownReceipt: true,
+      },
+    );
+    expect(card.status).toBe(500);
+    await inTx(venue(), (tx) =>
+      tx.update(printers).set({ active: false }).where(eq(printers.id, pagePrinterId)),
+    );
+
+    await settlePendingBillPayments({
+      admission: testTradingAdmission(),
+      db: venue().db,
+      backend: venue().backend,
+      clock: venue().clock,
+      cfg: venue().cfg,
+    });
+
+    const advanceId = await advanceOf(billId);
+    expect(await saleWithSeries(advanceId)).toMatchObject({
+      total: 3000,
+      customer: CUSTOMER_TAX_ID,
+      purpose: "full",
+    });
+    expect(await filedKind(advanceId)).toBe("F1");
+    expect(await jobsOf(advanceId)).toEqual([]);
+    expect(await deliveriesOf(advanceId)).toEqual([
+      { medium: "a4", designation: "original", status: "failed", failureCode: "printer_disabled" },
+    ]);
+    const owed = await inTx(venue(), (tx) =>
+      owedSales(tx, venue().cfg.nodeId, new Date(), advanceId),
+    );
+    expect(owed.map((row) => row.delivery)).toEqual([staged]);
+  });
+
+  it("staged for a chosen receipt printer, prints the advance there", async () => {
+    const chosenId = await inTx(venue(), async (tx) => {
+      const chosen = await createPrinter(tx, {
+        name: "Bar",
+        transport: "cloud_poll",
+        pollId: `poll-${randomUUID()}`,
+      });
+      const profileId = (await readDeviceProfileId(tx, venue().deviceId))!;
+      const [profile] = await tx
+        .select({ capabilities: deviceProfiles.capabilities })
+        .from(deviceProfiles)
+        .where(eq(deviceProfiles.id, profileId));
+      // A receipt printer is offered as an invoice printer only to a device that may print receipts.
+      await tx
+        .update(deviceProfiles)
+        .set({ capabilities: [...(profile!.capabilities as string[]), "print-receipt"] })
+        .where(eq(deviceProfiles.id, profileId));
+      await listInvoicePrinter(tx, {
+        profileId,
+        printerId: chosen.id,
+        isDefault: false,
+      });
+      return chosen.id;
+    });
+    const billId = await fullInvoiceBill("Tasting menu");
+    await stage(billId, { medium: "receipt", printerId: chosenId, deviceId: venue().deviceId });
+
+    const paid = await cash(billId, "30.00", { ownReceipt: true });
+
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const advanceId = await advanceOf(billId);
+    expect(await jobsOf(advanceId)).toEqual([{ printerId: chosenId, kind: "document" }]);
+  });
+
+  it("Give money back on it files an R1 naming the customer in the full corrective series, and the rest's invoice takes off the advance less the R1", async () => {
+    const billId = await fullInvoiceBill("Tasting menu");
+    expect((await cash(billId, "30.00", { ownReceipt: true })).status).toBe(200);
+    const advanceId = await advanceOf(billId);
+    const [reason] = await inTx(venue(), (tx) => listAdjustmentReasons(tx));
+    const body = await giveBackBody(
+      venue(),
+      adminCookie,
+      advanceId,
+      ask("goodwill", "10.00"),
+      reason!.id,
+    );
+
+    const given = await send(
+      venue().app,
+      adminCookie,
+      "POST",
+      `/api/transactions/${advanceId}/give-back`,
+      body,
+    );
+
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    const corrections = await inTx(venue(), (tx) =>
+      tx.select({ id: sales.id }).from(sales).where(eq(sales.correctsSaleId, advanceId)),
+    );
+    expect(corrections).toHaveLength(1);
+    const r1 = corrections[0]!.id;
+    expect(await saleWithSeries(r1)).toMatchObject({
+      total: -1000,
+      customer: CUSTOMER_TAX_ID,
+      purpose: "full_corrective",
+    });
+    const [filed] = filedInvoicesOf(venue().db, r1, new Date());
+    expect(filed).toMatchObject({ kind: "R1", errors: [] });
+    expect(recordBreakdown(r1)).toEqual([["10.00", "-9.09", "-0.91"]]);
+
+    const invoice = await payRest(billId, "100.00");
+
+    expect(invoice.lines.at(-1)).toMatchObject({ gross: "-20.00" });
+    expect(invoice.total).toBe("100.00");
+    expect(recordBreakdown(await restId(billId))).toEqual([["10.00", "90.91", "9.09"]]);
+  });
+});

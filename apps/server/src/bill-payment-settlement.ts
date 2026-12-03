@@ -119,18 +119,6 @@ async function latestAcceptance(
       undefined,
     );
 }
-/** A payer's own receipt is not built for a bill set for a full invoice (advances plan, piece 1b). */
-export async function refuseFullInvoiceAdvance(
-  tx: Transaction,
-  workingOrderId: string,
-): Promise<void> {
-  const [order] = await tx
-    .select({ invoiceType: workingOrders.invoiceType })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, workingOrderId));
-  if (order?.invoiceType === "F1")
-    throw new AppError("advance.full_invoice_unsupported", { workingOrderId });
-}
 /**
  * Issue `payment`'s advance when it is one: its payer wants their own receipt, the bill has no
  * invoice (neither before it nor from it), and the meal less the bill's advances less the received

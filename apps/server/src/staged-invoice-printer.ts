@@ -1,6 +1,7 @@
 import "./errors.js";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
+  billAdvances,
   isReceiptPrinter,
   printers,
   sales,
@@ -111,8 +112,12 @@ export function savedElsewhere(saved: StagedInvoiceDelivery, deviceId: string): 
   return saved.medium !== "email" && saved.deviceId !== deviceId;
 }
 
-/** Sale `saleId`'s staged full invoice as the sale's device issues it; null for a simplified
- * invoice or no saved choice. */
+/** The bill of a sale read with `bill_advances` joined on its advance sale: its own working order,
+ * else the bill an advance was paid on. */
+export const saleBill = sql`coalesce(${sales.workingOrderId}, ${billAdvances.workingOrderId})`;
+
+/** Sale `saleId`'s staged full invoice as the sale's device issues it, an advance's being its
+ * bill's; null for a simplified invoice or no saved choice. */
 export async function usedSaleInvoiceDelivery(
   tx: Transaction,
   saleId: string,
@@ -125,7 +130,8 @@ export async function usedSaleInvoiceDelivery(
       delivery: workingOrders.invoiceDelivery,
     })
     .from(sales)
-    .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+    .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
+    .leftJoin(workingOrders, eq(workingOrders.id, saleBill))
     .where(eq(sales.id, saleId));
   if (sale?.recipient == null || sale.delivery == null) return null;
   return {

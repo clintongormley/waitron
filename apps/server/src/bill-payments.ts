@@ -84,7 +84,6 @@ import type {
 } from "./bill-payment-types.js";
 import {
   issueWhenFullyPaid,
-  refuseFullInvoiceAdvance,
   recordBillDrawerPayment,
   issueAdvanceIfOwed,
 } from "./bill-payment-settlement.js";
@@ -464,12 +463,10 @@ export async function checkBillPayable(
   tx: Transaction,
   workingOrderId: string,
   operator: { personId: string | undefined },
-  req: Pick<BillPaymentRequest, "dining" | "expectedEdit" | "ownReceipt">,
+  req: Pick<BillPaymentRequest, "dining" | "expectedEdit">,
 ): Promise<{ payable: PayableBill; figures: BillFigures } & HeldMoney> {
   const payable = await requirePayableBill(tx, workingOrderId);
   await requireReadyForPayment(tx, workingOrderId, payable, operator, req);
-  if (req.ownReceipt === true && !payable.invoiced)
-    await refuseFullInvoiceAdvance(tx, workingOrderId);
   const { held, advances } = payable.held ?? (await readHeld(tx, [workingOrderId]));
   const figures = await readBillFigures(tx, workingOrderId, advances);
   return { payable, held, advances, figures };

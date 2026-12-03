@@ -736,10 +736,6 @@ const CODE_MESSAGES: Record<string, { en: string; es: string }> = {
     en: "This money now has to be recorded on the receipt or invoice as it is refunded. Close this window and open Refund again to carry on.",
     es: "Este dinero ahora tiene que registrarse en el ticket o la factura al devolverse. Cierra esta ventana y vuelve a abrir Devolución para continuar.",
   },
-  "advance.full_invoice_unsupported": {
-    en: "This bill is set for a full invoice, so this payment cannot have a receipt of its own. Take it without one: it is listed on the bill's full invoice.",
-    es: "Esta cuenta está para factura completa, así que este pago no puede tener un ticket propio. Cóbralo sin él: figura en la factura completa de la cuenta.",
-  },
   "tender.refund_of_advance": {
     en: "This ticket{invoiceNumber} is a payment on account, so dishes or goodwill cannot be refunded from it now. Any extra paid on top can still be refunded.",
     es: "Este ticket{invoiceNumber} es un pago a cuenta, así que ahora no se puede devolver desde él dinero de platos o por cortesía. Lo pagado de más, si lo hay, sí se puede devolver.",

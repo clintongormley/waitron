@@ -1731,15 +1731,6 @@ it("words the table refusals Print the bill shows in their own words, in both la
   }
 });
 
-it("says a bill set for a full invoice gives no part payment a receipt of its own, and what to do", () => {
-  expect(codeMessage("advance.full_invoice_unsupported", "en")).toBe(
-    "This bill is set for a full invoice, so this payment cannot have a receipt of its own. Take it without one: it is listed on the bill's full invoice.",
-  );
-  expect(codeMessage("advance.full_invoice_unsupported", "es")).toBe(
-    "Esta cuenta está para factura completa, así que este pago no puede tener un ticket propio. Cóbralo sin él: figura en la factura completa de la cuenta.",
-  );
-});
-
 it.each([
   [
     "free_item",
