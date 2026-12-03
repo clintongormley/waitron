@@ -190,7 +190,8 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   `boot.ts:1319`); and every path that creates a venue database stamps it before its first record:
   first setup (`packages/provisioning/src/first-setup-command-deployment.ts:286`), provisioning
   (`apps/server/src/provision.ts:144`) and adoption (`apps/server/src/adopt.ts:233`), while a
-  restore of a backup from the other environment is refused (`apps/server/src/restore-gate.ts:20`).
+  restore of a backup from the other environment is refused (`apps/server/src/restore-gate.ts:20`;
+  since A1323 PR 4e-3, 2026-12-03, setup's restores take the copy's own environment instead).
   So a mismatch is unreachable only while every setup path stamps first; the start check over an
   unstamped database does not cover the rest (a reviewer's throwaway test started a test box over
   unstamped production records). `fiscal.environment_unknown` needs a record with no environment,

@@ -412,8 +412,7 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
 
 /**
  * The setup wizard's bucket rebuild: prepare the copy, refuse it unless the owner confirmed its tax
- * id, run the entrypoint's own validation over it so a wrong environment is refused before the
- * restart, then stage it. The download's scratch folder is removed however it ends.
+ * id, run the entrypoint's own validation over it, then stage it. The download's scratch folder is removed however it ends.
  */
 export async function stageStreamRestore(
   deps: PrepareStreamDeps &

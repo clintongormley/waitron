@@ -2042,9 +2042,8 @@ declare module "@waitron/shared" {
      * the check's own failure). The start is refused and nothing is signed over it. */
     "restore.membership_invalid": { reason: VerifyFailure };
     /**
-     * The restore gate (`restore-gate.ts`) refused: the backup's environment differs from the
-     * restoring binary's. One database per environment (CLAUDE.md §5): a cross-environment restore
-     * would carry the wrong series' recorded numbers into production.
+     * The restore gate (`restore-gate.ts`) refused: the backup's environment differs from the one
+     * the restore names. One database per environment (CLAUDE.md §5).
      */
     "restore.environment_mismatch": { backup: string; target: string };
     /**

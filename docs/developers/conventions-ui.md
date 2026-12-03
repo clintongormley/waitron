@@ -1684,7 +1684,6 @@ recovery page. Stop records no choice. If the host setting is wrong, correct it 
 HTTPS, an active administrator's password authorises setting the installed venue's files aside;
 no sign-in session is written. The files and their old key ring stay in the set-aside folder.
 The box restarts into ordinary first setup, where you can start fresh or choose another backup.
-A wrong candidate backup continues to use the setup preview's existing refusal.
 
 The Move inventory derives from `STATE_LAYOUT` and `FIRST_SETUP_HOST_FILES`, keeping locks,
 records, logs and spare files. An unjoined box keeps its TLS authority; a joined box sets that
@@ -1693,8 +1692,7 @@ the unchanged Start again guesses file under a fixed recovery UUID. Every passwo
 recovery page shares one wrong-password count, including across retries and restarts.
 
 The entry/restart test runs three real refused boots before using the recovery page, then opens
-first setup over HTTPS with the retained CA and previews an encrypted backup after rejecting the
-wrong environment. The unfinished-Move page explains that each start resumes the recorded move. The preservation and interrupted-Move tests use
+first setup over HTTPS with the retained CA and previews an encrypted backup. The unfinished-Move page explains that each start resumes the recorded move. The preservation and interrupted-Move tests use
 filesystem fault injection, not a physical power cut.
 
 ## Printed documents take the printer's own layout settings
