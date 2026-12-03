@@ -23,17 +23,15 @@ import {
   ticketDeliveryTarget,
   type TicketDeliveryTarget,
 } from "./screens/ticket-delivery.js";
-import { liveRefresh, queuedLiveRefresh } from "./state/live-gate.js";
+import { queuedLiveRefresh } from "./state/live-gate.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
 import type {
   AllergyCommand,
   AllergyMoveRead,
   AllergyPatch,
-  AllergySendTarget,
   PartyAllergyRead,
 } from "@waitron/module";
-import { prepareAllergySend, type AllergySendResult } from "./state/party-allergy-flow.js";
 import {
   TillPartyAllergyDialog,
   type AllergyConfirmDetail,
@@ -71,7 +69,6 @@ import {
 import {
   APPROVER_REFUSALS,
   closedZoneQuestionOf,
-  isLateSendManagerRefusal,
   lateSendApprovalAsked,
   lateSendAsked,
   storedLateSendAsked,
@@ -264,6 +261,7 @@ import { fromDraftLine, rebuildReturned } from "./state/draft-lines.js";
 import "./screens/till-lock-screen.js";
 import { renderClockInScreen } from "./screens/till-clock-in-screen.js";
 import { StationChoices } from "./screens/station-choices.js";
+import { TableAllergy } from "./screens/table-allergy.js";
 import { WaitingKitchenNote } from "./screens/waiting-kitchen-note.js";
 import { tillAppStyles } from "./till-app-styles.js";
 import {
@@ -782,7 +780,6 @@ import type {
   OwnBillsHold,
   PendingBillPayment,
   PendingReread,
-  PreparedTableAllergy,
   PresentedPaying,
   PressedBill,
   RefreshList,
@@ -794,7 +791,6 @@ import type {
   SettlementDocument,
   SplitRefusalReads,
   SplitSent,
-  TableAllergyRead,
   TableRelocation,
   UnansweredPrint,
   WholePayment,
@@ -1327,7 +1323,7 @@ export class TillApp extends LitElement {
     void this.#refreshBillDraft();
     void this.#rereadBillsOnTimer();
     void this.#rereadOpenTableOrder();
-    void this.#refreshTableAllergy();
+    void this.#tableAllergy.refresh();
   };
 
   readonly #onVisibility = (): void => {
@@ -1401,8 +1397,8 @@ export class TillApp extends LitElement {
     this.#kitchenEntryCounts.close();
     this.settlementDocument = null;
     this.#closeMoveAllergy();
-    this.#stopTableAllergy();
-    this.#closeAllergyDialog();
+    this.#tableAllergy.stop();
+    this.#tableAllergy.close();
     this.#closeFinishTable();
     this.#closeFinishRefunds();
     clearTimeout(this.#servedTimer);
@@ -3228,209 +3224,25 @@ export class TillApp extends LitElement {
     void this.#boot();
   }
 
-  #allergyGeneration = 0;
-  @state() private tableAllergyView: PartyAllergyRead | null = null;
-  #allergyRead?: TableAllergyRead;
-  readonly #allergyRequests = new Set<AbortController>();
-
-  async #allergyRequest<T>(
-    request: (signal: AbortSignal) => Promise<T>,
-    parent?: AbortSignal,
-  ): Promise<T> {
-    const controller = new AbortController();
-    this.#allergyRequests.add(controller);
-    const limit = limited(
-      TABLE_REQUEST_LIMIT_MS,
-      parent === undefined ? controller.signal : AbortSignal.any([parent, controller.signal]),
-    );
-    try {
-      return await Promise.race([
-        request(limit.signal),
-        pause(limit.signal).then(() => {
-          throw new DOMException("Allergy request ended", "AbortError");
-        }),
-      ]);
-    } finally {
-      limit.done();
-      this.#allergyRequests.delete(controller);
-    }
-  }
-
-  #stopTableAllergy(): void {
-    const read = this.#allergyRead;
-    this.#allergyRead = undefined;
-    clearTimeout(read?.timer);
-    read?.live?.stop();
-    read?.controller?.abort();
-    for (const request of this.#allergyRequests) request.abort();
-    this.#allergyRequests.clear();
-    this.tableAllergyView = null;
-  }
-
-  #syncTableAllergy(): void {
-    const partyId = this.orderParty?.id;
-    if (
-      !this.isConnected ||
-      this.operatorName === "" ||
-      !this.#inShell() ||
-      !this.#orderScreenShown() ||
-      this.tableOpening ||
-      partyId === undefined
-    ) {
-      if (this.#allergyRead) this.#stopTableAllergy();
-      return;
-    }
-    const previous = this.#allergyRead;
-    if (previous?.current()) return;
-    this.#stopTableAllergy();
-    const api = this.api;
-    const session = this.#operatorSession;
-    const visit = this.#orderVisit;
-    const billId = this.activeTabId;
-    const read: TableAllergyRead = {
-      api,
-      partyId,
-      session,
-      visit,
-      billId,
-      current: () =>
-        this.#allergyRead === read &&
-        this.isConnected &&
-        this.operatorName !== "" &&
-        api === this.api &&
-        session === this.#operatorSession &&
-        visit === this.#orderVisit &&
-        billId === this.activeTabId &&
-        this.orderParty?.id === partyId &&
-        this.#inShell() &&
-        this.#orderScreenShown(),
-    };
-    this.#allergyRead = read;
-    read.live = liveRefresh(this.#live, {
-      types: TILL_LIVE_TYPES.allergy!,
-      run: () => void this.#refreshTableAllergy(),
-    });
-    void this.#refreshTableAllergy();
-  }
-
-  #acceptTableAllergy(view: PartyAllergyRead): void {
-    if (
-      view.partyId !== this.orderParty?.id ||
-      (this.tableAllergyView?.partyId === view.partyId &&
-        view.snapshot.revision < this.tableAllergyView.snapshot.revision)
-    )
-      return;
-    this.tableAllergyView = view;
-    const open = this.allergyDialog;
-    if (open?.mode === "edit" && open.current() && !open.busy)
-      this.allergyDialog = { ...open, view };
-  }
-
-  async #refreshTableAllergy(): Promise<void> {
-    const read = this.#allergyRead;
-    if (!read?.current() || read.controller) return;
-    clearTimeout(read.timer);
-    const controller = new AbortController();
-    read.controller = controller;
-    try {
-      const view = await this.#allergyRequest(
-        (signal) => read.api.readPartyAllergy(read.partyId, { signal }),
-        controller.signal,
-      );
-      if (read.current()) this.#acceptTableAllergy(view);
-    } catch {
-      // A passive read leaves the last snapshot and any action refusal intact.
-    } finally {
-      if (read.controller === controller) read.controller = undefined;
-      if (read.current())
-        read.timer = setTimeout(() => {
-          if (!this.#live?.up) void this.#refreshTableAllergy();
-        }, 15_000);
-    }
-  }
-
-  async #openTableAllergyEditor(): Promise<void> {
-    const read = this.#allergyRead;
-    if (!read?.current() || this.allergyDialog) return;
-    const generation = ++this.#allergyGeneration;
-    const current = () => read.current() && generation === this.#allergyGeneration;
-    try {
-      const view = await this.#allergyRequest((signal) =>
-        read.api.readPartyAllergy(read.partyId, { signal }),
-      );
-      if (!current() || view.partyId !== read.partyId) return;
-      this.#acceptTableAllergy(view);
-      this.allergyDialog = {
-        key: crypto.randomUUID(),
-        view: this.tableAllergyView!,
-        mode: "edit",
-        busy: false,
-        current,
-        resolve() {},
-        review: async () => {
-          const latest = await this.#allergyRequest((signal) =>
-            read.api.readPartyAllergy(read.partyId, { signal }),
-          );
-          await this.#refreshAllergyMetadata(latest, read.api, current);
-          return latest;
-        },
-      };
-    } catch {
-      if (current()) this.errorKey = "table.error";
-    }
-  }
-
-  async #saveTableAllergyEditor(
-    open: NonNullable<TillApp["allergyDialog"]>,
-    detail: AllergyConfirmDetail,
-  ): Promise<void> {
-    if (detail.expectedPartyRevision === null) return;
-    const fingerprint = JSON.stringify([detail.expectedPartyRevision, detail.patch]);
-    const command: AllergyCommand =
-      open.command?.fingerprint === fingerprint
-        ? open.command.value
-        : {
-            submissionId: crypto.randomUUID(),
-            expectedPartyRevision: detail.expectedPartyRevision,
-            allergy: structuredClone(detail.patch),
-          };
-    const writing = {
-      ...open,
-      busy: true,
-      refusal: "",
-      fieldRefusal: undefined,
-      command: { fingerprint, value: command },
-    };
-    this.allergyDialog = writing;
-    try {
-      const api = this.api;
-      const view = await this.#allergyRequest((signal) =>
-        api.savePartyAllergy(open.view.partyId, command, { signal }),
-      );
-      if (!open.current() || this.allergyDialog?.key !== open.key) return;
-      await this.renderRoot.querySelector("till-party-allergy-dialog")?.closeSaved(open.key);
-      if (!open.current() || this.allergyDialog?.key !== open.key) return;
-      this.#closeAllergyDialog(false, open.key);
-      this.#acceptTableAllergy(view);
-      if (
-        this.orderParty?.id === view.partyId &&
-        view.snapshot.revision >= this.orderParty.revision
-      )
-        this.orderParty = { ...this.orderParty, revision: view.snapshot.revision };
-      void this.#refreshTableAllergy();
-    } catch (error) {
-      if (open.current() && this.allergyDialog?.key === open.key) {
-        this.allergyDialog = {
-          ...writing,
-          busy: false,
-          refusal: codeMessage(asRefusal(error)?.refused ?? "table.error"),
-          fieldRefusal: allergyFieldRefusal(error),
-        };
-        if (isPartyOutOfDate(error) || asRefusal(error)?.refused === "allergy.out_of_date")
-          await this.#reviewTableAllergy(writing);
-      }
-    }
-  }
+  readonly #tableAllergy = new TableAllergy(this, {
+    api: () => this.api,
+    operatorSession: () => this.#operatorSession,
+    orderVisit: () => this.#orderVisit,
+    activeTabId: () => this.activeTabId,
+    orderParty: () => this.orderParty,
+    setOrderParty: (party) => (this.orderParty = party),
+    operatorName: () => this.operatorName,
+    inShell: () => this.#inShell(),
+    orderScreenShown: () => this.#orderScreenShown(),
+    tableOpening: () => this.tableOpening,
+    live: () => this.#live,
+    reportError: (error) => (this.errorKey = error),
+    closeBusyLateSendApproval: () => {
+      if (this.lateSendApproval?.busy) this.lateSendApproval = null;
+    },
+    refreshMetadata: (view, api, current) => this.#refreshAllergyMetadata(view, api, current),
+    resend: (write, signal, live) => this.#resend(write, signal, live),
+  });
 
   async #refreshAllergyMetadata(
     view: PartyAllergyRead,
@@ -3442,7 +3254,7 @@ export class TillApp extends LitElement {
     if (view.snapshot.revision < this.orderParty.revision) throw { code: "party.out_of_date" };
     const tablesRead = this.#startTablesRead();
     const groupsRead = ++this.#groupsRead;
-    const [tables, groups, orders] = await this.#allergyRequest((signal) =>
+    const [tables, groups, orders] = await this.#tableAllergy.request((signal) =>
       Promise.all([
         api.getTablesState({ signal }),
         api.listGroups(view.partyId, { signal }),
@@ -3469,273 +3281,6 @@ export class TillApp extends LitElement {
     this.#tablePrint.show(groupsRead, groups);
   }
 
-  async #confirmTableAllergy(
-    open: NonNullable<TillApp["allergyDialog"]>,
-    detail: AllergyConfirmDetail,
-  ): Promise<void> {
-    const shown = Math.max(
-      this.orderParty?.revision ?? 0,
-      this.tableAllergyView?.snapshot.revision ?? 0,
-      open.view.snapshot.revision,
-    );
-    if ((detail.expectedPartyRevision !== shown || open.needsReview) && open.review) {
-      await this.#reviewTableAllergy(open);
-      return;
-    }
-    if (open.mode === "edit") await this.#saveTableAllergyEditor(open, detail);
-    else {
-      this.allergyDialog = { ...open, busy: true, refusal: "", fieldRefusal: undefined };
-      open.resolve({ kind: "ready", patch: detail.patch });
-    }
-  }
-
-  async #reviewTableAllergy(open: NonNullable<TillApp["allergyDialog"]>): Promise<void> {
-    if (!open.review) return;
-    this.allergyDialog = { ...open, busy: true, refusal: "", fieldRefusal: undefined };
-    try {
-      const view = await open.review();
-      if (!open.current() || this.allergyDialog?.key !== open.key) return;
-      if (
-        view.partyId !== open.view.partyId ||
-        view.snapshot.revision <
-          Math.max(
-            open.view.snapshot.revision,
-            this.tableAllergyView?.snapshot.revision ?? 0,
-            this.orderParty?.revision ?? 0,
-          )
-      )
-        throw { code: "party.out_of_date" };
-      this.renderRoot
-        .querySelector<TillPartyAllergyDialog>("till-party-allergy-dialog")
-        ?.reviewLatest(open.key, view);
-      this.allergyDialog = {
-        ...open,
-        view,
-        busy: false,
-        needsReview: false,
-        refusal: t("allergy.stale"),
-        fieldRefusal: undefined,
-      };
-      if (open.mode === "edit") this.#acceptTableAllergy(view);
-    } catch {
-      if (open.current() && this.allergyDialog?.key === open.key)
-        this.allergyDialog = {
-          ...open,
-          busy: false,
-          needsReview: true,
-          refusal: t("allergy.stale"),
-        };
-    }
-  }
-
-  @state() private allergyDialog: {
-    key: string;
-    view: PartyAllergyRead;
-    mode?: "send" | "edit";
-    busy: boolean;
-    refusal?: string;
-    fieldRefusal?: AllergyFieldRefusal;
-    command?: { fingerprint: string; value: AllergyCommand };
-    review?: () => Promise<PartyAllergyRead>;
-    needsReview?: boolean;
-    current: () => boolean;
-    resolve: (result: AllergySendResult) => void;
-  } | null = null;
-
-  #closeAllergyDialog(confirmed = false, key?: string): void {
-    const open = this.allergyDialog;
-    if (open === null || (key !== undefined && key !== open.key)) return;
-    if (confirmed)
-      this.renderRoot
-        .querySelector<TillPartyAllergyDialog>("till-party-allergy-dialog")
-        ?.commitConfirmed(open.key);
-    open.resolve({ kind: "cancelled" });
-    this.allergyDialog = null;
-  }
-
-  /** `answered` is sent again in place of the question while the party's revision and the dishes are
-   * as it was given against; otherwise the question is asked afresh, and a manager's PIN dialog
-   * waiting on this rerun closes, so no window stays open under it. */
-  async #prepareTableAllergy(
-    partyId: string,
-    target: AllergySendTarget,
-    live: () => boolean,
-    answered?: AnsweredAllergy,
-  ): Promise<PreparedTableAllergy | null> {
-    if (this.allergyDialog !== null) return null;
-    const generation = ++this.#allergyGeneration;
-    const api = this.api;
-    const session = this.#operatorSession;
-    const visit = this.#orderVisit;
-    const billId = this.activeTabId;
-    const current = () =>
-      this.isConnected &&
-      generation === this.#allergyGeneration &&
-      live() &&
-      api === this.api &&
-      session === this.#operatorSession &&
-      visit === this.#orderVisit &&
-      billId === this.activeTabId &&
-      this.orderParty?.id === partyId;
-    let preview: PartyAllergyRead | undefined;
-    const previewApi = {
-      previewPartyAllergy: async (id: string, candidate: AllergySendTarget) => {
-        let view = await this.#allergyRequest((signal) =>
-          api.previewPartyAllergy(id, candidate, { signal }),
-        );
-        if (
-          current() &&
-          view.partyId === partyId &&
-          view.snapshot.revision !== this.orderParty?.revision
-        ) {
-          await this.#refreshAllergyMetadata(view, api, current);
-          if (!current()) return view;
-          view = await this.#allergyRequest((signal) =>
-            api.previewPartyAllergy(id, candidate, { signal }),
-          );
-          if (current() && view.snapshot.revision !== this.orderParty?.revision)
-            throw { code: "party.out_of_date" };
-        }
-        preview = view;
-        return view;
-      },
-    };
-    const key = crypto.randomUUID();
-    const result = await prepareAllergySend(
-      previewApi,
-      partyId,
-      target,
-      { key, isCurrent: current },
-      (view, key) => {
-        if (
-          answered !== undefined &&
-          view.snapshot.revision === answered.revision &&
-          dishesKey(view) === answered.dishes
-        )
-          return Promise.resolve({ kind: "ready", patch: answered.patch });
-        if (this.lateSendApproval?.busy) this.lateSendApproval = null;
-        return new Promise((resolve) => {
-          this.allergyDialog = {
-            key,
-            view,
-            current,
-            resolve,
-            busy: false,
-            review: () => previewApi.previewPartyAllergy(partyId, target),
-          };
-        });
-      },
-    );
-    if (result.kind === "unread") this.errorKey = "table.error";
-    return result.kind === "ready" && preview !== undefined
-      ? { ...result, revision: preview.snapshot.revision, key, current, api, read: () => preview }
-      : null;
-  }
-
-  async #writeTableAllergy<T>(
-    prepared: PreparedTableAllergy,
-    write: (command: AllergyCommand, signal: AbortSignal) => Promise<T>,
-    lateSend?: LateSend,
-    submissionId: string = crypto.randomUUID(),
-  ): Promise<{ value: T } | null> {
-    let command: AllergyCommand = {
-      submissionId,
-      expectedPartyRevision: prepared.revision,
-      ...(prepared.patch === undefined ? {} : { allergy: prepared.patch }),
-    };
-    while (prepared.current()) {
-      try {
-        const value = await this.#allergyRequest((signal) =>
-          this.#resend((attempt) => write(command, attempt), signal, prepared.current),
-        );
-        if (!prepared.current()) return null;
-        this.#closeAllergyDialog(true, prepared.key);
-        void this.#refreshTableAllergy();
-        return { value };
-      } catch (error) {
-        if (!prepared.current()) {
-          this.#closeAllergyDialog(false, prepared.key);
-          return null;
-        }
-        const open = this.allergyDialog;
-        const refusal = asRefusal(error);
-        if (
-          open?.key !== prepared.key ||
-          isVersionRefusal(error) ||
-          isGroupGone(error) ||
-          (refusal !== undefined &&
-            (DRAFT_REFUSALS.has(refusal.refused) ||
-              UNSELLABLE_LINE_REFUSALS.has(refusal.refused) ||
-              refusal.refused === "station.no_replacement" ||
-              refusal.refused === NO_LONGER_APPLIES ||
-              refusal.refused === "menu_period.ended" ||
-              refusal.refused === "service_zone.closed" ||
-              isLateSendManagerRefusal(error) ||
-              (lateSend?.override !== undefined && APPROVER_REFUSALS.has(refusal.refused))))
-        ) {
-          this.#closeAllergyDialog(false, prepared.key);
-          throw error;
-        }
-        if (isPartyOutOfDate(error) || refusal?.refused === "allergy.out_of_date")
-          await this.#reviewTableAllergy(open);
-        if (!prepared.current() || this.allergyDialog?.key !== prepared.key) return null;
-        const retained = this.allergyDialog;
-        const result = await new Promise<AllergySendResult>((resolve) => {
-          this.allergyDialog = {
-            ...retained,
-            busy: false,
-            refusal: retained.refusal || codeMessage(refusal?.refused ?? "table.error"),
-            resolve,
-            fieldRefusal: allergyFieldRefusal(error),
-          };
-        });
-        if (result.kind !== "ready" || !prepared.current()) return null;
-        const revision = this.allergyDialog?.view.snapshot.revision ?? prepared.revision;
-        command = {
-          submissionId:
-            revision === command.expectedPartyRevision &&
-            JSON.stringify(result.patch) === JSON.stringify(command.allergy)
-              ? command.submissionId
-              : crypto.randomUUID(),
-          expectedPartyRevision: revision,
-          ...(result.patch === undefined ? {} : { allergy: result.patch }),
-        };
-      }
-    }
-    return null;
-  }
-  #renderAllergyDialog(): TemplateResult | typeof nothing {
-    const open = this.allergyDialog;
-    if (open === null) return nothing;
-    const order = this.renderRoot.querySelector("till-table-order-screen");
-    return html`<till-party-allergy-dialog
-      .view=${open.view}
-      .mode=${open.mode ?? "send"}
-      .backLabel=${order?.tableHeading ?? ""}
-      .panelInset=${open.mode === "edit" ? (order?.orderPaneInset ?? 0) : 0}
-      .scopeKey=${open.key}
-      .busy=${open.busy}
-      .refusal=${open.refusal ?? ""}
-      .fieldRefusal=${open.fieldRefusal ?? null}
-      .draftParent=${order ?? this}
-      @allergy-confirm=${(event: CustomEvent<AllergyConfirmDetail>) => {
-        event.stopPropagation();
-        if (
-          this.allergyDialog !== open ||
-          event.detail.scopeKey !== open.key ||
-          !open.current() ||
-          open.busy
-        )
-          return;
-        void this.#confirmTableAllergy(open, event.detail);
-      }}
-      @allergy-cancel=${(event: Event) => {
-        event.stopPropagation();
-        if (this.allergyDialog === open) this.#closeAllergyDialog();
-      }}
-    ></till-party-allergy-dialog>`;
-  }
-
   override updated(changed: PropertyValues): void {
     this.#navigation.settlePay(
       this.#paySheetOpen() || this.findingBill,
@@ -3754,8 +3299,8 @@ export class TillApp extends LitElement {
     if (changed.has("orderParty") || changed.has("partyBills")) this.#followSplitSeen();
     if (changed.has("staffNotices")) void this.#repositionOrderMenusAfterNotice();
     if (this.#moveAllergyOpening && !this.#moveAllergyCurrent()) this.#closeMoveAllergy();
-    this.#syncTableAllergy();
-    if (this.allergyDialog !== null && !this.allergyDialog.current()) this.#closeAllergyDialog();
+    this.#tableAllergy.sync();
+    this.#tableAllergy.closeStaleDialog();
     this.#syncCandidateProtection();
     this.#reconcileSavedDeviceZones();
     this.#reconcileProfileSetup();
@@ -14291,7 +13836,7 @@ export class TillApp extends LitElement {
         return;
       }
       saving.done();
-      const allergy = await this.#prepareTableAllergy(
+      const allergy = await this.#tableAllergy.prepare(
         party.id,
         { kind: "draft", draftId: sync.draftId, lineIds: ids },
         live,
@@ -14310,7 +13855,7 @@ export class TillApp extends LitElement {
         ...(lateSend === undefined ? {} : { lateSend }),
       };
       const draftId = sync.draftId;
-      const written = await this.#writeTableAllergy(
+      const written = await this.#tableAllergy.write(
         allergy,
         (packet, signal) => {
           submissionId = packet.submissionId;
@@ -14518,13 +14063,13 @@ export class TillApp extends LitElement {
     let sent = false;
     await this.#onGroupCommand(
       async (party) => {
-        const allergy = await this.#prepareTableAllergy(
+        const allergy = await this.#tableAllergy.prepare(
           party.id,
           { kind: "group", groupId },
           current,
         );
         if (allergy === null) return;
-        const written = await this.#writeTableAllergy(allergy, (command, signal) =>
+        const written = await this.#tableAllergy.write(allergy, (command, signal) =>
           allergy.api.fireGroup(party.id, groupId, command, { signal }),
         );
         if (written === null) return;
@@ -14543,13 +14088,13 @@ export class TillApp extends LitElement {
       .detail;
     await this.#onGroupCommand(
       async (party) => {
-        const allergy = await this.#prepareTableAllergy(
+        const allergy = await this.#tableAllergy.prepare(
           party.id,
           { kind: "held-line", lineId, ...members },
           () => true,
         );
         if (allergy === null) return;
-        const written = await this.#writeTableAllergy(allergy, (command, signal) =>
+        const written = await this.#tableAllergy.write(allergy, (command, signal) =>
           allergy.api.fireHeldLine(party.id, lineId, { ...command, ...members }, { signal }),
         );
         if (written === null || !allergy.current()) return;
@@ -14918,13 +14463,13 @@ export class TillApp extends LitElement {
       if (!(await this.#flushPartyKitchenNote()) || !live()) return;
       const party = this.orderParty;
       if (party === null) return;
-      const allergy = await this.#prepareTableAllergy(
+      const allergy = await this.#tableAllergy.prepare(
         party.id,
         { kind: "lines", orderId: billId, lineNos },
         live,
       );
       if (allergy === null) return;
-      const written = await this.#writeTableAllergy(allergy, (command, signal) =>
+      const written = await this.#tableAllergy.write(allergy, (command, signal) =>
         composition.api.sendLines(billId, lineNos, expectedEdit, command, {
           signal,
         }),
@@ -16502,7 +16047,7 @@ export class TillApp extends LitElement {
     asked: CounterRelocation,
     chooseAgain: (() => void) | undefined,
   ): Promise<MoveBillResult | false> {
-    if (this.#moveAllergyOpening || this.allergyDialog) return false;
+    if (this.#moveAllergyOpening || this.#tableAllergy.open) return false;
     const opening = { asked, controller: new AbortController() };
     this.#moveAllergyOpening = opening;
     const current = () => this.#moveAllergyOpening === opening && this.#moveAllergyCurrent();
@@ -16514,7 +16059,7 @@ export class TillApp extends LitElement {
       expectedEdits: opening.asked.expectedEdits,
     });
     const read = async () => {
-      const view = await this.#allergyRequest(
+      const view = await this.#tableAllergy.request(
         (signal) =>
           asked.api.previewBillMoveAllergy(asked.orderId, { tableId: asked.tableId }, revisions(), {
             signal,
@@ -16531,7 +16076,7 @@ export class TillApp extends LitElement {
       return view;
     };
     const refresh = async () => {
-      const tables = await this.#allergyRequest(
+      const tables = await this.#tableAllergy.request(
         (signal) => asked.api.getTablesState({ signal }),
         opening.controller.signal,
       );
@@ -23126,7 +22671,7 @@ export class TillApp extends LitElement {
       .takeOversAnswered=${this.takeOversAnswered}
       .splitTakeOverRefusal=${this.splitTakeOverRefusal}
       .party=${this.orderParty}
-      .allergyView=${this.tableAllergyView}
+      .allergyView=${this.#tableAllergy.view}
       .kitchenNote=${this.orderParty?.kitchenNote.note ?? null}
       .kitchenNoteRevision=${this.orderParty?.kitchenNote.revision ?? 0}
       .bills=${this.partyBills}
@@ -23364,7 +22909,7 @@ export class TillApp extends LitElement {
           .takeOversAnswered=${this.takeOversAnswered}
           .splitTakeOverRefusal=${this.splitTakeOverRefusal}
           .party=${this.orderParty}
-          .allergyView=${this.tableAllergyView}
+          .allergyView=${this.#tableAllergy.view}
           .kitchenNote=${this.orderParty?.kitchenNote.note ?? null}
           .kitchenNoteRevision=${this.orderParty?.kitchenNote.revision ?? 0}
           .bills=${this.partyBills}
@@ -23703,7 +23248,7 @@ export class TillApp extends LitElement {
             void this.#performClockAction("out");
         },
       )}
-      ${this.#renderAllergyDialog()} ${this.#renderMoveAllergyDialog()}
+      ${this.#tableAllergy.render()} ${this.#renderMoveAllergyDialog()}
       ${
         conflicts !== null && conflicts.current()
           ? keyed(
@@ -23835,7 +23380,7 @@ export class TillApp extends LitElement {
           if (
             this.finishingTable ||
             this.departing ||
-            this.allergyDialog?.mode === "edit" ||
+            this.#tableAllergy.editing ||
             this.#wholeBillComp() ||
             this.#paySheetOpen() ||
             this.deferredClosing
@@ -23844,7 +23389,7 @@ export class TillApp extends LitElement {
         }}
         @edit-party-allergy=${(event: Event) => {
           event.stopPropagation();
-          void this.#openTableAllergyEditor();
+          void this.#tableAllergy.edit();
         }}
         @check-dead-ends=${(event: Event) => void this.#onCheckDeadEnds(event)}
         @take-over-draft=${(event: Event) => void this.#onTakeOverDraft(event)}
