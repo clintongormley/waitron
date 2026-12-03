@@ -333,7 +333,16 @@ export class WtColourChooser extends LitElement {
       placement = this.placementIn(dialogBody, naturalHeight, gap, "below");
     }
     popup.style.maxHeight = `${placement.maxHeight}px`;
-    setPopupPosition(popup, placement);
+    const anchor = this.trigger.getBoundingClientRect();
+    const popupBounds = popup.getBoundingClientRect();
+    const { left } = popupPlacement(anchor, popupBounds.height, innerHeight, "above", {
+      inline: {
+        anchor,
+        width: popupBounds.width,
+        viewportWidth: document.documentElement.clientWidth,
+      },
+    });
+    setPopupPosition(popup, { top: placement.top, left });
     popup.scrollTop = scrollTop;
     if (changedColumns) this.tabStop()?.scrollIntoView({ block: "nearest" });
     this.markRemainingRows();
@@ -350,17 +359,9 @@ export class WtColourChooser extends LitElement {
     const top = Math.max(0, box?.top ?? 0);
     const bottom = Math.min(innerHeight, box?.bottom ?? innerHeight);
     const local = { top: anchor.top - top, bottom: anchor.bottom - top };
-    const placement = popupPlacement(local, height, bottom - top, mode, {
-      gap,
-      inline: {
-        anchor,
-        width: this.popup!.getBoundingClientRect().width,
-        viewportWidth: document.documentElement.clientWidth,
-      },
-    });
+    const placement = popupPlacement(local, height, bottom - top, mode, { gap });
     return {
       top: top + placement.top,
-      left: placement.left,
       maxHeight: placement.maxHeight,
       above: placement.top < local.top,
     };
