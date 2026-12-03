@@ -1360,6 +1360,26 @@ for (const locale of ["en", "es"] as const) {
     await expect.poll(() => innerHeight).toBe(375);
     await expect.poll(inView).toBe(true);
   });
+
+  it(`keeps the tip amount field above the foot, and leaves the waiter's scroll alone, once the Pay window is put back on the page on a phone on its side (${locale})`, async () => {
+    const { el, seen, inView, column } = await tipOfFiveSideways(locale);
+    const parent = el.parentNode!;
+    el.remove();
+    parent.append(el);
+    await el.updateComplete;
+
+    await page.viewport(667, 340);
+    await expect.poll(() => innerHeight).toBe(340);
+    await expect.poll(inView).toBe(true);
+
+    column.scrollTop = 0;
+    await frames();
+    expect(inView(), "scrolled up, the field is under the foot").toBe(false);
+    await answer(el, seen.at(-1)!, { preview: tipped("80.52", "5.00", "14.48") });
+    expect(find(el, "[data-cash-pay] [data-quiet-pay-breakdown]")).not.toBeNull();
+    await frames();
+    expect(column.scrollTop).toBe(0);
+  });
 }
 
 it("scrolls nothing for a tip error on an upright phone", async () => {

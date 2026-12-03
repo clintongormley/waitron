@@ -1,4 +1,12 @@
-import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
+import {
+  css,
+  html,
+  nothing,
+  unsafeCSS,
+  type ReactiveController,
+  type ReactiveControllerHost,
+  type TemplateResult,
+} from "lit";
 import { live } from "lit/directives/live.js";
 import {
   compareDecimal,
@@ -191,7 +199,7 @@ function footLabel({ ready, tendered, change }: CashScreen): string {
  * when the screen turns on its side with either showing. After that, when the column or what is in
  * it changes size, it keeps the row above the foot only if the row was above the foot before, so
  * it never takes back a waiter's own scroll. */
-export class SidewaysTipReveal {
+export class SidewaysTipReveal implements ReactiveController {
   #shown: string | null = null;
   #field: Element | null = null;
   #column: Element | null = null;
@@ -205,16 +213,22 @@ export class SidewaysTipReveal {
     this.#inView = this.#rowBelow() <= 1;
   };
 
-  /** After each render of the screen's host. */
-  check(root: ParentNode, sideways: boolean): void {
-    const field = sideways
-      ? root.querySelector<HTMLElement & { error: string; updateComplete: Promise<unknown> }>(
-          TIP_FIELD,
-        )
+  constructor(
+    private readonly host: ReactiveControllerHost & { readonly renderRoot: ParentNode },
+    private readonly sideways: () => boolean,
+  ) {
+    host.addController(this);
+  }
+
+  hostUpdated(): void {
+    const field = this.sideways()
+      ? this.host.renderRoot.querySelector<
+          HTMLElement & { error: string; updateComplete: Promise<unknown> }
+        >(TIP_FIELD)
       : null;
     const column = field?.closest(".cash-pay-figures") ?? null;
     if (column !== this.#column) {
-      this.stop();
+      this.#stop();
       this.#column = column;
       column?.addEventListener("scroll", this.#scrolled, { passive: true });
     }
@@ -231,8 +245,11 @@ export class SidewaysTipReveal {
     this.#shown = shown;
   }
 
-  /** When the screen closes. */
-  stop(): void {
+  hostDisconnected(): void {
+    this.#stop();
+  }
+
+  #stop(): void {
     this.#resized.disconnect();
     this.#column?.removeEventListener("scroll", this.#scrolled);
     this.#column = null;

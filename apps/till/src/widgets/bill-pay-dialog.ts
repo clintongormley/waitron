@@ -341,7 +341,6 @@ export class TillBillPayDialog extends LitElement {
   @state() private tipAmount = "";
   readonly #feedback = new FormFeedback(this);
   readonly #landscape = new MediaQueryController(this, LANDSCAPE_PHONE);
-  readonly #tipReveal = new SidewaysTipReveal();
   @state() private tipAttempted = false;
   @state() private tipKeyed = false;
   @state() private simulationOutcome: "captured" | "declined" | "attempting" = "captured";
@@ -393,6 +392,11 @@ export class TillBillPayDialog extends LitElement {
     !this.busy &&
     (await this.#leave!.request({ scopes: [this], reason, proceed() {} })) === "proceeded";
 
+  constructor() {
+    super();
+    new SidewaysTipReveal(this, () => this.#landscape.matches);
+  }
+
   override connectedCallback(): void {
     super.connectedCallback();
     this.requestUpdate();
@@ -407,7 +411,6 @@ export class TillBillPayDialog extends LitElement {
     this.#entry = undefined;
     this.#tip = undefined;
     this.#leave = undefined;
-    this.#tipReveal.stop();
     super.disconnectedCallback();
   }
 
@@ -1106,7 +1109,6 @@ export class TillBillPayDialog extends LitElement {
 
   override updated(): void {
     this.#showPaying();
-    this.#tipReveal.check(this.shadowRoot!, this.#landscape.matches);
     const picking = this.chosenWay === "items" && this.picks.size > 0;
     if (!picking || this.#lastItemsQuote?.request.context !== this.quoteContext)
       this.#lastItemsQuote = null;
