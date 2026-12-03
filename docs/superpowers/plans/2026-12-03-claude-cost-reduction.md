@@ -43,6 +43,12 @@ counting each request once) and priced it at Anthropic's published API rates.
    or parked. During the trial lane C keeps one unparked item open at a time, and a firing runs on
    Sonnet only when every item it may touch is marked `trial: sonnet`. The plan's "the in-progress
    item's mark" assumed one item at a time, which lane C does not otherwise keep.
+7. **(2026-12-03, during B2's build) The trial account: "you can use a different account for it to
+   separate the trials".** javier@ also runs the watcher's hourly review and plan reads by default
+   (`REVIEW_CLAUDE_DIR` in `codex-review/run.sh` and `plan.sh`), which would mix into the trial's
+   figures. So lane C runs the trial on **support@waitron.io (`~/.claude-support`) alone**, an
+   account no lane's pins name, and the watcher sends no review or plan read to it until Task B3.
+   This replaces answer 3's javier@.
 
 ## What we found (the spec)
 
