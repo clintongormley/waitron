@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
@@ -632,7 +633,7 @@ describe("till-table-details-sheet", () => {
     const card = find(el, "[data-sheet-group]")!;
     expect(card.getBoundingClientRect().left).toBeCloseTo(box(".table-menu-primary").left);
     expect(card.getBoundingClientRect().right).toBeCloseTo(box(".table-menu-primary").right);
-    const surface = find(el, "wt-row-actions")!.shadowRoot!.querySelector('[part="sheet"]')!;
+    const surface = actionSheetPart(find(el, "wt-row-actions")!.shadowRoot!);
     expect
       .soft(getComputedStyle(surface).backgroundColor)
       .toBe(tokenColour(el.shadowRoot!, "--wt-color-menu-sheet-ground"));
@@ -663,13 +664,13 @@ describe("till-table-details-sheet", () => {
     it("opens with focus on the sheet so Enter does not snooze the warning", async () => {
       const el = await mount({ table: warned, canSnoozeWarnings: true, now });
       const menu = find(el, "wt-row-actions")!;
-      const surface = menu.shadowRoot!.querySelector('[part="sheet"]')!;
+      const surface = actionSheetPart(menu.shadowRoot!, "sheet");
       const snooze = vi.fn();
       el.addEventListener("table-warning-snooze", snooze);
       await expect.element(page.getByRole("dialog"), { timeout: 2000 }).toBeVisible();
       await userEvent.keyboard("{Enter}");
       expect(snooze).not.toHaveBeenCalled();
-      expect(menu.shadowRoot!.activeElement).toBe(surface);
+      expect(surface.matches(":focus")).toBe(true);
     });
 
     it("puts the quiet-table warning and its Snooze on their own strip beneath Forgotten", async () => {

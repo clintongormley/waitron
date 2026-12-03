@@ -821,7 +821,8 @@ to edit it. To remove it, tap **Clear**, then **Save**. To record or change the 
 tap the table name and choose **Allergies**. Recorded allergies appear above the dishes.
 
 Tap **⋮** beside the bill switcher to open the action sheet for the bill you are viewing. Check
-the bill name and balance at the top. Choose **Full invoice** before **Print the bill** if you need
+the bill name and balance at the top. On a phone, swipe down from the handle to close the sheet.
+Choose **Full invoice** before **Print the bill** if you need
 to enter invoice details. **Merge bills** and **Move this bill** fill the screen on a phone and
 open over the order on a wide till. Choose **Back** at the top to return.
 A bill with nothing on it and nothing paid offers **Close this bill** when the table has another

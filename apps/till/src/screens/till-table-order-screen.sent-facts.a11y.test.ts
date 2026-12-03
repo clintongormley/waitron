@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
@@ -126,7 +127,7 @@ describe.each(["en", "es"] as const)("Sent dish facts in %s", (locale) => {
           expect(action.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
           expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
           await expectNoA11yViolations(host);
-          const native = more.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+          const native = actionSheetPart(more.shadowRoot!, "sheet");
           expect(native.checkVisibility()).toBe(true);
           expect(native.getBoundingClientRect().width).toBeGreaterThan(0);
           await page.screenshot({

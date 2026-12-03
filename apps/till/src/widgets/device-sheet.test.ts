@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtCombobox, WtRowActions } from "@waitron/ui";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cameraShowing } from "@waitron/ui/test/qr-camera.js";
 import { cleanupWidgets, loadPhoneFont, mountWidget, PHONE_FONT } from "./test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
@@ -96,7 +96,7 @@ describe("till-device-sheet", () => {
     opener.textContent = "Equipment";
     opener.addEventListener("click", () => el.show());
     el.parentElement!.append(opener);
-    const panel = popup(el).querySelector<HTMLElement>('[part="sheet"]')!;
+    const panel = actionSheetPart(popup(el), "sheet");
     await userEvent.click(opener);
     expect(panel.matches(":focus-visible")).toBe(false);
     await userEvent.keyboard("{Escape}");
@@ -142,7 +142,7 @@ describe("till-device-sheet", () => {
         await page.viewport(width, height);
         const { el } = await mountSheet();
         await open(el);
-        const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+        const panel = actionSheetPart(sheet(el).shadowRoot!, "sheet");
         const done = el.shadowRoot!.querySelector("[data-device-sheet-done]")!;
         if (height > width) {
           const top = panel.getBoundingClientRect().top;
@@ -173,7 +173,7 @@ describe("till-device-sheet", () => {
       await page.viewport(width, 820);
       const { el } = await mountSheet({ panelInset: inset });
       await open(el);
-      const panel = sheet(el).shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+      const panel = actionSheetPart(sheet(el).shadowRoot!, "sheet");
       const card = el.shadowRoot!.querySelector("[data-sheet-group]")!;
       const { left, right, bottom } = panel.getBoundingClientRect();
       expect(left).toBeGreaterThanOrEqual(inset);

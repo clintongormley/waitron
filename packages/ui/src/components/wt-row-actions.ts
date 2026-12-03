@@ -6,26 +6,15 @@ import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import { scrollAncestors } from "../reorder-table.js";
 import { tabbables } from "../tabbable.js";
 import {
-  type MenuPanelPlace,
-  menuPanelBeside,
-  menuPanelWide,
-  placeMenuPanel,
-  rememberMenuPanel,
-} from "./menu-panel-placement.js";
-import {
-  menuSheetForcedEdgeStyles,
   menuSheetGroupStyles,
-  menuSheetHandleStyles,
   menuSheetHeadingStyles,
   menuSheetLayerStyles,
-  menuSheetRowsStyles,
-  menuSheetSurfaceStyles,
-  sheetEnterStyles,
   sheetLayerOpenStyles,
   sheetLayerStyles,
-  sheetSurfaceStyles,
 } from "./menu-sheet-styles.js";
 import "./wt-icon.js";
+import "./wt-step-sheet.js";
+import type { WtStepSheet } from "./wt-step-sheet.js";
 import type { WtIconSize } from "./wt-icon.js";
 
 const actionRowStyles = css`
@@ -177,92 +166,19 @@ export class WtRowActions extends LitElement {
       :host([bottom-sheet]) [popover]:is(:popover-open, .\\:popover-open) {
         ${sheetLayerOpenStyles}
       }
-      :host([bottom-sheet]) .actions {
-        ${sheetSurfaceStyles}
-      }
       :host([bottom-sheet][sheet-variant="menu"]) [popover] {
         ${menuSheetLayerStyles}
       }
-      :host([bottom-sheet][sheet-variant="menu"]) .actions {
-        ${menuSheetSurfaceStyles}
-        background: var(--wt-color-menu-sheet-ground);
-      }
-      :host([bottom-sheet][data-sheet-panel]) [popover]:is(:popover-open, .\\:popover-open) {
+      :host([bottom-sheet][data-sheet-panel]) [popover] {
         place-items: center;
         box-shadow: none;
-      }
-      :host([bottom-sheet][data-sheet-panel]) .actions {
-        inline-size: var(--wt-menu-sheet-panel-width);
-        max-inline-size: 100%;
-        max-height: calc(
-          100dvh - var(--wt-keyboard-top) - var(--bottom-sheet-inset) - var(
-              --wt-row-actions-bottom
-            ) -
-            2 * var(--wt-space-2)
-        );
-        border-radius: var(--wt-radius-lg);
-        box-shadow: var(--wt-shadow-2);
-      }
-      .rows {
-        display: contents;
-      }
-      :host([bottom-sheet][sheet-variant="menu"]) .rows {
-        ${menuSheetRowsStyles}
-        padding-inline: var(--wt-space-3);
-      }
-      :host([bottom-sheet][data-sheet-panel]) .rows:first-child {
-        padding-block-start: var(--wt-space-4);
-      }
-      :host([bottom-sheet][data-sheet-panel]) h2 {
-        margin-block-start: var(--wt-space-4);
-      }
-      :host([bottom-sheet][sheet-variant="menu"]) .actions::before {
-        ${menuSheetHandleStyles}
-      }
-      :host([bottom-sheet][data-sheet-panel]) .actions::before {
-        display: none;
-      }
-      /* Until it is placed with its rows in, the panel is drawn but not seen. */
-      :host([data-placing]) .actions {
-        opacity: 0;
-      }
-      /* Focus that comes to the sheet itself shows on the row it reaches next, never round the sheet. */
-      :host([bottom-sheet][sheet-variant="menu"]) .actions:focus {
-        outline: none;
-      }
-      :host([bottom-sheet][sheet-variant="menu"]) ::slotted([data-sheet-group]) {
-        ${menuSheetGroupStyles}
-      }
-      :host([bottom-sheet][sheet-variant="menu"]) ::slotted([data-sheet-group]:not(:last-child)) {
-        margin-block-end: var(--wt-space-2);
-      }
-      :host([bottom-sheet][sheet-variant="menu"]) h2,
-      :host([bottom-sheet][sheet-variant="menu"]) ::slotted([data-sheet-heading]) {
-        ${menuSheetGroupHeadingStyles}
-      }
-      :host([bottom-sheet][sheet-variant="menu"]) h2 {
-        padding-block-start: var(--wt-menu-sheet-heading-padding-top);
-        padding-inline: calc(var(--wt-space-3) + var(--wt-menu-row-padding-start));
-      }
-      @media (forced-colors: active) {
-        :host([bottom-sheet][sheet-variant="menu"]) .actions {
-          ${menuSheetForcedEdgeStyles}
-        }
-        :host([bottom-sheet][data-sheet-panel]) .actions {
-          border: var(--wt-field-line-width) solid CanvasText;
-        }
-      }
-      @media (prefers-reduced-motion: no-preference) {
-        :host([bottom-sheet]:not([data-sheet-panel])) [popover]:popover-open .actions {
-          ${sheetEnterStyles}
-        }
       }
       .actions {
         display: flex;
         flex-direction: column;
         gap: var(--wt-space-1);
       }
-      :host(:not([panel])) .actions {
+      :host(:not([panel])) :is(.actions, wt-step-sheet) {
         gap: 0;
         --wt-button-justify: start;
         --wt-action-gap: var(--wt-space-3);
@@ -280,7 +196,7 @@ export class WtRowActions extends LitElement {
         --wt-action-font-size: var(--wt-font-size-md);
         --wt-action-text-align: start;
       }
-      .rows ::slotted(wt-button) {
+      ::slotted(wt-button) {
         width: 100%;
       }
       ::slotted(hr) {
@@ -334,14 +250,11 @@ export class WtRowActions extends LitElement {
   @queryAssignedElements({ slot: "opener" }) private openers!: HTMLElement[];
   @query("[popover]") private popup!: HTMLElement;
   @query(".actions") private actions!: HTMLElement;
+  @query("wt-step-sheet") private stepSheet!: WtStepSheet | null;
   // The choice `starts-at-top` focused on opening, which placing the popup leaves where it is.
   #openedOn: HTMLElement | null = null;
   // The opening click carried no pointer (detail 0), as a key's click and a script's click() do.
   #fromKeys = false;
-  // The panel's place, which rows arriving later continue from.
-  #panelPlace?: MenuPanelPlace;
-  // An open step's place against this menu as it opens, which its first place continues from.
-  #carried?: MenuPanelPlace;
   #scrollTargets: EventTarget[] = [];
   #watchingOutsideFocus = false;
   #resizeFrame?: number;
@@ -362,20 +275,11 @@ export class WtRowActions extends LitElement {
       this.positionPopup();
     });
   });
-  // Rows a host adds after opening can outgrow the panel's side. Placing it from this callback
-  // would resize the observed panel inside it, which the browser reports as a loop.
-  readonly #panelResize = new ResizeObserver(() =>
-    requestAnimationFrame(() => {
-      if (this.popup.matches(":popover-open") && this.hasAttribute("data-sheet-panel"))
-        this.#placeMenuPanel();
-    }),
-  );
-
   override disconnectedCallback(): void {
     this.#setExpanded(false);
+    this.stepSheet?.hideInMenu();
     this.removeAttribute("data-fallback-popover-open");
     this.#resize.disconnect();
-    this.#panelResize.disconnect();
     this.#stopTracking();
     super.disconnectedCallback();
   }
@@ -396,10 +300,9 @@ export class WtRowActions extends LitElement {
       this.popup.classList.contains(":popover-open"),
     );
     if (!this.expanded) {
-      this.removeAttribute("data-placing");
       this.#openedOn = null;
       this.#resize.unobserve(this.popup);
-      this.#panelResize.unobserve(this.actions);
+      this.stepSheet?.hideInMenu();
       this.#stopTracking();
     }
   }
@@ -421,34 +324,28 @@ export class WtRowActions extends LitElement {
     }
   }
 
-  /** Opens the menu. Positioned synchronously so its first paint is already in place. Does nothing
-   * before the first render or while the host is off the page, where a popover cannot open. */
+  /** Opens and places a drawn menu. A popover can only open while connected to the page. */
   show(): void {
     const popup = this.popup as HTMLElement | null;
+    const sheet = this.stepSheet;
     if (
       this.directDelete ||
       this.disabled ||
       popup === null ||
+      sheet?.hasUpdated === false ||
       !this.isConnected ||
       popup.matches(":popover-open")
     )
       return;
-    this.#panelPlace = undefined;
-    this.#carried = menuPanelBeside(this, this, true);
     const opener = this.openers[0];
     popup.showPopover(opener ? { source: opener } : undefined);
     // A sibling can render before the browser's queued toggle event reaches this menu.
     this.#setExpanded(popup.matches(":popover-open"));
+    if (!popup.matches(":popover-open")) return;
     // A closed popup keeps where it was scrolled to.
     if (this.startsAtTop) popup.scrollTop = 0;
-    this.positionPopup();
-    // A host adds rows when told the menu opened; they are all drawn by the next frame.
-    if (this.hasAttribute("data-sheet-panel")) {
-      this.toggleAttribute("data-placing", true);
-      requestAnimationFrame(() => this.#settlePanel());
-    }
+    if (!sheet) this.positionPopup();
     this.#resize.observe(popup);
-    this.#panelResize.observe(this.actions);
     this.#stopTracking();
     window.addEventListener("resize", this.onWindowResize);
     this.#scrollTargets = scrollAncestors(this);
@@ -460,23 +357,31 @@ export class WtRowActions extends LitElement {
     const options = this.menuRows();
     const selection =
       options.find((row) => row.getAttribute("aria-checked") === "true") ?? options[0];
+    if (sheet) this.#showSheet(sheet, selection ? "menu" : undefined);
     if (selection) {
       selection.focus({ preventScroll: this.startsAtTop });
       if (this.startsAtTop && this.#fromKeys) selection.scrollIntoView({ block: "nearest" });
       else if (this.startsAtTop) this.#openedOn = selection;
-      return;
     }
-    if (this.menuSheet) {
-      const first = this.sheetControls().find(
-        (control) => control.getAttribute("aria-disabled") !== "true",
-      );
-      (this.focusSheet ? this.actions : (first ?? this.actions)).focus();
-    }
+  }
+
+  #showSheet(sheet: WtStepSheet, focus?: "menu"): void {
+    const { style } = this.popup;
+    for (const property of ["top", "bottom", "left", "max-height", "width", "min-width"])
+      style.removeProperty(property);
+    sheet.showInMenu({
+      layer: this.popup,
+      host: this,
+      trigger: this.trigger,
+      focus: focus ?? (this.focusSheet ? "sheet" : "row"),
+      preferBelow: this.opensBelow,
+    });
   }
 
   hide({ restoreFocus = false } = {}): void {
     const popup = this.popup as HTMLElement | null;
     if (popup?.matches(":popover-open")) popup.hidePopover();
+    this.stepSheet?.hideInMenu();
     this.#stopTracking();
     if (restoreFocus) this.trigger?.focus();
   }
@@ -538,28 +443,25 @@ export class WtRowActions extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
-    // Applying the new placement in the resize callback would resize its observed box again.
-    if (changed.has("bottomSheet") || changed.has("sheetVariant")) this.positionPopup();
     if (changed.has("disabled") && this.disabled) this.hide();
+    if (!this.popup.matches(":popover-open")) return;
+    if (!changed.has("bottomSheet") && !changed.has("sheetVariant")) return;
+    const sheet = this.stepSheet;
+    if (sheet) {
+      void sheet.updateComplete.then(() => {
+        if (this.stepSheet === sheet && this.popup.matches(":popover-open"))
+          this.#showSheet(sheet, "menu");
+      });
+    } else {
+      this.removeAttribute("data-sheet-panel");
+      this.positionPopup();
+    }
   }
 
   private positionPopup(keepFocusedRowVisible = true): void {
     if (!this.popup.matches(":popover-open")) return;
-    const panel = this.menuSheet && menuPanelWide(this);
-    this.toggleAttribute("data-sheet-panel", panel);
-    if (!panel) {
-      this.#panelPlace = undefined;
-      this.actions.removeAttribute("style");
-    }
-    if (this.bottomSheet) {
-      const { style } = this.popup;
-      style.removeProperty("top");
-      style.removeProperty("bottom");
-      style.removeProperty("left");
-      style.removeProperty("max-height");
-      style.removeProperty("width");
-      style.removeProperty("min-width");
-      if (panel) this.#placeMenuPanel();
+    if (this.stepSheet) {
+      this.stepSheet.reposition();
       return;
     }
     const { trigger, gap, border, height, room, contentTop, viewportWidth, viewportHeight } =
@@ -608,30 +510,6 @@ export class WtRowActions extends LitElement {
       const focused = this.rows().find((row) => row.matches(":focus-within"));
       if (focused !== this.#openedOn) focused?.scrollIntoView({ block: "nearest" });
     }
-  }
-
-  #settlePanel(): void {
-    if (!this.hasAttribute("data-placing")) return;
-    this.#panelPlace = undefined;
-    if (this.hasAttribute("data-sheet-panel")) this.#placeMenuPanel();
-    this.#carried = undefined;
-    this.removeAttribute("data-placing");
-  }
-
-  #placeMenuPanel(): void {
-    const rows = this.actions.querySelector<HTMLElement>(".rows")!;
-    const from = this.#panelPlace ?? this.#carried;
-    const place = placeMenuPanel(
-      this.popup,
-      this.actions,
-      this.trigger,
-      this.align,
-      () => this.actions.getBoundingClientRect().height + rows.scrollHeight - rows.clientHeight,
-      from && { place: from, same: from === this.#panelPlace },
-      this.opensBelow ? "below" : "above",
-    );
-    this.#panelPlace = place;
-    if (place) rememberMenuPanel(this, this, place, () => this.popup.matches(":popover-open"));
   }
 
   /** While the popup is open, as in its `wt-row-actions-toggle` open event, how far the room under
@@ -775,7 +653,7 @@ export class WtRowActions extends LitElement {
   }
 
   private sheetControls(): HTMLElement[] {
-    return [...tabbables(this.actions, undefined, true)];
+    return [...tabbables(this.popup, undefined, true)];
   }
 
   private onKeydown(event: KeyboardEvent): void {
@@ -792,7 +670,12 @@ export class WtRowActions extends LitElement {
       const target = event.composedPath()[0] as HTMLElement;
       const current = controls.indexOf(target);
       if (current >= 0 && controls[current + (event.shiftKey ? -1 : 1)]) return;
-      if (this.focusSheet && target === this.actions && !event.shiftKey && controls.length > 0)
+      if (
+        this.focusSheet &&
+        target.getAttribute("part") === "sheet" &&
+        !event.shiftKey &&
+        controls.length > 0
+      )
         return;
       event.preventDefault();
       this.hide({ restoreFocus: true });
@@ -814,6 +697,7 @@ export class WtRowActions extends LitElement {
   }
 
   override render() {
+    const rows = html`<slot @slotchange=${this.onSlotChange} @click=${this.onAction}></slot>`;
     return html`
       <slot name="opener" @click=${this.onTriggerClick} @keydown=${this.onKeydown}>
         <button
@@ -839,21 +723,27 @@ export class WtRowActions extends LitElement {
         @keydown=${this.onKeydown}
         @click=${this.onPopupClick}
       >
-        <div
-          class="actions"
-          part=${this.bottomSheet ? "sheet" : nothing}
-          role=${this.menuSheet ? "dialog" : nothing}
-          tabindex=${this.menuSheet ? -1 : nothing}
-          aria-labelledby=${this.menuSheet && this.sheetHeading ? "sheet-heading" : nothing}
-          aria-label=${this.menuSheet && !this.sheetHeading ? this.sheetLabel || this.label : nothing}
-          @click=${this.judgeAction}
-          @auxclick=${this.judgeAuxclick}
-        >
-          ${this.menuSheet && this.sheetHeading ? html`<h2 id="sheet-heading">${this.sheetHeading}</h2>` : nothing}
-          <div class="rows" part=${this.menuSheet ? "rows" : nothing}>
-            <slot @slotchange=${this.onSlotChange} @click=${this.onAction}></slot>
-          </div>
-        </div>
+        ${
+          this.bottomSheet
+            ? html`<wt-step-sheet
+                action-sheet
+                ?plain=${!this.menuSheet}
+                .align=${this.align}
+                .heading=${this.sheetHeading}
+                .ariaLabel=${this.sheetLabel || this.label}
+                exportparts="sheet, rows, handle"
+                @wt-step-sheet-dismiss=${(event: Event) => {
+                  event.stopPropagation();
+                  this.hide({ restoreFocus: true });
+                }}
+                @click=${this.judgeAction}
+                @auxclick=${this.judgeAuxclick}
+                >${rows}</wt-step-sheet
+              >`
+            : html`<div class="actions" @click=${this.judgeAction} @auxclick=${this.judgeAuxclick}>
+                ${rows}
+              </div>`
+        }
       </div>
     `;
   }

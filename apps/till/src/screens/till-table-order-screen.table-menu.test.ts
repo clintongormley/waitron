@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import {
@@ -200,7 +201,7 @@ describe("Table and bill actions", () => {
         expect(actions.left).toBeCloseTo(warning.left);
         expect(actions.right).toBeCloseTo(warning.right);
         expect
-          .soft(getComputedStyle(popup.querySelector('[part="sheet"]')!).backgroundColor)
+          .soft(getComputedStyle(actionSheetPart(popup, "sheet")).backgroundColor)
           .toBe(tokenColour(el.shadowRoot!, "--wt-color-menu-sheet-ground"));
         expect(getComputedStyle(card).backgroundColor).toBe(
           tokenColour(el.shadowRoot!, "--wt-color-surface"),
@@ -214,7 +215,7 @@ describe("Table and bill actions", () => {
         el.canSnoozeWarnings = true;
         await el.updateComplete;
         await userEvent.click(name);
-        expect(sheet.shadowRoot!.activeElement).toBe(popup.querySelector('[part="sheet"]'));
+        expect(actionSheetPart(popup).matches(":focus")).toBe(true);
         await userEvent.click(sheet.querySelector('[data-action="allergy"]')!);
         await expect.poll(() => sheet.hasAttribute("data-open")).toBe(false);
         expect(focusOnMenu(el, sheet)).toBe(true);
@@ -248,10 +249,10 @@ describe("Table and bill actions", () => {
       const popup = sheet!.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
       expect(popup.matches(":popover-open")).toBe(true);
       await expect
-        .poll(() => Math.round(popup.querySelector(".actions")!.getBoundingClientRect().bottom))
+        .poll(() => Math.round(actionSheetPart(popup).getBoundingClientRect().bottom))
         .toBe(innerHeight);
-      const panel = popup.querySelector('[role="dialog"]')!;
-      const handle = getComputedStyle(panel, "::before");
+      const panel = actionSheetPart(popup);
+      const handle = getComputedStyle(actionSheetPart(popup, "handle"));
       const firstRow = sheet!.querySelector('[data-action="allergy"]')!;
       const header = sheet!.querySelector("header")!.getBoundingClientRect();
       const handleBottom =
@@ -414,7 +415,7 @@ describe("Table and bill actions", () => {
       const sheet = partyMenu(el);
       await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
       const backdrop = sheet.shadowRoot!.querySelector("[popover]")!;
-      const popup = backdrop.querySelector('[role="dialog"]')!;
+      const popup = actionSheetPart(backdrop);
       const order = () => el.shadowRoot!.querySelector("[data-draft-pane]")!;
       const edges = (element: Element) => {
         const { left, right } = element.getBoundingClientRect();
@@ -465,7 +466,7 @@ describe("Table and bill actions", () => {
         el.shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!.querySelector("[part=subtitle]")!,
       ),
     ).toBe("3 guests");
-    await userEvent.click(trigger);
+    await page.getByRole("button", { name: "Terrace long", exact: true }).click();
     await expect.element(page.getByRole("dialog", { name: "Terrace long" })).toBeVisible();
     expect(sheet.querySelector("[data-saved-name]")?.textContent?.trim()).toBe("Saved as 4");
   });
@@ -633,7 +634,7 @@ describe("Table and bill actions", () => {
         Math.round(el.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect().left);
       await expect.poll(orderLeft).toBeGreaterThan(0);
       await userEvent.click(trigger);
-      const panel = sheet.shadowRoot!.querySelector(".actions")!;
+      const panel = actionSheetPart(sheet.shadowRoot!);
       const bounds = () => {
         const { left, right, bottom } = panel.getBoundingClientRect();
         return [left, right, bottom].map(Math.round);
@@ -673,7 +674,7 @@ describe("Table and bill actions", () => {
       const el = await mountScreen();
       const sheet = menu(el);
       await userEvent.click(sheet.shadowRoot!.querySelector("button")!);
-      const panel = sheet.shadowRoot!.querySelector('[part="sheet"]')!;
+      const panel = actionSheetPart(sheet.shadowRoot!, "sheet");
       const heading = panel.querySelector("h2")!;
       const last = sheet.querySelector("[data-record-departure]")!;
       const headingOffset = () =>
@@ -715,7 +716,7 @@ describe("Table and bill actions", () => {
 
       await page.viewport(1024, 300);
       await resized(el);
-      const panel = sheet.shadowRoot!.querySelector('[part="sheet"]')!;
+      const panel = actionSheetPart(sheet.shadowRoot!, "sheet");
       const heading = panel.querySelector("h2")!;
       const last = rows.at(-1)!;
       await Promise.all(sheet.shadowRoot!.getAnimations().map((running) => running.finished));

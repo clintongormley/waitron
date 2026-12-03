@@ -31,6 +31,14 @@ import {
 
 const SWIPE_CLOSE_PX = 60;
 
+interface ActionSheetMenu {
+  layer: HTMLElement;
+  host: HTMLElement;
+  trigger: HTMLElement;
+  focus: "row" | "sheet" | "menu";
+  preferBelow: boolean;
+}
+
 export type WtStepSheetDismissReason = "escape" | "backdrop" | "swipe";
 
 /** Its page owns `open`, so a dismiss request can ask about unsaved changes before closing. */
@@ -69,6 +77,12 @@ export class WtStepSheet extends LitElement {
       }
       .sheet:focus {
         outline: none;
+      }
+      :host([plain]) .sheet {
+        ${sheetSurfaceStyles}
+      }
+      :host([plain]) .rows {
+        display: contents;
       }
       .grip {
         display: flex;
@@ -129,6 +143,12 @@ export class WtStepSheet extends LitElement {
       :host([data-sheet-panel]) .handle {
         display: none;
       }
+      :host([action-sheet][data-sheet-panel]) .sheet {
+        padding-block-start: 0;
+      }
+      :host([action-sheet][data-sheet-panel]) .sheet:not(:has(h2)) .rows {
+        padding-block-start: var(--wt-space-4);
+      }
       /* Until it is placed with its rows in, the panel is drawn but not seen. */
       :host([data-placing]) .sheet {
         opacity: 0;
@@ -136,6 +156,9 @@ export class WtStepSheet extends LitElement {
       h2 {
         ${menuSheetHeadingStyles}
         padding-inline: calc(var(--wt-space-3) + var(--wt-menu-row-padding-start));
+      }
+      :host([action-sheet]) h2 {
+        padding-block-start: var(--wt-menu-sheet-heading-padding-top);
       }
       .back {
         ${menuSheetBackStyles}
@@ -164,6 +187,10 @@ export class WtStepSheet extends LitElement {
       ::slotted([data-sheet-group]:not(:last-child)) {
         margin-block-end: var(--wt-space-2);
       }
+      :host([action-sheet]) ::slotted([data-sheet-heading]) {
+        ${menuSheetHeadingStyles}
+        padding-block-start: var(--wt-space-4);
+      }
       @media (forced-colors: active) {
         .sheet {
           ${menuSheetForcedEdgeStyles}
@@ -174,6 +201,7 @@ export class WtStepSheet extends LitElement {
       }
       @media (prefers-reduced-motion: no-preference) {
         wt-dialog[open]::part(dialog),
+        :host([action-sheet][open]:not([data-sheet-panel])) .sheet,
         :host(:not([data-sheet-panel])) [popover]:is(:popover-open, .\\:popover-open) .sheet {
           ${sheetEnterStyles}
         }
@@ -184,6 +212,9 @@ export class WtStepSheet extends LitElement {
   @property({ type: Boolean, reflect: true }) open = false;
   @property() heading = "";
   @property({ type: Boolean, reflect: true }) modal = false;
+  @property({ type: Boolean, attribute: "focus-sheet" }) focusSheet = false;
+  @property({ type: Boolean, reflect: true, attribute: "action-sheet" }) actionSheet = false;
+  @property({ type: Boolean, reflect: true }) plain = false;
   @property({ attribute: "aria-label" }) override ariaLabel: string | null = null;
   /** What the step is about, drawn after a chevron on the Back button; no Back without it. */
   @property({ attribute: "back-label" }) backLabel = "";
@@ -203,6 +234,7 @@ export class WtStepSheet extends LitElement {
   @query(".rows") private rows!: HTMLElement;
   @query("wt-dialog") private dialog!: WtDialog | null;
   @query(".grip") private grip!: HTMLElement;
+  #actionMenu?: ActionSheetMenu;
   #swipe?: Gestures;
   #opener: HTMLElement | null = null;
   #focusing: Promise<void> = Promise.resolve();
@@ -226,6 +258,7 @@ export class WtStepSheet extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    if (this.actionSheet) return;
     this.#rowsWatch.observe(this, { childList: true, subtree: true });
     // A popover taken off the page closes; put back, it opens again.
     if (this.hasUpdated && this.open) void this.updateComplete.then(() => this.#show());
@@ -248,7 +281,7 @@ export class WtStepSheet extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
-    if (!changed.has("open")) return;
+    if (this.actionSheet || !changed.has("open")) return;
     if (this.open) this.#show();
     else if (changed.get("open") === true) this.#hide();
   }
@@ -258,7 +291,7 @@ export class WtStepSheet extends LitElement {
       this.hasUpdated &&
       this.isConnected &&
       this.open &&
-      (this.modal ? this.dialog?.open === true : this.layer.matches(":popover-open"))
+      (this.modal ? this.dialog?.open === true : this.#openLayer.matches(":popover-open"))
     );
   }
 
@@ -266,31 +299,59 @@ export class WtStepSheet extends LitElement {
     return this.matches(":focus-within") || this.sheet.matches(":focus-within");
   }
 
+  get #openLayer(): HTMLElement {
+    return this.#actionMenu?.layer ?? this.layer;
+  }
+
+  /** The row menu owns its automatic popover. The sheet draws and places the content inside it. */
+  showInMenu(menu: ActionSheetMenu): void {
+    this.#actionMenu = menu;
+    this.open = true;
+    this.#show();
+  }
+
+  hideInMenu(): void {
+    if (!this.#actionMenu) return;
+    this.open = false;
+    this.#hide();
+    this.#actionMenu = undefined;
+  }
+
+  reposition(): void {
+    if (this.#isShown()) this.#place();
+  }
+
   #show(): void {
     if (!this.isConnected) return;
+    const actions = this.#actionMenu;
     this.#swipe?.disconnect();
-    this.#swipe = new Gestures(this.grip, {
-      panEnd: ({ travelX, travelY }) => {
-        if (
-          !this.hasAttribute("data-sheet-panel") &&
-          travelY >= SWIPE_CLOSE_PX &&
-          travelY > Math.abs(travelX)
-        )
-          this.#dismiss("swipe");
-      },
-    });
+    if (this.grip)
+      this.#swipe = new Gestures(this.grip, {
+        panEnd: ({ travelX, travelY }) => {
+          if (
+            !this.hasAttribute("data-sheet-panel") &&
+            travelY >= SWIPE_CLOSE_PX &&
+            travelY > Math.abs(travelX)
+          )
+            this.#dismiss("swipe");
+        },
+      });
     if (this.modal) {
       this.#focusStart();
       return;
     }
-    if (this.layer.matches(":popover-open")) return;
-    this.#opener = deepActiveElement();
-    this.#menu =
-      this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
-    this.toggleAttribute("data-over-menu", this.#menu !== null);
-    this.layer.showPopover();
+    if (!actions) {
+      if (this.layer.matches(":popover-open")) return;
+      this.#opener = deepActiveElement();
+      this.#menu =
+        this.anchor?.shadowRoot?.querySelector<HTMLElement>("[popover]:popover-open") ?? null;
+      this.toggleAttribute("data-over-menu", this.#menu !== null);
+      this.layer.showPopover();
+    }
     this.#panelPlace = undefined;
-    this.#carried = this.anchor === null ? undefined : menuPanelBeside(this.anchor, this, false);
+    const anchor = actions?.host ?? this.anchor;
+    this.#carried =
+      anchor === null ? undefined : menuPanelBeside(anchor, actions?.host ?? this, !!actions);
     this.#place();
     // A page adds rows as the step opens; they are all drawn by the next frame.
     if (this.hasAttribute("data-sheet-panel")) {
@@ -298,8 +359,12 @@ export class WtStepSheet extends LitElement {
       requestAnimationFrame(() => this.#settle());
     } else this.#takeOver();
     this.#sheetResize.observe(this.sheet);
-    window.addEventListener("resize", this.#place);
-    this.#focusStart();
+    if (!actions) {
+      window.addEventListener("resize", this.#place);
+      this.#focusStart();
+    } else if (!this.plain && actions.focus !== "menu") {
+      this.#focusFirst();
+    }
   }
 
   #settle(): void {
@@ -319,25 +384,29 @@ export class WtStepSheet extends LitElement {
   }
 
   readonly #place = (): void => {
-    const panel = this.anchor !== null && menuPanelWide(this.layer);
+    const actions = this.#actionMenu;
+    const anchor = actions?.host ?? this.anchor;
+    const panel = !this.plain && anchor !== null && menuPanelWide(this.#openLayer);
     this.toggleAttribute("data-sheet-panel", panel);
+    actions?.host.toggleAttribute("data-sheet-panel", panel);
     if (!panel) {
       this.#panelPlace = undefined;
       this.sheet.removeAttribute("style");
       return;
     }
     const from = this.#panelPlace ?? this.#carried;
-    const anchor = this.anchor!;
     this.#panelPlace = placeMenuPanel(
-      this.layer,
+      this.#openLayer,
       this.sheet,
-      anchor,
+      actions?.trigger ?? anchor!,
       this.align,
       () =>
         this.sheet.getBoundingClientRect().height + this.rows.scrollHeight - this.rows.clientHeight,
       from && { place: from, same: from === this.#panelPlace },
+      actions?.preferBelow ? "below" : "above",
     );
-    if (this.#panelPlace) rememberMenuPanel(anchor, this, this.#panelPlace, () => this.#isShown());
+    if (this.#panelPlace)
+      rememberMenuPanel(anchor!, actions?.host ?? this, this.#panelPlace, () => this.#isShown());
   };
 
   /** Focuses the first enabled row control, else Back, else the sheet, once the slotted elements
@@ -350,11 +419,19 @@ export class WtStepSheet extends LitElement {
     ]).then(() => {
       if (focusing !== this.#focusing || !this.#isShown()) return;
       if (unlessInside && this.#holdsFocus()) return;
-      const first = [...tabbables(this.rows, undefined, true)].find(
-        (control) => control.getAttribute("aria-disabled") !== "true",
-      );
-      (first ?? this.renderRoot.querySelector<HTMLElement>(".back") ?? this.sheet).focus();
+      this.#focusFirst();
     }));
+  }
+
+  #focusFirst(): void {
+    if (this.focusSheet || this.#actionMenu?.focus === "sheet") {
+      this.sheet.focus();
+      return;
+    }
+    const first = [...tabbables(this.rows, undefined, true)].find(
+      (control) => control.getAttribute("aria-disabled") !== "true",
+    );
+    (first ?? this.renderRoot.querySelector<HTMLElement>(".back") ?? this.sheet).focus();
   }
 
   #hide(): void {
@@ -391,6 +468,9 @@ export class WtStepSheet extends LitElement {
     event.stopPropagation();
     this.#dismiss("backdrop");
   }
+
+  // Keep the first touch in the grip when Chromium searches for a tappable target.
+  private readonly gripTap = (): void => {};
 
   private onKeydown(event: KeyboardEvent): void {
     if (event.defaultPrevented || event.isComposing) return;
@@ -441,24 +521,29 @@ export class WtStepSheet extends LitElement {
       <div
         class="sheet"
         part="sheet"
-        role=${this.modal ? nothing : "dialog"}
-        tabindex="-1"
+        role=${this.modal || this.plain ? nothing : "dialog"}
+        tabindex=${this.plain ? nothing : -1}
         aria-labelledby=${!this.modal && this.heading ? "heading" : nothing}
+        aria-label=${!this.modal && !this.plain && !this.heading ? this.ariaLabel : nothing}
         aria-busy=${this.busy ? "true" : nothing}
       >
-        <div class="grip">
-          <div class="handle" part="handle" aria-hidden="true"></div>
-          ${
-            this.backLabel
-              ? html`<button type="button" class="back" part="back" @click=${this.onBack}>
-                  <wt-icon name="chevron-left" size="sm" aria-hidden="true"></wt-icon
-                  ><span>${this.backLabel}</span>
-                </button>`
-              : nothing
-          }
-          ${this.modal ? html`<slot name="heading"></slot>` : nothing}
-          ${this.heading ? html`<h2 id="heading">${this.heading}</h2>` : nothing}
-        </div>
+        ${
+          this.plain
+            ? nothing
+            : html`<div class="grip" @click=${this.gripTap}>
+                <div class="handle" part="handle" aria-hidden="true"></div>
+                ${
+                  this.backLabel
+                    ? html`<button type="button" class="back" part="back" @click=${this.onBack}>
+                        <wt-icon name="chevron-left" size="sm" aria-hidden="true"></wt-icon
+                        ><span>${this.backLabel}</span>
+                      </button>`
+                    : nothing
+                }
+                ${this.modal ? html`<slot name="heading"></slot>` : nothing}
+                ${this.heading ? html`<h2 id="heading">${this.heading}</h2>` : nothing}
+              </div>`
+        }
         ${
           this.message
             ? html`<p class="message" part="message" role="alert">${this.message}</p>`
@@ -467,6 +552,7 @@ export class WtStepSheet extends LitElement {
         <div class="rows" part="rows" @click=${this.holdWhileBusy}><slot></slot></div>
       </div>
     `;
+    if (this.actionSheet) return contents;
     return this.modal
       ? html`<wt-dialog
           .open=${this.open}

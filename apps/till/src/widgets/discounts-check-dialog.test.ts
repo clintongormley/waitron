@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { setLocale } from "../i18n/t.js";
 import { checkWords, type NoLongerApplies } from "../state/discount-check-words.js";
@@ -65,8 +65,45 @@ const all = (el: TillDiscountsCheckDialog, selector: string) => [
 const one = <T extends HTMLElement = HTMLElement>(el: TillDiscountsCheckDialog, selector: string) =>
   el.shadowRoot!.querySelector<T>(selector)!;
 const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
+const sheetPart = (el: TillDiscountsCheckDialog, part: string) =>
+  one(el, "wt-step-sheet").shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
 
 describe("till-discounts-check-dialog", () => {
+  it("opening the question lets staff read it before Enter can remove a discount", async () => {
+    const { el } = await mountWidget<TillDiscountsCheckDialog>("till-discounts-check-dialog", {
+      view: viewOf(),
+    });
+    const removed = vi.fn();
+    el.addEventListener("discount-check-remove", removed);
+    await expect.element(page.getByRole("dialog", { name: "Check the discount" })).toBeVisible();
+
+    await userEvent.keyboard("{Enter}");
+    expect(removed).not.toHaveBeenCalled();
+
+    await userEvent.click(one(el, "[data-check-remove]"));
+    expect(removed).toHaveBeenCalledOnce();
+  });
+
+  it("returns focus to Pay when Escape closes the question", async () => {
+    const opener = document.createElement("button");
+    opener.textContent = "Pay";
+    document.body.append(opener);
+    try {
+      opener.focus();
+      const { el } = await mountWidget<TillDiscountsCheckDialog>("till-discounts-check-dialog", {
+        view: viewOf(),
+      });
+      el.addEventListener("discount-check-close", () => el.remove(), { once: true });
+      await expect.element(page.getByRole("dialog", { name: "Check the discount" })).toBeVisible();
+
+      await userEvent.keyboard("{Escape}");
+      await expect.poll(() => el.isConnected).toBe(false);
+      expect(document.activeElement).toBe(opener);
+    } finally {
+      opener.remove();
+    }
+  });
+
   it("a refused Remove says why beside its own discount only, as an alert", async () => {
     const { el } = await mountWidget<TillDiscountsCheckDialog>("till-discounts-check-dialog", {
       view: viewOf({
@@ -178,20 +215,24 @@ describe("till-discounts-check-dialog", () => {
 
   describe("closing like Back, by real pointer input", () => {
     // Tall enough that the middle of the dimmed bill is well above the sheet.
-    const DIMMED = "till-discounts-check-dialog wt-dialog dialog > [part=body]";
+    const DIMMED = "[data-test-dimmed-bill]";
     async function opened() {
       await page.viewport(414, 1400);
-      const { el } = await mountWidget<TillDiscountsCheckDialog>("till-discounts-check-dialog", {
-        view: viewOf(),
-      });
+      const { el, host } = await mountWidget<TillDiscountsCheckDialog>(
+        "till-discounts-check-dialog",
+        {
+          view: viewOf(),
+        },
+      );
+      host.setAttribute("data-test-dimmed-bill", "");
+      host.style.cssText += "; position: fixed; inset: 0";
       const closed = vi.fn();
       el.addEventListener("discount-check-close", closed);
-      const body = one(el, "wt-dialog").shadowRoot!.querySelector<HTMLElement>("[part=body]")!;
-      const box = body.getBoundingClientRect();
+      await one<HTMLElementTagNameMap["wt-step-sheet"]>(el, "wt-step-sheet").updateComplete;
       expect(
-        one(el, "wt-full-screen-panel").getBoundingClientRect().top,
+        sheetPart(el, "sheet").getBoundingClientRect().top,
         "the dimmed bill's middle is above the sheet",
-      ).toBeGreaterThan(box.top + box.height / 2);
+      ).toBeGreaterThan(innerHeight / 2);
       return { el, closed };
     }
     /** Lets a close the dialog was asked for arrive, or show that none was. */
@@ -219,7 +260,7 @@ describe("till-discounts-check-dialog", () => {
       const { closed } = await opened();
 
       await commands.touchGesture({
-        at: "till-discounts-check-dialog [data-handle]",
+        at: "till-discounts-check-dialog wt-step-sheet [part=handle]",
         moveBy: { x: 0, y: 100 },
       });
       await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
@@ -233,6 +274,16 @@ describe("till-discounts-check-dialog", () => {
         moveBy: { x: 0, y: 100 },
       });
       await vi.waitFor(() => expect(closed).toHaveBeenCalledOnce());
+    });
+
+    it("a swipe across the heading leaves the question open", async () => {
+      const { closed } = await opened();
+
+      await commands.touchGesture({
+        at: "till-discounts-check-dialog [data-check-heading]",
+        moveBy: { x: 150, y: 80 },
+      });
+      expect(closed).not.toHaveBeenCalled();
     });
 
     it("a swipe down that starts on a discount's sentence leaves the sheet open", async () => {
@@ -250,7 +301,7 @@ describe("till-discounts-check-dialog", () => {
       const { closed } = await opened();
 
       await commands.touchGesture({
-        at: "till-discounts-check-dialog [data-handle]",
+        at: "till-discounts-check-dialog wt-step-sheet [part=handle]",
         moveBy: { x: 0, y: 20 },
       });
       await settle();
@@ -261,7 +312,7 @@ describe("till-discounts-check-dialog", () => {
       const { closed } = await opened();
 
       await commands.touchGesture({
-        at: "till-discounts-check-dialog [data-handle]",
+        at: "till-discounts-check-dialog wt-step-sheet [part=handle]",
         moveBy: { x: 0, y: -100 },
       });
       await settle();
@@ -284,7 +335,7 @@ describe("till-discounts-check-dialog", () => {
     };
     for (const [token, value] of Object.entries(tokens)) host.style.setProperty(token, value);
 
-    const panel = one(el, "wt-full-screen-panel");
+    const panel = sheetPart(el, "sheet");
     expect(getComputedStyle(panel).backgroundColor).toBe(tokens["--wt-color-surface"]);
     expect(getComputedStyle(one(el, "[data-check-heading]")).fontSize).toBe(
       tokens["--wt-font-size-lg"],

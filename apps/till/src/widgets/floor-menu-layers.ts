@@ -133,7 +133,7 @@ class TillFloorMenuLayers extends LitElement {
       return;
     }
     if (this.menu) return;
-    const rows = this.assignedSlot?.parentElement;
+    const rows = this.assignedSlot?.assignedSlot?.parentElement;
     if (!rows) return;
     this.#rows = rows;
     rows.addEventListener("scroll", this.#updateScrollHints, { passive: true });

@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -26,7 +27,7 @@ it("offers the whole-order kitchen note in the bill menu of an empty Counter bas
     expect(trigger.getBoundingClientRect()).toMatchObject({ width: 44, height: 44 });
     expect(getComputedStyle(trigger).borderInlineStartWidth).toBe("1px");
     await userEvent.click(menu!);
-    const sheet = menu!.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
+    const sheet = actionSheetPart(menu!.shadowRoot!, "sheet");
     const pane = grid.shadowRoot!.querySelector(".basket-cell")!;
     expect(sheet.querySelector("h2")?.textContent).toBe("Bill");
     await vi.waitFor(() =>

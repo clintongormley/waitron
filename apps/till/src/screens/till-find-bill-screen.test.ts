@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -1780,7 +1781,7 @@ it("draws the strip 12 px in on the lifted surface, and the sheet's rows whole a
     const box = trigger.getBoundingClientRect();
     const panel = el.getBoundingClientRect();
     expect([box.left - panel.left, panel.right - box.right]).toEqual([12, 12]);
-    const sheet = strip.shadowRoot!.querySelector('[part="sheet"]')!.getBoundingClientRect();
+    const sheet = actionSheetPart(strip.shadowRoot!, "sheet").getBoundingClientRect();
     const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-correction]")];
     expect(rows).toHaveLength(2);
     for (const row of rows) {
@@ -2033,8 +2034,8 @@ it.each([
     setLocale(language);
     await ready(el);
     const strip = await openSheet(el, "owed-strip");
-    const sheet = strip.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
-    expect(strip.shadowRoot!.querySelector("h2")).toBeNull();
+    const sheet = actionSheetPart(strip.shadowRoot!, "sheet");
+    expect(sheet.querySelector("h2")).toBeNull();
     expect(sheet.getAttribute("aria-label")).toBe(sheetName);
     for (const [section, heading] of [
       ["[data-owed]", unpaid],
@@ -2065,7 +2066,7 @@ it("opens unpaid bills below the search field at 1024 px", async () => {
     );
     const strip = await openSheet(el, "owed-strip");
     await vi.waitFor(() => {
-      const panel = strip.shadowRoot!.querySelector('[part="sheet"]')!.getBoundingClientRect();
+      const panel = actionSheetPart(strip.shadowRoot!, "sheet").getBoundingClientRect();
       expect(panel.height).toBeGreaterThan(0);
       expect(panel.top).toBeGreaterThanOrEqual(strip.getBoundingClientRect().bottom);
       expect(panel.bottom).toBeLessThanOrEqual(innerHeight);
@@ -2085,7 +2086,7 @@ it("keeps the Counter orders heading at the top of the long bills sheet's scroll
     const { el } = await mount(owedSource([...unpaid, ...counter]));
     await ready(el);
     const strip = await openSheet(el, "owed-strip");
-    const scroller = strip.shadowRoot!.querySelector<HTMLElement>(".rows")!;
+    const scroller = actionSheetPart(strip.shadowRoot!, "rows");
     const heading = el.shadowRoot!.querySelector<HTMLElement>(
       "[data-counter-orders] [data-section-heading]",
     )!;
@@ -2116,8 +2117,8 @@ it.each(["staff", "kind"])(
       const { el } = await mount();
       await ready(el);
       const menu = await openSheet(el, chip);
-      const sheet = menu.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
-      const scroller = menu.shadowRoot!.querySelector<HTMLElement>(".rows")!;
+      const sheet = actionSheetPart(menu.shadowRoot!, "sheet");
+      const scroller = actionSheetPart(menu.shadowRoot!, "rows");
       const rows = [...menu.querySelectorAll<HTMLElement>("[data-choice]")];
       for (const row of rows) expect(row.getBoundingClientRect().height).toBeCloseTo(52, 1);
       expect(
@@ -2365,7 +2366,7 @@ it("draws Show more as a centred link in the brand text colour, 15 semibold, wit
   ]);
   expect(more.querySelector("wt-icon, wt-menu-row")).toBeNull();
   const row = more.getBoundingClientRect();
-  const sheet = strip.shadowRoot!.querySelector('[part="sheet"]')!.getBoundingClientRect();
+  const sheet = actionSheetPart(strip.shadowRoot!, "sheet").getBoundingClientRect();
   expect([row.left - sheet.left, sheet.right - row.right]).toEqual([12, 12]);
   const [text] = textRects(more);
   expect(Math.abs(text!.left + text!.width / 2 - (row.left + row.width / 2))).toBeLessThanOrEqual(

@@ -4,7 +4,12 @@ import type { WtAnswerRow, WtStepSheet } from "@waitron/ui";
 import { flush, mountApp, openPartyTable, tabLine } from "../test/party-app-fixture.js";
 import { openSentDetails } from "../test/open-sent-row.js";
 import { expectNoA11yViolations } from "./widgets/test-helpers.js";
-import { expectShownOnlyAt, frames, recordFrames } from "@waitron/ui/src/test-helpers.js";
+import {
+  actionSheetPart,
+  expectShownOnlyAt,
+  frames,
+  recordFrames,
+} from "@waitron/ui/src/test-helpers.js";
 import { setLocale, t } from "./i18n/t.js";
 import { row } from "./screens/till-table-order-screen.current-orders.test-helpers.js";
 import type { Station } from "./api/kitchen-api.js";
@@ -107,13 +112,28 @@ const box = (sheet: Element) => {
 };
 
 describe("a table's sent dish moves station in a step sheet", () => {
+  it("closes the dish's action sheet on a downward touch drag from its handle", async () => {
+    await page.viewport(390, 844);
+    const { el } = await tableWithSentWine({}, 390);
+    await openSentDetails(panelOf(el), "line-1");
+    await flush(el);
+    expect(dishSheetOpen(el)).toBe(true);
+
+    await commands.touchGesture({
+      at: "[data-sent-more] wt-step-sheet [part=handle]",
+      moveBy: { x: 0, y: 80 },
+    });
+    await expect.poll(() => dishSheetOpen(el)).toBe(false);
+    expect(stationSheet(el)).toBeNull();
+  });
+
   it.each([390, 1280])("opens where the dish's ⋮ sheet was at %i wide", async (width) => {
     await page.viewport(width, 800);
     const { el } = await tableWithSentWine({}, width);
     await openSentDetails(panelOf(el), "line-1");
     await flush(el);
     const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]")!;
-    const dish = box(more.shadowRoot!.querySelector("[part='sheet']")!);
+    const dish = box(actionSheetPart(more.shadowRoot!, "sheet"));
     await userEvent.click(
       panelOf(el).shadowRoot!.querySelector<HTMLElement>("[data-sent-line-station]")!,
     );
@@ -136,7 +156,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
       await flush(el);
       const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]")!;
       const dishGround = getComputedStyle(
-        more.shadowRoot!.querySelector("[part='sheet']")!,
+        actionSheetPart(more.shadowRoot!, "sheet"),
       ).backgroundColor;
       const dishGroup = getComputedStyle(
         more.querySelector("[data-sheet-group]") ??
@@ -175,7 +195,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
     const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]")!;
     const trigger = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
     expect(trigger.top).toBeGreaterThan(340);
-    const menu = more.shadowRoot!.querySelector<HTMLElement>("[part='sheet']")!;
+    const menu = actionSheetPart(more.shadowRoot!, "sheet");
     await expect.poll(() => more.querySelector("[data-sent-line-station]") !== null).toBe(true);
     await frames(2);
     const menuTop = menu.getBoundingClientRect().top;
@@ -207,7 +227,7 @@ describe("a table's sent dish moves station in a step sheet", () => {
     const layers = () => {
       const more = panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]");
       return [
-        [more?.shadowRoot?.querySelector("[popover]"), more?.shadowRoot?.querySelector(".actions")],
+        [more?.shadowRoot?.querySelector("[popover]"), actionSheetPart(more?.shadowRoot)],
         [
           stationSheet(el)?.shadowRoot?.querySelector("[popover]"),
           stationSheet(el)?.shadowRoot?.querySelector("[part='sheet']"),

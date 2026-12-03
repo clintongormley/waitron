@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { expectShownOnlyAt, frames, recordFrames } from "@waitron/ui/src/test-helpers.js";
+import {
+  actionSheetPart,
+  expectShownOnlyAt,
+  frames,
+  recordFrames,
+} from "@waitron/ui/src/test-helpers.js";
 import type { WtAnswerRow, WtRowActions } from "@waitron/ui";
 import type { PartyBill } from "../api/floor-api.js";
 import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
@@ -827,7 +832,7 @@ it("on a 1280 × 800 till with the dish low, its ⋮ sheet is first shown where 
       .shadowRoot!.querySelector<WtRowActions>("li[data-open] [data-sent-more]")!;
     const trigger = more.shadowRoot!.querySelector("button")!.getBoundingClientRect();
     expect(trigger.top).toBeGreaterThan(340);
-    const sheet = more.shadowRoot!.querySelector<HTMLElement>("[part='sheet']")!;
+    const sheet = actionSheetPart(more.shadowRoot!, "sheet");
     const rows = sheet.querySelector<HTMLElement>("[part='rows']")!;
     const whole = () => {
       const box = sheet.getBoundingClientRect();

@@ -1,3 +1,4 @@
+import { actionSheetPart } from "@waitron/ui/src/test-helpers.js";
 import { es } from "../i18n/strings.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -117,7 +118,7 @@ it("opens a sent dish’s More sheet over the order on a wide till and a phone",
     el.style.width = "100%";
     await resized(el);
     const openSheet = async () =>
-      (await openSentDetails(panel(el), "l-flan")).shadowRoot!.querySelector('[part="sheet"]')!;
+      actionSheetPart((await openSentDetails(panel(el), "l-flan")).shadowRoot!);
     const expectedStart = find(el, "[data-draft-pane]").getBoundingClientRect().left;
     expect(expectedStart).toBeGreaterThan(0);
     const wide = (await openSheet()).getBoundingClientRect();
