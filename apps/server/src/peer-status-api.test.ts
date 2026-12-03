@@ -28,6 +28,7 @@ import {
 } from "@waitron/membership";
 import { NODE_MIGRATIONS, readHandoverEvents, recordHandoverRestrictionTx } from "@waitron/node-db";
 import { askPeerStatus } from "./boot-peer-check.js";
+import { bootReader } from "./boot-reader.js";
 import { advanceHandover, beginHandover } from "./handover-store.js";
 import { establishNodeIdentity, readNodeIdentityKey } from "./node-identity.js";
 import { mountPeerStatusApi, type PeerStatusBody } from "./peer-status-api.js";
@@ -332,6 +333,13 @@ describe("POST /api/node/peer-status", () => {
       );
       expect((await ask(app, query(successor))).status).toBe(200);
       expect((await ask(app, query({ nodeId: peer, privateKey: selfKey }, body))).status).toBe(401);
+      const production = new Hono();
+      mountPeerStatusApi(production, { db, ...deps, ring: RING }, () => {}, {
+        config: { stateDir, environment: "production" },
+        origin,
+        venue: options,
+      });
+      expect((await ask(production, query(successor, body))).status).toBe(400);
       const wrongKey = Buffer.alloc(32, 9).toString("base64");
       expect((await confirm({ ...body, successorTunnelPublicKey: wrongKey })).status).toBe(400);
       const events = () => readHandoverEvents(suite.node, self, OP, "cloud_handover_hold");
@@ -344,7 +352,10 @@ describe("POST /api/node/peer-status", () => {
       } finally {
         suite.node.run(sql`drop trigger refuse_hold`);
       }
+      const clock = bootReader();
+      const before = { boot: clock.readBoot(), process: performance.now() };
       const answer = await confirm();
+      const after = { boot: clock.readBoot(), process: performance.now() };
       expect(answer.status).toBe(200);
       const proof = await answer.json();
       expect(verifyPlannedHandoverConfirmation(proof, publicKey, origin)).toEqual({
@@ -358,6 +369,14 @@ describe("POST /api/node/peer-status", () => {
       });
       const saved = await events();
       expect(saved).toHaveLength(1);
+      const { bootId, untilMs } = saved[0]!.detail;
+      expect(bootId).toBe(before.boot.id);
+      expect(untilMs).toBeGreaterThanOrEqual(
+        (bootId === null ? before.process : before.boot.ms) + 20_000,
+      );
+      expect(untilMs).toBeLessThanOrEqual(
+        (bootId === null ? after.process : after.boot.ms) + 20_000,
+      );
       expect(await (await confirm()).json()).toEqual(proof);
       expect(await events()).toEqual(saved);
     } finally {

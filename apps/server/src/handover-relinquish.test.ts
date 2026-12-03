@@ -1,7 +1,7 @@
 import { createPrivateKey, createPublicKey, generateKeyPairSync } from "node:crypto";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { copyFile, cp, mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
+import { copyFile, cp, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -900,10 +900,12 @@ describe("two real starts: the old box restricted, the spare a mirror", () => {
     const acceptancePath = acceptedCopyPath(spareState, OP);
     await mkdir(dirname(acceptancePath), { recursive: true });
     const candidatePath = join(dirname(acceptancePath), "cloud-keys.json");
+    await writeFile(`${candidatePath}.tmp`, "", { mode: 0o600 });
     const deps = { node: spareBox.node, ring, nodeId: boxes.spareId, stateDir: spareState };
     const operation = (await readHandoverOperation(spareBox.node, boxes.spareId, OP))!;
     await expect(acceptFinalCopy(deps, operation, indicator, received)).rejects.toMatchObject({
       code: "ENOENT",
+      path: received,
     });
     const beforeRetry = await readFile(candidatePath, "utf8");
     expect((await stat(candidatePath)).mode & 0o777).toBe(0o600);

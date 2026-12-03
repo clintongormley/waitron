@@ -64,11 +64,9 @@ export async function keepCloudHandoverKeys(operationDir: string): Promise<Cloud
       cloudPrivateKey: encodePrivateKey(generateKeyPairSync("ed25519").privateKey),
       tunnelPrivateKey: encodePrivateKey(generateKeyPairSync("x25519").privateKey),
     };
-    await writeFileDurable(path, JSON.stringify(keys), 0o600, { overwrite: false }).catch(
-      (error: unknown) => {
-        if (errnoOf(error) !== "EEXIST") throw error;
-      },
-    );
+    // The destination duty accepts one copy at a time under the venue lock. An unpublished
+    // staging file can be replaced because no acceptance has used its keys.
+    await writeFileDurable(path, JSON.stringify(keys), 0o600);
   }
   const info = await lstat(path);
   if (!info.isFile() || info.size > 4096 || (info.mode & 0o077) !== 0)
