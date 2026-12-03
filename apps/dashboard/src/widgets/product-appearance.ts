@@ -5,9 +5,16 @@ import {
   baseStyles,
   disabledStyles,
   isHexColor,
+  popupSurfaceStyles,
   visuallyHiddenStyles,
   uniqueId,
 } from "@waitron/ui";
+import {
+  popupPlacement,
+  setPopupPosition,
+  watchPopupAnchor,
+} from "@waitron/ui/src/popup-helpers.js";
+import { tabbables } from "@waitron/ui/src/tabbable.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import { t } from "../i18n/t.js";
 
@@ -69,15 +76,10 @@ export class ProductAppearance extends LitElement {
       [popover] {
         position: fixed;
         margin: 0;
-        width: min(var(--wt-form-max-width), calc(100vw - 2 * var(--wt-space-4)));
-        max-height: calc(100dvh - 2 * var(--wt-space-4));
+        width: min(var(--wt-form-max-width), calc(100vw - 2 * var(--wt-space-2)));
         overflow: auto;
         padding: var(--wt-space-4);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-lg);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text);
-        box-shadow: var(--wt-shadow-2);
+        ${popupSurfaceStyles}
       }
       [popover]:is(:popover-open, .\\:popover-open) {
         display: grid;
@@ -92,6 +94,12 @@ export class ProductAppearance extends LitElement {
   @property({ type: Boolean }) invalid = false;
   @property() error = "";
   readonly #captionId = uniqueId("product-appearance-caption");
+  #stopWatchingAnchor?: () => void;
+
+  override disconnectedCallback(): void {
+    this.#stopWatching();
+    super.disconnectedCallback();
+  }
 
   override updated(changed: PropertyValues<this>): void {
     if (this.disabled) {
@@ -105,17 +113,45 @@ export class ProductAppearance extends LitElement {
     if (this.disabled) return;
     const panel = this.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
     if (panel.matches(":popover-open")) return;
-    panel.showPopover();
-    const anchor = this.shadowRoot!.querySelector(".thumb")!.getBoundingClientRect();
-    const box = panel.getBoundingClientRect();
-    const gap = parseFloat(getComputedStyle(this).getPropertyValue("--wt-space-2"));
-    panel.style.left = `${Math.max(gap, Math.min(anchor.left, window.innerWidth - box.width - gap))}px`;
-    panel.style.top = `${Math.max(gap, Math.min(anchor.bottom + gap, window.innerHeight - box.height - gap))}px`;
-    panel.focus();
+    const thumb = this.shadowRoot!.querySelector<HTMLButtonElement>(".thumb")!;
+    panel.showPopover({ source: thumb });
+    this.#positionPanel();
+    this.#stopWatching();
+    this.#stopWatchingAnchor = watchPopupAnchor(thumb, this.#positionPanel, () => {
+      if (!panel.matches(":popover-open")) return;
+      const restoreFocus = panel.matches(":focus-within");
+      this.closePanel();
+      if (restoreFocus) thumb.focus({ preventScroll: true });
+    });
+    window.addEventListener("resize", this.#positionPanel);
+    const first = tabbables(panel, undefined, true).next().value ?? panel;
+    first.focus({ preventScroll: true });
   }
 
   closePanel(): void {
     this.shadowRoot!.querySelector<HTMLElement>("[popover]")!.hidePopover();
+    this.#stopWatching();
+  }
+
+  readonly #positionPanel = (): void => {
+    const panel = this.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+    if (!panel.matches(":popover-open")) return;
+    const anchor = this.shadowRoot!.querySelector(".thumb")!.getBoundingClientRect();
+    const { width } = panel.getBoundingClientRect();
+    const height = panel.scrollHeight + panel.offsetHeight - panel.clientHeight;
+    const gap = parseFloat(getComputedStyle(this).getPropertyValue("--wt-space-1"));
+    const placement = popupPlacement(anchor, height, innerHeight, "above", {
+      gap,
+      inline: { anchor, width, viewportWidth: document.documentElement.clientWidth },
+    });
+    panel.style.maxHeight = `${placement.maxHeight}px`;
+    setPopupPosition(panel, placement);
+  };
+
+  #stopWatching(): void {
+    this.#stopWatchingAnchor?.();
+    this.#stopWatchingAnchor = undefined;
+    window.removeEventListener("resize", this.#positionPanel);
   }
 
   async focusImage(): Promise<void> {
@@ -158,6 +194,9 @@ export class ProductAppearance extends LitElement {
         role="dialog"
         aria-label=${`${t("image.label")} · ${t("editor.color")}`}
         tabindex="-1"
+        @toggle=${(event: Event) => {
+          if (!(event.currentTarget as HTMLElement).matches(":popover-open")) this.#stopWatching();
+        }}
         @keydown=${(event: KeyboardEvent) => {
           if (event.key !== "Escape") return;
           event.preventDefault();

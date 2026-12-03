@@ -393,18 +393,24 @@ it("in a window too short for it, the System panel stays within the layout besid
   });
 });
 
-it("scrolling the strip closes an open panel, which would otherwise stay where its icon was", async () => {
+it("scrolling the strip moves the panel with its icon and closes it when the icon leaves view", async () => {
   await atSize(844, 390, async () => {
     const { el } = await mountApp();
     const aside = sidebar(el);
-    await userEvent.click(stripButton(el, "team"));
+    aside.style.maxHeight = "170px";
+    const team = stripButton(el, "team");
+    team.scrollIntoView({ block: "start" });
+    aside.scrollTop -= 25;
+    await userEvent.click(team);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-test=strip-panel]")).not.toBeNull();
-    const top = aside.scrollTop;
-    aside.scrollTop = top > 20 ? top - 40 : top + 40;
-    expect(aside.scrollTop).not.toBe(top);
-    await expect.poll(() => el.shadowRoot!.querySelector("[data-test=strip-panel]")).toBeNull();
-    expect(stripButton(el, "team").getAttribute("aria-expanded")).toBe("false");
+    const shown = panel(el)!;
+    const top = shown.getBoundingClientRect().top;
+    aside.scrollTop += 12;
+    await expect.poll(() => panel(el)?.getBoundingClientRect().top).toBeCloseTo(top - 12, 0);
+    aside.scrollTop += 100;
+    await expect.poll(() => panel(el)).toBeNull();
+    expect(team.getAttribute("aria-expanded")).toBe("false");
+    expect(el.shadowRoot!.activeElement).toBe(team);
   });
 });
 
@@ -699,7 +705,7 @@ describe("a section with several pages opens a panel beside its icon", () => {
           label: item.textContent!.trim(),
         })),
       ).toEqual(pages);
-      expect(el.shadowRoot!.activeElement).toBe(team);
+      expect(el.shadowRoot!.activeElement).toBe(panelPages(el)[0]);
       expectFolded(el, true);
       expect(localStorage.getItem(FOLDED_KEY)).toBeNull();
       // A one-page section's icon is a plain button, not a disclosure.
@@ -708,12 +714,12 @@ describe("a section with several pages opens a panel beside its icon", () => {
     });
   });
 
-  it("with the section name styled as a sidebar header and the current page marked as in the sidebar", async () => {
+  it("styles the section name as a sidebar header and highlights the current page", async () => {
     await atSize(1280, 800, async () => {
       const { el, host } = await mountFoldedReading("reports");
       host.style.setProperty("--wt-color-primary-text", "rgb(4, 5, 6)");
       host.style.setProperty("--wt-color-primary", "rgb(7, 8, 9)");
-      host.style.setProperty("--wt-color-surface-raised", "rgb(10, 11, 12)");
+      host.style.setProperty("--wt-color-surface-lifted", "rgb(10, 11, 12)");
       host.style.setProperty("--wt-color-text", "rgb(1, 2, 3)");
       await userEvent.click(stripButton(el, "reports"));
       await el.updateComplete;
@@ -746,7 +752,9 @@ describe("a section with several pages opens a panel beside its icon", () => {
         const box = panel(el)!.getBoundingClientRect();
         expect(box.bottom).toBeLessThan(layout(el).getBoundingClientRect().bottom);
         expect(Math.abs(box.top - reports.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
-        expect(box.left).toBeGreaterThanOrEqual(sidebar(el).getBoundingClientRect().right);
+        const rail = sidebar(el);
+        const gap = parseFloat(getComputedStyle(rail).getPropertyValue("--wt-space-1"));
+        expect(box.left - rail.getBoundingClientRect().right).toBeCloseTo(gap, 0);
         expect(box.width).toBeGreaterThan(0);
         const hit = el.shadowRoot!.elementFromPoint(box.left + box.width / 2, box.top + 4);
         expect(panel(el)!.contains(hit)).toBe(true);
@@ -1071,6 +1079,26 @@ it("the magnifier unfolds the sidebar, stores that, and puts the cursor in the s
 });
 
 describe.each(["light", "dark"] as const)("the folded strip (%s theme)", (theme) => {
+  it("keeps the active page and the hovered page distinct from the panel", async () => {
+    await atSize(1280, 800, async () => {
+      localStorage.setItem(FOLDED_KEY, "true");
+      const { el } = await mountApp({}, theme);
+      const team = stripButton(el, "team");
+      await userEvent.click(team);
+      await userEvent.click(panelPages(el)[0]!);
+      await userEvent.click(team);
+      const [current, other] = panelPages(el);
+      expect(current!.getAttribute("aria-current")).toBe("page");
+      await userEvent.hover(other!);
+      const background = getComputedStyle(panel(el)!).backgroundColor;
+      const activeFill = getComputedStyle(current!).backgroundColor;
+      const hoverFill = getComputedStyle(other!).backgroundColor;
+      expect.soft(activeFill).not.toBe(background);
+      expect.soft(hoverFill).not.toBe(background);
+      expect(activeFill).not.toBe(hoverFill);
+    });
+  });
+
   it("has no accessibility violations", async () => {
     await atSize(1280, 800, async () => {
       localStorage.setItem(FOLDED_KEY, "true");

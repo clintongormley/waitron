@@ -4,6 +4,7 @@ export { TickingClock } from "./ticking-clock.js";
 export {
   baseStyles,
   popoverVisibilityStyles,
+  popupSurfaceStyles,
   pageTitleStyles,
   disabledStyles,
   floorTrayStyles,

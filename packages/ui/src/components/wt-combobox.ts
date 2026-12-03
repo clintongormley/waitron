@@ -4,7 +4,7 @@ import { classMap } from "lit/directives/class-map.js";
 import { guard } from "lit/directives/guard.js";
 import { belongsToComposition } from "@waitron/ui-core/submit-on-enter";
 import { boxedFieldStyles, fieldLabelState, fieldStyles } from "@waitron/ui-core/field-styles";
-import { baseStyles } from "../base-styles.js";
+import { baseStyles, popupSurfaceStyles } from "../base-styles.js";
 import { createLabelComparator, foldCache, foldForSearch, searchFor } from "@waitron/shared";
 import { ChangeObserver } from "../change-observer.js";
 import { subscribePageLanguage } from "../page-language.js";
@@ -210,11 +210,7 @@ export class WtCombobox extends LitElement {
         position: fixed;
         margin: 0;
         padding: 0;
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text);
-        box-shadow: var(--wt-shadow-2);
+        ${popupSurfaceStyles}
       }
 
       /* The panel is as wide as its content, and a text input's own default width would count. */

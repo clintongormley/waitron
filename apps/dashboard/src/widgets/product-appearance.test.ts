@@ -27,12 +27,37 @@ it("opens one image-and-colour panel and returns focus to the pencil thumbnail o
   await userEvent.click(thumb!);
   expect(el.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true);
   expect(control.checkVisibility()).toBe(true);
+  expect(document.activeElement).toBe(control);
   const escaped = vi.fn();
   el.addEventListener("keydown", escaped);
   await userEvent.keyboard("{Escape}");
   expect(escaped).not.toHaveBeenCalled();
   expect(el.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(false);
   expect(el.shadowRoot!.activeElement).toBe(thumb);
+});
+
+it("keeps the appearance panel beside its thumbnail until the thumbnail scrolls out of view", async () => {
+  const { el, host } = await mountWidget<HTMLElementTagNameMap["dashboard-product-appearance"]>(
+    "dashboard-product-appearance",
+    {},
+  );
+  host.style.cssText = "height: 280px; overflow: auto; padding: 0";
+  const before = document.createElement("div");
+  const after = document.createElement("div");
+  before.style.height = after.style.height = "320px";
+  el.before(before);
+  el.after(after);
+  host.scrollTop = 260;
+  const thumb = el.shadowRoot!.querySelector<HTMLButtonElement>(".thumb")!;
+  const panel = el.shadowRoot!.querySelector<HTMLElement>("[popover]")!;
+  await userEvent.click(thumb);
+  const top = panel.getBoundingClientRect().top;
+  host.scrollTop += 30;
+  await expect.poll(() => panel.getBoundingClientRect().top).toBeCloseTo(top - 30, 0);
+  host.scrollTop += 100;
+  await expect.poll(() => panel.matches(":popover-open")).toBe(false);
+  expect(el.shadowRoot!.activeElement).toBe(thumb);
+  expect(host.scrollTop).toBe(390);
 });
 
 it("previews a changed draft colour immediately, with a photo taking precedence", async () => {

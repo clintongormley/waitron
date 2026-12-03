@@ -4896,7 +4896,8 @@ The product editor (`apps/dashboard/src/widgets/product-editor.ts`) is three car
 long form in a dialog as cards" below):
 
 1. Category, Name with one pencil-marked thumbnail beside it opening the image and colour controls,
-   and the Available switch.
+   and the Available switch. The pop-up follows the thumbnail while it is visible and opens with
+   focus on its first control. Escape closes it and returns focus to the thumbnail.
 2. **Details**, a `wt-disclosure card` and the only part that folds. It holds five groups, each a
    `fieldset` under a `.group-label` `legend`: Prep station (prep station name and Course), On the
    menu (customer-facing names and descriptions), Allergens and diet, VAT (the "Eaten here" line,
@@ -5283,15 +5284,17 @@ the search box; then direct buttons for the pinned pages and one button per head
 open. The shared icon tooltip appears beside each button. The section holding the current page
 has a `--wt-color-primary` leading edge and a `--wt-color-surface-lifted` fill. A section with one page opens it. A
 section with more opens a panel beside its icon, listing the section's name and its pages. The current
-page in the panel uses the same band, leading edge and bold text as in the full sidebar. The section's
+page in the panel uses `--wt-color-surface-lifted` with the sidebar's leading edge and bold text.
+Hovering another page uses `--wt-color-bg`. The section's
 icon button keeps the hover fill while its panel is open. The icon for the current section keeps
 its lifted fill. Place the panel before its first paint and lift it to
 stay inside the layout when the icon is low. Picking a page
 opens it and closes the panel, and the strip stays folded. Escape closes the panel and returns focus
 to its icon. A click outside it, focus leaving it, another section's icon, unfolding the sidebar, a
-page change and narrowing to a phone close it too. Opened from the keyboard it focuses its first page.
+page change and narrowing to a phone close it too. Opening the panel focuses its first page.
 In a window 40rem tall or less (a phone held sideways is wider than the drawer breakpoint) the strip
-scrolls and clips its tooltips, and scrolling it while a panel is open closes the panel. A panel
+scrolls and clips its tooltips. The panel follows its icon as the strip scrolls and closes when the
+icon leaves view. A panel
 taller than the layout below the banner is held to the layout's height and scrolls
 (checked with Settings at 844 × 390 px). Guards: the cases in
 `apps/dashboard/src/dashboard-app.sidebar-fold.test.ts`, axe in both themes included. Looked at
