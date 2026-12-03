@@ -192,7 +192,7 @@ export interface ValidationDeps {
   readonly skipSecrets?: boolean;
 }
 
-/** The checks before staging may take the copy's own environment; placement never does. */
+/** Placement's inputs (`RestoreDeps`, `PlacementDeps`) name an environment, so they cannot take this. */
 export type CopyTargeted<T extends { readonly environment: DeploymentEnvironment }> = Omit<
   T,
   "environment"

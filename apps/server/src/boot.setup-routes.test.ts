@@ -1851,7 +1851,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
                 JSON.stringify({
                   manifestVersion: 1,
                   createdAt: "2026-10-12T00:00:00.000Z",
-                  environment: "preproduction",
+                  environment: "production",
                   modules: {},
                 }),
               ),
@@ -1871,14 +1871,10 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       );
       drive = await driveHolding(artifact);
       const file = drive.file;
-      // A production box, so a record taking the box's environment would not read preproduction.
+      // A preproduction box and a production copy, so the record cannot hold the box's environment.
       await withSetupBoot(
         venue.directory,
-        {
-          WAITRON_ENV: "production",
-          WAITRON_MANAGEMENT_RP_ID: "dashboard.example.com",
-          WAITRON_MANAGEMENT_ORIGIN: "https://dashboard.example.com",
-        },
+        {},
         async ({ post, stateDir, kills }) => {
           const response = await post("/setup-api/restore", {
             headers: { "content-type": "application/json" },
@@ -1888,7 +1884,7 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
           const record = JSON.parse(
             await readFile(join(stateDir, "flows/restore/record.json"), "utf8"),
           ) as { request: { environment: string } };
-          expect(record.request.environment).toBe("preproduction");
+          expect(record.request.environment).toBe("production");
           await poll(() => (kills.length > 0 ? kills.length : undefined));
         },
         {

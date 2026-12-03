@@ -7,8 +7,8 @@ import "./errors.js";
 export type RestoreTarget = DeploymentEnvironment | "copy";
 
 /**
- * The binary about to place the venue file: its environment, and the schema version each module's
- * own migrations bring a fresh database to.
+ * The environment the copy must name (or `"copy"`), and the schema version each module's own
+ * migrations bring a fresh database to.
  */
 export type RestoreCompat = {
   readonly environment: RestoreTarget;
@@ -16,9 +16,11 @@ export type RestoreCompat = {
 };
 
 /**
- * Pure, so a restore can call it before anything in the venue directory is changed. A
- * cross-environment restore is refused whatever the versions (CLAUDE.md §5: one database per
- * environment). A module the target does not run is deliberately ignored: its tables restore inert.
+ * Pure, so a restore can call it before anything in the venue directory is changed. A copy naming
+ * another environment than a named target is refused whatever the versions; a `"copy"` target is
+ * not compared here, and the next start's `assertDeploymentMatches` refuses a box whose environment
+ * differs from the restored database's. A module the target does not run is deliberately ignored:
+ * its tables restore inert.
  */
 export function checkRestoreCompatibility(manifest: BackupManifest, target: RestoreCompat): void {
   if (target.environment !== "copy" && manifest.environment !== target.environment) {

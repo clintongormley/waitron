@@ -130,27 +130,7 @@ beforeEach(async () => {
   operationPath = join(root, "operation.json");
   await writeFile(operationPath, JSON.stringify(request));
   archivePath = join(root, "artifact");
-  await writeFile(
-    archivePath,
-    encryptArtifact(
-      packSealedArchive(
-        [
-          { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
-          { name: "db.dump", bytes: await readFile(databasePath) },
-          nodeCopy,
-          ...secretEntries,
-          {
-            name: "secrets/secrets.env",
-            bytes: Buffer.from(
-              `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 7).toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
-            ),
-          },
-        ],
-        decodeMasterKeyCode(nodeKey),
-      ),
-      kit.recoveryKey,
-    ),
-  );
+  await writeFile(archivePath, await artifactFor(manifest.environment));
   collected = false;
   hookEntered = false;
   held = undefined;
@@ -182,6 +162,29 @@ beforeEach(async () => {
 afterEach(async () => {
   if (root !== undefined) await rm(root, { recursive: true, force: true });
 });
+async function artifactFor(environment: "preproduction" | "production") {
+  return encryptArtifact(
+    packSealedArchive(
+      [
+        {
+          name: "manifest.json",
+          bytes: Buffer.from(JSON.stringify({ ...manifest, environment })),
+        },
+        { name: "db.dump", bytes: await readFile(databasePath) },
+        nodeCopy,
+        ...secretEntries,
+        {
+          name: "secrets/secrets.env",
+          bytes: Buffer.from(
+            `WAITRON_CREDENTIALS_KEY=${Buffer.alloc(32, 7).toString("base64")}\nWAITRON_CREDENTIALS_KEY_VERSION=1\n`,
+          ),
+        },
+      ],
+      decodeMasterKeyCode(nodeKey),
+    ),
+    kit.recoveryKey,
+  );
+}
 function target() {
   return {
     stateDir,
@@ -481,16 +484,23 @@ it.each(["invalid", "wrong-action"])(
   },
 );
 
-it("a copy's-own request saves the copy's environment, for a file copy", async () => {
-  await stageArchiveFixture(
-    stateDir,
-    { ...(await archiveCandidate()), environment: "copy" },
-    modules,
-  );
-  expect(
-    JSON.parse(await readFile(join(stateDir, "flows/restore/record.json"), "utf8")).request,
-  ).toHaveProperty("environment", "preproduction");
-});
+it.each(["preproduction", "production"] as const)(
+  "a copy's-own request saves the copy's environment, for a %s file copy",
+  async (environment) => {
+    await stageArchiveFixture(
+      stateDir,
+      {
+        ...(await archiveCandidate()),
+        artifact: await artifactFor(environment),
+        environment: "copy",
+      },
+      modules,
+    );
+    expect(
+      JSON.parse(await readFile(join(stateDir, "flows/restore/record.json"), "utf8")).request,
+    ).toHaveProperty("environment", environment);
+  },
+);
 
 it("placement takes a named environment, never the copy's own (checked by typecheck)", () => {
   const place = (deps: RestoreFileDeps) =>

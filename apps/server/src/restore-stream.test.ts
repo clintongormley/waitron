@@ -1596,13 +1596,37 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
     ).toEqual(["stream-password-hash"]);
   });
 
-  it("a copy's-own request saves the copy's environment, for a bucket copy", async () => {
-    const deps = await stageDeps();
-    await stageStreamRestore({ ...deps, environment: "copy" });
-    expect(
-      JSON.parse(await readFile(join(deps.stateDir, "flows/restore/record.json"), "utf8")).request,
-    ).toHaveProperty("environment", "preproduction");
-  });
+  it.each(["preproduction", "production"] as const)(
+    "a copy's-own request saves the copy's environment, for a %s bucket copy",
+    async (environment) => {
+      const sealed = sealNodeState(
+        ENTRIES.map((entry) =>
+          entry.name === "manifest.json"
+            ? { ...entry, bytes: Buffer.from(JSON.stringify({ ...MANIFEST, environment })) }
+            : entry,
+        ),
+        SEALING_KEY,
+      );
+      const deps = await stageDeps({
+        restoreGeneration: async (args) => {
+          await copyFixture(args);
+          const copy = new DatabaseSync(args.outPath);
+          try {
+            copy
+              .prepare("update node_sealed_state set sealed = ? where node_id = ?")
+              .run(sealed, T.nodeId);
+          } finally {
+            copy.close();
+          }
+        },
+      });
+      await stageStreamRestore({ ...deps, environment: "copy" });
+      expect(
+        JSON.parse(await readFile(join(deps.stateDir, "flows/restore/record.json"), "utf8"))
+          .request,
+      ).toHaveProperty("environment", environment);
+    },
+  );
 
   it("stages SQLite without reading it into memory once the installed disk accepts the key", async () => {
     const deps = await stageDeps();
