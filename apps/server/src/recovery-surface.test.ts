@@ -1743,22 +1743,44 @@ describe("recoveryApp's Start again choice", () => {
   it("switches the recorded Move answer in place without submitting the choice again", async () => {
     const chooser = vi.fn<NonNullable<StartAgain["choose"]>>(MOVED);
     const { app: surface } = app(chooser);
-    const answer = await choose(surface, "move");
-    expect(answer.status).toBe(200);
     await using browser = await chromium.launch();
-    const page = await browser.newPage();
-    await page.setContent(await answer.text());
+    const page = await browser.newPage({ locale: "en-GB" });
+    await page.route("https://box.example/**", async (route) => {
+      const request = route.request();
+      const answer = await surface.request(
+        request.url(),
+        {
+          method: request.method(),
+          headers: request.headers(),
+          body: request.postData(),
+        },
+        tls(),
+      );
+      await route.fulfill({
+        status: answer.status,
+        headers: Object.fromEntries(answer.headers),
+        body: await answer.text(),
+      });
+    });
+    await page.goto("https://box.example/");
+    await page.getByRole("link", { name: "Español" }).click({ timeout: 1_000 });
+    const spanish = START_AGAIN_PAGE_WORDS["es-ES"];
+    await page.getByLabel(spanish.password).fill("pw");
+    await page.getByRole("radio", { name: spanish.moveTitle }).check();
+    await page.getByRole("button", { name: spanish.continue }).click();
     const folder = "state/records/set-aside/s1";
+    expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
+    expect(await page.getByText(spanish.moved(folder), { exact: true }).isVisible()).toBe(true);
+    await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
+    expect(await page.getByRole("navigation", { name: "Language", exact: true }).isVisible()).toBe(
+      true,
+    );
     expect(await page.getByText(WORDS.moved(folder), { exact: true }).isVisible()).toBe(true);
     await page.getByRole("button", { name: "Español" }).click({ timeout: 1_000 });
-    expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
-    expect(
-      await page
-        .getByText(START_AGAIN_PAGE_WORDS["es-ES"].moved(folder), { exact: true })
-        .isVisible(),
-    ).toBe(true);
-    await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
-    expect(await page.getByText(WORDS.moved(folder), { exact: true }).isVisible()).toBe(true);
+    expect(await page.getByRole("navigation", { name: "Idioma", exact: true }).isVisible()).toBe(
+      true,
+    );
+    expect(await page.getByText(spanish.moved(folder), { exact: true }).isVisible()).toBe(true);
     expect(chooser).toHaveBeenCalledOnce();
   });
 

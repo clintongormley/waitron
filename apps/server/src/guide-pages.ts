@@ -292,19 +292,32 @@ export interface BoxMessage {
   style?: string;
 }
 const messageBody = ({ title, body }: BoxMessage) => `<h1>${escapeHtml(title)}</h1>\n${body}`;
+const languageLabel = (locale: SupportedLocale) => (locale === "es-ES" ? "Idioma" : "Language");
 
 // Swapping a recorded answer stays in this document, since requesting it again would replay a POST.
 const SWITCH_ANSWER = `<script>
 const alternate = document.querySelector("#box-alternate");
-const languages = document.querySelectorAll(".box-languages button");
+const nav = document.querySelector(".box-languages");
+const languages = nav.querySelectorAll("button");
 for (const button of languages) button.addEventListener("click", () => {
   if (button.lang === document.documentElement.lang) return;
   const shown = document.querySelector("#box-answer");
   shown.replaceWith(alternate.content.firstElementChild);
   alternate.content.append(shown);
   document.documentElement.lang = button.lang;
+  nav.setAttribute("aria-label", button.dataset.navLabel);
   document.title = document.querySelector("#box-answer h1").textContent;
   for (const choice of languages) choice.setAttribute("aria-pressed", String(choice === button));
+});
+</script>`;
+
+// The locale travels in the action URL so the POST keeps its existing body and validation.
+const POST_LANGUAGE = `<script>
+document.addEventListener("submit", ({ target: form }) => {
+  if (form.method !== "post") return;
+  const action = new URL(form.action);
+  action.searchParams.set("${BOX_LANGUAGE}", document.documentElement.lang);
+  form.action = action.href;
 });
 </script>`;
 
@@ -317,19 +330,19 @@ export function renderBoxMessage(
   const languages = BOX_LANGUAGES.map(({ code: lang, label }) => {
     const active = lang === locale;
     if (!links)
-      return `<button type="button" lang="${lang}" aria-pressed="${active}">${label}</button>`;
+      return `<button type="button" lang="${lang}" data-nav-label="${languageLabel(lang)}" aria-pressed="${active}">${label}</button>`;
     if (active) return `<span lang="${lang}">${label}</span>`;
     const params = new URLSearchParams(choice);
     params.set(BOX_LANGUAGE, lang);
     return `<a lang="${lang}" hreflang="${lang}" href="?${escapeHtml(params.toString())}">${label}</a>`;
   });
-  const label = locale === "es-ES" ? "Idioma" : "Language";
   const body = links
     ? messageBody(message)
     : `<div id="box-answer">${messageBody(message)}</div><template id="box-alternate"><div id="box-answer">${messageBody(choice)}</div></template>${SWITCH_ANSWER}`;
   return renderBoxPage(locale, message.title, body, message.style, {
+    head: POST_LANGUAGE,
     documentTitle: message.title,
-    header: `<nav class="box-languages" aria-label="${label}">${languages.join("")}</nav>`,
+    header: `<nav class="box-languages" aria-label="${languageLabel(locale)}">${languages.join("")}</nav>`,
   });
 }
 

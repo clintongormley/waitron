@@ -1539,6 +1539,9 @@ turn as it.
   error code (CLAUDE.md). Details read as label and value rows, the label above on a phone. Logs
   sit in a grey box. The English / Español links stay only on the pages that have them today. The
   mock-up shows them on the recovery page only to mark where they would sit.
+  On 2026-12-03 the owner chose “Land, add the language switch”. The recovery pages and their
+  form answers, and the restore clock, offer English and Español without sign-in.
+  [PR #5067](https://github.com/clintongormley/waitron/pull/5067)
 - **Hours.** The dashboard keeps what only it has: export, the manager's Hours page for any person
   (pay periods, the full history of every recorded time), and Planned vs actual. A manager gets a
   side-menu link to their own hours. The mock-up names it "My hours"; whether that is a new entry
