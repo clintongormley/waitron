@@ -8,21 +8,12 @@ import type { PayNotice, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import { outsideCardValues } from "./widgets/outside-card.js";
 import type { UnreadDiningChoice } from "./widgets/dining-choice.js";
 import { TillLiveConnection, TILL_LIVE_TYPES } from "./api/live-connection.js";
+import { standsAsFullInvoice } from "./screens/ticket-delivery.js";
 import {
-  DELIVERY_REREAD_MS,
-  deliversAsFullInvoice,
-  isCorrectiveFullInvoice,
-  emailTicketInvoice,
-  invoiceDeliveryRefusalOf,
-  invoicePrintDestination,
-  readTicketInvoiceDelivery,
-  readTicketReceiptPrint,
-  retryTicketEmail,
-  shouldRereadDelivery,
-  standsAsFullInvoice,
-  ticketDeliveryTarget,
-  type TicketDeliveryTarget,
-} from "./screens/ticket-delivery.js";
+  TillDocumentDelivery,
+  type BillRefundAcknowledgment,
+  type HistoricalReceipt,
+} from "./screens/till-document-delivery.js";
 import { queuedLiveRefresh } from "./state/live-gate.js";
 import { KitchenEntryCountRead } from "./state/kitchen-entry-counts.js";
 import { errorText } from "./widgets/counter-error-message.js";
@@ -210,7 +201,6 @@ import {
   isReaderRefusal,
   mealEndError,
   profileRefusalOf,
-  reprintErrorKey,
   saleRefusalOf,
   seatingError,
   settlingErrorOf,
@@ -293,10 +283,6 @@ import type { FloorJoinRefusal, FloorRefreshDetail } from "./screens/till-floor-
 import "./screens/till-table-order-screen.js";
 import { offeredReceiptLanguage, shownReceiptLanguage } from "./widgets/receipt-language.js";
 import { transferLocalCopy, type TransferEntry } from "./widgets/department-transfers.js";
-import type {
-  InvoiceEmailRefusal,
-  InvoiceEmailSendDetail,
-} from "./widgets/invoice-email-dialog.js";
 import type {
   AdjustDetail,
   ChangeLineDetail,
@@ -395,7 +381,7 @@ import { InvoiceCorrectionSession } from "./state/invoice-correction.js";
 import "./widgets/give-back-dialog.js";
 import type { GiveBackCloseDetail, GiveBackFill } from "./widgets/give-back-dialog.js";
 import { GiveBackSession } from "./state/give-back.js";
-import type { RefundableTender, TenderRefundAcknowledgment } from "./api/tender-refund-types.js";
+import type { RefundableTender } from "./api/tender-refund-types.js";
 import {
   refundMethodAllowed,
   TenderRefundAttempts,
@@ -602,12 +588,7 @@ import {
   type BillRevisions,
   type MoveBillResult,
 } from "./api/floor-api.js";
-import type {
-  InvoiceDeliveryStatus,
-  InvoiceDeliveryOptions,
-  InvoiceDeliveryChoice,
-  OriginalReceiptPrint,
-} from "./api/invoice-delivery-api.js";
+import type { InvoiceDeliveryOptions, InvoiceDeliveryChoice } from "./api/invoice-delivery-api.js";
 import {
   draftSubmissionGroups,
   type Draft as PartyDraft,
@@ -712,7 +693,6 @@ import type {
   EquipmentRole,
   DevDeviceList,
   DeviceEquipment,
-  RoleEquipment,
   DeviceEquipmentRead,
   StaffNotice,
   DeviceIdentity,
@@ -1377,7 +1357,7 @@ export class TillApp extends LitElement {
     this.#equipmentNfc.stop();
     this.#pendingNfc = undefined;
     this.#reloadAsked = false;
-    this.#stopDeliveryReread();
+    this.#documentDelivery.stopDeliveryReread();
     this.#stopPendingReread();
     this.#stopDepartmentTransfers();
     this.#partylessScope?.dispose();
@@ -2270,23 +2250,9 @@ export class TillApp extends LitElement {
   @state() private findBillBusy = false;
   #invoiceRecoveryVisit = 0;
   #findBillRead?: AbortController;
-  @state() private historicalReceipt:
-    | { kind: "invoice"; saleId: string; workingOrderId: string | null; returnTo: "find-bill" }
-    | {
-        kind: "refund";
-        refundId: string;
-        saleId: string;
-        acknowledgment: TenderRefundAcknowledgment;
-        returnTo: "find-bill";
-      }
-    | null = null;
-  @state() private billRefundAcknowledgment: Extract<
-    TenderRefundAcknowledgment,
-    { parent: "bill" }
-  > | null = null;
+  @state() private historicalReceipt: HistoricalReceipt | null = null;
+  @state() private billRefundAcknowledgment: BillRefundAcknowledgment | null = null;
   #openingBillRefund?: object;
-  @state() private refundPrintBusy = false;
-  #refundPrint?: object;
   readonly #tenderRefundAttempts = new TenderRefundAttempts();
   #tenderRefundScope?: TenderRefundScope;
   #tenderRefundSession?: TenderRefundSession;
@@ -2478,34 +2444,30 @@ export class TillApp extends LitElement {
   @state() private result?: TillSaleResult;
   @state() private captureWarning: CaptureWarning | null = null;
   @state() private dismissedCardOutcome?: CardOutcome;
-  @state() private originalReceiptAvailable = false;
-  @state() private originalReceiptPrint?: OriginalReceiptPrint;
-  @state() private originalReceiptBusy = false;
-  @state() private originalReceiptReadFailed = false;
-  @state() private invoiceDeliveries?: InvoiceDeliveryStatus | null;
-  @state() private invoiceDeliveriesReadFailed = false;
-  @state() private invoiceEquipment?: RoleEquipment;
-  @state() private receiptEquipment?: RoleEquipment;
-  @state() private invoicePrinterLoading = false;
-  @state() private invoicePrinterReadFailed = false;
-  @state() private invoicePrinterBlocked = false;
-  @state() private invoicePrinterError = "";
-  @state() private invoicePrinterValue?: string;
-  #invoicePrinterPick = 0;
-  #documentPrinterRole: "receipt" | "invoice" = "invoice";
-  #invoicePrinterReads = 0;
-  #invoiceDeliveryReads = 0;
-  #invoicePrinterChoice?: EquipmentChange;
-  #invoicePrinterSaved = false;
-  @state() private useDeviceInvoicePrinter = false;
-  @state() private invoiceDeliveryBusy = false;
-  @state() private invoiceDeliveryRefusal?: { code?: string };
-  @state() private invoiceEmailOpen = false;
-  @state() private invoiceEmailRefusal?: InvoiceEmailRefusal;
-  #deliveryReread: ReturnType<typeof setTimeout> | undefined;
+  readonly #documentDelivery = new TillDocumentDelivery(this, {
+    api: () => this.api,
+    operatorSession: () => this.#operatorSession,
+    result: () => this.result,
+    orderId: () => this.ticketWorkingOrderId,
+    historicalReceipt: () => this.historicalReceipt,
+    setHistoricalReceipt: (receipt) => (this.historicalReceipt = receipt),
+    billRefundAcknowledgment: () => this.billRefundAcknowledgment,
+    setBillRefundAcknowledgment: (acknowledgment) =>
+      (this.billRefundAcknowledgment = acknowledgment),
+    findBillBusy: () => this.findBillBusy,
+    ticketDrillOpen: () => this.drill?.kind === "ticket",
+    settlementOpen: () => this.settlementDocument !== null,
+    live: () => this.#live,
+    deviceId: () => this.deviceId,
+    canChoosePrinter: () => this.capabilities.includes("print-receipt"),
+    equipment: () => this.deviceEquipment,
+    readEquipment: () => this.#readEquipmentBounded(),
+    saveEquipment: (event) => this.#onEquipmentChange(event),
+    receiptLanguages: () => this.receiptLanguages,
+    reportError: (error) => (this.errorKey = error),
+  });
   /** The working order that produced the ticket currently shown, a bill split off another included. */
   private ticketWorkingOrderId?: string;
-  #receiptPrintVisit = 0;
   /** The venue's receipt language, never the operator-UI `currentLocale()`. */
   @state() private invoiceLocale = "es-ES";
   /** The receipt languages staff may choose, the venue's own first. */
@@ -2524,14 +2486,6 @@ export class TillApp extends LitElement {
   /** The order whose receipt language is being asked: the counter's, or a party bill as it was read
    * when asked. */
   @state() private receiptLanguageAsking: { orderId: string; bill?: AskedBill } | null = null;
-  /** The sale whose receipt copy is waiting for its language to be chosen, and the language it was
-   * filed in. */
-  @state() private reprintAsking: {
-    workingOrderId: string;
-    filedLanguage?: string;
-    transaction?: boolean;
-    refundId?: string;
-  } | null = null;
   @state() private formFactor?: FormFactor;
   @state() private capabilities: CapabilityFlag[] = [];
   /** The non-fatal error to show over the counter, or `undefined` for none. While the till is locked
@@ -2748,9 +2702,8 @@ export class TillApp extends LitElement {
     askForOwedReceipt: () => void this.#askForOwedReceipt(),
     clearDocument: () => (this.settlementDocument = null),
     clearTicket: () => {
-      this.#receiptPrintVisit++;
       this.ticketWorkingOrderId = undefined;
-      this.invoiceEmailOpen = false;
+      this.#documentDelivery.clearTicket();
     },
     newSale: () => this.#onNewSale(),
     replaceBasket: (proceed) => this.#replaceBasket(proceed),
@@ -3355,8 +3308,7 @@ export class TillApp extends LitElement {
         this.#resumeOrderDraft();
       this.#cancelFindBillRead();
       void this.#closeBillRefundAcknowledgment();
-      this.#refundPrint = undefined;
-      this.refundPrintBusy = false;
+      this.#documentDelivery.resetRefundPrint();
       if (this.historicalReceipt?.kind === "refund") this.#backToFindBill();
       this.givingBack = null;
       if (this.#tenderRefundScope !== undefined) {
@@ -3606,21 +3558,7 @@ export class TillApp extends LitElement {
           this.#tablePrint.watch(live);
           this.#deliveryLive = queuedLiveRefresh(live, {
             types: TILL_LIVE_TYPES.deliveries!,
-            run: async () => {
-              const target = this.#ticketDeliveryTarget();
-              const session = this.#operatorSession;
-              const visit = this.#receiptPrintVisit;
-              if (
-                !this.isConnected ||
-                this.#live !== live ||
-                target === undefined ||
-                !this.#ticketIsCurrent(target, session, visit)
-              )
-                return;
-              if (deliversAsFullInvoice(this.result))
-                await this.#readTicketDelivery(target, session, visit);
-              else await this.#readReceiptPrint(target, session, visit);
-            },
+            run: () => this.#documentDelivery.refreshForLive(live),
           });
           this.#live.start();
         }
@@ -6966,9 +6904,7 @@ export class TillApp extends LitElement {
           return;
         }
         this.ticketWorkingOrderId = undefined;
-        this.originalReceiptAvailable = false;
-        this.#receiptPrintVisit++;
-        this.#stopDeliveryReread();
+        this.#documentDelivery.showHistoricalRefund();
         this.historicalReceipt = {
           kind: "refund",
           refundId,
@@ -6988,8 +6924,7 @@ export class TillApp extends LitElement {
         });
       }
       this.refundableTenders = [];
-      this.#refundPrint = undefined;
-      this.refundPrintBusy = false;
+      this.#documentDelivery.resetRefundPrint();
       this.#navigation.pushDrill({ kind: "ticket" });
       if (refundId === null) {
         if (cancellation === undefined) void this.#readRefundableTenders();
@@ -7017,7 +6952,12 @@ export class TillApp extends LitElement {
 
   async #openRefundOriginal(): Promise<void> {
     const receipt = this.historicalReceipt;
-    if (receipt?.kind !== "refund" || this.drill?.kind !== "ticket" || this.refundPrintBusy) return;
+    if (
+      receipt?.kind !== "refund" ||
+      this.drill?.kind !== "ticket" ||
+      this.#documentDelivery.view.refundPrintBusy
+    )
+      return;
     await this.#openHistoricalReceipt({
       saleId: receipt.saleId,
       workingOrderId: null,
@@ -7169,10 +7109,9 @@ export class TillApp extends LitElement {
     if (this.historicalReceipt === null) return;
     this.#cancelFindBillRead();
     this.historicalReceipt = null;
-    this.#refundPrint = undefined;
-    this.refundPrintBusy = false;
+    this.#documentDelivery.resetRefundPrint();
     this.refundableTenders = [];
-    this.reprintAsking = null;
+    this.#documentDelivery.cancelReprint();
     this.errorKey = undefined;
     this.#navigation.pushDrill({ kind: "find-bill" });
   }
@@ -8020,147 +7959,6 @@ export class TillApp extends LitElement {
    * `ticketWorkingOrderId` is captured by every terminal sale path, including a bill split off
    * another, which the counter store cannot identify.
    */
-  async #onReprint(): Promise<void> {
-    if (this.historicalReceipt?.kind === "refund") {
-      if (
-        this.historicalReceipt.acknowledgment.printQueued ||
-        this.refundPrintBusy ||
-        this.findBillBusy ||
-        this.reprintAsking !== null
-      )
-        return;
-      if (
-        this.historicalReceipt.acknowledgment.parent === "sale" &&
-        this.receiptLanguages.length > 1
-      )
-        this.reprintAsking = {
-          workingOrderId: this.historicalReceipt.saleId,
-          refundId: this.historicalReceipt.refundId,
-        };
-      else await this.#sendRefundReprint(this.historicalReceipt.refundId);
-      return;
-    }
-    if (this.historicalReceipt !== null) {
-      await this.#reprint(this.historicalReceipt.saleId, this.result?.locale, true);
-      return;
-    }
-    if (this.ticketWorkingOrderId === undefined) return;
-    await this.#reprint(this.ticketWorkingOrderId, this.result?.locale);
-  }
-
-  /** A copy of a filed sale's receipt: with several receipt languages the dialog asks which first. */
-  async #reprint(
-    workingOrderId: string,
-    filedLanguage: string | undefined,
-    transaction = false,
-  ): Promise<void> {
-    this.errorKey = undefined;
-    if (this.#copyLanguages(filedLanguage).length > 1) {
-      this.reprintAsking = { workingOrderId, filedLanguage, transaction };
-      return;
-    }
-    await this.#sendReprint(workingOrderId, undefined, transaction);
-  }
-
-  async #sendReprint(
-    workingOrderId: string,
-    language?: string,
-    transaction = false,
-  ): Promise<void> {
-    const receipt = this.historicalReceipt;
-    const session = this.#operatorSession;
-    if (deliversAsFullInvoice(this.result) && this.#ticketDeliveryTarget() !== undefined) {
-      await this.#deliveryAction(this.#ticketDeliveryTarget()!, () =>
-        transaction
-          ? this.api.reprintTransaction(workingOrderId, language)
-          : language === undefined
-            ? this.api.reprint(workingOrderId)
-            : this.api.reprint(workingOrderId, language),
-      );
-      return;
-    }
-    try {
-      if (transaction) await this.api.reprintTransaction(workingOrderId, language);
-      else if (language === undefined) await this.api.reprint(workingOrderId);
-      else await this.api.reprint(workingOrderId, language);
-    } catch (error) {
-      if (
-        !transaction ||
-        (this.isConnected &&
-          this.historicalReceipt === receipt &&
-          session === this.#operatorSession)
-      )
-        this.errorKey = reprintErrorKey(error);
-    }
-  }
-
-  async #onReprintLanguage(event: CustomEvent<ReprintLanguageDetail>): Promise<void> {
-    const asking = this.reprintAsking;
-    this.reprintAsking = null;
-    if (asking?.refundId !== undefined) {
-      if (
-        this.historicalReceipt?.kind === "refund" &&
-        this.historicalReceipt.refundId === asking.refundId &&
-        this.receiptLanguages.includes(event.detail.language)
-      )
-        await this.#sendRefundReprint(asking.refundId, event.detail.language);
-    } else if (asking !== null)
-      await this.#sendReprint(asking.workingOrderId, event.detail.language, asking.transaction);
-  }
-
-  async #sendRefundReprint(refundId: string, language?: string): Promise<void> {
-    const receipt = this.historicalReceipt;
-    const bill = this.billRefundAcknowledgment;
-    const acknowledgment = bill ?? (receipt?.kind === "refund" ? receipt.acknowledgment : null);
-    if (
-      acknowledgment === null ||
-      acknowledgment.refund.id !== refundId ||
-      acknowledgment.printQueued ||
-      this.refundPrintBusy ||
-      (bill === null && this.drill?.kind !== "ticket")
-    )
-      return;
-    const operation = (this.#refundPrint = {});
-    const api = this.api,
-      session = this.#operatorSession;
-    const current = () =>
-      this.isConnected &&
-      this.api === api &&
-      session === this.#operatorSession &&
-      this.historicalReceipt === receipt &&
-      this.billRefundAcknowledgment === bill &&
-      this.#refundPrint === operation;
-    this.refundPrintBusy = true;
-    this.errorKey = undefined;
-    try {
-      await api.reprintTenderRefund(refundId, language);
-    } catch (error) {
-      if (current()) {
-        const refusal = reprintErrorKey(error);
-        this.errorKey = refusal === "reprint.error" ? "refund_ack.print_failed" : refusal;
-      }
-      return;
-    } finally {
-      if (current()) this.refundPrintBusy = false;
-    }
-    if (!current()) return;
-    if (bill !== null) this.billRefundAcknowledgment = { ...bill, printQueued: true };
-    else if (receipt?.kind === "refund")
-      this.historicalReceipt = {
-        ...receipt,
-        acknowledgment: { ...receipt.acknowledgment, printQueued: true },
-      };
-    await this.updateComplete;
-    this.shadowRoot!.querySelector("till-refund-acknowledgment")?.focusBack();
-  }
-
-  /** The languages a copy may print in: the offered ones, and the sale's own when it is not one. */
-  #copyLanguages(filedLanguage: string | undefined): string[] {
-    return filedLanguage === undefined || this.receiptLanguages.includes(filedLanguage)
-      ? this.receiptLanguages
-      : [...this.receiptLanguages, filedLanguage];
-  }
-
   #chosenReceiptLanguage(orderId: string): string | undefined {
     const choice = this.receiptLanguageChoice;
     return choice?.orderId === orderId ? choice.language : undefined;
@@ -8364,399 +8162,6 @@ export class TillApp extends LitElement {
     if (this.receiptLanguageChoice === choice)
       this.receiptLanguageChoice = { ...choice, saved: true };
     if (this.#store.id === id) this.#store.markChoiceSaved(saved.revision);
-  }
-
-  #ticketDeliveryTarget(): TicketDeliveryTarget | undefined {
-    return ticketDeliveryTarget(this.historicalReceipt, this.result, this.ticketWorkingOrderId);
-  }
-
-  get #billFullInvoice(): boolean {
-    return this.result?.invoiceType === "F1" && this.#ticketDeliveryTarget()?.transaction === false;
-  }
-
-  #ticketIsCurrent(target: TicketDeliveryTarget, session: number, visit: number): boolean {
-    return (
-      this.#receiptPrintVisit === visit &&
-      this.#ticketDeliveryTarget()?.id === target.id &&
-      this.#ticketDeliveryTarget()?.transaction === target.transaction &&
-      this.#operatorSession === session &&
-      (this.settlementDocument !== null || this.drill?.kind === "ticket")
-    );
-  }
-
-  async #refreshReceiptPrint(): Promise<void> {
-    const target = this.#ticketDeliveryTarget();
-    if (target === undefined || this.originalReceiptBusy) return;
-    const session = this.#operatorSession;
-    const visit = this.#receiptPrintVisit;
-    this.originalReceiptBusy = true;
-    try {
-      await this.#readTicketDelivery(target, session, visit);
-    } finally {
-      if (this.#ticketIsCurrent(target, session, visit)) this.originalReceiptBusy = false;
-    }
-  }
-
-  #readTicketDelivery(target: TicketDeliveryTarget, session: number, visit: number) {
-    return Promise.all([
-      this.#readReceiptPrint(target, session, visit),
-      this.#readInvoiceDeliveries(target, session, visit),
-    ]);
-  }
-
-  async #readReceiptPrint(
-    target: TicketDeliveryTarget,
-    session: number,
-    visit: number,
-  ): Promise<void> {
-    try {
-      const status = await readTicketReceiptPrint(this.api, target);
-      if (!this.#ticketIsCurrent(target, session, visit)) return;
-      this.originalReceiptPrint = status;
-      this.originalReceiptReadFailed = false;
-    } catch {
-      if (!this.#ticketIsCurrent(target, session, visit)) return;
-      this.originalReceiptReadFailed = true;
-      if (deliversAsFullInvoice(this.result)) this.#scheduleDeliveryReread(target, session, visit);
-    }
-  }
-
-  async #readInvoiceDeliveries(
-    target: TicketDeliveryTarget,
-    session: number,
-    visit: number,
-  ): Promise<void> {
-    const read = ++this.#invoiceDeliveryReads;
-    try {
-      const fullInvoice = deliversAsFullInvoice(this.result);
-      const status = await readTicketInvoiceDelivery(this.api, target, fullInvoice);
-      if (!this.#ticketIsCurrent(target, session, visit) || read !== this.#invoiceDeliveryReads)
-        return;
-      this.invoiceDeliveries = status;
-      this.invoiceDeliveriesReadFailed = false;
-      if (this.invoicePrinterBlocked && this.#invoicePrinterSaved) {
-        const offered = status?.actions.print?.printers[0];
-        const confirmed =
-          status != null &&
-          (offered === undefined || offered.id === this.invoiceEquipment?.resolved?.id);
-        this.invoicePrinterBlocked = !confirmed;
-        this.invoicePrinterError = confirmed ? "" : t("invoice.delivery_read_failed");
-      }
-    } catch {
-      if (!this.#ticketIsCurrent(target, session, visit) || read !== this.#invoiceDeliveryReads)
-        return;
-      this.invoiceDeliveriesReadFailed = true;
-      if (this.invoicePrinterBlocked && this.#invoicePrinterSaved)
-        this.invoicePrinterError = t("invoice.delivery_read_failed");
-    }
-    this.#scheduleDeliveryReread(target, session, visit);
-  }
-
-  async #readInvoicePrinters(role: "receipt" | "invoice" = "invoice"): Promise<void> {
-    const target = this.#ticketDeliveryTarget();
-    if (target === undefined || this.deviceId === undefined) return;
-    const session = this.#operatorSession;
-    const visit = this.#receiptPrintVisit;
-    if (role !== this.#documentPrinterRole) {
-      this.#documentPrinterRole = role;
-      this.#invoicePrinterPick++;
-      this.#invoicePrinterChoice = undefined;
-      this.#invoicePrinterSaved = false;
-      this.invoicePrinterBlocked = false;
-      this.invoicePrinterValue = undefined;
-      this.invoicePrinterError = "";
-    }
-    const read = ++this.#invoicePrinterReads;
-    const pick = this.#invoicePrinterPick;
-    this.invoicePrinterLoading = true;
-    const answered = await this.#readEquipmentBounded();
-    if (!this.#ticketIsCurrent(target, session, visit) || read !== this.#invoicePrinterReads)
-      return;
-    this.invoicePrinterLoading = false;
-    this.invoicePrinterReadFailed = !answered;
-    if (answered && pick === this.#invoicePrinterPick) {
-      this.invoiceEquipment = this.deviceEquipment?.roles.find((each) => each.role === "invoice");
-      this.receiptEquipment = this.deviceEquipment?.roles.find((each) => each.role === "receipt");
-      if (!this.invoicePrinterBlocked) {
-        this.invoicePrinterValue = undefined;
-        if (
-          role === "invoice" &&
-          deliversAsFullInvoice(this.result) &&
-          this.invoiceEquipment?.resolved?.id !==
-            this.invoiceDeliveries?.actions.print?.printers[0]?.id
-        ) {
-          this.#invoicePrinterSaved = true;
-          this.invoicePrinterBlocked = true;
-          await this.#readInvoiceDeliveries(target, session, visit);
-        }
-      }
-    }
-  }
-
-  #onInvoiceEquipmentChange(event: CustomEvent<EquipmentChange>): void {
-    event.stopPropagation();
-    void this.#chooseInvoicePrinter(event.detail);
-  }
-
-  #onInvoicePrinterRetry(): void {
-    if (this.#invoicePrinterSaved) void this.#refreshReceiptPrint();
-    else if (this.#invoicePrinterChoice)
-      void this.#chooseInvoicePrinter(this.#invoicePrinterChoice);
-  }
-
-  async #chooseInvoicePrinter(
-    change: EquipmentChange,
-  ): Promise<DeviceEquipment | { error: string } | undefined> {
-    const target = this.#ticketDeliveryTarget();
-    if (
-      target === undefined ||
-      this.deviceId === undefined ||
-      !this.capabilities.includes("print-receipt") ||
-      (change.role !== "invoice" && change.role !== "receipt")
-    )
-      return;
-    const session = this.#operatorSession;
-    const visit = this.#receiptPrintVisit;
-    const pick = ++this.#invoicePrinterPick;
-    const current = () =>
-      this.#ticketIsCurrent(target, session, visit) && pick === this.#invoicePrinterPick;
-    this.#documentPrinterRole = change.role;
-    this.#invoicePrinterChoice = change;
-    this.invoicePrinterValue = change.selection === "default" ? "" : change.selection.id;
-    this.invoicePrinterBlocked = true;
-    this.#invoicePrinterSaved = false;
-    this.invoicePrinterError = "";
-    const stored = await this.#onEquipmentChange(
-      new CustomEvent("equipment-change", { detail: change }),
-    );
-    if (!current()) return stored;
-    if (stored === undefined || "error" in stored) {
-      this.invoicePrinterError = stored?.error ?? t("pay_equipment.not_saved");
-      await this.#readInvoicePrinters(change.role);
-      return stored;
-    }
-    this.invoiceEquipment = stored.roles.find((role) => role.role === "invoice");
-    this.receiptEquipment = stored.roles.find((role) => role.role === "receipt");
-    this.#invoicePrinterSaved = true;
-    this.invoicePrinterValue = undefined;
-    if (change.role === "receipt") this.invoicePrinterBlocked = false;
-    else {
-      this.useDeviceInvoicePrinter = this.invoiceEquipment?.resolved != null;
-      await this.#readInvoiceDeliveries(target, session, visit);
-    }
-    return stored;
-  }
-
-  #scheduleDeliveryReread(target: TicketDeliveryTarget, session: number, visit: number): void {
-    this.#stopDeliveryReread();
-    const stale =
-      this.invoiceDeliveriesReadFailed ||
-      this.originalReceiptReadFailed ||
-      (this.invoicePrinterBlocked && this.#invoicePrinterSaved);
-    const live = this.#live?.up;
-    if (
-      !shouldRereadDelivery(this.invoiceDeliveries, deliversAsFullInvoice(this.result), live, stale)
-    )
-      return;
-    this.#deliveryReread = setTimeout(() => {
-      this.#deliveryReread = undefined;
-      if (!this.#ticketIsCurrent(target, session, visit)) return;
-      void this.#readTicketDelivery(target, session, visit);
-    }, DELIVERY_REREAD_MS);
-  }
-
-  #stopDeliveryReread(): void {
-    clearTimeout(this.#deliveryReread);
-    this.#deliveryReread = undefined;
-  }
-
-  async #onPrintInvoice(): Promise<void> {
-    if (this.invoicePrinterBlocked) return;
-    const target = this.#ticketDeliveryTarget();
-    const printer = invoicePrintDestination(
-      this.invoiceDeliveries,
-      this.#billFullInvoice && !this.useDeviceInvoicePrinter,
-      this.useDeviceInvoicePrinter ? this.invoiceEquipment?.resolved?.id : undefined,
-    );
-    if (target === undefined || printer === undefined) return;
-    await this.#deliveryAction(target, (requestKey) =>
-      target.transaction
-        ? this.api.printTransactionInvoice(target.id, printer.id, requestKey)
-        : this.api.requestPrintDelivery(target.id, printer.id, requestKey),
-    );
-  }
-
-  async #onReceiptInstead(): Promise<void> {
-    const target = this.#ticketDeliveryTarget();
-    const offer = this.invoiceDeliveries?.actions.receiptInstead;
-    if (target === undefined || offer == null) return;
-    await this.#deliveryAction(target, (requestKey) =>
-      target.transaction
-        ? this.api.transactionReceiptInstead(target.id, offer.deliveryId, requestKey)
-        : this.api.switchA4ToReceipt(target.id, offer.deliveryId, requestKey),
-    );
-  }
-
-  #onEmailInvoice(): void {
-    if (this.#ticketDeliveryTarget() === undefined || this.invoiceDeliveries?.actions.email == null)
-      return;
-    this.invoiceEmailRefusal = undefined;
-    this.invoiceEmailOpen = true;
-  }
-
-  #onEmailCancel(): void {
-    this.invoiceEmailOpen = false;
-    this.invoiceEmailRefusal = undefined;
-  }
-
-  async #onSendEmail(event: Event): Promise<void> {
-    const target = this.#ticketDeliveryTarget();
-    if (target === undefined) return;
-    const { recipient } = (event as CustomEvent<InvoiceEmailSendDetail>).detail;
-    await this.#deliveryAction(
-      target,
-      (requestKey) => emailTicketInvoice(this.api, target, recipient, requestKey),
-      {
-        sent: () => this.#onEmailCancel(),
-        refused: (refusal) => (this.invoiceEmailRefusal = refusal),
-      },
-    );
-  }
-
-  async #onRetryEmail(): Promise<void> {
-    const target = this.#ticketDeliveryTarget();
-    const status = this.invoiceDeliveries;
-    const deliveryId = status?.current?.id;
-    if (target === undefined || status?.actions.retryOriginal?.medium !== "email" || !deliveryId)
-      return;
-    await this.#deliveryAction(target, (requestKey) =>
-      retryTicketEmail(this.api, target, deliveryId, requestKey),
-    );
-  }
-
-  /** Each press sends under a new request key; both statuses are read again whatever the answer. */
-  async #deliveryAction(
-    target: TicketDeliveryTarget,
-    send: (requestKey: string) => Promise<unknown>,
-    on: { sent?: () => void; refused?: (refusal: InvoiceEmailRefusal) => void } = {},
-  ): Promise<void> {
-    if (!this.result || this.invoiceDeliveryBusy || this.originalReceiptBusy) return;
-    const session = this.#operatorSession;
-    const visit = this.#receiptPrintVisit;
-    this.invoiceDeliveryBusy = true;
-    this.invoiceDeliveryRefusal = undefined;
-    this.invoiceEmailRefusal = undefined;
-    try {
-      await send(crypto.randomUUID());
-      if (this.#ticketIsCurrent(target, session, visit)) on.sent?.();
-    } catch (error) {
-      if (this.#ticketIsCurrent(target, session, visit)) {
-        (on.refused ?? this.#refusedInSection)(invoiceDeliveryRefusalOf(error));
-      }
-    }
-    try {
-      if (this.#ticketIsCurrent(target, session, visit))
-        await this.#readTicketDelivery(target, session, visit);
-    } finally {
-      if (this.#ticketIsCurrent(target, session, visit)) this.invoiceDeliveryBusy = false;
-    }
-  }
-
-  readonly #refusedInSection = (refusal: InvoiceEmailRefusal): void => {
-    this.invoiceDeliveryRefusal = refusal.code === undefined ? {} : { code: refusal.code };
-  };
-
-  async #confirmReceiptHandover(): Promise<void> {
-    const target = this.#ticketDeliveryTarget();
-    const print = this.originalReceiptPrint;
-    if (
-      target === undefined ||
-      !deliversAsFullInvoice(this.result) ||
-      print?.status !== "done" ||
-      print.handover !== undefined ||
-      this.originalReceiptBusy ||
-      this.invoiceDeliveryBusy
-    )
-      return;
-    const session = this.#operatorSession;
-    const visit = this.#receiptPrintVisit;
-    this.originalReceiptBusy = true;
-    this.errorKey = undefined;
-    try {
-      const confirmed = await (target.transaction
-        ? this.api.confirmTransactionReceiptHandover(target.id)
-        : this.api.confirmReceiptHandover(target.id));
-      if (!this.#ticketIsCurrent(target, session, visit)) return;
-      this.originalReceiptPrint = confirmed;
-    } catch (error) {
-      if (this.#ticketIsCurrent(target, session, visit))
-        this.errorKey = counterError(error, "invoice.handover_failed");
-    } finally {
-      if (this.#ticketIsCurrent(target, session, visit)) this.originalReceiptBusy = false;
-    }
-  }
-
-  async #onPrintReceipt(retry = false): Promise<void> {
-    const target = this.#ticketDeliveryTarget();
-    // The reprint route prints a corrective invoice's original while none has completed.
-    if (target?.transaction && !retry && isCorrectiveFullInvoice(this.result))
-      return this.#deliveryAction(target, () => this.api.reprintTransaction(target.id), {
-        // The code's own text speaks of a copy; this press prints the original.
-        refused: (refusal) =>
-          this.#refusedInSection(
-            refusal.code === "receipt.no_printer"
-              ? { code: "invoice_delivery.receipt_unavailable" }
-              : refusal,
-          ),
-      });
-    if (
-      target === undefined ||
-      (target.transaction && !retry) ||
-      this.originalReceiptBusy ||
-      this.invoiceDeliveryBusy
-    )
-      return;
-    const session = this.#operatorSession;
-    const visit = this.#receiptPrintVisit;
-    const full = deliversAsFullInvoice(this.result);
-    if (
-      retry &&
-      (this.originalReceiptPrint?.status !== "failed" ||
-        !this.originalReceiptPrint.canRetry ||
-        this.originalReceiptPrint.printerWithdrawn === true)
-    )
-      return;
-    if (full && !retry && this.originalReceiptPrint?.status !== "not_queued") return;
-    this.originalReceiptBusy = true;
-    this.errorKey = undefined;
-    try {
-      if (retry) {
-        if (target.transaction) await this.api.retryTransactionReceipt(target.id);
-        else await this.api.retryReceipt(target.id);
-      } else await this.api.printReceipt(target.id);
-      if (!this.#ticketIsCurrent(target, session, visit)) return;
-      this.originalReceiptAvailable = false;
-      this.originalReceiptPrint = undefined;
-      await Promise.all([
-        this.#readReceiptPrint(target, session, visit),
-        this.#readInvoiceDeliveries(target, session, visit),
-      ]);
-    } catch (error) {
-      if (this.#ticketIsCurrent(target, session, visit)) {
-        const code = (error as { code?: string } | undefined)?.code;
-        // The code's own text speaks of a copy; this is the original, worded as the panel words it.
-        this.errorKey =
-          code === "storage.disk_full"
-            ? { code }
-            : code !== "receipt.no_printer"
-              ? "receipt.error"
-              : full
-                ? { code: "invoice_delivery.receipt_unavailable" }
-                : "document.no_receipt_printer";
-      }
-    } finally {
-      if (this.#ticketIsCurrent(target, session, visit)) this.originalReceiptBusy = false;
-    }
   }
 
   /**
@@ -9948,12 +9353,12 @@ export class TillApp extends LitElement {
                 <till-refund-acknowledgment
                   slot="refund-acknowledgment"
                   .acknowledgment=${this.billRefundAcknowledgment}
-                  .busy=${this.refundPrintBusy}
+                  .busy=${this.#documentDelivery.view.refundPrintBusy}
                   .canPrint=${this.#mayPrintReceipt}
                   @reprint=${(event: Event) => {
                     event.stopPropagation();
                     const id = this.billRefundAcknowledgment?.refund.id;
-                    if (id !== undefined) void this.#sendRefundReprint(id);
+                    if (id !== undefined) void this.#documentDelivery.sendRefundReprint(id);
                   }}
                   @back-to-find-bill=${() => void this.#closeBillRefundAcknowledgment(true)}
                 ></till-refund-acknowledgment>
@@ -10842,7 +10247,7 @@ export class TillApp extends LitElement {
     this.invoiceRecipientOpen = false;
     this.invoiceRecipientOrderId = undefined;
     this.ticketWorkingOrderId = undefined;
-    this.originalReceiptAvailable = false;
+    this.#documentDelivery.clearOriginalAvailability();
     this.stage = "order";
     this.collectFlow = undefined;
     if (returnToCounter !== undefined) return returnToCounter();
@@ -18990,7 +18395,7 @@ export class TillApp extends LitElement {
   async #onReprintBill(event: Event): Promise<void> {
     const { workingOrderId } = (event as CustomEvent<{ workingOrderId: string }>).detail;
     const bill = this.partyBills.find((b) => b.workingOrderId === workingOrderId);
-    await this.#reprint(workingOrderId, bill?.receiptLanguage);
+    await this.#documentDelivery.reprint(workingOrderId, bill?.receiptLanguage);
   }
 
   async #onMarkCleared(event: Event): Promise<void> {
@@ -19088,7 +18493,7 @@ export class TillApp extends LitElement {
     this.basketRefresh = undefined;
     this.#closeLateSend();
     this.lateSendApproval = null;
-    this.reprintAsking = null;
+    this.#documentDelivery.cancelReprint();
     this.receiptLanguageAsking = null;
     this.#closeAdjust();
     this.#billDiscounts.reset();
@@ -20957,8 +20362,7 @@ export class TillApp extends LitElement {
     this.#openingBillRefund = undefined;
     if (refundId === undefined) return;
     this.billRefundAcknowledgment = null;
-    this.#refundPrint = undefined;
-    this.refundPrintBusy = false;
+    this.#documentDelivery.resetRefundPrint();
     this.errorKey = undefined;
     if (!back) return;
     await this.updateComplete;
@@ -21263,36 +20667,17 @@ export class TillApp extends LitElement {
   ): void {
     this.historicalReceipt = historical;
     this.ticketWorkingOrderId = workingOrderId;
-    this.#receiptPrintVisit++;
-    this.originalReceiptPrint = undefined;
-    this.originalReceiptReadFailed = false;
-    this.originalReceiptBusy = false;
-    this.invoiceDeliveries = undefined;
-    this.invoiceDeliveriesReadFailed = false;
-    this.invoiceEquipment = undefined;
-    this.receiptEquipment = undefined;
-    this.invoicePrinterValue = undefined;
-    this.invoicePrinterLoading = false;
-    this.invoicePrinterReadFailed = false;
-    this.invoicePrinterBlocked = false;
-    this.invoicePrinterError = "";
-    this.#invoicePrinterChoice = undefined;
-    this.#invoicePrinterSaved = false;
-    this.useDeviceInvoicePrinter = false;
-    this.invoiceDeliveryBusy = false;
-    this.invoiceDeliveryRefusal = undefined;
-    this.invoiceEmailOpen = false;
-    this.invoiceEmailRefusal = undefined;
-    this.#stopDeliveryReread();
-    this.originalReceiptAvailable = invoiceIssuedNow;
+    this.#documentDelivery.showTicket(invoiceIssuedNow);
     if (settlement !== null) {
       this.settlementDocument = settlement;
-      if (this.result?.invoiceType !== "F1") void this.#readInvoicePrinters("receipt");
+      if (this.result?.invoiceType !== "F1")
+        void this.#documentDelivery.readInvoicePrinters("receipt");
     } else {
       this.#navigation.pushDrill({ kind: "ticket" });
-      if (this.#ticketDeliveryTarget()?.transaction) void this.#readInvoicePrinters("receipt");
+      if (this.#documentDelivery.ticketDeliveryTarget()?.transaction)
+        void this.#documentDelivery.readInvoicePrinters("receipt");
     }
-    void this.#refreshReceiptPrint();
+    void this.#documentDelivery.refreshReceiptPrint();
     if (
       settlement?.surface === "table" &&
       (settlement.paid != null || (this.handheldMode && this.result?.invoiceType !== "F1"))
@@ -21925,6 +21310,7 @@ export class TillApp extends LitElement {
   /** Drill-ins mount non-embedded, so each keeps its own Back or Close; an `embedded` mount would trap
    * the user with no way out. */
   #drillBody(): TemplateResult | typeof nothing {
+    const delivery = this.#documentDelivery.view;
     switch (this.drill?.kind) {
       case "find-bill":
         return nothing;
@@ -22026,7 +21412,7 @@ export class TillApp extends LitElement {
           return html`<till-refund-acknowledgment
             slot="drill"
             .acknowledgment=${this.historicalReceipt.acknowledgment}
-            .busy=${this.findBillBusy || this.refundPrintBusy}
+            .busy=${this.findBillBusy || delivery.refundPrintBusy}
             .canPrint=${this.#mayPrintReceipt}
             @refund-original=${(event: Event) => {
               event.stopPropagation();
@@ -22044,35 +21430,35 @@ export class TillApp extends LitElement {
           @full-invoice-open=${(event: CustomEvent<{ saleId: string }>) => void this.#fullInvoice.start(event.detail.saleId, this.result?.invoiceNumber ?? "", this.historicalReceipt?.kind === "invoice" ? this.historicalReceipt.workingOrderId : null)}
           @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.#openHistoricalReceipt({ saleId: event.detail.saleId, workingOrderId: null, refundId: null })}
           .historical=${this.historicalReceipt !== null}
-          .receiptCopiesOnly=${this.#ticketDeliveryTarget()?.transaction === true}
-          .historicalDelivery=${this.historicalReceipt?.kind === "invoice" && this.#ticketDeliveryTarget() !== undefined}
-          .autoRefreshBillDelivery=${this.#billFullInvoice}
-          .useDeviceInvoicePrinter=${this.useDeviceInvoicePrinter}
+          .receiptCopiesOnly=${this.#documentDelivery.ticketDeliveryTarget()?.transaction === true}
+          .historicalDelivery=${this.historicalReceipt?.kind === "invoice" && this.#documentDelivery.ticketDeliveryTarget() !== undefined}
+          .autoRefreshBillDelivery=${this.#documentDelivery.billFullInvoice}
+          .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
           @back-to-find-bill=${() => this.#requestLeave(() => this.#backToFindBill())}
           slot="drill"
           .result=${this.result}
           .invoiceLocale=${this.invoiceLocale}
-          .originalReceiptAvailable=${this.originalReceiptAvailable}
-          .originalReceiptPrint=${this.originalReceiptPrint}
-          .originalReceiptBusy=${this.originalReceiptBusy}
-          .originalReceiptReadFailed=${this.originalReceiptReadFailed}
-          .deliveries=${this.invoiceDeliveries}
-          .deliveriesReadFailed=${this.invoiceDeliveriesReadFailed}
-          .invoicePrintersEnabled=${this.deviceId !== undefined && this.#ticketDeliveryTarget() !== undefined}
-          .invoiceEquipment=${this.invoiceEquipment}
-          .receiptEquipment=${this.receiptEquipment}
-          .invoicePrinterValue=${this.invoicePrinterValue}
-          .invoicePrinterLoading=${this.invoicePrinterLoading}
-          .invoicePrinterReadFailed=${this.invoicePrinterReadFailed}
-          .invoicePrinterBlocked=${this.invoicePrinterBlocked}
-          .invoicePrinterError=${this.invoicePrinterError}
-          @invoice-printer-open=${(event: CustomEvent<{ role: "receipt" | "invoice" }>) => void this.#readInvoicePrinters(event.detail.role)}
-          @equipment-change=${this.#onInvoiceEquipmentChange}
-          @invoice-printer-retry=${this.#onInvoicePrinterRetry}
-          .deliveryBusy=${this.invoiceDeliveryBusy}
-          .deliveryRefusal=${this.invoiceDeliveryRefusal}
-          .emailOpen=${this.invoiceEmailOpen}
-          .emailRefusal=${this.invoiceEmailRefusal}
+          .originalReceiptAvailable=${delivery.originalReceiptAvailable}
+          .originalReceiptPrint=${delivery.originalReceiptPrint}
+          .originalReceiptBusy=${delivery.originalReceiptBusy}
+          .originalReceiptReadFailed=${delivery.originalReceiptReadFailed}
+          .deliveries=${delivery.invoiceDeliveries}
+          .deliveriesReadFailed=${delivery.invoiceDeliveriesReadFailed}
+          .invoicePrintersEnabled=${this.deviceId !== undefined && this.#documentDelivery.ticketDeliveryTarget() !== undefined}
+          .invoiceEquipment=${delivery.invoiceEquipment}
+          .receiptEquipment=${delivery.receiptEquipment}
+          .invoicePrinterValue=${delivery.invoicePrinterValue}
+          .invoicePrinterLoading=${delivery.invoicePrinterLoading}
+          .invoicePrinterReadFailed=${delivery.invoicePrinterReadFailed}
+          .invoicePrinterBlocked=${delivery.invoicePrinterBlocked}
+          .invoicePrinterError=${delivery.invoicePrinterError}
+          @invoice-printer-open=${(event: CustomEvent<{ role: "receipt" | "invoice" }>) => void this.#documentDelivery.readInvoicePrinters(event.detail.role)}
+          @equipment-change=${(event: CustomEvent<EquipmentChange>) => this.#documentDelivery.onInvoiceEquipmentChange(event)}
+          @invoice-printer-retry=${() => this.#documentDelivery.onInvoicePrinterRetry()}
+          .deliveryBusy=${delivery.invoiceDeliveryBusy}
+          .deliveryRefusal=${delivery.invoiceDeliveryRefusal}
+          .emailOpen=${delivery.invoiceEmailOpen}
+          .emailRefusal=${delivery.invoiceEmailRefusal}
           .canPrintReceipt=${this.#mayPrintReceipt}
           .canOpenDrawer=${this.#mayOpenDrawer}
         ></till-ticket-view>`;
@@ -22228,6 +21614,7 @@ export class TillApp extends LitElement {
   }
 
   override render() {
+    const delivery = this.#documentDelivery.view;
     const signingIn = this.signInReadView !== undefined;
     const canApproveHours = this.#allowsDestination("hours-approval");
     const approvalRead = this.hoursApprovalCount;
@@ -22372,17 +21759,17 @@ export class TillApp extends LitElement {
         @retrieve-order=${(event: Event) => this.#replaceBasket(() => this.#onRetrieveOrder(event))}
         @discard-order=${(event: Event) => void this.#onDiscardOrder(event)}
         @new-sale=${(event: CustomEvent<{ returnToCounter?: () => void }>) => this.#replaceBasket(() => this.#onNewSale(event.detail?.returnToCounter))}
-        @reprint=${() => void this.#onReprint()}
-        @print-receipt=${() => void this.#onPrintReceipt()}
-        @retry-receipt=${() => void this.#onPrintReceipt(true)}
-        @refresh-receipt=${() => void this.#refreshReceiptPrint()}
-        @confirm-handover=${() => void this.#confirmReceiptHandover()}
-        @print-invoice=${() => void this.#onPrintInvoice()}
-        @receipt-instead=${() => void this.#onReceiptInstead()}
-        @email-invoice=${() => this.#onEmailInvoice()}
-        @retry-email=${() => void this.#onRetryEmail()}
-        @invoice-email-send=${(event: Event) => void this.#onSendEmail(event)}
-        @invoice-email-cancel=${() => this.#onEmailCancel()}
+        @reprint=${() => void this.#documentDelivery.onReprint()}
+        @print-receipt=${() => void this.#documentDelivery.onPrintReceipt()}
+        @retry-receipt=${() => void this.#documentDelivery.onPrintReceipt(true)}
+        @refresh-receipt=${() => void this.#documentDelivery.refreshReceiptPrint()}
+        @confirm-handover=${() => void this.#documentDelivery.confirmReceiptHandover()}
+        @print-invoice=${() => void this.#documentDelivery.onPrintInvoice()}
+        @receipt-instead=${() => void this.#documentDelivery.onReceiptInstead()}
+        @email-invoice=${() => this.#documentDelivery.onEmailInvoice()}
+        @retry-email=${() => void this.#documentDelivery.onRetryEmail()}
+        @invoice-email-send=${(event: Event) => void this.#documentDelivery.onSendEmail(event)}
+        @invoice-email-cancel=${() => this.#documentDelivery.onEmailCancel()}
         @open-drawer=${() => void this.#onOpenDrawer()}
         @find-bill=${() =>
           this.#requestLeave(() => {
@@ -22697,7 +22084,7 @@ export class TillApp extends LitElement {
                     this.capabilities.includes("print-receipt") &&
                     this.ticketWorkingOrderId !== undefined &&
                     (this.settlementDocument !== null || this.drill?.kind === "ticket")
-                      ? this.#chooseInvoicePrinter(event.detail)
+                      ? this.#documentDelivery.chooseInvoicePrinter(event.detail)
                       : this.#onEquipmentChange(event);
                   void answer.then((stored) => dialog.answered(event.detail, stored));
                 }}
@@ -22793,29 +22180,29 @@ export class TillApp extends LitElement {
                 .paymentSlip=${this.#paymentSlip(this.ticketWorkingOrderId, this.settlementDocument.slipPaymentId)}
                 .canOpenDrawer=${this.#mayOpenDrawer}
                 .invoiceLocale=${this.invoiceLocale}
-                .originalReceiptAvailable=${this.originalReceiptAvailable}
-                .originalReceiptPrint=${this.originalReceiptPrint}
-                .originalReceiptBusy=${this.originalReceiptBusy}
-                .originalReceiptReadFailed=${this.originalReceiptReadFailed}
-                .deliveries=${this.invoiceDeliveries}
-                .deliveriesReadFailed=${this.invoiceDeliveriesReadFailed}
+                .originalReceiptAvailable=${delivery.originalReceiptAvailable}
+                .originalReceiptPrint=${delivery.originalReceiptPrint}
+                .originalReceiptBusy=${delivery.originalReceiptBusy}
+                .originalReceiptReadFailed=${delivery.originalReceiptReadFailed}
+                .deliveries=${delivery.invoiceDeliveries}
+                .deliveriesReadFailed=${delivery.invoiceDeliveriesReadFailed}
                 .invoicePrintersEnabled=${this.deviceId !== undefined}
-                .useDeviceInvoicePrinter=${this.useDeviceInvoicePrinter}
-                .invoiceEquipment=${this.invoiceEquipment}
-                .receiptEquipment=${this.receiptEquipment}
-                .invoicePrinterValue=${this.invoicePrinterValue}
-                .invoicePrinterLoading=${this.invoicePrinterLoading}
-                .invoicePrinterReadFailed=${this.invoicePrinterReadFailed}
-                .invoicePrinterBlocked=${this.invoicePrinterBlocked}
-                .invoicePrinterError=${this.invoicePrinterError}
-                .deliveryBusy=${this.invoiceDeliveryBusy}
-                .deliveryRefusal=${this.invoiceDeliveryRefusal}
-                .emailOpen=${this.invoiceEmailOpen}
-                .emailRefusal=${this.invoiceEmailRefusal}
+                .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
+                .invoiceEquipment=${delivery.invoiceEquipment}
+                .receiptEquipment=${delivery.receiptEquipment}
+                .invoicePrinterValue=${delivery.invoicePrinterValue}
+                .invoicePrinterLoading=${delivery.invoicePrinterLoading}
+                .invoicePrinterReadFailed=${delivery.invoicePrinterReadFailed}
+                .invoicePrinterBlocked=${delivery.invoicePrinterBlocked}
+                .invoicePrinterError=${delivery.invoicePrinterError}
+                .deliveryBusy=${delivery.invoiceDeliveryBusy}
+                .deliveryRefusal=${delivery.invoiceDeliveryRefusal}
+                .emailOpen=${delivery.invoiceEmailOpen}
+                .emailRefusal=${delivery.invoiceEmailRefusal}
                 .canPrintReceipt=${this.#mayPrintReceipt}
-                @invoice-printer-open=${(event: CustomEvent<{ role: "receipt" | "invoice" }>) => void this.#readInvoicePrinters(event.detail.role)}
-                @equipment-change=${this.#onInvoiceEquipmentChange}
-                @invoice-printer-retry=${this.#onInvoicePrinterRetry}
+                @invoice-printer-open=${(event: CustomEvent<{ role: "receipt" | "invoice" }>) => void this.#documentDelivery.readInvoicePrinters(event.detail.role)}
+                @equipment-change=${(event: CustomEvent<EquipmentChange>) => this.#documentDelivery.onInvoiceEquipmentChange(event)}
+                @invoice-printer-retry=${() => this.#documentDelivery.onInvoicePrinterRetry()}
                 @settlement-close=${({ detail }: CustomEvent<SettlementDocumentClose>) =>
                   typeof detail === "string" || (detail != null && "way" in detail)
                     ? this.#navigation.closePayReceipt(detail)
@@ -22840,14 +22227,14 @@ export class TillApp extends LitElement {
               )
         }
         ${
-          this.reprintAsking === null
+          delivery.reprintAsking === null
             ? nothing
             : html`<till-reprint-language-dialog
-                .languages=${this.#copyLanguages(this.reprintAsking.filedLanguage)}
-                .defaultLanguage=${this.reprintAsking.filedLanguage ?? this.invoiceLocale}
+                .languages=${this.#documentDelivery.copyLanguages(delivery.reprintAsking.filedLanguage)}
+                .defaultLanguage=${delivery.reprintAsking.filedLanguage ?? this.invoiceLocale}
                 @reprint-language-confirm=${(event: CustomEvent<ReprintLanguageDetail>) =>
-                  void this.#onReprintLanguage(event)}
-                @reprint-language-cancel=${() => (this.reprintAsking = null)}
+                  void this.#documentDelivery.onReprintLanguage(event)}
+                @reprint-language-cancel=${() => this.#documentDelivery.cancelReprint()}
               ></till-reprint-language-dialog>`
         }
         ${
