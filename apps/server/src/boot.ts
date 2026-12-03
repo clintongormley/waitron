@@ -3336,21 +3336,19 @@ async function bootServer(
     app,
     {
       db,
-      // Keep the captured inbox available in Demo and development.
       resolveMode: async () =>
         captureAccountEmail ? (await resolveAccountEmail()).mode : accountMailMode(db, "status"),
       mailpit: createMailpitClient("http://127.0.0.1:8025"),
       paidMailFailures: () => cloudConnection?.paidMailFailures() ?? Promise.resolve(null),
       retry: paidMailRetry,
       resumePaidMail:
-        !fencedOrMirror && cloudConnection
-          ? async (pauseId) => {
-              await assertAccountMailPrimary();
-              if (!(await paidMail.paidRelayAllowed(db)))
-                throw new AppError("cloud.unavailable", {});
-              return cloudConnection.resumePaidMail(pauseId);
-            }
-          : undefined,
+        paidMailRetry &&
+        cloudConnection &&
+        (async (pauseId) => {
+          await assertAccountMailPrimary();
+          if (!(await paidMail.paidRelayAllowed(db))) throw new AppError("cloud.unavailable", {});
+          return cloudConnection.resumePaidMail(pauseId);
+        }),
     },
     log,
   );
