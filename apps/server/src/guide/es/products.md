@@ -76,9 +76,9 @@ porque se pide como su producto. La lista de Productos
 muestra **Solo el personal** o **No se vende por separado** junto al nombre cuando corresponde.
 Usa **Pedir por separado** en **Filtros** para buscar productos según este ajuste.
 
-Elige la miniatura marcada con un lápiz junto a Nombre para cambiar la imagen o el color. El cuadrado
-muestra el cambio de color antes de guardar. Para usar el negro, elige la muestra **Negro**. Pulsa
-Escape para cerrar la ventana emergente y volver a la miniatura.
+Elige la miniatura marcada con un lápiz junto a Nombre para abrir la ventana emergente de imagen y
+color. El cuadrado muestra el cambio de color antes de guardar. Para usar el negro, elige la muestra
+**Negro**. Pulsa Escape para cerrar la ventana emergente y volver a la miniatura.
 
 ## Elige una unidad de venta {#selling-unit}
 

@@ -714,7 +714,7 @@ describe("a section with several pages opens a panel beside its icon", () => {
     });
   });
 
-  it("with the section name styled as a sidebar header and the current page marked as in the sidebar", async () => {
+  it("styles the section name as a sidebar header and highlights the current page", async () => {
     await atSize(1280, 800, async () => {
       const { el, host } = await mountFoldedReading("reports");
       host.style.setProperty("--wt-color-primary-text", "rgb(4, 5, 6)");
@@ -752,7 +752,9 @@ describe("a section with several pages opens a panel beside its icon", () => {
         const box = panel(el)!.getBoundingClientRect();
         expect(box.bottom).toBeLessThan(layout(el).getBoundingClientRect().bottom);
         expect(Math.abs(box.top - reports.getBoundingClientRect().top)).toBeLessThanOrEqual(1);
-        expect(box.left - sidebar(el).getBoundingClientRect().right).toBeCloseTo(4, 0);
+        const rail = sidebar(el);
+        const gap = parseFloat(getComputedStyle(rail).getPropertyValue("--wt-space-1"));
+        expect(box.left - rail.getBoundingClientRect().right).toBeCloseTo(gap, 0);
         expect(box.width).toBeGreaterThan(0);
         const hit = el.shadowRoot!.elementFromPoint(box.left + box.width / 2, box.top + 4);
         expect(panel(el)!.contains(hit)).toBe(true);
