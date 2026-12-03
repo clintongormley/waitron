@@ -429,11 +429,11 @@ describe("the dock stays at the window's bottom", () => {
   }
 
   it.each([
-    [390, 844, true],
-    [844, 390, true],
-    [800, 1280, true],
-    [1280, 800, true],
-  ])("at %i × %i, with one dish and with a long order", async (width, height, fits) => {
+    [390, 844],
+    [844, 390],
+    [800, 1280],
+    [1280, 800],
+  ])("at %i × %i, with one dish and with a long order", async (width, height) => {
     // One dish, nothing to pay and a one-dish menu.
     const short = await inWindow(width, height, one, {
       products: [beer],
@@ -442,7 +442,7 @@ describe("the dock stays at the window's bottom", () => {
     });
     expect(short.el.wide).toBe(width >= 720);
     const shortScroller = orderScroller(short.el, short.host);
-    expect(shortScroller.scrollHeight <= shortScroller.clientHeight + 1).toBe(fits);
+    expect(shortScroller.scrollHeight).toBeLessThanOrEqual(shortScroller.clientHeight + 1);
     await expectDockAtBottom(short.el, short.host);
     cleanupWidgets();
 
