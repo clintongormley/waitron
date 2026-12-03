@@ -1405,7 +1405,7 @@ or a till, **Paid** shows who has paid and who is next. Press **Next** for the n
 check **Still to pay** on **Paid**. Choose **Pay the rest** to open **Whole bill**, then choose how to
 pay. The **Pay** button at the top of **Paid**, your browser's Back and Escape also take you to
 **Pay** for what's left. Use **Back to Table 4**, for example, to leave Pay with the bill open.
-For a second part payment, choose **An amount** again. After taking an equal share at the Counter,
+For a second part payment, choose **An amount** again. After a part payment at the Counter,
 check **Still to pay**. On a phone, press **Take the next** to continue. If your group changes,
 change how many people are still to pay.
 After the final payment, choose the

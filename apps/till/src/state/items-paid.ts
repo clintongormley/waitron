@@ -89,6 +89,6 @@ export function settledTaken(payment: BillPaymentView, taken: PayTaken): PayTake
     settled: true,
     slipPaymentId: taken.slipPaymentId,
     slipBillId: taken.slipBillId,
-    items: taken.items,
+    items: taken.items && { ...taken.items, amount: payment.applied, tip: payment.tip },
   };
 }

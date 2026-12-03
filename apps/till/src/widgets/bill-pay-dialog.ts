@@ -1803,7 +1803,7 @@ export class TillBillPayDialog extends LitElement {
       this.handheld,
       this.showsTaken ? this.paymentSlip : undefined,
       this.#takenForItems && this.balance?.beingPaidOn !== undefined,
-      this.counterPay ? this.balance : null,
+      this.counterPay && this.showsTaken ? this.balance : null,
       this.lines,
     );
     const body = html`${billPayBalance(this.balance)}

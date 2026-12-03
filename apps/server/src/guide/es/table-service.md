@@ -1503,9 +1503,9 @@ Tras cobrar **Una cantidad** en una cuenta de mesa, comprueba **Queda por pagar*
 Pulsa **Cobrar el resto** para abrir **Toda la cuenta** y luego elige cómo cobrar. El botón
 **Cobrar** arriba en **Pagado**, Atrás en el navegador y Escape también te llevan a **Cobrar**
 lo pendiente. Pulsa, por ejemplo, **Volver a Mesa 4** para salir de Cobrar y dejar la cuenta
-abierta. Para otro pago parcial, elige de nuevo **Una cantidad**. Después de cobrar una parte igual en
+abierta. Para otro pago parcial, elige de nuevo **Una cantidad**. Después de un pago parcial en
 Mostrador, comprueba **Queda por pagar**. En un teléfono, pulsa **Cobrar al siguiente** para
-continuar. Si cambia el grupo, cambia cuántas personas quedan por pagar. Tras el último pago, elige el
+continuar. En Mostrador, si cambia el grupo, cambia cuántas personas quedan por pagar. Tras el último pago, elige el
 [documento para el cliente](table-service.md#settlement-document). Cerrar la mesa es una acción
 aparte, después del cobro.
 

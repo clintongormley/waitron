@@ -18776,7 +18776,8 @@ export class TillApp extends LitElement {
    * still shows that `taken`, it shows this outcome in its place: taken, refused, or for a card
    * that settled the bill the ticket, as an answer at once would. Once the dialog has moved on —
    * another send, or the next guest's form started — what it shows stays, and its notice says what
-   * became of the card. Answers false when the ticket could not be read, to try again.
+   * became of the card. An unreadable whole-bill ticket is retried. An Items payment requests
+   * its owed receipt if Paid cannot open.
    */
   async #onPendingEnded(
     reread: PendingReread,
@@ -18794,11 +18795,15 @@ export class TillApp extends LitElement {
     const settled = payment.state === "received" && balance.status === "settled";
     if (settled && before !== null && (paidOn === undefined || before.surface === "table")) {
       const ticket = await readPendingTicket(this.api, paidOn ?? before.billId);
-      if (ticket === null) return false;
+      if (ticket === null && paidOn === undefined) return false;
       const now = own();
-      if (now !== null) {
+      if (ticket !== null && now !== null) {
         dialog()?.paymentAccepted();
-        await this.#showPaidTicket(now, ticket, payment, { ...taken, paidOn });
+        await this.#showPaidTicket(now, ticket, payment, {
+          ...settledTaken(payment, taken),
+          paidOn,
+          reader: taken.reader,
+        });
         return true;
       }
     }

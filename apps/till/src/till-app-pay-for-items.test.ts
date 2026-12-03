@@ -1595,7 +1595,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
     expect(vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(lineReads);
   });
 
-  it("a phone shows Items Paid after a printed bill reopens, with the slip and receipt on the paid bill", async () => {
+  it.each([true, false])("late Items Paid (ticket readable: %s)", async (readable) => {
     let sent = false;
     const source = balanceOf({ workingOrderId: "wo-5", total: "90.00", outstanding: "90.00" });
     const pendingOn9 = balanceOf({
@@ -1619,6 +1619,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
       billId === "wo-9" ? pendingOn9 : billId === "wo-5" ? source : balanceOf({ status: "placed" }),
     );
     const printPaymentSlip = vi.fn().mockResolvedValue(undefined);
+    const getFiledTicket = vi.fn().mockResolvedValue(invoiceOf("30.00"));
+    if (!readable) getFiledTicket.mockRejectedValueOnce({ code: "network" });
     const equipment = equipmentWith(SECOND_READER);
     const { el } = await mountApp({
       getTill: vi.fn().mockResolvedValue({
@@ -1659,7 +1661,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         lines: id === "wo-5" ? bill120.slice(0, 3) : bill120,
         revision: 1,
       })),
-      getFiledTicket: vi.fn().mockResolvedValue(invoiceOf("30.00")),
+      getFiledTicket,
       previewItemPayment: vi.fn().mockResolvedValue(itemsPreview({ change: null })),
       payForItems: vi.fn(async () => {
         sent = true;
@@ -1684,17 +1686,27 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
             status: "settled",
             reserved: "0.00",
             received: "30.00",
-            payments: [{ ...pendingOn9.payments[0]!, state: "received" }],
+            payments: [{ ...pendingOn9.payments[0]!, state: "received", tip: "0.50" }],
           }
         : source,
     );
     await vi.advanceTimersByTimeAsync(5_000);
     await flush(el);
     const ticket = el.shadowRoot!.querySelector("till-settlement-document-dialog");
+    if (!readable) {
+      expect(ticket).toBeNull();
+      expect(getFiledTicket).toHaveBeenCalledExactlyOnceWith("wo-9");
+      await closeBillPay(el);
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
+      return;
+    }
     expect(ticket).not.toBeNull();
     const screen = () => ticket!.shadowRoot!.querySelector("till-paid-screen");
     await expect.poll(() => screen()?.subtitle).toBe(`Bill 2 · ${money("90.00")} left`);
-    expect(text(screen()!.querySelector("[data-items-paid-bill]"))).toContain("1 Tarta, 1 Vino");
+    expect(text(screen()!.querySelector("[data-items-paid-bill]"))).toContain(
+      `1 Tarta, 1 Vino · tip ${money("0.50")}`,
+    );
     expect(api.getFiledTicket).toHaveBeenCalledExactlyOnceWith("wo-9");
     await vi.advanceTimersByTimeAsync(5_000);
     expect(api.printReceipt).not.toHaveBeenCalled();

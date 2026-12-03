@@ -1423,12 +1423,20 @@ it("paying Items on a sent Counter order lists Waiting again, with what is left 
   const summary = inDialog(el, "[data-counter-items-paid]");
   expect(summary?.textContent ?? "").toContain("Dishes paid");
   expect(summary?.textContent ?? "").toContain(money("30.00"));
+  expect(text(summary?.querySelector("[data-items-paid-bill]"))).toContain("1 Lunch");
+  const rows = [...summary!.querySelectorAll("wt-dish-pick-row")];
+  expect(rows.map(({ label, quantity, amount }) => [label, quantity, amount])).toEqual([
+    ["Beer", "1", money("5.00")],
+  ]);
   expect(summary?.textContent ?? "").toContain("Still on this order");
   expect(summary?.textContent ?? "").toContain(money("5.00"));
   expect(waitingShown(el)).toEqual([
     [7, "placed", "5.00"],
     [8, "settled", "30.00"],
   ]);
+  await pressPayDish(el, 2);
+  expect(dialog(el)?.showsTaken).toBe(false);
+  expect(inDialog(el, "[data-counter-items-paid]")).toBeNull();
 });
 
 it.each(["Cash Back", "Escape"])("%s returns to the Counter Pay entry", async (leave) => {
