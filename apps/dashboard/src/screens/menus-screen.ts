@@ -1886,7 +1886,6 @@ export class MenusScreen extends LitElement {
         label: t("menus.name"),
         sortValue: (menu) => menu.name,
         searchValue: (menu) => menu.name,
-        ...(narrow ? { activatesRow: false as const } : {}),
         cell: narrow
           ? (menu) =>
               html`${name(menu)}
@@ -1902,7 +1901,6 @@ export class MenusScreen extends LitElement {
             {
               key: "status",
               label: t("menus.status"),
-              activatesRow: false as const,
               sortValue: (menu: MenuRow) =>
                 STATUS_ORDER.indexOf(
                   typeof menu.status === "string" ? menu.status : menu.status.state,
@@ -1912,7 +1910,6 @@ export class MenusScreen extends LitElement {
             {
               key: "online",
               label: t("customer_menu.online"),
-              activatesRow: false as const,
               choosable: "shown" as const,
               cell: (menu: MenuRow) => customerMenuLink(menu.onlineUrl, true),
             },
@@ -1922,7 +1919,6 @@ export class MenusScreen extends LitElement {
             key: role,
             label: t(PERIOD_LABELS[role]),
             choosable: "shown" as const,
-            activatesRow: false as const,
             cell: (menu: MenuRow) => this.#periodCell(menu, role),
           }))
         : []),

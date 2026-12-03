@@ -223,7 +223,6 @@ export class SetMenusScreen extends LitElement {
         label: t("menus.name"),
         sortValue: (menu) => menu.name,
         searchValue: (menu) => menu.name,
-        ...(narrow ? { activatesRow: false as const } : {}),
         cell: (menu) =>
           html`<wt-button
               variant="ghost"
@@ -250,7 +249,6 @@ export class SetMenusScreen extends LitElement {
               key: "offered-on",
               label: t("set_menus.offered_on"),
               choosable: "shown" as const,
-              activatesRow: false as const,
               cell: (menu: DashboardMenuSummary) => this.#offeredOn(menu),
             },
           ]),

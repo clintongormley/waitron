@@ -2374,14 +2374,14 @@ for a publish first. The list has two layouts, chosen by the list's own width th
 probe element:
 
 - Above `30rem`, three columns: Name, Status and Actions. A click on the Status cell's blank space
-  opens nothing; a click on a link opens only its own tab: Preview for Unpublished changes, Structure for the clashes. The name wraps within the list's
+  opens the menu; a click on a link opens only its own tab: Preview for Unpublished changes, Structure for the clashes. The name wraps within the list's
   width less three `--wt-tap-min` and `--wt-menu-list-status-room`, room for the row menu and for
   Status. Wrapping lets the name column shrink further so the state and its time stay before
   Actions. Status, which holds the links, cannot be hidden, so the list has no Customise columns
   button when the period columns are unavailable.
 - At `30rem` or less, the state, its time and the links stack under the name, as the variants
-  table's prices do (above). A click on the Name cell's blank space opens nothing; the name's
-  button, the row menu's Open and the Actions cell's blank space still open the menu.
+  table's prices do (above). A click on the Name cell's blank space beside the links opens the
+  menu, as the name's button, the row menu's Open and the Actions cell's blank space do.
 
 **Set menus** has its own sidebar entry, search and remembered table choices. Above `30rem`,
 the table shows Name, Price, Offered on and Actions, with numeric price sorting. At `30rem`
