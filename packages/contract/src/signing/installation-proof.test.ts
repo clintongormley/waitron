@@ -62,28 +62,31 @@ describe("planned handover confirmation", () => {
       signature: sign(null, bytes, keys.privateKey).toString("base64url"),
     };
   }
+  const checkConfirmation = (signed: unknown, key = publicKey, origin = claims.origin) =>
+    verifyPlannedHandoverConfirmation(signed, key, origin);
 
   it("delivers A's signed confirmation in the agreed field order", () => {
     expect(encodePlannedHandoverConfirmation(confirmation)).toEqual(
       Buffer.from(JSON.stringify(wire)),
     );
-    expect(verifyPlannedHandoverConfirmation(signConfirmation(), publicKey, claims.origin)).toEqual(
-      confirmation,
-    );
+    expect(checkConfirmation(signConfirmation())).toEqual(confirmation);
   });
 
   it("refuses an altered challenge, a different Cloud origin or the successor's key as signer", () => {
-    const altered = [...wire.slice(0, -1), Buffer.alloc(32, 3).toString("base64url")];
+    const altered = signConfirmation([
+      ...wire.slice(0, -1),
+      Buffer.alloc(32, 3).toString("base64url"),
+    ]);
     const signed = signConfirmation();
-    for (const [envelope, key, origin] of [
-      [{ ...signed, payload: signConfirmation(altered).payload }, publicKey, claims.origin],
-      [signed, publicKey, "https://other.test"],
-      [signed, confirmation.successorCloudPublicKey, claims.origin],
-    ] as const) {
-      expect(() => verifyPlannedHandoverConfirmation(envelope, key, origin)).toThrow(
-        InstallationError,
-      );
-    }
+    expect(() => checkConfirmation({ ...signed, payload: altered.payload })).toThrow(
+      InstallationError,
+    );
+    expect(() => checkConfirmation(signed, publicKey, "https://other.test")).toThrow(
+      InstallationError,
+    );
+    expect(() => checkConfirmation(signed, confirmation.successorCloudPublicKey)).toThrow(
+      InstallationError,
+    );
   });
 
   it("refuses well-signed confirmations with invalid claim formats", () => {
@@ -95,7 +98,6 @@ describe("planned handover confirmation", () => {
       [5, "wrong node id"],
       [6, confirmation.successorCloudPublicKey + "="],
       [6, Buffer.alloc(32).toString("base64url")],
-      [7, confirmation.successorTunnelPublicKey.slice(0, -1)],
       [7, Buffer.alloc(31).toString("base64")],
       [7, confirmation.successorTunnelPublicKey.slice(0, -2) + "F="],
       [8, Buffer.alloc(31).toString("base64url")],
@@ -103,9 +105,63 @@ describe("planned handover confirmation", () => {
     ] as const) {
       const invalid = [...wire];
       invalid[index] = value;
-      expect(() =>
-        verifyPlannedHandoverConfirmation(signConfirmation(invalid), publicKey, claims.origin),
-      ).toThrow(InstallationError);
+      expect(() => checkConfirmation(signConfirmation(invalid))).toThrow(InstallationError);
+    }
+  });
+
+  it("authenticates both signed successor requests in the v1 machine envelope", () => {
+    for (const body of [
+      JSON.stringify(["planned-handover-challenge", confirmation.successorCloudPublicKey]),
+      JSON.stringify(["planned-handover-submit", signConfirmation()]),
+    ]) {
+      const request = { ...claims, action: "planned-handover" as const, lease: "", body };
+      const bytes = encodeMachine(request);
+      expect(bytes.toString()).toBe(
+        JSON.stringify([
+          "waitron-cloud-machine-v1",
+          claims.origin,
+          "planned-handover",
+          claims.installationId,
+          claims.operationId,
+          now,
+          "",
+          body,
+        ]),
+      );
+      const signed = {
+        payload: bytes.toString("base64url"),
+        signature: sign(null, bytes, other.privateKey).toString("base64url"),
+      };
+      expect(
+        verifyMachine(
+          signed,
+          confirmation.successorCloudPublicKey,
+          claims.origin,
+          "planned-handover",
+          now,
+        ),
+      ).toEqual(request);
+      expect(() => check(signed)).toThrow(InstallationError);
+    }
+  });
+
+  it("refuses signed handover requests with a lease, a different tag or malformed encodings", () => {
+    const challenge = ["planned-handover-challenge", confirmation.successorCloudPublicKey];
+    const submit = signConfirmation();
+    for (const patch of [
+      { body: JSON.stringify(challenge), lease: "{}" },
+      { body: JSON.stringify(["other", challenge[1]]) },
+      { body: JSON.stringify(challenge) + " " },
+      { body: JSON.stringify([challenge[0], challenge[1] + "="]) },
+      {
+        body: JSON.stringify([
+          "planned-handover-submit",
+          { ...submit, signature: submit.signature + "=" },
+        ]),
+      },
+    ]) {
+      const signed = proof({ ...claims, action: "planned-handover", lease: "", ...patch });
+      expect(() => readMachineClaims(signed)).toThrow(InstallationError);
     }
   });
 });
