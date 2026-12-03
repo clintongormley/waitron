@@ -1315,7 +1315,9 @@ test("a toggling branch opens and closes from its row, says which it will do, an
   expect(activator().getAttribute("aria-expanded")).toBe("true");
   expect(el.shadowRoot!.querySelector('tr[data-row-key="break"] button.tree-toggle')).toBeNull();
   expect(arrow().getAttribute("aria-hidden")).toBe("true");
-  const icon = arrow().querySelector('wt-icon[name="chevron-down"]');
+  const icon = arrow().querySelector<HTMLElementTagNameMap["wt-icon"]>(
+    'wt-icon[name="chevron-down"]',
+  );
   expect(icon).not.toBeNull();
   await icon!.updateComplete;
   expect(icon!.shadowRoot!.querySelector("path")).not.toBeNull();
@@ -2127,7 +2129,9 @@ test("the tree toggle points down while a branch is open and right once it is cl
   const el = await treeTable();
   const toggle = () =>
     el.shadowRoot!.querySelector<HTMLButtonElement>('tr[data-row-key="food"] button.tree-toggle')!;
-  const icon = toggle().querySelector('wt-icon[name="chevron-down"]');
+  const icon = toggle().querySelector<HTMLElementTagNameMap["wt-icon"]>(
+    'wt-icon[name="chevron-down"]',
+  );
   expect(icon).not.toBeNull();
   expect(getComputedStyle(icon!).rotate).toBe("0deg");
   toggle().click();

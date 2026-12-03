@@ -135,7 +135,9 @@ async function openAll(el: RoutingGrid): Promise<void> {
 it("shows the category chevron pointing right when closed and down when open", async () => {
   const { el } = await mount();
   const toggle = root(el).querySelector<HTMLButtonElement>('[data-category="drinks"]')!;
-  const icon = toggle.querySelector('wt-icon[name="chevron-down"]');
+  const icon = toggle.querySelector<HTMLElementTagNameMap["wt-icon"]>(
+    'wt-icon[name="chevron-down"]',
+  );
   expect(icon).not.toBeNull();
   await icon!.updateComplete;
   expect(icon!.shadowRoot!.querySelector("path")).not.toBeNull();
