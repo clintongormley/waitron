@@ -22,6 +22,7 @@ import {
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import {
   choosePayWay,
+  closeBillPay,
   flush as flushApp,
   lock as billPayLock,
   openTable,
@@ -1251,8 +1252,7 @@ describe("a payment started while a notice pauses payments", () => {
     pay.shadowRoot!.querySelector<HTMLElement>("[data-pay-confirm]")!.click();
     await flushApp(el);
     expect(takeBillPayment).toHaveBeenCalledOnce();
-    emit(pay, "bill-pay-close");
-    await flushApp(el);
+    await closeBillPay(el);
     expect(billPayDialog(el)).toBeNull();
     getDeviceEquipment.mockResolvedValue(withNotices([UNCONFIRMED]));
     await poll(el);

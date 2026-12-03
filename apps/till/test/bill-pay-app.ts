@@ -385,6 +385,13 @@ export const tableOrder = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillTableOrderScreen>("till-table-order-screen")!;
 export const dialog = (el: TillApp) =>
   el.shadowRoot!.querySelector<TillBillPayDialog>("till-bill-pay-dialog");
+
+export async function closeBillPay(el: TillApp): Promise<void> {
+  emit(dialog(el)!, "bill-pay-close");
+  await expect.poll(() => dialog(el)).toBeNull();
+  await flush(el);
+}
+
 /** The Paid screen that follows a guest's share of Split equally, or null. */
 export const paidScreen = (el: TillApp) =>
   dialog(el)?.shadowRoot?.querySelector<TillPaidScreen>("till-paid-screen") ?? null;

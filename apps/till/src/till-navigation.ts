@@ -62,7 +62,7 @@ export class TillNavigation {
   #writingUrl = false;
   #writingWithinTable = false;
   #livePay?: PayStep;
-  #dismissingPay = false;
+  #approvedPayExit?: "close" | "floor";
   #lastPosition?: RoutePosition;
   readonly #steps = new Map<number, Step>();
   readonly #url: UrlStateController;
@@ -78,15 +78,10 @@ export class TillNavigation {
         ...leave,
         isDirty: () =>
           !this.#writingWithinTable &&
+          this.#approvedPayExit === undefined &&
           (this.#payLocked() || (!this.#withinPay() && leave.isDirty())),
-        request: async (proceed, signal, destination) => {
-          if (this.#payLocked()) return "kept";
-          try {
-            return await leave.request(proceed, signal, destination);
-          } finally {
-            this.#dismissingPay = false;
-          }
-        },
+        request: async (proceed, signal, destination) =>
+          this.#payLocked() ? "kept" : leave.request(proceed, signal, destination),
       },
     });
   }
@@ -310,14 +305,14 @@ export class TillNavigation {
   }
 
   #payLocked(): boolean {
-    if (this.#dismissingPay || !this.#currentPay()) return false;
+    if (!this.#currentPay()) return false;
     const bill = this.host.renderRoot.querySelector("till-bill-pay-dialog");
     const presented = this.host.renderRoot.querySelector("till-presented-pay-dialog");
     return !!(bill?.busy || bill?.confirmationLocked || presented?.busy || presented?.confirmation);
   }
 
   dismissTablePay(): void {
-    this.#dismissingPay = this.#currentPay() !== undefined;
+    this.#approvedPayExit = this.#currentPay() ? "close" : undefined;
     if (this.#backFromPay()) return;
     this.screen.closeTablePay();
   }
@@ -382,6 +377,8 @@ export class TillNavigation {
     const position = this.#position();
     if (!step || !position) return false;
     const parent = toOpening ? (step.opening ?? step.parent) : step.parent;
+    // The app’s Floor action has already run the leave check.
+    if (toOpening && this.#currentPay()) this.#approvedPayExit = "floor";
     history.go(parent - position.index);
     return true;
   }
@@ -436,8 +433,10 @@ export class TillNavigation {
     const from = this.#lastPosition;
     const position = this.#position();
     this.#lastPosition = position && { ...position, route: this.#route() };
-    if (this.#writingUrl || !this.screen.inShell()) return;
-    this.#dismissingPay = false;
+    if (this.#writingUrl) return;
+    const approvedPayExit = this.#approvedPayExit;
+    this.#approvedPayExit = undefined;
+    if (!this.screen.inShell()) return;
     if (this.#skipRetiredPay(from, position)) return;
     const phase = this.read("till-payment");
     const pay = this.#livePay;
@@ -462,7 +461,8 @@ export class TillNavigation {
     }
     this.#livePay = undefined;
     if (pay?.phase === "receipt") this.screen.closePayReceipt(null);
-    this.screen.closeTablePay();
+    // The explicit Floor action keeps a pending payment’s answer visible over the floor.
+    if (approvedPayExit !== "floor") this.screen.closeTablePay();
     if (phase !== null) this.#writeStep(noPayment, true, undefined, true);
     if (this.hasTableAddress()) {
       const address = this.tableAddress();

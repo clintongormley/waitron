@@ -49,6 +49,7 @@ import {
   floor,
   tableOrder,
   dialog,
+  closeBillPay,
   inDialog,
   choosePayWay,
   choosePayMethod,
@@ -530,8 +531,7 @@ describe("A773 bill document choices retain their editing observation", () => {
           await flush(el);
           expect(write).toHaveBeenCalledOnce();
           if (kind === "language" && change === "missing") {
-            emit(dialog(el)!, "bill-pay-close");
-            await flush(el);
+            await closeBillPay(el);
             emit(order, "take-payment", { workingOrderId: "wo-4" });
             await vi.waitFor(() => expect(tableOrder(el).orderId).toBe("wo-4"));
           }
@@ -2301,13 +2301,13 @@ describe("till-app: a bill payment's refusals and retries", () => {
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
     const original = structuredClone(sent()[0]);
-    emit(dialog(el)!, "bill-pay-close");
+    await closeBillPay(el);
     emit(tableOrder(el), "take-payment", { workingOrderId: "wo-check" });
     await flush(el);
     await contribute();
     expect(sent().at(-1)).toMatchObject({ expectedEdit: { billId: "wo-check" } });
     expect(sent().at(-1)!.submissionId).not.toBe(original!.submissionId);
-    emit(dialog(el)!, "bill-pay-close");
+    await closeBillPay(el);
     emit(tableOrder(el), "take-payment", { workingOrderId: "wo-4" });
     await flush(el);
     takeBillPayment.mockResolvedValueOnce(takenOf({}, {}));
@@ -2900,8 +2900,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
   }
 
   async function reopen(el: TillApp): Promise<void> {
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     expect(dialog(el)).toBeNull();
     await openDialog(el, "contribution");
   }
@@ -2994,8 +2993,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
       const { el } = await mountApp({ takeBillPayment });
       await openTable(el);
       await contribute(el);
-      emit(dialog(el)!, "bill-pay-close");
-      await flush(el);
+      await closeBillPay(el);
 
       emit(
         tableOrder(el),
@@ -3031,8 +3029,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
       await expect
         .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
         .toBe(t("bill_pay.unconfirmed"));
-      emit(dialog(el)!, "bill-pay-close");
-      await flush(el);
+      await closeBillPay(el);
       expect(dialog(el)).toBeNull();
 
       emit(
@@ -3109,8 +3106,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
     expect(dialog(el)!.busy).toBe(false);
     expect(dialog(el)!.confirmationLocked).toBe(false);
     expect(paymentStart(el)).not.toBeNull();
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     emit(tableOrder(el), "pay-tab", { method: "cash", amount: "120.00" });
     await flush(el);
     expect(el.shadowRoot!.textContent).not.toContain(t("bill_pay.sending"));
@@ -3130,7 +3126,7 @@ describe("till-app: a bill payment still out holds the bill (A796 default 7)", (
     });
     await openTable(el);
     await contribute(el);
-    emit(dialog(el)!, "bill-pay-close");
+    await closeBillPay(el);
     emit(tableOrder(el), "take-payment", { workingOrderId: "wo-check" });
     await flush(el);
 
@@ -3214,8 +3210,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     expect(dialog(el)).toBeNull();
     drafts.drafts.push(savedDraft("p2", "Luis"));
     vi.mocked(api.getTablesState).mockResolvedValue([
@@ -3377,8 +3372,7 @@ describe("till-app: A803 quiet Pay follows the dishes on the screen and leaves a
     await expect
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     drafts.drafts.push({ ...savedDraft(...owner), billId });
     vi.mocked(api.getTablesState).mockResolvedValue([
       heldTable({
@@ -3761,8 +3755,7 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
   }
 
   async function reopen(el: TillApp): Promise<void> {
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     expect(dialog(el)).toBeNull();
     await openDialog(el, "contribution");
     await flush(el);
@@ -3814,8 +3807,7 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
 
     await reopen(el);
     expect(dialog(el)!.taken).toEqual({ change: "10.00", paymentId: "pay-1" });
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
 
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-payments] .amount"))).toBe(
       t("table.bill_to_pay").replace("{amount}", money("80.00")),
@@ -3824,16 +3816,14 @@ describe("till-app: a balance read that shows the held payment (A796 default 7)"
 
   it("frees the bill when the dialog closed before the read that shows the payment answered", async () => {
     const { el } = await mountUnanswered();
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     let answer: () => void = () => {};
     vi.mocked(api.getBillBalance).mockImplementationOnce(
       () => new Promise<BillBalance>((resolve) => (answer = () => resolve(shown()))),
     );
     await openDialog(el, "contribution");
     expect(dialog(el)!.confirmationLocked).toBe(true);
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     shows = { state: "pending" };
 
     answer();
@@ -4201,6 +4191,7 @@ describe("till-app: the bill payment dialog's own steps", () => {
 
     emit(tableOrder(el), "back-to-floor");
     await discardUnsavedLeave(el);
+    await waitForTableExit(el);
     await flush(el);
     const lineReads = vi.mocked(api.getTabLines).mock.calls.length;
     const billReads = vi.mocked(api.getPartyBills).mock.calls.length;
@@ -4618,8 +4609,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
         }),
       ],
     });
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
 
     emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", {
       row: printedRow("v-departed"),
@@ -5978,8 +5968,7 @@ describe("till-app: a partly paid order at the counter", () => {
       .poll(() => inDialog(el, "wt-form-actions")?.error ?? "", { timeout: 10_000 })
       .toBe(t("bill_pay.unconfirmed"));
     settled = true;
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     const listReads = vi.mocked(api.listWorkingOrders).mock.calls.length;
     payRest(el)!.click();
     await flush(el, 6);
@@ -6591,7 +6580,7 @@ describe("till-app: a bill payment on the card reader", () => {
       expect(inDialog(el, "a[data-recovery]")?.getAttribute("href")).toBe("/check-card-payments"),
     );
     expect(diskWindow()).toBeNull();
-    emit(dialog(el)!, "bill-pay-close");
+    await closeBillPay(el);
     await vi.waitFor(() =>
       expect(diskWindow()?.shadowRoot?.querySelector("dialog:modal")).toBeTruthy(),
     );
@@ -6752,8 +6741,7 @@ describe("till-app: a bill payment on the card reader", () => {
       `${t("sale.charged_disk_full")} ${t("bill_pay.card_recovery")}`,
     );
 
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     expect(dialog(el)).toBeNull();
     await openDialog(el, "share");
 
@@ -6886,8 +6874,7 @@ describe("till-app: a bill payment on the card reader", () => {
     );
     expect(dialog(el)!.confirmationLocked).toBe(true);
     received = true;
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     await openDialog(el, "contribution");
     expect(dialog(el)!.confirmationLocked).toBe(false);
     expect(inDialog(el, "wt-form-actions")!.error).toBe("");
@@ -6942,8 +6929,7 @@ describe("till-app: a bill payment on the card reader", () => {
       el,
       async finish() {
         received = true;
-        emit(dialog(el)!, "bill-pay-close");
-        await flush(el);
+        await closeBillPay(el);
         await openDialog(el, "share", "settling");
       },
     };
@@ -9374,16 +9360,14 @@ describe("till-app: a party bill's receipt language", () => {
     await choose(el, "ca-ES");
     expect(text(billLanguageLine(el))).toBe("Receipt in Catalan · Change");
 
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     emit(order, "take-payment", { workingOrderId: "wo-5" });
     await vi.waitFor(() => expect(tableOrder(el).orderId).toBe("wo-5"));
     await openDialog(el, "rest");
     await vi.waitFor(() => expect(billLanguageLine(el)).not.toBeNull());
     expect(text(billLanguageLine(el))).toBe("Receipt in Galician · Change");
 
-    emit(dialog(el)!, "bill-pay-close");
-    await flush(el);
+    await closeBillPay(el);
     emit(order, "take-payment", { workingOrderId: "wo-4" });
     await vi.waitFor(() => expect(tableOrder(el).orderId).toBe("wo-4"));
     await openDialog(el, "rest");
@@ -10302,8 +10286,7 @@ it("leaves a part payment's slip failure on the page when the Pay window was clo
   await vi.waitFor(() => expect(dialog(el)!.preview).not.toBeNull());
   emit(dialog(el)!, "bill-pay-confirm", {});
   await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
-  emit(dialog(el)!, "bill-pay-close");
-  await flush(el);
+  await closeBillPay(el);
   expect(dialog(el)).toBeNull();
 
   answer({
