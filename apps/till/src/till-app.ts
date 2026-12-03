@@ -2525,6 +2525,7 @@ export class TillApp extends LitElement {
   @state() private checkTimeOffered = false;
   readonly #manualDrawer = new ManualDrawer(this, {
     api: () => this.api,
+    operatorSession: () => this.#operatorSession,
     clearErrorKeepingLateChange: () => this.#clearErrorKeepingLateChange(),
     reportError: (error) => (this.errorKey = error),
     lateChangeShown: () => this.#lateChangeShown(),
@@ -18078,6 +18079,7 @@ export class TillApp extends LitElement {
     this.checkTimeOffered = false;
     this.boxTimeOpen = false;
     this.drawerDialog = null;
+    this.#manualDrawer.closeOverride();
     this.paymentsPausedOpen = false;
     this.#paymentsWait = false;
     this.#menuPoll.stop();

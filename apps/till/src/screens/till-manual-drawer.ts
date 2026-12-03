@@ -9,6 +9,7 @@ import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-ove
 
 interface ManualDrawerCallbacks {
   api(): TillApi;
+  operatorSession(): number;
   clearErrorKeepingLateChange(): void;
   reportError(error: CounterError): void;
   lateChangeShown(): LateChange | undefined;
@@ -30,29 +31,34 @@ export class ManualDrawer {
    * re-shows. */
   #overrideError: ApproverRefusal | null = null;
 
-  #drawerOpening = false;
+  #drawerOpeningSession?: number;
 
   /**
    * Tries the direct open first and holds no policy or role knowledge, so it stays correct if the drawer
    * policy changes mid-shift; `authorization.not_permitted` opens the supervisor override.
    */
   async open(): Promise<void> {
-    if (this.#drawerOpening) return;
-    this.#drawerOpening = true;
+    if (this.opening) return;
+    const session = this.callbacks.operatorSession();
+    this.#drawerOpeningSession = session;
     this.host.requestUpdate();
     this.callbacks.clearErrorKeepingLateChange();
     try {
       await this.callbacks.api().openDrawer();
+      if (session !== this.callbacks.operatorSession()) return;
       await this.callbacks.readEquipment();
     } catch (error) {
+      if (session !== this.callbacks.operatorSession()) return;
       if ((error as { code?: string }).code === "authorization.not_permitted") {
-        await this.#openOverrideDialog();
+        await this.#openOverrideDialog(session);
       } else {
         this.#showDrawerError((error as { code?: string }).code);
       }
     } finally {
-      this.#drawerOpening = false;
-      this.host.requestUpdate();
+      if (this.#drawerOpeningSession === session) {
+        this.#drawerOpeningSession = undefined;
+        this.host.requestUpdate();
+      }
     }
   }
 
@@ -63,17 +69,18 @@ export class ManualDrawer {
   }
 
   /** The picker is the server's list of authorizers; the client holds no policy or role knowledge. */
-  async #openOverrideDialog(): Promise<void> {
+  async #openOverrideDialog(session: number): Promise<void> {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
       const authorizers = await this.callbacks
         .api()
         .listDrawerAuthorizers({ signal: limit.signal });
+      if (session !== this.callbacks.operatorSession()) return;
       this.#overrideError = null;
       this.#overrideAuthorizers = authorizers;
       this.host.requestUpdate();
     } catch {
-      this.#showDrawerError();
+      if (session === this.callbacks.operatorSession()) this.#showDrawerError();
     } finally {
       limit.done();
     }
@@ -83,15 +90,18 @@ export class ManualDrawer {
    * or logged. */
   async confirmOverride(event: Event): Promise<void> {
     const { personId, pin } = (event as CustomEvent<{ personId: string; pin: string }>).detail;
+    const session = this.callbacks.operatorSession();
     if (this.#overrideError !== null) {
       this.#overrideError = null;
       this.host.requestUpdate();
     }
     try {
       await this.callbacks.api().openDrawer({ personId, pin });
+      if (session !== this.callbacks.operatorSession()) return;
       this.closeOverride();
       await this.callbacks.readEquipment();
     } catch (error) {
+      if (session !== this.callbacks.operatorSession()) return;
       const code = (error as { code?: string }).code;
       if (code === "pin.invalid" || code === "pin.throttled") {
         this.#overrideError = approverRefusal(error, personId);
@@ -111,7 +121,7 @@ export class ManualDrawer {
   }
 
   get opening(): boolean {
-    return this.#drawerOpening;
+    return this.#drawerOpeningSession === this.callbacks.operatorSession();
   }
 
   renderOverride(): TemplateResult | typeof nothing {
