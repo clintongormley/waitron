@@ -4259,6 +4259,42 @@ describe("the Structure tree", () => {
       expect(el.shadowRoot!.activeElement).toBe(modeHost(el));
     });
 
+    it("Escape clears the Structure search before it clears the selection", async () => {
+      const el = await mountLunch();
+      await pressSelect(el);
+      await tick(el, "m-burger");
+      const search = page.getByRole("searchbox", { name: "Search this menu" });
+      await search.fill("Drinks");
+      await settleStructure(el);
+      expect(structure(el).search).toBe("Drinks");
+      const field = search.element() as HTMLInputElement;
+
+      await userEvent.keyboard("{Escape}");
+
+      expect(field.value).toBe("");
+      await settleStructure(el);
+      expect(structure(el).selected).toEqual(["m-burger"]);
+    });
+
+    it("names the selection Cancel separately from the form Cancel", async () => {
+      const el = await mountLunch();
+      await rowAction(el, "m-burger", "remove");
+      await pressSelect(el);
+
+      const cancelSelection = page
+        .getByRole("button", { name: "Cancel selection", exact: true })
+        .query();
+      expect(cancelSelection).not.toBeNull();
+      expect(text(q(el, '[data-test="selection-done"]'))).toBe("Cancel");
+      expect(page.getByRole("button", { name: "Cancel", exact: true }).query()).not.toBeNull();
+      await userEvent.click(cancelSelection!);
+      await settleStructure(el);
+      expect(structure(el).selecting).toBe(false);
+      expect(
+        q<HTMLElementTagNameMap["wt-button"]>(el, '[data-test="structure-save"]')!.disabled,
+      ).toBe(false);
+    });
+
     it("offers Select as the only mode icon button; pressed, rows carry boxes and the bar shows", async () => {
       const el = await mountLunch();
       const toggle = selectToggle(el);

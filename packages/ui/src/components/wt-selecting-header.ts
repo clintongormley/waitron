@@ -19,6 +19,13 @@ export function selectionEscape(event: KeyboardEvent, cancel: () => void): void 
   if (event.key !== "Escape" || event.defaultPrevented || belongsToComposition(event)) return;
   event.preventDefault();
   event.stopPropagation();
+  const origin = event.composedPath()[0];
+  if (origin instanceof HTMLInputElement && origin.type === "search" && origin.value) {
+    // Keep the search-first behavior in browsers that do not clear search on Escape.
+    origin.value = "";
+    origin.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    return;
+  }
   cancel();
 }
 
@@ -65,12 +72,17 @@ export class WtSelectingHeader extends LitElement {
       :host([layout="dashboard"][open]) {
         position: sticky;
         inset-block-start: 0;
-        z-index: 2;
+        /* Stay above the table's sticky headings and pinned action cells when the pane scrolls. */
+        z-index: 4;
         flex-wrap: wrap;
         block-size: auto;
         margin-block-end: var(--wt-space-3);
         padding-block: var(--wt-space-2);
         border-radius: var(--wt-radius-md);
+      }
+
+      :host([layout="dashboard"][open]:not([data-compact])) .actions {
+        margin-inline-start: var(--wt-space-2);
       }
 
       :host([layout="dashboard"]) .title {
@@ -116,6 +128,12 @@ export class WtSelectingHeader extends LitElement {
         --wt-action-border: var(--wt-field-line-width) solid transparent;
       }
 
+      .actions > wt-button:not([variant="danger"]),
+      wt-row-actions::part(trigger) {
+        --wt-action-border-color: color-mix(in srgb, currentColor 65%, transparent);
+        --wt-action-border: var(--wt-field-line-width) solid var(--wt-action-border-color);
+      }
+
       .actions > wt-button[variant="secondary"] {
         --wt-action-background: transparent;
       }
@@ -127,7 +145,7 @@ export class WtSelectingHeader extends LitElement {
 
       wt-row-actions::part(trigger) {
         color: var(--wt-color-surface);
-        border: var(--wt-field-line-width) solid currentColor;
+        border: var(--wt-action-border);
         --wt-action-native-icon-color: var(--wt-color-surface);
         --wt-focus-ring: var(--wt-field-line-width-active) solid var(--wt-color-surface);
       }
@@ -156,6 +174,8 @@ export class WtSelectingHeader extends LitElement {
   @property() label = "";
 
   @property({ attribute: "cancel-label" }) cancelLabel = "";
+
+  @property({ attribute: "cancel-accessible-label" }) cancelAccessibleLabel = "";
 
   @property({ reflect: true }) layout: "till" | "dashboard" = "till";
   @property({ attribute: "more-label" }) moreLabel = "";
@@ -234,7 +254,7 @@ export class WtSelectingHeader extends LitElement {
             ?data-can-load=${action.loading !== undefined}
             variant=${
               action.destructive
-                ? action.disabled && !action.loading
+                ? this.cancelDisabled && action.disabled && !action.loading
                   ? "secondary"
                   : "danger"
                 : "ghost"
@@ -247,7 +267,10 @@ export class WtSelectingHeader extends LitElement {
       )}
       ${
         overflow.length
-          ? html`<wt-row-actions .label=${this.moreLabel}>
+          ? html`<wt-row-actions
+              .label=${this.moreLabel}
+              .disabled=${overflow.every((action) => action.disabled && !action.loading)}
+            >
               ${
                 overflow.some((action) => action.loading)
                   ? html`<wt-spinner slot="badge" decorative></wt-spinner>`
@@ -291,6 +314,7 @@ export class WtSelectingHeader extends LitElement {
           ? html`<wt-button
               part="cancel"
               variant="ghost"
+              .ariaLabel=${this.cancelAccessibleLabel || null}
               .disabled=${this.cancelDisabled}
               @click=${(event: Event) => {
                 event.stopPropagation();

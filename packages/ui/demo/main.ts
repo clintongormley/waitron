@@ -263,12 +263,6 @@ const panel = (theme: "light" | "dark") => `
       label="3 selected"
       cancel-label="Cancel"
       more-label="More actions"
-      .actions=${[
-        { id: "move", label: "Move to…" },
-        { id: "available", label: "Mark available" },
-        { id: "unavailable", label: "Mark unavailable" },
-        { id: "delete", label: "Delete", destructive: true },
-      ]}
     ></wt-selecting-header>
     <div class="row" style="margin-top:16px; flex-direction:column; align-items:stretch">
       <wt-disclosure heading="Kitchen" summary="No options">
@@ -444,6 +438,15 @@ for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
     shown: "Password shown",
     hidden: "Password hidden",
   };
+  const selecting = el.querySelector<HTMLElementTagNameMap["wt-selecting-header"]>(
+    'wt-selecting-header[layout="dashboard"]',
+  )!;
+  selecting.actions = [
+    { id: "move", label: "Move to…" },
+    { id: "available", label: "Mark available" },
+    { id: "unavailable", label: "Mark unavailable" },
+    { id: "delete", label: "Delete", destructive: true },
+  ];
   const plan = el.querySelector("wt-floor-plan-canvas")!;
   const stepSheet = el.querySelector("wt-step-sheet")!;
   el.querySelector(".open-step-sheet")!.addEventListener("click", () => (stepSheet.open = true));

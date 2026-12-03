@@ -146,6 +146,47 @@ it("puts secondary actions under More at phone width and sends the chosen action
   expect(page.getByRole("button", { name: "More actions" }).query()).toBeNull();
 });
 
+it("gives desktop actions room after the count and a softer outline than Cancel", async () => {
+  const el = (await mountThemed(
+    '<wt-selecting-header layout="dashboard" open label="2 selected" cancel-label="Cancel">',
+    "light",
+  )) as WtSelectingHeader;
+  el.style.inlineSize = "900px";
+  el.actions = [{ id: "move", label: "Move to…" }];
+  const move = page.getByRole("button", { name: "Move to…" });
+  await expect.element(move).toBeVisible();
+  const exit = page.getByRole("button", { name: "Cancel" }).element();
+  const bar = getComputedStyle(el);
+  expect(
+    move.element().getBoundingClientRect().left - region(el).getBoundingClientRect().right,
+  ).toBeCloseTo(Number.parseFloat(bar.getPropertyValue("--wt-space-4")));
+  expect(getComputedStyle(move.element()).borderTopColor).not.toBe(
+    getComputedStyle(exit).borderTopColor,
+  );
+});
+
+it("disables More and keeps the danger colour while there are no selected rows", async () => {
+  const el = (await mountThemed(
+    '<wt-selecting-header layout="dashboard" open label="0 selected" cancel-label="Cancel" more-label="More actions">',
+    "light",
+  )) as WtSelectingHeader;
+  el.style.inlineSize = "350px";
+  el.actions = [
+    { id: "move", label: "Move to…", disabled: true },
+    { id: "available", label: "Mark available", disabled: true },
+    { id: "delete", label: "Delete", destructive: true, disabled: true },
+  ];
+  const more = page.getByRole("button", { name: "More actions" });
+  const remove = page.getByRole("button", { name: "Delete" });
+  await vi.waitFor(() => expect(more.query()).not.toBeNull());
+  expect((more.element() as HTMLButtonElement).disabled).toBe(true);
+  await expect.element(remove).toBeDisabled();
+  const probe = document.createElement("span");
+  probe.style.color = "var(--wt-color-danger-disabled)";
+  el.parentElement!.append(probe);
+  expect(getComputedStyle(remove.element()).backgroundColor).toBe(getComputedStyle(probe).color);
+});
+
 describe("cancelling", () => {
   async function mountOpen() {
     const el = await mountInShadowRoot(

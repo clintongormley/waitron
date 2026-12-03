@@ -455,6 +455,29 @@ it("Escape on a ticked product clears the selection and focuses Select", async (
   expect(await checkboxes(el)).toHaveLength(0);
 });
 
+it("Escape clears the Products search before it clears the selection", async () => {
+  const el = await mountBrowser();
+  await chooseView(el, "List");
+  await selectKeys(el, ["bread"]);
+  const search = el.shadowRoot!.querySelector('wt-input[name="menu-search"]')!;
+  const field = search.shadowRoot!.querySelector("input")!;
+  await userEvent.click(field);
+  await userEvent.keyboard("ola");
+  expect(await rowKeys(el)).toEqual(["cola"]);
+
+  await userEvent.keyboard("{Escape}");
+
+  expect(field.value).toBe("");
+  const bread = (await tableOf(el)).shadowRoot!.querySelector<HTMLInputElement>(
+    '[data-test="select-bread"]',
+  );
+  expect(bread?.checked).toBe(true);
+  expect(count(el)).toBe("1 selected");
+
+  await userEvent.keyboard("{Escape}");
+  await vi.waitFor(() => expect(selectButton(el).getAttribute("aria-pressed")).toBe("false"));
+});
+
 it("keeps Cancel focused when Products shrinks to its phone layout", async () => {
   const el = await mountBrowser();
   el.style.inlineSize = "600px";
@@ -1193,6 +1216,8 @@ it("starts in List and remembers a view switch while leaving Category filters an
 });
 
 it("searches product names in List and category names in Tree", async () => {
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
   await page.viewport(1280, 844);
   localStorage.setItem("waitron.products.view", "list");
   const el = await mountBrowser();
@@ -1213,6 +1238,8 @@ it("searches product names in List and category names in Tree", async () => {
 });
 
 it("lets staff clear a Tree search after switching to an empty List", async () => {
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
   await page.viewport(1280, 844);
   const el = await mountBrowser({ products: [] });
   await typeSearch(el, "Drinks");
@@ -5307,6 +5334,9 @@ it.each([390, 1280])(
 );
 
 it("keeps the selection bar above the products as the surrounding pane scrolls", async () => {
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(1280, 844);
   const el = await mountBrowser({
     products: Array.from({ length: 30 }, (_, index) =>
       product(`item-${index}`, `Product ${index}`, null),
@@ -5327,6 +5357,13 @@ it("keeps the selection bar above the products as the surrounding pane scrolls",
   pane.scrollTop = initialBarTop - top + 60;
   expect(pane.scrollTop).toBeGreaterThan(initialBarTop - top);
   expect(bar.getBoundingClientRect().top).toBeCloseTo(top, 0);
+
+  const cancel = selectionControl(el, "cancel-selection")!;
+  const { x, y, width, height } = cancel.getBoundingClientRect();
+  const topControl = bar.shadowRoot!.elementFromPoint(x + width / 2, y + height / 2);
+  expect(topControl?.getAttribute("part")).toBe("cancel");
+  await userEvent.click(cancel);
+  await vi.waitFor(() => expect(bar.open).toBe(false));
 });
 
 const routingLine = (el: ProductBrowser) =>
@@ -6501,7 +6538,10 @@ it("names a selected product's unavailable variant with its own rate, which keep
   );
 });
 
-it("hands focus to Done once a takeaway VAT change saves, and back to its button after Cancel", async () => {
+it("hands focus to selection Cancel once a takeaway VAT change saves, and back to its button after cancelling the change", async () => {
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(1280, 844);
   const { el, api } = await mountTakeawayVat();
   // A disabled control loses focus when the page is next drawn, so look after two frames.
   const twoFrames = async () => {
