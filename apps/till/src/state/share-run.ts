@@ -1,3 +1,4 @@
+import type { PayInvoice } from "../widgets/pay-invoice-line.js";
 import type { PayPrinter } from "./pay-equipment.js";
 
 /** What the run reads from a payment just taken: `paymentId` names it when the answer did; a card
@@ -22,6 +23,8 @@ export interface PaidShare {
   /** The device's receipt printer when the payment was received, or for a card still at the
    * reader when it was answered; unset if its equipment was not read then. */
   readonly printer?: PayPrinter;
+  /** The bill's saved full invoice, read when {@link printer} is; unset for a receipt. */
+  readonly invoice?: PayInvoice;
 }
 
 type Paid = { -readonly [K in keyof PaidShare]: PaidShare[K] };
@@ -82,7 +85,11 @@ export class ShareRun {
   }
 
   /** Only the payment answered after `sending` counts, so an earlier answer counts nothing. */
-  taken(taken: ShareTaken, printer: PayPrinter | null = null): void {
+  taken(
+    taken: ShareTaken,
+    printer: PayPrinter | null = null,
+    invoice: PayInvoice | null = null,
+  ): void {
     const sent = this.#sending;
     this.#sending = null;
     if (taken.settled === true) return;
@@ -99,6 +106,7 @@ export class ShareRun {
       ...(taken.paymentId === undefined ? {} : { paymentId: taken.paymentId }),
       ...(sent.ownReceipt ? { ownReceipt: true as const } : {}),
       ...(printer === null ? {} : { printer }),
+      ...(invoice === null ? {} : { invoice }),
     };
     this.#paid.push(entry);
     if (taken.pending !== undefined) this.#cards.set(taken, entry);
@@ -106,12 +114,14 @@ export class ShareRun {
 
   /** A card the run counted while in progress was charged. `printer` is the device's receipt printer
    * when the till learns of it, as the box chooses the printer only once the card goes through. */
-  received(taken: ShareTaken, printer: PayPrinter | null): void {
+  received(taken: ShareTaken, printer: PayPrinter | null, invoice: PayInvoice | null = null): void {
     const entry = this.#cards.get(taken);
     if (entry === undefined) return;
     entry.state = "received";
     if (printer === null) delete entry.printer;
     else entry.printer = printer;
+    if (invoice === null) delete entry.invoice;
+    else entry.invoice = invoice;
     this.#cards.delete(taken);
   }
 

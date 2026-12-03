@@ -6,7 +6,6 @@ import "@waitron/ui/src/components/wt-button.js";
 import "./paid-screen.js";
 import type { TillPaidScreen } from "./paid-screen.js";
 import type { PaymentSlipAction } from "./pay-equipment.js";
-import type { PayInvoiceDelivery } from "./pay-invoice-line.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { moneyPlus } from "../state/bill-payment.js";
@@ -27,9 +26,6 @@ export interface PaidContinuation {
   readonly place: string;
   readonly back?: () => void;
   readonly slip: PaymentSlipAction | null;
-  readonly fullInvoice: boolean;
-  /** Where a full-invoice bill's invoice goes, which is where a payer's own invoice goes too. */
-  readonly invoiceDelivery?: PayInvoiceDelivery;
   /** Above the list: warnings and notices that stay whatever the screen. */
   readonly notices: TemplateResult;
   /** A refusal other than the slip's, which the screen's link shows itself. */
@@ -70,10 +66,10 @@ export function paidFeedback(
  * for a full invoice, the own invoice goes the bill's invoice's way, which is that printer when it
  * names none or names it. */
 export function receiptLine(
-  share: Pick<PaidShare, "ownReceipt" | "printer" | "state">,
-  fullInvoice: boolean,
-  delivery: PayInvoiceDelivery = null,
+  share: Pick<PaidShare, "ownReceipt" | "printer" | "state" | "invoice">,
 ): string {
+  const fullInvoice = share.invoice !== undefined;
+  const delivery = share.invoice?.delivery ?? null;
   if (share.ownReceipt !== true)
     return t(fullInvoice ? "paid.invoice_at_end" : "paid.receipt_at_end");
   const printer = share.printer;
@@ -120,7 +116,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     .sentence=${fill(t(last.method === "card" ? "paid.by_card" : "paid.in_cash"), {
       amount: money(moneyPlus(last.amount, last.tip)),
     })}
-    .receiptLine=${receiptLine(last, paid.fullInvoice, paid.invoiceDelivery)}
+    .receiptLine=${receiptLine(last)}
     .extraLine=${
       paid.change === null || compareDecimal(decimal(paid.change), decimal("0")) <= 0
         ? null

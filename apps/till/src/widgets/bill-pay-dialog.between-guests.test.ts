@@ -248,9 +248,12 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
   });
 
   it.each([
-    [{ by: "email", address: "acme@example.es" }, "Own invoice emailed to acme@example.es"],
+    [
+      { by: "email", address: "acme@example.es" },
+      "Own invoice is being emailed to acme@example.es",
+    ],
     [{ by: "print", printer: "Office" }, "Own invoice sent to Office"],
-    [{ by: "print", printer: null }, "Own invoice printed on A4"],
+    [{ by: "print", printer: null }, "Own invoice goes to the A4 printer"],
   ] as const)(
     "on a full-invoice bill, says how the payer's own invoice was sent (%o)",
     async (delivery, line) => {
@@ -262,6 +265,22 @@ describe("till-bill-pay-dialog: Paid after An amount", () => {
       expect(paid(el)?.receiptLine).toBe(line);
     },
   );
+
+  it("on a full-invoice bill, keeps the own invoice's address saved when the payment was received", async () => {
+    const first = {
+      name: "Acme SL",
+      delivery: { by: "email", address: "first@example.es" },
+      receiptAllowed: true,
+    } as const;
+    const { el, quotes } = await started(false, { savedInvoice: first });
+    await takeAmount(el, quotes, "p1", { hasTicket: true });
+    expect(paid(el)?.receiptLine).toBe("Own invoice is being emailed to first@example.es");
+
+    el.savedInvoice = { ...first, delivery: { by: "email", address: "second@example.es" } };
+    await settle(el);
+
+    expect(paid(el)?.receiptLine).toBe("Own invoice is being emailed to first@example.es");
+  });
 
   it("leaves Paid when another card holds the rest of the bill", async () => {
     const { el, quotes } = await started(true);
@@ -447,6 +466,31 @@ describe("till-bill-pay-dialog: between guests of Split equally", () => {
     });
     await firstPaid(invoiced.el, invoiced.quotes);
     expect(paid(invoiced.el)!.receiptLine).toBe("Full invoice at the end, with the bill");
+  });
+
+  it("on a full-invoice bill, keeps Guest 1's own invoice address saved when their share was received", async () => {
+    const first = {
+      name: "Acme SL",
+      delivery: { by: "email", address: "first@example.es" },
+      receiptAllowed: true,
+    } as const;
+    const { el, quotes } = await started(false, { ownReceiptOffered: true, savedInvoice: first });
+    await choose(el, "share");
+    await splitAmong(el, 3);
+    await pay(
+      el,
+      quotes,
+      "24.44",
+      { received: "24.44", outstanding: "48.86", payments: [payment("p1", "24.44")] },
+      { change: null, paymentId: "p1" },
+      'input[name="ownReceipt"][value="yes"]',
+    );
+    expect(paid(el)!.receiptLine).toBe("Own invoice is being emailed to first@example.es");
+
+    el.savedInvoice = { ...first, delivery: { by: "email", address: "second@example.es" } };
+    await settle(el);
+
+    expect(paid(el)!.receiptLine).toBe("Own invoice is being emailed to first@example.es");
   });
 
   it("on a till, Paid and the guest's row show what the reader captured, and Next is the bill's next share", async () => {

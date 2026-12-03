@@ -7,12 +7,15 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { refundableOf } from "../state/bill-payment.js";
 import { paidPayment } from "../state/paid-payment.js";
 import type { PayPrinter } from "../state/pay-equipment.js";
+import type { PayInvoice } from "./pay-invoice-line.js";
 import { focusOnArrival, receiptLine, type PaidContinuation } from "./share-paid.js";
 import type { PayTaken } from "./payment-taken.js";
 
 interface PartPaid extends PaidContinuation {
   readonly payment: BillPaymentView;
   readonly printer?: PayPrinter;
+  /** The bill's saved full invoice when the payment was received; unset for a receipt. */
+  readonly invoice?: PayInvoice;
   readonly reader?: string;
 }
 
@@ -51,11 +54,12 @@ export function partPaidScreen(paid: PartPaid): TemplateResult | null {
       ),
       { amount: money(payment.amount), reader: payment.reader ?? "" },
     )}
-    .receiptLine=${receiptLine(
-      { ownReceipt: paid.payment.hasTicket, printer: paid.printer, state: "received" },
-      paid.fullInvoice,
-      paid.invoiceDelivery,
-    )}
+    .receiptLine=${receiptLine({
+      ownReceipt: paid.payment.hasTicket,
+      printer: paid.printer,
+      state: "received",
+      invoice: paid.invoice,
+    })}
     .extraLine=${
       payment.change === null || payment.change === "0.00"
         ? null

@@ -2630,8 +2630,8 @@ export const en = {
   "paid.own_receipt_printer_off": "Own receipt not printed: {printer} is switched off",
   "paid.own_receipt_after_card": "Own receipt prints when the card goes through",
   "paid.own_invoice_sent": "Own invoice sent to {printer}",
-  "paid.own_invoice_a4": "Own invoice printed on A4",
-  "paid.own_invoice_emailed": "Own invoice emailed to {address}",
+  "paid.own_invoice_a4": "Own invoice goes to the A4 printer",
+  "paid.own_invoice_emailed": "Own invoice is being emailed to {address}",
   "paid.own_invoice_after_card": "Own invoice is sent when the card goes through",
   "paid.own_invoice_no_printer":
     "Own invoice not printed: no receipt printer is assigned to this device",
@@ -5710,8 +5710,8 @@ export const es: Record<StringKey, string> = {
   "paid.own_receipt_printer_off": "Ticket propio sin imprimir: {printer} está desactivada",
   "paid.own_receipt_after_card": "El ticket propio se imprime cuando se acepte la tarjeta",
   "paid.own_invoice_sent": "Factura propia enviada a {printer}",
-  "paid.own_invoice_a4": "Factura propia impresa en A4",
-  "paid.own_invoice_emailed": "Factura propia enviada por correo a {address}",
+  "paid.own_invoice_a4": "La factura propia va a la impresora A4",
+  "paid.own_invoice_emailed": "La factura propia se está enviando por correo a {address}",
   "paid.own_invoice_after_card": "La factura propia se envía cuando se acepte la tarjeta",
   "paid.own_invoice_no_printer":
     "Factura propia sin imprimir: este dispositivo no tiene ninguna impresora de tickets asignada",

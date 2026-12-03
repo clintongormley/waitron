@@ -87,7 +87,6 @@ it("shows the original payment and change above the bill’s net payments, pendi
       billName: "Bill 1",
       place: "Table 4",
       slip: null,
-      fullInvoice: false,
       notices: html`<p role="alert">Check the card payment</p>`,
       refusal: nothing,
       next() {},

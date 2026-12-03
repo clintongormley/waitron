@@ -345,6 +345,7 @@ export class TillBillPayDialog extends LitElement {
   #takenForItems = false;
   #paidStep = false;
   #receiptPrinterForTaken?: PayPrinter;
+  #invoiceForTaken?: PayInvoice;
 
   #leave?: LeaveCoordinator;
   #entry?: DraftScope<PaymentDraft>;
@@ -613,11 +614,12 @@ export class TillBillPayDialog extends LitElement {
         this.#endRun();
     }
     if (changed.has("taken") && this.taken?.settled === true)
-      this.#run.received(changed.get("taken") as PayTaken, this.#printer());
+      this.#run.received(changed.get("taken") as PayTaken, this.#printer(), this.savedInvoice);
     if (changed.has("taken") && this.taken !== null) {
       const asked = (changed.has("asked") ? changed.get("asked") : this.asked) as PayRequest | null;
       this.#takenForItems = asked?.choice.kind === "items";
       this.#receiptPrinterForTaken = this.#printer() ?? undefined;
+      this.#invoiceForTaken = this.savedInvoice ?? undefined;
       this.#accept(this.taken);
     }
     if (changed.has("preview") && this.preview === null) {
@@ -673,7 +675,7 @@ export class TillBillPayDialog extends LitElement {
   cardEnded(taken: PayTaken, charged: boolean): void {
     if (!this.#run.counts(taken)) return;
     this.requestUpdate();
-    if (charged) return this.#run.received(taken, this.#printer());
+    if (charged) return this.#run.received(taken, this.#printer(), this.savedInvoice);
     this.#shareLost();
   }
 
@@ -722,7 +724,7 @@ export class TillBillPayDialog extends LitElement {
    * holds one fewer, and the next guest is offered while money is owing (on a till, only while the
    * split has guests left). A card in progress that is then received was counted already. */
   #offerNext(taken: PayTaken): void {
-    this.#run.taken(taken, this.#printer());
+    this.#run.taken(taken, this.#printer(), this.savedInvoice);
     if (!this.handheld && !(this.#owing() && this.#run.left > 0)) return this.#run.end();
     const left = this.#sharesLeft();
     if (left > 0) this.people = String(left);
@@ -1521,8 +1523,6 @@ export class TillBillPayDialog extends LitElement {
       billName: this.billName,
       place: this.openingBack || this.tableName || t("action.back"),
       back: this.#paidStep ? () => this.#backFromChild("paid") : undefined,
-      fullInvoice: this.savedInvoice !== null,
-      invoiceDelivery: this.savedInvoice?.delivery ?? null,
       notices: this.#notices(),
       close: () => this.#requestClose(),
     };
@@ -1531,6 +1531,7 @@ export class TillBillPayDialog extends LitElement {
         ...paid,
         payment: part,
         printer: this.#receiptPrinterForTaken,
+        invoice: this.#invoiceForTaken,
         reader: this.handheld ? taken?.reader : undefined,
         next: () => this.#takeNext(),
       });
