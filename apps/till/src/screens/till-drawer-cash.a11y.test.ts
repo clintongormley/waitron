@@ -18,7 +18,14 @@ it.each(["light", "dark"] as const)(
     const direction = root.querySelector("wt-choice-tile")!;
     expect(direction.label).toBeTruthy();
     await userEvent.click(direction.shadowRoot!.querySelector("button")!);
-    await userEvent.click(root.querySelector<HTMLElement>('wt-button[data-cash-action="save"]')!);
+    const pad = root.querySelector("till-numeric-pad")!;
+    await userEvent.click(pad.shadowRoot!.querySelector<HTMLButtonElement>('[data-key="0"]')!);
+    const amount = root.querySelector('wt-price-input[name="amount"]')!;
+    expect(amount.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+    const save = root.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      'wt-button[data-cash-action="save"]',
+    )!;
+    expect(save.disabled).toBe(true);
     await expect
       .poll(() => root.querySelector("[data-cash-feedback]")?.textContent?.trim())
       .not.toBe("");
