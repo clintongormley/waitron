@@ -638,9 +638,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   confirmation from the saved close.
 
 - **A1761. One kind of staff device, the POS device (owner, 1 December 2026).** New staff
-  profiles use POS device and its live connection. Slice 2 is complete and the old device kinds
-  are retired. In slice 3, make the remaining screens follow the device's available width, update
-  the till's wording and retire the handheld payment refresh timers.
+  profiles use POS device and its live connection. The old device kinds are retired. Move the
+  Point of Sale address to `/pos/` to finish slice 2. In slice 3, make the remaining screens follow
+  the device's available width, update the till's wording and retire the handheld payment refresh timers.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
