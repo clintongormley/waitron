@@ -405,6 +405,15 @@ test("the menu switches just above 480 px and puts the panel above a low trigger
   }
 });
 
+test("a wide menu's heading starts at the top of its panel", async () => {
+  await page.viewport(1280, 900);
+  const { popup } = await menuSheet("<button>Edit</button>", 'sheet-heading="Table actions"');
+  const panel = actionSheetPart(popup);
+  const heading = panel.querySelector("h2")!;
+  await expect.poll(() => panel.getBoundingClientRect().width).toBe(420);
+  expect(heading.getBoundingClientRect().top).toBeCloseTo(panel.getBoundingClientRect().top, 1);
+});
+
 test.each([
   ["tries above by default", "", 300, "above"],
   ["tries below when requested", "opens-below", 300, "below"],

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { commands, page } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import type { MouseDragOptions, TouchGesture } from "@waitron/ui/src/vitest-pointer-gestures.js";
 import { setLocale } from "../i18n/t.js";
 import { checkWords, type NoLongerApplies } from "../state/discount-check-words.js";
@@ -69,6 +69,21 @@ const sheetPart = (el: TillDiscountsCheckDialog, part: string) =>
   one(el, "wt-step-sheet").shadowRoot!.querySelector<HTMLElement>(`[part="${part}"]`)!;
 
 describe("till-discounts-check-dialog", () => {
+  it("opening the question lets staff read it before Enter can remove a discount", async () => {
+    const { el } = await mountWidget<TillDiscountsCheckDialog>("till-discounts-check-dialog", {
+      view: viewOf(),
+    });
+    const removed = vi.fn();
+    el.addEventListener("discount-check-remove", removed);
+    await expect.element(page.getByRole("dialog", { name: "Check the discount" })).toBeVisible();
+
+    await userEvent.keyboard("{Enter}");
+    expect(removed).not.toHaveBeenCalled();
+
+    await userEvent.click(one(el, "[data-check-remove]"));
+    expect(removed).toHaveBeenCalledOnce();
+  });
+
   it("a refused Remove says why beside its own discount only, as an alert", async () => {
     const { el } = await mountWidget<TillDiscountsCheckDialog>("till-discounts-check-dialog", {
       view: viewOf({

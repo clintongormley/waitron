@@ -143,7 +143,7 @@ export class WtStepSheet extends LitElement {
       :host([data-sheet-panel]) .handle {
         display: none;
       }
-      :host([action-sheet][data-sheet-panel]) .sheet:not(:has(h2)) {
+      :host([action-sheet][data-sheet-panel]) .sheet {
         padding-block-start: 0;
       }
       :host([action-sheet][data-sheet-panel]) .sheet:not(:has(h2)) .rows {
@@ -212,6 +212,7 @@ export class WtStepSheet extends LitElement {
   @property({ type: Boolean, reflect: true }) open = false;
   @property() heading = "";
   @property({ type: Boolean, reflect: true }) modal = false;
+  @property({ type: Boolean, attribute: "focus-sheet" }) focusSheet = false;
   @property({ type: Boolean, reflect: true, attribute: "action-sheet" }) actionSheet = false;
   @property({ type: Boolean, reflect: true }) plain = false;
   @property({ attribute: "aria-label" }) override ariaLabel: string | null = null;
@@ -423,7 +424,7 @@ export class WtStepSheet extends LitElement {
   }
 
   #focusFirst(): void {
-    if (this.#actionMenu?.focus === "sheet") {
+    if (this.focusSheet || this.#actionMenu?.focus === "sheet") {
       this.sheet.focus();
       return;
     }
@@ -519,6 +520,7 @@ export class WtStepSheet extends LitElement {
         part="sheet"
         role=${this.modal || this.plain ? nothing : "dialog"}
         tabindex=${this.plain ? nothing : -1}
+        ?autofocus=${this.modal && this.focusSheet}
         aria-labelledby=${!this.modal && this.heading ? "heading" : nothing}
         aria-label=${!this.modal && !this.plain && !this.heading ? this.ariaLabel : nothing}
         aria-busy=${this.busy ? "true" : nothing}

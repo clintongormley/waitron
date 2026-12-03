@@ -159,6 +159,7 @@ export abstract class DiscountSheet extends LitElement {
       ${trackDialog()}
       modal
       open
+      focus-sheet
       aria-label=${heading}
       @wt-step-sheet-dismiss=${(event: Event) => {
         event.stopPropagation();
