@@ -314,6 +314,7 @@ import "./widgets/attendance-correction-dialog.js";
 import "./widgets/attendance-day-dialog.js";
 import "./screens/till-counter-screen.js";
 import "./screens/till-ticket-view.js";
+import type { SettlementDocumentClose } from "./widgets/settlement-document-dialog.js";
 import "./widgets/settlement-document-dialog.js";
 import { paidPayment } from "./state/paid-payment.js";
 import { settlementFlow, settlementForTicket } from "./state/paid-settlement.js";
@@ -24773,8 +24774,10 @@ export class TillApp extends LitElement {
                 @invoice-printer-open=${(event: CustomEvent<{ role: "receipt" | "invoice" }>) => void this.#readInvoicePrinters(event.detail.role)}
                 @equipment-change=${this.#onInvoiceEquipmentChange}
                 @invoice-printer-retry=${this.#onInvoicePrinterRetry}
-                @settlement-close=${(event: CustomEvent<string | null>) => this.#navigation.closePayReceipt(event.detail ?? null)}
-                @settlement-done=${() => this.#navigation.closePayReceipt(null, true)}
+                @settlement-close=${({ detail }: CustomEvent<SettlementDocumentClose>) =>
+                  typeof detail === "string"
+                    ? this.#navigation.closePayReceipt(detail)
+                    : this.#navigation.closePayReceipt(null, detail?.done)}
               ></till-settlement-document-dialog>`
         }
         ${this.movingStation === null ? nothing : this.#renderMoveStationDialog(this.movingStation)}
