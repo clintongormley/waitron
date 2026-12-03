@@ -1058,24 +1058,28 @@ describe("menu-screen", () => {
     });
   });
 
-  it("returns focus to the list after confirming a product delete", async () => {
+  it("returns focus to Products after the deleted product row disappears", async () => {
     const api = stubApi();
     const { el } = await mountWidget<ProductsScreen>("dashboard-products-screen", { api });
     await flush(el);
     const table = await productTable(el);
-    const trigger = table
-      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-        '[data-test="actions-folder-c1"]',
-      )!
-      .shadowRoot!.querySelector("button")!;
-    trigger.focus();
-    expect(trigger.matches(":focus")).toBe(true);
-    emit(list(el), "delete-product", { productId: "p1" });
+    const category = table.shadowRoot!.querySelector<HTMLElement>(
+      'tr[data-row-key="folder:c1"] .row-activate',
+    )!;
+    await userEvent.click(category);
+    const row = () => table.shadowRoot!.querySelector('tr[data-row-key="p1"]');
+    await vi.waitFor(() => expect(row()).not.toBeNull());
+    const menu = row()!.querySelector("wt-row-actions")!;
+    await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+    await userEvent.click(menu.querySelector<HTMLElement>("[data-test=delete-p1]")!);
     await flush(el);
+    vi.mocked(api.listProducts).mockResolvedValue([{ ...products[0]!, active: false }]);
 
     await userEvent.click(deleteConfirm(el));
     await vi.waitFor(() => expect(api.updateProductEditor).toHaveBeenCalledOnce());
-    await vi.waitFor(() => expect(trigger.matches(":focus")).toBe(true));
+    await vi.waitFor(() => expect(row()).toBeNull());
+    const add = el.shadowRoot!.querySelector('.header [data-test="add-product"]')!;
+    await vi.waitFor(() => expect(add.matches(":focus-within")).toBe(true));
   });
 
   it.each([

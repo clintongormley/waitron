@@ -6909,12 +6909,14 @@ bold and lists work that ends and settings removed. With `DeleteDialogSummaryCop
 names the item in the heading and supplies summary text. Both forms show refusals, guidance and the
 optional `irreversible` sentence. Put screen-owned choices in the default body slot. Set
 `beforeClose` when Cancel and Escape must ask before discarding a staged choice. The Products
-dialog sets `dismissible` to false while it reads the contents of a mixed selection.
+dialog sets `dismissible` to false while it reads the contents of a mixed selection. The shared
+delete card uses `--wt-space-6` at each edge when the compact width would leave less room.
 
-The guard in `scripts/shared-delete-dialog.test.ts` reads written modal markup. It counts buttons
-labelled exactly `Delete` or `Remove`, translation keys ending in `.delete`, `.remove` or
-`.confirm_delete`, and `confirm-delete` test markers. Other labels and confirmations without a
-modal, such as a two-press button, fall outside the check. Its counted exceptions include removal
+The guard in `scripts/shared-delete-dialog.test.ts` reads written modal markup in product
+TypeScript files under `apps/` and `packages/`. It counts button labels of exactly `Delete` or
+`Remove`, or a single template expression without nested braces containing a key ending in
+`.delete`, `.remove` or `.confirm_delete`. It also counts `confirm-delete` test markers. Other
+labels and confirmations without a modal, such as a two-press button, fall outside the check. Its counted exceptions include removal
 buttons for attachments and drafts.
 
 Use the full copy to show a thumbnail in the `media` slot beside the name. Give the thumbnail

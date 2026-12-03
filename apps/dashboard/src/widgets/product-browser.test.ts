@@ -3506,6 +3506,7 @@ it.each([
       paragraph.textContent!.trim(),
     );
     expect(text).toEqual([]);
+    expect(deleteRoot(el)?.querySelector(".summary")).toBeNull();
     expect(irreversible(el)?.textContent?.trim()).toBe(warning);
     expect(dialog(el)!.textContent).not.toMatch(disabledWord);
     expect(el.api.deleteProductItems).not.toHaveBeenCalled();
@@ -4198,7 +4199,7 @@ it.each([1, 2])(
     expect(deleteBody(el)).toContain("past sales");
     expect(irreversible(el)?.textContent).toBe("This can't be undone.");
     expect(deleteBody(el)).toContain(number === 1 ? DELETE_PRODUCT : DELETE_PRODUCTS);
-    expect(el.shadowRoot!.textContent).not.toContain("inactive");
+    expect(deleteBody(el)).not.toContain("inactive");
     expect(operationConfirm(el)!.textContent!.trim()).toBe("Delete");
     await press(el, "confirm");
     await vi.waitFor(() =>
@@ -5523,7 +5524,7 @@ it.each(
   });
 });
 
-it.each(["products", "category"])(
+it.each(["products", "category", "mixed selection"])(
   "names products and menus after a %s archive refusal",
   async (selection) => {
     const el = await mountBrowser();
@@ -5541,7 +5542,14 @@ it.each(["products", "category"])(
       },
     });
     await toggleCategory(el, "d");
-    await selectKeys(el, selection === "products" ? ["bread", "cola"] : ["folder:d"]);
+    await selectKeys(
+      el,
+      selection === "products"
+        ? ["bread", "cola"]
+        : selection === "category"
+          ? ["folder:d"]
+          : ["bread", "folder:d"],
+    );
     await press(el, "delete");
     if (selection === "category") {
       await vi.waitFor(() =>
@@ -5562,6 +5570,11 @@ it.each(["products", "category"])(
       el.shadowRoot!.querySelector<HTMLInputElement>("input[value=move_up]")!.click();
       await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
       expect(operationAlert(el)).toBeNull();
+    } else if (selection === "mixed selection") {
+      el.shadowRoot!.querySelector<HTMLInputElement>("input[value=delete]")!.click();
+      await el.updateComplete;
+      expect(operationConfirm(el)!.disabled).toBe(true);
+      expect(operationAlert(el)?.textContent).toContain("Dinner, Weekend.");
     }
   },
 );

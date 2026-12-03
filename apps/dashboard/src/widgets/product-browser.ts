@@ -163,7 +163,7 @@ export class ProductBrowser extends LitElement {
   @state() private summaries: FolderSummary[] = [];
   @state() private summaryLoading = false;
   @state() private summaryFailed = false;
-  @state() private liveMenuBlocksDelete = false;
+  @state() private liveMenuBlockedChoice: FolderContents | null = null;
   @state() private affectedMenuCount: number | null = null;
   #deleteImpactRead = 0;
   #productsToDelete: string[] = [];
@@ -540,7 +540,7 @@ export class ProductBrowser extends LitElement {
     this.contents = "move_up";
     this.summaries = [];
     this.summaryFailed = false;
-    this.liveMenuBlocksDelete = false;
+    this.liveMenuBlockedChoice = null;
     this.operationError = "";
     this.operation = selection.productIds.length ? "delete" : null;
     if (!selection.categoryIds.length) return;
@@ -612,7 +612,7 @@ export class ProductBrowser extends LitElement {
       this.summaryLoading ||
       this.summaryFailed ||
       !operation ||
-      (operation === "delete" && this.liveMenuBlocksDelete) ||
+      (operation === "delete" && this.liveMenuBlockedChoice !== null) ||
       (operation === "move" && !this.destination)
     )
       return;
@@ -661,7 +661,8 @@ export class ProductBrowser extends LitElement {
     } catch (error) {
       const code = codeOf(error);
       this.operation = operation;
-      this.liveMenuBlocksDelete = operation === "delete" && code === "product.on_live_menu";
+      this.liveMenuBlockedChoice =
+        operation === "delete" && code === "product.on_live_menu" ? this.#contentsChoice() : null;
       this.operationError = refusalText(code, (error as { params?: unknown } | null)?.params, {
         includeSingleProduct: this.operationSelection.categoryIds.length > 0,
       });
@@ -733,8 +734,8 @@ export class ProductBrowser extends LitElement {
     const choice = radio.value === "delete" ? "delete" : "move_up";
     if (choice === this.contents) return;
     this.contents = choice;
-    if (this.liveMenuBlocksDelete) {
-      this.liveMenuBlocksDelete = false;
+    if (this.liveMenuBlockedChoice === "delete" && choice === "move_up") {
+      this.liveMenuBlockedChoice = null;
       this.operationError = "";
     }
     this.#operationScope?.changed();
@@ -881,9 +882,8 @@ export class ProductBrowser extends LitElement {
                 ),
                 offMenus,
               ].filter(Boolean),
-          irreversible: this.liveMenuBlocksDelete
-            ? undefined
-            : t("folders.delete_contents_warning"),
+          irreversible:
+            this.liveMenuBlockedChoice !== null ? undefined : t("folders.delete_contents_warning"),
         }),
         refusals: "",
         ends: t("product.delete_changes"),
@@ -895,7 +895,7 @@ export class ProductBrowser extends LitElement {
       }}
       .loading=${this.summaryLoading}
       .dismissible=${!this.summaryLoading}
-      .confirmDisabled=${this.summaryFailed || this.liveMenuBlocksDelete}
+      .confirmDisabled=${this.summaryFailed || this.liveMenuBlockedChoice !== null}
       .submitting=${this.operationBusy}
       .beforeClose=${this.#operationScope ? this.#beforeOperationClose : undefined}
       .actionError=${this.operationError}
