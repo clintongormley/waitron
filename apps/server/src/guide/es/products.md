@@ -77,8 +77,8 @@ muestra **Solo el personal** o **No se vende por separado** junto al nombre cuan
 Usa **Pedir por separado** en **Filtros** para buscar productos según este ajuste.
 
 Elige la miniatura marcada con un lápiz junto a Nombre para cambiar la imagen o el color. El cuadrado
-muestra el cambio de color antes de guardar. Para usar el negro, elige la muestra **Negro**. Cierra
-el panel con Escape para volver a la miniatura.
+muestra el cambio de color antes de guardar. Para usar el negro, elige la muestra **Negro**. El panel
+se cierra cuando desplazas la miniatura fuera de la vista. Pulsa Escape para cerrarlo y volver a la miniatura.
 
 ## Elige una unidad de venta {#selling-unit}
 

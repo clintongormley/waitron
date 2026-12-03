@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, query, queryAssignedElements, state } from "lit/decorators.js";
-import { baseStyles, disabledStyles } from "../base-styles.js";
+import { baseStyles, disabledStyles, popupSurfaceStyles } from "../base-styles.js";
 import { popupIndex, popupPlacement } from "../popup-helpers.js";
 import { delegatesFocusShadowRootOptions } from "../interactive.js";
 import { scrollAncestors } from "../reorder-table.js";
@@ -154,11 +154,7 @@ export class WtRowActions extends LitElement {
           var(--wt-row-menu-min-width),
           var(--popup-viewport-width, 100vw) - 2 * var(--wt-space-2)
         );
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-surface);
-        color: var(--wt-color-text);
-        box-shadow: var(--wt-shadow-2);
+        ${popupSurfaceStyles}
         /* Chromium maps the host's align="end" attribute to text-align, which the popup would inherit. */
         text-align: start;
         /* A fixed box with an automatic width shrinks with the room beside it, so placing it would

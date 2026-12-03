@@ -21,6 +21,7 @@ const VIEWPORT_MARGIN = 8;
 
 interface PopupPlacementOptions {
   gap?: number;
+  blockMargin?: number;
   inline?: {
     anchor: { left: number; right: number };
     width: number;
@@ -35,17 +36,30 @@ export function popupPlacement(
   anchor: { top: number; bottom: number },
   height: number,
   viewportHeight: number,
-  mode: "below" | "above",
-  { gap = 0, inline }: PopupPlacementOptions = {},
+  mode: "below" | "above" | "right",
+  { gap = 0, blockMargin = VIEWPORT_MARGIN, inline }: PopupPlacementOptions = {},
 ): { top: number; maxHeight: number; left?: number; bottom?: number } {
-  const viewportBottom = viewportHeight - VIEWPORT_MARGIN;
-  const belowTop = Math.max(VIEWPORT_MARGIN, Math.min(viewportBottom, anchor.bottom + gap));
-  const aboveBottom = Math.max(VIEWPORT_MARGIN, Math.min(viewportBottom, anchor.top - gap));
+  const viewportBottom = viewportHeight - blockMargin;
+  if (mode === "right" && inline) {
+    const minLeft = inline.leftMargin ?? VIEWPORT_MARGIN;
+    const maxLeft = inline.viewportWidth - inline.width - VIEWPORT_MARGIN;
+    const right = inline.anchor.right + gap;
+    const left = inline.anchor.left - inline.width - gap;
+    const wanted = right > maxLeft && left >= minLeft ? left : right;
+    const maxHeight = Math.max(0, viewportBottom - blockMargin);
+    return {
+      top: Math.max(blockMargin, Math.min(anchor.top, viewportBottom - height)),
+      left: Math.max(minLeft, Math.min(wanted, maxLeft)),
+      maxHeight,
+    };
+  }
+  const belowTop = Math.max(blockMargin, Math.min(viewportBottom, anchor.bottom + gap));
+  const aboveBottom = Math.max(blockMargin, Math.min(viewportBottom, anchor.top - gap));
   const below = Math.max(0, viewportBottom - belowTop);
-  const above = aboveBottom - VIEWPORT_MARGIN;
+  const above = aboveBottom - blockMargin;
   const opensAbove = mode === "above" && height > below && above > below;
   const placement = opensAbove
-    ? { top: Math.max(VIEWPORT_MARGIN, aboveBottom - height), maxHeight: above }
+    ? { top: Math.max(blockMargin, aboveBottom - height), maxHeight: above }
     : { top: belowTop, maxHeight: below };
   if (!inline) return placement;
   const wanted = inline.centered

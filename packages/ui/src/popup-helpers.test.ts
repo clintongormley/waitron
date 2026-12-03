@@ -60,3 +60,16 @@ it.each([
     ).toEqual({ left, top, maxHeight, bottom });
   },
 );
+
+it.each([
+  { anchor: { top: 40, bottom: 84, left: 10, right: 54 }, height: 100, left: 58, top: 40 },
+  { anchor: { top: 240, bottom: 284, left: 280, right: 324 }, height: 100, left: 96, top: 192 },
+  { anchor: { top: 240, bottom: 284, left: 65, right: 109 }, height: 350, left: 113, top: 8 },
+])("places a side panel within the viewport at $anchor", ({ anchor, height, left, top }) => {
+  expect(
+    popupPlacement(anchor, height, 300, "right", {
+      gap: 4,
+      inline: { anchor, width: 180, viewportWidth: 350 },
+    }),
+  ).toEqual({ left, top, maxHeight: 284 });
+});

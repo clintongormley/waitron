@@ -18,6 +18,7 @@ import {
   baseStyles,
   belongsToComposition,
   iconButtonStyles,
+  popupSurfaceStyles,
   ThemeChoiceController,
   applyThemePick,
   THEME_SELECTED_EVENT,
@@ -32,6 +33,11 @@ import {
   type WtInput,
   type WtToast,
 } from "@waitron/ui";
+import {
+  popupPlacement,
+  setPopupPosition,
+  watchPopupAnchor,
+} from "@waitron/ui/src/popup-helpers.js";
 import {
   isDashboardPath,
   FALLBACK_LOCALE,
@@ -565,10 +571,7 @@ export class DashboardApp extends LitElement {
         overflow-y: auto;
         min-width: var(--dashboard-strip-panel-width);
         padding: var(--wt-space-2) 0;
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        background: var(--wt-color-bg);
-        box-shadow: var(--wt-shadow-1);
+        ${popupSurfaceStyles}
       }
 
       .strip-panel-label {
@@ -1043,7 +1046,7 @@ export class DashboardApp extends LitElement {
 
   /** The section whose panel is open beside its strip icon. */
   @state() private stripPanel: NavGroupId | null = null;
-  #stripPanelIconTop: number | null = null;
+  #stopWatchingStripAnchor?: () => void;
 
   #setFolded(folded: boolean): void {
     this.sidebarFolded = folded;
@@ -1387,6 +1390,10 @@ export class DashboardApp extends LitElement {
     window.removeEventListener("storage", this.#onSessionStorage);
     document.removeEventListener("visibilitychange", this.#onVisibilityChange);
     document.removeEventListener("pointerdown", this.#onPointerDownOutsidePanel, true);
+    this.#stopWatchingStripAnchor?.();
+    this.#stopWatchingStripAnchor = undefined;
+    window.removeEventListener("resize", this.#placeStripPanel);
+    this.stripPanel = null;
     clearTimeout(this.sessionExpiryTimer);
     this.sessionExpiryTimer = undefined;
     super.disconnectedCallback();
@@ -1837,9 +1844,21 @@ export class DashboardApp extends LitElement {
 
   override updated(changed: PropertyValues): void {
     if (changed.has("stripPanel")) {
-      if (this.stripPanel === null)
+      this.#stopWatchingStripAnchor?.();
+      const parts = this.#stripPanelParts();
+      if (parts) {
+        document.addEventListener("pointerdown", this.#onPointerDownOutsidePanel, true);
+        window.addEventListener("resize", this.#placeStripPanel);
+        this.#stopWatchingStripAnchor = watchPopupAnchor(parts.icon, this.#placeStripPanel, () => {
+          const restoreFocus = parts.panel.contains(this.shadowRoot!.activeElement);
+          this.stripPanel = null;
+          if (restoreFocus) parts.icon.focus({ preventScroll: true });
+        });
+      } else {
         document.removeEventListener("pointerdown", this.#onPointerDownOutsidePanel, true);
-      else document.addEventListener("pointerdown", this.#onPointerDownOutsidePanel, true);
+        window.removeEventListener("resize", this.#placeStripPanel);
+        this.#stopWatchingStripAnchor = undefined;
+      }
     }
     this.#placeStripPanel();
     const page = this.#permittedNav()
@@ -2378,7 +2397,6 @@ export class DashboardApp extends LitElement {
           <aside
             class=${classMap({ sidebar: true, folded: this.#folded() })}
             ?inert=${this.narrow && !this.drawerOpen}
-            @scroll=${() => this.#onSidebarScroll()}
           >
             ${this.#folded() ? this.#strip() : this.#nav()}
           </aside>
@@ -3325,7 +3343,7 @@ export class DashboardApp extends LitElement {
     search?.focus();
   }
 
-  #openSectionFromStrip(group: NavGroup, pages: NavPage[], event: MouseEvent): void {
+  #openSectionFromStrip(group: NavGroup, pages: NavPage[]): void {
     if (pages.length === 1) {
       this.#openFromNav(pages[0]!);
       return;
@@ -3335,11 +3353,10 @@ export class DashboardApp extends LitElement {
       return;
     }
     this.stripPanel = group.id;
-    // A click a key made reports no pointer clicks.
-    if (event.detail === 0)
-      void this.updateComplete.then(() =>
-        this.renderRoot.querySelector<HTMLElement>("[data-test=strip-panel] .nav-item")?.focus(),
-      );
+    void this.updateComplete.then(() => {
+      if (this.stripPanel === group.id)
+        this.#stripPanelParts()?.panel.querySelector<HTMLElement>(".nav-item")?.focus();
+    });
   }
 
   #stripPanelParts(): { panel: HTMLElement; icon: HTMLElement } | null {
@@ -3370,28 +3387,35 @@ export class DashboardApp extends LitElement {
     icon?.focus();
   }
 
-  /** Focusing an icon scrolls the strip, and that scroll's event can arrive after the panel opened,
-   * so only a scroll that moved the icon since the panel was placed closes it. */
-  #onSidebarScroll(): void {
-    if (this.stripPanel === null) return;
-    const icon = this.#stripPanelParts()?.icon;
-    if (icon && icon.getBoundingClientRect().top !== this.#stripPanelIconTop)
-      this.stripPanel = null;
-  }
-
-  /** Placed before its first paint: `updated` runs before the frame is drawn. */
-  #placeStripPanel(): void {
+  readonly #placeStripPanel = (): void => {
     const parts = this.#stripPanelParts();
     if (parts === null) return;
-    const layout = this.renderRoot.querySelector<HTMLElement>(".layout")!;
-    const area = layout.getBoundingClientRect();
-    const icon = parts.icon.getBoundingClientRect();
-    this.#stripPanelIconTop = icon.top;
+    const { panel, icon } = parts;
+    const area = this.renderRoot.querySelector<HTMLElement>(".layout")!.getBoundingClientRect();
+    const anchor = icon.getBoundingClientRect();
     const strip = this.renderRoot.querySelector<HTMLElement>("aside.sidebar")!;
-    const top = Math.min(icon.top - area.top, area.height - parts.panel.offsetHeight);
-    parts.panel.style.top = `${Math.max(0, top)}px`;
-    parts.panel.style.left = `${strip.getBoundingClientRect().right - area.left}px`;
-  }
+    const gap = parseFloat(getComputedStyle(strip).getPropertyValue("--wt-space-1"));
+    const placement = popupPlacement(
+      { top: anchor.top - area.top, bottom: anchor.bottom - area.top },
+      panel.scrollHeight + panel.offsetHeight - panel.clientHeight,
+      area.height,
+      "right",
+      {
+        gap,
+        blockMargin: 0,
+        inline: {
+          anchor: {
+            left: anchor.left - area.left,
+            right: strip.getBoundingClientRect().right - area.left,
+          },
+          width: panel.offsetWidth,
+          viewportWidth: area.width,
+        },
+      },
+    );
+    panel.style.maxHeight = `${placement.maxHeight}px`;
+    setPopupPosition(panel, placement);
+  };
 
   #stripButton(
     test: string,
@@ -3486,7 +3510,7 @@ export class DashboardApp extends LitElement {
           group.id,
           label,
           group.icon,
-          (e) => this.#openSectionFromStrip(group, pages, e),
+          () => this.#openSectionFromStrip(group, pages),
           pages.some((page) => this.#isCurrentNavPage(page)) ? "true" : undefined,
           pages.length > 1 ? { id, open } : undefined,
         )}${open ? this.#stripPanel(id, label, pages) : nothing}`;

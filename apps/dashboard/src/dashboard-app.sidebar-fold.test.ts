@@ -393,18 +393,24 @@ it("in a window too short for it, the System panel stays within the layout besid
   });
 });
 
-it("scrolling the strip closes an open panel, which would otherwise stay where its icon was", async () => {
+it("scrolling the strip moves the panel with its icon and closes it when the icon leaves view", async () => {
   await atSize(844, 390, async () => {
     const { el } = await mountApp();
     const aside = sidebar(el);
-    await userEvent.click(stripButton(el, "team"));
+    aside.style.maxHeight = "170px";
+    const team = stripButton(el, "team");
+    team.scrollIntoView({ block: "start" });
+    aside.scrollTop -= 25;
+    await userEvent.click(team);
     await el.updateComplete;
-    expect(el.shadowRoot!.querySelector("[data-test=strip-panel]")).not.toBeNull();
-    const top = aside.scrollTop;
-    aside.scrollTop = top > 20 ? top - 40 : top + 40;
-    expect(aside.scrollTop).not.toBe(top);
-    await expect.poll(() => el.shadowRoot!.querySelector("[data-test=strip-panel]")).toBeNull();
-    expect(stripButton(el, "team").getAttribute("aria-expanded")).toBe("false");
+    const shown = panel(el)!;
+    const top = shown.getBoundingClientRect().top;
+    aside.scrollTop += 12;
+    await expect.poll(() => panel(el)?.getBoundingClientRect().top).toBeCloseTo(top - 12, 0);
+    aside.scrollTop += 100;
+    await expect.poll(() => panel(el)).toBeNull();
+    expect(team.getAttribute("aria-expanded")).toBe("false");
+    expect(el.shadowRoot!.activeElement).toBe(team);
   });
 });
 
@@ -699,7 +705,7 @@ describe("a section with several pages opens a panel beside its icon", () => {
           label: item.textContent!.trim(),
         })),
       ).toEqual(pages);
-      expect(el.shadowRoot!.activeElement).toBe(team);
+      expect(el.shadowRoot!.activeElement).toBe(panelPages(el)[0]);
       expectFolded(el, true);
       expect(localStorage.getItem(FOLDED_KEY)).toBeNull();
       // A one-page section's icon is a plain button, not a disclosure.
