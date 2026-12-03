@@ -279,8 +279,8 @@ Abre **Mis horas** en el menú de tu nombre o en **Más** si usas un dispositivo
 Elige **Semana** o **Mes** para comparar las horas registradas con el cuadrante. Abre un
 día para ver los fichajes y quién los añadió.
 
-En el panel, abre **Mis horas** desde el menú lateral. Si el menú tiene una sección **Equipo**,
-allí encontrarás **Mis horas**. Usa las flechas junto al período para ver fechas anteriores o
+En el menú lateral del panel, busca **Mis horas**. Si no aparece directamente, despliega la
+sección de personal. Usa las flechas junto al período para ver fechas anteriores o
 posteriores. Si aparece **Exportar el registro de jornada**, puedes iniciar una exportación con
 el período que estás viendo.
 
