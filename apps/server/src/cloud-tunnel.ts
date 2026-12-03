@@ -70,11 +70,15 @@ export function validStaffHostname(hostname: unknown): hostname is string {
   );
 }
 
+export function remoteAccessEnabledFor(state: SavedCloudState): boolean {
+  return state.remoteAccessEnabled ?? state.environment === "test";
+}
+
 export function remoteAccessListed(state: SavedCloudState | undefined): boolean {
   const service = state?.lifecycle?.view?.services.find((s) => s.service === "remote_access");
   return (
     !!state?.view?.registration &&
-    state.remoteAccessEnabled !== false &&
+    remoteAccessEnabledFor(state) &&
     !state.lifecycle?.revoked &&
     state.lifecycle?.pending?.action !== "revoke" &&
     !!service &&
@@ -105,7 +109,7 @@ export async function writeTunnelConfiguration(
   }
   const path = join(directory, "peer.json");
   const service = state?.lifecycle?.view?.services.find((s) => s.service === "remote_access");
-  if (state?.environment !== "test" || !state.view?.registration || !remoteAccessListed(state)) {
+  if (!state?.view?.registration || !remoteAccessListed(state)) {
     try {
       await rm(path, { force: true });
       for (const entry of await readdir(directory, { withFileTypes: true })) {

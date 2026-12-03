@@ -52,6 +52,11 @@ export function certificateHostname(cert: Buffer): string {
   return name;
 }
 
+export interface TlsIdentity {
+  hostname: string;
+  expiresAt: number;
+}
+
 /** Refresh only future handshakes. A failed renewal leaves the last valid TLS context serving. */
 export function watchTlsFiles(
   server: HttpsServer,
@@ -59,8 +64,8 @@ export function watchTlsFiles(
   hostname: string | undefined,
   onError: () => void,
   intervalMs = 10000,
-): { hostname(): string | undefined; checkNow(): void } {
-  let acceptedName = hostname;
+): { hostname(): string | undefined; identity(): TlsIdentity | undefined; checkNow(): void } {
+  let identity: TlsIdentity | undefined;
   let accepted = "",
     lastFailure: number | undefined;
   const checkNow = () => {
@@ -72,9 +77,9 @@ export function watchTlsFiles(
       const fingerprint = createHash("sha256").update(key).update(cert).digest("hex");
       if (fingerprint === accepted) return;
       const name = hostname ?? certificateHostname(cert);
-      validateTlsIdentity(key, cert, name);
+      const expiresAt = validateTlsIdentity(key, cert, name);
       server.setSecureContext({ key, cert });
-      acceptedName = name;
+      identity = { hostname: name, expiresAt };
       accepted = fingerprint;
       lastFailure = undefined;
     } catch {
@@ -88,5 +93,5 @@ export function watchTlsFiles(
   const timer = setInterval(checkNow, intervalMs);
   timer.unref();
   server.once("close", () => clearInterval(timer));
-  return { hostname: () => acceptedName, checkNow };
+  return { hostname: () => identity?.hostname ?? hostname, identity: () => identity, checkNow };
 }

@@ -9,11 +9,12 @@
       "waitron-server": "./dist/server.js",
       "waitron-break-glass": "./dist/bin-break-glass.js",
       "waitron-restore": "./dist/bin-restore.js",
-      "waitron-rejoin": "./dist/bin-rejoin.js"
+      "waitron-rejoin": "./dist/bin-rejoin.js",
+      "waitron-cloud-certificate": "./dist/bin-cloud-certificate.js"
     }
   },
   "scripts": {
-    "build": "node scripts/copy-migrations.mjs && node ../../scripts/bundle-node.mjs src/bin.ts=dist/server.js src/bin-break-glass.ts=dist/bin-break-glass.js src/bin-restore.ts=dist/bin-restore.js src/bin-rejoin.ts=dist/bin-rejoin.js src/node-entry.ts=dist/node-entry.js src/cloud-locked-entry.ts=dist/cloud-locked-entry.js src/backup-verification-entry.ts=dist/backup-verification.js src/fiscal-certificate-diagnosis-entry.ts=dist/fiscal-certificate-diagnosis.js ../../packages/fiscal-verifactu/src/certificate-open-entry.ts=dist/certificate-open.js src/upgrade-check-entry.ts=dist/upgrade-checks.js",
+    "build": "node scripts/copy-migrations.mjs && node ../../scripts/bundle-node.mjs src/bin.ts=dist/server.js src/bin-break-glass.ts=dist/bin-break-glass.js src/bin-restore.ts=dist/bin-restore.js src/bin-rejoin.ts=dist/bin-rejoin.js src/bin-cloud-certificate.ts=dist/bin-cloud-certificate.js src/node-entry.ts=dist/node-entry.js src/cloud-locked-entry.ts=dist/cloud-locked-entry.js src/backup-verification-entry.ts=dist/backup-verification.js src/fiscal-certificate-diagnosis-entry.ts=dist/fiscal-certificate-diagnosis.js ../../packages/fiscal-verifactu/src/certificate-open-entry.ts=dist/certificate-open.js src/upgrade-check-entry.ts=dist/upgrade-checks.js",
     "dev": "node scripts/dev-server.mjs",
     "dev:setup": "tsx scripts/dev-setup.ts",
     "dev:reset": "tsx scripts/dev-setup.ts --reset",

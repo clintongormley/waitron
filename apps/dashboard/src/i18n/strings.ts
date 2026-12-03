@@ -769,6 +769,8 @@ export const en = {
   "cloud.remote_off": "Off in Cloud services · disconnection not checked here",
   "cloud.remote_help":
     "Turning this off disconnects remote staff, including you if you use the staff address. Keep the local address available to turn it on again. Local use and your other Cloud services continue. Keep remote access on if you share public customer menus.",
+  "cloud.remote_menu_help":
+    "Turning this off takes shared customer menus offline. Local use and your other Cloud services continue. Sharing also needs the box’s guest menu certificate.",
   "cloud.remote_stop": "Stop",
   "cloud.remote_turn_on": "Turn on remote access",
   "cloud.remote_turn_off": "Turn off remote access",
@@ -6016,6 +6018,8 @@ export const es: Record<StringKey, string> = {
   "cloud.remote_off": "Desactivado en Servicios Cloud · desconexión sin comprobar aquí",
   "cloud.remote_help":
     "Desactivarlo desconecta al personal remoto, incluido tú si usas la dirección del personal. Ten a mano la dirección local para volver a activarlo. El uso local y los demás servicios de Cloud continúan. Mantén el acceso remoto activado si compartes cartas públicas.",
+  "cloud.remote_menu_help":
+    "Al desactivarlo, las cartas públicas dejan de estar disponibles en línea. El uso local y los demás servicios de Cloud continúan. Para compartir las cartas, también necesitas el certificado de carta pública del servidor.",
   "cloud.remote_stop": "Detener",
   "cloud.remote_turn_on": "Activar el acceso remoto",
   "cloud.remote_turn_off": "Desactivar el acceso remoto",

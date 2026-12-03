@@ -1,20 +1,35 @@
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { seedModuleSettings } from "../test/module-settings.js";
-import { saveCloudVenueId, withTransaction } from "@waitron/db";
+import { saveCloudVenueId, stampDeployment, withTransaction } from "@waitron/db";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { sql } from "drizzle-orm";
 import { dirname, join } from "node:path";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { get } from "node:https";
+import { checkServerIdentity } from "node:tls";
+import {
+  createMenu,
+  previewMenu,
+  publishMenu,
+  saveCustomerMenuOnlineSettings,
+  writeContentLanguages,
+} from "@waitron/menu";
+import * as cloudClient from "./cloud-client.js";
 import type { Hono } from "hono";
 import { expect, it, vi } from "vitest";
 import { copyMigrationsRoot } from "./testing/boot-harness.js";
+import { tradingBootEnv } from "./testing/boot-trading-fixture.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
 import * as jobs from "./cloud-worker.js";
 import { freePorts } from "./testing/free-ports.js";
 import type { StartedServer } from "./boot.js";
+import { useTestProducer } from "./testing/test-producer.js";
+
+useTestProducer();
 
 const served = vi.hoisted(() => ({ staff: undefined as Hono["fetch"] | undefined }));
 vi.mock("@hono/node-server", async () => {
@@ -120,3 +135,135 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
     await f.close();
   }
 }, 60000);
+
+const deployments = ["production", "preproduction"] as const;
+it.each(deployments)("serves the %s guest menu over HTTPS", expectGuestBoot, 60_000);
+
+async function expectGuestBoot(environment: (typeof deployments)[number]) {
+  const production = environment === "production";
+  const hostname = "staff.waitron.local";
+  let state: "ready" | "unconfigured" = "ready";
+  let assignedName = hostname;
+  const f = await installationFixture(undefined, {
+    environment: production ? "production" : "test",
+    remoteAccess: () => ({
+      state,
+      configuration: { staffHostname: assignedName, publicHostname: "menu.example.test" },
+    }),
+  });
+  const control = await mkdtemp("/tmp/wt-menu-");
+  const guest = join(control, "customer-menu.sock");
+  const staff = join(control, "staff.sock");
+  const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
+  const realJob = jobs.cloudConnectionJob;
+  const job = vi
+    .spyOn(jobs, "cloudConnectionJob")
+    .mockImplementation((options) => ({ ...realJob(options), applies: () => false }));
+  let running: StartedServer | undefined;
+  try {
+    const venue = await setupVenue(suite.db);
+    await seedModuleSettings(suite.db, { "fiscal-none": false });
+    await stampDeployment(suite.db, environment);
+    await withTransaction(suite.db, async (tx) => {
+      await saveCloudVenueId(tx, f.venueId);
+      const person = await seedPerson(tx);
+      await writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en"] });
+      const menu = await createMenu(tx, { name: "Lunch" });
+      await publishMenu(tx, menu.id, (await previewMenu(tx, menu.id)).hash, person);
+      await saveCustomerMenuOnlineSettings(tx, menu.id, {
+        enabled: true,
+        address: "lunch",
+        photos: "none",
+        styleId: null,
+      });
+    });
+    await f.client.setRemoteAccess(true, async () => {});
+    await f.client.refresh();
+    const migrations = join(f.stateDir, "migrations");
+    await copyMigrationsRoot(migrations);
+    const root = join(control, "web");
+    await mkdir(join(root, "assets"), { recursive: true });
+    await writeFile(
+      join(root, "index.html"),
+      '<html lang="en"><title>Menu</title><script type="application/json" id="customer-menu-data"></script></html>',
+    );
+    const chain = mintSelfSignedServerCert({
+      now: new Date(),
+      hostnames: [hostname],
+      ipAddresses: [],
+    });
+    await writeFile(join(f.stateDir, "cloud/staff.key"), chain.serverKeyPem, { mode: 0o600 });
+    await writeFile(join(f.stateDir, "cloud/staff.crt"), chain.serverCertPem);
+    const env = {
+      ...tradingBootEnv(suite.db, f.stateDir, venue.cfg.nodeId, migrations),
+      WAITRON_ENV: environment,
+      WAITRON_MANAGEMENT_RP_ID: "box.example.test",
+      WAITRON_MANAGEMENT_ORIGIN: "https://box.example.test",
+      WAITRON_CUSTOMER_MENU_APP_DIR: root,
+      WAITRON_CUSTOMER_MENU_SOCKET: guest,
+      WAITRON_STAFF_SOCKET: staff,
+    };
+    running = await startServer(env, env);
+    expect((await stat(guest).catch(() => undefined))?.isSocket()).toBe(true);
+    if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
+    else expect((await stat(staff)).isSocket()).toBe(true);
+    const read = (path = "/lunch/en") =>
+      new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
+        const req = get(
+          {
+            socketPath: guest,
+            path,
+            servername: hostname,
+            ca: chain.caCertPem,
+            agent: false,
+            checkServerIdentity: (_name, cert) => checkServerIdentity(hostname, cert),
+            headers: { Host: hostname },
+          },
+          async (res) => {
+            let body = "";
+            for await (const chunk of res) body += chunk;
+            resolve({ status: res.statusCode, body });
+          },
+        );
+        req
+          .on("error", reject)
+          .setTimeout(4000, () => req.destroy(new Error("Guest menu timed out")));
+      });
+    expect(await read()).toMatchObject({
+      status: 200,
+      body: expect.stringContaining(
+        'property="og:url" content="https://menu.example.test/lunch/en"',
+      ),
+    });
+    expect((await read("/management-api/session/me")).status).toBe(404);
+
+    assignedName = "changed.example.test";
+    await f.client.refresh();
+    expect((await read()).status).toBe(production ? 404 : 200);
+    assignedName = hostname;
+    state = "unconfigured";
+    await f.client.refresh();
+    expect((await read()).status).toBe(404);
+    state = "ready";
+    await f.client.refresh();
+    await f.client.setRemoteAccess(false, async () => {});
+    expect((await read()).status).toBe(404);
+    await f.client.setRemoteAccess(true, async () => {});
+    expect((await read()).status).toBe(200);
+    f.offline();
+    await expect(f.client.revoke(async () => {})).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
+    expect((await read()).status).toBe(404);
+    f.online();
+    await f.client.refresh();
+    expect(f.isRevoked()).toBe(true);
+    expect((await read()).status).toBe(404);
+  } finally {
+    await running?.close();
+    job.mockRestore();
+    origin.mockRestore();
+    await f.close();
+    await rm(control, { recursive: true, force: true });
+  }
+}

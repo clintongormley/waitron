@@ -21,9 +21,9 @@ and observed health separately; a five-minute-old observation reads Health unkno
 No account or Cloud call is
 added to the sale path.
 
-## Submit the test box's tunnel key
+## Submit the box's tunnel key
 
-Use the WireGuard container for remote staff access. The old in-process TCP relay package
+Use the WireGuard container to carry remote traffic to the box. The old in-process TCP relay package
 `@waitron/tunnel` and its `WAITRON_TUNNEL_RELAY_URL`, `WAITRON_TUNNEL_BOX_ID`,
 `WAITRON_TUNNEL_TOKEN` and `WAITRON_TUNNEL_POOL_SIZE` settings are retired. Remove those
 settings from your environment; boot no longer reads them. `WAITRON_TUNNEL_CONTROL_DIR`
@@ -34,12 +34,13 @@ only. Joining a spare box does not use it: a new box asks to join at the main bo
 address, which the person types on its setup page. A staff connection does not enable the parked cloud-standby work.
 
 Box Compose sets `WAITRON_TUNNEL_CONTROL_DIR` to the tunnel container's shared control directory.
-The container saves its private key before publishing `public-key`. The app reads that public file. On a connected test installation, the primary Cloud worker and **Refresh
-status** submit it through the signed `tunnel-provision` action after a successful connection
+The container saves its private key before publishing `public-key`. On a connected installation with remote access on, the primary Cloud worker and **Refresh
+status** read that public file and submit it through the signed `tunnel-provision` action after a successful connection
 refresh. That refresh renews the lease when needed and otherwise reads configuration. The directory is
-optional, and an absent public-key file leaves provisioning alone.
+optional, and an absent public-key file leaves provisioning alone. On a production box the switch
+starts off. Turn it on at the pilot box when Cloud can assign its route.
 
-Cloud chooses the cell and port for an eligible test venue. A 200 reply can still say `unconfigured`.
+Cloud chooses the cell and port for an eligible venue. A 200 reply can still say `unconfigured`.
 An allocated peer says `provisioning` while the box and Cloud bring the route up. The configuration
 writer and runtime apply the returned placement separately.
 
@@ -321,7 +322,7 @@ Generate a certificate signing request, the public request a certificate authori
 needs, in the Waitron checkout:
 
 ```sh
-pnpm --filter @waitron/server exec tsx scripts/cloud-certificate.ts csr \
+pnpm --filter @waitron/server exec tsx src/bin-cloud-certificate.ts csr \
   /path/to/node-state staff-v-venue-id.example.com /tmp/staff.csr
 ```
 
@@ -329,7 +330,7 @@ Pass the CSR to the Cloud operator certificate command. After it returns a chain
 install that chain against the existing local key:
 
 ```sh
-pnpm --filter @waitron/server exec tsx scripts/cloud-certificate.ts install \
+pnpm --filter @waitron/server exec tsx src/bin-cloud-certificate.ts install \
   /path/to/node-state staff-v-venue-id.example.com /tmp/staff-chain.pem
 ```
 
@@ -376,7 +377,7 @@ a restart cannot extend it. Expiry closes remote connections while local HTTPS
 continues. The local peer container grants no access to the rest of your LAN and
 has no SSH support feature.
 
-### Pair a test gateway with the customer menu
+### Pair a gateway with the customer menu
 
 Route the gateway to the serving box's WireGuard address on port `8443`. Use the staff
 hostname from the signed route for both TLS server name and HTTP Host, with no port in
@@ -399,6 +400,34 @@ requests require a query-free URL. The box caps customer work at eight concurren
 and 120 admissions per one-second window. It returns 429 when full and 503 when a read
 times out or an admitted request reaches a box that cannot serve. Work still running after a timeout counts against
 the limit until it finishes. [Box handler](../../apps/server/src/customer-menu-public.ts)
+
+### Install the production guest menu certificate
+
+Start the box and pair it with Cloud. When the pilot gateway is ready, turn on **Remote access**
+and wait for Cloud to assign the route. Set `upstream` to the route's upstream hostname
+(`staffHostname`). If you connect again after stopping Cloud access, the new pairing starts with
+Remote access off.
+
+Run the first command from the running box's Compose project to create the signing request.
+Have it signed by the issuer configured in the gateway and save the chain as `menu-chain.pem`.
+Then run the second command. The private key stays in `cloud/staff.key` and the chain goes into
+`cloud/staff.crt` under the box's state directory.
+
+```sh
+docker compose exec -T --user waitron app sh -ec '
+  node /app/bin-cloud-certificate.js csr "$WAITRON_STATE_DIR" "$1" /tmp/menu.csr
+  cat /tmp/menu.csr
+' sh "$upstream" > menu.csr
+docker compose exec -T --user waitron app sh -ec '
+  cat > /tmp/menu-chain.pem
+  node /app/bin-cloud-certificate.js install "$WAITRON_STATE_DIR" "$1" /tmp/menu-chain.pem
+' sh "$upstream" < menu-chain.pem
+```
+
+If the box started without a valid certificate, restart the app outside trading hours. An
+already-running guest listener reloads a valid replacement automatically. The gateway connects
+to port `8443` using the assigned upstream hostname for TLS and Host. Check the public HTTPS
+address after the app starts serving the guest menu. Production keeps the staff socket closed.
 
 ### Staff-certificate status discovery, 6 November 2026
 

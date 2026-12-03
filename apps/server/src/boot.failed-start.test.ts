@@ -1974,7 +1974,12 @@ it("boot gives remote dashboard files the main handover stop and request metadat
         { root: config.dashboardAppDir!, gates },
         log,
       );
-      return { close: async () => {}, isListening: () => true, checkNow: () => {} };
+      return {
+        close: async () => {},
+        isListening: () => true,
+        tlsIdentity: () => undefined,
+        checkNow: () => {},
+      };
     },
   );
   let server: StartedServer | undefined;

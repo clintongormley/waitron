@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import type { CloudConnectionOptions } from "./cloud-client-types.js";
 import { chmod, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import * as fs from "node:fs/promises";
@@ -44,17 +45,32 @@ it("withholds a public customer menu until Cloud assigns a ready public hostname
   }
 });
 
-it("withholds an assigned public hostname from production Cloud", async () => {
+it("shares the production public origin only while its assigned upstream certificate is loaded", async () => {
+  const hostname = "staff.example.test";
   const f = await installationFixture(undefined, {
     environment: "production",
     remoteAccess: () => ({
       state: "ready",
-      configuration: { publicHostname: "menu.example.test" },
+      configuration: { staffHostname: hostname, publicHostname: "menu.example.test" },
     }),
   });
+  let identity: ReturnType<NonNullable<CloudConnectionOptions["customerMenuTls"]>>;
+  const client = createCloudConnection({ ...f.options, customerMenuTls: () => identity });
   try {
-    expect((await f.client.refresh()).installation?.state).toBe("active");
-    expect(await f.client.customerMenuStatus()).toEqual({ status: "unavailable" });
+    expect((await client.refresh()).installation?.state).toBe("active");
+    expect(await client.customerMenuStatus()).toEqual({ status: "unavailable" });
+    await client.setRemoteAccess(true, async () => {});
+    expect(await client.staffAdmitted()).toBe(false);
+    expect(await client.customerMenuStatus()).toEqual({ status: "waiting" });
+    identity = { hostname: "other.example.test", expiresAt: Date.now() + 60_000 };
+    expect(await client.customerMenuStatus()).toEqual({ status: "waiting" });
+    identity = { hostname, expiresAt: Date.now() - 1 };
+    expect(await client.customerMenuStatus()).toEqual({ status: "waiting" });
+    identity = { hostname, expiresAt: Date.now() + 60_000 };
+    expect(await client.customerMenuStatus()).toEqual({
+      status: "ready",
+      origin: "https://menu.example.test",
+    });
   } finally {
     await f.close();
   }

@@ -1,15 +1,15 @@
-# Staff tunnel runtime
+# Cloud tunnel runtime
 
-Pair your test box with Cloud. When Cloud supplies the staff address, the box installs its
-public certificate and serves HTTPS through a Unix socket shared with the tunnel companion.
-Use **Remote access** under **System → Cloud services** to turn the connection off or back on.
+Pair your box with Cloud and use **Remote access** under **System → Cloud services** to control
+the connection. A test box can serve staff HTTPS through a shared Unix socket. When production
+Remote access is on, the box uses its separate customer menu socket and the certificate installed
+by the pilot operator. [Install the production certificate](../../docs/developers/cloud-connection.md#install-the-production-guest-menu-certificate)
 
 The normal box Compose file starts the companion. It makes a WireGuard key and waits for the
 signed Cloud connection to write `peer.json` in the `tunnel_control` volume. The companion then
-opens the tunnel. The forwarder waits for the staff socket, which the app opens after receiving
-its first valid certificate. Turning remote access off removes `peer.json`. On its next poll the
-companion closes existing connections, waits up to about three seconds for them to close, and
-then removes its WireGuard interface. Turning access back on uses the same key and pairing.
+opens the tunnel. Each forwarder waits for its own socket. Turning remote access off removes
+`peer.json`. On its next poll the companion closes existing connections, waits up to about three
+seconds for them to close, and then removes its WireGuard interface. Turning access back on uses the same key and pairing.
 
 The companion stays running while access is off. It keeps its private key in `tunnel_keys` and
 its network-admin permission in its own network namespace, including on production boxes.

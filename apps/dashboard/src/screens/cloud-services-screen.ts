@@ -712,6 +712,9 @@ export class CloudServicesScreen extends LitElement {
           health: "unknown" as const,
           observedAt: null,
         }));
+    const remoteHelp = t(
+      s.environment === "production" ? "cloud.remote_menu_help" : "cloud.remote_help",
+    );
     return html`<p role="status">${t(`cloud.access_${installation?.state ?? "pending"}`)}</p>
       <dl>
         <dt>${t("cloud.last_contact")}</dt>
@@ -742,7 +745,7 @@ export class CloudServicesScreen extends LitElement {
                     : t(s.remoteAccessEnabled ? "cloud.remote_on" : "cloud.remote_off")
                 }
               </p>
-              <p>${t("cloud.remote_help")}</p>
+              <p>${remoteHelp}</p>
               ${
                 s.isPrimary
                   ? html`<wt-button
@@ -770,7 +773,7 @@ export class CloudServicesScreen extends LitElement {
                   this.confirmingRemoteOff = false;
                 }}
               >
-                <p>${t("cloud.remote_help")}</p>
+                <p>${remoteHelp}</p>
                 <wt-button
                   slot="footer"
                   id="remote-off-stop"

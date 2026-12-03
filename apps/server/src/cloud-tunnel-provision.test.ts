@@ -8,11 +8,12 @@ import { settleOrRelease } from "../test/settle-or-release.js";
 import { createCloudConnection } from "./cloud-client.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
 
-async function fixture() {
+async function fixture(environment: "test" | "production" = "test") {
   let mode = "ok";
   const urls: string[] = [],
     envelopeFields: string[][] = [];
   const f = await installationFixture(undefined, {
+    environment,
     tunnel: async (_values, saved, req, res, sent) => {
       urls.push(req.url ?? "");
       envelopeFields.push(Object.keys(sent).sort());
@@ -234,9 +235,15 @@ it("refuses turn-on after a Cloud stop is pending or confirmed", async () => {
   }
 });
 
-it("submits only the persisted public key with the live lease and retains the fourth service", async () => {
-  const f = await fixture();
+const environments = ["test", "production"] as const;
+it.each(environments)("signs the tunnel request in %s", async (environment) => {
+  const f = await fixture(environment);
   try {
+    if (environment === "production") {
+      expect((await f.client.refresh()).remoteAccessEnabled).toBe(false);
+      expect(f.submissions()).toHaveLength(0);
+      await f.client.setRemoteAccess(true, async () => {});
+    }
     const withoutTunnel = createCloudConnection({ ...f.options, tunnelDir: undefined });
     await withoutTunnel.refresh();
     await withoutTunnel.refresh();
@@ -374,15 +381,9 @@ it("does not submit without the optional directory or key, or after revocation",
   }
 });
 
-it("does not submit for a production or unpaired installation", async () => {
-  const f = await fixture();
+it("does not submit for an unpaired production installation", async () => {
+  const f = await fixture("production");
   try {
-    const state = await f.saved();
-    state.environment = "production";
-    state.view.environment = "production";
-    await writeFile(join(f.stateDir, "cloud/connection.json"), JSON.stringify(state));
-    await createCloudConnection({ ...f.options, environment: "production" }).refresh();
-    expect(f.submissions()).toHaveLength(0);
     expect(
       (
         await createCloudConnection({
@@ -391,6 +392,7 @@ it("does not submit for a production or unpaired installation", async () => {
         }).refresh()
       ).state,
     ).toBe("not_connected");
+    expect(f.submissions()).toHaveLength(0);
   } finally {
     await f.close();
   }
@@ -466,6 +468,28 @@ it.each([
     await expect(f.client.refresh()).rejects.toMatchObject({ code });
     expect((await f.client.status()).installation?.state).toBe("active");
     expect((await f.saved()).lifecycle.tunnelConflict).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});
+
+it("still reads emergency status after a production tunnel failure while Refresh reports it", async () => {
+  const f = await fixture("production");
+  const errors: unknown[] = [];
+  try {
+    await f.client.setRemoteAccess(true, async () => {});
+    f.mode("temporarily_unavailable");
+    await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    const job = cloudConnectionJob({
+      connection: f.client,
+      isPrimary: () => true,
+      managementOrigin: "https://staff.example.test",
+      onError: (error) => errors.push(error),
+    });
+    await job.pass({ now: new Date(), signal: new AbortController().signal });
+    expect(f.submissions()).toHaveLength(2);
+    expect(f.requests.filter((v) => v[2] === "emergency-hosting-display")).toHaveLength(1);
+    expect(errors).toMatchObject([{ code: "cloud.unavailable" }]);
   } finally {
     await f.close();
   }
