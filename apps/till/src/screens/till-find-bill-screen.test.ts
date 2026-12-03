@@ -321,7 +321,7 @@ it("opens on today's finished sales, newest first, under a top bar and a search 
   expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Newest first");
 });
 it.each(["en-GB", "es-ES"])(
-  "keeps the whole Counter Back label at 390 px in %s",
+  "keeps the whole Back to counter label at 390 px in %s",
   async (language) => {
     await pageAt(390, 844);
     try {

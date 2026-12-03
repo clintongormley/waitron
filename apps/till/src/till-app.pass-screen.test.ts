@@ -310,6 +310,11 @@ describe("A773 pass screen: app", () => {
         );
       }
       expect(shell.shadowRoot!.querySelector(".head")).toBeNull();
+      expect(chooser()).toBeNull();
+      const drillMore = shell.shadowRoot!.querySelectorAll('[data-test="more-menu"]');
+      expect(drillMore).toHaveLength(1);
+      expect(drillMore[0]!.closest("footer")).not.toBeNull();
+      expect(drillMore[0]!.getAttribute("sheet-variant")).toBe("menu");
       if (checkTimeOnPass) await expect.element(checkTime).toBeVisible();
       const boardScreen = el.shadowRoot!.querySelector(screenTag)!;
       const bar = boardScreen.shadowRoot!.querySelector("wt-top-bar")!;

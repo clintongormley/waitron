@@ -20,7 +20,7 @@ afterEach(async () => {
 });
 
 it.each([
-  [800, 1280, 0],
+  [800, 1280, 2],
   [844, 390, 24],
 ])(
   "keeps the Counter chooser compact and aligned at %i × %i with %i px page padding",
