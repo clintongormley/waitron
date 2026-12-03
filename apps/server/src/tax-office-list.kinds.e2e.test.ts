@@ -445,6 +445,17 @@ it("finds a restatement by the amounts and rates it filed, not by its change", a
   expect(await found({ rate: 2100 })).toEqual([receipt]);
 });
 
+it("pages through the receipt and its restatement found by one filed amount, one to a page", async () => {
+  const { receipt, lessDrink } = await restatedReceipt();
+
+  const first = await listed({ amount: 545, limit: 1 });
+  expect(first.rows.map((row) => row.id)).toEqual([lessDrink]);
+  expect(first.next).not.toBeNull();
+  const second = await listed({ amount: 545, limit: 1, after: first.next! });
+  expect(second.rows.map((row) => row.id)).toEqual([receipt]);
+  expect(second.next).toBeNull();
+});
+
 it("finds a restatement of yesterday's receipt by yesterday's operation date, and a correction by differences by today's", async () => {
   const { receipt, lessDrink, lessFood, toZero } = await restatedReceipt();
 
