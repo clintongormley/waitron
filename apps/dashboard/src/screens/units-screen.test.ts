@@ -830,6 +830,58 @@ describe("units-screen", () => {
     expect(event.detail).toEqual({ productId: "p1", unitId: "u1" });
   });
 
+  function recordEdits(el: UnitsScreen): CustomEvent[] {
+    const edits: CustomEvent[] = [];
+    el.addEventListener("wt-edit-product", (event) => edits.push(event as CustomEvent));
+    return edits;
+  }
+
+  async function inUseRow(dialog: HTMLElement, key: string) {
+    const table = dialog.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    const row = table.shadowRoot!.querySelector<HTMLElement>(`tbody tr[data-row-key="${key}"]`)!;
+    const button = row.querySelector<HTMLElement>(".row-activate")!;
+    const cells = row.querySelectorAll<HTMLElement>("td");
+    const cell = cells[cells.length - 2]!;
+    await vi.waitFor(() => {
+      const box = cell.getBoundingClientRect();
+      expect(table.shadowRoot!.elementFromPoint(box.right - 6, box.y + 2)).toBe(button);
+    });
+    return { row, button, cell, position: { x: cell.getBoundingClientRect().width - 6, y: 2 } };
+  }
+
+  it("opens a product's editor from a click on the blank space of its Status cell", async () => {
+    const el = await mount(inUseApi());
+    const dialog = await openInUseModal(el);
+    const edits = recordEdits(el);
+    const { button, cell, position } = await inUseRow(dialog, "p2");
+    expect(button.getAttribute("aria-label")).toBe(`${t("action.edit")}: Tea`);
+    await userEvent.click(cell, { position, force: true });
+    expect(edits.map((event) => event.detail)).toEqual([{ productId: "p2", unitId: "u1" }]);
+  });
+
+  it("still opens a product from its row while selecting products", async () => {
+    const el = await mount(inUseApi());
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    const edits = recordEdits(el);
+    const { cell, position } = await inUseRow(dialog, "p1");
+    await userEvent.click(cell, { position, force: true });
+    expect(edits.map((event) => event.detail)).toEqual([{ productId: "p1", unitId: "u1" }]);
+  });
+
+  it("ticks a product's selection box without opening the product", async () => {
+    const el = await mount(inUseApi());
+    const dialog = await openInUseModal(el);
+    await enableProductSelection(el, dialog);
+    const edits = recordEdits(el);
+    const { row } = await inUseRow(dialog, "p1");
+    await userEvent.click(row.querySelector<HTMLInputElement>("input[type=checkbox]")!);
+    await el.updateComplete;
+    expect(row.querySelector<HTMLInputElement>("input[type=checkbox]")!.checked).toBe(true);
+    expect(edits).toEqual([]);
+  });
+
   it("shows an empty state and refreshes counts after the last product is reassigned", async () => {
     const reassignProductsUnit = vi.fn().mockResolvedValue([]);
     const api = stubApi({

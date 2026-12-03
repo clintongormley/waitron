@@ -947,9 +947,17 @@ export class PaymentsScreen extends LitElement {
     }
   }
 
-  #openEditor(reader: ReaderRow, mode: "edit" | "details" | "unpair", event?: Event): void {
-    const menu = (event?.currentTarget as HTMLElement | undefined)?.closest("wt-row-actions");
+  #openEditor(
+    reader: ReaderRow,
+    mode: "edit" | "details" | "unpair",
+    from?: Event | HTMLElement,
+  ): void {
+    const menu =
+      from instanceof Event
+        ? (from.currentTarget as HTMLElement | null)?.closest("wt-row-actions")
+        : undefined;
     this.#opener =
+      (from instanceof HTMLElement ? from : undefined) ??
       menu?.shadowRoot?.querySelector<HTMLButtonElement>("button") ??
       this.renderRoot.querySelector<HTMLElement>("h1") ??
       undefined;
@@ -2586,6 +2594,10 @@ export class PaymentsScreen extends LitElement {
                 .rows=${this.readers ?? []}
                 .columns=${this.#readerColumns()}
                 .rowKey=${(reader: ReaderRow) => reader.id}
+                .rowClick=${(reader: ReaderRow, opener: HTMLElement) => {
+                  if (!this.busy) this.#openEditor(reader, "edit", opener);
+                }}
+                .rowClickLabel=${(reader: ReaderRow) => `${t("action.edit")}: ${reader.name}`}
                 .emptyMessage=${this.readers?.length ? tableNoMatches() : t("payments.readers_empty")}
               ></wt-data-table>`
         }

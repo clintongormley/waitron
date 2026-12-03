@@ -552,8 +552,8 @@ export class UnitsScreen extends LitElement {
     }
   }
 
-  #editProduct(productId: string, event: Event): void {
-    event.stopPropagation();
+  #editProduct(productId: string, event?: Event): void {
+    event?.stopPropagation();
     this.dispatchEvent(
       new CustomEvent("wt-edit-product", {
         detail: { productId, unitId: this.inUseUnitId },
@@ -913,6 +913,9 @@ export class UnitsScreen extends LitElement {
                   .searchTerm=${this.inUseSearch}
                   .columns=${this.#productColumns()}
                   .rowKey=${productKey}
+                  .rowClick=${(product: ProductUsingUnit) => this.#editProduct(product.id)}
+                  .rowClickLabel=${(product: ProductUsingUnit) =>
+                    `${t("action.edit")}: ${product.name}`}
                   .selectable=${this.selectingProducts && !this.busy}
                   .selected=${this.selectedProducts}
                   .selectionLabel=${(product: ProductUsingUnit) =>
