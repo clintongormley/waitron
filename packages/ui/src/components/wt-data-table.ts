@@ -97,7 +97,7 @@ export interface DataTableColumn<Row> {
   align?: "start" | "end";
   /** Aligns the heading and values to the end and gives digits equal width. */
   numeric?: boolean;
-  /** In a flat table, makes the body cell a native row heading. */
+  /** A native row heading for flat reports without a row click action. */
   rowHeader?: boolean;
   /** Offers the column in the column chooser, shown or hidden until the person chooses. Absent, the
    * column is always shown. A hidden column still filters and is still searched, but does not sort. */
