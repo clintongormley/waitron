@@ -8,8 +8,8 @@ import {
   createStaffCsr,
   createStaffApp,
   startStaffListener,
+  runCloudCertificate,
 } from "./cloud-remote.js";
-import { runCloudCertificate } from "./bin-cloud-certificate.js";
 import forge from "node-forge";
 import type { Logger } from "./logger.js";
 it("public availability exposes no venue data and reevaluates its supplied serving check", async () => {

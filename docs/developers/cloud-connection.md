@@ -403,10 +403,15 @@ the limit until it finishes. [Box handler](../../apps/server/src/customer-menu-p
 
 ### Install the production guest menu certificate
 
-Set `upstream` to the hostname Cloud assigns for the box connection (`staffHostname`).
-Have the pilot operator sign the request with the issuer configured in the Cloud gateway.
-Run these commands from the box’s Compose project as the app user. The private key stays in
-`cloud/staff.key` and the chain goes into `cloud/staff.crt` under the box’s state directory.
+Start the box and pair it with Cloud. When the pilot gateway is ready, turn on **Remote access**
+and wait for Cloud to assign the route. Set `upstream` to the route's upstream hostname
+(`staffHostname`). If you connect again after stopping Cloud access, the new pairing starts with
+Remote access off.
+
+Run the first command from the running box's Compose project to create the signing request.
+Have it signed by the issuer configured in the gateway and save the chain as `menu-chain.pem`.
+Then run the second command. The private key stays in `cloud/staff.key` and the chain goes into
+`cloud/staff.crt` under the box's state directory.
 
 ```sh
 docker compose exec -T --user waitron app sh -ec '
@@ -419,11 +424,10 @@ docker compose exec -T --user waitron app sh -ec '
 ' sh "$upstream" < menu-chain.pem
 ```
 
-Install the chain before starting the app. If the box started without a valid certificate, restart
-the app outside trading hours after installing the chain. An already-running guest listener reloads
-a valid replacement automatically. The gateway connects to port `8443` using the assigned upstream hostname for TLS and Host.
-Check the public HTTPS address after pairing. Production uses the certificate for the separate
-guest listener and keeps the staff socket closed.
+If the box started without a valid certificate, restart the app outside trading hours. An
+already-running guest listener reloads a valid replacement automatically. The gateway connects
+to port `8443` using the assigned upstream hostname for TLS and Host. Check the public HTTPS
+address after the app starts serving the guest menu. Production keeps the staff socket closed.
 
 ### Staff-certificate status discovery, 6 November 2026
 

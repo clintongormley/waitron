@@ -19,12 +19,45 @@ import type { Logger } from "./logger.js";
 import { generateKeyPair, X509Certificate, randomUUID } from "node:crypto";
 import { chmodSync, lstatSync, readFileSync, unlinkSync } from "node:fs";
 import { validStaffHostname } from "./cloud-tunnel.js";
-import { lstat, open, readFile, rm, link } from "node:fs/promises";
-import { join } from "node:path";
+import { lstat, open, readFile, rm, link, writeFile } from "node:fs/promises";
+import { join, resolve } from "node:path";
 import forge from "node-forge";
 import { createSecureContext } from "node:tls";
 import { promisify } from "node:util";
 const generateStaffKeyPair = promisify(generateKeyPair);
+
+export async function runCloudCertificate(
+  args: readonly string[],
+  error: (message: string) => void,
+): Promise<number> {
+  const [command, stateDir, hostname, file, ...extra] = args;
+  if (
+    !stateDir ||
+    !hostname ||
+    !file ||
+    extra.length ||
+    (command !== "csr" && command !== "install")
+  ) {
+    error("Usage: bin-cloud-certificate csr|install STATE_DIR HOSTNAME FILE");
+    return 1;
+  }
+  try {
+    if (command === "csr") {
+      const csr = await createStaffCsr(resolve(stateDir), hostname);
+      await writeFile(file, csr, { mode: 0o600 });
+    } else {
+      await installStaffCertificate(resolve(stateDir), hostname, await readFile(file, "utf8"));
+    }
+    return 0;
+  } catch {
+    error(
+      command === "csr"
+        ? "Could not create the signing request. Check the assigned lowercase hostname and private key file permissions."
+        : "Could not install the staff certificate. Check the PEM chain, assigned lowercase hostname and private key file permissions.",
+    );
+    return 1;
+  }
+}
 
 export function mountCloudPublic(app: Hono, serving: () => boolean): void {
   app.get("/public/availability", (c) => {

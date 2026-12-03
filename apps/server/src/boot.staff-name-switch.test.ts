@@ -136,12 +136,16 @@ it("starts on the first installed Cloud chain, follows a rename across restart, 
   }
 }, 60000);
 
-it("boots the production guest menu over HTTPS without binding the staff socket", async () => {
+const deployments = ["production", "preproduction"] as const;
+it.each(deployments)("serves the %s guest menu over HTTPS", expectGuestBoot, 60_000);
+
+async function expectGuestBoot(environment: (typeof deployments)[number]) {
+  const production = environment === "production";
   const hostname = "staff.waitron.local";
   let state: "ready" | "unconfigured" = "ready";
   let assignedName = hostname;
   const f = await installationFixture(undefined, {
-    environment: "production",
+    environment: production ? "production" : "test",
     remoteAccess: () => ({
       state,
       configuration: { staffHostname: assignedName, publicHostname: "menu.example.test" },
@@ -159,7 +163,7 @@ it("boots the production guest menu over HTTPS without binding the staff socket"
   try {
     const venue = await setupVenue(suite.db);
     await seedModuleSettings(suite.db, { "fiscal-none": false });
-    await stampDeployment(suite.db, "production");
+    await stampDeployment(suite.db, environment);
     await withTransaction(suite.db, async (tx) => {
       await saveCloudVenueId(tx, f.venueId);
       const person = await seedPerson(tx);
@@ -192,7 +196,7 @@ it("boots the production guest menu over HTTPS without binding the staff socket"
     await writeFile(join(f.stateDir, "cloud/staff.crt"), chain.serverCertPem);
     const env = {
       ...tradingBootEnv(suite.db, f.stateDir, venue.cfg.nodeId, migrations),
-      WAITRON_ENV: "production",
+      WAITRON_ENV: environment,
       WAITRON_MANAGEMENT_RP_ID: "box.example.test",
       WAITRON_MANAGEMENT_ORIGIN: "https://box.example.test",
       WAITRON_CUSTOMER_MENU_APP_DIR: root,
@@ -201,7 +205,8 @@ it("boots the production guest menu over HTTPS without binding the staff socket"
     };
     running = await startServer(env, env);
     expect((await stat(guest).catch(() => undefined))?.isSocket()).toBe(true);
-    await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
+    if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
+    else expect((await stat(staff)).isSocket()).toBe(true);
     const read = (path = "/lunch/en") =>
       new Promise<{ status: number | undefined; body: string }>((resolve, reject) => {
         const req = get(
@@ -234,7 +239,7 @@ it("boots the production guest menu over HTTPS without binding the staff socket"
 
     assignedName = "changed.example.test";
     await f.client.refresh();
-    expect((await read()).status).toBe(404);
+    expect((await read()).status).toBe(production ? 404 : 200);
     assignedName = hostname;
     state = "unconfigured";
     await f.client.refresh();
@@ -261,4 +266,4 @@ it("boots the production guest menu over HTTPS without binding the staff socket"
     await f.close();
     await rm(control, { recursive: true, force: true });
   }
-}, 60_000);
+}
