@@ -2334,6 +2334,13 @@ it("enables mixed availability ticks on a Spanish phone and skips an inactive-on
   expect(bulkButton(el, "unavailable")?.disabled).toBe(true);
   tick("bread");
   await el.updateComplete;
+  const bar = selectionHeader(el);
+  await vi.waitFor(() => expect(bar.hasAttribute("data-compact")).toBe(true));
+  const more = bar.shadowRoot!.querySelector("wt-row-actions")!;
+  await userEvent.click(more.shadowRoot!.querySelector('button[part="trigger"]')!);
+  await vi.waitFor(() =>
+    expect(more.shadowRoot!.querySelector("[popover]")!.matches(":popover-open")).toBe(true),
+  );
   for (const [action, label] of [
     ["available", "Marcar como disponible"],
     ["unavailable", "Marcar como no disponible"],
@@ -2343,6 +2350,7 @@ it("enables mixed availability ticks on a Spanish phone and skips an inactive-on
     expect(button?.disabled).toBe(false);
     expect(button!.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
   }
+  await userEvent.keyboard("{Escape}");
   tick("folder:d");
   await typeSearch(el, "Bread");
   expect(bulkButton(el, "available")?.disabled).toBe(false);
@@ -2956,7 +2964,7 @@ const toolbarButton = (el: ProductBrowser, test: string) =>
 const buttonFill = (host: Element) =>
   getComputedStyle(host.shadowRoot!.querySelector("button")!).backgroundColor;
 it.each(["light", "dark"])(
-  "draws the toolbar Delete quiet like Done while nothing is selected, then red (%s theme)",
+  "draws a dimmed red Delete at zero selected and full red once a row is ticked (%s theme)",
   async (theme) => {
     const el = await mountBrowser();
     el.parentElement!.setAttribute("data-theme", theme);
@@ -2965,10 +2973,11 @@ it.each(["light", "dark"])(
     await press(el, "select");
     await selectionHeader(el).updateComplete;
     const remove = toolbarButton(el, "delete");
-    const doneFill = buttonFill(toolbarButton(el, "cancel-selection"));
+    const swatch = document.createElement("span");
+    el.parentElement!.append(swatch);
+    swatch.style.backgroundColor = "var(--wt-color-danger-disabled)";
     expect(remove.getAttribute("disabled")).not.toBeNull();
-    expect(remove.variant).toBe("secondary");
-    expect(buttonFill(remove)).toBe(doneFill);
+    expect(buttonFill(remove)).toBe(getComputedStyle(swatch).backgroundColor);
     (await tableOf(el))
       .shadowRoot!.querySelector<HTMLInputElement>(
         'tr[data-row-key="bread"] input[type="checkbox"]',
@@ -2976,9 +2985,9 @@ it.each(["light", "dark"])(
       .click();
     await el.updateComplete;
     await remove.updateComplete;
+    swatch.style.backgroundColor = "var(--wt-color-danger)";
     expect(remove.getAttribute("disabled")).toBeNull();
-    expect(remove.variant).toBe("danger");
-    expect(buttonFill(remove)).not.toBe(doneFill);
+    expect(buttonFill(remove)).toBe(getComputedStyle(swatch).backgroundColor);
   },
 );
 it("draws the toolbar Delete quiet while the summary it asked for loads, then red", async () => {
@@ -3012,7 +3021,11 @@ it("keeps the toolbar Delete red while the delete it started is being sent", asy
   expect(remove.getAttribute("disabled")).not.toBeNull();
   expect(remove.variant).toBe("danger");
   finish();
-  await vi.waitFor(() => expect(toolbarButton(el, "delete").variant).toBe("secondary"));
+  await vi.waitFor(() => {
+    expect(count(el)).toBe("0 selected");
+    expect(remove.loading).toBe(false);
+  });
+  expect(remove.disabled).toBe(true);
   expect(dialog(el)).toBeNull();
 });
 it("shows a move refused for a duplicate name in the move dialog, keeping the choice", async () => {
@@ -5166,7 +5179,7 @@ it("at phone width fits Select controls beneath the final search and Customise l
   }
 });
 
-it("draws the Select tooltip over the sticky headings", async () => {
+it.each([false, true])("shows the Select tooltip (selecting: %s)", async (selecting) => {
   const { page } = await import("vitest/browser");
   const width = window.innerWidth,
     height = window.innerHeight;
@@ -5178,13 +5191,14 @@ it("draws the Select tooltip over the sticky headings", async () => {
     host.style.flexDirection = "column";
     host.style.height = "600px";
     const table = await tableOf(el);
+    if (selecting) await selectKeys(el, ["bread"]);
     await new Promise((resolve) => requestAnimationFrame(resolve));
     const select = selectButton(el);
     await userEvent.hover(select);
     const tooltip = select.querySelector<HTMLElement>(".icon-tooltip")!;
     const tip = tooltip.getBoundingClientRect();
-    const heading = table.shadowRoot!.querySelector("thead th")!.getBoundingClientRect();
-    expect(tip.bottom).toBeGreaterThan(heading.top);
+    const beneath = selecting ? selectionHeader(el) : table.shadowRoot!.querySelector("thead th")!;
+    expect(tip.bottom).toBeGreaterThan(beneath.getBoundingClientRect().top);
     const hit = selectHost(el).shadowRoot!.elementFromPoint(tip.left + 4, tip.bottom - 2);
     expect(hit !== null && tooltip.contains(hit)).toBe(true);
   } finally {
@@ -5364,6 +5378,38 @@ it("keeps the selection bar above the products as the surrounding pane scrolls",
   expect(topControl?.getAttribute("part")).toBe("cancel");
   await userEvent.click(cancel);
   await vi.waitFor(() => expect(bar.open).toBe(false));
+});
+
+it("keeps a row availability refusal visible while scrolling with selected products", async () => {
+  const viewport = [innerWidth, innerHeight] as const;
+  onTestFinished(() => page.viewport(...viewport));
+  await page.viewport(1280, 844);
+  const api = bulkApi();
+  api.setProductAvailability.mockRejectedValueOnce({ code: "authorization.not_permitted" });
+  const el = await mountBrowser({
+    api: api as unknown as DashboardApi,
+    products: Array.from({ length: 20 }, (_, index) =>
+      product(`item-${index}`, `Product ${index}`, null),
+    ),
+    categories: [],
+  });
+  const pane = el.parentElement!;
+  pane.style.blockSize = "260px";
+  pane.style.overflowY = "auto";
+  pane.style.setProperty("--wt-table-max", "none");
+  await chooseView(el, "List");
+  await userEvent.click(await availabilitySwitch(el, "item-0"));
+  const refusal = () => el.shadowRoot!.querySelector<HTMLElement>(".availability-error");
+  await vi.waitFor(() => expect(refusal()?.textContent).toContain("Product 0"));
+  await selectKeys(el, ["item-1"]);
+  const top = pane.getBoundingClientRect().top;
+  const bar = selectionHeader(el);
+  pane.scrollTop = bar.getBoundingClientRect().top - top + 60;
+  expect(bar.getBoundingClientRect().top).toBeCloseTo(top, 0);
+  const { x, y, height } = refusal()!.getBoundingClientRect();
+  expect(el.shadowRoot!.elementFromPoint(x + 16, y + height / 2)?.className).toBe(
+    "availability-error",
+  );
 });
 
 const routingLine = (el: ProductBrowser) =>
@@ -6538,10 +6584,10 @@ it("names a selected product's unavailable variant with its own rate, which keep
   );
 });
 
-it("hands focus to selection Cancel once a takeaway VAT change saves, and back to its button after cancelling the change", async () => {
+it.each([1280, 390])("restores takeaway VAT focus at %s px", async (width) => {
   const viewport = [innerWidth, innerHeight] as const;
   onTestFinished(() => page.viewport(...viewport));
-  await page.viewport(1280, 844);
+  await page.viewport(width, 844);
   const { el, api } = await mountTakeawayVat();
   // A disabled control loses focus when the page is next drawn, so look after two frames.
   const twoFrames = async () => {
@@ -6553,8 +6599,13 @@ it("hands focus to selection Cancel once a takeaway VAT change saves, and back t
       vat.addEventListener("takeaway-vat-close", () => resolve(), { once: true }),
     );
   await selectKeys(el, ["bread"]);
-  takeawayVatButton(el)!.focus();
-  await userEvent.keyboard(" ");
+  if (width === 390) {
+    await vi.waitFor(() => expect(selectionHeader(el).hasAttribute("data-compact")).toBe(true));
+    await clickSelectionControl(el, "change-takeaway-vat");
+  } else {
+    takeawayVatButton(el)!.focus();
+    await userEvent.keyboard(" ");
+  }
   const vat = takeawayVatDialog(el);
   await vi.waitFor(() => expect(vat.open).toBe(true));
   await vat.updateComplete;
@@ -6565,7 +6616,8 @@ it("hands focus to selection Cancel once a takeaway VAT change saves, and back t
   await cancelled;
   await el.updateComplete;
   await twoFrames();
-  expect(focusChain()).toContain(takeawayVatButton(el));
+  const vatButton = takeawayVatButton(el)!;
+  expect(focusChain()).toContain(width === 390 ? vatButton.closest("wt-row-actions") : vatButton);
   const sent = pendingAvailability();
   api.scheduleTakeawayVatRates.mockReturnValue(sent.promise);
   const saved = closed(vat);
@@ -6576,7 +6628,7 @@ it("hands focus to selection Cancel once a takeaway VAT change saves, and back t
   // close report can move focus on by itself.
   await el.updateComplete;
   const done = selectionControl(el, "cancel-selection");
-  expect(focusChain()).toContain(done ?? selectHost(el));
+  if (width === 1280) expect(focusChain()).toContain(done ?? selectHost(el));
   await saved;
   await el.updateComplete;
   await twoFrames();

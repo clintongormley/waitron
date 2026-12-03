@@ -46,12 +46,12 @@ export const iconButtonStyles = css`
   }
 
   /* Anchored at the button's start so a button at a phone's leading edge keeps it on screen, and
-     layered above a sticky table's headings, which it can overlap. */
+     layered above a table's sticky headings and selection bar, which it can overlap. */
   .icon-tooltip {
     position: absolute;
     inset-block-start: calc(100% + var(--wt-space-1));
     inset-inline-start: 0;
-    z-index: 4;
+    z-index: 5;
     display: none;
     padding: var(--wt-space-1) var(--wt-space-2);
     border-radius: var(--wt-radius-sm);

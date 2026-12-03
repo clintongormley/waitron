@@ -3122,12 +3122,14 @@ selecting. Pressing it again clears the selection and leaves the mode.
 In Products and Menus Structure, use the dashboard layout of `wt-selecting-header` directly
 below Search. Keep the header mounted and open it when you enter Select mode. It sticks to
 the top of the scrolling area and announces the count. Escape clears a filled Search first.
-Pass the count, Cancel and More actions
-labels in the current language, and give the header a list of actions with IDs, labels and any
-destructive, disabled or loading states. Handle `wt-selecting-action` using its `detail.action` ID.
+Pass the count, Cancel and More actions labels in the current language. Use `cancel-accessible-label`
+when another Cancel on the page has a different purpose. Pass action IDs, labels and any destructive,
+disabled or loading states. Set `empty-selection` at zero so an unavailable destructive action keeps
+its danger colour. Handle `wt-selecting-action` using its `detail.action` ID.
 On a narrow table, the count and Cancel go on the first line. The first ordinary action and any
 destructive actions stay visible below, with the remaining actions under More actions. A busy
-action in that menu shows a spinner both on its row and on the menu trigger while it runs.
+action in that menu shows a spinner both on its row and on the menu trigger while it runs. The menu
+trigger is disabled when every action inside it is unavailable and none is running.
 
 In Products, the Move to…, Mark available, Mark unavailable, Change takeaway VAT and Delete
 actions work on the ticked rows. Enable availability and takeaway VAT changes when the selection

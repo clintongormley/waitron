@@ -187,7 +187,9 @@ export class ProductBrowser extends LitElement {
     ready: () => this.selecting && !this.summaryLoading && !this.operationBusy,
     keep: (keys) => (this.selected = keys),
   });
-  readonly #takeawayVatActions = new ProductTakeawayVatActions(this, this.#availability);
+  readonly #takeawayVatActions = new ProductTakeawayVatActions(this, this.#availability, () =>
+    this.#focusSelectionExit(),
+  );
   @state() private actionError = "";
   readonly #operationOwner = {};
   #operationScope?: DraftScope<OperationDraft>;

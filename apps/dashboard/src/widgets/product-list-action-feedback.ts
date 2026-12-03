@@ -32,7 +32,8 @@ export const productAvailabilityFeedbackStyles = css`
   .availability-error {
     position: sticky;
     inset-block-start: 0;
-    z-index: 4;
+    /* A refusal remains readable above the selection bar when both stick to the pane. */
+    z-index: 5;
     margin: 0;
     padding: var(--wt-space-2) var(--wt-space-3);
     background: var(--wt-color-surface);

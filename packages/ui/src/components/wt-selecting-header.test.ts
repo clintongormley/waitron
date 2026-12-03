@@ -167,7 +167,7 @@ it("gives desktop actions room after the count and a softer outline than Cancel"
 
 it("disables More and keeps the danger colour while there are no selected rows", async () => {
   const el = (await mountThemed(
-    '<wt-selecting-header layout="dashboard" open label="0 selected" cancel-label="Cancel" more-label="More actions">',
+    '<wt-selecting-header layout="dashboard" open empty-selection label="0 selected" cancel-label="Cancel" more-label="More actions">',
     "light",
   )) as WtSelectingHeader;
   el.style.inlineSize = "350px";

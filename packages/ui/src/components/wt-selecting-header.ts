@@ -181,6 +181,7 @@ export class WtSelectingHeader extends LitElement {
   @property({ attribute: "more-label" }) moreLabel = "";
   @property({ attribute: false }) countWidthLabel = "";
   @property({ attribute: false }) actions: readonly SelectingAction[] = [];
+  @property({ type: Boolean, attribute: "empty-selection" }) emptySelection = false;
   @property({ type: Boolean, attribute: "cancel-disabled" }) cancelDisabled = false;
   @state() private compact = false;
 
@@ -254,7 +255,7 @@ export class WtSelectingHeader extends LitElement {
             ?data-can-load=${action.loading !== undefined}
             variant=${
               action.destructive
-                ? this.cancelDisabled && action.disabled && !action.loading
+                ? action.disabled && !action.loading && !this.emptySelection
                   ? "secondary"
                   : "danger"
                 : "ghost"

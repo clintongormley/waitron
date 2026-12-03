@@ -4273,6 +4273,7 @@ describe("the Structure tree", () => {
 
       expect(field.value).toBe("");
       await settleStructure(el);
+      expect(structure(el).search).toBe("");
       expect(structure(el).selected).toEqual(["m-burger"]);
     });
 
