@@ -67,7 +67,7 @@ export const catalanUsersAndAccessRoles = {
     "Consulta les dades del certificat fiscal i els avisos fiscals. Per instal·lar o substituir un certificat et cal el permís «Gestiona el sistema».",
   "permission.invoice.inspect": "Consulta les factures per a Hisenda",
   "permission.invoice.inspect.help":
-    "Cerca, obre, descarrega i imprimeix totes les factures emeses pel local, per a Hisenda. Si només tens aquest permís, veuràs Factures i la configuració del teu compte.",
+    "Cerca, obre, descarrega i imprimeix totes les factures emeses pel local, per a Hisenda. Si és l’únic permís que tens, només veuràs Factures i la configuració del teu compte.",
   "permission.fiscal.remedy": "Corregeix els enviaments fiscals",
   "permission.fiscal.remedy.help":
     "Autoritza les accions correctives de la pàgina d’enviament fiscal. Per obrir-la també et cal el permís «Exporta els informes». Per fer correccions protegides, confirma l’inici de sessió. També pots acceptar els registres fiscals retornats en un traspàs entre servidors.",
@@ -118,7 +118,7 @@ export const catalanUsersAndAccessRoles = {
     "Gestiona les còpies de seguretat i la connexió al núvol, descarrega fitxers de recuperació, consulta els diagnòstics i reinicia el servidor. Instal·la certificats fiscals i torna a provar els enviaments fiscals. Per canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
   "permission.node.manage": "Gestiona els servidors",
   "permission.node.manage.help":
-    "Prepara un servidor de recanvi o una rèplica, traspassa el servei, pren el relleu amb un servidor de recanvi, o retira, esborra o restableix un servidor. Confirma o corregeix l’hora i canvia el servidor de correu. Per obrir Estat del servidor et cal «Gestiona el sistema». Per obrir Correu et cal «Gestiona les dades del personal». La secció Servidor de correu també requereix «Gestiona el sistema».",
+    "Prepara un servidor de recanvi o una rèplica, traspassa el servei, pren el relleu amb un servidor de recanvi, o retira, esborra o restableix un servidor. Confirma o corregeix l’hora i canvia el servidor de correu. Per obrir Estat del servidor et cal «Gestiona el sistema». Per obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requereix «Gestiona el sistema».",
   "staff.title": "Usuaris",
   "staff.add_user": "Afegeix un usuari",
   "staff.field_display_name": "Nom visible",
@@ -237,10 +237,11 @@ export const valencianUsersAndAccessRoles = {
   "permission.order.custom_item": "Afig articles personalitzats",
   "permission.order.custom_item.help":
     "Cobra un article que no està en la carta. Introduïx el nom i el preu a la caixa. Si no tens permís, pots demanar a algú que el tinga que introduïsca el seu PIN.",
+  "permission.fiscal.remedy": "Corregix els enviaments fiscals",
   "permission.fiscal.view.help":
     "Consulta les dades del certificat fiscal i els avisos fiscals. Per a instal·lar o substituir un certificat et cal el permís «Gestiona el sistema».",
   "permission.invoice.inspect.help":
-    "Busca, obri, descarrega i imprimix totes les factures emeses pel local, per a Hisenda. Si només tens este permís, voràs Factures i la configuració del teu compte.",
+    "Busca, obri, descarrega i imprimix totes les factures emeses pel local, per a Hisenda. Si és l’únic permís que tens, només voràs Factures i la configuració del teu compte.",
   "permission.fiscal.remedy.help":
     "Autoritza les accions correctives de la pàgina d’enviament fiscal. Per a obrir-la també et cal el permís «Exporta els informes». Per a fer correccions protegides, confirma l’inici de sessió. També pots acceptar els registres fiscals retornats en un traspàs entre servidors.",
   "permission.person.manage.help":
@@ -265,7 +266,7 @@ export const valencianUsersAndAccessRoles = {
   "permission.system.manage.help":
     "Gestiona les còpies de seguretat i la connexió al núvol, descarrega fitxers de recuperació, consulta els diagnòstics i reinicia el servidor. Instal·la certificats fiscals i torna a provar els enviaments fiscals. Per a canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
   "permission.node.manage.help":
-    "Prepara un servidor de recanvi o una rèplica, traspassa el servei, pren el relleu amb un servidor de recanvi, o retira, esborra o restablix un servidor. Confirma o corregix l’hora i canvia el servidor de correu. Per a obrir Estat del servidor et cal «Gestiona el sistema». Per a obrir Correu et cal «Gestiona les dades del personal». La secció Servidor de correu també requerix «Gestiona el sistema».",
+    "Prepara un servidor de recanvi o una rèplica, traspassa el servei, pren el relleu amb un servidor de recanvi, o retira, esborra o restablix un servidor. Confirma o corregix l’hora i canvia el servidor de correu. Per a obrir Estat del servidor et cal «Gestiona el sistema». Per a obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requerix «Gestiona el sistema».",
   "staff.add_user": "Afig un usuari",
   "staff.remove_filter": "Trau el filtre {filter}",
   "staff.search": "Busca usuaris",
@@ -294,6 +295,9 @@ export const valencianUsersAndAccessRoles = {
     "A esta adreça arriben la invitació al compte i els enllaços per a restablir la contrasenya.",
   "person.email_help_label": "Per a què s’usa el correu electrònic?",
   "person.save_role": "Guarda el rol",
+  "person.reset_pin": "Restablix el PIN",
+  "person.reset_login": "Restablix l’accés",
+  "person.set_password": "Definix la contrasenya",
   "person.confirm_reset_pin":
     "Se suprimirà el PIN actual. L’usuari no podrà usar la caixa fins que en cree un de nou.",
   "person.save_email": "Guarda el correu",

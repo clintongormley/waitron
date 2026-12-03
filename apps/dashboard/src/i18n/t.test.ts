@@ -43,6 +43,13 @@ it.each(["ca-ES", "ca-ES-valencia"])(
   },
 );
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "names the email page in the box management permission help in %s",
+  (locale) => {
+    expect(t("permission.node.manage.help", locale)).toContain(t("nav.email", locale));
+  },
+);
+
 it("defaults to the module locale when none is passed", () => {
   expect(t("action.save")).toBe("Guardar");
   setLocale("en");
