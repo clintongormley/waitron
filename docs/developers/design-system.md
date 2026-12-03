@@ -577,7 +577,10 @@ border on a transparent fill, with a `plus` icon `--wt-font-size-xl` square in
 `--wt-color-text-muted` (`customItemTile`, `apps/till/src/widgets/menu-tiles.ts`). The dashboard's
 preview does not draw it.
 Each tile takes at least 15% of the grid within a 100–160px range, and the grid has up to seven
-columns. Empty tracks preserve the width of each tile when the last row is short. The till and
+columns. Where the Counter draws dish names whole rather than cut with "…" (a window matching
+`PHONE_WIDTH` or `LANDSCAPE_PHONE`, or a portrait one up to 900 px wide: `compactDishNameStyles`),
+no column is narrower than 100 px times the name size over 14 px (`--menu-tile-min-width`), so
+larger text gives fewer, wider tiles. Empty tracks preserve the width of each tile when the last row is short. The till and
 preview use painted or neutral tiles with centred names. The owner removed tile photos and the nutrition mark
 on 24 November (“i think we drop the photos, and the icon”). You can still use the till's filter or
 long-press a product for its information. A folder identifies a section and the accessible name
@@ -1583,9 +1586,29 @@ recorded allergy are the first part of the order pane and scroll with the rows. 
 are shown in full there. `ShortWindow` reopens a bill menu or restores focus when its controls move
 between the top of the column and the scroll area. `.layout` and
 `.ordering` draw no box of their own, so the menu and the order stay the same elements when the
-width crosses. Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
-the real `till-shell` on a till and on a tablet in landscape, and checks the column's width and
-edges at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the bar staying in place with the
+width crosses. The Counter (till redesign 12c) switches at the same 768 px window, upright too,
+and shares the order column (`orderColumnShared`): its width, its reach to the window's right edge,
+the 56 px Pay and Send with 16 px words and `KeyboardBand`; it keeps its own cells. Its column ends
+at the top of the bottom bar the shell draws under the Counter, and the venue's logo, when one is
+set, is drawn above the Counter. While the keyboard leaves less than 480 px showing
+(`COVER_HEIGHT` in `order-columns.ts`), its held grid starts at the shell's top, over the logo,
+unless something else in the shell, such as a staff notice, is drawn above the Counter: the grid is
+then held under it, as the table order's is. What the app draws above the shell, such as the mode
+line, is never covered. Its head under `KeyboardBand` is the ticket's bar and the total's own line,
+which scroll with the rows while the keyboard leaves them too little room (guard:
+`till-counter-screen.wide.test.ts`, weaker than the sentence: it mounts the real `till-shell` on a
+till with a counter zone, as the app does, and checks the switch at 767 and 768 px windows both
+ways up, the column's width and right edge and its foot ending at the bar's top with Pay taking a
+tap at 1280 × 800, 844 × 390 and 800 × 1280; of `KeyboardBand` it checks, at 1280 × 640 with no
+logo and under the logo, Pay and Send above the keyboard and the dish added shown whole; under the
+logo, the grid at the shell's top with a tap on the logo's header missing it at 479 px showing, and
+under that header with the tap hitting it at 480; and, with 256 px showing, a tap hitting a staff
+notice in the shell and a line put above the shell as the app puts its mode line, each above the
+grid, and a notice arriving while the keyboard is up moving the grid under it, tappable, then,
+once removed, the grid back at the shell's top, with the logo's header not hit). Guards:
+`till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts the real
+`till-shell`, and checks the column's width and edges
+at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the bar staying in place with the
 order scrolled, the bar and bill line at 1280 × 800 in English and Spanish (with the line under them, at most 126 px,
 against frame m's about 122), the printing problem pinned under the bill line across the column and
 the line under the head, what stays and what scrolls with the rows, the gap under an opened last row at 1280 × 800 and 844 × 390 and under an added
@@ -1708,8 +1731,7 @@ cover in the sheet" cases in `screens/till-table-order-screen.menu-sheet.test.ts
 `screens/till-counter-screen.test.ts` and `screens/till-counter-screen.a11y.test.ts`. The till's menu search field fills with `--wt-color-surface`
 rather than the outlined `wt-input`'s page colour. Last added's label and name sit together in a
 44 px tap area, the name at `--wt-font-size-lg` bold, and the foot's bar pads 10 12 22 so Order
-spans it. Side by side, a table draws no Last added and no bar under the menu; the Counter keeps
-its Last added. Showing Order scrolls the New order's last row clear of the dock stuck at the foot, as far as the
+spans it. Side by side, neither a table nor the Counter draws Last added or a bar under the menu. Showing Order scrolls the New order's last row clear of the dock stuck at the foot, as far as the
 order's top can rise to just under the top bar with Back. Side by side, the period
 line pads `--wt-space-3` above and below, its paragraph takes no block margins (so a wrapped line's
 rows stay `--wt-space-2` apart), and `--wt-space-2` more separates it from the menu box. A weighed dish's
@@ -1736,11 +1758,14 @@ not unsent, as a placed order's basket holds dishes already sent. The number is 
 `--wt-menu-count-ring-width` in `--wt-color-bg`; no space is kept above the name for it, and the
 grid keeps room at its top and end for the number and its ring, except at its end in the narrow
 table screen's menu sheet, whose side margin holds it. A tile's name shows at most two
-lines, cut with "…". On a counted tile the name's first line keeps the number's reach into the
+lines, cut with "…", except where the Counter draws it whole (the tile grid, above). On a counted tile the name's first line keeps the number's reach into the
 tile clear on both sides, measured from the number as drawn, so a wider number ("99+") or larger
 text keeps more room. Where that leaves the first line empty or puts a line under the number,
 `apps/till/src/widgets/counted-name.ts` sets the tile's `data-name-room` to `none`, `end` or
-`both`, whichever first keeps the name on its first line and clear of the number. The name can
+`both`, whichever first keeps the name on its first line and clear of the number. Where none does,
+it takes the first that draws the whole name inside its box and clear of the number, the first word
+starting the second line, and otherwise `both`; a name drawn whole, as on the Counter, is measured
+where its words reach, not where "…" would cut them. The name can
 wrap differently once the first one is added, and the tile keeps its height: 76 px below a 720 px
 viewport and 84 px from it, at the default text size.
 Every count comes from `apps/till/src/state/new-order-count.ts`: `newOrderItems` (the sheet's
@@ -7357,7 +7382,7 @@ alone (`printMovedSlips`, `apps/server/src/kitchen-ticket-moves.ts`).
 ### The order's new rows (till)
 
 On a table's order, a dish not yet sent is one compact row (`apps/till/src/widgets/draft-row.ts`,
-drawn by `till-basket` with `compactRows`, which only the table order screen sets): a grip at the
+drawn by `till-basket` with `compactRows`, which the table order screen and the Counter set): a grip at the
 left (`column-grip`, `lg`, in `--wt-color-text-muted`, in a column `--wt-space-6` + `--wt-space-1` wide,
 hidden from assistive technology and not focusable; none while the order is locked, and not drawn
 while the basket is under 315px wide, as on a phone that narrow (a 320px phone keeps its grip, and so does
@@ -7366,7 +7391,13 @@ in a `--wt-tap-min` square (drawn 24 square, radius 6, a 2px `--wt-color-text-mu
 border; ticked, the brand colour with a white `check`), then one button holding the quantity (`lg`,
 bold), the name (`lg`, medium), a muted `sm` second line of extras, each option's answer without its
 question (“Medium”), and the note, and the price (`md`) at the right, then the split control as a
-muted `chevron-down` on a row of more than one. The price is `draftLinePrice`
+muted `chevron-down` on a row of more than one. On the second line an extra's own allergen and diet
+labels follow the extra, and a line the second line wraps onto starts where its first line does.
+On the Counter the row is `plain`: it draws neither the grip nor the selection box and keeps no room
+for them; the quantity starts `--wt-space-3` in, in line with the receipt printer's line above the
+rows, closed and opened; and a vertical swipe over the row scrolls the order. The Counter also draws
+its sent rows, other than a custom item's or a set menu's, as this row once its order is placed and the basket is read-only (`stage` `collect`).
+The price is `draftLinePrice`
 (`apps/till/src/state/draft-layout.ts`), the same per-line rule the order total adds. The row added
 last is `--wt-color-surface-lifted`; on it an extra's diet badge keeps its `--wt-color-success`
 border but its text reads `--wt-color-text`, since the green text measures 4.13:1 on that surface in
@@ -7425,7 +7456,7 @@ marks the gap. A drop moves the heading and its dishes together, with the timing
 current value. Sent course headings keep their own Fire action.
 
 **Selecting new rows** (`apps/till/src/screens/draft-selecting.ts`, the ticks in
-`apps/till/src/state/order-selection.ts`). A 500 ms hold on a new row's button, or on an unfolded
+`apps/till/src/state/order-selection.ts`). On a table's order, a 500 ms hold on a new row's button, or on an unfolded
 dish's own row, ticks it and starts selecting, finger still down; moving after that does nothing.
 Not in a pay-first zone, in the set-menu Bill view, or while the order is locked, sending or running a group command. While selecting, `wt-selecting-header`
 takes the top bar's place (on a till, the order column's head only), each row's box takes the grip's
@@ -8067,17 +8098,17 @@ retrieves the order on one tap and has a separate actions menu. Sent orders expa
 dishes and actions. Staff choose another counter to see its orders, and open seated bills on Floor.
 Back to Counter returns from the basket to the chosen counter through the draft prompt when needed.
 
-The Counter and the narrow table screen share a last-added strip after the menu: in the layout flow
-on the Counter, and in the foot of the rising menu (`[data-menu-sheet]`), above Order, on the narrow
-table screen. The strip must leave the final product row uncovered; a side-by-side table screen draws none. Adding a dish while the order is in view, including merging into an
+The narrow Counter and the narrow table screen share a last-added strip in the foot of the rising
+menu (`[data-menu-sheet]`), above Order. The strip must leave the final product row uncovered; side
+by side, neither draws one. Adding a dish while the order is in view, including merging into an
 existing line, reveals that line in the order scroller; unrelated updates preserve the scroll position. The strip's
 quantity stepper is drawn only for a whole-unit dish outside a set menu, and at 1 its bin removes
 the line. Its label and name open the line's dish options panel, and a held press does the same. On a narrow table screen, opening it shows Order.
 
-An unsent Counter row shows the name and nutrition marks, quantity steps, amount, information and
-removal actions. Extras and a note sit on their own indented lines. Amounts share a right edge;
-a note has no invented quantity or charge. Information, a held press, a mouse double click or the
-note opens the same dish options panel. Quantity, variant, extras and note are staged there together.
+An unsent Counter row, other than a custom item's or a set menu's, is the shared compact row
+([The order's new rows](#the-orders-new-rows-till)), drawn plain. A tap opens it in place; there
+Options and Note open the dish options panel, and a dish with no count stepper has a bin of its own.
+Quantity, variant, extras and note are staged in that panel together.
 An unchanged Save stays quiet and disabled; the ×, Escape and leaving keep the shared draft
 protection. Sent lines are read-only. A sent, unpaid Counter dish can offer Move to station in that
 panel using its separately checked movement facts. Table draft, group, course and sending controls

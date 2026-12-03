@@ -1,0 +1,203 @@
+import { css, unsafeCSS } from "lit";
+import { baseStyles, floorChipStyles, menuTileStyles } from "@waitron/ui";
+import { billMoneyNoticeStyles } from "./bill-money-notice.js";
+import { tableMenuSheetStyles } from "./table-menu-sheet.js";
+import { LANDSCAPE_PHONE } from "../widgets/chooser-styles.js";
+import { customItemTileStyles } from "../widgets/menu-tiles.js";
+import { draftSlotStyles } from "../widgets/draft-row-open.js";
+import { orderColumnShared } from "./order-columns.js";
+
+export const counterScreenStyles = [
+  baseStyles,
+  floorChipStyles,
+  billMoneyNoticeStyles,
+  draftSlotStyles,
+  tableMenuSheetStyles,
+  menuTileStyles,
+  customItemTileStyles,
+  orderColumnShared(
+    ":host([wide]) .sale-grid",
+    ":host([wide]) till-tender-pay::part(order-foot)",
+    ":host([wide]) .sale-grid",
+  ),
+  css`
+    :host {
+      display: block;
+      box-sizing: border-box;
+      height: 100%;
+      padding: 0 var(--wt-screen-edge, 0px);
+    }
+
+    .screen {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      min-height: 0;
+    }
+
+    .body.grid-body {
+      display: flex;
+      flex-direction: column;
+      padding: var(--wt-space-4);
+      flex: 1;
+      min-height: 0;
+    }
+
+    .dining,
+    [data-dining-label] {
+      margin: var(--wt-space-2);
+    }
+
+    .sale-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--order-column-width);
+      grid-template-rows: minmax(0, 1fr) auto auto;
+      flex: 1;
+      min-height: 0;
+    }
+    .sale-grid > div {
+      min-width: 0;
+      min-height: 0;
+    }
+    .menu-cell {
+      grid-column: 1;
+      grid-row: 1 / span 3;
+      overflow: auto;
+      /* Room inside the scrolling box for a help badge hung over its first part's top corner. */
+      padding-block-start: calc(var(--wt-help-badge-target) / 2);
+    }
+    .basket-cell {
+      overscroll-behavior: contain;
+      background: var(--wt-color-surface);
+      border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
+      grid-column: 2;
+      grid-row: 1;
+      overflow: auto;
+      scroll-padding-block-start: calc(var(--wt-tap-min) + var(--wt-space-3));
+    }
+    till-basket::part(sent-entry) {
+      color: var(--wt-color-text-muted);
+    }
+    .draft-family-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      min-height: var(--wt-tap-min);
+      color: var(--wt-color-text-muted);
+      background: var(--wt-color-surface);
+      border: 0;
+      border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
+      padding-inline: var(--wt-space-3);
+      font: inherit;
+      text-align: start;
+    }
+    .counter-heading {
+      font-size: clamp(var(--wt-font-size-sm), 3.5cqi, var(--wt-font-size-lg));
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .counter-heading p,
+    [data-receipt-status] {
+      margin: 0;
+      color: var(--wt-color-text-muted);
+      font-size: var(--wt-font-size-sm);
+      font-weight: var(--wt-font-weight-normal);
+    }
+    [data-receipt-status] {
+      display: block;
+      padding: var(--wt-space-1) var(--wt-space-3);
+    }
+    .total-cell,
+    .payment-cell {
+      background: var(--wt-color-surface);
+    }
+    .total-cell {
+      grid-column: 2;
+      grid-row: 2;
+    }
+    .not-cheapest {
+      margin: 0;
+      padding: 0 var(--wt-space-4) var(--wt-space-3);
+      font-family: var(--wt-font-family);
+      font-size: var(--wt-font-size-md);
+      color: var(--wt-color-text-muted);
+    }
+    .payment-cell {
+      container: counter-payment / inline-size;
+      grid-column: 2;
+      grid-row: 3;
+    }
+    .pay-rest {
+      display: flex;
+      flex-direction: column;
+      gap: var(--wt-space-3);
+      margin-bottom: var(--wt-space-3);
+      font-family: var(--wt-font-family);
+      font-size: var(--wt-font-size-md);
+      color: var(--wt-color-text);
+    }
+    .pay-rest p {
+      margin: 0;
+      font-weight: var(--wt-font-weight-bold);
+    }
+
+    .width-probe {
+      height: 0;
+      margin-inline: var(--wt-wide-probe-inset, 0px);
+    }
+
+    :host([wide]) .body.grid-body {
+      padding: 0;
+    }
+    :host([wide]) .sale-grid {
+      margin-inline-end: calc(-1 * var(--wt-screen-edge, 0px));
+    }
+    :host([wide]) .menu-cell {
+      padding-inline: var(--wt-space-4);
+    }
+    /* What the held grid covers must not show through the menu. */
+    :host([wide]) .sale-grid[data-keyboard-band] {
+      background: var(--wt-color-bg);
+    }
+    :host([wide]) .sale-grid > .total-cell,
+    :host([wide]) .payment-cell {
+      border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
+    }
+    .basket-cell[data-head-scrolls] {
+      scroll-padding-block-start: 0;
+    }
+    .basket-cell[data-head-scrolls] till-basket::part(top-bar) {
+      position: static;
+    }
+
+    @media ${unsafeCSS(LANDSCAPE_PHONE)} {
+      .body.grid-body {
+        padding-block: 0;
+      }
+    }
+
+    :host(:not([wide])) .body.grid-body {
+      padding-inline: 0;
+    }
+    :host(:not([wide])) .sale-grid {
+      display: flex;
+      flex-direction: column;
+    }
+    :host(:not([wide])) .menu-cell {
+      overflow: visible;
+      padding-block-start: 0;
+    }
+    :host(:not([wide])) .menu-sheet,
+    :host(:not([wide])) .menu-sheet-scrim {
+      position: fixed;
+    }
+    :host(:not([wide])) .menu-sheet::part(body) {
+      padding-block-start: calc(var(--wt-help-badge-target) / 2);
+    }
+    :host(:not([wide])) .basket-cell {
+      flex: 1;
+      border-inline-start: 0;
+    }
+  `,
+];

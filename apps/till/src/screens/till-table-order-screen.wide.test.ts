@@ -15,7 +15,7 @@ import type { TillModifierPicker } from "../widgets/modifier-picker.js";
 import "../widgets/notice-strip.js";
 import type { TillNoticeStrip } from "../widgets/notice-strip.js";
 import type { TillTenderPay } from "../widgets/tender-pay.js";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, staffNoticeIn } from "../widgets/test-helpers.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 import { OPENING_LIMIT_MS } from "./order-columns.js";
 import {
@@ -392,6 +392,34 @@ describe.each(kinds)("the table order side by side on %s", (_, handheld) => {
     expect(root(wide.el).querySelector("[data-menu-sheet]")).toBeNull();
     expect(pane(wide.el).getBoundingClientRect().width).toBeCloseTo(420, 0);
   });
+
+  // Replaced in one step, the shell still marks its edges when the new screen connects, so the
+  // screen reaches the window's sides and its outer width is the window's, not the width it draws.
+  it.each([
+    [767, false],
+    [768, true],
+  ])(
+    "at a %i px window reads wide as %s the moment it joins a shell already marking its edges",
+    async (width, wide) => {
+      const { el, shell } = await inWideShell(width, 800, {
+        handheld,
+        draftStore: draftOf([beer]),
+      });
+      expect(shell.getAttribute("data-order-edge")).toBe(handheld ? "body" : "drill");
+      const fresh = document.createElement("till-table-order-screen") as TillTableOrderScreen;
+      Object.assign(fresh, {
+        products,
+        menus: menuOf(products),
+        lines: [],
+        orderId: "wo-4",
+        draftStore: draftOf([beer]),
+        ...(handheld ? { embedded: true } : { slot: "drill" }),
+      });
+      el.replaceWith(fresh);
+      expect(fresh.getBoundingClientRect().width).toBeCloseTo(width, 0);
+      expect(fresh.wide).toBe(wide);
+    },
+  );
 
   it.each([
     [1280, 800],
@@ -1599,19 +1627,7 @@ async function staffNoticeAbove(
   el: TillTableOrderScreen,
   shell: Element,
 ): Promise<TillNoticeStrip> {
-  const strip = document.createElement("till-notice-strip");
-  strip.slot = "notices";
-  strip.notices = [
-    {
-      owner: "core",
-      key: "storage.space_low",
-      code: "storage.space_low",
-      severity: "warning",
-      params: {},
-    },
-  ];
-  shell.append(strip);
-  await strip.updateComplete;
+  const strip = await staffNoticeIn(shell);
   await drawn(el);
   return strip;
 }

@@ -3,27 +3,18 @@ import type { BillDiscountsView } from "../widgets/bill-discount-row.js";
 import type { MenuState } from "../api/client.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { BillBalance } from "../api/payments-api.js";
-import { billMoneyNoticeStyles, overpaidNotice } from "./bill-money-notice.js";
+import { overpaidNotice } from "./bill-money-notice.js";
 import { amountToPay, overpaidOf } from "../state/bill-state.js";
 import { savedOrderTotal } from "../state/bill-total.js";
-import {
-  LitElement,
-  type TemplateResult,
-  type PropertyValues,
-  css,
-  html,
-  nothing,
-  unsafeCSS,
-} from "lit";
+import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, floorChipStyles, menuGrid, menuTileStyles } from "@waitron/ui";
+import { menuGrid } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { StoreChangeController } from "../state/store-controller.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { MediaQueryController } from "../state/media-query-controller.js";
 import { storedListing } from "../state/adjust-target.js";
-import { menuSheetFoot, tableMenuSheet, tableMenuSheetStyles } from "./table-menu-sheet.js";
+import { menuSheetFoot, tableMenuSheet } from "./table-menu-sheet.js";
 import {
   type MenuFilters,
   EMPTY_MENU_FILTERS,
@@ -41,12 +32,13 @@ import {
 import { lineGross } from "../state/order-line.js";
 import { memoNewOrderByProduct, newOrderItems } from "../state/new-order-count.js";
 import { draftLinePrice, draftSetMenuUnitPrice } from "../state/draft-layout.js";
-import { LANDSCAPE_PHONE, PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { notCheapestText } from "../widgets/set-menu-presentation.js";
 import "../widgets/menu-browser.js";
-import { customItemTile, customItemTileStyles } from "../widgets/menu-tiles.js";
+import { customItemTile } from "../widgets/menu-tiles.js";
 import "../widgets/basket.js";
-import { OpenDraftRow, draftSlotStyles } from "../widgets/draft-row-open.js";
+import { OpenDraftRow } from "../widgets/draft-row-open.js";
+import { counterScreenStyles } from "./till-counter-screen-styles.js";
+import { KeyboardBand, lastAddedRow, newRows, WideProbe } from "./order-columns.js";
 import "../widgets/last-added.js";
 import "../widgets/total.js";
 import { opensCounterPay } from "../widgets/tender-pay.js";
@@ -84,7 +76,7 @@ import { heldRefusal } from "../state/held-refusal.js";
 import type { StoredLines } from "../widgets/basket.js";
 import type { ReaderStopControl } from "../widgets/card-waiting.js";
 import type { CollectCardDetail, CardOutcome, CardProvider } from "../widgets/tender-pay.js";
-import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH, orderSheetInsets } from "./table-action-panel-placement.js";
+import { orderSheetInsets, placeOrderPanels } from "./table-action-panel-placement.js";
 
 @customElement("till-counter-screen")
 export class TillCounterScreen extends LitElement {
@@ -94,180 +86,31 @@ export class TillCounterScreen extends LitElement {
     new StoreChangeController(this, () => this.store);
     this.addEventListener("custom-item-open", () => this.#onCustomItemTap());
     new MenuCover(this);
+    this.#band = new KeyboardBand(this, () => this.store, {
+      grid: ".sale-grid",
+      menu: ".menu-cell",
+      pane: ".basket-cell",
+      foot: ".payment-cell",
+      // The head is the ticket's bar and the total. The bar sticks inside the pane, where the row
+      // is placed a space above the pane's foot, so that space is taken from the rows' room too.
+      head: {
+        fixed: (grid) => {
+          const bar = grid.querySelector("till-basket")?.shadowRoot?.querySelector("wt-top-bar");
+          const total = grid.querySelector("[data-order-total]");
+          if (!bar) return undefined;
+          const height = (element: Element | null) => element?.getBoundingClientRect().height ?? 0;
+          const space = parseFloat(getComputedStyle(grid).getPropertyValue("--wt-space-2"));
+          return height(bar) + space + height(total);
+        },
+      },
+      lastDish: (store) => lastAddedRow(newRows(this.renderRoot, "till-basket"), store),
+      coversAbove: true,
+    });
   }
 
-  static override styles = [
-    baseStyles,
-    floorChipStyles,
-    billMoneyNoticeStyles,
-    draftSlotStyles,
-    tableMenuSheetStyles,
-    menuTileStyles,
-    customItemTileStyles,
-    css`
-      :host {
-        display: block;
-        height: 100%;
-      }
+  readonly #band: KeyboardBand;
 
-      .screen {
-        display: flex;
-        flex-direction: column;
-        height: 100%;
-        min-height: 0;
-      }
-
-      .body.grid-body {
-        display: flex;
-        flex-direction: column;
-        padding: var(--wt-space-4);
-        flex: 1;
-        min-height: 0;
-      }
-
-      .dining,
-      [data-dining-label] {
-        margin: var(--wt-space-2);
-      }
-
-      .sale-grid {
-        display: grid;
-        grid-template-columns: minmax(0, 2fr) minmax(calc(7 * var(--wt-tap-min)), 1fr);
-        grid-template-rows: minmax(0, 1fr) auto auto;
-        column-gap: var(--wt-space-3);
-        flex: 1;
-        min-height: 0;
-      }
-      .sale-grid > div {
-        min-width: 0;
-        min-height: 0;
-      }
-      .menu-cell {
-        grid-column: 1;
-        grid-row: 1 / span 3;
-        overflow: auto;
-        /* Room inside the scrolling box for a help badge hung over its first part's top corner. */
-        padding-block-start: calc(var(--wt-help-badge-target) / 2);
-      }
-      .basket-cell {
-        overscroll-behavior: contain;
-        background: var(--wt-color-surface);
-        border-inline-start: var(--wt-field-line-width) solid var(--wt-color-border);
-        grid-column: 2;
-        grid-row: 1;
-        overflow: auto;
-        scroll-padding-block-start: calc(var(--wt-tap-min) + var(--wt-space-3));
-      }
-      till-basket::part(sent-entry) {
-        color: var(--wt-color-text-muted);
-      }
-      .draft-family-header {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        width: 100%;
-        min-height: var(--wt-tap-min);
-        color: var(--wt-color-text-muted);
-        background: var(--wt-color-surface);
-        border: 0;
-        border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
-        padding-inline: var(--wt-space-3);
-        font: inherit;
-        text-align: start;
-      }
-      .counter-heading {
-        font-size: clamp(var(--wt-font-size-sm), 3.5cqi, var(--wt-font-size-lg));
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
-      .counter-heading p,
-      [data-receipt-status] {
-        margin: 0;
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-        font-weight: var(--wt-font-weight-normal);
-      }
-      [data-receipt-status] {
-        display: block;
-        padding: var(--wt-space-1) var(--wt-space-3);
-      }
-      .total-cell,
-      .payment-cell {
-        background: var(--wt-color-surface);
-      }
-      .total-cell {
-        grid-column: 2;
-        grid-row: 2;
-      }
-      .not-cheapest {
-        margin: 0;
-        padding: 0 var(--wt-space-4) var(--wt-space-3);
-        font-family: var(--wt-font-family);
-        font-size: var(--wt-font-size-md);
-        color: var(--wt-color-text-muted);
-      }
-      .payment-cell {
-        container: counter-payment / inline-size;
-        grid-column: 2;
-        grid-row: 3;
-      }
-      .pay-rest {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-3);
-        margin-bottom: var(--wt-space-3);
-        font-family: var(--wt-font-family);
-        font-size: var(--wt-font-size-md);
-        color: var(--wt-color-text);
-      }
-      .pay-rest p {
-        margin: 0;
-        font-weight: var(--wt-font-weight-bold);
-      }
-
-      @media (orientation: portrait) {
-        .sale-grid {
-          grid-template-columns: minmax(0, 47fr) minmax(0, 53fr);
-        }
-      }
-
-      @media ${unsafeCSS(LANDSCAPE_PHONE)} {
-        .body.grid-body {
-          padding-block: 0;
-        }
-        .sale-grid {
-          grid-template-columns: minmax(0, 7fr) minmax(0, 6fr);
-          column-gap: var(--wt-space-2);
-          row-gap: 0;
-        }
-      }
-
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        .body.grid-body {
-          padding-inline: 0;
-        }
-        .sale-grid {
-          display: flex;
-          flex-direction: column;
-        }
-        .menu-cell {
-          overflow: visible;
-          padding-block-start: 0;
-        }
-        .menu-sheet,
-        .menu-sheet-scrim {
-          position: fixed;
-        }
-        .menu-sheet::part(body) {
-          padding-block-start: calc(var(--wt-help-badge-target) / 2);
-        }
-        .basket-cell {
-          flex: 1;
-          border-inline-start: 0;
-        }
-      }
-    `,
-  ];
+  static override styles = counterScreenStyles;
 
   @property({ attribute: false }) api!: TillApi;
   /** Set before the element connects. */
@@ -324,7 +167,8 @@ export class TillCounterScreen extends LitElement {
   @state() private floorBasket = false;
   @state() private menuOpen = false;
   @state() private weighing = false;
-  readonly #phone = new MediaQueryController(this, PHONE_WIDTH);
+  /** Side by side from the table order's width of screen, so the two switch together. */
+  @property({ type: Boolean, reflect: true }) wide = false;
   @property({ attribute: false }) heldOrders: HeldOrderSummary[] = [];
   @property({ attribute: false }) counterWaiting: CounterWaitingOrder[] = [];
   @property({ type: Boolean }) ordersAnswered = false;
@@ -431,13 +275,14 @@ export class TillCounterScreen extends LitElement {
       .unfilteredServedProducts=${this.#unfilteredSearchProducts(served, "", EMPTY_MENU_FILTERS)}
       .store=${this.store}
       .locked=${this.stage === "collect"}
-      .weighs=${this.#phone.matches && this.stage === "order"}
+      .weighs=${!this.wide && this.stage === "order"}
       .inOrder=${this.#inOrder(this.store.lines)}
       .readOrderSheetInsets=${this.#readOrderSheetInsets}
       countWords="items"
       .customItem=${this.#takesCustomItems()}
       mergeUnitDishes
       wrap-dish-names
+      ?beside-order=${this.wide}
       @weighing-change=${(event: CustomEvent<{ weighing: boolean }>) => {
         this.weighing = event.detail.weighing;
       }}
@@ -494,19 +339,51 @@ export class TillCounterScreen extends LitElement {
     return orderSheetInsets(this.#orderPane());
   }
   readonly #readOrderSheetInsets = () => this.orderSheetInsets;
+  #placeOrderPanels(): void {
+    placeOrderPanels(this.renderRoot, this.#readOrderSheetInsets);
+  }
+
+  override updated(): void {
+    this.#placeOrderPanels();
+  }
+
   #orderPane(): Element | null {
-    return this.clientWidth < DRAFT_SIDE_BY_SIDE_MIN_WIDTH
-      ? null
-      : this.renderRoot.querySelector(".basket-cell");
+    return this.wide ? this.renderRoot.querySelector(".basket-cell") : null;
   }
 
   readonly #paneResize = new ResizeObserver(() => {
+    this.#placeOrderPanels();
     this.dispatchEvent(new CustomEvent("order-pane-resized", { bubbles: true, composed: true }));
   });
+
+  readonly #wideProbe = new WideProbe(this, (wide) => this.#measure(wide));
 
   override connectedCallback(): void {
     super.connectedCallback();
     this.#paneResize.observe(this);
+    this.#wideProbe.measure();
+  }
+
+  #measure(wide: boolean): void {
+    if (wide && !this.wide) this.menuOpen = false;
+    const narrowed = this.wide && !wide;
+    this.wide = wide;
+    if (narrowed) void this.#focusShown((this.renderRoot as ShadowRoot).activeElement);
+  }
+
+  /** Narrowing shuts the menu away, and with it a control that had focus there; focus then goes to
+   * Menu, which opens it again. */
+  async #focusShown(focused: Element | null): Promise<void> {
+    await this.updateComplete;
+    await this.renderRoot.querySelector("till-tender-pay")?.updateComplete;
+    if (focused !== null && !focused.checkVisibility())
+      this.#menuButton()?.focus({ preventScroll: true });
+  }
+
+  #menuButton(): HTMLElement | null | undefined {
+    return this.renderRoot
+      .querySelector("till-tender-pay")
+      ?.shadowRoot?.querySelector<HTMLElement>('[data-foot="menu"]');
   }
 
   override disconnectedCallback(): void {
@@ -599,6 +476,7 @@ export class TillCounterScreen extends LitElement {
   #customItemPinDialog(): TemplateResult | typeof nothing {
     if (this.customItemApprovers === undefined) return nothing;
     return html`<till-supervisor-override-dialog
+      data-order-panel
       .authorizers=${this.customItemApprovers}
       .error=${this.customItemApproverError}
       .sheet=${{
@@ -630,6 +508,7 @@ export class TillCounterScreen extends LitElement {
     if (!this.customItemOpen) return nothing;
     // The order's own way decides, never its department's: a saved bill keeps its way.
     return html`<till-custom-item-dialog
+      data-order-panel
       .takeaway=${this.store.dining === "takeaway"}
       .stations=${this.makeAtStations.filter((station) => station.active)}
       .rates=${this.takeawayVatRates}
@@ -691,11 +570,7 @@ export class TillCounterScreen extends LitElement {
     this.menuOpen = open;
     await this.updateComplete;
     if (open) this.renderRoot.querySelector<HTMLElement>("[data-menu-sheet]")?.focus();
-    else
-      this.renderRoot
-        .querySelector("till-tender-pay")
-        ?.shadowRoot?.querySelector<HTMLElement>('[data-foot="menu"]')
-        ?.focus();
+    else this.#menuButton()?.focus();
   }
 
   #lastAdded() {
@@ -759,7 +634,7 @@ export class TillCounterScreen extends LitElement {
     const draftItems = newOrderItems(draftLines);
     const sendCount =
       this.stage === "order" && this.orderFlow === "ticket_then_pay" ? draftItems : null;
-    const narrow = this.#phone.matches;
+    const narrow = !this.wide;
     const menuUp = narrow && this.menuOpen && this.stage === "order";
     const menuAmount =
       menuUp && draftItems > 0
@@ -773,6 +648,16 @@ export class TillCounterScreen extends LitElement {
     const showTotal = this.store.lineCount !== 0 && !(payOffered && hasPayWindow);
     const menusOn = this.#menusOn();
     const lastOrdersEnded = this.service?.open === true && !menusOn;
+    const headScrolls = this.wide && this.#band.headScrolls;
+    const totalCell = html`<div
+      class="total-cell"
+      data-order-total
+      ?hidden=${!showTotal && notCheapest === undefined}
+      ?inert=${menuUp}
+    >
+      ${showTotal ? html`<till-total .store=${this.store} .previewTotal=${total}></till-total>` : nothing}
+      ${notCheapest === undefined ? nothing : html`<p class="not-cheapest" data-not-cheapest>${notCheapest}</p>`}
+    </div>`;
     return html`<div class="body grid-body">
       <div class="sale-grid">
         <div class="menu-cell" data-menu-scroll>
@@ -796,7 +681,7 @@ export class TillCounterScreen extends LitElement {
             footerHidden: this.weighing,
           })}
         </div>
-        <div class="basket-cell" ?inert=${menuUp}>
+        <div class="basket-cell" ?inert=${menuUp} ?data-head-scrolls=${headScrolls}>
           <till-basket
             stacked
             counterTicket
@@ -841,11 +726,9 @@ export class TillCounterScreen extends LitElement {
                 })}`,
             )}
           </till-basket>
+          ${headScrolls ? totalCell : nothing}
         </div>
-        <div class="total-cell" ?hidden=${!showTotal && notCheapest === undefined} ?inert=${menuUp}>
-          ${showTotal ? html`<till-total .store=${this.store} .previewTotal=${total}></till-total>` : nothing}
-          ${notCheapest === undefined ? nothing : html`<p class="not-cheapest" data-not-cheapest>${notCheapest}</p>`}
-        </div>
+        ${headScrolls ? nothing : totalCell}
         <div class="payment-cell" ?inert=${menuUp}>
           ${
             overpaid !== null
@@ -906,7 +789,13 @@ export class TillCounterScreen extends LitElement {
   readonly #backToCounter = () =>
     this.#emit("new-sale", { returnToCounter: () => this.returnToOverview() });
 
+  /** One probe across the queue and the sale, because {@link WideProbe} watches the first. */
   override render() {
+    return html`<div class="width-probe"></div>
+      ${this.#screen()}`;
+  }
+
+  #screen() {
     if (
       this.counterFloor &&
       !this.floorBasket &&

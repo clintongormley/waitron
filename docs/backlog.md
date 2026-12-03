@@ -666,17 +666,25 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   with a keyboard, #3986).** On 21 November the owner's Oppo phone passed, and so did the Pixel
   tablet in portrait. In landscape the tablet kept the page full height under its keyboard, so a
   window's buttons sat under it. Windows now fit in the part of the page left visible (#3986), and
-  on 22 November the tablet showed it for the station note and the table name. The Counter's
-  product search and Find a bill's search were left at or under the keyboard's edge; a field on a
-  page now moves to the top of the visible part, with room below the page to scroll into. That was
-  checked only by setting the keyboard's measurements by hand in a desktop browser, which draws no
-  keyboard. The owner opens the bill name window, the Counter's search and Find a bill's search on
-  the tablet in landscape, and a search on a table's order at till width, where the dish added shows
-  above Pay and Send (where too little room is left, the bill controls scroll up with the rows)
+  on 22 November the tablet showed it for the station note and the table name. Find a bill's
+  search was left at or under the keyboard's edge; a field on a page now moves to the top of the
+  visible part, with room below the page to scroll into. That was checked only by setting the
+  keyboard's measurements by hand in a desktop browser, which draws no keyboard. The owner opens the
+  bill name window and Find a bill's search on the tablet in landscape, and a search on a table's
+  order or the Counter at till width (till redesign 12c holds the Counter as 12b holds a table's
+  order, and while less than 480 px shows and no staff notice is drawn above it, the Counter covers
+  the venue's logo, never the mode line above it), where the dish added shows
+  above Pay and Send (where too little room is left, a table's bill controls, or the Counter's
+  ticket bar and total, scroll up with the rows)
   and the menu goes back when the keyboard closes, even if they scrolled it, unless another menu,
   section or set menu is open by then (till redesign 12b holds the two columns to the part the
   keyboard leaves). Safari is untested: there is
-  no Apple device.
+  no Apple device. In the same landscape check, with no keyboard, the owner looks at whether the
+  Counter's order still shows only a sliver one line high, as on 21 November (A1565), and on a
+  till at 1024 × 768 with text at 130%. In headless Chromium with 12 dishes the Counter shows 7
+  whole rows at 1280 × 640 and 9 at 1024 × 768 with text at 130% since 12c, but showed 6 and 8
+  before it (2026-12-02, the 12c review's probe, on a till), so that fixture does not reproduce
+  what the owner saw.
 
 - **A1569. Dish information and sold-out wording on the till.** Nothing on an available dish's tile
   shows that holding it opens the window. Staff see **Sold out** on the till and **Unavailable** on
@@ -692,8 +700,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the foreseeable future (owner, 2026-11-17).
   [Detail](backlog/till.md#a803-bills-and-tables-one-portion-per-order-line-one-bill-switcher-one-picker)
 
-
-- **Table screen panels that do not fit** (bundle of 1, size S). Holds A1565. [Detail](backlog/till.md#bundle-table-screen-panels-that-do-not-fit)
 
 - **A1261. A full invoice for a bill already paid, from the table's ⋮ (left open by A803 slice 3,
   Owner question 2, #2360).** Since TILL-REDESIGN-FISCAL PR 6 (2026-11-30), **Make it a full

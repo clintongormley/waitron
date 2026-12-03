@@ -122,17 +122,15 @@ export function customItemTile(host: EventTarget): TemplateResult {
 }
 
 export const compactDishNameStyles: CSSResult = css`
-  :host([wrap-dish-names]) [data-kind="product"][data-in-order] {
-    container-type: inline-size;
-  }
-
-  :host([wrap-dish-names]) [data-kind="product"][data-in-order] .name {
-    font-size: clamp(var(--wt-font-size-sm), 9cqi, var(--wt-font-size-md));
-  }
-
   @media ${unsafeCSS(PHONE_WIDTH)},
     ${unsafeCSS(LANDSCAPE_PHONE)},
     (orientation: portrait) and (width <= 900px) {
+    /* A name drawn whole spills from a tile too narrow for its longest word, so the 100 px a
+       column may shrink to at 14 px text grows with the text. */
+    :host([wrap-dish-names]) .grid {
+      --menu-tile-min-width: calc(var(--wt-font-size-md) * 100 / 14);
+    }
+
     :host([wrap-dish-names]) [data-kind="product"] .name {
       --name-ellipsis-room: 0px;
       display: flow-root;
@@ -142,7 +140,7 @@ export const compactDishNameStyles: CSSResult = css`
       font-size: var(--wt-font-size-md);
     }
 
-    :host([wrap-dish-names]) [data-kind="product"][data-in-order] .name {
+    :host([wrap-dish-names]:not([beside-order])) [data-kind="product"][data-in-order] .name {
       font-size: var(--wt-font-size-sm);
     }
     :host([wrap-dish-names]) [data-kind="product"]::part(button) {

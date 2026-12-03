@@ -192,6 +192,8 @@ export class TillSupervisorOverrideDialog extends LitElement {
 
   @property({ attribute: false }) error: ApproverRefusal | null = null;
   @property({ attribute: false }) sheet?: { heading: string; prompt: string };
+  /** Where the order's column starts, when the sheet opens over that column alone. */
+  @property({ attribute: false }) panelInset = 0;
   /** Why the approval is asked for, above the picker and the PIN pad. */
   @property({ attribute: false }) reason?: string;
   @property({ attribute: false }) coverUnderlay?: (covered: boolean) => void;
@@ -433,6 +435,7 @@ export class TillSupervisorOverrideDialog extends LitElement {
       ${trackDialog()}
       class="approval-sheet"
       full-screen
+      .panelInset=${this.panelInset}
       .open=${this.active}
       .beforeClose=${this.#scope ? this.#beforeClose : undefined}
       aria-label=${heading}

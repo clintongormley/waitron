@@ -1,10 +1,17 @@
-import { css, LitElement, type ReactiveController, type ReactiveControllerHost } from "lit";
+import {
+  css,
+  LitElement,
+  unsafeCSS,
+  type ReactiveController,
+  type ReactiveControllerHost,
+} from "lit";
 import type { WtRowActions } from "@waitron/ui";
 import type { TillMenuBrowser } from "../widgets/menu-browser.js";
 import { MediaQueryController } from "../state/media-query-controller.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { KEYBOARD_EVENT, type KeyboardInsets } from "../state/keyboard-inset.js";
 import { SHORT_WINDOW } from "../widgets/chooser-styles.js";
+import { DRAFT_SIDE_BY_SIDE_MIN_WIDTH } from "./table-action-panel-placement.js";
 
 /** Whether the window is under 500 px tall, where the side-by-side order draws its head inside the
  * order's pane so the head scrolls away with the rows. Moving the head, for this or for
@@ -51,6 +58,56 @@ const menuOpen = (menu: Element): boolean =>
   menu.shadowRoot?.querySelector("[popover]")?.matches(":popover-open") ?? false;
 
 type ColumnsHost = ReactiveControllerHost & HTMLElement & { renderRoot: ParentNode; wide: boolean };
+
+/** Whether the screen is wide enough to draw the order beside the menu, by the width inside its
+ * `--wt-screen-edge` padding, less `--wt-wide-probe-inset` each side. `measured` hears each reading: once when the screen calls
+ * {@link measure} on connecting, then whenever a line of no height the screen draws
+ * (`.width-probe`) changes width. The line is watched, not the screen, because the screen's height
+ * changes with each width it draws, which a watch on the screen would report again in the same
+ * frame. */
+export class WideProbe implements ReactiveController {
+  #watch?: ResizeObserver;
+
+  constructor(
+    private readonly host: LitElement,
+    private readonly measured: (wide: boolean) => void,
+  ) {
+    host.addController(this);
+  }
+
+  /** Read from the screen's box, for a screen not yet drawn, less its inline padding and the
+   * probe's inset. */
+  measure(): void {
+    const style = getComputedStyle(this.host);
+    const inset = parseFloat(style.getPropertyValue("--wt-wide-probe-inset")) || 0;
+    const padding =
+      parseFloat(style.paddingInlineStart) + parseFloat(style.paddingInlineEnd) + 2 * inset;
+    this.#heard(this.host.getBoundingClientRect().width - padding);
+  }
+
+  hostConnected(): void {
+    if (this.host.hasUpdated) this.#observe();
+  }
+
+  hostUpdated(): void {
+    if (this.#watch === undefined && this.host.isConnected) this.#observe();
+  }
+
+  hostDisconnected(): void {
+    this.#watch?.disconnect();
+    this.#watch = undefined;
+  }
+
+  #observe(): void {
+    this.#watch?.disconnect();
+    this.#watch = new ResizeObserver((entries) => this.#heard(entries.at(-1)!.contentRect.width));
+    this.#watch.observe(this.host.renderRoot.querySelector(".width-probe")!);
+  }
+
+  #heard(width: number): void {
+    this.measured(width >= DRAFT_SIDE_BY_SIDE_MIN_WIDTH);
+  }
+}
 
 /** Side by side the draft bar is drawn only while a new row is ticked, so a button of it can leave
  * while it has focus; focus then goes to the New order's heading rather than the page. */
@@ -177,18 +234,52 @@ export class AllergyTabStop implements ReactiveController {
   }
 }
 
+/** The parts of a screen {@link KeyboardBand} reads; selectors are inside `grid`. */
+export interface BandParts {
+  grid: string;
+  /** The box holding the menu's `till-menu-browser`; its scrolling body is its `body` part where
+   * it has one, else the box itself. */
+  menu: string;
+  /** The order's scrolling box. */
+  pane: string;
+  foot: string;
+  /** The order's row of `store`'s dish added last. */
+  lastDish: (store: WorkingOrderStore | null) => Element | undefined;
+  /** The order's head, drawn inside the pane, scrolling with the rows, where the keyboard leaves
+   * the rows too little room, and always where `short` matches. `fixed` is the room it takes from
+   * the rows while fixed, undefined where there is no head. */
+  head?: { fixed: (grid: Element) => number | undefined; short?: ShortWindow };
+  /** Whether, while the keyboard leaves less than {@link COVER_HEIGHT} showing, the grid is held
+   * from the top of the screen's parent, the shell, over what the shell draws there, such as its
+   * header. Not while an element beside the screen in that parent, such as a staff notice, is drawn
+   * above the grid: the grid is then held under it. Nothing above the parent is covered. */
+  coversAbove?: boolean;
+}
+
+/** The height showing above the keyboard under which {@link BandParts.coversAbove} applies. */
+const COVER_HEIGHT = 480;
+
+/** Whether an element beside `screen` in its parent is drawn above `top`. */
+function drawnAbove(screen: Element, top: number): boolean {
+  return [...(screen.parentElement?.children ?? [])].some((each) => {
+    const box = each.getBoundingClientRect();
+    return each !== screen && box.height > 0 && box.bottom <= top + 0.5;
+  });
+}
+
 /** While the device's keyboard is up, the side-by-side grid is held to the part of the window the
- * keyboard leaves, below anything the shell draws above the screen. The grid is marked
- * `data-keyboard-band`, which `watchKeyboardInsets` reads to keep a field focused in it in view as
- * the band changes height. Its sides and resting top are measured with the grid released, again
- * whenever the keyboard changes height or the screen's box its size, as when the shell draws a
- * staff notice above it; its top and bottom follow the visible part as the person pans it.
+ * keyboard leaves, below anything drawn above the screen, except as {@link BandParts.coversAbove}
+ * says. The grid is marked `data-keyboard-band`, which `watchKeyboardInsets` reads to keep a field
+ * focused in it in view as the band changes height. Its sides and resting top are measured with the
+ * grid released, again whenever the keyboard changes height or the screen's box its size, as when
+ * the shell draws a staff notice above it; its top and bottom follow the visible part as the person
+ * pans it.
  *
- * While held, the order shows the row of the dish added last ({@link lastDish}) whole at its foot
- * as the keyboard comes or changes height and after each dish added. Where the rows' room under the
- * order's top bar and its head cannot hold that row whole, the head scrolls with the rows while
- * the bar stays ({@link headScrolls}); that is decided at each of those, and again when the screen's
- * box changes size and when that row leaves the order. When the keyboard goes, the head is fixed again, except under 500 px tall,
+ * While held, the order shows the row of the dish added last ({@link BandParts.lastDish}) whole at its foot
+ * as the keyboard comes or changes height and after each dish added. Where the rows' room under any
+ * top bar and the head cannot hold that row whole, the head scrolls with the rows
+ * ({@link headScrolls}); that is decided at each of those, and again when the screen's
+ * box changes size and when that row leaves the order. When the keyboard goes, the head is fixed again, except where `short` matches,
  * and the menu's scroll is put back where it was before the keyboard came if the same menu,
  * section and set menu are open. */
 export class KeyboardBand implements ReactiveController {
@@ -205,14 +296,14 @@ export class KeyboardBand implements ReactiveController {
   constructor(
     private readonly host: ColumnsHost,
     private readonly draft: () => WorkingOrderStore | null,
-    private readonly short: ShortWindow,
+    private readonly parts: BandParts,
   ) {
     host.addController(this);
   }
 
-  /** Whether the order's head is drawn inside its pane: under 500 px tall, or for the keyboard. */
+  /** Whether the order's head is drawn inside its pane: where `short` matches, or for the keyboard. */
   get headScrolls(): boolean {
-    return this.short.matches || this.#inPane;
+    return this.parts.head?.short?.matches === true || this.#inPane;
   }
 
   readonly #moved = (event: Event): void => {
@@ -278,8 +369,9 @@ export class KeyboardBand implements ReactiveController {
 
   /** The menu shown and its scrolling body. */
   #menuShown(): { body: Element; shownAt: string } | undefined {
-    const panel = this.host.renderRoot.querySelector(".columns [data-browsing]:not([hidden])");
-    const body = panel?.shadowRoot?.querySelector("[part~=body]");
+    const { grid, menu } = this.parts;
+    const panel = this.host.renderRoot.querySelector(`${grid} ${menu}`);
+    const body = panel?.shadowRoot ? panel.shadowRoot.querySelector("[part~=body]") : panel;
     const browser = panel?.querySelector<TillMenuBrowser>("till-menu-browser");
     return body && browser ? { body, shownAt: browser.shownAt } : undefined;
   }
@@ -304,18 +396,19 @@ export class KeyboardBand implements ReactiveController {
     const placing = {};
     if (always) this.#placing = placing;
     const root = this.host.renderRoot;
-    await settled(root.querySelector("[data-draft-pane]") ?? root);
+    const paneOf = () => root.querySelector<HTMLElement>(`${this.parts.grid} ${this.parts.pane}`);
+    await settled(paneOf() ?? root);
     if (this.#held === undefined || (always && this.#placing !== placing)) return;
     if (this.#scrollHead(this.#cramped())) {
       this.#placing = placing;
       await this.host.updateComplete;
-      await settled(root.querySelector("[data-draft-pane]") ?? root);
+      await settled(paneOf() ?? root);
     } else if (!always) return;
     for (let frame = 0, still = 0; frame < 60 && still < 3; frame++) {
-      const pane = root.querySelector<HTMLElement>("[data-draft-pane]");
+      const pane = paneOf();
       if (this.#placing !== placing || this.#held === undefined || pane === null) return;
       const before = pane.scrollTop;
-      const row = lastDish(root, this.draft());
+      const row = this.parts.lastDish(this.draft());
       pane.scrollTop = Math.round(before + (row === undefined ? 0 : shownOffset(pane, row)));
       still = pane.scrollTop === before ? still + 1 : 0;
       await nextFrame();
@@ -327,13 +420,15 @@ export class KeyboardBand implements ReactiveController {
    * whole. */
   #cramped(): boolean {
     const grid = this.#held;
-    const row = lastDish(this.host.renderRoot, this.draft());
-    const head = grid?.querySelector(".screen-head");
-    const dock = grid?.querySelector("[data-order-dock]");
-    if (!grid || !row || !head || !dock) return false;
+    const { head, foot, lastDish } = this.parts;
+    const row = lastDish(this.draft());
+    const dock = grid?.querySelector(foot);
+    if (!grid || !row || !dock) return false;
+    const fixed = head?.fixed(grid);
+    if (fixed === undefined) return false;
     const height = (element: Element | null) => element?.getBoundingClientRect().height ?? 0;
     const bar = grid.querySelector(":scope > [data-order-top-bar]");
-    return height(row) > height(grid) - height(bar) - fixedHeight(grid, head) - height(dock);
+    return height(row) > height(grid) - height(bar) - fixed - height(dock);
   }
 
   /** Whether the head changed place. */
@@ -348,7 +443,7 @@ export class KeyboardBand implements ReactiveController {
     const { top, bottom } = this.#insets;
     const grid =
       this.host.wide && top + bottom > 0
-        ? this.host.renderRoot.querySelector<HTMLElement>(".screen.columns")
+        ? this.host.renderRoot.querySelector<HTMLElement>(this.parts.grid)
         : null;
     if (grid === (this.#held ?? null) && !measure) return;
     this.#release();
@@ -356,7 +451,12 @@ export class KeyboardBand implements ReactiveController {
     const box = grid.getBoundingClientRect();
     grid.style.setProperty("--band-left", `${box.left}px`);
     grid.style.setProperty("--band-width", `${box.width}px`);
-    grid.style.setProperty("--band-top", `${box.top}px`);
+    const covers =
+      this.parts.coversAbove === true &&
+      innerHeight - top - bottom < COVER_HEIGHT &&
+      !drawnAbove(this.host, box.top);
+    const parentTop = this.host.parentElement?.getBoundingClientRect().top ?? 0;
+    grid.style.setProperty("--band-top", `${covers ? parentTop : box.top}px`);
     grid.toggleAttribute("data-keyboard-band", true);
     this.#held = grid;
   }
@@ -369,6 +469,12 @@ export class KeyboardBand implements ReactiveController {
     for (const name of ["--band-left", "--band-width", "--band-top"])
       grid.style.removeProperty(name);
   }
+}
+
+/** {@link BandParts.head}'s `fixed` for the `.screen-head` in `grid`. */
+export function screenHeadHeight(grid: Element): number | undefined {
+  const head = grid.querySelector(".screen-head");
+  return head === null ? undefined : fixedHeight(grid, head);
 }
 
 /** The height `head` would have drawn above the pane in `grid`, where its block padding is the
@@ -492,9 +598,12 @@ export class OrderOpeningPlace implements ReactiveController {
   }
 }
 
-/** The New order's rows, across its baskets. */
-function newRows(root: ParentNode): Element[] {
-  return [...root.querySelectorAll("[data-round-controls] till-basket")].flatMap((basket) => [
+/** The rows of the baskets `baskets` selects: by default the New order's, across its baskets. */
+export function newRows(
+  root: ParentNode,
+  baskets = "[data-round-controls] till-basket",
+): Element[] {
+  return [...root.querySelectorAll(baskets)].flatMap((basket) => [
     ...(basket.shadowRoot?.querySelectorAll("[part~=entry]") ?? []),
   ]);
 }
@@ -518,7 +627,7 @@ function shownOffset(pane: HTMLElement, row: Element): number {
 /** The row of the line the store added or grew last, else of its last line: the New order draws
  * its rows by course and name, so that row need not be its last. With no new rows, the lowest
  * sent row. */
-function lastDish(root: ParentNode, store: WorkingOrderStore | null): Element | undefined {
+export function lastDish(root: ParentNode, store: WorkingOrderStore | null): Element | undefined {
   const entries = newRows(root);
   if (entries.length === 0) {
     const shadow = root.querySelector("till-sent-orders")?.shadowRoot?.querySelectorAll("li");
@@ -529,6 +638,15 @@ function lastDish(root: ParentNode, store: WorkingOrderStore | null): Element | 
       undefined,
     );
   }
+  return lastAddedRow(entries, store);
+}
+
+/** Among a basket's `entries`, the row of the line `store` added or grew last, else of its last
+ * line. */
+export function lastAddedRow(
+  entries: readonly Element[],
+  store: WorkingOrderStore | null,
+): Element | undefined {
   const line = store?.lastAdded ?? store?.lines.at(-1);
   const index = line === undefined ? -1 : store!.lines.indexOf(line);
   return entries.find((entry) => entry.querySelector(`[data-line-detail="${index}"]`) !== null);
@@ -550,6 +668,41 @@ async function settled(root: ParentNode): Promise<void> {
   await nextFrame();
 }
 
+/** The order column's width, 420 px (400 upright), the frame's 56 px foot buttons with 16 px words, and the keyboard
+ * band, for the table order and the Counter alike, so the two cannot drift. `column` names the box
+ * whose children read `--order-column-width`; `foot` names the order's `wt-foot-button-bar`; `grid`
+ * names {@link KeyboardBand}'s grid, as specific as the grid's own rules. */
+export function orderColumnShared(column: string, foot: string, grid: string) {
+  return css`
+    ${unsafeCSS(column)} {
+      --order-column-width: 420px;
+    }
+
+    @media (orientation: portrait) {
+      ${unsafeCSS(column)} {
+        --order-column-width: 400px;
+      }
+    }
+
+    ${unsafeCSS(foot)} {
+      --wt-foot-action-height: var(--wt-field-height);
+      --wt-foot-padding-bottom: var(--wt-space-3);
+      /* 16 px: no font-size token holds it. */
+      --wt-foot-action-font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
+    }
+
+    /* Held to the band the keyboard leaves, as a full-screen window is. */
+    ${unsafeCSS(grid)}[data-keyboard-band] {
+      position: fixed;
+      inset-block: max(var(--wt-keyboard-top), var(--band-top)) var(--wt-keyboard-inset);
+      left: var(--band-left);
+      width: var(--band-width);
+      margin: 0;
+      z-index: 1;
+    }
+  `;
+}
+
 /** The wide order: the menu in one column and the order in another at `--order-column-width`, each
  * scrolling on its own, with the bar above the order, the bill controls at the top (inside the scroll area under
  * 500 px tall or while the keyboard leaves the rows too little room) and the dock
@@ -559,20 +712,10 @@ async function settled(root: ParentNode): Promise<void> {
  * `.ordering` draw no box, so the menu and the order stay the same elements when the width
  * crosses. */
 export const orderColumnStyles = css`
+  ${orderColumnShared(".screen.columns, .loading-screen", ".columns .foot-bar", ".screen.columns")}
+
   :host([wide]) {
     height: 100%;
-  }
-
-  .screen.columns,
-  .loading-screen {
-    --order-column-width: 420px;
-  }
-
-  @media (orientation: portrait) {
-    .screen.columns,
-    .loading-screen {
-      --order-column-width: 400px;
-    }
   }
 
   /* A 0% basis is the content's height where the box holding the screen has no set height. */
@@ -711,11 +854,8 @@ export const orderColumnStyles = css`
     margin-inline: var(--wt-space-3);
   }
 
-  /* The frame's 56 px foot buttons. */
   .columns .foot-bar {
     position: relative;
-    --wt-foot-action-height: var(--wt-field-height);
-    --wt-foot-padding-bottom: var(--wt-space-3);
   }
 
   /* Send's help, while no bar carries it, on Send's corner inside the column's end. */
@@ -741,16 +881,6 @@ export const orderColumnStyles = css`
     padding-inline: var(--wt-space-3);
     border-inline-start: 1px solid var(--wt-color-border);
     background: var(--wt-color-surface);
-  }
-
-  /* Held to the band the keyboard leaves, as a full-screen window is. */
-  .screen.columns[data-keyboard-band] {
-    position: fixed;
-    inset-block: max(var(--wt-keyboard-top), var(--band-top)) var(--wt-keyboard-inset);
-    left: var(--band-left);
-    width: var(--band-width);
-    margin: 0;
-    z-index: 1;
   }
 
   /* Windows and panels draw over the screen; they take no row of the grid, and while closed no

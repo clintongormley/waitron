@@ -662,8 +662,8 @@ WiFi. Tap **Try again** when it appears.
 
 ## Take an order on a phone {#phone-order}
 
-On a phone, or any table screen narrower than 720 px, tap **Menu** at the bottom of **Order** to
-bring the menu up over the order. A table opens on **Menu** until something has been sent on the
+On a phone, or any table or Counter screen narrower than 720 px, tap **Menu** at the bottom of
+**Order** to bring the menu up over the order. A table opens on **Menu** until something has been sent on the
 bill on screen, then on **Order**.
 
 On **Menu**, a number on a dish says how many of it are in your **New order**. The **Order** button
@@ -716,9 +716,9 @@ to the start of the menu, or a section's name to go back to that section.
 A number on a dish's corner says how many of it are in your **New order** at a table, or in the
 basket at the **Counter**.
 
-**Last added**, at the bottom, shows the dish you added last: at the **Counter**, and at a table
-on a screen narrower than 720 px. For most dishes you can change the number there, or remove it; tap
-its name to change its details. On a wider table screen the order beside the menu shows it instead.
+**Last added**, at the bottom, shows the dish you added last on a table or Counter screen narrower
+than 720 px. For most dishes you can change the number there, or remove it; tap its name to change
+its details. On a wider screen the order beside the menu shows it instead.
 
 ## Set menus {#set-menus}
 

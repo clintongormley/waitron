@@ -109,6 +109,9 @@ export interface DraftRowView {
   /** While selecting, the box takes the grip's column and a ticked row is lifted. */
   selecting?: boolean;
   ticked?: boolean;
+  /** For a screen that fills neither `grip-<n>` nor `lead-<n>` and drags no row: the row keeps no
+   * room for them, and a swipe over it scrolls the order. */
+  plain?: boolean;
   disabled: boolean;
   below?: TemplateResult | typeof nothing;
   open: () => void;
@@ -193,6 +196,7 @@ export function draftRow(view: DraftRowView): TemplateResult {
       ?data-draft-dragging=${view.dragging}
       ?data-selecting=${view.selecting}
       ?data-ticked=${view.ticked}
+      ?data-plain=${view.plain === true}
     >
       <slot class="draft-row-grip" name=${`grip-${index}`}></slot>
       <slot class="draft-row-lead" name=${`lead-${index}`}></slot>
@@ -240,6 +244,18 @@ export const DRAFT_GRIP_MIN_WIDTH = css`315px`;
 export const draftRowStyles = css`
   [data-course-prices] .row-price {
     font-size: calc((var(--wt-text-control-font-size) + var(--wt-font-size-md)) / 2);
+  }
+  /* Inline, so a pick's allergens follow it and a line its chips wrap onto starts where the first
+     does: a chip's space is kept after it, never before. */
+  .row-more :is(.extra-nutrition, .extra-allergens, .extra-diet) {
+    display: inline;
+    padding: 0;
+  }
+  .row-more :is(.allergen-chip, .diet-badge) {
+    margin-block: calc(var(--wt-space-1) / 2);
+  }
+  .row-more :is(.allergen-chip, .diet-badge):not(:last-child) {
+    margin-inline-end: var(--wt-space-1);
   }
   .row-price .list-total {
     display: block;
@@ -380,6 +396,27 @@ export const draftRowStyles = css`
   }
   :host .draft-row > .draft-row-after {
     grid-column: 1 / -1;
+  }
+  /* The quantity starts --wt-space-3 in, as the Counter's status line above the rows does; opened,
+     it keeps that place inside the box's margin and border. */
+  :host .order-lines > .entry.draft-row[data-plain] {
+    grid-template-columns: minmax(0, 1fr) var(--wt-tap-min);
+    padding-inline-start: var(--wt-space-3);
+  }
+  :host .order-lines > .entry.draft-row[data-plain][data-open] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-inline-start: calc(var(--wt-space-3) - ${OPEN_INSET});
+  }
+  :host .draft-row[data-plain] > .draft-row-grip,
+  :host .draft-row[data-plain] > .draft-row-lead {
+    display: none;
+  }
+  :host .draft-row[data-plain] > .draft-row-open {
+    grid-column: 1;
+    touch-action: pan-y;
+  }
+  :host .draft-row[data-plain] > .draft-row-end {
+    grid-column: 2;
   }
   /* At this width the grip and selection box leave too little room for a one-word name. */
   @container (width < ${DRAFT_GRIP_MIN_WIDTH}) {
