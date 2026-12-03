@@ -90,12 +90,12 @@ theme from the Themes card ask you first.
 To make text bigger on just this device, use your browser's zoom or text-size preference.
 The venue's **Text size** setting affects everyone's screens.
 
-The **Text size** slider makes the text of every dashboard, till, handheld and station screen
+The **Text size** slider makes the text of every dashboard, POS device and station screen
 bigger: each of the four text sizes grows by the same percentage. 100% is Waitron's size, and 130%
 the largest. Spacing stays as it is, and so does the smallest size of a
 button, a till's product buttons included, so a long name that no longer fits takes another line.
 
-On a till or handheld whose venue's [main language](content-and-images.md#languages) is
+On a POS device whose venue's [main language](content-and-images.md#languages) is
 Spanish, a word of eight letters or more in a
 product name, on a product button or a bill line, can break at a syllable with a hyphen; a shorter
 word is never hyphenated. In a language the browser does not hyphenate, English among them, a word
@@ -149,13 +149,13 @@ The logo of the theme in use shows in these places:
 - **The dashboard's banner**, before the business's legal name, both when you are signed in and on
   the sign-in page.
 - **The top of Counter and of Floor on a wide screen**, in place of the word “Waitron”.
-- **The sign-in screen of a cash register or handheld**, above the device’s name when you choose a person, and above your name when you enter your PIN.
+- **The sign-in screen of a POS device**, above the device’s name when you choose a person, and above your name when you enter your PIN.
 - **"Powered by Waitron"**, which shows while a logo is set: under the dashboard's sign-in form; in
   the dashboard's banner once you are signed in, before the buttons at its end (on a narrow screen,
   such as a phone's, after the legal name on the banner's second line, or under it when the two do
-  not fit); at the foot of a cash register's or handheld's sign-in screen; and at the foot of a
-  cash register's or handheld's **More** (☰) menu, under **Log out**.
-- **A receipt shown on a cash register's or handheld's screen**, above the venue's name. A
+  not fit); at the foot of a POS device's sign-in screen; and at the foot of a
+  POS device's **More** (☰) menu, under **Log out**.
+- **A receipt shown on a POS device**, above the venue's name. A
   department's own receipt logo comes first there too, and the main logo always shows there, never
   the version for dark screens.
 
@@ -167,8 +167,8 @@ The screens follow a new or removed logo when they follow a change of colours, a
 theme" below describes.
 
 When a screen cannot load the picture, the dashboard's banner shows Waitron's logo, a handheld's
-bar shows the word "Waitron", a cash register's bar shows nothing in its place, and a cash
-register's or handheld's sign-in screen shows no logo, with no gap where it would be. No "Powered
+bar shows the word "Waitron" and a cash register's bar shows nothing in its place. A POS device's
+sign-in screen leaves out the logo and its space. No "Powered
 by" line shows. The screen tries the picture again every minute, and shows it once it loads.
 
 ## On receipts and invoices {#logo-receipts}

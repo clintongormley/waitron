@@ -10,6 +10,7 @@ function apiWith(getStatus: () => Promise<unknown>): SetupApi {
   return {
     getStatus,
     getRecoveryStatus: () => Promise.reject({ code: "server.internal", status: 404 }),
+    getBoxHealth: async () => "ready",
   } as unknown as SetupApi;
 }
 

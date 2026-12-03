@@ -102,7 +102,7 @@ Use a spare that has finished joining this venue. Switch off the old main box an
 because two running main boxes could take payments and file separately. A switch cannot
 be undone.
 
-If your till or handheld turns red, keep it open. When the main box answers again, you can
+If your POS device turns red, keep it open. When the main box answers again, you can
 carry on with your basket. If the spare is answering, choose **Switch to the spare box**.
 Sign in on the spare with **Manage boxes** to take over. Once the main box has been silent for about half a minute, a
 till, phone or dashboard that reloads the venue’s usual address also lands on this page. A main

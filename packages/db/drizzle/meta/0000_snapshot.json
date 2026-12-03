@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5261cbfc-e7af-40a2-8bb5-46e9feec07dd",
+  "id": "5b0b69fa-d5f8-4fbc-be3e-88fc1fd694d3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -8914,7 +8914,7 @@
         },
         "device_profiles_form_factor_ck": {
           "name": "device_profiles_form_factor_ck",
-          "value": "\"device_profiles\".\"form_factor\" in ('pos', 'kds', 'till', 'phone-portrait', 'tablet-landscape')"
+          "value": "\"device_profiles\".\"form_factor\" in ('pos', 'kds')"
         },
         "device_profiles_printer_lists_ck": {
           "name": "device_profiles_printer_lists_ck",

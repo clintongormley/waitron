@@ -102,20 +102,19 @@ const counterCapabilities: CapabilityFlag[] = [
   "clock-in",
 ];
 
+const waiterCapabilities: CapabilityFlag[] = [
+  "take-orders",
+  "take-cash",
+  "integrated-card-payment",
+  "hand-keyed-card-payment",
+  "print-receipt",
+  "prepare-orders",
+  "hand-over-orders",
+  "clock-in",
+];
+
 export const DEFAULT_PROFILE_CAPABILITIES: Record<FormFactor, CapabilityFlag[]> = {
   pos: counterCapabilities,
-  till: counterCapabilities,
-  "phone-portrait": [
-    "take-orders",
-    "take-cash",
-    "integrated-card-payment",
-    "hand-keyed-card-payment",
-    "print-receipt",
-    "prepare-orders",
-    "hand-over-orders",
-    "clock-in",
-  ],
-  "tablet-landscape": [],
   kds: ["act-as-kds", "prepare-orders", "take-orders", "hand-over-orders"],
 };
 
@@ -149,7 +148,7 @@ export const DEFAULT_DEVICE_PROFILES: readonly DefaultDeviceProfile[] = [
   },
   {
     formFactor: "pos",
-    capabilities: DEFAULT_PROFILE_CAPABILITIES["phone-portrait"],
+    capabilities: waiterCapabilities,
     name: "Waiter",
     starter: "waiter",
     inactivityTimeoutSeconds: 300,

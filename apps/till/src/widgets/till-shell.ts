@@ -44,7 +44,7 @@ import { LocaleChangeController } from "../state/locale-controller.js";
 import { canPressBuzz } from "../press-buzz.js";
 import { PressBuzzController, pressBuzzOn, setPressBuzz } from "../press-buzz-choice.js";
 import { HelpIdleController } from "../state/help-idle.js";
-import { kindOfFormFactor, type FormFactor } from "../layout.js";
+import type { FormFactor } from "../layout.js";
 import {
   builtInScreensFor,
   resolveBuiltInScreen,
@@ -530,8 +530,7 @@ export class TillShell extends LitElement {
 
   get isNarrowFloor(): boolean {
     return (
-      this.narrowFloor ||
-      (kindOfFormFactor(this.formFactor) === "handheld" && this.counterZones.length > 0)
+      this.narrowFloor || (this.formFactor === "phone-portrait" && this.counterZones.length > 0)
     );
   }
 
@@ -1607,7 +1606,7 @@ export class TillShell extends LitElement {
   override render(): TemplateResult {
     const hasDrill = this.floorKitchenOpen || this.drillNodes?.length > 0;
     const floor = this.querySelector<TillFloorScreen>(":scope > till-floor-screen");
-    const handheld = kindOfFormFactor(this.formFactor) === "handheld";
+    const handheld = this.formFactor === "phone-portrait";
     const showFooter = !hasDrill && !this.#barless();
     const bottomFloor = showFooter ? floor : null;
     const counterFooter =

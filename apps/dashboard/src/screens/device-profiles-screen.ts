@@ -55,6 +55,7 @@ import type { StringKey } from "../i18n/strings.js";
 // A local mirror keeps the layouts barrel's database imports out of the browser bundle.
 import {
   CAPABILITY_FLAGS,
+  FORM_FACTORS,
   NAVIGATION_SCREENS,
   PROFILE_ACTIONS,
   PROFILE_SCREENS,
@@ -570,8 +571,6 @@ const FIELD_BY_REASON: Record<string, EditorField> = {
   shared_display_action: "actions",
   bad_starting_screen: "startingScreen",
 };
-
-const PROFILE_FORM_FACTORS: readonly FormFactor[] = ["pos", "kds"];
 
 @customElement("dashboard-device-profiles-screen")
 export class DeviceProfilesScreen extends LitElement {
@@ -1531,13 +1530,6 @@ export class DeviceProfilesScreen extends LitElement {
     this.#draftScope?.changed();
   }
 
-  #formFactors(): readonly FormFactor[] {
-    const current = this.#loaded?.formFactor;
-    return current === undefined || PROFILE_FORM_FACTORS.includes(current)
-      ? PROFILE_FORM_FACTORS
-      : [...PROFILE_FORM_FACTORS, current];
-  }
-
   #onFormFactor(event: CustomEvent<{ value: string }>): void {
     event.stopPropagation();
     const formFactor = event.detail.value as FormFactor;
@@ -2466,7 +2458,7 @@ export class DeviceProfilesScreen extends LitElement {
               name="formFactor"
               label=${t("device_profiles.form_factor")}
               search="auto"
-              .options=${this.#formFactors().map((ff) => ({
+              .options=${FORM_FACTORS.map((ff) => ({
                 value: ff,
                 label: t(`device_profiles.form_factor.${ff}` as StringKey),
               }))}

@@ -99,12 +99,12 @@ página y abrir otro tema desde la tarjeta Temas te lo preguntan antes.
 Para agrandar el texto solo en este dispositivo, usa el zoom o la preferencia de tamaño de texto
 de tu navegador. El **Tamaño del texto** del local afecta a las pantallas de todos.
 
-El control **Tamaño del texto** agranda el texto de todos los paneles, cajas, terminales de camarero
+El control **Tamaño del texto** agranda el texto de todos los paneles, dispositivos TPV
 y pantallas de estación: cada uno de los cuatro tamaños de texto crece en el mismo porcentaje.
 El 100 % es el tamaño de Waitron, y el 130 %, el mayor. Los espacios no cambian, ni tampoco el tamaño mínimo de un botón, incluidos los botones de producto de una caja, así
 que un nombre largo que ya no cabe ocupa otra línea.
 
-En una caja o un terminal de camarero de un local cuyo [idioma principal](content-and-images.md#languages) es el español, una palabra de ocho
+En un dispositivo TPV de un local cuyo [idioma principal](content-and-images.md#languages) es el español, una palabra de ocho
 letras o más en el nombre de un producto, en un botón de producto o en una línea de la cuenta, puede
 cortarse por una sílaba con un guion; una palabra más corta nunca se divide con guion. En un idioma
 que el navegador no divide con guiones, entre ellos el inglés, una palabra más larga que su botón o
@@ -162,16 +162,15 @@ El logotipo del tema en uso se ve en estos lugares:
 - **La franja superior del panel**, antes de la razón social de la empresa, tanto con la sesión
   iniciada como en la página de inicio de sesión.
 - **La parte superior de Mostrador y de Sala en una pantalla ancha**, en lugar de la palabra «Waitron».
-- **La pantalla de inicio de sesión de una caja registradora o de un terminal de camarero**, encima
+- **La pantalla de inicio de sesión de un dispositivo TPV**, encima
   del nombre del dispositivo al elegir a una persona y encima de tu nombre al introducir el PIN.
 - **«Con la tecnología de Waitron»**, que se ve mientras hay un logotipo: bajo el formulario de
   inicio de sesión del panel; en la franja superior del panel con la sesión iniciada, antes de los
   botones del final (en una pantalla estrecha, como la de un teléfono, tras la razón social, en la
   segunda línea de la franja, o debajo de ella si no caben en la misma línea); al pie de la pantalla
-  de inicio de sesión de una caja registradora o de un terminal de camarero; y al pie del menú
-  **Más** (☰) de una caja registradora o de un terminal de camarero, bajo **Salir**.
-- **Un ticket que se muestra en la pantalla de una caja registradora o de un terminal de
-  camarero**, encima del nombre del local. Ahí también tiene prioridad el logotipo de ticket propio
+  de inicio de sesión de un dispositivo TPV y al pie del menú
+  **Más** (☰) de un dispositivo TPV, bajo **Salir**.
+- **Un ticket que se muestra en un dispositivo TPV**, encima del nombre del local. Ahí también tiene prioridad el logotipo de ticket propio
   del departamento, y siempre se ve el logotipo principal, nunca la versión para pantallas oscuras.
 
 Salvo un ticket, cada pantalla muestra la imagen clara o la oscura según su propio ajuste de
@@ -182,9 +181,9 @@ Las pantallas muestran un logotipo nuevo, o dejan de mostrar el que se quitó, c
 un cambio de colores, como describe «Guarda un tema», más abajo.
 
 Cuando una pantalla no puede cargar la imagen, la franja superior del panel muestra el logotipo de
-Waitron, la barra de un terminal de camarero muestra la palabra «Waitron», la barra de una caja
-registradora no muestra nada en su lugar y la pantalla de inicio de sesión de una caja registradora
-o de un terminal de camarero no muestra ningún logotipo, sin dejar un hueco donde iría. No se ve la
+Waitron, la barra de un terminal de camarero muestra la palabra «Waitron» y la barra de una caja
+registradora no muestra nada en su lugar. La pantalla de inicio de sesión de un dispositivo TPV
+omite el logotipo y su espacio. No se ve la
 línea «Con la tecnología de». La pantalla vuelve a intentar cargar la imagen cada minuto y la
 muestra en cuanto carga.
 

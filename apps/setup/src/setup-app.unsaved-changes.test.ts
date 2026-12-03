@@ -1363,11 +1363,23 @@ it("discard after import restores the accepted file in the picker", async () => 
 
 it("the actual Done links leave a successfully provisioned root without another warning", async () => {
   const { el, api } = await nextEditedAdmin();
-  vi.mocked(api.provision).mockResolvedValue({ provisioned: true, restarting: true });
+  vi.mocked(api.provision).mockImplementation(async () => {
+    vi.mocked(api.getStatus).mockRejectedValue({ code: "server.internal", status: 404 });
+    return { provisioned: true, restarting: true };
+  });
+  api.getRecoveryStatus = async () => {
+    throw { code: "server.internal", status: 404 };
+  };
+  api.getBoxHealth = async () => "ready";
   submitRoot(el);
   await expect.poll(() => (el as unknown as State).screen).toBe("done");
   const done = el.shadowRoot!.querySelector("setup-done-screen")!;
-  await done.updateComplete;
+  await vi.waitFor(
+    () => expect(done.shadowRoot!.querySelector("[data-test=link-till]")).not.toBeNull(),
+    {
+      timeout: 3000,
+    },
+  );
   expect(done.shadowRoot!.querySelector("[data-test=link-email]")).toBeNull();
   const links: [HTMLAnchorElement, string][] = [];
   for (const [id, path] of [

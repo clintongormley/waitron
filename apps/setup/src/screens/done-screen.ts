@@ -6,6 +6,7 @@ import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-row.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-box.js";
+import "@waitron/ui/src/components/wt-spinner.js";
 import { helpLinkStyles, introStyles, statusStyles } from "../form-styles.js";
 import { modePill, modePillStyles } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
@@ -19,6 +20,8 @@ const HEADINGS = {
   archive: "done.heading_restored",
   cloud: "done.heading_restored",
 } as const;
+
+const EXTENDED_RESTART_MS = 10 * 60_000;
 
 /** The waiting app's answer; its `confirmed` says whether it holds a confirmation the start has not refused. */
 function waitingForClock(error: unknown): { confirmed: boolean } | undefined {
@@ -77,6 +80,9 @@ export class SetupDoneScreen extends LitElement {
       }
       .intro {
         margin: 0 0 var(--wt-space-4);
+      }
+      .restart-status {
+        overflow-wrap: anywhere;
       }
       .choices,
       wt-card {
@@ -209,10 +215,10 @@ export class SetupDoneScreen extends LitElement {
 
   @property({ type: Number }) pollIntervalMs = 1500;
 
-  /** How long the joining page waits for one answer before counting it as none. */
+  /** How long a polling turn waits for the box’s answers. */
   @property({ type: Number }) requestTimeoutMs = 5000;
 
-  /** How long the joining page goes without an answer before saying it has lost the box. */
+  /** When to say the restart is taking longer, or the joining page has lost the box. */
   @property({ type: Number }) lostAfterMs = 60_000;
 
   @property({ type: Number }) lostPollIntervalMs = 5000;
@@ -221,6 +227,10 @@ export class SetupDoneScreen extends LitElement {
   @property({ attribute: false }) nodeRecoveryKey?: string;
 
   @state() private ready = false;
+
+  @state() private needsAttention = false;
+
+  @state() private restartWait?: "slow" | "extended";
 
   @state() private labelPrinted = false;
 
@@ -232,6 +242,8 @@ export class SetupDoneScreen extends LitElement {
   @state() private revealed = false;
 
   @state() private copyStage?: JoinCopyStage | "removed";
+
+  #openedAt = performance.now();
 
   /** The join request answered just before this screen shows, so its start counts as an answer. */
   #lastAnswerMs = Date.now();
@@ -372,30 +384,27 @@ export class SetupDoneScreen extends LitElement {
 
   async #tick(): Promise<void> {
     if (!this.isConnected || this.ready) return;
-    await this.#pollOnce();
-    if (!this.isConnected || this.ready) return;
+    const answer = await this.#pollOnce();
+    if (!this.isConnected) return;
+    this.needsAttention = answer === "needs-attention";
+    if (this.ready) return;
+    const elapsed = performance.now() - this.#openedAt;
+    if (elapsed >= EXTENDED_RESTART_MS) this.restartWait = "extended";
+    else if (elapsed >= this.lostAfterMs) this.restartWait = "slow";
     this.#timer = setTimeout(() => void this.#tick(), this.pollIntervalMs);
   }
 
-  /**
-   * A resolved `getStatus` means the box has not restarted yet. A `TypeError` is `fetch` failing while
-   * the box is down mid-restart: expected, never shown. A 5xx is read as not ready yet, so it waits
-   * too. Any other rejection (a 404 once the setup route is gone, another non-2xx, or a body that is
-   * not JSON) is taken to mean the box is trading, unless `/recovery-api/status` answers the JSON
-   * of the page a failed start shows; that keeps polling, as Retry there may start it. A restore's
-   * start that is waiting to confirm its time answers `server.waiting_for_clock`, and this screen
-   * asks for the time itself: opening the waiting page would reload and lose the key held in
-   * memory. Its `confirmed` says whether the server still holds a confirmation; once a refused try
-   * drops it, this screen asks again.
-   */
-  async #pollOnce(): Promise<void> {
+  // Check for restore clock confirmation and failed-start pages before interpreting health.
+  async #pollOnce(): Promise<"needs-attention" | undefined> {
+    const signal = AbortSignal.timeout(this.requestTimeoutMs);
     const confirmationsBefore = this.#confirmations;
     try {
-      await this.api.getStatus();
+      await this.api.getStatus(signal);
     } catch (error) {
       const waiting = waitingForClock(error);
       if (waiting !== undefined && this.isConnected) {
         this.startFailed = false;
+        this.needsAttention = false;
         if (waiting.confirmed) {
           this.waitingForClock = true;
           this.confirmed = true;
@@ -409,20 +418,25 @@ export class SetupDoneScreen extends LitElement {
         await this.#compare();
         return;
       }
-      if (error instanceof TypeError || isServerError(error)) {
+      if (signal.aborted || error instanceof TypeError || isServerError(error)) {
         return;
       }
       if (!this.isConnected) return;
-      const failed = await this.#startFailed();
+      const failed = await this.#startFailed(signal);
       if (failed === undefined || !this.isConnected) return;
       if (failed) {
         this.#failed();
         return;
       }
+      const health = await this.api.getBoxHealth(signal);
+      if (health === "waiting" || !this.isConnected) return;
       this.startFailed = false;
-      this.ready = true;
-      this.nodeRecoveryKey = undefined;
+      this.waitingForClock = false;
+      this.ready = health === "ready";
+      if (this.ready) this.nodeRecoveryKey = undefined;
+      if (health === "needs-attention") return health;
     }
+    return undefined;
   }
 
   /** A later start that waits for its time again is compared afresh. */
@@ -437,11 +451,13 @@ export class SetupDoneScreen extends LitElement {
   }
 
   /** Undefined when the box could not be reached, or answered 5xx, so the next poll asks again. */
-  async #startFailed(): Promise<boolean | undefined> {
+  async #startFailed(signal: AbortSignal): Promise<boolean | undefined> {
     try {
-      return isRecoveryAnswer(await this.api.getRecoveryStatus());
+      return isRecoveryAnswer(await this.api.getRecoveryStatus(signal));
     } catch (error) {
-      return error instanceof TypeError || isServerError(error) ? undefined : false;
+      return signal.aborted || error instanceof TypeError || isServerError(error)
+        ? undefined
+        : false;
     }
   }
 
@@ -642,6 +658,16 @@ export class SetupDoneScreen extends LitElement {
   #renderTrading(): TemplateResult {
     if (this.masterKey !== undefined && !this.packContinued)
       return this.#recoveryPackStep(this.masterKey);
+    const links = this.ready
+      ? this.#appLinks()
+      : this.startFailed || this.needsAttention
+        ? this.#serverLink()
+        : nothing;
+    const status = this.#statusKey();
+    const checking =
+      status === "done.restarting" ||
+      status === "done.slow_restart" ||
+      status === "done.extended_restart";
     return html`
       <h1>${t(HEADINGS[this.restored ?? "none"])}</h1>
       ${
@@ -649,7 +675,10 @@ export class SetupDoneScreen extends LitElement {
           ? nothing
           : html`<div class="mode">${modePill(this.onboardingIntent, "mode-indicator")}</div>`
       }
-      <p class="intro" data-test="status" role="status">${t(this.#statusKey())}</p>
+      <p class="intro restart-status" data-test="status" role="status">
+        ${checking ? html`<wt-spinner decorative size="sm"></wt-spinner>` : nothing}
+        ${format(status, { address: location.origin })}
+      </p>
       ${
         this.cloudStaffEmailUnavailable
           ? html`<p class="status" data-test="cloud-staff-email-unavailable" role="status">
@@ -659,9 +688,7 @@ export class SetupDoneScreen extends LitElement {
           : nothing
       }
       ${this.#clockStep()}
-      <div class="choices" data-test="links">
-        ${this.startFailed ? this.#serverLink() : this.#appLinks()}
-      </div>
+      <div class="choices" data-test="links">${links}</div>
       ${this.startFailed ? nothing : this.#mainLabel()}
       ${this.restored === undefined || this.startFailed ? nothing : this.#deviceSteps()}
     `;
@@ -688,7 +715,7 @@ export class SetupDoneScreen extends LitElement {
 
   #serverLink(): TemplateResult {
     return html`<wt-choice-row data-test="link-server" heading=${t("done.link.server")} href="/"
-      >${t("done.description.server")}</wt-choice-row
+      >${this.startFailed ? t("done.description.server") : nothing}</wt-choice-row
     >`;
   }
 
@@ -697,19 +724,37 @@ export class SetupDoneScreen extends LitElement {
     | "done.start_failed"
     | "done.waiting_for_clock"
     | "done.clock_confirmed"
+    | "done.needs_attention"
+    | "done.extended_restart"
+    | "done.slow_restart"
     | "done.restarting" {
     if (this.ready) return "done.ready";
     if (this.startFailed) return "done.start_failed";
-    if (!this.waitingForClock) return "done.restarting";
-    return this.confirmed ? "done.clock_confirmed" : "done.waiting_for_clock";
+    if (this.waitingForClock)
+      return this.confirmed ? "done.clock_confirmed" : "done.waiting_for_clock";
+    if (this.needsAttention) return "done.needs_attention";
+    if (this.restartWait === "extended") return "done.extended_restart";
+    return this.restartWait === "slow" ? "done.slow_restart" : "done.restarting";
   }
 
   #deviceSteps(): TemplateResult {
+    const [before, after] = t("done.devices.ip").split("{trust}");
+    const address = "/setup/trust";
+    const trust =
+      this.ready || this.needsAttention
+        ? html`<a
+            href=${address}
+            target="_blank"
+            rel="noopener"
+            aria-label=${format("done.devices.trust_new_tab", { address })}
+            >${address}</a
+          >`
+        : address;
     return html`<wt-card data-test="device-steps">
-      <p>${t("done.devices.intro")}</p>
+      <h2 class="card-heading">${t("done.devices.intro")}</h2>
       <ul>
         <li>${t("done.devices.local")}</li>
-        <li>${t("done.devices.ip")}</li>
+        <li>${before}${trust}${after}</li>
         <li>${t("done.devices.print_agent")}</li>
       </ul>
     </wt-card>`;

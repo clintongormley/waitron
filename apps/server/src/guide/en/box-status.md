@@ -222,7 +222,7 @@ database, backup encryption key and saved backups.
 
 ## When the box is out of space {#out-of-space}
 
-When the disk is full, trading tills and handhelds show **Disk full. Waitron cannot operate.**
+When the disk is full, trading POS devices show **Disk full. Waitron cannot operate.**
 On Box status, **Sales** and **Disk space** turn red.
 
 If you see the red window on the dashboard, choose **Open Box status**. If you see
@@ -284,8 +284,8 @@ your device's time.
 Setting the clock can sign you out of the dashboard. When the clock moves by more than half an
 hour, either way, every dashboard session that was in use just before ends, so the dialog adds
 **Sign in again to go on.** A smaller step forward shortens the time any dashboard session can sit
-unused before it ends by the size of the step; a smaller step back ends no session. Tills and
-handhelds stay signed in.
+unused before it ends by the size of the step. A smaller step back keeps dashboard sessions open.
+POS devices stay signed in.
 
 If the box refuses to set its clock, the dialog says why above its buttons. For example, when the
 part of the box that sets its clock is not answering, it says **This box cannot set its own clock:
@@ -315,12 +315,13 @@ administrator. A restart of the box counts as a start, whether after a power cut
 **Restart the box** or by hand.
 
 The time from the start until the clock no longer stops payments is called start-up here. Within about
-half a minute of the start, once the box has found it cannot confirm its time by itself, every till
-and handheld where someone is signed in, outside the clock-in and attendance pages, ends its red clock line with **Check the time** instead of
-**See Box status in the dashboard**. On a box whose clock reads before 28 October 2024, or one that does not send
-records to the tax agency, it does so at the till's next check, within about 15 seconds. Any staff member signed in on the
-till can press it; it needs no permission. The [till notices guide](till-notices.md#notices) says
-what the till's dialog shows and what each button does.
+half a minute of the start, once the box has found it cannot confirm its time by itself, every POS
+device where someone is signed in, outside the clock-in and attendance pages, ends its red clock
+line with **Check the time** instead of **See Box status in the dashboard**. On a box whose clock
+reads before 28 October 2024, or one that does not send records to the tax agency, the POS device
+shows the button at its next check, within about 15 seconds. Any signed-in staff member can press
+it. The [till notices guide](till-notices.md#notices) explains what the dialog shows and what each
+button does.
 
 The till sends its own time. When it is more than a minute from the box's, **This device** sets the
 box's clock to it, and **The box** keeps the box's clock whatever the till's time while the box
@@ -353,7 +354,7 @@ agreeing with the box do not end the wait either: confirm or correct the time in
 
 The box confirms its time by itself as soon as its [time service](box-status.md#clock-service)
 reaches a time server over the internet, or, unless it waits because
-of a refused sale or a new fiscal installation, once two tills or handhelds that are switched on and connected agree with its
+of a refused sale or a new fiscal installation, once two connected POS devices agree with its
 clock, even at the sign-in screen.
 
 With **Manage boxes**, you can confirm it sooner on this page.
@@ -390,13 +391,13 @@ its clock is not answering, the box cannot set its clock: it can then only confi
 
 ## Devices as clock witnesses {#clock-witnesses}
 
-A box can't tell by itself that its own clock is wrong, so it compares it with other clocks. Tills
-and handhelds send their own clock to the box about every 15 seconds while someone is signed in on
-them or while they show the sign-in screen. Station screens do not send theirs. A till or handheld
-running on the box itself does not count, and devices at one network address count as one.
+A box can't tell by itself that its clock is wrong, so it compares it with other clocks. POS devices
+send their own clock to the box about every 15 seconds while someone is signed in or while they
+show the sign-in screen. A POS device running on the box itself does not count, and devices at
+one network address count as one. Station screens do not send their clock.
 
 While the box's time service keeps its clock right over the internet, the box trusts its own clock:
-a till or handheld where someone is signed in, more than a minute away from it, shows **This
+a POS device where someone is signed in, more than a minute away from it, shows **This
 device's time is wrong · Correct it in this device's settings**, and the bell does not warn about
 the devices' clocks.
 

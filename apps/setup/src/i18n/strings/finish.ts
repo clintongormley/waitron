@@ -38,9 +38,16 @@ export const finishEn = {
   "done.cloud_staff_email_unavailable":
     "Waitron Cloud staff email could not be confirmed. Once the box is ready, choose Set up mail server. To try Cloud again, choose Enable Cloud staff email, then Check Cloud staff email.",
   "done.cloud_staff_email_link": "Open System → Email",
-  "done.heading_rebuilt": "Rebuilt from your bucket",
+  "done.heading_rebuilt": "Rebuilt from your backup",
   "done.heading_restored": "Restored from your backup",
-  "done.restarting": "The box is restarting to finish setup. Once it is back, open it here:",
+  "done.restarting":
+    "The box is restarting. This page is checking for it and will show Dashboard and Point of Sale here when it is back. Keep it open.",
+  "done.slow_restart":
+    "This is taking longer than usual. Restoring a large backup can take several minutes. Keep this page open so it can keep checking.",
+  "done.extended_restart":
+    "The box has not come back yet. Check that the box is switched on and connected to the network. Then open {address} in a new tab. This page will keep checking.",
+  "done.needs_attention":
+    "The box is back but cannot take sales yet. Open its page below to see why and what to do. This page keeps checking and will show Dashboard and Point of Sale once it can.",
   "done.ready": "The box is ready. Open it here:",
   "done.start_failed": "The box did not start. Open it to see what went wrong and what you can do:",
   "done.waiting_for_clock":
@@ -63,17 +70,18 @@ export const finishEn = {
   "done.description.till": "Take orders and payments.",
   "done.description.email": "Read Demo account emails, such as invitations and password resets.",
   "done.description.server": "Its page has a button to try starting it again.",
-  "done.link.till": "Till",
+  "done.link.till": "Point of Sale",
   "done.link.dashboard": "Dashboard",
   "done.link.server": "Box",
   "done.link.email": "Email inbox",
-  "done.devices.intro": "Devices depend on how each was set up:",
+  "done.devices.intro": "How to reconnect your devices:",
   "done.devices.local":
-    "Tills, handhelds and station screens that were opened at https://waitron.local reconnect by themselves.",
+    "POS devices and station screens that were opened at https://waitron.local reconnect by themselves.",
   "done.devices.ip":
-    "Any that were opened at an IP address (for example by scanning a QR code) must be opened again: go to /setup/trust on this box, scan its QR code, and set the device up again.",
+    "Any that were opened at an IP address (for example by scanning a QR code) must be opened again: go to {trust} on this box, scan its QR code, and set the device up again.",
+  "done.devices.trust_new_tab": "{address} (opens in a new tab)",
   "done.devices.print_agent":
-    "A print agent on this box reconnects by itself. One on another computer that was given an IP address needs its Box address changed on its own page, at port 9110 on that computer.",
+    "A print agent on this box reconnects by itself. If you gave an agent on another computer an IP address, change the box address on the agent’s page at port 9110 on that computer.",
   "done.pack.heading": "Recovery pack",
   "done.pack.lead":
     "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
@@ -156,10 +164,16 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.cloud_staff_email_unavailable":
     "No se ha podido confirmar el correo del personal de Waitron Cloud. Cuando el servidor esté listo, elige Configurar servidor de correo. Para volver a probar Cloud, elige Activar el correo del personal en Cloud y luego Comprobar el correo del personal en Cloud.",
   "done.cloud_staff_email_link": "Abrir Sistema → Correo",
-  "done.heading_rebuilt": "Reconstruido desde tu bucket",
+  "done.heading_rebuilt": "Reconstruido desde tu copia de seguridad",
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
   "done.restarting":
-    "El servidor se está reiniciando para terminar la configuración. Cuando vuelva, ábrelo desde aquí:",
+    "El servidor se está reiniciando. Esta página lo está comprobando y mostrará aquí Panel y Punto de venta cuando vuelva. Mantenla abierta.",
+  "done.slow_restart":
+    "Está tardando más de lo habitual. Restaurar una copia de seguridad grande puede llevar varios minutos. Mantén esta página abierta para que siga comprobándolo.",
+  "done.extended_restart":
+    "El servidor todavía no ha vuelto. Comprueba que el servidor esté encendido y conectado a la red. Luego abre {address} en otra pestaña. Esta página seguirá comprobándolo.",
+  "done.needs_attention":
+    "El servidor vuelve a estar disponible, pero todavía no puede cobrar. Abre su página aquí abajo para ver por qué y qué hacer. Esta página sigue comprobándolo y mostrará Panel y Punto de venta cuando pueda.",
   "done.ready": "El servidor está listo. Ábrelo desde aquí:",
   "done.start_failed":
     "El servidor no ha arrancado. Ábrelo para ver qué ha fallado y qué puedes hacer:",
@@ -184,17 +198,18 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.description.email":
     "Lee los correos de cuentas de demostración, como invitaciones y restablecimientos de contraseña.",
   "done.description.server": "Su página tiene un botón para intentar arrancarlo de nuevo.",
-  "done.link.till": "Caja",
+  "done.link.till": "Punto de venta",
   "done.link.dashboard": "Panel",
   "done.link.server": "Servidor",
   "done.link.email": "Bandeja de correo",
-  "done.devices.intro": "Los dispositivos dependen de cómo se configuró cada uno:",
+  "done.devices.intro": "Cómo volver a conectar tus dispositivos:",
   "done.devices.local":
-    "Las cajas, los terminales de mano y las pantallas de estación que se abrieron en https://waitron.local se vuelven a conectar solos.",
+    "Los dispositivos TPV y las pantallas de estación que se abrieron en https://waitron.local se vuelven a conectar solos.",
   "done.devices.ip":
-    "Los que se abrieron en una dirección IP (por ejemplo, escaneando un código QR) hay que volver a abrirlos: ve a /setup/trust en este servidor, escanea su código QR y vuelve a configurar el dispositivo.",
+    "Los que se abrieron en una dirección IP (por ejemplo, escaneando un código QR) hay que volver a abrirlos: ve a {trust} en este servidor, escanea su código QR y vuelve a configurar el dispositivo.",
+  "done.devices.trust_new_tab": "{address} (se abre en una pestaña nueva)",
   "done.devices.print_agent":
-    "Un agente de impresión en este servidor se vuelve a conectar solo. Si está en otro ordenador y se le dio una dirección IP, hay que cambiar su «Box address» en su propia página, en el puerto 9110 de ese ordenador.",
+    "Un agente de impresión en este servidor se vuelve a conectar solo. Si está en otro ordenador y se le dio una dirección IP, cambia la dirección del servidor en la página del agente, en el puerto 9110 de ese ordenador.",
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead":
     "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",
@@ -279,10 +294,16 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.cloud_staff_email_unavailable":
     "No s’ha pogut confirmar el correu del personal de Waitron Cloud. Quan el servidor estigui a punt, tria Configura el servidor de correu. Per tornar a provar Cloud, tria Activa el correu del personal de Cloud i després Comprova el correu del personal de Cloud.",
   "done.cloud_staff_email_link": "Obre Sistema → Correu",
-  "done.heading_rebuilt": "Reconstruït des del teu contenidor",
+  "done.heading_rebuilt": "Reconstruït des de la còpia de seguretat",
   "done.heading_restored": "Restaurat des de la còpia de seguretat",
   "done.restarting":
-    "El servidor es reinicia per acabar la configuració. Quan torni a estar disponible, obre’l aquí:",
+    "El servidor es reinicia. Aquesta pàgina ho està comprovant i mostrarà aquí Tauler i Punt de venda quan torni a estar disponible. Mantén-la oberta.",
+  "done.slow_restart":
+    "Està trigant més del que és habitual. Restaurar una còpia de seguretat gran pot trigar uns quants minuts. Mantén aquesta pàgina oberta perquè ho continuï comprovant.",
+  "done.extended_restart":
+    "El servidor encara no ha tornat. Comprova que el servidor estigui encès i connectat a la xarxa. Després obre {address} en una altra pestanya. Aquesta pàgina ho continuarà comprovant.",
+  "done.needs_attention":
+    "El servidor torna a estar disponible, però encara no pot cobrar. Obre’n la pàgina de sota per veure per què i què pots fer. Aquesta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es pugui cobrar.",
   "done.ready": "El servidor està a punt. Obre’l aquí:",
   "done.start_failed":
     "El servidor no s’ha iniciat. Obre’l per veure què ha passat i què pots fer:",
@@ -308,15 +329,16 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.description.email":
     "Consulta els correus dels comptes de demostració, com ara invitacions i canvis de contrasenya.",
   "done.description.server": "La pàgina del servidor té un botó per tornar-lo a iniciar.",
-  "done.link.till": "Caixa",
+  "done.link.till": "Punt de venda",
   "done.link.dashboard": "Tauler",
   "done.link.server": "Servidor",
   "done.link.email": "Safata d’entrada",
-  "done.devices.intro": "Cada dispositiu es reconnecta segons com el vas configurar:",
+  "done.devices.intro": "Com tornar a connectar els dispositius:",
   "done.devices.local":
-    "Les caixes, els terminals de mà i les pantalles de les estacions que es van obrir a https://waitron.local es reconnecten automàticament.",
+    "Els dispositius TPV i les pantalles de les estacions que es van obrir a https://waitron.local es reconnecten automàticament.",
   "done.devices.ip":
-    "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a /setup/trust en aquest servidor, escaneja el codi QR i torna a configurar el dispositiu.",
+    "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a {trust} en aquest servidor, escaneja el codi QR i torna a configurar el dispositiu.",
+  "done.devices.trust_new_tab": "{address} (s’obre en una pestanya nova)",
   "done.devices.print_agent":
     "L’agent d’impressió d’aquest servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor a la pàgina de l’agent, al port 9110 d’aquell ordinador.",
   "done.pack.heading": "Paquet de recuperació",
@@ -390,7 +412,13 @@ export const finishValencia = {
     "No s’ha pogut confirmar el correu del personal de Waitron Cloud. Quan el servidor estiga a punt, tria Configura el servidor de correu. Per a tornar a provar Cloud, tria Activa el correu del personal de Cloud i després Comprova el correu del personal de Cloud.",
   "done.cloud_staff_email_link": "Obri Sistema → Correu",
   "done.restarting":
-    "El servidor es reinicia per a acabar la configuració. Quan torne a estar disponible, obri’l ací:",
+    "El servidor es reinicia. Esta pàgina ho està comprovant i mostrarà ací Tauler i Punt de venda quan torne a estar disponible. Mantín-la oberta.",
+  "done.slow_restart":
+    "Està tardant més del que és habitual. Restaurar una còpia de seguretat gran pot tardar uns quants minuts. Mantín esta pàgina oberta perquè ho continue comprovant.",
+  "done.extended_restart":
+    "El servidor encara no ha tornat. Comprova que el servidor estiga encés i connectat a la xarxa. Després obri {address} en una altra pestanya. Esta pàgina ho continuarà comprovant.",
+  "done.needs_attention":
+    "El servidor torna a estar disponible, però encara no pot cobrar. Obri’n la pàgina de baix per a vore per què i què pots fer. Esta pàgina ho continua comprovant i mostrarà Tauler i Punt de venda quan es puga cobrar.",
   "done.ready": "El servidor està a punt. Obri’l ací:",
   "done.start_failed":
     "El servidor no s’ha iniciat. Obri’l per a vore què ha passat i què pots fer:",
@@ -408,9 +436,10 @@ export const finishValencia = {
   "done.clock.unanswered":
     "La pàgina no ha pogut obtindre les dos hores del servidor. Els botons Confirma l’hora i Este dispositiu continuen desactivats. Mantín la pàgina oberta. Ho tornarà a demanar automàticament.",
   "done.description.server": "La pàgina del servidor té un botó per a tornar-lo a iniciar.",
-  "done.devices.intro": "Cada dispositiu es reconnecta segons com el vas configurar:",
+  "done.devices.intro": "Com tornar a connectar els dispositius:",
   "done.devices.ip":
-    "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a /setup/trust en este servidor, escaneja el codi QR i torna a configurar el dispositiu.",
+    "Els dispositius que es van obrir amb una adreça IP, per exemple amb un codi QR, s’han de tornar a obrir. Ves a {trust} en este servidor, escaneja el codi QR i torna a configurar el dispositiu.",
+  "done.devices.trust_new_tab": "{address} (s’obri en una pestanya nova)",
   "done.devices.print_agent":
     "L’agent d’impressió d’este servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor en la pàgina de l’agent, en el port 9110 d’aquell ordinador.",
   "done.pack.lead":

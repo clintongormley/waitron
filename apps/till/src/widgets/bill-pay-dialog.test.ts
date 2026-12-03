@@ -2781,7 +2781,11 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
 
   /** A handheld's card confirmation for 20,80 € on Lector 2, Take payment pressed and the send
    * out. */
-  async function sent(over: Partial<TillBillPayDialog> = {}, checkMs = 0) {
+  async function sent(
+    over: Partial<TillBillPayDialog> = {},
+    checkMs = 0,
+    timerOptions?: Parameters<typeof vi.useFakeTimers>[0],
+  ) {
     const el = await mount({
       handheld: true,
       way: undefined,
@@ -2795,7 +2799,7 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     });
     const confirmed = capture<Record<string, unknown>>(el, "bill-pay-confirm");
     await previewed(el, cardPreview);
-    vi.useFakeTimers();
+    vi.useFakeTimers(timerOptions);
     await click(el, "[data-pay-confirm]");
     el.busy = true;
     await vi.advanceTimersByTimeAsync(checkMs);
@@ -2858,7 +2862,10 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
   });
 
   it("stops its clock when the send ends, and when the sheet goes", async () => {
-    const { el } = await sent();
+    const readerTimers: Parameters<typeof vi.useFakeTimers>[0] = {
+      toFake: ["Date", "setInterval", "clearInterval"],
+    };
+    const { el } = await sent({}, 0, readerTimers);
     expect(vi.getTimerCount()).toBe(1);
 
     el.busy = false;
@@ -2866,7 +2873,7 @@ describe("till-bill-pay-dialog: the card at the table (A796)", () => {
     expect(waiting(el)).toBeNull();
     expect(vi.getTimerCount()).toBe(0);
 
-    const again = await sent();
+    const again = await sent({}, 0, readerTimers);
     expect(vi.getTimerCount()).toBe(1);
     again.el.remove();
     expect(vi.getTimerCount()).toBe(0);

@@ -624,8 +624,29 @@ export class SetupApi {
     return this.#request<T>(`/restore-clock/${route}`, "POST", body);
   }
 
-  getStatus(): Promise<SetupStatus> {
-    return this.#request<SetupStatus>("/setup-api/status", "GET");
+  getStatus(signal?: AbortSignal): Promise<SetupStatus> {
+    return this.#request<SetupStatus>("/setup-api/status", "GET", undefined, {}, signal);
+  }
+
+  async getBoxHealth(signal?: AbortSignal): Promise<"ready" | "needs-attention" | "waiting"> {
+    const fetchImpl = this.#fetchImpl;
+    try {
+      const response = await fetchImpl(this.#baseUrl + "/health", {
+        method: "GET",
+        cache: "no-store",
+        signal,
+      });
+      if (response.status !== 200 && response.status !== 503) return "waiting";
+      const body = (await response.json()) as Record<string, unknown> | null;
+      if (response.status === 200 && body?.ok === true && body.tradingAvailable === false)
+        return "needs-attention";
+      // The trading app can answer 503 while its background duties are starting.
+      return typeof body?.ok === "boolean" && typeof body.startedAt === "string"
+        ? "ready"
+        : "waiting";
+    } catch {
+      return "waiting";
+    }
   }
 
   startCloudSignIn(
@@ -648,8 +669,8 @@ export class SetupApi {
   }
 
   /** Answered only by the page a box shows when its start failed (`recovery-surface.ts`). */
-  getRecoveryStatus(): Promise<unknown> {
-    return this.#request<unknown>("/recovery-api/status", "GET");
+  getRecoveryStatus(signal?: AbortSignal): Promise<unknown> {
+    return this.#request<unknown>("/recovery-api/status", "GET", undefined, {}, signal);
   }
 
   /**
@@ -1108,6 +1129,7 @@ export class SetupApi {
     method: string,
     body?: unknown,
     headers: Record<string, string> = {},
+    signal?: AbortSignal,
   ): Promise<T> {
     const fetchImpl = this.#fetchImpl;
     const init: RequestInit =
@@ -1123,6 +1145,7 @@ export class SetupApi {
             headers: { "content-type": "application/json", ...headers },
             body: JSON.stringify(body),
           };
+    if (signal !== undefined) init.signal = signal;
     const res = await fetchImpl(this.#baseUrl + path, init);
     if (!res.ok) throw await apiError(res);
     const text = await res.text();

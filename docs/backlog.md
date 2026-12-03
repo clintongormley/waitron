@@ -638,9 +638,9 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   confirmation from the saved close.
 
 - **A1761. One kind of staff device, the POS device (owner, 1 December 2026).** New staff
-  profiles use POS device and its live connection. Remove the old device kinds. The remaining
-  screens still need to follow the device's available width. Update the till's wording and retire
-  the handheld payment refresh timers with those screens.
+  profiles use POS device and its live connection. Slice 2 is complete and the old device kinds
+  are retired. In slice 3, make the remaining screens follow the device's available width, update
+  the till's wording and retire the handheld payment refresh timers.
   [Design and box measurement](superpowers/specs/2026-12-01-a1761-pos-device-design.md).
 
 - **Overpaid open bills (OVERPAID-BILLS, lane F).** Cash back for a card uses Refund payments and asks for a PIN.
@@ -960,7 +960,8 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   the kitchen notice display contract for regional labels with its first reader,
   `apps/till/src/widgets/kitchen-allergy-block.ts`. The [Catalan and Valencian rollout plan](superpowers/plans/2026-12-01-c125-4a-regional-staff.md) stages copy and guide checks before the language choices appear. The Setup completion download and dashboard Print still need to pass the selected language to the recovery pack. When staging the dashboard’s Servers wording, match its page, status and actions to the setup instructions as listed in the rollout plan. Check the setup problem report’s recorded language with the staff report and export work. Before release, the emergency-switch declaration also needs to record the language of the statements the administrator confirms. [Detail](backlog/languages.md#bundle-regional-languages)
   The [C125 spec](superpowers/specs/2026-11-30-c125-regional-languages.md) records the owner’s
-  release order and the receipt wording evidence.
+  release order and the receipt wording evidence. Enable the staged print-agent address labels
+  when Catalan and Valencian go live.
 
 
 ### Alerts, logging and diagnostics
