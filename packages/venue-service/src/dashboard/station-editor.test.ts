@@ -1413,10 +1413,7 @@ it("preserves malformed minutes and marks the field after leaving it", async () 
   const field = timingField(el, "warmAfterMinutes");
   await field.updateComplete;
   const input = field.shadowRoot!.querySelector("input")!;
-  input.focus();
-  input.value = "1e0";
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await el.updateComplete;
+  await userEvent.fill(input, "1e0");
   input.blur();
   await el.updateComplete;
   expect(field.error).toBe(VENUE_SERVICE_STRINGS.en["prep.threshold_invalid"]);

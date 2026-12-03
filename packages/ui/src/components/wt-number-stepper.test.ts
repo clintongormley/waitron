@@ -855,27 +855,18 @@ test("a three-digit number fits between the buttons at double browser text size"
   }
 });
 
-test("shows the duration unit beside the value and includes it in the input description", async () => {
-  const el = await mount(
-    '<wt-number-stepper label="Late after" value="15" unit="min"></wt-number-stepper>',
-  );
-  const { input, plus } = parts(el);
-  const unitId = input.getAttribute("aria-describedby");
-  expect(unitId).toBeTruthy();
-  const unit = el.shadowRoot!.getElementById(unitId!)!;
-  expect(unit).toBeVisible();
-  expect(unit.textContent?.trim()).toBe("min");
-  expect(unit.getBoundingClientRect().right).toBeLessThanOrEqual(plus.getBoundingClientRect().left);
-});
-
-test("keeps the duration step buttons in place when the number gains a digit", async () => {
+test("keeps the duration unit named and the step buttons stable as the value grows", async () => {
   const el = (await mount(
-    '<wt-number-stepper unit="min" value="9"></wt-number-stepper>',
+    '<wt-number-stepper label="Late after" value="9" unit="min"></wt-number-stepper>',
   )) as HTMLElementTagNameMap["wt-number-stepper"];
   const { input, plus } = parts(el);
-  const position = plus.getBoundingClientRect().left;
+  const unit = el.shadowRoot!.getElementById(input.getAttribute("aria-describedby")!)!;
+  const buttonLeft = plus.getBoundingClientRect().left;
+  expect(unit).toBeVisible();
+  expect(unit.textContent?.trim()).toBe("min");
+  expect(unit.getBoundingClientRect().right).toBeLessThanOrEqual(buttonLeft);
   plus.click();
   await el.updateComplete;
   expect(input.value).toBe("10");
-  expect(plus.getBoundingClientRect().left).toBe(position);
+  expect(plus.getBoundingClientRect().left).toBe(buttonLeft);
 });

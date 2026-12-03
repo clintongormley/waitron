@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale, codeMessage } from "@waitron/dashboard-kit";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -174,18 +175,13 @@ it("flags a fractional party size on leaving and allows stepping after correctio
   const party = field(el, "party-size");
   await party.updateComplete;
   const input = party.shadowRoot!.querySelector("input")!;
-  input.focus();
-  input.value = "2.5";
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await el.updateComplete;
+  await userEvent.fill(input, "2.5");
   expect(party.error).toBe("");
   input.blur();
   await el.updateComplete;
   expect(party.error).toBe(codeMessage("booking.party_invalid"));
   await expectDisabled(el, true);
-  input.value = "4";
-  input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
-  await el.updateComplete;
+  await userEvent.fill(input, "4");
   expect(party.error).toBe("");
   await expectDisabled(el, false);
   party.shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="1"]')!.click();

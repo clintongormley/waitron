@@ -4972,13 +4972,7 @@ describe("Save follows changes", () => {
         ["old"],
         ["next"],
       ],
-      timing: [
-        "edit-bar",
-        "save-station-edit",
-        'wt-number-stepper[name="warmAfterMinutes"]',
-        "5",
-        "6",
-      ],
+      timing: ["edit-bar", "save-station-edit", '[name="warmAfterMinutes"]', "5", "6"],
     } as const;
     const [trigger, save, field, initial, changed] = info[mode];
     query(`[data-test="${trigger}"]`)!.click();
@@ -5023,11 +5017,7 @@ describe("Save follows changes", () => {
   it("Add station keeps its validation summary until both invalid fields are fixed", async () => {
     setLocale("en");
     const form = await openSave("create");
-    await editSaveField(
-      form.el,
-      form.query('wt-number-stepper[name="forgottenAfterMinutes"]')!,
-      "10",
-    );
+    await editSaveField(form.el, timingField(form.el, "forgottenAfterMinutes"), "10");
     form.button().click();
     await settle(form.el);
     expect((q(form.el, 'wt-input[name="stationName"]') as WtInput).error).not.toBe("");
@@ -5037,11 +5027,7 @@ describe("Save follows changes", () => {
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
     expect(addActions(form.el).error).toBe("Correct the highlighted fields to continue.");
     expect(form.button().disabled).toBe(true);
-    await editSaveField(
-      form.el,
-      form.query('wt-number-stepper[name="forgottenAfterMinutes"]')!,
-      "15",
-    );
+    await editSaveField(form.el, timingField(form.el, "forgottenAfterMinutes"), "15");
     expect(formMessages(form.button().closest("wt-modal")!)).toEqual([]);
     await state(form.button(), true);
     expect(form.a.createStation).not.toHaveBeenCalled();
@@ -5050,25 +5036,13 @@ describe("Save follows changes", () => {
     setLocale("en");
     const form = await openSave("create");
     await form.edit("New station");
-    await editSaveField(
-      form.el,
-      form.query('wt-number-stepper[name="forgottenAfterMinutes"]')!,
-      "10",
-    );
+    await editSaveField(form.el, timingField(form.el, "forgottenAfterMinutes"), "10");
     form.button().click();
     await settle(form.el);
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
-    await editSaveField(
-      form.el,
-      form.query('wt-number-stepper[name="forgottenAfterMinutes"]')!,
-      "15",
-    );
+    await editSaveField(form.el, timingField(form.el, "forgottenAfterMinutes"), "15");
     await state(form.button(), true);
-    await editSaveField(
-      form.el,
-      form.query('wt-number-stepper[name="forgottenAfterMinutes"]')!,
-      "10",
-    );
+    await editSaveField(form.el, timingField(form.el, "forgottenAfterMinutes"), "10");
     await state(form.button(), false);
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
     expect(addActions(form.el).error).toBe("Correct the highlighted fields to continue.");

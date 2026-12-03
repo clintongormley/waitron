@@ -13,7 +13,10 @@ export const extraListFormPhoneStyles = css`
       display: none;
     }
     tbody tr {
-      --price-width: calc(var(--wt-price-field-width) + var(--wt-space-6));
+      --price-width: max(
+        calc(var(--wt-price-field-width) + var(--wt-space-6)),
+        calc(7 * var(--wt-font-size-md))
+      );
       display: grid;
       reading-flow: grid-rows;
       grid-template-columns:

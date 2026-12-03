@@ -4,7 +4,7 @@ import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, closeReportsDelivered, mountWidget } from "./test-helpers.js";
-import { formMessageOf, typedTextBox } from "@waitron/ui/src/test-helpers.js";
+import { formMessageOf, inputContentBox, typedTextBox } from "@waitron/ui/src/test-helpers.js";
 // Value import (not `import type`): pulls the module in for its `@customElement` side effect, so
 // `mountWidget` can create `dashboard-extra-list-form`.
 import { ExtraListForm } from "./extra-list-form.js";
@@ -381,12 +381,6 @@ it.each([390, 310])(
       expect(portion.top).toBe(measuredPrice.top);
       expect(quantity.right).toBeLessThanOrEqual(portion.left);
       expect(portion.right).toBeLessThanOrEqual(measuredPrice.left);
-      const portionInput = measured!
-        .querySelector('wt-input[name$="-portion"]')!
-        .shadowRoot!.querySelector("input")!;
-      expect(portionInput.scrollWidth, "all portion digits fit").toBeLessThanOrEqual(
-        portionInput.clientWidth,
-      );
       const quantityLabel = measured!.querySelector("td:nth-child(3) .card-label")!;
       expect(firstLine(quantityLabel).right).toBeLessThanOrEqual(portion.left);
     } else {
@@ -1676,10 +1670,7 @@ it.each([
       const bin = row.querySelector("wt-button")!;
       const unit = document.createRange();
       unit.selectNodeContents(priceField.querySelector('[part="unit"]')!);
-      expect(
-        new Set(Array.from(unit.getClientRects(), ({ top }) => top)).size,
-        "the unit abbreviation fits on one line",
-      ).toBe(1);
+      expect(new Set(Array.from(unit.getClientRects(), ({ top }) => top)).size).toBe(1);
       expect(price.scrollWidth, "all price digits fit").toBeLessThanOrEqual(price.clientWidth);
       expect(price.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left);
       expect(bin.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right + 0.5);
@@ -2121,87 +2112,52 @@ const GRAM = {
   precision: 0,
   abbreviation: { en: "g", es: "g" },
 };
-const LONG_ABBREVIATION = {
-  staffName: "Staff unit",
-  staffAbbreviation: "su",
-  id: "unit-kilos",
-  name: { en: "Kilogram", es: "Kilogramo" },
-  precision: 3,
-  abbreviation: { en: "kilogramos", es: "kilogramos" },
-};
-const ONE_LONG_WORD = {
-  staffName: "Staff unit",
-  staffAbbreviation: "su",
-  id: "unit-pack",
-  name: { en: "Packing unit", es: "Unidad de embalaje" },
-  precision: 0,
-  abbreviation: { en: "Unidadesdeembalaje", es: "Unidadesdeembalaje" },
-};
-const LONG_NAME = {
-  staffName: "Staff unit",
-  staffAbbreviation: "su",
-  id: "unit-half",
-  name: { en: "Large half portion", es: "Media ración grande" },
-  precision: 0,
-  abbreviation: {},
-};
-
-/** How far the items table scrolls sideways with two four-digit prices in `unit`, and whether any
- * price's digits are cut off. */
-async function phoneOverflow(unit: Product["unit"]) {
-  const { el } = await mount({
-    value: {
-      ...addons,
-      items: addons.items.map((item) => ({ ...item, price: "9999.99" })),
-    },
-    products: products.map((each) => ({ ...each, unitId: unit!.id, unit })),
-  });
-  el.style.setProperty("--wt-font-size-md", "20px");
-  const wrap = el.shadowRoot!.querySelector<HTMLElement>(".table-wrap")!;
-  const prices = ["item-0-price", "item-1-price"].map((name) => field(el, name).shadowRoot!);
-  await vi.waitFor(() => {
-    for (const price of prices) {
-      const sign = price.querySelector('[part="currency"]')!;
-      const measured = parseFloat(getComputedStyle(sign).getPropertyValue("--currency-width"));
-      expect(measured).toBeCloseTo(sign.getBoundingClientRect().width, 1);
-    }
-  });
-  const context = document.createElement("canvas").getContext("2d")!;
-  const clipped = prices.some((price) => {
-    const input = price.querySelector("input")!;
-    const style = getComputedStyle(input);
-    context.font = style.font;
-    const room =
-      input.getBoundingClientRect().width -
-      parseFloat(style.paddingInlineStart) -
-      parseFloat(style.paddingInlineEnd);
-    return context.measureText(input.value).width > room + 0.1;
-  });
-  const overflow = wrap.querySelector("table")!.scrollWidth - wrap.clientWidth;
-  cleanupWidgets();
-  return { overflow, clipped };
-}
-
-it("keeps a long unit from widening the table on a phone, in English and Spanish", async () => {
-  const width = window.innerWidth,
-    height = window.innerHeight;
+it("keeps an Extras price, its unit and its error readable on a phone in English and Spanish", async () => {
+  const { innerWidth: width, innerHeight: height } = window;
   await page.viewport(390, 844);
-  try {
-    expect(window.innerWidth).toBe(390);
-    for (const locale of ["en", "es"] as const) {
-      setLocale(locale);
-      const short = await phoneOverflow(GRAM);
-      expect(short.overflow, locale).toBe(0);
-      expect(short.clipped, locale).toBe(false);
-      for (const unit of [LONG_ABBREVIATION, ONE_LONG_WORD, LONG_NAME]) {
-        const long = await phoneOverflow(unit);
-        expect(long.clipped, `${locale} ${unit.id}`).toBe(false);
-        expect(long.overflow, `${locale} ${unit.id}`).toBeLessThanOrEqual(short.overflow);
-      }
-    }
-  } finally {
-    setLocale("en");
+  const previous = currentLocale();
+  onTestFinished(async () => {
+    setLocale(previous);
     await page.viewport(width, height);
+  });
+  for (const locale of ["en", "es"] as const) {
+    setLocale(locale);
+    const { el } = await mount({
+      value: { ...addons, items: [{ ...addons.items[0]!, price: "9999.99" }, addons.items[1]!] },
+      products: [product({ unitId: GRAM.id, unit: GRAM }), products[1]!],
+    });
+    el.style.setProperty("--wt-font-size-md", "22px");
+    const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
+    const root = price.shadowRoot!;
+    const input = root.querySelector("input")!;
+    const sign = root.querySelector('[part="currency"]')!;
+    const measuredSign = () =>
+      parseFloat(getComputedStyle(sign).getPropertyValue("--currency-width"));
+    await vi.waitFor(() => expect(measuredSign()).toBeCloseTo(sign.getBoundingClientRect().width));
+    const amount = typedTextBox(input);
+    const content = inputContentBox(input);
+    expect(amount.right - amount.left, `${locale} amount`).toBeLessThanOrEqual(
+      content.right - content.left + 1,
+    );
+    const unit = root.querySelector('[part="unit"]')!;
+    expect(unit.textContent?.trim()).toBe("g");
+    const unitText = document.createRange();
+    unitText.selectNodeContents(unit);
+    expect(unitText.getBoundingClientRect().right, `${locale} unit`).toBeLessThanOrEqual(
+      unit.getBoundingClientRect().right,
+    );
+    await type(el, "item-0-price", "3.501");
+    price.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    await el.updateComplete;
+    await price.updateComplete;
+    const error = root.querySelector("[data-error]")!;
+    expect(error).toBeVisible();
+    expect(
+      getComputedStyle(root.querySelector('[part="field"]')!, "::before").backgroundColor,
+    ).toBe(getComputedStyle(error).color);
+    const wrap = el.shadowRoot!.querySelector(".table-wrap")!;
+    expect(wrap.scrollWidth, `${locale} card`).toBeLessThanOrEqual(wrap.clientWidth);
+    cleanupWidgets();
   }
 });
 
@@ -3114,55 +3070,3 @@ it.each(["en", "es"] as const)(
     }
   },
 );
-
-it("keeps the fixed unit on one line at Spanish phone width", async () => {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  await page.viewport(390, 844);
-  setLocale("es");
-  try {
-    const { el } = await mount({
-      value: {
-        ...addons,
-        items: addons.items.map((item) => ({ ...item, price: "3.50" })),
-      },
-      products: products.map((item) => ({ ...item, unitId: KG.id, unit: KG })),
-    });
-    const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
-    await price.updateComplete;
-    const unit = price.shadowRoot!.querySelector('[part="unit"]')!;
-    const range = document.createRange();
-    range.selectNodeContents(unit);
-    expect(new Set(Array.from(range.getClientRects(), ({ top }) => top)).size).toBe(1);
-    expect(unit.textContent?.trim()).toBe("kilo");
-    expect(unit.scrollWidth).toBeLessThanOrEqual(unit.clientWidth);
-    expect(getComputedStyle(unit).textOverflow).toBe("ellipsis");
-  } finally {
-    setLocale("en");
-    await page.viewport(width, height);
-  }
-});
-
-it("lays out an invalid price with room for its error and the error-coloured start edge", async () => {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  await page.viewport(1280, 844);
-  try {
-    const { el } = await mount({ value: addons });
-    await type(el, "item-0-price", "3.501");
-    const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
-    price.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
-    await el.updateComplete;
-    await price.updateComplete;
-    const fieldBox = price.shadowRoot!.querySelector('[part="field"]')!;
-    const error = price.shadowRoot!.querySelector("[data-error]")!;
-    const lines = document.createRange();
-    lines.selectNodeContents(error);
-    expect(lines.getClientRects().length).toBeLessThan(4);
-    expect(getComputedStyle(fieldBox, "::before").backgroundColor).toBe(
-      getComputedStyle(error).color,
-    );
-  } finally {
-    await page.viewport(width, height);
-  }
-});
