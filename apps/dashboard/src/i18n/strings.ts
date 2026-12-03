@@ -271,7 +271,6 @@ export const en = {
   "attendance_export.invalid_choice": "Choose one of the available options.",
   "attendance_export.unavailable": "Working-time export is unavailable for this venue.",
   "attendance_export.retry_options": "Try loading export options again",
-  "hours.schedule": "Schedule",
   "hours.tab": "Hours",
   "attendance.confirm": "That's right",
   "attendance.accept": "Accept",
@@ -289,8 +288,6 @@ export const en = {
   "hours.close_grace_invalid": "Enter a whole number from 0 to 10.",
   "hours.close_holiday_coverage":
     "The holiday calendar is incomplete. The close date uses the holidays on file.",
-  "hours.week": "Week",
-  "hours.month": "Month",
   "hours.previous": "Previous",
   "hours.next": "Next",
   "hours.total": "Worked time",
@@ -328,7 +325,7 @@ export const en = {
   "attendance.loading": "Reading attendance…",
   "attendance.details": "Details",
   "attendance.propose": "Propose a time change",
-  "attendance.self_change": "To change your own hours, use My Schedule → Hours.",
+  "attendance.self_change": "To change your own hours, open My hours.",
 
   "clock.in": "Clock in",
   "clock.out": "Clock out",
@@ -5480,7 +5477,6 @@ export const es: Record<StringKey, string> = {
   "attendance_export.unavailable":
     "La exportación del registro no está disponible para este local.",
   "attendance_export.retry_options": "Volver a cargar las opciones de exportación",
-  "hours.schedule": "Horario",
   "hours.tab": "Horas",
   "clock.on_break": "En descanso",
   "attendance.fix_hours": "Corregir mis horas",
@@ -5498,8 +5494,6 @@ export const es: Record<StringKey, string> = {
   "hours.close_grace_invalid": "Introduce un número entero del 0 al 10.",
   "hours.close_holiday_coverage":
     "El calendario de festivos está incompleto. La fecha de cierre usa los festivos registrados.",
-  "hours.week": "Semana",
-  "hours.month": "Mes",
   "hours.previous": "Anterior",
   "hours.next": "Siguiente",
   "hours.total": "Tiempo trabajado",
@@ -5538,7 +5532,7 @@ export const es: Record<StringKey, string> = {
   "attendance.loading": "Consultando las horas…",
   "attendance.details": "Detalles",
   "attendance.propose": "Proponer un cambio de horas",
-  "attendance.self_change": "Para corregir tus horas, abre Mi horario → Horas.",
+  "attendance.self_change": "Para corregir tus horas, abre Mis horas.",
 
   "clock.in": "Entrada",
   "clock.out": "Salida",

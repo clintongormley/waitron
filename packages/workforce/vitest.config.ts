@@ -1,17 +1,40 @@
+import { playwright } from "@vitest/browser-playwright";
+import { parkPointerCommands } from "@waitron/ui/src/vitest-park-pointer.js";
 import { configDefaults, coverageConfigDefaults, defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    globals: true,
-    clearMocks: false,
-    // `useVenueDb` times its own beforeAll, so `hookTimeout` bounds its untimed afterAll
-    // and a suite's own hooks; `testTimeout` covers a database opened inside an `it` body.
-    testTimeout: 120_000,
-    hookTimeout: 180_000,
-    exclude: [...configDefaults.exclude, "**/.stryker-tmp/**"],
-    // One worker: v8 under-merges BRANCH coverage across fork workers, enough to sink this
-    // package under its threshold.
-    maxWorkers: 1,
+    projects: [
+      {
+        test: {
+          name: "node",
+          sequence: { groupOrder: 1 },
+          globals: true,
+          clearMocks: false,
+          // `useVenueDb` times its own beforeAll. This also bounds suites' own hooks.
+          testTimeout: 120_000,
+          hookTimeout: 180_000,
+          exclude: [...configDefaults.exclude, "**/.stryker-tmp/**", "src/hours-ui/**"],
+          // One worker: v8 under-merges branch coverage across fork workers.
+          maxWorkers: 1,
+        },
+      },
+      {
+        test: {
+          name: "browser",
+          sequence: { groupOrder: 2 },
+          include: ["src/hours-ui/**/*.test.ts"],
+          fileParallelism: false,
+          browser: {
+            enabled: true,
+            provider: playwright({}),
+            headless: true,
+            instances: [{ browser: "chromium" }],
+            commands: { ...parkPointerCommands },
+          },
+        },
+      },
+    ],
     coverage: {
       provider: "v8",
       include: ["src/**/*.ts"],

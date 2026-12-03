@@ -11,19 +11,19 @@ import type {
   AttendanceCommandResult,
   PersonHours,
 } from "@waitron/dashboard-modules";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, pageTitleStyles } from "@waitron/ui";
+import "@waitron/dashboard-modules/hours-ui";
+import { StaffApi, type MyShift } from "../api/staff-api.js";
+import { dashboardQuery } from "../api/live-queries.js";
 import { AttendanceExportApi } from "../api/attendance-export.js";
 import "./attendance-export-dialog.js";
 import { HoursApi } from "../api/hours.js";
 import { OwnAttendanceApi } from "../api/own-attendance.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { attendanceHistory } from "./attendance-history.js";
-import "./hours-record.js";
 import "./attendance-proposal-dialog.js";
-import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 @customElement("dashboard-my-hours-panel")
 export class MyHoursPanel extends LitElement {
@@ -33,6 +33,7 @@ export class MyHoursPanel extends LitElement {
   }
   static override styles = [
     baseStyles,
+    pageTitleStyles,
     css`
       :host {
         display: block;
@@ -45,18 +46,21 @@ export class MyHoursPanel extends LitElement {
         gap: var(--wt-space-3);
         min-width: 0;
       }
-      .selectors,
+      .content {
+        max-inline-size: 760px;
+      }
+      .heading,
       .actions {
         display: flex;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
         align-items: center;
       }
-      .selectors > * {
-        flex: 1;
-        min-width: min(100%, var(--wt-form-max-width));
+      .heading {
+        justify-content: space-between;
       }
       p,
+      h1,
       h2,
       h3,
       ul {
@@ -86,6 +90,8 @@ export class MyHoursPanel extends LitElement {
   @property({ type: Boolean }) active = false;
   @state() private inbox: AttendanceInbox | null = null;
   @state() private view: PersonHours | null = null;
+  @state() private shifts?: MyShift[];
+  #rotaPeriod?: PersonHours["period"];
   @state() private day: AttendanceDayView | null = null;
   @state() private selection: HoursSelection = { kind: "week" };
   @state() private reading = false;
@@ -117,6 +123,20 @@ export class MyHoursPanel extends LitElement {
     hours: this.#readController("hours"),
     day: this.#readController("day"),
   };
+  readonly #rota = new QueryController(
+    this,
+    () => this.liveData,
+    () => {
+      this.shifts = undefined;
+    },
+  );
+
+  #releaseRota(): void {
+    this.#rota.release("shifts");
+    this.#rotaPeriod = undefined;
+    this.shifts = undefined;
+  }
+
   #readController(slot: string): QueryController {
     return new QueryController(
       this,
@@ -202,6 +222,7 @@ export class MyHoursPanel extends LitElement {
     this.#wait?.abort();
     for (const slot of ["inbox", "hours", "day"] as const) this.#release(slot);
     this.inbox = null;
+    this.#releaseRota();
     this.view = null;
     this.day = null;
     this.selection = { kind: "week" };
@@ -255,25 +276,30 @@ export class MyHoursPanel extends LitElement {
       )
         throw new TypeError("Hours owner or selection mismatch");
       this.view = value;
+      this.#watchRota(value.period);
     });
   }
-  async #select(event: CustomEvent<{ value: string }>, field: "kind" | "date") {
+  #watchRota(period: PersonHours["period"]): void {
+    if (this.#rotaPeriod?.start === period.start && this.#rotaPeriod.end === period.end) return;
+    this.#releaseRota();
+    this.#rotaPeriod = period;
+    const request: DashboardRequest = (url, method, body, options) =>
+      this.request(url, method, body, { ...options, passive: true });
+    const query = dashboardQuery(new StaffApi(request), "listMyShifts", [period.start, period.end]);
+    void this.#rota
+      .watch("shifts", query, (value) => {
+        if (!Array.isArray(value)) throw new TypeError("Own rota is not a shift list");
+        this.shifts = value;
+      })
+      .catch(() => {
+        if (this.#rotaPeriod === period) this.#rotaPeriod = undefined;
+      });
+  }
+  async #select(event: CustomEvent<{ selection: HoursSelection }>) {
     event.stopPropagation();
     if (this.#blocked || this.editorOpen || !this.isConnected || !this.inbox) return;
-    const value = event.detail.value;
-    if (field === "kind") {
-      if (value !== "week" && value !== "month") return;
-      this.selection = { ...this.selection, kind: value };
-    } else {
-      const at = Date.parse(`${value}T00:00:00Z`);
-      if (
-        !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
-        !Number.isFinite(at) ||
-        new Date(at).toISOString().slice(0, 10) !== value
-      )
-        return;
-      this.selection = { ...this.selection, date: value };
-    }
+    this.selection = { ...event.detail.selection };
+    this.#releaseRota();
     this.view = null;
     this.day = null;
     this.#release("day");
@@ -288,26 +314,15 @@ export class MyHoursPanel extends LitElement {
       if (generation === this.#generation && selection === this.selection) this.reading = false;
     }
   }
-  #move(direction: number): void {
-    const anchor = this.selection.date ?? this.view?.businessDay;
-    if (!anchor || this.#blocked || this.editorOpen || this.reading) return;
-    const date = new Date(`${anchor}T00:00:00Z`);
-    if (this.selection.kind === "month") {
-      date.setUTCDate(1);
-      date.setUTCMonth(date.getUTCMonth() + direction);
-    } else date.setUTCDate(date.getUTCDate() + direction * 7);
-    void this.#select(
-      new CustomEvent("wt-change", { detail: { value: date.toISOString().slice(0, 10) } }),
-      "date",
-    );
-  }
   async #openDay(event: CustomEvent<{ date: string }>) {
     event.stopPropagation();
     if (
       this.#blocked ||
       this.editorOpen ||
+      this.reading ||
       !this.view ||
-      !this.view.days.some((d) => d.date === event.detail.date)
+      event.detail.date < this.view.period.start ||
+      event.detail.date >= this.view.period.end
     )
       return;
     await this.#readDay(event.detail.date);
@@ -535,41 +550,13 @@ export class MyHoursPanel extends LitElement {
     if (!this.active) return nothing;
     const disabled = this.#blocked || this.editorOpen;
     return html`<div class="content">
-      <div class="selectors">
-        <wt-combobox
-          ?preserve-order=${true /* Preserve week/month span. */}
-          name="hoursWindow"
-          label=${t("hours.window")}
-          .value=${this.selection.kind}
-          .options=${[
-            { value: "week", label: t("hours.week") },
-            { value: "month", label: t("hours.month") },
-          ]}
-          .disabled=${disabled || !this.inbox}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => void this.#select(e, "kind")}
-        ></wt-combobox>
-        <wt-input
-          name="hoursDate"
-          type="date"
-          label=${t("attendance.date")}
-          .value=${this.selection.date ?? this.view?.businessDay ?? ""}
-          .disabled=${disabled || !this.inbox}
-          @wt-change=${(e: CustomEvent<{ value: string }>) => void this.#select(e, "date")}
-        ></wt-input>
-        <wt-button
-          data-refresh
-          variant="secondary"
-          .disabled=${this.busy || this.reading}
-          @click=${() => void this.#retryRead()}
-          >${t("hours.refresh")}</wt-button
-        >
-      </div>
-      <div class="actions">
+      <div class="heading">
+        <h1>${t("hours.mine")}</h1>
         ${
           this.exportOptions?.available
             ? html`<wt-button
                 data-export
-                variant=${this.view && !disabled ? "primary" : "secondary"}
+                variant="secondary"
                 .disabled=${disabled || !this.view}
                 @click=${() => {
                   if (
@@ -585,28 +572,7 @@ export class MyHoursPanel extends LitElement {
               >`
             : nothing
         }
-        <wt-button
-          data-previous
-          variant="secondary"
-          .disabled=${disabled || this.reading || !this.view}
-          @click=${() => this.#move(-1)}
-          >${t("hours.previous")}</wt-button
-        ><wt-button
-          data-next
-          variant="secondary"
-          .disabled=${disabled || this.reading || !this.view}
-          @click=${() => this.#move(1)}
-          >${t("hours.next")}</wt-button
-        >
       </div>
-      ${this.reading ? html`<p role="status">${t("attendance.loading")}</p>` : nothing}
-      ${this.readError ? html`<p class="error" role="alert" data-read-error>${this.readError}</p>` : nothing}
-      <dashboard-hours-record
-        .view=${this.view}
-        .dayActionLabel=${t("attendance.fix_hours")}
-        .blocked=${disabled || this.reading || !this.inbox}
-        @hours-day=${this.#openDay}
-      ></dashboard-hours-record>
       ${
         this.inbox?.prompts.length
           ? html`<section>
@@ -615,6 +581,30 @@ export class MyHoursPanel extends LitElement {
             </section>`
           : nothing
       }
+      ${this.reading ? html`<p role="status">${t("attendance.loading")}</p>` : nothing}
+      ${
+        this.readError
+          ? html` <p class="error" role="alert" data-read-error>${this.readError}</p>
+              <wt-button
+                data-refresh
+                variant="secondary"
+                .disabled=${this.busy || this.reading}
+                @click=${() => void this.#retryRead()}
+                >${t("attendance.retry_read")}</wt-button
+              >`
+          : nothing
+      }
+      <workforce-hours-view
+        dashboard
+        .locale=${currentLocale()}
+        .view=${this.view}
+        .shifts=${this.shifts}
+        .reading=${this.reading}
+        .blocked=${disabled || !this.inbox}
+        .selectionBlocked=${disabled || !this.inbox}
+        @hours-select=${this.#select}
+        @hours-day=${this.#openDay}
+      ></workforce-hours-view>
       ${
         this.day
           ? html`<section data-day>

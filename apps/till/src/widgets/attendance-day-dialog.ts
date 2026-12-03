@@ -11,7 +11,7 @@ import { trackDialog } from "./track-dialog.js";
 import type { MyShift } from "../api/attendance-api.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import { effectiveClockEntries, originalEntry } from "@waitron/workforce/attendance-day-edit";
-import { hoursAmountStyles } from "../screens/till-hours-screen.js";
+import { hoursAmountStyles } from "@waitron/workforce/hours-ui";
 import {
   attendanceDateInWords,
   attendanceDuration,

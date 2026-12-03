@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { LiveData, type DashboardRequest } from "@waitron/dashboard-kit";
 import type { AttendanceDayView, OwnAttendanceCommand } from "@waitron/dashboard-modules";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -79,8 +79,11 @@ async function mount(
 }
 async function ready(el: MyHoursPanel) {
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("dashboard-hours-record")?.view).not.toBeNull(),
+    expect(el.shadowRoot!.querySelector("workforce-hours-view")?.view).toBeTruthy(),
   );
+}
+function hoursRoot(el: MyHoursPanel) {
+  return el.shadowRoot!.querySelector("workforce-hours-view")!.shadowRoot!;
 }
 async function click(el: MyHoursPanel, selector: string) {
   await userEvent.click(el.shadowRoot!.querySelector(selector)!);
@@ -88,13 +91,7 @@ async function click(el: MyHoursPanel, selector: string) {
 }
 async function openDay(el: MyHoursPanel) {
   await ready(el);
-  el.shadowRoot!.querySelector("dashboard-hours-record")!.dispatchEvent(
-    new CustomEvent("hours-day", {
-      detail: { date: "2026-01-05" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
+  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>('[data-day="2026-01-05"]')!);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-day]")).not.toBeNull());
 }
 function save(el: MyHoursPanel) {
@@ -129,6 +126,33 @@ it("makes zero reads while inactive, starts lazily and releases private content 
   await el.updateComplete;
   await ready(el);
   expect(paths.filter((p) => p.endsWith("/inbox"))).toHaveLength(2);
+});
+it("shows the rota total for the period returned by My hours", async () => {
+  const { el, paths } = await mount({
+    fetch: async (url) => {
+      if (url.endsWith("/inbox")) return inbox();
+      if (url.includes("/hours?")) return hoursView({ selection: { kind: "week" } });
+      if (url === "/management-api/me/schedule/shifts?from=2026-01-05&to=2026-01-12")
+        return [
+          {
+            id: "morning",
+            startsAt: "2026-01-05T09:00:00Z",
+            endsAt: "2026-01-05T13:30:00Z",
+            startsOffsetMinutes: 60,
+            endsOffsetMinutes: 60,
+            description: null,
+            rosterVersionId: "published",
+          },
+        ];
+      return { available: false, canExportAll: false };
+    },
+  });
+  await expect
+    .element(page.elementLocator(el).getByText("Shifts on the rota: 4 h 30 min"), { timeout: 2000 })
+    .toBeVisible();
+  expect(paths.filter((url) => url.includes("/schedule/shifts?"))).toEqual([
+    "/management-api/me/schedule/shifts?from=2026-01-05&to=2026-01-12",
+  ]);
 });
 it("shows both clock stamps in a personal Hours question", async () => {
   const value = inbox();
@@ -269,7 +293,7 @@ it("retires a held old person's read and never publishes it in a new owner", asy
   await new Promise((r) => requestAnimationFrame(r));
   await el.updateComplete;
   expect(el.shadowRoot!.textContent).not.toContain("Deli");
-  expect(el.shadowRoot!.querySelector("dashboard-hours-record")).toBeNull();
+  expect(el.shadowRoot!.querySelector("workforce-hours-view")).toBeNull();
 });
 it("rejects a mismatched private summary", async () => {
   const { el } = await mount({
@@ -279,7 +303,7 @@ it("rejects a mismatched private summary", async () => {
         : hoursView({ personId: "other", selection: { kind: "week" } }),
   });
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull());
-  expect(el.shadowRoot!.querySelector("dashboard-hours-record")?.view).toBeFalsy();
+  expect(el.shadowRoot!.querySelector("workforce-hours-view")?.view).toBeFalsy();
 });
 it("retains an action refusal and edited form when read refresh recovers", async () => {
   const { el, sent, liveData } = await mount({
@@ -385,7 +409,7 @@ it("reads hours once the inbox arrives", async () => {
   expect(inboxRead).toBeGreaterThanOrEqual(0);
   expect(hoursRead).toBeGreaterThan(inboxRead);
 });
-it("waits for the inbox before reading a chosen window or date, then reads the summary once", async () => {
+it("waits for the inbox before reading a chosen period, then reads the summary once", async () => {
   const held = deferred<unknown>();
   const { el, paths } = await mount({
     fetch: async (url) => {
@@ -400,16 +424,14 @@ it("waits for the inbox before reading a chosen window or date, then reads the s
     },
   });
   await vi.waitFor(() => expect(paths.some((p) => p.endsWith("/inbox"))).toBe(true));
-  const control = (name: string) =>
-    el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(`[name="${name}"]`)!;
-  const disabledBefore = [control("hoursWindow").disabled, control("hoursDate").disabled];
-  for (const [name, value] of [
-    ["hoursWindow", "month"],
-    ["hoursDate", "2026-01-07"],
-  ] as const)
-    control(name).dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
-    );
+  const control = () => hoursRoot(el).querySelector("wt-segmented-control")!;
+  const next = () =>
+    hoursRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-next]")!;
+  const disabledBefore = [control().disabled, next().disabled];
+  control().dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "month" }, bubbles: true, composed: true }),
+  );
+  next().click();
   await el.updateComplete;
   await new Promise((r) => requestAnimationFrame(r));
   const hoursReadsBefore = paths.filter((p) => p.includes("/hours?"));
@@ -421,7 +443,7 @@ it("waits for the inbox before reading a chosen window or date, then reads the s
   ]);
   expect(hoursReadsBefore).toEqual([]);
   expect(disabledBefore).toEqual([true, true]);
-  expect([control("hoursWindow").disabled, control("hoursDate").disabled]).toEqual([false, false]);
+  expect([control().disabled, next().disabled]).toEqual([false, false]);
 });
 it("heads a pending question card by its work day alone", async () => {
   const { el } = await mount();
@@ -445,24 +467,24 @@ it("month selections retire a held older summary", async () => {
   });
   await ready(el);
   const change = async (name: string, value: string) => {
-    el.shadowRoot!.querySelector(`[name="${name}"]`)!.dispatchEvent(
-      new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
-    );
+    hoursRoot(el)
+      .querySelector(`[name="${name}"]`)!
+      .dispatchEvent(
+        new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+      );
     await el.updateComplete;
   };
   await change("hoursWindow", "month");
   await vi.waitFor(() => expect(paths.some((p) => p.includes("kind=month"))).toBe(true));
   await change("hoursWindow", "week");
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("dashboard-hours-record")!.view?.selection.kind).toBe(
-      "week",
-    ),
+    expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.selection.kind).toBe("week"),
   );
   held.resolve(hoursView({ selection: { kind: "month" }, workedMinutes: 999 }));
   await new Promise((r) => requestAnimationFrame(r));
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("dashboard-hours-record")!.view?.selection.kind).toBe("week");
-  expect(el.shadowRoot!.querySelector("dashboard-hours-record")!.view?.workedMinutes).toBe(480);
+  expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.selection.kind).toBe("week");
+  expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.workedMinutes).toBe(480);
 });
 it("uses only a current proposal for acceptance or reasoned disagreement", async () => {
   const current = inbox();
@@ -565,17 +587,18 @@ it("moves by calendar weeks and months from the server's business date", async (
     },
   });
   await ready(el);
-  expect(el.shadowRoot!.querySelector("[data-next]")).not.toBeNull();
-  await click(el, "[data-next]");
+  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>("[data-next]")!);
   await vi.waitFor(() =>
     expect(paths.some((p) => p.endsWith("kind=week&date=2026-01-13"))).toBe(true),
   );
-  el.shadowRoot!.querySelector('[name="hoursWindow"]')!.dispatchEvent(
-    new CustomEvent("wt-change", { detail: { value: "month" }, bubbles: true, composed: true }),
-  );
+  hoursRoot(el)
+    .querySelector('[name="hoursWindow"]')!
+    .dispatchEvent(
+      new CustomEvent("wt-change", { detail: { value: "month" }, bubbles: true, composed: true }),
+    );
   await el.updateComplete;
   await ready(el);
-  await click(el, "[data-previous]");
+  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>("[data-previous]")!);
   await vi.waitFor(() =>
     expect(paths.some((p) => p.endsWith("kind=month&date=2025-12-01"))).toBe(true),
   );
@@ -623,16 +646,10 @@ it("a successful summary read does not clear an inbox read failure", async () =>
   failInbox = true;
   liveData!.invalidate([{ type: "attendance_questions" }]);
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull());
-  el.shadowRoot!.querySelector('[name="hoursDate"]')!.dispatchEvent(
-    new CustomEvent("wt-change", {
-      detail: { value: "2026-01-07" },
-      bubbles: true,
-      composed: true,
-    }),
-  );
+  await userEvent.click(hoursRoot(el).querySelector<HTMLElement>("[data-next]")!);
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("dashboard-hours-record")!.view?.selection.date).toBe(
-      "2026-01-07",
+    expect(el.shadowRoot!.querySelector("workforce-hours-view")!.view?.selection.date).toBe(
+      "2026-01-13",
     ),
   );
   expect(el.shadowRoot!.querySelector("[data-read-error]")).not.toBeNull();

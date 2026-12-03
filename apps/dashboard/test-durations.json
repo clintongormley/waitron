@@ -190,7 +190,6 @@
   "src/screens/modules-screen.test.ts": 3.2,
   "src/screens/modules-screen.unsaved.test.ts": 2.7,
   "src/screens/my-schedule-screen.a11y.test.ts": 2.3,
-  "src/screens/my-schedule-screen.hours.test.ts": 1.2,
   "src/screens/my-schedule-screen.save-state.test.ts": 2.5,
   "src/screens/my-schedule-screen.test.ts": 2.7,
   "src/screens/my-schedule-screen.unsaved.test.ts": 2.3,

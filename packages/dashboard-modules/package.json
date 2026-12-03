@@ -34,6 +34,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./hours-ui": "./src/hours-ui.ts",
     "./setup": "./src/setup.ts",
     "./src/*": "./src/*"
   }
