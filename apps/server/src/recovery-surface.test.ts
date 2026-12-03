@@ -1772,6 +1772,13 @@ describe("recoveryApp's Start again choice", () => {
     expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
     expect(await page.getByText(spanish.moved(folder), { exact: true }).isVisible()).toBe(true);
     await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
+    expect(await page.title()).toBe(await page.getByRole("heading", { level: 1 }).innerText());
+    expect(await page.getByRole("button", { name: "English", pressed: true }).isVisible()).toBe(
+      true,
+    );
+    expect(await page.getByRole("button", { name: "Español", pressed: false }).isVisible()).toBe(
+      true,
+    );
     expect(await page.getByRole("navigation", { name: "Language", exact: true }).isVisible()).toBe(
       true,
     );

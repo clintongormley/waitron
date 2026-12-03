@@ -198,7 +198,7 @@ it.each(["en-GB", "es-ES"] as const)(
 
 it("switches the restore clock card in both directions without a master key", () =>
   withPage("es-ES", async (page) => {
-    await open(page, 0);
+    const box = await open(page, 0, { paused: true });
     await page.goto("http://waitron.local:8080/pos/?table=4");
     const spanish = START_CLOCK_WAITING_WORDS["es-ES"];
     expect(await page.getByLabel(spanish.keyLabel).isVisible()).toBe(true);
@@ -210,6 +210,9 @@ it("switches the restore clock card in both directions without a master key", ()
     await page.getByRole("link", { name: spanishName }).click({ timeout: 1_000 });
     expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
     expect(await page.getByLabel(spanish.keyLabel).isVisible()).toBe(true);
+    box.control.finished = true;
+    await runUntil(page, 5_000, async () => (await page.locator("h1").innerText()) === "Trading");
+    expect(page.url()).toBe("http://waitron.local:8080/pos/?table=4");
   }));
 
 it("shows nothing of the clock until the key is entered, and refuses a wrong key beside its field", () =>
