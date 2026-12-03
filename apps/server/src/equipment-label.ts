@@ -1,3 +1,4 @@
+import { qrModules } from "@waitron/shared/src/qr.js";
 import {
   chooseQrDots,
   dpiValue,
@@ -10,7 +11,6 @@ import {
   type EscSetting,
 } from "@waitron/printing";
 import { formatEquipmentCode, type EquipmentKind } from "@waitron/shared";
-import { qrModules } from "./qr-matrix.js";
 
 export function formatEquipmentLabel(
   printer: EscSetting,

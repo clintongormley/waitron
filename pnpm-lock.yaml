@@ -385,9 +385,6 @@ importers:
       pdfkit:
         specifier: 0.20.2
         version: 0.20.2
-      qrcode:
-        specifier: ^1.5.4
-        version: 1.5.4
       sharp:
         specifier: 0.35.5
         version: 0.35.5(@types/node@26.6.11)
@@ -425,9 +422,6 @@ importers:
       '@types/pdfkit':
         specifier: ^0.17.7
         version: 0.17.7
-      '@types/qrcode':
-        specifier: ^1.5.5
-        version: 1.5.6
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(@vitest/browser@4.1.12)(vitest@4.1.12)
@@ -2090,6 +2084,9 @@ importers:
 
   packages/recovery-pack:
     dependencies:
+      '@waitron/shared':
+        specifier: workspace:*
+        version: link:../shared
       fontkit:
         specifier: 2.0.4
         version: 2.0.4
@@ -2099,9 +2096,6 @@ importers:
       pdfkit:
         specifier: 0.20.2
         version: 0.20.2
-      qrcode:
-        specifier: ^1.5.4
-        version: 1.5.4
     devDependencies:
       '@napi-rs/canvas':
         specifier: ^1.1.1
@@ -2115,9 +2109,6 @@ importers:
       '@types/pdfkit':
         specifier: ^0.17.7
         version: 0.17.7
-      '@types/qrcode':
-        specifier: ^1.5.5
-        version: 1.5.6
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(@vitest/browser@4.1.12)(vitest@4.1.12)
@@ -2191,16 +2182,29 @@ importers:
         version: 4.1.12(@types/node@26.6.11)(@vitest/browser-playwright@4.1.12)(@vitest/coverage-v8@4.1.12)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/shared:
+    dependencies:
+      qrcode:
+        specifier: ^1.5.4
+        version: 1.5.4
     devDependencies:
+      '@napi-rs/canvas':
+        specifier: ^1.1.1
+        version: 1.1.1
       '@stryker-mutator/core':
         specifier: ^10.1.1
         version: 10.1.1(@types/node@26.6.11)
       '@stryker-mutator/vitest-runner':
         specifier: ^10.1.1
         version: 10.1.1(@stryker-mutator/core@10.1.1(@types/node@26.6.11))(vitest@4.1.12)
+      '@types/qrcode':
+        specifier: ^1.5.5
+        version: 1.5.6
       '@vitest/coverage-v8':
         specifier: ^4.1.12
         version: 4.1.12(@vitest/browser@4.1.12)(vitest@4.1.12)
+      jsqr:
+        specifier: ^1.4.0
+        version: 1.4.0
       typescript:
         specifier: ^7.0.0
         version: 7.0.2
@@ -4085,9 +4089,6 @@ packages:
 
   '@types/node@26.6.11':
     resolution: {integrity: sha512-uUyQ2XLEz+EXh34lmS3GhKrkqn/8FU7KUiKRpk347At2bmnMVWss45yz8b4FG/tUtmV1tV/+TVkITItPROyeeQ==}
-
-  '@types/node@26.6.6':
-    resolution: {integrity: sha512-MzQj+8Kx3XI40OmUAE6Qoh58ZMNstNNMwn2nfd3qWsfe7nDNSqJNzes4njhz6AHwrSHOffSLwXU6yb474Q4aog==}
 
   '@types/nodemailer@8.0.2':
     resolution: {integrity: sha512-c7M5ox8p0nEOfbJ2E9Qcmt8/QCu/VzsiAhzBiZbvky2PhKZDHpKB3sQHBM5MEZNkCfBOaS6S9//AGPRTNB7IaA==}
@@ -7780,10 +7781,6 @@ snapshots:
     dependencies:
       undici-types: 8.9.0
 
-  '@types/node@26.6.6':
-    dependencies:
-      undici-types: 8.9.0
-
   '@types/nodemailer@8.0.2':
     dependencies:
       '@types/node': 26.6.11
@@ -7801,7 +7798,7 @@ snapshots:
 
   '@types/qrcode@1.5.6':
     dependencies:
-      '@types/node': 26.6.6
+      '@types/node': 26.6.11
 
   '@types/semver@7.8.0': {}
 

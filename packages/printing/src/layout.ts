@@ -1,3 +1,7 @@
+import { QR_QUIET_ZONE } from "@waitron/shared/src/qr-quiet-zone.js";
+
+export { QR_QUIET_ZONE };
+
 /**
  * Text passed to the wrapping helpers must already be through `prepareText`, so one character is one
  * printed column.
@@ -149,8 +153,6 @@ export function labelAmountLines(
 }
 
 const QR_MAX_MM = 40;
-/** The QR standard's blank border, in squares per side, counted when fitting the paper. */
-export const QR_QUIET_ZONE = 4;
 
 /**
  * Dots per QR square for a code `squares` wide (without its border) on a `dpi` printer, the code

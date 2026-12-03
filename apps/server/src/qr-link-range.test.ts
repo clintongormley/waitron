@@ -1,8 +1,7 @@
+import { qrModules } from "@waitron/shared/src/qr.js";
 import { buildAltaRecord, buildQrPayload, validate } from "@waitron/verifactu";
 import type { AltaInput } from "@waitron/verifactu";
-import QRCode from "qrcode";
 import { describe, expect, it } from "vitest";
-import { qrModules } from "./qr-matrix.js";
 
 /** The dot-size sweep in packages/printing/src/layout.test.ts covers these grid sizes. */
 const SWEPT = { min: 37, max: 77 };
@@ -101,9 +100,6 @@ describe("the grid sizes a real receipt QR can have", () => {
     );
     expect(validate(record).filter((issue) => issue.severity === "error")).toEqual([]);
     const data = buildQrPayload(record, "production");
-    const qr = QRCode.create([{ data: Buffer.from(data), mode: "byte" }], {
-      errorCorrectionLevel: "M",
-    });
-    expect(qr.modules.size).toBeLessThanOrEqual(SWEPT.max);
+    expect(qrModules(new TextEncoder().encode(data)).length).toBeLessThanOrEqual(SWEPT.max);
   });
 });

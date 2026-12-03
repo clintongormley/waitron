@@ -1,3 +1,4 @@
+import { qrModules } from "@waitron/shared/src/qr.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { joinCustomerPresentationText } from "@waitron/menu";
 import {
@@ -16,7 +17,6 @@ import { describe, expect, it } from "vitest";
 
 import { drawReceipt, formatReceipt } from "./receipt-ticket.js";
 import type { ReceiptIssuer, ReceiptTrim } from "./receipt-ticket.js";
-import { qrModules } from "./qr-matrix.js";
 import { formatAmount, formatVatRate } from "./receipt-money.js";
 import {
   bytesInclude,

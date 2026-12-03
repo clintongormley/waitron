@@ -1,5 +1,6 @@
 import { recipientIdentifierLabel, receiptCountryNameFor } from "@waitron/country-packs";
 import type { CardDetails } from "@waitron/payments";
+import { QR_QUIET_ZONE } from "@waitron/printing";
 import {
   addDecimal,
   decimal,
@@ -11,6 +12,7 @@ import {
   type Decimal,
   type ReceiptLogoRaster,
 } from "@waitron/shared";
+import { qrModules } from "@waitron/shared/src/qr.js";
 import {
   INVOICE_PAGE_HEIGHT,
   INVOICE_PAGE_WIDTH,
@@ -22,7 +24,6 @@ import {
   type InvoiceTextWeight,
 } from "./invoice-page.js";
 import { cardEntryLabel, cardName } from "./card-details.js";
-import { qrModules } from "./qr-matrix.js";
 import { receiptDateTime, receiptDay } from "./receipt-dates.js";
 import {
   CONTACT_SEPARATOR,
@@ -44,7 +45,6 @@ const LABEL_SIZE = 8;
 const VALUE_SIZE = 10;
 const LINE_SPACING = 1.4;
 const QR_SIZE = (35 * 72) / 25.4;
-const QUIET_MODULES = 4;
 /** Wider than the quiet zone of the smallest QR (21 modules: 4 × 99.2 / 21 ≈ 18.9 pt). */
 const QR_GAP = 24;
 /** Between the QR's words and its quiet zone, so a rounding error never puts them inside it. */
@@ -152,7 +152,7 @@ export function layoutInvoiceHeader(
     const { caption, legend } = facts.qr;
     const modules = qrModules(facts.qr.text);
     const moduleSize = QR_SIZE / modules.length;
-    const quiet = QUIET_MODULES * moduleSize;
+    const quiet = QR_QUIET_ZONE * moduleSize;
     let at = top;
     if (caption !== undefined) {
       text(caption, MARGIN, at, BODY_SIZE);

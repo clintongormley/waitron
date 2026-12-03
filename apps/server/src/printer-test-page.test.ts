@@ -1,3 +1,4 @@
+import { qrModules } from "@waitron/shared/src/qr.js";
 import { describe, expect, it } from "vitest";
 import {
   QR_QUIET_ZONE,
@@ -9,7 +10,6 @@ import {
   type EscSetting,
 } from "@waitron/printing";
 import { formatPrinterTestPage, type PrinterTestPageInput } from "./printer-test-page.js";
-import { qrModules } from "./qr-matrix.js";
 import { formatAmount, formatMoney, formatVatRate } from "./receipt-money.js";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import {
