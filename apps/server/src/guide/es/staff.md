@@ -175,9 +175,11 @@ Waitron no guarda una lista de estas solicitudes, así que anota la solicitud y 
 registros del local. El plazo de un mes para responder y las demás obligaciones del local están en
 [Protección de datos](data-protection.md#who-does-what).
 
-## Elegir dónde trabaja un rol de personal {#staff-role-areas}
+## Elige el color de un rol de personal {#staff-role-colour}
 
-Al editar un rol de personal, abre **Color** para ver qué otros roles usan cada color. En un teléfono, desplaza la lista para ver el resto.
+Al editar un rol de personal, abre **Color** para ver qué otros roles usan cada color.
+
+## Elegir dónde trabaja un rol de personal {#staff-role-areas}
 
 En **Roles de personal**, la columna **Trabaja en** muestra dónde se usa cada rol. Abre
 **Filtros** para buscar roles por sitio. Para cambiar dónde trabaja un rol, selecciona su fila y

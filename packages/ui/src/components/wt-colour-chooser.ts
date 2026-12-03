@@ -140,7 +140,7 @@ export class WtColourChooser extends LitElement {
       }
 
       .tile[aria-checked="true"] {
-        background: color-mix(in srgb, var(--wt-color-primary) 12%, var(--wt-color-surface));
+        background: var(--wt-color-row-selected);
         font-weight: var(--wt-font-weight-bold);
       }
 
@@ -161,7 +161,7 @@ export class WtColourChooser extends LitElement {
         min-width: 0;
         overflow: hidden;
         text-overflow: ellipsis;
-        white-space: nowrap;
+        text-wrap: nowrap;
         text-align: end;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);

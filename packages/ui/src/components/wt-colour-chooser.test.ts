@@ -1000,8 +1000,11 @@ describe("columns", () => {
       modal.append(name, el, save);
       modal.open = true;
       await modal.updateComplete;
+      const dialog = modal.shadowRoot!.querySelector("dialog")!;
+      const closedHeight = dialog.getBoundingClientRect().height;
       hostSetsValue(el);
       await openByClick(el);
+      expect(dialog.getBoundingClientRect().height).toBeGreaterThan(closedHeight);
       expect(columns(el)).toBe(count);
       expectNamesOnOneLine(tiles());
       expect(parts(el).trigger.getBoundingClientRect().width).toBeCloseTo(
@@ -1020,6 +1023,9 @@ describe("columns", () => {
       await userEvent.keyboard("{Enter}");
       expect(el.value).toBe("grey");
       expect(modal.open).toBe(true);
+      await vi.waitFor(() =>
+        expect(dialog.getBoundingClientRect().height).toBeCloseTo(closedHeight, 0),
+      );
     });
   });
 
@@ -1384,20 +1390,18 @@ describe("tokens", () => {
     expect(getComputedStyle(field).backgroundColor).toBe("rgb(4, 5, 6)");
   });
 
-  test("--wt-color-primary repaints the selected row tint and tick", async () => {
+  test("the selected row and its tick use their theme tokens", async () => {
     const { el, tile } = await mountChooser();
     host.style.setProperty("--wt-color-primary", "rgb(7, 8, 9)");
     await openByClick(el);
     const selected = tile("blue");
     const other = tile("grey");
     const tint = () => getComputedStyle(selected).backgroundColor;
-    const originalTint = tint();
     const otherFill = getComputedStyle(other).backgroundColor;
     const tick = selected.querySelector('wt-icon[name="check"]')!;
     expect(getComputedStyle(tick).color).toBe("rgb(7, 8, 9)");
-    host.style.setProperty("--wt-color-primary", "rgb(70, 80, 90)");
-    expect(getComputedStyle(tick).color).toBe("rgb(70, 80, 90)");
-    expect(tint()).not.toBe(originalTint);
+    host.style.setProperty("--wt-color-row-selected", "rgb(70, 80, 90)");
+    expect(tint()).toBe("rgb(70, 80, 90)");
     expect(getComputedStyle(other).backgroundColor).toBe(otherFill);
   });
 

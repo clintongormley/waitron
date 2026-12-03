@@ -162,9 +162,11 @@ tax number, so this search does not find bookings. Waitron keeps no list of thes
 note the request and your answer in the venue's own records. For the one-month answer time and the
 venue's other duties, see [Data protection](data-protection.md#who-does-what).
 
-## Choose where a staff role works {#staff-role-areas}
+## Choose a staff role’s colour {#staff-role-colour}
 
-Open **Colour** when you edit a staff role to see which other roles already use each colour. On a phone, scroll the list to see the rest.
+Open **Colour** when you edit a staff role to see which other roles already use each colour.
+
+## Choose where a staff role works {#staff-role-areas}
 
 In **Staff roles**, the **Works in** column shows where each role applies. Open **Filters** to
 find roles by place. To change where a role works, select its row and choose **Everywhere** or
