@@ -1325,7 +1325,7 @@ Choosing every dish pays the whole bill. When an Items payment at a table confir
 the next guest's dishes, **Pay the rest** to take the remaining balance, or **Back to Table** to
 return to the order.
 
-If the card is declined or you choose **Cancel payment**, use Back to leave **Pay**. Check the bill
+If the card is declined or you choose **Cancel payment**, use **Back** to leave **Pay**. Check the bill
 for the dishes before trying again. If they are on a separate bill, pay that bill from the table's
 bill switcher.
 While their card is still out, the till that

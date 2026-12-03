@@ -7166,10 +7166,11 @@ chose and cannot open operator destinations from a path. A primary key outside t
 choices returns to its home screen by replacing the current history entry.
 Opening a table adds `/table/<id>/bill/<id>` to its Floor or Counter address. After sign-in, a
 link opens the bill if the device can access the table and the bill is still open or placed.
-When paying for items reopens a printed bill, Back and Forward to the old bill return to the
-reopened bill while it is still open or placed. Otherwise an unavailable bill returns to Floor
-or the device's home in the same history entry. Changing bills replaces the address. On a phone,
-the menu adds `/pane/menu` as a separate step, so Back
+After Items reopens a printed bill on this till, leaving Pay returns to that bill. Back and Forward
+through table addresses can open the latest replacement this till recorded since the page loaded,
+while that bill is still open or placed. Otherwise, an unavailable bill returns to Floor or the
+device's home in the same history entry. Changing bills replaces the address. On a phone, the
+menu adds `/pane/menu` as a separate step, so Back
 can return to Order for the same bill. An automatic return to Order uses the preceding step when
 it already holds the same bill on Order and no edits are waiting. The table's Floor or Counter
 button returns to the screen that opened it. After a reload or direct link, that button replaces

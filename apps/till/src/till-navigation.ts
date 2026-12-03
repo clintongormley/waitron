@@ -439,7 +439,8 @@ export class TillNavigation {
     if (!pay || !isPayChild(pay.phase) || !this.#step()) return null;
     const parent = this.#childParent(pay);
     if (!parent) return null;
-    if (new URL(destination).pathname !== this.#steps.get(parent[0])?.pathname) return null;
+    const from = new URL(navigationGuardFor(window)!.href).pathname;
+    if (new URL(destination).pathname !== from.slice(0, -pay.phase.length) + parent[1]) return null;
     const dialog = this.host.renderRoot.querySelector("till-bill-pay-dialog");
     return dialog && { dialog, phase: pay.phase, needsLeave: dialog.payChildNeedsLeave(pay.phase) };
   }

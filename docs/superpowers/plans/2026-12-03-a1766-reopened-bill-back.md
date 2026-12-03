@@ -7,7 +7,7 @@ first. Table Back returns to the opener, and stale Forward repairs its address.
 Lane K `queue.md`, A1766 Slice 3 handoff, and [design decision 11](../specs/2026-12-01-till-browser-back-design.md#decisions) set the scope.
 [Slice 3c](2026-12-03-a1766-items-back.md) records the owner's “ok … all as proposed” on 1 December
 at 14:26:48 CET and the watcher's 2 December 15:37 relay (`archive/questions-to-2026-12-02.md:249`).
-The watcher assigned the printed bill to 3d on 3 December at 20:28. Base is `c71e4fde8d7` (#5101).
+The watcher assigned the printed bill to 3d on 3 December at 20:28. Work started from `c71e4fde8d7` (#5101).
 Claude reviewed the plan and its revision. The watcher cleared a smaller implementation on
 3 December at 22:27 in Lane K `questions.md`, with one hour to open the PR.
 Keep the existing payment outcomes, locks, notices, choices and receipts. Other dialogs, Counter
