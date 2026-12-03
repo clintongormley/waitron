@@ -1,7 +1,7 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { page } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OverdueOrder, SalesOverview } from "../api/reporting-api.js";
@@ -73,6 +73,24 @@ afterEach(() => {
 });
 
 describe("dashboard-overview-screen", () => {
+  it.each([
+    ["en-GB", "Today"],
+    ["es-ES", "Hoy"],
+  ])("names the venue's current business day after midnight in %s", async (locale, label) => {
+    setLocale(locale);
+    vi.setSystemTime(new Date("2026-08-30T01:30:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { el } = await mountWidget<OverviewScreen>("dashboard-overview-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    const day = el.shadowRoot!.querySelector("[data-test=business-day]");
+    expect(day?.textContent?.trim()).toBe(label);
+    expect(day?.querySelector("time")?.getAttribute("datetime")).toBe("2026-08-29");
+  });
+
   it.each(["en-GB", "es-ES"] as const)(
     "shows department cash, card, deferred and closed bills in %s",
     async (locale) => {

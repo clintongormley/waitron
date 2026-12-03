@@ -1,3 +1,4 @@
+import { formatRecentMinute } from "@waitron/shared";
 import { css, html, type TemplateResult } from "lit";
 import { t as tKit } from "@waitron/dashboard-kit";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -106,10 +107,7 @@ export function severityLabel(severity: AlertView["severity"]): string {
 
 export function formatAlertTime(iso: string | null): string {
   if (iso === null) return "";
-  return new Intl.DateTimeFormat(currentLocale(), {
-    dateStyle: "short",
-    timeStyle: "short",
-  }).format(new Date(iso));
+  return formatRecentMinute(iso, currentLocale());
 }
 
 /** A screen's navigation label, under its own name or with its hyphens as underscores. */

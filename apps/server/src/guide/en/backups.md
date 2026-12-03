@@ -32,7 +32,7 @@ If your saved settings could not be loaded and **Turn on backups** is available,
 
 If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Select **Every day** so Cloud can receive backups on your venue's schedule. Waitron Cloud decides when its old copies expire.
 
-Once backups are on, use **Change destination or schedule** and **Save changes** to adjust them. Check the last backup shown for each destination and act on any failure shown there.
+Once backups are on, use **Change destination or schedule** and **Save changes** to adjust them. Check the day and time of the last backup for each destination and act on any failure shown there.
 
 If Cloud becomes unavailable, open **Change destination or schedule** and choose **Remove Waitron Cloud**. Keep a folder or bucket selected and save your changes.
 

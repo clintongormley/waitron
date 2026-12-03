@@ -9,7 +9,7 @@ import {
   pageTitleStyles,
   type DataTableColumn,
 } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, formatRecentDate, formatRecentMinute } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-data-table.js";
@@ -301,11 +301,7 @@ export class OrdersScreen extends LitElement {
         key: "opened",
         sortValue: (row) => row.at,
         label: t("orders.col.opened"),
-        cell: (row) =>
-          new Intl.DateTimeFormat(currentLocale(), {
-            dateStyle: "medium",
-            timeStyle: "short",
-          }).format(new Date(row.at)),
+        cell: (row) => formatRecentMinute(row.at, currentLocale()),
       },
       {
         key: "bill",
@@ -334,7 +330,7 @@ export class OrdersScreen extends LitElement {
         label: t("orders.col.status"),
         choosable: "shown",
         cell: (row) =>
-          html`${t(`orders.status.${row.status}`)}${row.credited ? html`<span part="mark">${t(row.credited === "in_full" ? "orders.credited_in_full" : "orders.credited_in_part")}</span>` : nothing}${row.departedAt && (row.status === "paid" || row.status === "deferred_payment" || row.status === "cancelled") ? html`<span part="mark">${fill("orders.left_on", { date: new Intl.DateTimeFormat(currentLocale(), { dateStyle: "medium" }).format(new Date(row.departedAt)) })}</span>` : nothing}`,
+          html`${t(`orders.status.${row.status}`)}${row.credited ? html`<span part="mark">${t(row.credited === "in_full" ? "orders.credited_in_full" : "orders.credited_in_part")}</span>` : nothing}${row.departedAt && (row.status === "paid" || row.status === "deferred_payment" || row.status === "cancelled") ? html`<span part="mark">${fill("orders.left_on", { date: formatRecentDate(row.departedAt, currentLocale()) })}</span>` : nothing}`,
       },
       {
         key: "total",

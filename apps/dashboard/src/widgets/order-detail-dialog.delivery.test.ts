@@ -1,5 +1,5 @@
 import { page } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { WtDialog } from "@waitron/ui";
 import {
@@ -136,6 +136,7 @@ const footerButtons = (el: OrderDetailDialog) =>
     (button) => button.dataset.test ?? button.textContent!.trim(),
   );
 
+beforeEach(() => vi.setSystemTime(new Date("2026-10-14T12:00:00Z")));
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -294,13 +295,13 @@ describe("the full invoice's delivery status", () => {
       (line) => line.textContent!.replace(/\s+/g, " ").trim(),
     );
     expect(lines).toHaveLength(5);
-    expect(lines[0]).toMatch(/^12 Oct 2026, \d\d:00: PDF downloaded by Unknown person$/);
-    expect(lines[1]).toMatch(/^12 Oct 2026, \d\d:00: PDF downloaded by Rosa$/);
-    expect(lines[2]).toMatch(/^12 Oct 2026, \d\d:00 · A4 · Copy · Delivered · Requested by Luis$/);
+    expect(lines[0]).toMatch(/^12 Oct \d\d:00: PDF downloaded by Unknown person$/);
+    expect(lines[1]).toMatch(/^12 Oct \d\d:00: PDF downloaded by Rosa$/);
+    expect(lines[2]).toMatch(/^12 Oct \d\d:00 · A4 · Copy · Delivered · Requested by Luis$/);
     expect(lines[3]).toMatch(
-      /^12 Oct 2026, \d\d:00 · Email · Original · Not delivered · Requested by Unknown person · To guest@example\.test$/,
+      /^12 Oct \d\d:00 · Email · Original · Not delivered · Requested by Unknown person · To guest@example\.test$/,
     );
-    expect(lines[4]).toMatch(/^12 Oct 2026, \d\d:00 · Receipt printer · Original · Delivered$/);
+    expect(lines[4]).toMatch(/^12 Oct \d\d:00 · Receipt printer · Original · Delivered$/);
   });
 
   it("hides the recorded destination without permission to email the invoice", async () => {
@@ -362,7 +363,7 @@ describe("the full invoice's delivery status", () => {
       setLocale("en-GB");
       const el = await open(stubApi(f1(deliveries(attempt({ status, printerHold: hold })))));
       expect(text(el, "delivery-history")).toMatch(
-        new RegExp(`^12 Oct 2026, \\d\\d:00 · A4 · Original · ${en} · Requested by Ana$`),
+        new RegExp(`^12 Oct \\d\\d:00 · A4 · Original · ${en} · Requested by Ana$`),
       );
       setLocale("es-ES");
       el.requestUpdate();
@@ -393,7 +394,7 @@ describe("the full invoice's delivery status", () => {
       setLocale("en-GB");
       const el = await open(stubApi(behindFailure(delivered)));
       expect(lines(el)[1]).toMatch(
-        /^12 Oct 2026, \d\d:00 · A4 · Original · Delivered after all · Requested by Ana$/,
+        /^12 Oct \d\d:00 · A4 · Original · Delivered after all · Requested by Ana$/,
       );
       setLocale("es-ES");
       el.requestUpdate();

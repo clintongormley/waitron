@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -72,6 +72,10 @@ it("keeps pending outside the selected week and preserves480 until the server pu
   expect(root.textContent).not.toContain("Waiting for a manager");
 });
 it("separates open break, worker acknowledgement, frozen month and later impact", async () => {
+  vi.setSystemTime(new Date("2026-02-02T12:00:00Z"));
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
   const view = hoursView();
   view.openShifts = [
     {
@@ -120,7 +124,7 @@ it("separates open break, worker acknowledgement, frozen month and later impact"
     "Closed total",
     "8 h 00 min",
     "Closed on",
-    "1 Feb 2026, 05:00",
+    "Yesterday 05:00",
   ]);
   expect(closed.textContent).not.toContain(view.clock.timeZone);
   const impact = root.querySelector("[data-impact]")!;

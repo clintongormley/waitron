@@ -167,8 +167,10 @@ async function messageIn(confirmation: HTMLElementTagNameMap["wt-dialog"]): Prom
 
 beforeEach(() => {
   setLocale("en");
+  vi.setSystemTime(new Date("2026-10-01T12:00:00Z"));
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await closeReportsDelivered();
   cleanupWidgets();
   setLocale("es-ES");
@@ -206,13 +208,14 @@ describe("a menu's scheduled versions", () => {
   });
 
   it("reads the open menu's editions and lists each with its venue-local time and state", async () => {
+    vi.setSystemTime(new Date("2026-10-07T22:30:00Z"));
     const api = stubApi();
     const el = await mount(api);
     expect(api.getMenuPublications).toHaveBeenCalledWith("menu-lunch");
     expect(cell(el, "version-v-lunch-2")).toBe("Version 2");
-    expect(cell(el, "time-v-lunch-2")).toBe("8 Oct 2026, 08:00");
+    expect(cell(el, "time-v-lunch-2")).toBe("Today 08:00");
     expect(cell(el, "version-v-lunch-2")).not.toBeNull();
-    expect(cell(el, "time-v-lunch-4")).toBe("25 Oct 2026, 02:30 (UTC+01:00)");
+    expect(cell(el, "time-v-lunch-4")).toBe("25 Oct 02:30 (UTC+01:00)");
     expect(cell(el, "version-v-lunch-4")).not.toBeNull();
     expect(cell(el, "version-v-lunch-3")).toBeNull();
     expect(cell(el, "time-v-lunch-3")).toBeNull();
@@ -229,9 +232,9 @@ describe("a menu's scheduled versions", () => {
     setLocale("es-ES");
     const el = await mount();
     expect(cell(el, "version-v-lunch-2")).toBe("Versión 2");
-    expect(cell(el, "time-v-lunch-2")).toBe("8 oct 2026, 08:00");
+    expect(cell(el, "time-v-lunch-2")).toBe("8 oct 08:00");
     expect(cell(el, "version-v-lunch-2")).not.toBeNull();
-    expect(cell(el, "time-v-lunch-4")).toBe("25 oct 2026, 02:30 (UTC+01:00)");
+    expect(cell(el, "time-v-lunch-4")).toBe("25 oct 02:30 (UTC+01:00)");
     expect(cell(el, "state-v-lunch-3")).toBeNull();
     expect(cell(el, "state-v-lunch-1")).toBeNull();
   });
@@ -1667,7 +1670,7 @@ describe("changing a queued version's time", () => {
       action: "Change time",
       cancelled: "Cancelled",
       scheduled: "Scheduled",
-      moved: "7 Oct 2026, 16:00",
+      moved: "7 Oct 16:00",
       four: "Version 4",
     },
     {
@@ -1677,7 +1680,7 @@ describe("changing a queued version's time", () => {
       action: "Cambiar la hora",
       cancelled: "Cancelada",
       scheduled: "Programada",
-      moved: "7 oct 2026, 16:00",
+      moved: "7 oct 16:00",
       four: "Versión 4",
     },
   ] as const)(

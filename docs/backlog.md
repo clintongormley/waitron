@@ -1503,8 +1503,9 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-2--loading-couldnt-load-nothing-here-a1799).
 - **A1801. One of each, round 3: how dates and times read** (owner, 2026-12-02). "Today 13:09",
   "Yesterday 23:59", "3 Nov 13:09" on every app; "Fired 12 min ago", "1 h 15 min ago" past an hour;
-  24-hour clock always. Devices, print previews and Email delivery failures use the shared formatter.
-  The other Dashboard and module screens, Till, Setup, percentages and elapsed labels remain.
+  24-hour clock always. Overview, Backups, Cloud services, Orders and Diagnostics now use the
+  shared formatting. Remaining Dashboard dates include Printers, Box status and period labels.
+  Module screens, Till, Setup, percentages and elapsed labels are still open.
   [spec](superpowers/specs/2026-12-02-one-of-each-ui-design.md#round-3--how-dates-and-times-read-a1801),
   [plan](superpowers/plans/2026-12-02-a1801-date-time.md).
 - **A1802. One of each, round 4: status badges** (owner, 2026-12-02). One badge, a soft tint with

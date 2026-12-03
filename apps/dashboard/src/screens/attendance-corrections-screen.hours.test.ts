@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { cleanupWidgets, streamsOver } from "../widgets/test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -16,10 +16,12 @@ let locale: string;
 beforeEach(() => {
   locale = currentLocale();
   setLocale("en-GB");
+  vi.setSystemTime(new Date("2026-02-01T12:00:00Z"));
 });
 afterEach(() => {
   cleanupWidgets();
   setLocale(locale);
+  vi.useRealTimers();
 });
 
 it("opens the configured pay period, counted automatic hours and retained workers without reading the correction queue", async () => {
@@ -55,7 +57,7 @@ it("shows the monthly close date and saves a changed whole number of working day
     },
   });
   await record(m.root);
-  expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("5 Feb 2026");
+  expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("5 Feb 05:00");
   const save = () => m.root.querySelector("[data-save-close-grace]")!;
   expect(save()).toHaveProperty("disabled", true);
   await change(m.root, "closeGraceDays", "1.5");
@@ -81,7 +83,7 @@ it("keeps the existing unresolved hours view beside the read-only close date", a
     },
   });
   await record(m.root);
-  expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("5 Feb 2026");
+  expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("5 Feb 05:00");
   expect(m.root.querySelector("[data-save-close-grace]")).toBeNull();
   expect(m.root.textContent).toContain("Old pending hours");
   expect(m.root.querySelector("[data-month-issues]")).toBeNull();

@@ -1,7 +1,7 @@
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { userEvent } from "vitest/browser";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
@@ -66,6 +66,23 @@ describe("diagnostics-screen", () => {
     expect(log.textContent).toContain("reason=Timed out");
     expect(log.textContent).toContain("a1b2-c3d4");
     expect(el.shadowRoot!.querySelectorAll("h1").length).toBe(1);
+  });
+
+  it.each([
+    ["en-GB", "Yesterday 19:00:01"],
+    ["es-ES", "Ayer 19:00:01"],
+  ])("dates yesterday's Tokyo log line in %s", async (locale, label) => {
+    setLocale(locale);
+    // Tokyo has crossed midnight and the UTC test browser has not.
+    vi.setSystemTime(new Date("2026-08-31T16:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { el } = await mountWidget<DiagnosticsScreen>("dashboard-diagnostics-screen", {
+      api: stubApi(),
+    });
+    await flush(el);
+    expect(q(el, "li.lvl-error time")?.textContent).toBe(label);
   });
 
   it("requests all levels and searches visible details and request IDs", async () => {

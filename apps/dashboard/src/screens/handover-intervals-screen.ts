@@ -1,3 +1,4 @@
+import { formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -174,11 +175,7 @@ export class HandoverIntervalsScreen extends LitElement {
   }
   #time(value: number | string | null, timeZone = this.timeZone): string {
     if (value === null) return t("handover_intervals.unknown");
-    return new Intl.DateTimeFormat(currentLocale(), {
-      dateStyle: "medium",
-      timeStyle: "short",
-      timeZone,
-    }).format(new Date(value));
+    return formatRecentMinute(value, currentLocale(), { timeZone });
   }
   #columns(): DataTableColumn<HandoverInterval>[] {
     return [

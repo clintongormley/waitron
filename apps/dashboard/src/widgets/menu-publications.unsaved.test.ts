@@ -317,6 +317,7 @@ const SCHEDULE_ACCEPTED: MenuPublicationsAnswer = {
       versionId: "v-lunch-2",
       number: 2,
       contentHash: PREVIEW.hash,
+      activatesAt: "2026-10-10T10:00:00.000Z",
       local: { date: "2026-10-10", time: "12:00", offset: "+02:00", repeated: false },
     },
   ],
@@ -326,6 +327,7 @@ const MOVE_ACCEPTED: MenuPublicationsAnswer = {
   editions: [
     {
       ...LISTED.editions[0]!,
+      activatesAt: "2026-10-09T07:00:00.000Z",
       local: { date: "2026-10-09", time: "09:00", offset: "+02:00", repeated: false },
     },
   ],

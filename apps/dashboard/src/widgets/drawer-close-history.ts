@@ -1,5 +1,5 @@
 import { ContentLanguageController, baseStyles } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
@@ -183,16 +183,12 @@ export class DrawerCloseHistory extends LitElement {
     timeZone: string,
   ) {
     const locale = currentLocale();
-    const date = new Intl.DateTimeFormat(locale, {
-      timeZone,
-      dateStyle: "short",
-      timeStyle: "short",
-    });
+    const date = (at: string) => formatRecentMinute(at, locale, { timeZone });
     const money = (amount: string) => formatMoney(amount, locale);
     const countLine = (count: Close["first"]) => html`
       ${fill("sales.drawer_count_detail", {
         person: count.person,
-        date: date.format(new Date(count.at)),
+        date: date(count.at),
         counted: money(count.counted),
         expected: money(count.expected),
         difference: money(count.difference),
@@ -202,7 +198,7 @@ export class DrawerCloseHistory extends LitElement {
     return html`
       <details>
         <summary>
-          ${drawerName} · ${date.format(new Date(finished?.at ?? first.at))} ·
+          ${drawerName} · ${date(finished?.at ?? first.at)} ·
           ${t(finished === null ? "sales.drawer_pending" : "sales.drawer_finished")}
         </summary>
         <dl>

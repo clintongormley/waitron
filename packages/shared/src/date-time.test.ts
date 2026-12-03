@@ -2,7 +2,10 @@ import { expect, it } from "vitest";
 import {
   formatBusinessDate,
   formatCalendarDay,
+  formatClockTime,
   formatDayAndMonth,
+  formatLogTimestamp,
+  formatRecentDate,
   formatRecentMinute,
 } from "./index.js";
 
@@ -24,13 +27,14 @@ it.each([
   ).toBe(expected);
 });
 
-it("uses the display zone across midnight and a year boundary", () => {
-  expect(
-    formatRecentMinute("2026-01-01T04:59:00Z", "en-GB", {
-      now: new Date("2026-01-01T05:01:00Z"),
-      timeZone: "America/New_York",
-    }),
-  ).toBe("Yesterday 23:59");
+it("uses the display zone across midnight and keeps calendar dates on their own day", () => {
+  const options = { now: new Date("2026-01-01T05:01:00Z"), timeZone: "America/New_York" };
+  const priorDay = "2026-01-01T04:59:00Z";
+  expect(formatRecentMinute(priorDay, "en-GB", options)).toBe("Yesterday 23:59");
+  expect(formatRecentDate(priorDay, "es-ES", options)).toBe("Ayer");
+  expect(formatRecentDate("2026-01-01", "en-GB", options)).toBe("Today");
+  expect(formatRecentDate("2024-11-03", "en-GB", options)).toBe("3 Nov 2024");
+  expect(formatClockTime(new Date(priorDay), options.timeZone)).toBe("23:59");
 });
 
 it("calls the 23-hour spring-change day yesterday from the next local midnight", () => {
@@ -62,4 +66,10 @@ it("keeps weekday, date and date-with-year wording in English and Spanish", () =
 
 it("refuses a timestamp passed to a date-only display", () => {
   expect(() => formatCalendarDay("2026-10-20T10:00", "en-GB")).toThrow(RangeError);
+});
+
+it("keeps seconds in the log and shows a day only across the display zone's midnight", () => {
+  const options = { now: new Date("2026-11-06T15:15:00Z"), timeZone: "Asia/Tokyo" };
+  expect(formatLogTimestamp("2026-11-06T15:09:04Z", "en-GB", options)).toBe("00:09:04");
+  expect(formatLogTimestamp("2026-11-06T14:59:18Z", "en-GB", options)).toBe("Yesterday 23:59:18");
 });

@@ -753,8 +753,8 @@ it("draws each label at the normal weight, small and muted, and each value bold,
 
 for (const shown of ["complete", "awaiting_cloud"] as const)
   it(`writes the ${shown} screen's dates in the dashboard's language, not the browser's`, async () => {
-    const at = "2026-09-29T13:43:33Z";
-    expect(new Date(at).toLocaleString()).not.toBe(new Date(at).toLocaleString("es"));
+    const at = "2026-10-29T13:43:33Z";
+    vi.setSystemTime(new Date("2026-10-30T12:00:00Z"));
     const before = currentLocale();
     setLocale("es");
     try {
@@ -799,10 +799,10 @@ for (const shown of ["complete", "awaiting_cloud"] as const)
       await flush(el);
       const times = [...el.shadowRoot!.querySelectorAll("time")];
       expect(times.length).toBeGreaterThan(0);
-      for (const time of times)
-        expect(time.textContent).toBe(new Date(time.dateTime).toLocaleString("es"));
+      for (const time of times) expect(time.textContent).toBe("Ayer 13:43");
     } finally {
       setLocale(before);
+      vi.useRealTimers();
     }
   });
 

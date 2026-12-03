@@ -1,7 +1,7 @@
+import { formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "@waitron/ui";
-import { dateTimeFormat } from "@waitron/dashboard-kit";
 import type { PersonHours } from "@waitron/dashboard-modules";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -242,11 +242,7 @@ export class HoursRecord extends LitElement {
             <dt>${t("hours.closed_on")}</dt>
             <dd>
               <time datetime=${closure.closedAt}
-                >${dateTimeFormat(currentLocale(), {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                  timeZone: closure.clock.timeZone,
-                }).format(new Date(closure.closedAt))}</time
+                >${formatRecentMinute(closure.closedAt, currentLocale(), { timeZone: closure.clock.timeZone })}</time
               >
             </dd>
           </dl>

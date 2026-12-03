@@ -1,7 +1,7 @@
 import { BUCKET_FIELDS, missingBucketField, renderBucketField } from "./backup-bucket-fields.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { isPlainWebAddress } from "@waitron/shared";
+import { isPlainWebAddress, formatRecentMinute } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
@@ -595,7 +595,7 @@ export class StreamSettingsPanel extends LitElement {
       <dd data-test="stream-lag">${lag}</dd>
       <dt>${t("stream.status.last")}</dt>
       <dd data-test="stream-last">
-        ${last === null ? t("stream.status.never") : new Date(last).toLocaleString(currentLocale())}
+        ${last === null ? t("stream.status.never") : formatRecentMinute(last, currentLocale())}
       </dd>
     `;
   }

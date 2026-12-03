@@ -1,3 +1,4 @@
+import { formatCalendarDay, formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { tableNoMatches } from "@waitron/dashboard-kit";
@@ -48,13 +49,7 @@ function screenLocale(): string {
 
 /** A venue-local `YYYY-MM-DD` in the screen language ("8 Oct 2026"). */
 function localDateWords(value: string): string {
-  const [year, month, day] = value.split("-").map(Number) as [number, number, number];
-  return new Intl.DateTimeFormat(screenLocale(), {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(year, month - 1, day)));
+  return formatCalendarDay(value, screenLocale());
 }
 
 /** A venue-local time in the screen language ("8 Oct 2026, 08:00"), its offset added only when the
@@ -62,6 +57,10 @@ function localDateWords(value: string): string {
 export function localTimeWords(local: LocalTime): string {
   const date = localDateWords(local.date);
   const words = fill("menu_publications.time", { date, time: local.time });
+  return withRepeatedOffset(local, words);
+}
+
+function withRepeatedOffset(local: LocalTime, words: string): string {
   return local.repeated
     ? fill("menu_publications.repeated_time", { time: words, offset: local.offset })
     : words;
@@ -707,7 +706,7 @@ export class MenuPublicationsPanel extends LitElement {
     if (this.isConnected) void this.#refresh();
   }
 
-  #columns(): DataTableColumn<Edition>[] {
+  #columns(timeZone: string): DataTableColumn<Edition>[] {
     return [
       {
         key: "version",
@@ -718,10 +717,12 @@ export class MenuPublicationsPanel extends LitElement {
       {
         key: "time",
         label: t("menu_publications.time_column"),
-        cell: (edition) =>
-          html`<span data-test=${`time-${edition.versionId}`}
-            >${localTimeWords(edition.local)}</span
-          >`,
+        cell: ({ versionId, local, activatesAt }) => {
+          const time = formatRecentMinute(activatesAt, screenLocale(), { timeZone });
+          return html`<span data-test=${`time-${versionId}`}
+            >${withRepeatedOffset(local, time)}</span
+          >`;
+        },
       },
       {
         key: "actions",
@@ -944,7 +945,7 @@ export class MenuPublicationsPanel extends LitElement {
                   aria-label=${t("menu_publications.heading")}
                   noMatchesMessage=${tableNoMatches()}
                   .rows=${queued}
-                  .columns=${this.#columns()}
+                  .columns=${this.#columns(this.answer!.timeZone)}
                   .rowKey=${(edition: Edition) => edition.versionId}
                 ></wt-data-table>`
         }

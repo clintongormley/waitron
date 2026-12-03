@@ -38,8 +38,9 @@ pulsar, y la página explica por qué bajo **Espacio en disco**.
 ## Consulta el registro del servidor {#diagnostics}
 
 Abre **Sistema → Diagnóstico**. La lista muestra avisos y errores al abrirse, con las horas de la
-zona horaria del local. Busca por evento, detalle o identificador de solicitud. Puedes omitir los
-acentos o escribir parte del identificador. Para reproducir un problema, elige **Activar el registro
+zona horaria del local. Fíjate en la fecha delante de la hora para reconocer las entradas de días
+anteriores. Busca por evento, detalle o identificador de solicitud. Puedes omitir los acentos o
+escribir parte del identificador. Para reproducir un problema, elige **Activar el registro
 detallado**. Justo después de reproducirlo, elige **Todos los niveles (últimos 5 minutos)**.
 
 Si eres administrador, lee las descripciones del personal en **Descripciones de problemas

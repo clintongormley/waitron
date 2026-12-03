@@ -533,6 +533,10 @@ describe("backup-screen", () => {
   });
 
   it("starts one manual backup and follows live status to the destination result", async () => {
+    vi.setSystemTime(new Date("2026-11-20T20:01:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const request = deferred<void>();
     const runBackupNow = vi.fn(() => request.promise);
     const api = stubApi({ runBackupNow }, ENABLED);
@@ -552,7 +556,9 @@ describe("backup-screen", () => {
     });
     request.resolve();
     await vi.waitFor(() => {
-      expect(q(el, "[data-test=backup-run-status]")).toHaveTextContent("Copia manual en curso");
+      expect(q(el, "[data-test=backup-run-status]")).toHaveTextContent(
+        "Copia manual en curso (inicio: Hoy 20:00)",
+      );
     });
     await expect.element(button).toBeDisabled();
 
@@ -783,7 +789,7 @@ describe("backup-screen", () => {
   it("lets an enabled box change its destination through applyBackup", async () => {
     const rotatedEnabled: BackupStatusView = {
       ...ENABLED,
-      keyRotatedAt: "2026-09-05T09:00:00Z",
+      keyRotatedAt: "2026-08-05T09:00:00Z",
     };
     const api = stubApi({}, rotatedEnabled);
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
@@ -811,7 +817,7 @@ describe("backup-screen", () => {
   it("surfaces keyRotatedAt and archiveUnderCurrentKey in the status view", async () => {
     const status: BackupStatusView = {
       ...ENABLED,
-      keyRotatedAt: "2026-09-05T09:00:00Z",
+      keyRotatedAt: "2026-08-05T09:00:00Z",
       archiveUnderCurrentKey: false,
     };
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
@@ -1707,28 +1713,21 @@ describe("backup-screen retention boxes", () => {
 });
 
 describe("backup-screen dates", () => {
-  it("writes the last backup and the key rotation in the dashboard's language, not the browser's", async () => {
-    const status = ENABLED.backupStatus;
-    if (!status.configured) throw new Error("the ENABLED fixture must carry backup freshness");
-    const lastBackupAt = status.destinations[0]!.lastBackupAt!;
-    const keyRotatedAt = "2026-09-05T09:00:00Z";
-    expect(new Date(lastBackupAt).toLocaleString()).not.toBe(
-      new Date(lastBackupAt).toLocaleString("es-ES"),
-    );
-    const before = currentLocale();
-    setLocale("es-ES");
-    try {
-      const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-        api: stubApi({}, { ...ENABLED, keyRotatedAt }),
-      });
-      await flush(el);
-      expect(q(el, "[data-test=key-rotated]")!.textContent!.trim()).toBe(
-        new Date(keyRotatedAt).toLocaleString("es-ES"),
-      );
-      expect(el.shadowRoot!.textContent).toContain(new Date(lastBackupAt).toLocaleString("es-ES"));
-    } finally {
-      setLocale(before);
-    }
+  it.each([
+    ["en-GB", "5 Aug 09:00", "Yesterday 02:00"],
+    ["es-ES", "5 ago 09:00", "Ayer 02:00"],
+  ])("shows backup and key dates in %s", async (locale, rotated, last) => {
+    setLocale(locale);
+    vi.setSystemTime(new Date("2026-09-10T12:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({}, { ...ENABLED, keyRotatedAt: "2026-08-05T09:00:00Z" }),
+    });
+    await flush(el);
+    expect(q(el, "[data-test=key-rotated]")!.textContent!.trim()).toBe(rotated);
+    expect(el.shadowRoot!.textContent).toContain(last);
   });
 });
 

@@ -168,10 +168,15 @@ it("formats a time, and nothing for no time", () => {
   expect(formatAlertTime(null)).toBe("");
   // The browser project pins Chromium to UTC (vitest.config.ts), so a UTC instant reads as written.
   const iso = "2026-09-14T12:00:00.000Z";
-  setLocale("en-GB");
-  expect(formatAlertTime(iso)).toBe("14/09/2026, 12:00");
-  setLocale("es-ES");
-  expect(formatAlertTime(iso)).toBe("14/9/26, 12:00");
+  vi.setSystemTime(new Date("2026-09-15T12:00:00Z"));
+  try {
+    setLocale("en-GB");
+    expect(formatAlertTime(iso)).toBe("Yesterday 12:00");
+    setLocale("es-ES");
+    expect(formatAlertTime(iso)).toBe("Ayer 12:00");
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("joins every written time with no-break characters and leaves the rest of the text alone", () => {

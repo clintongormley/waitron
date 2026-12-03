@@ -1,3 +1,4 @@
+import { formatRecentMinute } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
@@ -5,7 +6,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import type { DashboardApi } from "../api/client.js";
 import type { DemoPrinterJob } from "../api/printing-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { PrintPaper, paperStyles } from "../widgets/print-paper.js";
 
 @customElement("dashboard-demo-printer-screen")
@@ -105,7 +106,9 @@ export class DemoPrinterScreen extends LitElement {
         ${this.jobs.map((job) => {
           const paper = this.#papers.get(job.id)!;
           return html`<li class="job" data-test="printed-job">
-            <time datetime=${job.createdAt}>${new Date(job.createdAt).toLocaleString()}</time>
+            <time datetime=${job.createdAt}
+              >${formatRecentMinute(job.createdAt, currentLocale())}</time
+            >
             ${
               job.kind === "drawer"
                 ? html`<p>${t("demo_printer.drawer_opened")}</p>`

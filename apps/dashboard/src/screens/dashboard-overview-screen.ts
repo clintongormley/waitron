@@ -7,7 +7,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, pageTitleStyles } from "@waitron/ui";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, formatRelativeDay } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-card.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
@@ -207,10 +207,14 @@ export class OverviewScreen extends LitElement {
   }
 
   #renderOverview(overview: SalesOverview): TemplateResult {
-    const { takings, closureSummary, counts, openTables } = overview;
+    const { businessDay, takings, closureSummary, counts, openTables } = overview;
+    // The venue’s current business day can start on the previous calendar date.
+    const dayLabel = formatRelativeDay(0, currentLocale());
     const money = (value: string) => formatMoney(value, currentLocale());
     return html`
-      <p class="business-day" data-test="business-day">${overview.businessDay}</p>
+      <p class="business-day" data-test="business-day">
+        <time datetime=${businessDay}>${dayLabel}</time>
+      </p>
       <div class="cards">
         <wt-card data-test="takings">
           <h2 slot="header">${t("overview.takings_title")}</h2>
