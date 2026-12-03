@@ -12,6 +12,7 @@ import {
   chooseOptions,
   expectRowMenusOnScreen,
   formMessageOf,
+  tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import "./payments-screen.js";
 import { PaymentsScreen } from "./payments-screen.js";
@@ -2196,7 +2197,7 @@ describe("searching and filtering the card readers", () => {
     );
   }
   async function searchReaders(el: PaymentsScreen, value: string): Promise<void> {
-    const search = table(el).shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+    const search = tableSearchInput(table(el).shadowRoot!);
     search.value = value;
     search.dispatchEvent(new Event("input"));
     await flush(el);

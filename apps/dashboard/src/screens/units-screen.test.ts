@@ -13,6 +13,7 @@ import {
   expectFiltersFirst,
   expectRowMenusOnScreen,
   formMessageOf,
+  tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import type { UnitsScreen } from "./units-screen.js";
 import "./units-screen.js";
@@ -155,7 +156,7 @@ async function mountWith(list: Unit[]): Promise<UnitsScreen> {
 async function typeTableSearch(el: UnitsScreen, value: string): Promise<void> {
   const table = el.shadowRoot!.querySelector("wt-data-table")!;
   await table.updateComplete;
-  const search = table.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const search = tableSearchInput(table.shadowRoot!);
   search.value = value;
   search.dispatchEvent(new Event("input"));
   await el.updateComplete;

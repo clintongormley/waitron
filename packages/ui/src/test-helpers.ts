@@ -20,6 +20,12 @@ export async function mount(html: string): Promise<HTMLElement> {
   return el;
 }
 
+export function tableSearchInput(root: ShadowRoot): HTMLInputElement {
+  return root
+    .querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input.table-search")!
+    .shadowRoot!.querySelector("input")!;
+}
+
 /** Removes every host mounted since the last cleanup. Use as `afterEach(cleanup)`. */
 export function cleanup(): void {
   for (const el of mounted.splice(0)) el.remove();

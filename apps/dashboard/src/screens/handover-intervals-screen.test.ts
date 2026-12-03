@@ -1,3 +1,4 @@
+import { tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
@@ -257,7 +258,7 @@ it("restores Received before reading, debounces search and keeps rows and header
   expect(table.loading).toBe(false);
   expect(table.rows).toEqual([invoice]);
   expect(table.shadowRoot!.activeElement).toBe(header);
-  const input = table.shadowRoot!.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const input = tableSearchInput(table.shadowRoot!);
   input.value = "A/42 ";
   input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
   expect(read).toHaveBeenCalledTimes(2);
@@ -311,7 +312,7 @@ it("retries a refused move and keeps live refresh on the server-corrected page a
   await vi.waitFor(() => expect(table.serverPaging?.page).toBe(1));
   vi.useFakeTimers();
   try {
-    const input = table.shadowRoot!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const input = tableSearchInput(table.shadowRoot!);
     const beforeSearch = read.mock.calls.length;
     input.value = "A/42 ";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
@@ -340,7 +341,7 @@ it("flushes a pending search on Enter without a second debounced request", async
   await vi.waitFor(() => expect(table.rows).toEqual([invoice]));
   vi.useFakeTimers();
   try {
-    const input = table.shadowRoot!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const input = tableSearchInput(table.shadowRoot!);
     input.value = "A/42 ";
     input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await table.updateComplete;

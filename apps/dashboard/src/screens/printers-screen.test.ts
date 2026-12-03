@@ -26,6 +26,7 @@ import {
   chooseOptions,
   expectRowMenusOnScreen,
   formMessageOf,
+  tableSearchInput,
 } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
@@ -6250,14 +6251,14 @@ it("keeps the current Print Queue after an older page fails and clears the warni
   retry.focus();
   expect(el.shadowRoot!.activeElement).toBe(retry);
   const jobsTable = q(el, "[data-test=jobs-table]")!.shadowRoot!;
-  const search = jobsTable.querySelector<HTMLInputElement>('input[type="search"]')!;
+  const search = tableSearchInput(jobsTable);
   try {
     await userEvent.keyboard("{Enter}");
     await vi.waitFor(() => expect(listRecentJobs).toHaveBeenCalledTimes(3));
     await userEvent.keyboard("{Enter}");
     expect(listRecentJobs).toHaveBeenCalledTimes(3);
     search.focus();
-    expect(jobsTable.activeElement).toBe(search);
+    expect(jobsTable.activeElement?.shadowRoot?.activeElement).toBe(search);
   } finally {
     showOlder([older]);
   }
@@ -6265,7 +6266,7 @@ it("keeps the current Print Queue after an older page fails and clears the warni
   await vi.waitFor(() => expect(q(el, "[data-test=printer-refresh-error]")).toBeNull());
   expect(q(el, "[data-test=resend-job-recent-0]")).toBeNull();
   expect(listRecentJobs).toHaveBeenLastCalledWith(1);
-  expect(jobsTable.activeElement).toBe(search);
+  expect(jobsTable.activeElement?.shadowRoot?.activeElement).toBe(search);
 
   q(el, "[data-test=newer-print-jobs]")!.click();
   await vi.waitFor(() => expect(q(el, "[data-test=resend-job-recent-0]")).not.toBeNull());
@@ -6314,7 +6315,7 @@ it("shows office printer holds and allows viewing uncertain invoice pages", asyn
   expect(dot("held-page")).not.toBe(dot("printing-page"));
   expect(dot("held-page")).toBe(dot("uncertain-page"));
   const table = q(el, "[data-test=jobs-table]")!;
-  const search = table.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const search = tableSearchInput(table.shadowRoot!);
   search.value = "Held";
   search.dispatchEvent(new Event("input"));
   await flush(el);
@@ -15041,7 +15042,7 @@ describe("searching and filtering the printer tables", () => {
     return q(el, `[data-test="${name}"]`)!;
   }
   async function searchTable(el: PrintersScreen, name: string, value: string): Promise<void> {
-    const search = tableOf(el, name).shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+    const search = tableSearchInput(tableOf(el, name).shadowRoot!);
     search.value = value;
     search.dispatchEvent(new Event("input"));
     await flush(el);

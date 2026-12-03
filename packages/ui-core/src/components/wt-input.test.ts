@@ -85,6 +85,60 @@ test("exposes the native input as a CSS part", async () => {
   expect(input.type).toBe("number");
 });
 
+test("outlined search clears with one change and leaves focus ready to type", async () => {
+  const el = await mount(
+    '<wt-input type="search" variant="outlined" placeholder="Find drinks" clear-label="Clear drinks search"></wt-input>',
+  );
+  const { input } = parts(el);
+  expect(input.getAttribute("aria-label")).toBe("Find drinks");
+  const clear = page.getByRole("button", { name: "Clear drinks search" });
+  expect(clear.query()).toBeNull();
+  await userEvent.fill(page.elementLocator(input), "Coffee");
+  const changes = vi.fn();
+  el.addEventListener("wt-change", changes);
+  expect(clear.elements()).toHaveLength(1);
+  await userEvent.click(clear);
+  expect(input.value).toBe("");
+  expect(clear.query()).toBeNull();
+  expect(el.shadowRoot!.activeElement).toBe(input);
+  expect(changes).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ detail: { value: "" } }),
+  );
+});
+
+test("search Escape clears once and bubbles when empty or composing", async () => {
+  const el = await mount(
+    '<wt-input type="search" variant="outlined" clear-label="Clear search" value="Coffee"></wt-input>',
+  );
+  const { input } = parts(el);
+  const keydown = vi.fn();
+  host.addEventListener("keydown", keydown);
+  const changes = vi.fn();
+  el.addEventListener("wt-change", changes);
+  input.focus();
+  const escape = { key: "Escape", composed: true, bubbles: true, cancelable: true };
+  const composing = new KeyboardEvent("keydown", { ...escape, isComposing: true });
+  const finishingComposition = new KeyboardEvent("keydown", escape);
+  Object.defineProperty(finishingComposition, "keyCode", { value: 229 });
+  for (const event of [composing, finishingComposition]) {
+    expect(input.dispatchEvent(event)).toBe(true);
+    expect(input.value).toBe("Coffee");
+  }
+  expect(keydown).toHaveBeenCalledTimes(2);
+  const clearingKey = vi.fn<(event: KeyboardEvent) => void>();
+  input.addEventListener("keydown", clearingKey, { once: true });
+  await userEvent.keyboard("{Escape}");
+  expect(clearingKey.mock.calls[0]?.[0].defaultPrevented).toBe(true);
+  expect(input.value).toBe("");
+  expect(changes).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ detail: { value: "" } }),
+  );
+  expect(keydown).toHaveBeenCalledTimes(2);
+  await userEvent.keyboard("{Escape}");
+  expect(keydown).toHaveBeenCalledTimes(3);
+  expect(changes).toHaveBeenCalledOnce();
+});
+
 async function screenshotPixel(x: number, y: number): Promise<string> {
   const png = await page.screenshot({ save: false });
   const image = await createImageBitmap(

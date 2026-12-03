@@ -2119,7 +2119,7 @@ it("shows no main category column, and leaves a category row's other cells empty
   const el = await mountBrowser();
   await toggleCategory(el, "d");
   const table = await tableOf(el);
-  expect(table.shadowRoot!.querySelector('input[name="search"]')).toBeNull();
+  expect(table.shadowRoot!.querySelector('wt-input[name="search"]')).toBeNull();
   expect(table.columns.some((column) => column.key === "reporting-category")).toBe(false);
   const row = table.shadowRoot!.querySelector('tr[data-row-key="folder:b"]')!;
   expect(

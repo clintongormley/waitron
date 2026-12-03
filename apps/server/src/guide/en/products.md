@@ -637,6 +637,8 @@ product sold on its own.
 
 ## Read a dish’s nutrition at the till {#nutrition-at-the-till}
 
+Type a dish’s name in **Search the menu**. Select **✕** or press Escape to clear your search.
+
 Tap the **Filter** icon beside **Search the menu** to narrow the dishes by diet or allergen. The number
 shows how many filters are active.
 

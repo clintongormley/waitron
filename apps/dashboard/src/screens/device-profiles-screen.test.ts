@@ -7,7 +7,7 @@ import {
 import { page, userEvent } from "vitest/browser";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { chooseOption } from "@waitron/ui/src/test-helpers.js";
+import { chooseOption, tableSearchInput } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import "./device-profiles-screen.js";
 import type { DeviceProfilesScreen } from "./device-profiles-screen.js";
@@ -430,20 +430,14 @@ describe("device-profiles-screen list mode", () => {
     );
     const table = el.shadowRoot!.querySelector("wt-data-table");
     expect(table).not.toBeNull();
-    await userEvent.fill(
-      table!.shadowRoot!.querySelector<HTMLInputElement>('input[name="search"]')!,
-      "Clock in",
-    );
+    await userEvent.fill(tableSearchInput(table!.shadowRoot!), "Clock in");
     await table!.updateComplete;
     const keys = () =>
       [...table!.shadowRoot!.querySelectorAll<HTMLElement>("tbody tr[data-row-key]")].map(
         (row) => row.dataset.rowKey,
       );
     expect(keys()).toEqual(["p1"]);
-    await userEvent.fill(
-      table!.shadowRoot!.querySelector<HTMLInputElement>('input[name="search"]')!,
-      "Prep station display",
-    );
+    await userEvent.fill(tableSearchInput(table!.shadowRoot!), "Prep station display");
     await table!.updateComplete;
     expect(keys()).toEqual(["p2"]);
   });

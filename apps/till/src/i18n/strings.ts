@@ -2863,6 +2863,7 @@ export const en = {
   // The menu browser: search, the Device Home Page's shortcuts and the menu's sections.
   "menu.search": "Search",
   "menu.search_placeholder": "Search the menu",
+  "menu.clear_search": "Clear search",
   "menu.shortcuts": "Shortcuts",
   "menu.full": "Full menu",
   "menu.results": "Search results",
@@ -5918,6 +5919,7 @@ export const es: Record<StringKey, string> = {
   "menu.for_staff": "Para el personal",
   "menu.search": "Buscar",
   "menu.search_placeholder": "Buscar en la carta",
+  "menu.clear_search": "Borrar búsqueda",
   "menu.shortcuts": "Accesos directos",
   "menu.full": "Carta completa",
   "menu.results": "Resultados de la búsqueda",

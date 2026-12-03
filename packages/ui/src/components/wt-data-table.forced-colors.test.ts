@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { cleanup, elementPixels, emulateForcedColours, mount } from "../test-helpers.js";
+import {
+  cleanup,
+  elementPixels,
+  emulateForcedColours,
+  mount,
+  tableSearchInput,
+} from "../test-helpers.js";
 import type { WtDataTable } from "./wt-data-table.js";
 import "./wt-data-table.js";
 
@@ -58,11 +64,12 @@ test("a filtered heading draws a thicker line than an unfiltered heading", async
   );
 });
 
-test("the table search keeps a visible keyboard focus outline", async () => {
+test("the table search keeps a visible keyboard focus border", async () => {
   const el = await table();
-  const search = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+  const search = tableSearchInput(el.shadowRoot!);
   search.focus();
-  const box = search.getBoundingClientRect();
+  const frame = (search.getRootNode() as ShadowRoot).querySelector('[part="field"]')!;
+  const box = frame.getBoundingClientRect();
   const at = await elementPixels(el.parentElement!);
   expect(at(box.left - 3, box.top + box.height / 2)).not.toEqual(
     at(box.left - 7, box.top + box.height / 2),

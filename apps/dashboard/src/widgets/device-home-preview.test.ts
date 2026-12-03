@@ -611,18 +611,18 @@ describe("dashboard-device-home-preview", () => {
     });
 
     it.each([
-      ["en", "Search the menu"],
-      ["es-ES", "Buscar en la carta"],
+      ["en", "Search the menu", "Clear search"],
+      ["es-ES", "Buscar en la carta", "Borrar búsqueda"],
     ] as const)(
       "draws outlined menu search in %s and clears back to the folder",
-      async (locale, hint) => {
+      async (locale, hint, clear) => {
         setLocale(locale);
         const { el } = await mount({ document: nested() });
         await click(el, tile(el, "structure", "Drinks para clientes"));
         await click(el, tile(el, "section", "Beer para clientes"));
         const field = root(el).querySelector('[data-region="search"] wt-input')!;
         expect(field.getAttribute("variant")).toBe("outlined");
-        const icon = field.querySelector<WtIcon>('wt-icon[slot="start"]')!;
+        const icon = field.shadowRoot!.querySelector<WtIcon>('wt-icon[name="menu-search"]')!;
         await icon.updateComplete;
         const path = icon.shadowRoot!.querySelector("path")!.getAttribute("d");
         expect(path).toMatch(/^M/);
@@ -630,7 +630,7 @@ describe("dashboard-device-home-preview", () => {
         expect(field.shadowRoot!.querySelector("input")!.placeholder).toBe(hint);
         await search(el, "lemon");
         expect(names(tiles(el, "results"))).toEqual(["Lemonade"]);
-        await search(el, "");
+        await page.getByRole("button", { name: clear }).click();
         expect(root(el).querySelector('[aria-current="location"]')!.textContent!.trim()).toBe(
           "Beer para clientes",
         );

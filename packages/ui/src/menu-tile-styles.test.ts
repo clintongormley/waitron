@@ -6,7 +6,7 @@ import { baseStyles } from "./base-styles.js";
 import { currentContentLanguages, setContentLanguages } from "./content-languages.js";
 import { readableTextColor } from "./category-color.js";
 import { menuPath, menuPathStyles } from "./menu-path.js";
-import { menuSearch, menuSearchStyles } from "./menu-search.js";
+import "./components/wt-input.js";
 import { menuDishFace, menuHome, menuHomeStyles, menuSectionTile } from "./menu-tiles.js";
 import { menuTilePaint, menuTileStyles } from "./menu-tile-styles.js";
 
@@ -29,13 +29,9 @@ function menuRoot(): ShadowRoot {
   document.body.append(host);
   applyTokens(host);
   const root = host.attachShadow({ mode: "open" });
-  root.adoptedStyleSheets = [
-    baseStyles,
-    menuTileStyles,
-    menuHomeStyles,
-    menuPathStyles,
-    menuSearchStyles,
-  ].map((style) => style.styleSheet!);
+  root.adoptedStyleSheets = [baseStyles, menuTileStyles, menuHomeStyles, menuPathStyles].map(
+    (style) => style.styleSheet!,
+  );
   return root;
 }
 
@@ -131,7 +127,15 @@ it("renders the menu's search and path with their supplied words and actions", a
   render(
     html`<div data-menu-head>
       <div data-region="search">
-        ${menuSearch({ name: "menu-search", value: "Tea", label: "Search", placeholder: "Search the menu", onChange: search })}
+        <wt-input
+          type="search"
+          variant="outlined"
+          name="menu-search"
+          value="Tea"
+          placeholder="Search the menu"
+          clear-label="Clear search"
+          @wt-change=${search}
+        ></wt-input>
       </div>
       ${menuPath(goHome, [{ name: "Drinks", open: goDrinks }], "Tea", { landmark: "Menu path", home: "Home" }, true)}
     </div>`,

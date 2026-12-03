@@ -691,6 +691,8 @@ separado.
 
 ## Consulta la información nutricional de un plato en la caja {#nutrition-at-the-till}
 
+Escribe el nombre de un plato en **Buscar en la carta**. Pulsa **✕** o la tecla Esc para borrar la búsqueda.
+
 Pulsa el icono **Filtros** junto a **Buscar en la carta** para limitar los platos por dieta o alérgeno. El número
 indica cuántos filtros están activos.
 

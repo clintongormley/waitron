@@ -1,7 +1,7 @@
 import { html } from "lit";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { cdp, commands, page, userEvent } from "vitest/browser";
-import { chooseOption, chooseOptions, cleanup, host } from "../test-helpers.js";
+import { chooseOption, chooseOptions, cleanup, host, tableSearchInput } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
 import { setHelpMode } from "../help-mode.js";
 import type { WtHelpTooltip } from "./wt-help-tooltip.js";
@@ -195,7 +195,7 @@ describe.each(["light", "dark"] as const)("wt-data-table a11y (%s theme)", (them
     el.searchLabel = "Search products";
     el.initiallyCollapsed = true;
     await el.updateComplete;
-    const search = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+    const search = tableSearchInput(el.shadowRoot!);
     search.value = state === "empty" ? "&" : "coffee";
     search.dispatchEvent(new Event("input", { bubbles: true }));
     await el.updateComplete;
@@ -268,17 +268,18 @@ describe.each(["light", "dark"] as const)("wt-data-table a11y (%s theme)", (them
     el.searchable = true;
     el.searchLabel = "Search users";
     await el.updateComplete;
-    const search = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+    const search = tableSearchInput(el.shadowRoot!);
     search.focus();
     expect(search.matches(":focus-visible")).toBe(true);
-    const style = getComputedStyle(search);
+    const frame = (search.getRootNode() as ShadowRoot).querySelector('[part="field"]')!;
+    const style = getComputedStyle(frame);
     const placeholder = getComputedStyle(search, "::placeholder");
     expect
       .soft(contrastRatio(placeholder.color, style.backgroundColor))
       .toBeGreaterThanOrEqual(4.5);
     expect.soft(placeholder.opacity).toBe("1");
-    expect.soft(style.outlineStyle).toBe("solid");
-    expect.soft(style.outlineWidth).toBe("2px");
+    expect.soft(style.borderStyle).toBe("solid");
+    expect.soft(style.borderWidth).toBe("2px");
     await expectNoA11yViolations(host);
   });
 
@@ -622,9 +623,7 @@ describe.each(["light", "dark"] as const)("wt-data-table a11y (%s theme)", (them
     el.searchLabel = "Search users";
     await el.updateComplete;
     await vi.waitFor(() => expect(el.hasAttribute("stacked-search")).toBe(true));
-    const search = el
-      .shadowRoot!.querySelector<HTMLInputElement>(".table-search")!
-      .getBoundingClientRect();
+    const search = tableSearchInput(el.shadowRoot!).getBoundingClientRect();
     const chooser = el
       .shadowRoot!.querySelector<HTMLButtonElement>(".columns-trigger")!
       .getBoundingClientRect();
@@ -696,7 +695,7 @@ describe.each(["light", "dark"] as const)("wt-data-table a11y (%s theme)", (them
     await el.updateComplete;
     const select = el.shadowRoot!.querySelector<WtCombobox>(".table-filter")!;
     await chooseOption(select, "Active");
-    const search = el.shadowRoot!.querySelector<HTMLInputElement>(".table-search")!;
+    const search = tableSearchInput(el.shadowRoot!);
     search.value = "zzz";
     search.dispatchEvent(new Event("input"));
     await el.updateComplete;
