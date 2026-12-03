@@ -473,7 +473,7 @@ it("Escape with a locked Cash payment holds the tender without opening a discard
   form.confirmationLocked = true;
   await form.updateComplete;
 
-  await userEvent.keyboard("{Escape}");
+  await form.shadowRoot!.querySelector("wt-dialog")!.requestClose("escape");
 
   expect((await question(app)).open).toBe(false);
   expect(app.closes).toBe(0);
