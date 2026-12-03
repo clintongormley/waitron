@@ -192,6 +192,8 @@ export class WtSegmentedControl extends LitElement {
   protected override updated(changed: PropertyValues<this>): void {
     if (changed.has("options") || changed.has("equalWidth") || changed.has("scrollOverflow"))
       this.#fit();
+    if (this.scrollOverflow && changed.has("value"))
+      this.#revealOption(this.#optionButton(this.value));
   }
 
   #group(): HTMLElement {
@@ -234,14 +236,21 @@ export class WtSegmentedControl extends LitElement {
   }
 
   focusOption(value: string): void {
-    const button = this.shadowRoot?.querySelector<HTMLButtonElement>(
-      `button[value="${CSS.escape(value)}"]`,
-    );
+    const button = this.#optionButton(value);
     button?.focus();
-    if (this.scrollOverflow) {
-      const nearest = { block: "nearest", inline: "nearest", container: "nearest" } as const;
-      button?.scrollIntoView(nearest);
-    }
+    if (this.scrollOverflow) this.#revealOption(button);
+  }
+
+  #optionButton(value: string): HTMLButtonElement | null {
+    return (
+      this.shadowRoot?.querySelector<HTMLButtonElement>(`button[value="${CSS.escape(value)}"]`) ??
+      null
+    );
+  }
+
+  #revealOption(button: HTMLButtonElement | null): void {
+    const nearest = { block: "nearest", inline: "nearest", container: "nearest" } as const;
+    button?.scrollIntoView(nearest);
   }
 
   private choose(value: string, reselect = false): void {

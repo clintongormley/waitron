@@ -444,10 +444,18 @@ test("a scrolling choice row keeps its labels whole and brings a focused choice 
   expect(buttons(el).flatMap((button) => Object.values(wordLines(button)))).toEqual([
     1, 1, 1, 1, 1, 1, 1,
   ]);
+  el.value = "2";
+  await el.updateComplete;
+  expect(row.scrollLeft).toBeGreaterThan(0);
+  expect(el.shadowRoot!.activeElement).toBeNull();
+
+  el.value = "0";
+  await el.updateComplete;
+  expect(row.scrollLeft).toBe(0);
   el.focus();
   await userEvent.keyboard("{End}");
   expect(el.shadowRoot!.activeElement).toBe(buttons(el).at(-1));
-  await expect.poll(() => row.scrollLeft).toBeGreaterThan(0);
+  expect(row.scrollLeft).toBeGreaterThan(0);
   el.options = [...el.options];
   await el.updateComplete;
   expect(row.scrollLeft).toBeGreaterThan(0);

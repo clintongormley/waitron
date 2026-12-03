@@ -277,6 +277,51 @@ describe("till-station-screen", () => {
     expect(pick(el, "st-2")!.getAttribute("aria-checked")).toBe("false");
   });
 
+  it("keeps all six stations and columns reachable on a phone", async () => {
+    await pageAt(390, 844);
+    const crowded = [
+      ...stations,
+      ...["Grill", "Desserts", "Pass", "Appetizers"].map((name, index) => ({
+        ...stations[1]!,
+        id: `st-${index + 3}`,
+        name,
+      })),
+    ];
+    const api = stubApi({
+      listStations: vi.fn().mockResolvedValue(crowded),
+      getDeviceIdentity: vi.fn().mockResolvedValue({
+        deviceId: "dev-1",
+        formFactor: "pos",
+        name: "Till",
+        kitchenScreens: [
+          {
+            kind: "station",
+            available: true,
+            zones: null,
+            showNonPassStations: true,
+            stations: crowded.map(({ id, name }) => ({ id, name, available: true })),
+          },
+        ],
+      }),
+    });
+    const { el } = await mountWidget<TillStationScreen>("till-station-screen", { api });
+    await flush(el);
+    await openColumns(el);
+    await pressInWindow(el, '[data-column-show="waitingOnly"]');
+    await pressInWindow(el, '[data-column-show="held"]');
+    await pressInWindow(el, "[data-columns-done]");
+    await vi.waitFor(() => expect(columnsWindow(el)).toBeNull());
+
+    const stationButtons = segmentedButtons(el.shadowRoot!, ".picker");
+    const columnButtons = segmentedButtons(queueWidget(el)!.shadowRoot!, "[data-column-tabs]");
+    expect(stationButtons).toHaveLength(6);
+    expect(columnButtons).toHaveLength(6);
+    for (const [first] of [stationButtons, columnButtons]) {
+      const row = first!.parentElement!;
+      expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+    }
+  });
+
   it("picking another station loads its queue and shows its saved name even when closed", async () => {
     const api = stubApi({
       listStations: vi.fn().mockResolvedValue([stations[0], { ...stations[1], open: false }]),

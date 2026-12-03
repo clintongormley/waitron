@@ -1097,11 +1097,13 @@ Set `manual-activation` when opening a choice takes a read or changes the addres
 and Home/End move focus. A click, Enter or Space commits the choice. Use `focusedOption` and
 `focusOption(value)` to return focus to a choice after replacing its layout. Use `accessibleLabel`
 when a choice needs a spoken label with more detail, and `attention` to expose a part for a visual
-cue. Set `scroll-overflow` to let a crowded row scroll sideways and keep words whole.
-A choice too wide for its share of the row wraps between words, never inside one, while the
+cue.
+By default, a choice too wide for its share of the row wraps between words, never inside one, while the
 choices' longest words fit side by side. When they do not, the choices shrink to the control's
 space and break inside words; each stays at least the tap target wide, so only choices too many for
 their tap targets run past the control's edge.
+Use `scroll-overflow` in place of squeezing or `equal-width` when a crowded row should scroll
+sideways and keep whole words. A changed choice scrolls into view without taking focus.
 
 A `wt-row-actions` containing exactly one directly slotted button marked `data-action="delete"`
 uses its trigger as a trash button. Give that action a localized `aria-label` naming the row,
