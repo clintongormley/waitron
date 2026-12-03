@@ -44,6 +44,17 @@ export interface MachineClaims {
   lease: string;
   body: string;
 }
+export interface PlannedHandoverConfirmation {
+  origin: string;
+  venueId: string;
+  sourceInstallationId: string;
+  operationId: string;
+  successorNodeId: string;
+  successorCloudPublicKey: string;
+  successorTunnelPublicKey: string;
+  challengeNonce: string;
+}
+const plannedHandoverTag = "waitron-cloud-planned-handover-v1";
 export class InstallationError extends Error {
   readonly code: "invalid_proof" | "unavailable" | "revoked" | "conflict" | "permission_denied";
   constructor(code: InstallationError["code"]) {
@@ -206,6 +217,76 @@ export function verifyMachine(
     )
       return invalid();
     return c;
+  } catch {
+    return invalid();
+  }
+}
+
+export function encodePlannedHandoverConfirmation(c: PlannedHandoverConfirmation): Buffer {
+  return Buffer.from(
+    JSON.stringify([
+      plannedHandoverTag,
+      c.origin,
+      c.venueId,
+      c.sourceInstallationId,
+      c.operationId,
+      c.successorNodeId,
+      c.successorCloudPublicKey,
+      c.successorTunnelPublicKey,
+      c.challengeNonce,
+    ]),
+  );
+}
+
+export function verifyPlannedHandoverConfirmation(
+  value: unknown,
+  sourcePublicKey: string,
+  expectedOrigin: string,
+): PlannedHandoverConfirmation {
+  try {
+    const { bytes, signature, values } = envelope(value);
+    const [
+      tag,
+      origin,
+      venueId,
+      sourceInstallationId,
+      operationId,
+      successorNodeId,
+      successorCloudPublicKey,
+      successorTunnelPublicKey,
+      challengeNonce,
+    ] = values;
+    if (
+      values.length !== 9 ||
+      tag !== plannedHandoverTag ||
+      !originValid(origin) ||
+      origin !== expectedOrigin ||
+      !isPairingUuid(venueId) ||
+      !isPairingUuid(sourceInstallationId) ||
+      !isPairingUuid(operationId) ||
+      !isPairingUuid(successorNodeId) ||
+      typeof successorCloudPublicKey !== "string" ||
+      typeof successorTunnelPublicKey !== "string" ||
+      successorTunnelPublicKey.length !== 44 ||
+      typeof challengeNonce !== "string" ||
+      decode(challengeNonce, 43).length !== 32 ||
+      !verify(null, bytes, publicKey(sourcePublicKey), signature)
+    )
+      return invalid();
+    publicKey(successorCloudPublicKey);
+    const tunnelKey = Buffer.from(successorTunnelPublicKey, "base64");
+    if (tunnelKey.length !== 32 || tunnelKey.toString("base64") !== successorTunnelPublicKey)
+      return invalid();
+    return {
+      origin,
+      venueId,
+      sourceInstallationId,
+      operationId,
+      successorNodeId,
+      successorCloudPublicKey,
+      successorTunnelPublicKey,
+      challengeNonce,
+    };
   } catch {
     return invalid();
   }

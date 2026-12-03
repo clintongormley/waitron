@@ -11,10 +11,13 @@ import {
   verifyPairingV5Proof,
   encodeMachine,
   verifyMachine,
+  encodePlannedHandoverConfirmation,
+  verifyPlannedHandoverConfirmation,
   createLeaseIssuer,
   verifyLease,
   type PairingV4Action,
   type PairingV4Claims,
+  type PlannedHandoverConfirmation,
 } from "@waitron/contract";
 const keys = generateKeyPairSync("ed25519");
 const publicKey = keys.publicKey.export({ type: "spki", format: "der" }).toString("base64url");
@@ -131,6 +134,24 @@ assert.equal(
 );
 assert.deepEqual(verifyMachine(envelope, publicKey, origin, "configuration", now), claims);
 assert.throws(() => verifyMachine(envelope, publicKey, origin, "report", now));
+const handover: PlannedHandoverConfirmation = {
+  origin,
+  venueId: id(2),
+  sourceInstallationId: id(3),
+  operationId: id(4),
+  successorNodeId: id(6),
+  successorCloudPublicKey: generateKeyPairSync("ed25519")
+    .publicKey.export({ type: "spki", format: "der" })
+    .toString("base64url"),
+  successorTunnelPublicKey: Buffer.alloc(32, 1).toString("base64"),
+  challengeNonce: Buffer.alloc(32, 2).toString("base64url"),
+};
+const handoverBytes = encodePlannedHandoverConfirmation(handover);
+const confirmation = {
+  payload: handoverBytes.toString("base64url"),
+  signature: sign(null, handoverBytes, keys.privateKey).toString("base64url"),
+};
+assert.deepEqual(verifyPlannedHandoverConfirmation(confirmation, publicKey, origin), handover);
 for (const action of [
   "owner-recovery-read",
   "owner-recovery-approve",

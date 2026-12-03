@@ -19,9 +19,12 @@ export {
   encodeMachine,
   readMachineClaims,
   verifyMachine,
+  encodePlannedHandoverConfirmation,
+  verifyPlannedHandoverConfirmation,
   InstallationError,
   type MachineClaims,
   type MachineAction,
+  type PlannedHandoverConfirmation,
   type SignedEnvelope,
 } from "./signing/installation-proof.js";
 export {
