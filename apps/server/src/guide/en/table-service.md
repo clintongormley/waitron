@@ -214,10 +214,10 @@ unless it is reopened with **Reopen bill**; a bill holding a payment stays one t
 payment that got its own receipt does not count.
 
 Enter the customer's NIF, NIE or CIF in the first field and keep **Spanish tax ID**. For a passport
-or another accepted document, choose its **Identifier type** and **Issuing country**, then enter its
-number as written in **Document number**. You can use a passport with a Spanish address too. The issuing country
-belongs to the document, independently of where the customer lives. **Back** at the top leaves
-without saving.
+or another accepted document, choose its **Identifier type** and **Issuing country**. Enter its number
+in **Document number** exactly as written. You can use a passport with a Spanish address too.
+The issuing country belongs to the document, independently of where the customer lives.
+**Back** at the top leaves without saving.
 
 Choose the address country and enter the street and number and city. A Spanish address also
 needs a valid five-digit postcode and province; those fields are optional for other countries.

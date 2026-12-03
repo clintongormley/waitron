@@ -248,9 +248,10 @@ la ventana posterior al cobro. Si la pantalla dice que no se ofrece el correo, a
 pestaña **Recibos** del departamento en **Departamentos y zonas**, en el panel.
 
 Introduce el NIF, NIE o CIF del cliente en el primer campo y mantén **NIF español**. Para un
-pasaporte u otro documento aceptado, elige su **Tipo de identificador** y **País emisor**. Escribe el
-número tal como aparece en **Número de documento**. Puedes usar un pasaporte con una dirección española. El país emisor pertenece
-al documento, independientemente de dónde viva el cliente. **Atrás**, arriba, sale sin guardar.
+pasaporte u otro documento aceptado, elige su **Tipo de identificador** y **País emisor**.
+En **Número de documento**, escribe el número tal como aparece en el documento. Puedes usar un
+pasaporte con una dirección española. El país emisor pertenece al documento, independientemente
+de dónde viva el cliente. **Atrás**, arriba, sale sin guardar.
 
 Elige el país de la dirección e introduce la calle y el número y la ciudad. Una dirección
 española también necesita un código postal válido de cinco cifras y la provincia; ambos son

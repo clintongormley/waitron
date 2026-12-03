@@ -780,7 +780,7 @@ export class TillInvoiceDetailsFields extends LitElement {
         ),
         typeLabel: t("invoice.identifier_type"),
         countryLabel: t("invoice.identifier_country"),
-        documentLabel: (type) => t(`invoice.identifier.${type}`),
+        documentLabel: (type: RecipientIdentifierType) => t(`invoice.identifier.${type}`),
         countryOptions: () =>
           RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({
             value,

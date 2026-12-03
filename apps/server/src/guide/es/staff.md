@@ -165,10 +165,10 @@ facturas completas por su identificador y descargarlas. En **Pedidos**, pulsa **
 de factura**. Escribe el NIF, NIE o CIF del cliente en el primer campo, mantén **NIF español** y
 pulsa **Buscar**.
 En esa búsqueda las mayúsculas, los espacios, los puntos, los guiones y un ES al principio no
-cambian nada. Para otro documento, elige su tipo y país emisor e introduce en el primer campo el número tal
-como se guardó, incluidos los espacios y las mayúsculas. La ventana muestra las facturas completas
-que coinciden en los tres datos;
-pulsa **Descargar sus datos** para obtener un ZIP con una copia en PDF de cada factura, un archivo
+cambian nada. Para otro documento, elige su tipo y país emisor e introduce el número en el primer
+campo tal como se guardó, incluidos los espacios y las mayúsculas. La ventana muestra las facturas
+completas que coinciden con la búsqueda. Pulsa **Descargar sus datos** para obtener un ZIP con una
+copia en PDF de cada factura, un archivo
 `invoices.json` con el nombre, el identificador, su tipo y país emisor cuando existen y la dirección de cada una y todas las direcciones de correo
 a las que el servidor la envió o intentó enviarla, y un `README.txt` en el idioma del local. Los
 encargados no ven esta acción. Una reserva no lleva NIF, así que esta búsqueda no encuentra reservas.

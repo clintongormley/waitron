@@ -402,7 +402,8 @@ export class InvoiceCustomerDialog extends LitElement {
                 countryLabel: t("invoice_customer.identifier_country"),
                 numberHint:
                   this.identifierType === "tax-number" ? t("invoice_customer.tax_id_hint") : "",
-                documentLabel: (type) => t(`invoice_customer.identifier.${type}`),
+                documentLabel: (type: RecipientIdentifierType) =>
+                  t(`invoice_customer.identifier.${type}`),
                 countryOptions: () =>
                   RECIPIENT_IDENTIFIER_POLICY.documentCountryCodes.map((value) => ({
                     value,
