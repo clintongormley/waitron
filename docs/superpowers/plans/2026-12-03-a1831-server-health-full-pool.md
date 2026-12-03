@@ -20,20 +20,22 @@ choosing jobs but omits them when publishing capacity. The records do not show w
 already pending when the check read capacity. The controller attempts publication about once per
 minute on a complete pass, even when counts are unchanged.
 
-## Next step and pass rule
+## Fix and pass rule
 
-- [ ] Use the real `check` in the registered worktree with a read-only `gh api` wrapper and the
-      existing login. Record what the check receives and compare with the current controller slot
-      status. Stop after one recreation window of ten minutes or when it captures the disagreement.
-- [ ] If the live observation is still missing, seek clearance for a diagnostic-only change.
-      Reuse `serverFull`’s existing capacity reporting in `scripts/ci-server-health.mjs` for `check` and
-      describe it in `docs/developers/ci-and-gates.md`. First show the output check fails because the
-      counts are missing, then make it pass. A diagnostic-only merge leaves A1831 open.
-- [ ] Fix the demonstrated cause once the watcher clears the change. If the controller publishes
-      an available slot it has already promised to a guest, fix the publication in its own code with
-      clearance. If the server can take a job, preserve the alarm. Reproduce the proven false alarm
-      before changing behaviour. Run the existing `scripts/ci-server-health.test.mjs` file using root
-      Vitest and rerun the incident replay with a full pool and an idle pool with old waiting work.
+Claude reviewed the plan. At 16:27 the watcher cleared two pull requests with three hours total to
+open them and made the live capture optional.
 
-Allow roughly 25 changed script lines and 50 lines of disposable replay in a `mktemp -d` folder.
-Keep the planned Waitron PR under 150 lines. No change to scheduling, routing, cancellation or credentials.
+- In Waitron Cloud, pass the controller’s existing pending admissions to `publishCapacity` in
+  `scripts/disposable-tests/{control,ci-canary}.mjs`. Count a promised job as busy without counting
+  it in the queue until the controller clears the promise. Keep zero capacity on a health or quota
+  hold. `ci-auto.test.mjs` checks a 13-of-14 pool with a promise for the last slot, then the same
+  pool after the promise clears. About 15 product and 30 test lines.
+- In Waitron, reuse the existing capacity report when `scripts/ci-server-health.mjs check` makes
+  its decision. Keep the source, add the occupied and usable counts and observation age, and
+  explain the read in `docs/developers/ci-and-gates.md`. `ci-server-health.test.mjs` checks the
+  counts and age in the existing full and free cases, which already pin both alarm outcomes.
+  About 10 product and 10 test lines.
+
+Run the changed suites and the original full-pool and free-pool replay. The planned fix changes
+published capacity and the explanation of a health decision. An observed wrong count on a new
+live alert needs its own evidence.

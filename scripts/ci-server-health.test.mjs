@@ -116,9 +116,14 @@ describe("server health recovery", () => {
               }
             : {
                 observedAt:
-                  state === "stale" ? now - 300_000 : state === "future" ? now + 2000 : now,
+                  state === "stale"
+                    ? now - 300_000
+                    : state === "future"
+                      ? now + 2000
+                      : now - 13_000,
                 slots: state === "zero" ? 0 : 6,
                 serverRunning: state === "free" ? 5 : state === "text-running" ? "6" : 6,
+                serverWaiting: 1,
               };
       const check = health.healthCommand("check", f.options, {
         report: (line) => reports.push(line),
@@ -127,6 +132,11 @@ describe("server health recovery", () => {
         await check;
         expect(reports.join("\n")).toMatch(/Server runner pool is full.*12/);
       } else await expect(check).rejects.toThrow(/SERVER STUCK.*12/);
+      if (state === "free" || state === "full") {
+        expect(reports).toContain(
+          `Queue check capacity: ${state === "free" ? 5 : 6}/6 server slots occupied; observation age 13000 ms.`,
+        );
+      }
       expect(f.calls.every(([, options]) => !options.method)).toBe(true);
     },
   );

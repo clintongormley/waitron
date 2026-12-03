@@ -474,7 +474,7 @@ export async function serverRoute(options) {
   };
 }
 
-function serverFull(options) {
+function serverFull(options, capacityLabel) {
   let capacity;
   try {
     capacity = typeof options.capacity === "function" ? options.capacity() : options.capacity;
@@ -482,9 +482,9 @@ function serverFull(options) {
     return false;
   }
   const age = (options.now ?? Date.now()) - capacity?.observedAt;
-  if (options.plannersOnly && validCapacity(capacity))
+  if (validCapacity(capacity))
     options.report?.(
-      `Planner rescue capacity: ${capacity.serverRunning}/${capacity.slots} server slots occupied; observation age ${age} ms.`,
+      `${capacityLabel} capacity: ${capacity.serverRunning}/${capacity.slots} server slots occupied; observation age ${age} ms.`,
     );
   return (
     Number.isSafeInteger(capacity?.slots) &&
@@ -499,7 +499,7 @@ function serverFull(options) {
 
 export async function recoverServer(options) {
   const { request, repository, wait = delay, plannersOnly = false } = options;
-  if (plannersOnly && serverFull(options)) {
+  if (plannersOnly && serverFull(options, "Planner rescue")) {
     options.report?.("Planner rescue skipped: server is full in a fresh capacity snapshot.");
     try {
       await serverHealth({ ...options, plannerSkipReason: "server full" });
@@ -768,10 +768,14 @@ export async function healthCommand(command, options, { report, output, refreshC
       const waitingRunIds = state.waitingRuns.map((run) => run.id).join(", ");
       const full =
         !!waitingRunIds &&
-        serverFull({
-          ...options,
-          capacity: refreshCapacity ? await refreshCapacity() : options.capacity,
-        });
+        serverFull(
+          {
+            ...options,
+            report,
+            capacity: refreshCapacity ? await refreshCapacity() : options.capacity,
+          },
+          "Queue check",
+        );
       assert.ok(
         !waitingRunIds || full,
         `SERVER STUCK: runs ${waitingRunIds} have jobs waiting at least five minutes for a server runner.`,
