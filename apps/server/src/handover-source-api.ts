@@ -32,7 +32,7 @@ import {
   type CaptureDeps,
 } from "./handover-capture.js";
 import { peerKeyOf, signAsThisBox } from "./handover-signing.js";
-import { advanceHandoverTx, findHandoverEnvelope, HANDOVER_EVENT } from "./handover-store.js";
+import { advanceHandoverTx, readHandoverEnvelope, HANDOVER_EVENT } from "./handover-store.js";
 import type { Logger } from "./logger.js";
 import { verifiedPeerQuery, type PeerQueryPurpose } from "./peer-status-api.js";
 import "./errors.js";
@@ -282,15 +282,12 @@ async function relinquishFiling(
       relinquishment,
     );
     // Read back so the first answer is the stored text too.
-    return (await readRelinquishment({ node: tx, nodeId: deps.nodeId }, operationId))!;
+    return readHandoverEnvelope(
+      { node: tx, nodeId: deps.nodeId },
+      operationId,
+      HANDOVER_EVENT.filingRelinquished,
+    );
   });
-}
-
-function readRelinquishment(
-  deps: { node: NodeDatabase | NodeTransaction; nodeId: string },
-  operationId: string,
-): Promise<string | null> {
-  return findHandoverEnvelope(deps, operationId, HANDOVER_EVENT.filingRelinquished);
 }
 
 /**

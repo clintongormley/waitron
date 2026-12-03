@@ -1,11 +1,5 @@
 import { encodePlannedHandoverConfirmation } from "@waitron/contract";
-import {
-  readCloudVenueId,
-  readNodeMembership,
-  withNodeTransaction,
-  type Database,
-  type NodeDatabase,
-} from "@waitron/db";
+import { readNodeMembership, withNodeTransaction } from "@waitron/db";
 import { isOperationId, refuseRequest } from "@waitron/handover";
 import { servingPrimaryNodeId } from "@waitron/membership";
 import {
@@ -16,31 +10,27 @@ import {
   readHandoverRestriction,
 } from "@waitron/node-db";
 import { bootReader } from "./boot-reader.js";
-import { readCloudHandoverSource } from "./cloud-client.js";
+import type { CloudConnection } from "./cloud-client.js";
+import type { PeerStatusApiDeps } from "./peer-status-api.js";
 import { readCloudHandoverKeys, type CloudHandoverKeys } from "./cloud-handover-keys.js";
-import { signCloudPayload } from "./cloud-signed-request.js";
 import { HANDOVER_EVENT } from "./handover-store.js";
 
 const clock = bootReader();
 const HOLD_MS = 20_000;
 
 export async function confirmCloudHandover(
-  deps: {
-    db: Database;
-    node: NodeDatabase;
-    nodeId: string;
-    stateDir?: string;
-    cloudOrigin?: string;
-  },
+  { db, node, nodeId }: PeerStatusApiDeps,
   successorNodeId: string,
-  query: { operationId: string; nonce: string; cloudKeys: CloudHandoverKeys },
+  {
+    operationId,
+    nonce: challengeNonce,
+    cloudKeys,
+  }: { operationId: string; nonce: string; cloudKeys: CloudHandoverKeys },
+  readCloudSource?: CloudConnection["plannedHandoverSource"],
 ) {
-  const { db, node, nodeId, stateDir, cloudOrigin: origin } = deps;
-  if (!stateDir || !origin || !isOperationId(successorNodeId)) refuseRequest("purpose");
-  const { nonce: challengeNonce, operationId, cloudKeys } = query;
-  const venueId = await readCloudVenueId(db);
-  const source = venueId && (await readCloudHandoverSource(stateDir, origin, venueId));
-  if (!source || !venueId) refuseRequest("purpose");
+  if (!isOperationId(successorNodeId)) refuseRequest("purpose");
+  const source = await readCloudSource?.();
+  if (!source) refuseRequest("purpose");
   const held = await readNodeMembership(db);
   if (
     held === null ||
@@ -78,7 +68,7 @@ export async function confirmCloudHandover(
       refuseRequest("cloudKeys");
     const holds = await readHandoverEvents(tx, nodeId, operationId, "cloud_handover_hold");
     if (holds.some(({ detail }) => detail.challengeNonce === challengeNonce)) return;
-    const boot = clock.readBoot();
+    const { id: bootId, ms } = clock.readBoot();
     await appendHandoverEventTx(tx, {
       nodeId,
       operationId,
@@ -86,15 +76,15 @@ export async function confirmCloudHandover(
       envelope: null,
       detail: {
         challengeNonce,
-        bootId: boot.id,
-        untilMs: (boot.id === null ? performance.now() : boot.ms) + HOLD_MS,
+        bootId,
+        untilMs: (bootId === null ? performance.now() : ms) + HOLD_MS,
       },
     });
   });
   const bytes = encodePlannedHandoverConfirmation({
-    origin,
-    venueId,
-    sourceInstallationId: source.installationId,
+    origin: source.origin,
+    venueId: source.venueId,
+    sourceInstallationId: source.sourceInstallationId,
     operationId,
     successorNodeId,
     challengeNonce,
@@ -102,6 +92,6 @@ export async function confirmCloudHandover(
   });
   return {
     payload: bytes.toString("base64url"),
-    signature: signCloudPayload(bytes, source.privateKey),
+    signature: source.sign(bytes),
   };
 }

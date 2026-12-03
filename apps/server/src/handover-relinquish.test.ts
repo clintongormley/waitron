@@ -1,4 +1,4 @@
-import { generateKeyPairSync } from "node:crypto";
+import { createPrivateKey, createPublicKey, generateKeyPairSync } from "node:crypto";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { copyFile, cp, mkdir, mkdtemp, readFile, rm, stat } from "node:fs/promises";
@@ -909,7 +909,16 @@ describe("two real starts: the old box restricted, the spare a mirror", () => {
     expect((await stat(candidatePath)).mode & 0o777).toBe(0o600);
     await copyFile(finalCopyPath(mainState, OP), received);
     await acceptFinalCopy(deps, operation, indicator, received);
-    const { successorCloudPublicKey, successorTunnelPublicKey } = JSON.parse(beforeRetry);
+    const keys = JSON.parse(beforeRetry);
+    expect(Object.keys(keys).sort()).toEqual(["cloudPrivateKey", "tunnelPrivateKey"]);
+    const publicKey = (key: string) =>
+      createPublicKey(
+        createPrivateKey({ key: Buffer.from(key, "base64url"), format: "der", type: "pkcs8" }),
+      ).export({ format: "der", type: "spki" });
+    const successorCloudPublicKey = publicKey(keys.cloudPrivateKey).toString("base64url");
+    const successorTunnelPublicKey = publicKey(keys.tunnelPrivateKey)
+      .subarray(-32)
+      .toString("base64");
     expect(await readFile(candidatePath, "utf8")).toBe(beforeRetry);
     expect(
       JSON.parse((await event(spareBox.node, boxes.spareId, "copy_accepted"))!.envelope!).body,
