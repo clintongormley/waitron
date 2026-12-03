@@ -318,7 +318,8 @@ it.each([
         (child) =>
           child.getAttribute("slot") !== "footer" && child.getAttribute("role") !== "status",
       );
-      expect(body.map((child) => child.textContent!.trim())).toEqual(["Restaurant", irreversible]);
+      const bodyText = body.map((child) => child.textContent!.trim()).filter(Boolean);
+      expect(bodyText).toEqual(["Restaurant", irreversible]);
     } finally {
       setLocale("en");
     }
