@@ -1742,6 +1742,7 @@ describe("recoveryApp's Start again choice", () => {
 
   it("switches the recorded Move answer in place without submitting the choice again", async () => {
     const chooser = vi.fn<NonNullable<StartAgain["choose"]>>(MOVED);
+    chooser.mockRejectedValueOnce(new AppError("setup.owner_required", {}));
     const { app: surface } = app(chooser);
     await using browser = await chromium.launch();
     const page = await browser.newPage({ locale: "en-GB" });
@@ -1768,8 +1769,17 @@ describe("recoveryApp's Start again choice", () => {
     await page.getByLabel(spanish.password).fill("pw");
     await page.getByRole("radio", { name: spanish.moveTitle }).check();
     await page.getByRole("button", { name: spanish.continue }).click();
-    const folder = "state/records/set-aside/s1";
     expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
+    expect(await page.getByText(spanish.wrongPassword, { exact: true }).isVisible()).toBe(true);
+    await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
+    expect(await page.getByText(WORDS.wrongPassword, { exact: true }).isVisible()).toBe(true);
+    await page.getByLabel(WORDS.password).fill("pw");
+    await page.getByRole("radio", { name: WORDS.moveTitle }).check();
+    await page.getByRole("button", { name: WORDS.continue }).click();
+    const folder = "state/records/set-aside/s1";
+    expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
+    expect(await page.getByText(WORDS.moved(folder), { exact: true }).isVisible()).toBe(true);
+    await page.getByRole("button", { name: "Español" }).click({ timeout: 1_000 });
     expect(await page.getByText(spanish.moved(folder), { exact: true }).isVisible()).toBe(true);
     await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
     expect(await page.title()).toBe(await page.getByRole("heading", { level: 1 }).innerText());
@@ -1788,7 +1798,8 @@ describe("recoveryApp's Start again choice", () => {
       true,
     );
     expect(await page.getByText(spanish.moved(folder), { exact: true }).isVisible()).toBe(true);
-    expect(chooser).toHaveBeenCalledOnce();
+    expect(chooser).toHaveBeenCalledTimes(2);
+    expect(await page.context().cookies()).toEqual([]);
   });
 
   it("recoveryApp with startAgain draws the section between the action and Retry, and mounts the route", async () => {
