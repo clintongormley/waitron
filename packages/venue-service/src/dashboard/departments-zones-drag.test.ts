@@ -85,6 +85,19 @@ it("a grip drag copies the zone name, leaves a source box and writes one move", 
   expect(el.model!.zones[0]!.departmentId).toBe("d1");
   expect(table.shadowRoot!.querySelector('[part~="dragging"]')).toBeNull();
 });
+it("keeps the zone copy at the visible table edge after scrolling sideways", async () => {
+  const { el, table, grip } = await setup();
+  const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+  scroll.scrollLeft = 36;
+  expect(scroll.scrollLeft).toBe(36);
+  const tableLeft = scroll.getBoundingClientRect().left + scroll.clientLeft;
+  const target = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
+  pointer(grip, "pointerdown", point(grip));
+  pointer(document, "pointermove", point(target));
+  const copy = el.shadowRoot!.querySelector(".drag-copy")!;
+  expect(parseFloat(getComputedStyle(copy).left)).toBeCloseTo(tableLeft);
+  pointer(document, "pointercancel", point(target));
+});
 it("a Control-click on a grip, a Mac's context-menu click, lifts no row and writes no move", async () => {
   const { el, table, writes, grip } = await setup();
   const target = table.shadowRoot!.querySelector('[data-row-key="department:d2"]')!;
@@ -161,6 +174,7 @@ it.each(["Enter", " "])(
   "keyboard drop with %j at its original position cancels without writing",
   async (drop) => {
     const { el, table, writes } = await setup();
+    el.style.width = "300px";
     el.model = { ...el.model!, departments: [el.model!.departments[0]!] };
     await el.updateComplete;
     await table.updateComplete;
@@ -171,9 +185,14 @@ it.each(["Enter", " "])(
     expect(table.shadowRoot!.activeElement).toBe(grip);
     expect(getComputedStyle(grip).visibility).toBe("visible");
     const source = grip.closest("tr")!;
-    expect(Number(getComputedStyle(grip).zIndex)).toBeGreaterThan(
-      Number(getComputedStyle(source, "::after").zIndex),
-    );
+    const box = getComputedStyle(source, "::after");
+    expect(Number(getComputedStyle(grip).zIndex)).toBeGreaterThan(Number(box.zIndex));
+    const scroll = table.shadowRoot!.querySelector<HTMLElement>(".scroll")!;
+    const visibleRight =
+      scroll.getBoundingClientRect().left + scroll.clientLeft + scroll.clientWidth;
+    const rowRight = source.getBoundingClientRect().right;
+    expect(rowRight).toBeGreaterThan(visibleRight);
+    expect(rowRight - parseFloat(box.right)).toBeCloseTo(visibleRight - 8, 0);
     await userEvent.keyboard("{ArrowUp}");
     expect(table.shadowRoot!.querySelector('[part~="zone-drop-line"]')).toBeNull();
     await userEvent.keyboard(drop === "Enter" ? "{Enter}" : " ");

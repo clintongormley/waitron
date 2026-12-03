@@ -33,6 +33,8 @@ export const treeDragStyles = css`
   wt-data-table::part(dragging),
   wt-data-table::part(drop-into-row) {
     position: relative;
+    /* The outline sits over the pinned cell but below the screen's sticky actions. */
+    isolation: isolate;
   }
   wt-data-table::part(dragging)::after {
     ${dragGapStyles}

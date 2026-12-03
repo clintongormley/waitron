@@ -5270,6 +5270,9 @@ describe("a refresh during a drag", () => {
     press(nameOf(root, "folder:d"), "pointermove");
     await el.updateComplete;
     expect(offered).toContainEqual(["bread", "cola"]);
+    expect(el.shadowRoot!.querySelector(".drag-copy")!.textContent!.trim()).toBe(
+      t("folders.drag_count").replace("{count}", "2"),
+    );
     expect(root.querySelector('tr[data-row-key="folder:d"] [part~="drop-target"]')).not.toBeNull();
     const after = await refreshed(el, {
       products: treeProducts().filter(({ id }) => id !== "cola"),

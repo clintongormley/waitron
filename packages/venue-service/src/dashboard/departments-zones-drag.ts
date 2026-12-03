@@ -231,12 +231,12 @@ export class DepartmentsZonesDrag {
   private position() {
     const drag = this.drag;
     if (!drag?.copy) return;
-    fitDragRowPaint(drag.row);
+    const visibleLeft = fitDragRowPaint(drag.row);
     const name = drag.grip.closest("td")!;
     placeDragCopyBelowPointer(
       drag.copy,
       drag.point.y,
-      drag.row.getBoundingClientRect().left,
+      visibleLeft,
       name.getBoundingClientRect().width,
     );
   }

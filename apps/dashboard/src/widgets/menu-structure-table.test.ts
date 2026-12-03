@@ -1907,6 +1907,7 @@ it("drags a member below a sibling, leaving an empty source box and a drop line,
     source.getBoundingClientRect().left,
   );
   expect(getComputedStyle(source, "::after").borderTopStyle).toBe("dashed");
+  expect(getComputedStyle(source).isolation).toBe("isolate");
   expect(getComputedStyle(source.querySelector('td[data-pinned="end"]')!).opacity).toBe("0");
   expect(marked(el, "drop-gap-after")).toEqual(["m-fav/m-fav-drinks"]);
   expect(marked(el, "drop-gap-before")).toEqual([]);
@@ -2109,6 +2110,7 @@ describe("dragging into another list", () => {
       [...row.querySelectorAll("td")].map((cell) => getComputedStyle(cell).backgroundColor);
     expect(new Set(fills(target)).size).toBe(1);
     expect(fills(target).at(-1)).not.toBe(fills(other).at(-1));
+    expect(getComputedStyle(target).isolation).toBe("isolate");
     const outline = getComputedStyle(target, "::after");
     expect(outline.borderRightStyle).toBe("dashed");
     expect(Number(outline.zIndex)).toBeGreaterThan(
@@ -4495,6 +4497,17 @@ describe("A461 selected pointer drag", () => {
     pointer(from, "pointerup", nameAt(el, "m-fav"));
     expect(batches).toEqual([{ keys: ["m-burger"], to: ["m-fav"] }]);
     expect(singles).toEqual([]);
+  });
+
+  it("names the number of visible items in a group copy", async () => {
+    const el = await gathered();
+    await toggle(el, "m-drinks");
+    const from = grip(el, "m-burger");
+    pointer(from, "pointerdown");
+    await dragOver(el, from, "m-fav", "middle");
+    expect(ghost(el)!.textContent!.trim()).toBe(t("folders.drag_count").replace("{count}", "2"));
+    pointer(from, "pointercancel", nameAt(el, "m-fav"));
+    await settle(el);
   });
 
   it("A461 drop refuses a target cyclic for a hidden selected section", async () => {

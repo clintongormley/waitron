@@ -75,7 +75,7 @@ export function placeDragCopyBelowPointer(
 }
 
 // A pinned cell can stay in view when the row extends beyond the table's scroll area.
-export function fitDragRowPaint(row: HTMLElement): void {
+export function fitDragRowPaint(row: HTMLElement): number {
   const scroll = row.closest<HTMLElement>(".scroll")!;
   const box = row.getBoundingClientRect();
   const viewportLeft = scroll.getBoundingClientRect().left + scroll.clientLeft;
@@ -84,4 +84,5 @@ export function fitDragRowPaint(row: HTMLElement): void {
     "--drag-row-right",
     `${Math.max(0, box.right - viewportLeft - scroll.clientWidth)}px`,
   );
+  return Math.max(box.left, viewportLeft);
 }

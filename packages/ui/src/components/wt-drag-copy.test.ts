@@ -1,6 +1,13 @@
+import { css } from "lit";
 import { afterEach, expect, test } from "vitest";
 import { cleanup, mount } from "../test-helpers.js";
-import { createDragCopy, dragCopyStyles, placeDragCopyBelowPointer } from "./wt-drag-copy.js";
+import {
+  createDragCopy,
+  dragCopyStyles,
+  dragGapStyles,
+  fitDragRowPaint,
+  placeDragCopyBelowPointer,
+} from "./wt-drag-copy.js";
 
 afterEach(cleanup);
 
@@ -41,4 +48,35 @@ test("anchors a narrow copy to the row as the pointer moves vertically", async (
   expect(getComputedStyle(copy).top).toBe("134px");
   expect(getComputedStyle(copy).left).toBe("20px");
   expect(copy.offsetWidth).toBe(140);
+});
+
+test("fits both sides of the dashed outline inside a horizontally scrolled table", async () => {
+  const scroller = await mount(`
+    <div class="scroll" style="width: 200px; overflow-x: auto">
+      <table style="width: 500px; border-collapse: collapse"><tbody><tr><td>Name</td></tr></tbody></table>
+    </div>
+  `);
+  const row = scroller.querySelector("tr")!;
+  const style = css`
+    tr {
+      position: relative;
+    }
+    tr::after {
+      ${dragGapStyles}
+    }
+  `;
+  const sheet = style.styleSheet!;
+  document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+  try {
+    scroller.scrollLeft = 36;
+    expect(scroller.scrollLeft).toBe(36);
+    fitDragRowPaint(row);
+    const box = getComputedStyle(row, "::after");
+    expect(box.left).toBe("44px");
+    expect(box.right).toBe("272px");
+  } finally {
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
+      (current) => current !== sheet,
+    );
+  }
 });
