@@ -783,6 +783,12 @@ it.each(captureCases)(
         actions.getBoundingClientRect().left,
       );
 
+      const timestamp = document.createRange();
+      timestamp.selectNodeContents(row.querySelector('[part="alert-since"]')!);
+      expect(timestamp.getBoundingClientRect().right).toBeLessThanOrEqual(
+        actions.getBoundingClientRect().left,
+      );
+
       if (import.meta.env.VITE_A1389_CAPTURE === "1")
         await page.screenshot({ path: `__screenshots__/a1389/${locale}-${theme}-${width}.png` });
     } finally {

@@ -61,7 +61,7 @@ export class AlertsScreen extends LitElement {
       }
       wt-data-table::part(alert-area) {
         display: block;
-        max-inline-size: max(10ch, calc(100cqi - 60ch - var(--alerts-side-columns-width)));
+        max-inline-size: max(8ch, calc(100cqi - 60ch - var(--alerts-side-columns-width)));
         overflow-wrap: anywhere;
       }
       wt-data-table::part(alert-since) {
