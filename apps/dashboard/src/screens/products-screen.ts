@@ -48,6 +48,9 @@ export class ProductsScreen extends LitElement {
       .delete-extra-lists {
         overflow-wrap: anywhere;
       }
+      .delete-extra-lists > p {
+        font-weight: var(--wt-font-weight-bold);
+      }
       .error {
         color: var(--wt-color-danger);
       }
@@ -378,9 +381,13 @@ export class ProductsScreen extends LitElement {
     this.deleteErrorParams = null;
   }
 
+  get #liveMenuBlocksDelete(): boolean {
+    return this.deleteErrorKey === "product.on_live_menu";
+  }
+
   async #deleteProduct(): Promise<void> {
     const product = this.deletingProduct;
-    if (!product || this.busy) return;
+    if (!product || this.busy || this.#liveMenuBlocksDelete) return;
     this.deleting = true;
     this.#showError(null);
     this.deleteErrorKey = null;
@@ -411,17 +418,22 @@ export class ProductsScreen extends LitElement {
           name: target.name,
         }),
         summary: () => ({
-          sentence: [
+          sentence: "",
+          ends: [
             t(target.isVariant ? "product.delete_variant_warning" : "product.delete_warning"),
+            t(
+              target.isVariant
+                ? "product.delete_keeps_sales"
+                : "product.delete_keeps_sales_and_name",
+            ),
             offMenusSentence("product.off_menus", this.deletingMenus),
-          ]
-            .filter(Boolean)
-            .join(" "),
-          ends: [],
-          irreversible: t("folders.delete_contents_warning"),
+          ].filter(Boolean),
+          irreversible: this.#liveMenuBlocksDelete
+            ? undefined
+            : t("folders.delete_contents_warning"),
         }),
         refusals: "",
-        ends: "",
+        ends: t("product.delete_changes"),
         cancel: t("action.cancel"),
         confirm: t("action.delete"),
         retry: "",
@@ -429,6 +441,7 @@ export class ProductsScreen extends LitElement {
         refusal: () => "",
       }}
       .submitting=${this.busy}
+      .confirmDisabled=${this.#liveMenuBlocksDelete}
       .actionError=${this.deleteErrorKey ? refusalText(this.deleteErrorKey, this.deleteErrorParams) : ""}
       @wt-delete-confirm=${() => void this.#deleteProduct()}
       @wt-close=${(event: Event) => {

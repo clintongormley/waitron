@@ -1031,7 +1031,9 @@ describe("menu-screen", () => {
   const deleteConfirm = (el: ProductsScreen) =>
     deleteRoot(el).querySelector<HTMLElement>("[data-test=delete-confirm]")!;
   const deleteBody = (el: ProductsScreen) =>
-    deleteRoot(el).querySelector(".summary")!.textContent!.trim();
+    [...deleteRoot(el).querySelectorAll("[data-group=ends] li")]
+      .map((line) => line.textContent!.trim())
+      .join(" ");
   const irreversible = (el: ProductsScreen) =>
     deleteRoot(el).querySelector("[data-irreversible]")!.textContent!.trim();
 
@@ -1080,6 +1082,10 @@ describe("menu-screen", () => {
       await flush(el);
       expect(deleteModal(el).heading).toBe(heading);
       expect(deleteBody(el)).toBe(body);
+      expect(deleteRoot(el).querySelector("[data-group=ends] h3")?.textContent).toBe(
+        locale === "es" ? "Qué cambia" : "What changes",
+      );
+      expect(deleteRoot(el).querySelectorAll("[data-group=ends] li")).toHaveLength(2);
       expect(irreversible(el)).toBe(
         locale === "es" ? "No se puede deshacer." : "This can't be undone.",
       );
@@ -1173,6 +1179,14 @@ describe("menu-screen", () => {
       await flush(el);
       message = await formMessageOf(deleteRoot(el).querySelector("wt-form-actions")!);
       expect(deleteDialog(el)?.open ?? false).toBe(true);
+      const confirmation = deleteRoot(el).querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=delete-confirm]",
+      )!;
+      expect(confirmation.disabled).toBe(true);
+      expect(confirmation.variant).toBe("secondary");
+      expect(deleteRoot(el).querySelector("[data-irreversible]")).toBeNull();
+      confirmation.click();
+      expect(api.updateProductEditor).toHaveBeenCalledOnce();
     } else {
       emit(list(el), "edit-product", { productId: "p1" });
       await flush(el);

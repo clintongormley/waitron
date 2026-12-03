@@ -38,8 +38,10 @@ Use existing server requests and storage. Build the delete slices below.
 
 The source guard counts written Delete and Remove buttons inside a hand-made `wt-dialog`
 or `wt-modal`. Pin existing exceptions by path and count. In the final delete PR, Access roles,
-service periods, Email settings and Purchases use the shared confirmation and keep each existing
-delete request. Remove each exception as its screen lands. The guard misses labels it cannot read
+service periods, Email settings, Purchases, floor plan sets, seasons, special days and the shift
+editor use the shared confirmation and keep each existing delete request. The watcher added the
+last four on 3 December at 02:55 CET. Split the shift editor into its own PR within A1812 if the
+final slice runs past three hours. Remove each exception as its screen lands. The guard misses labels it cannot read
 as text and two-press controls such as Purchases. Update the design system, shared catalogue and
 English and Spanish guides where actions change. Remove the delete and Undo clause from the A1812
 backlog when the delete work lands. The date chip, period stepper, language fields and printer

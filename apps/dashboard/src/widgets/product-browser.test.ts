@@ -3226,6 +3226,7 @@ it("asks before deleting a completely summarised empty category", async () => {
   await selectKeys(el, ["folder:f"]);
   await press(el, "delete");
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector("wt-delete-dialog")?.open).toBe(true));
+  expect(deleteRoot(el)?.querySelector(".summary")?.textContent).toBe("The category is empty.");
   expect(el.api.deleteProductItems).not.toHaveBeenCalled();
   await press(el, "confirm");
   await vi.waitFor(() =>
@@ -4194,11 +4195,9 @@ it.each([1, 2])(
     expect(selectionControl(el, "delete")!.textContent!.trim()).toBe("Delete");
     await press(el, "delete");
     expect(operationModal(el)!.heading).toBe(number === 1 ? "Delete Bread?" : "Delete 2 products?");
-    expect(el.shadowRoot!.textContent).toContain("past sales");
+    expect(deleteBody(el)).toContain("past sales");
     expect(irreversible(el)?.textContent).toBe("This can't be undone.");
-    expect(el.shadowRoot!.textContent).toContain(
-      "The till stops selling the products, and they come off the extras lists that offer them. Their past sales are kept.",
-    );
+    expect(deleteBody(el)).toContain(number === 1 ? DELETE_PRODUCT : DELETE_PRODUCTS);
     expect(el.shadowRoot!.textContent).not.toContain("inactive");
     expect(operationConfirm(el)!.textContent!.trim()).toBe("Delete");
     await press(el, "confirm");
@@ -4211,10 +4210,17 @@ it.each([1, 2])(
     );
   },
 );
+const DELETE_PRODUCT =
+  "The till stops selling the product, and it comes off the extras lists that offer it. Its past sales are kept, and a new product can take its name.";
 const DELETE_PRODUCTS =
   "The till stops selling the products, and they come off the extras lists that offer them. Their past sales are kept.";
 const deleteBody = (el: ProductBrowser) =>
-  dialog(el)!.querySelector("form > p")!.textContent!.replace(/\s+/g, " ").trim();
+  [
+    ...(deleteRoot(el)?.querySelectorAll("[data-group=ends] li") ?? []),
+    ...dialog(el)!.querySelectorAll("form > p"),
+  ]
+    .map((line) => line.textContent!.replace(/\s+/g, " ").trim())
+    .join(" ");
 async function openBulkDelete(keys: string[], menus: () => Promise<number>) {
   const el = await mountBrowser();
   vi.mocked(el.api.countProductMenus).mockImplementation(menus);
@@ -4240,7 +4246,7 @@ it.each([
 it("says the menus one selected product comes off with the product as the subject", async () => {
   const el = await openBulkDelete(["bread"], () => Promise.resolve(2));
   expect(deleteBody(el)).toBe(
-    "The till stops selling the products, and they come off the extras lists that offer them. Their past sales are kept. It comes off the 2 menus it is on.",
+    "The till stops selling the product, and it comes off the extras lists that offer it. Its past sales are kept, and a new product can take its name. It comes off the 2 menus it is on.",
   );
 });
 it("says every menu while the products' count loads and when it cannot be read, and Archive still works", async () => {
@@ -4299,7 +4305,7 @@ it("forgets the last Archive dialog's count while the next one's is still being 
   await el.updateComplete;
   await press(el, "delete");
   expect(el.api.countProductMenus).toHaveBeenLastCalledWith(["bread"]);
-  expect(deleteBody(el)).toBe(`${DELETE_PRODUCTS} It comes off every menu it is on.`);
+  expect(deleteBody(el)).toBe(`${DELETE_PRODUCT} It comes off every menu it is on.`);
 });
 it("in Spanish, says how many cartas the products come off", async () => {
   setLocale("es");
@@ -4418,7 +4424,7 @@ it("says Delete for products alone and with categories in Spanish", async () => 
   expect(selectionControl(el, "delete")!.textContent!.trim()).toBe("Eliminar");
   await press(el, "delete");
   expect(operationModal(el)!.heading).toBe("¿Eliminar 2 productos?");
-  expect(el.shadowRoot!.textContent).toContain(
+  expect(deleteBody(el)).toContain(
     "La caja deja de vender los productos y estos salen de las listas de extras que los ofrecen. Sus ventas pasadas se conservan.",
   );
   expect(operationConfirm(el)!.textContent!.trim()).toBe("Eliminar");
@@ -5550,7 +5556,15 @@ it.each(["products", "category"])(
         `${codeMessage("product.on_live_menu")} Products: Bread, Cola. Menus: Dinner, Weekend.`,
       ),
     );
-    expect(operationConfirm(el)!.getAttribute("disabled")).toBeNull();
+    expect(operationConfirm(el)!.disabled).toBe(true);
+    expect(operationConfirm(el)!.variant).toBe("secondary");
+    await press(el, "confirm");
+    expect(el.api.deleteProductItems).toHaveBeenCalledOnce();
+    if (selection === "category") {
+      el.shadowRoot!.querySelector<HTMLInputElement>("input[value=move_up]")!.click();
+      await vi.waitFor(() => expect(operationConfirm(el)!.disabled).toBe(false));
+      expect(operationAlert(el)).toBeNull();
+    }
   },
 );
 
