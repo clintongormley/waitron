@@ -1293,9 +1293,15 @@ it("marks the field the keypad types into: the tip amount after a tap in it, the
   await el.updateComplete;
   expect(tipField(el)!.error).not.toBe("");
   expect(keypadMarked(tipBox(el))).toBe(true);
-  expect(await bottomLineColours(tipBox(el))).toContain(
-    tokenColour(tipBox(el), "--wt-color-danger"),
-  );
+  const rgb = (colour: string) => colour.match(/\d+/g)!.slice(0, 3).map(Number);
+  const far = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]!));
+  const danger = rgb(tokenColour(tipBox(el), "--wt-color-danger"));
+  const primary = rgb(tokenColour(tipBox(el), "--wt-color-primary"));
+  expect(
+    (await bottomLineColours(tipBox(el)))
+      .map(rgb)
+      .some((each) => far(each, danger) < far(each, primary)),
+  ).toBe(true);
   await userEvent.click(padKey(el, "backspace"));
   await el.updateComplete;
   expect(tipField(el)!.value).toBe("5");

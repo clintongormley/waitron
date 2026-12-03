@@ -265,6 +265,10 @@ export const cashPayStyles = css`
     grid-column: 1 / -1;
   }
 
+  .cash-pay[data-tips] .cash-pay-figures > .cash-typed + .cash-error {
+    grid-column: 2;
+  }
+
   .cash-pay[data-tips] .cash-typed {
     box-sizing: border-box;
     block-size: var(--wt-tap-min);

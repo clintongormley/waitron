@@ -8170,7 +8170,7 @@ Pay shows the server's checked amount and any required receipt answers. Charge s
 for that amount. Cash opens the Cash screen (`widgets/cash-pay.ts`, frame `ah` 3): a `wt-top-bar`
 "‹ Pay" over "Cash" and the bill's name; "To pay" in `wt-amount-block`; a typed-amount display,
 once a keypad key is pressed, with a 2 px primary border, 10 px corners and 40 px bold tabular
-figures; Exact and three round amounts as `check-position="hidden"` `wt-choice-tile`s two across,
+figures, or, with tips on, 22 px figures in a 44 px box beside To pay; Exact and three round amounts as `check-position="hidden"` `wt-choice-tile`s two across,
 or four across with tips on (`state/cash-amounts.ts`: the next multiple above the amount of each
 euro note, then of €50); a lifted "Change to give" panel, 26 px bold change at the trailing edge;
 with tips on and change left, "Leave as a tip" as a `wt-segmented-control` (None, All the change,
