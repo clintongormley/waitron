@@ -1575,25 +1575,29 @@ recorded allergy are the first part of the order pane and scroll with the rows. 
 are shown in full there. `ShortWindow` reopens a bill menu or restores focus when its controls move
 between the top of the column and the scroll area. `.layout` and
 `.ordering` draw no box of their own, so the menu and the order stay the same elements when the
-width crosses. The Counter (till redesign 12c) switches at the same 768 px window and shares the
-order column (`orderColumnShared`): its width, its reach to the window's right and bottom edges (on
-a handheld, to the top of the bottom bar), the 56 px Pay and Send with 16 px words and `KeyboardBand`; it keeps its
-own cells and the till's header. While the keyboard leaves less than 480 px showing
-(`COVER_HEIGHT` in `order-columns.ts`), its held grid starts at the shell's top, over the header,
+width crosses. The Counter (till redesign 12c) switches at the same 768 px window, upright too,
+and shares the order column (`orderColumnShared`): its width, its reach to the window's right edge,
+the 56 px Pay and Send with 16 px words and `KeyboardBand`; it keeps its own cells. Its column ends
+at the top of the bottom bar the shell draws under the Counter, and the venue's logo, when one is
+set, is drawn above the Counter. While the keyboard leaves less than 480 px showing
+(`COVER_HEIGHT` in `order-columns.ts`), its held grid starts at the shell's top, over the logo,
 unless something else in the shell, such as a staff notice, is drawn above the Counter: the grid is
 then held under it, as the table order's is. What the app draws above the shell, such as the mode
 line, is never covered. Its head under `KeyboardBand` is the ticket's bar and the total's own line,
 which scroll with the rows while the keyboard leaves them too little room (guard:
-`till-counter-screen.wide.test.ts`, weaker than the sentence: of `KeyboardBand` it checks, at
-1280 × 640 on a till and a tablet in landscape, Pay and Send above the keyboard and the dish added
-shown whole; on the till, the grid at the shell's top with a tap on the header's centre missing it
-at 479 px showing, and under the header with the tap hitting it at 480; and, with 256 px showing,
-a tap hitting a staff notice in the shell and a line put above the shell as the app puts its mode
-line, each above the grid, and a notice arriving while the keyboard is up moving the grid under
-it, tappable, then, once removed, the grid back at the shell's top, with the header not hit on the
-till). Guards: `till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts
-the real `till-shell` on a till and on a tablet in landscape, and checks the column's width and
-edges at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the bar staying in place with the
+`till-counter-screen.wide.test.ts`, weaker than the sentence: it mounts the real `till-shell` on a
+till with a counter zone, as the app does, and checks the switch at 767 and 768 px windows both
+ways up, the column's width and right edge and its foot ending at the bar's top with Pay taking a
+tap at 1280 × 800, 844 × 390 and 800 × 1280; of `KeyboardBand` it checks, at 1280 × 640 with no
+logo and under the logo, Pay and Send above the keyboard and the dish added shown whole; under the
+logo, the grid at the shell's top with a tap on the logo's header missing it at 479 px showing, and
+under that header with the tap hitting it at 480; and, with 256 px showing, a tap hitting a staff
+notice in the shell and a line put above the shell as the app puts its mode line, each above the
+grid, and a notice arriving while the keyboard is up moving the grid under it, tappable, then,
+once removed, the grid back at the shell's top, with the logo's header not hit). Guards:
+`till-table-order-screen.wide.test.ts`, weaker than the paragraph: it mounts the real
+`till-shell`, and checks the column's width and edges
+at 1280 × 800 and 800 × 1280, the 767 and 768 px windows, the bar staying in place with the
 order scrolled, the bar and bill line at 1280 × 800 in English and Spanish (with the line under them, at most 126 px,
 against frame m's about 122), the printing problem pinned under the bill line across the column and
 the line under the head, what stays and what scrolls with the rows, the gap under an opened last row at 1280 × 800 and 844 × 390 and under an added

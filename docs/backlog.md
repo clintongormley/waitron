@@ -666,7 +666,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   bill name window and Find a bill's search on the tablet in landscape, and a search on a table's
   order or the Counter at till width (till redesign 12c holds the Counter as 12b holds a table's
   order, and while less than 480 px shows and no staff notice is drawn above it, the Counter covers
-  the till's header, never the mode line above it), where the dish added shows
+  the venue's logo, never the mode line above it), where the dish added shows
   above Pay and Send (where too little room is left, a table's bill controls, or the Counter's
   ticket bar and total, scroll up with the rows)
   and the menu goes back when the keyboard closes, even if they scrolled it, unless another menu,
