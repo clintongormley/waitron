@@ -102,8 +102,8 @@ export function findBillRow(
     ${
       row.type === "sale"
         ? nothing
-        : html`<span class="kind"
-            >${icon}<wt-lozenge data-tag tone=${row.type === "refund" ? "danger" : "neutral"}
+        : html`<span class="kind" data-kind
+            >${icon}<wt-lozenge data-tag wrap tone=${row.type === "refund" ? "danger" : "neutral"}
               >${label(row.type)}</wt-lozenge
             ></span
           >`
@@ -174,7 +174,6 @@ export const findBillRowStyles = css`
   .kind {
     grid-column: 2 / -1;
     display: flex;
-    flex-wrap: wrap;
     align-items: center;
     gap: var(--wt-space-1);
     min-inline-size: 0;

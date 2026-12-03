@@ -916,7 +916,7 @@ it("keeps a refund row's identity, sign and the sale's number, under a Refund la
   const { el } = await mount(answering([refund]));
   await ready(el);
   const drawn = row(el, "refund:refund-1");
-  expect(drawn.querySelector(".kind wt-icon")!.getAttribute("name")).toBe("undo");
+  expect(drawn.querySelector("[data-kind] wt-icon")!.getAttribute("name")).toBe("undo");
   expect(words(drawn.querySelector("[data-tag]"))).toBe("Refund");
   const tag = drawn.querySelector<HTMLElement & { tone?: string }>("[data-tag]")!;
   expect([tag.localName, tag.tone]).toEqual(["wt-lozenge", "danger"]);
@@ -1012,12 +1012,17 @@ it.each([
     expect([tag("i"), tag("r")]).toEqual([invoice, receipt]);
   },
 );
-it.each(["en-GB", "es-ES"] as const)(
-  "at 320 px in %s, draws every document kind's badge whole inside its row",
-  async (language) => {
+it.each([
+  [100, "en-GB"],
+  [100, "es-ES"],
+  [130, "en-GB"],
+  [130, "es-ES"],
+] as const)(
+  "at 320 px with text at %i percent in %s, draws every document kind's badge whole inside its row, paid or not, with any way-paid icon on its line",
+  async (scale, language) => {
     const face = await loadPhoneFont();
     try {
-      await pageAt(320, 844);
+      await pageAt(320, 844, scale);
       const kinds = [
         "full-invoice",
         "correction",
@@ -1027,30 +1032,45 @@ it.each(["en-GB", "es-ES"] as const)(
         "receipt-credit",
         "refund",
       ] as const;
+      const ids = kinds.flatMap((type) => [type, `${type}-unpaid`]);
       const { el, host } = await mount(
-        answering(kinds.map((type) => transactionRow({ transactionId: type, type }))),
+        answering(
+          kinds.flatMap((type) => [
+            transactionRow({ transactionId: type, type }),
+            transactionRow({ transactionId: `${type}-unpaid`, type, methods: [] }),
+          ]),
+        ),
       );
       host.style.setProperty("--wt-font-family", PHONE_FONT);
       setLocale(language);
       await ready(el);
       await el.updateComplete;
       await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-      for (const kind of kinds) {
-        const sale = row(el, kind);
+      for (const id of ids) {
+        const sale = row(el, id);
         const badge = sale.querySelector<HTMLElement>("[data-tag]")!;
         const ground = badge.shadowRoot!.querySelector("span")!;
         const drawn = ground.getBoundingClientRect();
         const outer = badge.getBoundingClientRect();
         const line = sale.getBoundingClientRect();
-        const name = `${words(badge)} ${box(drawn)}`;
+        const name = `${id}: ${words(badge)} ${box(drawn)}`;
         expect(ground.scrollWidth, name).toBeLessThanOrEqual(ground.clientWidth);
+        expect(ground.scrollHeight, name).toBeLessThanOrEqual(ground.clientHeight);
         for (const text of textRects(badge)) {
           expect(text.left, name).toBeGreaterThanOrEqual(drawn.left);
           expect(text.right, name).toBeLessThanOrEqual(drawn.right);
+          expect(text.top, name).toBeGreaterThanOrEqual(drawn.top);
+          expect(text.bottom, name).toBeLessThanOrEqual(drawn.bottom);
         }
         expect(drawn.right, name).toBeLessThanOrEqual(outer.right + 0.5);
         expect(outer.left, name).toBeGreaterThanOrEqual(line.left);
         expect(outer.right, name).toBeLessThanOrEqual(line.right);
+        const icon = sale.querySelector("[data-kind] wt-icon")?.getBoundingClientRect();
+        if (icon) {
+          const middle = (icon.top + icon.bottom) / 2;
+          expect(middle, `${name}, icon ${box(icon)}`).toBeGreaterThan(outer.top);
+          expect(middle, `${name}, icon ${box(icon)}`).toBeLessThan(outer.bottom);
+        }
       }
     } finally {
       document.fonts.delete(face);
@@ -1185,7 +1205,9 @@ it.each(["en-GB", "es-ES"] as const)(
     await el.updateComplete;
     const detail = (id: string) => words(row(el, id).querySelector("[data-way] .detail"));
     expect(detail("credit")).toBe("Alex");
-    expect(row(el, "invoice").querySelector(".kind wt-icon")!.getAttribute("name")).toBe("card");
+    expect(row(el, "invoice").querySelector("[data-kind] wt-icon")!.getAttribute("name")).toBe(
+      "card",
+    );
     expect(detail("invoice")).toBe("Acme SL");
     expect(detail("unpaid")).toBe(`${t("find_page.unpaid", language)} · Alex`);
   },

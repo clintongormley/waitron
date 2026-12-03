@@ -126,3 +126,55 @@ for (const parent of ["display: block", "display: flex", "display: grid; justify
     expect(getComputedStyle(chip).display).toBe("block");
   });
 }
+
+for (const parent of ["display: block", "display: flex", "display: grid; justify-items: start"]) {
+  test(`with wrap, in a box too narrow for its words (${parent}), a badge shows every word over more lines`, async () => {
+    const box = await mount(
+      `<div style="${parent}; inline-size: 60px"><wt-lozenge wrap>Replacement corrective invoice</wt-lozenge></div>`,
+    );
+    const el = box.querySelector("wt-lozenge") as WtLozenge;
+    await el.updateComplete;
+    const chip = chipOf(el);
+    const outer = box.getBoundingClientRect();
+    const drawn = chip.getBoundingClientRect();
+    expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(outer.right);
+    expect(chip.scrollWidth).toBeLessThanOrEqual(chip.clientWidth);
+    expect(chip.scrollHeight).toBeLessThanOrEqual(chip.clientHeight);
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const lines = [...range.getClientRects()].filter((rect) => rect.width > 0);
+    expect(new Set(lines.map((line) => line.top)).size).toBeGreaterThan(1);
+    for (const line of lines) {
+      expect(line.left).toBeGreaterThanOrEqual(drawn.left);
+      expect(line.right).toBeLessThanOrEqual(drawn.right);
+      expect(line.top).toBeGreaterThanOrEqual(drawn.top);
+      expect(line.bottom).toBeLessThanOrEqual(drawn.bottom);
+    }
+  });
+}
+
+test("with wrap, a badge's corners stay as round as one line's, so more lines read as a badge, not a capsule", async () => {
+  const box = await mount(
+    `<div style="inline-size: 60px"><wt-lozenge wrap>Replacement corrective invoice</wt-lozenge><wt-lozenge wrap>Off</wt-lozenge></div>`,
+  );
+  const [wrapped, single] = [...box.querySelectorAll("wt-lozenge")] as WtLozenge[];
+  box.style.setProperty("--wt-radius-full", "77px");
+  const oneLine = chipOf(single!).getBoundingClientRect().height;
+  expect(chipOf(wrapped!).getBoundingClientRect().height).toBeGreaterThan(oneLine);
+  for (const el of [wrapped!, single!])
+    expect(parseFloat(getComputedStyle(chipOf(el)).borderTopLeftRadius)).toBeCloseTo(
+      oneLine / 2,
+      0,
+    );
+  box.style.setProperty("--wt-radius-full", "2px");
+  expect(getComputedStyle(chipOf(wrapped!)).borderTopLeftRadius).toBe("2px");
+});
+
+test("the wrap property is reflected, so wrap set in code takes effect", async () => {
+  const el = (await mount("<wt-lozenge>Words</wt-lozenge>")) as WtLozenge;
+  expect(el.wrap).toBe(false);
+  el.wrap = true;
+  await el.updateComplete;
+  expect(el.hasAttribute("wrap")).toBe(true);
+  expect(getComputedStyle(chipOf(el)).textWrapMode).toBe("wrap");
+});

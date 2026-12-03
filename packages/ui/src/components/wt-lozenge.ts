@@ -31,6 +31,12 @@ export class WtLozenge extends LitElement {
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      /* Ends as round as one line's, so a badge over several lines still reads as a badge. */
+      :host([wrap]) span {
+        border-radius: min(var(--wt-radius-full), calc(1lh / 2 + var(--wt-space-1)));
+        text-wrap: wrap;
+        overflow-wrap: anywhere;
+      }
       :host([tone="current"]) span {
         background: var(--wt-color-surface-lifted);
         color: var(--wt-color-primary-text);
@@ -69,6 +75,9 @@ export class WtLozenge extends LitElement {
   ];
 
   @property({ reflect: true }) tone: WtLozengeTone = "neutral";
+
+  /** Lets the words run onto more lines instead of ending in an ellipsis. */
+  @property({ type: Boolean, reflect: true }) wrap = false;
 
   override render() {
     return html`<span><slot></slot></span>`;

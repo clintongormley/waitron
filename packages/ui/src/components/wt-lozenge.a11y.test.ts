@@ -17,4 +17,11 @@ describe.each(["light", "dark"] as const)("wt-lozenge a11y (%s theme)", (theme) 
     );
     await expectNoA11yViolations(host);
   });
+  test.each(["neutral", "current", "success", "warning", "danger"])("%s, wrapped", async (tone) => {
+    await mountThemed(
+      `<div style="inline-size: 60px"><wt-lozenge tone="${tone}" wrap>Replacement corrective invoice</wt-lozenge></div>`,
+      theme,
+    );
+    await expectNoA11yViolations(host);
+  });
 });
