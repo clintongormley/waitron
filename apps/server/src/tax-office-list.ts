@@ -216,9 +216,14 @@ async function latestVersionNumbers(
         sql`, `,
       )})
       and not exists (select 1 from sales later where later.restates_sale_id = r.id)`);
-  return new Map(
-    rows.map((row) => [row.target, formatInvoiceNumber(row.code, row.invoice_number)]),
-  );
+  const latest = new Map<string, string>();
+  for (const row of rows) {
+    if (latest.has(row.target)) {
+      throw new Error(`sales: the restatements of ${row.target} do not end in one version`);
+    }
+    latest.set(row.target, formatInvoiceNumber(row.code, row.invoice_number));
+  }
+  return latest;
 }
 
 export async function listTaxOfficeInvoices(
