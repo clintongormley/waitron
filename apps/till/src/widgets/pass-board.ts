@@ -4,7 +4,7 @@ import { customElement, property } from "lit/decorators.js";
 import type { PassBoard } from "../api/kitchen-api.js";
 import { helpText } from "../i18n/help-strings.js";
 import type { StringKey } from "../i18n/strings.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
 import { type BoardMeasure, columnsFit } from "../state/kitchen-board-fit.js";
 import { type ColumnKey, type ColumnState, PASS_COLUMNS } from "../state/kitchen-columns.js";
 import { type OverviewRow, overviewRows, rowsToMake } from "../state/kitchen-overview.js";
@@ -450,13 +450,9 @@ export class TillPassBoard extends LitElement {
 
   #age(view: CardView): TemplateResult | typeof nothing {
     if (view.ageFrom === null) return nothing;
-    const minutes = String(Math.max(0, Math.floor((this.now - Date.parse(view.ageFrom)) / 60000)));
+    const ago = elapsedAgo(Date.parse(view.ageFrom), this.now);
     return html`<span class="age"
-      >${
-        view.ageWord === "ready"
-          ? t("table.row_ready_ago").replace("{n}", minutes)
-          : `${minutes} ${t("station.min")}`
-      }</span
+      >${view.ageWord === "ready" ? fill(t("table.row_ready_ago"), { ago }) : ago}</span
     >`;
   }
 

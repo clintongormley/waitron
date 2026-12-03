@@ -57,10 +57,10 @@ afterEach(() => {
 describe("warningChip", () => {
   it("updates elapsed time at the minute boundary and names the action", async () => {
     const { el, name, done } = await mount(warning, () => {}, Date.parse(warning.dueAt) + 299_999);
-    expect(name.textContent!.trim()).toBe("Take the order · 4 min");
+    expect(name.textContent!.trim()).toBe("Take the order · 4 min ago");
     el.now += 1;
     await el.updateComplete;
-    expect(name.textContent!.trim()).toBe("Take the order · 5 min");
+    expect(name.textContent!.trim()).toBe("Take the order · 5 min ago");
     expect(done.getAttribute("aria-label")).toBe("Snooze 5 min · Take the order");
   });
 
@@ -128,7 +128,7 @@ describe("warningChip", () => {
   it("reads the warning and action in Spanish", async () => {
     setLocale("es");
     const { name, done } = await mount();
-    expect(name.textContent!.trim()).toBe(`${es["floor.take_order"]} · 0 min`);
+    expect(name.textContent!.trim()).toBe(`${es["floor.take_order"]} · hace 0 min`);
     expect(done.textContent!.trim()).toBe(es["floor.snooze_warning"]);
     expect(done.getAttribute("aria-label")).toBe(
       `${es["floor.snooze_warning"]} · ${es["floor.take_order"]}`,

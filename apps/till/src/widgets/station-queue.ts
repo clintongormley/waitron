@@ -10,7 +10,7 @@ import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { CLOSE_ICON_PATH, TickingClock, baseStyles, registerIcons } from "@waitron/ui";
 import { classifyBand, conjunctionList, thousandthsToDecimal } from "@waitron/shared";
-import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
 import { dietBadgeStyles, dietBadges } from "./diet-badges.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { orderNumber, orderNumberStyles } from "./order-number.js";
@@ -377,10 +377,6 @@ export class TillStationQueue extends LitElement {
   /** Never a fresh `Date.now()` call, so every render in one tick sees the identical `now`. */
   #clockNow(): number {
     return this.now ?? this.#clock.now;
-  }
-
-  #elapsedMinutes(since: number): number {
-    return Math.max(0, Math.floor((this.#clockNow() - since) / 60000));
   }
 
   /** "5 dishes to make · 1 late", over every card on this queue (D9). */
@@ -777,7 +773,7 @@ export class TillStationQueue extends LitElement {
     ${
       since === null
         ? nothing
-        : html`<span class="age">${this.#elapsedMinutes(since)} ${t("station.min")}</span>`
+        : html`<span class="age">${elapsedAgo(since, this.#clockNow())}</span>`
     }`;
     const badge = !this.#cardBadgeDrawn;
     this.#cardBadgeDrawn = true;

@@ -91,7 +91,7 @@ describe("first-sign-in clock page", () => {
     );
     expect(el.shadowRoot!.querySelector("time")?.textContent?.trim()).toBe("21:30");
     expect(el.shadowRoot!.querySelector("strong")?.textContent?.replace(/\s+/gu, " ").trim()).toBe(
-      "21:30 · 25 min",
+      "21:30 · 25 min ago",
     );
     expect(listMyShifts).not.toHaveBeenCalled();
   });

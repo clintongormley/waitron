@@ -29,7 +29,7 @@ const PREVIEW_PATH = "/menus/menu/menu-lunch/view/preview";
 const PUBLISHED_AT = "2026-09-26T10:15:00.000Z";
 /** The screen's clock, 1 hour 15 minutes after PUBLISHED_AT. */
 const NOW = "2026-09-26T11:30:00.000Z";
-const LIVE_WORDS = "Live: version 2 · 1 hour ago";
+const LIVE_WORDS = "Live: version 2 · 1 h 15 min ago";
 
 const burger = {
   id: "p-burger",
@@ -371,7 +371,9 @@ describe("the menu editor's heading", () => {
     setLocale("es-ES");
     const el = await mount();
     await vi.waitFor(() =>
-      expect(text(q(el, '[data-test="menu-status"]'))).toBe("Publicada: versión 2 · hace 1 hora"),
+      expect(text(q(el, '[data-test="menu-status"]'))).toBe(
+        "Publicada: versión 2 · hace 1 h 15 min",
+      ),
     );
   });
 

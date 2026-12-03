@@ -7,7 +7,7 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-initials.js";
 import type { MyShift, TillClockState } from "../api/attendance-api.js";
 import type { TillApi } from "../api/client.js";
-import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
 import { clockMessage, type SignInClockAction } from "../state/clock-sign-in.js";
 import type { ClockingSnapshot } from "../state/clocking.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
@@ -162,20 +162,14 @@ export class TillClockInScreen extends LitElement {
     if (this.action === "break-end") {
       const start = this.breakStart;
       if (!start) return nothing;
-      const elapsed = Math.max(
-        0,
-        Math.floor((this.#clock.now - Date.parse(start.eventAt)) / 60_000),
-      );
-      const duration = fill(t("clock.elapsed_minutes"), {
-        n: new Intl.NumberFormat(currentLocale()).format(elapsed),
-      });
+      const age = elapsedAgo(Date.parse(start.eventAt), this.#clock.now);
       return html`<div class="details">
         <p>${withHourArticle("clock.break_since", start.eventAt, start.offsetMinutes)}</p>
         <strong
           ><time datetime=${start.eventAt}
             >${storedAttendanceTime(start.eventAt, start.offsetMinutes).slice(11, 16)}</time
           >
-          · ${duration}</strong
+          · ${age}</strong
         >
       </div>`;
     }

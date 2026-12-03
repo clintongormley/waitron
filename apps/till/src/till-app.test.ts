@@ -67,7 +67,7 @@ import {
 import { nextFloorMoment } from "./state/floor-today.js";
 import { ServerRouter, withServerTarget } from "./api/server-router.js";
 import { diag } from "./diagnostics.js";
-import { countText, currentLocale, fill, setLocale, t } from "./i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
@@ -18909,19 +18909,21 @@ describe("the main-server strip", () => {
     await router.probeNow();
     expect(router.mainSilentSince).toBe(T0 + 5_000);
     expect(router.mainLastAnsweredAt).toBe(T0);
-    await vi.advanceTimersByTimeAsync(20_000);
+    await vi.advanceTimersByTimeAsync(55_000);
     await settle(el);
     const lastContact = (strip: Strip) =>
       strip.shadowRoot!.querySelector("[data-last-contact]")!.textContent!.trim();
-    const twentyFive = () =>
-      countText(25, "server.last_contact_seconds", "server.last_contact_seconds_one");
+    const expectedAge = () =>
+      fill(t("server.last_contact_ago"), {
+        ago: currentLocale().startsWith("es") ? "hace 1 min" : "1 min ago",
+      });
     expect(lockStrip(el)!.lastAnsweredAt).toBe(T0);
     await lockStrip(el)!.updateComplete;
-    expect(lastContact(lockStrip(el)!)).toBe(twentyFive());
+    expect(lastContact(lockStrip(el)!)).toBe(expectedAge());
     await signIn(el, ["node.manage"]);
     expect(shellStrip(el)!.lastAnsweredAt).toBe(T0);
     await shellStrip(el)!.updateComplete;
-    expect(lastContact(shellStrip(el)!)).toBe(twentyFive());
+    expect(lastContact(shellStrip(el)!)).toBe(expectedAge());
   });
 
   it("a till attached to a router already silent shows the strip 20 seconds after the silence began", async () => {

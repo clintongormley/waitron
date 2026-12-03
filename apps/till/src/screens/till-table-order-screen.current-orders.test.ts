@@ -245,7 +245,7 @@ describe("Current orders and Sent service", () => {
       await openSentDish(el, lineId, kind);
       return words(facts(el));
     };
-    const ago = t("table.group_fired_ago").replace("{n}", "25");
+    const ago = "Fired\u00a025\u00a0min\u00a0ago";
     expect(await state("l-croq")).toBe(`${ago} · ${servedOf("2", "4")}`);
     await closeSentSheet(el);
     for (const [id, kind, wanted] of [
@@ -600,7 +600,7 @@ describe("the release reminder in Sent", () => {
       currentOrders: { ...orders, reminder: { ...orders.reminder!, courseName: "Desserts" } },
     });
     expect(reminder(el)!.dataset.groupReminder).toBe("due");
-    expect(text(reminder(el)!.querySelector("span")!)).toBe("Fire the desserts · 0 min");
+    expect(text(reminder(el)!.querySelector("span")!)).toBe("Fire the desserts · 0 min ago");
     const snoozeTop = sq(el, "[data-reminder-snooze]")!.getBoundingClientRect().top;
     const fireButton = sq(el, "[data-reminder-fire]")!;
     expect(text(fireButton)).toBe("Fire");
@@ -876,7 +876,7 @@ describe("A773 at the pass", () => {
     );
     expect(await state("l-flan", "held")).toBe(`Cream ×2${es["table.group_held"]}`);
     expect(await state("l-croq")).toBe(
-      `${es["table.group_fired_ago"].replace("{n}", "25")} · ${es["table.row_served_of"].replace("{served}", "2").replace("{quantity}", "4")}`,
+      `Marchado\u00a0hace\u00a025\u00a0min · ${es["table.row_served_of"].replace("{served}", "2").replace("{quantity}", "4")}`,
     );
   });
 

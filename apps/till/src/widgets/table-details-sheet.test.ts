@@ -654,7 +654,7 @@ describe("till-table-details-sheet", () => {
       const bands = el.shadowRoot!.querySelectorAll("[data-table-warning-band]");
       expect(bands).toHaveLength(1);
       const [band] = bands;
-      expect(band!.firstElementChild!.textContent!.trim()).toBe("Take the order · 5 min");
+      expect(band!.firstElementChild!.textContent!.trim()).toBe("Take the order · 5 min ago");
       expect(text(el, "[data-warning-snooze]")).toBe(en["floor.snooze_warning"]);
       expect(find(el, '[data-chip="table-warning"]')).toBeNull();
       expect(find(el, '.chips [data-chip="long-wait"]')).not.toBeNull();
@@ -693,7 +693,7 @@ describe("till-table-details-sheet", () => {
         ]),
       ).toEqual([
         ["Forgotten", null],
-        ["Check the table · 5 min", "Snooze 5 min"],
+        ["Check the table · 5 min ago", "Snooze 5 min"],
       ]);
       expect(find(el, '[data-chip="table-warning"]')).toBeNull();
       expect(find(el, '[data-chip="long-wait"]')).toBeNull();
@@ -717,7 +717,7 @@ describe("till-table-details-sheet", () => {
       const bands = [...el.shadowRoot!.querySelectorAll("[data-table-warning-band]")];
       expect(bands.map((strip) => strip.firstElementChild?.textContent?.trim())).toEqual([
         "Overdue",
-        "Check the table · 5 min",
+        "Check the table · 5 min ago",
       ]);
       expect(find(el, '[data-chip="long-wait"]')).toBeNull();
 
@@ -731,7 +731,7 @@ describe("till-table-details-sheet", () => {
       const el = await mount({ table: warned, canSnoozeWarnings: false, now });
       expect(find(el, "[data-warning-snooze]")).toBeNull();
       const band = find(el, "[data-table-warning-band]")!;
-      expect(band.textContent!.trim()).toBe("Take the order · 5 min");
+      expect(band.textContent!.trim()).toBe("Take the order · 5 min ago");
       expect(band.dataset.fill).toBe("warning");
     });
   });

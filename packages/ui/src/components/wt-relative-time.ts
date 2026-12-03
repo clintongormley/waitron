@@ -1,3 +1,10 @@
+import {
+  calendarDateKey,
+  formatAbsoluteTime,
+  formatClockTime,
+  formatElapsedAgo,
+  formatRecentMinute,
+} from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
 import { baseStyles, popupSurfaceStyles } from "../base-styles.js";
@@ -19,93 +26,32 @@ interface Reading {
 }
 
 /** Whole units, rounded towards zero, so a deadline never reads later than it is. */
-function read(
-  at: number,
-  now: number,
-  onlyAhead: boolean,
-): { value: number; unit: Intl.RelativeTimeFormatUnit; changesIn: number | null } {
-  const ahead = at - now;
-  if (onlyAhead && ahead <= 0) return { value: 0, unit: "second", changesIn: null };
-  const distance = Math.abs(ahead);
-  const [unit, size] = UNITS.find(([, size]) => distance >= size) ?? UNITS[3];
-  const count = Math.floor(distance / size);
-  // Ahead, the count drops just after the distance passes a whole unit; behind, it rises on one.
-  const changesIn = ahead > 0 ? distance - count * size || 1 : (count + 1) * size - distance;
-  return { value: ahead > 0 ? count : -count || 0, unit, changesIn };
+function readCountdown(ahead: number): {
+  value: number;
+  unit: Intl.RelativeTimeFormatUnit;
+  changesIn: number | null;
+} {
+  if (ahead <= 0) return { value: 0, unit: "second", changesIn: null };
+  const [unit, size] = UNITS.find(([, size]) => ahead >= size) ?? UNITS[3];
+  return { value: Math.floor(ahead / size), unit, changesIn: ahead % size || 1 };
 }
 
 const DAY = 86_400_000;
 /** The longest wait `setTimeout` keeps; a longer one fires at once. */
 const LONGEST_WAIT = 2 ** 31 - 1;
 
-function partsOf(
-  at: number,
-  locale: string | undefined,
-  options: Intl.DateTimeFormatOptions,
-): Partial<Record<Intl.DateTimeFormatPartTypes, string>> {
-  const parts: Partial<Record<Intl.DateTimeFormatPartTypes, string>> = {};
-  for (const part of new Intl.DateTimeFormat(locale, options).formatToParts(at))
-    parts[part.type] = part.value;
-  return parts;
-}
-
-/** The instant `at`'s wall clock in `timeZone` would be, were that wall clock UTC's. */
-function wallClock(at: number, timeZone: string | undefined): { year: number; asUtc: number } {
-  const p = partsOf(at, "en-GB", {
-    timeZone,
-    calendar: "gregory",
-    numberingSystem: "latn",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-    hour: "numeric",
-    minute: "numeric",
-    second: "numeric",
-    hourCycle: "h23",
-  });
-  const year = Number(p.year);
-  return {
-    year,
-    asUtc: Date.UTC(
-      year,
-      Number(p.month) - 1,
-      Number(p.day),
-      Number(p.hour),
-      Number(p.minute),
-      Number(p.second),
-    ),
-  };
-}
-
-/** A moment a day or more gone, as its weekday and time while under six days, then as its day and
- * month, with the year once it is not this year's. */
-function readCalendar(
-  at: number,
-  now: number,
-  locale: string | undefined,
-  timeZone: string | undefined,
-): { words: string; changesIn: number | null } {
-  const distance = now - at;
-  if (distance < 6 * DAY) {
-    const p = partsOf(at, locale, {
-      timeZone,
-      weekday: "long",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    });
-    return { words: `${p.weekday}, ${p.hour}:${p.minute}`, changesIn: 6 * DAY - distance };
-  }
-  const thisYear = wallClock(now, timeZone).year;
-  const p = partsOf(at, locale, { timeZone, day: "numeric", month: "short", year: "numeric" });
-  if (wallClock(at, timeZone).year !== thisYear)
-    return { words: `${p.day} ${p.month} ${p.year}`, changesIn: null };
-  const newYear = Date.UTC(thisYear + 1, 0, 1);
-  const startOfNextYear = newYear - (wallClock(newYear, timeZone).asUtc - newYear);
-  return {
-    words: `${p.day} ${p.month}`,
-    changesIn: Math.min(startOfNextYear - now, LONGEST_WAIT),
-  };
+function calendarChange(at: number, now: number, timeZone: string | undefined): number | null {
+  const day = calendarDateKey(at, timeZone);
+  const today = calendarDateKey(now, timeZone);
+  // Today and Yesterday can change at midnight in the selected zone.
+  if (Date.parse(today) - Date.parse(day) <= DAY) return 60_000 - (now % 60_000);
+  const year = today.slice(0, 4);
+  if (!day.startsWith(year)) return null;
+  const newYear = Date.UTC(Number(year) + 1, 0, 1);
+  const localDay = calendarDateKey(newYear, timeZone);
+  const localTime = formatClockTime(newYear, timeZone);
+  const offset = Date.parse(`${localDay}T${localTime}:00Z`) - newYear;
+  return Math.min(newYear - offset - now, LONGEST_WAIT);
 }
 
 @customElement("wt-relative-time")
@@ -152,8 +98,7 @@ export class WtRelativeTime extends LitElement {
   @property({ attribute: "time-zone" }) timeZone = "";
   /** For a deadline: a moment already gone reads "now" rather than how long ago it was. */
   @property({ type: Boolean }) future = false;
-  /** A moment a day or more gone reads as a weekday and time, then as a date, rather than as a
-   * count of days. */
+  /** From a day ago, show its date and time in the selected zone. */
   @property({ type: Boolean }) calendar = false;
   /** Replaced by a test, or by a screen whose own clock is replaced. */
   @property({ attribute: false }) now = (): Date => new Date();
@@ -202,22 +147,32 @@ export class WtRelativeTime extends LitElement {
       this.#hide();
       return;
     }
-    const locale = this.locale || undefined;
+    const locale = this.locale || new Intl.RelativeTimeFormat().resolvedOptions().locale;
     const timeZone = this.timeZone || undefined;
-    const now = this.now().getTime();
-    const exact = new Intl.DateTimeFormat(locale, {
-      dateStyle: "long",
-      timeStyle: "short",
-      timeZone,
-    }).format(at);
+    const clock = this.now();
+    const now = clock.getTime();
+    const exact = formatAbsoluteTime(at, locale, { timeZone });
     if (this.calendar && !this.future && now - at >= DAY) {
-      this.#reading = { ...readCalendar(at, now, locale, timeZone), exact };
+      this.#reading = {
+        words: formatRecentMinute(at, locale, { now: clock, timeZone }),
+        exact,
+        changesIn: calendarChange(at, now, timeZone),
+      };
       return;
     }
-    const { value, unit, changesIn } = read(at, now, this.future);
+    if (!this.future && at <= now) {
+      const elapsed = now - at;
+      const interval = elapsed >= DAY ? DAY : 60_000;
+      this.#reading = {
+        words: formatElapsedAgo(at, now, locale),
+        exact,
+        changesIn: interval - (elapsed % interval),
+      };
+      return;
+    }
+    const { value, unit, changesIn } = readCountdown(at - now);
     this.#reading = {
-      // Zero is the only value worded by "auto" ("now"): any other keeps its number, because
-      // "auto" turns one day into "yesterday" whatever the calendar says.
+      // Keep the remaining count even when the locale has a word such as "tomorrow".
       words: new Intl.RelativeTimeFormat(locale, {
         numeric: value === 0 ? "auto" : "always",
       }).format(value, unit),

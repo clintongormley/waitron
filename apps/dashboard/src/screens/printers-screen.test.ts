@@ -1888,8 +1888,8 @@ describe("printers-screen", () => {
     vi.setSystemTime(Date.parse("2026-09-08T10:15:30.000Z"));
     try {
       for (const [locale, sentence, exact] of [
-        ["en-GB", "Open: closes in 4 minutes", "8 September 2026 at 10:20"],
-        ["es-ES", "Abierto: se cierra dentro de 4 minutos", "8 de septiembre de 2026 a las 10:20"],
+        ["en-GB", "Open: closes in 4 minutes", "8 Sept 2026 10:20"],
+        ["es-ES", "Abierto: se cierra dentro de 4 minutos", "8 sept 2026 10:20"],
       ] as const) {
         setLocale(locale);
         const { el } = await mountWidget<PrintersScreen>("dashboard-printers-screen", {
@@ -1933,8 +1933,8 @@ describe("printers-screen", () => {
       await time.updateComplete;
       const button = time.shadowRoot!.querySelector("button")!;
       const tip = time.shadowRoot!.getElementById(button.getAttribute("aria-describedby")!)!;
-      // In UTC the same instant reads "8 September 2026 at 10:20".
-      expect(tip.textContent!.trim()).toBe("8 September 2026 at 22:20");
+      // In UTC the same instant reads "8 Sept 2026 10:20".
+      expect(tip.textContent!.trim()).toBe("8 Sept 2026 22:20");
     } finally {
       setLocale(before);
     }

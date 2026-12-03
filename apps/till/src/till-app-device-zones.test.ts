@@ -4100,7 +4100,7 @@ describe("a handheld's zones", () => {
           shell(el).shadowRoot!.querySelector<HTMLElement>("[data-floor-other-zone]");
         await vi.waitFor(() =>
           expect(cue()?.querySelector("span")?.textContent?.trim()).toBe(
-            "Garden · Collect from Bar 8 min",
+            "Garden · Collect from Bar 8 min ago",
           ),
         );
         const reads = getTablesState.mock.calls.length;
@@ -4108,23 +4108,24 @@ describe("a handheld's zones", () => {
         await floor(el).updateComplete;
         await shell(el).updateComplete;
         expect(cue()?.querySelector("span")?.textContent?.trim()).toBe(
-          "Garden · Collect from Bar 9 min",
+          "Garden · Collect from Bar 9 min ago",
         );
         expect(getTablesState).toHaveBeenCalledTimes(reads);
         vi.useRealTimers();
+        vi.setSystemTime(new Date("2026-11-29T12:00:11Z"));
 
         expect(readyBar(el)).toBeNull();
 
         const chooser = await openZoneChooser(el);
         const mark = chooser.querySelector('[data-floor-zone="garden"] .floor-zone-mark');
-        expect(mark?.textContent).toMatch(/^Collect \d+ min$/);
+        expect(mark?.textContent).toMatch(/^Collect \d+ min ago$/);
         expect(mark?.hasAttribute("data-mark-warning")).toBe(true);
         await userEvent.keyboard("{Escape}");
         await userEvent.click(cue()!);
         expect(await activeTab(el)).toBe("garden");
         expect(location.pathname).toBe("/pos/tabs/floor/zone/garden");
         expect(cue()?.querySelector("span")?.textContent?.trim()).toMatch(
-          /^Room · Collect from Bar \d+ min$/,
+          /^Room · Collect from Bar \d+ min ago$/,
         );
       } finally {
         vi.useRealTimers();

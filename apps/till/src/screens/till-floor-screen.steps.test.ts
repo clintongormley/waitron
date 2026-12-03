@@ -139,9 +139,9 @@ describe("till-floor-screen: a table's order warning", () => {
     expect(card.classList.contains("card")).toBe(true);
     const cover = card.querySelector<HTMLButtonElement>("button.card-open")!;
     expect(cover.getAttribute("aria-label")).toBe(`T9, ${mapLook([table], now).description}`);
-    expect(cover.getAttribute("aria-label")).toBe("T9, Seated, Take the order · 0 min");
+    expect(cover.getAttribute("aria-label")).toBe("T9, Seated, Take the order · 0 min ago");
     expect(stepChipOf(el)!.querySelector(".step-name")!.textContent!.trim()).toBe(
-      "Take the order · 0 min",
+      "Take the order · 0 min ago",
     );
     expect(doneOf(el)!.getAttribute("aria-label")).toBe("Snooze 5 min · Take the order");
     expect(card.querySelectorAll("button button")).toHaveLength(0);
@@ -154,7 +154,7 @@ describe("till-floor-screen: a table's order warning", () => {
     });
     const el = await mount([table]);
     const cover = cardOf(el).querySelector<HTMLButtonElement>("button.card-open")!;
-    expect(cover.getAttribute("aria-label")).toBe("Window T9, Seated, Take the order · 0 min");
+    expect(cover.getAttribute("aria-label")).toBe("Window T9, Seated, Take the order · 0 min ago");
   });
 
   it("opens the table from a click on the box and on the cover", async () => {
@@ -290,7 +290,7 @@ describe("till-floor-screen: a table's order warning", () => {
         const label = stepChipOf(el)!.querySelector<HTMLElement>(".step-name")!;
         const icon = label.querySelector("wt-icon")!.getBoundingClientRect();
         const title = textRects(label, words["floor.take_order"]);
-        const elapsed = textRects(label, "4 min");
+        const elapsed = textRects(label, locale === "es" ? "hace 4 min" : "4 min ago");
         const snooze = doneOf(el)!;
         expect(title).toHaveLength(1);
         expect(elapsed).toHaveLength(1);
@@ -317,11 +317,11 @@ describe("till-floor-screen: a table's order warning", () => {
       const snooze = doneOf(el, "t1")!;
       expect(label.textContent).toContain(words["floor.take_order"]);
       const title = textRects(label, words["floor.take_order"]);
-      const elapsed = textRects(label, "0 min");
+      const elapsed = textRects(label, locale === "es" ? "hace 0 min" : "0 min ago");
       expect(title).toHaveLength(1);
       expect(elapsed).toHaveLength(1);
-      expect(elapsed[0]!.top).toBeLessThan(title[0]!.bottom);
-      expect(elapsed[0]!.bottom).toBeGreaterThan(title[0]!.top);
+      expect(elapsed[0]!.left).toBeGreaterThanOrEqual(card.left);
+      expect(elapsed[0]!.right).toBeLessThanOrEqual(card.right);
       expect(snooze.getBoundingClientRect().top).toBeGreaterThanOrEqual(
         label.getBoundingClientRect().bottom - 1,
       );
@@ -344,7 +344,7 @@ describe("till-floor-screen: a table's order warning", () => {
         ]);
         const label = stepChipOf(el)!.querySelector<HTMLElement>(".step-name")!;
         const title = textRects(label, words["floor.check_table"]);
-        const elapsed = textRects(label, "4 min");
+        const elapsed = textRects(label, locale === "es" ? "hace 4 min" : "4 min ago");
         expect(textRects(label, "·")).toHaveLength(0);
         expect(title).toHaveLength(1);
         expect(elapsed).toHaveLength(1);
@@ -362,7 +362,7 @@ describe("till-floor-screen: a table's order warning", () => {
     });
     expect(cardOf(el).tagName).toBe("BUTTON");
     expect(cardOf(el).classList.contains("card")).toBe(true);
-    expect(stepChipOf(el)!.textContent!.trim()).toBe("Take the order · 0 min");
+    expect(stepChipOf(el)!.textContent!.trim()).toBe("Take the order · 0 min ago");
     expect(doneOf(el)).toBeNull();
     expect(cardOf(el).querySelector(".card-open")).toBeNull();
   });
@@ -383,7 +383,7 @@ describe("till-floor-screen: a table's order warning", () => {
     )!;
     await token.updateComplete;
     const chip = token.shadowRoot!.querySelector('[data-chip="table-warning"]')!;
-    expect(chip.textContent!.trim()).toBe("Take the order · 0 min");
+    expect(chip.textContent!.trim()).toBe("Take the order · 0 min ago");
     expect(chip.classList.contains("tone-warning")).toBe(true);
     expect(token.shadowRoot!.querySelector("[data-warning-snooze]")).toBeNull();
     expect(el.shadowRoot!.querySelector('[data-tray-table="t9"] [data-warning-snooze]')).toBeNull();
@@ -429,7 +429,7 @@ describe("till-floor-screen: a table's order warning", () => {
       ];
       const el = await mount([seated({ signals, readyToServe: kind === "ready" ? 2 : 0 })]);
       expect(cardOf(el).querySelector('[data-ring="waiting"]')).toBeNull();
-      expect(stepChipOf(el)!.textContent).toContain("Take the order · 5 min");
+      expect(stepChipOf(el)!.textContent).toContain("Take the order · 5 min ago");
     },
   );
 
@@ -443,9 +443,9 @@ describe("till-floor-screen: a table's order warning", () => {
     const map = el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map")!;
     await expect.poll(() => map.shadowRoot!.querySelector('[part="time"]')).not.toBeNull();
     const time = map.shadowRoot!.querySelector<HTMLElement>('[part="time"]')!;
-    expect(time.textContent).toBe("5 min");
+    expect(time.textContent).toBe("5 min ago");
     expect(time.scrollWidth).toBeLessThanOrEqual(time.clientWidth);
-    expect(map.tables[0]!.description).toBe("Seated, Take the order · 5 min");
+    expect(map.tables[0]!.description).toBe("Seated, Take the order · 5 min ago");
   });
 
   describe("on the screen's own clock", () => {
@@ -474,10 +474,10 @@ describe("till-floor-screen: a table's order warning", () => {
           const jobTime = () =>
             el.shadowRoot!.querySelector<WtFloorMap>("wt-floor-map")!.tables[0]!.job?.time;
           await vi.advanceTimersByTimeAsync(59_999);
-          expect(jobTime()).toBe("0 min");
+          expect(jobTime()).toBe("0 min ago");
           await vi.advanceTimersByTimeAsync(1);
           await el.updateComplete;
-          expect(jobTime()).toBe("1 min");
+          expect(jobTime()).toBe("1 min ago");
         }
         await vi.advanceTimersByTimeAsync(map ? 239_999 : 299_999);
         await el.updateComplete;
@@ -490,15 +490,15 @@ describe("till-floor-screen: a table's order warning", () => {
             .tables.find((row) => row.id === "t9")!;
           expect(row.fill).toBe("warning");
           expect(row.outline).toBeNull();
-          expect(row.cue?.text).toBe("5′");
-          expect(row.job?.time).toBe("5 min");
+          expect(row.cue?.text).toBe("5 min ago");
+          expect(row.job?.time).toBe("5 min ago");
         } else {
           expect(cardOf(el).querySelector('[data-ring="waiting"]')).toBeNull();
-          expect(stepChipOf(el)!.textContent).toContain("Take the order · 5 min");
+          expect(stepChipOf(el)!.textContent).toContain("Take the order · 5 min ago");
         }
         await vi.advanceTimersByTimeAsync(60_000);
         await el.updateComplete;
-        if (!map) expect(stepChipOf(el)!.textContent).toContain("Take the order · 6 min");
+        if (!map) expect(stepChipOf(el)!.textContent).toContain("Take the order · 6 min ago");
         expect(reads).toEqual([]);
       },
     );

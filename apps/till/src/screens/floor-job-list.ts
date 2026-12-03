@@ -5,7 +5,7 @@ import type { ZoneTab } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import type { TableState } from "../api/floor-api.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
-import { countText, currentLocale, fill, t } from "../i18n/t.js";
+import { countText, currentLocale, elapsedAgo, fill, t } from "../i18n/t.js";
 import { readyText } from "../state/floor-look.js";
 import type { CounterReadyZone } from "../state/counter-ready.js";
 import {
@@ -157,9 +157,7 @@ function stationRows(stations: Jobs["stations"], now: number, actions: ListActio
               "ready",
               label,
               detail,
-              minutes === undefined
-                ? undefined
-                : fill(t("floor.job_minutes"), { m: String(minutes) }),
+              minutes === undefined ? undefined : elapsedAgo(since, now),
               actions.open,
               collect && station.collection?.items?.length
                 ? action(
@@ -309,9 +307,7 @@ export function transferJobs(rows: readonly DepartmentTransfer[], now: number, z
       ({ id }) => id,
       ({ id, summary, createdAt }) => {
         const since = Date.parse(createdAt);
-        const time = Number.isFinite(since)
-          ? fill(t("floor.job_minutes"), { m: String(collectedMinutes(since, now)) })
-          : undefined;
+        const time = Number.isFinite(since) ? elapsedAgo(since, now) : undefined;
         return html`<li class="floor-job" data-transfer-job=${id}>
           <button
             class="floor-job-open"

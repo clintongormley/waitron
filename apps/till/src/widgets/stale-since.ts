@@ -1,10 +1,10 @@
 import { LitElement, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { clockTime, countText, t } from "../i18n/t.js";
+import { clockTime, elapsedAgo, t } from "../i18n/t.js";
 
 const MINUTE_MS = 60_000;
 
-/** "No updates since 10:19, 5 minutes ago". It redraws itself at each minute after `since`, so the
+/** "No updates since 10:19, 5 min ago". It redraws itself at each minute after `since`, so the
  * count moves on while nothing around it renders; its timer runs only while it is on the page. It
  * keeps its own timeout rather than the shared `TickingClock` because the count must change exactly
  * on the minute boundary, which an interval clock (20 seconds by default) misses by up to its
@@ -35,24 +35,14 @@ export class TillStaleSince extends LitElement {
     return Date.now() - this.since.getTime();
   }
 
-  // A clock set back can put `since` ahead of now; that reads as under a minute, not a negative count.
+  // A clock set back can put `since` ahead of now; that reads as zero minutes.
   #minutes(): number {
     return Math.max(0, Math.floor(this.#elapsed() / MINUTE_MS));
   }
 
   protected override render(): string {
     const time = clockTime(this.since);
-    const minutes = this.#minutes();
-    const ago =
-      minutes === 0
-        ? t("station.stale_ago_under_minute")
-        : minutes < 60
-          ? countText(minutes, "station.stale_ago", "station.stale_ago_one")
-          : countText(
-              Math.floor(minutes / 60),
-              "station.stale_ago_hours",
-              "station.stale_ago_hours_one",
-            );
+    const ago = elapsedAgo(this.since.getTime(), Date.now());
     return t("station.stale")
       .replace("{time}", () => time)
       .replace("{ago}", () => ago);

@@ -2361,13 +2361,13 @@ describe("till-table-order-screen", () => {
 
       it("reads how long ago a fired dish went, from when it was fired", async () => {
         const { panel } = await mountProgress({}, { now: minutesLater(20) });
-        expect(state(panel, "l-beer")).toBe(t("table.group_fired_ago").replace("{n}", "20"));
+        expect(state(panel, "l-beer")).toBe("Fired\u00a020\u00a0min\u00a0ago");
         expect(state(panel, "l-croq")).toBe(t("table.group_held"));
       });
 
       it("never reads Ready while nobody marked it ready, however long ago it was fired (a station on paper)", async () => {
         const { panel } = await mountProgress({}, { now: minutesLater(180) });
-        expect(state(panel, "l-beer")).toBe(t("table.group_fired_ago").replace("{n}", "180"));
+        expect(state(panel, "l-beer")).toBe("Fired\u00a03\u00a0h\u00a0ago");
         expect(text(panel.shadowRoot!.querySelector('[data-fired-line="l-beer"]')!)).not.toContain(
           t("table.group_ready"),
         );
@@ -2378,7 +2378,7 @@ describe("till-table-order-screen", () => {
           { readyAt: "2026-09-27T10:14:00.000Z" },
           { now: minutesLater(20) },
         );
-        expect(state(panel, "l-beer")).toBe(t("table.row_ready_ago").replace("{n}", "6"));
+        expect(state(panel, "l-beer")).toBe("Ready 6 min ago");
       });
 
       it.each([false, true])(
@@ -2404,7 +2404,7 @@ describe("till-table-order-screen", () => {
           const row = panel.shadowRoot!.querySelector('[data-fired-line="l-beer"]')!;
           const details = row.querySelector(".row-more")!;
           const note = row.querySelector(".row-note");
-          const readyText = t("table.row_ready_ago").replace("{n}", "3");
+          const readyText = "Ready 3 min ago";
           expect(words(details)).toBe(ready ? `Lemon · ${readyText}` : "Lemon");
           expect(note?.textContent?.trim()).toBe(`${t("line.note.kitchen")}: On the side`);
           expect(getComputedStyle(note!).color).toBe(
@@ -2431,7 +2431,7 @@ describe("till-table-order-screen", () => {
           },
           { now: minutesLater(20) },
         );
-        expect(state(panel, "l-beer")).toBe(t("table.row_ready_ago").replace("{n}", "6"));
+        expect(state(panel, "l-beer")).toBe("Ready 6 min ago");
         await openSentDish(el, "l-beer");
         expect(text(sentFacts(panel))).toContain(t("table.group_ready"));
       });
@@ -2443,7 +2443,7 @@ describe("till-table-order-screen", () => {
 
       it("never counts a dish fired after the clock's reading as fired in the future", async () => {
         const { panel } = await mountProgress({}, { now: minutesLater(-2) });
-        expect(state(panel, "l-beer")).toBe(t("table.group_fired_ago").replace("{n}", "0"));
+        expect(state(panel, "l-beer")).toBe("Fired\u00a00\u00a0min\u00a0ago");
       });
 
       it("runs its clocks only while a fired dish's age is on screen", async () => {
@@ -2485,11 +2485,11 @@ describe("till-table-order-screen", () => {
         try {
           vi.setSystemTime(minutesLater(20));
           const { panel } = await mountProgress();
-          expect(state(panel, "l-beer")).toBe(t("table.group_fired_ago").replace("{n}", "20"));
+          expect(state(panel, "l-beer")).toBe("Fired\u00a020\u00a0min\u00a0ago");
           await vi.advanceTimersByTimeAsync(60_000);
           await panel.updateComplete;
           await panel.shadowRoot!.querySelector("till-fired-ago")!.updateComplete;
-          expect(state(panel, "l-beer")).toBe(t("table.group_fired_ago").replace("{n}", "21"));
+          expect(state(panel, "l-beer")).toBe("Fired\u00a021\u00a0min\u00a0ago");
         } finally {
           vi.useRealTimers();
         }

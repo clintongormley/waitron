@@ -27,3 +27,21 @@ export function formatDuration(value: unknown, l: string): string {
   }
   return new Intl.ListFormat(l, { type: "conjunction" }).format(parts);
 }
+
+export function formatDayLength(minutes: number): string {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 ? `${hours} h` : "", rest > 0 ? `${rest} min` : ""].filter(Boolean).join(" ");
+}
+
+export function formatElapsedAgo(sinceMs: number, nowMs: number, locale: string): string {
+  const minutes = Math.max(0, Math.floor((nowMs - sinceMs) / 60_000));
+  if (minutes >= 1_440) {
+    return new Intl.RelativeTimeFormat(locale).format(-Math.floor(minutes / 1_440), "day");
+  }
+  const duration = formatDayLength(minutes) || "0 min";
+  const language = new Intl.Locale(locale).language;
+  if (language === "es") return `hace ${duration}`;
+  if (language === "ca") return `fa ${duration}`;
+  return `${duration} ago`;
+}

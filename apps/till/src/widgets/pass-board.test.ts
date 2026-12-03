@@ -233,7 +233,7 @@ describe("A773 pass board widget", () => {
     expect(text).toContain(t("pass.kind.new_order"));
     expect(text).toContain("T4");
     expect(text).toContain(t("table.group_n").replace("{n}", "2"));
-    expect(text).toContain(`7 ${t("station.min")}`);
+    expect(text).toContain("7 min ago");
     expect(itemOf(el, "req-1").textContent).toContain(t("pass.waiting_for_pass"));
     expect(itemOf(el, "req-1").textContent).toContain("Grill");
 
@@ -355,7 +355,7 @@ describe("A773 pass board widget", () => {
     const card = cardOf(el, emptied.key);
     expect(card.querySelector(".number")!.textContent).toContain("15");
     expect(card.querySelector(".label")!.textContent).toBe("T7");
-    expect(card.querySelector(".age")!.textContent).toBe(`9 ${t("station.min")}`);
+    expect(card.querySelector(".age")!.textContent).toBe("9 min ago");
     expect(card.querySelector('[data-group-ready="g2"]')).not.toBeNull();
     expect(card.querySelector('[data-reprint="order-4"]')).not.toBeNull();
     expect(card.querySelectorAll("[data-item]")).toHaveLength(0);
@@ -542,7 +542,7 @@ describe("A773 pass board widget", () => {
     const halfPast = passCard({ ...readyCard, key: "bill:order-8", readyAt: minutesAgo(3.5) });
     const el = await mountBoard({ board: passBoard({ ready: [halfPast] }) });
     expect(cardOf(el, halfPast.key).querySelector(".age")!.textContent!.trim()).toBe(
-      t("table.row_ready_ago").replace("{n}", "3"),
+      "Ready 3 min ago",
     );
   });
 

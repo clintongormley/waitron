@@ -77,7 +77,7 @@ export {
   type IbanProblem,
 } from "./iban.js";
 export { formatPercent } from "./percent-format.js";
-export { formatDuration } from "./duration-format.js";
+export { formatDayLength, formatDuration, formatElapsedAgo } from "./duration-format.js";
 export {
   browserTimeZone,
   calendarDateFormatter,

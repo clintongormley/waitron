@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, TickingClock } from "@waitron/ui";
-import { countText, t } from "../i18n/t.js";
+import { elapsedAgo, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -132,14 +132,7 @@ export class TillMainServerStrip extends LitElement {
   #lastContact(): string {
     // With no answer since the page loaded, the first unanswered probe is the earliest moment known.
     const since = this.lastAnsweredAt ?? this.silentSince ?? 0;
-    const seconds = Math.max(0, Math.floor((Date.now() - since) / 1_000));
-    return seconds < 60
-      ? countText(seconds, "server.last_contact_seconds", "server.last_contact_seconds_one")
-      : countText(
-          Math.floor(seconds / 60),
-          "server.last_contact_minutes",
-          "server.last_contact_minutes_one",
-        );
+    return fill(t("server.last_contact_ago"), { ago: elapsedAgo(since, Date.now()) });
   }
 
   override render() {

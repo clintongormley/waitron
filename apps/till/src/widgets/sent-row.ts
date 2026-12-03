@@ -2,7 +2,7 @@ import { compareDecimal, decimal } from "@waitron/shared";
 import { currentContentLanguages, preventTouchContextMenu } from "@waitron/ui";
 import { type TemplateResult, css, html, nothing } from "lit";
 import type { CurrentOrderRow } from "../api/kitchen-api.js";
-import { t } from "../i18n/t.js";
+import { elapsedAgo, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { SentRow, SentRowState, SentSectionTitle } from "../state/sent-sections.js";
 import { type BillDiscountsView, discountsUnder } from "./bill-discount-row.js";
@@ -81,10 +81,8 @@ export function sentRowStateWords(
 ): TemplateResult | string {
   const dish = row.lead.row;
   if (row.state !== "ready") return sentStateWords(row.state, dish.firedAt, heldNow);
-  const minutes = Math.max(0, Math.floor((now - Date.parse(dish.readyAt!)) / 60_000));
-  return html`<span class="row-ready"
-    >${t("table.row_ready_ago").replace("{n}", String(minutes))}</span
-  >`;
+  const ago = elapsedAgo(Date.parse(dish.readyAt!), now);
+  return html`<span class="row-ready">${fill(t("table.row_ready_ago"), { ago })}</span>`;
 }
 
 function extraWords(dish: CurrentOrderRow) {

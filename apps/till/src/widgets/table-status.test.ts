@@ -111,7 +111,7 @@ it.each([true, false])(
       ]),
     ).toEqual([
       ["danger", "Forgotten", null],
-      ["warning", "Check the table · 10 min", canSnoozeWarnings ? "Snooze 5 min" : null],
+      ["warning", "Check the table · 10 min ago", canSnoozeWarnings ? "Snooze 5 min" : null],
     ]);
   },
 );
@@ -124,9 +124,9 @@ it("updates the warning’s elapsed minutes while the order stays open", async (
     party: p,
     tables: [row(p, { signals: [noOrderWarning("2026-10-10T11:00:00Z")] })],
   });
-  expect(words(el)).toBe("Take the order · 4 min");
+  expect(words(el)).toBe("Take the order · 4 min ago");
   await vi.advanceTimersByTimeAsync(1_000);
-  expect(words(el)).toBe("Take the order · 5 min");
+  expect(words(el)).toBe("Take the order · 5 min ago");
 });
 
 describe("till-table-status", () => {

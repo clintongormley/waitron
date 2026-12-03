@@ -1,4 +1,4 @@
-import { t } from "../i18n/t.js";
+import { elapsedAgo, t } from "../i18n/t.js";
 import type { TableSignal } from "@waitron/shared";
 import type { TableState } from "../api/floor-api.js";
 import { joinMembersById, tightName } from "./floor-today.js";
@@ -23,8 +23,7 @@ export function warningLabel(warning: TableWarning): string {
 }
 
 export function warningElapsed(dueAt: number, now: number): string {
-  const minutes = Math.max(0, Math.floor((now - dueAt) / 60_000));
-  return t("floor.job_minutes").replace("{m}", String(minutes));
+  return elapsedAgo(dueAt, now);
 }
 
 export function warningWords(warning: TableWarning, now: number): string {

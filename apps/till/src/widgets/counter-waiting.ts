@@ -6,7 +6,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { baseStyles } from "@waitron/ui";
 import { quantityText } from "./dish-format.js";
 import { formatMoney } from "@waitron/shared";
-import { countText, currentLocale, t } from "../i18n/t.js";
+import { countText, currentLocale, elapsedAgo, t } from "../i18n/t.js";
 import { counterFloorRowStyles } from "./counter-floor-row-styles.js";
 import { orderNumber, orderNumberStyles } from "./order-number.js";
 import { orderCountStyles, orderCounts } from "./order-counts.js";
@@ -147,10 +147,8 @@ export class TillCounterWaiting extends LitElement {
       this.floor && pay && order.counts.ready > 0
         ? ` · ${countText(order.counts.ready, "order_counts.ready", "order_counts.ready_one")}`
         : nothing;
-    const minutes =
-      order.readyAt === null
-        ? null
-        : Math.max(0, Math.floor((this.now - Date.parse(order.readyAt)) / 60_000));
+    const readyAgo =
+      order.readyAt === null ? null : elapsedAgo(Date.parse(order.readyAt), this.now);
     const handOver = counterHandOverButton(scope, this.ready || pay ? "secondary" : "primary", () =>
       this.#emit("hand-over-order", { id: order.id }),
     );
@@ -213,10 +211,8 @@ export class TillCounterWaiting extends LitElement {
         >
           <span class="number"
             >${orderNumber(order.orderNumber, order.formerNumbers, this.floor)}${this.floor && label ? ` · ${label}` : nothing}${
-              this.ready && minutes !== null
-                ? html` <span class="elapsed"
-                    >${t("counter.floor_minutes").replace("{n}", String(minutes))}</span
-                  >`
+              this.ready && readyAgo !== null
+                ? html` <span class="elapsed">${readyAgo}</span>`
                 : nothing
             }</span
           >

@@ -38,73 +38,76 @@ describe("till-stale-since", () => {
 
   it("changes the count exactly at each minute after `since`", async () => {
     const { el } = await mountWidget<TillStaleSince>("till-stale-since", { since: new Date() });
-    expect(text(el)).toBe("No updates since 10:19, less than a minute ago");
+    expect(text(el)).toBe("No updates since 10:19, 0 min ago");
     await pass(el, 59_999);
-    expect(text(el)).toBe("No updates since 10:19, less than a minute ago");
+    expect(text(el)).toBe("No updates since 10:19, 0 min ago");
     await pass(el, 1);
-    expect(text(el)).toBe("No updates since 10:19, 1 minute ago");
+    expect(text(el)).toBe("No updates since 10:19, 1 min ago");
     await pass(el, 59_999);
-    expect(text(el)).toBe("No updates since 10:19, 1 minute ago");
+    expect(text(el)).toBe("No updates since 10:19, 1 min ago");
     await pass(el, 1);
-    expect(text(el)).toBe("No updates since 10:19, 2 minutes ago");
+    expect(text(el)).toBe("No updates since 10:19, 2 min ago");
   });
 
-  it("reads a long outage in whole hours", async () => {
+  it("reads a long outage in hours and minutes", async () => {
     const since = new Date(2026, 7, 17, 7, 4, 0);
     const { el } = await mountWidget<TillStaleSince>("till-stale-since", { since });
-    expect(text(el)).toBe("No updates since 07:04, 3 hours ago");
+    expect(text(el)).toBe("No updates since 07:04, 3 h 15 min ago");
   });
 
   it.each([
     [
       "en-GB",
-      "No updates since 10:19, 59 minutes ago",
-      "No updates since 10:19, 1 hour ago",
-      "No updates since 10:19, 2 hours ago",
+      "No updates since 10:19, 59 min ago",
+      "No updates since 10:19, 1 h ago",
+      "No updates since 10:19, 1 h 1 min ago",
     ],
     [
       "es-ES",
-      spanishBanner.replace("{ago}", es["station.stale_ago"].replace("{n}", "59")),
-      spanishBanner.replace("{ago}", es["station.stale_ago_hours_one"]),
-      spanishBanner.replace("{ago}", es["station.stale_ago_hours"].replace("{n}", "2")),
+      spanishBanner.replace("{ago}", "hace 59 min"),
+      spanishBanner.replace("{ago}", "hace 1 h"),
+      spanishBanner.replace("{ago}", "hace 1 h 1 min"),
     ],
-  ])("switches to whole hours at the hour boundary in %s", async (locale, minutes, one, two) => {
-    setLocale(locale);
-    const since = new Date();
-    vi.setSystemTime(since.getTime() + 59 * 60_000);
-    const { el } = await mountWidget<TillStaleSince>("till-stale-since", { since });
-    expect(text(el)).toBe(minutes);
-    await pass(el, 59_999);
-    expect(text(el)).toBe(minutes);
-    await pass(el, 1);
-    expect(text(el)).toBe(one);
-    await pass(el, 60 * 60_000 - 1);
-    expect(text(el)).toBe(one);
-    await pass(el, 1);
-    expect(text(el)).toBe(two);
-  });
+  ])(
+    "keeps updating every minute past the hour boundary in %s",
+    async (locale, minutes, one, two) => {
+      setLocale(locale);
+      const since = new Date();
+      vi.setSystemTime(since.getTime() + 59 * 60_000);
+      const { el } = await mountWidget<TillStaleSince>("till-stale-since", { since });
+      expect(text(el)).toBe(minutes);
+      await pass(el, 59_999);
+      expect(text(el)).toBe(minutes);
+      await pass(el, 1);
+      expect(text(el)).toBe(one);
+      await pass(el, 59_999);
+      expect(text(el)).toBe(one);
+      await pass(el, 1);
+      expect(text(el)).toBe(two);
+    },
+  );
 
   it("a `since` ahead of the clock reads less than a minute, until a minute after it", async () => {
     const { el } = await mountWidget<TillStaleSince>("till-stale-since", {
       since: new Date(2026, 7, 17, 10, 20, 0),
     });
-    expect(text(el)).toBe("No updates since 10:20, less than a minute ago");
+    expect(text(el)).toBe("No updates since 10:20, 0 min ago");
     await pass(el, 69_999);
-    expect(text(el)).toBe("No updates since 10:20, less than a minute ago");
+    expect(text(el)).toBe("No updates since 10:20, 0 min ago");
     await pass(el, 1);
-    expect(text(el)).toBe("No updates since 10:20, 1 minute ago");
+    expect(text(el)).toBe("No updates since 10:20, 1 min ago");
   });
 
   it("a new `since` restarts the count and leaves one timer", async () => {
     const { el } = await mountWidget<TillStaleSince>("till-stale-since", { since: new Date() });
     await pass(el, 90_000);
-    expect(text(el)).toBe("No updates since 10:19, 1 minute ago");
+    expect(text(el)).toBe("No updates since 10:19, 1 min ago");
     el.since = new Date();
     await flush(el);
-    expect(text(el)).toBe("No updates since 10:21, less than a minute ago");
+    expect(text(el)).toBe("No updates since 10:21, 0 min ago");
     expect(vi.getTimerCount()).toBe(1);
     await pass(el, 60_000);
-    expect(text(el)).toBe("No updates since 10:21, 1 minute ago");
+    expect(text(el)).toBe("No updates since 10:21, 1 min ago");
   });
 
   it("stops its timer when removed, and brings the count up to date when put back", async () => {
@@ -117,7 +120,7 @@ describe("till-stale-since", () => {
     vi.advanceTimersByTime(180_000);
     host.appendChild(el);
     await flush(el);
-    expect(text(el)).toBe("No updates since 10:19, 3 minutes ago");
+    expect(text(el)).toBe("No updates since 10:19, 3 min ago");
     expect(vi.getTimerCount()).toBe(1);
   });
 
@@ -140,10 +143,10 @@ describe("till-stale-since", () => {
   it("speaks Spanish under the Spanish locale", async () => {
     setLocale("es-ES");
     const { el } = await mountWidget<TillStaleSince>("till-stale-since", { since: new Date() });
-    expect(text(el)).toBe("Sin actualizaciones desde las 10:19, hace menos de un minuto");
+    expect(text(el)).toBe("Sin actualizaciones desde las 10:19, hace 0 min");
     await pass(el, 60_000);
-    expect(text(el)).toBe("Sin actualizaciones desde las 10:19, hace 1 minuto");
+    expect(text(el)).toBe("Sin actualizaciones desde las 10:19, hace 1 min");
     await pass(el, 60_000);
-    expect(text(el)).toBe("Sin actualizaciones desde las 10:19, hace 2 minutos");
+    expect(text(el)).toBe("Sin actualizaciones desde las 10:19, hace 2 min");
   });
 });

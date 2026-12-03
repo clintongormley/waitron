@@ -373,7 +373,7 @@ it("serves the active remainder from the opened row, one row per dish, with the 
     ]),
   );
   expect(shownLines(el, "data-fired-line")).toEqual([["Bravas", "3", "Bravas", "€9.00"]]);
-  expect(second(el, "[data-fired-line=Bravas]")).toBe("Ready 3 min · 1 of 3 served");
+  expect(second(el, "[data-fired-line=Bravas]")).toBe("Ready 3 min ago · 1 of 3 served");
   expect(shownLines(el, "data-served-line")).toEqual([["Bravas", "1", "Bravas", "€3.00"]]);
   expect(second(el, "[data-served-line=Bravas]")).toBe("Cancelled, charged");
   const calls = collect(el, "serve-lines");
@@ -421,7 +421,7 @@ it("shows the recorded option under its dish in Courses", async () => {
 it("draws Ready N min bold in the warning colour", async () => {
   const el = await mount(current([row("ready", { readyAt: at(57) }), row("cooking")]));
   const ready = find(el, "[data-fired-line=ready] .row-ready");
-  expect(text(ready)).toBe("Ready 3 min");
+  expect(text(ready)).toBe("Ready 3 min ago");
   const probe = document.createElement("span");
   probe.style.color = "var(--wt-color-warning)";
   probe.style.fontWeight = "var(--wt-font-weight-bold)";
@@ -915,7 +915,7 @@ it.each(["en", "es"] as const)(
     const el = await mount(data);
     const words = find(el, "[data-section-title]").textContent!.trim();
     expect(words).toBe(
-      `Drinks\u00a0· ${{ en, es }[locale]["table.group_fired_ago"].replace("{n}", "12")}`,
+      `Drinks\u00a0· ${locale === "en" ? "Fired\u00a012\u00a0min\u00a0ago" : "Marchado\u00a0hace\u00a012\u00a0min"}`,
     );
     expect(words.split(" ")).toHaveLength(2);
   },
@@ -1066,7 +1066,7 @@ it("shows Spanish ready age, information and charged cancellations without a mis
     current([row("Bravas", { readyAt: at(59) }), row("Cancelado", { cancelledQuantity: "1.000" })]),
   );
   expect(find(el, "h2").textContent).toBe("Enviado");
-  expect(second(el, "[data-fired-line=Bravas]")).toBe("Listo 1 min");
+  expect(second(el, "[data-fired-line=Bravas]")).toBe("Listo hace 1 min");
   await openRow(el, "[data-fired-line=Bravas]");
   expect(second(el, "[data-served-line=Cancelado]")).toBe("Cancelado, cobrado");
   expect(text(find(el, "[data-serve-all]"))).toBe(es["table.serve_group"]);
@@ -1155,7 +1155,7 @@ it("refreshes translated labels in place", async () => {
   setLocale("es");
   await el.updateComplete;
   expect(find(el, "h2").textContent).toBe("Enviado");
-  expect(second(el, "[data-fired-line=Bravas]")).toBe("Listo 1 min");
+  expect(second(el, "[data-fired-line=Bravas]")).toBe("Listo hace 1 min");
 });
 
 it("keeps the browser menu off a fired dish during a touch hold", async () => {
@@ -1258,7 +1258,7 @@ it("opens served and held details, preserving notes, extras and no-kitchen statu
   expect(text(find(el, "[data-served-line=served] .row-note"))).toBe(
     `${t("line.note.kitchen")}: No salt`,
   );
-  expect(second(el, "[data-fired-line=water]")).toBe("Ice · Ready 1 min");
+  expect(second(el, "[data-fired-line=water]")).toBe("Ice · Ready 1 min ago");
   await openDetails(el, "[data-held-line=held]");
   await closeDetails(el, "[data-held-line=held]");
   await openDetails(el, "[data-served-line=served]");
@@ -1346,7 +1346,7 @@ it("reads the live clock when none is injected and releases a pointer order afte
     row("unknown", { firedAt: null }),
   ]);
   const el = await mount(data, { now: undefined });
-  expect(second(el, "[data-fired-line=ready]")).toBe("Ready 1 min");
+  expect(second(el, "[data-fired-line=ready]")).toBe("Ready 1 min ago");
   expect(text(find(el, "[data-section-title]"))).toContain("Fired");
   const list = find(el, "[data-sent-row=ready]").parentElement!.parentElement!;
   list.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
@@ -1429,7 +1429,7 @@ it("shows the due course once and counts from its due time", async () => {
   data.reminder = { groupId: "g", dueAt: "2026-10-18T12:00:00", courseName: "Mains" };
   const el = await mount(data, { now: Date.parse("2026-10-18T12:00:00") });
   expect(find(el, "[data-group-reminder=due] span").textContent!.replace(/\s+/g, " ").trim()).toBe(
-    "Fire the mains · 0 min",
+    "Fire the mains · 0 min ago",
   );
 });
 
@@ -1460,13 +1460,13 @@ it("refreshes Ready N min every 20 seconds while a fired row shows, and runs no 
       current: current([row("ready", { readyAt: at(59) })]),
     };
     await el.updateComplete;
-    expect(second(el, "[data-fired-line=ready]")).toBe("Ready 1 min");
+    expect(second(el, "[data-fired-line=ready]")).toBe("Ready 1 min ago");
     await vi.advanceTimersByTimeAsync(20_000);
     await el.updateComplete;
-    expect(second(el, "[data-fired-line=ready]")).toBe("Ready 1 min");
+    expect(second(el, "[data-fired-line=ready]")).toBe("Ready 1 min ago");
     await vi.advanceTimersByTimeAsync(40_000);
     await el.updateComplete;
-    expect(second(el, "[data-fired-line=ready]")).toBe("Ready 2 min");
+    expect(second(el, "[data-fired-line=ready]")).toBe("Ready 2 min ago");
     el.snapshot = {
       scope: "visit-1",
       billId: "b1",
@@ -1788,7 +1788,7 @@ describe("A773 at the pass", () => {
     );
     expect(headings(el)).toEqual([
       [es["table.group_held"], "", ["fire"]],
-      [es["table.group_fired_ago"].replace("{n}", "10").replace(/\s/g, " "), "", ["serve all"]],
+      ["Marchado hace 10 min", "", ["serve all"]],
     ]);
     expect(second(el, "[data-fired-line=burger]")).toBe(es["table.at_the_pass"]);
     expect(second(el, "[data-fired-line=unknown]")).toBe("");

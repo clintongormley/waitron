@@ -58,7 +58,6 @@ const remaining: Record<string, number> = {
   "packages/recovery-pack/src/render-pack.ts": 3,
   "packages/shared/src/time-zone.ts": 1,
   "packages/shared/src/zone-formatters.ts": 1,
-  "packages/ui/src/components/wt-relative-time.ts": 2,
   "packages/venue-service/src/hours-occurrences.ts": 1,
   "packages/workforce/src/hours-ui/hours-view.ts": 1,
 };
