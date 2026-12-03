@@ -256,6 +256,7 @@ COPY --from=build --chown=waitron:waitron \
   /src/apps/server/dist/upgrade-checks.js \
   /src/apps/server/dist/bin-restore.js \
   /src/apps/server/dist/bin-rejoin.js \
+  /src/apps/server/dist/bin-cloud-certificate.js \
   /src/apps/server/dist/bin-break-glass.js \
   /src/apps/server/dist/package.json \
   /app/
@@ -277,6 +278,7 @@ COPY --from=build --chown=waitron:waitron \
   /src/apps/server/dist/upgrade-checks.js.NOTICES.txt \
   /src/apps/server/dist/bin-restore.js.NOTICES.txt \
   /src/apps/server/dist/bin-rejoin.js.NOTICES.txt \
+  /src/apps/server/dist/bin-cloud-certificate.js.NOTICES.txt \
   /src/apps/server/dist/bin-break-glass.js.NOTICES.txt \
   /app/third-party/npm/server/
 COPY --from=build --chown=waitron:waitron /src/apps/till/dist/THIRD-PARTY-NOTICES.txt /app/third-party/npm/till/THIRD-PARTY-NOTICES.txt

@@ -288,6 +288,7 @@ export function startCloudTlsListener(
     return {
       close: () => closeListener(server),
       isListening: () => server.listening,
+      tlsIdentity: () => (server.listening ? watcher.identity() : undefined),
       checkNow: () => watcher.checkNow(),
     };
   } catch (error) {

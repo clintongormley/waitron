@@ -1,5 +1,6 @@
 import type { CloudInstallationState } from "./cloud-installation.js";
 import type { CloudSignInProfile } from "./cloud-sign-in.js";
+import type { TlsIdentity } from "./tls.js";
 
 export interface CloudRegistration {
   venueId: string;
@@ -32,6 +33,7 @@ export interface CloudConnectionOptions {
   onEmergencyHintsError?: (error: unknown) => void;
   stateDir: string;
   tunnelDir?: string;
+  customerMenuTls?: () => TlsIdentity | undefined;
   origin: string;
   readVenueId(): Promise<string | null>;
   readVenueName(): Promise<string>;

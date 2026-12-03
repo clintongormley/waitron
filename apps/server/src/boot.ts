@@ -2399,6 +2399,7 @@ async function bootServer(
     practiceMode: config.onboardingIntent === "demo" || config.onboardingIntent === "prepare",
     clockUnconfirmed: startClockHolds,
   };
+  let customerListener: ReturnType<typeof startCustomerMenuListener>;
   const cloudConnection = cloudOrigin
     ? createCloudConnection({
         stateDir: config.stateDir,
@@ -2409,6 +2410,7 @@ async function bootServer(
             errno: errnoOf(error) ?? null,
           }),
         tunnelDir: config.tunnelControlDir,
+        customerMenuTls: () => customerListener?.tlsIdentity(),
         origin: cloudOrigin,
         signIn: cloudAccountSignIn
           ? {
@@ -4566,7 +4568,7 @@ async function bootServer(
           { ...customerConfig, stateDir: config.stateDir },
           customerView,
           log,
-          staffAdmitted,
+          () => cloudConnection.customerMenuAdmitted(),
           () => cloudPrimary() && !handoverGate.isClosed(),
           async () => {
             const status = await cloudConnection.customerMenuStatus();
@@ -4574,7 +4576,7 @@ async function bootServer(
           },
         )
       : undefined;
-  let customerListener =
+  customerListener =
     customerConfig && existsSync(join(config.stateDir, CLOUD_STAFF_CERT_FILE))
       ? startCustomer()
       : undefined;

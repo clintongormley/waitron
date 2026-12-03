@@ -96,12 +96,18 @@ it.each(["ready", "provisioning"])(
   },
 );
 
-it("leaves the companion idle for a production installation even when Cloud lists a placement", async () => {
+it("writes the assigned production peer and removes it if the venue binding changes", async () => {
   const f = await fixture("production");
   try {
-    await writeFile(f.peer, "stale peer");
     await f.client.refresh();
-    expect(await files.readdir(f.tunnelDir)).toEqual(["public-key"]);
+    expect(JSON.parse(await readFile(f.peer, "utf8"))).toEqual({
+      address: "10.77.17.2",
+      gatewayPublicKey: f.placement.gatewayPublicKey,
+      endpoint: "gateway.test.waitron.io:51820",
+    });
+    f.configure({ venueId: randomUUID() });
+    await expect(f.client.refresh()).rejects.toMatchObject({ code: "cloud.tunnel_unavailable" });
+    await expect(readFile(f.peer)).rejects.toMatchObject({ code: "ENOENT" });
   } finally {
     await f.close();
   }

@@ -321,7 +321,7 @@ Generate a certificate signing request, the public request a certificate authori
 needs, in the Waitron checkout:
 
 ```sh
-pnpm --filter @waitron/server exec tsx scripts/cloud-certificate.ts csr \
+pnpm --filter @waitron/server exec tsx src/bin-cloud-certificate.ts csr \
   /path/to/node-state staff-v-venue-id.example.com /tmp/staff.csr
 ```
 
@@ -329,7 +329,7 @@ Pass the CSR to the Cloud operator certificate command. After it returns a chain
 install that chain against the existing local key:
 
 ```sh
-pnpm --filter @waitron/server exec tsx scripts/cloud-certificate.ts install \
+pnpm --filter @waitron/server exec tsx src/bin-cloud-certificate.ts install \
   /path/to/node-state staff-v-venue-id.example.com /tmp/staff-chain.pem
 ```
 
@@ -399,6 +399,29 @@ requests require a query-free URL. The box caps customer work at eight concurren
 and 120 admissions per one-second window. It returns 429 when full and 503 when a read
 times out or an admitted request reaches a box that cannot serve. Work still running after a timeout counts against
 the limit until it finishes. [Box handler](../../apps/server/src/customer-menu-public.ts)
+
+### Install the production guest menu certificate
+
+Set `upstream` to the hostname Cloud assigns for the box connection (`staffHostname`).
+Have the pilot operator sign the request with the issuer configured in the Cloud gateway.
+Run these commands from the box’s Compose project as the app user. The private key stays in
+`cloud/staff.key` and the chain goes into `cloud/staff.crt` under the box’s state directory.
+
+```sh
+docker compose exec -T --user waitron app sh -ec '
+  node /app/bin-cloud-certificate.js csr "$WAITRON_STATE_DIR" "$1" /tmp/menu.csr
+  cat /tmp/menu.csr
+' sh "$upstream" > menu.csr
+docker compose exec -T --user waitron app sh -ec '
+  cat > /tmp/menu-chain.pem
+  node /app/bin-cloud-certificate.js install "$WAITRON_STATE_DIR" "$1" /tmp/menu-chain.pem
+' sh "$upstream" < menu-chain.pem
+```
+
+Install before first start or restart the app outside trading hours to open the guest listener.
+The gateway connects to port `8443` using the assigned upstream hostname for TLS and Host.
+Check the public HTTPS address after pairing. Production uses the certificate for the separate
+guest listener and keeps the staff socket closed.
 
 ### Staff-certificate status discovery, 6 November 2026
 

@@ -34,10 +34,15 @@ D112-S plan excludes the legacy `/public/availability` path.
    suites. Record changed assertions and prove the staff-boundary test by allowing production
    staff startup temporarily in a disposable copy.
 
-Update `docs/developers/cloud-connection.md` and the menu backlog. For D112-S/D676 switch-on,
-record how the release box gets the source-only CSR/install commands, who runs them as the app
-user, what issuer the gateway trusts, and who renews before expiry. The guest chain and key use
-`cloud/staff.crt` and `cloud/staff.key`. Install before first start or restart outside trading hours.
-The pilot also owns the paired public HTTPS check and the Remote access switch’s production wording.
-No automatic production issuance or live settings changes here. One PR, about 80–120 product lines
-and 110–160 test lines. Two Claude run-it reads cover the staff boundary and Cloud contract.
+4. **Ship the operator command and explain the switch.** The watcher cleared this addition at 18:49
+   in Lane I’s questions.md. Move the certificate CLI into the server bundle, copy its JavaScript
+   and notices into the release image and document the app-user Compose commands in
+   `docs/developers/cloud-connection.md`. Update the dashboard’s English and Spanish switch help
+   so the staff warning applies only to someone using a staff address.
+
+Update the menu backlog. Keep the chain and key in `cloud/staff.crt` and `cloud/staff.key`. Install
+before first start or restart outside trading hours. Lane G’s open D112-S certificate trust
+question owns issuer trust and renewal. The paired public HTTPS check follows at switch-on.
+This PR does not change live settings or issue production certificates automatically.
+One PR, about 80–120 product lines and 110–160 test lines, plus the CLI move and packaging.
+Two Claude run-it reads cover the staff boundary and Cloud contract.

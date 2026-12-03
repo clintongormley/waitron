@@ -126,7 +126,7 @@ it("the certificate CLI reports an invalid chain without a Node stack trace", as
     const result = await promisify(execFile)(process.execPath, [
       "--import",
       import.meta.resolve("tsx"),
-      "scripts/cloud-certificate.ts",
+      "src/bin-cloud-certificate.ts",
       "install",
       root,
       "staff.example.test",

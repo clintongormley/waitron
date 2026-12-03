@@ -51,7 +51,7 @@ import type {
   CloudRegistration,
 } from "./cloud-client-types.js";
 
-import { projectCustomerMenuCloudStatus } from "./cloud-customer-menu.js";
+import { customerMenuAdmitted, projectCustomerMenuCloudStatus } from "./cloud-customer-menu.js";
 
 export interface CloudConnectionStatus extends Partial<Omit<CloudPairingView, "state">> {
   remoteAccessEnabled?: boolean;
@@ -748,9 +748,13 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         signal,
       );
     },
+    async customerMenuAdmitted() {
+      const state = await read();
+      return customerMenuAdmitted(state, options.customerMenuTls?.());
+    },
     async customerMenuStatus() {
       const state = await read();
-      return projectCustomerMenuCloudStatus(options.environment, state, project(state));
+      return projectCustomerMenuCloudStatus(state, project(state), options.customerMenuTls?.());
     },
     async status(): Promise<CloudConnectionStatus> {
       const state = await readState();
@@ -802,7 +806,6 @@ export function createCloudConnection(options: CloudConnectionOptions) {
           await client.refresh(signal);
           if (
             options.tunnelDir &&
-            state.environment === "test" &&
             !state.lifecycle?.revoked &&
             state.remoteAccessEnabled !== false
           ) {

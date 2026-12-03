@@ -468,7 +468,6 @@ export function loadConfig(
   const customerMenuRoot = readVariable(env, "WAITRON_CUSTOMER_MENU_APP_DIR");
   const customerMenuSocket = readVariable(env, "WAITRON_CUSTOMER_MENU_SOCKET");
   const customerMenu =
-    environment === "preproduction" &&
     !isUnset(customerMenuRoot) &&
     !isUnset(customerMenuSocket) &&
     (isUnset(staffSocket) || resolve(staffSocket) !== resolve(customerMenuSocket))

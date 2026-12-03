@@ -34,6 +34,7 @@ for (const [locale, on, off, theme] of [
         configured: true,
         isPrimary: true,
         code: "",
+        environment: "production",
         remoteAccessEnabled: enabled,
         installation: { state: "active", revision: 1, services: [] },
       });
@@ -67,8 +68,11 @@ for (const [locale, on, off, theme] of [
       ).toContain(on);
       expect(el.shadowRoot!.textContent).toContain(
         locale === "en"
-          ? "Keep remote access on if you share public customer menus."
-          : "Mantén el acceso remoto activado si compartes cartas públicas.",
+          ? "Turning this off takes shared customer menus offline."
+          : "Al desactivarlo, las cartas públicas dejan de estar disponibles en línea.",
+      );
+      expect(el.shadowRoot!.textContent).not.toContain(
+        locale === "en" ? "disconnects remote staff" : "desconecta al personal remoto",
       );
       button()!.click();
       await expect

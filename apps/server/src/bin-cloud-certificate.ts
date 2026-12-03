@@ -1,6 +1,6 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { createStaffCsr, installStaffCertificate } from "../src/cloud-remote.js";
+import { createStaffCsr, installStaffCertificate } from "./cloud-remote.js";
 
 const [command, stateDir, hostname, file, ...extra] = process.argv.slice(2);
 if (
@@ -10,7 +10,7 @@ if (
   extra.length ||
   !["csr", "install"].includes(command ?? "")
 ) {
-  console.error("Usage: cloud-certificate.ts csr|install STATE_DIR HOSTNAME FILE");
+  console.error("Usage: bin-cloud-certificate csr|install STATE_DIR HOSTNAME FILE");
   process.exitCode = 1;
 } else {
   try {
