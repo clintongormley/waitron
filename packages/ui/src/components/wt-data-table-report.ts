@@ -36,7 +36,7 @@ export const tableReportStyles = css`
   }
 
   tfoot tr:first-child > * {
-    border-top: 2px solid var(--wt-color-text);
+    border-top: var(--wt-field-line-width-active) solid var(--wt-color-text);
   }
 
   tfoot td {
