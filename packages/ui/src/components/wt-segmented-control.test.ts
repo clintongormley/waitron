@@ -478,6 +478,43 @@ test("a scrolling choice row fades the trailing edge only while it hides choices
   expect(lineCount(buttons(el)[0]!)).toBeGreaterThan(1);
 });
 
+test("a revealed choice leaves room for the fade over the following choices", async () => {
+  const el = await setupNarrow(200, [
+    "A long introductory choice",
+    "Waiting",
+    "Preparing for service",
+    "Ready to serve",
+  ]);
+  el.style.setProperty("--wt-space-3", "16px");
+  el.scrollOverflow = true;
+  await el.updateComplete;
+  el.value = "1";
+  await el.updateComplete;
+  const row = group(el);
+  expect(getComputedStyle(row).maskImage).toContain("linear-gradient");
+  expect(
+    row.getBoundingClientRect().right - buttons(el)[1]!.getBoundingClientRect().right,
+  ).toBeGreaterThanOrEqual(15);
+});
+
+test("revealing a label wider than the clear area shows its start", async () => {
+  const el = await setupNarrow(200, PASS_ES);
+  el.style.setProperty("--wt-space-3", "16px");
+  el.scrollOverflow = true;
+  await el.updateComplete;
+  const [first] = buttons(el);
+  host.style.width = `${first!.offsetWidth + 6}px`;
+  const row = group(el);
+  expect(row.clientWidth - first!.offsetWidth).toBe(6);
+  expect(row.scrollWidth).toBeGreaterThan(row.clientWidth);
+  el.value = "2";
+  await el.updateComplete;
+  expect(row.scrollLeft).toBeGreaterThan(0);
+  el.value = "0";
+  await el.updateComplete;
+  expect(row.scrollLeft).toBe(0);
+});
+
 test("widening the space back brings whole words back, and each state then holds", async () => {
   const el = await setupNarrow(200, PASS_ES);
   expect(givenWay(el)).toBe(true);

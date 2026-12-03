@@ -284,11 +284,14 @@ export class WtSegmentedControl extends LitElement {
 
   #revealOption(button: HTMLButtonElement | null): void {
     if (!button) return;
-    button.scrollIntoView({
+    const group = this.#group();
+    const endPadding = parseFloat(getComputedStyle(group).scrollPaddingInlineEnd) || 0;
+    const position = {
       block: "nearest",
-      inline: button.offsetWidth > this.#group().clientWidth ? "start" : "nearest",
+      inline: button.offsetWidth > group.clientWidth - endPadding ? "start" : "nearest",
       container: "nearest",
-    });
+    } as const;
+    button.scrollIntoView(position);
   }
 
   private choose(value: string, reselect = false): void {

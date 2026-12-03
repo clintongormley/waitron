@@ -41,7 +41,6 @@ import {
   quantityButton,
   resetPage,
   segmentedButton,
-  segmentedButtons,
   servedMenus,
   showCounterMenu,
   startCounterBasket,
@@ -17858,7 +17857,11 @@ describe("persistent till destinations", () => {
     });
     await flush(el);
     expect(station(el)!.deviceMode).toBe(true);
-    expect(segmentedButtons(station(el)!.shadowRoot!, ".picker")).toHaveLength(0);
+    await expect
+      .element(
+        page.elementLocator(station(el)!).getByRole("radiogroup", { name: t("station.pick") }),
+      )
+      .not.toBeInTheDocument();
     expect(currentApi.listStations).not.toHaveBeenCalled();
     expect(location.pathname).toBe("/pos/tabs/kitchen");
   });
