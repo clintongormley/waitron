@@ -7080,11 +7080,15 @@ describe("till-app", () => {
       return el;
     }
 
-    async function requestDrawer(el: TillApp) {
+    function drawerButton(el: TillApp) {
       const strip = el.shadowRoot!.querySelector("till-notice-strip")!;
-      const button = strip.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
+      return strip.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>(
         "[data-open-drawer]",
       )!;
+    }
+
+    async function requestDrawer(el: TillApp) {
+      const button = drawerButton(el);
       expect(button.disabled).toBe(false);
       button.click();
       await vi.advanceTimersByTimeAsync(0);
@@ -7107,48 +7111,90 @@ describe("till-app", () => {
       expect(overrideDialog(el)).toBeNull();
     });
 
-    it("ignores the previous operator's late list of drawer approvers", async () => {
-      const previous = deferred<(typeof approver)[]>();
-      const listDrawerAuthorizers = vi
-        .fn()
-        .mockReturnValueOnce(previous.promise)
-        .mockResolvedValueOnce([approver]);
-      const openDrawer = vi.fn().mockRejectedValue(refused);
-      const el = await drawerTill({ listDrawerAuthorizers, openDrawer });
-      await requestDrawer(el);
-      expect(listDrawerAuthorizers).toHaveBeenCalledOnce();
-      await changeOperator(el);
+    it.each(["returns", "fails"])(
+      "ignores a previous operator's approver list that %s late",
+      async (answer) => {
+        const previous = deferred<(typeof approver)[]>();
+        const listDrawerAuthorizers = vi
+          .fn()
+          .mockReturnValueOnce(previous.promise)
+          .mockResolvedValueOnce([approver]);
+        const openDrawer = vi.fn().mockRejectedValue(refused);
+        const el = await drawerTill({ listDrawerAuthorizers, openDrawer });
+        await requestDrawer(el);
+        expect(listDrawerAuthorizers).toHaveBeenCalledOnce();
+        await changeOperator(el);
 
-      previous.resolve([{ personId: "sup-old", displayName: "Previous approver" }]);
-      await vi.advanceTimersByTimeAsync(0);
-      expect(overrideDialog(el)).toBeNull();
+        if (answer === "returns") {
+          previous.resolve([{ personId: "sup-old", displayName: "Previous approver" }]);
+        } else {
+          previous.reject(new TypeError("Failed to fetch"));
+        }
+        await vi.advanceTimersByTimeAsync(0);
+        expect(overrideDialog(el)).toBeNull();
+        expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 
-      await requestDrawer(el);
-      expect(overrideDialog(el)?.authorizers).toEqual([approver]);
-      openDrawer.mockResolvedValueOnce(undefined);
-      emit(overrideDialog(el)!, "override-confirm", { personId: approver.personId, pin: "4321" });
-      await vi.advanceTimersByTimeAsync(0);
-      expect(openDrawer).toHaveBeenLastCalledWith({ personId: approver.personId, pin: "4321" });
-      expect(overrideDialog(el)).toBeNull();
-    });
+        await requestDrawer(el);
+        expect(overrideDialog(el)?.authorizers).toEqual([approver]);
+        openDrawer.mockResolvedValueOnce(undefined);
+        emit(overrideDialog(el)!, "override-confirm", { personId: approver.personId, pin: "4321" });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(openDrawer).toHaveBeenLastCalledWith({ personId: approver.personId, pin: "4321" });
+        expect(overrideDialog(el)).toBeNull();
+      },
+    );
 
-    it("keeps the new operator's drawer prompt when the previous approval finishes", async () => {
-      const previous = deferred<void>();
-      const openDrawer = vi.fn().mockRejectedValue(refused);
-      const el = await drawerTill({ openDrawer });
-      await requestDrawer(el);
-      openDrawer.mockReturnValueOnce(previous.promise);
-      emit(overrideDialog(el)!, "override-confirm", { personId: approver.personId, pin: "4321" });
-      await changeOperator(el);
-      await requestDrawer(el);
-      const prompt = overrideDialog(el);
-      expect(prompt).not.toBeNull();
+    it.each(["authorization.not_permitted", "drawer.no_printer"])(
+      "keeps the next operator's drawer request independent of a late %s",
+      async (code) => {
+        const previous = deferred<void>();
+        const current = deferred<void>();
+        const openDrawer = vi
+          .fn()
+          .mockReturnValueOnce(previous.promise)
+          .mockReturnValueOnce(current.promise);
+        const el = await drawerTill({ openDrawer });
+        await requestDrawer(el);
+        await changeOperator(el);
+        await requestDrawer(el);
+        expect(drawerButton(el).disabled).toBe(true);
 
-      previous.resolve();
-      await vi.advanceTimersByTimeAsync(0);
+        previous.reject({ code });
+        await vi.advanceTimersByTimeAsync(0);
 
-      expect(overrideDialog(el)).toBe(prompt);
-    });
+        expect(drawerButton(el).disabled).toBe(true);
+        expect(overrideDialog(el)).toBeNull();
+        expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
+
+        current.reject(refused);
+        await vi.advanceTimersByTimeAsync(0);
+        expect(overrideDialog(el)?.authorizers).toEqual([approver]);
+        expect(drawerButton(el).disabled).toBe(false);
+      },
+    );
+
+    it.each(["succeeds", "fails"])(
+      "keeps the next drawer prompt when an earlier approval %s",
+      async (answer) => {
+        const previous = deferred<void>();
+        const openDrawer = vi.fn().mockRejectedValue(refused);
+        const el = await drawerTill({ openDrawer });
+        await requestDrawer(el);
+        openDrawer.mockReturnValueOnce(previous.promise);
+        emit(overrideDialog(el)!, "override-confirm", { personId: approver.personId, pin: "4321" });
+        await changeOperator(el);
+        await requestDrawer(el);
+        const prompt = overrideDialog(el);
+        expect(prompt).not.toBeNull();
+
+        if (answer === "succeeds") previous.resolve();
+        else previous.reject({ code: "pin.invalid" });
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect(overrideDialog(el)).toBe(prompt);
+        expect(prompt?.error).toBeNull();
+      },
+    );
   });
 
   it("a wrong override PIN keeps the dialog open showing the pin.invalid retry error", async () => {
