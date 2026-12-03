@@ -109,7 +109,7 @@ import {
   type Dining,
 } from "@waitron/shared";
 import { diningControl, diningShown, type UnreadDiningChoice } from "../widgets/dining-choice.js";
-import { clockTime, countText, currentLocale, fill, named, t } from "../i18n/t.js";
+import { countText, currentLocale, fill, named, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import {
@@ -296,13 +296,10 @@ import "../widgets/portion-picker.js";
 import "../widgets/split-picker.js";
 import type { SplitTakeOverDetail, TillSplitPicker } from "../widgets/split-picker.js";
 import {
-  leftWithNothingToPay,
-  anywayNote,
   nothingStays,
   rowsOf,
   heldSelected,
   splitSourcesFrom,
-  splitSummary,
   tidySplit,
   toSelection,
   type SplitPicks,
@@ -324,6 +321,8 @@ import {
   discountBillRow,
 } from "./table-bill-controls.js";
 import { dockSize } from "./table-order-footer-size.js";
+import { printProblem } from "./table-print-problem.js";
+import { splitQuestion, splitSummaryLines } from "./table-split-summary.js";
 import {
   type DishSources,
   type SplitInputs,
@@ -4338,56 +4337,9 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #printProblem(): TemplateResult | typeof nothing {
-    if (this.printProblems.length === 0) return nothing;
-    const waiting = this.printProblems.filter((problem) => !problem.reprinting);
-    const oldest = waiting.reduce<string | undefined>(
-      (since, problem) => (since === undefined || problem.since < since ? problem.since : since),
-      undefined,
+    return printProblem(this.printProblems, (detail) =>
+      this.#dispatch("reprint-kitchen-tickets", detail),
     );
-    return html`<div
-      class="print-problem"
-      data-print-problem
-      ?data-print-problem-sent=${oldest === undefined}
-    >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      >
-        <path
-          d="M6 9V3h12v6M6 18H4.5A1.5 1.5 0 0 1 3 16.5v-6A1.5 1.5 0 0 1 4.5 9h15a1.5 1.5 0 0 1 1.5 1.5v6a1.5 1.5 0 0 1-1.5 1.5H18M6 14h12v7H6z"
-        />
-      </svg>
-      <p class="print-problem-text" role="status">
-        <span class="print-problem-title"
-          >${t(oldest === undefined ? "table.print_problem_sent" : "table.print_problem")}</span
-        >
-        <span class="print-problem-line"
-          >${
-            oldest === undefined
-              ? t("table.print_problem_sent_hint")
-              : fill(t("table.print_problem_since"), { time: clockTime(Date.parse(oldest)) })
-          }</span
-        >
-      </p>
-      ${
-        oldest === undefined
-          ? nothing
-          : html`<wt-button
-              variant="secondary"
-              data-print-problem-reprint
-              @click=${() =>
-                this.#dispatch("reprint-kitchen-tickets", {
-                  workingOrderIds: [...new Set(waiting.map((problem) => problem.workingOrderId))],
-                })}
-              >${t("table.print_problem_reprint")}</wt-button
-            >`
-      }
-    </div>`;
   }
 
   #draftLayout(store: WorkingOrderStore): LayoutGroup[] {
@@ -6044,47 +5996,15 @@ export class TillTableOrderScreen extends LitElement {
     });
   }
 
-  /** The one line for each table, with its bills in number order. */
   #splitSummaryLines(sources: readonly SplitSource[], leaving: string, kept: string) {
-    const { takes, keeps } = splitSummary(sources, this.splitPicks);
-    const list = (parts: string[]) => conjunctionList(parts, currentLocale());
-    const takesParts = [
-      ...takes.whole.map(({ bill }) => billLabel(bill)),
-      ...takes.loose.map(({ source: { bill }, count }) =>
-        count === 1
-          ? fill(t("table.split_dish_from"), { bill: billLabel(bill) })
-          : fill(t("table.split_dishes_from"), { count: String(count), bill: billLabel(bill) }),
-      ),
-    ];
-    const keepsParts = [
-      ...keeps.whole.map(({ bill }) => billLabel(bill)),
-      ...keeps.rest.map(({ bill }) => fill(t("table.split_rest_of"), { bill: billLabel(bill) })),
-    ];
-    const keepsLine =
-      sources.length === 0 || leftWithNothingToPay(sources, this.splitPicks, this.#anyBillPaid())
-        ? fill(t("table.split_nothing_to_pay"), { table: kept })
-        : fill(t("table.split_keeps"), {
-            table: kept,
-            what: keepsParts.length > 0 ? list(keepsParts) : t("table.split_empty_bill"),
-            amount: this.#money(keeps.amount),
-          });
-    return html`<div class="split-lines">
-      <p class="split-summary" data-split-takes>
-        ${fill(t("table.split_takes"), {
-          table: leaving,
-          what: takesParts.length > 0 ? list(takesParts) : t("table.split_empty_bill"),
-          amount: this.#money(takes.amount),
-        })}
-      </p>
-      <p class="split-summary" data-split-keeps>${keepsLine}</p>
-      ${
-        takes.loose.length > 0
-          ? html`<p class="split-note" data-split-new-bill-note>
-              ${fill(t("table.split_new_bill_note"), { table: leaving })}
-            </p>`
-          : nothing
-      }
-    </div>`;
+    return splitSummaryLines(
+      sources,
+      leaving,
+      kept,
+      this.splitPicks,
+      () => this.#anyBillPaid(),
+      (amount) => this.#money(amount),
+    );
   }
 
   #splitPickStep(): TemplateResult {
@@ -6246,16 +6166,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   #splitQuestion(sources: readonly SplitSource[], leaving: string, kept: string): TemplateResult {
-    const note =
-      anywayNote(sources, this.splitPicks, this.#anyBillPaid()) === "paid"
-        ? t("table.split_anyway_note_paid")
-        : t("table.split_anyway_note");
-    return html`<div class="split-lines" role="alert">
-      <p class="split-summary" data-split-question>
-        ${fill(t("table.split_nothing_stays"), { kept, table: leaving })}
-      </p>
-      <p class="split-note" data-split-anyway-note>${fill(note, { kept })}</p>
-    </div>`;
+    return splitQuestion(sources, leaving, kept, this.splitPicks, () => this.#anyBillPaid());
   }
 
   /** Refund for another bill leaves the panel, so it asks first, as any bill switch does. */
