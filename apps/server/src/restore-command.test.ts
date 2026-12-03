@@ -6,9 +6,15 @@ import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { loadKeyRing } from "@waitron/credentials";
-import { openVenueDatabase, withTransaction } from "@waitron/db";
+import {
+  CORE_MIGRATIONS,
+  openVenueDatabase,
+  withNodeTransaction,
+  withTransaction,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { NODE_MIGRATIONS, appendHandoverEventTx } from "@waitron/node-db";
 import { AppError } from "@waitron/shared";
 import type { BucketConfig, ObjectStore } from "@waitron/stream";
 import {
@@ -21,7 +27,9 @@ import { encryptArtifact } from "./artifact-cipher.js";
 import { type ArchiveEntry, packArchive } from "./backup-archive.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import { DEFAULT_MIGRATIONS_ROOT, DEFAULT_STATE_ROOT } from "./boot.js";
+import { cloudReturnPaused } from "./cloud-handover-hold.js";
 import { ALL_MODULES } from "./modules.js";
+import { runRejoin } from "./rejoin-command.js";
 import type { RestoreFileDeps, ValidatedArtifact } from "./restore.js";
 import { runRestore } from "./restore-command.js";
 import { publishRestoreFlow } from "./restore-flow.js";
@@ -1252,8 +1260,77 @@ describe("waitron-restore restore, when the restored database could not be put i
 });
 
 describe("waitron-restore restore, the venue folder", () => {
+  const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });
+
+  it.each(["bucket", "artifact", "rejoin"] as const)(
+    "keeps the existing box's files during the saved Cloud hold (%s)",
+    async (form) => {
+      const stateDir = await mkdtemp(join(tmpdir(), "waitron-return-hold-"));
+      try {
+        const venueDir = join(stateDir, "venue");
+        await mkdir(venueDir);
+        const nodeId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+        await withNodeTransaction(suite.node, (tx) =>
+          appendHandoverEventTx(tx, {
+            nodeId,
+            operationId: "finished-handover",
+            kind: "cloud_handover_hold",
+            detail: { bootId: "same-boot", untilMs: 120_000 },
+          }),
+        );
+        await suite.db.archiveTo(join(venueDir, "venue.db"));
+        await suite.node.archiveTo(join(venueDir, "node.db"));
+        let ms = 119_999;
+        const readBoot = () => ({ id: "same-boot", ms });
+        const out: string[] = [];
+        const env = {
+          ...BUCKET_ENV,
+          WAITRON_STATE_DIR: stateDir,
+          WAITRON_NODE_ID: nodeId,
+          WAITRON_BACKUP_RECOVERY_KEY: RECOVERY_KEY,
+        };
+        const enter = vi.fn(async () => ({ wiped: true as const, carrierNodeId: "main" }));
+        const restore = () => enter().then(() => {});
+        const common = { env, readBoot, out: (line: string) => out.push(line) };
+        const argv = form === "bucket" ? BUCKET_ARGS : ["restore", await makeArtifact(stateDir)];
+        const run = () =>
+          form === "rejoin"
+            ? runRejoin({ ...common, argv: ["rejoin", "--accept-loss"], rejoin: enter })
+            : runRestore({ ...common, argv, restore, restoreStream: restore });
+        expect(await run()).toBe(1);
+        expect(out.at(-1)).toMatch(/^(rejoin|restore) failed:.*planned Cloud handover/);
+        expect(enter).not.toHaveBeenCalled();
+        ms = 120_000;
+        expect(await run()).toBe(0);
+        expect(enter).toHaveBeenCalledTimes(1);
+      } finally {
+        await rm(stateDir, { recursive: true, force: true });
+      }
+    },
+  );
+
   const IN_USE =
     "restore failed: provisioning.database_in_use — another process, usually the Waitron server, is using this venue folder; stop it first (docker compose stop app)";
+
+  it("reports the wait before a damaged node database can be replaced", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "waitron-damaged-node-"));
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    try {
+      await writeFile(join(dir, "node.db"), "damaged database");
+      const out = vi.fn();
+      const ready = vi.fn();
+      const wait = cloudReturnPaused(dir, out).then(ready);
+      expect(out).toHaveBeenCalledWith(expect.stringContaining("waiting 20 seconds"));
+      await vi.advanceTimersByTimeAsync(19_999);
+      expect(ready).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1);
+      await wait;
+      expect(ready).toHaveBeenCalledWith(false);
+    } finally {
+      vi.useRealTimers();
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
 
   function heldElsewhere(seen: string[]): (venueDir: string) => Promise<never> {
     return async (venueDir) => {

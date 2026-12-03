@@ -177,8 +177,19 @@ export function mountPeerStatusApi(
   app.post("/api/node/peer-status", (c) =>
     run(c, log, async () => {
       const { signerNodeId, query } = await verifiedPeerQuery(c, deps);
-      if (query.purpose === "cloud-handover")
-        return c.json(await confirmCloudHandover(deps, signerNodeId, query, readCloudSource), 200);
+      if (query.purpose === "cloud-handover") {
+        if (!cloud || !readCloudSource) refuseRequest("purpose");
+        return c.json(
+          await confirmCloudHandover(
+            deps,
+            signerNodeId,
+            query,
+            cloud.config.stateDir,
+            readCloudSource,
+          ),
+          200,
+        );
+      }
       if (query.operationId !== undefined && query.purpose !== "status") refuseRequest("purpose");
       const held = await readNodeMembership(deps.db);
       const restriction = await readHandoverRestriction(deps.node, deps.nodeId);

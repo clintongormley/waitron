@@ -9,14 +9,16 @@ import {
   readHandoverOperation,
   readHandoverRestriction,
 } from "@waitron/node-db";
-import { bootReader } from "./boot-reader.js";
 import type { CloudConnection } from "./cloud-client.js";
+import {
+  CLOUD_HANDOVER_HOLD,
+  CLOUD_HANDOVER_HOLD_MS,
+  readHandoverBoot,
+} from "./cloud-handover-hold.js";
 import type { PeerStatusApiDeps } from "./peer-status-api.js";
 import { readCloudHandoverKeys, type CloudHandoverKeys } from "./cloud-handover-keys.js";
 import { HANDOVER_EVENT } from "./handover-store.js";
-
-const clock = bootReader();
-const HOLD_MS = 20_000;
+import { readReplacedResetMarker } from "./replaced-reset.js";
 
 export async function confirmCloudHandover(
   { db, node, nodeId }: PeerStatusApiDeps,
@@ -26,10 +28,11 @@ export async function confirmCloudHandover(
     nonce: challengeNonce,
     cloudKeys,
   }: { operationId: string; nonce: string; cloudKeys: CloudHandoverKeys },
-  readCloudSource?: CloudConnection["plannedHandoverSource"],
+  stateDir: string,
+  readCloudSource: CloudConnection["plannedHandoverSource"],
 ) {
   if (!isOperationId(successorNodeId)) refuseRequest("purpose");
-  const source = await readCloudSource?.();
+  const source = await readCloudSource();
   if (!source) refuseRequest("purpose");
   const held = await readNodeMembership(db);
   if (
@@ -40,6 +43,7 @@ export async function confirmCloudHandover(
     refuseRequest("membership");
   }
   await withNodeTransaction(node, async (tx) => {
+    if ((await readReplacedResetMarker(stateDir)) !== null) refuseRequest("purpose");
     const restriction = await readHandoverRestriction(tx, nodeId);
     const operation = await readHandoverOperation(tx, nodeId, operationId);
     if (
@@ -66,18 +70,18 @@ export async function confirmCloudHandover(
       accepted.successorTunnelPublicKey !== cloudKeys.successorTunnelPublicKey
     )
       refuseRequest("cloudKeys");
-    const holds = await readHandoverEvents(tx, nodeId, operationId, "cloud_handover_hold");
+    const holds = await readHandoverEvents(tx, nodeId, operationId, CLOUD_HANDOVER_HOLD);
     if (holds.some(({ detail }) => detail.challengeNonce === challengeNonce)) return;
-    const { id: bootId, ms } = clock.readBoot();
+    const { id: bootId, ms } = readHandoverBoot();
     await appendHandoverEventTx(tx, {
       nodeId,
       operationId,
-      kind: "cloud_handover_hold",
+      kind: CLOUD_HANDOVER_HOLD,
       envelope: null,
       detail: {
         challengeNonce,
         bootId,
-        untilMs: (bootId === null ? performance.now() : ms) + HOLD_MS,
+        untilMs: (bootId === null ? performance.now() : ms) + CLOUD_HANDOVER_HOLD_MS,
       },
     });
   });

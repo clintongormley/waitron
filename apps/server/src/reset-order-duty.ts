@@ -1,11 +1,18 @@
 import { randomUUID } from "node:crypto";
-import { readNodeMembership } from "@waitron/db";
+import { readNodeMembership, withNodeTransaction } from "@waitron/db";
 import type { CanonicalValue } from "@waitron/membership";
 import { readHandoverRestriction } from "@waitron/node-db";
 import { probeEnvironmentMove } from "@waitron/provisioning";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, firstCodeInCauseChain } from "@waitron/shared";
 import { postToBox, readVenueAuthority } from "./boot-peer-check.js";
+import type { BootReading } from "./boot-reader.js";
+import {
+  CLOUD_HANDOVER_HOLD_MS,
+  cloudHoldActive,
+  latestCloudHold,
+  readHandoverBoot,
+} from "./cloud-handover-hold.js";
 import { signAsThisBox } from "./handover-signing.js";
 import type { Logger } from "./logger.js";
 import { realSleep } from "./loop.js";
@@ -42,6 +49,7 @@ export interface ResetOrderDutyDeps extends ReturnRecordsDeps {
   log: Logger;
   restart: () => void;
   sleep?: (ms: number, signal: AbortSignal) => Promise<void>;
+  readBoot?: () => BootReading;
 }
 
 type Asked =
@@ -124,9 +132,14 @@ export function startResetOrderDuty(deps: ResetOrderDutyDeps): {
   // Each cause is logged once, and again only when it changes.
   let lastCause: string | null = null;
   let extraPassFor: string | null = null;
-  const note = (event: string, fields: Record<string, unknown>) => {
+  let observedHold: { eventId: string; until: number } | undefined;
+  const note = (
+    event: string,
+    fields: Record<string, unknown>,
+    level: "info" | "warn" = "warn",
+  ) => {
     const cause = JSON.stringify([event, fields]);
-    if (cause !== lastCause) deps.log("warn", event, fields);
+    if (cause !== lastCause) deps.log(level, event, fields);
     lastCause = cause;
   };
   // A restricted start neither sells nor files (`restricted-start.ts`), so its invoice records stay
@@ -177,7 +190,30 @@ export function startResetOrderDuty(deps: ResetOrderDutyDeps): {
       }
     if (stopping.signal.aborted) return true;
     try {
-      await writeReplacedResetMarker(deps.stateDir, { phase: "wiping", setAside: order.setAside });
+      const saved = await withNodeTransaction(deps.node, async (tx) => {
+        const hold = latestCloudHold(tx);
+        if (hold !== undefined) {
+          const active = cloudHoldActive(hold.detail, (deps.readBoot ?? readHandoverBoot)());
+          if (active === true) return false;
+          if (active === null) {
+            const at = performance.now();
+            if (observedHold?.eventId !== hold.eventId)
+              observedHold = { eventId: hold.eventId, until: at + CLOUD_HANDOVER_HOLD_MS };
+            if (at < observedHold.until) return false;
+          }
+        }
+        if (stopping.signal.aborted) return false;
+        // The confirmation uses this same lock to check the marker before saving a hold.
+        await writeReplacedResetMarker(deps.stateDir, {
+          phase: "wiping",
+          setAside: order.setAside,
+        });
+        return true;
+      });
+      if (!saved) {
+        if (!stopping.signal.aborted) note("reset-order.cloud_hold", {}, "info");
+        return false;
+      }
     } catch (error) {
       note("reset-order.save_failed", { errorCode: codeOf(error) });
       return false;

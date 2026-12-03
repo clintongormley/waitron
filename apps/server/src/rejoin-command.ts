@@ -11,6 +11,8 @@ import { AppError, isAppError, readVariable } from "@waitron/shared";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { standingOf } from "@waitron/membership";
 import { DEFAULT_STATE_ROOT } from "./boot.js";
+import type { BootReading } from "./boot-reader.js";
+import { CLOUD_RETURN_PAUSED, cloudReturnPaused } from "./cloud-handover-hold.js";
 import { deploymentEnvironment, resolveConfigDir } from "./config.js";
 import { deleteBackupRoomNote } from "./backup-room-note.js";
 import { wipeVenueDatabases } from "./db-wipe.js";
@@ -41,6 +43,7 @@ export async function runRejoin(deps: {
   openDb?: (directory: string) => Promise<{ db: Database; close(): Promise<void> }>;
   migrate?: (venueDir: string) => Promise<void>;
   lockVenue?: (directory: string) => Promise<VenueLock>;
+  readBoot?: () => BootReading;
 }): Promise<number> {
   const [cmd, ...rest] = deps.argv;
   const acceptLoss = rest.includes("--accept-loss");
@@ -108,6 +111,8 @@ export async function runRejoin(deps: {
   }
 
   try {
+    if (await cloudReturnPaused(venueDir, deps.out, deps.readBoot))
+      return reportCode(CLOUD_RETURN_PAUSED);
     const open = deps.openDb ?? openVenue;
     const migrate =
       deps.migrate ??
