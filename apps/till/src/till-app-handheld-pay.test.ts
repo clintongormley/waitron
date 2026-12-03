@@ -5764,10 +5764,9 @@ describe("the document choice on a handheld", () => {
       expect(documentChoice(el)!.result.invoiceNumber).toBe("F-COUNTER");
 
       emit(documentChoice(el)!, "settlement-close");
-      await flush(el);
+      await expect.poll(() => documentChoice(el)).toBeNull();
 
       expect(ticketView(el)).toBeNull();
-      expect(documentChoice(el)).toBeNull();
       expect(floor(el).checkVisibility()).toBe(true);
     },
   );
