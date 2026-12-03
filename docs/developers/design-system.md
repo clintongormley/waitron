@@ -4184,10 +4184,10 @@ and nothing guards it across screens:
   copy and Save as new theme… open already savable. Its leave cases are in
   `theme-name-dialog.unsaved.test.ts` beside it;
 - A231q: the mail server settings form (`apps/dashboard/src/widgets/email-settings-form.ts`); the
-  order detail's invoice email form (`apps/dashboard/src/widgets/invoice-email-dialog.ts`); an office
-  printer's Add (`apps/dashboard/src/widgets/page-printer-add.ts`), which opens already savable when
-  discovery found a name or address; and the till's invoice email form
-  (`apps/till/src/widgets/invoice-email-dialog.ts`). Each has a sibling `*.unsaved.test.ts`. An A4
+  invoice email dialog shared by the till and dashboard (`wt-invoice-email-dialog`, with
+  `invoice-email-dialog.unsaved.test.ts` in each app); and an office printer's Add
+  (`apps/dashboard/src/widgets/page-printer-add.ts`), which opens already savable when discovery
+  found a name or address. Each has a `*.unsaved.test.ts`. An A4
   printer's name is edited in the printer details' Edit form (`apps/dashboard/src/screens/printers-screen.ts`,
   A405), whose leave cases are in `printer-details-a4.unsaved.test.ts`;
 - A1321: Servers' Remove dialog (`apps/dashboard/src/screens/servers-screen.ts`) takes no draft

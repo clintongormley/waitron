@@ -70,7 +70,7 @@ it("emails an F2 receipt only after Send and offers paper as a copy afterwards",
   expect(email).not.toBeNull();
   email!.click();
   await flush(el);
-  const form = chooser.shadowRoot!.querySelector("till-invoice-email-dialog");
+  const form = chooser.shadowRoot!.querySelector("wt-invoice-email-dialog");
   expect(form).not.toBeNull();
   expect(api.requestEmailDelivery).not.toHaveBeenCalled();
   const input = form!.shadowRoot!.querySelector("wt-input")!;
@@ -88,7 +88,7 @@ it("emails an F2 receipt only after Send and offers paper as a copy afterwards",
     "guest@example.com",
     expect.any(String),
   );
-  expect(chooser.shadowRoot!.querySelector("till-invoice-email-dialog")).toBeNull();
+  expect(chooser.shadowRoot!.querySelector("wt-invoice-email-dialog")).toBeNull();
   expect(chooser.shadowRoot!.querySelector("[data-test=print-receipt]")).toBeNull();
   expect(chooser.shadowRoot!.querySelector("[data-test=reprint]")).not.toBeNull();
 });
@@ -324,7 +324,7 @@ it("opens the receipt email form and retries a failed original from Find bill", 
   const ticket = el.shadowRoot!.querySelector("till-ticket-view")!;
   ticket.shadowRoot!.querySelector<HTMLElement>("[data-test=email-invoice]")!.click();
   await flush(el);
-  expect(ticket.shadowRoot!.querySelector("till-invoice-email-dialog")).not.toBeNull();
+  expect(ticket.shadowRoot!.querySelector("wt-invoice-email-dialog")).not.toBeNull();
   emit(ticket, "invoice-email-cancel");
   await flush(el);
   ticket.shadowRoot!.querySelector<HTMLElement>("[data-test=email-again]")!.click();

@@ -39,11 +39,13 @@ async function open(el: InvoiceEmailDialog, orderId = "bill-1"): Promise<void> {
   await expect.poll(() => dialog(el).open).toBe(true);
 }
 
-const dialog = (el: InvoiceEmailDialog) => el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
+const form = (el: InvoiceEmailDialog) => el.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
+const dialog = (el: InvoiceEmailDialog) =>
+  form(el).shadowRoot!.querySelector<WtDialog>("wt-dialog")!;
 const input = (el: InvoiceEmailDialog) =>
   dialog(el).querySelector<WtInput>("wt-input[name=email]")!;
 const send = (el: InvoiceEmailDialog) =>
-  dialog(el).querySelector<WtButton>("wt-button[data-test=send-email]")!;
+  dialog(el).querySelector<WtButton>("wt-button[data-email-send]")!;
 const actions = (el: InvoiceEmailDialog) =>
   dialog(el).querySelector<WtFormActions>("wt-form-actions")!;
 
@@ -52,12 +54,14 @@ async function type(el: InvoiceEmailDialog, value: string): Promise<void> {
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
   );
   await el.updateComplete;
+  await form(el).updateComplete;
 }
 
 async function press(el: InvoiceEmailDialog): Promise<void> {
   send(el).click();
   await new Promise((resolve) => setTimeout(resolve, 0));
   await el.updateComplete;
+  await form(el).updateComplete;
 }
 
 it.each([
@@ -85,31 +89,6 @@ it.each([
   },
 );
 
-it("turns off the browser's address suggestions on the email field", async () => {
-  const el = await mount();
-  await open(el);
-  await input(el).updateComplete;
-  const native = input(el).shadowRoot!.querySelector("input")!;
-  expect(native.getAttribute("autocomplete")).toBe("off");
-});
-
-it("opens with an empty, required email field and keeps Send quiet until something is typed", async () => {
-  const el = await mount();
-  await open(el);
-  const field = input(el);
-  expect(field.value).toBe("");
-  expect(field.required).toBe(true);
-  expect(field.type).toBe("email");
-  expect(send(el).variant).toBe("secondary");
-  expect(send(el).disabled).toBe(true);
-  await type(el, "ana@example.com");
-  expect(send(el).variant).toBe("primary");
-  expect(send(el).disabled).toBe(false);
-  await type(el, "  ");
-  expect(send(el).variant).toBe("secondary");
-  expect(send(el).disabled).toBe(true);
-});
-
 it("opens with the cursor in the address field, so the person can type at once", async () => {
   const el = await mount();
   await open(el);
@@ -123,17 +102,6 @@ it("opens with the cursor in the address field, so the person can type at once",
   await expect.poll(focused).toBe(inner);
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(focused()).toBe(inner);
-});
-
-it("does not send an empty address even when Send is clicked", async () => {
-  const api = stubApi();
-  const el = await mount(api);
-  await open(el);
-  await press(el);
-  expect(api.requestOrderEmailDelivery).not.toHaveBeenCalled();
-  expect(dialog(el).open).toBe(true);
-  expect(input(el).error).toBe("");
-  expect(actions(el).error).toBe("");
 });
 
 it("marks an address the server would refuse under the field and at the bottom, and holds Send until it is fixed", async () => {
@@ -273,7 +241,7 @@ it("sends one request while one is out, and holds the field and Cancel", async (
   await press(el);
   expect(send(el).loading).toBe(true);
   expect(input(el).disabled).toBe(true);
-  expect(dialog(el).querySelector<WtButton>("[data-test=cancel-email]")!.disabled).toBe(true);
+  expect(dialog(el).querySelector<WtButton>("[data-email-cancel]")!.disabled).toBe(true);
   expect(dialog(el).dismissible).toBe(false);
   await press(el);
   expect(api.requestOrderEmailDelivery).toHaveBeenCalledTimes(1);

@@ -40,6 +40,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-master-key-box` shows the saved master key when someone reveals it. See the key box below **Unpaired**.
 - `wt-qr-scanner` reads QR codes from a camera. Select **Show the framed camera** in **Ticket**.
 - `wt-form-actions` aligns the form's Save and Cancel controls. Select **Open form modal**.
+- `wt-invoice-email-dialog` collects the customer's email for the till and dashboard. Pass the screen's labels and send callback. Select **Open invoice email**.
 - `wt-form-error-summary` draws a summary of a form’s validation errors. In **Team actions**, choose **Add team member** and select **Save** with the name blank. Use inline errors and the shared bottom message for new forms. [Forms](design-system.md#forms)
 
 ## Layout and navigation

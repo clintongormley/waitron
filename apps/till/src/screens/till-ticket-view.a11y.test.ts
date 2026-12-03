@@ -457,7 +457,7 @@ describe.each(["light", "dark"] as const)("till-ticket-view a11y (%s theme)", (t
         },
         theme,
       );
-      const form = el.shadowRoot!.querySelector("till-invoice-email-dialog")!;
+      const form = el.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
       await form.updateComplete;
       expect(form.shadowRoot!.querySelector("wt-form-actions")!.error).not.toBe("");
       await expectNoA11yViolations(host);

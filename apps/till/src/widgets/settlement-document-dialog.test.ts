@@ -116,7 +116,7 @@ it("keeps the recorded F1 recipient and offers Email as a separate explicit acti
   expect(email).toHaveBeenCalledOnce();
   el.emailOpen = true;
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("till-invoice-email-dialog")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("wt-invoice-email-dialog")).not.toBeNull();
 });
 
 it.each([

@@ -1,3 +1,4 @@
+import { renderInvoiceEmailDialog } from "./invoice-email-dialog.js";
 import { css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { WtDialog } from "@waitron/ui";
@@ -433,11 +434,12 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       ${this.renderOriginalDelivery({ includeRetry: true, retryFirst: this.paidDelivery })}
       ${
         this.emailOpen && this.canPrintReceipt
-          ? html`<till-invoice-email-dialog
-              .copy=${this.deliveries?.actions.email?.designation === "duplicate"}
-              .busy=${this.deliveryBusy}
-              .refusal=${this.emailRefusal}
-            ></till-invoice-email-dialog>`
+          ? renderInvoiceEmailDialog(
+              this,
+              this.deliveries?.actions.email?.designation === "duplicate",
+              this.deliveryBusy,
+              this.emailRefusal,
+            )
           : nothing
       }
     `;

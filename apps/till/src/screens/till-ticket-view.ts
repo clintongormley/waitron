@@ -17,10 +17,12 @@ import {
 } from "./ticket-delivery.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
 import { renderReceipt } from "./till-receipt-preview.js";
-import "../widgets/invoice-email-dialog.js";
 import "./till-receipt-full-invoice.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import type { InvoiceEmailRefusal } from "../widgets/invoice-email-dialog.js";
+import {
+  renderInvoiceEmailDialog,
+  type InvoiceEmailRefusal,
+} from "../widgets/invoice-email-dialog.js";
 import type {
   InvoiceDeliveryAttempt,
   InvoiceDeliveryStatus,
@@ -884,11 +886,12 @@ export class TillTicketView extends LitElement {
       ${this.renderOriginalDelivery({ showPrintReprint: documentPrinter !== nothing })}
       ${
         this.emailOpen && this.canPrintReceipt
-          ? html`<till-invoice-email-dialog
-              .copy=${this.deliveries?.actions.email?.designation === "duplicate"}
-              .busy=${this.deliveryBusy}
-              .refusal=${this.emailRefusal}
-            ></till-invoice-email-dialog>`
+          ? renderInvoiceEmailDialog(
+              this,
+              this.deliveries?.actions.email?.designation === "duplicate",
+              this.deliveryBusy,
+              this.emailRefusal,
+            )
           : nothing
       }
       ${documentPrinter}

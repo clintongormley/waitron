@@ -13,6 +13,7 @@ import "../src/components/wt-icon-button.js";
 import "../src/components/wt-card.js";
 import "../src/components/wt-disclosure.js";
 import "../src/components/wt-dialog.js";
+import "../src/components/wt-invoice-email-dialog.js";
 import "../src/components/wt-report-dialog.js";
 import "../src/components/wt-modal.js";
 import "../src/components/wt-form-actions.js";
@@ -387,8 +388,10 @@ const panel = (theme: "light" | "dark") => `
       <wt-button class="open-dialog">Open dialog</wt-button>
       <wt-button class="open-modal">Open form modal</wt-button>
       <wt-button class="open-report">Report a problem</wt-button>
+      <wt-button class="open-invoice-email">Open invoice email</wt-button>
     </div>
     <wt-report-dialog></wt-report-dialog>
+    <wt-invoice-email-dialog></wt-invoice-email-dialog>
     <wt-dialog heading="Void sale">
       This creates a corrective record.
       <wt-button slot="footer" variant="danger">Void</wt-button>
@@ -433,6 +436,20 @@ app.innerHTML = `<div class="panels">${panel("light")}${panel("dark")}</div>`;
 
 for (const el of app.querySelectorAll<HTMLElement>(".panel")) {
   applyTokens(el);
+  const invoiceEmail = el.querySelector("wt-invoice-email-dialog")!;
+  invoiceEmail.labels = {
+    heading: "Send by email",
+    address: "Customer email",
+    invalid: "Enter a valid email address.",
+    fixFields: "Correct the marked fields.",
+    send: "Send",
+    cancel: "Cancel",
+  };
+  invoiceEmail.send = () => invoiceEmail.dismiss();
+  el.querySelector(".open-invoice-email")!.addEventListener(
+    "click",
+    () => (invoiceEmail.open = true),
+  );
   const password = el.querySelector<HTMLElementTagNameMap["wt-input"]>(
     'wt-input[name="demo-password"]',
   )!;
